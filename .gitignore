@@ -55,3 +55,6 @@ jmeter.log
 .artifacts/
 .scannerwork/
 quality/jmeter/results/
+
+### 本机 Codex / Agent 本地配置（不随仓库分发）###
+.codex/

@@ -32,6 +32,7 @@
 | `.mvn/settings-v2.xml` | 本仓库专用 Maven 镜像（aliyun），口径隔离 | `.mvn/` 是 Maven 约定的项目级配置目录 |
 | `.env.quality.local` | 本地质量工具凭据（Sonar token 等），已 gitignore | 脚本按根路径读取，不入库 |
 | `.github/workflows/quality.yml` | CI 门禁：ESLint / Stylelint / Snyk / Trivy | GitHub 只认这个固定路径 |
+| `.codex/` | 本机 Codex agent 配置（沙箱、MCP 工具白名单） | 仅本地生效，已 gitignore，不随仓库分发 |
 
 原则：**入口类配置留在根目录并隐藏，业务与资产按职责进子目录**。把它们搬进 `config/` 只是看起来整齐，代价是 IDE 插件、CI、Maven、npm 全部要改路径，属于负收益。
 
