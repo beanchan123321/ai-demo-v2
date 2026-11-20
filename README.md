@@ -17,6 +17,24 @@
 | `package.json` | 前端工具链 | lint、E2E、API 回归脚本入口 |
 | `sonar-project.properties` | Sonar 扫描范围 | 必须在根目录 |
 
+## 配置文件在哪（已在资源管理器隐藏）
+
+根目录的配置文件都设置了 Windows 隐藏属性，默认在资源管理器里看不到。需要查看或编辑时，在资源管理器「查看 → 显示 / 隐藏的项目」里勾选显示隐藏文件，或直接用 VS Code / IntelliJ 打开本目录（IDE 不受隐藏属性影响）。
+
+| 配置文件 | 管什么 | 为什么不能挪走 |
+| --- | --- | --- |
+| `pom.xml` | 依赖版本收口、Surefire、JaCoCo、CycloneDX、Boot 打包插件 | Maven 只在项目根查找，挪走等于换项目 |
+| `package.json` / `package-lock.json` | npm 脚本入口（lint / e2e / api）、devDependencies 锁定 | npm 与 CI 都在根解析 |
+| `eslint.config.js` | ESLint 9 flat config，含 Vue 插件与 ignore 范围 | ESLint 9 默认在根查找，IDE 语言服务也走这里 |
+| `.stylelintrc.json` / `.stylelintignore` | CSS / Vue 样式规则与忽略范围 | Stylelint 默认在根查找 |
+| `sonar-project.properties` | Sonar 扫描的 sources / tests / 排除项、产物目录 | sonar-scanner 只在根读取 |
+| `.dockerignore` | 镜像构建上下文裁剪（排除 target、node_modules、.artifacts） | 必须与构建上下文根同级 |
+| `.mvn/settings-v2.xml` | 本仓库专用 Maven 镜像（aliyun），口径隔离 | `.mvn/` 是 Maven 约定的项目级配置目录 |
+| `.env.quality.local` | 本地质量工具凭据（Sonar token 等），已 gitignore | 脚本按根路径读取，不入库 |
+| `.github/workflows/quality.yml` | CI 门禁：ESLint / Stylelint / Snyk / Trivy | GitHub 只认这个固定路径 |
+
+原则：**入口类配置留在根目录并隐藏，业务与资产按职责进子目录**。把它们搬进 `config/` 只是看起来整齐，代价是 IDE 插件、CI、Maven、npm 全部要改路径，属于负收益。
+
 ## 常用命令
 
 | 目的 | 命令 |
@@ -36,4 +54,4 @@
 
 - 参考工程 `C:\Users\Administrator\IdeaProjects4\ai-demo` **只读**，需要什么就抄进本仓库，不改动它。
 - 本地 Maven 统一加 `-s .mvn/settings-v2.xml`：全局腾讯镜像当前 TLS 握手失败，该文件只作用于本仓库。
- - 运行产物统一写 `.artifacts/`，根目录只留源码、配置与入口脚本。
+- 运行产物统一写 `.artifacts/`，根目录只留源码、配置与入口脚本。
