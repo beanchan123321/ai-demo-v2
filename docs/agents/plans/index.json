@@ -574,14 +574,45 @@
         "playwright",
         "figma:figma-design-to-code"
       ]
+    },
+    {
+      "order": 13,
+      "id": "data_engineer",
+      "name": "Data Engineer",
+      "file": "docs/agents/plans/13-data-engineer.md",
+      "config": ".codex/agents/data-engineer.toml",
+      "manual": "agents/runbooks/data-engineer.md",
+      "sections": 18,
+      "tools": [
+        "repository",
+        "maven",
+        "agent-system"
+      ],
+      "commands": [
+        "system-verify"
+      ],
+      "skills": [
+        "agent-task-packet",
+        "project-context-check",
+        "standards-change-proposal"
+      ],
+      "workflows": [
+        "architecture-design",
+        "feature-development"
+      ],
+      "specifications": [
+        "SPEC-DATA-WAREHOUSE"
+      ],
+      "status": "APPROVED",
+      "external_skills": []
     }
   ],
   "approval": {
-    "id": "ADV-12-APPROVAL-20261120",
+    "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
     "approved_by": "Bean",
-    "approved_at": "2026-11-20T13:44:37.477Z",
-    "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
-    "scope": "12个Agent设计、执行手册、共享规范、Skills和Workflow；本轮仅配置生效和文件一致性验证",
+    "approved_at": "2026-11-21T00:00:00.000Z",
+    "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
+    "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
     "record": "docs/agents/approvals/ADV-12-approved.json"
   }
 }

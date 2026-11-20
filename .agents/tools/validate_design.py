@@ -55,15 +55,15 @@ def main() -> int:
             valid = safe_relative(filename) and (ROOT / filename).is_file()
             check("approved content: " + filename, valid and sha(filename) == item["sha256"] if valid else False,
                   "canonical UTF-8/LF content; not a runtime attestation")
-        check("registered task units", len(roles) == 12 and len(roles) == len(registry["roles"])
+        check("registered task units", len(roles) == 13 and len(roles) == len(registry["roles"])
               and registry["controller"] == "main_orchestrator" and registry["acceptance_mode"] == "acceptance")
         check("approved registries", all(x.get("status") == "APPROVED"
               for x in (registry, tools, plans, catalog, domains, workflows)))
-        check("requested specification coverage", len(specs) == 59 and len(domains["standards"]) == 17
-              and sum(len(s["rules"]) for s in specs.values()) == 472)
+        check("requested specification coverage", len(specs) == 65 and len(domains["standards"]) == 18
+              and sum(len(s["rules"]) for s in specs.values()) == 544)
         check("unique tools and commands", len(tool_ids) == len(tools["tools"])
               and len(command_ids) == len(tools["commands"]))
-        check("workflow and plan coverage", len(workflow_ids) == 12 and len(plans["agents"]) == 12
+        check("workflow and plan coverage", len(workflow_ids) == 12 and len(plans["agents"]) == 13
               and {p["id"] for p in plans["agents"]} == set(roles))
 
         for role_id, role in roles.items():

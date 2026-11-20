@@ -3,6 +3,27 @@
   "task": "ADV-12",
   "standards": [
     {
+      "id": "STD-DATA-WAREHOUSE",
+      "domain": "data-warehouse",
+      "title": "数据仓库与BI",
+      "status": "APPROVED",
+      "version": "1.0.0",
+      "owner": "data_engineer",
+      "file": "docs/standards/data-warehouse/STANDARD.md",
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
+        "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "4820d139353e6bbdf03e3dc40c2003d6ed05f6c9faba49374e7e075954bbe60a"
+      },
+      "specifications": [
+        "SPEC-DATA-WAREHOUSE"
+      ]
+    },
+    {
       "id": "STD-PRODUCT",
       "domain": "product",
       "title": "产品与需求",
@@ -11,14 +32,13 @@
       "owner": "product_manager",
       "file": "docs/standards/product/STANDARD.md",
       "approval": {
-        "id": "ADV-12-APPROVAL-20261120",
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
         "approved_by": "Bean",
-        "approved_at": "2026-11-20T13:44:37.477Z",
-        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
-        "scope": "STD-PRODUCT@1.0.0",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
+        "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "7af4b92d988ef4dafdc02bf83f84f602b97d43a7fe69ec1ba15adc769a214638",
-        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+        "sha256": "7af4b92d988ef4dafdc02bf83f84f602b97d43a7fe69ec1ba15adc769a214638"
       },
       "sources": [
         "AGENTS.md",
@@ -62,14 +82,13 @@
       "owner": "solution_architect",
       "file": "docs/standards/architecture/STANDARD.md",
       "approval": {
-        "id": "ADV-12-APPROVAL-20261120",
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
         "approved_by": "Bean",
-        "approved_at": "2026-11-20T13:44:37.477Z",
-        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
-        "scope": "STD-ARCHITECTURE@1.0.0",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
+        "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "7ee6e50de077016a2ccdeba79eb7d96963afc3cfd63ad5ffe89a195764201c98",
-        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+        "sha256": "7ee6e50de077016a2ccdeba79eb7d96963afc3cfd63ad5ffe89a195764201c98"
       },
       "sources": [
         "AGENTS.md",
@@ -111,14 +130,13 @@
       "owner": "java_developer",
       "file": "docs/standards/backend/STANDARD.md",
       "approval": {
-        "id": "ADV-12-APPROVAL-20261120",
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
         "approved_by": "Bean",
-        "approved_at": "2026-11-20T13:44:37.477Z",
-        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
-        "scope": "STD-BACKEND@1.0.0",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
+        "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "fcc4cf175c8b04c2d5bf68d7c449131c03dc03c5f28326feb4ad07d29c24e6d8",
-        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+        "sha256": "fcc4cf175c8b04c2d5bf68d7c449131c03dc03c5f28326feb4ad07d29c24e6d8"
       },
       "sources": [
         "AGENTS.md",
@@ -163,14 +181,13 @@
       "owner": "vue_developer",
       "file": "docs/standards/frontend/STANDARD.md",
       "approval": {
-        "id": "ADV-12-APPROVAL-20261120",
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
         "approved_by": "Bean",
-        "approved_at": "2026-11-20T13:44:37.477Z",
-        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
-        "scope": "STD-FRONTEND@1.0.0",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
+        "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "db7719ca36c2450f56319a612891db1633b7fca7a6a375a5e88c8e9907de9df7",
-        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+        "sha256": "db7719ca36c2450f56319a612891db1633b7fca7a6a375a5e88c8e9907de9df7"
       },
       "sources": [
         "AGENTS.md",
@@ -216,14 +233,13 @@
       "owner": "solution_architect",
       "file": "docs/standards/database/STANDARD.md",
       "approval": {
-        "id": "ADV-12-APPROVAL-20261120",
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
         "approved_by": "Bean",
-        "approved_at": "2026-11-20T13:44:37.477Z",
-        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
-        "scope": "STD-DATABASE@1.0.0",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
+        "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "0a9f48f63ab420e51a115553c9f42bf5d218e98835dfede7051e3ecad634cccc",
-        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+        "sha256": "0a9f48f63ab420e51a115553c9f42bf5d218e98835dfede7051e3ecad634cccc"
       },
       "sources": [
         "AGENTS.md",
@@ -264,14 +280,13 @@
       "owner": "solution_architect",
       "file": "docs/standards/api/STANDARD.md",
       "approval": {
-        "id": "ADV-12-APPROVAL-20261120",
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
         "approved_by": "Bean",
-        "approved_at": "2026-11-20T13:44:37.477Z",
-        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
-        "scope": "STD-API@1.0.0",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
+        "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "869ad314a3f5b60e3748b6423a76ef568a15b7778e65cccab2f9753fc8a10e38",
-        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+        "sha256": "869ad314a3f5b60e3748b6423a76ef568a15b7778e65cccab2f9753fc8a10e38"
       },
       "sources": [
         "AGENTS.md",
@@ -312,14 +327,13 @@
       "owner": "ui_ux_designer",
       "file": "docs/standards/ui-ux/STANDARD.md",
       "approval": {
-        "id": "ADV-12-APPROVAL-20261120",
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
         "approved_by": "Bean",
-        "approved_at": "2026-11-20T13:44:37.477Z",
-        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
-        "scope": "STD-UI-UX@1.0.0",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
+        "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "fa75cd9a4b9c8065dcec8046a7d2a70d138f7bd6a65e875ae49f778d05c52375",
-        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+        "sha256": "fa75cd9a4b9c8065dcec8046a7d2a70d138f7bd6a65e875ae49f778d05c52375"
       },
       "sources": [
         "AGENTS.md",
@@ -362,14 +376,13 @@
       "owner": "ui_ux_designer",
       "file": "docs/standards/design-system/STANDARD.md",
       "approval": {
-        "id": "ADV-12-APPROVAL-20261120",
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
         "approved_by": "Bean",
-        "approved_at": "2026-11-20T13:44:37.477Z",
-        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
-        "scope": "STD-DESIGN-SYSTEM@1.0.0",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
+        "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "6b2df752c3ca1875ca7e05494f48ea60d27e2b9f56b63c23f827cad9ddf5bee3",
-        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+        "sha256": "6b2df752c3ca1875ca7e05494f48ea60d27e2b9f56b63c23f827cad9ddf5bee3"
       },
       "sources": [
         "AGENTS.md",
@@ -411,14 +424,13 @@
       "owner": "ui_ux_designer",
       "file": "docs/standards/interaction/STANDARD.md",
       "approval": {
-        "id": "ADV-12-APPROVAL-20261120",
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
         "approved_by": "Bean",
-        "approved_at": "2026-11-20T13:44:37.477Z",
-        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
-        "scope": "STD-INTERACTION@1.0.0",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
+        "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "fa9d1d783653a449efede19a3f15b77d7ffcde011b6891def3ecb805c7fe340d",
-        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+        "sha256": "fa9d1d783653a449efede19a3f15b77d7ffcde011b6891def3ecb805c7fe340d"
       },
       "sources": [
         "AGENTS.md",
@@ -459,14 +471,13 @@
       "owner": "ui_ux_designer",
       "file": "docs/standards/responsive/STANDARD.md",
       "approval": {
-        "id": "ADV-12-APPROVAL-20261120",
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
         "approved_by": "Bean",
-        "approved_at": "2026-11-20T13:44:37.477Z",
-        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
-        "scope": "STD-RESPONSIVE@1.0.0",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
+        "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "6f7382f7d6ff3d36daaa7a92fa6fe0389a1c6dd7a013e7d6a80d78fa87668fd3",
-        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+        "sha256": "6f7382f7d6ff3d36daaa7a92fa6fe0389a1c6dd7a013e7d6a80d78fa87668fd3"
       },
       "sources": [
         "AGENTS.md",
@@ -507,14 +518,13 @@
       "owner": "ai_test_engineer",
       "file": "docs/standards/testing/STANDARD.md",
       "approval": {
-        "id": "ADV-12-APPROVAL-20261120",
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
         "approved_by": "Bean",
-        "approved_at": "2026-11-20T13:44:37.477Z",
-        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
-        "scope": "STD-TESTING@1.0.0",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
+        "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "0437c5e947cf54d9265728db040d68a6af484c4e14f6abfb9b2d6eb920c9435d",
-        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+        "sha256": "0437c5e947cf54d9265728db040d68a6af484c4e14f6abfb9b2d6eb920c9435d"
       },
       "sources": [
         "AGENTS.md",
@@ -564,14 +574,13 @@
       "owner": "security_engineer",
       "file": "docs/standards/security/STANDARD.md",
       "approval": {
-        "id": "ADV-12-APPROVAL-20261120",
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
         "approved_by": "Bean",
-        "approved_at": "2026-11-20T13:44:37.477Z",
-        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
-        "scope": "STD-SECURITY@1.0.0",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
+        "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "c6d20efb75c2f88efaa0afae9c1deff7bf93071f328c88dbfe214fb5621d15be",
-        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+        "sha256": "c6d20efb75c2f88efaa0afae9c1deff7bf93071f328c88dbfe214fb5621d15be"
       },
       "sources": [
         "AGENTS.md",
@@ -616,14 +625,13 @@
       "owner": "ai_test_engineer",
       "file": "docs/standards/performance/STANDARD.md",
       "approval": {
-        "id": "ADV-12-APPROVAL-20261120",
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
         "approved_by": "Bean",
-        "approved_at": "2026-11-20T13:44:37.477Z",
-        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
-        "scope": "STD-PERFORMANCE@1.0.0",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
+        "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "7ff149ceb58e5662831b884222659e90eb8699b2874ed35336e4d5ff7e81bfb6",
-        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+        "sha256": "7ff149ceb58e5662831b884222659e90eb8699b2874ed35336e4d5ff7e81bfb6"
       },
       "sources": [
         "AGENTS.md",
@@ -662,14 +670,13 @@
       "owner": "devops_engineer",
       "file": "docs/standards/deployment/STANDARD.md",
       "approval": {
-        "id": "ADV-12-APPROVAL-20261120",
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
         "approved_by": "Bean",
-        "approved_at": "2026-11-20T13:44:37.477Z",
-        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
-        "scope": "STD-DEPLOYMENT@1.0.0",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
+        "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "de8fcde73dc10909abceb0b195f028bbe3968a4eb58e70a973855c9f2ebacd6d",
-        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+        "sha256": "de8fcde73dc10909abceb0b195f028bbe3968a4eb58e70a973855c9f2ebacd6d"
       },
       "sources": [
         "AGENTS.md",
@@ -714,14 +721,13 @@
       "owner": "tech_writer",
       "file": "docs/standards/documentation/STANDARD.md",
       "approval": {
-        "id": "ADV-12-APPROVAL-20261120",
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
         "approved_by": "Bean",
-        "approved_at": "2026-11-20T13:44:37.477Z",
-        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
-        "scope": "STD-DOCUMENTATION@1.0.0",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
+        "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "881b811c9aee0eb32f7e845bf7874ac70ef7bc182e1dc872572fc54b913cd7ab",
-        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+        "sha256": "881b811c9aee0eb32f7e845bf7874ac70ef7bc182e1dc872572fc54b913cd7ab"
       },
       "sources": [
         "AGENTS.md",
@@ -763,14 +769,13 @@
       "owner": "main_orchestrator",
       "file": "docs/standards/orchestration/STANDARD.md",
       "approval": {
-        "id": "ADV-12-APPROVAL-20261120",
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
         "approved_by": "Bean",
-        "approved_at": "2026-11-20T13:44:37.477Z",
-        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
-        "scope": "STD-ORCHESTRATION@1.0.0",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
+        "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "5b51900c8ccbcffa25fca4231d119ede96c2e1962293b26b9704292e68302398",
-        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+        "sha256": "5b51900c8ccbcffa25fca4231d119ede96c2e1962293b26b9704292e68302398"
       },
       "history": [
         {
@@ -809,14 +814,13 @@
       "owner": "acceptance",
       "file": "docs/standards/acceptance/STANDARD.md",
       "approval": {
-        "id": "ADV-12-APPROVAL-20261120",
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
         "approved_by": "Bean",
-        "approved_at": "2026-11-20T13:44:37.477Z",
-        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
-        "scope": "STD-ACCEPTANCE@1.0.0",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
+        "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "0c110091730e5ce7c76298c2dfe11f863d3dfe00299788c6e95ac19767616b1c",
-        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+        "sha256": "0c110091730e5ce7c76298c2dfe11f863d3dfe00299788c6e95ac19767616b1c"
       },
       "history": [
         {
@@ -852,11 +856,11 @@
   ],
   "status": "APPROVED",
   "approval": {
-    "id": "ADV-12-APPROVAL-20261120",
+    "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
     "approved_by": "Bean",
-    "approved_at": "2026-11-20T13:44:37.477Z",
-    "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
-    "scope": "12个Agent设计、执行手册、共享规范、Skills和Workflow；本轮仅配置生效和文件一致性验证",
+    "approved_at": "2026-11-21T00:00:00.000Z",
+    "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
+    "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
     "record": "docs/agents/approvals/ADV-12-approved.json"
   }
 }

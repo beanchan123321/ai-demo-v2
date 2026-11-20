@@ -1,6 +1,6 @@
 # 规范资产总目录
 
-按用户明确清单交付12个规划对象、59项独立完整规范，共472条可核验规则。每项有9节、输入输出、步骤、正反例、失败/例外、工具、验证与证据。59项细则与17份领域总则均为1.0.0 APPROVED，已由Bean明确批准并要求立即生效；批准来源与具体内容SHA256见[批准记录](../agents/approvals/ADV-12-approved.json)。根技术配置与既有正式质量决策继续适用。
+按用户明确清单交付13个规划对象、65项独立完整规范，共544条可核验规则（ADV-12 原批 59 项/472 条 + 2026-11-21 扩展 6 项/72 条）。每项有9节、输入输出、步骤、正反例、失败/例外、工具、验证与证据。65项细则与18份领域总则均为1.0.0 APPROVED，已由Bean明确批准并要求立即生效；批准来源与具体内容SHA256见[批准记录](../agents/approvals/ADV-12-approved.json)。根技术配置与既有正式质量决策继续适用。
 
 ## 01 Main Orchestrator（4项）
 
@@ -16,15 +16,16 @@
 - [用户故事规范](product/user-stories.md) · SPEC-USER-STORIES
 - [验收标准规范](product/acceptance-criteria.md) · SPEC-ACCEPTANCE-CRITERIA
 
-## 03 Architecture（4项）
+## 03 Architecture（5项）
 
 - [系统架构规范](architecture/system-architecture.md) · SPEC-SYSTEM-ARCHITECTURE
 - [技术选型规范](architecture/technology-selection.md) · SPEC-TECHNOLOGY-SELECTION
 - [API 设计规范](api/api-design.md) · SPEC-API-DESIGN
 - [数据库规范](database/database-design.md) · SPEC-DATABASE-DESIGN
 
-## 04 Design（7项）
+- [数据库运维规范](database/dba-operations.md) · SPEC-DBA-OPERATIONS
 
+## 04 Design（8项）
 - [UI 视觉规范](ui-ux/ui-visual.md) · SPEC-UI-VISUAL
 - [UX 设计规范](ui-ux/ux-design.md) · SPEC-UX-DESIGN
 - [Figma 交付规范](ui-ux/figma-delivery.md) · SPEC-FIGMA-DELIVERY
@@ -32,6 +33,7 @@
 - [组件库规范](design-system/component-library.md) · SPEC-COMPONENT-LIBRARY
 - [交互规范](interaction/interaction-design.md) · SPEC-INTERACTION-DESIGN
 - [响应式规范](responsive/responsive-design.md) · SPEC-RESPONSIVE-DESIGN
+- [交互状态与反馈规范](interaction/state-feedback.md) · SPEC-INTERACTION-STATE-FEEDBACK
 
 ## 05 Backend（5项）
 
@@ -66,21 +68,24 @@
 - [UI 自动化规范](testing/ui-automation.md) · SPEC-UI-AUTOMATION
 - [回归测试规范](testing/regression-testing.md) · SPEC-REGRESSION-TESTING
 
-## 09 Security（5项）
+## 09 Security（7项）
 
 - [安全开发规范](security/secure-development.md) · SPEC-SECURE-DEVELOPMENT
 - [权限规范](security/authorization.md) · SPEC-AUTHORIZATION
 - [数据安全规范](security/data-security.md) · SPEC-DATA-SECURITY
 - [依赖安全规范](security/dependency-security.md) · SPEC-DEPENDENCY-SECURITY
 - [安全测试规范](security/security-testing.md) · SPEC-SECURITY-TESTING
+- [代码开发安全规范](security/code-security.md) · SPEC-CODE-SECURITY
+- [项目安全规范](security/project-security.md) · SPEC-PROJECT-SECURITY
 
-## 10 DevOps（5项）
+## 10 DevOps（6项）
 
 - [Docker 规范](deployment/docker.md) · SPEC-DOCKER
 - [部署规范](deployment/deployment.md) · SPEC-DEPLOYMENT
 - [环境配置规范](deployment/environment-config.md) · SPEC-ENVIRONMENT-CONFIG
 - [监控日志规范](deployment/monitoring-logging.md) · SPEC-MONITORING-LOGGING
 - [备份恢复规范](deployment/backup-restore.md) · SPEC-BACKUP-RESTORE
+- [可观测与事件运维规范](deployment/observability-operations.md) · SPEC-OBSERVABILITY-OPERATIONS
 
 ## 11 Documentation（4项）
 
@@ -97,9 +102,13 @@
 - [响应式验收规范](acceptance/responsive-acceptance.md) · SPEC-RESPONSIVE-ACCEPTANCE
 - [缺陷复测规范](acceptance/defect-retest.md) · SPEC-DEFECT-RETEST
 
+## 13 Data Engineer（1项）
+
+- [数据仓库与 BI 规范](data-warehouse/data-warehouse.md) · SPEC-DATA-WAREHOUSE
+
 ## 领域总则及执行入口
 
-原定15领域全部保留，另补主控调度与独立验收目录；性能为独立领域总则，不计入59项重复凑数。
+原定15领域全部保留，另补主控调度与独立验收目录；性能为独立领域总则，不计入细则重复凑数；2026-11-21 新增 data-warehouse 领域（Data Engineer）。
 
 - [产品与需求总则](product/STANDARD.md)
 - [系统架构总则](architecture/STANDARD.md)

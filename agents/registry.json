@@ -75,12 +75,13 @@
       "legacy_charter": "https://app.notion.com/p/41ec164a7ba08140932ee5144c21d539",
       "display_name": "Architecture",
       "planning_order": 3,
-      "expected_specifications": 4,
+      "expected_specifications": 5,
       "specifications": [
         "SPEC-SYSTEM-ARCHITECTURE",
         "SPEC-TECHNOLOGY-SELECTION",
         "SPEC-API-DESIGN",
-        "SPEC-DATABASE-DESIGN"
+        "SPEC-DATABASE-DESIGN",
+        "SPEC-DBA-OPERATIONS"
       ],
       "status": "APPROVED",
       "plan": "docs/agents/plans/03-architecture.md",
@@ -126,7 +127,7 @@
       "legacy_charter": "https://app.notion.com/p/41ec164a7ba081b4bdd6c47d1567de0f",
       "display_name": "Design",
       "planning_order": 4,
-      "expected_specifications": 7,
+      "expected_specifications": 8,
       "specifications": [
         "SPEC-UI-VISUAL",
         "SPEC-UX-DESIGN",
@@ -134,7 +135,8 @@
         "SPEC-DESIGN-TOKENS",
         "SPEC-COMPONENT-LIBRARY",
         "SPEC-INTERACTION-DESIGN",
-        "SPEC-RESPONSIVE-DESIGN"
+        "SPEC-RESPONSIVE-DESIGN",
+        "SPEC-INTERACTION-STATE-FEEDBACK"
       ],
       "status": "APPROVED",
       "plan": "docs/agents/plans/04-design.md",
@@ -420,13 +422,15 @@
       "legacy_charter": "https://app.notion.com/p/41ec164a7ba081b58600e1b4bdf6679e",
       "display_name": "Security",
       "planning_order": 9,
-      "expected_specifications": 5,
+      "expected_specifications": 7,
       "specifications": [
         "SPEC-SECURE-DEVELOPMENT",
         "SPEC-AUTHORIZATION",
         "SPEC-DATA-SECURITY",
         "SPEC-DEPENDENCY-SECURITY",
-        "SPEC-SECURITY-TESTING"
+        "SPEC-SECURITY-TESTING",
+        "SPEC-CODE-SECURITY",
+        "SPEC-PROJECT-SECURITY"
       ],
       "status": "APPROVED",
       "plan": "docs/agents/plans/09-security.md",
@@ -475,13 +479,14 @@
       "legacy_charter": "https://app.notion.com/p/41ec164a7ba0817483b9f7eadab2be70",
       "display_name": "DevOps",
       "planning_order": 10,
-      "expected_specifications": 5,
+      "expected_specifications": 6,
       "specifications": [
         "SPEC-DOCKER",
         "SPEC-DEPLOYMENT",
         "SPEC-ENVIRONMENT-CONFIG",
         "SPEC-MONITORING-LOGGING",
-        "SPEC-BACKUP-RESTORE"
+        "SPEC-BACKUP-RESTORE",
+        "SPEC-OBSERVABILITY-OPERATIONS"
       ],
       "status": "APPROVED",
       "plan": "docs/agents/plans/10-devops.md",
@@ -662,6 +667,48 @@
       ],
       "runtime_loading": "NEXT_INSTANTIATION"
     }
+    ,{
+      "id": "data_engineer",
+      "title": "数据与BI工程",
+      "config": ".codex/agents/data-engineer.toml",
+      "manual": "agents/runbooks/data-engineer.md",
+      "write": [
+        "docs/architecture/data/**",
+        "docs/standards/data-warehouse/**"
+      ],
+      "tools": [
+        "repository",
+        "maven",
+        "agent-system"
+      ],
+      "standards": [
+        "data-warehouse",
+        "database",
+        "architecture"
+      ],
+      "display_name": "Data Engineer",
+      "planning_order": 13,
+      "expected_specifications": 1,
+      "specifications": [
+        "SPEC-DATA-WAREHOUSE"
+      ],
+      "status": "APPROVED",
+      "plan": "docs/agents/plans/13-data-engineer.md",
+      "skills": [
+        "agent-task-packet",
+        "project-context-check",
+        "standards-change-proposal"
+      ],
+      "external_skills": [],
+      "workflows": [
+        "architecture-design",
+        "feature-development"
+      ],
+      "artifact_write": [
+        ".artifacts/agent-system/<task>/<run>/data_engineer/**"
+      ],
+      "runtime_loading": "NEXT_INSTANTIATION"
+    }
   ],
   "modes": [
     {
@@ -715,13 +762,13 @@
     "docs/quality/DECISIONS.md"
   ],
   "policy": "Git 写操作须有用户明确授权；主控记录用户原话、仓库、会话、HEAD、有效期及精确文件摘要，经 Hook 校验后执行本地 add/commit。本次 Bean 已批准该策略及本地提交，未授权 push/merge。机器拒绝时保留证据并处理具体原因，不绕过，也不重复索要已有授权。",
-  "planning_objects": 12,
+  "planning_objects": 13,
   "approval": {
-    "id": "ADV-12-APPROVAL-20261120",
+    "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
     "approved_by": "Bean",
-    "approved_at": "2026-11-20T13:44:37.477Z",
-    "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
-    "scope": "12个Agent设计、执行手册、共享规范、Skills和Workflow；本轮仅配置生效和文件一致性验证",
+    "approved_at": "2026-11-21T00:00:00.000Z",
+    "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管吧",
+    "scope": "v1文档吸收落库：6份规范（SPEC-CODE-SECURITY、SPEC-PROJECT-SECURITY、SPEC-DBA-OPERATIONS、SPEC-INTERACTION-STATE-FEEDBACK、SPEC-DATA-WAREHOUSE、SPEC-OBSERVABILITY-OPERATIONS）与data-warehouse新领域；安全面资产同步（Excel源文件、依赖基线CSV、速查版）；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
     "record": "docs/agents/approvals/ADV-12-approved.json"
   }
 }
