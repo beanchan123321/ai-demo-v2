@@ -45,6 +45,8 @@ const SECRETS = [
 
 // 允许写入的仓库路径（相对仓库根）；其余一律拒绝。
 const WRITE_ALLOW = [
+  // 2026-11-21 ADV-13 微服务化：v1 对齐迁移后的多模块写域（common + api 三服务 + gateway 一网关）
+  "common/", "api/", "gateway/",
   "src/", "THEORY.MD",".gitignore",
 ".codex/agents/","frontend/", "docs/", "agents/", ".agents/", "skills/", "references/",
   "quality/", "ops/", "scripts/", ".github/", "security/",

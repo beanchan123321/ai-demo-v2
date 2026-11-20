@@ -1,0 +1,11 @@
+# Bootstrap 配置 - Nacos 连接
+spring:
+  application:
+    name: admin-gateway
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
+      config:
+        server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
+        file-extension: yaml

@@ -1,0 +1,3 @@
+Constructor <com.aidemo.api.admin.controller.TotpController.<init>(com.aidemo.api.admin.service.TotpService, com.aidemo.api.admin.mapper.SysUserMapper)> has parameter of type <com.aidemo.api.admin.mapper.SysUserMapper> in (TotpController.java:0)
+Field <com.aidemo.api.admin.controller.TotpController.sysUserMapper> has type <com.aidemo.api.admin.mapper.SysUserMapper> in (TotpController.java:0)
+Method <com.aidemo.api.admin.controller.TotpController.status(java.lang.String)> calls method <com.aidemo.api.admin.mapper.SysUserMapper.selectById(java.lang.Long)> in (TotpController.java:61)

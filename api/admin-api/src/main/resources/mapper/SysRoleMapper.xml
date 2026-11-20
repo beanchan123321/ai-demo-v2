@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--//@AI-GEN:2026-10-23 [FIX] by [GLM] CHB-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.admin.mapper.SysRoleMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.admin.entity.SysRole">
+        <id column="id" property="id"/>
+        <result column="role_name" property="roleName"/>
+        <result column="role_code" property="roleCode"/>
+        <result column="description" property="description"/>
+        <!--AI-GEN:2026-10-14 [NEW] by [GLM] ZR-->
+        <result column="dept_id" property="deptId"/>
+        <result column="sort_order" property="sortOrder"/>
+        <result column="status" property="status"/>
+        <result column="deleted" property="deleted"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_by" property="updateBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, role_name, role_code, description, dept_id, sort_order, status, deleted,
+        create_time, update_time, create_by, update_by
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_role WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <select id="selectByRoleCode" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_role WHERE role_code = #{roleCode} AND deleted = 0
+    </select>
+
+    <!-- SEC-011 角色互斥矩阵：按 ID 集合批量取角色（一次 IN 查询） //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB -->
+    <select id="selectByIds" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_role WHERE deleted = 0
+        AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
+    <select id="selectList" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_role WHERE deleted = 0
+        <if test="roleName != null and roleName != ''">
+            AND role_name LIKE CONCAT('%', #{roleName}, '%') ESCAPE '\'
+        </if>
+        ORDER BY sort_order ASC
+    </select>
+
+    <!--AI-GEN:2026-10-14 [NEW] by [GLM] ZR-->
+    <select id="selectPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_role WHERE deleted = 0
+        <if test="roleName != null and roleName != ''">
+            AND role_name LIKE CONCAT('%', #{roleName}, '%') ESCAPE '\'
+        </if>
+        <if test="deptId != null">
+            AND dept_id = #{deptId}
+        </if>
+        ORDER BY sort_order ASC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <!--AI-GEN:2026-10-14 [NEW] by [GLM] ZR-->
+    <select id="countList" resultType="long">
+        SELECT COUNT(*)
+        FROM sys_role WHERE deleted = 0
+        <if test="roleName != null and roleName != ''">
+            AND role_name LIKE CONCAT('%', #{roleName}, '%') ESCAPE '\'
+        </if>
+        <if test="deptId != null">
+            AND dept_id = #{deptId}
+        </if>
+    </select>
+
+    <insert id="insert" parameterType="com.aidemo.api.admin.entity.SysRole">
+        INSERT INTO sys_role (id, role_name, role_code, description, dept_id, sort_order, status, deleted,
+                              create_time, update_time, create_by, update_by)
+        VALUES (#{id}, #{roleName}, #{roleCode}, #{description}, #{deptId}, #{sortOrder}, #{status}, #{deleted},
+                #{createTime}, #{updateTime}, #{createBy}, #{updateBy})
+    </insert>
+
+    <update id="updateById" parameterType="com.aidemo.api.admin.entity.SysRole">
+        UPDATE sys_role
+        <set>
+            <if test="roleName != null">role_name = #{roleName},</if>
+            <if test="roleCode != null">role_code = #{roleCode},</if>
+            <if test="description != null">description = #{description},</if>
+            <!-- dept_id 无条件更新：角色编辑总是提交全量 payload，支持清空单位（置 NULL=通用） -->
+            dept_id = #{deptId},
+            <if test="sortOrder != null">sort_order = #{sortOrder},</if>
+            <if test="status != null">status = #{status},</if>
+            <!--2026-10-23 [FIX] by [GLM] CHB 移除 deleted 更新分支：逻辑删除只允许走专用语句，防止业务更新误改删除标记-->
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 软删并改写 role_code（原code_del_id），释放唯一索引，避免软删角色占码导致新增同编码角色撞唯一键 -->
+    <!-- 专用语句不过滤 deleted，且只改 deleted/role_code/update_time 三列 2026-10-23 [NEW] by [GLM] CHB-->
+    <update id="markDeletedWithCodeRename">
+        UPDATE sys_role
+        SET deleted = 1,
+            role_code = CONCAT(role_code, '_del_', CAST(id AS CHAR)),
+            update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="deleteById">
+        UPDATE sys_role SET deleted = 1, update_time = NOW() WHERE id = #{id}
+    </update>
+
+</mapper>

@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.admin.mapper.SysRolePermissionMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.admin.entity.SysRolePermission">
+        <id column="id" property="id"/>
+        <result column="role_id" property="roleId"/>
+        <result column="permission_id" property="permissionId"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, role_id, permission_id
+    </sql>
+
+    <!-- 角色权限回显：与生效口径（selectByUserId）保持一致，过滤已删除/已停用的权限点，
+         避免"勾选着但因权限点被禁用/删除而实际不生效"的两套口径 -->
+    <select id="selectByRoleId" resultMap="BaseResultMap">
+        SELECT rp.id, rp.role_id, rp.permission_id
+        FROM sys_role_permission rp
+        INNER JOIN sys_permission p ON p.id = rp.permission_id
+            AND p.deleted = 0 AND p.status = 1
+        WHERE rp.role_id = #{roleId}
+        ORDER BY rp.permission_id
+    </select>
+
+    <!-- SEC-024：单条语句批量插入（foreach），消除分配权限/菜单权限链循环 N+1 //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB -->
+    <insert id="batchInsert" parameterType="java.util.List">
+        INSERT INTO sys_role_permission (id, role_id, permission_id)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.id}, #{item.roleId}, #{item.permissionId})
+        </foreach>
+    </insert>
+
+    <insert id="insert" parameterType="com.aidemo.api.admin.entity.SysRolePermission">
+        INSERT INTO sys_role_permission (id, role_id, permission_id)
+        VALUES (#{id}, #{roleId}, #{permissionId})
+    </insert>
+
+    <delete id="deleteByRoleId">
+        DELETE FROM sys_role_permission WHERE role_id = #{roleId}
+    </delete>
+
+</mapper>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 用户外观皮肤偏好（多皮肤切换服务端持久化） //@AI-GEN:2026-11-15 [NEW] by [GLM] CHB -->
+<mapper namespace="com.aidemo.api.admin.mapper.SysUserSkinPreferenceMapper">
+
+    <select id="selectByUserId" resultType="com.aidemo.api.admin.entity.SysUserSkinPreference">
+        SELECT user_id, skin_id, update_time
+        FROM sys_user_skin_preference
+        WHERE user_id = #{userId}
+    </select>
+
+    <insert id="upsert">
+        INSERT INTO sys_user_skin_preference (user_id, skin_id, update_time)
+        VALUES (#{userId}, #{skinId}, NOW())
+        ON DUPLICATE KEY UPDATE skin_id = VALUES(skin_id), update_time = NOW()
+    </insert>
+
+</mapper>

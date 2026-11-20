@@ -1,0 +1,46 @@
+# 兜底端口，Nacos 配置优先级更高，启动后会覆盖
+server:
+  port: 8085
+
+spring:
+  application:
+    name: admin-log
+  config:
+    import:
+      - optional:nacos:admin-log.yaml
+      - optional:nacos:nacos-common.yaml
+  cloud:
+    nacos:
+      discovery:
+        server-addr: localhost:8848
+      config:
+        server-addr: localhost:8848
+        file-extension: yaml
+        refresh-enabled: true
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/sys_user_log?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${MYSQL_LOG_USER:ai_user_log}
+    password: ${MYSQL_LOG_PASSWORD:}
+
+# RocketMQ 配置
+# 注：starter 2.3.2 无 rocketmq.consumer.max-reconsume-times 属性，
+# 消费重试次数已在各 @RocketMQMessageListener 注解的 maxReconsumeTimes 显式声明（3 次）
+rocketmq:
+  name-server: localhost:9876
+
+# 雪花ID worker-id（0-31）：多副本部署时通过 SNOWFLAKE_WORKER_ID 环境变量按实例分配不同值，防止雪花ID冲突
+snowflake:
+  worker-id: ${SNOWFLAKE_WORKER_ID:0}
+
+# MyBatis 配置
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: org.apache.ibatis.logging.slf4j.Slf4jImpl
+  mapper-locations: classpath*:/mapper/**/*.xml
+
+# 日志配置
+logging:
+  level:
+    com.aidemo.api.log: DEBUG

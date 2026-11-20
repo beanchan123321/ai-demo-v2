@@ -1,0 +1,15 @@
+spring:
+  application:
+    name: admin-log
+  config:
+    import:
+      - optional:nacos:admin-log.yaml
+      - optional:nacos:nacos-common.yaml
+  cloud:
+    nacos:
+      discovery:
+        server-addr: nacos:8848
+      config:
+        server-addr: nacos:8848
+        file-extension: yaml
+        refresh-enabled: true

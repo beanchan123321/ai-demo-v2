@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--//@AI-GEN:2026-10-23 [FIX] by [GLM] CHB-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.admin.mapper.SysUserMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.admin.entity.SysUser">
+        <id column="id" property="id"/>
+        <result column="username" property="username"/>
+        <result column="password" property="password"/>
+        <result column="real_name" property="realName"/>
+        <result column="phone" property="phone"/>
+        <result column="email" property="email"/>
+        <result column="avatar" property="avatar"/>
+        <result column="gender" property="gender"/>
+        <result column="department_id" property="departmentId"/>
+        <result column="post" property="post"/>
+        <result column="status" property="status"/>
+        <result column="last_login_time" property="lastLoginTime"/>
+        <!--AI-GEN:2026-10-13 [NEW] by [GLM] ZR-->
+        <result column="pwd_reset_time" property="pwdResetTime"/>
+        <result column="guide_completed_time" property="guideCompletedTime"/>
+        <result column="last_login_ip" property="lastLoginIp"/>
+        <!--AI-GEN:2026-10-24 [NEW] by [GLM] CHB 双因素-->
+        <result column="totp_secret" property="totpSecret"/>
+        <result column="totp_enabled" property="totpEnabled"/>
+        <result column="deleted" property="deleted"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_by" property="updateBy"/>
+    </resultMap>
+
+    <!--2026-10-23 [FIX] by [GLM] CHB 删除 role_ids 列：用户-角色关联由 sys_user_role 表唯一承载-->
+    <sql id="Base_Column_List">
+        id, username, password, real_name, phone, email, avatar, gender, department_id, post,
+        status, last_login_time, pwd_reset_time, guide_completed_time, last_login_ip,
+        totp_secret, totp_enabled, deleted, create_time, update_time, create_by, update_by
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_user WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <!-- 按 ID 集合批量查询（导出等场景，消除 N+1） 2026-10-23 [NEW] by [GLM] CHB-->
+    <select id="selectByIds" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_user WHERE deleted = 0
+        AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
+    <select id="selectByUsername" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_user WHERE username = #{username} AND deleted = 0
+    </select>
+
+    <select id="selectList" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_user WHERE deleted = 0
+        <if test="username != null and username != ''">
+            AND username LIKE CONCAT('%', #{username}, '%') ESCAPE '\'
+        </if>
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+        <if test="departmentId != null">
+            AND department_id = #{departmentId}
+        </if>
+        ORDER BY create_time DESC
+    </select>
+
+    <select id="selectPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_user WHERE deleted = 0
+        <if test="username != null and username != ''">
+            AND username LIKE CONCAT('%', #{username}, '%') ESCAPE '\'
+        </if>
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+        <if test="departmentId != null">
+            AND department_id = #{departmentId}
+        </if>
+        ORDER BY create_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countList" resultType="long">
+        SELECT COUNT(*)
+        FROM sys_user WHERE deleted = 0
+        <if test="username != null and username != ''">
+            AND username LIKE CONCAT('%', #{username}, '%') ESCAPE '\'
+        </if>
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+        <if test="departmentId != null">
+            AND department_id = #{departmentId}
+        </if>
+    </select>
+
+    <!--AI-GEN:2026-10-13 [NEW] by [GLM] ZR-->
+    <insert id="insert" parameterType="com.aidemo.api.admin.entity.SysUser">
+        INSERT INTO sys_user (id, username, password, real_name, phone, email, avatar, gender,
+                              department_id, post, status, last_login_time, pwd_reset_time, guide_completed_time, last_login_ip, deleted,
+                              create_time, update_time, create_by, update_by)
+        VALUES (#{id}, #{username}, #{password}, #{realName}, #{phone}, #{email}, #{avatar}, #{gender},
+                #{departmentId}, #{post}, #{status}, #{lastLoginTime}, #{pwdResetTime}, #{guideCompletedTime}, #{lastLoginIp}, #{deleted},
+                #{createTime}, #{updateTime}, #{createBy}, #{updateBy})
+    </insert>
+
+    <update id="updateById" parameterType="com.aidemo.api.admin.entity.SysUser">
+        UPDATE sys_user
+        <set>
+            <if test="username != null">username = #{username},</if>
+            <if test="password != null">password = #{password},</if>
+            <if test="realName != null">real_name = #{realName},</if>
+            <if test="phone != null">phone = #{phone},</if>
+            <if test="email != null">email = #{email},</if>
+            <if test="avatar != null">avatar = #{avatar},</if>
+            <if test="gender != null">gender = #{gender},</if>
+            <!--//@AI-GEN:2026-11-16 [FIX] by [GLM] CHB 岗位/单位支持清空：编辑表单提交全量字段，null 即清空，固定写入这两列
+                （其余调用方 updateStatus/changePassword/updateLoginTime/completeGuide 均传 getById 完整实体，不会误清）-->
+            department_id = #{departmentId},
+            post = #{post},
+            <if test="status != null">status = #{status},</if>
+            <if test="lastLoginTime != null">last_login_time = #{lastLoginTime},</if>
+            <!--AI-GEN:2026-10-13 [NEW] by [GLM] ZR-->
+            <if test="pwdResetTime != null">pwd_reset_time = #{pwdResetTime},</if>
+            <if test="guideCompletedTime != null">guide_completed_time = #{guideCompletedTime},</if>
+            <if test="lastLoginIp != null">last_login_ip = #{lastLoginIp},</if>
+            <!--2026-10-23 [FIX] by [GLM] CHB 移除 deleted 更新分支：逻辑删除只允许走专用语句，防止业务更新误改删除标记-->
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <!-- 管理员重置密码：置新密码并把 pwd_reset_time 置 NULL（动态 updateById 无法写 NULL 字段，需专用语句强制下次登录改密）-->
+    <!--2026-10-23 [NEW] by [GLM] CHB-->
+    <update id="resetPassword">
+        UPDATE sys_user
+        SET password = #{password},
+            pwd_reset_time = NULL,
+            update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!-- 批量软删并改写 username（原名_del_id）释放唯一索引；单条/批量删除共用，消除循环 N+1 -->
+    <!--2026-10-23 [NEW] by [GLM] CHB-->
+    <update id="batchSoftDeleteWithRename">
+        UPDATE sys_user
+        SET deleted = 1,
+            username = CONCAT(username, '_del_', CAST(id AS CHAR)),
+            update_time = NOW()
+        WHERE deleted = 0
+        AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <!-- 双因素：写密钥（SM4 加密后）并置为未启用，启用/停用走专用语句 //AI-GEN:2026-10-24 [NEW] by [GLM] CHB-->
+    <update id="updateTotpSecret">
+        UPDATE sys_user
+        SET totp_secret = #{totpSecret},
+            totp_enabled = 0,
+            update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="enableTotp">
+        UPDATE sys_user SET totp_enabled = 1, update_time = NOW() WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="disableTotp">
+        UPDATE sys_user SET totp_enabled = 0, totp_secret = NULL, update_time = NOW() WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="deleteById">
+        UPDATE sys_user SET deleted = 1, update_time = NOW() WHERE id = #{id}
+    </update>
+
+    <!-- 【SEC-015】休眠用户 ID：启用中 + 未删除 + last_login_time 早于阈值；从未登录的账号用 create_time 参与判定 -->
+    <!-- //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB -->
+    <select id="selectDormantUserIds" resultType="long">
+        SELECT id FROM sys_user
+        WHERE deleted = 0 AND status = 1
+        AND COALESCE(last_login_time, create_time) &lt; #{cutoff}
+    </select>
+
+    <!-- 【SEC-015】批量禁用休眠用户（与人工禁用同语义 status=0，会话吊销由任务层按 ID 执行） -->
+    <!-- //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB -->
+    <update id="disableDormantUsers">
+        UPDATE sys_user
+        SET status = 0, update_time = NOW()
+        WHERE deleted = 0 AND status = 1
+        AND COALESCE(last_login_time, create_time) &lt; #{cutoff}
+    </update>
+
+</mapper>

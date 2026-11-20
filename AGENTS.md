@@ -22,7 +22,7 @@
 
 约定：
 
-- 工程形态：单模块，源码在根 `src/main/java` 的 `ai.demo.v2` 包下，启动类 `ai.demo.v2.AiDemoV2Application`，Sonar 按根目录扫描（`sonar-project.properties`）；`spring-boot-maven-plugin` 已启用，`package` 产出可直接 `java -jar` 的可执行 jar。
+- 工程形态：多模块微服务（2026-11-21 起，ADV-13），根 POM 为 pom 聚合，模块为 `common`、`api/{admin-api,admin-auth,admin-log}`、`gateway/admin-gateway`（自 v1 对齐迁移）；各服务源码在各自模块 `src/main/java` 下，Sonar 按模块路径扫描（`sonar-project.properties`）；`spring-boot-maven-plugin` 在各服务模块启用，`package` 产出可直接 `java -jar` 的可执行 jar。
 - 数据访问统一用 MyBatis（`mybatis-spring-boot-starter`），不引入 MyBatis-Plus 及其扩展包。
 - 接口文档依赖（springdoc / knife4j）保留但默认关闭，网关不保留 `/v3/api-docs`、`/doc.html` 路由。
 - 质量门禁：JaCoCo 覆盖率下限 1%（`verify` 生效），CycloneDX 生成 SBOM，ArchUnit 做架构红线。

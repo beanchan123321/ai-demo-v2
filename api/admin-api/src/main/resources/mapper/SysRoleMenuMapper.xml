@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--//@AI-GEN:2026-10-23 [FIX] by [GLM] CHB-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.admin.mapper.SysRoleMenuMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.admin.entity.SysRoleMenu">
+        <id column="id" property="id"/>
+        <result column="role_id" property="roleId"/>
+        <result column="menu_id" property="menuId"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, role_id, menu_id
+    </sql>
+
+    <select id="selectByRoleId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_role_menu WHERE role_id = #{roleId}
+    </select>
+
+    <!-- 按角色查已授权菜单 ID //@AI-GEN:2026-10-16 [NEW] by [GLM] ZR -->
+    <select id="selectMenuIdsByRoleId" resultType="java.lang.Long">
+        SELECT menu_id FROM sys_role_menu WHERE role_id = #{roleId}
+    </select>
+
+    <!--AI-GEN:2026-10-14 [NEW] by [GLM] ZR-->
+    <!--2026-10-23 [FIX] by [GLM] CHB 权限链补 r.deleted = 0：过滤已删角色（纵深防御，原先只过滤了禁用）-->
+    <select id="selectMenuIdsByUserId" resultType="java.lang.Long">
+        SELECT DISTINCT t.menu_id
+        FROM (
+            -- 直配角色
+            SELECT rm.menu_id
+            FROM sys_role_menu rm
+            INNER JOIN sys_user_role ur ON ur.role_id = rm.role_id
+            INNER JOIN sys_role r ON r.id = rm.role_id
+            WHERE ur.user_id = #{userId} AND r.deleted = 0 AND r.status = 1
+            UNION
+            -- 角色组内角色
+            SELECT rm.menu_id
+            FROM sys_role_menu rm
+            INNER JOIN sys_role_group_role rgr ON rgr.role_id = rm.role_id
+            INNER JOIN sys_user_role_group urg ON urg.group_id = rgr.group_id
+            INNER JOIN sys_role r ON r.id = rm.role_id
+            WHERE urg.user_id = #{userId} AND r.deleted = 0 AND r.status = 1
+        ) t
+    </select>
+
+    <!-- SEC-024：单条语句批量插入（foreach），消除分配菜单循环 N+1 //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB -->
+    <insert id="batchInsert" parameterType="java.util.List">
+        INSERT INTO sys_role_menu (id, role_id, menu_id)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.id}, #{item.roleId}, #{item.menuId})
+        </foreach>
+    </insert>
+
+    <insert id="insert" parameterType="com.aidemo.api.admin.entity.SysRoleMenu">
+        INSERT INTO sys_role_menu (id, role_id, menu_id)
+        VALUES (#{id}, #{roleId}, #{menuId})
+    </insert>
+
+    <delete id="deleteByRoleId">
+        DELETE FROM sys_role_menu WHERE role_id = #{roleId}
+    </delete>
+
+</mapper>

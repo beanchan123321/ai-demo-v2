@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--AI-GEN:2026-10-14 [NEW] by [GLM] ZR-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.admin.mapper.SysUserRoleGroupMapper">
+
+    <select id="selectGroupIdsByUserId" resultType="java.lang.Long">
+        SELECT group_id FROM sys_user_role_group WHERE user_id = #{userId}
+    </select>
+
+    <select id="selectUserIdsByGroupIds" resultType="java.lang.Long">
+        SELECT DISTINCT user_id FROM sys_user_role_group WHERE group_id IN
+        <foreach collection="groupIds" item="groupId" open="(" separator="," close=")">
+            #{groupId}
+        </foreach>
+    </select>
+
+    <!-- SEC-024：单条语句批量插入（foreach），消除同步用户角色组循环 N+1 //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB -->
+    <!-- 导出组装「角色组」列：按用户 ID 集合一次 IN 查询，避免逐用户 N+1 -->
+    <select id="selectByUserIds" resultType="com.aidemo.api.admin.entity.SysUserRoleGroup">
+        SELECT user_id, group_id FROM sys_user_role_group WHERE user_id IN
+        <foreach collection="userIds" item="userId" open="(" separator="," close=")">
+            #{userId}
+        </foreach>
+    </select>
+
+    <insert id="batchInsert">
+        INSERT INTO sys_user_role_group (user_id, group_id)
+        VALUES
+        <foreach collection="groupIds" item="groupId" separator=",">
+            (#{userId}, #{groupId})
+        </foreach>
+    </insert>
+
+    <insert id="insert">
+        INSERT INTO sys_user_role_group (user_id, group_id) VALUES (#{userId}, #{groupId})
+    </insert>
+
+    <delete id="deleteByUserId">
+        DELETE FROM sys_user_role_group WHERE user_id = #{userId}
+    </delete>
+
+    <!-- 按用户 ID 集合批量清理关联（删除用户时级联） 2026-10-23 [NEW] by [GLM] CHB-->
+    <delete id="deleteByUserIds">
+        DELETE FROM sys_user_role_group WHERE user_id IN
+        <foreach collection="userIds" item="userId" open="(" separator="," close=")">
+            #{userId}
+        </foreach>
+    </delete>
+
+    <delete id="deleteByGroupIds">
+        DELETE FROM sys_user_role_group WHERE group_id IN
+        <foreach collection="groupIds" item="groupId" open="(" separator="," close=")">
+            #{groupId}
+        </foreach>
+    </delete>
+
+</mapper>

@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--AI-GEN:2026-10-23 [MOD] by [GLM] CHB-->
+<!--AI-GEN:2026-11-07 [MOD] by [GLM] CHB - 列表 deferred join + create_time,id 稳定排序；COUNT 有界；导出改 keyset 分批且不含 TEXT-->
+<!--AI-GEN:2026-11-11 [MOD] by [GLM] CHB - SEC-018/N5：写入与详情补 request_id（网关 X-Request-Id 串链），列表保持瘦列-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.log.mapper.UserOperationLogMapper">
+
+    <!-- 过滤条件片段（不含 where 标签），供分页/计数/导出复用，避免动态 SQL 漂移 -->
+    <sql id="filterConditions">
+        <if test="query.module != null and query.module != ''">
+            AND module = #{query.module}
+        </if>
+        <if test="query.operatorName != null and query.operatorName != ''">
+            AND operator_name LIKE CONCAT('%', #{query.operatorName}, '%') ESCAPE '\'
+        </if>
+        <if test="query.status != null">
+            AND status = #{query.status}
+        </if>
+        <if test="query.startTime != null and query.startTime != ''">
+            AND create_time &gt;= #{query.startTime}
+        </if>
+        <if test="query.endTime != null and query.endTime != ''">
+            AND create_time &lt;= #{query.endTime}
+        </if>
+        <!-- 关键词只落在非 TEXT 列上（request_params/error_msg 不参与，避免大字段 LIKE 全扫） -->
+        <if test="query.keyword != null and query.keyword != ''">
+            AND (operation LIKE CONCAT('%', #{query.keyword}, '%') ESCAPE '\'
+                 OR description LIKE CONCAT('%', #{query.keyword}, '%') ESCAPE '\'
+                 OR request_uri LIKE CONCAT('%', #{query.keyword}, '%') ESCAPE '\')
+        </if>
+    </sql>
+
+    <sql id="queryCondition">
+        <where>
+            <include refid="filterConditions"/>
+        </where>
+    </sql>
+
+    <!-- ON DUPLICATE KEY UPDATE id=id：message_id 唯一键重复（消息重投/重试）时 no-op，实现消费幂等 -->
+    <insert id="insert" parameterType="com.aidemo.api.log.entity.UserOperationLog">
+        INSERT INTO user_operation_log (
+            id, message_id, module, operation, description, http_method, request_uri,
+            request_params, execution_time, status, error_msg,
+            operator_id, operator_name, ip, request_id, create_time
+        ) VALUES (
+            #{id}, #{messageId}, #{module}, #{operation}, #{description}, #{httpMethod}, #{requestUri},
+            #{requestParams}, #{executionTime}, #{status}, #{errorMsg},
+            #{operatorId}, #{operatorName}, #{ip}, #{requestId}, #{createTime}
+        )
+        ON DUPLICATE KEY UPDATE id = id
+    </insert>
+
+    <insert id="insertBatch">
+        INSERT INTO user_operation_log (
+            id, message_id, module, operation, description, http_method, request_uri,
+            request_params, execution_time, status, error_msg,
+            operator_id, operator_name, ip, request_id, create_time
+        ) VALUES
+        <foreach collection="items" item="item" separator=",">
+            (
+                #{item.id}, #{item.messageId}, #{item.module}, #{item.operation}, #{item.description}, #{item.httpMethod}, #{item.requestUri},
+                #{item.requestParams}, #{item.executionTime}, #{item.status}, #{item.errorMsg},
+                #{item.operatorId}, #{item.operatorName}, #{item.ip}, #{item.requestId}, #{item.createTime}
+            )
+        </foreach>
+        ON DUPLICATE KEY UPDATE id = id
+    </insert>
+
+    <!--
+      //@AI-GEN:2026-11-07 [MOD] by [GLM] CHB
+      列表：deferred join 让内层只在 (create_time,id) 覆盖索引上完成 LIMIT 分页，深翻页不再逐行回表读宽行；
+      外层按主键只回表当前页 N 行。ORDER BY create_time DESC, id DESC 保证同秒批量写入时翻页不重不漏。
+    -->
+    <select id="selectPage" resultType="com.aidemo.api.log.entity.UserOperationLog">
+        SELECT l.id, l.message_id, l.module, l.operation, l.description, l.http_method, l.request_uri,
+               l.execution_time, l.status,
+               l.operator_id, l.operator_name, l.ip, l.create_time
+        FROM user_operation_log l
+        INNER JOIN (
+            SELECT id
+            FROM user_operation_log
+            <include refid="queryCondition"/>
+            ORDER BY create_time DESC, id DESC
+            LIMIT #{offset}, #{limit}
+        ) t ON t.id = l.id
+        ORDER BY l.create_time DESC, l.id DESC
+    </select>
+
+    <!-- //@AI-GEN:2026-11-07 [NEW] by [GLM] CHB 详情：按 id 取全列（含 TEXT 大字段），供详情弹窗 -->
+    <select id="selectDetailById" resultType="com.aidemo.api.log.entity.UserOperationLog">
+        SELECT id, message_id, module, operation, description, http_method, request_uri,
+               request_params, execution_time, status, error_msg,
+               operator_id, operator_name, ip, request_id, create_time
+        FROM user_operation_log
+        WHERE id = #{id}
+    </select>
+
+    <!--
+      //@AI-GEN:2026-11-07 [MOD] by [GLM] CHB
+      导出：keyset 游标分批（create_time,id 降序），每批由 Service 流式写 Excel；
+      不取 request_params/error_msg TEXT 大字段，避免万行导出把大字段全量驻留堆内。
+    -->
+    <select id="selectExportBatch" resultType="com.aidemo.api.log.entity.UserOperationLog">
+        SELECT id, message_id, module, operation, description, http_method, request_uri,
+               execution_time, status,
+               operator_id, operator_name, ip, create_time
+        FROM user_operation_log
+        <where>
+            <include refid="filterConditions"/>
+            <if test="cursorTime != null and cursorId != null">
+                AND (create_time &lt; #{cursorTime}
+                     OR (create_time = #{cursorTime} AND id &lt; #{cursorId}))
+            </if>
+        </where>
+        ORDER BY create_time DESC, id DESC
+        LIMIT #{batchSize}
+    </select>
+
+    <!-- 必须返回准确总数；列表列已瘦身，COUNT 只扫描索引/条件列，不封顶 -->
+    <select id="countByCondition" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM user_operation_log
+        <include refid="queryCondition"/>
+    </select>
+
+    <delete id="deleteExpiredBefore">
+        DELETE FROM user_operation_log WHERE create_time &lt; #{cutoff} LIMIT #{batchSize}
+    </delete>
+
+</mapper>

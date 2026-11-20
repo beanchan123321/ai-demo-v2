@@ -1,0 +1,26 @@
+package com.aidemo.api.log.vo;
+
+import com.aidemo.common.result.BasePageQuery;
+import lombok.Data;
+import lombok.EqualsAndHashCode;
+
+@Data
+@EqualsAndHashCode(callSuper = true)
+public class OperationLogPageQuery extends BasePageQuery {
+
+    /**
+     * 深翻页上限：日志表 7 万+ 行，pageNum 过大会触发大 OFFSET 扫描。
+     * //@AI-GEN:2026-11-03 [FIX] by [GLM] ZR PERF-008：钳制 pageNum ≤ 2000（2000 页 × 200 条 = 40 万行覆盖余量）
+     */
+    @Override
+    public void setPageNum(Integer pageNum) {
+        Integer v = (pageNum == null || pageNum < 1) ? 1 : pageNum;
+        super.setPageNum(Math.min(v, 2000));
+    }
+    private String module;
+    private String operatorName;
+    private Integer status;
+    private String startTime;
+    private String endTime;
+    private String keyword;
+}

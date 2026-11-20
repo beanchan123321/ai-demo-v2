@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: admin-auth
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+      - com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration
+  cloud:
+    nacos:
+      config:
+        server-addr: localhost:8848
+        file-extension: yaml
+        refresh-enabled: true
+      discovery:
+        server-addr: localhost:8848
+        register-enabled: true
+        enabled: true

@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--@AI-GEN:2026-10-27 [NEW] by [GLM] CHB-->
+<mapper namespace="com.aidemo.api.admin.mapper.SysMessageMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.admin.entity.SysMessage">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="title" property="title"/>
+        <result column="content" property="content"/>
+        <result column="msg_type" property="msgType"/>
+        <result column="level" property="level"/>
+        <result column="source" property="source"/>
+        <result column="ref_type" property="refType"/>
+        <result column="ref_id" property="refId"/>
+        <result column="read_flag" property="readFlag"/>
+        <result column="read_time" property="readTime"/>
+        <result column="event_id" property="eventId"/>
+        <result column="expire_time" property="expireTime"/>
+        <result column="create_time" property="createTime"/>
+    </resultMap>
+
+    <sql id="baseColumn">
+        id, user_id, title, content, msg_type, level, source, ref_type, ref_id, event_id, read_flag, read_time, expire_time, create_time
+    </sql>
+
+    <!-- 消息列表过滤：重启待确认（refType 精确）/普通告警排除重启/只看未过期 -->
+    <!--//@AI-GEN:2026-11-19 [FIX] by [GLM] CHB S107 参数打包回归：selectPage/selectCount 仅暴露 @Param("f")，
+        下方 <if> 第二引用漏 f. 前缀会在使用对应筛选时抛 BindingException（no getter for property），统一补前缀 -->
+    <sql id="pageFilter">
+        AND user_id = #{f.userId}
+        <if test="f.readFlag != null">
+            AND read_flag = #{f.readFlag}
+        </if>
+        <if test="f.msgType != null and f.msgType != ''">
+            AND msg_type = #{f.msgType}
+        </if>
+        <if test="f.refType != null and f.refType != ''">
+            AND ref_type = #{f.refType}
+        </if>
+        <if test="f.excludeRestart != null and f.excludeRestart">
+            AND (ref_type IS NULL OR ref_type NOT LIKE 'TERMINAL_RESTART%')
+        </if>
+        <!-- 仅返回仍在确认时效内的重启消息：历史消息无 expire_time，视为已超时不再弹窗 -->
+        <if test="f.unexpired != null and f.unexpired">
+            AND expire_time IS NOT NULL AND expire_time &gt; NOW()
+        </if>
+    </sql>
+
+    <select id="selectPage" resultMap="BaseResultMap">
+        SELECT <include refid="baseColumn"/>
+        FROM sys_message
+        WHERE 1 = 1
+        <include refid="pageFilter"/>
+        ORDER BY create_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="selectCount" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM sys_message
+        WHERE 1 = 1
+        <include refid="pageFilter"/>
+    </select>
+
+    <select id="countUnread" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM sys_message
+        WHERE user_id = #{userId} AND read_flag = 0
+    </select>
+
+    <select id="selectByIdAndUser" resultMap="BaseResultMap">
+        SELECT <include refid="baseColumn"/>
+        FROM sys_message
+        WHERE id = #{id} AND user_id = #{userId}
+    </select>
+
+    <update id="markRead">
+        UPDATE sys_message
+        SET read_flag = 1, read_time = NOW()
+        WHERE id = #{id} AND user_id = #{userId} AND read_flag = 0
+    </update>
+
+    <update id="markAllRead">
+        UPDATE sys_message
+        SET read_flag = 1, read_time = NOW()
+        WHERE user_id = #{userId} AND read_flag = 0
+    </update>
+
+    <!-- @AI-GEN:2026-10-27 [NEW] by [GLM] wenzhenjian 终端告警→系统消息（RocketMQ 消费侧）：幂等检查与写入 -->
+    <select id="countByRefIdAndUser" resultType="int">
+        SELECT COUNT(1)
+        FROM sys_message
+        WHERE ref_type = 'ALARM' AND ref_id = #{refId} AND user_id = #{userId}
+    </select>
+
+    <!-- @AI-GEN:2026-10-30 [NEW] by [GLM] wenzhenjian 重启站内信幂等：refId 复用终端ID，按时间窗判重（避免历史消息永久拦截新消息） -->
+    <select id="countRecentByRefAndUser" resultType="int">
+        SELECT COUNT(1)
+        FROM sys_message
+        WHERE ref_type = #{refType} AND ref_id = #{refId} AND user_id = #{userId}
+          AND create_time &gt;= DATE_SUB(NOW(), INTERVAL #{minutes} MINUTE)
+    </select>
+
+    <!-- 重启站内信幂等：仅在有效期（expire_time）内判重；历史消息 expire_time 为空视为早已过期，不再拦截新消息 -->
+    <select id="countActiveByRefAndUser" resultType="int">
+        SELECT COUNT(1)
+        FROM sys_message
+        WHERE ref_type = #{refType} AND ref_id = #{refId} AND user_id = #{userId}
+          AND expire_time &gt; NOW()
+    </select>
+
+    <!-- 事件ID幂等：MQ 重投时同一次重启事件只写一条 -->
+    <select id="countByEventIdAndUser" resultType="int">
+        SELECT COUNT(1)
+        FROM sys_message
+        WHERE event_id = #{eventId} AND user_id = #{userId}
+    </select>
+
+    <!-- 删除当前用户勾选的消息：user_id 作为第一条件，越权删除他人消息不可能命中；
+         物理删除后同名告警若被 MQ 重投会重新插入一条（唯一键 uk_dedup_user 随记录消失），属预期行为 -->
+    <delete id="deleteByIdsAndUser">
+        DELETE FROM sys_message
+        WHERE user_id = #{userId}
+          AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </delete>
+
+    <!-- 清空当前用户全部消息：语义上忽略列表页的状态/类型筛选，故不带任何过滤条件 -->
+    <delete id="deleteAllByUser">
+        DELETE FROM sys_message
+        WHERE user_id = #{userId}
+    </delete>
+
+    <insert id="insertMessage">
+        INSERT INTO sys_message (id, user_id, title, content, msg_type, level, source, ref_type, ref_id, event_id, dedup_key, read_flag, expire_time, create_time)
+        VALUES (#{id}, #{userId}, #{title}, #{content}, #{msgType}, #{level}, #{source}, #{refType}, #{refId}, #{eventId},
+                COALESCE(NULLIF(#{dedupKey}, ''), CONCAT('LEGACY:', #{id})), #{readFlag}, #{expireTime}, #{createTime})
+    </insert>
+
+    <!-- 2026-11-16 消费端微批：一次写入多行，唯一索引 (dedup_key,user_id) + INSERT IGNORE 保证幂等 -->
+    <insert id="insertBatchIgnore">
+        INSERT IGNORE INTO sys_message
+            (id, user_id, title, content, msg_type, level, source, ref_type, ref_id, event_id, dedup_key, read_flag, expire_time, create_time)
+        VALUES
+        <foreach collection="list" item="m" separator=",">
+            (#{m.id}, #{m.userId}, #{m.title}, #{m.content}, #{m.msgType}, #{m.level}, #{m.source},
+             #{m.refType}, #{m.refId}, #{m.eventId},
+             COALESCE(NULLIF(#{m.dedupKey}, ''), CONCAT('LEGACY:', #{m.id})), #{m.readFlag}, #{m.expireTime}, #{m.createTime})
+        </foreach>
+    </insert>
+
+</mapper>

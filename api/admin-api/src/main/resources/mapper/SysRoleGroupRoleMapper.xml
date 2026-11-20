@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--AI-GEN:2026-10-14 [NEW] by [GLM] ZR-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.admin.mapper.SysRoleGroupRoleMapper">
+
+    <select id="selectRoleIdsByGroupId" resultType="java.lang.Long">
+        SELECT role_id FROM sys_role_group_role WHERE group_id = #{groupId}
+    </select>
+
+    <!-- 【2026-11-15 FIX COD-AUTH-03】批量查组授予角色（DISTINCT 并集），供用户改绑角色组越权检查，单条 IN 替代逐组循环 -->
+    <select id="selectRoleIdsByGroupIds" resultType="java.lang.Long">
+        SELECT DISTINCT role_id FROM sys_role_group_role
+        WHERE group_id IN
+        <foreach collection="groupIds" item="groupId" open="(" separator="," close=")">
+            #{groupId}
+        </foreach>
+    </select>
+
+    <!-- SEC-024：单条语句批量插入（foreach），消除角色组同步成员循环 N+1 //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB -->
+    <insert id="batchInsert">
+        INSERT INTO sys_role_group_role (group_id, role_id)
+        VALUES
+        <foreach collection="roleIds" item="roleId" separator=",">
+            (#{groupId}, #{roleId})
+        </foreach>
+    </insert>
+
+    <insert id="insert">
+        INSERT INTO sys_role_group_role (group_id, role_id) VALUES (#{groupId}, #{roleId})
+    </insert>
+
+    <delete id="deleteByGroupId">
+        DELETE FROM sys_role_group_role WHERE group_id = #{groupId}
+    </delete>
+
+    <delete id="deleteByGroupIds">
+        DELETE FROM sys_role_group_role WHERE group_id IN
+        <foreach collection="groupIds" item="groupId" open="(" separator="," close=")">
+            #{groupId}
+        </foreach>
+    </delete>
+
+</mapper>

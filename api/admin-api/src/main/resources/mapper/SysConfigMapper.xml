@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- @AI-GEN:2026-11-12 [NEW] by [GLM] ZR（系统配置 Mapper XML） -->
+<mapper namespace="com.aidemo.api.admin.mapper.SysConfigMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.admin.entity.SysConfig">
+        <id column="id" property="id"/>
+        <result column="config_key" property="configKey"/>
+        <result column="config_value" property="configValue"/>
+        <result column="value_type" property="valueType"/>
+        <result column="description" property="description"/>
+        <result column="is_public" property="isPublic"/>
+        <result column="update_by" property="updateBy"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <sql id="baseColumn">
+        id, config_key, config_value, value_type, description, is_public, update_by, update_time
+    </sql>
+
+    <select id="selectAll" resultMap="BaseResultMap">
+        SELECT <include refid="baseColumn"/>
+        FROM sys_config
+        ORDER BY config_key
+    </select>
+
+    <select id="selectPublic" resultMap="BaseResultMap">
+        SELECT <include refid="baseColumn"/>
+        FROM sys_config
+        WHERE is_public = 1
+        ORDER BY config_key
+    </select>
+
+    <select id="selectByKey" resultMap="BaseResultMap">
+        SELECT <include refid="baseColumn"/>
+        FROM sys_config
+        WHERE config_key = #{configKey}
+    </select>
+
+    <!-- 运行时仅对已存在的种子键做 UPDATE 分支；全新键落 text/空描述（种子脚本负责完整元数据） -->
+    <insert id="upsert">
+        INSERT INTO sys_config (config_key, config_value, value_type, description, is_public, update_by)
+        VALUES (#{configKey}, #{configValue}, 'text', '', COALESCE(#{isPublic}, 1), #{updateBy})
+        ON DUPLICATE KEY UPDATE
+            config_value = VALUES(config_value),
+            is_public = COALESCE(VALUES(is_public), is_public),
+            update_by = VALUES(update_by),
+            update_time = NOW()
+    </insert>
+
+</mapper>

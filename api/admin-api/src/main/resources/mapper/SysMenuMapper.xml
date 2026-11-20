@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--//@AI-GEN:2026-10-23 [FIX] by [GLM] CHB-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.admin.mapper.SysMenuMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.admin.entity.SysMenu">
+        <id column="id" property="id"/>
+        <result column="parent_id" property="parentId"/>
+        <result column="menu_name" property="menuName"/>
+        <result column="menu_type" property="menuType"/>
+        <result column="path" property="path"/>
+        <result column="component" property="component"/>
+        <result column="icon" property="icon"/>
+        <result column="sort_order" property="sortOrder"/>
+        <result column="status" property="status"/>
+        <result column="visible" property="visible"/>
+        <result column="deleted" property="deleted"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_by" property="updateBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, parent_id, menu_name, menu_type, path, component, icon, sort_order,
+        status, visible, deleted, create_time, update_time, create_by, update_by
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_menu WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <select id="selectList" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_menu WHERE deleted = 0 ORDER BY sort_order ASC
+    </select>
+
+    <!--AI-GEN:2026-10-14 [NEW] by [GLM] ZR-->
+    <!--2026-10-23 [FIX] by [GLM] CHB 权限链 JOIN sys_role 过滤已删/禁用角色（纵深防御）-->
+    <select id="selectPathsByUserId" resultType="string">
+        SELECT DISTINCT t.path
+        FROM (
+            -- 直配角色
+            SELECT m.path
+            FROM sys_menu m
+            INNER JOIN sys_role_menu rm ON m.id = rm.menu_id
+            INNER JOIN sys_role r ON r.id = rm.role_id
+            INNER JOIN sys_user_role ur ON rm.role_id = ur.role_id
+            WHERE ur.user_id = #{userId}
+              AND r.deleted = 0 AND r.status = 1
+              AND m.deleted = 0
+              AND m.path IS NOT NULL AND m.path != ''
+            UNION
+            -- 角色组内角色（读时展开，组员变更实时生效）
+            SELECT m.path
+            FROM sys_menu m
+            INNER JOIN sys_role_menu rm ON m.id = rm.menu_id
+            INNER JOIN sys_role r ON r.id = rm.role_id
+            INNER JOIN sys_role_group_role rgr ON rm.role_id = rgr.role_id
+            INNER JOIN sys_user_role_group urg ON rgr.group_id = urg.group_id
+            WHERE urg.user_id = #{userId}
+              AND r.deleted = 0 AND r.status = 1
+              AND m.deleted = 0
+              AND m.path IS NOT NULL AND m.path != ''
+        ) t
+        ORDER BY t.path ASC
+    </select>
+
+    <select id="countByParentId" resultType="long">
+        SELECT COUNT(*) FROM sys_menu WHERE parent_id = #{parentId} AND deleted = 0
+    </select>
+
+    <insert id="insert" parameterType="com.aidemo.api.admin.entity.SysMenu">
+        INSERT INTO sys_menu (id, parent_id, menu_name, menu_type, path, component, icon, sort_order,
+                              status, visible, deleted, create_time, update_time, create_by, update_by)
+        VALUES (#{id}, #{parentId}, #{menuName}, #{menuType}, #{path}, #{component}, #{icon}, #{sortOrder},
+                #{status}, #{visible}, #{deleted}, #{createTime}, #{updateTime}, #{createBy}, #{updateBy})
+    </insert>
+
+    <update id="updateById" parameterType="com.aidemo.api.admin.entity.SysMenu">
+        UPDATE sys_menu
+        <set>
+            <if test="parentId != null">parent_id = #{parentId},</if>
+            <if test="menuName != null">menu_name = #{menuName},</if>
+            <if test="menuType != null">menu_type = #{menuType},</if>
+            <if test="path != null">path = #{path},</if>
+            <if test="component != null">component = #{component},</if>
+            <if test="icon != null">icon = #{icon},</if>
+            <if test="sortOrder != null">sort_order = #{sortOrder},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="visible != null">visible = #{visible},</if>
+            <!--2026-10-23 [FIX] by [GLM] CHB 移除 deleted 更新分支：逻辑删除只允许走专用 deleteById，防止业务更新误改删除标记-->
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <update id="deleteById">
+        UPDATE sys_menu SET deleted = 1, update_time = NOW() WHERE id = #{id}
+    </update>
+
+</mapper>

@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--//@AI-GEN:2026-10-23 [FIX] by [GLM] CHB-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.admin.mapper.SysDepartmentMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.admin.entity.SysDepartment">
+        <id column="id" property="id"/>
+        <result column="dept_code" property="deptCode"/>
+        <result column="parent_id" property="parentId"/>
+        <result column="name" property="name"/>
+        <result column="sort_order" property="sortOrder"/>
+        <result column="leader" property="leader"/>
+        <result column="phone" property="phone"/>
+        <result column="email" property="email"/>
+        <result column="dept_type" property="deptType"/>
+        <result column="status" property="status"/>
+        <result column="deleted" property="deleted"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_by" property="updateBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, dept_code, parent_id, name, sort_order, leader, phone, email, dept_type,
+        status, deleted, create_time, update_time, create_by, update_by
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_dept
+        WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <!-- 按 ID 集合批量查询（用户导出回填部门名，消除 N+1） 2026-10-23 [NEW] by [GLM] CHB-->
+    <select id="selectByIds" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_dept
+        WHERE deleted = 0
+        AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
+    <select id="selectAll" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_dept
+        WHERE deleted = 0
+        ORDER BY sort_order ASC, id ASC
+    </select>
+
+    <select id="selectList" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_dept
+        WHERE deleted = 0
+        <if test="name != null and name != ''">
+            AND name LIKE CONCAT('%', #{name}, '%') ESCAPE '\'
+        </if>
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+        ORDER BY sort_order ASC, id ASC
+    </select>
+
+    <select id="countByParentId" resultType="int">
+        SELECT COUNT(*) FROM sys_dept
+        WHERE parent_id = #{parentId} AND deleted = 0
+    </select>
+
+    <insert id="insert" parameterType="com.aidemo.api.admin.entity.SysDepartment">
+        INSERT INTO sys_dept (
+            id, dept_code, parent_id, name, sort_order, leader, phone, email, dept_type,
+            status, deleted, create_time, update_time, create_by, update_by
+        ) VALUES (
+            #{id}, #{deptCode}, #{parentId}, #{name}, #{sortOrder}, #{leader}, #{phone}, #{email}, #{deptType},
+            #{status}, 0, #{createTime}, #{updateTime}, #{createBy}, #{updateBy}
+        )
+    </insert>
+
+    <update id="updateById" parameterType="com.aidemo.api.admin.entity.SysDepartment">
+        UPDATE sys_dept
+        <set>
+            <if test="deptCode != null">dept_code = #{deptCode},</if>
+            <if test="parentId != null">parent_id = #{parentId},</if>
+            <if test="name != null">name = #{name},</if>
+            <if test="sortOrder != null">sort_order = #{sortOrder},</if>
+            <if test="leader != null">leader = #{leader},</if>
+            <if test="phone != null">phone = #{phone},</if>
+            <if test="email != null">email = #{email},</if>
+            <if test="deptType != null">dept_type = #{deptType},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            update_time = NOW()
+        </set>
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="deleteById">
+        UPDATE sys_dept SET deleted = 1, update_time = NOW() WHERE id = #{id}
+    </update>
+
+</mapper>

@@ -1,0 +1,61 @@
+#//@AI-GEN:2026-10-23 [FIX] by [GLM] CHB
+spring:
+  application:
+    name: admin-api
+  config:
+    import:
+      - optional:nacos:admin-api.yaml
+      - optional:nacos:nacos-common.yaml
+  cloud:
+    nacos:
+      discovery:
+        server-addr: localhost:8848
+      config:
+        server-addr: localhost:8848
+        file-extension: yaml
+        refresh-enabled: true
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/sys_user?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ai_user
+    # 本地开发默认值走占位符，生产环境通过环境变量注入，避免明文口令入库
+    password: "${DB_PASSWORD:}"
+  cache:
+    type: redis
+    redis:
+      time-to-live: 5m
+
+server:
+  port: 8082
+
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+  mapper-locations: classpath*:/mapper/**/*.xml
+
+rocketmq:
+  name-server: localhost:9876
+  producer:
+    group: admin-api-producer-group
+    # 审计 Producer 独立客户端实例：与站内信消费者（DEFAULT 实例）分离，避免通知积压挤占审计发送
+    instance-name: admin-api-audit-producer
+
+# Actuator + Tracing 配置
+management:
+  endpoints:
+    web:
+      exposure:
+        # 2026-10-23 [FIX] by [GLM] CHB 移除 env/beans 敏感端点（配置与内部结构泄露）；
+        # 保留 metrics/prometheus 供 Prometheus 抓取（移除会断监控链路）
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      # 【等保2.0 B3-13】/actuator/health 只给总体状态，不返回 DB/Redis 组件拓扑
+      show-details: never
+  tracing:
+    enabled: true
+    sampling:
+      probability: 1.0
+    export:
+      zipkin:
+        endpoint: http://zipkin:9411/api/v2/spans

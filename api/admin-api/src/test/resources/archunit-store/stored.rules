@@ -1,0 +1,3 @@
+#
+#Tue Nov 17 22:37:15 CST 2026
+no\ classes\ that\ reside\ in\ a\ package\ '..controller..'\ should\ depend\ on\ classes\ that\ reside\ in\ a\ package\ '..mapper..'=3ac7701d-7f28-45e6-a4b0-6bfd21bab782

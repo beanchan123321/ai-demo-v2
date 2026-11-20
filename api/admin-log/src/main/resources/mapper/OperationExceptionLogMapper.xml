@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!--AI-GEN:2026-10-23 [MOD] by [GLM] CHB-->
+<!--AI-GEN:2026-11-07 [MOD] by [GLM] CHB - 列表 deferred join + create_time,id 稳定排序；keyword 去 TEXT(exception_message)；COUNT 有界-->
+<!--AI-GEN:2026-11-11 [MOD] by [GLM] CHB - SEC-018/N5：写入与详情补 request_id（网关 X-Request-Id 串链），列表保持瘦列-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.log.mapper.OperationExceptionLogMapper">
+
+    <!-- 过滤条件片段（不含 where 标签），供分页/计数复用 -->
+    <sql id="filterConditions">
+        <if test="query.module != null and query.module != ''">
+            AND module = #{query.module}
+        </if>
+        <if test="query.operatorName != null and query.operatorName != ''">
+            AND operator_name LIKE CONCAT('%', #{query.operatorName}, '%') ESCAPE '\'
+        </if>
+        <if test="query.exceptionType != null and query.exceptionType != ''">
+            AND exception_type LIKE CONCAT('%', #{query.exceptionType}, '%') ESCAPE '\'
+        </if>
+        <if test="query.startTime != null and query.startTime != ''">
+            AND create_time &gt;= #{query.startTime}
+        </if>
+        <if test="query.endTime != null and query.endTime != ''">
+            AND create_time &lt;= #{query.endTime}
+        </if>
+        <!--
+          关键词只匹配非 TEXT 列：exception_message 是 TEXT、stack_trace 是 LONGTEXT，
+          对其 LIKE '%x%' 会逐行读大字段；异常内容检索走详情弹窗。
+        -->
+        <if test="query.keyword != null and query.keyword != ''">
+            AND (operation LIKE CONCAT('%', #{query.keyword}, '%') ESCAPE '\'
+                 OR description LIKE CONCAT('%', #{query.keyword}, '%') ESCAPE '\'
+                 OR request_uri LIKE CONCAT('%', #{query.keyword}, '%') ESCAPE '\'
+                 OR exception_type LIKE CONCAT('%', #{query.keyword}, '%') ESCAPE '\')
+        </if>
+    </sql>
+
+    <sql id="queryCondition">
+        <where>
+            <include refid="filterConditions"/>
+        </where>
+    </sql>
+
+    <!-- ON DUPLICATE KEY UPDATE id=id：message_id 唯一键重复（消息重投/重试）时 no-op，实现消费幂等 -->
+    <insert id="insert" parameterType="com.aidemo.api.log.entity.OperationExceptionLog">
+        INSERT INTO operation_exception_log (
+            id, message_id, module, operation, description, http_method, request_uri,
+            request_params, exception_type, exception_message, stack_trace,
+            operator_id, operator_name, ip, request_id, create_time
+        ) VALUES (
+            #{id}, #{messageId}, #{module}, #{operation}, #{description}, #{httpMethod}, #{requestUri},
+            #{requestParams}, #{exceptionType}, #{exceptionMessage}, #{stackTrace},
+            #{operatorId}, #{operatorName}, #{ip}, #{requestId}, #{createTime}
+        )
+        ON DUPLICATE KEY UPDATE id = id
+    </insert>
+
+    <insert id="insertBatch">
+        INSERT INTO operation_exception_log (
+            id, message_id, module, operation, description, http_method, request_uri,
+            request_params, exception_type, exception_message, stack_trace,
+            operator_id, operator_name, ip, request_id, create_time
+        ) VALUES
+        <foreach collection="items" item="item" separator=",">
+            (
+                #{item.id}, #{item.messageId}, #{item.module}, #{item.operation}, #{item.description}, #{item.httpMethod}, #{item.requestUri},
+                #{item.requestParams}, #{item.exceptionType}, #{item.exceptionMessage}, #{item.stackTrace},
+                #{item.operatorId}, #{item.operatorName}, #{item.ip}, #{item.requestId}, #{item.createTime}
+            )
+        </foreach>
+        ON DUPLICATE KEY UPDATE id = id
+    </insert>
+
+    <!--
+      //@AI-GEN:2026-11-07 [MOD] by [GLM] CHB
+      列表：deferred join 先走 (create_time,id) 覆盖索引分页，再按主键回表当前页；
+      列表列已剔除 request_params/exception_message/stack_trace 大字段（详情走 selectDetailById）。
+    -->
+    <select id="selectPage" resultType="com.aidemo.api.log.entity.OperationExceptionLog">
+        SELECT l.id, l.message_id, l.module, l.operation, l.description, l.http_method, l.request_uri,
+               l.exception_type,
+               l.operator_id, l.operator_name, l.ip, l.create_time
+        FROM operation_exception_log l
+        INNER JOIN (
+            SELECT id
+            FROM operation_exception_log
+            <include refid="queryCondition"/>
+            ORDER BY create_time DESC, id DESC
+            LIMIT #{offset}, #{limit}
+        ) t ON t.id = l.id
+        ORDER BY l.create_time DESC, l.id DESC
+    </select>
+
+    <!-- //@AI-GEN:2026-11-07 [NEW] by [GLM] CHB 详情：按 id 取全列（含 TEXT/LONGTEXT 大字段） -->
+    <select id="selectDetailById" resultType="com.aidemo.api.log.entity.OperationExceptionLog">
+        SELECT id, message_id, module, operation, description, http_method, request_uri,
+               request_params, exception_type, exception_message, stack_trace,
+               operator_id, operator_name, ip, request_id, create_time
+        FROM operation_exception_log
+        WHERE id = #{id}
+    </select>
+
+    <!-- 必须返回准确总数；不使用 COUNT 上限 -->
+    <select id="countByCondition" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM operation_exception_log
+        <include refid="queryCondition"/>
+    </select>
+
+    <delete id="deleteExpiredBefore">
+        DELETE FROM operation_exception_log WHERE create_time &lt; #{cutoff} LIMIT #{batchSize}
+    </delete>
+
+</mapper>
