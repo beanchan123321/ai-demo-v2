@@ -14,11 +14,7 @@
       "request": {
         "method": "GET",
         "header": [],
-        "url": {
-          "raw": "{{baseUrl}}{{healthPath}}",
-          "host": ["{{baseUrl}}"],
-          "path": ["{{healthPath}}"]
-        }
+        "url": "{{baseUrl}}{{healthPath}}"
       },
       "event": [
         {
@@ -26,7 +22,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('返回 2xx', function () { pm.expect(pm.response.code).to.be.within(200, 299); });",
+              "pm.test('返回 200', function () { pm.expect(pm.response.code).to.equal(200); });",
+              "pm.test('健康状态为 UP', function () { pm.expect(pm.response.json().status).to.equal('UP'); });",
               "pm.test('响应耗时 < 2000ms', function () { pm.expect(pm.response.responseTime).to.be.below(2000); });"
             ]
           }
