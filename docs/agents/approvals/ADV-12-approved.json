@@ -201,8 +201,8 @@
     },
     {
       "file": ".codex/hooks/policy_guard.mjs",
-      "sha256": "8aa55d10e70bc6412614174a4c7746abc40abdfb09b308f7890ddcbfd110e568",
-      "previous_sha256": null
+      "sha256": "e02abbfd79e87a2053fa3d5eb3180b0df15d6c0f22a0eac496d6c08f49cfe0e5",
+      "previous_sha256": "8aa55d10e70bc6412614174a4c7746abc40abdfb09b308f7890ddcbfd110e568"
     },
     {
       "file": "AGENTS.md",
@@ -971,6 +971,6 @@
     }
   ],
   "integrity_note": "用户明确授权的本地可追踪记录，不是签名证书；以UTF-8文本CRLF归一化为LF后计算摘要，兼容Git行尾转换。不包含审批自身与结果报告，避免循环。后续实质修改按新DRAFT统一审核。",
-  "updated_at": "2026-11-20T15:31:34.332Z",
+  "updated_at": "2026-11-20T15:36:59.401Z",
   "digest_basis": "SHA256 of UTF-8 text; CRLF normalized to LF (Git Windows text checkout/staging)"
 }

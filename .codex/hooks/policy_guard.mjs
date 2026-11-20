@@ -45,7 +45,7 @@ const SECRETS = [
 
 // 允许写入的仓库路径（相对仓库根）；其余一律拒绝。
 const WRITE_ALLOW = [
-  "src/", "THEORY.MD",
+  "src/", "THEORY.MD",".gitignore",
 ".codex/agents/","frontend/", "docs/", "agents/", ".agents/", "skills/", "references/",
   "quality/", "ops/", "scripts/", ".github/", "security/",
   "AGENTS.md", "README.md", "pom.xml", "package.json", ".stylelintrc.json",
