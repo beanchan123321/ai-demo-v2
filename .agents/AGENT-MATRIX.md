@@ -16,6 +16,7 @@
 | devops_engineer | ops/**<br>scripts/**<br>.github/workflows/**<br>docs/deployment/**<br>docs/standards/deployment/** | repository、maven、java-runtime、docker、prometheus、agent-system、sonar | deployment、security、performance |
 | tech_writer | README.md<br>docs/guides/**<br>docs/changelog/**<br>docs/notes/**<br>docs/standards/documentation/** | repository、notion、agent-system | documentation |
 | acceptance | docs/agents/acceptance/**<br>docs/standards/acceptance/** | repository、agent-system、playwright、newman、figma | acceptance、testing、ui-ux、interaction、responsive |
+| data_engineer | docs/architecture/data/**<br>docs/standards/data-warehouse/** | repository、maven、agent-system | data-warehouse、database、architecture |
 
-Code Quality与Acceptance保持被验源码只读，写报告、提案和获准产物；实际修复交原实现owner。公共配置、批准索引及受保护文件另设唯一写者，不从领域拥有权推定修改权。controller / independent_acceptance仅兼容别名。
+Code Quality与Acceptance保持被验源码只读，写报告、提案和获准产物；实际修复交原实现owner。公共配置、批准索引及受保护文件另设唯一写者，不从领域拥有权推定修改权。controller / independent_acceptance仅兼容别名。数据字典由 data_engineer 统一登记（Bean 2026-11-21 指定）。
 
