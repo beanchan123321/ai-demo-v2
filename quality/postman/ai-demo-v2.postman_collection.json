@@ -1,0 +1,37 @@
+{
+  "info": {
+    "name": "ai-demo-v2 API",
+    "description": "ai-demo-v2 接口回归集合。baseUrl / healthPath 由环境文件或 --env-var 注入。",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "healthPath", "value": "/actuator/health" }
+  ],
+  "item": [
+    {
+      "name": "健康检查",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}{{healthPath}}",
+          "host": ["{{baseUrl}}"],
+          "path": ["{{healthPath}}"]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('返回 2xx', function () { pm.expect(pm.response.code).to.be.within(200, 299); });",
+              "pm.test('响应耗时 < 2000ms', function () { pm.expect(pm.response.responseTime).to.be.below(2000); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

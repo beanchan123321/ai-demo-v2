@@ -1,0 +1,22 @@
+groups:
+  - name: ai-demo-v2-availability
+    rules:
+      - alert: AiDemoV2Down
+        expr: up{job="ai-demo-v2"} == 0
+        for: 2m
+        labels:
+          severity: critical
+          service: ai-demo-v2
+        annotations:
+          summary: "ai-demo-v2 无法抓取指标"
+          description: "{{ $labels.instance }} 连续 2 分钟 up=0，检查应用与 /actuator/prometheus 暴露。"
+
+      - alert: AiDemoV2HighErrorRate
+        expr: sum(rate(http_server_requests_seconds_count{job="ai-demo-v2", status=~"5.."}[5m])) > 1
+        for: 5m
+        labels:
+          severity: warning
+          service: ai-demo-v2
+        annotations:
+          summary: "ai-demo-v2 5xx 速率偏高"
+          description: "近 5 分钟 5xx 请求速率 {{ $value }} 次/秒，排查上游依赖与慢查询。"

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- ai-demo-v2 专用 Maven 设置：仅通过 -s 显式指定，不修改全局 %USERPROFILE%\.m2\settings.xml
+     原因：全局镜像 mirrors.cloud.tencent.com 当前 TLS 握手失败，导致插件/依赖无法解析 -->
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">
+  <mirrors>
+    <mirror>
+      <id>aliyun-v2</id>
+      <name>Aliyun public</name>
+      <url>https://maven.aliyun.com/repository/public</url>
+      <mirrorOf>central</mirrorOf>
+    </mirror>
+  </mirrors>
+</settings>
+

@@ -1,0 +1,12 @@
+.git
+.idea
+.mvn
+node_modules
+quality
+docs
+ops/prometheus
+target/reports
+playwright-report
+test-results
+.env*
+*.md

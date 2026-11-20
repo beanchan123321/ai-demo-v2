@@ -1,0 +1,27 @@
+{
+  "name": "ai-demo-v2",
+  "version": "1.0.0-SNAPSHOT",
+  "private": true,
+  "type": "module",
+  "description": "ai-demo-v2 工程质量基线：样式规范检查（Stylelint）",
+  "scripts": {
+    "lint:css": "stylelint \"src/**/*.{css,scss,vue}\" --allow-empty-input",
+    "lint:css:fix": "stylelint \"src/**/*.{css,scss,vue}\" --fix --allow-empty-input",
+    "lint:js": "eslint . --max-warnings 0",
+    "lint": "npm run lint:js && npm run lint:css",
+    "test:e2e": "playwright test -c quality/playwright/playwright.config.js",
+    "test:api": "newman run quality/postman/ai-demo-v2.postman_collection.json -e quality/postman/local.postman_environment.json"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.65.1",
+    "eslint": "^10.15.0",
+    "eslint-plugin-vue": "^10.12.1",
+    "globals": "^17.14.0",
+    "newman": "^6.2.3",
+    "postcss-html": "^2.0.1",
+    "stylelint": "^17.16.0",
+    "stylelint-config-recommended-vue": "^2.0.0",
+    "stylelint-config-standard": "^40.0.0"
+  }
+}

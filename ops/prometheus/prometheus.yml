@@ -1,0 +1,16 @@
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - alert_rules.yml
+
+scrape_configs:
+  - job_name: ai-demo-v2
+    metrics_path: /actuator/prometheus
+    static_configs:
+      # 容器内访问宿主机上的 v2 应用；Linux 部署改为实际服务名
+      - targets: ['host.docker.internal:8080']
+        labels:
+          service: ai-demo-v2
+          env: local

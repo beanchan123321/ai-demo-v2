@@ -1,0 +1,76 @@
+name: Quality Gate
+
+# 门禁分工（2026-11-20 拍板）：
+# - PR 阶段：Snyk 扫依赖漏洞（开发者视角，修复建议直接可用）
+# - 镜像阶段：Trivy 扫镜像漏洞（运行时视角，含 OS 包）
+# - 样式：Stylelint（v2 引入，令牌门禁 TOK-01 保留）
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  stylelint:
+    name: Stylelint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - name: Install deps
+        run: npm ci
+      - name: Run stylelint
+        run: npm run lint:css
+
+  snyk-dependency:
+    name: Snyk dependency scan
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Snyk dependency scan
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+        run: |
+          if [ -z "$SNYK_TOKEN" ]; then
+            echo "::notice::SNYK_TOKEN not configured, skip Snyk"
+            exit 0
+          fi
+          npm install -g snyk@1
+          snyk test --all-projects --severity-threshold=high
+
+  trivy-image:
+    name: Trivy image scan
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Detect Dockerfile
+        id: dockerfile
+        run: |
+          if [ -f Dockerfile ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Build image
+        if: steps.dockerfile.outputs.present == 'true'
+        run: docker build -t ai-demo-v2:${{ github.sha }} .
+      - name: Trivy image scan
+        if: steps.dockerfile.outputs.present == 'true'
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          image-ref: ai-demo-v2:${{ github.sha }}
+          severity: 'CRITICAL,HIGH'
+          exit-code: '1'
+          ignore-unfixed: true
+          format: 'table'
+      - name: Skip notice
+        if: steps.dockerfile.outputs.present == 'false'
+        run: echo "::notice::no Dockerfile yet, image scan skipped"
