@@ -9,6 +9,7 @@ from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[2]
 STATES = {"READY", "RUNNING", "PASS", "FAIL", "BLOCKED", "NOT_APPLICABLE", "NEEDS_REVIEW"}
+EXECUTION_MODES = {"QUICK", "STANDARD", "FULL"}
 
 
 def read_json(relative: str, root: Path = ROOT):
@@ -56,6 +57,9 @@ def validate_packet(packet: dict, root: Path = ROOT) -> list[str]:
         return errors
     if packet["schema_version"] != 2:
         errors.append("schema_version must be 2; legacy packets require explicit migration")
+    mode = packet.get("execution_mode", "STANDARD")
+    if mode not in EXECUTION_MODES:
+        errors.append("execution_mode must be QUICK, STANDARD or FULL")
     if not re.fullmatch(r"(?:ADV-\d+|LOCAL-[A-Za-z0-9-]+)(?:-[A-Za-z0-9-]+)?", str(packet["task_id"])):
         errors.append("invalid task_id")
     reg = load_registry(root)
@@ -131,7 +135,10 @@ def validate_packet(packet: dict, root: Path = ROOT) -> list[str]:
                 if actual["status"] != "APPROVED" and not packet.get("draft_usage_reason"):
                     errors.append("draft usage must explain applicable existing rules")
     reviewer = packet.get("independent_reviewer")
-    if reviewer not in units or reviewer == packet["to"]:
+    if mode == "FULL":
+        if reviewer not in units or reviewer == packet["to"]:
+            errors.append("FULL packets require an independent reviewer")
+    elif reviewer is not None and (reviewer not in units or reviewer == packet["to"]):
         errors.append("independent_reviewer must be a different registered unit")
     if packet.get("status", "READY") not in STATES:
         errors.append("invalid task state")

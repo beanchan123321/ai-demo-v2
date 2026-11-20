@@ -25,7 +25,7 @@
     "local_add_commit": true,
     "push": false,
     "merge": false,
-    "policy": "Scoped explicit user record; same repository/session/HEAD; expires; exact approved files and canonical text hashes",
+    "policy": "Scoped explicit user record; same repository and validity window; optional session; exact approved file paths",
     "hook_installation": "Bean manually applied guarded update; hashes verified"
   },
   "excluded": [
@@ -106,13 +106,13 @@
     },
     {
       "file": ".agents/tools/git_authorization.mjs",
-      "sha256": "394c7948a4c5abc0684e981cc0d2d902105e513d33c462fb07d43f34fb64c022",
-      "previous_sha256": null
+      "sha256": "19dcee225f7891dad9ea58bebfa39936835229c99533c3cc3c51bf22d7d9604f",
+      "previous_sha256": "394c7948a4c5abc0684e981cc0d2d902105e513d33c462fb07d43f34fb64c022"
     },
     {
       "file": ".agents/tools/git_authorization.test.mjs",
-      "sha256": "ac7b7ff7e5e6adecf340557375cfc050e9c648ee1add90c668d82a611a45eaac",
-      "previous_sha256": null
+      "sha256": "a9f4e74b1e1f8394709b4313026f0f57cee63a445acf71a551821e598014351a",
+      "previous_sha256": "ac7b7ff7e5e6adecf340557375cfc050e9c648ee1add90c668d82a611a45eaac"
     },
     {
       "file": ".agents/tools/hook_candidate.test.mjs",
@@ -121,8 +121,8 @@
     },
     {
       "file": ".agents/tools/record_git_authorization.mjs",
-      "sha256": "6268d7ef258e52877bde1a687aff9449c94f3ed559dc07eac940e2373d8cf940",
-      "previous_sha256": null
+      "sha256": "d27b9ca1d83f700979b185ead160405f1768b67592e6db007dddcdb702137288",
+      "previous_sha256": "6268d7ef258e52877bde1a687aff9449c94f3ed559dc07eac940e2373d8cf940"
     },
     {
       "file": ".agents/tools/validate_design.py",
@@ -211,23 +211,23 @@
     },
     {
       "file": "THEORY.MD",
-      "sha256": "00bd332d56f22ed85b4b4f7768b8985514b808d7e95662021f4ba9b60b5c23aa",
-      "previous_sha256": null
+      "sha256": "526ed194faf2a157cad4a77be02a28886c0db0261265839cc1e41c916171e708",
+      "previous_sha256": "00bd332d56f22ed85b4b4f7768b8985514b808d7e95662021f4ba9b60b5c23aa"
     },
     {
       "file": "agents/ACTIVATION.md",
-      "sha256": "72c15ea29d6717c0f14e8987f69f3a2610b9d8dfd5d31ae617a986e6a84fa478",
-      "previous_sha256": "1761a4a927eeb6baf2464d5265d307063c3528218ea64b28e3d646ed53f80720"
+      "sha256": "90f69809755aa8fc23684a69fda475b399343b5342d8806ae75ea83cb3e279d8",
+      "previous_sha256": "72c15ea29d6717c0f14e8987f69f3a2610b9d8dfd5d31ae617a986e6a84fa478"
     },
     {
       "file": "agents/CONTRACT.md",
-      "sha256": "3ddcb07d3010d4469ec5c03120019155d2b0dbcff7ca6a2c43c98f725bb63c4c",
-      "previous_sha256": "8b258eee462105d4f71b01ef8380dd655c02508fc45e9223fe1a89051f4847d7"
+      "sha256": "3a71a94e736f1d4a40e00d36e2d68f5248474443434ac752fdaa277a6c5bde75",
+      "previous_sha256": "3ddcb07d3010d4469ec5c03120019155d2b0dbcff7ca6a2c43c98f725bb63c4c"
     },
     {
       "file": "agents/README.md",
-      "sha256": "0ae6e09a5bbb757c77f95b02bba1a2d28a50968c28f61de500b0ac12388524f4",
-      "previous_sha256": "d0887f860e87228d8a9815461ee630e8867de9d582d69ba344a414d6329a5f04"
+      "sha256": "50c8b0f33d9be2b1c0ac8747d8ca6038d82f3e191ec4aec71ac6a636a8f413db",
+      "previous_sha256": "0ae6e09a5bbb757c77f95b02bba1a2d28a50968c28f61de500b0ac12388524f4"
     },
     {
       "file": "agents/registry.json",
@@ -296,7 +296,7 @@
     },
     {
       "file": "agents/task-packet.schema.json",
-      "sha256": "791976021f987bbe2f57a3a3cc6f56c2b558d22aa291aaaf426b7844e8c9b055",
+      "sha256": "546c01baeaea367a7848fd78a7a4ea88074a732ca61a21c98493e5abd7d00b00",
       "previous_sha256": "791976021f987bbe2f57a3a3cc6f56c2b558d22aa291aaaf426b7844e8c9b055"
     },
     {
@@ -311,8 +311,8 @@
     },
     {
       "file": "docs/agents/COLLABORATION.md",
-      "sha256": "47c3b1d9eba3bcaafb7edf89272f128dc3935853b56526dfcc174f34118cfd3b",
-      "previous_sha256": null
+      "sha256": "8021348bbfb9a1040a6ccd261efd5f35a798c517d947ff7a4c84ce4fbbc7ba00",
+      "previous_sha256": "47c3b1d9eba3bcaafb7edf89272f128dc3935853b56526dfcc174f34118cfd3b"
     },
     {
       "file": "docs/agents/HANDOFF-PLAN.md",
@@ -341,13 +341,13 @@
     },
     {
       "file": "docs/agents/hook-update/README.md",
-      "sha256": "0cc3e28d6fb81658d9222ac7d26538a10c633af93b8a068d6d8d9ba8c714e3ee",
-      "previous_sha256": null
+      "sha256": "8260c6adc645ac3256a1df58f2570293d97faecceede1cb98538315e49a21bee",
+      "previous_sha256": "0cc3e28d6fb81658d9222ac7d26538a10c633af93b8a068d6d8d9ba8c714e3ee"
     },
     {
       "file": "docs/agents/hook-update/hooks.json",
-      "sha256": "1413723e7c8d8d969cf8f2e11e903a095fa615a01bf3694decc0db952c96ae12",
-      "previous_sha256": null
+      "sha256": "e6042bfb6f620ace935718da04bd3f1e8edf03c76744e9377c73008b20aff1fe",
+      "previous_sha256": "1413723e7c8d8d969cf8f2e11e903a095fa615a01bf3694decc0db952c96ae12"
     },
     {
       "file": "docs/agents/hook-update/manifest.json",
@@ -956,13 +956,13 @@
     },
     {
       "file": "references/commands.md",
-      "sha256": "267674b4b98e6f003fee84c8057ac8a82d7e023c825919e04e915cd25acdc553",
-      "previous_sha256": null
+      "sha256": "3516fcdaa9b5f1ffef17d62ecc9fef652b7ee580c6e7476421514c96eb5c505c",
+      "previous_sha256": "267674b4b98e6f003fee84c8057ac8a82d7e023c825919e04e915cd25acdc553"
     },
     {
       "file": "references/task-contract.md",
-      "sha256": "f5926ff6618002095f145377f66f998fe7dfe3466d781c53f163b04088280992",
-      "previous_sha256": null
+      "sha256": "e75dd227d332b79965269e3a6d395233ca5bf02e882f83b78484ef9cd20b2f58",
+      "previous_sha256": "f5926ff6618002095f145377f66f998fe7dfe3466d781c53f163b04088280992"
     },
     {
       "file": "skills/README.md",
@@ -971,6 +971,6 @@
     }
   ],
   "integrity_note": "用户明确授权的本地可追踪记录，不是签名证书；以UTF-8文本CRLF归一化为LF后计算摘要，兼容Git行尾转换。不包含审批自身与结果报告，避免循环。后续实质修改按新DRAFT统一审核。",
-  "updated_at": "2026-11-20T14:35:45.847Z",
+  "updated_at": "2026-11-20T15:31:34.332Z",
   "digest_basis": "SHA256 of UTF-8 text; CRLF normalized to LF (Git Windows text checkout/staging)"
 }

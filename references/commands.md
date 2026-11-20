@@ -1,6 +1,6 @@
 # 工具使用说明与命令清单
 
-工作目录仓库根；按任务只检查必需工具，不全量probe。纯设计执行py -3 -X utf8 .agents/tools/verify_agents.py。机器源agents/tools/registry.json包含21项工具的版本、安装、用途、单元、场景、前置、参数、输出、错误和许可。实际快照.artifacts/agent-system/tools.json；MCP另记录当前会话真实调用。
+工作目录仓库根；按QUICK / STANDARD / FULL选择最小检查，不全量probe。QUICK通常只读相关文件并做一项针对性检查；STANDARD执行适用lint/build/test；FULL才建立完整证据链和独立验收。纯设计执行py -3 -X utf8 .agents/tools/verify_agents.py。机器源agents/tools/registry.json保留工具详情，使用前只核当前任务需要的工具。
 
 ## 注册命令
 
@@ -109,7 +109,7 @@ MCP使用当前发现的schema：Jira search/createJiraIssue/editJiraIssue，clo
 
 ## 权限与证据
 
-Git写操作需要用户明确授权；主控记录真实用户原话、会话、仓库、HEAD、有效期和精确文件摘要，经Hook校验后直接本地add/commit。本次Bean已批准本地提交，push/merge未授权。禁止删除文件、生产发布/数据修改/破坏性设施操作和绕过Hook。授权使用说明见../docs/agents/hook-update/README.md。
+Git写操作需要用户明确授权；用户已授权本会话本地提交后，主控只需确认提交路径、排除用户既有改动并执行明确的git add/commit。Hook保留授权、路径、密钥、删除、生产和远端写保护，不再要求逐文件SHA、HEAD和索引对象校验。push/merge仍未授权。
 
 运行器写.artifacts/agent-system/runs/<run>/manifest.json及逐命令stdout/stderr，含退出码、耗时、输入SHA256和未运行项；默认target报告复制到.artifacts归档，不改框架配置。缺工具或授权为BLOCKED，不能计PASS。
 

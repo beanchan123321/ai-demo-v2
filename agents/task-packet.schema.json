@@ -18,6 +18,10 @@
     "independent_reviewer"
   ],
   "properties": {
+    "execution_mode": {
+      "enum": ["QUICK", "STANDARD", "FULL"],
+      "default": "STANDARD"
+    },
     "schema_version": {
       "const": 2
     },

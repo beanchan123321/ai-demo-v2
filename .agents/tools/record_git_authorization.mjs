@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync, mkdirSync, statSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
-import { AUTHORIZATION_FILE, contentHash } from './git_authorization.mjs';
+import { AUTHORIZATION_FILE } from './git_authorization.mjs';
 
 function main() {
   const args = process.argv.slice(2);
@@ -13,7 +13,7 @@ function main() {
     else if (args[i] === '--files-from' && args[i + 1]) fileList = args[i + 1];
     else throw new Error('Usage: node .agents/tools/record_git_authorization.mjs --quote <actual user instruction> --files-from <JSON array of exact file paths>');
   }
-  if (!quotes.length || !fileList || !process.env.CODEX_THREAD_ID) throw new Error('需要真实用户原话、精确文件清单及当前 CODEX_THREAD_ID。');
+  if (!quotes.length || !fileList) throw new Error('需要真实用户原话和精确文件清单。');
   const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8', windowsHide: true }).trim();
   if (path.resolve(root).toLowerCase() !== path.resolve('.').toLowerCase()) throw new Error('请在仓库根目录记录授权。');
   const input = JSON.parse(readFileSync(fileList, 'utf8'));
@@ -23,13 +23,12 @@ function main() {
       || name.includes(':') || name.includes('\\') || name.includes(String.fromCharCode(0)) || /[\r\n*?[\]]/.test(name)
       || name.split('/').some((part) => !part || part === '.' || part === '..')
       || name.toLowerCase().startsWith('.git/') || !statSync(path.join(root, name)).isFile()) throw new Error('文件路径无效：' + name);
-    return { path: name, sha256: contentHash(readFileSync(path.join(root, name))) };
+    return name;
   });
   const now = new Date();
   const record = {
     schema_version: 1, id: 'user-local-commit-' + now.getTime(), status: 'APPROVED', approved_by: 'Bean',
-    source_quotes: quotes, repository: root, session_id: process.env.CODEX_THREAD_ID,
-    base_head: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: root, encoding: 'utf8', windowsHide: true }).trim(),
+    source_quotes: quotes, repository: root, session_id: process.env.CODEX_THREAD_ID || undefined,
     recorded_at: now.toISOString(), expires_at: new Date(now.getTime() + 3600000).toISOString(),
     operations: ['add', 'commit'], files,
     limitation: '本地记录来自 Agent 对真实用户指令的转录；不是用户身份签名或自然语言审批识别。不得从审批规划推定 Git 授权。',

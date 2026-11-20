@@ -4,6 +4,7 @@
 
 | 字段 | 约束 |
 | --- | --- |
+| execution_mode | QUICK / STANDARD / FULL；未填按 STANDARD；QUICK 可省略任务包与独立复核 |
 | schema_version | 必须2 |
 | task_id | ADV-key+可选任务后缀，或LOCAL-id；同批唯一 |
 | from / to | agents/registry.json 的单元/模式，不得相同 |
@@ -17,13 +18,13 @@
 | standards | 当前索引中的id/version/status |
 | draft_usage_reason | 引用未批准标准时必填，说明实际适用正式规则 |
 | outputs | 非空，均在scope.write，交付时必须存在 |
-| independent_reviewer | 另一注册单元或模式；作者必须自测，但不得作为自己产物的唯一最终验收者 |
+| independent_reviewer | FULL 必填另一注册单元或模式；QUICK / STANDARD 可省略，报告需说明未独立复核 |
 | status | READY/RUNNING/PASS/FAIL/BLOCKED/NOT_APPLICABLE/NEEDS_REVIEW |
 
 同目录并行写入由 --parallel 校验拒绝。任务包只缩小权限，不授权改保护文件；依赖/架构/正式标准变化另需用户批准。任务输出与状态写结果文件，原始证据写.artifacts。示例为真实健康检查修复，不虚构业务API或不存在ADR。
 
 
-批准准入：接包读取catalog/index的approval，核正文SHA256与docs/agents/approvals/ADV-12-approved.json绑定内容。当前task_packet.py负责v2字段/写域/命令/状态，完整批准摘要由verify_agents.py检查；不能把轻量包校验当全文规则验收。未知字段/复杂类型的严格防御仍列未完成项，扩展信息放配套context，不能据此放宽限制。
+批准准入：FULL 接包才读取catalog/index的approval并核内容摘要；QUICK / STANDARD 只读取实际相关规范和项目约束。task_packet.py 校验写域、命令、状态和模式；不要为了轻量任务生成完整证据链。未知字段/复杂类型的严格防御仍列未完成项，扩展信息放配套context，不能据此放宽限制。
 
 同一个人换角色名不形成独立复核；作者自测与外部/另一实例独立复核分别报告。当前设计配置批准即时生效，不需要为了加载启动所有Agent；已运行实例不声称热加载。
 

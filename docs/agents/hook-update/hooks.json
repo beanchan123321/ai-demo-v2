@@ -1,5 +1,5 @@
 {
-  "description": "ai-demo-v2安全守卫：明确用户授权、当前会话、仓库、HEAD、操作与文件摘要匹配后允许本地add/commit；默认拒绝其他Git写入；保留密钥、删除、生产及路径保护。",
+  "description": "ai-demo-v2安全守卫：明确用户授权、仓库、有效期、操作与精确文件路径匹配后允许本地add/commit；默认拒绝其他Git写入；保留密钥、删除、生产及路径保护。",
   "hooks": {
     "PreToolUse": [
       {

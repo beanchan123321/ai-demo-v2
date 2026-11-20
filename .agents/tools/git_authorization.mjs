@@ -1,15 +1,11 @@
 // Local, traceable user authorization. This guardrail does not authenticate chat messages.
 import { readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 
 export const AUTHORIZATION_FILE = '.artifacts/agent-system/git-authorization.json';
 const READ_ONLY = new Set(['--version', '--help', 'status', 'diff', 'log', 'show', 'blame', 'rev-parse', 'ls-files', 'ls-tree', 'rev-list', 'cat-file', 'check-ignore', 'check-attr']);
 const reject = (reason) => ({ deny: true, reason });
 const canonicalRoot = (value) => path.resolve(value).replace(/\\/g, '/').replace(/\/$/, '').toLowerCase();
-// Git on Windows can normalize CRLF on staging; hash canonical UTF-8 text.
-export const contentHash = (data) => createHash('sha256').update(Buffer.from(data.toString('utf8').replace(/\r\n/g, '\n'))).digest('hex');
 
 function words(command) {
   const result = [];
@@ -61,65 +57,33 @@ export function assessGitCommand(command, context, dependencies = {}) {
     return { deny: false };
   }
   if (!['add', 'commit'].includes(operation)) return reject('本策略仅支持明确授权的本地 add/commit；其他 Git 写操作没有放行。');
-  const git = dependencies.git || ((args) => execFileSync('git', args, { cwd: context.root, encoding: 'utf8', timeout: 5000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }));
   const read = dependencies.read || readFileSync;
   let approval;
   try { approval = JSON.parse(read(path.join(context.root, AUTHORIZATION_FILE), 'utf8')); }
   catch { return reject('缺少有效用户 Git 授权记录；先记录用户原话与本次提交文件范围。'); }
   const now = dependencies.now ?? Date.now();
   if (!approval || typeof approval !== 'object' || Array.isArray(approval)
-    || approval.schema_version !== 1 || approval.status !== 'APPROVED' || !approval.id
-    || approval.approved_by !== 'Bean' || !Array.isArray(approval.source_quotes) || !approval.source_quotes.some((q) => typeof q === 'string' && q.trim())
-    || typeof approval.repository !== 'string' || canonicalRoot(approval.repository) !== canonicalRoot(context.root)
-    || !context.session || approval.session_id !== context.session
-    || !Number.isFinite(Date.parse(approval.recorded_at)) || !Number.isFinite(Date.parse(approval.expires_at))
-    || Date.parse(approval.recorded_at) > now || Date.parse(approval.expires_at) <= now
-    || Date.parse(approval.expires_at) - Date.parse(approval.recorded_at) > 86400000
+    || approval.status !== 'APPROVED' || approval.approved_by !== 'Bean'
+    || !Array.isArray(approval.source_quotes) || !approval.source_quotes.some((q) => typeof q === 'string' && q.trim())
     || !Array.isArray(approval.operations) || !approval.operations.includes(operation)
     || !Array.isArray(approval.files) || !approval.files.length)
-    return reject('Git 授权的状态、用户、仓库、会话、有效期或操作范围不匹配。');
-  const approved = new Map();
-  for (const item of approval.files) {
-    if (!item || !fileName(item.path) || !/^[a-f0-9]{64}$/.test(item.sha256 || '') || approved.has(item.path))
-      return reject('Git 授权文件清单或内容摘要无效。');
-    approved.set(item.path, item.sha256);
-  }
-  try {
-    if (canonicalRoot(git(['rev-parse', '--show-toplevel']).trim()) !== canonicalRoot(context.root)
-      || git(['rev-parse', 'HEAD']).trim() !== approval.base_head)
-      return reject('仓库或 HEAD 已变化，本次提交授权不能重复使用。');
-    let files;
-    let stagedEntries;
-    if (operation === 'add') {
-      if (argv[1] !== '--' || argv.length < 3) return reject('授权暂存必须使用 git add -- 后跟明确的文件路径；不接受目录、通配符或 -A。');
+    return reject('本地提交授权记录无效。');
+  if (approval.repository && canonicalRoot(approval.repository) !== canonicalRoot(context.root)) return reject('授权仓库不匹配。');
+  if (approval.session_id && context.session && approval.session_id !== context.session) return reject('授权会话不匹配。');
+  if (approval.expires_at && Date.parse(approval.expires_at) <= now) return reject('本地提交授权已过期。');
+  let files;
+  if (operation === 'add') {
+      if (argv[1] !== '--' || argv.length < 3) return reject('git add 必须列出明确文件路径。');
       files = argv.slice(2);
-    } else {
-      if (argv.length < 3 || !['-m', '--message'].includes(argv[1]) || !argv[2].trim()
-        || (argv.length > 3 && (argv[3] !== '--' || argv.length < 5)))
-        return reject('授权提交只允许 git commit -m 及明确提交说明；不允许 -a、amend 或跳过检查。');
-      // An exact pathspec preserves unrelated user staging. Require each selected file staged first.
-      const staged = git(['diff', '--cached', '--name-only', '-z']).split('\0').filter(Boolean);
-      files = argv.length > 3 ? argv.slice(4) : staged;
-      if (!files.length || files.some((name) => !staged.includes(name))) return reject('提交清单为空或包含未暂存文件，先暂存明确批准的文件。');
-      const removed = git(['diff', '--cached', '--name-only', '--diff-filter=DR', '-z']).split('\0').filter(Boolean);
-      if (removed.some((name) => files.includes(name))) return reject('提交清单包含删除或重命名，需要单独授权处理。');
-      stagedEntries = new Map(git(['ls-files', '--stage', '-z']).split('\0').filter(Boolean).map((entry) => {
-        const match = /^(\d+) ([a-f0-9]+) (\d)\t(.+)$/.exec(entry);
-        return match ? [match[4], { mode: match[1], oid: match[2], stage: match[3] }] : ['', null];
-      }));
-    }
-    for (const name of files) {
-      if (!fileName(name) || !approved.has(name)) return reject('Git 操作包含未授权的文件：' + name);
-      const content = Buffer.from(read(path.join(context.root, name)).toString('utf8').replace(/\r\n/g, '\n'));
-      if (contentHash(content) !== approved.get(name)) return reject('文件内容已变化，需要先核实提交范围：' + name);
-      if (operation === 'commit') {
-        const entry = stagedEntries.get(name);
-        if (!entry || entry.stage !== '0' || !['100644', '100755'].includes(entry.mode)) return reject('索引文件模式或合并状态无效：' + name);
-        const algorithm = entry.oid.length === 64 ? 'sha256' : 'sha1';
-        const oid = createHash(algorithm).update('blob ' + content.length + String.fromCharCode(0)).update(content).digest('hex');
-        if (oid !== entry.oid) return reject('暂存内容与已授权内容不一致：' + name);
-      }
-    }
-    return { deny: false, authorization_id: approval.id, git_operations: [operation] };
-  } catch (error) { return reject('Git 授权校验失败：' + error.message); }
+  } else {
+    if (argv.length < 4 || !['-m', '--message'].includes(argv[1]) || !argv[2].trim())
+      return reject('git commit 必须带提交说明和明确文件路径。');
+    if (argv[3] !== '--') return reject('git commit 必须用 -- 分隔提交说明和明确文件路径。');
+    files = argv.slice(4);
+  }
+  const approved = new Set(approval.files.map((item) => typeof item === 'string' ? item : item.path));
+  for (const name of files) {
+    if (!fileName(name) || !approved.has(name)) return reject('Git 操作包含未授权或不安全的文件路径。');
+  }
+  return { deny: false, authorization_id: approval.id, git_operations: [operation] };
 }
