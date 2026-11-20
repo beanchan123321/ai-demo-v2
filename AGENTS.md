@@ -52,6 +52,14 @@ Use this file as the single design source for ai-demo-v2. Read or edit it with t
 
 Use this page as the project's doc hub: background, stage goals, decisions, and meeting notes go here (as sub-pages). Do not create a second ai-demo-v2 project page.
 
+## Source Repository (GitHub)
+
+- The project's code repository is **ai-demo-v2**: https://github.com/beanchan123321/ai-demo-v2
+- Owner: `beanchan123321`; default branch: `main`; visibility: private.
+- Local checkout: `C:\Users\Administrator\IdeaProjects\ai-demo`, remote `origin` points to the URL above.
+- All code, config, and doc changes land in this repository (commit + push to `main`). v1 (`IdeaProjects4/ai-demo`) stays read-only.
+- Read files or inspect history with the GitHub tools (`get_file_contents`, `list_commits`, `search_code`) using `owner: beanchan123321`, `repo: ai-demo-v2`.
+
 ## Quality Baseline (v2)
 
 - Decisions are recorded in `docs/quality/DECISIONS.md`; read it before changing lint/security gates.
