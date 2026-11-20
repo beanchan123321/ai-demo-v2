@@ -25,6 +25,18 @@ jobs:
       - name: Run stylelint
         run: npm run lint:css
 
+  eslint:
+    name: ESLint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - run: npm run lint:js
+
   snyk-dependency:
     name: Snyk dependency scan
     if: github.event_name == 'pull_request'
@@ -54,14 +66,14 @@ jobs:
       - name: Detect Dockerfile
         id: dockerfile
         run: |
-          if [ -f Dockerfile ]; then
+          if [ -f ops/docker/Dockerfile ]; then
             echo "present=true" >> "$GITHUB_OUTPUT"
           else
             echo "present=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Build image
         if: steps.dockerfile.outputs.present == 'true'
-        run: docker build -t ai-demo-v2:${{ github.sha }} .
+        run: docker build -f ops/docker/Dockerfile -t ai-demo-v2:${{ github.sha }} .
       - name: Trivy image scan
         if: steps.dockerfile.outputs.present == 'true'
         uses: aquasecurity/trivy-action@0.28.0

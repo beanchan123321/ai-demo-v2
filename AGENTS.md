@@ -22,7 +22,7 @@
 
 约定：
 
-- 工程形态：单模块，源码在根 `src/main/java` 的 `ai.demo.v2` 包下，Sonar 按根目录扫描（`sonar-project.properties`）；首个启动类落地后再启用 `spring-boot-maven-plugin` 打可执行 jar。
+- 工程形态：单模块，源码在根 `src/main/java` 的 `ai.demo.v2` 包下，启动类 `ai.demo.v2.AiDemoV2Application`，Sonar 按根目录扫描（`sonar-project.properties`）；`spring-boot-maven-plugin` 已启用，`package` 产出可直接 `java -jar` 的可执行 jar。
 - 数据访问统一用 MyBatis（`mybatis-spring-boot-starter`），不引入 MyBatis-Plus 及其扩展包。
 - 接口文档依赖（springdoc / knife4j）保留但默认关闭，网关不保留 `/v3/api-docs`、`/doc.html` 路由。
 - 质量门禁：JaCoCo 覆盖率下限 1%（`verify` 生效），CycloneDX 生成 SBOM，ArchUnit 做架构红线。
@@ -65,7 +65,10 @@ Use this page as the project's doc hub: background, stage goals, decisions, and 
 - Decisions are recorded in `docs/quality/DECISIONS.md`; read it before changing lint/security gates.
 - Stylelint: config `.stylelintrc.json`, run `npm run lint:css` (empty repo safe). Token gate TOK-01 stays in force — Stylelint checks syntax/style, tokens check design-system conformance. v1 (`IdeaProjects4/ai-demo`) remains without Stylelint.
 - Vulnerabilities: Snyk gates **dependencies on PR** (`--severity-threshold=high`); Trivy gates **container images** (`CRITICAL,HIGH`, ignore-unfixed). Do not add both to PR gates.
-- CI wiring: `.github/workflows/quality.yml` (stylelint / snyk-dependency / trivy-image). Snyk needs repo secret `SNYK_TOKEN`; Trivy activates once a root `Dockerfile` exists.
+ - CI wiring: `.github/workflows/quality.yml` (stylelint / eslint / snyk-dependency / trivy-image). Snyk needs repo secret `SNYK_TOKEN`; Trivy 扫的是 `ops/docker/Dockerfile` 构建出的镜像。
+ - 工具链总表与验证证据：`docs/quality/TOOLCHAIN.md`。
+ - 可观测性：`spring-boot-starter-actuator` + `micrometer-registry-prometheus`，抓取路径 `/actuator/prometheus`；`ops/prometheus/` 为抓取与告警配置。
+ - 运行产物（JMeter / Playwright / 测试结果）统一写 `.artifacts/`，不散落在根目录。
 
 ## Reference Sources (read-only)
 

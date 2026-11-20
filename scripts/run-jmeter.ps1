@@ -23,7 +23,8 @@ if (-not $useJar -and -not (Test-Path $jmeterBat)) {
     throw "未找到 JMeter：$JmeterHome；安装后通过 -JmeterHome 指定"
 }
 
-$outDir = Join-Path $root "quality\jmeter\results"
+# 产物统一进 .artifacts/（已 gitignore），仓库里只留计划与脚本
+$outDir = Join-Path $root ".artifacts\jmeter\results"
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 $stamp = Get-Date -Format "yyyyMMdd-HHmmss"
 $result = Join-Path $outDir "result-$stamp.jtl"

@@ -12,6 +12,8 @@ export default [
       'coverage/**',
       'playwright-report/**',
       'test-results/**',
+      '.artifacts/**',
+      'quality/jmeter/results/**',
       'quality/postman/**'
     ]
   },

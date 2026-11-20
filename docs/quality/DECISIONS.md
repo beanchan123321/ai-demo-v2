@@ -49,8 +49,28 @@
 **落地**：`.github/workflows/quality.yml`
 
 - `snyk-dependency`：仅 `pull_request` 触发；仓库 secrets 未配置 `SNYK_TOKEN` 时输出 notice 并跳过，不阻断
-- `trivy-image`：`push`（main）与 `workflow_dispatch` 触发；检测到根目录 `Dockerfile` 才构建并扫描，否则 notice 跳过
+- `trivy-image`：`push`（main）与 `workflow_dispatch` 触发；检测到 `ops/docker/Dockerfile` 才构建并扫描，否则 notice 跳过
 
-**前置条件**：仓库 secrets 添加 `SNYK_TOKEN`；v2 首个 `Dockerfile` 落地后 Trivy 自动生效。
+**前置条件**：仓库 secrets 添加 `SNYK_TOKEN`。镜像侧已落地 `ops/docker/Dockerfile`（2026-11-20 构建通过），push 到 main 后 Trivy 作业即真实执行。
 
 **后续**：v1 仓库继续用 Trivy 做 SCA 与镜像扫描，不追平 Snyk，避免存量改造。
+
+## D-03 资产与产物的目录约定（2026-11-20）
+
+**背景**：工具越多，根目录越容易变成杂物间：`.jmx`、报告目录、`.log`、扫描缓存混在源码旁边，找东西全靠记忆。
+
+**决策**：按"源码 / 构建入口 / 文档 / 质量资产 / 运维资产 / 脚本 / 产物"七类分家。
+
+| 类别 | 位置 | 放什么 | 不放什么 |
+| --- | --- | --- | --- |
+| 源码 | `src/` | Java 代码与资源 | 测试资产、报告 |
+| 构建与规范入口 | 根目录 | `pom.xml`、`package.json`、`eslint.config.js`、`.stylelintrc.json`、`sonar-project.properties` | 工具专属大件 |
+| 文档 | `docs/` | 清单、决策、规范 | 报告与二进制 |
+| 质量资产 | `quality/` | Playwright 配置与用例、Postman 集合、JMeter 计划 | 运行产物 |
+| 运维资产 | `ops/` | `docker/Dockerfile`、`prometheus/` 抓取与告警 | 本地数据卷 |
+| 脚本 | `scripts/` | 一键入口（`sonar-scan.ps1`、`run-jmeter.ps1`） | 业务逻辑 |
+| 产物 | `.artifacts/`（gitignore） | JMeter/Playwright 报告、`.jtl`、`.log`、Sonar `.scannerwork` | 任何需要入库的东西 |
+
+**为什么根目录还留 `.stylelintrc.json` / `eslint.config.js` / `sonar-project.properties`**：这些工具默认在项目根找配置文件，挪走要额外加参数、且 IDE 与 CI 都要同步改，收益低于成本；它们属于"配置入口"，不算资产。
+
+**验证**：整理后根目录只剩构建/规范入口、`src`、`docs`、`quality`、`ops`、`scripts`、`.github`、`.mvn`、`.artifacts`（gitignore）、IDE 目录与 `.env.quality.local`（gitignore）。

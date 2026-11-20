@@ -9,8 +9,10 @@ export default defineConfig({
   workers: 1,
   reporter: [
     ['list'],
-    ['html', { outputFolder: '../../playwright-report', open: 'never' }]
+    ['html', { outputFolder: '../../.artifacts/playwright-report', open: 'never' }]
   ],
+  // 产物统一进 .artifacts/（已 gitignore），根目录只留源码与配置
+  outputDir: '../../.artifacts/test-results',
   use: {
     baseURL: process.env.E2E_BASE_URL || 'http://localhost:8080',
     trace: 'on-first-retry',

@@ -50,3 +50,8 @@ test-results/
 ### JMeter 本地运行产物 ###
 jmeter.log
 *.jtl
+
+### 本地验证产物（JMeter 报告 / Playwright 报告 / Sonar 工作目录）###
+.artifacts/
+.scannerwork/
+quality/jmeter/results/
