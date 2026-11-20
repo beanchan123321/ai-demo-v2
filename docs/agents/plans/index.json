@@ -1,0 +1,587 @@
+{
+  "schema_version": 1,
+  "task": "ADV-12",
+  "status": "APPROVED",
+  "implementation_gate": "Bean已批准全部规划与规范；当前执行Agent设计配置生效，不等待重复确认，不执行无关业务验证。",
+  "sections": [
+    {
+      "number": 1,
+      "title": "任务定位和工作边界"
+    },
+    {
+      "number": 2,
+      "title": "触发条件和不适用场景"
+    },
+    {
+      "number": 3,
+      "title": "任务输入及上下文要求"
+    },
+    {
+      "number": 4,
+      "title": "执行前检查清单"
+    },
+    {
+      "number": 5,
+      "title": "详细执行步骤"
+    },
+    {
+      "number": 6,
+      "title": "适用工具清单"
+    },
+    {
+      "number": 7,
+      "title": "工具安装和可用性检查方法"
+    },
+    {
+      "number": 8,
+      "title": "工具调用命令和参数示例"
+    },
+    {
+      "number": 9,
+      "title": "工具输出解析方法"
+    },
+    {
+      "number": 10,
+      "title": "工具失败处理方法"
+    },
+    {
+      "number": 11,
+      "title": "需要遵循的现有规范"
+    },
+    {
+      "number": 12,
+      "title": "需要新建和维护的规范文档"
+    },
+    {
+      "number": 13,
+      "title": "规范草案的生成和审核流程"
+    },
+    {
+      "number": 14,
+      "title": "具体交付文件和目录"
+    },
+    {
+      "number": 15,
+      "title": "验证方法和完成条件"
+    },
+    {
+      "number": 16,
+      "title": "失败、阻塞和异常处理"
+    },
+    {
+      "number": 17,
+      "title": "与其他 Agent 的输入输出关系"
+    },
+    {
+      "number": 18,
+      "title": "文件修改边界和权限限制"
+    }
+  ],
+  "agents": [
+    {
+      "order": 1,
+      "id": "main_orchestrator",
+      "name": "Main Orchestrator",
+      "file": "docs/agents/plans/01-main-orchestrator.md",
+      "config": ".codex/agents/main-orchestrator.toml",
+      "manual": "agents/runbooks/main-orchestrator.md",
+      "sections": 18,
+      "tools": [
+        "repository",
+        "agent-system",
+        "jira",
+        "notion"
+      ],
+      "commands": [
+        "system-verify",
+        "system-tests",
+        "tool-probe"
+      ],
+      "skills": [
+        "agent-task-packet",
+        "quality-gate-run",
+        "project-context-check",
+        "standards-change-proposal"
+      ],
+      "workflows": [
+        "feature-development",
+        "bug-fixing",
+        "quality-check",
+        "documentation-sync"
+      ],
+      "specifications": [
+        "SPEC-AGENT-DISPATCH",
+        "SPEC-TASK-MANAGEMENT",
+        "SPEC-WORKFLOW-MANAGEMENT",
+        "SPEC-DELIVERY-ACCEPTANCE"
+      ],
+      "status": "APPROVED",
+      "external_skills": []
+    },
+    {
+      "order": 2,
+      "id": "product_manager",
+      "name": "Requirements",
+      "file": "docs/agents/plans/02-requirements.md",
+      "config": ".codex/agents/product-manager.toml",
+      "manual": "agents/runbooks/product-manager.md",
+      "sections": 18,
+      "tools": [
+        "repository",
+        "jira",
+        "agent-system"
+      ],
+      "commands": [
+        "system-verify"
+      ],
+      "skills": [
+        "agent-task-packet",
+        "project-context-check",
+        "standards-change-proposal"
+      ],
+      "workflows": [
+        "requirement-analysis",
+        "feature-development"
+      ],
+      "specifications": [
+        "SPEC-PRODUCT-REQUIREMENTS",
+        "SPEC-BUSINESS-PROCESS",
+        "SPEC-USER-STORIES",
+        "SPEC-ACCEPTANCE-CRITERIA"
+      ],
+      "status": "APPROVED",
+      "external_skills": []
+    },
+    {
+      "order": 3,
+      "id": "solution_architect",
+      "name": "Architecture",
+      "file": "docs/agents/plans/03-architecture.md",
+      "config": ".codex/agents/solution-architect.toml",
+      "manual": "agents/runbooks/solution-architect.md",
+      "sections": 18,
+      "tools": [
+        "repository",
+        "maven",
+        "agent-system"
+      ],
+      "commands": [
+        "java-compile",
+        "java-verify",
+        "system-verify"
+      ],
+      "skills": [
+        "agent-task-packet",
+        "project-context-check",
+        "standards-change-proposal"
+      ],
+      "workflows": [
+        "architecture-design",
+        "feature-development"
+      ],
+      "specifications": [
+        "SPEC-SYSTEM-ARCHITECTURE",
+        "SPEC-TECHNOLOGY-SELECTION",
+        "SPEC-API-DESIGN",
+        "SPEC-DATABASE-DESIGN"
+      ],
+      "status": "APPROVED",
+      "external_skills": []
+    },
+    {
+      "order": 4,
+      "id": "ui_ux_designer",
+      "name": "Design",
+      "file": "docs/agents/plans/04-design.md",
+      "config": ".codex/agents/ui-ux-designer.toml",
+      "manual": "agents/runbooks/ui-ux-designer.md",
+      "sections": 18,
+      "tools": [
+        "repository",
+        "figma",
+        "playwright",
+        "agent-system"
+      ],
+      "commands": [
+        "system-verify"
+      ],
+      "skills": [
+        "agent-task-packet",
+        "project-context-check",
+        "standards-change-proposal"
+      ],
+      "workflows": [
+        "ui-design",
+        "responsive-check"
+      ],
+      "specifications": [
+        "SPEC-UI-VISUAL",
+        "SPEC-UX-DESIGN",
+        "SPEC-FIGMA-DELIVERY",
+        "SPEC-DESIGN-TOKENS",
+        "SPEC-COMPONENT-LIBRARY",
+        "SPEC-INTERACTION-DESIGN",
+        "SPEC-RESPONSIVE-DESIGN"
+      ],
+      "status": "APPROVED",
+      "external_skills": [
+        "figma:figma-use",
+        "figma:figma-generate-design"
+      ]
+    },
+    {
+      "order": 5,
+      "id": "java_developer",
+      "name": "Backend",
+      "file": "docs/agents/plans/05-backend.md",
+      "config": ".codex/agents/java-developer.toml",
+      "manual": "agents/runbooks/java-developer.md",
+      "sections": 18,
+      "tools": [
+        "repository",
+        "maven",
+        "java-runtime",
+        "agent-system"
+      ],
+      "commands": [
+        "java-compile",
+        "java-verify",
+        "system-verify"
+      ],
+      "skills": [
+        "java-spring-change",
+        "agent-task-packet",
+        "quality-gate-run",
+        "project-context-check",
+        "standards-change-proposal"
+      ],
+      "workflows": [
+        "feature-development",
+        "bug-fixing"
+      ],
+      "specifications": [
+        "SPEC-JAVA-CODING",
+        "SPEC-SPRING-BOOT-DEVELOPMENT",
+        "SPEC-DATA-ACCESS",
+        "SPEC-TRANSACTIONS",
+        "SPEC-EXCEPTIONS-AND-LOGGING"
+      ],
+      "status": "APPROVED",
+      "external_skills": []
+    },
+    {
+      "order": 6,
+      "id": "vue_developer",
+      "name": "Frontend",
+      "file": "docs/agents/plans/06-frontend.md",
+      "config": ".codex/agents/vue-developer.toml",
+      "manual": "agents/runbooks/vue-developer.md",
+      "sections": 18,
+      "tools": [
+        "repository",
+        "npm",
+        "eslint",
+        "stylelint",
+        "playwright",
+        "figma",
+        "agent-system"
+      ],
+      "commands": [
+        "lint-js",
+        "lint-css",
+        "e2e-list"
+      ],
+      "skills": [
+        "vue-feature-change",
+        "agent-task-packet",
+        "project-context-check",
+        "standards-change-proposal"
+      ],
+      "workflows": [
+        "feature-development",
+        "bug-fixing",
+        "responsive-check"
+      ],
+      "specifications": [
+        "SPEC-VUE-DEVELOPMENT",
+        "SPEC-TYPESCRIPT",
+        "SPEC-FRONTEND-COMPONENTS",
+        "SPEC-CSS",
+        "SPEC-API-REQUESTS",
+        "SPEC-MOBILE-DEVELOPMENT"
+      ],
+      "status": "APPROVED",
+      "external_skills": [
+        "figma:figma-design-to-code"
+      ]
+    },
+    {
+      "order": 7,
+      "id": "code_reviewer",
+      "name": "Code Quality",
+      "file": "docs/agents/plans/07-code-quality.md",
+      "config": ".codex/agents/code-reviewer.toml",
+      "manual": "agents/runbooks/code-reviewer.md",
+      "sections": 18,
+      "tools": [
+        "repository",
+        "eslint",
+        "stylelint",
+        "maven",
+        "agent-system",
+        "sonar"
+      ],
+      "commands": [
+        "lint-js",
+        "lint-css",
+        "java-verify",
+        "system-verify"
+      ],
+      "skills": [
+        "quality-gate-run",
+        "agent-task-packet",
+        "project-context-check",
+        "standards-change-proposal"
+      ],
+      "workflows": [
+        "code-review",
+        "quality-check"
+      ],
+      "specifications": [
+        "SPEC-CODE-QUALITY",
+        "SPEC-SONAR-RULES",
+        "SPEC-CODE-REVIEW",
+        "SPEC-QUALITY-GATES"
+      ],
+      "status": "APPROVED",
+      "external_skills": [
+        "code-review"
+      ]
+    },
+    {
+      "order": 8,
+      "id": "ai_test_engineer",
+      "name": "AI Test",
+      "file": "docs/agents/plans/08-ai-test.md",
+      "config": ".codex/agents/ai-test-engineer.toml",
+      "manual": "agents/runbooks/ai-test-engineer.md",
+      "sections": 18,
+      "tools": [
+        "repository",
+        "maven",
+        "playwright",
+        "newman",
+        "jmeter",
+        "agent-system"
+      ],
+      "commands": [
+        "health-regression",
+        "health-smoke",
+        "api-smoke",
+        "e2e-list",
+        "java-verify",
+        "system-tests"
+      ],
+      "skills": [
+        "agent-task-packet",
+        "quality-gate-run",
+        "project-context-check",
+        "standards-change-proposal"
+      ],
+      "workflows": [
+        "test-generation",
+        "bug-fixing",
+        "quality-check",
+        "responsive-check"
+      ],
+      "specifications": [
+        "SPEC-TEST-STRATEGY",
+        "SPEC-TEST-CASES",
+        "SPEC-UNIT-TESTS",
+        "SPEC-API-TESTS",
+        "SPEC-UI-AUTOMATION",
+        "SPEC-REGRESSION-TESTING"
+      ],
+      "status": "APPROVED",
+      "external_skills": [
+        "playwright"
+      ]
+    },
+    {
+      "order": 9,
+      "id": "security_engineer",
+      "name": "Security",
+      "file": "docs/agents/plans/09-security.md",
+      "config": ".codex/agents/security-engineer.toml",
+      "manual": "agents/runbooks/security-engineer.md",
+      "sections": 18,
+      "tools": [
+        "repository",
+        "gitleaks",
+        "semgrep",
+        "snyk",
+        "trivy",
+        "maven",
+        "agent-system",
+        "sonar"
+      ],
+      "commands": [
+        "tool-probe",
+        "java-verify",
+        "system-verify"
+      ],
+      "skills": [
+        "security-scan-triage",
+        "agent-task-packet",
+        "project-context-check",
+        "standards-change-proposal"
+      ],
+      "workflows": [
+        "security-audit",
+        "quality-check"
+      ],
+      "specifications": [
+        "SPEC-SECURE-DEVELOPMENT",
+        "SPEC-AUTHORIZATION",
+        "SPEC-DATA-SECURITY",
+        "SPEC-DEPENDENCY-SECURITY",
+        "SPEC-SECURITY-TESTING"
+      ],
+      "status": "APPROVED",
+      "external_skills": []
+    },
+    {
+      "order": 10,
+      "id": "devops_engineer",
+      "name": "DevOps",
+      "file": "docs/agents/plans/10-devops.md",
+      "config": ".codex/agents/devops-engineer.toml",
+      "manual": "agents/runbooks/devops-engineer.md",
+      "sections": 18,
+      "tools": [
+        "repository",
+        "maven",
+        "java-runtime",
+        "docker",
+        "prometheus",
+        "agent-system",
+        "sonar"
+      ],
+      "commands": [
+        "tool-probe",
+        "java-verify",
+        "docker-config"
+      ],
+      "skills": [
+        "quality-gate-run",
+        "agent-task-packet",
+        "project-context-check",
+        "standards-change-proposal"
+      ],
+      "workflows": [
+        "deployment-verification",
+        "documentation-sync"
+      ],
+      "specifications": [
+        "SPEC-DOCKER",
+        "SPEC-DEPLOYMENT",
+        "SPEC-ENVIRONMENT-CONFIG",
+        "SPEC-MONITORING-LOGGING",
+        "SPEC-BACKUP-RESTORE"
+      ],
+      "status": "APPROVED",
+      "external_skills": []
+    },
+    {
+      "order": 11,
+      "id": "tech_writer",
+      "name": "Documentation",
+      "file": "docs/agents/plans/11-documentation.md",
+      "config": ".codex/agents/tech-writer.toml",
+      "manual": "agents/runbooks/tech-writer.md",
+      "sections": 18,
+      "tools": [
+        "repository",
+        "notion",
+        "agent-system"
+      ],
+      "commands": [
+        "system-verify"
+      ],
+      "skills": [
+        "agent-task-packet",
+        "project-context-check",
+        "standards-change-proposal",
+        "documentation-sync"
+      ],
+      "workflows": [
+        "documentation-sync"
+      ],
+      "specifications": [
+        "SPEC-DOCUMENTATION-STRUCTURE",
+        "SPEC-DOCUMENTATION-WRITING",
+        "SPEC-DOCUMENTATION-VERSIONING",
+        "SPEC-DOCUMENTATION-SYNC"
+      ],
+      "status": "APPROVED",
+      "external_skills": [
+        "notion:notion-knowledge-capture"
+      ]
+    },
+    {
+      "order": 12,
+      "id": "acceptance",
+      "name": "Acceptance",
+      "file": "docs/agents/plans/12-acceptance.md",
+      "config": ".codex/agents/acceptance.toml",
+      "manual": "agents/runbooks/acceptance.md",
+      "sections": 18,
+      "tools": [
+        "repository",
+        "agent-system",
+        "playwright",
+        "newman",
+        "figma"
+      ],
+      "commands": [
+        "system-verify",
+        "system-tests",
+        "health-regression",
+        "api-smoke",
+        "e2e-list"
+      ],
+      "skills": [
+        "agent-task-packet",
+        "quality-gate-run",
+        "project-context-check",
+        "standards-change-proposal",
+        "independent-acceptance"
+      ],
+      "workflows": [
+        "responsive-check",
+        "quality-check",
+        "bug-fixing"
+      ],
+      "specifications": [
+        "SPEC-UI-ACCEPTANCE",
+        "SPEC-VISUAL-CONSISTENCY",
+        "SPEC-INTERACTION-ACCEPTANCE",
+        "SPEC-RESPONSIVE-ACCEPTANCE",
+        "SPEC-DEFECT-RETEST"
+      ],
+      "status": "APPROVED",
+      "external_skills": [
+        "playwright",
+        "figma:figma-design-to-code"
+      ]
+    }
+  ],
+  "approval": {
+    "id": "ADV-12-APPROVAL-20261120",
+    "approved_by": "Bean",
+    "approved_at": "2026-11-20T13:44:37.477Z",
+    "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+    "scope": "12个Agent设计、执行手册、共享规范、Skills和Workflow；本轮仅配置生效和文件一致性验证",
+    "record": "docs/agents/approvals/ADV-12-approved.json"
+  }
+}

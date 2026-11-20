@@ -1,0 +1,114 @@
+{
+  "id": "feature-development",
+  "name": "功能开发",
+  "status": "APPROVED",
+  "triggers": [
+    "新增业务能力或完整功能变更"
+  ],
+  "inputs": [
+    "业务目标、已确认REQ/AC、现有实现、合同、相关Figma节点和授权范围"
+  ],
+  "steps": [
+    {
+      "order": 1,
+      "action": "Main读项目和正式规范，生成最小任务图/共享上下文/写域锁。",
+      "depends_on": [],
+      "evidence": "在任务上下文记录本步骤真实输入、具体输出和证据路径；不适用说明范围依据"
+    },
+    {
+      "order": 2,
+      "action": "Requirements定义状态、权限和AC，Architecture/Design按影响提供合同和节点；关键变更先审。",
+      "depends_on": [
+        1
+      ],
+      "evidence": "在任务上下文记录本步骤真实输入、具体输出和证据路径；不适用说明范围依据"
+    },
+    {
+      "order": 3,
+      "action": "后端和前端只在依赖已满足且目录无冲突时实现最小代码与对应测试。",
+      "depends_on": [
+        2
+      ],
+      "evidence": "在任务上下文记录本步骤真实输入、具体输出和证据路径；不适用说明范围依据"
+    },
+    {
+      "order": 4,
+      "action": "AI Test运行适用正反例/回归；Code Quality、安全和本地部署按风险检查。",
+      "depends_on": [
+        3
+      ],
+      "evidence": "在任务上下文记录本步骤真实输入、具体输出和证据路径；不适用说明范围依据"
+    },
+    {
+      "order": 5,
+      "action": "Acceptance核真实文件与原始报告，Documentation同步有证据的最终变化，Main整合未完成。",
+      "depends_on": [
+        4
+      ],
+      "evidence": "在任务上下文记录本步骤真实输入、具体输出和证据路径；不适用说明范围依据"
+    }
+  ],
+  "units": [
+    "main_orchestrator",
+    "product_manager",
+    "solution_architect",
+    "ui_ux_designer",
+    "java_developer",
+    "vue_developer",
+    "ai_test_engineer",
+    "code_reviewer",
+    "tech_writer",
+    "acceptance"
+  ],
+  "tools": [
+    "repository",
+    "jira",
+    "agent-system",
+    "maven",
+    "figma",
+    "playwright",
+    "java-runtime",
+    "npm",
+    "eslint",
+    "stylelint",
+    "newman",
+    "jmeter",
+    "notion"
+  ],
+  "standards": [
+    "product",
+    "architecture",
+    "api",
+    "backend",
+    "frontend",
+    "testing"
+  ],
+  "commands": [
+    "java-compile",
+    "java-verify",
+    "lint-js",
+    "lint-css",
+    "system-verify",
+    "design-verify"
+  ],
+  "dependencies": "REQ→合同/设计→实现→行为/质量检查→独立验收→文档；同目录串行",
+  "outputs": [
+    "docs/requirements/<task>/、docs/architecture/<task>/、docs/design/<task>/、授权源码/测试、docs/agents/acceptance/<task>.md"
+  ],
+  "acceptance": "所有必需AC有对应实际行为和有效证据；正式变更获真实批准，无隐藏失败/阻塞",
+  "failure": "需求未决阻塞依赖；实现失败交owner复验；无Vue/DB等前提不假称功能完成",
+  "independent_review": true,
+  "version": "1.0.0",
+  "approval": {
+    "id": "ADV-12-APPROVAL-20261120",
+    "approved_by": "Bean",
+    "approved_at": "2026-11-20T13:44:37.477Z",
+    "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+    "scope": "12个Agent设计、执行手册、共享规范、Skills和Workflow；本轮仅配置生效和文件一致性验证",
+    "record": "docs/agents/approvals/ADV-12-approved.json"
+  },
+  "participation": "Main按需选择Requirements、Architecture、Design、Backend、Frontend、AI Test、Code Quality、Security、DevOps、Documentation、Acceptance；无影响角色不启动",
+  "tool_selection": "repository、agent-system、maven；有UI才figma/npm/ESLint/Stylelint/Playwright；API用Newman；扫描/部署按前置选择既有工具",
+  "selection_rule": "只运行当前任务相关命令；设计/配置/文档修改优先design-verify，不默认构建服务、扫描、UI或部署；依赖实际存在且有授权才执行",
+  "runtime_validation": "NOT_RUN_THIS_ACTIVATION"
+}

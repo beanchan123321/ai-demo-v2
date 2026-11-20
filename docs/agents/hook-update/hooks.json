@@ -1,0 +1,43 @@
+{
+  "description": "ai-demo-v2安全守卫：明确用户授权、当前会话、仓库、HEAD、操作与文件摘要匹配后允许本地add/commit；默认拒绝其他Git写入；保留密钥、删除、生产及路径保护。",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/policy_guard.mjs\"",
+            "command_windows": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/policy_guard.mjs\"",
+            "timeout": 20,
+            "statusMessage": "校验命令策略（Git / 密钥 / 破坏性操作）"
+          }
+        ]
+      },
+      {
+        "matcher": "^apply_patch$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/policy_guard.mjs\"",
+            "command_windows": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/policy_guard.mjs\"",
+            "timeout": 20,
+            "statusMessage": "校验文件改动范围（路径白名单 / 禁止删除 / 密钥）"
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/policy_guard.mjs\"",
+            "command_windows": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/policy_guard.mjs\"",
+            "timeout": 20,
+            "statusMessage": "校验 MCP 工具权限"
+          }
+        ]
+      }
+    ]
+  }
+}

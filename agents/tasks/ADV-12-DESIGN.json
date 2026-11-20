@@ -1,0 +1,70 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-12-DESIGN",
+  "from": "main_orchestrator",
+  "to": "code_reviewer",
+  "goal": "检查已获Bean批准的12个Agent设计配置、规范摘要和本地文件引用一致性",
+  "acceptance": [
+    {
+      "id": "AC-DESIGN-1",
+      "input": "12份TOML、各18项手册、规范/工具/Skills/Workflow索引",
+      "expected": "语法有效，角色标识、写域、工具、规则和文件引用一致，无失效本地链接"
+    },
+    {
+      "id": "AC-DESIGN-2",
+      "input": "Bean本会话明确批准记录与最终文件SHA256",
+      "expected": "59份细则和17份总则APPROVED且摘要与批准记录一致，未把静态检查当业务实测"
+    },
+    {
+      "id": "AC-DESIGN-3",
+      "input": "本轮仅Agent设计修改",
+      "expected": "仅执行design-verify，报告实际文件结果；不启动业务服务、构建、扫描、浏览器或部署"
+    }
+  ],
+  "scope": {
+    "write": [
+      "docs/reviews/ADV-12-design.md"
+    ],
+    "forbidden": [
+      "src/**",
+      "pom.xml",
+      "package.json",
+      ".codex/hooks/**",
+      ".codex/hooks.json"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    "agents/CONTRACT.md",
+    "agents/registry.json",
+    "agents/tools/registry.json",
+    "docs/standards/catalog.json",
+    "docs/standards/index.json"
+  ],
+  "verify": [
+    "design-verify"
+  ],
+  "workflow": "code-review",
+  "standards": [
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-DOCUMENTATION",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-ORCHESTRATION",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "docs/reviews/ADV-12-design.md"
+  ],
+  "independent_reviewer": "acceptance",
+  "status": "READY"
+}

@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "status": "APPROVED",
+  "workflows": [
+    {
+      "id": "feature-development",
+      "file": "docs/workflows/feature-development.json",
+      "guide": "docs/workflows/feature-development.md"
+    },
+    {
+      "id": "bug-fixing",
+      "file": "docs/workflows/bug-fixing.json",
+      "guide": "docs/workflows/bug-fixing.md"
+    },
+    {
+      "id": "requirement-analysis",
+      "file": "docs/workflows/requirement-analysis.json",
+      "guide": "docs/workflows/requirement-analysis.md"
+    },
+    {
+      "id": "architecture-design",
+      "file": "docs/workflows/architecture-design.json",
+      "guide": "docs/workflows/architecture-design.md"
+    },
+    {
+      "id": "ui-design",
+      "file": "docs/workflows/ui-design.json",
+      "guide": "docs/workflows/ui-design.md"
+    },
+    {
+      "id": "code-review",
+      "file": "docs/workflows/code-review.json",
+      "guide": "docs/workflows/code-review.md"
+    },
+    {
+      "id": "test-generation",
+      "file": "docs/workflows/test-generation.json",
+      "guide": "docs/workflows/test-generation.md"
+    },
+    {
+      "id": "quality-check",
+      "file": "docs/workflows/quality-check.json",
+      "guide": "docs/workflows/quality-check.md"
+    },
+    {
+      "id": "security-audit",
+      "file": "docs/workflows/security-audit.json",
+      "guide": "docs/workflows/security-audit.md"
+    },
+    {
+      "id": "responsive-check",
+      "file": "docs/workflows/responsive-check.json",
+      "guide": "docs/workflows/responsive-check.md"
+    },
+    {
+      "id": "deployment-verification",
+      "file": "docs/workflows/deployment-verification.json",
+      "guide": "docs/workflows/deployment-verification.md"
+    },
+    {
+      "id": "documentation-sync",
+      "file": "docs/workflows/documentation-sync.json",
+      "guide": "docs/workflows/documentation-sync.md"
+    }
+  ],
+  "approval": {
+    "id": "ADV-12-APPROVAL-20261120",
+    "approved_by": "Bean",
+    "approved_at": "2026-11-20T13:44:37.477Z",
+    "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+    "scope": "12个Agent设计、执行手册、共享规范、Skills和Workflow；本轮仅配置生效和文件一致性验证",
+    "record": "docs/agents/approvals/ADV-12-approved.json"
+  }
+}

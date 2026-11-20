@@ -1,0 +1,73 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-12-HEALTH",
+  "from": "controller",
+  "to": "ai_test_engineer",
+  "goal": "修复现有健康检查将401和404判为成功的问题，并以真实命令正负例回归验证",
+  "acceptance": [
+    {
+      "id": "AC-HEALTH-1",
+      "input": "HTTP200 application/json status=UP",
+      "expected": "真实健康smoke通过，发现1个测试且退出0"
+    },
+    {
+      "id": "AC-HEALTH-2",
+      "input": "401/404/503/DOWN/坏JSON/错误Content-Type",
+      "expected": "每种响应使真实smoke退出1，外层回归确认对应测试失败"
+    },
+    {
+      "id": "AC-HEALTH-3",
+      "input": "现有JDK25本地应用健康与指标",
+      "expected": "真实服务健康200/UP；指标可访问，页面与中间件不作已验收结论"
+    }
+  ],
+  "scope": {
+    "write": [
+      "quality/playwright/tests/smoke.spec.js",
+      "quality/agent-system/health-regression.mjs",
+      "docs/testing/ADV-12-health.md",
+      "quality/postman/ai-demo-v2.postman_collection.json"
+    ],
+    "forbidden": [
+      "src/**",
+      "pom.xml",
+      "package.json",
+      "ops/**",
+      ".codex/hooks/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    "agents/CONTRACT.md",
+    "agents/runbooks/ai-test-engineer.md",
+    "src/main/resources/application.yml",
+    "quality/playwright/playwright.config.js",
+    "docs/quality/DECISIONS.md"
+  ],
+  "verify": [
+    "health-regression",
+    "e2e-list"
+  ],
+  "workflow": "bug-fixing",
+  "standards": [
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.0",
+      "status": "REVIEW"
+    },
+    {
+      "id": "STD-API",
+      "version": "1.0.0",
+      "status": "REVIEW"
+    }
+  ],
+  "draft_usage_reason": "用户授权本次规范与执行体系重构；完整细则REVIEW仅在现有正式规则及任务授权范围采用验证方法，不代表正式批准。",
+  "outputs": [
+    "quality/playwright/tests/smoke.spec.js",
+    "quality/agent-system/health-regression.mjs",
+    "docs/testing/ADV-12-health.md",
+    "quality/postman/ai-demo-v2.postman_collection.json"
+  ],
+  "independent_reviewer": "code_reviewer",
+  "status": "READY"
+}

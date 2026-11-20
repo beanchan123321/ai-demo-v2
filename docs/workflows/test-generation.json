@@ -1,0 +1,101 @@
+{
+  "id": "test-generation",
+  "name": "测试用例生成",
+  "status": "APPROVED",
+  "triggers": [
+    "需求/缺陷缺少有效测试或覆盖证据"
+  ],
+  "inputs": [
+    "REQ/AC、实际接口/页面/代码、数据和可用执行器"
+  ],
+  "steps": [
+    {
+      "order": 1,
+      "action": "把REQ→AC→测试层级→数据→断言映射，识别高风险路径。",
+      "depends_on": [],
+      "evidence": "在任务上下文记录本步骤真实输入、具体输出和证据路径；不适用说明范围依据"
+    },
+    {
+      "order": 2,
+      "action": "检查当前Surefire/浏览器/API执行器，缺Failsafe不得假称IT已跑。",
+      "depends_on": [
+        1
+      ],
+      "evidence": "在任务上下文记录本步骤真实输入、具体输出和证据路径；不适用说明范围依据"
+    },
+    {
+      "order": 3,
+      "action": "生成必要正负/边界/权限/并发/失败恢复用例，避免镜像实现。",
+      "depends_on": [
+        2
+      ],
+      "evidence": "在任务上下文记录本步骤真实输入、具体输出和证据路径；不适用说明范围依据"
+    },
+    {
+      "order": 4,
+      "action": "实际运行并校验发现数、失败语义和报告目标。",
+      "depends_on": [
+        3
+      ],
+      "evidence": "在任务上下文记录本步骤真实输入、具体输出和证据路径；不适用说明范围依据"
+    },
+    {
+      "order": 5,
+      "action": "提交用例、首次失败/修复复验、未覆盖与下游回归包。",
+      "depends_on": [
+        4
+      ],
+      "evidence": "在任务上下文记录本步骤真实输入、具体输出和证据路径；不适用说明范围依据"
+    }
+  ],
+  "units": [
+    "main_orchestrator",
+    "ai_test_engineer",
+    "java_developer",
+    "vue_developer",
+    "acceptance"
+  ],
+  "tools": [
+    "repository",
+    "maven",
+    "playwright",
+    "newman",
+    "jmeter",
+    "agent-system",
+    "java-runtime",
+    "npm",
+    "eslint",
+    "stylelint",
+    "figma"
+  ],
+  "standards": [
+    "testing",
+    "api"
+  ],
+  "commands": [
+    "system-tests",
+    "health-regression",
+    "java-verify",
+    "design-verify"
+  ],
+  "dependencies": "可测AC→执行器/数据→测试资产→实际执行→复核",
+  "outputs": [
+    "quality/<task>实际测试文件、src/test/java授权文件、docs/testing/<task>/{strategy,cases,regression}.md"
+  ],
+  "acceptance": "断言可抓目标缺陷且有效发现/执行；没有测试发现或只--list不算通过",
+  "failure": "测试数据/实现缺失BLOCKED；合成mock只证明其测试层级，不报告集成通过",
+  "independent_review": true,
+  "version": "1.0.0",
+  "approval": {
+    "id": "ADV-12-APPROVAL-20261120",
+    "approved_by": "Bean",
+    "approved_at": "2026-11-20T13:44:37.477Z",
+    "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+    "scope": "12个Agent设计、执行手册、共享规范、Skills和Workflow；本轮仅配置生效和文件一致性验证",
+    "record": "docs/agents/approvals/ADV-12-approved.json"
+  },
+  "participation": "AI Test主测试资产；Backend写所属单测；Requirements审AC，Acceptance独立复核",
+  "tool_selection": "maven、Playwright、Newman、agent-system；性能另用已有JMeter",
+  "selection_rule": "只运行当前任务相关命令；设计/配置/文档修改优先design-verify，不默认构建服务、扫描、UI或部署；依赖实际存在且有授权才执行",
+  "runtime_validation": "NOT_RUN_THIS_ACTIVATION"
+}

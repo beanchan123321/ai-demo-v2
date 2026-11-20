@@ -1,0 +1,67 @@
+---
+id: STD-ORCHESTRATION
+status: APPROVED
+content_status: COMPLETE
+version: 1.0.0
+owner: main_orchestrator
+---
+
+# 主控调度领域总则
+
+## 1. 目的和适用范围
+
+任务调度、依赖、证据与交付。此总则提供跨条款应用顺序，具体执行以同领域独立规范为准；本版已由Bean明确批准并生效，批准记录见 docs/agents/approvals/ADV-12-approved.json；既有正式规则继续适用。
+
+## 2. 适用技术栈与事实源
+
+根pom.xml、package.json、AGENTS.md与docs/quality/DECISIONS.md是当前事实源。JDK25/Boot4.1.2/AI2/原生MyBatis单模块；不因规范更换栈、拆模块或引入框架。外部来源本轮无法访问的事实注明未核验，见../SOURCES.md。
+
+## 3. 设计原则
+
+按风险和任务选择适用规则；只读现状→确定输入输出→实施最小变化→运行验证→独立判定。规范拥有权不自动授予源码或生产写权；权限取任务包与角色写域交集。
+
+## 4. 强制执行细则
+
+| 规则 | 要求 | 复核 |
+| --- | --- | --- |
+| SPEC-AGENT-DISPATCH-01 | 按任务所需交付物选择单元；简单任务主控可按执行模式完成，不启动全队。 | 计划中每个参与单元有具体输入/输出/AC；无交付责任不得启动。 |
+| SPEC-AGENT-DISPATCH-02 | 只有用户或适用AGENTS/Skill明确允许时才spawn；不要把工具存在当委派授权。 | 记录授权来源与实际spawn参数，不覆盖默认模型。 |
+| SPEC-TASK-MANAGEMENT-01 | 先搜索ADV避免重复，再建立/更新任务；离线本地任务保留LOCAL号及同步待办。 | 任务有可打开的ADV链接或明确离线原因。 |
+| SPEC-TASK-MANAGEMENT-02 | 任务包用schema_version=2，from/to不同，goal是可观察结果。 | task_packet校验通过；未知字段和无效结构应失败。 |
+| SPEC-WORKFLOW-MANAGEMENT-01 | 使用docs/workflows的12种类型；先选最贴近目标的一种，跨类型以依赖组合。 | workflow ID存在且任务步骤与触发一致。 |
+| SPEC-WORKFLOW-MANAGEMENT-02 | 每种定义触发/输入/步骤/单元/工具/依赖/输出/AC/失败处理，JSON与可读说明对应。 | verify检查必填和引用；人工对步骤语义复核。 |
+| SPEC-DELIVERY-ACCEPTANCE-01 | 交付逐AC映射实现文件、验证命令、期望/实际和证据；摘要不能代替原始输出。 | 随机AC可追到可读日志和当前文件。 |
+| SPEC-DELIVERY-ACCEPTANCE-02 | 分别记录modified/new与实际原因；包含未跟踪文件，不只git diff。 | 文件清单与目录/内容摘要一致。 |
+
+## 5. 推荐实施顺序与依赖
+
+先读取任务包、现有实现、领域细则与正式质量决策；固定范围、版本、环境、责任和AC。核对工具安装/认证/目标后执行最小变化。失败保留原始结果，按源码、用例、工具或环境原因处理。规范缺失先DRAFT再REVIEW，正式状态改变需审批。
+
+独立细则：
+
+- [Agent 调度规范](agent-dispatch.md)：8条规则，main_orchestrator，feature-development
+- [任务管理规范](task-management.md)：8条规则，main_orchestrator，feature-development
+- [工作流规范](workflow-management.md)：8条规则，main_orchestrator，feature-development
+- [交付验收规范](delivery-acceptance.md)：8条规则，main_orchestrator，feature-development
+
+## 6. 禁止事项与例外
+
+不以空输入、零用例、仅工具安装、配置文件存在或命令子集通过替代业务完成。不绕过Hook、不降正式门槛；Git写、删除、生产发布需用户明确授权并满足机器限制。例外记录规则ID、理由、风险、补偿、责任、期限和用户批准来源，未批准保持原规则。
+
+## 7. 实施示例与失败例
+
+正常：以任务包和真实证据作主控判断。
+
+反例：只建立文档或报告“完成”却无输入、实现文件、实际命令与失败证据；这不能满足本领域验收。
+
+## 8. 工具、验证和证据
+
+system-verify/system-tests。调用方法、版本探测、许可证和失败语义见../../../agents/tools/README.md及../../../references/commands.md；工具不可用标BLOCKED，不虚构命令。
+
+交付至少包含任务/规范版本、范围、实际文件、规则ID→AC→原始报告、工具与退出码、未执行/不适用依据、风险与复验。运行证据写.artifacts/agent-system/<task>/；测试/功能验收与结构校验分别判断。
+
+## 9. 版本和变更记录
+
+0.1.0 DRAFT为原始总则；1.0.0于2026-11-20完成细则并获Bean明确批准，状态APPROVED。批准记录与SHA256见 docs/agents/approvals/ADV-12-approved.json；后续变更遵循../LIFECYCLE.md。
+
+

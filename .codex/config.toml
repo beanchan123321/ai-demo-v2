@@ -1,0 +1,54 @@
+# ai-demo-v2 项目级 Codex 配置（仅在受信仓库生效）
+# 作用：多 Agent 限额、沙箱与审批基线、MCP 工具白名单。
+# 说明：Agent 文件（.codex/agents/*.toml）无法覆盖本文件的 sandbox/approval/mcp，
+#       因此“统一安全规则”的强制实施入口收敛在此处 + .codex/hooks.json。
+
+# 沙箱与审批：由会话权限模式控制（Agent 文件本来也无法覆盖）。
+# 如需在团队内统一强制工作区沙箱，取消下面两行注释，并把构建缓存加入 writable_roots，
+# 否则 Maven(~/.m2) 与 npm 缓存写入会被拒绝：
+# sandbox_mode = "workspace-write"
+# approval_policy = "on-request"
+#
+# [sandbox_workspace_write]
+# network_access = true
+# writable_roots = []
+
+[agents]
+enabled = true
+max_concurrent_threads_per_session = 4
+interrupt_message = true
+
+################################################################################
+# MCP 工具权限
+# 默认只放行只读工具；写类工具在启用对应连接器时必须显式收敛。
+# 新增 MCP 服务器时，按下例补齐 enabled_tools / disabled_tools，禁止裸接。
+################################################################################
+
+[mcp_servers]
+
+# [mcp_servers.github]
+# enabled = true
+# url = "https://api.githubcopilot.com/mcp/"
+# # 只读查询 + 评论；写代码、建 PR、合并、发布一律禁用（由开发人员手动完成）
+# enabled_tools = ["get_file_contents", "list_commits", "search_code", "list_pull_requests", "get_pull_request", "get_pull_request_files", "add_issue_comment"]
+# disabled_tools = ["create_or_update_file", "push_files", "create_pull_request", "merge_pull_request", "create_release", "delete_repository", "update_branch_protection"]
+
+# [mcp_servers.atlassian]
+# enabled = true
+# url = "https://mcp.atlassian.com/v1/sse"
+# # PM 可建单/改状态；删除与发布类工具禁用
+# enabled_tools = ["createJiraIssue", "searchJiraIssuesUsingJql", "getJiraIssue", "editJiraIssue", "transitionJiraIssue", "addCommentToJiraIssue"]
+# disabled_tools = ["deleteJiraIssue", "createDeployment", "createRelease"]
+
+# [mcp_servers.notion]
+# enabled = true
+# url = "https://mcp.notion.com/mcp"
+# # 文档 Agent 可读写页面；删除与数据库结构变更禁用
+# enabled_tools = ["search", "fetch", "create-pages", "update-page", "append-blocks"]
+# disabled_tools = ["delete-page", "delete-block", "update-database"]
+
+# [mcp_servers.figma]
+# enabled = true
+# url = "https://mcp.figma.com/mcp"
+# # UI/UX 只读设计上下文与截图；写入设计文件需人工确认后改用 use_figma
+# enabled_tools = ["get_design_context", "get_screenshot", "get_variable_defs", "get_metadata"]

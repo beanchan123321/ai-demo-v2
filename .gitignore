@@ -56,5 +56,10 @@ jmeter.log
 .scannerwork/
 quality/jmeter/results/
 
-### 本机 Codex / Agent 本地配置（不随仓库分发）###
-.codex/
+### 本机 Codex 本地状态（不随仓库分发）###
+# Agent 配置与策略需要团队共享，单独放行；其余本机状态继续忽略
+.codex/*
+!.codex/config.toml
+!.codex/agents/
+!.codex/hooks.json
+!.codex/hooks/

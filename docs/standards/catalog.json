@@ -1,0 +1,4751 @@
+{
+  "schema_version": 1,
+  "task": "ADV-12",
+  "version": "1.0.0",
+  "content_status": "COMPLETE",
+  "status": "APPROVED",
+  "expected_count": 59,
+  "planning_objects": [
+    {
+      "order": 1,
+      "id": "main_orchestrator",
+      "label": "Main Orchestrator",
+      "expected_count": 4,
+      "specifications": [
+        "SPEC-AGENT-DISPATCH",
+        "SPEC-TASK-MANAGEMENT",
+        "SPEC-WORKFLOW-MANAGEMENT",
+        "SPEC-DELIVERY-ACCEPTANCE"
+      ]
+    },
+    {
+      "order": 2,
+      "id": "product_manager",
+      "label": "Requirements",
+      "expected_count": 4,
+      "specifications": [
+        "SPEC-PRODUCT-REQUIREMENTS",
+        "SPEC-BUSINESS-PROCESS",
+        "SPEC-USER-STORIES",
+        "SPEC-ACCEPTANCE-CRITERIA"
+      ]
+    },
+    {
+      "order": 3,
+      "id": "solution_architect",
+      "label": "Architecture",
+      "expected_count": 4,
+      "specifications": [
+        "SPEC-SYSTEM-ARCHITECTURE",
+        "SPEC-TECHNOLOGY-SELECTION",
+        "SPEC-API-DESIGN",
+        "SPEC-DATABASE-DESIGN"
+      ]
+    },
+    {
+      "order": 4,
+      "id": "ui_ux_designer",
+      "label": "Design",
+      "expected_count": 7,
+      "specifications": [
+        "SPEC-UI-VISUAL",
+        "SPEC-UX-DESIGN",
+        "SPEC-FIGMA-DELIVERY",
+        "SPEC-DESIGN-TOKENS",
+        "SPEC-COMPONENT-LIBRARY",
+        "SPEC-INTERACTION-DESIGN",
+        "SPEC-RESPONSIVE-DESIGN"
+      ]
+    },
+    {
+      "order": 5,
+      "id": "java_developer",
+      "label": "Backend",
+      "expected_count": 5,
+      "specifications": [
+        "SPEC-JAVA-CODING",
+        "SPEC-SPRING-BOOT-DEVELOPMENT",
+        "SPEC-DATA-ACCESS",
+        "SPEC-TRANSACTIONS",
+        "SPEC-EXCEPTIONS-AND-LOGGING"
+      ]
+    },
+    {
+      "order": 6,
+      "id": "vue_developer",
+      "label": "Frontend",
+      "expected_count": 6,
+      "specifications": [
+        "SPEC-VUE-DEVELOPMENT",
+        "SPEC-TYPESCRIPT",
+        "SPEC-FRONTEND-COMPONENTS",
+        "SPEC-CSS",
+        "SPEC-API-REQUESTS",
+        "SPEC-MOBILE-DEVELOPMENT"
+      ]
+    },
+    {
+      "order": 7,
+      "id": "code_reviewer",
+      "label": "Code Quality",
+      "expected_count": 4,
+      "specifications": [
+        "SPEC-CODE-QUALITY",
+        "SPEC-SONAR-RULES",
+        "SPEC-CODE-REVIEW",
+        "SPEC-QUALITY-GATES"
+      ]
+    },
+    {
+      "order": 8,
+      "id": "ai_test_engineer",
+      "label": "AI Test",
+      "expected_count": 6,
+      "specifications": [
+        "SPEC-TEST-STRATEGY",
+        "SPEC-TEST-CASES",
+        "SPEC-UNIT-TESTS",
+        "SPEC-API-TESTS",
+        "SPEC-UI-AUTOMATION",
+        "SPEC-REGRESSION-TESTING"
+      ]
+    },
+    {
+      "order": 9,
+      "id": "security_engineer",
+      "label": "Security",
+      "expected_count": 5,
+      "specifications": [
+        "SPEC-SECURE-DEVELOPMENT",
+        "SPEC-AUTHORIZATION",
+        "SPEC-DATA-SECURITY",
+        "SPEC-DEPENDENCY-SECURITY",
+        "SPEC-SECURITY-TESTING"
+      ]
+    },
+    {
+      "order": 10,
+      "id": "devops_engineer",
+      "label": "DevOps",
+      "expected_count": 5,
+      "specifications": [
+        "SPEC-DOCKER",
+        "SPEC-DEPLOYMENT",
+        "SPEC-ENVIRONMENT-CONFIG",
+        "SPEC-MONITORING-LOGGING",
+        "SPEC-BACKUP-RESTORE"
+      ]
+    },
+    {
+      "order": 11,
+      "id": "tech_writer",
+      "label": "Documentation",
+      "expected_count": 4,
+      "specifications": [
+        "SPEC-DOCUMENTATION-STRUCTURE",
+        "SPEC-DOCUMENTATION-WRITING",
+        "SPEC-DOCUMENTATION-VERSIONING",
+        "SPEC-DOCUMENTATION-SYNC"
+      ]
+    },
+    {
+      "order": 12,
+      "id": "acceptance",
+      "label": "Acceptance",
+      "expected_count": 5,
+      "specifications": [
+        "SPEC-UI-ACCEPTANCE",
+        "SPEC-VISUAL-CONSISTENCY",
+        "SPEC-INTERACTION-ACCEPTANCE",
+        "SPEC-RESPONSIVE-ACCEPTANCE",
+        "SPEC-DEFECT-RETEST"
+      ]
+    }
+  ],
+  "specifications": [
+    {
+      "id": "SPEC-AGENT-DISPATCH",
+      "title": "Agent 调度规范",
+      "owner": "main_orchestrator",
+      "planning_object": "Main Orchestrator",
+      "domain": "orchestration",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/orchestration/agent-dispatch.md",
+      "workflow": "feature-development",
+      "rules": [
+        {
+          "id": "SPEC-AGENT-DISPATCH-01",
+          "requirement": "按任务所需交付物选择单元；简单任务主控可按执行模式完成，不启动全队。",
+          "verification": "计划中每个参与单元有具体输入/输出/AC；无交付责任不得启动。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-AGENT-DISPATCH-02",
+          "requirement": "只有用户或适用AGENTS/Skill明确允许时才spawn；不要把工具存在当委派授权。",
+          "verification": "记录授权来源与实际spawn参数，不覆盖默认模型。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-AGENT-DISPATCH-03",
+          "requirement": "任务交接先落有效JSON，使用具体文件写域，禁止src/**等未来无限范围。",
+          "verification": "task_packet.py通过后方可交接。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-AGENT-DISPATCH-04",
+          "requirement": "将依赖标为前置任务ID；依赖未验收不能把下游结果当最终交付。",
+          "verification": "任务图无循环，前置输出真实存在。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-AGENT-DISPATCH-05",
+          "requirement": "同一目录同一时刻仅一个写者；公共POM、package、索引串行交接。",
+          "verification": "--parallel校验拒绝同目录冲突；冲突先停止新写者。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-AGENT-DISPATCH-06",
+          "requirement": "派发消息包含任务路径、验收和唯一写域，告知共享工作区、不得回滚他人改动。",
+          "verification": "调度记录和实际修改范围一致。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-AGENT-DISPATCH-07",
+          "requirement": "子单元失败由主控读取日志再判断重试/改派；不得只转发口头总结。",
+          "verification": "每次重试保留原因、次数和前后证据。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-AGENT-DISPATCH-08",
+          "requirement": "取消或范围变化时中止相关执行并保留结果；空闲轮询使用合理等待，不连续刷状态。",
+          "verification": "状态与实际Agent运行一致，无遗留写冲突。",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-AGENT-DISPATCH@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "0deddc29f205525626df2239ad96aa02793fc098c4160d634eff132ac0b8fe68",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/agent-dispatch/",
+      "scope": "目标分解、执行单元选择、授权调度、并发与冲突控制"
+    },
+    {
+      "id": "SPEC-TASK-MANAGEMENT",
+      "title": "任务管理规范",
+      "owner": "main_orchestrator",
+      "planning_object": "Main Orchestrator",
+      "domain": "orchestration",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/orchestration/task-management.md",
+      "workflow": "feature-development",
+      "rules": [
+        {
+          "id": "SPEC-TASK-MANAGEMENT-01",
+          "requirement": "先搜索ADV避免重复，再建立/更新任务；离线本地任务保留LOCAL号及同步待办。",
+          "verification": "任务有可打开的ADV链接或明确离线原因。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TASK-MANAGEMENT-02",
+          "requirement": "任务包用schema_version=2，from/to不同，goal是可观察结果。",
+          "verification": "task_packet校验通过；未知字段和无效结构应失败。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TASK-MANAGEMENT-03",
+          "requirement": "每个AC含id/input/expected；预期不能是“正常”“完善”等不可判定词。",
+          "verification": "测试者可据AC写断言，正常/异常边界有对应项。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TASK-MANAGEMENT-04",
+          "requirement": "scope列具体文件，outputs落scope，context必须真实存在；保护文件不因任务包放权。",
+          "verification": "路径/所有权/上下文/outputs交叉校验。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TASK-MANAGEMENT-05",
+          "requirement": "记录适用标准id/version/status，未批准标准写实际正式规则及使用理由。",
+          "verification": "旧版本或伪APPROVED引用被拒绝。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TASK-MANAGEMENT-06",
+          "requirement": "READY→RUNNING→NEEDS_REVIEW→PASS；失败可FAIL/BLOCKED，不适用要有依据。",
+          "verification": "RUNNING不等于通过，必需FAIL/BLOCKED不能总体PASS。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TASK-MANAGEMENT-07",
+          "requirement": "范围变化保留前版本、差异、AC影响和批准来源；不得静默扩大写域。",
+          "verification": "变更后重新校验与通知依赖者。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TASK-MANAGEMENT-08",
+          "requirement": "任务记录未完成、风险、负责人和下一行动；Git写须有明确用户授权并满足机器策略，不以提交作为自动验收条件。",
+          "verification": "交付包能区分文件完成、命令完成、独立验收和待用户动作。",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-TASK-MANAGEMENT@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "e74f5a9e42ff7e626d8e48ca5e9fcfdc7a73d7f1473d7a2fe6dc90863fc9aa0e",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/task-management/",
+      "scope": "任务标识、范围、AC、状态、变更和跟踪"
+    },
+    {
+      "id": "SPEC-WORKFLOW-MANAGEMENT",
+      "title": "工作流规范",
+      "owner": "main_orchestrator",
+      "planning_object": "Main Orchestrator",
+      "domain": "orchestration",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/orchestration/workflow-management.md",
+      "workflow": "feature-development",
+      "rules": [
+        {
+          "id": "SPEC-WORKFLOW-MANAGEMENT-01",
+          "requirement": "使用docs/workflows的12种类型；先选最贴近目标的一种，跨类型以依赖组合。",
+          "verification": "workflow ID存在且任务步骤与触发一致。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-WORKFLOW-MANAGEMENT-02",
+          "requirement": "每种定义触发/输入/步骤/单元/工具/依赖/输出/AC/失败处理，JSON与可读说明对应。",
+          "verification": "verify检查必填和引用；人工对步骤语义复核。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-WORKFLOW-MANAGEMENT-03",
+          "requirement": "工具只引用已注册ID和实际schema；不存在脚本要作为建设任务，不能虚构运行。",
+          "verification": "probe、--help或配置与命令证据对应。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-WORKFLOW-MANAGEMENT-04",
+          "requirement": "分支条件必须明确，例如无UI不触发响应式、无镜像不触发镜像扫描。",
+          "verification": "NOT_APPLICABLE逐项写依据而非整流程跳过。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-WORKFLOW-MANAGEMENT-05",
+          "requirement": "需审批的架构/栈/标准变化在可审阅产物形成后进入批准点。",
+          "verification": "审批前无相应外部/生产变更证据。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-WORKFLOW-MANAGEMENT-06",
+          "requirement": "失败保留原始日志，定位代码/用例/工具/环境；修复再跑受影响步骤。",
+          "verification": "前后退出码和输入摘要均保留。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-WORKFLOW-MANAGEMENT-07",
+          "requirement": "流程结果不能由静态文件完整性替代运行验证；每类按场景选有意义检查。",
+          "verification": "至少真实任务有成功/失败路径的执行报告。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-WORKFLOW-MANAGEMENT-08",
+          "requirement": "变更流程版本影响正在执行任务时先固定旧版本或显式迁移。",
+          "verification": "任务声明workflow版本或对应文件SHA256。",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-WORKFLOW-MANAGEMENT@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "d210e620209875e921f30228305dea93ef53d6198386b9d821bc8e9cf2a73832",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/workflow-management/",
+      "scope": "12种Workflow的选择、步骤、工具、依赖、输出和失败闭环"
+    },
+    {
+      "id": "SPEC-DELIVERY-ACCEPTANCE",
+      "title": "交付验收规范",
+      "owner": "main_orchestrator",
+      "planning_object": "Main Orchestrator",
+      "domain": "orchestration",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/orchestration/delivery-acceptance.md",
+      "workflow": "feature-development",
+      "rules": [
+        {
+          "id": "SPEC-DELIVERY-ACCEPTANCE-01",
+          "requirement": "交付逐AC映射实现文件、验证命令、期望/实际和证据；摘要不能代替原始输出。",
+          "verification": "随机AC可追到可读日志和当前文件。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DELIVERY-ACCEPTANCE-02",
+          "requirement": "分别记录modified/new与实际原因；包含未跟踪文件，不只git diff。",
+          "verification": "文件清单与目录/内容摘要一致。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DELIVERY-ACCEPTANCE-03",
+          "requirement": "命令状态、任务状态、标准审批状态三者分开；COMMANDS_PASS不等于任务PASS。",
+          "verification": "runner子集显示PARTIAL，task_status保持NEEDS_REVIEW。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DELIVERY-ACCEPTANCE-04",
+          "requirement": "缺必需命令、交付文件、有效测试发现数或输入漂移，均不能完整验收。",
+          "verification": "负例测试覆盖并检查manifest。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DELIVERY-ACCEPTANCE-05",
+          "requirement": "独立验收者未参与同一实现，重新读取实际文件和原始证据，必要时重跑。",
+          "verification": "报告有执行者、范围、命令和发现，不是复制作者总结。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DELIVERY-ACCEPTANCE-06",
+          "requirement": "全量门禁有FAIL时总体标NEEDS_REVIEW或FAIL，局部成功仍单列。",
+          "verification": "最终结论不出现“全部通过”掩盖Hook lint失败。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DELIVERY-ACCEPTANCE-07",
+          "requirement": "风险记录现有问题/本次引入/环境缺口与下一步；不制造安全或完成保证。",
+          "verification": "UNFINISHED有负责人和可执行后续。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DELIVERY-ACCEPTANCE-08",
+          "requirement": "明确未执行Git/生产发布，原始证据.artifacts归档；默认target产物复制不擅改框架。",
+          "verification": "归档hash与报告一致，可复跑。",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-DELIVERY-ACCEPTANCE@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "e9ddb072e5a473ec2a9440f320d54b59252db8d3e856584a9cdda75310fd9b45",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/delivery-acceptance/",
+      "scope": "主控整合、交付完整性、独立验证与最终结论"
+    },
+    {
+      "id": "SPEC-PRODUCT-REQUIREMENTS",
+      "title": "产品需求规范",
+      "owner": "product_manager",
+      "planning_object": "Requirements",
+      "domain": "product",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/product/product-requirements.md",
+      "workflow": "requirement-analysis",
+      "rules": [
+        {
+          "id": "SPEC-PRODUCT-REQUIREMENTS-01",
+          "requirement": "每项REQ写明业务问题、目标用户、触发条件和可观察结果，区分事实/假设/待确认",
+          "verification": "抽查每项REQ可追溯用户原话或业务证据",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-PRODUCT-REQUIREMENTS-02",
+          "requirement": "定义纳入和不纳入范围、上下游影响，未明确的业务规则列为待决项",
+          "verification": "范围表与受影响接口/页面对应",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-PRODUCT-REQUIREMENTS-03",
+          "requirement": "为管理员、成员、访客分别说明租户、资源和操作权限，不以登录等同授权",
+          "verification": "角色×动作×资源矩阵包含拒绝例",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-PRODUCT-REQUIREMENTS-04",
+          "requirement": "每个功能覆盖正常、空数据、加载、超时、失败、重复操作及取消状态",
+          "verification": "逐状态映射AC或合理不适用原因",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-PRODUCT-REQUIREMENTS-05",
+          "requirement": "数据字段记录含义、来源、必填、长度、格式、默认、保留周期及敏感级别",
+          "verification": "字段字典与接口和设计字段核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-PRODUCT-REQUIREMENTS-06",
+          "requirement": "非功能要求写明样本量、负载、测量窗口和指标；未知预算不得编造SLA",
+          "verification": "性能/可用性需求具备测量条件",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-PRODUCT-REQUIREMENTS-07",
+          "requirement": "优先级结合价值、风险、依赖和最小交付范围，不以页面数量排期",
+          "verification": "每项优先级有理由和阻塞关系",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-PRODUCT-REQUIREMENTS-08",
+          "requirement": "需求变更保留版本、差异、影响AC、责任人和批准来源",
+          "verification": "变更前后可复盘且不静默改范围",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-PRODUCT-REQUIREMENTS@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "85b7737f4944573dd99de21e73a47c3770180216fa3afa912f0b5b44aaa18950",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/product-requirements/",
+      "scope": "从业务目标到可交付需求说明，覆盖企业知识管理中的租户、文档和检索场景"
+    },
+    {
+      "id": "SPEC-BUSINESS-PROCESS",
+      "title": "业务流程规范",
+      "owner": "product_manager",
+      "planning_object": "Requirements",
+      "domain": "product",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/product/business-process.md",
+      "workflow": "requirement-analysis",
+      "rules": [
+        {
+          "id": "SPEC-BUSINESS-PROCESS-01",
+          "requirement": "流程标识唯一，包含开始条件、结束条件、参与者、输入和结果",
+          "verification": "从入口能够走到成功和失败出口",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-BUSINESS-PROCESS-02",
+          "requirement": "每个状态说明允许动作、操作者、前置条件、持久化数据和下一状态",
+          "verification": "状态迁移表无含糊箭头",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-BUSINESS-PROCESS-03",
+          "requirement": "区分同步响应与异步完成，不把已受理当已完成",
+          "verification": "受理/处理中/成功/失败有独立语义",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-BUSINESS-PROCESS-04",
+          "requirement": "重复消息、重试和双击必须定义幂等键、去重范围及副作用",
+          "verification": "重复输入测试只产生约定次数结果",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-BUSINESS-PROCESS-05",
+          "requirement": "定义超时、部分成功、取消、补偿和人工处理，回滚不删除审计",
+          "verification": "失败节点均有可达出口",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-BUSINESS-PROCESS-06",
+          "requirement": "权限及租户检查在可信边界执行，流程图标明检查位置",
+          "verification": "跨租户分支得到明确拒绝",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-BUSINESS-PROCESS-07",
+          "requirement": "并发迁移规定版本检查或原子条件，不允许过期操作覆盖新状态",
+          "verification": "并发竞争至少一个请求被拒绝或串行",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-BUSINESS-PROCESS-08",
+          "requirement": "跨系统交互列出拥有者和一致性边界，不假设本地事务覆盖消息/向量库",
+          "verification": "状态与外部失败的修复方法可操作",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-BUSINESS-PROCESS@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "24615010e539f5589966170a9ba739307ce0661f009f18e3db2a9333a61c59e6",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/business-process/",
+      "scope": "业务状态、参与者及跨系统交互的流程表达"
+    },
+    {
+      "id": "SPEC-USER-STORIES",
+      "title": "用户故事规范",
+      "owner": "product_manager",
+      "planning_object": "Requirements",
+      "domain": "product",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/product/user-stories.md",
+      "workflow": "requirement-analysis",
+      "rules": [
+        {
+          "id": "SPEC-USER-STORIES-01",
+          "requirement": "故事采用角色、场景、动作、价值四要素，价值必须可观察",
+          "verification": "故事不是“建表/写组件”等纯实现列表",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-USER-STORIES-02",
+          "requirement": "以完整用户结果做纵向切片，技术子任务归属故事",
+          "verification": "每个切片具备入口和完成结果",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-USER-STORIES-03",
+          "requirement": "故事链接REQ、设计节点、接口契约及适用规范版本",
+          "verification": "来源链接和本地文件存在",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-USER-STORIES-04",
+          "requirement": "记录前置数据、权限、异常、业务边界及验收方法",
+          "verification": "接手者无需猜成功含义",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-USER-STORIES-05",
+          "requirement": "依赖用任务ID和条件表达，不只写“等后端”",
+          "verification": "依赖完成能从证据判定",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-USER-STORIES-06",
+          "requirement": "估算区分开发、验证、环境和等待，标识不确定因素",
+          "verification": "估算可解释且不承诺无依据日期",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-USER-STORIES-07",
+          "requirement": "拆分后的任务包写域具体且验收独立，避免多人改同目录",
+          "verification": "task_packet校验和冲突检查通过",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-USER-STORIES-08",
+          "requirement": "完成以AC证据和交付物为准，代码存在/提交状态不代表业务完成",
+          "verification": "DoD逐项关联原始结果",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-USER-STORIES@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "fae04c37dcacfe5fdb94058f23a9ac65b11fb5fbf69a6049ed66cb11e6741013",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/user-stories/",
+      "scope": "可分派、可评估、可独立交付的用户故事"
+    },
+    {
+      "id": "SPEC-ACCEPTANCE-CRITERIA",
+      "title": "验收标准规范",
+      "owner": "product_manager",
+      "planning_object": "Requirements",
+      "domain": "product",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/product/acceptance-criteria.md",
+      "workflow": "requirement-analysis",
+      "rules": [
+        {
+          "id": "SPEC-ACCEPTANCE-CRITERIA-01",
+          "requirement": "每个AC使用稳定ID并表达Given/When/Then或等价三要素",
+          "verification": "含明确前提、动作和唯一可判定期望",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ACCEPTANCE-CRITERIA-02",
+          "requirement": "正常与异常分开编号，不使用“正常/合理/友好”等模糊期望",
+          "verification": "检查结果可判PASS或FAIL",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ACCEPTANCE-CRITERIA-03",
+          "requirement": "阈值附单位、样本、时段、环境、误差与数据来源",
+          "verification": "性能AC可由同条件复验",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ACCEPTANCE-CRITERIA-04",
+          "requirement": "权限AC覆盖未登录、无权、跨租户及对象归属，返回约定错误且无副作用",
+          "verification": "拒绝后数据/日志敏感性核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ACCEPTANCE-CRITERIA-05",
+          "requirement": "界面AC覆盖键盘、焦点、错误恢复、布局与视口，引用Figma节点",
+          "verification": "有节点/视口/状态和截图证据",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ACCEPTANCE-CRITERIA-06",
+          "requirement": "每个必需AC指定验证方法、原始产物和责任人",
+          "verification": "未注册自动化明确为人工检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ACCEPTANCE-CRITERIA-07",
+          "requirement": "FAIL/BLOCKED/NOT_APPLICABLE分开；N/A需要范围依据",
+          "verification": "无工具/零用例不得标PASS",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ACCEPTANCE-CRITERIA-08",
+          "requirement": "变更AC保留旧版本和批准来源，并重评关联实现及测试",
+          "verification": "不能为现有失败反向降低AC",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-ACCEPTANCE-CRITERIA@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "35df4ad15406f79634ed1bc97bd3d447b55c7a28ac05c03dc81242575411bc35",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/acceptance-criteria/",
+      "scope": "将需求转换为确定的输入、操作、预期及证据"
+    },
+    {
+      "id": "SPEC-SYSTEM-ARCHITECTURE",
+      "title": "系统架构规范",
+      "owner": "solution_architect",
+      "planning_object": "Architecture",
+      "domain": "architecture",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/architecture/system-architecture.md",
+      "workflow": "architecture-design",
+      "rules": [
+        {
+          "id": "SPEC-SYSTEM-ARCHITECTURE-01",
+          "requirement": "先记录当前ai.demo.v2单模块与实际启用组件，区分已声明/已配置/已运行",
+          "verification": "每个组件有源码或运行证据",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SYSTEM-ARCHITECTURE-02",
+          "requirement": "模块按现有业务边界组织；Controller不直接承载持久化与长流程",
+          "verification": "调用路径走查到数据边界",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SYSTEM-ARCHITECTURE-03",
+          "requirement": "禁止循环依赖和跨边界读取内部实现，接口只暴露必需数据",
+          "verification": "依赖图和循环检查记录",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SYSTEM-ARCHITECTURE-04",
+          "requirement": "新增服务拆分、框架或中间件必须有ADR和用户明确批准",
+          "verification": "查批准来源再改POM/部署",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SYSTEM-ARCHITECTURE-05",
+          "requirement": "数据库、缓存、消息、搜索和AI调用分别定义一致性与失败边界",
+          "verification": "每个外部依赖有超时、失败与恢复",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SYSTEM-ARCHITECTURE-06",
+          "requirement": "安全与租户上下文贯穿异步线程、检索和缓存键",
+          "verification": "跨租户和上下文丢失测试",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SYSTEM-ARCHITECTURE-07",
+          "requirement": "容量方案记录负载、瓶颈、资源预算和观测点，不编造当前SLA",
+          "verification": "性能假设有测量方法",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SYSTEM-ARCHITECTURE-08",
+          "requirement": "ArchUnit仅dependencyManagement不等于架构测试已执行；新增规则须实际发现测试",
+          "verification": "检查实际dependency和Surefire发现数",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-SYSTEM-ARCHITECTURE@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "2706adfd429a96f44b1105c8e13a903397518ffee0888cd1e223cce0558350a3",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "java-compile",
+        "java-verify",
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/system-architecture/",
+      "scope": "单模块v2工程的结构、依赖和运行边界"
+    },
+    {
+      "id": "SPEC-TECHNOLOGY-SELECTION",
+      "title": "技术选型规范",
+      "owner": "solution_architect",
+      "planning_object": "Architecture",
+      "domain": "architecture",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/architecture/technology-selection.md",
+      "workflow": "architecture-design",
+      "rules": [
+        {
+          "id": "SPEC-TECHNOLOGY-SELECTION-01",
+          "requirement": "优先根POM/package和既有工具，证明缺口才提出新选型",
+          "verification": "有复用评估而非偏好陈述",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TECHNOLOGY-SELECTION-02",
+          "requirement": "比较功能、兼容性、维护、许可证、资源、迁移和回退成本",
+          "verification": "候选用同一评价维度",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TECHNOLOGY-SELECTION-03",
+          "requirement": "版本从当前项目和官方来源核验，来源无法访问标未核验",
+          "verification": "记录来源日期和实际版本",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TECHNOLOGY-SELECTION-04",
+          "requirement": "新增Java版本统一properties/dependencyManagement，不在使用处散写",
+          "verification": "POM diff无重复版本",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TECHNOLOGY-SELECTION-05",
+          "requirement": "验证JDK25/Boot4.1.2/AI2兼容，不沿用旧教程命令",
+          "verification": "最小POC实际编译运行",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TECHNOLOGY-SELECTION-06",
+          "requirement": "工具安装、授权、网络和许可证分开检查",
+          "verification": "安装成功不冒充许可批准",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TECHNOLOGY-SELECTION-07",
+          "requirement": "变更正式技术栈需Bean批准后同步AGENTS/POM与决策",
+          "verification": "批准有可追踪来源",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TECHNOLOGY-SELECTION-08",
+          "requirement": "选型实验在明确范围运行，不写生产配置或提交凭证",
+          "verification": "产物和环境可复验",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-TECHNOLOGY-SELECTION@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "d555b666c495a5fb8f4825183613c120f0fdf56137c42513af6d0041f1f6d584",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "java-compile",
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/technology-selection/",
+      "scope": "新库、工具和架构替代的比较与准入"
+    },
+    {
+      "id": "SPEC-API-DESIGN",
+      "title": "API 设计规范",
+      "owner": "solution_architect",
+      "planning_object": "Architecture",
+      "domain": "api",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/api/api-design.md",
+      "workflow": "architecture-design",
+      "rules": [
+        {
+          "id": "SPEC-API-DESIGN-01",
+          "requirement": "路径复用现有命名和版本约定，资源与动作语义清楚",
+          "verification": "路由不冲突且方法语义一致",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-API-DESIGN-02",
+          "requirement": "请求/响应字段声明类型、长度、必填、空值、时区、枚举和样例",
+          "verification": "契约字段与实现一致",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-API-DESIGN-03",
+          "requirement": "创建/更新/查询/受理使用明确HTTP成功码，4xx/5xx不能算成功",
+          "verification": "状态码和body双重断言",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-API-DESIGN-04",
+          "requirement": "错误含稳定业务码、可理解消息和关联ID，不能泄漏堆栈/SQL/凭证",
+          "verification": "异常响应快照审查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-API-DESIGN-05",
+          "requirement": "每个接口说明认证、动作授权、对象归属和租户约束",
+          "verification": "未认证/越权/跨租户负例",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-API-DESIGN-06",
+          "requirement": "分页固定排序和上限，筛选白名单，大结果采用受控分页或导出",
+          "verification": "边界/恶意排序与大页请求测试",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-API-DESIGN-07",
+          "requirement": "写接口说明幂等、重试、并发控制；异步受理提供状态查询契约",
+          "verification": "重复提交和并发冲突结果可判定",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-API-DESIGN-08",
+          "requirement": "字段删改、错误码和默认变更做兼容评估；文档依赖保留但默认关闭",
+          "verification": "不为文档开放/v3/api-docs/doc.html",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-API-DESIGN@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "01b1ec63cfd58d0ddf100e5c47ca5ece636aceeb43b604531ce3319d188238df",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "java-compile",
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/api-design/",
+      "scope": "HTTP/异步接口契约和兼容演进"
+    },
+    {
+      "id": "SPEC-DATABASE-DESIGN",
+      "title": "数据库规范",
+      "owner": "solution_architect",
+      "planning_object": "Architecture",
+      "domain": "database",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/database/database-design.md",
+      "workflow": "architecture-design",
+      "rules": [
+        {
+          "id": "SPEC-DATABASE-DESIGN-01",
+          "requirement": "表/字段沿用现有命名，声明主键、非空、默认、字符集/排序规则和注释",
+          "verification": "DDL与字典逐字段核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DATABASE-DESIGN-02",
+          "requirement": "租户数据含可信tenant_id，唯一约束和查询索引纳入隔离条件",
+          "verification": "跨租户同标识与越权查询测试",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DATABASE-DESIGN-03",
+          "requirement": "金额用明确精度decimal，时间说明UTC/业务时区，禁止用浮点金额",
+          "verification": "边界精度和时区转换检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DATABASE-DESIGN-04",
+          "requirement": "索引由真实WHERE/ORDER/JOIN与EXPLAIN支持，评估写放大",
+          "verification": "保存计划、数据规模与索引前后结果",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DATABASE-DESIGN-05",
+          "requirement": "禁止SELECT*和不受控全表更新；SQL参数化且动态列名白名单",
+          "verification": "MyBatis绑定与危险SQL检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DATABASE-DESIGN-06",
+          "requirement": "迁移分结构、回填、切换和验证，考虑锁时长及向后兼容",
+          "verification": "预演记录耗时、行数和失败恢复",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DATABASE-DESIGN-07",
+          "requirement": "删除重要数据/生产DB操作始终用户授权；本规范只定义方案不自动执行",
+          "verification": "环境、备份和批准来源明确",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DATABASE-DESIGN-08",
+          "requirement": "定义保留、归档、脱敏、备份恢复和对账，不将逻辑删除当权限过滤",
+          "verification": "已删除/跨租户/恢复数据仍受隔离",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-DATABASE-DESIGN@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "92ae8924c0d5984e21571f82e318a8b94c5989668e99ac708fa10044ecbbf00f",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/database-design/",
+      "scope": "MySQL数据模型、索引、迁移与数据一致性"
+    },
+    {
+      "id": "SPEC-UI-VISUAL",
+      "title": "UI 视觉规范",
+      "owner": "ui_ux_designer",
+      "planning_object": "Design",
+      "domain": "ui-ux",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/ui-ux/ui-visual.md",
+      "workflow": "ui-design",
+      "rules": [
+        {
+          "id": "SPEC-UI-VISUAL-01",
+          "requirement": "以HMQcM06vmEIs2vjctF2Hjo为唯一设计文件，引用具体页面/节点与版本",
+          "verification": "设计来源可打开且节点匹配任务",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UI-VISUAL-02",
+          "requirement": "色彩、间距、字号、圆角、阴影引用语义令牌，未知值先登记缺口",
+          "verification": "节点变量绑定与代码变量映射",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UI-VISUAL-03",
+          "requirement": "文本层级和内容密度清晰，标题、正文、辅助和错误有明确用途",
+          "verification": "真实内容长短样本检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UI-VISUAL-04",
+          "requirement": "正文对比度目标4.5:1，大字3:1，控件/焦点3:1；阈值作为待审准则",
+          "verification": "记录前景/背景颜色和计算结果",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UI-VISUAL-05",
+          "requirement": "状态不能仅靠颜色表达，提供文字/图标/形状",
+          "verification": "色觉差异与灰度走查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UI-VISUAL-06",
+          "requirement": "图标含义统一，纯图标操作有可访问名称，装饰图不重复朗读",
+          "verification": "可访问树和提示检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UI-VISUAL-07",
+          "requirement": "长文本、中文、英文、数字与空数据不破坏布局",
+          "verification": "极长名称和缩放200%截图",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UI-VISUAL-08",
+          "requirement": "loading/empty/error/disabled/focus/selected完整且不闪动布局",
+          "verification": "状态矩阵逐个设计与标注",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-UI-VISUAL@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "9ed12b77cb68b8512c8c50a920ea69ac6daa651fa3e1657716aaa8b2f1290a6e",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/ui-visual/",
+      "scope": "界面布局、色彩、排版、图标与视觉状态"
+    },
+    {
+      "id": "SPEC-UX-DESIGN",
+      "title": "UX 设计规范",
+      "owner": "ui_ux_designer",
+      "planning_object": "Design",
+      "domain": "ui-ux",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/ui-ux/ux-design.md",
+      "workflow": "ui-design",
+      "rules": [
+        {
+          "id": "SPEC-UX-DESIGN-01",
+          "requirement": "从用户目标定义主路径、次路径与结束条件，不以菜单数量代表范围",
+          "verification": "每路径关联REQ/AC",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UX-DESIGN-02",
+          "requirement": "导航和术语与业务一致，说明当前位置、返回与保留状态",
+          "verification": "可从深链接进入并恢复任务",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UX-DESIGN-03",
+          "requirement": "先呈现关键动作和反馈，复杂步骤说明进度/保存状态",
+          "verification": "等待与离开后状态可理解",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UX-DESIGN-04",
+          "requirement": "表单显示必填、格式、示例和贴近字段错误，不清空已填有效数据",
+          "verification": "错误提交和重试走查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UX-DESIGN-05",
+          "requirement": "高影响操作说明对象/影响和恢复条件，确认仅用于确有损失动作",
+          "verification": "取消不产生副作用",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UX-DESIGN-06",
+          "requirement": "支持键盘顺序、可见焦点、语义标签和读屏，视觉顺序与操作顺序一致",
+          "verification": "无鼠标完成核心路径",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UX-DESIGN-07",
+          "requirement": "权限不足、空数据、网络失败提供可执行下一步",
+          "verification": "每失败状态至少一个有效恢复动作",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UX-DESIGN-08",
+          "requirement": "体验结论来自走查/用户证据，标样本与局限，不虚构用户研究",
+          "verification": "证据日期、任务、参与者范围明确",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-UX-DESIGN@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "6b8d4269d37aa1f1a8c66bbbd8b4384ef4bd0cf41bda9303e8f395740fbac0c3",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/ux-design/",
+      "scope": "用户旅程、信息架构、任务效率与可访问性"
+    },
+    {
+      "id": "SPEC-FIGMA-DELIVERY",
+      "title": "Figma 交付规范",
+      "owner": "ui_ux_designer",
+      "planning_object": "Design",
+      "domain": "ui-ux",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/ui-ux/figma-delivery.md",
+      "workflow": "ui-design",
+      "rules": [
+        {
+          "id": "SPEC-FIGMA-DELIVERY-01",
+          "requirement": "使用官方文件并在已知fileKey后先create_session，同任务复用sessionId",
+          "verification": "会话与节点链接写入交付记录",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-FIGMA-DELIVERY-02",
+          "requirement": "先search_design_system查现有组件/变量，from-scratch再get_libraries",
+          "verification": "工具结果证明复用或确实缺失",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-FIGMA-DELIVERY-03",
+          "requirement": "use_figma/get_design_context前读取对应技能，按真实schema调用",
+          "verification": "保留调用摘要和返回节点",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-FIGMA-DELIVERY-04",
+          "requirement": "节点语义命名，布局采用合适Auto Layout与约束，避免全部绝对定位",
+          "verification": "改变容器宽度检查布局",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-FIGMA-DELIVERY-05",
+          "requirement": "交付默认/焦点/加载/错误/空/权限/禁用及响应式状态",
+          "verification": "节点与状态矩阵逐项对应",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-FIGMA-DELIVERY-06",
+          "requirement": "注明组件变体、变量模式、交互、间距和导出格式；图片授权来源可查",
+          "verification": "开发无需测截图猜关键值",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-FIGMA-DELIVERY-07",
+          "requirement": "设计到代码保留节点→组件→令牌映射，Code Connect仅在实际配置后宣称存在",
+          "verification": "检查真实映射与资产文件",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-FIGMA-DELIVERY-08",
+          "requirement": "改已有文件不重复建项目/设计文件；不得把工具失败写为交付成功",
+          "verification": "保存错误、重试与未覆盖项",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-FIGMA-DELIVERY@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "1768ac848313080fc42487c5e3fd8f80d7eddb430d01f5ae0b75fb176752e544",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/figma-delivery/",
+      "scope": "官方Figma设计读取、编辑、标注和开发交接"
+    },
+    {
+      "id": "SPEC-DESIGN-TOKENS",
+      "title": "Design Tokens",
+      "owner": "ui_ux_designer",
+      "planning_object": "Design",
+      "domain": "design-system",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/design-system/design-tokens.md",
+      "workflow": "ui-design",
+      "rules": [
+        {
+          "id": "SPEC-DESIGN-TOKENS-01",
+          "requirement": "区分原始值、语义值和组件值，业务代码优先语义令牌",
+          "verification": "查无绕过语义层的新增硬编码",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DESIGN-TOKENS-02",
+          "requirement": "命名表达用途和状态如color.text.error，不绑定具体页面或色相",
+          "verification": "同用途跨页面复用",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DESIGN-TOKENS-03",
+          "requirement": "记录类型、单位、默认、主题、来源、用途和废弃替代",
+          "verification": "字典字段完整且引用可解析",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DESIGN-TOKENS-04",
+          "requirement": "Figma变量与CSS变量一一映射，主题切换同时覆盖前景和背景",
+          "verification": "主题组合对比度检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DESIGN-TOKENS-05",
+          "requirement": "间距/排版/圆角采用项目批准尺度，不自行引入新尺度",
+          "verification": "新值有理由和批准状态",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DESIGN-TOKENS-06",
+          "requirement": "令牌变更列出受影响组件、对比度与迁移，旧名废弃保兼容期",
+          "verification": "引用查找无悬空名称",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DESIGN-TOKENS-07",
+          "requirement": "TOK-01检查设计合规，Stylelint检查语法，两者分别记录",
+          "verification": "Stylelint通过不代替令牌审查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DESIGN-TOKENS-08",
+          "requirement": "没有令牌自动门禁脚本时明确人工映射检查，不虚构检测命令",
+          "verification": "报告写明检查文件和步骤",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-DESIGN-TOKENS@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "bfa8c27aa45197d604c47abd468a5890df26a0d02e007d423fda7f7841657f74",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/design-tokens/",
+      "scope": "设计变量与代码变量的命名、层级、主题和治理"
+    },
+    {
+      "id": "SPEC-COMPONENT-LIBRARY",
+      "title": "组件库规范",
+      "owner": "ui_ux_designer",
+      "planning_object": "Design",
+      "domain": "design-system",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/design-system/component-library.md",
+      "workflow": "ui-design",
+      "rules": [
+        {
+          "id": "SPEC-COMPONENT-LIBRARY-01",
+          "requirement": "先复用Element Plus和现有项目组件，新增组件须说明现有不足",
+          "verification": "提供复用评估和最小扩展范围",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-COMPONENT-LIBRARY-02",
+          "requirement": "组件按职责单一设计，区分基础/业务组件，避免隐含跨业务依赖",
+          "verification": "依赖和数据拥有者明确",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-COMPONENT-LIBRARY-03",
+          "requirement": "定义props/事件/slots或Figma属性、默认值、约束与受控状态",
+          "verification": "设计属性与实现API对应",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-COMPONENT-LIBRARY-04",
+          "requirement": "状态包括default/hover/focus/pressed/disabled/loading/error按适用列出",
+          "verification": "状态矩阵无缺失",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-COMPONENT-LIBRARY-05",
+          "requirement": "可访问名称、键盘操作和焦点恢复写入组件契约",
+          "verification": "无鼠标交互用例",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-COMPONENT-LIBRARY-06",
+          "requirement": "尺寸与变体取自需求，避免组合爆炸，禁用组合有说明",
+          "verification": "所有有效组合可定位实例",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-COMPONENT-LIBRARY-07",
+          "requirement": "视觉使用语义令牌，组件内不复制全局业务状态",
+          "verification": "令牌引用和状态依赖检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-COMPONENT-LIBRARY-08",
+          "requirement": "破坏性API改动有版本、使用处清单、迁移和回归",
+          "verification": "调用处全部找到并验证",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-COMPONENT-LIBRARY@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "4e9b32d9be1c92ce06d55f592676168a8c5f2de86bebe480c4e2c488688011dd",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/component-library/",
+      "scope": "Figma组件、Element Plus复用和设计系统组件治理"
+    },
+    {
+      "id": "SPEC-INTERACTION-DESIGN",
+      "title": "交互规范",
+      "owner": "ui_ux_designer",
+      "planning_object": "Design",
+      "domain": "interaction",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/interaction/interaction-design.md",
+      "workflow": "ui-design",
+      "rules": [
+        {
+          "id": "SPEC-INTERACTION-DESIGN-01",
+          "requirement": "每个动作定义触发、前置、等待、成功、失败和取消",
+          "verification": "事件→状态→反馈可完整走查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-INTERACTION-DESIGN-02",
+          "requirement": "异步处理中防重复副作用，说明可取消性和重试行为",
+          "verification": "连点/慢响应/重试结果一致",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-INTERACTION-DESIGN-03",
+          "requirement": "输入校验区分即时格式与提交业务校验，错误贴字段且可读",
+          "verification": "键盘定位首个错误",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-INTERACTION-DESIGN-04",
+          "requirement": "模态框打开移动焦点，关闭回原触发点，Esc/遮罩按风险定义",
+          "verification": "焦点循环且背景不可操作",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-INTERACTION-DESIGN-05",
+          "requirement": "状态变更用适当可访问通知，不以toast作为唯一长期错误信息",
+          "verification": "读屏和错误恢复检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-INTERACTION-DESIGN-06",
+          "requirement": "破坏操作标明对象与影响，能撤销则定义时限/结果，不能假装撤销",
+          "verification": "取消/撤销无误作用",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-INTERACTION-DESIGN-07",
+          "requirement": "路由离开、刷新和并发编辑定义草稿或丢失提示，按业务需求保留数据",
+          "verification": "未保存内容路径检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-INTERACTION-DESIGN-08",
+          "requirement": "动效服从reduced-motion，不能阻断操作或制造不可停止闪烁",
+          "verification": "系统减弱动效时验证",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-INTERACTION-DESIGN@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "58eb919014ed88f3ba15efddd360d63d2c8e1b1e8e5a95ca63105a4263299fc0",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/interaction-design/",
+      "scope": "操作反馈、表单、弹层、异步和键盘交互"
+    },
+    {
+      "id": "SPEC-RESPONSIVE-DESIGN",
+      "title": "响应式规范",
+      "owner": "ui_ux_designer",
+      "planning_object": "Design",
+      "domain": "responsive",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/responsive/responsive-design.md",
+      "workflow": "responsive-check",
+      "rules": [
+        {
+          "id": "SPEC-RESPONSIVE-DESIGN-01",
+          "requirement": "断点由内容溢出和现有实现确定；缺省检查320/375/768/1024/1440 CSSpx并明确为待审测试矩阵",
+          "verification": "设计与实现记录实际断点",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-RESPONSIVE-DESIGN-02",
+          "requirement": "窄屏保留核心任务，导航/表格/表单有明确重排和优先级",
+          "verification": "核心内容不可因隐藏而丢失",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-RESPONSIVE-DESIGN-03",
+          "requirement": "页面避免横向溢出；必要数据表滚动局限容器且有操作提示",
+          "verification": "body与容器滚动宽度检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-RESPONSIVE-DESIGN-04",
+          "requirement": "触控目标待审最小24×24 CSSpx或符合间距例外，主操作推荐44×44",
+          "verification": "目标尺寸和间距实测",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-RESPONSIVE-DESIGN-05",
+          "requirement": "200%文字缩放与400%页面缩放按适用检查重排，固定元素不遮内容",
+          "verification": "缩放后核心操作可达",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-RESPONSIVE-DESIGN-06",
+          "requirement": "不只依赖hover，触控/键盘均可显示说明和操作",
+          "verification": "触控模拟与Tab路径",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-RESPONSIVE-DESIGN-07",
+          "requirement": "弹层高度、虚拟键盘、安全区和横竖屏有处理",
+          "verification": "小屏表单底部按钮可见",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-RESPONSIVE-DESIGN-08",
+          "requirement": "断点前后1px、极长文本、空/加载/错误均检查",
+          "verification": "状态×宽度矩阵有截图",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-RESPONSIVE-DESIGN@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "7861e749c886f5796f6a36d4ccf4efe9078284bc1de47c1fa40740d2a4060469",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/responsive-design/",
+      "scope": "布局在不同宽度、缩放、输入方式和内容长度下的适配"
+    },
+    {
+      "id": "SPEC-JAVA-CODING",
+      "title": "Java 编码规范",
+      "owner": "java_developer",
+      "planning_object": "Backend",
+      "domain": "backend",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/backend/java-coding.md",
+      "workflow": "feature-development",
+      "rules": [
+        {
+          "id": "SPEC-JAVA-CODING-01",
+          "requirement": "遵循现有包结构和命名，类/方法表达业务意图，不为规范批量重排",
+          "verification": "diff仅含任务必需文件",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-JAVA-CODING-02",
+          "requirement": "保持职责单一，Controller负责协议，服务负责业务，Mapper负责SQL",
+          "verification": "调用链和依赖可解释",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-JAVA-CODING-03",
+          "requirement": "参数入口校验必填/范围/长度，业务不变量在服务层再次保证",
+          "verification": "非法边界与绕过入口测试",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-JAVA-CODING-04",
+          "requirement": "集合/可空返回语义明确，禁止用null隐藏失败",
+          "verification": "空值、空集合和异常分别有测试",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-JAVA-CODING-05",
+          "requirement": "共享可变状态受控，线程池/异步传播必要上下文并清理",
+          "verification": "并发和上下文串用检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-JAVA-CODING-06",
+          "requirement": "资源用try-with-resources，线程/流/连接有关闭和超时",
+          "verification": "失败路径无资源泄漏",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-JAVA-CODING-07",
+          "requirement": "依赖版本只由根POM管理，不引入MyBatis-Plus或无批准框架",
+          "verification": "依赖diff与POM核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-JAVA-CODING-08",
+          "requirement": "注释解释业务原因和约束，禁止提交凭证/个人数据及大段无效注释",
+          "verification": "代码审查和敏感字面量检查",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-JAVA-CODING@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "2de43d146e2d32340f358dca458c774bc6cfe7eb7e13bea3f53446e6392db093",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "java-compile",
+        "java-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/java-coding/",
+      "scope": "ai.demo.v2下Java业务实现与单元测试"
+    },
+    {
+      "id": "SPEC-SPRING-BOOT-DEVELOPMENT",
+      "title": "Spring Boot 开发规范",
+      "owner": "java_developer",
+      "planning_object": "Backend",
+      "domain": "backend",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/backend/spring-boot-development.md",
+      "workflow": "feature-development",
+      "rules": [
+        {
+          "id": "SPEC-SPRING-BOOT-DEVELOPMENT-01",
+          "requirement": "采用构造注入并避免循环依赖，配置类保持职责明确",
+          "verification": "启动上下文与循环依赖检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SPRING-BOOT-DEVELOPMENT-02",
+          "requirement": "配置使用外部化与明确默认，敏感值由环境/密钥机制注入",
+          "verification": "仓库无真实口令或可用Token",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SPRING-BOOT-DEVELOPMENT-03",
+          "requirement": "记录配置优先级、profile和必需项，缺关键配置明确失败",
+          "verification": "缺失/错误配置负例",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SPRING-BOOT-DEVELOPMENT-04",
+          "requirement": "HTTP使用DTO和校验，不直接暴露持久化实体及内部异常",
+          "verification": "响应字段与契约核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SPRING-BOOT-DEVELOPMENT-05",
+          "requirement": "外部HTTP/AI/存储调用配置连接/读取/整体超时、限流和有限重试",
+          "verification": "超时与不可用用例",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SPRING-BOOT-DEVELOPMENT-06",
+          "requirement": "Actuator只暴露所需端点，health不泄漏内部详情，Prometheus按环境限制访问",
+          "verification": "exposure与实际响应检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SPRING-BOOT-DEVELOPMENT-07",
+          "requirement": "文档依赖默认关闭，不新增公开文档路由",
+          "verification": "application和路由回归",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SPRING-BOOT-DEVELOPMENT-08",
+          "requirement": "启动类和单模块打包保持，构建产物须可java -jar运行",
+          "verification": "真实jar启动、健康与停止记录",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-SPRING-BOOT-DEVELOPMENT@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "07dda07fe4fbb2b7e203ac731b15a8d0b1e4f55aa693b3d0386240fd7b38feb4",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "java-compile",
+        "java-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/spring-boot-development/",
+      "scope": "Boot配置、依赖注入、接口与外部客户端"
+    },
+    {
+      "id": "SPEC-DATA-ACCESS",
+      "title": "数据访问规范",
+      "owner": "java_developer",
+      "planning_object": "Backend",
+      "domain": "backend",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/backend/data-access.md",
+      "workflow": "feature-development",
+      "rules": [
+        {
+          "id": "SPEC-DATA-ACCESS-01",
+          "requirement": "统一原生MyBatis，不混用MyBatis-Plus扩展或自造ORM",
+          "verification": "POM与import检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DATA-ACCESS-02",
+          "requirement": "值参数使用#{...}绑定，动态表/列/排序仅允许可信白名单",
+          "verification": "恶意SQL输入负例",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DATA-ACCESS-03",
+          "requirement": "查询选择明确字段，分页有上限及稳定排序",
+          "verification": "分页边界/排序重复性测试",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DATA-ACCESS-04",
+          "requirement": "每次租户资源访问绑定可信tenantId及对象归属，不信任请求传来的归属",
+          "verification": "跨租户读写均拒绝且无副作用",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DATA-ACCESS-05",
+          "requirement": "避免循环N+1访问，批量操作有分批上限和事务边界",
+          "verification": "SQL次数与批量边界检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DATA-ACCESS-06",
+          "requirement": "更新/删除要求精确条件并校验影响行数，乐观并发检测冲突",
+          "verification": "0行/多行/版本冲突测试",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DATA-ACCESS-07",
+          "requirement": "resultMap/类型转换处理空值、精度、时区和枚举未知值",
+          "verification": "数据往返测试",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DATA-ACCESS-08",
+          "requirement": "数据库连接池、超时和慢查询观测按已批准预算配置",
+          "verification": "超时/连接耗尽与日志脱敏检查",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-DATA-ACCESS@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "801fbaf7a6520ec2213990a0639ca7e044db81a5a78bb804880c693b06b7fa58",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "java-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/data-access/",
+      "scope": "原生MyBatis Mapper、SQL和租户数据查询"
+    },
+    {
+      "id": "SPEC-TRANSACTIONS",
+      "title": "事务规范",
+      "owner": "java_developer",
+      "planning_object": "Backend",
+      "domain": "backend",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/backend/transactions.md",
+      "workflow": "feature-development",
+      "rules": [
+        {
+          "id": "SPEC-TRANSACTIONS-01",
+          "requirement": "事务围绕最小业务不变量放在服务边界，明确传播/隔离/回滚条件",
+          "verification": "每项不变量对应事务内步骤",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TRANSACTIONS-02",
+          "requirement": "验证代理生效路径，避免同类自调用/非代理调用使注解失效",
+          "verification": "实际异常回滚集成测试",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TRANSACTIONS-03",
+          "requirement": "受检异常是否回滚明确，不能捕获后吞掉异常导致提交",
+          "verification": "异常前后数据一致性检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TRANSACTIONS-04",
+          "requirement": "事务内不做长耗时AI/HTTP/文件处理，缩短锁持有",
+          "verification": "事务时长和外部调用链审查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TRANSACTIONS-05",
+          "requirement": "缓存、消息、Milvus/ES不受本地MySQL事务覆盖，定义提交后动作和补偿",
+          "verification": "任一步失败可重试/对账",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TRANSACTIONS-06",
+          "requirement": "幂等与去重有数据库约束或原子机制，防重复副作用",
+          "verification": "并发重复输入压力验证",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TRANSACTIONS-07",
+          "requirement": "并发冲突用明确版本/锁策略，固定访问顺序减少死锁",
+          "verification": "冲突/死锁重试上限测试",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TRANSACTIONS-08",
+          "requirement": "回滚和补偿保留审计与失败原因，不做无批准删数据",
+          "verification": "失败链可追踪且凭证脱敏",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-TRANSACTIONS@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "348f1cc56445c9a38f896f3c6d732861c67a79e15ca4350e3bd1fa788e17ca00",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "java-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/transactions/",
+      "scope": "业务原子性、并发、一致性与外部副作用"
+    },
+    {
+      "id": "SPEC-EXCEPTIONS-AND-LOGGING",
+      "title": "异常和日志规范",
+      "owner": "java_developer",
+      "planning_object": "Backend",
+      "domain": "backend",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/backend/exceptions-and-logging.md",
+      "workflow": "feature-development",
+      "rules": [
+        {
+          "id": "SPEC-EXCEPTIONS-AND-LOGGING-01",
+          "requirement": "区分参数、认证、授权、冲突、外部故障与内部错误并映射契约",
+          "verification": "每类错误有码和HTTP状态",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-EXCEPTIONS-AND-LOGGING-02",
+          "requirement": "全局异常处理保留服务端原因，对外隐藏堆栈/SQL/内部路径",
+          "verification": "响应与日志分别断言",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-EXCEPTIONS-AND-LOGGING-03",
+          "requirement": "日志使用参数化输出，必要字段含任务/请求关联ID和事件结果",
+          "verification": "一次请求可串联诊断",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-EXCEPTIONS-AND-LOGGING-04",
+          "requirement": "禁止记录密码、Token、密钥、完整文档/提示词及敏感个人信息",
+          "verification": "日志样本脱敏检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-EXCEPTIONS-AND-LOGGING-05",
+          "requirement": "级别按可操作性区分，避免每层重复堆栈和高频成功ERROR",
+          "verification": "单故障日志无重复洪泛",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-EXCEPTIONS-AND-LOGGING-06",
+          "requirement": "消息外部输入移除控制字符，结构化字段避免日志注入",
+          "verification": "CRLF/超长输入测试",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-EXCEPTIONS-AND-LOGGING-07",
+          "requirement": "保留cause且记录可诊断上下文，不能catch后伪装成功",
+          "verification": "客户端失败与服务端记录一致",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-EXCEPTIONS-AND-LOGGING-08",
+          "requirement": "日志保留周期、访问权限和采样有环境配置，审计事件不可随意采样丢失",
+          "verification": "配置与审计查询说明",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-EXCEPTIONS-AND-LOGGING@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "f4085c99514e85c21fdd9cc07207117a4cb42547058fdb64dccd0ccd53dc5c58",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "java-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/exceptions-and-logging/",
+      "scope": "错误分类、对外响应、应用日志和追踪"
+    },
+    {
+      "id": "SPEC-VUE-DEVELOPMENT",
+      "title": "Vue 开发规范",
+      "owner": "vue_developer",
+      "planning_object": "Frontend",
+      "domain": "frontend",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/frontend/vue-development.md",
+      "workflow": "feature-development",
+      "rules": [
+        {
+          "id": "SPEC-VUE-DEVELOPMENT-01",
+          "requirement": "先定位实际Vue应用入口；当前仅质量package，缺应用时单独批准搭建范围",
+          "verification": "不得编造build/typecheck/test脚本",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-VUE-DEVELOPMENT-02",
+          "requirement": "优先Vue3组合式与现有写法，组件保持单职责，复用Element Plus",
+          "verification": "组件依赖与复用理由",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-VUE-DEVELOPMENT-03",
+          "requirement": "props单向流动，事件通知上层，派生状态使用computed不重复保存",
+          "verification": "没有直接改props或重复源",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-VUE-DEVELOPMENT-04",
+          "requirement": "Pinia只保存跨页业务状态，局部表单/弹层留组件；退出清理租户状态",
+          "verification": "切账号/租户无旧数据闪现",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-VUE-DEVELOPMENT-05",
+          "requirement": "路由元信息和守卫改善体验，服务端仍逐请求授权",
+          "verification": "前端隐藏不当作权限保障",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-VUE-DEVELOPMENT-06",
+          "requirement": "监听和异步请求在卸载/切换时清理，过期响应不得覆盖新状态",
+          "verification": "快速导航和竞态测试",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-VUE-DEVELOPMENT-07",
+          "requirement": "页面覆盖加载/空/错误/权限/成功及重试，不吞异常",
+          "verification": "状态矩阵和真实接口失败截图",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-VUE-DEVELOPMENT-08",
+          "requirement": "根据Figma节点和令牌实现，结构变化同步设计说明",
+          "verification": "节点→组件→AC可追踪",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-VUE-DEVELOPMENT@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "e93b5a12902c182a27e2a114e1ca5396f1edec93c1c33734065b2c108e03a5ff",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "lint-js",
+        "lint-css"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/vue-development/",
+      "scope": "Vue3页面、路由、组合式状态与Pinia"
+    },
+    {
+      "id": "SPEC-TYPESCRIPT",
+      "title": "TypeScript 规范",
+      "owner": "vue_developer",
+      "planning_object": "Frontend",
+      "domain": "frontend",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/frontend/typescript.md",
+      "workflow": "feature-development",
+      "rules": [
+        {
+          "id": "SPEC-TYPESCRIPT-01",
+          "requirement": "沿用现有tsconfig；新增strict或编译策略须说明兼容影响",
+          "verification": "配置变化有范围评估",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TYPESCRIPT-02",
+          "requirement": "API响应/异常/组件输入显式建模，未知外部数据先用unknown并校验",
+          "verification": "坏响应不能靠断言伪装有效",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TYPESCRIPT-03",
+          "requirement": "禁止无理由any/@ts-ignore/非空断言，例外最小且有依据",
+          "verification": "每个例外可追踪",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TYPESCRIPT-04",
+          "requirement": "使用判别联合表达loading/success/error，避免不可能状态",
+          "verification": "分支穷尽性和状态用例",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TYPESCRIPT-05",
+          "requirement": "业务ID、枚举、时间和空值语义清楚，避免string混用造成越权",
+          "verification": "边界转换和枚举未知测试",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TYPESCRIPT-06",
+          "requirement": "共享类型来自契约统一维护，不跨层复制并漂移",
+          "verification": "类型字段与接口比对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TYPESCRIPT-07",
+          "requirement": "泛型解决实际复用，避免过度抽象/类型体操遮蔽业务",
+          "verification": "使用处与收益明确",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TYPESCRIPT-08",
+          "requirement": "类型检查必须调用项目真实脚本；当前无tsconfig和typecheck脚本不报通过",
+          "verification": "输出命令与发现范围",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-TYPESCRIPT@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "6ab5bb66d8d177a054642ee85ac543585d16cb3d1c6dee3ca433bf3cc03779f2",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "lint-js"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/typescript/",
+      "scope": "前端类型、API边界和运行时校验"
+    },
+    {
+      "id": "SPEC-FRONTEND-COMPONENTS",
+      "title": "组件规范",
+      "owner": "vue_developer",
+      "planning_object": "Frontend",
+      "domain": "frontend",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/frontend/frontend-components.md",
+      "workflow": "feature-development",
+      "rules": [
+        {
+          "id": "SPEC-FRONTEND-COMPONENTS-01",
+          "requirement": "优先复用既有组件和Element Plus，业务封装只补需求差异",
+          "verification": "使用处与复用评估",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-FRONTEND-COMPONENTS-02",
+          "requirement": "props/emit/slot定义类型、默认、校验及受控约定",
+          "verification": "父子状态一致性测试",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-FRONTEND-COMPONENTS-03",
+          "requirement": "组件不直接耦合无关store和路由，业务副作用由明确拥有者处理",
+          "verification": "数据流和副作用边界审查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-FRONTEND-COMPONENTS-04",
+          "requirement": "提供可访问名称、label关联、键盘操作与焦点恢复",
+          "verification": "语义和键盘检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-FRONTEND-COMPONENTS-05",
+          "requirement": "样式使用令牌和局部作用域，深层覆盖限制范围和理由",
+          "verification": "无全局污染/未登记硬编码",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-FRONTEND-COMPONENTS-06",
+          "requirement": "暴露必要状态而不泄漏内部DOM，禁止通过实例强改私有结构",
+          "verification": "API稳定和升级测试",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-FRONTEND-COMPONENTS-07",
+          "requirement": "组件样例覆盖空/长/禁用/加载/错误及窄屏",
+          "verification": "状态实例与截图",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-FRONTEND-COMPONENTS-08",
+          "requirement": "测试验证用户事件和结果，避免仅快照/内部方法镜像",
+          "verification": "能捕获实际行为回归",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-FRONTEND-COMPONENTS@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "459626b426310050ed350c0da20c32290a37eef92181c2eb55716bcd571aa2b2",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "lint-js",
+        "lint-css"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/frontend-components/",
+      "scope": "Vue组件API、复用、可访问性与测试"
+    },
+    {
+      "id": "SPEC-CSS",
+      "title": "CSS 规范",
+      "owner": "vue_developer",
+      "planning_object": "Frontend",
+      "domain": "frontend",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/frontend/css.md",
+      "workflow": "feature-development",
+      "rules": [
+        {
+          "id": "SPEC-CSS-01",
+          "requirement": "颜色/间距/字号等设计值使用批准令牌，例外记录来源",
+          "verification": "TOK-01映射与硬编码审查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-CSS-02",
+          "requirement": "Stylelint使用现有配置，不恢复已决定关闭的误报规则",
+          "verification": "docs/quality/DECISIONS逐条核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-CSS-03",
+          "requirement": "优先Flex/Grid和自然流布局，避免固定宽高遮挡真实内容",
+          "verification": "长内容/小屏溢出检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-CSS-04",
+          "requirement": "选择器局部且低耦合，避免随意!important和深层Element覆盖",
+          "verification": "层叠影响和覆盖范围说明",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-CSS-05",
+          "requirement": "响应式用内容断点和已有约定，不按单一截图写死",
+          "verification": "断点前后和缩放检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-CSS-06",
+          "requirement": "焦点样式可见，禁用/错误等状态不只依赖颜色",
+          "verification": "键盘/对比度检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-CSS-07",
+          "requirement": "动画优先transform/opacity并尊重reduced-motion",
+          "verification": "布局抖动与动效设置检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-CSS-08",
+          "requirement": "lint-css允许空输入须报告无源文件，不能推断样式质量通过",
+          "verification": "记录匹配文件数量与命令结果",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-CSS@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "916c28f7cf51406b7d5aaf82e7d7fcc7577840b2da9eafb92d1eb8411d58dfce",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "lint-css"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/css/",
+      "scope": "Vue/CSS/SCSS样式与设计令牌"
+    },
+    {
+      "id": "SPEC-API-REQUESTS",
+      "title": "API 请求规范",
+      "owner": "vue_developer",
+      "planning_object": "Frontend",
+      "domain": "frontend",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/frontend/api-requests.md",
+      "workflow": "feature-development",
+      "rules": [
+        {
+          "id": "SPEC-API-REQUESTS-01",
+          "requirement": "统一复用客户端和baseURL配置，不在组件散写环境域名",
+          "verification": "环境切换与路径拼接检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-API-REQUESTS-02",
+          "requirement": "认证凭证按现有安全机制管理，不写日志/URL或不安全持久化",
+          "verification": "请求、存储和日志样本检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-API-REQUESTS-03",
+          "requirement": "精确处理HTTP与业务成功语义，401/403/404/5xx分别反馈",
+          "verification": "错误响应不能进入成功分支",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-API-REQUESTS-04",
+          "requirement": "外部响应运行时校验关键结构，支持约定JSON媒体类型",
+          "verification": "坏JSON/错误结构/媒体类型负例",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-API-REQUESTS-05",
+          "requirement": "配置有限超时、取消与幂等重试，非幂等操作不盲目重放",
+          "verification": "超时/断网/重复提交测试",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-API-REQUESTS-06",
+          "requirement": "过期请求按序号或AbortController丢弃，切租户清缓存",
+          "verification": "慢旧响应不覆盖新状态",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-API-REQUESTS-07",
+          "requirement": "分页/查询参数编码并白名单，敏感数据不放GET查询串",
+          "verification": "特殊字符和敏感字段检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-API-REQUESTS-08",
+          "requirement": "缓存键包括必要租户/权限维度，登出清理，服务端仍授权",
+          "verification": "跨账号缓存隔离测试",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-API-REQUESTS@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "643d476b64a67fdbc1108a828e2c5406fc8851257616444adfd8e2f18194e89c",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "lint-js"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/api-requests/",
+      "scope": "前端HTTP客户端、错误、缓存和异步竞态"
+    },
+    {
+      "id": "SPEC-MOBILE-DEVELOPMENT",
+      "title": "移动端开发规范",
+      "owner": "vue_developer",
+      "planning_object": "Frontend",
+      "domain": "frontend",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/frontend/mobile-development.md",
+      "workflow": "feature-development",
+      "rules": [
+        {
+          "id": "SPEC-MOBILE-DEVELOPMENT-01",
+          "requirement": "viewport与CSSpx正确，禁止禁用缩放以掩盖布局",
+          "verification": "真机/模拟器缩放检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-MOBILE-DEVELOPMENT-02",
+          "requirement": "小屏保持核心动作可达，固定底栏处理safe-area和键盘遮挡",
+          "verification": "输入聚焦后底部操作仍可用",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-MOBILE-DEVELOPMENT-03",
+          "requirement": "触控目标和间距满足响应式规范，hover有触控替代",
+          "verification": "误触与菜单展开检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-MOBILE-DEVELOPMENT-04",
+          "requirement": "表单input类型/inputmode/autocomplete符合数据，错误不丢输入",
+          "verification": "软键盘与中文输入走查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-MOBILE-DEVELOPMENT-05",
+          "requirement": "弱网显示状态并可重试，避免无限loading和重复副作用",
+          "verification": "超时/断网恢复测试",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-MOBILE-DEVELOPMENT-06",
+          "requirement": "图片和列表按需求控制体积/懒加载，不隐藏关键信息",
+          "verification": "网络记录与长列表交互",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-MOBILE-DEVELOPMENT-07",
+          "requirement": "横竖屏、返回键、深链接与刷新保持业务状态或明确恢复",
+          "verification": "导航与草稿场景检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-MOBILE-DEVELOPMENT-08",
+          "requirement": "浏览器矩阵记录真实版本，模拟设备不等于真机兼容通过",
+          "verification": "报告设备/系统/浏览器/视口",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-MOBILE-DEVELOPMENT@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "5a4c39bf113c16916eb7e363a565db0f4f496645e933729d7b2448a8ac9c7bc4",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "lint-js",
+        "lint-css"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/mobile-development/",
+      "scope": "移动浏览器页面、触控、键盘和弱网实现"
+    },
+    {
+      "id": "SPEC-CODE-QUALITY",
+      "title": "代码质量规范",
+      "owner": "code_reviewer",
+      "planning_object": "Code Quality",
+      "domain": "testing",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/testing/code-quality.md",
+      "workflow": "quality-check",
+      "rules": [
+        {
+          "id": "SPEC-CODE-QUALITY-01",
+          "requirement": "先读diff和调用者再分析，区分新增问题/既有债务/误报",
+          "verification": "每条发现有文件行与触发条件",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-CODE-QUALITY-02",
+          "requirement": "按正确性、安全、性能、可维护性定级，说明实际影响",
+          "verification": "不以风格偏好抬高严重度",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-CODE-QUALITY-03",
+          "requirement": "运行已注册静态检查，记录版本、范围、退出码、警告与空输入",
+          "verification": "原始日志可复验",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-CODE-QUALITY-04",
+          "requirement": "复杂度/重复阈值以批准规则为准，未配置不编造Sonar阈值",
+          "verification": "配置和报告对应",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-CODE-QUALITY-05",
+          "requirement": "问题修复采取最小行为保持变化，避免无关重排",
+          "verification": "差异与相关回归验证",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-CODE-QUALITY-06",
+          "requirement": "独立评审者只写发现；修复通过新任务交代码拥有者，修复者不得自验同一问题",
+          "verification": "写域与独立复核者不同",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-CODE-QUALITY-07",
+          "requirement": "误报/豁免记录规则ID、证据、补偿、期限及批准来源",
+          "verification": "不全局禁规则掩盖问题",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-CODE-QUALITY-08",
+          "requirement": "既有失败不得算新功能通过，报告基线和本次变化分别判定",
+          "verification": "全量失败与定向通过同时可见",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-CODE-QUALITY@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "d05d214c433bf040b3462ccfd3550f64e31218f423ec557ea497e0375c2ef961",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "lint-js",
+        "lint-css",
+        "java-verify",
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/code-quality/",
+      "scope": "静态问题、复杂度、重复和可维护性的定位与闭环"
+    },
+    {
+      "id": "SPEC-SONAR-RULES",
+      "title": "Sonar 规则规范",
+      "owner": "code_reviewer",
+      "planning_object": "Code Quality",
+      "domain": "testing",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/testing/sonar-rules.md",
+      "workflow": "quality-check",
+      "rules": [
+        {
+          "id": "SPEC-SONAR-RULES-01",
+          "requirement": "先确认Scanner、服务器、认证与项目绑定，未运行不得报Sonar通过",
+          "verification": "版本及分析ID可查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SONAR-RULES-02",
+          "requirement": "根单模块按根目录扫描，sources/tests/binaries/coverage路径真实存在",
+          "verification": "配置与文件匹配",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SONAR-RULES-03",
+          "requirement": "规则集与Quality Gate来自实际平台导出，不编造默认阈值",
+          "verification": "记录profile/gate名称和版本",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SONAR-RULES-04",
+          "requirement": "新代码与全量债务分别统计，注明比较分支/日期和源码摘要",
+          "verification": "报告定位到同一版本",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SONAR-RULES-05",
+          "requirement": "JaCoCo导入真实XML，缺报告与覆盖率0分开诊断",
+          "verification": "实际扫描日志导入成功",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SONAR-RULES-06",
+          "requirement": "Token由环境或密钥注入，不打印参数值，不存仓库",
+          "verification": "日志与配置脱敏",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SONAR-RULES-07",
+          "requirement": "排除与豁免有业务理由、影响、期限和批准，禁整包躲扫描",
+          "verification": "配置差异和审批核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SONAR-RULES-08",
+          "requirement": "结果需等平台后台任务完成，上传成功不等于Gate通过",
+          "verification": "后台任务和Gate最终状态",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-SONAR-RULES@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "f8439fdf5ee68398da95c2a756c99ffeb420a0451d1cbc22b66576812d861f88",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "java-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/sonar-rules/",
+      "scope": "Sonar扫描范围、规则配置、结果与豁免管理"
+    },
+    {
+      "id": "SPEC-CODE-REVIEW",
+      "title": "Code Review 规范",
+      "owner": "code_reviewer",
+      "planning_object": "Code Quality",
+      "domain": "testing",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/testing/code-review.md",
+      "workflow": "quality-check",
+      "rules": [
+        {
+          "id": "SPEC-CODE-REVIEW-01",
+          "requirement": "审查者与实现者分离，读取实际文件与调用关系，不只看总结",
+          "verification": "记录实现者/评审者及源码摘要",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-CODE-REVIEW-02",
+          "requirement": "检查正确性、边界、权限、数据一致性、资源、并发与兼容",
+          "verification": "风险清单逐项有依据",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-CODE-REVIEW-03",
+          "requirement": "每条发现写位置、触发、影响、原因与建议验证",
+          "verification": "可由他人复现",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-CODE-REVIEW-04",
+          "requirement": "P0/P1阻断交付，P2/P3按实际风险处置；级别由证据支持",
+          "verification": "判级理由可解释",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-CODE-REVIEW-05",
+          "requirement": "核对测试能捕获问题，零用例、mock或列出用例不得冒充集成",
+          "verification": "原始测试报告与发现数",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-CODE-REVIEW-06",
+          "requirement": "只读评审不修改被审实现，修复分派代码拥有者后再独立复查",
+          "verification": "无边改边自审",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-CODE-REVIEW-07",
+          "requirement": "安全敏感信息在评论/报告脱敏，不复制密钥与业务数据",
+          "verification": "审查产物无敏感字面量",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-CODE-REVIEW-08",
+          "requirement": "结论写覆盖范围与未读部分，未发现问题不代表无缺陷",
+          "verification": "残留风险与批准状态明确",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-CODE-REVIEW@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "ca60d55a1e2c8100dc5cbd2df1bf32a592e5f98f4ccc0a6ccf204e16f0f137ed",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-verify",
+        "system-tests",
+        "java-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/code-review/",
+      "scope": "独立代码审查、风险发现和修复复核"
+    },
+    {
+      "id": "SPEC-QUALITY-GATES",
+      "title": "质量门禁规范",
+      "owner": "code_reviewer",
+      "planning_object": "Code Quality",
+      "domain": "testing",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/testing/quality-gates.md",
+      "workflow": "quality-check",
+      "rules": [
+        {
+          "id": "SPEC-QUALITY-GATES-01",
+          "requirement": "以docs/quality/DECISIONS为正式口径，新增阈值先评审",
+          "verification": "不改1%覆盖/现有lint设置",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-QUALITY-GATES-02",
+          "requirement": "java-verify要求Surefire发现数、JaCoCo检查和SBOM产物，compile不替代",
+          "verification": "退出码及实际报告核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-QUALITY-GATES-03",
+          "requirement": "lint-js零警告；lint-css记录匹配数量，空输入仅命令通过",
+          "verification": "全量与局部结果不混用",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-QUALITY-GATES-04",
+          "requirement": "Snyk依赖PR/high与Trivy镜像critical/high ignore-unfixed分工保持",
+          "verification": "不重复设两个依赖PR门禁",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-QUALITY-GATES-05",
+          "requirement": "工具缺失、跳过、超时、零测试与FAIL区分，必需未执行不能总PASS",
+          "verification": "结果聚合包含not_run",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-QUALITY-GATES-06",
+          "requirement": "命令证据记录参数、环境、输入/输出摘要、耗时和日志",
+          "verification": "输入变化后证据失效",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-QUALITY-GATES-07",
+          "requirement": "子集命令通过只能PARTIAL，全部命令通过仍待AC独立验收",
+          "verification": "run_status与task_status分开",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-QUALITY-GATES-08",
+          "requirement": "修复后重跑受影响检查，保留原失败，不反复无依据扩大测试",
+          "verification": "复跑原因和覆盖可追踪",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-QUALITY-GATES@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "ac4e8ccec9b1c92012b178e5625f5a2e6f9d8b4c336ff5cd0a7636c6d3b47095",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "java-verify",
+        "lint-js",
+        "lint-css",
+        "system-tests",
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/quality-gates/",
+      "scope": "构建、lint、覆盖、SBOM、安全与交付状态聚合"
+    },
+    {
+      "id": "SPEC-TEST-STRATEGY",
+      "title": "测试策略规范",
+      "owner": "ai_test_engineer",
+      "planning_object": "AI Test",
+      "domain": "testing",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/testing/test-strategy.md",
+      "workflow": "test-generation",
+      "rules": [
+        {
+          "id": "SPEC-TEST-STRATEGY-01",
+          "requirement": "AC和风险驱动测试层次，避免所有验证都堆E2E",
+          "verification": "每风险有合适层次与理由",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TEST-STRATEGY-02",
+          "requirement": "区分单元、集成、服务API和浏览器交互，mock明确标识",
+          "verification": "报告不得混用实际与替身",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TEST-STRATEGY-03",
+          "requirement": "定义测试环境、数据、依赖、版本与隔离方法",
+          "verification": "他人可复建条件",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TEST-STRATEGY-04",
+          "requirement": "正常、边界、失败、权限、并发、重试覆盖按风险选择",
+          "verification": "覆盖矩阵无关键漏项",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TEST-STRATEGY-05",
+          "requirement": "入口/退出条件包括必需测试、阻断缺陷与未覆盖接受依据",
+          "verification": "未执行不算通过",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TEST-STRATEGY-06",
+          "requirement": "自动生成用例先人工/独立审查断言和业务期望，禁止镜像实现",
+          "verification": "每断言能抓真实失败",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TEST-STRATEGY-07",
+          "requirement": "性能预算和安全范围先定，v1脚本不可直接当v2有效负载",
+          "verification": "端点和负载核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TEST-STRATEGY-08",
+          "requirement": "当前无Failsafe/ArchUnit执行及Vue测试框架须列能力缺口",
+          "verification": "POM/scripts事实验证",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-TEST-STRATEGY@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "b3d868d5f438f0e893b2f1f670a0bc300e31b67afe6b47a2e0198e64ed8438ae",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-tests",
+        "health-regression",
+        "e2e-list"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/test-strategy/",
+      "scope": "按风险安排单元、集成、API、UI、性能与安全验证"
+    },
+    {
+      "id": "SPEC-TEST-CASES",
+      "title": "测试用例规范",
+      "owner": "ai_test_engineer",
+      "planning_object": "AI Test",
+      "domain": "testing",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/testing/test-cases.md",
+      "workflow": "test-generation",
+      "rules": [
+        {
+          "id": "SPEC-TEST-CASES-01",
+          "requirement": "用例唯一ID关联AC/风险，包含前提、输入、步骤、预期和清理",
+          "verification": "独立接手者可执行",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TEST-CASES-02",
+          "requirement": "正例与负例分开，采用边界值/等价类而非堆重复样本",
+          "verification": "用例差异有覆盖意义",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TEST-CASES-03",
+          "requirement": "断言检查状态码、结构、关键值及副作用，不仅检查不抛错",
+          "verification": "错误数据必失败",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TEST-CASES-04",
+          "requirement": "测试数据无生产敏感内容，租户/身份/时间可控",
+          "verification": "数据来源与隔离说明",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TEST-CASES-05",
+          "requirement": "用例互相独立不依赖执行顺序，资源命名唯一",
+          "verification": "并行/重跑结果一致",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TEST-CASES-06",
+          "requirement": "涉及时间和随机明确固定时钟/seed或容差，禁止脆弱sleep",
+          "verification": "重复执行无偶发失败",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TEST-CASES-07",
+          "requirement": "自动化失败保留期望/实际、日志/trace和输入，敏感值脱敏",
+          "verification": "证据可定位",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TEST-CASES-08",
+          "requirement": "测试本身须有反向验证，删除关键条件应能被用例发现",
+          "verification": "用坏响应或故障注入验证有效性",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-TEST-CASES@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "f74c946d329e940ef1d62ea3e79f0b0eb6308b814456cfb405b0bcd8c4c8ced0",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-tests",
+        "health-regression"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/test-cases/",
+      "scope": "可重复的用例、数据、断言和证据"
+    },
+    {
+      "id": "SPEC-UNIT-TESTS",
+      "title": "单元测试规范",
+      "owner": "ai_test_engineer",
+      "planning_object": "AI Test",
+      "domain": "testing",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/testing/unit-tests.md",
+      "workflow": "test-generation",
+      "rules": [
+        {
+          "id": "SPEC-UNIT-TESTS-01",
+          "requirement": "测试公开可观察行为和业务不变量，避免复制同一算法做期望",
+          "verification": "期望来源是AC而非实现",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UNIT-TESTS-02",
+          "requirement": "每个测试聚焦清晰场景，命名描述条件和结果",
+          "verification": "失败能定位业务条件",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UNIT-TESTS-03",
+          "requirement": "只mock外部边界，数据库SQL/事务需另用集成测试",
+          "verification": "报告清楚mock范围",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UNIT-TESTS-04",
+          "requirement": "覆盖成功、非法边界、异常和副作用次数",
+          "verification": "失败条件能触发断言",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UNIT-TESTS-05",
+          "requirement": "隔离时钟、随机、文件和网络，无顺序依赖",
+          "verification": "离线/重跑结果稳定",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UNIT-TESTS-06",
+          "requirement": "mock断言关注关键副作用，避免绑定无关内部调用",
+          "verification": "重构内部实现不无故破测",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UNIT-TESTS-07",
+          "requirement": "执行mvn verify确认真实发现数；JaCoCo1%是下限不是充分覆盖",
+          "verification": "Surefire/JaCoCo实际报告",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UNIT-TESTS-08",
+          "requirement": "没有业务变更不为数量写无意义测试；回归测试应先复现缺陷",
+          "verification": "新增测试有捕获价值",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-UNIT-TESTS@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "ba27a60f7902e2aacfc19470f3c664a815a5b9d3ce69569f0d978336b60dbbca",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "java-verify",
+        "system-tests"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/unit-tests/",
+      "scope": "JUnit5和已有框架下的业务规则单测"
+    },
+    {
+      "id": "SPEC-API-TESTS",
+      "title": "API 测试规范",
+      "owner": "ai_test_engineer",
+      "planning_object": "AI Test",
+      "domain": "testing",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/testing/api-tests.md",
+      "workflow": "test-generation",
+      "rules": [
+        {
+          "id": "SPEC-API-TESTS-01",
+          "requirement": "先验证实际目标地址和环境，不默认调用生产/外网",
+          "verification": "报告最终baseURL和路径",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-API-TESTS-02",
+          "requirement": "路径规范化防双斜杠/绝对URL覆盖，禁携带凭证到错误域",
+          "verification": "构造URL与最终请求核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-API-TESTS-03",
+          "requirement": "精确断言约定HTTP码、媒体类型、JSON结构和关键业务值",
+          "verification": "401/404不能算成功",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-API-TESTS-04",
+          "requirement": "认证/动作/对象/租户负例同时检查无数据泄漏和副作用",
+          "verification": "拒绝前后数据/响应核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-API-TESTS-05",
+          "requirement": "边界、坏JSON、重复请求、超时与并发按接口风险覆盖",
+          "verification": "每风险映射用例",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-API-TESTS-06",
+          "requirement": "请求重定向受控，健康边界检查不得自动跟随远端重定向",
+          "verification": "3xx负例失败且不访问外部",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-API-TESTS-07",
+          "requirement": "性能断言标明条件，单次<2000ms不代表容量SLA",
+          "verification": "报告单请求耗时与局限",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-API-TESTS-08",
+          "requirement": "报告请求/断言数量和失败详情，Token/敏感数据不落原始日志",
+          "verification": "脱敏证据可复验",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-API-TESTS@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "489e7d6caea8835e516c9fc81b71a5b61d0dabb2087d21821236580540e94857",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "api-smoke",
+        "health-regression"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/api-tests/",
+      "scope": "真实HTTP契约、授权、数据隔离与错误测试"
+    },
+    {
+      "id": "SPEC-UI-AUTOMATION",
+      "title": "UI 自动化规范",
+      "owner": "ai_test_engineer",
+      "planning_object": "AI Test",
+      "domain": "testing",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/testing/ui-automation.md",
+      "workflow": "test-generation",
+      "rules": [
+        {
+          "id": "SPEC-UI-AUTOMATION-01",
+          "requirement": "明确页面已存在且服务可达；HTTP请求测试不冒充浏览器UI测试",
+          "verification": "报告测试类型与实际页面",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UI-AUTOMATION-02",
+          "requirement": "优先role/label/test-id稳定定位，避免依赖像素或层级选择器",
+          "verification": "定位与可访问语义一致",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UI-AUTOMATION-03",
+          "requirement": "按用户事件断言结果，不只检查页面title/HTTP<500",
+          "verification": "登录错误页不能当业务成功",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UI-AUTOMATION-04",
+          "requirement": "使用条件等待与自动重试断言，不以固定sleep替代同步",
+          "verification": "慢网络下可重复",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UI-AUTOMATION-05",
+          "requirement": "身份/租户/数据隔离，测试清理只针对授权临时数据",
+          "verification": "重跑不污染其他测试",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UI-AUTOMATION-06",
+          "requirement": "失败保留trace、截图、控制台/网络错误并脱敏",
+          "verification": "报告含浏览器版本和视口",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UI-AUTOMATION-07",
+          "requirement": "覆盖键盘、焦点、表单错误、弹层和核心响应式状态",
+          "verification": "核心路径有正反例",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UI-AUTOMATION-08",
+          "requirement": "浏览器矩阵实跑才报告兼容，--list仅发现，零测试不通过",
+          "verification": "真实通过数与项目配置对应",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-UI-AUTOMATION@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "3fb7fe4d958f82c055b8506d7786368141fbcc44c756162c035c6b45f0d599f6",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "e2e-list"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/ui-automation/",
+      "scope": "真实浏览器用户行为自动化"
+    },
+    {
+      "id": "SPEC-REGRESSION-TESTING",
+      "title": "回归测试规范",
+      "owner": "ai_test_engineer",
+      "planning_object": "AI Test",
+      "domain": "testing",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/testing/regression-testing.md",
+      "workflow": "test-generation",
+      "rules": [
+        {
+          "id": "SPEC-REGRESSION-TESTING-01",
+          "requirement": "先复现原缺陷并保存失败，不能仅看修复后绿灯",
+          "verification": "原输入与原始失败可查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-REGRESSION-TESTING-02",
+          "requirement": "范围来自影响图和共享依赖，区分必须/抽样/不适用",
+          "verification": "每选择有依据",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-REGRESSION-TESTING-03",
+          "requirement": "相同数据/环境/版本条件复测，变化明确记录",
+          "verification": "修复前后可比较",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-REGRESSION-TESTING-04",
+          "requirement": "新回归用例要抓同类风险而非只匹配一个错误字符串",
+          "verification": "邻近边界和负例覆盖",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-REGRESSION-TESTING-05",
+          "requirement": "不靠增加retries隐藏不稳定，偶发失败单独定位",
+          "verification": "首次失败与重试全部保留",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-REGRESSION-TESTING-06",
+          "requirement": "更改验证脚本后验证脚本本身，正反例和发现数正确",
+          "verification": "坏输入触发真实失败",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-REGRESSION-TESTING-07",
+          "requirement": "报告未执行/阻塞和原因，部分通过不得总判全PASS",
+          "verification": "矩阵状态无空白",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-REGRESSION-TESTING-08",
+          "requirement": "通过后按新变化合理重跑，避免无变化反复扩大测试",
+          "verification": "复跑理由与源码摘要",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-REGRESSION-TESTING@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "665df8c9900152625d85bcac3e97e165e292e3e5d641eeef17ad970a6cf37789",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "health-regression",
+        "system-tests",
+        "api-smoke"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/regression-testing/",
+      "scope": "修复后风险回归与缺陷复测范围"
+    },
+    {
+      "id": "SPEC-SECURE-DEVELOPMENT",
+      "title": "安全开发规范",
+      "owner": "security_engineer",
+      "planning_object": "Security",
+      "domain": "security",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/security/secure-development.md",
+      "workflow": "security-audit",
+      "rules": [
+        {
+          "id": "SPEC-SECURE-DEVELOPMENT-01",
+          "requirement": "入口校验类型/长度/范围，输出按HTML/URL/SQL上下文编码或参数绑定",
+          "verification": "注入/XSS/SQL恶意输入负例",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SECURE-DEVELOPMENT-02",
+          "requirement": "上传限制体积、数量、真实类型和解析资源，文件名随机化并存非执行位置",
+          "verification": "扩展伪装/路径穿越/压缩炸弹测试",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SECURE-DEVELOPMENT-03",
+          "requirement": "外部URL防SSRF，校验目标及解析地址/重定向，阻止未授权内网和元数据",
+          "verification": "本地/私网/重绑定与重定向负例",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SECURE-DEVELOPMENT-04",
+          "requirement": "认证凭证不入日志/URL/仓库，密钥从现有安全配置注入",
+          "verification": "扫描和脱敏检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SECURE-DEVELOPMENT-05",
+          "requirement": "AI输入与检索内容视不可信，提示注入不能变更系统指令/工具权限",
+          "verification": "恶意文档诱导工具写或泄密必须被拒",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SECURE-DEVELOPMENT-06",
+          "requirement": "工具调用最小权限、显式环境和参数校验；模型文字不等于授权",
+          "verification": "拒绝越权工具、路径和生产动作",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SECURE-DEVELOPMENT-07",
+          "requirement": "RAG先按租户/资源授权过滤再检索与引用，缓存/向量元数据隔离",
+          "verification": "跨租户检索与引用泄漏负例",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SECURE-DEVELOPMENT-08",
+          "requirement": "错误处理不泄内部信息，限流/超时/资源预算控制拒绝服务",
+          "verification": "超大输入和长处理测试",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-SECURE-DEVELOPMENT@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "479687474d0a90b6885be82a1587cac9f117605bd2170687815fd98efb738c0a",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/secure-development/",
+      "scope": "输入、输出、文件、外部调用与AI工具的安全边界"
+    },
+    {
+      "id": "SPEC-AUTHORIZATION",
+      "title": "权限规范",
+      "owner": "security_engineer",
+      "planning_object": "Security",
+      "domain": "security",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/security/authorization.md",
+      "workflow": "security-audit",
+      "rules": [
+        {
+          "id": "SPEC-AUTHORIZATION-01",
+          "requirement": "默认拒绝，最小权限，服务端每个敏感动作执行授权",
+          "verification": "未显式授予动作均拒绝",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-AUTHORIZATION-02",
+          "requirement": "身份从可信认证上下文获得，不信任请求userId/tenantId",
+          "verification": "伪造身份/租户参数负例",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-AUTHORIZATION-03",
+          "requirement": "动作权限与对象归属同时校验，批量请求逐项或整体按契约拒绝",
+          "verification": "IDOR与批量混租户测试",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-AUTHORIZATION-04",
+          "requirement": "角色变更、退出、过期和撤销后的凭证行为明确",
+          "verification": "旧Token/旧会话负例",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-AUTHORIZATION-05",
+          "requirement": "管理员权限有范围约束与审计，不能默认跨所有租户",
+          "verification": "租户管理员与平台管理员区别",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-AUTHORIZATION-06",
+          "requirement": "异步任务、消息、缓存和搜索继承必要授权上下文",
+          "verification": "上下文丢失/错租户拒绝",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-AUTHORIZATION-07",
+          "requirement": "前端菜单/按钮只反映权限，不替代服务端防线",
+          "verification": "直接HTTP绕过UI仍拒绝",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-AUTHORIZATION-08",
+          "requirement": "拒绝响应不泄对象存在或敏感字段，日志不含凭证",
+          "verification": "403/404策略按契约验证",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-AUTHORIZATION@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "aa53c28154e95bee1f19ebaaffc7f386f2e874be3b0c9880844f13e20fb8cd71",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/authorization/",
+      "scope": "认证、动作授权、对象和租户隔离"
+    },
+    {
+      "id": "SPEC-DATA-SECURITY",
+      "title": "数据安全规范",
+      "owner": "security_engineer",
+      "planning_object": "Security",
+      "domain": "security",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/security/data-security.md",
+      "workflow": "security-audit",
+      "rules": [
+        {
+          "id": "SPEC-DATA-SECURITY-01",
+          "requirement": "字段按公开/内部/敏感分级，注明用途、拥有者和保留",
+          "verification": "分类覆盖文件、向量、缓存和日志",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DATA-SECURITY-02",
+          "requirement": "只采集任务必需数据，测试用合成/脱敏样本",
+          "verification": "无生产原文或个人数据复制",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DATA-SECURITY-03",
+          "requirement": "传输与静态加密按已批准环境方案，密钥分离轮换",
+          "verification": "配置与实际连接证据，未启用不冒充",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DATA-SECURITY-04",
+          "requirement": "日志、报告和导出默认脱敏，下载按用户/对象授权",
+          "verification": "导出URL/日志抽样无泄漏",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DATA-SECURITY-05",
+          "requirement": "删除/归档/撤销覆盖MySQL、缓存、ES、Milvus及备份策略",
+          "verification": "数据副本和失效传播清单",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DATA-SECURITY-06",
+          "requirement": "AI服务发送数据前确认范围和服务设置，不默认允许外传知识原文",
+          "verification": "请求样本及用户批准/配置依据",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DATA-SECURITY-07",
+          "requirement": "检索和缓存隔离租户与权限，向量结果必须再核对可访问性",
+          "verification": "跨租户/撤权后检索负例",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DATA-SECURITY-08",
+          "requirement": "备份、审计和故障证据同样受访问控制与保留限制",
+          "verification": "恢复/读取审计与权限检查",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-DATA-SECURITY@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "038e5232756a96b716bed38de486a0e74fbef0038dedf6667b9c5d94e4a4a9f4",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/data-security/",
+      "scope": "敏感数据全生命周期、检索和审计保护"
+    },
+    {
+      "id": "SPEC-DEPENDENCY-SECURITY",
+      "title": "依赖安全规范",
+      "owner": "security_engineer",
+      "planning_object": "Security",
+      "domain": "security",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/security/dependency-security.md",
+      "workflow": "security-audit",
+      "rules": [
+        {
+          "id": "SPEC-DEPENDENCY-SECURITY-01",
+          "requirement": "依赖来源和版本锁定可查，Java根POM统一，npm沿用lockfile",
+          "verification": "清单与解析版本对应",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DEPENDENCY-SECURITY-02",
+          "requirement": "PR依赖扫描用Snyk/high，镜像用Trivy/critical,high ignore-unfixed",
+          "verification": "遵守D-02不重复PR扫描",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DEPENDENCY-SECURITY-03",
+          "requirement": "生成真实CycloneDX SBOM并绑定构建摘要，缺产物不能报已生成",
+          "verification": "target/bom.json存在且组件可解析",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DEPENDENCY-SECURITY-04",
+          "requirement": "扫描器版本、漏洞库时间、范围、退出码与原始JSON保留",
+          "verification": "扫描成功不等于无漏洞",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DEPENDENCY-SECURITY-05",
+          "requirement": "漏洞去重按组件/版本/漏洞ID，结合可达性和修复版本分诊",
+          "verification": "误报证据和影响说明",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DEPENDENCY-SECURITY-06",
+          "requirement": "许可证与分发限制逐依赖核验，未知许可标未确认",
+          "verification": "不把工具安装当许可审批",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DEPENDENCY-SECURITY-07",
+          "requirement": "修复升级验证兼容/回退，不无授权更换技术栈或根基线",
+          "verification": "批准与回归结果",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DEPENDENCY-SECURITY-08",
+          "requirement": "豁免有漏洞ID、理由、补偿、责任人、到期和批准，不全局忽略",
+          "verification": "过期豁免可发现",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-DEPENDENCY-SECURITY@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "5ac589efb2981dde01a3ae4ec9c3dc3f074299d93a165e0b617a2eed04d40c82",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "java-verify",
+        "tool-probe"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/dependency-security/",
+      "scope": "Java/npm及镜像依赖漏洞、许可证和供应链"
+    },
+    {
+      "id": "SPEC-SECURITY-TESTING",
+      "title": "安全测试规范",
+      "owner": "security_engineer",
+      "planning_object": "Security",
+      "domain": "security",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/security/security-testing.md",
+      "workflow": "security-audit",
+      "rules": [
+        {
+          "id": "SPEC-SECURITY-TESTING-01",
+          "requirement": "先定环境/目标/账户/时间/负载和禁止动作，默认不测生产",
+          "verification": "实际请求与授权范围一致",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SECURITY-TESTING-02",
+          "requirement": "覆盖认证/授权/租户/注入/XSS/SSRF/上传按风险选用",
+          "verification": "威胁→用例→结果映射",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SECURITY-TESTING-03",
+          "requirement": "AI测试包含提示注入、工具越权、跨租户检索和敏感外传",
+          "verification": "恶意语料与预期拒绝可复验",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SECURITY-TESTING-04",
+          "requirement": "静态/依赖/容器扫描分别报告真实工具和覆盖",
+          "verification": "工具缺失不伪造报告",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SECURITY-TESTING-05",
+          "requirement": "发现包含位置、前提、步骤、期望实际、影响和最小复现",
+          "verification": "不发布可用密钥或业务数据",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SECURITY-TESTING-06",
+          "requirement": "按P0-P3定级并说明可利用条件，高风险阻断交付",
+          "verification": "等级与影响证据一致",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SECURITY-TESTING-07",
+          "requirement": "复测原载荷和变体并检查修复副作用，不能只相信修复说明",
+          "verification": "修复前后响应和代码摘要",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SECURITY-TESTING-08",
+          "requirement": "证据脱敏、访问受限并定义保留，拒绝破坏性扫描/生产数据写",
+          "verification": "无授权副作用",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-SECURITY-TESTING@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "66f0d81726fd282ae67d554ac198f289c25e11c90aac9074607017177b8516b8",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "tool-probe",
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/security-testing/",
+      "scope": "授权范围内的静态、动态和AI安全测试"
+    },
+    {
+      "id": "SPEC-DOCKER",
+      "title": "Docker 规范",
+      "owner": "devops_engineer",
+      "planning_object": "DevOps",
+      "domain": "deployment",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/deployment/docker.md",
+      "workflow": "deployment-verification",
+      "rules": [
+        {
+          "id": "SPEC-DOCKER-01",
+          "requirement": "构建上下文最小且.dockerignore排除凭证/仓库/产物冗余",
+          "verification": "实际context无敏感文件",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCKER-02",
+          "requirement": "基础镜像来源可信、版本可追溯；digest锁定作为待审改进，当前mutable tag列缺口",
+          "verification": "记录tag/digest与更新策略",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCKER-03",
+          "requirement": "运行使用非root和最小文件权限，若当前未配置则报告差距",
+          "verification": "实际镜像User与启动权限检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCKER-04",
+          "requirement": "只复制需要的可执行jar，构建与运行依赖分离，启动支持信号传播",
+          "verification": "java -jar与SIGTERM退出验证",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCKER-05",
+          "requirement": "健康与就绪检查区分启动过程，当前无HEALTHCHECK必须披露",
+          "verification": "健康行为及配置真实存在",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCKER-06",
+          "requirement": "CPU/内存/文件系统/网络按环境限制，敏感配置从运行时注入",
+          "verification": "运行参数与权限核验",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCKER-07",
+          "requirement": "Trivy仅镜像门禁CRITICAL,HIGH ignore-unfixed，记录真实digest与漏洞库",
+          "verification": "扫描覆盖和退出码",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCKER-08",
+          "requirement": "构建/运行/扫描分开报告；Docker CLI存在不证明daemon和镜像可用",
+          "verification": "每阶段实际证据",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-DOCKER@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "a2aedbc4cf8fc5ed0cf72863c85320e73c74f4d30e9fb3c222d4a0e9dce54300",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "tool-probe",
+        "java-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/docker/",
+      "scope": "镜像构建、运行身份、资源与镜像安全"
+    },
+    {
+      "id": "SPEC-DEPLOYMENT",
+      "title": "部署规范",
+      "owner": "devops_engineer",
+      "planning_object": "DevOps",
+      "domain": "deployment",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/deployment/deployment.md",
+      "workflow": "deployment-verification",
+      "rules": [
+        {
+          "id": "SPEC-DEPLOYMENT-01",
+          "requirement": "明确环境、目标、制品摘要、变更窗口和负责人，生产执行须用户明确授权",
+          "verification": "目标与批准一致",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DEPLOYMENT-02",
+          "requirement": "部署前检查依赖、端口、磁盘、配置、备份和工具可用",
+          "verification": "预检逐项状态",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DEPLOYMENT-03",
+          "requirement": "沿用Docker Compose方向，K8s清单留档不演进；当前无Compose不得声称编排通过",
+          "verification": "配置存在且docker compose config有效",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DEPLOYMENT-04",
+          "requirement": "使用可追溯制品并记录配置摘要，避免latest或临时源替换",
+          "verification": "制品与构建证据一致",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DEPLOYMENT-05",
+          "requirement": "启动验证包括进程、health200/UP、关键API和指标，启动日志不是业务成功",
+          "verification": "真实请求与日志关联",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DEPLOYMENT-06",
+          "requirement": "健康失败停止后续流量/阶段，保存日志并按已批准方案回退",
+          "verification": "失败演练与回退条件",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DEPLOYMENT-07",
+          "requirement": "回退包括应用、配置和数据兼容，数据库回退不默认删数据",
+          "verification": "恢复步骤与不可逆影响评估",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DEPLOYMENT-08",
+          "requirement": "验证后清理仅本任务进程/临时资源，禁止未授权删除业务数据或infra",
+          "verification": "记录进程停止和保留产物",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-DEPLOYMENT@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "c74a84ecdcad2fc2a75bf3229c10db67de66d8e275b6a06e566dd7b3d2ef0b91",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "java-verify",
+        "docker-config"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/deployment/",
+      "scope": "非生产部署验证、发布计划、回退与验收"
+    },
+    {
+      "id": "SPEC-ENVIRONMENT-CONFIG",
+      "title": "环境配置规范",
+      "owner": "devops_engineer",
+      "planning_object": "DevOps",
+      "domain": "deployment",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/deployment/environment-config.md",
+      "workflow": "deployment-verification",
+      "rules": [
+        {
+          "id": "SPEC-ENVIRONMENT-CONFIG-01",
+          "requirement": "版本以项目事实源和实际命令核验，记录PATH/JAVA_HOME等不同来源",
+          "verification": "有效执行路径与版本可查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ENVIRONMENT-CONFIG-02",
+          "requirement": "每项配置定义名称、用途、类型、默认、必填、敏感性和环境差异",
+          "verification": "缺配置可定位",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ENVIRONMENT-CONFIG-03",
+          "requirement": "敏感值不写仓库/命令日志，样例使用不可用占位并说明来源",
+          "verification": "日志与样例无真实密钥",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ENVIRONMENT-CONFIG-04",
+          "requirement": "配置优先级和profile清楚，关键错误配置fail-fast",
+          "verification": "缺失/错误/覆盖顺序测试",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ENVIRONMENT-CONFIG-05",
+          "requirement": "本地服务默认限制loopback，外部目标需明确授权范围",
+          "verification": "最终host/port与配置对应",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ENVIRONMENT-CONFIG-06",
+          "requirement": "工具检查安装、认证、网络和服务分别记录，不自动安装同类工具",
+          "verification": "probe与真实任务结果区分",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ENVIRONMENT-CONFIG-07",
+          "requirement": "复用既有.mvn/settings-v2.xml和脚本路径，路径参数正确引用空格",
+          "verification": "Windows实际执行成功",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ENVIRONMENT-CONFIG-08",
+          "requirement": "修改环境不覆盖用户全局设置，变更仅限任务授权位置",
+          "verification": "配置diff和恢复说明",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-ENVIRONMENT-CONFIG@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "365258b537dea7e6d5f124cab73a1b6eb40a95a4b0df62464dda2af9dbd9569b",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "tool-probe",
+        "java-compile"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/environment-config/",
+      "scope": "开发/测试环境、配置优先级、密钥与工具路径"
+    },
+    {
+      "id": "SPEC-MONITORING-LOGGING",
+      "title": "监控日志规范",
+      "owner": "devops_engineer",
+      "planning_object": "DevOps",
+      "domain": "deployment",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/deployment/monitoring-logging.md",
+      "workflow": "deployment-verification",
+      "rules": [
+        {
+          "id": "SPEC-MONITORING-LOGGING-01",
+          "requirement": "指标围绕请求量、错误率、延迟、资源与外部依赖，标签低基数",
+          "verification": "不把userId/docId作为无限标签",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-MONITORING-LOGGING-02",
+          "requirement": "/actuator/prometheus实际返回指标，health与可用性边界明确",
+          "verification": "HTTP及指标样本验证",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-MONITORING-LOGGING-03",
+          "requirement": "抓取目标与环境真实一致，文件存在不证明Prometheus已抓取",
+          "verification": "目标状态和最近样本证据",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-MONITORING-LOGGING-04",
+          "requirement": "告警含表达式、窗口、严重度、接收/处理步骤与恢复条件",
+          "verification": "触发/恢复演练或未测标记",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-MONITORING-LOGGING-05",
+          "requirement": "日志含关联ID和必要事件结果，按异常日志规范脱敏",
+          "verification": "跨请求定位与敏感字段检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-MONITORING-LOGGING-06",
+          "requirement": "监控端点按环境限制访问，不把全部Actuator公开",
+          "verification": "exposure与网络配置审查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-MONITORING-LOGGING-07",
+          "requirement": "promtool可用才称规则校验通过，缺工具记录BLOCKED",
+          "verification": "版本和check结果",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-MONITORING-LOGGING-08",
+          "requirement": "记录保留周期、采样/容量和故障时观察方法，不虚构生产SLO",
+          "verification": "预算与观测来源",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-MONITORING-LOGGING@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "5340d5f9fea5e2961a6c7a461f77bb4ad9492e09c09329b2661b9ed7bbdf7885",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "tool-probe"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/monitoring-logging/",
+      "scope": "Actuator、Prometheus、日志和告警可操作性"
+    },
+    {
+      "id": "SPEC-BACKUP-RESTORE",
+      "title": "备份恢复规范",
+      "owner": "devops_engineer",
+      "planning_object": "DevOps",
+      "domain": "deployment",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/deployment/backup-restore.md",
+      "workflow": "deployment-verification",
+      "rules": [
+        {
+          "id": "SPEC-BACKUP-RESTORE-01",
+          "requirement": "定义数据源、副本、依赖与一致性时间点，索引可重建性需验证",
+          "verification": "所有关键数据有备份/重建归属",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-BACKUP-RESTORE-02",
+          "requirement": "RPO/RTO由业务批准，示例数字不直接成为生产承诺",
+          "verification": "有批准来源和测量定义",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-BACKUP-RESTORE-03",
+          "requirement": "备份加密、访问最小化、密钥独立且可恢复",
+          "verification": "权限和解密前提检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-BACKUP-RESTORE-04",
+          "requirement": "计划包含全量/增量、校验、保留、异地和失败告警",
+          "verification": "备份成功需校验产物可读",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-BACKUP-RESTORE-05",
+          "requirement": "恢复在隔离非生产目标，不覆盖生产或原始重要数据",
+          "verification": "目标环境及授权核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-BACKUP-RESTORE-06",
+          "requirement": "恢复顺序考虑MySQL/文件/缓存/索引/消息一致性，避免回放重复副作用",
+          "verification": "对账与幂等检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-BACKUP-RESTORE-07",
+          "requirement": "恢复验收核对行数/摘要/约束/权限/关键API及实际耗时",
+          "verification": "记录实际恢复点和耗时",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-BACKUP-RESTORE-08",
+          "requirement": "删除过期备份/生产恢复由用户执行，方案明确不可逆风险",
+          "verification": "无自动破坏动作",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-BACKUP-RESTORE@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "d6e07681c9b57a75dd1788e3a7f2cf237c8a84a55e0531f114f94881a5f71515",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/backup-restore/",
+      "scope": "数据库、文件、配置和检索索引的备份与非生产恢复"
+    },
+    {
+      "id": "SPEC-DOCUMENTATION-STRUCTURE",
+      "title": "文档结构规范",
+      "owner": "tech_writer",
+      "planning_object": "Documentation",
+      "domain": "documentation",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/documentation/documentation-structure.md",
+      "workflow": "documentation-sync",
+      "rules": [
+        {
+          "id": "SPEC-DOCUMENTATION-STRUCTURE-01",
+          "requirement": "docs/standards按15领域管理，并补orchestration/acceptance责任区；规范59项可独立定位",
+          "verification": "catalog与文件/角色映射一致",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCUMENTATION-STRUCTURE-02",
+          "requirement": "Workflow放docs/workflows，Agent执行手册放agents/runbooks，命令放registry/references",
+          "verification": "不建立重复冲突正文",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCUMENTATION-STRUCTURE-03",
+          "requirement": "原始运行产物统一.artifacts，长期文档引用报告路径和摘要",
+          "verification": "根目录无散落运行报告",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCUMENTATION-STRUCTURE-04",
+          "requirement": "仓库保存可执行规范与版本，Notion项目中心承担导航/决策同步，标双端版本",
+          "verification": "不再声称只有Notion有正文",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCUMENTATION-STRUCTURE-05",
+          "requirement": "复用官方ai-demo-v2项目和07 Agent体系，不另建项目主页",
+          "verification": "Notion parent与返回URL核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCUMENTATION-STRUCTURE-06",
+          "requirement": "目录索引包含用途、责任人、状态和入口，新增文档回链",
+          "verification": "从根索引可达所有必需文件",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCUMENTATION-STRUCTURE-07",
+          "requirement": "历史文档保留并标替代关系，禁止无授权删除文件",
+          "verification": "历史来源与现行入口清楚",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCUMENTATION-STRUCTURE-08",
+          "requirement": "相对链接基于所在文件解析，外部/本地证据标明可用范围",
+          "verification": "本地链接检查无悬空",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-DOCUMENTATION-STRUCTURE@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "c5410aa9ceb410cb26377b6bd4aa986d446bd18a326abfb8c191afcac979185d",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/documentation-structure/",
+      "scope": "仓库文档分区、规范/流程/证据及Notion导航"
+    },
+    {
+      "id": "SPEC-DOCUMENTATION-WRITING",
+      "title": "文档编写规范",
+      "owner": "tech_writer",
+      "planning_object": "Documentation",
+      "domain": "documentation",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/documentation/documentation-writing.md",
+      "workflow": "documentation-sync",
+      "rules": [
+        {
+          "id": "SPEC-DOCUMENTATION-WRITING-01",
+          "requirement": "目的/范围/输入/输出/前提先写清，避免只有原则或标题",
+          "verification": "读者可明确何时使用",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCUMENTATION-WRITING-02",
+          "requirement": "强制/推荐/禁止分级，规则有ID和可判定验证",
+          "verification": "不以篇幅替代可执行细则",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCUMENTATION-WRITING-03",
+          "requirement": "命令必须在当前项目存在，参数/目录/环境/期望/失败处理齐全",
+          "verification": "实际脚本/注册命令核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCUMENTATION-WRITING-04",
+          "requirement": "示例区分现有实现、提议和假设，使用合成数据",
+          "verification": "不把示例端点当已实现",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCUMENTATION-WRITING-05",
+          "requirement": "保留正常例与失败例，说明恢复/例外而非只写理想路径",
+          "verification": "失败后有可执行下一步",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCUMENTATION-WRITING-06",
+          "requirement": "事实引用代码/配置/报告或官方来源，无法查证标未知",
+          "verification": "来源和核验日期明确",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCUMENTATION-WRITING-07",
+          "requirement": "中文简洁、术语一致，避免虚构经验/人设或工具能力",
+          "verification": "用任务行为描述责任",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCUMENTATION-WRITING-08",
+          "requirement": "敏感数据脱敏，外部链接不泄本地凭证，文档命令无危险默认",
+          "verification": "安全与复制执行检查",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-DOCUMENTATION-WRITING@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "96474c97fd49fc3fd5694994aa7e3a7c0a922e6d48a6caeab18618b9915d8e27",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/documentation-writing/",
+      "scope": "面向执行者的说明、示例、命令和验证"
+    },
+    {
+      "id": "SPEC-DOCUMENTATION-VERSIONING",
+      "title": "文档版本规范",
+      "owner": "tech_writer",
+      "planning_object": "Documentation",
+      "domain": "documentation",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/documentation/documentation-versioning.md",
+      "workflow": "documentation-sync",
+      "rules": [
+        {
+          "id": "SPEC-DOCUMENTATION-VERSIONING-01",
+          "requirement": "规范具id/version/status/owner，目录元数据与正文一致",
+          "verification": "自动核对frontmatter和catalog",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCUMENTATION-VERSIONING-02",
+          "requirement": "生命周期DRAFT→REVIEW→APPROVED→DEPRECATED，内容完成与批准分开",
+          "verification": "无批准不能APPROVED",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCUMENTATION-VERSIONING-03",
+          "requirement": "批准含人、日期、来源、范围，不允许Agent编造审批",
+          "verification": "审批来源可追踪",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCUMENTATION-VERSIONING-04",
+          "requirement": "破坏义务/阈值变化升主版本，兼容扩展次版本，澄清修订补丁",
+          "verification": "变更说明匹配影响",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCUMENTATION-VERSIONING-05",
+          "requirement": "记录修改理由、条款ID、影响任务和验证，不只写“更新”",
+          "verification": "版本差异可审阅",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCUMENTATION-VERSIONING-06",
+          "requirement": "任务包固定规范版本与状态，过期引用需重新评估",
+          "verification": "验证器拒绝stale standard",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCUMENTATION-VERSIONING-07",
+          "requirement": "废弃说明替代版本、迁移期限和旧任务处理，不直接删正文",
+          "verification": "历史链接仍可解释",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCUMENTATION-VERSIONING-08",
+          "requirement": "仓库/Notion同时标版本与同步状态，失败不得声称一致",
+          "verification": "远端返回与本地摘要比对",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-DOCUMENTATION-VERSIONING@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "89efe919ae8601f808e5e5396cf5973b6eacd50fe698bdb61d0593070ded1a9d",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/documentation-versioning/",
+      "scope": "文档/规范版本、批准和替代关系"
+    },
+    {
+      "id": "SPEC-DOCUMENTATION-SYNC",
+      "title": "文档同步规范",
+      "owner": "tech_writer",
+      "planning_object": "Documentation",
+      "domain": "documentation",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/documentation/documentation-sync.md",
+      "workflow": "documentation-sync",
+      "rules": [
+        {
+          "id": "SPEC-DOCUMENTATION-SYNC-01",
+          "requirement": "变更先识别代码/配置/手册/索引/规范/Notion受影响点",
+          "verification": "同步清单无关键漏项",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCUMENTATION-SYNC-02",
+          "requirement": "以真实源码和命令结果更新，不把历史日志当现状",
+          "verification": "每项事实核验日期明确",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCUMENTATION-SYNC-03",
+          "requirement": "Notion写前fetch并读Markdown规范，做最小目标修改",
+          "verification": "保留子页/数据库/无关内容",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCUMENTATION-SYNC-04",
+          "requirement": "外部写入保留返回ID/URL和成功状态；失败记录待同步",
+          "verification": "不以发起调用代表完成",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCUMENTATION-SYNC-05",
+          "requirement": "12Agent/59规范/12Workflow等计数和映射从catalog生成",
+          "verification": "各入口数字一致",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCUMENTATION-SYNC-06",
+          "requirement": "本地未Git提交/推送不得把GitHub blob链接称已更新",
+          "verification": "报告仓库与远端状态",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCUMENTATION-SYNC-07",
+          "requirement": "新命令、路径、权限要同步registry/runbook/任务包/验证器",
+          "verification": "自动关联校验通过",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOCUMENTATION-SYNC-08",
+          "requirement": "同步不擅自变更正式规范或架构；冲突提出明确差异",
+          "verification": "既有批准规则保留",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-DOCUMENTATION-SYNC@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "7dcdb5686acc8ba600bd5d6864921570df2f2d584fc8d4d9e950c507b5f8ca71",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/documentation-sync/",
+      "scope": "代码、规范、Agent配置和Notion的同批次一致性"
+    },
+    {
+      "id": "SPEC-UI-ACCEPTANCE",
+      "title": "UI 验收规范",
+      "owner": "acceptance",
+      "planning_object": "Acceptance",
+      "domain": "acceptance",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/acceptance/ui-acceptance.md",
+      "workflow": "responsive-check",
+      "rules": [
+        {
+          "id": "SPEC-UI-ACCEPTANCE-01",
+          "requirement": "验收者不参与被验实现，独立读取实际页面和证据",
+          "verification": "实现/验收身份和版本记录",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UI-ACCEPTANCE-02",
+          "requirement": "明确环境、路由、角色、数据、浏览器、视口和设计节点",
+          "verification": "截图能复建条件",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UI-ACCEPTANCE-03",
+          "requirement": "检查核心任务真实结果，不能只检查HTTP/title",
+          "verification": "操作后数据与状态符合AC",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UI-ACCEPTANCE-04",
+          "requirement": "覆盖加载/空/错误/权限/禁用/成功和长内容",
+          "verification": "状态矩阵无未解释空项",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UI-ACCEPTANCE-05",
+          "requirement": "检查标签、可访问名称、键盘顺序、焦点及对比度",
+          "verification": "关键操作无鼠标可达",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UI-ACCEPTANCE-06",
+          "requirement": "UI缺陷含步骤、期望/实际、截图位置和影响等级",
+          "verification": "实现者可复现",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UI-ACCEPTANCE-07",
+          "requirement": "无页面/节点/环境标BLOCKED，不把健康API当UI",
+          "verification": "报告明确未验收范围",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UI-ACCEPTANCE-08",
+          "requirement": "必需失败或阻塞不可总PASS，修复后独立复验",
+          "verification": "结论逐AC聚合",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-UI-ACCEPTANCE@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "7bb446203867c77fc6647842a3a723868555ba18ca21151066ad002e1ad18e8f",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "e2e-list",
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/ui-acceptance/",
+      "scope": "独立核对界面功能、语义、内容与状态"
+    },
+    {
+      "id": "SPEC-VISUAL-CONSISTENCY",
+      "title": "视觉一致性规范",
+      "owner": "acceptance",
+      "planning_object": "Acceptance",
+      "domain": "acceptance",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/acceptance/visual-consistency.md",
+      "workflow": "responsive-check",
+      "rules": [
+        {
+          "id": "SPEC-VISUAL-CONSISTENCY-01",
+          "requirement": "先对齐视口、缩放、字体、数据、主题和状态再比较",
+          "verification": "差异条件记录完整",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-VISUAL-CONSISTENCY-02",
+          "requirement": "使用同一官方Figma节点及版本，不用过期导出当依据",
+          "verification": "设计来源与截图可追踪",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-VISUAL-CONSISTENCY-03",
+          "requirement": "检查布局层级、尺寸、间距、排版、颜色、图标和组件变体",
+          "verification": "每差异定位节点/元素",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-VISUAL-CONSISTENCY-04",
+          "requirement": "容差由任务约定和渲染差异解释，不能临时放宽使通过",
+          "verification": "容差有依据和批准状态",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-VISUAL-CONSISTENCY-05",
+          "requirement": "令牌绑定一致性与截图分别检查，像素近似不能掩盖硬编码",
+          "verification": "变量映射与实际样式证据",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-VISUAL-CONSISTENCY-06",
+          "requirement": "动态内容/动画冻结或限定遮罩，遮罩不得覆盖关键功能",
+          "verification": "遮罩范围和理由可审",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-VISUAL-CONSISTENCY-07",
+          "requirement": "截图差异是辅助证据，语义/可访问/交互仍独立核对",
+          "verification": "不会只凭diff比例判全部完成",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-VISUAL-CONSISTENCY-08",
+          "requirement": "修复后重取实际截图，不能编辑截图冒充应用结果",
+          "verification": "原始截图和版本摘要保留",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-VISUAL-CONSISTENCY@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "2475987426a3550b87e4b2c6354da5b2baa6e0ff57f559e1e0c7df6e6a20a0c8",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/visual-consistency/",
+      "scope": "实际界面与官方Figma/令牌的一致性比较"
+    },
+    {
+      "id": "SPEC-INTERACTION-ACCEPTANCE",
+      "title": "交互验收规范",
+      "owner": "acceptance",
+      "planning_object": "Acceptance",
+      "domain": "acceptance",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/acceptance/interaction-acceptance.md",
+      "workflow": "responsive-check",
+      "rules": [
+        {
+          "id": "SPEC-INTERACTION-ACCEPTANCE-01",
+          "requirement": "按触发→等待→成功/失败/取消完整验证，不止点击后有响应",
+          "verification": "每转换有实际结果",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-INTERACTION-ACCEPTANCE-02",
+          "requirement": "连点/重复提交不产生额外副作用，重试符合幂等约定",
+          "verification": "数据和请求次数核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-INTERACTION-ACCEPTANCE-03",
+          "requirement": "表单错误可定位可修正，不丢合法输入且读屏可获知",
+          "verification": "键盘及错误恢复检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-INTERACTION-ACCEPTANCE-04",
+          "requirement": "弹层焦点进入/循环/退出正确，Esc/遮罩符合风险设计",
+          "verification": "焦点与背景不可操作验证",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-INTERACTION-ACCEPTANCE-05",
+          "requirement": "慢请求、乱序、断网和返回导航不产生过期状态",
+          "verification": "故障注入和竞态重现",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-INTERACTION-ACCEPTANCE-06",
+          "requirement": "权限/只读/禁用状态与真实服务端结果一致",
+          "verification": "绕过UI拒绝仍正确",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-INTERACTION-ACCEPTANCE-07",
+          "requirement": "操作反馈与数据实际一致，toast不代替持久错误",
+          "verification": "成功/失败与真实数据核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-INTERACTION-ACCEPTANCE-08",
+          "requirement": "动效、触控、键盘和reduced-motion按需求覆盖",
+          "verification": "输入方式与未测范围记录",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-INTERACTION-ACCEPTANCE@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "5cad6740e12df58fb3e72b0d2af226ab31eeb6fec733a2f1a76d6b7c78320eea",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/interaction-acceptance/",
+      "scope": "输入、反馈、异步、弹层和恢复行为的独立验收"
+    },
+    {
+      "id": "SPEC-RESPONSIVE-ACCEPTANCE",
+      "title": "响应式验收规范",
+      "owner": "acceptance",
+      "planning_object": "Acceptance",
+      "domain": "acceptance",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/acceptance/responsive-acceptance.md",
+      "workflow": "responsive-check",
+      "rules": [
+        {
+          "id": "SPEC-RESPONSIVE-ACCEPTANCE-01",
+          "requirement": "使用响应式规范矩阵并检查实际断点±1px",
+          "verification": "记录CSSpx、DPR、缩放和浏览器版本",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-RESPONSIVE-ACCEPTANCE-02",
+          "requirement": "body无非预期横滚，表格滚动限容器且关键操作可达",
+          "verification": "scrollWidth/clientWidth及截图",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-RESPONSIVE-ACCEPTANCE-03",
+          "requirement": "核心内容/动作不能因窄屏隐藏或被固定层遮挡",
+          "verification": "同任务跨视口完成",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-RESPONSIVE-ACCEPTANCE-04",
+          "requirement": "文字200%和页面缩放400%按适用验证重排与可读",
+          "verification": "缩放证据与例外理由",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-RESPONSIVE-ACCEPTANCE-05",
+          "requirement": "软键盘、横竖屏、安全区和弹层在约定移动设备验证",
+          "verification": "输入聚焦后任务可完成",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-RESPONSIVE-ACCEPTANCE-06",
+          "requirement": "键盘/触控/无hover场景可操作，目标间距满足规范",
+          "verification": "输入方式逐项检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-RESPONSIVE-ACCEPTANCE-07",
+          "requirement": "浏览器兼容仅对实际运行版本判定，模拟设备不等于真机",
+          "verification": "矩阵明确真实/模拟/未测",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-RESPONSIVE-ACCEPTANCE-08",
+          "requirement": "空/长/错误/加载内容都跑矩阵，不只截图首屏",
+          "verification": "内容×状态覆盖",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-RESPONSIVE-ACCEPTANCE@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "637636cf987fb4912d8f8f33c80b2bd4e9d6ade782dcbed4eae04d1be3f7a41d",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/responsive-acceptance/",
+      "scope": "跨视口、缩放、方向与浏览器适配独立验收"
+    },
+    {
+      "id": "SPEC-DEFECT-RETEST",
+      "title": "缺陷复测规范",
+      "owner": "acceptance",
+      "planning_object": "Acceptance",
+      "domain": "acceptance",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/acceptance/defect-retest.md",
+      "workflow": "responsive-check",
+      "rules": [
+        {
+          "id": "SPEC-DEFECT-RETEST-01",
+          "requirement": "锁定缺陷ID、原环境、输入、期望/实际与原始失败",
+          "verification": "无法复现条件需明确",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DEFECT-RETEST-02",
+          "requirement": "读取实际修复文件和版本，不只听取完成说明",
+          "verification": "diff与测试证据摘要一致",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DEFECT-RETEST-03",
+          "requirement": "复测原步骤必须得到正确结果，不能换输入/目标绕开",
+          "verification": "前后条件相同或差异说明",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DEFECT-RETEST-04",
+          "requirement": "验证相邻边界、负例和受影响调用者，避免局部补丁漏变体",
+          "verification": "回归范围有依据",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DEFECT-RETEST-05",
+          "requirement": "实现者与验收者分离，AI Test执行和Acceptance独立判定可串行",
+          "verification": "身份与写域可查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DEFECT-RETEST-06",
+          "requirement": "失败/阻塞保持开放，不用未复现自动判修复",
+          "verification": "状态与证据一致",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DEFECT-RETEST-07",
+          "requirement": "保留首次失败、修复后结果和剩余风险，安全证据脱敏",
+          "verification": "链路可追踪",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DEFECT-RETEST-08",
+          "requirement": "Jira关闭遵循实际权限和证据；本地报告通过不自动做Git/生产操作",
+          "verification": "无越权发布/提交",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261120",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-20T13:44:37.477Z",
+        "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+        "scope": "SPEC-DEFECT-RETEST@1.0.0",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "82cc32c254d3cc89619bc69664075d88b874a525e6d251ab49991eb55779fd42",
+        "digest_basis": "UTF-8 text; CRLF normalized to LF"
+      },
+      "commands": [
+        "health-regression",
+        "system-tests",
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/defect-retest/",
+      "scope": "独立验证缺陷修复和关闭依据"
+    }
+  ],
+  "approval": {
+    "id": "ADV-12-APPROVAL-20261120",
+    "approved_by": "Bean",
+    "approved_at": "2026-11-20T13:44:37.477Z",
+    "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+    "scope": "12个Agent设计、执行手册、共享规范、Skills和Workflow；本轮仅配置生效和文件一致性验证",
+    "record": "docs/agents/approvals/ADV-12-approved.json"
+  }
+}

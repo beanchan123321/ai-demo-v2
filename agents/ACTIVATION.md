@@ -1,0 +1,13 @@
+# 生效、使用与回退
+
+状态 APPROVED。Bean 已明确批准本批设计、配置、Skills、Workflow 与全部规范，当前即按正式契约执行，无需再次确认。批准来源和最终内容摘要见 [批准记录](../docs/agents/approvals/ADV-12-approved.json)。
+
+1. 12份配置位于 .codex/agents/；保留既有10个name，main_orchestrator和acceptance补齐主控与独立验收。角色、写域、工具、Skills和Workflow由 registry.json 关联。
+2. 现有运行实例不能声称热加载；下一次实例化读取新TOML。当前主控直接遵循已批准契约和手册，不以重启或全角色测试拖延本地规则生效。
+3. 设计文件检查运行 py -3 .agents/tools/verify_agents.py，仅解析/核对本地文件并写 .artifacts/agent-system/design-validation.json，不运行服务、业务测试、扫描或全量工具探测。
+4. 未来实际业务任务先读手册和共享上下文，建立具体任务包、写域和适用验收；作者自测后由另一执行者独立复核，主控读取原始证据。当前会话允许委派时才调度。
+5. 需要回退时比对已保存版本和批准摘要，按用户授权修改对应文件并记录原因；不删除资产、不自动恢复他人未提交改动。
+
+Git 写操作须有用户明确授权；主控记录用户原话、仓库、会话、HEAD、有效期及精确文件摘要，经 Hook 校验后执行本地 add/commit。本次 Bean 已批准该策略及本地提交，未授权 push/merge。机器拒绝时保留证据并处理具体原因，不绕过，也不重复索要已有授权。Bean已应用Hook机制更新，实际文件摘要与通过测试的候选一致；使用说明见docs/agents/hook-update/README.md，实际提交以Git结果为准。
+
+

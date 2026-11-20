@@ -1,0 +1,906 @@
+{
+  "schema_version": 2,
+  "status": "APPROVED",
+  "task": "ADV-12",
+  "tools": [
+    {
+      "id": "repository",
+      "name": "Git / ripgrep",
+      "version": "探测结果见 .artifacts/agent-system/tools.json",
+      "installation_status": "RUNTIME_PROBE_REQUIRED",
+      "probe": [
+        "git",
+        "--version"
+      ],
+      "license": "Git GPL-2.0；ripgrep MIT/Unlicense；核对所用发行包。",
+      "purpose": "目录、实现、配置、差异和历史检查；全部执行单元共享。",
+      "preconditions": "仓库读权限；Git写另需明确用户授权及机器策略允许；本次主控本地add/commit已获授权",
+      "agents": [
+        "product_manager",
+        "solution_architect",
+        "ui_ux_designer",
+        "java_developer",
+        "vue_developer",
+        "code_reviewer",
+        "ai_test_engineer",
+        "security_engineer",
+        "devops_engineer",
+        "tech_writer",
+        "main_orchestrator",
+        "acceptance"
+      ],
+      "commands": [],
+      "input": "仓库根为cwd；rg路径和模式；git diff只读取已有变更，不含凭据文件。",
+      "output": "Git退出0表示命令执行；rg退出0有匹配、1无匹配、2执行错误。无匹配是待分析信息。",
+      "failure": "路径错误/非仓库先核对cwd；大输出缩小范围。不能用git reset/checkout清理他人改动。",
+      "installation": "缺失时从组织已批准的 Git for Windows / ripgrep 官方发行包选择固定版本，校验来源与摘要后放入批准的工具目录；本阶段不安装。",
+      "evidence": ".artifacts/agent-system/tools.json",
+      "version_requirement": "复用已安装版本，历史读取支持所用参数；不自动升级。",
+      "observed_status": "Git 2.54.0.windows.1；rg 15.2.0（本会话版本检查）",
+      "observation_scope": "前序检查记录；本次设计生效未重新探测，不保证当前安装或服务可用",
+      "availability_check": "Get-Command git,rg -ErrorAction SilentlyContinue\ngit --version\nrg --version",
+      "invocation": "git status --short\ngit diff --stat\nrg -n \"health|actuator\" src quality\nrg --files docs/standards",
+      "alternative": "已授权的本地文件API可读相同文件；不能替代历史diff审查。"
+    },
+    {
+      "id": "python",
+      "name": "Python",
+      "version": "探测结果见 .artifacts/agent-system/tools.json",
+      "installation_status": "RUNTIME_PROBE_REQUIRED",
+      "probe": [
+        "py",
+        "-3",
+        "--version"
+      ],
+      "license": "PSF-2.0；第三方包各自许可。",
+      "purpose": "任务包、命令运行器、资产校验和单元测试的运行时。",
+      "preconditions": "Python >=3.11，Windows 使用 py -3",
+      "agents": [],
+      "commands": [],
+      "input": "UTF-8 JSON任务包，仓库路径；标准库脚本不接受任意shell文本。",
+      "output": "退出码+JSON status/errors；类型异常不得被误认为业务失败。",
+      "failure": "py不存在可用已确认python.exe替代并记录路径；不能把版本探测当脚本通过。",
+      "installation": "优先现有解释器；若缺失，使用组织批准的Python 3.11+发行包，先核架构与py启动器；不为治理安装第三方包。",
+      "evidence": ".artifacts/agent-system/tools.json",
+      "version_requirement": "现有治理脚本要求Python >=3.11；使用已核实解释器。",
+      "observed_status": "3.13.1；Windows py -3 可用",
+      "observation_scope": "前序检查记录；本次设计生效未重新探测，不保证当前安装或服务可用",
+      "availability_check": "Get-Command py -ErrorAction SilentlyContinue\npy -3 --version",
+      "invocation": "py -3 .agents/tools/task_packet.py agents/tasks/ADV-12-HEALTH.json",
+      "alternative": "Windows python.exe须验证sys.version和所用路径；不能用其他语言重写后假称同一验证。"
+    },
+    {
+      "id": "maven",
+      "name": "Apache Maven",
+      "version": "探测结果见 .artifacts/agent-system/tools.json",
+      "installation_status": "RUNTIME_PROBE_REQUIRED",
+      "probe": [
+        "mvn",
+        "-v"
+      ],
+      "license": "Apache-2.0；生成SBOM还须包含依赖许可证事实。",
+      "purpose": "编译、单元测试、JaCoCo、CycloneDX SBOM和可执行jar；适用Backend/AI Test/Code Quality/DevOps/Architecture。",
+      "preconditions": "JDK 25；仓库 .mvn/settings-v2.xml；缓存/网络可用",
+      "agents": [
+        "solution_architect",
+        "java_developer",
+        "code_reviewer",
+        "ai_test_engineer",
+        "security_engineer",
+        "devops_engineer"
+      ],
+      "commands": [
+        "java-compile",
+        "java-verify"
+      ],
+      "input": "根POM、settings、本任务源码/资源/测试；-DskipTests只能证明编译。",
+      "output": "检查退出码、Surefire发现数/失败数、JaCoCo XML、SBOM。当前仅1个单测；Failsafe/ArchUnit未真正接线。",
+      "failure": "依赖解析失败标环境；编译/断言失败交源文件写者；不得跳测试、降1%门槛替代verify。",
+      "installation": "复用Maven3.9.9；缺失时固定Apache官方3.9系列兼容版，校验包；下载/缓存和镜像问题单独处理，不静默升级插件。",
+      "evidence": ".artifacts/agent-system/tools.json",
+      "version_requirement": "以pom的JDK25和插件要求为准；.mvn/settings-v2.xml；不改依赖版本。",
+      "observed_status": "3.9.9，mvn -v 实际Java25.0.1",
+      "observation_scope": "前序检查记录；本次设计生效未重新探测，不保证当前安装或服务可用",
+      "availability_check": "mvn -v\nTest-Path -LiteralPath .mvn/settings-v2.xml\nTest-Path -LiteralPath pom.xml",
+      "invocation": "mvn -s .mvn/settings-v2.xml -q -DskipTests compile\nmvn -s .mvn/settings-v2.xml -q verify",
+      "alternative": "无wrapper时不虚构mvnw；IDE构建仅作诊断，不能替代相同Maven门禁。"
+    },
+    {
+      "id": "java-runtime",
+      "name": "JDK / java",
+      "version": "探测结果见 .artifacts/agent-system/tools.json",
+      "installation_status": "RUNTIME_PROBE_REQUIRED",
+      "probe": [
+        "java",
+        "-version"
+      ],
+      "license": "本机是Oracle Java(TM)，不能直接写成OpenJDK GPL许可；发行版使用条款待组织核验。",
+      "purpose": "启动本地真实jar、JMeter和诊断运行时。",
+      "preconditions": "检查 JAVA_HOME 的 java，不依赖损坏的 PATH java",
+      "agents": [
+        "java_developer",
+        "devops_engineer"
+      ],
+      "commands": [],
+      "input": "明确绝对java路径、已构建jar、loopback端口、禁业务外联配置。",
+      "output": "版本stderr+退出码、启动日志、健康与指标；进程存在不代表ready。",
+      "failure": "PATH故障不判应用失败；使用已验证JAVA_HOME仍失败则保留日志。关闭仅本任务启动的进程。",
+      "installation": "先修正当前进程的工具路径，不擅自改系统PATH；若需发行版变更，提交兼容性与许可方案后由用户决定。",
+      "evidence": ".artifacts/agent-system/tools.json",
+      "version_requirement": "POM目标25；本地显式解析JAVA_HOME/bin/java.exe，不能降到21/17。",
+      "observed_status": "JAVA_HOME的Oracle Java25.0.1可用；PATH java损坏（旧jre7/jvm.cfg）",
+      "observation_scope": "前序检查记录；本次设计生效未重新探测，不保证当前安装或服务可用",
+      "availability_check": "Test-Path -LiteralPath (Join-Path $env:JAVA_HOME \"bin/java.exe\")\n& (Join-Path $env:JAVA_HOME \"bin/java.exe\") -version",
+      "invocation": "& (Join-Path $env:JAVA_HOME \"bin/java.exe\") -version\n# jar启动仅在本地验证阶段使用已确认的完整文件名和配置；见端到端计划",
+      "alternative": "兼容JDK25须先核许可与项目约束；不把JRE21降级当修复。"
+    },
+    {
+      "id": "npm",
+      "name": "Node.js / npm",
+      "version": "探测结果见 .artifacts/agent-system/tools.json",
+      "installation_status": "RUNTIME_PROBE_REQUIRED",
+      "probe": [
+        "npm",
+        "--version"
+      ],
+      "license": "Node多许可（含MIT）；npm Artistic-2.0，依实际发行包核验。",
+      "purpose": "复用项目锁定的质量工具和npm scripts；不另装全局同类工具。",
+      "preconditions": "先检查 package.json/node_modules；本轮不安装依赖",
+      "agents": [
+        "vue_developer"
+      ],
+      "commands": [],
+      "input": "仓库package/lock、现有scripts；不要猜npm run build/test/typecheck。",
+      "output": "脚本退出码与底层报告；列出脚本只证明存在。",
+      "failure": "lock不同步先报告，不用npm install重写lock绕过；Node不兼容先核要求。",
+      "installation": "node_modules缺失且进入实施阶段后才使用npm ci；脚本执行/网络权限依任务约束。新增包先核必要性、版本、许可和审批。",
+      "evidence": ".artifacts/agent-system/tools.json",
+      "version_requirement": "按package-lock与当前Node22运行；没有Vue build/typecheck脚本。",
+      "observed_status": "Node22.14.0；npm10.9.2",
+      "observation_scope": "前序检查记录；本次设计生效未重新探测，不保证当前安装或服务可用",
+      "availability_check": "node --version\nnpm --version\nGet-Content -LiteralPath package.json\nTest-Path -LiteralPath package-lock.json",
+      "invocation": "npm run\nnpm run lint:js\nnpm run lint:css\nnpm run test:e2e -- --list",
+      "alternative": "可直接node执行已安装CLI；记录argv相同与输出差异。"
+    },
+    {
+      "id": "eslint",
+      "name": "ESLint",
+      "version": "探测结果见 .artifacts/agent-system/tools.json",
+      "installation_status": "RUNTIME_PROBE_REQUIRED",
+      "probe": [
+        "node",
+        "node_modules/eslint/bin/eslint.js",
+        "--version"
+      ],
+      "license": "MIT；插件另核。",
+      "purpose": "JS/Vue规则检查；Code Quality/Frontend共享。",
+      "preconditions": "现有 eslint.config.js，不能 --fix 隐式改实现",
+      "agents": [
+        "vue_developer",
+        "code_reviewer"
+      ],
+      "commands": [
+        "lint-js"
+      ],
+      "input": "当前配置和扫描文件；警告阈值0；基线与新增分开记。",
+      "output": "JSON filePath/messages/ruleId/line/severity；退出0无违规、1违规、2配置/内部问题（以安装版本帮助为准）。",
+      "failure": "受保护Hook违规保留失败，由用户手工改；不能ignore全文件或关规则刷绿。",
+      "installation": "复用npm ci锁定安装；不新增第二套lint。",
+      "evidence": ".artifacts/agent-system/tools.json",
+      "version_requirement": "复用eslint.config.js和已锁版本；不用--fix修改评审对象。",
+      "observed_status": "10.15.0已安装；全量lint历史结果FAIL（Hook内4处）",
+      "observation_scope": "前序检查记录；本次设计生效未重新探测，不保证当前安装或服务可用",
+      "availability_check": "Test-Path -LiteralPath node_modules/eslint/bin/eslint.js\nnode node_modules/eslint/bin/eslint.js --version",
+      "invocation": "npm run lint:js\n# 需要JSON报告时，先建立本任务产物目录\nnode node_modules/eslint/bin/eslint.js . --max-warnings 0 --format json --output-file .artifacts/agent-system/lint-example.json",
+      "alternative": "局部扫描可帮助定位；不能替代全量门禁。"
+    },
+    {
+      "id": "stylelint",
+      "name": "Stylelint",
+      "version": "探测结果见 .artifacts/agent-system/tools.json",
+      "installation_status": "RUNTIME_PROBE_REQUIRED",
+      "probe": [
+        "node",
+        "node_modules/stylelint/bin/stylelint.mjs",
+        "--version"
+      ],
+      "license": "MIT；配置包与Vue解析依赖各自许可。",
+      "purpose": "CSS语法/样式；不能证明设计令牌或页面视觉。",
+      "preconditions": "空仓库成功不代表 UI 通过；不代替 TOK-01",
+      "agents": [
+        "vue_developer",
+        "code_reviewer"
+      ],
+      "commands": [
+        "lint-css"
+      ],
+      "input": "src/**/*.{css,scss,vue}，现有allow-empty-input；记录匹配数。",
+      "output": "退出码、文件/行/规则；空输入0记EMPTY_INPUT，不记UI通过。",
+      "failure": "按实际规则定位；语法/配置/资源错误分别报告，不使用fix命令作为独立评审。",
+      "installation": "复用锁定npm依赖；不装第二套样式工具。",
+      "evidence": ".artifacts/agent-system/tools.json",
+      "version_requirement": ".stylelintrc.json；D-01保留TOK-01。",
+      "observed_status": "17.16.0；当前CSS/Vue为空",
+      "observation_scope": "前序检查记录；本次设计生效未重新探测，不保证当前安装或服务可用",
+      "availability_check": "Test-Path -LiteralPath node_modules/stylelint/bin/stylelint.mjs\nnode node_modules/stylelint/bin/stylelint.mjs --version\nrg --files src -g \"*.css\" -g \"*.scss\" -g \"*.vue\"",
+      "invocation": "npm run lint:css",
+      "alternative": "人工令牌检查可补TOK-01但不替代Stylelint；两者覆盖不同。"
+    },
+    {
+      "id": "playwright",
+      "name": "Playwright",
+      "version": "探测结果见 .artifacts/agent-system/tools.json",
+      "installation_status": "RUNTIME_PROBE_REQUIRED",
+      "probe": [
+        "node",
+        "node_modules/@playwright/test/cli.js",
+        "--version"
+      ],
+      "license": "Apache-2.0；浏览器二进制各自条款。",
+      "purpose": "健康API、端到端、交互和响应式验证；Design/Frontend/AI Test/Acceptance共享。",
+      "preconditions": "HTTP request 测试无需浏览器；页面测试需浏览器与真实页面",
+      "agents": [
+        "ui_ux_designer",
+        "vue_developer",
+        "ai_test_engineer",
+        "acceptance"
+      ],
+      "commands": [
+        "e2e-list",
+        "health-smoke",
+        "health-regression"
+      ],
+      "input": "E2E_BASE_URL必须loopback授权目标；E2E_HEALTH_PATH当前应固定/actuator/health；真实页面、状态与视口矩阵另提供。",
+      "output": "发现/执行/跳过/失败数，HTML/JSON及trace/截图；--list不执行，request通过不算UI。",
+      "failure": "403/404/DOWN/坏JSON等应使健康用例失败；8场景版本尚未复跑。先修目标/重定向边界问题再新增自动执行。",
+      "installation": "复用npm ci；需要页面测试且获准进入实施时，按已安装CLI帮助安装所需浏览器（如node node_modules/@playwright/test/cli.js install chromium），记录系统依赖和下载。",
+      "evidence": ".artifacts/agent-system/tools.json",
+      "version_requirement": "quality/playwright/playwright.config.js；页面测试需要真实页面与浏览器。",
+      "observed_status": "1.65.1 CLI已安装；API request测试可用；浏览器矩阵未验收",
+      "observation_scope": "前序检查记录；本次设计生效未重新探测，不保证当前安装或服务可用",
+      "availability_check": "node node_modules/@playwright/test/cli.js --version\nnpm run test:e2e -- --list\n# 浏览器存在性须在页面验证前核对安装版本帮助，不在规划阶段下载",
+      "invocation": "npm run test:e2e -- --grep AC-HEALTH --retries=0\nnode quality/agent-system/health-regression.mjs",
+      "alternative": "Newman可独立验证HTTP，但不替代页面、键盘或视觉验收。"
+    },
+    {
+      "id": "newman",
+      "name": "Newman / Postman collection",
+      "version": "探测结果见 .artifacts/agent-system/tools.json",
+      "installation_status": "RUNTIME_PROBE_REQUIRED",
+      "probe": [
+        "node",
+        "node_modules/newman/bin/newman.js",
+        "--version"
+      ],
+      "license": "Newman Apache-2.0；Postman服务与桌面功能条款另核。",
+      "purpose": "AI Test/Acceptance接口合同及回归；复用现有Postman资产。",
+      "preconditions": "集合及环境存在，目标必须明确",
+      "agents": [
+        "ai_test_engineer",
+        "acceptance"
+      ],
+      "commands": [
+        "api-smoke"
+      ],
+      "input": "-e环境文件；--env-var覆盖baseUrl/healthPath；不得含生产URL或真Token字面量。",
+      "output": "run.stats、executions、failures；HTTP200/status=UP/<2000ms分别断言，不能只看请求成功。",
+      "failure": "runner的--base-url尚不影响Newman，先修传参一致性；实际目标必须从报告核对；禁止--suppress-exit-code掩盖失败。",
+      "installation": "复用锁定npm依赖；不要求Postman桌面订阅来跑Newman。",
+      "evidence": ".artifacts/agent-system/tools.json",
+      "version_requirement": "已存在collection/environment；运行目标显式。",
+      "observed_status": "6.2.3；真实本地历史样本3断言通过",
+      "observation_scope": "前序检查记录；本次设计生效未重新探测，不保证当前安装或服务可用",
+      "availability_check": "node node_modules/newman/bin/newman.js --version\nTest-Path -LiteralPath quality/postman/ai-demo-v2.postman_collection.json\nTest-Path -LiteralPath quality/postman/local.postman_environment.json",
+      "invocation": "node node_modules/newman/bin/newman.js run quality/postman/ai-demo-v2.postman_collection.json -e quality/postman/local.postman_environment.json --env-var baseUrl=http://127.0.0.1:8080 --env-var healthPath=/actuator/health --reporters cli,json --reporter-json-export .artifacts/agent-system/api-example.json",
+      "alternative": "Playwright request可补独立复验；改变断言须审查，不静默换集合。"
+    },
+    {
+      "id": "jmeter",
+      "name": "Apache JMeter",
+      "version": "探测结果见 .artifacts/agent-system/tools.json",
+      "installation_status": "RUNTIME_PROBE_REQUIRED",
+      "probe": [
+        "jmeter",
+        "--version"
+      ],
+      "license": "Apache-2.0；插件额外核验，本轮不加插件。",
+      "purpose": "AI Test的授权环境性能验证；DevOps协作观察资源。",
+      "preconditions": "JDK 与 JMX，范围、线程和耗时预算已确定",
+      "agents": [
+        "ai_test_engineer"
+      ],
+      "commands": [],
+      "input": "目标/端口/持续时间/线程/数据集/预算；现有JMX含v1 /api/admin，不可直接作为v2验收。",
+      "output": "JTL中样本数/错误率/分位数/吞吐及资源曲线；只启动进程或生成空报告无效。",
+      "failure": "scripts/run-jmeter.ps1会输出Token参数，未修前禁止传真实Token；工具存在不代表性能基线有效。超预算停止本任务负载并保存证据。",
+      "installation": "现有绝对路径可用，不重复安装；若需迁移，从Apache官方固定版本并验证摘要。",
+      "evidence": ".artifacts/agent-system/tools.json",
+      "version_requirement": "复用5.6.3；确认现有JMX与v2接口、负载预算；不新增同类压测工具。",
+      "observed_status": "直接JAVA_HOME/java运行D:/data/tools/apache-jmeter-5.6.3/bin/ApacheJMeter.jar -v已确认5.6.3；旧PATH探测误报MISSING",
+      "observation_scope": "前序检查记录；本次设计生效未重新探测，不保证当前安装或服务可用",
+      "availability_check": "Test-Path -LiteralPath \"D:/data/tools/apache-jmeter-5.6.3/bin/ApacheJMeter.jar\"\n& (Join-Path $env:JAVA_HOME \"bin/java.exe\") -jar \"D:/data/tools/apache-jmeter-5.6.3/bin/ApacheJMeter.jar\" -v",
+      "invocation": "Get-Content -LiteralPath scripts/run-jmeter.ps1\nGet-Content -LiteralPath quality/jmeter/ai-demo-v2-loadtest.jmx\n# 性能阶段：先修v1端点与脚本Token日志，再按脚本真实TargetHost/Port/Duration/Threads参数执行",
+      "alternative": "固定低负载HTTP样本仅诊断，不替代JMeter性能验收或长期容量结论。"
+    },
+    {
+      "id": "docker",
+      "name": "Docker / Compose",
+      "version": "探测结果见 .artifacts/agent-system/tools.json",
+      "installation_status": "RUNTIME_PROBE_REQUIRED",
+      "probe": [
+        "docker",
+        "--version"
+      ],
+      "license": "Moby/Docker CLI等组件Apache-2.0；Docker Desktop订阅和基础镜像许可单独核验。",
+      "purpose": "DevOps本地镜像构建、运行/部署可复现性；Security复用镜像digest扫描。",
+      "preconditions": "CLI 安装不等于 daemon 可用；禁止镜像 push 和生产变更",
+      "agents": [
+        "devops_engineer"
+      ],
+      "commands": [
+        "docker-config"
+      ],
+      "input": "上下文根、Dockerfile、固定本地tag；禁止push与生产环境上下文。",
+      "output": "build退出码、镜像ID/digest、运行用户/健康/启动证据；CLI版本不代表daemon就绪。",
+      "failure": "当前root运行/mutable基础tag/无HEALTHCHECK列差距；daemon不可用BLOCKED；不拉生产镜像或删他人容器卷。",
+      "installation": "优先现有Docker；daemon未启用先明确环境原因；Desktop商业订阅/虚拟化前置由组织核验。",
+      "evidence": ".artifacts/agent-system/tools.json",
+      "version_requirement": "既有Dockerfile；本仓库当前无Compose，不能运行docker-config后声称通过。",
+      "observed_status": "CLI29.1.3已安装；daemon/Compose及实际运行未在本阶段验收",
+      "observation_scope": "前序检查记录；本次设计生效未重新探测，不保证当前安装或服务可用",
+      "availability_check": "docker --version\ndocker version\ndocker compose version\nTest-Path -LiteralPath ops/docker/Dockerfile",
+      "invocation": "docker build -f ops/docker/Dockerfile -t ai-demo-v2:local .\n# 如未来明确Compose文件：docker compose -f <实际文件> config --quiet",
+      "alternative": "java -jar可验证应用本地行为，不代替镜像加固、Compose和部署验收。"
+    },
+    {
+      "id": "prometheus",
+      "name": "Prometheus promtool",
+      "version": "探测结果见 .artifacts/agent-system/tools.json",
+      "installation_status": "RUNTIME_PROBE_REQUIRED",
+      "probe": [
+        "promtool",
+        "--version"
+      ],
+      "license": "Apache-2.0。",
+      "purpose": "DevOps检查抓取配置与告警规则；AI Test提供可观测验证输入。",
+      "preconditions": "promtool 与规则存在；配置校验不等于实际抓取",
+      "agents": [
+        "devops_engineer"
+      ],
+      "commands": [],
+      "input": "现有YAML及rule_files路径；检查只针对配置，不访问生产。",
+      "output": "退出码/具体YAML或规则错误；上线后还需真实targets/up及告警触发/恢复。",
+      "failure": "未安装BLOCKED；不能只读取配置就报抓取成功；网络断开与指标不存在分开。",
+      "installation": "先查现有Prometheus发行包；缺失才提出官方固定版本/组织镜像方案，审核兼容/摘要，不在本阶段装。",
+      "evidence": ".artifacts/agent-system/tools.json",
+      "version_requirement": "未来固定与目标Prometheus兼容的promtool版本，先列规则文件；不猜版本。",
+      "observed_status": "promtool缺失；ops/prometheus配置存在；Actuator/Prometheus历史本地接口可访问",
+      "observation_scope": "前序检查记录；本次设计生效未重新探测，不保证当前安装或服务可用",
+      "availability_check": "Get-Command promtool -ErrorAction SilentlyContinue\nTest-Path -LiteralPath ops/prometheus/prometheus.yml\nrg --files ops/prometheus",
+      "invocation": "promtool --version\npromtool check config ops/prometheus/prometheus.yml\n# 对实际告警规则路径逐一执行promtool check rules <规则文件>",
+      "alternative": "文本/YAML人工核对只能形成有限审查；Actuator指标响应不替代promtool和真实抓取。"
+    },
+    {
+      "id": "gitleaks",
+      "name": "Gitleaks",
+      "version": "探测结果见 .artifacts/agent-system/tools.json",
+      "installation_status": "RUNTIME_PROBE_REQUIRED",
+      "probe": [
+        "gitleaks",
+        "version"
+      ],
+      "license": "MIT；规则来源和外传服务需另核。",
+      "purpose": "Security扫描本次文件或明确Git历史范围的潜在密钥，避免输出明文。",
+      "preconditions": "规则和历史范围明确；证据必须脱敏",
+      "agents": [
+        "security_engineer"
+      ],
+      "commands": [],
+      "input": "文件范围/排除产物与依赖/脱敏选项；历史扫描另用版本支持的git子命令并限定revision。",
+      "output": "脱敏JSON的RuleID/File/StartLine/Fingerprint；核对退出码与发现，报告中不得复制Secret。",
+      "failure": "工具错误≠发现密钥；候选参数未经本机执行验证。误报记录规则、位置、理由和期限，不全局白名单。",
+      "installation": "采用官方固定release校验摘要，或组织批准的本地工具包；不自动安装。先使用默认规则试验合成探针，项目定制另审。",
+      "evidence": ".artifacts/agent-system/tools.json",
+      "version_requirement": "未来固定版本并核实其dir/git命令及参数；无项目规则文件。",
+      "observed_status": "未安装，未执行扫描",
+      "observation_scope": "前序检查记录；本次设计生效未重新探测，不保证当前安装或服务可用",
+      "availability_check": "Get-Command gitleaks -ErrorAction SilentlyContinue\n# 可用后：gitleaks version；gitleaks dir --help",
+      "invocation": "# 以下为候选调用，安装后以该版本help核实再注册\ngitleaks dir . --redact --report-format json --report-path .artifacts/agent-system/gitleaks-example.json",
+      "alternative": "人工读取与rg搜索为有限审查，不能写“0密钥”或替代门禁。"
+    },
+    {
+      "id": "semgrep",
+      "name": "Semgrep",
+      "version": "探测结果见 .artifacts/agent-system/tools.json",
+      "installation_status": "RUNTIME_PROBE_REQUIRED",
+      "probe": [
+        "semgrep",
+        "--version"
+      ],
+      "license": "引擎、规则集、商业服务分别核验；注册表历史标注LGPL-2.1不能代替所选发行版许可审查。",
+      "purpose": "Security源代码安全模式检查；与代码评审共享发现。",
+      "preconditions": "规则存在且确认许可证；不自动下载并执行不明规则",
+      "agents": [
+        "security_engineer"
+      ],
+      "commands": [],
+      "input": "已审本地规则和授权源码范围；--error让发现反映退出状态。",
+      "output": "results/errors、规则/路径/行、语言解析覆盖、忽略/跳过数；扫描无覆盖不记通过。",
+      "failure": "配置缺失/不支持语言/解析失败分别标BLOCKED或覆盖缺口；不要使用|| true。",
+      "installation": "官方兼容运行环境/已有WSL/组织镜像先选一种；新增环境需审批。先审规则来源许可，禁止自动拉不明registry规则。",
+      "evidence": ".artifacts/agent-system/tools.json",
+      "version_requirement": "未来固定支持目标语言的版本；验证Windows支持，不强行假设pip安装成功。",
+      "observed_status": "未安装，项目本地规则未建立，未扫描",
+      "observation_scope": "前序检查记录；本次设计生效未重新探测，不保证当前安装或服务可用",
+      "availability_check": "Get-Command semgrep -ErrorAction SilentlyContinue\n# 可用后：semgrep --version；semgrep scan --help",
+      "invocation": "# 候选，security/semgrep.yml尚未创建，进入实施后先评审规则\nsemgrep scan --config security/semgrep.yml --error --json --output .artifacts/agent-system/semgrep-example.json",
+      "alternative": "Code Quality人工数据流检查可并行，不等同静态安全扫描覆盖。"
+    },
+    {
+      "id": "snyk",
+      "name": "Snyk CLI",
+      "version": "探测结果见 .artifacts/agent-system/tools.json",
+      "installation_status": "RUNTIME_PROBE_REQUIRED",
+      "probe": [
+        "snyk",
+        "--version"
+      ],
+      "license": "CLI与SaaS适用Snyk条款，账户额度和商业使用须组织核验。",
+      "purpose": "Security依赖漏洞门禁；不能与Trivy重复设为同一PR门禁。",
+      "preconditions": "SNYK_TOKEN 仅环境注入；遵循 D-02 high",
+      "agents": [
+        "security_engineer"
+      ],
+      "commands": [],
+      "input": "POM/package/lock；环境注入SNYK_TOKEN；分析外传与组织设置须核验。",
+      "output": "区分漏洞（一般exit1）、扫描错误、项目未识别；按实际CLI帮助解释。记录包/路径/CVE/修复版本。",
+      "failure": "无Token/网络/权限BLOCKED；CI跳过不是无漏洞。不能用降低阈值或换工具规避D-02。",
+      "installation": "确认组织账户许可与授权后选固定CLI版本；安装范围优先项目/专用目录，不自动全局安装升级。",
+      "evidence": ".artifacts/agent-system/tools.json",
+      "version_requirement": "沿用D-02依赖PR/high；CI当前snyk@1浮动，固定版是待审改进。",
+      "observed_status": "本地未安装/未认证；CI已接线但无Token会跳过",
+      "observation_scope": "前序检查记录；本次设计生效未重新探测，不保证当前安装或服务可用",
+      "availability_check": "Get-Command snyk -ErrorAction SilentlyContinue\n# 可用后：snyk --version；snyk test --help\n# 仅检查SNYK_TOKEN是否存在，禁止输出值",
+      "invocation": "snyk test --all-projects --severity-threshold=high --json-file-output=.artifacts/agent-system/snyk-example.json",
+      "alternative": "SBOM+人工漏洞核对仅记录有限覆盖；改变正式门禁需统一审查。"
+    },
+    {
+      "id": "trivy",
+      "name": "Trivy",
+      "version": "探测结果见 .artifacts/agent-system/tools.json",
+      "installation_status": "RUNTIME_PROBE_REQUIRED",
+      "probe": [
+        "trivy",
+        "--version"
+      ],
+      "license": "Apache-2.0；漏洞数据源许可另核。",
+      "purpose": "Security/DevOps镜像OS及依赖漏洞检查。",
+      "preconditions": "Docker 镜像与漏洞库可用；CRITICAL,HIGH ignore-unfixed",
+      "agents": [
+        "security_engineer"
+      ],
+      "commands": [],
+      "input": "本地已构建镜像，记录实际digest、OS、包清单与漏洞库时间；禁止自动推镜像。",
+      "output": "Results/Vulnerabilities、严重度、已修复状态；exit1可指门禁发现，执行错误需看stderr和JSON完整性。",
+      "failure": "数据库下载或镜像解析失败BLOCKED，不解释成0漏洞；ignore-unfixed排除项仍披露风险。",
+      "installation": "先复用组织工具/已批准CI；本地选官方固定release和验证摘要，核漏洞库网络/离线策略。",
+      "evidence": ".artifacts/agent-system/tools.json",
+      "version_requirement": "沿用D-02 CRITICAL,HIGH + ignore-unfixed；固定CLI/漏洞库及镜像digest。",
+      "observed_status": "本地未安装；CI镜像扫描接线存在；本轮未查远程CI成功",
+      "observation_scope": "前序检查记录；本次设计生效未重新探测，不保证当前安装或服务可用",
+      "availability_check": "Get-Command trivy -ErrorAction SilentlyContinue\n# 可用后：trivy --version；trivy image --help",
+      "invocation": "trivy image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 --format json --output .artifacts/agent-system/trivy-example.json ai-demo-v2:local",
+      "alternative": "已生成SBOM可供审查，但不能替代实际目标镜像扫描。"
+    },
+    {
+      "id": "jira",
+      "name": "Atlassian Rovo MCP",
+      "version": "探测结果见 .artifacts/agent-system/tools.json",
+      "installation_status": "RUNTIME_PROBE_REQUIRED",
+      "probe": null,
+      "license": "Atlassian服务条款、Rovo额度与账户权限；MCP不授予额外权限。",
+      "purpose": "Requirements/Main共享任务追踪，记录需求/依赖/未完成，避免重复单据。",
+      "preconditions": "当前会话已授权连接器；先搜索后建单",
+      "agents": [
+        "product_manager",
+        "main_orchestrator"
+      ],
+      "commands": [],
+      "input": "实际issue key/目标项目/内容；创建前搜索，关系查询用Teamwork Graph；本规划阶段不写外部状态。",
+      "output": "issue id/key/URL/fields及isError；记录真实响应，文本成功≠状态已转换。",
+      "failure": "认证/额度/权限失败保留本地任务记录为待同步；不得建第二项目或口头假称已同步。",
+      "installation": "使用已配置MCP连接；若认证失效按连接器返回指引重连，不自行读取Token。当前旧端点迁移由用户连接设置处理。",
+      "evidence": ".artifacts/agent-system/tools.json",
+      "version_requirement": "调用当时工具schema；cloudId=a2a12af0-0e85-4c0d-b937-68897004320a，project=ADV。",
+      "observed_status": "本会话真实search/createJiraIssue成功，ADV-12存在；权限每会话重核",
+      "observation_scope": "前序检查记录；本次设计生效未重新探测，不保证当前安装或服务可用",
+      "availability_check": "发现可用Atlassian工具后，用search查精确\"ADV-12\"或getJiraIssue读取该key；工具可见不等于授权成功。",
+      "invocation": "search({query: '\"ADV-12\"'})\ngetJiraIssue({cloudId:\"a2a12af0-0e85-4c0d-b937-68897004320a\",issueIdOrKey:\"ADV-12\"})",
+      "alternative": "本地任务包可保持可追踪性；恢复后在同一ADV项目去重同步。"
+    },
+    {
+      "id": "notion",
+      "name": "Notion MCP",
+      "version": "探测结果见 .artifacts/agent-system/tools.json",
+      "installation_status": "RUNTIME_PROBE_REQUIRED",
+      "probe": null,
+      "license": "Notion工作区条款和账户访问；文件/外传权限独立核验。",
+      "purpose": "Documentation/Main共享项目背景、决策与文档导航；保留唯一项目中心。",
+      "preconditions": "先读页面与 Markdown 规范，使用现有项目页面",
+      "agents": [
+        "tech_writer",
+        "main_orchestrator"
+      ],
+      "commands": [],
+      "input": "真实page id、已取原文、最小diff；计划正文以本地版本路径/摘要与Notion导航关联。",
+      "output": "实际page URL、warnings、变更结果；异步任务必须等到succeeded。",
+      "failure": "权限/配额/冲突阻塞同步，保留本地文件和待同步列表，不覆盖未知子页面。",
+      "installation": "使用既有连接；不装第二个文档平台；认证失效用户在连接设置处理。",
+      "evidence": ".artifacts/agent-system/tools.json",
+      "version_requirement": "官方项目页和07体系；内容写前读取Notion Markdown规范和目标原文。",
+      "observed_status": "本会话fetch读取成功；本轮未写同步",
+      "observation_scope": "前序检查记录；本次设计生效未重新探测，不保证当前安装或服务可用",
+      "availability_check": "notion_fetch({id:\"41ec164a7ba08186a669c38fd349bf3e\"})\n# 检查truncated/unknown_block_count，不能忽略被省略的内容",
+      "invocation": "notion_fetch({id:\"41ec164a7ba08186a669c38fd349bf3e\"})\n# 授权同步阶段按fetch的唯一old_str执行notion_update_page(command=\"update_content\")",
+      "alternative": "本地docs供用户审阅；不额外创建第二项目或私有副本冒充官方。"
+    },
+    {
+      "id": "figma",
+      "name": "Figma MCP",
+      "version": "探测结果见 .artifacts/agent-system/tools.json",
+      "installation_status": "RUNTIME_PROBE_REQUIRED",
+      "probe": null,
+      "license": "Figma服务条款与座席/AI额度，付费生成按工具要求确认；本轮不调用付费生成。",
+      "purpose": "Design写官方设计；Frontend/Acceptance读取节点/令牌/截图对照。",
+      "preconditions": "先读适用技能；写操作需要对应用户授权和文件编辑权限",
+      "agents": [
+        "ui_ux_designer",
+        "vue_developer",
+        "acceptance"
+      ],
+      "commands": [],
+      "input": "实际fileKey/nodeId/sessionId；明确读/写范围，Figma节点写权不由本地目录自动授予。",
+      "output": "节点/变量/组件引用/截图/工具错误；截图不是可编辑节点交付。",
+      "failure": "未授权/额度不足/节点失效BLOCKED，保留本地规格；不静默新建文件或生成图替代唯一设计源。",
+      "installation": "复用现有MCP和插件Skills；文件权限错误时whoami诊断；本阶段不写设计/创建文件。",
+      "evidence": ".artifacts/agent-system/tools.json",
+      "version_requirement": "官方fileKey=HMQcM06vmEIs2vjctF2Hjo；先create_session；按动作加载对应Skill。",
+      "observed_status": "工具schema可见；本轮未验证官方文件访问/编辑，不记已就绪",
+      "observation_scope": "前序检查记录；本次设计生效未重新探测，不保证当前安装或服务可用",
+      "availability_check": "create_session({fileKey:\"HMQcM06vmEIs2vjctF2Hjo\",description:\"当前任务\"})；后续均用返回sessionId；无nodeId先get_metadata列页面。",
+      "invocation": "search_design_system({fileKey:\"HMQcM06vmEIs2vjctF2Hjo\",sessionId:\"返回的UUID\",queries:[{entity:\"component\",query:\"已确认需求的组件名\"}]})\n# get_design_context与use_figma分别先加载对应Skill；nodeId使用实际读取结果",
+      "alternative": "本地设计规格可作为待审输入；不能据此通过Figma一致性验收。"
+    },
+    {
+      "id": "agent-system",
+      "name": "仓库治理脚本",
+      "version": "探测结果见 .artifacts/agent-system/tools.json",
+      "installation_status": "RUNTIME_PROBE_REQUIRED",
+      "probe": [
+        "py",
+        "-3",
+        "--version"
+      ],
+      "license": "仓库内部脚本许可证以项目LICENSE为准；未确认对外发布许可。",
+      "purpose": "共享任务包检查、目录冲突、固定argv运行、工具状态和证据汇总。",
+      "preconditions": "从仓库根运行，输出仅 .artifacts/agent-system",
+      "agents": [
+        "product_manager",
+        "solution_architect",
+        "ui_ux_designer",
+        "java_developer",
+        "vue_developer",
+        "code_reviewer",
+        "ai_test_engineer",
+        "security_engineer",
+        "devops_engineer",
+        "tech_writer",
+        "main_orchestrator",
+        "acceptance"
+      ],
+      "commands": [
+        "system-verify",
+        "system-tests",
+        "tool-probe",
+        "design-verify"
+      ],
+      "input": "真实任务JSON、角色写域、规范版本、Workflow/命令ID；禁shell串接。",
+      "output": "status/errors、命令manifest、输入hash、stdout/stderr；run_status≠task_status，验收者独立判定。",
+      "failure": "未知字段/非对象/路径/目标边界未完全防御；输入hash覆盖不足、Newman目标不一致；修前不能扩展执行范围。",
+      "installation": "仓库代码无需额外安装；依赖Python标准库；新功能/安全缺陷按下一阶段最小补丁和测试修复。",
+      "evidence": ".artifacts/agent-system/tools.json",
+      "version_requirement": "先适配12角色/17领域/59项范围，再重新验证；现实现不具备全规则强制能力。",
+      "observed_status": "Python脚本和注册表存在；旧80/104项验证过期；21个历史单测曾通过",
+      "observation_scope": "前序检查记录；本次设计生效未重新探测，不保证当前安装或服务可用",
+      "availability_check": "Test-Path -LiteralPath .agents/tools/task_packet.py\nTest-Path -LiteralPath .agents/tools/run_task.py\nTest-Path -LiteralPath agents/tools/registry.json\npy -3 --version",
+      "invocation": "py -3 .agents/tools/task_packet.py agents/tasks/ADV-12-HEALTH.json\npy -3 .agents/tools/task_packet.py agents/tasks/ADV-12-HEALTH.json agents/tasks/ADV-12-GATES.json --parallel\n# 修复并获准进入实施验证后：py -3 .agents/tools/run_task.py agents/tasks/ADV-12-HEALTH.json --commands health-regression",
+      "alternative": "人工读取文件和原始命令结果可有限复核；不声称替代机器权限守卫。"
+    },
+    {
+      "id": "sonar",
+      "name": "SonarQube / SonarScanner",
+      "version": "NOT_PROBED",
+      "installation_status": "RUNTIME_PROBE_REQUIRED",
+      "version_requirement": "复用已有服务与 scripts/sonar-scan.ps1；实际服务/Edition/Scanner/Maven插件版本先核兼容，不自动升级",
+      "observed_status": "本地扫描脚本及sonar-project.properties存在；本次未探测服务、认证或扫描结果",
+      "purpose": "代码质量与规则分析；Code Quality维护误报和最终Quality Gate证据",
+      "preconditions": "授权测试服务、实际项目key、SONAR_TOKEN从受控环境注入；本轮只设计不扫描",
+      "availability_check": "Get-Command sonar-scanner -ErrorAction SilentlyContinue\nGet-Content -LiteralPath scripts/sonar-scan.ps1\nGet-Content -LiteralPath sonar-project.properties",
+      "installation": "复用既有平台/组织固定版本；缺CLI先检查脚本已有Maven回退，固定插件版本并核许可后再使用",
+      "invocation": "powershell -File scripts/sonar-scan.ps1 -SonarHostUrl http://localhost:9000 -ProjectKey ai-demo-v2",
+      "input": "实际服务地址、项目key、待分析代码/coverage输入摘要；Token不得打印",
+      "output": "report-task.txt的ceTaskId→计算SUCCESS返回analysisId→该analysisId的Quality Gate status/conditions。当前脚本上传成功不代表Gate已通过",
+      "failure": "计算失败为执行失败；Gate ERROR为FAIL；认证/超时/无法对应本次analysis为BLOCKED；保存原始输出不继承旧分析",
+      "alternative": "已授权CI可运行同一固定输入并返回本次analysis证据；离线评审不能替代正式Sonar门禁",
+      "license": "服务Edition/版本和Scanner各按实际发行包条款核实；本轮未做许可确认",
+      "agents": [
+        "code_reviewer",
+        "security_engineer",
+        "devops_engineer"
+      ],
+      "commands": [],
+      "evidence": ".artifacts/agent-system/<task>/<run>/<role>/sonar/"
+    }
+  ],
+  "commands": [
+    {
+      "id": "java-compile",
+      "tool": "maven",
+      "argv": [
+        "mvn",
+        "-s",
+        ".mvn/settings-v2.xml",
+        "-q",
+        "-DskipTests",
+        "compile"
+      ],
+      "timeout_seconds": 600,
+      "inputs": [
+        "pom.xml",
+        "src/main/java/**"
+      ],
+      "success": "退出 0，类文件生成",
+      "failure": "compile 不替代测试"
+    },
+    {
+      "id": "java-verify",
+      "tool": "maven",
+      "argv": [
+        "mvn",
+        "-s",
+        ".mvn/settings-v2.xml",
+        "-q",
+        "verify"
+      ],
+      "timeout_seconds": 900,
+      "inputs": [
+        "pom.xml",
+        "src/main/java/**",
+        "src/test/java/**"
+      ],
+      "success": "Surefire 有发现数，JaCoCo 达标，SBOM 生成",
+      "failure": "保留首个错误，不改阈值"
+    },
+    {
+      "id": "lint-js",
+      "tool": "eslint",
+      "argv": [
+        "npm",
+        "run",
+        "lint:js"
+      ],
+      "timeout_seconds": 180,
+      "inputs": [
+        "package.json",
+        "eslint.config.js",
+        "quality/**/*.js",
+        ".codex/hooks/*.mjs"
+      ],
+      "success": "退出 0，warnings=0",
+      "failure": "空源码不证明功能"
+    },
+    {
+      "id": "lint-css",
+      "tool": "stylelint",
+      "argv": [
+        "npm",
+        "run",
+        "lint:css"
+      ],
+      "timeout_seconds": 180,
+      "inputs": [
+        "package.json",
+        ".stylelintrc.json",
+        "src/**/*.vue",
+        "src/**/*.css"
+      ],
+      "success": "退出 0；记录是否空输入",
+      "failure": "不代替 token 验收"
+    },
+    {
+      "id": "e2e-list",
+      "tool": "playwright",
+      "argv": [
+        "npm",
+        "run",
+        "test:e2e",
+        "--",
+        "--list"
+      ],
+      "timeout_seconds": 90,
+      "inputs": [
+        "quality/playwright/**"
+      ],
+      "success": "列出有效测试",
+      "failure": "只证明发现，不是执行成功"
+    },
+    {
+      "id": "health-smoke",
+      "tool": "playwright",
+      "argv": [
+        "npm",
+        "run",
+        "test:e2e",
+        "--",
+        "--grep",
+        "AC-HEALTH",
+        "--retries=0"
+      ],
+      "timeout_seconds": 90,
+      "inputs": [
+        "quality/playwright/**"
+      ],
+      "success": "1 个健康断言通过 HTTP200 + UP",
+      "failure": "404/401/DOWN/坏JSON 必须失败"
+    },
+    {
+      "id": "health-regression",
+      "tool": "playwright",
+      "argv": [
+        "node",
+        "quality/agent-system/health-regression.mjs"
+      ],
+      "timeout_seconds": 180,
+      "inputs": [
+        "quality/playwright/**",
+        "quality/agent-system/health-regression.mjs"
+      ],
+      "success": "好响应通过，坏响应触发真实命令失败",
+      "failure": "负例失败是预期，需外层确认"
+    },
+    {
+      "id": "api-smoke",
+      "tool": "newman",
+      "argv": [
+        "npm",
+        "run",
+        "test:api"
+      ],
+      "timeout_seconds": 90,
+      "inputs": [
+        "quality/postman/**"
+      ],
+      "success": "有效 API 请求与断言通过",
+      "failure": "网络错误不可跳过"
+    },
+    {
+      "id": "system-verify",
+      "tool": "agent-system",
+      "argv": [
+        "py",
+        "-3",
+        ".agents/tools/verify_agents.py"
+      ],
+      "timeout_seconds": 120,
+      "inputs": [
+        "AGENTS.md",
+        "agents/**",
+        "docs/agents/**",
+        "docs/standards/**",
+        "docs/workflows/**",
+        ".codex/agents/**",
+        ".agents/**",
+        "references/**"
+      ],
+      "success": "纯文件语法、角色/工具/规范/Workflow/批准摘要一致；无业务运行与工具全量探测",
+      "failure": "配置校验不证明业务通过"
+    },
+    {
+      "id": "system-tests",
+      "tool": "agent-system",
+      "argv": [
+        "py",
+        "-3",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "quality/agent-system",
+        "-p",
+        "test_*.py",
+        "-v"
+      ],
+      "timeout_seconds": 120,
+      "inputs": [
+        ".agents/tools/**",
+        "quality/agent-system/**"
+      ],
+      "success": "有发现数且正/负用例通过",
+      "failure": "失败保留日志"
+    },
+    {
+      "id": "tool-probe",
+      "tool": "agent-system",
+      "argv": [
+        "py",
+        "-3",
+        ".agents/tools/probe_tools.py"
+      ],
+      "timeout_seconds": 180,
+      "inputs": [
+        "agents/tools/registry.json"
+      ],
+      "success": "逐工具报告 installed/broken/missing/unverified",
+      "failure": "探测不代表服务已授权"
+    },
+    {
+      "id": "docker-config",
+      "tool": "docker",
+      "argv": [
+        "docker",
+        "compose",
+        "config",
+        "--quiet"
+      ],
+      "timeout_seconds": 90,
+      "inputs": [
+        "ops/**"
+      ],
+      "success": "有 Compose 且配置有效",
+      "failure": "本仓库暂无 Compose，不能声称通过"
+    },
+    {
+      "id": "design-verify",
+      "tool": "agent-system",
+      "argv": [
+        "py",
+        "-3",
+        ".agents/tools/verify_agents.py"
+      ],
+      "timeout_seconds": 120,
+      "inputs": [
+        "AGENTS.md",
+        "agents/**",
+        "docs/agents/**",
+        "docs/standards/**",
+        "docs/workflows/**",
+        ".codex/agents/**",
+        ".agents/**",
+        "references/**"
+      ],
+      "success": "纯文件语法、角色/工具/规范/Workflow/批准摘要一致；无业务运行与工具全量探测",
+      "failure": "配置校验不证明业务通过"
+    }
+  ],
+  "mcp_snapshot": {
+    "date": "2026-11-20",
+    "available": [
+      "Atlassian Rovo search/createJiraIssue",
+      "Notion fetch/update_page",
+      "Figma get_design_context/use_figma"
+    ],
+    "verified": [
+      "Atlassian search/createJiraIssue",
+      "Notion fetch"
+    ],
+    "note": "可发现不等于完成授权写入；Figma 本轮不进行设计变更。"
+  },
+  "approval": {
+    "id": "ADV-12-APPROVAL-20261120",
+    "approved_by": "Bean",
+    "approved_at": "2026-11-20T13:44:37.477Z",
+    "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效；修改Hook，如果用户明确同意，就直接提交",
+    "scope": "12个Agent设计、执行手册、共享规范、Skills和Workflow；本轮仅配置生效和文件一致性验证；追加用户明确授权的本地Git提交Hook",
+    "record": "docs/agents/approvals/ADV-12-approved.json"
+  }
+}

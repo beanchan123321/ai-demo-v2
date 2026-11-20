@@ -1,0 +1,728 @@
+{
+  "schema_version": 2,
+  "task": "ADV-12",
+  "status": "APPROVED",
+  "activation": "CONFIGURED",
+  "controller": "main_orchestrator",
+  "acceptance_mode": "acceptance",
+  "roles": [
+    {
+      "id": "product_manager",
+      "title": "需求处理",
+      "config": ".codex/agents/product-manager.toml",
+      "manual": "agents/runbooks/product-manager.md",
+      "write": [
+        "docs/requirements/**",
+        "docs/standards/product/**"
+      ],
+      "tools": [
+        "repository",
+        "jira",
+        "agent-system"
+      ],
+      "standards": [
+        "product"
+      ],
+      "legacy_charter": "https://app.notion.com/p/41ec164a7ba0812ea8d0f0bfbc897bb0",
+      "display_name": "Requirements",
+      "planning_order": 2,
+      "expected_specifications": 4,
+      "specifications": [
+        "SPEC-PRODUCT-REQUIREMENTS",
+        "SPEC-BUSINESS-PROCESS",
+        "SPEC-USER-STORIES",
+        "SPEC-ACCEPTANCE-CRITERIA"
+      ],
+      "status": "APPROVED",
+      "plan": "docs/agents/plans/02-requirements.md",
+      "skills": [
+        "agent-task-packet",
+        "project-context-check",
+        "standards-change-proposal"
+      ],
+      "external_skills": [],
+      "workflows": [
+        "requirement-analysis",
+        "feature-development"
+      ],
+      "artifact_write": [
+        ".artifacts/agent-system/<task>/<run>/product_manager/**"
+      ],
+      "runtime_loading": "NEXT_INSTANTIATION"
+    },
+    {
+      "id": "solution_architect",
+      "title": "技术方案",
+      "config": ".codex/agents/solution-architect.toml",
+      "manual": "agents/runbooks/solution-architect.md",
+      "write": [
+        "docs/architecture/**",
+        "docs/standards/architecture/**",
+        "docs/standards/database/**",
+        "docs/standards/api/**"
+      ],
+      "tools": [
+        "repository",
+        "maven",
+        "agent-system"
+      ],
+      "standards": [
+        "architecture",
+        "database",
+        "api",
+        "performance"
+      ],
+      "legacy_charter": "https://app.notion.com/p/41ec164a7ba08140932ee5144c21d539",
+      "display_name": "Architecture",
+      "planning_order": 3,
+      "expected_specifications": 4,
+      "specifications": [
+        "SPEC-SYSTEM-ARCHITECTURE",
+        "SPEC-TECHNOLOGY-SELECTION",
+        "SPEC-API-DESIGN",
+        "SPEC-DATABASE-DESIGN"
+      ],
+      "status": "APPROVED",
+      "plan": "docs/agents/plans/03-architecture.md",
+      "skills": [
+        "agent-task-packet",
+        "project-context-check",
+        "standards-change-proposal"
+      ],
+      "external_skills": [],
+      "workflows": [
+        "architecture-design",
+        "feature-development"
+      ],
+      "artifact_write": [
+        ".artifacts/agent-system/<task>/<run>/solution_architect/**"
+      ],
+      "runtime_loading": "NEXT_INSTANTIATION"
+    },
+    {
+      "id": "ui_ux_designer",
+      "title": "设计执行",
+      "config": ".codex/agents/ui-ux-designer.toml",
+      "manual": "agents/runbooks/ui-ux-designer.md",
+      "write": [
+        "docs/design/**",
+        "docs/standards/ui-ux/**",
+        "docs/standards/design-system/**",
+        "docs/standards/interaction/**",
+        "docs/standards/responsive/**"
+      ],
+      "tools": [
+        "repository",
+        "figma",
+        "playwright",
+        "agent-system"
+      ],
+      "standards": [
+        "ui-ux",
+        "design-system",
+        "interaction",
+        "responsive"
+      ],
+      "legacy_charter": "https://app.notion.com/p/41ec164a7ba081b4bdd6c47d1567de0f",
+      "display_name": "Design",
+      "planning_order": 4,
+      "expected_specifications": 7,
+      "specifications": [
+        "SPEC-UI-VISUAL",
+        "SPEC-UX-DESIGN",
+        "SPEC-FIGMA-DELIVERY",
+        "SPEC-DESIGN-TOKENS",
+        "SPEC-COMPONENT-LIBRARY",
+        "SPEC-INTERACTION-DESIGN",
+        "SPEC-RESPONSIVE-DESIGN"
+      ],
+      "status": "APPROVED",
+      "plan": "docs/agents/plans/04-design.md",
+      "skills": [
+        "agent-task-packet",
+        "project-context-check",
+        "standards-change-proposal"
+      ],
+      "external_skills": [
+        "figma:figma-use",
+        "figma:figma-generate-design"
+      ],
+      "workflows": [
+        "ui-design",
+        "responsive-check"
+      ],
+      "artifact_write": [
+        ".artifacts/agent-system/<task>/<run>/ui_ux_designer/**"
+      ],
+      "runtime_loading": "NEXT_INSTANTIATION"
+    },
+    {
+      "id": "java_developer",
+      "title": "后端执行",
+      "config": ".codex/agents/java-developer.toml",
+      "manual": "agents/runbooks/java-developer.md",
+      "write": [
+        "src/main/java/**",
+        "src/main/resources/**",
+        "src/test/java/**",
+        "docs/standards/backend/**"
+      ],
+      "tools": [
+        "repository",
+        "maven",
+        "java-runtime",
+        "agent-system"
+      ],
+      "standards": [
+        "backend",
+        "api",
+        "database",
+        "security"
+      ],
+      "legacy_charter": "https://app.notion.com/p/41ec164a7ba08106a062dbf290558b98",
+      "display_name": "Backend",
+      "planning_order": 5,
+      "expected_specifications": 5,
+      "specifications": [
+        "SPEC-JAVA-CODING",
+        "SPEC-SPRING-BOOT-DEVELOPMENT",
+        "SPEC-DATA-ACCESS",
+        "SPEC-TRANSACTIONS",
+        "SPEC-EXCEPTIONS-AND-LOGGING"
+      ],
+      "status": "APPROVED",
+      "plan": "docs/agents/plans/05-backend.md",
+      "skills": [
+        "java-spring-change",
+        "agent-task-packet",
+        "quality-gate-run",
+        "project-context-check",
+        "standards-change-proposal"
+      ],
+      "external_skills": [],
+      "workflows": [
+        "feature-development",
+        "bug-fixing"
+      ],
+      "artifact_write": [
+        ".artifacts/agent-system/<task>/<run>/java_developer/**"
+      ],
+      "runtime_loading": "NEXT_INSTANTIATION"
+    },
+    {
+      "id": "vue_developer",
+      "title": "前端执行",
+      "config": ".codex/agents/vue-developer.toml",
+      "manual": "agents/runbooks/vue-developer.md",
+      "write": [
+        "frontend/**",
+        "src/**/*.vue",
+        "src/**/*.ts",
+        "src/**/*.tsx",
+        "src/**/*.css",
+        "src/**/*.scss",
+        "docs/standards/frontend/**"
+      ],
+      "tools": [
+        "repository",
+        "npm",
+        "eslint",
+        "stylelint",
+        "playwright",
+        "figma",
+        "agent-system"
+      ],
+      "standards": [
+        "frontend",
+        "design-system",
+        "interaction",
+        "responsive"
+      ],
+      "legacy_charter": "https://app.notion.com/p/41ec164a7ba0815bb2b5e677acf53652",
+      "display_name": "Frontend",
+      "planning_order": 6,
+      "expected_specifications": 6,
+      "specifications": [
+        "SPEC-VUE-DEVELOPMENT",
+        "SPEC-TYPESCRIPT",
+        "SPEC-FRONTEND-COMPONENTS",
+        "SPEC-CSS",
+        "SPEC-API-REQUESTS",
+        "SPEC-MOBILE-DEVELOPMENT"
+      ],
+      "status": "APPROVED",
+      "plan": "docs/agents/plans/06-frontend.md",
+      "skills": [
+        "vue-feature-change",
+        "agent-task-packet",
+        "project-context-check",
+        "standards-change-proposal"
+      ],
+      "external_skills": [
+        "figma:figma-design-to-code"
+      ],
+      "workflows": [
+        "feature-development",
+        "bug-fixing",
+        "responsive-check"
+      ],
+      "artifact_write": [
+        ".artifacts/agent-system/<task>/<run>/vue_developer/**"
+      ],
+      "runtime_loading": "NEXT_INSTANTIATION"
+    },
+    {
+      "id": "code_reviewer",
+      "title": "代码检查",
+      "config": ".codex/agents/code-reviewer.toml",
+      "manual": "agents/runbooks/code-reviewer.md",
+      "write": [
+        "docs/reviews/**",
+        "docs/standards/testing/code-quality.md",
+        "docs/standards/testing/sonar-rules.md",
+        "docs/standards/testing/code-review.md",
+        "docs/standards/testing/quality-gates.md"
+      ],
+      "tools": [
+        "repository",
+        "eslint",
+        "stylelint",
+        "maven",
+        "agent-system",
+        "sonar"
+      ],
+      "standards": [
+        "testing",
+        "security",
+        "architecture"
+      ],
+      "legacy_charter": "https://app.notion.com/p/41ec164a7ba081488679ccd1560a21c1",
+      "display_name": "Code Quality",
+      "planning_order": 7,
+      "expected_specifications": 4,
+      "specifications": [
+        "SPEC-CODE-QUALITY",
+        "SPEC-SONAR-RULES",
+        "SPEC-CODE-REVIEW",
+        "SPEC-QUALITY-GATES"
+      ],
+      "status": "APPROVED",
+      "plan": "docs/agents/plans/07-code-quality.md",
+      "skills": [
+        "quality-gate-run",
+        "agent-task-packet",
+        "project-context-check",
+        "standards-change-proposal"
+      ],
+      "external_skills": [
+        "code-review"
+      ],
+      "workflows": [
+        "code-review",
+        "quality-check"
+      ],
+      "artifact_write": [
+        ".artifacts/agent-system/<task>/<run>/code_reviewer/**"
+      ],
+      "runtime_loading": "NEXT_INSTANTIATION"
+    },
+    {
+      "id": "ai_test_engineer",
+      "title": "测试执行",
+      "config": ".codex/agents/ai-test-engineer.toml",
+      "manual": "agents/runbooks/ai-test-engineer.md",
+      "write": [
+        "quality/**",
+        "src/test/java/**/*IT.java",
+        "scripts/test/**",
+        "docs/testing/**",
+        "docs/standards/performance/**",
+        "docs/standards/testing/test-strategy.md",
+        "docs/standards/testing/test-cases.md",
+        "docs/standards/testing/unit-tests.md",
+        "docs/standards/testing/api-tests.md",
+        "docs/standards/testing/ui-automation.md",
+        "docs/standards/testing/regression-testing.md"
+      ],
+      "tools": [
+        "repository",
+        "maven",
+        "playwright",
+        "newman",
+        "jmeter",
+        "agent-system"
+      ],
+      "standards": [
+        "testing",
+        "performance",
+        "api",
+        "responsive"
+      ],
+      "legacy_charter": "https://app.notion.com/p/41ec164a7ba081839e58d3b87e65174f",
+      "display_name": "AI Test",
+      "planning_order": 8,
+      "expected_specifications": 6,
+      "specifications": [
+        "SPEC-TEST-STRATEGY",
+        "SPEC-TEST-CASES",
+        "SPEC-UNIT-TESTS",
+        "SPEC-API-TESTS",
+        "SPEC-UI-AUTOMATION",
+        "SPEC-REGRESSION-TESTING"
+      ],
+      "status": "APPROVED",
+      "plan": "docs/agents/plans/08-ai-test.md",
+      "skills": [
+        "agent-task-packet",
+        "quality-gate-run",
+        "project-context-check",
+        "standards-change-proposal"
+      ],
+      "external_skills": [
+        "playwright"
+      ],
+      "workflows": [
+        "test-generation",
+        "bug-fixing",
+        "quality-check",
+        "responsive-check"
+      ],
+      "artifact_write": [
+        ".artifacts/agent-system/<task>/<run>/ai_test_engineer/**"
+      ],
+      "runtime_loading": "NEXT_INSTANTIATION"
+    },
+    {
+      "id": "security_engineer",
+      "title": "安全检查",
+      "config": ".codex/agents/security-engineer.toml",
+      "manual": "agents/runbooks/security-engineer.md",
+      "write": [
+        "docs/security/**",
+        "security/**",
+        "docs/standards/security/**"
+      ],
+      "tools": [
+        "repository",
+        "gitleaks",
+        "semgrep",
+        "snyk",
+        "trivy",
+        "maven",
+        "agent-system",
+        "sonar"
+      ],
+      "standards": [
+        "security",
+        "api",
+        "database"
+      ],
+      "legacy_charter": "https://app.notion.com/p/41ec164a7ba081b58600e1b4bdf6679e",
+      "display_name": "Security",
+      "planning_order": 9,
+      "expected_specifications": 5,
+      "specifications": [
+        "SPEC-SECURE-DEVELOPMENT",
+        "SPEC-AUTHORIZATION",
+        "SPEC-DATA-SECURITY",
+        "SPEC-DEPENDENCY-SECURITY",
+        "SPEC-SECURITY-TESTING"
+      ],
+      "status": "APPROVED",
+      "plan": "docs/agents/plans/09-security.md",
+      "skills": [
+        "security-scan-triage",
+        "agent-task-packet",
+        "project-context-check",
+        "standards-change-proposal"
+      ],
+      "external_skills": [],
+      "workflows": [
+        "security-audit",
+        "quality-check"
+      ],
+      "artifact_write": [
+        ".artifacts/agent-system/<task>/<run>/security_engineer/**"
+      ],
+      "runtime_loading": "NEXT_INSTANTIATION"
+    },
+    {
+      "id": "devops_engineer",
+      "title": "部署验证",
+      "config": ".codex/agents/devops-engineer.toml",
+      "manual": "agents/runbooks/devops-engineer.md",
+      "write": [
+        "ops/**",
+        "scripts/**",
+        ".github/workflows/**",
+        "docs/deployment/**",
+        "docs/standards/deployment/**"
+      ],
+      "tools": [
+        "repository",
+        "maven",
+        "java-runtime",
+        "docker",
+        "prometheus",
+        "agent-system",
+        "sonar"
+      ],
+      "standards": [
+        "deployment",
+        "security",
+        "performance"
+      ],
+      "legacy_charter": "https://app.notion.com/p/41ec164a7ba0817483b9f7eadab2be70",
+      "display_name": "DevOps",
+      "planning_order": 10,
+      "expected_specifications": 5,
+      "specifications": [
+        "SPEC-DOCKER",
+        "SPEC-DEPLOYMENT",
+        "SPEC-ENVIRONMENT-CONFIG",
+        "SPEC-MONITORING-LOGGING",
+        "SPEC-BACKUP-RESTORE"
+      ],
+      "status": "APPROVED",
+      "plan": "docs/agents/plans/10-devops.md",
+      "skills": [
+        "quality-gate-run",
+        "agent-task-packet",
+        "project-context-check",
+        "standards-change-proposal"
+      ],
+      "external_skills": [],
+      "workflows": [
+        "deployment-verification",
+        "documentation-sync"
+      ],
+      "artifact_write": [
+        ".artifacts/agent-system/<task>/<run>/devops_engineer/**"
+      ],
+      "runtime_loading": "NEXT_INSTANTIATION"
+    },
+    {
+      "id": "tech_writer",
+      "title": "文档维护",
+      "config": ".codex/agents/tech-writer.toml",
+      "manual": "agents/runbooks/tech-writer.md",
+      "write": [
+        "README.md",
+        "docs/guides/**",
+        "docs/changelog/**",
+        "docs/notes/**",
+        "docs/standards/documentation/**"
+      ],
+      "tools": [
+        "repository",
+        "notion",
+        "agent-system"
+      ],
+      "standards": [
+        "documentation"
+      ],
+      "legacy_charter": "https://app.notion.com/p/41ec164a7ba081de8d2bd067768170fb",
+      "display_name": "Documentation",
+      "planning_order": 11,
+      "expected_specifications": 4,
+      "specifications": [
+        "SPEC-DOCUMENTATION-STRUCTURE",
+        "SPEC-DOCUMENTATION-WRITING",
+        "SPEC-DOCUMENTATION-VERSIONING",
+        "SPEC-DOCUMENTATION-SYNC"
+      ],
+      "status": "APPROVED",
+      "plan": "docs/agents/plans/11-documentation.md",
+      "skills": [
+        "agent-task-packet",
+        "project-context-check",
+        "standards-change-proposal",
+        "documentation-sync"
+      ],
+      "external_skills": [
+        "notion:notion-knowledge-capture"
+      ],
+      "workflows": [
+        "documentation-sync"
+      ],
+      "artifact_write": [
+        ".artifacts/agent-system/<task>/<run>/tech_writer/**"
+      ],
+      "runtime_loading": "NEXT_INSTANTIATION"
+    },
+    {
+      "id": "main_orchestrator",
+      "slug": "main-orchestrator",
+      "title": "任务主控",
+      "display_name": "Main Orchestrator",
+      "write": [
+        "docs/agents/**",
+        "agents/**",
+        "references/**",
+        ".agents/**",
+        "docs/standards/orchestration/**"
+      ],
+      "tools": [
+        "repository",
+        "agent-system",
+        "jira",
+        "notion"
+      ],
+      "standards": [
+        "orchestration",
+        "product",
+        "architecture",
+        "testing",
+        "documentation"
+      ],
+      "manual": "agents/runbooks/main-orchestrator.md",
+      "config": ".codex/agents/main-orchestrator.toml",
+      "planning_order": 1,
+      "expected_specifications": 4,
+      "specifications": [
+        "SPEC-AGENT-DISPATCH",
+        "SPEC-TASK-MANAGEMENT",
+        "SPEC-WORKFLOW-MANAGEMENT",
+        "SPEC-DELIVERY-ACCEPTANCE"
+      ],
+      "status": "APPROVED",
+      "plan": "docs/agents/plans/01-main-orchestrator.md",
+      "skills": [
+        "agent-task-packet",
+        "quality-gate-run",
+        "project-context-check",
+        "standards-change-proposal"
+      ],
+      "external_skills": [],
+      "workflows": [
+        "feature-development",
+        "bug-fixing",
+        "quality-check",
+        "documentation-sync"
+      ],
+      "artifact_write": [
+        ".artifacts/agent-system/<task>/<run>/main_orchestrator/**"
+      ],
+      "runtime_loading": "NEXT_INSTANTIATION"
+    },
+    {
+      "id": "acceptance",
+      "slug": "acceptance",
+      "title": "独立验收",
+      "display_name": "Acceptance",
+      "write": [
+        "docs/agents/acceptance/**",
+        "docs/standards/acceptance/**"
+      ],
+      "tools": [
+        "repository",
+        "agent-system",
+        "playwright",
+        "newman",
+        "figma"
+      ],
+      "standards": [
+        "acceptance",
+        "testing",
+        "ui-ux",
+        "interaction",
+        "responsive"
+      ],
+      "manual": "agents/runbooks/acceptance.md",
+      "config": ".codex/agents/acceptance.toml",
+      "planning_order": 12,
+      "expected_specifications": 5,
+      "specifications": [
+        "SPEC-UI-ACCEPTANCE",
+        "SPEC-VISUAL-CONSISTENCY",
+        "SPEC-INTERACTION-ACCEPTANCE",
+        "SPEC-RESPONSIVE-ACCEPTANCE",
+        "SPEC-DEFECT-RETEST"
+      ],
+      "status": "APPROVED",
+      "plan": "docs/agents/plans/12-acceptance.md",
+      "skills": [
+        "agent-task-packet",
+        "quality-gate-run",
+        "project-context-check",
+        "standards-change-proposal",
+        "independent-acceptance"
+      ],
+      "external_skills": [
+        "playwright",
+        "figma:figma-design-to-code"
+      ],
+      "workflows": [
+        "responsive-check",
+        "quality-check",
+        "bug-fixing"
+      ],
+      "artifact_write": [
+        ".artifacts/agent-system/<task>/<run>/acceptance/**"
+      ],
+      "runtime_loading": "NEXT_INSTANTIATION"
+    }
+  ],
+  "modes": [
+    {
+      "id": "controller",
+      "manual": "agents/runbooks/controller.md",
+      "write": [
+        "docs/agents/**",
+        "agents/**",
+        "references/**",
+        ".agents/**"
+      ],
+      "tools": [
+        "repository",
+        "agent-system",
+        "jira",
+        "notion"
+      ],
+      "standards": [
+        "documentation",
+        "testing"
+      ],
+      "status": "DEPRECATED_ALIAS",
+      "alias_of": "main_orchestrator"
+    },
+    {
+      "id": "independent_acceptance",
+      "manual": "agents/runbooks/independent-acceptance.md",
+      "write": [
+        "docs/agents/acceptance/**"
+      ],
+      "tools": [
+        "repository",
+        "agent-system",
+        "playwright",
+        "newman"
+      ],
+      "standards": [
+        "testing",
+        "responsive"
+      ],
+      "status": "DEPRECATED_ALIAS",
+      "alias_of": "acceptance"
+    }
+  ],
+  "protected": [
+    "pom.xml",
+    "package.json",
+    ".codex/config.toml",
+    ".codex/hooks.json",
+    ".codex/hooks/**",
+    "docs/quality/DECISIONS.md"
+  ],
+  "policy": "Git 写操作须有用户明确授权；主控记录用户原话、仓库、会话、HEAD、有效期及精确文件摘要，经 Hook 校验后执行本地 add/commit。本次 Bean 已批准该策略及本地提交，未授权 push/merge。机器拒绝时保留证据并处理具体原因，不绕过，也不重复索要已有授权。",
+  "planning_objects": 12,
+  "approval": {
+    "id": "ADV-12-APPROVAL-20261120",
+    "approved_by": "Bean",
+    "approved_at": "2026-11-20T13:44:37.477Z",
+    "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+    "scope": "12个Agent设计、执行手册、共享规范、Skills和Workflow；本轮仅配置生效和文件一致性验证",
+    "record": "docs/agents/approvals/ADV-12-approved.json"
+  }
+}
+

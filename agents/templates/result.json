@@ -1,0 +1,29 @@
+{
+  "schema_version": 2,
+  "task_id": "TASK-ID",
+  "executor": "ROLE-ID",
+  "status": "NEEDS_REVIEW",
+  "goal": "任务目标",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "status": "NEEDS_REVIEW",
+      "files": [],
+      "command_ids": [],
+      "evidence": []
+    }
+  ],
+  "modified_files": [],
+  "new_files": [],
+  "tools": [],
+  "validation": [],
+  "standards_changes": [],
+  "unresolved": [],
+  "risks": [],
+  "next_actions": [],
+  "independent_review": {
+    "executor": null,
+    "status": "NEEDS_REVIEW",
+    "evidence": []
+  }
+}

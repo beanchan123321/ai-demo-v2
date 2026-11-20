@@ -1,0 +1,51 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-12-ACCEPTANCE",
+  "from": "controller",
+  "to": "independent_acceptance",
+  "goal": "独立读取重构实现与真实测试证据，复核任务和工具边界及健康误判修复",
+  "acceptance": [
+    {
+      "id": "AC-ACCEPT-1",
+      "input": "实际文件、执行清单、正负用例与原始报告",
+      "expected": "指出可复现问题或给出带证据的验收结论，未运行与未覆盖单列"
+    }
+  ],
+  "scope": {
+    "write": [
+      "docs/agents/acceptance/ADV-12.md"
+    ],
+    "forbidden": [
+      "src/**",
+      "quality/**",
+      ".agents/**",
+      ".codex/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    "agents/CONTRACT.md",
+    "agents/runbooks/independent-acceptance.md",
+    "agents/tasks/ADV-12-HEALTH.json",
+    "agents/tasks/ADV-12-GATES.json"
+  ],
+  "verify": [
+    "system-verify",
+    "system-tests",
+    "health-regression"
+  ],
+  "workflow": "code-review",
+  "standards": [
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.0",
+      "status": "REVIEW"
+    }
+  ],
+  "draft_usage_reason": "用户授权本次规范与执行体系重构；完整细则REVIEW仅在现有正式规则及任务授权范围采用验证方法，不代表正式批准。",
+  "outputs": [
+    "docs/agents/acceptance/ADV-12.md"
+  ],
+  "independent_reviewer": "controller",
+  "status": "READY"
+}

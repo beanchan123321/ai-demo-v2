@@ -1,0 +1,23 @@
+{
+  "status": "INSTALLED_USER_APPLIED",
+  "source": "修改Hook，如果用户明确同意，就直接提交",
+  "reason": "原Hook自保护拒绝Agent补丁；Bean手动应用准备脚本后，实际文件摘要与候选一致，工具入口观察到新规则运行。",
+  "hashes": {
+    "oldGuard": "6b757cc3099f1e9cbbbe738a13a4f2ee5613f8e504d66540353ae98187f1c53a",
+    "oldConfig": "71bb1dd565bc682203d85dc3089e561f0613dc7d27e42ac072fcb05bdebcfe65",
+    "newGuard": "8aa55d10e70bc6412614174a4c7746abc40abdfb09b308f7890ddcbfd110e568",
+    "newConfig": "1413723e7c8d8d969cf8f2e11e903a095fa615a01bf3694decc0db952c96ae12"
+  },
+  "targets": [
+    ".codex/hooks/policy_guard.mjs",
+    ".codex/hooks.json"
+  ],
+  "authorizationModule": ".agents/tools/git_authorization.mjs",
+  "recorder": ".agents/tools/record_git_authorization.mjs",
+  "user_application_reply": "已执行",
+  "verified_at": "2026-11-20T14:28:13.457Z",
+  "actual": {
+    "guard": "8aa55d10e70bc6412614174a4c7746abc40abdfb09b308f7890ddcbfd110e568",
+    "config": "1413723e7c8d8d969cf8f2e11e903a095fa615a01bf3694decc0db952c96ae12"
+  }
+}

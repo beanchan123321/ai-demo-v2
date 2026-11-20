@@ -1,0 +1,94 @@
+{
+  "id": "ui-design",
+  "name": "UI设计",
+  "status": "APPROVED",
+  "triggers": [
+    "新增/修改信息架构、界面、组件或交互"
+  ],
+  "inputs": [
+    "REQ/AC、官方Figma文件/实际节点、既有库、目标设备/内容"
+  ],
+  "steps": [
+    {
+      "order": 1,
+      "action": "加载适用Figma技能，create_session，先search_design_system/get_libraries核复用。",
+      "depends_on": [],
+      "evidence": "在任务上下文记录本步骤真实输入、具体输出和证据路径；不适用说明范围依据"
+    },
+    {
+      "order": 2,
+      "action": "从信息架构到核心流程，构建可编辑组件/令牌与状态。",
+      "depends_on": [
+        1
+      ],
+      "evidence": "在任务上下文记录本步骤真实输入、具体输出和证据路径；不适用说明范围依据"
+    },
+    {
+      "order": 3,
+      "action": "定义空/加载/失败/权限/焦点/键盘/触控及恢复。",
+      "depends_on": [
+        2
+      ],
+      "evidence": "在任务上下文记录本步骤真实输入、具体输出和证据路径；不适用说明范围依据"
+    },
+    {
+      "order": 4,
+      "action": "按内容确定断点，核窄中宽/长文本/缩放/边界布局。",
+      "depends_on": [
+        3
+      ],
+      "evidence": "在任务上下文记录本步骤真实输入、具体输出和证据路径；不适用说明范围依据"
+    },
+    {
+      "order": 5,
+      "action": "回读实际节点截图，交代码映射/状态/资产；不可实现时走跨域提案。",
+      "depends_on": [
+        4
+      ],
+      "evidence": "在任务上下文记录本步骤真实输入、具体输出和证据路径；不适用说明范围依据"
+    }
+  ],
+  "units": [
+    "main_orchestrator",
+    "ui_ux_designer",
+    "product_manager",
+    "acceptance"
+  ],
+  "tools": [
+    "repository",
+    "figma",
+    "playwright",
+    "jira",
+    "agent-system"
+  ],
+  "standards": [
+    "ui-ux",
+    "design-system",
+    "interaction",
+    "responsive"
+  ],
+  "commands": [
+    "system-verify",
+    "design-verify"
+  ],
+  "dependencies": "REQ→库/节点→布局/状态→交互/响应式→回读/交接",
+  "outputs": [
+    "官方Figma实际节点；docs/design/<task>/{information-architecture,states,handoff}.md"
+  ],
+  "acceptance": "源可编辑、节点可查、状态完整、映射清楚；Figma权限未验证不记设计已完成",
+  "failure": "权限/额度/源不可用BLOCKED，保留本地规格，不新建替代官方文件",
+  "independent_review": true,
+  "version": "1.0.0",
+  "approval": {
+    "id": "ADV-12-APPROVAL-20261120",
+    "approved_by": "Bean",
+    "approved_at": "2026-11-20T13:44:37.477Z",
+    "source": "本会话用户明确指令：规范也同意了，全部都同意了；还有我明确已经同意了，给我生效",
+    "scope": "12个Agent设计、执行手册、共享规范、Skills和Workflow；本轮仅配置生效和文件一致性验证",
+    "record": "docs/agents/approvals/ADV-12-approved.json"
+  },
+  "participation": "Design主写Figma及设计说明，Frontend/AI Test/Acceptance审可落地/可测，Main协调",
+  "tool_selection": "figma MCP与其官方Skills、repository；已有实现才Playwright对照",
+  "selection_rule": "只运行当前任务相关命令；设计/配置/文档修改优先design-verify，不默认构建服务、扫描、UI或部署；依赖实际存在且有授权才执行",
+  "runtime_validation": "NOT_RUN_THIS_ACTIVATION"
+}
