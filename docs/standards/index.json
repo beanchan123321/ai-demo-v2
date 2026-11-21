@@ -334,7 +334,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "fa75cd9a4b9c8065dcec8046a7d2a70d138f7bd6a65e875ae49f778d05c52375"
+        "sha256": "871d412a70ccc9a259cd19ab94cd28ea2f9e3556b9a44cb6e856809e029d0ddb"
       },
       "sources": [
         "AGENTS.md",
@@ -365,7 +365,10 @@
       "specifications": [
         "SPEC-UI-VISUAL",
         "SPEC-UX-DESIGN",
-        "SPEC-FIGMA-DELIVERY"
+        "SPEC-FIGMA-DELIVERY",
+        "SPEC-UI-PAGE-PATTERNS",
+        "SPEC-UI-TABLE",
+        "SPEC-UI-ACCESSIBILITY"
       ]
     },
     {

@@ -1,6 +1,6 @@
 # 规范资产总目录
 
-按用户明确清单交付13个规划对象、66项独立完整规范，共552条可核验规则（ADV-12 原批 59 项/472 条 + 2026-11-21 扩展 6 项/72 条 + 同日数据字典治理 1 项/8 条）。每项有9节、输入输出、步骤、正反例、失败/例外、工具、验证与证据。66项细则与18份领域总则均为1.0.0 APPROVED，已由Bean明确批准并要求立即生效；批准来源与具体内容SHA256见[批准记录](../agents/approvals/ADV-12-approved.json)。根技术配置与既有正式质量决策继续适用。
+按用户明确清单交付13个规划对象、69项独立完整规范，共572条可核验规则（ADV-12 原批 59 项/472 条 + 2026-11-21 扩展 6 项/72 条 + 数据字典治理 1 项/8 条 + 设计缺口收编 3 项/20 条）。每项有9节、输入输出、步骤、正反例、失败/例外、工具、验证与证据。69项细则与18份领域总则均为1.0.0 APPROVED，已由Bean明确批准并要求立即生效；批准来源与具体内容SHA256见[批准记录](../agents/approvals/ADV-12-approved.json)。根技术配置与既有正式质量决策继续适用。
 
 ## 01 Main Orchestrator（4项）
 
@@ -25,7 +25,7 @@
 
 - [数据库运维规范](database/dba-operations.md) · SPEC-DBA-OPERATIONS
 
-## 04 Design（8项）
+## 04 Design（11项）
 - [UI 视觉规范](ui-ux/ui-visual.md) · SPEC-UI-VISUAL
 - [UX 设计规范](ui-ux/ux-design.md) · SPEC-UX-DESIGN
 - [Figma 交付规范](ui-ux/figma-delivery.md) · SPEC-FIGMA-DELIVERY
@@ -34,6 +34,9 @@
 - [交互规范](interaction/interaction-design.md) · SPEC-INTERACTION-DESIGN
 - [响应式规范](responsive/responsive-design.md) · SPEC-RESPONSIVE-DESIGN
 - [交互状态与反馈规范](interaction/state-feedback.md) · SPEC-INTERACTION-STATE-FEEDBACK
+- [页面布局模式规范](ui-ux/page-patterns.md) · SPEC-UI-PAGE-PATTERNS
+- [数据表格规范](ui-ux/table.md) · SPEC-UI-TABLE
+- [可访问性底线规范](ui-ux/accessibility.md) · SPEC-UI-ACCESSIBILITY
 
 ## 05 Backend（5项）
 
@@ -102,9 +105,10 @@
 - [响应式验收规范](acceptance/responsive-acceptance.md) · SPEC-RESPONSIVE-ACCEPTANCE
 - [缺陷复测规范](acceptance/defect-retest.md) · SPEC-DEFECT-RETEST
 
-## 13 Data Engineer（1项）
+## 13 Data Engineer（2项）
 
 - [数据仓库与 BI 规范](data-warehouse/data-warehouse.md) · SPEC-DATA-WAREHOUSE
+- [数据字典登记规范](data-warehouse/data-dictionary.md) · SPEC-DATA-DICTIONARY
 
 ## 领域总则及执行入口
 

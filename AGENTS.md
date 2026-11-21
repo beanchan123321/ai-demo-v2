@@ -100,7 +100,7 @@ Use this page as the project's doc hub: background, stage goals, decisions, and 
 | `agents/README.md` | 12 单元索引、正式契约、配置与各自 18 项执行手册 |
 | `agents/registry.json` | 任务责任、写域、工具、Skills、Workflow 和规范关联 |
 | `agents/tools/` | 共享工具注册与使用手册；按任务选择，不全量执行 |
-| `docs/standards/` | 66 份完整细则、18 份领域总则及生命周期，状态 APPROVED |
+| `docs/standards/` | 69 份完整细则、18 份领域总则及生命周期，状态 APPROVED |
 | `docs/agents/approvals/ADV-12-approved.json` | 本会话用户批准来源与生效内容 SHA256 |
 | `docs/workflows/` | 12 类按需 Workflow 的 JSON 与执行说明 |
 | `references/` | 技术栈基线、目录地图、命令清单、任务包契约、DoD |

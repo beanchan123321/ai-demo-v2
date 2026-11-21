@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "id": "ADV-12-APPROVAL-20261121-DSG",
+  "status": "APPROVED",
+  "approved_by": "Bean",
+  "recorded_at": "2026-11-21T00:00:00.000Z",
+  "approval_time_basis": "用户发言以会话客户端日期 2026-11-21 记录；recorded_at 为落实批准的本地记录时间",
+  "source_quotes": [
+    "为什么需要我复核，我复核通过了，直接标注就好"
+  ],
+  "prior_status": "DRAFT 待 owner 复核（ADV-12-SC-005/006/007，领域 owner ui_ux_designer）",
+  "scope": "设计标准缺口收编：ADV-12-SC-005/006/007 转正为 SPEC-UI-PAGE-PATTERNS/SPEC-UI-TABLE/SPEC-UI-ACCESSIBILITY（3项20条），落盘 docs/standards/ui-ux/，catalog/index/registry/总则/README/计划/手册/校验基线同步",
+  "effective": "IMMEDIATE_LOCAL_STANDARDS",
+  "git_authorization": {
+    "local_add_commit": true,
+    "push": false,
+    "merge": false,
+    "limitation": "仅本地 add/commit 本记录 assets 清单文件；排除用户既有未跟踪改动"
+  },
+  "excluded": [
+    "生产发布或数据变更",
+    "未授权 Git push/merge",
+    "Notion/Jira 远端同步（另行执行）",
+    "用户既有未跟踪文件"
+  ],
+  "counts": {
+    "new_specifications": 3,
+    "new_rules": 20,
+    "specifications_total": 69,
+    "rules_total": 572,
+    "approved_assets_updated": true
+  },
+  "assets": [
+    {
+      "file": "docs/standards/ui-ux/page-patterns.md",
+      "sha256": "3324499780202281dbcdce9bc25c672929c17e82dcd3b08a2603a35d6ecbba73"
+    },
+    {
+      "file": "docs/standards/ui-ux/table.md",
+      "sha256": "8662458ddc3ce2c126eb2b4e1063e51a866aa648b7186e5012f58419e660f95b"
+    },
+    {
+      "file": "docs/standards/ui-ux/accessibility.md",
+      "sha256": "472a72b4c3960ec20bf773f359e47d870739d2dfdb77cc6b91e43a09bf505a29"
+    },
+    {
+      "file": "docs/agents/design-system-gap/context.md",
+      "sha256": "757b4d7ee0bd12c235df2e8016a8abbbccf76b6227ec96cb0a12fcc7a13cdf29"
+    },
+    {
+      "file": "docs/agents/design-system-gap/proposals/ADV-12-SC-005-ui-page-patterns.md",
+      "sha256": "362b33f1de368954d2516688f6159f55c1aae13f25c9b7189262d352464a6ba5"
+    },
+    {
+      "file": "docs/agents/design-system-gap/proposals/ADV-12-SC-006-ui-table.md",
+      "sha256": "3e19831039fff62284f91a74ac9f309fb13d98db766ae3ee9a492688889ff223"
+    },
+    {
+      "file": "docs/agents/design-system-gap/proposals/ADV-12-SC-007-ui-accessibility.md",
+      "sha256": "43840e1c6474f46a9817e4d0302cc359a9e678d124e72e382973136ef3250bf7"
+    },
+    {
+      "file": "docs/agents/approvals/ADV-12-APPROVAL-20261121-DSG.json",
+      "sha256": "00944c4938e191fdbf435727dd6eb30e336966cb88bb62c4883370e38f6a77ce"
+    }
+  ],
+  "review_record": "docs/agents/design-system-gap/context.md（覆盖判定与批准口径）",
+  "verification": {
+    "verify_agents_py": "PASS（整合后复跑）",
+    "notion_sync": "NOT_RUN（待同步）"
+  },
+  "consolidated_under": "docs/agents/approvals/ADV-12-approved.json",
+  "note": "校验器以 ADV-12-approved.json 为唯一批准事实源；本记录为设计缺口收编扩展的原文与资产摘要留档"
+}

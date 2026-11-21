@@ -40,6 +40,9 @@ owner: ui_ux_designer
 - [UI 视觉规范](ui-visual.md)：8条规则，ui_ux_designer，ui-design
 - [UX 设计规范](ux-design.md)：8条规则，ui_ux_designer，ui-design
 - [Figma 交付规范](figma-delivery.md)：8条规则，ui_ux_designer，ui-design
+- [页面布局模式规范](page-patterns.md)：9条规则，ui_ux_designer，ui-design
+- [数据表格规范](table.md)：8条规则，ui_ux_designer，ui-design
+- [可访问性底线规范](accessibility.md)：3条规则，ui_ux_designer，ui-design
 
 ## 6. 禁止事项与例外
 
@@ -59,6 +62,6 @@ Figma 回读截图 + 实现界面独立检查；参考 W3C WCAG2.2，待正式�
 
 ## 9. 版本和变更记录
 
-0.1.0 DRAFT为原始总则；1.0.0于2026-11-20完成细则并获Bean明确批准，状态APPROVED。批准记录与SHA256见 docs/agents/approvals/ADV-12-approved.json；后续变更遵循../LIFECYCLE.md。
+0.1.0 DRAFT为原始总则；1.0.0于2026-11-20完成细则并获Bean明确批准，状态APPROVED；2026-11-21 设计缺口收编批准新增页面布局模式/数据表格/可访问性底线三份细则（ADV-12-APPROVAL-20261121-DSG，并入 docs/agents/approvals/ADV-12-approved.json）。批准记录与SHA256见 docs/agents/approvals/ADV-12-approved.json；后续变更遵循../LIFECYCLE.md。
 
 

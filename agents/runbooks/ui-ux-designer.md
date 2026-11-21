@@ -175,6 +175,9 @@ MCP get_screenshot：fileKey=官方文件，nodeId=实际返回节点
 | 组件库规范 | SPEC-COMPONENT-LIBRARY | [component-library.md](../../docs/standards/design-system/component-library.md) |
 | 交互规范 | SPEC-INTERACTION-DESIGN | [interaction-design.md](../../docs/standards/interaction/interaction-design.md) |
 | 响应式规范 | SPEC-RESPONSIVE-DESIGN | [responsive-design.md](../../docs/standards/responsive/responsive-design.md) |
+| 页面布局模式规范 | SPEC-UI-PAGE-PATTERNS | [page-patterns.md](../../docs/standards/ui-ux/page-patterns.md) |
+| 数据表格规范 | SPEC-UI-TABLE | [table.md](../../docs/standards/ui-ux/table.md) |
+| 可访问性底线规范 | SPEC-UI-ACCESSIBILITY | [accessibility.md](../../docs/standards/ui-ux/accessibility.md) |
 
 每份须具目的/范围、技术栈与原则、强制要求、推荐、禁止、实施正反例、工具检查、可判定验收和版本记录。新增缺口先查目录去重；同规则只保留一个权威来源。
 

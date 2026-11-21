@@ -127,7 +127,7 @@
       "legacy_charter": "https://app.notion.com/p/41ec164a7ba081b4bdd6c47d1567de0f",
       "display_name": "Design",
       "planning_order": 4,
-      "expected_specifications": 8,
+      "expected_specifications": 11,
       "specifications": [
         "SPEC-UI-VISUAL",
         "SPEC-UX-DESIGN",
@@ -136,7 +136,10 @@
         "SPEC-COMPONENT-LIBRARY",
         "SPEC-INTERACTION-DESIGN",
         "SPEC-RESPONSIVE-DESIGN",
-        "SPEC-INTERACTION-STATE-FEEDBACK"
+        "SPEC-INTERACTION-STATE-FEEDBACK",
+        "SPEC-UI-PAGE-PATTERNS",
+        "SPEC-UI-TABLE",
+        "SPEC-UI-ACCESSIBILITY"
       ],
       "status": "APPROVED",
       "plan": "docs/agents/plans/04-design.md",
@@ -666,8 +669,8 @@
         ".artifacts/agent-system/<task>/<run>/acceptance/**"
       ],
       "runtime_loading": "NEXT_INSTANTIATION"
-    }
-    ,{
+    },
+    {
       "id": "data_engineer",
       "title": "数据与BI工程",
       "config": ".codex/agents/data-engineer.toml",
@@ -774,4 +777,3 @@
     "record": "docs/agents/approvals/ADV-12-approved.json"
   }
 }
-

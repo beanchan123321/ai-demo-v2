@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "task": "ADV-12",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "content_status": "COMPLETE",
   "status": "APPROVED",
-  "expected_count": 66,
+  "expected_count": 69,
   "planning_objects": [
     {
       "order": 1,
@@ -46,7 +46,7 @@
       "order": 4,
       "id": "ui_ux_designer",
       "label": "Design",
-      "expected_count": 7,
+      "expected_count": 11,
       "specifications": [
         "SPEC-UI-VISUAL",
         "SPEC-UX-DESIGN",
@@ -54,7 +54,10 @@
         "SPEC-DESIGN-TOKENS",
         "SPEC-COMPONENT-LIBRARY",
         "SPEC-INTERACTION-DESIGN",
-        "SPEC-RESPONSIVE-DESIGN"
+        "SPEC-RESPONSIVE-DESIGN",
+        "SPEC-UI-PAGE-PATTERNS",
+        "SPEC-UI-TABLE",
+        "SPEC-UI-ACCESSIBILITY"
       ]
     },
     {
@@ -5360,6 +5363,210 @@
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
         "sha256": "8fcac3416aa1c114c0eeff99971ec3a30bd353c89cce1ba5adaa1207be70c603"
+      }
+    },
+    {
+      "id": "SPEC-UI-PAGE-PATTERNS",
+      "title": "页面布局模式规范",
+      "owner": "ui_ux_designer",
+      "planning_object": "Design",
+      "domain": "ui-ux",
+      "file": "docs/standards/ui-ux/page-patterns.md",
+      "workflow": "ui-design",
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/page-patterns/",
+      "scope": "页面结构选型、页头一致性、筛选区触发与间距、工具栏换行、双栏页规则",
+      "rules": [
+        {
+          "id": "SPEC-UI-PAGE-PATTERNS-01",
+          "level": "MUST",
+          "requirement": "新页面对号入座四类标准模式：列表页（页头→筛选区→工具栏→表格→分页）、详情页（返回头→信息卡→分组明细卡）、表单页（居中弹窗为主，整页表单仅向导/超大表单）、双栏页（左树右表；上下分栏仅仪表盘类）；混合需求=列表模式加头部卡片区，不改变主结构；详情页禁用表格模式硬凑",
+          "verification": "每个新页面标注模式选型及理由"
+        },
+        {
+          "id": "SPEC-UI-PAGE-PATTERNS-02",
+          "level": "MUST",
+          "requirement": "页头每页必有：标题=菜单名=路由 meta.title=面包屑三处一致；副描述可选一句话；主操作按钮右置，每页 primary 仅 1 个；刷新统一形态——手动刷新=图标按钮带 tooltip「刷新」，自动刷新=开关+间隔展示，开关状态不跨页记忆（离开页面即停，防后台空转）",
+          "verification": "改名三处同步核查；刷新控件形态走查"
+        },
+        {
+          "id": "SPEC-UI-PAGE-PATTERNS-03",
+          "level": "MUST",
+          "requirement": "筛选区位于表格上方卡片内，字段横排 ≤6 个，超出折叠「展开/收起」；搜索与重置按钮成对出现置于筛选区右侧，禁止只留其一；凡存在搜索按钮的筛选区（含详情页内嵌筛选区、列表型弹窗选择器），查询仅由「点击搜索」或「筛选控件内按回车」触发——筛选控件的 change/clear/blur 及对条件的 watch 防抖一律不得自动触发查询；联动类变更（如级联下拉重载选项、统计粒度切换重载统计）不属于查询触发，允许保留独立联动 handler",
+          "verification": "逐控件核对事件绑定；输入框失焦/下拉变更/清空输入均不发起请求实测"
+        },
+        {
+          "id": "SPEC-UI-PAGE-PATTERNS-04",
+          "level": "MUST",
+          "requirement": "筛选栏组件间距只由全站体系类供给，两级节奏：控件水平组间 16px、组内紧耦 12px、换行行间 12px；禁止内联 margin 手拼间距（8/12/16 各页混用=不一致）；未挂体系的 inline 表单吃组件默认 margin 同属违规；时间范围筛选默认给常用区间快捷选项（今天/近7天/近30天）",
+          "verification": "样式审查无内联间距硬编码；新列表页挂体系类核对"
+        },
+        {
+          "id": "SPEC-UI-PAGE-PATTERNS-05",
+          "level": "MUST",
+          "requirement": "工具栏位于表格上方：左侧新增/导入类，右侧列设置/刷新类；工具栏按钮一律图标+文字；批量操作按钮不常驻，随多选出现（见 SPEC-UI-TABLE-07）；列设置如提供须记住用户选择，键名口径统一 page:<route>:cols",
+          "verification": "工具栏分组与图标语义走查；列设置刷新后记忆实测"
+        },
+        {
+          "id": "SPEC-UI-PAGE-PATTERNS-06",
+          "level": "MUST",
+          "requirement": "筛选区/工具栏换行行为：筛选组与操作组两组 space-between，单行时左筛选右操作；真放不下时操作组整体换行并从行首左侧顺延，禁止零散掉行或右侧孤悬；控件压缩有下限，禁止为强行单行把输入框压到过小或把常驻操作收进「更多」隐藏——放不下就顺延换行，两行是可接受终态",
+          "verification": "1280/1440 视口实测换行形态；窄视口截图"
+        },
+        {
+          "id": "SPEC-UI-PAGE-PATTERNS-07",
+          "level": "MUST",
+          "requirement": "功能关联控件就近分组：控件与其所控按钮同组相邻（如刷新频率下拉+开始刷新），组内混合文字/下拉/按钮时统一 gap 并归零组件兄弟按钮默认 margin，防止间距叠加",
+          "verification": "分组相邻走查；组内间距实测"
+        },
+        {
+          "id": "SPEC-UI-PAGE-PATTERNS-08",
+          "level": "MUST",
+          "requirement": "双栏页：左树固定宽（约 260px）可折叠；树节点选中=右侧列表过滤条件（切节点重查并回第一页）；树操作权限口径与右表一致；树加载失败右表可独立使用，不整页瘫痪",
+          "verification": "树节点切换重置分页实测；树接口失败注入右表可用性"
+        },
+        {
+          "id": "SPEC-UI-PAGE-PATTERNS-09",
+          "level": "MUST",
+          "requirement": "内容区以卡片分组，卡片间距/内边距走令牌，页面不自造间距值；单屏信息密度优先级：关键操作与统计 > 主列表 > 辅助说明；首屏必须同时可见页头+筛选+表格首屏行，不为装饰性内容挤占",
+          "verification": "首屏无滚动可见性核查；间距令牌引用审查"
+        }
+      ],
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：我复核通过了，直接标注就好",
+        "scope": "设计标准缺口收编：ADV-12-SC-005/006/007 转正为 SPEC-UI-PAGE-PATTERNS/SPEC-UI-TABLE/SPEC-UI-ACCESSIBILITY（3项20条），落盘 docs/standards/ui-ux/，catalog/index/registry/总则同步",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "3324499780202281dbcdce9bc25c672929c17e82dcd3b08a2603a35d6ecbba73"
+      }
+    },
+    {
+      "id": "SPEC-UI-TABLE",
+      "title": "数据表格规范",
+      "owner": "ui_ux_designer",
+      "planning_object": "Design",
+      "domain": "ui-ux",
+      "file": "docs/standards/ui-ux/table.md",
+      "workflow": "ui-design",
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/table/",
+      "scope": "表格列定义、操作列、空值占位、排序边界、行规范、批量条与分页器统一配置",
+      "rules": [
+        {
+          "id": "SPEC-UI-TABLE-01",
+          "level": "MUST",
+          "requirement": "操作列固定右侧，列头「操作」，不参与排序/导出/列隐藏；操作项为 link 按钮且左右留空，禁止挤成无空隙文字串；≤3 个直接平铺，>3 个保留高频 2 个+「更多」下拉（下拉内含危险操作时红色 item）；操作文案 2 字动词，纯图标禁止；危险操作（删除/停用）红色+确认弹窗；无权限操作不渲染（不留灰字占位）",
+          "verification": "操作列结构与权限渲染走查；相邻 link 间距实测"
+        },
+        {
+          "id": "SPEC-UI-TABLE-02",
+          "level": "MUST",
+          "requirement": "列对齐：文本/名称/编码左对齐；数字/金额/时长右对齐；时间同表一致（格式 YYYY-MM-DD HH:mm）；状态/等级/标签居中并用徽标双编码（色+文案）；列宽策略=页面表格关键列 min-width+弹性列收尾，弹窗/详情表格固定数值防挤压；长文本省略号+tooltip 全文，URL/编码类等宽字体展示并配复制；同一列表页列序变更属 UI 变更需说明",
+          "verification": "逐列核对对齐与格式；列序变更记录"
+        },
+        {
+          "id": "SPEC-UI-TABLE-03",
+          "level": "MUST",
+          "requirement": "短固定值列（数值/枚举/短标签等值域小且固定的列）显式定宽并保证内容单行放得下，禁止自动布局挤压折行；组合单元格（主值+注解）同行展示，禁止上下堆叠；宽度预算=主值+注解+间距+单元格内边距，超长兜底用 title 属性",
+          "verification": "短值列定宽实测；组合单元格同行渲染核查"
+        },
+        {
+          "id": "SPEC-UI-TABLE-04",
+          "level": "MUST",
+          "requirement": "空值统一占位「—」（NULL/空串/undefined 一致），禁止空白单元格让用户猜「没数据还是没加载」；布尔语义用标签（启用/停用徽标），禁止裸 0/1、true/false；数字空值用「—」而非 0（0 是业务值）",
+          "verification": "各类型空值渲染走查"
+        },
+        {
+          "id": "SPEC-UI-TABLE-05",
+          "level": "MUST",
+          "requirement": "表头文字不换行（单行）；排序列用组件原生 sortable 且后端排序字段白名单；表头列内 filter 仅限列内枚举，跨字段筛选走工具栏筛选区（SPEC-UI-PAGE-PATTERNS-03）；表头背景/边框走令牌，不自定义表头样式",
+          "verification": "排序字段白名单核对；表头样式令牌审查"
+        },
+        {
+          "id": "SPEC-UI-TABLE-06",
+          "level": "MUST",
+          "requirement": "行规范：斑马纹/边框/hover 全站统一口径，模块不自创；行高随内容自适应，不强制 height 挤压多行内容；整行可点时 hover 有 cursor 与背景提示，但行内操作列点击不触发行事件（事件隔离）；选择列与行点击跳详情不混用（同表二选一）",
+          "verification": "行内操作点击不触发行跳转实测；交互形态二选一核对"
+        },
+        {
+          "id": "SPEC-UI-TABLE-07",
+          "level": "MUST",
+          "requirement": "多选列置首（checkbox）；跨页选择必须显式提示「已选 N 项」批量条（上限约定随任务包）；批量操作按钮随选中态禁用→启用切换并显示计数；批量条固定于表格上方，不随滚动消失（选中项不可见时仍可操作）",
+          "verification": "跨页选择计数实测；滚动后批量条可见性"
+        },
+        {
+          "id": "SPEC-UI-TABLE-08",
+          "level": "MUST",
+          "requirement": "分页器位置右下，layout=total, sizes, prev, pager, next, jumper；每页条数选项 10/20/50/100（上限随任务包约定）；必须显示准确 total（后端 COUNT 不截断）；删除末页唯一项自动回退一页；查询条件与页码状态保留（返回/刷新不丢）；数据 ≤1 页时仍显示分页器保持 total 可见，禁止整块隐藏",
+          "verification": "末页删除回退实测；条件保留走查；单页 total 可见性"
+        }
+      ],
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：我复核通过了，直接标注就好",
+        "scope": "设计标准缺口收编：ADV-12-SC-005/006/007 转正为 SPEC-UI-PAGE-PATTERNS/SPEC-UI-TABLE/SPEC-UI-ACCESSIBILITY（3项20条），落盘 docs/standards/ui-ux/，catalog/index/registry/总则同步",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "8662458ddc3ce2c126eb2b4e1063e51a866aa648b7186e5012f58419e660f95b"
+      }
+    },
+    {
+      "id": "SPEC-UI-ACCESSIBILITY",
+      "title": "可访问性底线规范",
+      "owner": "ui_ux_designer",
+      "planning_object": "Design",
+      "domain": "ui-ux",
+      "file": "docs/standards/ui-ux/accessibility.md",
+      "workflow": "ui-design",
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/accessibility/",
+      "scope": "页面键盘主流程、文案直白与无障碍聚合验收清单",
+      "rules": [
+        {
+          "id": "SPEC-UI-ACCESSIBILITY-01",
+          "level": "MUST",
+          "requirement": "页面主流程键盘可达：新页面主流程（查询/翻页/打开表单/提交）不依赖鼠标可完成；表单提交支持回车；弹窗 ESC 关闭；焦点在弹窗打开时进入、关闭时归还触发元素（组件级细节按 SPEC-COMPONENT-LIBRARY-05 契约）",
+          "verification": "Tab 路径实测主流程；弹窗焦点归还核查"
+        },
+        {
+          "id": "SPEC-UI-ACCESSIBILITY-02",
+          "level": "MUST",
+          "requirement": "文案直白：错误提示说明「发生了什么+怎么办」，避免纯代码错误；相对时间展示（如「3 分钟前」）附带绝对时间 tooltip；时间格式按 SPEC-UI-TABLE-02 口径",
+          "verification": "错误文案样本核对结构；相对时间 tooltip 实测"
+        },
+        {
+          "id": "SPEC-UI-ACCESSIBILITY-03",
+          "level": "MUST",
+          "requirement": "无障碍聚合验收：页面验收按聚合清单逐项核验——SPEC-UI-VISUAL-04（对比度）、05（双编码）、06（图标名称）、SPEC-COMPONENT-LIBRARY-05（键盘/焦点）、SPEC-RESPONSIVE-DESIGN-04（触控目标）、本规范 01/02；清单随任务包交付，不散查",
+          "verification": "清单勾选完整且每项可回溯证据"
+        }
+      ],
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：我复核通过了，直接标注就好",
+        "scope": "设计标准缺口收编：ADV-12-SC-005/006/007 转正为 SPEC-UI-PAGE-PATTERNS/SPEC-UI-TABLE/SPEC-UI-ACCESSIBILITY（3项20条），落盘 docs/standards/ui-ux/，catalog/index/registry/总则同步",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "472a72b4c3960ec20bf773f359e47d870739d2dfdb77cc6b91e43a09bf505a29"
       }
     }
   ],

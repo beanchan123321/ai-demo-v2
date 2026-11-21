@@ -9,7 +9,7 @@
 | Main Orchestrator | [main_orchestrator](../.codex/agents/main-orchestrator.toml) | [手册](runbooks/main-orchestrator.md) | [规划](../docs/agents/plans/01-main-orchestrator.md) | 4 |
 | Requirements | [product_manager](../.codex/agents/product-manager.toml) | [手册](runbooks/product-manager.md) | [规划](../docs/agents/plans/02-requirements.md) | 4 |
 | Architecture | [solution_architect](../.codex/agents/solution-architect.toml) | [手册](runbooks/solution-architect.md) | [规划](../docs/agents/plans/03-architecture.md) | 4 |
-| Design | [ui_ux_designer](../.codex/agents/ui-ux-designer.toml) | [手册](runbooks/ui-ux-designer.md) | [规划](../docs/agents/plans/04-design.md) | 7 |
+| Design | [ui_ux_designer](../.codex/agents/ui-ux-designer.toml) | [手册](runbooks/ui-ux-designer.md) | [规划](../docs/agents/plans/04-design.md) | 11 |
 | Backend | [java_developer](../.codex/agents/java-developer.toml) | [手册](runbooks/java-developer.md) | [规划](../docs/agents/plans/05-backend.md) | 5 |
 | Frontend | [vue_developer](../.codex/agents/vue-developer.toml) | [手册](runbooks/vue-developer.md) | [规划](../docs/agents/plans/06-frontend.md) | 6 |
 | Code Quality | [code_reviewer](../.codex/agents/code-reviewer.toml) | [手册](runbooks/code-reviewer.md) | [规划](../docs/agents/plans/07-code-quality.md) | 4 |
