@@ -86,6 +86,24 @@ test('broad add, destructive, remote and alternate commit modes remain denied', 
   ]) assert.equal(assess(command).deny, true, command);
 });
 
+test('chained pure git commands are validated segment by segment', () => {
+  const chained = assess('git add -- agents/CONTRACT.md && git commit -m "Agent design" -- agents/CONTRACT.md');
+  assert.equal(chained.deny, false);
+  assert.deepEqual(chained.git_operations, ['add', 'commit']);
+  assert.equal(assess('git add -- agents/CONTRACT.md; git commit -m "Agent design" -- agents/CONTRACT.md').deny, false);
+  assert.equal(assess('git add -- agents/CONTRACT.md && git commit -m "Agent design" -- agents/CONTRACT.md other.txt').deny, true);
+  assert.equal(assess('git add -- agents/CONTRACT.md && rg -n x agents').deny, true);
+});
+
+test('pipes, redirection, single ampersand and empty path lists remain denied', () => {
+  for (const command of [
+    'git add -- agents/CONTRACT.md | git commit -m "x" -- agents/CONTRACT.md',
+    'git add -- agents/CONTRACT.md > log.txt',
+    'git add -- agents/CONTRACT.md & git commit -m "x" -- agents/CONTRACT.md',
+    'git commit -m "Agent design" --',
+  ]) assert.equal(assess(command).deny, true, command);
+});
+
 test('installed hook imports the shared authorization module', () => {
   const guard = readFileSync(path.join(root, '.codex/hooks/policy_guard.mjs'), 'utf8');
   assert.match(guard, /return assessGitCommand/);

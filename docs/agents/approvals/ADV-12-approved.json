@@ -17,7 +17,7 @@
     "Doris后期也需要用，也可以迁移，bi、数据仓",
     "APPROVED，也同步提交git，记得有需要的话更新文档"
   ],
-  "scope": "12个Agent设计、执行手册、共享规范、Skills和Workflow及Git本地提交授权机制；2026-11-21 扩展：v1文档吸收落库（6份规范与data-warehouse新领域）、安全面资产同步（Excel源文件、依赖基线CSV、速查版）、新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新；2026-11-21 数据字典治理扩展：新增 SPEC-DATA-DICTIONARY（1项8条），批准记录 ADV-12-APPROVAL-20261121-DICT",
+  "scope": "12个Agent设计、执行手册、共享规范、Skills和Workflow及Git本地提交授权机制；2026-11-21 扩展：v1文档吸收落库（6份规范与data-warehouse新领域）、安全面资产同步（Excel源文件、依赖基线CSV、速查版）、新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新；2026-11-21 数据字典治理扩展：新增 SPEC-DATA-DICTIONARY（1项8条），批准记录 ADV-12-APPROVAL-20261121-DICT；2026-11-21 设计缺口收编扩展：新增 SPEC-UI-PAGE-PATTERNS/SPEC-UI-TABLE/SPEC-UI-ACCESSIBILITY（3项20条），批准记录 ADV-12-APPROVAL-20261121-DSG",
   "prior_status": "PLAN_REVIEW / REVIEW",
   "effective": "IMMEDIATE_LOCAL_CONTRACT_AND_STANDARDS",
   "runtime_loading": "NEXT_INSTANTIATION",
@@ -46,11 +46,11 @@
     "runbooks": 13,
     "skills": 9,
     "workflows": 12,
-    "specifications": 66,
+    "specifications": 69,
     "domain_standards": 18,
-    "rules": 552,
+    "rules": 572,
     "tools": 21,
-    "approved_assets": 200
+    "approved_assets": 208
   },
   "assets": [
     {
@@ -60,8 +60,8 @@
     },
     {
       "file": ".agents/ENFORCEMENT.md",
-      "sha256": "174f16a7f3c1b3fc34c10f8a6f56a9325438bd6d593b5a39538f4b2ffdde0fec",
-      "previous_sha256": null
+      "sha256": "4f880859ab7dcd413dc00145a2138f7dea0a6b2a07b5971f7053256998e1e0aa",
+      "previous_sha256": "174f16a7f3c1b3fc34c10f8a6f56a9325438bd6d593b5a39538f4b2ffdde0fec"
     },
     {
       "file": ".agents/skills/agent-task-packet/SKILL.md",
@@ -110,13 +110,13 @@
     },
     {
       "file": ".agents/tools/git_authorization.mjs",
-      "sha256": "19dcee225f7891dad9ea58bebfa39936835229c99533c3cc3c51bf22d7d9604f",
-      "previous_sha256": "394c7948a4c5abc0684e981cc0d2d902105e513d33c462fb07d43f34fb64c022"
+      "sha256": "42f06fcf1277bf3982ac265d6aa2755377cc9353c3fefd6e5c7fc17aa4eeb9e3",
+      "previous_sha256": "19dcee225f7891dad9ea58bebfa39936835229c99533c3cc3c51bf22d7d9604f"
     },
     {
       "file": ".agents/tools/git_authorization.test.mjs",
-      "sha256": "a9f4e74b1e1f8394709b4313026f0f57cee63a445acf71a551821e598014351a",
-      "previous_sha256": "ac7b7ff7e5e6adecf340557375cfc050e9c648ee1add90c668d82a611a45eaac"
+      "sha256": "5dcf2113c02a83090426ea1555d0ce7aaadf3e6a11033dc093fe48a950245b2f",
+      "previous_sha256": "a9f4e74b1e1f8394709b4313026f0f57cee63a445acf71a551821e598014351a"
     },
     {
       "file": ".agents/tools/hook_candidate.test.mjs",
@@ -130,7 +130,7 @@
     },
     {
       "file": ".agents/tools/validate_design.py",
-      "sha256": "69e173225cebace5e38eec53965ca412a032dd58089e134b78e27180908bc7d6",
+      "sha256": "1707369700accff6757cbf87585d8bec71d10571cecebb2dc329af5b7e7381bb",
       "previous_sha256": null
     },
     {
@@ -215,7 +215,7 @@
     },
     {
       "file": "AGENTS.md",
-      "sha256": "1f9fc434a438602591dc3c2ebc0f30b67c94530f1bebcf412ca26669ba11de97",
+      "sha256": "d5de6fe508910b7fc30c2802c874d4e4ffbffc548a489b69e4eec88d1efb0a07",
       "previous_sha256": null
     },
     {
@@ -235,12 +235,12 @@
     },
     {
       "file": "agents/README.md",
-      "sha256": "434fbb471a61eae66186383e6897ac08867420c9267210094ad25eaeff85714f",
+      "sha256": "eb1dd0516c2020fd3265420754b74a8de9824b5f5faefe87347e499d907185e5",
       "previous_sha256": "0ae6e09a5bbb757c77f95b02bba1a2d28a50968c28f61de500b0ac12388524f4"
     },
     {
       "file": "agents/registry.json",
-      "sha256": "8c3bfa4273b1cd1a80b4254d22da2b03b5400bb205b94cb4ab358441c7a2f6ff",
+      "sha256": "e0218709a98acbbf03826b73338742476515e491d7c93e505ae0b7afbe3988f4",
       "previous_sha256": "e9287840e567cf44a77e77b7dbe952501b3b81c61831c14e1fa1bdffac6f647c"
     },
     {
@@ -300,7 +300,7 @@
     },
     {
       "file": "agents/runbooks/ui-ux-designer.md",
-      "sha256": "791e17171e2771a894ebe28bbf02b178050024f108724465f8c552af64412354",
+      "sha256": "848411c3972958a028212af227f391f88eab72eb2007680e1830913bfb349e77",
       "previous_sha256": "90d23dd2713a158485e681c7da31adc46ff206a6501358901f6bfb4c29184590"
     },
     {
@@ -354,6 +354,11 @@
       "previous_sha256": null
     },
     {
+      "file": "docs/agents/approvals/ADV-12-APPROVAL-20261121-DSG.json",
+      "sha256": "2ab69576156f6021365381e7f87b014f75aa94cb7b90c4d7a6b380733cebfcd8",
+      "previous_sha256": null
+    },
+    {
       "file": "docs/agents/data-dictionary-governance/context.md",
       "sha256": "28f03e648b535b8afd59b51cb0b7429c984fe93af79976fc0c560a0a4d98cb44",
       "previous_sha256": null
@@ -364,14 +369,34 @@
       "previous_sha256": null
     },
     {
+      "file": "docs/agents/design-system-gap/context.md",
+      "sha256": "0b49698bd88d926e402409052c2d22e76d14059c48e72e11186a04fefa1f1a23",
+      "previous_sha256": null
+    },
+    {
+      "file": "docs/agents/design-system-gap/proposals/ADV-12-SC-005-ui-page-patterns.md",
+      "sha256": "362b33f1de368954d2516688f6159f55c1aae13f25c9b7189262d352464a6ba5",
+      "previous_sha256": null
+    },
+    {
+      "file": "docs/agents/design-system-gap/proposals/ADV-12-SC-006-ui-table.md",
+      "sha256": "3e19831039fff62284f91a74ac9f309fb13d98db766ae3ee9a492688889ff223",
+      "previous_sha256": null
+    },
+    {
+      "file": "docs/agents/design-system-gap/proposals/ADV-12-SC-007-ui-accessibility.md",
+      "sha256": "43840e1c6474f46a9817e4d0302cc359a9e678d124e72e382973136ef3250bf7",
+      "previous_sha256": null
+    },
+    {
       "file": "docs/agents/hook-update/Apply-HookUpdate.ps1",
       "sha256": "a4ebab37028c824c8e07facb0cd22799afa5b032825926393f47c01c6a61a234",
       "previous_sha256": null
     },
     {
       "file": "docs/agents/hook-update/README.md",
-      "sha256": "8260c6adc645ac3256a1df58f2570293d97faecceede1cb98538315e49a21bee",
-      "previous_sha256": "0cc3e28d6fb81658d9222ac7d26538a10c633af93b8a068d6d8d9ba8c714e3ee"
+      "sha256": "ed6fb2fc000ec1113b0a10fd2af9aa954f81cbf639da045f67774abe06fd39d8",
+      "previous_sha256": "8260c6adc645ac3256a1df58f2570293d97faecceede1cb98538315e49a21bee"
     },
     {
       "file": "docs/agents/hook-update/hooks.json",
@@ -405,7 +430,7 @@
     },
     {
       "file": "docs/agents/plans/04-design.md",
-      "sha256": "cff3426f63f89dded54468936682c110ec7c0ec71baddf3b3443544d9c98d6ab",
+      "sha256": "95e5e8b78b813b28494881e1705cfd0a5e5576d04b8bce835447dfddbec5eca1",
       "previous_sha256": null
     },
     {
@@ -465,12 +490,12 @@
     },
     {
       "file": "docs/standards/LIFECYCLE.md",
-      "sha256": "bd1929215ef4049c759f78befacbb38faf03200bf5ab6235f128da86a497a0d8",
+      "sha256": "30cf2acc8d3bda3a8e5a1b34bb72a5f3df6b792f8eae9278cf981a6674da6d54",
       "previous_sha256": "8fee639b8c13495688aaafbb9ffeb1bc6ebb38c6a29ae56c62ebc555fe8da692"
     },
     {
       "file": "docs/standards/README.md",
-      "sha256": "9f7b6e309706b6ca5492f6d346a3488035d712e01caf9a76323786d6e07f242b",
+      "sha256": "5e7ffb8809f2dbbb2c4dfd13a81fa43fb3af90179ea4e8052df6c9b7a926164d",
       "previous_sha256": "b7dbb58b9044409ebce7dc2b96e2fbe6e2c72ab3b672b3f59b65603b3fb24394"
     },
     {
@@ -560,7 +585,7 @@
     },
     {
       "file": "docs/standards/catalog.json",
-      "sha256": "678968b27783d779330519861eb7099b2b0e2c5688b7365d98651ead6834bb39",
+      "sha256": "7aa732330250f94416e02d785ee8e5cf40a0c1b8a501ab767a0d9cda367751ba",
       "previous_sha256": "ab9bb1104377a426cdaa4484654fa9f1b0d5b9e374197b4b2c3d3ac7f096c285"
     },
     {
@@ -705,7 +730,7 @@
     },
     {
       "file": "docs/standards/index.json",
-      "sha256": "7212b86ebb2e0906fd8befd043e9950e389734bffb9f98a3b7555bbd8370ae0d",
+      "sha256": "888f154bd3897e4309346a0a1f9ab10c0d7339d3a51a9e41b85365674d9e9b58",
       "previous_sha256": "030bc4a3b2292a35ad13d335e7cd53e448f4efb04a6ca05a7ab0814395a765b3"
     },
     {
@@ -885,13 +910,28 @@
     },
     {
       "file": "docs/standards/ui-ux/STANDARD.md",
-      "sha256": "fa75cd9a4b9c8065dcec8046a7d2a70d138f7bd6a65e875ae49f778d05c52375",
+      "sha256": "871d412a70ccc9a259cd19ab94cd28ea2f9e3556b9a44cb6e856809e029d0ddb",
       "previous_sha256": "09b670f11eb30fd85c8671b388a1a6307f04c31b5c5fe70c7c4879683e11ec7e"
+    },
+    {
+      "file": "docs/standards/ui-ux/accessibility.md",
+      "sha256": "472a72b4c3960ec20bf773f359e47d870739d2dfdb77cc6b91e43a09bf505a29",
+      "previous_sha256": null
     },
     {
       "file": "docs/standards/ui-ux/figma-delivery.md",
       "sha256": "1768ac848313080fc42487c5e3fd8f80d7eddb430d01f5ae0b75fb176752e544",
       "previous_sha256": "90c591c44acc6f414a3f04623c4a6171f3c32bd6326293053bdccd2ce5ae531b"
+    },
+    {
+      "file": "docs/standards/ui-ux/page-patterns.md",
+      "sha256": "3324499780202281dbcdce9bc25c672929c17e82dcd3b08a2603a35d6ecbba73",
+      "previous_sha256": null
+    },
+    {
+      "file": "docs/standards/ui-ux/table.md",
+      "sha256": "8662458ddc3ce2c126eb2b4e1063e51a866aa648b7186e5012f58419e660f95b",
+      "previous_sha256": null
     },
     {
       "file": "docs/standards/ui-ux/ui-visual.md",

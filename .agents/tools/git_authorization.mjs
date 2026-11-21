@@ -17,7 +17,6 @@ function words(command) {
       active = true;
     } else if (char === '"' || char === "'") { quote = char; active = true; }
     else if (/\s/.test(char)) { if (active) { result.push(value); value = ''; active = false; } }
-    else if (';|&<>'.includes(char)) throw new Error('Git 写命令必须单独执行，不能串联、重定向或嵌入脚本。');
     else { value += char; active = true; }
   }
   if (quote) throw new Error('Git 命令引号未闭合。');
@@ -31,9 +30,41 @@ function fileName(value) {
     && value.split('/').every((part) => part && part !== '.' && part !== '..') && !value.toLowerCase().startsWith('.git/');
 }
 
-export function assessGitCommand(command, context, dependencies = {}) {
+// 分段：仅在引号外按 && 或 ; 拆分；管道、重定向与单 & 一律拒绝。
+function splitChainedCommands(command) {
+  const segments = [];
+  let current = '', quote = '', operatorSeen = false;
+  const flush = () => {
+    if (current.trim()) { segments.push(current); current = ''; return; }
+    if (operatorSeen || segments.length) throw new Error('Git 命令串联中包含空段。');
+  };
+  for (let index = 0; index < command.length; index += 1) {
+    const char = command[index];
+    if (quote) {
+      if (char === quote) quote = '';
+      current += char;
+      continue;
+    }
+    if (char === '"' || char === "'") { quote = char; current += char; continue; }
+    if (char === '|' || char === '<' || char === '>') throw new Error('Git 命令不允许管道或重定向；只支持 && 或 ; 串联直接 Git 命令。');
+    if (char === '&') {
+      if (command[index + 1] !== '&') throw new Error('单 & 不是受支持的 Git 命令分隔符，请使用 && 或 ;。');
+      flush();
+      operatorSeen = true;
+      index += 1;
+      continue;
+    }
+    if (char === ';') { flush(); operatorSeen = true; continue; }
+    current += char;
+  }
+  flush();
+  return segments;
+}
+
+function assessSegment(command, context, dependencies, chained) {
   // Interpret direct literal Git only; arbitrary script execution is outside this parser.
   if (!/^\s*git(?:\.exe)?(?:\s|$)/i.test(command)) {
+    if (chained) return reject('串联的每一段都必须是直接 Git 命令。');
     if (/(?:^|[;|&\r\n])\s*git(?:\.exe)?(?:\s|$)/i.test(command)
       || /\b(?:cmd|powershell|pwsh|bash|sh)\b[^\r\n]*\bgit\s+(?:add|commit|push|merge)\b/i.test(command))
       return reject('请用单独的直接 Git 命令，以便校验本次用户授权。');
@@ -81,9 +112,33 @@ export function assessGitCommand(command, context, dependencies = {}) {
     if (argv[3] !== '--') return reject('git commit 必须用 -- 分隔提交说明和明确文件路径。');
     files = argv.slice(4);
   }
+  if (!files.length) return reject('Git 操作必须列出至少一个明确文件路径。');
   const approved = new Set(approval.files.map((item) => typeof item === 'string' ? item : item.path));
   for (const name of files) {
     if (!fileName(name) || !approved.has(name)) return reject('Git 操作包含未授权或不安全的文件路径。');
   }
   return { deny: false, authorization_id: approval.id, git_operations: [operation] };
+}
+
+export function assessGitCommand(command, context, dependencies = {}) {
+  if (!/^\s*git(?:\.exe)?(?:\s|$)/i.test(command)) {
+    if (/(?:^|[;|&\r\n])\s*git(?:\.exe)?(?:\s|$)/i.test(command)
+      || /\b(?:cmd|powershell|pwsh|bash|sh)\b[^\r\n]*\bgit\s+(?:add|commit|push|merge)\b/i.test(command))
+      return reject('请用单独的直接 Git 命令，以便校验本次用户授权。');
+    return { deny: false };
+  }
+  let segments;
+  try { segments = splitChainedCommands(command); }
+  catch (error) { return reject(error.message); }
+  const passed = [];
+  for (const segment of segments) {
+    const verdict = assessSegment(segment, context, dependencies, segments.length > 1);
+    if (verdict.deny) return verdict;
+    passed.push(verdict);
+  }
+  return {
+    deny: false,
+    authorization_id: passed.find((v) => v.authorization_id)?.authorization_id,
+    git_operations: passed.flatMap((v) => v.git_operations || []),
+  };
 }
