@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "task": "ADV-12",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "content_status": "COMPLETE",
   "status": "APPROVED",
-  "expected_count": 65,
+  "expected_count": 66,
   "planning_objects": [
     {
       "order": 1,
@@ -5206,6 +5206,82 @@
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
         "sha256": "999d73c1eec195947a9870787a19ac2030a61b4c7f8132cb19d794f6a8126f5c"
+      }
+    },
+    {
+      "id": "SPEC-DATA-DICTIONARY",
+      "title": "数据字典登记规范",
+      "owner": "data_engineer",
+      "planning_object": "Data Engineering",
+      "domain": "data-warehouse",
+      "file": "docs/standards/data-warehouse/data-dictionary.md",
+      "workflow": "architecture-design",
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/data-dictionary/",
+      "scope": "数据字典单一事实源、登记内容、触发时机、引用关系与一致性校验",
+      "rules": [
+        {
+          "id": "SPEC-DATA-DICTIONARY-01",
+          "level": "MUST",
+          "requirement": "字典单一事实源为 docs/architecture/data/DICTIONARY.md，含表清单、列定义（类型/可空/键/默认/注释）、引用关系、枚举值域、数据分级标记与版本号；禁止在其他目录另建字段说明副本；任务级 docs/architecture/data/<task>/DICTIONARY.md 是变更 diff/核对报告产物，评审后汇入单一事实源，不构成第二字典",
+          "verification": "文件位置与结构核对；副本扫描仅针对完整字段说明内容，不针对任务级 diff/报告产物"
+        },
+        {
+          "id": "SPEC-DATA-DICTIONARY-02",
+          "level": "MUST",
+          "requirement": "新功能或历史功能嵌入涉及表、字段、枚举、跨表引用变化时，字典先于实现更新并携带版本号；存量表缺失登记时在嵌入任务内补齐",
+          "verification": "PR diff 检查：DDL/实体变更必伴随字典 diff（无 CI 门禁时由评审者/复核者人工执行）"
+        },
+        {
+          "id": "SPEC-DATA-DICTIONARY-03",
+          "level": "MUST",
+          "requirement": "每个跨表引用登记：子表.列→父表.列、基数（1:1/1:N/N:1）、NULL 与哨兵值语义（如 0=顶级、NULL=未分配）、校验方法与最近孤儿校验结果；v2 库层无 FOREIGN KEY 时必须登记对应校验 SQL 并留档执行结果",
+          "verification": "引用关系清单与校验 SQL 对照"
+        },
+        {
+          "id": "SPEC-DATA-DICTIONARY-04",
+          "level": "MUST",
+          "requirement": "字典与 DDL 一致性：对授权环境执行 information_schema 与字典比对（列数、类型、可空、默认、注释），不一致即 BLOCKED；迁移脚本合入前附字典 diff 与比对证据；比对依赖已授权 MySQL 访问与登记的命令 ID（工具不含 MySQL 客户端时接入前标 NOT_RUN 并登记命令 ID）",
+          "verification": "比对命令输出存档 .artifacts/agent-system/<task>/"
+        },
+        {
+          "id": "SPEC-DATA-DICTIONARY-05",
+          "level": "MUST",
+          "requirement": "状态/类型等枚举列登记全部取值与含义；哨兵值（0/NULL/占位串）显式登记，不得只在代码注释中维护；字典枚举值域为登记权威，SPEC-DBA-OPERATIONS-01 管 DDL 注释侧要求，两处取值须一致",
+          "verification": "枚举清单与代码/DDL 对照"
+        },
+        {
+          "id": "SPEC-DATA-DICTIONARY-06",
+          "level": "MUST",
+          "requirement": "未登记的弱引用（跨域对象引用、ref_type+ref_id 组合等）纳入字典弱引用清单，逐条给出目标表、语义与治理方式；新增弱引用必须先登记",
+          "verification": "弱引用清单完整性检查"
+        },
+        {
+          "id": "SPEC-DATA-DICTIONARY-07",
+          "level": "MUST",
+          "requirement": "存量逻辑外键维护补强清单：按表体量与变更风险分级（可加物理外键 / 唯一索引兜底 / 应用层校验），每季度复核收敛进度；禁止长期只登记不治理；首轮复核以 solution_architect 完成补强分级评估为前置，周期触发由 main_orchestrator 登记固定任务/Workflow 后方可执行，登记前标注「触发机制待登记」",
+          "verification": "补强清单与复核记录（环境依赖见执行要求）"
+        },
+        {
+          "id": "SPEC-DATA-DICTIONARY-08",
+          "level": "MUST",
+          "requirement": "字典变更按规范变更流程评审（版本号递增）；其他角色引用字典以登记版本为准；字典漂移导致的实现缺陷登记至字典版本记录区，缺陷单走 ADV Jira 既有流程，不另建缺陷通道",
+          "verification": "版本记录区与评审记录；Jira 缺陷单引用"
+        }
+      ],
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：APPROVED，也同步提交git，记得有需要的话更新文档",
+        "scope": "数据字典治理：新增 SPEC-DATA-DICTIONARY（1项8条规则）、字典迁移 docs/architecture/data/、再生成脚本 scripts/gen-dict-md.ps1、catalog/index/registry/批准记录同步；Git 本地 add/commit 同批授权，不含 push/merge",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "badee9e299f1abc6dc7c48a58d9d043c2f6099ab80b8b628ba2f2ff878108d4a"
       }
     },
     {

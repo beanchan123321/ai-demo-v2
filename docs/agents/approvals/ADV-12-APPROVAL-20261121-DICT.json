@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "id": "ADV-12-APPROVAL-20261121-DICT",
+  "status": "APPROVED",
+  "approved_by": "Bean",
+  "recorded_at": "2026-11-21T00:00:00.000Z",
+  "approval_time_basis": "用户发言以会话客户端日期 2026-11-21 记录；recorded_at 为落实批准的本地记录时间",
+  "source_quotes": [
+    "APPROVED，也同步提交git，记得有需要的话更新文档"
+  ],
+  "prior_status": "REVIEW（PROP-20261121-DICT-GOV-01，领域 owner 复核 APPROVE_WITH_EDITS，9 项修订并入后进入 REVIEW）",
+  "scope": "数据字典治理：SPEC-DATA-DICTIONARY 1.0.0 落盘；字典迁移 docs/architecture/data/DICTIONARY.md；scripts/gen-dict-md.ps1 单一再生成入口；旧 docs/data/ 文件迁移注记；catalog/index/registry/ADV-12 批准记录同步",
+  "effective": "IMMEDIATE_LOCAL_STANDARDS",
+  "git_authorization": {
+    "local_add_commit": true,
+    "push": false,
+    "merge": false,
+    "limitation": "仅本地 add/commit 本记录 assets 清单文件；排除用户既有未跟踪改动"
+  },
+  "excluded": [
+    "生产发布或数据变更",
+    "未授权 Git push/merge",
+    "Notion/Jira 远端同步（另行执行）",
+    "用户既有未跟踪文件"
+  ],
+  "counts": {
+    "new_specifications": 1,
+    "new_rules": 8,
+    "specifications_total": 66,
+    "rules_total": 552
+  },
+  "assets": [
+    {
+      "file": "docs/standards/data-warehouse/data-dictionary.md",
+      "sha256": "badee9e299f1abc6dc7c48a58d9d043c2f6099ab80b8b628ba2f2ff878108d4a"
+    },
+    {
+      "file": "docs/standards/data-warehouse/STANDARD.md",
+      "sha256": "ecb3f2f51671ba4c610232e88075b891370144d0e2cf9b40df3e39a3e9b0e921"
+    },
+    {
+      "file": "docs/architecture/data/DICTIONARY.md",
+      "sha256": "5964657482e83a662bd9195d9eb89e9ae29fa47c1b1dbe4c4972617ff7ab9be5"
+    },
+    {
+      "file": "scripts/gen-dict-md.ps1",
+      "sha256": "c48499d2d95a92546b497f098c4b56dc02aef2528bbf138d0a15525d1700fc5a"
+    }
+  ],
+  "review_record": "docs/agents/data-dictionary-governance/proposal.md §15",
+  "verification": {
+    "verify_agents_py": "PASS（整合后复跑）",
+    "notion_sync": "NOT_RUN（待同步）"
+  },
+  "consolidated_under": "docs/agents/approvals/ADV-12-approved.json",
+  "note": "校验器以 ADV-12-approved.json 为唯一批准事实源；本记录为数据字典治理扩展的原文与资产摘要留档"
+}

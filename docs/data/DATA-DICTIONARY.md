@@ -1,4 +1,6 @@
-# ai-demo-v2 数据字典（admin 平台库）
+# ai-demo-v2 数据字典（admin 平台库）——已迁移
+
+> **本文件已按 SPEC-DATA-DICTIONARY 迁移至 docs/architecture/data/DICTIONARY.md（2026-11-21，ADV 数据字典治理批准）。** 保留本副本仅为历史引用兼容，禁止在此继续更新字段说明；单一事实源见 docs/architecture/data/DICTIONARY.md，重生成脚本见 scripts/gen-dict-md.ps1。
 
 > 来源：v1 生产库 sys_user / sys_user_log（MySQL 8.4.8，2026-11-21 导出，ADV-13）。
 > v1 全库无 FOREIGN KEY 约束，以下「引用关系」为经全量数据孤儿校验的逻辑外键；v2 初始化包见 ops/mysql/init/。

@@ -37,10 +37,19 @@ BI 图表不直连源库业务表写复杂实时 JOIN，分析资产经分层加
 | SPEC-DATA-WAREHOUSE-11 | BI 分享与发布 API 出口执行行列权限，分享密码不进 URL，令牌加盐摘要存储 | 分享链接与发布端点权限测试 |
 | SPEC-DATA-WAREHOUSE-12 | BI 筛选器明确作用域，变更防抖刷新保持卡片级加载态，联动下钻提供返回或重置入口 | 筛选联动走查 |
 | SPEC-DATA-WAREHOUSE-13 | 图表类型接入三处同步（编辑器配置、共用渲染、查看页兼容）；BI 编辑器大文件为受控债务禁止新增业务逻辑 | 三处同步检查与文件行数趋势 |
+| SPEC-DATA-WAREHOUSE-14 | 数据字典集中登记于本角色目录，表、字段、枚举、指标口径与血缘可追溯；其他角色引用字典以登记版本为准 | 字典登记完整性与引用一致性检查 |
+| SPEC-DATA-DICTIONARY-01 | 字典单一事实源 docs/architecture/data/DICTIONARY.md，含表清单、列定义、引用关系、枚举值域、数据分级与版本号 | 文件位置与结构核对；副本扫描 |
+| SPEC-DATA-DICTIONARY-02 | 新功能或历史功能嵌入涉及表字段变化时字典先于实现更新，存量缺失登记在嵌入任务内补齐 | DDL/实体变更伴随字典 diff |
+| SPEC-DATA-DICTIONARY-03 | 跨表引用登记子表.列→父表.列、基数、NULL/哨兵值语义与孤儿校验结果 | 引用关系清单与校验 SQL 对照 |
+| SPEC-DATA-DICTIONARY-04 | information_schema 与字典比对一致，不一致即 BLOCKED | 比对命令输出存档 |
+| SPEC-DATA-DICTIONARY-05 | 枚举列登记全部取值与哨兵值语义；字典值域为登记权威 | 枚举清单与代码/DDL 对照 |
+| SPEC-DATA-DICTIONARY-06 | 弱引用（跨域对象引用、ref_type+ref_id）逐条登记目标、语义与治理方式 | 弱引用清单完整性检查 |
+| SPEC-DATA-DICTIONARY-07 | 存量逻辑外键补强分级并季度复核收敛，首轮以分级评估为前置 | 补强清单与复核记录 |
+| SPEC-DATA-DICTIONARY-08 | 字典变更走规范评审递增版本；漂移缺陷登记版本记录区并走 ADV Jira | 版本记录与评审记录 |
 
 ## 5. 推荐实施顺序与依赖
 
-先读任务包、源库结构、本领域细则与正式质量决策；数仓设计先分层再命名再登记血缘；指标先登记口径再写 SQL；同步作业先评估质量探针与重跑方案再接入带锁启停。独立细则：[数据仓库与 BI 规范](data-warehouse.md)：13 条规则，data_engineer，architecture-design。
+先读任务包、源库结构、本领域细则与正式质量决策；数仓设计先分层再命名再登记血缘；指标先登记口径再写 SQL；同步作业先评估质量探针与重跑方案再接入带锁启停；模型变更先改字典再改实现。独立细则：[数据仓库与 BI 规范](data-warehouse.md)：14 条规则，data_engineer，architecture-design；[数据字典登记规范](data-dictionary.md)：8 条规则，data_engineer，architecture-design。
 
 ## 6. 禁止事项与例外
 
@@ -58,4 +67,4 @@ BI 图表不直连源库业务表写复杂实时 JOIN，分析资产经分层加
 
 ## 9. 版本、评审及维护
 
-1.0.0 · 2026-11-21 · APPROVED · Bean 批准新领域并入 v2；批准记录见 docs/agents/approvals/ADV-12-approved.json。关联：SPEC-DATABASE-DESIGN（源库建模）、SPEC-DBA-OPERATIONS（源库运维）、SPEC-INTERACTION-STATE-FEEDBACK（BI 加载反馈）。
+1.0.0 · 2026-11-21 · APPROVED · Bean 批准新领域并入 v2；同日批准数据字典治理细则 SPEC-DATA-DICTIONARY（批准记录 scope 含数据字典治理扩展，见 docs/agents/approvals/ADV-12-approved.json）。关联：SPEC-DATABASE-DESIGN（源库建模）、SPEC-DBA-OPERATIONS（源库运维）、SPEC-INTERACTION-STATE-FEEDBACK（BI 加载反馈）、SPEC-DATA-SECURITY（数据分级）。

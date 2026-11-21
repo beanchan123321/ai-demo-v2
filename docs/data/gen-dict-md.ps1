@@ -1,4 +1,4 @@
- # 数据字典生成器：从 .artifacts/mysql-export/dict-rows.txt（information_schema 导出）生成 docs/data/DATA-DICTIONARY.md
+ # 【已迁移】数据字典生成器现维护于 scripts/gen-dict-md.ps1（输出 docs/architecture/data/DICTIONARY.md）；本文件保留仅为历史引用兼容，禁止继续使用。
  # 用法：powershell -File docs/data/gen-dict-md.ps1   （需先从 mysql 容器导出 dict-rows.txt，见 DATA-DICTIONARY.md 头注）
  $ErrorActionPreference = 'Stop'
  $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)

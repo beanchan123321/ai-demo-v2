@@ -674,7 +674,8 @@
       "manual": "agents/runbooks/data-engineer.md",
       "write": [
         "docs/architecture/data/**",
-        "docs/standards/data-warehouse/**"
+        "docs/standards/data-warehouse/**",
+        "docs/data/**"
       ],
       "tools": [
         "repository",
@@ -688,9 +689,10 @@
       ],
       "display_name": "Data Engineer",
       "planning_order": 13,
-      "expected_specifications": 1,
+      "expected_specifications": 2,
       "specifications": [
-        "SPEC-DATA-WAREHOUSE"
+        "SPEC-DATA-WAREHOUSE",
+        "SPEC-DATA-DICTIONARY"
       ],
       "status": "APPROVED",
       "plan": "docs/agents/plans/13-data-engineer.md",

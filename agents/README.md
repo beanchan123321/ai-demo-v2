@@ -18,7 +18,7 @@
 | DevOps | [devops_engineer](../.codex/agents/devops-engineer.toml) | [手册](runbooks/devops-engineer.md) | [规划](../docs/agents/plans/10-devops.md) | 5 |
 | Documentation | [tech_writer](../.codex/agents/tech-writer.toml) | [手册](runbooks/tech-writer.md) | [规划](../docs/agents/plans/11-documentation.md) | 4 |
 | Acceptance | [acceptance](../.codex/agents/acceptance.toml) | [手册](runbooks/acceptance.md) | [规划](../docs/agents/plans/12-acceptance.md) | 5 |
- | Data Engineer | [data_engineer](../.codex/agents/data-engineer.toml) | [手册](runbooks/data-engineer.md) | [规划](../docs/agents/plans/13-data-engineer.md) | 1 |
+| Data Engineer | [data_engineer](../.codex/agents/data-engineer.toml) | [手册](runbooks/data-engineer.md) | [规划](../docs/agents/plans/13-data-engineer.md) | 2 |
 
 本地契约与规范立即适用，新建Agent实例读取新配置；已运行实例不声称热加载。文件验证只证明设计资产一致，全部角色运行能力仍需未来对应任务实测。旧 controller / independent_acceptance 兼容入口保留，不作为额外角色数量。
 
