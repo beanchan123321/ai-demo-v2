@@ -108,3 +108,35 @@ test('installed hook imports the shared authorization module', () => {
   const guard = readFileSync(path.join(root, '.codex/hooks/policy_guard.mjs'), 'utf8');
   assert.match(guard, /return assessGitCommand/);
 });
+
+const pushApproval = () => ({
+  schema_version: 1, id: 'test-push', status: 'APPROVED', approved_by: 'Bean',
+  source_quotes: ['剩余的事你也做吧'], repository: root,
+  expires_at: '2026-11-20T14:59:00Z', operations: ['push'],
+  remote_name: 'origin', branch: 'main',
+});
+
+test('authorized push to recorded remote and branch is allowed', () => {
+  for (const command of ['git push origin main', 'git push']) {
+    const verdict = assess(command, { approval: pushApproval() });
+    assert.equal(verdict.deny, false, command);
+    assert.equal(verdict.authorization_id, 'test-push');
+  }
+});
+
+test('unauthorized push variants are denied', () => {
+  for (const [name, change] of [
+    ['missing push operation', { operations: ['add'] }],
+    ['expired push approval', { expires_at: '2026-11-20T13:59:01Z' }],
+    ['wrong remote', { remote_name: 'upstream' }],
+    ['wrong branch', { branch: 'dev' }],
+  ]) {
+    assert.equal(assess('git push origin main', { approval: { ...pushApproval(), ...change } }).deny, true, name);
+  }
+  assert.equal(assess('git push origin dev', { approval: pushApproval() }).deny, true, 'branch mismatch at runtime');
+  assert.equal(assess('git push origin main --force', { approval: pushApproval() }).deny, true, 'option flag');
+  assert.equal(assess('git push --force origin main', { approval: pushApproval() }).deny, true, 'force first');
+  assert.equal(assess('git push origin main:refs/heads/other', { approval: pushApproval() }).deny, true, 'refspec');
+  assert.equal(assess('git push origin', { approval: pushApproval() }).deny, true, 'remote only');
+  assert.equal(assess('git push origin main extra', { approval: pushApproval() }).deny, true, 'extra args');
+});

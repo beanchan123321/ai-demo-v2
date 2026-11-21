@@ -83,16 +83,43 @@ function assessSegment(command, context, dependencies, chained) {
   }
   if (canonicalRoot(cwd) !== canonicalRoot(context.root)) return reject('授权只适用于仓库根目录，请从根目录直接执行 Git。');
   const operation = argv[0];
+  const read = dependencies.read || readFileSync;
+  const now = dependencies.now ?? Date.now();
   if (READ_ONLY.has(operation)) {
     if (argv.some((arg) => /^--output(?:=|$)/.test(arg))) return reject('只读 Git 命令不允许 --output 写文件。');
     return { deny: false };
   }
-  if (!['add', 'commit'].includes(operation)) return reject('本策略仅支持明确授权的本地 add/commit；其他 Git 写操作没有放行。');
-  const read = dependencies.read || readFileSync;
+  if (operation === 'push') {
+    // 受控 push：仅支持 git push [<remote> <branch>]，且授权记录 operations 含 push；
+    // force/delete/mirror/tags/all 等危险形态一律拒绝。
+    if (argv.some((arg) => /^(-|--)/.test(arg) && arg !== '--')) {
+      return reject('push 授权只支持 git push [<remote> <branch>]，不接受任何选项。');
+    }
+    const rest = argv.slice(1);
+    if (rest.length > 2) return reject('push 参数过多；只支持 git push [<remote> <branch>]。');
+    if (rest.length === 1) return reject('push 必须同时给出 remote 与 branch，或都不给（默认 upstream）。');
+    let approval;
+    try { approval = JSON.parse(read(path.join(context.root, AUTHORIZATION_FILE), 'utf8')); }
+    catch { return reject('缺少有效用户 Git 授权记录；先记录用户原话与本次 push 范围。'); }
+    if (!approval || typeof approval !== 'object' || Array.isArray(approval)
+      || approval.status !== 'APPROVED' || approval.approved_by !== 'Bean'
+      || !Array.isArray(approval.source_quotes) || !approval.source_quotes.some((q) => typeof q === 'string' && q.trim())
+      || !Array.isArray(approval.operations) || !approval.operations.includes('push'))
+      return reject('push 授权记录无效。');
+    if (approval.repository && canonicalRoot(approval.repository) !== canonicalRoot(context.root)) return reject('授权仓库不匹配。');
+    if (approval.session_id && context.session && approval.session_id !== context.session) return reject('授权会话不匹配。');
+    if (approval.expires_at && Date.parse(approval.expires_at) <= now) return reject('push 授权已过期。');
+    const [remote, branch] = rest;
+    const expectRemote = approval.remote_name || 'origin';
+    const expectBranch = approval.branch || 'main';
+    if (remote && remote !== expectRemote) return reject('push remote 与授权记录不符。');
+    if (branch && branch !== expectBranch) return reject('push branch 与授权记录不符。');
+    return { deny: false, authorization_id: approval.id, git_operations: ['push'] };
+  }
+  if (!['add', 'commit'].includes(operation)) return reject('本策略仅支持明确授权的本地 add/commit 与受控 push；其他 Git 写操作没有放行。');
   let approval;
   try { approval = JSON.parse(read(path.join(context.root, AUTHORIZATION_FILE), 'utf8')); }
   catch { return reject('缺少有效用户 Git 授权记录；先记录用户原话与本次提交文件范围。'); }
-  const now = dependencies.now ?? Date.now();
   if (!approval || typeof approval !== 'object' || Array.isArray(approval)
     || approval.status !== 'APPROVED' || approval.approved_by !== 'Bean'
     || !Array.isArray(approval.source_quotes) || !approval.source_quotes.some((q) => typeof q === 'string' && q.trim())

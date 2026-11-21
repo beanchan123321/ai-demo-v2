@@ -8,9 +8,11 @@ function main() {
   const args = process.argv.slice(2);
   const quotes = [];
   let fileList;
+  let push = false;
   for (let i = 0; i < args.length; i += 2) {
     if (args[i] === '--quote' && args[i + 1]?.trim()) quotes.push(args[i + 1]);
     else if (args[i] === '--files-from' && args[i + 1]) fileList = args[i + 1];
+    else if (args[i] === '--push' && args[i + 1] === 'true') push = true;
     else throw new Error('Usage: node .agents/tools/record_git_authorization.mjs --quote <actual user instruction> --files-from <JSON array of exact file paths>');
   }
   if (!quotes.length || !fileList) throw new Error('需要真实用户原话和精确文件清单。');
@@ -26,11 +28,13 @@ function main() {
     return name;
   });
   const now = new Date();
+  const operations = push ? ['add', 'commit', 'push'] : ['add', 'commit'];
   const record = {
     schema_version: 1, id: 'user-local-commit-' + now.getTime(), status: 'APPROVED', approved_by: 'Bean',
     source_quotes: quotes, repository: root, session_id: process.env.CODEX_THREAD_ID || undefined,
     recorded_at: now.toISOString(), expires_at: new Date(now.getTime() + 3600000).toISOString(),
-    operations: ['add', 'commit'], files,
+    operations, files,
+    ...(push ? { remote_name: 'origin', branch: 'main' } : {}),
     limitation: '本地记录来自 Agent 对真实用户指令的转录；不是用户身份签名或自然语言审批识别。不得从审批规划推定 Git 授权。',
   };
   const target = path.join(root, AUTHORIZATION_FILE);
