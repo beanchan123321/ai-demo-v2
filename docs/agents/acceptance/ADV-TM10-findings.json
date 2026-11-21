@@ -1,0 +1,81 @@
+{
+ "task": "ADV-12-TM10",
+ "review_doc": "docs/agents/acceptance/ADV-TM10-REVIEW.md",
+ "reviewer": "tm10_acceptance (acceptance unit, independent; implementation owner = main_orchestrator)",
+ "reviewed_at": {
+  "start": "2026-11-21T23:40+08:00",
+  "end": "2026-11-22"
+ },
+ "repo_head_at_review": "f9bc455960e3b36558f6ecffd69ce38e7f1fcb50",
+ "state_at_review": "UNCOMMITTED (TM10 batch files modified/untracked in working tree; review doc + evidence also untracked)",
+ "overall": "PASS WITH NOTES",
+ "ac_decisions": [
+  {
+   "id": "AC-TM10-1",
+   "decision": "PASS",
+   "evidence": "docs/standards/orchestration/task-management.md 1.2.0, 10 rule rows; catalog SPEC-TASK-MANAGEMENT 1.2.0/10 rules; rule-by-rule compare allConsistent=true (.artifacts/agent-system/adv-tm10/acceptance-run1/ac1-rule-compare.json)"
+  },
+  {
+   "id": "AC-TM10-2",
+   "decision": "PASS",
+   "evidence": "author verify-final.json PASS/1617/failed=0 with 578 traceable checks incl SPEC-TASK-MANAGEMENT-10; reviewer reruns PASS/1736/0 and final PASS/1737/0; transient 24 FAIL attributed to parallel R2 batch mid-write (see N-1)"
+  },
+  {
+   "id": "AC-TM10-3",
+   "decision": "PASS",
+   "evidence": "39 core anchor files all pass full scan (.artifacts/agent-system/adv-tm10/acceptance-run1/anchor-matrix.json); registry 13/13 roles with jira; tools/registry jira.agents=13; alias runbooks unchanged per delivery note"
+  },
+  {
+   "id": "AC-TM10-4",
+   "decision": "PASS",
+   "evidence": "CONTRACT.md 3.2.0 Jira-first section; AGENTS.md Jira section citing SPEC-TASK-MANAGEMENT-10; project-context-check SKILL; task-contract.md jira_id row (literal id absent, N-4); memory note + INDEX"
+  },
+  {
+   "id": "AC-TM10-5",
+   "decision": "PASS",
+   "evidence": "approval record contains Bean verbatim quote + TM10 scope; 218 assets hash recomputed vs disk mismatch=0 missing=0 (acceptance-summary.json); counts.rules now 638 by parallel R2 update, 578-era entries preserved (N-2)"
+  },
+  {
+   "id": "AC-TM10-6",
+   "decision": "PASS",
+   "evidence": "ADV-42 Epic + ADV-43 Task parent=ADV-42 assignee=beanchan; changelog: Todo->InProgress 19:16:51, assignee set 19:17:50, InProgress->Done 20:23:35 (2026-11-21) via API (ac6-jira-evidence.json); this review itself ran Jira-first as ADV-47"
+  }
+ ],
+ "findings": [
+  {
+   "id": "N-1",
+   "severity": "note",
+   "owner": "parallel R2 absorption batch / main orchestrator",
+   "title": "Parallel baseline drift during review",
+   "detail": "R2 batch updated validate_design.py/catalog/index/README/approval record live during review window (23:40-23:41), causing transient 24 FAIL then PASS 1736/0; TM10 files untouched (mtimes 19:27/19:59). Baseline advanced 70/578 -> 79/638 by R2, legal successor baseline. Recommend re-run verify before commit and avoid concurrent shared-baseline writes."
+  },
+  {
+   "id": "N-2",
+   "severity": "note",
+   "owner": "main orchestrator (accounting)",
+   "title": "Approval record is a living doc",
+   "detail": "ADV-12-approved.json now 218 assets/638 rules after R2 update; TM10-era 53 assets/578 counts preserved via TM10 scope text and previous_sha256 chain; AC literal value counts.rules=578 judged satisfied at TM10 completion time per independent recomputation and field existence (same approach as TM09 N-2)."
+  },
+  {
+   "id": "N-3",
+   "severity": "minor",
+   "owner": "main_orchestrator (author)",
+   "title": "Delivery report checks count typo",
+   "detail": "ADV-12-TM10-DELIVERY.md states checks=1615; archived verify-final.json shows 1617 (both PASS/0 failed). No action required for acceptance."
+  },
+  {
+   "id": "N-4",
+   "severity": "note",
+   "owner": "standards change process (proposal only)",
+   "title": "task-contract.md lacks literal SPEC-10 id",
+   "detail": "jira_id row fully expresses Jira-first behavior but does not literally cite SPEC-TASK-MANAGEMENT-10; judged semantically sufficient for AC; literal-anchor unification would be a standards-change proposal handled by designated writer."
+  }
+ ],
+ "not_covered": [
+  "No UI/design/browser scope in this batch; no UI claims made",
+  "No push/merge (not authorized); local only",
+  "Task-packet validator structure warnings (self-handoff/glob paths/memory-ownership) documented in review; independence compensated by this review instance",
+  "Validator re-run recommended immediately before git commit due to concurrent R2 batch activity"
+ ],
+ "evidence_dir": ".artifacts/agent-system/adv-tm10/acceptance-run1/"
+}
