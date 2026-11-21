@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "id": "ADV-25-APPROVAL-20261121-MEMORY",
+  "status": "APPROVED",
+  "approved_by": "Bean",
+  "recorded_at": "2026-11-21T07:16:31.710Z",
+  "source_quotes": [
+    "1、按原文皮肤，2、全部导入、3、不纳入git",
+    "`memory`  可以纳入git，因为它是项目记忆"
+  ],
+  "decisions": {
+    "proposal_text": "ADV-25-P1 第 4.2/4.4 节候选文本按原文批准生效（AGENTS.md memory 约定段 + Notion 7.4 变更流程修订文本，远端 Notion 同步另行记录）",
+    "v1_import_scope": "全部导入：38 篇正文笔记按分类路由（模式类/混合类改写进 memory/notes/，环境类原样进 memory/archive/v1/；2 次内容合并后落盘 36 个文件），MEMORY.md 索引不导入",
+    "memory_git": "memory/ 纳入 git 提交（项目记忆进版本历史）"
+  },
+  "scope": "ADV-25 V2 跨 AI 工具共享 memory 体系与策略变更流程修订：Hook 白名单 +memory/（hook-write 策略授权见 .artifacts/agent-system/policy-authorization.json）、AGENTS.md memory 约定段、memory/ 目录体系与 V1 全量导入",
+  "prior_status": "DRAFT",
+  "effective": "IMMEDIATE_LOCAL_CONTRACT",
+  "hook_change": {
+    "target": ".codex/hooks/policy_guard.mjs",
+    "before_sha256": "5017d11b8134932c2b2c9f3c3fefb52834f034bdad2fb75180ab6096f3c92905",
+    "after_sha256": "445f9dbb2e2ca552037f3b25bc430537488a38aae737f91306f20a776c14f97a",
+    "applied_at": "2026-11-21T15:20:14+08:00",
+    "backup": ".artifacts/agent-system/hook-backup/20261121-152014-951",
+    "manual_step": "Bean 需在 CLI 执行 /hooks 重新 trust（Codex 机制要求）"
+  },
+  "assets": [
+    { "file": "AGENTS.md", "sha256": "73b6c84ebb0c171cf4fbc599eaf6f0a8a125e0d48c7dfc09d03b9f95b3edf5ea" },
+    { "file": "docs/agents/adv-25/proposals/ADV-25-P1-memory-system.md", "sha256": "07f9b41b688b4d5867909abf1bace9d88346065d26adeef5ac831b7c2a7883c8" },
+    { "file": "docs/agents/adv-25/hook-update-v3/Apply-HookUpdate-v3.ps1", "sha256": "467a8dc9c97f1e7bbae8ab4ccb4f77587c7c1363fa43b2e20b3c7a72433adfb0" },
+    { "file": "docs/agents/adv-25/hook-update-v3/policy_guard.mjs", "sha256": "445f9dbb2e2ca552037f3b25bc430537488a38aae737f91306f20a776c14f97a" },
+    { "file": "docs/agents/adv-25/hook-update-v3/test-fixture.ps1", "sha256": "f94f6248fc03cbd917cedc5b9d0cf99a77de1753ecfd43a6ae4cdd9fed0b8f90" }
+  ],
+  "notes": "Apply 脚本原始包中 after 哈希字面量多 1 字符（65位笔误），执行前已修正为 64 位正确值；候选 Hook 文件本身零改动。批准记录为会话指令转录，不是身份签名。V1 分类统计（模式类12/混合16/环境类9）以导入执行时逐篇判定为准，与 memory/INDEX.md 实际条目不一致时以后者为准。",
+  "integrity_note": "以UTF-8文本CRLF归一化为LF后计算摘要，兼容Git行尾转换；与 ADV-12 批准记录口径一致。"
+}

@@ -47,6 +47,8 @@ const SECRETS = [
 const WRITE_ALLOW = [
   // 2026-11-21 ADV-13 微服务化：v1 对齐迁移后的多模块写域（common + api 三服务 + gateway 一网关）
   "common/", "api/", "gateway/",
+  // 2026-11-21 ADV-25：跨 AI 工具共享项目经验 memory 体系
+  "memory/",
   "src/", "THEORY.MD",".gitignore",
 ".codex/agents/","frontend/", "docs/", "agents/", ".agents/", "skills/", "references/",
   "quality/", "ops/", "scripts/", ".github/", "security/",

@@ -70,6 +70,13 @@ Use this page as the project's doc hub: background, stage goals, decisions, and 
  - 可观测性：`spring-boot-starter-actuator` + `micrometer-registry-prometheus`，抓取路径 `/actuator/prometheus`；`ops/prometheus/` 为抓取与告警配置。
  - 运行产物（JMeter / Playwright / 测试结果）统一写 `.artifacts/`，不散落在根目录。
 
+## 项目 memory（跨 AI 工具共享）
+
+- 接到 ai-demo-v2 任务先读 `memory/INDEX.md`，按需读相关主题笔记；memory 是经验不是规范，与 docs/standards 冲突时以规范为准。
+- 任务收尾时，执行单元将可复用经验写入 `memory/notes/<topic>.md` 并更新 INDEX.md（追加，不覆盖他人条目；同目录唯一写者约束照旧）。主控负责去重与索引一致性。
+- 部署/环境类记忆使用前必须重新核实当前环境（继承 V1 索引的既有警示）；过期内容标注 DEPRECATED 并注明替代条目，不静默删除。
+- V1 存量经验分类导入：模式类改写进 notes/，环境类进 archive/v1/。
+
 ## Reference Sources (read-only)
 
 **参考仓库（只读，禁止修改）**：`C:\Users\Administrator\IdeaProjects4\ai-demo` —— v1 ai-demo，本项目只从中拷贝/参考，任何改动一律落在 v2 仓库，不回写 v1。
@@ -100,7 +107,7 @@ Use this page as the project's doc hub: background, stage goals, decisions, and 
 | `agents/README.md` | 12 单元索引、正式契约、配置与各自 18 项执行手册 |
 | `agents/registry.json` | 任务责任、写域、工具、Skills、Workflow 和规范关联 |
 | `agents/tools/` | 共享工具注册与使用手册；按任务选择，不全量执行 |
-| `docs/standards/` | 69 份完整细则、18 份领域总则及生命周期，状态 APPROVED |
+| `docs/standards/` | 70 份完整细则、18 份领域总则及生命周期，状态 APPROVED |
 | `docs/agents/approvals/ADV-12-approved.json` | 本会话用户批准来源与生效内容 SHA256 |
 | `docs/workflows/` | 12 类按需 Workflow 的 JSON 与执行说明 |
 | `references/` | 技术栈基线、目录地图、命令清单、任务包契约、DoD |
