@@ -1,0 +1,76 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-16-EXPSYNC",
+  "from": "main_orchestrator",
+  "to": "tech_writer",
+  "execution_mode": "STANDARD",
+  "goal": "把2026-11-20~11-21两天已完成的Agent体系经验沉淀为分主题经验库（docs/notes/agent-experience/），并建立任务结束写回机制供后续单元复用",
+  "acceptance": [
+    {
+      "id": "AC-EXP-1",
+      "input": "两天已交付材料：docs/agents/DELIVERY.md、jira-sync-batch/context.md、jira-sync/RULES.md、notion-sync/sync.md、SHARED-CONTEXT.md、UNFINISHED.md",
+      "expected": "5个主题文件生成于 docs/notes/agent-experience/，每篇含核心结论、关键决定、易错点/证据位置、关联文件链接，事实与源文件一致无编造"
+    },
+    {
+      "id": "AC-EXP-2",
+      "input": "memory/ 与 registry.json 写域对照",
+      "expected": "写域放行或豁免决定已记录（现状：memory/ 不在任何单元写域），经验库唯一入口为 docs/notes/agent-experience/README.md 索引"
+    },
+    {
+      "id": "AC-EXP-3",
+      "input": "任务结束写回机制设计",
+      "expected": "写回时机（交付前）、责任单元、最小内容（结论/决定/易错点/证据路径）以正式提案格式落盘，明确不直接修改APPROVED规范，状态DRAFT待审核"
+    }
+  ],
+  "scope": {
+    "write": [
+      "docs/notes/agent-experience/README.md",
+      "docs/notes/agent-experience/01-agent-system-setup.md",
+      "docs/notes/agent-experience/02-multi-module-migration.md",
+      "docs/notes/agent-experience/03-standards-governance.md",
+      "docs/notes/agent-experience/04-sync-mechanisms.md",
+      "docs/notes/agent-experience/05-proposals-and-open-items.md"
+    ],
+    "forbidden": [
+      "docs/standards/**",
+      "docs/agents/jira-sync/**",
+      "agents/**",
+      "src/**",
+      "pom.xml",
+      "package.json",
+      ".codex/hooks/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    "docs/agents/DELIVERY.md",
+    "docs/agents/jira-sync-batch/context.md",
+    "docs/agents/jira-sync/RULES.md",
+    "docs/notes/notion-sync/sync.md",
+    "docs/agents/SHARED-CONTEXT.md",
+    "docs/agents/UNFINISHED.md",
+    "docs/agents/design-system-gap/proposals/ADV-12-SC-007-ui-accessibility.md",
+    "references/task-contract.md",
+    "docs/standards/orchestration/agent-dispatch.md"
+  ],
+  "verify": [
+    "system-verify"
+  ],
+  "workflow": "documentation-sync",
+  "standards": [
+    {
+      "id": "STD-DOCUMENTATION",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "docs/notes/agent-experience/README.md",
+    "docs/notes/agent-experience/01-agent-system-setup.md",
+    "docs/notes/agent-experience/02-multi-module-migration.md",
+    "docs/notes/agent-experience/03-standards-governance.md",
+    "docs/notes/agent-experience/04-sync-mechanisms.md",
+    "docs/notes/agent-experience/05-proposals-and-open-items.md"
+  ],
+  "status": "PASS"
+}
