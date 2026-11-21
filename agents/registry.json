@@ -26,12 +26,14 @@
       "legacy_charter": "https://app.notion.com/p/41ec164a7ba0812ea8d0f0bfbc897bb0",
       "display_name": "Requirements",
       "planning_order": 2,
-      "expected_specifications": 4,
+      "expected_specifications": 6,
       "specifications": [
-        "SPEC-PRODUCT-REQUIREMENTS",
+        "SPEC-ACCEPTANCE-CRITERIA",
+        "SPEC-BUSINESS-ANALYSIS",
         "SPEC-BUSINESS-PROCESS",
-        "SPEC-USER-STORIES",
-        "SPEC-ACCEPTANCE-CRITERIA"
+        "SPEC-DOMAIN-MODELING",
+        "SPEC-PRODUCT-REQUIREMENTS",
+        "SPEC-USER-STORIES"
       ],
       "status": "APPROVED",
       "plan": "docs/agents/plans/02-requirements.md",
@@ -64,7 +66,8 @@
       "tools": [
         "repository",
         "maven",
-        "agent-system"
+        "agent-system",
+        "jira"
       ],
       "standards": [
         "architecture",
@@ -75,13 +78,14 @@
       "legacy_charter": "https://app.notion.com/p/41ec164a7ba08140932ee5144c21d539",
       "display_name": "Architecture",
       "planning_order": 3,
-      "expected_specifications": 5,
+      "expected_specifications": 6,
       "specifications": [
-        "SPEC-SYSTEM-ARCHITECTURE",
-        "SPEC-TECHNOLOGY-SELECTION",
         "SPEC-API-DESIGN",
+        "SPEC-ARCH-INTEGRATION-GOVERNANCE",
         "SPEC-DATABASE-DESIGN",
-        "SPEC-DBA-OPERATIONS"
+        "SPEC-DBA-OPERATIONS",
+        "SPEC-SYSTEM-ARCHITECTURE",
+        "SPEC-TECHNOLOGY-SELECTION"
       ],
       "status": "APPROVED",
       "plan": "docs/agents/plans/03-architecture.md",
@@ -116,7 +120,8 @@
         "repository",
         "figma",
         "playwright",
-        "agent-system"
+        "agent-system",
+        "jira"
       ],
       "standards": [
         "ui-ux",
@@ -127,19 +132,20 @@
       "legacy_charter": "https://app.notion.com/p/41ec164a7ba081b4bdd6c47d1567de0f",
       "display_name": "Design",
       "planning_order": 4,
-      "expected_specifications": 11,
+      "expected_specifications": 12,
       "specifications": [
-        "SPEC-UI-VISUAL",
-        "SPEC-UX-DESIGN",
-        "SPEC-FIGMA-DELIVERY",
-        "SPEC-DESIGN-TOKENS",
         "SPEC-COMPONENT-LIBRARY",
+        "SPEC-DESIGN-CHARTING",
+        "SPEC-DESIGN-TOKENS",
+        "SPEC-FIGMA-DELIVERY",
         "SPEC-INTERACTION-DESIGN",
-        "SPEC-RESPONSIVE-DESIGN",
         "SPEC-INTERACTION-STATE-FEEDBACK",
+        "SPEC-RESPONSIVE-DESIGN",
+        "SPEC-UI-ACCESSIBILITY",
         "SPEC-UI-PAGE-PATTERNS",
         "SPEC-UI-TABLE",
-        "SPEC-UI-ACCESSIBILITY"
+        "SPEC-UI-VISUAL",
+        "SPEC-UX-DESIGN"
       ],
       "status": "APPROVED",
       "plan": "docs/agents/plans/04-design.md",
@@ -176,7 +182,8 @@
         "repository",
         "maven",
         "java-runtime",
-        "agent-system"
+        "agent-system",
+        "jira"
       ],
       "standards": [
         "backend",
@@ -189,11 +196,11 @@
       "planning_order": 5,
       "expected_specifications": 5,
       "specifications": [
+        "SPEC-DATA-ACCESS",
+        "SPEC-EXCEPTIONS-AND-LOGGING",
         "SPEC-JAVA-CODING",
         "SPEC-SPRING-BOOT-DEVELOPMENT",
-        "SPEC-DATA-ACCESS",
-        "SPEC-TRANSACTIONS",
-        "SPEC-EXCEPTIONS-AND-LOGGING"
+        "SPEC-TRANSACTIONS"
       ],
       "status": "APPROVED",
       "plan": "docs/agents/plans/05-backend.md",
@@ -235,7 +242,8 @@
         "stylelint",
         "playwright",
         "figma",
-        "agent-system"
+        "agent-system",
+        "jira"
       ],
       "standards": [
         "frontend",
@@ -248,12 +256,12 @@
       "planning_order": 6,
       "expected_specifications": 6,
       "specifications": [
-        "SPEC-VUE-DEVELOPMENT",
-        "SPEC-TYPESCRIPT",
-        "SPEC-FRONTEND-COMPONENTS",
-        "SPEC-CSS",
         "SPEC-API-REQUESTS",
-        "SPEC-MOBILE-DEVELOPMENT"
+        "SPEC-CSS",
+        "SPEC-FRONTEND-COMPONENTS",
+        "SPEC-MOBILE-DEVELOPMENT",
+        "SPEC-TYPESCRIPT",
+        "SPEC-VUE-DEVELOPMENT"
       ],
       "status": "APPROVED",
       "plan": "docs/agents/plans/06-frontend.md",
@@ -294,7 +302,8 @@
         "stylelint",
         "maven",
         "agent-system",
-        "sonar"
+        "sonar",
+        "jira"
       ],
       "standards": [
         "testing",
@@ -307,9 +316,9 @@
       "expected_specifications": 4,
       "specifications": [
         "SPEC-CODE-QUALITY",
-        "SPEC-SONAR-RULES",
         "SPEC-CODE-REVIEW",
-        "SPEC-QUALITY-GATES"
+        "SPEC-QUALITY-GATES",
+        "SPEC-SONAR-RULES"
       ],
       "status": "APPROVED",
       "plan": "docs/agents/plans/07-code-quality.md",
@@ -355,7 +364,8 @@
         "playwright",
         "newman",
         "jmeter",
-        "agent-system"
+        "agent-system",
+        "jira"
       ],
       "standards": [
         "testing",
@@ -366,14 +376,15 @@
       "legacy_charter": "https://app.notion.com/p/41ec164a7ba081839e58d3b87e65174f",
       "display_name": "AI Test",
       "planning_order": 8,
-      "expected_specifications": 6,
+      "expected_specifications": 7,
       "specifications": [
-        "SPEC-TEST-STRATEGY",
-        "SPEC-TEST-CASES",
-        "SPEC-UNIT-TESTS",
         "SPEC-API-TESTS",
+        "SPEC-PERFORMANCE-TESTING",
+        "SPEC-REGRESSION-TESTING",
+        "SPEC-TEST-CASES",
+        "SPEC-TEST-STRATEGY",
         "SPEC-UI-AUTOMATION",
-        "SPEC-REGRESSION-TESTING"
+        "SPEC-UNIT-TESTS"
       ],
       "status": "APPROVED",
       "plan": "docs/agents/plans/08-ai-test.md",
@@ -415,7 +426,8 @@
         "trivy",
         "maven",
         "agent-system",
-        "sonar"
+        "sonar",
+        "jira"
       ],
       "standards": [
         "security",
@@ -425,15 +437,17 @@
       "legacy_charter": "https://app.notion.com/p/41ec164a7ba081b58600e1b4bdf6679e",
       "display_name": "Security",
       "planning_order": 9,
-      "expected_specifications": 7,
+      "expected_specifications": 9,
       "specifications": [
-        "SPEC-SECURE-DEVELOPMENT",
         "SPEC-AUTHORIZATION",
+        "SPEC-CODE-SECURITY",
         "SPEC-DATA-SECURITY",
         "SPEC-DEPENDENCY-SECURITY",
-        "SPEC-SECURITY-TESTING",
-        "SPEC-CODE-SECURITY",
-        "SPEC-PROJECT-SECURITY"
+        "SPEC-PROJECT-SECURITY",
+        "SPEC-RBAC-ENGINEERING",
+        "SPEC-SECURE-DEVELOPMENT",
+        "SPEC-SECURITY-GOVERNANCE",
+        "SPEC-SECURITY-TESTING"
       ],
       "status": "APPROVED",
       "plan": "docs/agents/plans/09-security.md",
@@ -472,7 +486,8 @@
         "docker",
         "prometheus",
         "agent-system",
-        "sonar"
+        "sonar",
+        "jira"
       ],
       "standards": [
         "deployment",
@@ -484,11 +499,11 @@
       "planning_order": 10,
       "expected_specifications": 6,
       "specifications": [
-        "SPEC-DOCKER",
+        "SPEC-BACKUP-RESTORE",
         "SPEC-DEPLOYMENT",
+        "SPEC-DOCKER",
         "SPEC-ENVIRONMENT-CONFIG",
         "SPEC-MONITORING-LOGGING",
-        "SPEC-BACKUP-RESTORE",
         "SPEC-OBSERVABILITY-OPERATIONS"
       ],
       "status": "APPROVED",
@@ -524,7 +539,8 @@
       "tools": [
         "repository",
         "notion",
-        "agent-system"
+        "agent-system",
+        "jira"
       ],
       "standards": [
         "documentation"
@@ -532,12 +548,13 @@
       "legacy_charter": "https://app.notion.com/p/41ec164a7ba081de8d2bd067768170fb",
       "display_name": "Documentation",
       "planning_order": 11,
-      "expected_specifications": 4,
+      "expected_specifications": 5,
       "specifications": [
+        "SPEC-API-DOC-RELEASE-NOTES",
         "SPEC-DOCUMENTATION-STRUCTURE",
-        "SPEC-DOCUMENTATION-WRITING",
+        "SPEC-DOCUMENTATION-SYNC",
         "SPEC-DOCUMENTATION-VERSIONING",
-        "SPEC-DOCUMENTATION-SYNC"
+        "SPEC-DOCUMENTATION-WRITING"
       ],
       "status": "APPROVED",
       "plan": "docs/agents/plans/11-documentation.md",
@@ -590,13 +607,14 @@
       "manual": "agents/runbooks/main-orchestrator.md",
       "config": ".codex/agents/main-orchestrator.toml",
       "planning_order": 1,
-      "expected_specifications": 5,
+      "expected_specifications": 6,
       "specifications": [
         "SPEC-AGENT-DISPATCH",
+        "SPEC-DELIVERY-ACCEPTANCE",
+        "SPEC-RELEASE-CONFIG-MANAGEMENT",
         "SPEC-ROUTING-MATRIX",
         "SPEC-TASK-MANAGEMENT",
-        "SPEC-WORKFLOW-MANAGEMENT",
-        "SPEC-DELIVERY-ACCEPTANCE"
+        "SPEC-WORKFLOW-MANAGEMENT"
       ],
       "status": "APPROVED",
       "plan": "docs/agents/plans/01-main-orchestrator.md",
@@ -632,7 +650,8 @@
         "agent-system",
         "playwright",
         "newman",
-        "figma"
+        "figma",
+        "jira"
       ],
       "standards": [
         "acceptance",
@@ -646,11 +665,11 @@
       "planning_order": 12,
       "expected_specifications": 5,
       "specifications": [
-        "SPEC-UI-ACCEPTANCE",
-        "SPEC-VISUAL-CONSISTENCY",
+        "SPEC-DEFECT-RETEST",
         "SPEC-INTERACTION-ACCEPTANCE",
         "SPEC-RESPONSIVE-ACCEPTANCE",
-        "SPEC-DEFECT-RETEST"
+        "SPEC-UI-ACCEPTANCE",
+        "SPEC-VISUAL-CONSISTENCY"
       ],
       "status": "APPROVED",
       "plan": "docs/agents/plans/12-acceptance.md",
@@ -688,7 +707,8 @@
       "tools": [
         "repository",
         "maven",
-        "agent-system"
+        "agent-system",
+        "jira"
       ],
       "standards": [
         "data-warehouse",
@@ -699,8 +719,8 @@
       "planning_order": 13,
       "expected_specifications": 2,
       "specifications": [
-        "SPEC-DATA-WAREHOUSE",
-        "SPEC-DATA-DICTIONARY"
+        "SPEC-DATA-DICTIONARY",
+        "SPEC-DATA-WAREHOUSE"
       ],
       "status": "APPROVED",
       "plan": "docs/agents/plans/13-data-engineer.md",

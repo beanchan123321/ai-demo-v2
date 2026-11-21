@@ -2,7 +2,7 @@
 id: SPEC-DATA-WAREHOUSE
 status: APPROVED
 content_status: COMPLETE
-version: 1.0.0
+version: 1.1.0
 owner: data_engineer
 ---
 
@@ -12,7 +12,7 @@ owner: data_engineer
 
 ## 1. 目的和适用范围
 
-数仓分层建模、统一指标口径、数据质量探针、同步物化链路、BI 语义层与数据出口权限，以及数据字典登记。触发：数仓建模、新增数据集或物化表、同步作业、BI 图表接入、对外数据出口、数据字典变更。责任单元：data_engineer；协作：solution_architect、java_developer、vue_developer、security_engineer。
+数仓分层建模、统一指标口径、数据质量探针、同步物化链路、BI 语义层与数据出口权限，以及数据字典登记。触发：数仓建模、新增数据集或物化表、同步作业、BI 图表接入、BI 看板多卡片健壮性与只读态边界、对外数据出口、数据字典变更。责任单元：data_engineer；协作：solution_architect、java_developer、vue_developer、security_engineer。
 
 输入：源库表结构、业务指标清单、看板需求、同步方案、数据字典登记表。
 
@@ -44,6 +44,8 @@ BI 图表不直连多张源库业务表写复杂实时 JOIN，分析资产经分
 | SPEC-DATA-WAREHOUSE-12 | MUST | BI 看板筛选器明确作用域，变更后关联图表防抖刷新并保持卡片级加载态；联动下钻提供返回或重置入口 | 筛选联动走查 |
 | SPEC-DATA-WAREHOUSE-13 | MUST | 图表类型接入三处同步（编辑器配置、共用渲染、查看页兼容），缺一处视为缺陷；BI 编辑器大文件为受控债务，禁止新增业务逻辑，新功能落子组件或共用模块 | 三处同步检查与文件行数趋势 |
 | SPEC-DATA-WAREHOUSE-14 | MUST | 数据字典集中登记于本角色目录，表、字段、枚举、指标口径与血缘可追溯；其他角色引用字典时以登记版本为准，字典变更按规范变更流程评审 | 字典登记完整性与引用一致性检查 |
+| SPEC-DATA-WAREHOUSE-15 | MUST | BI 看板只读查看态与编辑态有明确视觉边界：查看态隐藏全部编辑、拖拽、删除手柄；全屏模式提供悬浮退出入口并支持键盘退出；分享页密码校验失败给出友好重试提示，不裸抛异常 | 只读态手柄隐藏走查；全屏退出与键盘退出实测；密码失败重试提示检查 |
+| SPEC-DATA-WAREHOUSE-16 | MUST | 多卡片看板卡片级故障隔离：单个图表卡片接口超时或异常仅在该卡片内展示局部错误与重试动作，严禁单卡片失败导致整个看板崩溃或白屏 | 注入单卡片超时/异常，验证其余卡片正常渲染且失败卡片可重试 |
 
 ## 5. 实施步骤与推荐做法
 
@@ -64,10 +66,11 @@ BI 图表不直连多张源库业务表写复杂实时 JOIN，分析资产经分
 
 ## 8. 验证、工具和交付验收
 
-适用工具：repository、maven、agent-system。分层、口径、探针、重跑、权限、字典证据入 .artifacts/agent-system/<task>/data-warehouse/。可判定验收：14 条规则逐条有设计或执行证据；字典与模型一致性抽查通过。
+适用工具：repository、maven、agent-system。分层、口径、探针、重跑、权限、字典证据入 .artifacts/agent-system/<task>/data-warehouse/。可判定验收：16 条规则逐条有设计或执行证据；字典与模型一致性抽查通过。
 
 Workflow：docs/workflows/architecture-design.md。命令 ID：system-verify。
 
 ## 9. 版本、评审及维护
 
+1.1.0 · 2026-11-21 · APPROVED · ADV-29 增补 DW-15（BI 看板只读态边界）与 DW-16（卡片级故障隔离），批准 ADV-12-APPROVAL-20261121-R2；批准记录见 docs/agents/approvals/ADV-12-approved.json。
 1.0.0 · 2026-11-21 · APPROVED · Bean 批准新领域并入 v2 并指定数据字典归本角色管辖（本会话明确指示）；批准记录见 docs/agents/approvals/ADV-12-approved.json。关联：SPEC-DATABASE-DESIGN（源库建模）、SPEC-DBA-OPERATIONS（源库运维）、SPEC-INTERACTION-STATE-FEEDBACK（BI 加载反馈）、SPEC-PROJECT-SECURITY-09（数据分类分级）。

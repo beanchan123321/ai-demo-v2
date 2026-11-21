@@ -71,7 +71,9 @@
         "SPEC-PRODUCT-REQUIREMENTS",
         "SPEC-BUSINESS-PROCESS",
         "SPEC-USER-STORIES",
-        "SPEC-ACCEPTANCE-CRITERIA"
+        "SPEC-ACCEPTANCE-CRITERIA",
+        "SPEC-BUSINESS-ANALYSIS",
+        "SPEC-DOMAIN-MODELING"
       ]
     },
     {
@@ -119,7 +121,8 @@
       "content_status": "COMPLETE",
       "specifications": [
         "SPEC-SYSTEM-ARCHITECTURE",
-        "SPEC-TECHNOLOGY-SELECTION"
+        "SPEC-TECHNOLOGY-SELECTION",
+        "SPEC-ARCH-INTEGRATION-GOVERNANCE"
       ]
     },
     {
@@ -416,7 +419,8 @@
       "content_status": "COMPLETE",
       "specifications": [
         "SPEC-DESIGN-TOKENS",
-        "SPEC-COMPONENT-LIBRARY"
+        "SPEC-COMPONENT-LIBRARY",
+        "SPEC-DESIGN-CHARTING"
       ]
     },
     {
@@ -463,7 +467,8 @@
       ],
       "content_status": "COMPLETE",
       "specifications": [
-        "SPEC-INTERACTION-DESIGN"
+        "SPEC-INTERACTION-DESIGN",
+        "SPEC-INTERACTION-STATE-FEEDBACK"
       ]
     },
     {
@@ -617,7 +622,9 @@
         "SPEC-AUTHORIZATION",
         "SPEC-DATA-SECURITY",
         "SPEC-DEPENDENCY-SECURITY",
-        "SPEC-SECURITY-TESTING"
+        "SPEC-SECURITY-TESTING",
+        "SPEC-SECURITY-GOVERNANCE",
+        "SPEC-RBAC-ENGINEERING"
       ]
     },
     {
@@ -663,7 +670,9 @@
         }
       ],
       "content_status": "COMPLETE",
-      "specifications": []
+      "specifications": [
+        "SPEC-PERFORMANCE-TESTING"
+      ]
     },
     {
       "id": "STD-DEPLOYMENT",
@@ -763,7 +772,8 @@
         "SPEC-DOCUMENTATION-STRUCTURE",
         "SPEC-DOCUMENTATION-WRITING",
         "SPEC-DOCUMENTATION-VERSIONING",
-        "SPEC-DOCUMENTATION-SYNC"
+        "SPEC-DOCUMENTATION-SYNC",
+        "SPEC-API-DOC-RELEASE-NOTES"
       ]
     },
     {
@@ -779,7 +789,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "81dde1c11560b55d441c70bee8539d1d5f15a3eed99eaabe2a08400d1280f393"
+        "sha256": "ec7e3682ddf37a8447af1fddce7975353372db724be4c247493e531208650711"
       },
       "history": [
         {
@@ -799,17 +809,25 @@
           "date": "2026-11-20",
           "note": "用户明确同意全部规范并要求立即生效",
           "approval_id": "ADV-12-APPROVAL-20261120"
+        },
+        {
+          "version": "1.1.0",
+          "status": "APPROVED",
+          "date": "2026-11-21",
+          "note": "全员Jira-first规则扩展：任务管理规范升1.2.0新增SPEC-TASK-MANAGEMENT-10（ADV-42/43）",
+          "approval_id": "ADV-12-APPROVAL-20261121-SPEC-EXT"
         }
       ],
       "status": "APPROVED",
       "content_status": "COMPLETE",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "specifications": [
         "SPEC-AGENT-DISPATCH",
         "SPEC-ROUTING-MATRIX",
         "SPEC-TASK-MANAGEMENT",
         "SPEC-WORKFLOW-MANAGEMENT",
-        "SPEC-DELIVERY-ACCEPTANCE"
+        "SPEC-DELIVERY-ACCEPTANCE",
+        "SPEC-RELEASE-CONFIG-MANAGEMENT"
       ]
     },
     {

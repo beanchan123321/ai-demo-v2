@@ -2,7 +2,7 @@
 id: SPEC-INTERACTION-STATE-FEEDBACK
 status: APPROVED
 content_status: COMPLETE
-version: 1.0.0
+version: 1.1.0
 owner: ui_ux_designer
 ---
 
@@ -12,7 +12,7 @@ owner: ui_ux_designer
 
 ## 1. 目的和适用范围
 
-数据加载三态、进行中反馈、状态机呈现与轮询类交互。触发：新增页面/组件、取数视图、写请求、轮询或状态展示。责任单元：ui_ux_designer；实现与验收涉及 vue_developer、acceptance。
+数据加载三态、进行中反馈、状态机呈现与轮询类交互。触发：新增页面/组件、取数视图、写请求、轮询或状态展示、实时告警弹出与降噪。责任单元：ui_ux_designer；实现与验收涉及 vue_developer、acceptance。
 
 输入：页面流程、接口清单、状态枚举、组件清单。
 
@@ -39,6 +39,7 @@ Element Plus 2.13.x 的 loading/skeleton/empty 能力优先复用，不为规范
 | SPEC-INTERACTION-STATE-FEEDBACK-07 | MUST | 自动刷新页面展示上次更新时间与暂停开关；用户操作中刷新不得重置用户状态；页面后台隐藏暂停轮询，切回补刷一次 | 后台标签页切换与操作中刷新实测 |
 | SPEC-INTERACTION-STATE-FEEDBACK-08 | MUST | 完成反馈可验证且与数据状态一致，中间态如实告知；禁止失败后显示成功或关闭表单 | 成功、失败、超时三路径反馈核验 |
 | SPEC-INTERACTION-STATE-FEEDBACK-09 | MUST | 运行态与终态视觉区分，运行态带活性标识；前端发现长期运行中状态提供刷新或反馈入口，不静默 | 状态活性标识与防御入口检查 |
+| SPEC-INTERACTION-STATE-FEEDBACK-10 | MUST | 实时告警按严重程度分层响应：严重/紧急告警用右下角固定告警卡片，同屏堆叠上限 3 条、超出折叠为计数提示，提供静音/暂停开关，绝不遮挡页面顶部与右侧操作按钮；一般/提示告警仅更新未读角标与告警列表，不弹窗打断操作；告警媒体快照支持大图预览（带告警框与类型说明），加载失败显示统一占位与可读提示，禁止破图图标 | 告警弹层走查（堆叠、折叠、静音、遮挡）；一般告警路径实测；媒体预览与失败占位检查 |
 
 ## 5. 实施步骤与推荐做法
 
@@ -59,10 +60,11 @@ Element Plus 2.13.x 的 loading/skeleton/empty 能力优先复用，不为规范
 
 ## 8. 验证、工具和交付验收
 
-适用工具：repository、playwright、agent-system。设计走查证据入 .artifacts/agent-system/<task>/interaction-state-feedback/；自动化测试按 SPEC-UI-AUTOMATION 执行，无法自动化的人工步骤记录原始证据。可判定验收：三态、分层、快慢、豁免、文案、映射、轮询、完成反馈、运行终态九项均有证据。
+适用工具：repository、playwright、agent-system。设计走查证据入 .artifacts/agent-system/<task>/interaction-state-feedback/；自动化测试按 SPEC-UI-AUTOMATION 执行，无法自动化的人工步骤记录原始证据。可判定验收：三态、分层、快慢、豁免、文案、映射、轮询、完成反馈、运行终态、实时告警十项均有证据。
 
 Workflow：docs/workflows/ui-design.md。命令 ID：system-verify。
 
 ## 9. 版本、评审及维护
 
+1.1.0 · 2026-11-21 · APPROVED · ADV-29 增补 ISF-10（实时告警分级降噪），批准 ADV-12-APPROVAL-20261121-R2；批准记录见 docs/agents/approvals/ADV-12-approved.json。
 1.0.0 · 2026-11-21 · APPROVED · Bean 批准 v1 文档吸收并入 v2（本会话明确指示）；批准记录见 docs/agents/approvals/ADV-12-approved.json。关联领域总则：docs/standards/interaction/STANDARD.md；BI 可视化侧轮询与筛选交互见 SPEC-DATA-WAREHOUSE-12。

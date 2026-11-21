@@ -1,23 +1,26 @@
 # 规范资产总目录
 
-按用户明确清单交付13个规划对象、70项独立完整规范，共577条可核验规则（ADV-12 原批 59 项/472 条 + 2026-11-21 扩展 6 项/72 条 + 数据字典治理 1 项/8 条 + 设计缺口收编 3 项/20 条 + 路由矩阵治理 1 项/4 条 + 任务管理受托人 1 条）。每项有9节、输入输出、步骤、正反例、失败/例外、工具、验证与证据。70项细则与18份领域总则均为APPROVED，已由Bean明确批准并要求立即生效；批准来源与具体内容SHA256见[批准记录](../agents/approvals/ADV-12-approved.json)。根技术配置与既有正式质量决策继续适用。
+按用户明确清单交付13个规划对象、79项独立完整规范，共638条可核验规则（ADV-12 原批 59 项/472 条 + 2026-11-21 扩展 6 项/72 条 + 数据字典治理 1 项/8 条 + 设计缺口收编 3 项/20 条 + 路由矩阵治理 1 项/4 条 + 任务管理受托人 1 条 + 全员Jira-first 1 条 + v1 吸收第二轮 9 项/57 条 + DW/ISF 增补 3 条）。每项有9节、输入输出、步骤、正反例、失败/例外、工具、验证与证据。79项细则与18份领域总则均为APPROVED，已由Bean明确批准并要求立即生效；批准来源与具体内容SHA256见[批准记录](../agents/approvals/ADV-12-approved.json)。根技术配置与既有正式质量决策继续适用。
 
-## 01 Main Orchestrator（5项）
+## 01 Main Orchestrator（6项）
 
 - [Agent 调度规范](orchestration/agent-dispatch.md) · SPEC-AGENT-DISPATCH
 - [路由矩阵规范](orchestration/routing-matrix.md) · SPEC-ROUTING-MATRIX
 - [任务管理规范](orchestration/task-management.md) · SPEC-TASK-MANAGEMENT
 - [工作流规范](orchestration/workflow-management.md) · SPEC-WORKFLOW-MANAGEMENT
 - [交付验收规范](orchestration/delivery-acceptance.md) · SPEC-DELIVERY-ACCEPTANCE
+- [发布与配置管理规范](orchestration/release-config-management.md) · SPEC-RELEASE-CONFIG-MANAGEMENT
 
-## 02 Requirements（4项）
+## 02 Requirements（6项）
 
 - [产品需求规范](product/product-requirements.md) · SPEC-PRODUCT-REQUIREMENTS
 - [业务流程规范](product/business-process.md) · SPEC-BUSINESS-PROCESS
 - [用户故事规范](product/user-stories.md) · SPEC-USER-STORIES
 - [验收标准规范](product/acceptance-criteria.md) · SPEC-ACCEPTANCE-CRITERIA
+- [业务分析规范](product/business-analysis.md) · SPEC-BUSINESS-ANALYSIS
+- [领域建模规范](product/domain-modeling.md) · SPEC-DOMAIN-MODELING
 
-## 03 Architecture（5项）
+## 03 Architecture（6项）
 
 - [系统架构规范](architecture/system-architecture.md) · SPEC-SYSTEM-ARCHITECTURE
 - [技术选型规范](architecture/technology-selection.md) · SPEC-TECHNOLOGY-SELECTION
@@ -25,8 +28,9 @@
 - [数据库规范](database/database-design.md) · SPEC-DATABASE-DESIGN
 
 - [数据库运维规范](database/dba-operations.md) · SPEC-DBA-OPERATIONS
+- [架构集成与演进治理规范](architecture/arch-integration-governance.md) · SPEC-ARCH-INTEGRATION-GOVERNANCE
 
-## 04 Design（11项）
+## 04 Design（12项）
 - [UI 视觉规范](ui-ux/ui-visual.md) · SPEC-UI-VISUAL
 - [UX 设计规范](ui-ux/ux-design.md) · SPEC-UX-DESIGN
 - [Figma 交付规范](ui-ux/figma-delivery.md) · SPEC-FIGMA-DELIVERY
@@ -38,6 +42,7 @@
 - [页面布局模式规范](ui-ux/page-patterns.md) · SPEC-UI-PAGE-PATTERNS
 - [数据表格规范](ui-ux/table.md) · SPEC-UI-TABLE
 - [可访问性底线规范](ui-ux/accessibility.md) · SPEC-UI-ACCESSIBILITY
+- [图表设计规范](design-system/design-charting.md) · SPEC-DESIGN-CHARTING
 
 ## 05 Backend（5项）
 
@@ -63,7 +68,7 @@
 - [Code Review 规范](testing/code-review.md) · SPEC-CODE-REVIEW
 - [质量门禁规范](testing/quality-gates.md) · SPEC-QUALITY-GATES
 
-## 08 AI Test（6项）
+## 08 AI Test（7项）
 
 - [测试策略规范](testing/test-strategy.md) · SPEC-TEST-STRATEGY
 - [测试用例规范](testing/test-cases.md) · SPEC-TEST-CASES
@@ -71,8 +76,9 @@
 - [API 测试规范](testing/api-tests.md) · SPEC-API-TESTS
 - [UI 自动化规范](testing/ui-automation.md) · SPEC-UI-AUTOMATION
 - [回归测试规范](testing/regression-testing.md) · SPEC-REGRESSION-TESTING
+- [性能测试规范](performance/performance-testing.md) · SPEC-PERFORMANCE-TESTING
 
-## 09 Security（7项）
+## 09 Security（9项）
 
 - [安全开发规范](security/secure-development.md) · SPEC-SECURE-DEVELOPMENT
 - [权限规范](security/authorization.md) · SPEC-AUTHORIZATION
@@ -81,6 +87,8 @@
 - [安全测试规范](security/security-testing.md) · SPEC-SECURITY-TESTING
 - [代码开发安全规范](security/code-security.md) · SPEC-CODE-SECURITY
 - [项目安全规范](security/project-security.md) · SPEC-PROJECT-SECURITY
+- [安全治理规范](security/security-governance.md) · SPEC-SECURITY-GOVERNANCE
+- [权限工程规范](security/rbac-engineering.md) · SPEC-RBAC-ENGINEERING
 
 ## 10 DevOps（6项）
 
@@ -91,12 +99,13 @@
 - [备份恢复规范](deployment/backup-restore.md) · SPEC-BACKUP-RESTORE
 - [可观测与事件运维规范](deployment/observability-operations.md) · SPEC-OBSERVABILITY-OPERATIONS
 
-## 11 Documentation（4项）
+## 11 Documentation（5项）
 
 - [文档结构规范](documentation/documentation-structure.md) · SPEC-DOCUMENTATION-STRUCTURE
 - [文档编写规范](documentation/documentation-writing.md) · SPEC-DOCUMENTATION-WRITING
 - [文档版本规范](documentation/documentation-versioning.md) · SPEC-DOCUMENTATION-VERSIONING
 - [文档同步规范](documentation/documentation-sync.md) · SPEC-DOCUMENTATION-SYNC
+- [接口文档与发布说明规范](documentation/api-doc-release-notes.md) · SPEC-API-DOC-RELEASE-NOTES
 
 ## 12 Acceptance（5项）
 

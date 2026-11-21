@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "task": "ADV-12",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "content_status": "COMPLETE",
   "status": "APPROVED",
-  "expected_count": 70,
+  "expected_count": 79,
   "planning_objects": [
     {
       "order": 1,
@@ -304,7 +304,7 @@
       "domain": "orchestration",
       "status": "APPROVED",
       "content_status": "COMPLETE",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "file": "docs/standards/orchestration/task-management.md",
       "workflow": "feature-development",
       "rules": [
@@ -355,12 +355,17 @@
           "requirement": "任务记录未完成、风险、负责人和下一行动；Git写须有明确用户授权并满足机器策略，不以提交作为自动验收条件。",
           "verification": "交付包能区分文件完成、命令完成、独立验收和待用户动作。",
           "level": "MUST"
-        }
-      ,
+        },
         {
           "id": "SPEC-TASK-MANAGEMENT-09",
           "requirement": "创建或更新ADV工单时必须显式设置受托人；用户未明确指定执行人时默认指派给当前创建者（Bean账号），不得留空或依赖系统自动规则。",
           "verification": "新建/更新工单的追踪记录中assignee为非空具体账号，与用户指令或默认规则一致。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-TASK-MANAGEMENT-10",
+          "requirement": "所有执行单元与主控一致执行Jira-first：接包后开工前先搜索ADV查重，建立/挂接大型工作（Epic）与具体任務并写明父单；实际开工流转「进行中」，完成流转「完成」；ADV工单key写入任务包或交付记录。Jira不可用时保留LOCAL号与同步待办，不编造工单号。",
+          "verification": "任务包/交付记录含真实ADV工单key与状态流转记录；无单开工视为违规；离线例外有LOCAL号与同步待办。",
           "level": "MUST"
         }
       ],
@@ -371,7 +376,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "bfe84d94bff4d6e86fa71aacab5be99c7a6c14a0c614299941ab72128b2c9bef"
+        "sha256": "2ae2954db33f45e32777700a628bc2e5f03af643110d00bedfe100ef640633b1"
       },
       "commands": [
         "system-verify"
@@ -5094,70 +5099,76 @@
       "rules": [
         {
           "id": "SPEC-INTERACTION-STATE-FEEDBACK-01",
-          "level": "MUST",
           "requirement": "取数视图完整处理加载、空、异常三态，区分请求失败与成功为空，禁止异常吞成空列表",
-          "verification": "三态走查：断网、空结果、慢响应各一例"
+          "verification": "三态走查：断网、空结果、慢响应各一例",
+          "level": "MUST"
         },
         {
           "id": "SPEC-INTERACTION-STATE-FEEDBACK-02",
-          "level": "MUST",
           "requirement": "加载体验分层：首屏结构已知用骨架屏，局部刷新用组件 loading，全局遮罩仅兜底；骨架块数与真实布局对应",
-          "verification": "每个取数视图标注分层选择与理由"
+          "verification": "每个取数视图标注分层选择与理由",
+          "level": "MUST"
         },
         {
           "id": "SPEC-INTERACTION-STATE-FEEDBACK-03",
-          "level": "MUST",
           "requirement": "写请求反馈快慢分离：短时完成的请求不弹全局反馈，慢请求必有反馈；并发请求共享单一反馈实例",
-          "verification": "短时与超时请求对照验证"
+          "verification": "短时与超时请求对照验证",
+          "level": "MUST"
         },
         {
           "id": "SPEC-INTERACTION-STATE-FEEDBACK-04",
-          "level": "MUST",
           "requirement": "周期轮询与自动触发的写请求必须登记反馈豁免清单并注明理由，漏登记视为实现缺陷",
-          "verification": "豁免清单与轮询端点清单比对"
+          "verification": "豁免清单与轮询端点清单比对",
+          "level": "MUST"
         },
         {
           "id": "SPEC-INTERACTION-STATE-FEEDBACK-05",
-          "level": "MUST",
           "requirement": "进行中文案说明具体操作（删除中、导出中、同步中等），新增可感知慢操作域同步补文案映射与单测，禁止统一文案",
-          "verification": "文案映射表与操作域清单核对"
+          "verification": "文案映射表与操作域清单核对",
+          "level": "MUST"
         },
         {
           "id": "SPEC-INTERACTION-STATE-FEEDBACK-06",
-          "level": "MUST",
           "requirement": "状态到文案、颜色、图标的映射每业务域一份收敛表，组件不得散落硬编码；状态机流转以后端为权威，前端只读展示",
-          "verification": "映射表唯一性与组件引用检查"
+          "verification": "映射表唯一性与组件引用检查",
+          "level": "MUST"
         },
         {
           "id": "SPEC-INTERACTION-STATE-FEEDBACK-07",
-          "level": "MUST",
           "requirement": "自动刷新页面展示上次更新时间与暂停开关；用户操作中刷新不得重置用户状态；页面后台隐藏暂停轮询，切回补刷一次",
-          "verification": "后台标签页切换与操作中刷新实测"
+          "verification": "后台标签页切换与操作中刷新实测",
+          "level": "MUST"
         },
         {
           "id": "SPEC-INTERACTION-STATE-FEEDBACK-08",
-          "level": "MUST",
           "requirement": "完成反馈可验证且与数据状态一致，中间态如实告知；禁止失败后显示成功或关闭表单",
-          "verification": "成功、失败、超时三路径反馈核验"
+          "verification": "成功、失败、超时三路径反馈核验",
+          "level": "MUST"
         },
         {
           "id": "SPEC-INTERACTION-STATE-FEEDBACK-09",
-          "level": "MUST",
           "requirement": "运行态与终态视觉区分，运行态带活性标识；前端发现长期运行中状态提供刷新或反馈入口，不静默",
-          "verification": "状态活性标识与防御入口检查"
+          "verification": "状态活性标识与防御入口检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-INTERACTION-STATE-FEEDBACK-10",
+          "requirement": "实时告警按严重程度分层响应：严重/紧急告警用右下角固定告警卡片，同屏堆叠上限 3 条、超出折叠为计数提示，提供静音/暂停开关，绝不遮挡页面顶部与右侧操作按钮；一般/提示告警仅更新未读角标与告警列表，不弹窗打断操作；告警媒体快照支持大图预览（带告警框与类型说明），加载失败显示统一占位与可读提示，禁止破图图标",
+          "verification": "告警弹层走查（堆叠、折叠、静音、遮挡）；一般告警路径实测；媒体预览与失败占位检查",
+          "level": "MUST"
         }
       ],
       "status": "APPROVED",
       "content_status": "COMPLETE",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "approval": {
         "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
         "approved_by": "Bean",
         "approved_at": "2026-11-21T00:00:00.000Z",
-        "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
-        "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
+        "source": "本会话用户明确指令：挂起的事全同意，执行吧",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "38e826dc6d9af42802f17c38fb0ba070bd528e273d84a932c6f7513f432f20d2"
+        "scope": "交互状态与反馈细则增补升版 1.1.0（ADV-29 ISF-ALERTING 增补，规则 9→10）；正文与哈希由正文单元/主控收口，目录元数据由目录同步单元维护",
+        "sha256": "c80d6182f7c3331bfe951f37c4414a6812b0552ceab1a95bfbb1f3989cb8e647"
       }
     },
     {
@@ -5176,100 +5187,112 @@
       "rules": [
         {
           "id": "SPEC-DATA-WAREHOUSE-01",
-          "level": "MUST",
           "requirement": "数仓四层划分：贴源层（ods 前缀）、明细层（dwd）、汇总层（dws）、应用物化层（mat/ads 前缀）；贴源层禁止直接供前端图表查询",
-          "verification": "分层命名与查询来源核对"
+          "verification": "分层命名与查询来源核对",
+          "level": "MUST"
         },
         {
           "id": "SPEC-DATA-WAREHOUSE-02",
-          "level": "MUST",
           "requirement": "源库与 OLAP 引擎字段长度按字符数与字节数差异预留映射，禁止大字段无裁剪直接映射为高基数键列",
-          "verification": "跨引擎字段映射审查"
+          "verification": "跨引擎字段映射审查",
+          "level": "MUST"
         },
         {
           "id": "SPEC-DATA-WAREHOUSE-03",
-          "level": "MUST",
           "requirement": "物化表按时间列范围分区配动态淘汰，分桶键选高基数高频聚合列，禁止按枚举状态列分桶",
-          "verification": "分区分桶设计审查"
+          "verification": "分区分桶设计审查",
+          "level": "MUST"
         },
         {
           "id": "SPEC-DATA-WAREHOUSE-04",
-          "level": "MUST",
           "requirement": "指标以原子指标、时间周期、修饰词三元组登记口径；同指标全站复用同一数据集或计算 SQL，禁止各图表自写近似 SQL",
-          "verification": "指标口径登记表唯一性检查"
+          "verification": "指标口径登记表唯一性检查",
+          "level": "MUST"
         },
         {
           "id": "SPEC-DATA-WAREHOUSE-05",
-          "level": "MUST",
           "requirement": "核心同步与物化作业配套数据质量四维探针（完整性、及时性、唯一性、有效性），异常告警并阻断下游刷新",
-          "verification": "探针规则与告警记录"
+          "verification": "探针规则与告警记录",
+          "level": "MUST"
         },
         {
           "id": "SPEC-DATA-WAREHOUSE-06",
-          "level": "MUST",
           "requirement": "批量任务支持按分区幂等重跑（覆盖式写入），禁止盲目追加导致重跑翻倍",
-          "verification": "重跑测试：同分区两次执行行数一致"
+          "verification": "重跑测试：同分区两次执行行数一致",
+          "level": "MUST"
         },
         {
           "id": "SPEC-DATA-WAREHOUSE-07",
-          "level": "MUST",
           "requirement": "同步作业命名唯一，同表双作业禁止，启停走带锁入口，禁止绕锁直改状态",
-          "verification": "作业登记与启停记录核对"
+          "verification": "作业登记与启停记录核对",
+          "level": "MUST"
         },
         {
           "id": "SPEC-DATA-WAREHOUSE-08",
-          "level": "MUST",
           "requirement": "初始快照等重 IO 任务评估写入压力错峰执行并获用户确认；同步链路停用按断环顺序操作并核验零复活",
-          "verification": "变更窗口与操作记录"
+          "verification": "变更窗口与操作记录",
+          "level": "MUST"
         },
         {
           "id": "SPEC-DATA-WAREHOUSE-09",
-          "level": "MUST",
           "requirement": "数据分类分级保护：凭据加密落库出参剥离、个人信息掩码、口令哈希存储；出参最小化属服务端义务",
-          "verification": "分类矩阵与接口出参审查"
+          "verification": "分类矩阵与接口出参审查",
+          "level": "MUST"
         },
         {
           "id": "SPEC-DATA-WAREHOUSE-10",
-          "level": "MUST",
           "requirement": "数据集、物化表、同步任务登记归属与血缘；数据清理走备份、可复刻脚本、引用检查、计数核对四步，禁止无备份删除",
-          "verification": "血缘登记与清理操作记录"
+          "verification": "血缘登记与清理操作记录",
+          "level": "MUST"
         },
         {
           "id": "SPEC-DATA-WAREHOUSE-11",
-          "level": "MUST",
           "requirement": "BI 分享与发布 API 出口执行行列权限；分享密码经请求体提交不进 URL；发布令牌加盐摘要存储",
-          "verification": "分享链接与发布端点权限测试"
+          "verification": "分享链接与发布端点权限测试",
+          "level": "MUST"
         },
         {
           "id": "SPEC-DATA-WAREHOUSE-12",
-          "level": "MUST",
           "requirement": "BI 看板筛选器明确作用域，变更后关联图表防抖刷新并保持卡片级加载态；联动下钻提供返回或重置入口",
-          "verification": "筛选联动走查"
+          "verification": "筛选联动走查",
+          "level": "MUST"
         },
         {
           "id": "SPEC-DATA-WAREHOUSE-13",
-          "level": "MUST",
           "requirement": "图表类型接入三处同步（编辑器配置、共用渲染、查看页兼容），缺一处视为缺陷；BI 编辑器大文件为受控债务，禁止新增业务逻辑，新功能落子组件或共用模块",
-          "verification": "三处同步检查与文件行数趋势"
+          "verification": "三处同步检查与文件行数趋势",
+          "level": "MUST"
         },
         {
           "id": "SPEC-DATA-WAREHOUSE-14",
-          "level": "MUST",
           "requirement": "数据字典集中登记于本角色目录，表、字段、枚举、指标口径与血缘可追溯；其他角色引用字典时以登记版本为准，字典变更按规范变更流程评审",
-          "verification": "字典登记完整性与引用一致性检查"
+          "verification": "字典登记完整性与引用一致性检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DATA-WAREHOUSE-15",
+          "requirement": "BI 看板只读查看态与编辑态有明确视觉边界：查看态隐藏全部编辑、拖拽、删除手柄；全屏模式提供悬浮退出入口并支持键盘退出；分享页密码校验失败给出友好重试提示，不裸抛异常",
+          "verification": "只读态手柄隐藏走查；全屏退出与键盘退出实测；密码失败重试提示检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DATA-WAREHOUSE-16",
+          "requirement": "多卡片看板卡片级故障隔离：单个图表卡片接口超时或异常仅在该卡片内展示局部错误与重试动作，严禁单卡片失败导致整个看板崩溃或白屏",
+          "verification": "注入单卡片超时/异常，验证其余卡片正常渲染且失败卡片可重试",
+          "level": "MUST"
         }
       ],
       "status": "APPROVED",
       "content_status": "COMPLETE",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "approval": {
         "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
         "approved_by": "Bean",
         "approved_at": "2026-11-21T00:00:00.000Z",
-        "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
-        "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
+        "source": "本会话用户明确指令：挂起的事全同意，执行吧",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "999d73c1eec195947a9870787a19ac2030a61b4c7f8132cb19d794f6a8126f5c"
+        "scope": "数据仓库与 BI 细则增补升版 1.1.0（ADV-29 DW-DASHBOARD 增补，规则 14→16）；正文与哈希由正文单元/主控收口，目录元数据由目录同步单元维护",
+        "sha256": "10e534df69c17cee3c6009e464f6bdf439227a312eccb39c56b37461299e8d45"
       }
     },
     {
@@ -5628,6 +5651,603 @@
         "scope": "设计标准缺口收编：ADV-12-SC-005/006/007 转正为 SPEC-UI-PAGE-PATTERNS/SPEC-UI-TABLE/SPEC-UI-ACCESSIBILITY（3项20条），落盘 docs/standards/ui-ux/，catalog/index/registry/总则同步",
         "record": "docs/agents/approvals/ADV-12-approved.json",
         "sha256": "472a72b4c3960ec20bf773f359e47d870739d2dfdb77cc6b91e43a09bf505a29"
+      }
+    },
+    {
+      "id": "SPEC-ARCH-INTEGRATION-GOVERNANCE",
+      "title": "架构集成与演进治理规范",
+      "owner": "solution_architect",
+      "planning_object": "Architecture",
+      "domain": "architecture",
+      "file": "docs/standards/architecture/arch-integration-governance.md",
+      "workflow": "architecture-design",
+      "commands": [
+        "java-compile",
+        "java-verify",
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/architecture-integration/",
+      "scope": "分布式一致性副作用与补偿、外部集成防腐层与契约冒烟、迁移演进与架构债治理、网络分段与最小暴露",
+      "rules": [
+        {
+          "id": "SPEC-ARCH-INTEGRATION-GOVERNANCE-01",
+          "requirement": "数据库事务内禁止同步发送 MQ 消息或调用外部 HTTP；一般最终一致性场景用事务提交后回调（afterCommit）触发，失败不回滚主事务但必须落失败状态与重试记录并告警；强可靠投递（审计留痕、不可丢业务事件）用本地消息表（Outbox）同事务落库，由补偿任务异步投递并标记终态",
+          "verification": "事务内副作用扫描与投递补偿记录核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ARCH-INTEGRATION-GOVERNANCE-02",
+          "requirement": "所有 MQ 消费者基于业务唯一键实现幂等去重（唯一索引或幂等键）；消费异常区分可重试故障与不可重试故障，不可重试直接落死信并告警，禁止无限重试阻塞消费",
+          "verification": "幂等约束与死信处置记录核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ARCH-INTEGRATION-GOVERNANCE-03",
+          "requirement": "跨存储写入按「主存储落库 → 后置同步 → 失败留痕/反向清理 → 定时对账」四步闭环；对账任务输出差异计数并支持幂等修复，禁止人工肉眼排查数据漂移",
+          "verification": "对账任务与差异计数记录核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ARCH-INTEGRATION-GOVERNANCE-04",
+          "requirement": "定时任务按多实例并发模型设计：加集群锁或 Redis 分布式锁，长周期/状态驱动任务辅以数据库 CAS 抢占；锁获取、阻塞等待与线程池提交一律显式超时并有界队列拒绝策略（实现侧红线见 SPEC-CODE-SECURITY-11/12，本条为架构设计约束）",
+          "verification": "任务锁与超时配置审查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ARCH-INTEGRATION-GOVERNANCE-05",
+          "requirement": "链路超时由外向内逐层递减：网关 > 上游服务调用 > 下游查询；服务间与外部 HTTP 客户端显式配置 connect/read 超时；服务间调用用注册中心服务名（lb://），禁止硬编码容器主机名与端口",
+          "verification": "超时配置扫描与调用链核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ARCH-INTEGRATION-GOVERNANCE-06",
+          "requirement": "慢 IO 依赖（外部数据采集、大规模查询、文件导出等）使用独立隔离线程池，不与核心联机请求共享公共池；非核心依赖失败必须快速失败与优雅降级（停用开关、降级响应），不得拖垮主流程",
+          "verification": "线程池隔离与降级开关审查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ARCH-INTEGRATION-GOVERNANCE-07",
+          "requirement": "重大架构决策实施前必须落 ADR，触发条件：新增或下线可部署服务/中间件/独立编排栈、引入新持久化引擎/序列化框架/通信协议、调整核心安全边界或端口暴露口径、具长期技术债影响的架构妥协；ADR 结构：背景与约束 → 备选方案对比 → 最终决策 → 后果与退出/回滚路径；禁止口头拍板无留痕",
+          "verification": "ADR 记录与决策事项核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ARCH-INTEGRATION-GOVERNANCE-08",
+          "requirement": "跨库合并、核心表拆分或旧服务替换按四阶段推进：① Expand 双写准备（新库接入同步，双写开关以旧为主，失败记差异不阻断主流程）→ ② Backfill 分批回填并对账（记录数 + 关键字段摘要，连续观察期差异为 0）→ ③ Switch 先灰度切读再切写（保留反向同步回退窗）→ ④ Contract 移除旧写逻辑并清理归档；严禁一刀切停服搬库",
+          "verification": "迁移计划与阶段产物核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ARCH-INTEGRATION-GOVERNANCE-09",
+          "requirement": "架构债统一登记活跃清单（现象、影响、修复代价）；禁止在日常功能需求中顺手重构无关存量债；偿还单独立项或明确子任务并具备独立回归验收；债项清零标注解决日期与提交线索",
+          "verification": "债清单与偿还记录核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ARCH-INTEGRATION-GOVERNANCE-10",
+          "requirement": "服务下线按十步清场全周期收口：源码与部署清单备份 → 构建摘除 → 路由与安全收口 → 下游调用停机 → 配置清理 → 前端与菜单清理（断言孤儿引用为 0）→ 运行态任务收尾 → 遗留库标记禁复用 → 空库全新安装链回归 → 权威文档同步；缺项须登记理由",
+          "verification": "下线清单与回归证据核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ARCH-INTEGRATION-GOVERNANCE-11",
+          "requirement": "第三方/闭源系统调用封装在独立适配层（client/provider），外部 DTO、错误码与协议字段不得渗透核心 Service 与数据实体；外部 Payload 形状差异在适配层显式转换并用单元测试锁死；外部契约变更前与外部方确认，禁止猜测字段语义",
+          "verification": "适配层走查与转换单测核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ARCH-INTEGRATION-GOVERNANCE-12",
+          "requirement": "外部系统回调入口无内部令牌时必须多层补偿防护：来源钉位或白名单、载荷校验与异常全量留痕、仅命中策略白名单与去重窗口才转正式业务记录（凭据与出站加密红线见 SPEC-CODE-SECURITY-01/04/09）",
+          "verification": "回调入口防护配置与留痕核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ARCH-INTEGRATION-GOVERNANCE-13",
+          "requirement": "本系统实体与外部资源 1:1 映射时：本侧删除、停用、到期必须同步清理外部资源，防外部引擎空转；外部资源重建前先经 API 停用在线资源，重建后核对映射一致性；系统默认只读的外部资源在同步层显式跳过，禁止覆写外部内置默认配置",
+          "verification": "映射清理与对账记录核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ARCH-INTEGRATION-GOVERNANCE-14",
+          "requirement": "每个外部集成适配层提供独立探活与可配置总开关，外部故障时可秒级降级关闭而不阻断主业务；升级外部引擎镜像或接口版本前运行契约冒烟（登录 → 列表 → 关键写接口 → 回调校验）通过方可放行",
+          "verification": "探活开关配置与冒烟记录核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ARCH-INTEGRATION-GOVERNANCE-15",
+          "requirement": "网络分段与最小暴露：接入面、服务面、设备面分域规划；中转/代理组件仅负责转发与探测不解析业务参数，内部令牌 fail-closed，目标网段白名单为空默认全拒；任何交付生产环境执行最小端口收敛，仅开放业务入口并关闭中间件公网/办公网暴露；联调特批口径限期限并留痕",
+          "verification": "端口暴露清单、网关门控配置与环境核对",
+          "level": "MUST"
+        }
+      ],
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：挂起的事全同意，执行吧",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "scope": "v1 吸收第二轮：新增架构集成与演进治理细则（1项15条，ADV-28），落 docs/standards/architecture/，catalog/index/批准记录同步",
+        "sha256": "410fbf6f1d87b273aaa164a4d7f71ee54c48d93245ffcf735796cc25283c40d9"
+      }
+    },
+    {
+      "id": "SPEC-PERFORMANCE-TESTING",
+      "title": "性能测试规范",
+      "owner": "ai_test_engineer",
+      "planning_object": "AI Test",
+      "domain": "performance",
+      "file": "docs/standards/performance/performance-testing.md",
+      "workflow": "test-generation",
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/performance-testing/",
+      "scope": "性能回归触发、基线对比归因、实现侧性能红线与大 Payload 边界、压测资源错峰编排",
+      "rules": [
+        {
+          "id": "SPEC-PERFORMANCE-TESTING-01",
+          "requirement": "列表查询默认分页且分页深度有上限；深分页（大 OFFSET）改游标/键集分页或限制最大页码；禁止前导 %LIKE% 全表扫描作为主检索路径，模糊检索走索引列前缀或搜索引擎",
+          "verification": "分页参数扫描与 SQL 执行计划核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-PERFORMANCE-TESTING-02",
+          "requirement": "列表/导出接口禁止 TEXT/JSON 大字段全量返回：DTO 显式裁剪、导出走有界分批或流式；COUNT 必须返回真实总数，禁止为省查询截断上限后谎报分页总数",
+          "verification": "响应体大小抽样与导出实现走查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-PERFORMANCE-TESTING-03",
+          "requirement": "禁止在循环内执行单条 Mapper/HTTP 查询（N+1）：批量场景改 IN/JOIN 批量取数或本地缓存合并；高频轮询接口评估放大效应（前端定时器 × 并发用户 × 后端查询数），超过阈值改推送/长轮询/降频",
+          "verification": "代码走查与轮询链路 QPS 估算核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-PERFORMANCE-TESTING-04",
+          "requirement": "重 IO 任务（大批量同步、快照、导出、物化刷新）与联机压测/高峰时段错峰编排：压测窗口避开业务使用时段并在任务排期登记；重 IO 任务互相串行或限流，不得与联机高峰并发挤占共享存储与连接池",
+          "verification": "压测窗口登记与任务排期核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-PERFORMANCE-TESTING-05",
+          "requirement": "性能报告口径对齐 STD-PERFORMANCE PERF-02：p50/p95/p99、吞吐（rps）、错误率五项同录，附数据库慢查询/连接池与线程池资源证据；只给平均值、只给最好一轮或无资源证据的报告判不合格",
+          "verification": "报告证据结构核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-PERFORMANCE-TESTING-06",
+          "requirement": "性能回归结果与登记基线对比：核心接口 p95 或吞吐劣化超过批准阈值（默认 20%）时，发布/合并必须附带劣化归因（SQL 变更、依赖版本、参数调整、数据分布之一）与处置结论；无归因的劣化按未通过处理",
+          "verification": "基线对比与归因记录核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-PERFORMANCE-TESTING-07",
+          "requirement": "以下变更合并前必须做性能回归（对齐 PFT-04，SM4 阈值泛化）：列表/分页接口改动、大字段返回裁剪或新增、缓存增删或 TTL 调整、连接池/超时参数调整、加密/压缩阈值调整；回归口径按 SPEC-PERFORMANCE-TESTING-05 五项同录",
+          "verification": "变更类型→回归记录核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-PERFORMANCE-TESTING-08",
+          "requirement": "大响应边界显式化：网关加密/压缩、网关转发中断、浏览器解密的开销随响应体非线性增长，大 Payload 阈值显式配置并登记（禁止依赖默认值静默回落）；超限响应必须瘦身或分页，不得依赖网关单点兜底",
+          "verification": "阈值配置登记与响应体抽样核对",
+          "level": "MUST"
+        }
+      ],
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：挂起的事全同意，执行吧",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "scope": "v1 吸收第二轮：新增性能测试细则（1项8条，ADV-30），落 docs/standards/performance/，catalog/index/批准记录同步",
+        "sha256": "8e92d293a861c9f6e316e501ed2a0256e8bac67a6571575c57935dde9b2ef376"
+      }
+    },
+    {
+      "id": "SPEC-SECURITY-GOVERNANCE",
+      "title": "安全治理规范",
+      "owner": "security_engineer",
+      "planning_object": "Security",
+      "domain": "security",
+      "file": "docs/standards/security/security-governance.md",
+      "workflow": "security-audit",
+      "commands": [
+        "tool-probe",
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/security-governance/",
+      "scope": "威胁建模准入、漏洞分级处置 SLA 与临时豁免、凭据轮换与泄露应急",
+      "rules": [
+        {
+          "id": "SPEC-SECURITY-GOVERNANCE-01",
+          "requirement": "第 1 节设计类触发条件命中时，设计评审前完成 STRIDE 威胁建模评审并留档，六维（仿冒/篡改/抵赖/信息泄露/拒绝服务/权限提升）每维至少记录威胁场景、缓解控制、对应 v2 规范规则引用与验证方式，不得留空或写「无风险」；残余风险须有用户/安全负责人明确接受记录，结论仅允许「通过」或「补齐缓解措施后复审」",
+          "verification": "威胁建模评审记录按统一模板齐备性核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SECURITY-GOVERNANCE-02",
+          "requirement": "扫描、渗透、评审发现的安全问题按严重度执行处置 SLA：Critical/P0（RCE、鉴权绕过、注入、硬编码生产密钥、高危可利用 CVE）24 小时内缓解或修复并阻断合入与发版；High/P1（越权、XSS、弱加密、高危组件漏洞）7 个自然日内修复并阻断新特性发版；Medium/P2 30 个自然日内排期修复并登记台账；Low/P3 按迭代收敛不阻断；上游暂无修复版本时评估 WAF/路径封禁/功能开关等可控缓解，书面豁免必须带期限，到期复审，禁止无限期静默放行",
+          "verification": "漏洞台账按发现日期、严重级、动作、关闭或豁免期限逐项核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-SECURITY-GOVERNANCE-03",
+          "requirement": "生产与预发环境全部高权限凭据（数据库、缓存、注册与配置中心、SSH、管理后台、加密主密钥）建立轮换台账并按登记周期轮换；发现凭据误提交或泄露立即执行四步应急：①立即吊销或轮换泄露凭据（最高优先级）→ ②核查审计日志确认是否发生未授权访问 → ③按 Git 写操作授权机制完成仓库历史清理与同步 → ④复盘并补充 gitleaks 等凭据扫描拦截规则",
+          "verification": "凭据轮换台账与泄露应急四步留痕核对",
+          "level": "MUST"
+        }
+      ],
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：挂起的事全同意，执行吧",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "scope": "v1 吸收第二轮：新增安全治理细则（1项3条，ADV-31），落 docs/standards/security/，catalog/index/批准记录同步",
+        "sha256": "f51f94a9193fbf37a291958fa02ec6be8d7ccac47c560edc1a8185a7ef295506"
+      }
+    },
+    {
+      "id": "SPEC-RELEASE-CONFIG-MANAGEMENT",
+      "title": "发布与配置管理规范",
+      "owner": "main_orchestrator",
+      "planning_object": "Main Orchestrator",
+      "domain": "orchestration",
+      "file": "docs/standards/orchestration/release-config-management.md",
+      "workflow": "feature-development",
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/release-config-management/",
+      "scope": "跨环境配置基线、环境变量 fail-fast 声明、制品追溯、发版台账与 Go/No-Go 放行门禁",
+      "rules": [
+        {
+          "id": "SPEC-RELEASE-CONFIG-MANAGEMENT-01",
+          "requirement": "全部部署环境维护配置基线登记；跨环境有意差异逐项登记并注明理由，任何未登记差异视为配置漂移缺陷；禁止直接修改运行中容器内文件或配置中心存储层造成不可追溯变更",
+          "verification": "基线登记与实际环境抽查比对，未登记差异计缺陷",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-RELEASE-CONFIG-MANAGEMENT-02",
+          "requirement": "配置中心变更必须先在 Git 仓库落配置文件（评审留痕）再经发布通道生效；紧急变更事后补登记并说明原因；运行态与 Git 版本不一致时以 Git 为准回正或补登记",
+          "verification": "Git 配置文件与配置中心生效版本一致性核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-RELEASE-CONFIG-MANAGEMENT-03",
+          "requirement": "强制环境变量以 fail-fast 形式声明（缺失即启动失败），并在根 .env.example 或等价脱敏占位文件同步登记；新增必填变量未同步登记视为交付缺陷；真实凭据一律不入库（红线归 SPEC-CODE-SECURITY，此处只管声明纪律）",
+          "verification": "部署清单必填变量扫描与 example 文件同步核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-RELEASE-CONFIG-MANAGEMENT-04",
+          "requirement": "后端 JAR、前端 dist、Docker 镜像均具备可追溯构建元数据（Git Commit SHA + 构建时间戳）；容器镜像禁止以 latest 作为可部署 tag，发布引用具体版本或摘要",
+          "verification": "构建产物元数据字段与镜像 tag 抽查核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-RELEASE-CONFIG-MANAGEMENT-05",
+          "requirement": "每次发版、SQL 迁移或配置变更在发版台账登记：发布时间、目标环境、涉及服务与 Commit/Tag、SQL 脚本名、配置变更项、冒烟结果、回滚锚点；台账缺失视为发布未完成",
+          "verification": "发版台账逐字段与实际发布记录核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-RELEASE-CONFIG-MANAGEMENT-06",
+          "requirement": "重要版本放行前执行 Go / No-Go 门禁，任一 P0 项未通过即为 No-Go：①质量与安全门禁全绿（CI 门禁与 P0/P1 安全项清零）；②数据与配置就绪（迁移 SQL 与回滚 SQL 已验证、新增变量与配置变更清单明确）；③回滚预案就绪（回滚包/镜像与回退顺序确认）；④文档与交接同步（受影响文档更新、上线冒烟责任人落位）；门禁判定记录留痕并关联发版台账",
+          "verification": "放行判定记录逐项核对，P0 未通过仍发布计违规",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-RELEASE-CONFIG-MANAGEMENT-07",
+          "requirement": "CI 门禁失败处置：必须归因修复，禁止重跑碰运气、禁止降门禁或扩大忽略；基线缩量后重建基线文件并随代码同批提交（v2 口径：docs/quality/DECISIONS.md 为正式阈值事实源，基线文件更新与门禁阈值变更同批走评审）",
+          "verification": "CI 失败归因记录与重跑次数核对；基线文件变更与代码提交同批核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-RELEASE-CONFIG-MANAGEMENT-08",
+          "requirement": "新增可部署模块接线四件套同批交付：CI 构建/发布清单、编排配置（Compose 服务段）、配置中心 dataId、网关路由；任一件缺失视为模块未接线完成，禁止带残缺配置发布",
+          "verification": "模块接线清单逐项核对；发布物含四件套证据",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-RELEASE-CONFIG-MANAGEMENT-09",
+          "requirement": "CI 秘密走托管 secret 机制，口令不入库（凭据红线引用 SPEC-CODE-SECURITY-01，此处只管 CI 侧声明纪律）；发现历史泄密凭据按轮换 → 审计核查 → 仓库历史清理（按 Git 写授权机制执行）→ 补充拦截规则四步处置",
+          "verification": "secret 声明清单核对；历史泄密处置四步留痕",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-RELEASE-CONFIG-MANAGEMENT-10",
+          "requirement": "同发约束清单：方法/CORS 收紧、网关与前端加密开关切换、配置项联动切换等耦合类变更必须同批发布并逐项留痕，禁止拆开发布造成版本窗口不一致（v1 26/29 环境枚举剥离，泛化为「耦合变更同发清单」）",
+          "verification": "同发清单逐项与实际发布批次对照",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-RELEASE-CONFIG-MANAGEMENT-11",
+          "requirement": "同版本制品重推不生效时（如挂载直传更新）必须执行重启/重建并验证 healthy；验证口径沿用 SPEC-DEPLOYMENT-05（健康检查 + 关键 API + 指标），禁止「推完即算发布」",
+          "verification": "重启/重建操作记录与 healthy 验证证据核对",
+          "level": "MUST"
+        }
+      ],
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：挂起的事全同意，执行吧",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "scope": "v1 吸收第二轮：新增发布与配置管理细则（1项11条，RC-01~06 源 ADV-32、RC-07~11 源 ADV-44 增补节同批合并），落 docs/standards/orchestration/，catalog/index/批准记录同步",
+        "sha256": "be6c9c60a2e8fe8f65a67397c44b4ffa01241460ad983d3ce149899278e5e646"
+      }
+    },
+    {
+      "id": "SPEC-BUSINESS-ANALYSIS",
+      "title": "业务分析规范",
+      "owner": "product_manager",
+      "planning_object": "Requirements",
+      "domain": "product",
+      "file": "docs/standards/product/business-analysis.md",
+      "workflow": "requirement-analysis",
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/business-analysis/",
+      "scope": "业务泳道与异常分支、统计口径登记、迁移对照矩阵、非功能约束量化",
+      "rules": [
+        {
+          "id": "SPEC-BUSINESS-ANALYSIS-01",
+          "requirement": "跨角色或跨系统复杂需求进入 PRD 编写前必须产出端到端业务泳道图与异常分支表：每一环节明确触发角色、输入前置条件、业务规则、输出产物、异常兜底与回退路径；严禁只画理想正向路径而遗漏并发占用冲突、外部引擎超时、数据权限拦截、数据留存清理等边界场景（v1 EasyVQD/视频检测示例剥离为泛化枚举）",
+          "verification": "PRD 评审记录含泳道图与异常分支表；逐环节核对七要素齐备",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-BUSINESS-ANALYSIS-02",
+          "requirement": "所有统计看板、报表、告警规则中的计算口径必须写成可验证的数学公式或精确过滤条件；存在多方口径歧义时由业务方书面拍板并登记唯一载体，禁止研发或 AI 代理凭主观猜测补全口径（v1 BUSINESS_RULES.md 载体改为 v2 候选 C1 口径登记模式落地后的承接文件）",
+          "verification": "口径条款逐条核对公式/过滤条件；歧义登记记录与承接文件核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-BUSINESS-ANALYSIS-03",
+          "requirement": "从旧系统或第三方参考实现迁移功能时必须产出四列对照矩阵：旧系统功能点 ↔ 新系统设计 ↔ 有意变更/裁剪说明 ↔ 数据迁移映射；显式识别旧系统隐式依赖（大数值精度、引擎字段形状、隐藏菜单/按钮权限），防止迁移后「功能看似做了但业务闭环断链」（v1 C# demo/vqa 迁移案例背景剥离为一句话注记）",
+          "verification": "对照矩阵四列齐备；隐式依赖清单逐项有处置结论",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-BUSINESS-ANALYSIS-04",
+          "requirement": "业务分析规格书必须显式量化五项非功能约束，禁止留白给开发阶段临时拍板：①数据量级与保留期（日增量/累计量/归档清理周期）；②并发与响应目标（峰值并发/延迟容忍度）；③安全与合规边界（敏感字段/角色隔离/审计留痕）；④外部依赖 SLA（第三方断连时的降级容忍度）；⑤可追溯验收标准（每条业务规则映射可测试的 Given-When-Then 用例，对齐 SPEC-ACCEPTANCE-CRITERIA-01）",
+          "verification": "规格书五项逐条量化核对；任一项留白即不合格",
+          "level": "MUST"
+        }
+      ],
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：挂起的事全同意，执行吧",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "scope": "v1 吸收第二轮：新增业务分析细则（1项4条，ADV-44），落 docs/standards/product/，catalog/index/批准记录同步",
+        "sha256": "15e95896b06905c6d9780d255af110fb354437b07d3c1f1266596ae049be8aab"
+      }
+    },
+    {
+      "id": "SPEC-DOMAIN-MODELING",
+      "title": "领域建模规范",
+      "owner": "product_manager",
+      "planning_object": "Requirements",
+      "domain": "product",
+      "file": "docs/standards/product/domain-modeling.md",
+      "workflow": "requirement-analysis",
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/domain-modeling/",
+      "scope": "通用语言词典、状态转换矩阵与状态机收敛、聚合边界与跨服务引用",
+      "rules": [
+        {
+          "id": "SPEC-DOMAIN-MODELING-01",
+          "requirement": "每个微服务或核心业务域维护通用语言词典（核心概念、中英文对照、唯一业务定义），产品/BA/交互/前后端/数据角色使用同一术语；概念更名全链路同步，相似概念显式区分；单服务包含多个差异显著子域时，新增功能必须先明确归属子域与包边界，禁止向 commons/util 等通用包倾倒业务逻辑",
+          "verification": "词典文件存在且与代码/文档抽查一致；新增功能归属子域记录核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOMAIN-MODELING-02",
+          "requirement": "生命周期流转的核心实体设计阶段必须交付状态转换矩阵：全量状态枚举、触发事件、前置条件、合法流转边、终态判定、并发保护策略；状态变更收敛到领域服务或状态机类统一执行，禁止在多个 Controller/Service 散落 setStatus；数据库更新使用 CAS 条件更新（WHERE id=? AND status=?）并校验影响行数（实现细节引用 SPEC-DATA-ACCESS-03/06，不重复立条）；带有效期的运行态实体必须具备到期自动收敛机制（定时扫描 + 查询/触发兜底），杜绝僵尸运行态",
+          "verification": "状态矩阵齐备性核对；setStatus 散落扫描；到期收敛机制代码走查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DOMAIN-MODELING-03",
+          "requirement": "聚合内部强一致性通过同一聚合根入口维护，禁止绕过聚合根直接删改子表；跨聚合、跨服务引用只存业务主键 ID，不建跨库物理外键，最终一致性由事件或异步同步维护（与 ADV-28 AIG-03 对账闭环互补：AIG 管跨存储对账流程，本条管建模层边界）",
+          "verification": "聚合边界走查；跨库外键扫描为零",
+          "level": "MUST"
+        }
+      ],
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：挂起的事全同意，执行吧",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "scope": "v1 吸收第二轮：新增领域建模细则（1项3条，ADV-44），落 docs/standards/product/，catalog/index/批准记录同步",
+        "sha256": "681e9ea712509a4b08bdbd1bee97bfe0c220417b28c469711722fc87db77bb5a"
+      }
+    },
+    {
+      "id": "SPEC-RBAC-ENGINEERING",
+      "title": "权限工程规范",
+      "owner": "security_engineer",
+      "planning_object": "Security",
+      "domain": "security",
+      "file": "docs/standards/security/rbac-engineering.md",
+      "workflow": "security-audit",
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/rbac-engineering/",
+      "scope": "双层校验纵深、权限码唯一事实源与 api_path 读写边界、三权互斥与高危 step-up",
+      "rules": [
+        {
+          "id": "SPEC-RBAC-ENGINEERING-01",
+          "requirement": "认证授权纵深防御双层校验：网关层剥离外部传入身份头后经统一认证校验并写入可信鉴权头（实现细节引用 SPEC-AUTHORIZATION-02，不重复立条）；所有下游服务敏感写接口必须实施服务内按钮级二次校验或资源归属校验（fail-closed），不得仅依赖网关单层；新建服务上线前必须补齐，存量缺口按活跃清单逐批收敛",
+          "verification": "双层校验走查；新增服务上线前校验齐备性核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-RBAC-ENGINEERING-02",
+          "requirement": "权限码唯一事实源：全仓权限以按钮语义权限码为唯一事实源，与前端渲染条件同码，禁止再维护第二套机器接口码；api_path 区分 HTTP 方法与读写边界（读=GET 模块前缀，写=精确端点，删除=POST 精确通配），根治「勾选查看权限即可调写接口」的裸前缀越权面（v1 vqa 双套权限合并事故压缩为一句话注记）",
+          "verification": "权限码唯一性核对；api_path 读写边界抽查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-RBAC-ENGINEERING-03",
+          "requirement": "三权互斥在用户分配角色与角色改绑用户双入口同步校验，禁止单账号同时持有互斥角色（角色集合配置化，禁代码硬编码；红线引用 SPEC-PROJECT-SECURITY-04）；高危操作（重置他人密码、删除用户、修改角色绑定等）启用 step-up 校验时必须强制校验操作人动态码",
+          "verification": "双入口互斥校验代码走查；高危操作 step-up 配置与实测",
+          "level": "MUST"
+        }
+      ],
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：挂起的事全同意，执行吧",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "scope": "v1 吸收第二轮：新增权限工程细则（1项3条，ADV-44），落 docs/standards/security/，catalog/index/批准记录同步",
+        "sha256": "985eddb2ffcc140ae99f175869008a4df14453a146cb80eb44a1fc1d8a8cb861"
+      }
+    },
+    {
+      "id": "SPEC-API-DOC-RELEASE-NOTES",
+      "title": "接口文档与发布说明规范",
+      "owner": "tech_writer",
+      "planning_object": "Documentation",
+      "domain": "documentation",
+      "file": "docs/standards/documentation/api-doc-release-notes.md",
+      "workflow": "documentation-sync",
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/api-doc-release-notes/",
+      "scope": "受控 Markdown 接口契约、双视角 Release Notes、排障 Runbook 与知识库除陈",
+      "rules": [
+        {
+          "id": "SPEC-API-DOC-RELEASE-NOTES-01",
+          "requirement": "接口契约文档为受控 Markdown（对应接口文档依赖保留但默认关闭的项目口径），严禁为出文档临时打开线上 Swagger；每条接口包含七要素：①路径/HTTP 方法/鉴权级别；②传输加密与信封要求标注位（剥离 v1 SM4 管线绑定，保留可折叠要素；管线落地后按 SPEC-DATA-SECURITY-03 引用）；③请求参数表（字段名/类型/必填/长度上限对齐数据字典、枚举说明）；④响应体示例（统一信封与分页结构，大数值 ID 以字符串返回口径标注）；⑤错误码与业务异常说明；⑥幂等与限流/上限约束；⑦变更日期与兼容性说明（对齐 SPEC-API-DESIGN-08 兼容评估）",
+          "verification": "契约文档七要素齐备性抽查；无临时开 Swagger 操作记录",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-API-DOC-RELEASE-NOTES-02",
+          "requirement": "重要版本发布时产出双视角 Release Notes：业务/用户视角（新增功能、交互优化、问题修复、已知限制，统一业务术语，禁贴内部表名与类名）；运维/升级视角（同发耦合服务、新增必填环境变量、必跑迁移 SQL 路径、需重发布的配置项、行为变更与回滚顺序）",
+          "verification": "Release Notes 双视角结构核对；运维视角逐项与实际发布物对照",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-API-DOC-RELEASE-NOTES-03",
+          "requirement": "排障 Runbook 与知识库除陈：每次解决 P0/P1 故障或踩到隐蔽技术陷阱，在 3 个工作日内按「现象→排查口诀→根因→修复命令→预防措施」五段式沉淀至约定知识库载体；每季度文档除陈巡检：下线模块文档移入 archive，失效规范标注退役并指向接替文档（与 SPEC-DOCUMENTATION-STRUCTURE-07 一致，不重复立条）",
+          "verification": "沉淀记录日期与五段结构核对；季度巡检记录与死链扫描",
+          "level": "MUST"
+        }
+      ],
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：挂起的事全同意，执行吧",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "scope": "v1 吸收第二轮：新增接口文档与发布说明细则（1项3条，ADV-44），落 docs/standards/documentation/，catalog/index/批准记录同步",
+        "sha256": "a6d4cc77845df283a3fc4820642b4cc7e2cfd3f54ff8542eb8af9eeba5580ed0"
+      }
+    },
+    {
+      "id": "SPEC-DESIGN-CHARTING",
+      "title": "图表设计规范",
+      "owner": "ui_ux_designer",
+      "planning_object": "Design",
+      "domain": "design-system",
+      "file": "docs/standards/design-system/design-charting.md",
+      "workflow": "ui-design",
+      "commands": [
+        "system-verify"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/design-charting/",
+      "scope": "图表主题令牌化、语义色映射、序列色板约束、渲染数据量与实例治理、Tooltip 与空态",
+      "rules": [
+        {
+          "id": "SPEC-DESIGN-CHARTING-01",
+          "requirement": "壳层图表的中性 chrome（坐标轴、网格线、文字、tooltip 底色等）通过图表主题机制从设计令牌注册，随主题联动；禁止组件内写死轴色、字色；数据序列色引用主题色板",
+          "verification": "图表主题注册来源核对；新增硬编码轴色/字色扫描",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DESIGN-CHARTING-02",
+          "requirement": "BI 画布（编辑器产出）的默认色板属作品层主题数据，登记为令牌治理豁免域，不得被令牌迁移改造；发布后的观感必须与设计态一致，豁免清单随主题变更复核",
+          "verification": "豁免登记与发布态截图比对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DESIGN-CHARTING-03",
+          "requirement": "图表内告警等级、在线/离线等业务状态色与页面徽标同一语义映射，全主题一致；禁止用序列色板默认顺序表达业务状态含义",
+          "verification": "语义映射表与页面徽标映射一致性核对",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DESIGN-CHARTING-04",
+          "requirement": "同图序列色 ≤7，超出改分组/分面；语义固定的序列手动指定顺序色；渐变与面积填充透明度统一量级；禁止高饱和撞色堆叠",
+          "verification": "色板计数与透明度走查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DESIGN-CHARTING-05",
+          "requirement": "千点以上数据先聚合或采样再渲染；趋势统计读预聚合资产而非实时全量聚合（查询来源同 SPEC-DATA-WAREHOUSE-01）；图表实例监听容器尺寸变化重绘，卸载时销毁实例",
+          "verification": "数据量评估记录；实例清理与竞态检查",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DESIGN-CHARTING-06",
+          "requirement": "图表 Tooltip 完整展示维度名、精确数值与单位，数值经格式化输出；禁止未格式化长浮点与裸字段名",
+          "verification": "Tooltip 格式化走查（含百分比、毫秒、计数样本）",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-DESIGN-CHARTING-07",
+          "requirement": "图表无数据渲染统一空态占位（说明当前筛选条件下暂无数据，可选重置筛选动作）；禁止空白画布或报错坐标轴",
+          "verification": "空态与异常态走查",
+          "level": "MUST"
+        }
+      ],
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：挂起的事全同意，执行吧",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "scope": "v1 吸收第二轮：新增图表设计细则（1项7条，ADV-29-PROP-CHARTING），落 docs/standards/design-system/，catalog/index/批准记录同步",
+        "sha256": "a5313574837f1fb5ab72dec08b90de7a8e3343f21e91ac023aa3a51d23842c18"
       }
     }
   ],
