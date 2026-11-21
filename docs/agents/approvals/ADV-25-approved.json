@@ -22,7 +22,7 @@
     "after_sha256": "445f9dbb2e2ca552037f3b25bc430537488a38aae737f91306f20a776c14f97a",
     "applied_at": "2026-11-21T15:20:14+08:00",
     "backup": ".artifacts/agent-system/hook-backup/20261121-152014-951",
-    "manual_step": "Bean 需在 CLI 执行 /hooks 重新 trust（Codex 机制要求）"
+    "manual_step": "实测无需人工 /hooks re-trust：Codex 信任绑定 hooks.json 注册项（config.toml [hooks.state]，键=路径:事件:索引），不绑定脚本内容；本批仅改脚本内容、注册零改动，改后 Hook 持续拦截生效（2026-11-21 实测证据：变更前 12:53 config 备份已含相同信任哈希，变更后 git 管道/删除文件操作仍被 PreToolUse 拒绝）。hooks.json 注册变更时才需重新 trust"
   },
   "assets": [
     { "file": "AGENTS.md", "sha256": "73b6c84ebb0c171cf4fbc599eaf6f0a8a125e0d48c7dfc09d03b9f95b3edf5ea" },
