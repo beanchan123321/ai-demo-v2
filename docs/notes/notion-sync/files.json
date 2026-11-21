@@ -1,0 +1,16 @@
+[
+  {"repo": "docs/data/DATA-DICTIONARY.md", "notion": "02 · 架构与决策", "status": "synced", "synced_at": "2026-11-21T11:50:00+08:00"},
+  {"repo": "docs/standards/security/code-security.md", "notion": "05 · 安全与合规", "status": "synced", "synced_at": "2026-11-21T11:50:00+08:00"},
+  {"repo": "docs/standards/security/project-security.md", "notion": "05 · 安全与合规", "status": "synced", "synced_at": "2026-11-21T11:50:00+08:00"},
+  {"repo": "docs/standards/data-warehouse/data-warehouse.md", "notion": "02 · 架构与决策", "status": "synced", "synced_at": "2026-11-21T11:50:00+08:00"},
+  {"repo": "docs/agents/design-system-gap/context.md", "notion": "03 · 体验与设计", "status": "synced", "synced_at": "2026-11-21T11:50:00+08:00"},
+  {"repo": "docs/agents/design-system-gap/proposals/ADV-12-SC-005-ui-page-patterns.md", "notion": "03 · 体验与设计", "status": "synced", "synced_at": "2026-11-21T11:50:00+08:00"},
+  {"repo": "docs/agents/design-system-gap/proposals/ADV-12-SC-006-ui-table.md", "notion": "03 · 体验与设计", "status": "synced", "synced_at": "2026-11-21T11:50:00+08:00"},
+  {"repo": "docs/agents/design-system-gap/proposals/ADV-12-SC-007-ui-accessibility.md", "notion": "03 · 体验与设计", "status": "synced", "synced_at": "2026-11-21T11:50:00+08:00"},
+  {"repo": "docs/agents/v1-admin-docs/drafts/product-requirements.md", "notion": "01 · 产品与需求", "status": "synced", "synced_at": "2026-11-21T18:25:00+08:00", "mode": "full_body"},
+  {"repo": "docs/agents/v1-admin-docs/drafts/tech-admin-api.md", "notion": "02 · 架构与决策", "status": "synced", "synced_at": "2026-11-21T18:25:00+08:00", "mode": "full_body"},
+  {"repo": "docs/agents/v1-admin-docs/drafts/tech-admin-auth.md", "notion": "02 · 架构与决策", "status": "synced", "synced_at": "2026-11-21T18:25:00+08:00", "mode": "full_body"},
+  {"repo": "docs/agents/v1-admin-docs/drafts/tech-admin-log.md", "notion": "02 · 架构与决策", "status": "synced", "synced_at": "2026-11-21T18:25:00+08:00", "mode": "full_body"},
+  {"repo": "docs/agents/v1-admin-docs/drafts/tech-admin-gateway.md", "notion": "02 · 架构与决策", "status": "synced", "synced_at": "2026-11-21T18:25:00+08:00", "mode": "full_body"},
+  {"repo": "docs/agents/v1-admin-docs/drafts/tech-common.md", "notion": "02 · 架构与决策", "status": "synced", "synced_at": "2026-11-21T18:25:00+08:00", "mode": "full_body"}
+]
