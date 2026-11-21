@@ -54,3 +54,14 @@ NOT_RUN / 遗留：
 | 5 | 01 分区索引 | 新增需求/产品方案两行，旧行标注已拆分 | 成功 |
 
 验收与修订：ADV-41 独立验收 PASS WITH NOTES（52 项核查，5 处不一致：gateway GlobalFilter 计数 9→8、REQ-04 引用归属、log 表规模口径 5+1、编辑残留清理、技术文档变更记录）——全部修复并在 Notion 复验通过，技术文档升版 v1.1；旧混合页正文原内容不再保留正文副本（Notion 页面历史可回溯，仓库 draft 保留 product-requirements.md v1.0 全文）。验收报告 docs/agents/v1-admin-docs/acceptance-adv41.md。
+
+## 2026-11-21 批次：作废文档清理（ADV-46，Bean 指令）
+
+背景：Bean 指出作废文档不应留在 Notion 引发误导，点名删除旧《产品与需求文档》。
+
+| # | Notion 页面 | 更新内容 | 结果 |
+| --- | --- | --- | --- |
+| 1 | [旧《产品与需求文档》](https://app.notion.com/p/41fc164a7ba081418cc4e35043fff672) | 页面删除（进回收站可恢复，历史版本可回溯；删除前确认无反向链接） | 成功 |
+| 2 | [01 · 产品与需求](https://app.notion.com/p/41ec164a7ba0816ab93fe2d852865e99) | 索引删除「产品与需求文档（旧，已拆分）」行；子页引用块随删除自动移除 | 成功 |
+
+说明：files.json 移除 product-requirements.md 条目（Notion 镜像已按 Bean 指令删除，保留条目会永久报待同步）；仓库 draft product-requirements.md v1.0 保留为历史归档。NOT_RUN：无（首次删除调用遇 Notion MCP 传输错误，重试成功并复核页面已进回收站）。
