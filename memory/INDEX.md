@@ -46,6 +46,8 @@
 | [jira-first-workflow.md](notes/jira-first-workflow.md) | Jira-first 工作流与 ADV MCP 参数 | 全员规则（TM10）：13个执行单元与主控开工前都建/挂 Epic+任務并流转状态；MCP 扁平参数与 assignee 默认创建者规则 | ADV-35/ADV-42 会话 | 2026-11-21 |
 | [notion-fullbody-exception.md](notes/notion-fullbody-exception.md) | Notion 全文发布例外 | Bean 指定模块文档全文进 Notion 属用户指示例外，台账见 notion-sync | ADV-35 会话 | 2026-11-21 |
 | [doc-three-way-split.md](notes/doc-three-way-split.md) | 文档三分法 | 需求/产品方案/技术方案三分离，三类职责与引用链规则 | ADV-41 会话 | 2026-11-21 |
+| [lightweight-quick-ops.md](notes/lightweight-quick-ops.md) | 单点快指令轻流程 | 按指令体量配流程：快指令直接执行最小留痕，结构性变更才走完整流程 | Bean 反馈 | 2026-11-21 |
+| [v1-docs-absorption-round2.md](notes/v1-docs-absorption-round2.md) | V1 吸收第二轮方法论 | 分区级判定会漏增量，逐份复核+引用链反查补盲区，提案→批准→落盘四位一体闭环 | ADV-27 会话 | 2026-11-21 |
 
 ## archive/v1/（环境类原样保留 3 篇）
 

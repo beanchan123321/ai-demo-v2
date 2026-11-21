@@ -14,5 +14,6 @@
   {"repo": "docs/agents/v1-admin-docs/drafts/tech-common.md", "notion": "02 · 架构与决策", "status": "synced", "synced_at": "2026-11-21T18:25:00+08:00", "mode": "full_body"}
   ,
   {"repo": "docs/agents/v1-admin-docs/drafts/requirements.md", "notion": "01 · 产品与需求", "status": "synced", "synced_at": "2026-11-21T21:10:00+08:00", "mode": "full_body"},
-  {"repo": "docs/agents/v1-admin-docs/drafts/product-scheme.md", "notion": "01 · 产品与需求", "status": "synced", "synced_at": "2026-11-21T21:10:00+08:00", "mode": "full_body"}
+  {"repo": "docs/agents/v1-admin-docs/drafts/product-scheme.md", "notion": "01 · 产品与需求", "status": "synced", "synced_at": "2026-11-21T23:45:00+08:00", "mode": "full_body"},
+  {"repo": "docs/agents/v1-admin-docs/acceptance-adv45.md", "notion": "01 · 产品与需求（验收依据记录）", "status": "repo_only", "synced_at": "2026-11-21T23:45:00+08:00", "mode": "ledger"}
 ]

@@ -55,6 +55,17 @@ NOT_RUN / 遗留：
 
 验收与修订：ADV-41 独立验收 PASS WITH NOTES（52 项核查，5 处不一致：gateway GlobalFilter 计数 9→8、REQ-04 引用归属、log 表规模口径 5+1、编辑残留清理、技术文档变更记录）——全部修复并在 Notion 复验通过，技术文档升版 v1.1；旧混合页正文原内容不再保留正文副本（Notion 页面历史可回溯，仓库 draft 保留 product-requirements.md v1.0 全文）。验收报告 docs/agents/v1-admin-docs/acceptance-adv41.md。
 
+## 2026-11-21 批次：客户化修订与产品要素归位（ADV-45，Bean 三点评审）
+
+背景：①需求文档给客户看，去内部工程表述；②验收依据 = 需求 + 产品方案 AC + 等保条款 + gw-sec-compliance-matrix.xlsx（衍生 code-security/project-security 规范口径）；③产品方案去路径，补信息架构/用户路径/页面地图/业务优先级四要素，URL/路由规范归技术。
+
+| # | Notion 页面 | 更新内容 | 结果 |
+| --- | --- | --- | --- |
+| 1 | [需求文档（客户版）](https://app.notion.com/p/41fc164a7ba081009c19f3c1a7e13b55) | 整页替换为客户版 v1.1（删非目标/文档关系节、内部痕迹清零） | 成功 |
+| 2 | [产品方案](https://app.notion.com/p/41fc164a7ba08194abf0c21d0fbc1bbd) | 整页替换为 v1.2（去路径约 130 处、新增第 3 章四要素、AC 功能语言化） | 成功 |
+
+验收：ADV-45 独立验收 PASS WITH NOTES（A-E 五组核查 + xlsx 10 条抽核 8 符合 2 部分符合 0 未覆盖；4 处不一致 1 P2 + 3 P3 全部修复并复验），报告 docs/agents/v1-admin-docs/acceptance-adv45.md。
+
 ## 2026-11-21 批次：作废文档清理（ADV-46，Bean 指令）
 
 背景：Bean 指出作废文档不应留在 Notion 引发误导，点名删除旧《产品与需求文档》。
@@ -65,3 +76,11 @@ NOT_RUN / 遗留：
 | 2 | [01 · 产品与需求](https://app.notion.com/p/41ec164a7ba0816ab93fe2d852865e99) | 索引删除「产品与需求文档（旧，已拆分）」行；子页引用块随删除自动移除 | 成功 |
 
 说明：files.json 移除 product-requirements.md 条目（Notion 镜像已按 Bean 指令删除，保留条目会永久报待同步）；仓库 draft product-requirements.md v1.0 保留为历史归档。NOT_RUN：无（首次删除调用遇 Notion MCP 传输错误，重试成功并复核页面已进回收站）。
+
+## 2026-11-21 批次：ADV-45 三点评审交付（产品四要素归位 + AC 验收清单）
+
+背景：Bean 2026-11-21 三点评审（ADV-45）。①需求文档客户化已完成（commit 540f251）；②产出 AC 验收清单 Excel（含 REQ 覆盖矩阵），依据 requirements.md v1.1（REQ-01～14）+ product-scheme.md v1.2（US-01～18，AC 54 条）；③产品方案补产品四要素（信息架构、用户路径、页面地图、业务优先级），URL/路由规范仍归技术方案。本批在既有「产品方案」页做定点更新，不新建第二个产品方案页。
+
+| # | Notion 页面 | 更新内容 | 结果 |
+| --- | --- | --- | --- |
+| 1 | [产品方案](https://app.notion.com/p/41fc164a7ba08194abf0c21d0fbc1bbd) | 四要素概要更新：信息架构（2 级组织 + 4 个一级模块/18 个页面）、页面地图（18 页进出关系树）、用户路径（3 主线 + 2 辅线）、业务优先级（P0 11 页/P1 7 页）；REQ-01～14 全部由 AC 覆盖、AC 54 条（AC-01-1～AC-18-3）；补充 ADV-45 验收清单 xlsx 登记行 | 执行中（pending） |
