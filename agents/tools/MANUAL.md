@@ -501,13 +501,13 @@ trivy image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 --format jso
 
 | 项目 | 执行规则 |
 | --- | --- |
-| 用途与场景 | Requirements/Main共享任务追踪，记录需求/依赖/未完成，避免重复单据。 |
-| 适用角色 | product_manager、main_orchestrator |
+| 用途与场景 | ADV全员任务追踪：13个执行单元与主控一律Jira-first，开工前建/挂大型工作与具体任務，状态与受托人规则见SPEC-TASK-MANAGEMENT-10。 |
+| 适用角色 | 13个执行单元全部（全员共享工具）：product_manager、solution_architect、ui_ux_designer、java_developer、vue_developer、code_reviewer、ai_test_engineer、security_engineer、devops_engineer、tech_writer、main_orchestrator、acceptance、data_engineer |
 | 版本要求 | 调用当时工具schema；cloudId=a2a12af0-0e85-4c0d-b937-68897004320a，project=ADV。 |
-| 历史观察 | 本会话真实search/createJiraIssue成功，ADV-12存在；权限每会话重核 |
+| 历史观察 | 2026-11-21本会话真实search/createJiraIssue/transitionJiraIssue/editJiraIssue成功（ADV-42/43实测）；权限每会话重核 |
 | 安装与前提 | 使用已配置MCP连接；若认证失效按连接器返回指引重连，不自行读取Token。当前旧端点迁移由用户连接设置处理。 |
 | 调用前置 | 当前会话已授权连接器；先搜索后建单 |
-| 输入与参数 | 实际issue key/目标项目/内容；创建前搜索，关系查询用Teamwork Graph；本规划阶段不写外部状态。 |
+| 输入与参数 | 实际issue key/目标项目/内容；创建前搜索查重；issueTypeName用大型工作/任務，parent传父issue key；assignee必填（默认创建者accountId 712020:d3821666-cb63-488f-9775-c6fc57c79a7b）。 |
 | 输出与解析 | issue id/key/URL/fields及isError；记录真实响应，文本成功≠状态已转换。 |
 | 错误处理 | 认证/额度/权限失败保留本地任务记录为待同步；不得建第二项目或口头假称已同步。 |
 | 替代与限制 | 本地任务包可保持可追踪性；恢复后在同一ADV项目去重同步。 |

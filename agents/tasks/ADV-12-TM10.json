@@ -1,0 +1,100 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-12-TM10",
+  "jira_id": "ADV-43",
+  "from": "main_orchestrator",
+  "to": "main_orchestrator",
+  "execution_mode": "QUICK",
+  "goal": "落实Bean全员Jira-first指示：SPEC-TASK-MANAGEMENT-10落盘，13个执行单元与主控开工前必建/挂ADV单据，配置、契约、记账与验证一致",
+  "acceptance": [
+    {
+      "id": "AC-TM10-1",
+      "input": "docs/standards/orchestration/task-management.md 与 docs/standards/catalog.json",
+      "expected": "正文与catalog均含SPEC-TASK-MANAGEMENT-10，任务管理规范10条规则、版本1.2.0一致"
+    },
+    {
+      "id": "AC-TM10-2",
+      "input": "py -3 .agents/tools/verify_agents.py 实际运行",
+      "expected": "退出码0且无FAIL项，规则基线70项规范/578条规则"
+    },
+    {
+      "id": "AC-TM10-3",
+      "input": "agents/registry.json、agents/tools/registry.json、agents/tools/MANUAL.md、13份TOML、13份runbook、13份plan",
+      "expected": "13单元全部登记jira工具并写入Jira-first执行要求，数量与内容一致"
+    },
+    {
+      "id": "AC-TM10-4",
+      "input": "agents/CONTRACT.md、AGENTS.md、.agents/skills/project-context-check/SKILL.md、references/task-contract.md、memory/notes/jira-first-workflow.md",
+      "expected": "共享契约与入口均含全员Jira-first规则且引用SPEC-TASK-MANAGEMENT-10"
+    },
+    {
+      "id": "AC-TM10-5",
+      "input": "docs/agents/approvals/ADV-12-approved.json",
+      "expected": "扩展记录含Bean原话、TM10 scope、counts.rules=578、受影响资产SHA256与实际文件一致"
+    },
+    {
+      "id": "AC-TM10-6",
+      "input": "Jira ADV-42/ADV-43 实单",
+      "expected": "Epic与任務已建立并挂接父单、受托人beanchan、状态流转「進行中」；本任务自身即为规则首个执行实例"
+    }
+  ],
+  "scope": {
+    "write": [
+      "docs/standards/orchestration/task-management.md",
+      "docs/standards/orchestration/STANDARD.md",
+      "docs/standards/catalog.json",
+      "docs/standards/index.json",
+      "docs/standards/README.md",
+      ".agents/tools/validate_design.py",
+      "agents/registry.json",
+      "agents/tools/registry.json",
+      "agents/tools/MANUAL.md",
+      "agents/CONTRACT.md",
+      "AGENTS.md",
+      ".agents/skills/project-context-check/SKILL.md",
+      "references/task-contract.md",
+      ".codex/agents/*.toml",
+      "agents/runbooks/*.md",
+      "docs/agents/plans/*.md",
+      "docs/agents/COLLABORATION.md",
+      "docs/agents/jira-sync/RULES.md",
+      "memory/notes/jira-first-workflow.md",
+      "docs/agents/approvals/ADV-12-approved.json",
+      "agents/tasks/ADV-12-TM10.json",
+      ".artifacts/agent-system/adv-tm10/**"
+    ],
+    "forbidden": [
+      "src/**",
+      "pom.xml",
+      "package.json",
+      ".codex/hooks/**",
+      "IdeaProjects4/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    "agents/CONTRACT.md",
+    "docs/standards/orchestration/task-management.md",
+    "docs/agents/approvals/ADV-12-approved.json",
+    "memory/notes/jira-first-workflow.md",
+    "memory/notes/jira-assignee-default.md"
+  ],
+  "verify": [
+    "system-verify"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-ORCHESTRATION",
+      "version": "1.1.0",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "agents/tasks/ADV-12-TM10.json",
+    "docs/standards/orchestration/task-management.md",
+    "docs/agents/approvals/ADV-12-approved.json"
+  ],
+  "independent_reviewer": "acceptance",
+  "status": "NEEDS_REVIEW"
+}

@@ -47,6 +47,8 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 - 明确功能/UI/安全/性能/配置验收的范围差异
 - 确认环境和真实可运行能力
 
+任务追踪：开工前先在ADV建立/挂接Jira单据（先查重，建大型工作Epic与具体任務并写父单）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人。
+
 共同检查：先读AGENTS.md、根POM、package/lock、docs/quality/DECISIONS.md及任务相关现有文件；读取git status/diff保护未提交改动；查任务依赖、当前规范适用范围/版本/状态/SHA256/批准凭据、工具实际状态与目录锁。输出preflight记录：输入路径/摘要、环境、缺口、可执行范围、验收方法。
 
 ## 5. 详细执行步骤
@@ -69,6 +71,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 | 工具ID | 当前状态与角色用途 |
 | --- | --- |
 | repository | Git 2.54.0.windows.1；rg 15.2.0（本会话版本检查）；目录、实现、配置、差异和历史检查；全部执行单元共享。 |
+| jira | Atlassian Rovo MCP；ADV任务追踪（大型工作/任務/状态流转/受托人）；全员共享工具，执行规则见SPEC-TASK-MANAGEMENT-10。 |
 | playwright | 1.65.1 CLI已安装；API request测试可用；浏览器矩阵未验收；健康API、端到端、交互和响应式验证；Design/Frontend/AI Test/Acceptance共享。 |
 | newman | 6.2.3；真实本地历史样本3断言通过；AI Test/Acceptance接口合同及回归；复用现有Postman资产。 |
 | figma | 工具schema可见；本轮未验证官方文件访问/编辑，不记已就绪；Design写官方设计；Frontend/Acceptance读取节点/令牌/截图对照。 |

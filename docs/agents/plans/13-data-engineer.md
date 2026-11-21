@@ -26,6 +26,8 @@ Bean已明确批准并要求生效。本文为本角色18项执行规划；与�
 
 确认引擎接入状态与字典版本；区分已接入与规划能力；分析分区口径质量权限边界；记录取舍与回退条件。
 
+任务追踪：开工前先在ADV建立/挂接Jira单据（先查重，建大型工作Epic与具体任務并写父单）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人。
+
 ## 5. 详细执行步骤
 
 1. 读源库结构与字典登记，画数据流与血缘。
@@ -37,7 +39,7 @@ Bean已明确批准并要求生效。本文为本角色18项执行规划；与�
 
 ## 6. 适用工具清单
 
-repository（Git/rg）、maven（构建验证）、agent-system（任务包与证据）；详见 agents/tools/MANUAL.md。
+repository（Git/rg）、maven（构建验证）、agent-system（任务包与证据）、jira（ADV任务追踪，Jira-first见SPEC-TASK-MANAGEMENT-10）；详见 agents/tools/MANUAL.md。
 
 ## 7. 工具安装和可用性检查方法
 

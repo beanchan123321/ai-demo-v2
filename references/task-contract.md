@@ -14,6 +14,7 @@
 | scope.forbidden | 明确禁止路径；与write不能冲突 |
 | context | 非空且实际存在的本地必读文件 |
 | verify | 非空注册command ID；属于接收单元可用工具 |
+| jira_id | 建议字段：本任务对应的ADV工单key（如ADV-43）；先查重再建单，父单关系真实存在；省略时在交付说明记录原因 |
 | workflow | docs/workflows/index.json已注册ID |
 | standards | 当前索引中的id/version/status |
 | draft_usage_reason | 引用未批准标准时必填，说明实际适用正式规则 |

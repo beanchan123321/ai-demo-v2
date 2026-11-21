@@ -1,6 +1,6 @@
 # 工具使用说明与命令清单
 
-工作目录仓库根；按QUICK / STANDARD / FULL选择最小检查，不全量probe。QUICK通常只读相关文件并做一项针对性检查；STANDARD执行适用lint/build/test；FULL才建立完整证据链和独立验收。纯设计执行py -3 -X utf8 .agents/tools/verify_agents.py。机器源agents/tools/registry.json保留工具详情，使用前只核当前任务需要的工具。
+工作目录仓库根；按QUICK / STANDARD / FULL选择最小检查，不全量probe。QUICK通常只读相关文件并做一项针对性检查；STANDARD执行适用lint/build/test；FULL才建立完整证据链和独立验收。机械校验只在其守护资产被改动时执行：改agents配置/规范结构/工作流/批准链资产才跑py -3 -X utf8 .agents/tools/verify_agents.py；纯文档、任务包、经验笔记不触发扫描。机器源agents/tools/registry.json保留工具详情，使用前只核当前任务需要的工具。
 
 ## 注册命令
 

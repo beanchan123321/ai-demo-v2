@@ -2,7 +2,7 @@
 id: STD-ORCHESTRATION
 status: APPROVED
 content_status: COMPLETE
-version: 1.0.0
+version: 1.1.0
 owner: main_orchestrator
 ---
 
@@ -31,6 +31,7 @@ owner: main_orchestrator
 | SPEC-TASK-MANAGEMENT-01 | 先搜索ADV避免重复，再建立/更新任务；离线本地任务保留LOCAL号及同步待办。 | 任务有可打开的ADV链接或明确离线原因。 |
 | SPEC-TASK-MANAGEMENT-02 | 任务包用schema_version=2，from/to不同，goal是可观察结果。 | task_packet校验通过；未知字段和无效结构应失败。 |
 | SPEC-TASK-MANAGEMENT-09 | 创建/更新ADV工单必须显式设置受托人；未明确指定时默认当前创建者。 | 工单assignee非空且与用户指令或默认规则一致。 |
+| SPEC-TASK-MANAGEMENT-10 | 所有执行单元与主控一致Jira-first：开工前查重并建立/挂接大型工作与具体任務（写父单），开工「进行中」完成「完成」，工单key入任务包/交付记录。 | 任务包/交付记录含真实ADV工单key；无单开工判违规；离线例外有LOCAL号与同步待办。 |
 | SPEC-WORKFLOW-MANAGEMENT-01 | 使用docs/workflows的12种类型；先选最贴近目标的一种，跨类型以依赖组合。 | workflow ID存在且任务步骤与触发一致。 |
 | SPEC-WORKFLOW-MANAGEMENT-02 | 每种定义触发/输入/步骤/单元/工具/依赖/输出/AC/失败处理，JSON与可读说明对应。 | verify检查必填和引用；人工对步骤语义复核。 |
 | SPEC-DELIVERY-ACCEPTANCE-01 | 交付逐AC映射实现文件、验证命令、期望/实际和证据；摘要不能代替原始输出。 | 随机AC可追到可读日志和当前文件。 |
@@ -44,7 +45,7 @@ owner: main_orchestrator
 
 - [Agent 调度规范](agent-dispatch.md)：8条规则，main_orchestrator，feature-development
 - [路由矩阵规范](routing-matrix.md)：4条规则，main_orchestrator，feature-development
-- [任务管理规范](task-management.md)：9条规则，main_orchestrator，feature-development
+- [任务管理规范](task-management.md)：10条规则，main_orchestrator，feature-development
 - [工作流规范](workflow-management.md)：8条规则，main_orchestrator，feature-development
 - [交付验收规范](delivery-acceptance.md)：8条规则，main_orchestrator，feature-development
 

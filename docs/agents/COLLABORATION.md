@@ -79,4 +79,6 @@ Code Quality根据完整diff和静态结果定位质量风险，源码只读，�
 
 本批批准来源与内容范围：[ADV-12批准记录](approvals/ADV-12-approved.json)。本轮只验证设计文件；文中未来运行验证的NOT_RUN状态保持真实。
 
+### 任务追踪（Jira-first）
 
+13个执行单元全部执行Jira-first：开工前建/挂ADV单据（大型工作Epic+具体任務+父单+显式受托人），开工流转「进行中」，完成流转「完成」；工单key写入任务包/交付记录；离线保留LOCAL号与同步待办（SPEC-TASK-MANAGEMENT-10）。

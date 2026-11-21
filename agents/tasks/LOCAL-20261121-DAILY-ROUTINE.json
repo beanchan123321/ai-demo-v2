@@ -1,0 +1,35 @@
+{
+  "schema_version": 2,
+  "task_id": "LOCAL-20261121-DAILY-ROUTINE",
+  "from": "main_orchestrator",
+  "to": "main_orchestrator",
+  "execution_mode": "STANDARD",
+  "goal": "定义每日例行工作清单与追踪机制：盘点应有的每日工作项（如 Jira 同步核对、memory 沉淀、Notion 台账回填、个人意图记忆更新、线程收尾检查），给出核对口径与未完成时建可追踪任务的规则；形成草案后咨询 Bean，同意后自动落地为规范/自动化，并把清单登记为可追踪任务（Jira 恢复后转 ADV 单）",
+  "acceptance": [
+    {
+      "id": "AC-DAILY-1",
+      "input": "当前仓库 memory/INDEX.md、docs/standards/、agents/、.codex/automations、Notion 检索结果（均无每日例行工作定义）",
+      "expected": "草案列出每日工作项清单、每项的核对口径、未完成时的建单规则；明确来源依据（今日 Bean 指令：每天要干的工作要核对，未完成要给自己创建可追踪任务，不许不了了之）"
+    },
+    {
+      "id": "AC-DAILY-2",
+      "input": "Bean 对草案的反馈",
+      "expected": "按「咨询-同意-自动落地」执行：Bean 同意后才写入规范或创建自动化；同意前不落地"
+    }
+  ],
+  "scope": {
+    "write": [],
+    "forbidden": ["docs/standards/**", "agents/**", "src/**", ".codex/hooks/**"]
+  },
+  "context": [
+    "docs/standards/orchestration/task-management.md",
+    "memory/INDEX.md",
+    "AGENTS.md"
+  ],
+  "verify": ["route-audit"],
+  "workflow": "project-context-check",
+  "standards": [],
+  "outputs": [],
+  "status": "TO_DO",
+  "sync_todo": "Jira 恢复后建 ADV 单替换本 LOCAL 号"
+}

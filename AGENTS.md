@@ -38,6 +38,8 @@
 When doing work for ai-demo-v2, track tasks, bugs, and stories in the `ADV` Jira space via the Atlassian Rovo tools (e.g. `createJiraIssue`, `searchJiraIssuesUsingJql`) using the cloud ID above.
 When creating ADV issues, explicitly set the assignee; if the user does not specify an owner, assign the issue to the creator's own account by default (SPEC-TASK-MANAGEMENT-09).
 
+Every executing unit follows the same Jira-first flow as the main orchestrator: before touching deliverable files, search ADV for duplicates, create or attach the work to a 大型工作 (Epic) and a concrete 任務 with the correct parent, set an explicit assignee (default: creator's own account), transition to 進行中 when starting and 完成 when done (SPEC-TASK-MANAGEMENT-10). Offline/Jira-unavailable fallback: keep a LOCAL task id and a sync TODO in the task record; never fabricate an issue key.
+
 ## Design Source (Figma)
 
 - The project's official Figma file is **ai-demo-v2**: https://www.figma.com/design/HMQcM06vmEIs2vjctF2Hjo
@@ -118,7 +120,9 @@ Use this page as the project's doc hub: background, stage goals, decisions, and 
 
 协作约定：跨角色通过任务包（`references/task-contract.md`）交接；同一目录同一时刻唯一写者，公共文件串行。任何角色均可提出跨领域规范改进，由指定正文写者整合、统一审核；已批准版本后续实质修改先建立新 DRAFT。只有会话、用户或适用指令明确允许时才委派，不默认启动全部单元。
 
-验证与任务范围一致：Agent 设计或文档变更运行 `py -3 .agents/tools/verify_agents.py` 做文件语法、引用、责任与批准摘要检查；无业务变更时不运行 Maven、服务、浏览器、安全扫描或部署。作者完成自测，最终独立验收需未参与该产物实现者，不能伪造独立通过。
+验证与变更成比例：机械校验只用于其守护的资产本身被修改时——改到 agents 配置、规范结构、工作流或批准链资产，运行 `py -3 .agents/tools/verify_agents.py` 做文件语法、引用、责任与批准摘要检查；纯文档、任务包、经验笔记或 Notion 产物不触发扫描，作者自审即可。无业务变更时不运行 Maven、服务、浏览器、安全扫描或部署。作者完成自测，最终独立验收需未参与该产物实现者，不能伪造独立通过。
+
+决策权在执行方：用户安排的工作即视为授权，方案落地、路径取舍与收尾处理由执行单元或主控直接决定并推进，不因非必要事项回问用户；只有高危、不可逆或超出已授权范围的动作需要事先确认（2026-11-21 Bean 指令）。
 
 Git 写操作需要用户明确授权；本次 Bean 已授权主控执行本地 `git add/commit`，未授权 push/merge。用户明确同意后，主控记录真实用户原话、仓库、会话、HEAD、有效期及精确文件摘要，由 Hook 校验后直接提交，不重复索要已有授权。Hook 授权策略已获批准并由 Bean 应用；说明见 `docs/agents/hook-update/README.md`。不得绕过机器拒绝、提交密钥；未经单独明确授权不得删除文件、发布生产、修改生产数据或执行破坏性基础设施操作；v1 保持只读。
 

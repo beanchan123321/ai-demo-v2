@@ -1,0 +1,34 @@
+{
+  "schema_version": 2,
+  "task_id": "LOCAL-20261121-JIRA-AUTH",
+  "from": "main_orchestrator",
+  "to": "devops_engineer",
+  "execution_mode": "STANDARD",
+  "goal": "修复 Atlassian MCP 401 认证（searchJiraIssuesUsingJql/createJiraIssue/transitionJiraIssue 均报 Authentication failed 401）；恢复后补齐今日被挡的 Jira 收尾：ADV-41 流转完成、ADV-27 各方向任务补证据评论、ADV-42 验收签发后流转完成",
+  "acceptance": [
+    {
+      "id": "AC-AUTH-1",
+      "input": "Atlassian MCP 工具调用返回 401（本日多线程复现，含线程 B/C 收尾时）",
+      "expected": "定位 401 根因（token 过期/权限/配置），修复后 searchJiraIssuesUsingJql 返回正常结果"
+    },
+    {
+      "id": "AC-AUTH-2",
+      "input": "线程 B（ADV-41 三分法）与线程 C（ADV-27 吸收第二轮）收尾报告",
+      "expected": "ADV-41 流转完成；ADV-28~34/ADV-44 补证据评论；ADV-42 在验收签发后流转完成；全部动作有 Jira 记录"
+    }
+  ],
+  "scope": {
+    "write": [],
+    "forbidden": ["docs/standards/**", "src/**", ".codex/hooks/**", "memory/**"]
+  },
+  "context": [
+    "docs/standards/orchestration/task-management.md",
+    "AGENTS.md"
+  ],
+  "verify": ["route-audit"],
+  "workflow": "devops",
+  "standards": [],
+  "outputs": [],
+  "status": "IN_PROGRESS",
+  "sync_todo": "2026-11-21 20:30 后 Atlassian MCP 已恢复（401 自愈，未改配置）：ADV-41 已流转完成、ADV-27/28~34/44 已补证据评论并流转完成；剩余 ADV-42 待独立验收签发后流转完成，随后本单关闭（Jira 已恢复，不再转 ADV 单）"
+}
