@@ -36,6 +36,7 @@
 - Space type: team-managed software project (Kanban board), created 2026-11-20.
 
 When doing work for ai-demo-v2, track tasks, bugs, and stories in the `ADV` Jira space via the Atlassian Rovo tools (e.g. `createJiraIssue`, `searchJiraIssuesUsingJql`) using the cloud ID above.
+When creating ADV issues, explicitly set the assignee; if the user does not specify an owner, assign the issue to the creator's own account by default (SPEC-TASK-MANAGEMENT-09).
 
 ## Design Source (Figma)
 

@@ -1,10 +1,11 @@
 # 规范资产总目录
 
-按用户明确清单交付13个规划对象、69项独立完整规范，共572条可核验规则（ADV-12 原批 59 项/472 条 + 2026-11-21 扩展 6 项/72 条 + 数据字典治理 1 项/8 条 + 设计缺口收编 3 项/20 条）。每项有9节、输入输出、步骤、正反例、失败/例外、工具、验证与证据。69项细则与18份领域总则均为1.0.0 APPROVED，已由Bean明确批准并要求立即生效；批准来源与具体内容SHA256见[批准记录](../agents/approvals/ADV-12-approved.json)。根技术配置与既有正式质量决策继续适用。
+按用户明确清单交付13个规划对象、70项独立完整规范，共577条可核验规则（ADV-12 原批 59 项/472 条 + 2026-11-21 扩展 6 项/72 条 + 数据字典治理 1 项/8 条 + 设计缺口收编 3 项/20 条 + 路由矩阵治理 1 项/4 条 + 任务管理受托人 1 条）。每项有9节、输入输出、步骤、正反例、失败/例外、工具、验证与证据。70项细则与18份领域总则均为APPROVED，已由Bean明确批准并要求立即生效；批准来源与具体内容SHA256见[批准记录](../agents/approvals/ADV-12-approved.json)。根技术配置与既有正式质量决策继续适用。
 
-## 01 Main Orchestrator（4项）
+## 01 Main Orchestrator（5项）
 
 - [Agent 调度规范](orchestration/agent-dispatch.md) · SPEC-AGENT-DISPATCH
+- [路由矩阵规范](orchestration/routing-matrix.md) · SPEC-ROUTING-MATRIX
 - [任务管理规范](orchestration/task-management.md) · SPEC-TASK-MANAGEMENT
 - [工作流规范](orchestration/workflow-management.md) · SPEC-WORKFLOW-MANAGEMENT
 - [交付验收规范](orchestration/delivery-acceptance.md) · SPEC-DELIVERY-ACCEPTANCE

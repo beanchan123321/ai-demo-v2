@@ -2,7 +2,7 @@
 id: SPEC-AGENT-DISPATCH
 status: APPROVED
 content_status: COMPLETE
-version: 1.0.0
+version: 1.1.0
 owner: main_orchestrator
 ---
 
@@ -30,7 +30,7 @@ owner: main_orchestrator
 
 | 规则ID | 级别 | 执行要求 | 核验方法 |
 | --- | --- | --- | --- |
-| SPEC-AGENT-DISPATCH-01 | MUST | 按任务所需交付物选择单元；简单任务主控可按执行模式完成，不启动全队。 | 计划中每个参与单元有具体输入/输出/AC；无交付责任不得启动。 |
+| SPEC-AGENT-DISPATCH-01 | MUST | 按任务所需交付物选择单元，单元选择以 SPEC-ROUTING-MATRIX 路由矩阵为准；主控自做仅限QUICK且交付全部落在主控写域，其余按矩阵派发必需单元，不启动全队。 | 计划中每个参与单元有具体输入/输出/AC；无交付责任不得启动；主控自做对照 ROUTE-03 判据。 |
 | SPEC-AGENT-DISPATCH-02 | MUST | 只有用户或适用AGENTS/Skill明确允许时才spawn；不要把工具存在当委派授权。 | 记录授权来源与实际spawn参数，不覆盖默认模型。 |
 | SPEC-AGENT-DISPATCH-03 | MUST | 任务交接先落有效JSON，使用具体文件写域，禁止src/**等未来无限范围。 | task_packet.py通过后方可交接。 |
 | SPEC-AGENT-DISPATCH-04 | MUST | 将依赖标为前置任务ID；依赖未验收不能把下游结果当最终交付。 | 任务图无循环，前置输出真实存在。 |
@@ -73,7 +73,7 @@ Workflow：docs/workflows/feature-development.md。原始报告保留首次失�
 
 ## 9. 版本、评审及维护
 
-1.0.0 · 2026-11-20 · APPROVED · Bean明确批准本批完整细则；批准记录与SHA256见 docs/agents/approvals/ADV-12-approved.json。后续实质修改进入新的DRAFT版本，不能静默沿用本次批准。
+1.1.0 · 2026-11-21 · APPROVED · Bean批准路由矩阵闭环（ADV-12-APPROVAL-20261121-ROUTE）：单元选择以SPEC-ROUTING-MATRIX为准，主控自做收窄为QUICK且交付全部落在主控写域。1.0.0 · 2026-11-20 首批细则由Bean明确批准。批准记录与SHA256见 docs/agents/approvals/ADV-12-approved.json。后续实质修改进入新的DRAFT版本，不能静默沿用批准。
 
 关联领域总则：docs/standards/README.md。跨领域重复概念只引用对应责任规范，不能产生相反阈值。
 

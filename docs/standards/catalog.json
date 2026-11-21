@@ -1,18 +1,19 @@
 {
   "schema_version": 1,
   "task": "ADV-12",
-  "version": "1.3.0",
+  "version": "1.4.1",
   "content_status": "COMPLETE",
   "status": "APPROVED",
-  "expected_count": 69,
+  "expected_count": 70,
   "planning_objects": [
     {
       "order": 1,
       "id": "main_orchestrator",
       "label": "Main Orchestrator",
-      "expected_count": 4,
+      "expected_count": 5,
       "specifications": [
         "SPEC-AGENT-DISPATCH",
+        "SPEC-ROUTING-MATRIX",
         "SPEC-TASK-MANAGEMENT",
         "SPEC-WORKFLOW-MANAGEMENT",
         "SPEC-DELIVERY-ACCEPTANCE"
@@ -174,14 +175,14 @@
       "domain": "orchestration",
       "status": "APPROVED",
       "content_status": "COMPLETE",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "file": "docs/standards/orchestration/agent-dispatch.md",
       "workflow": "feature-development",
       "rules": [
         {
           "id": "SPEC-AGENT-DISPATCH-01",
-          "requirement": "按任务所需交付物选择单元；简单任务主控可按执行模式完成，不启动全队。",
-          "verification": "计划中每个参与单元有具体输入/输出/AC；无交付责任不得启动。",
+          "requirement": "按任务所需交付物选择单元，单元选择以 SPEC-ROUTING-MATRIX 路由矩阵为准；主控自做仅限QUICK且交付全部落在主控写域，其余按矩阵派发必需单元，不启动全队。",
+          "verification": "计划中每个参与单元有具体输入/输出/AC；无交付责任不得启动；主控自做对照 ROUTE-03 判据。",
           "level": "MUST"
         },
         {
@@ -234,13 +235,66 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "0deddc29f205525626df2239ad96aa02793fc098c4160d634eff132ac0b8fe68"
+        "sha256": "14358476673a0da258369364552e987e5f834f8c39b9b2357537af8837ca48aa"
       },
       "commands": [
         "system-verify"
       ],
       "evidence": ".artifacts/agent-system/<task>/agent-dispatch/",
       "scope": "目标分解、执行单元选择、授权调度、并发与冲突控制"
+    },
+    {
+      "id": "SPEC-ROUTING-MATRIX",
+      "title": "路由矩阵规范",
+      "owner": "main_orchestrator",
+      "planning_object": "Main Orchestrator",
+      "domain": "orchestration",
+      "status": "APPROVED",
+      "content_status": "COMPLETE",
+      "version": "1.0.0",
+      "file": "docs/standards/orchestration/routing-matrix.md",
+      "workflow": "feature-development",
+      "rules": [
+        {
+          "id": "SPEC-ROUTING-MATRIX-01",
+          "requirement": "每个交付文件先归属唯一责任单元（以 agents/registry.json 写域为准，跨写域拆分交付），再按路由矩阵选择执行者。",
+          "verification": "路由判定表逐文件记录归属单元与依据；route-audit 结果无 UNROUTED。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ROUTING-MATRIX-02",
+          "requirement": "委派先落任务包（JSON），指定目标单元、具体写域、AC 与 verify 命令；无任务包不得spawn执行单元。",
+          "verification": "task_packet.py 通过；spawn 前记录任务包路径。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ROUTING-MATRIX-03",
+          "requirement": "主控自做仅限 QUICK 且交付全部落在主控写域（以 agents/registry.json 当前记载为准）；STANDARD 及以上涉及其他单元写域必须派发，例外须记录规则ID、理由并交独立复核。",
+          "verification": "route-audit 的 SELF-DONE 例外清单逐条有理由与复核记录。",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-ROUTING-MATRIX-04",
+          "requirement": "交付前对每个交付文件运行 route-audit（py -3 .agents/tools/route_audit.py）：反查写域归属单元与实际执行者，不一致记例外；UNROUTED 或未记录例外不得宣布交付。",
+          "verification": "route-audit 退出 0 或例外记录完整；结果留 .artifacts/agent-system/<task>/route-audit/。",
+          "level": "MUST"
+        }
+      ],
+      "approval": {
+        "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
+        "approved_by": "Bean",
+        "approved_at": "2026-11-21T00:00:00.000Z",
+        "source": "本会话用户明确指令：1、2审核通过了；全部开始修改，执行",
+        "scope": "路由治理：新增SPEC-ROUTING-MATRIX（1项4条），修订SPEC-AGENT-DISPATCH-01（升版1.1.0），新增route-audit审计命令，主控自做收窄为QUICK+主控写域",
+        "record": "docs/agents/approvals/ADV-12-approved.json",
+        "sha256": "e91124877d29c10444d97c51e6ad280ff818a26b41bbfef9a6bc9da36c67dc6f"
+      },
+      "commands": [
+        "system-verify",
+        "route-audit"
+      ],
+      "evidence": ".artifacts/agent-system/<task>/route-audit/",
+      "scope": "执行单元选择路由、写域归属判定、主控自做边界、路由审计闭环"
     },
     {
       "id": "SPEC-TASK-MANAGEMENT",
@@ -250,7 +304,7 @@
       "domain": "orchestration",
       "status": "APPROVED",
       "content_status": "COMPLETE",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "file": "docs/standards/orchestration/task-management.md",
       "workflow": "feature-development",
       "rules": [
@@ -302,6 +356,13 @@
           "verification": "交付包能区分文件完成、命令完成、独立验收和待用户动作。",
           "level": "MUST"
         }
+      ,
+        {
+          "id": "SPEC-TASK-MANAGEMENT-09",
+          "requirement": "创建或更新ADV工单时必须显式设置受托人；用户未明确指定执行人时默认指派给当前创建者（Bean账号），不得留空或依赖系统自动规则。",
+          "verification": "新建/更新工单的追踪记录中assignee为非空具体账号，与用户指令或默认规则一致。",
+          "level": "MUST"
+        }
       ],
       "approval": {
         "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
@@ -310,7 +371,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "e74f5a9e42ff7e626d8e48ca5e9fcfdc7a73d7f1473d7a2fe6dc90863fc9aa0e"
+        "sha256": "bfe84d94bff4d6e86fa71aacab5be99c7a6c14a0c614299941ab72128b2c9bef"
       },
       "commands": [
         "system-verify"

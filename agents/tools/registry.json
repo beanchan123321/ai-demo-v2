@@ -806,6 +806,25 @@
       "failure": "配置校验不证明业务通过"
     },
     {
+      "id": "route-audit",
+      "tool": "agent-system",
+      "argv": [
+        "py",
+        "-3",
+        ".agents/tools/route_audit.py",
+        "--files",
+        "<deliverables.json>"
+      ],
+      "timeout_seconds": 60,
+      "inputs": [
+        "agents/registry.json",
+        ".agents/tools/route_audit.py",
+        "任务交付文件清单JSON"
+      ],
+      "success": "所有交付文件 MAPPED 唯一归属且执行单元一致；SELF-DONE 例外已登记",
+      "failure": "UNROUTED/MULTI/EXECUTOR-MISMATCH 为路由违规，先修复再交付"
+    },
+    {
       "id": "system-tests",
       "tool": "agent-system",
       "argv": [

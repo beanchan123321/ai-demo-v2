@@ -568,7 +568,11 @@
         "agents/**",
         "references/**",
         ".agents/**",
-        "docs/standards/orchestration/**"
+        ".codex/agents/**",
+        "docs/standards/orchestration/**",
+        "docs/standards/*.json",
+        "docs/standards/README.md",
+        "AGENTS.md"
       ],
       "tools": [
         "repository",
@@ -586,9 +590,10 @@
       "manual": "agents/runbooks/main-orchestrator.md",
       "config": ".codex/agents/main-orchestrator.toml",
       "planning_order": 1,
-      "expected_specifications": 4,
+      "expected_specifications": 5,
       "specifications": [
         "SPEC-AGENT-DISPATCH",
+        "SPEC-ROUTING-MATRIX",
         "SPEC-TASK-MANAGEMENT",
         "SPEC-WORKFLOW-MANAGEMENT",
         "SPEC-DELIVERY-ACCEPTANCE"

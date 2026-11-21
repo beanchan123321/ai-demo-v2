@@ -24,10 +24,13 @@ owner: main_orchestrator
 
 | 规则 | 要求 | 复核 |
 | --- | --- | --- |
-| SPEC-AGENT-DISPATCH-01 | 按任务所需交付物选择单元；简单任务主控可按执行模式完成，不启动全队。 | 计划中每个参与单元有具体输入/输出/AC；无交付责任不得启动。 |
+| SPEC-AGENT-DISPATCH-01 | 按任务所需交付物选择单元，单元选择以 SPEC-ROUTING-MATRIX 路由矩阵为准；主控自做仅限QUICK且交付全部落在主控写域，其余按矩阵派发必需单元，不启动全队。 | 计划中每个参与单元有具体输入/输出/AC；无交付责任不得启动；主控自做对照 ROUTE-03 判据。 |
 | SPEC-AGENT-DISPATCH-02 | 只有用户或适用AGENTS/Skill明确允许时才spawn；不要把工具存在当委派授权。 | 记录授权来源与实际spawn参数，不覆盖默认模型。 |
+| SPEC-ROUTING-MATRIX-01 | 每个交付文件先归属唯一责任单元（以 agents/registry.json 写域为准，跨写域拆分交付），再按路由矩阵选择执行者。 | 路由判定表逐文件记录归属单元与依据；route-audit 结果无 UNROUTED。 |
+| SPEC-ROUTING-MATRIX-04 | 交付前对每个交付文件运行 route-audit：反查写域归属单元与实际执行者，不一致记例外；UNROUTED 或未记录例外不得宣布交付。 | route-audit 退出 0 或例外记录完整；结果留 .artifacts/agent-system/<task>/route-audit/。 |
 | SPEC-TASK-MANAGEMENT-01 | 先搜索ADV避免重复，再建立/更新任务；离线本地任务保留LOCAL号及同步待办。 | 任务有可打开的ADV链接或明确离线原因。 |
 | SPEC-TASK-MANAGEMENT-02 | 任务包用schema_version=2，from/to不同，goal是可观察结果。 | task_packet校验通过；未知字段和无效结构应失败。 |
+| SPEC-TASK-MANAGEMENT-09 | 创建/更新ADV工单必须显式设置受托人；未明确指定时默认当前创建者。 | 工单assignee非空且与用户指令或默认规则一致。 |
 | SPEC-WORKFLOW-MANAGEMENT-01 | 使用docs/workflows的12种类型；先选最贴近目标的一种，跨类型以依赖组合。 | workflow ID存在且任务步骤与触发一致。 |
 | SPEC-WORKFLOW-MANAGEMENT-02 | 每种定义触发/输入/步骤/单元/工具/依赖/输出/AC/失败处理，JSON与可读说明对应。 | verify检查必填和引用；人工对步骤语义复核。 |
 | SPEC-DELIVERY-ACCEPTANCE-01 | 交付逐AC映射实现文件、验证命令、期望/实际和证据；摘要不能代替原始输出。 | 随机AC可追到可读日志和当前文件。 |
@@ -40,7 +43,8 @@ owner: main_orchestrator
 独立细则：
 
 - [Agent 调度规范](agent-dispatch.md)：8条规则，main_orchestrator，feature-development
-- [任务管理规范](task-management.md)：8条规则，main_orchestrator，feature-development
+- [路由矩阵规范](routing-matrix.md)：4条规则，main_orchestrator，feature-development
+- [任务管理规范](task-management.md)：9条规则，main_orchestrator，feature-development
 - [工作流规范](workflow-management.md)：8条规则，main_orchestrator，feature-development
 - [交付验收规范](delivery-acceptance.md)：8条规则，main_orchestrator，feature-development
 

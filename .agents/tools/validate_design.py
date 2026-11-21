@@ -59,8 +59,8 @@ def main() -> int:
               and registry["controller"] == "main_orchestrator" and registry["acceptance_mode"] == "acceptance")
         check("approved registries", all(x.get("status") == "APPROVED"
               for x in (registry, tools, plans, catalog, domains, workflows)))
-        check("requested specification coverage", len(specs) == 69 and len(domains["standards"]) == 18
-              and sum(len(s["rules"]) for s in specs.values()) == 572)
+        check("requested specification coverage", len(specs) == 70 and len(domains["standards"]) == 18
+              and sum(len(s["rules"]) for s in specs.values()) == 577)
         check("unique tools and commands", len(tool_ids) == len(tools["tools"])
               and len(command_ids) == len(tools["commands"]))
         check("workflow and plan coverage", len(workflow_ids) == 12 and len(plans["agents"]) == 13

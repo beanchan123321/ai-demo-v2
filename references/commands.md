@@ -58,6 +58,12 @@
 
 成功：所有资产关联一致；失败：配置校验不证明业务通过。输入：agents/**、docs/standards/**、docs/workflows/**、.codex/agents/**、.agents/**。
 
+### route-audit
+
+命令：py -3 .agents/tools/route_audit.py --files <deliverables.json>
+
+成功：每个交付文件 MAPPED 唯一写域归属单元且与实际执行者一致；SELF-DONE 例外逐条登记理由。失败：UNROUTED（无归属）/MULTI（跨写域未拆分）/EXECUTOR-MISMATCH（执行者不匹配）必须先修复；结果留 .artifacts/agent-system/route-audit/。输入：agents/registry.json 写域、交付文件清单。见 SPEC-ROUTING-MATRIX-04。
+
 ### system-tests
 
 命令：py -3 -m unittest discover -s quality/agent-system -p test_*.py -v

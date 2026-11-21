@@ -59,7 +59,7 @@
   "assets": [
     {
       "file": ".agents/AGENT-MATRIX.md",
-      "sha256": "9296b2b8fe260fc7040804a4449c32151b7218546f3b33e8ce56488694255000",
+      "sha256": "30bee133e04cd0ce833e9ddfeef39f07393da076decba8b339a10c1c5b38af77",
       "previous_sha256": null
     },
     {
@@ -134,8 +134,8 @@
     },
     {
       "file": ".agents/tools/validate_design.py",
-    "sha256": "f980dc8ea35b340c3d5c560315fa59bd026b024236e3fcbf17294844e3ba725d",
-    "previous_sha256": "ca84369d9bc2c347b9ce59e1e7f9dc62545ae21eeb2c9ec244c2dd4cd298fb1e"
+      "sha256": "f980dc8ea35b340c3d5c560315fa59bd026b024236e3fcbf17294844e3ba725d",
+      "previous_sha256": "ca84369d9bc2c347b9ce59e1e7f9dc62545ae21eeb2c9ec244c2dd4cd298fb1e"
     },
     {
       "file": ".agents/tools/verify_agents.py",
@@ -219,8 +219,8 @@
     },
     {
       "file": "AGENTS.md",
-    "sha256": "27332b7cbf7e6f36e862516514f92627ec818ef8ef52ff70ed2352afa861d031",
-    "previous_sha256": "55a0b7dfe93bbc072d5e6ef858eb30fdc04783b17fb4dabd062ae754ede4b47f"
+      "sha256": "27332b7cbf7e6f36e862516514f92627ec818ef8ef52ff70ed2352afa861d031",
+      "previous_sha256": "55a0b7dfe93bbc072d5e6ef858eb30fdc04783b17fb4dabd062ae754ede4b47f"
     },
     {
       "file": "THEORY.MD",
@@ -244,7 +244,7 @@
     },
     {
       "file": "agents/registry.json",
-      "sha256": "e2161baf5bfd3a0fd8b6b1fcf65d287c89e87f61d2a65be4e8ec949e26d870e6",
+      "sha256": "40228811956065dbd96943bf7ac36c14a33e79303ef577be3cf3ed736810cc4c",
       "previous_sha256": "e9287840e567cf44a77e77b7dbe952501b3b81c61831c14e1fa1bdffac6f647c"
     },
     {
@@ -499,8 +499,8 @@
     },
     {
       "file": "docs/standards/README.md",
-    "sha256": "5c4b0df866dd3fd1cb1455b4a6b9b9f29ffa502a34071eb5a555e7cbe5162447",
-    "previous_sha256": "b6a952130638b78acf823a4fae48031588ba3f295d76425ed04cd8b82debbcaf"
+      "sha256": "5c4b0df866dd3fd1cb1455b4a6b9b9f29ffa502a34071eb5a555e7cbe5162447",
+      "previous_sha256": "b6a952130638b78acf823a4fae48031588ba3f295d76425ed04cd8b82debbcaf"
     },
     {
       "file": "docs/standards/acceptance/STANDARD.md",
@@ -589,8 +589,8 @@
     },
     {
       "file": "docs/standards/catalog.json",
-    "sha256": "dda0795702994258f6b1c31ae62c88f080ed61eafb23104cc4201b91b787753c",
-    "previous_sha256": "2901cded052e0beaf4d7d42b123d9f11f72b8478683d76c8e4b1f9dff34a8581"
+      "sha256": "dda0795702994258f6b1c31ae62c88f080ed61eafb23104cc4201b91b787753c",
+      "previous_sha256": "2901cded052e0beaf4d7d42b123d9f11f72b8478683d76c8e4b1f9dff34a8581"
     },
     {
       "file": "docs/standards/data-warehouse/STANDARD.md",

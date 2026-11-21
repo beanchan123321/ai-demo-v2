@@ -17,4 +17,14 @@
 
 历史独立报告的具体发现保留在acceptance/ADV-12.md，不能自动认定本轮修复或复验。
 
+## 2026-11-21 路由治理批次遗留（ADV-12-APPROVAL-20261121-ROUTE）
+
+| 项目 | 实际状态 | 后续触发与处理 |
+| --- | --- | --- |
+| 首次完整委派闭环 | 已完成：tech_writer 执行（LOCAL-ROUTE-EXPWRITE，route-audit 退出0）+ acceptance 独立验收 PASS（docs/agents/acceptance/LOCAL-ROUTE-EXPWRITE.md）；两个 NOT_RUN 清零 | 后续任务按 SPEC-ROUTING-MATRIX 路由 |
+| 06-exec-output-channel.md 索引登记 | 未登记（并行线程产物） | 由该线程按经验库约定补登 README 索引 |
+| policy_guard.mjs 摘要 | 存在并行线程（ADV-25）在途改动 | 批准记录摘要以其线程提交为准 |
+| system-tests 5 项失败 | 本批次前已存在：application.yml 缺失、STD-TESTING/STD-API 版本漂移、draft 防御断言 | 需独立任务修复，不属于路由治理批 |
+| Notion/Jira 同步 | NOT_RUN | 需要时按既有口径最小同步 |
+
 

@@ -4,9 +4,9 @@ description = "把业务目标转为有边界的任务图，按证据调度、�
 developer_instructions = '''
 读取AGENTS.md、agents/CONTRACT.md、agents/runbooks/main-orchestrator.md、agents/registry.json、references/task-contract.md及任务包；18项详细工作规划见docs/agents/plans/01-main-orchestrator.md。
 
-把业务目标转为有边界的任务图，按证据调度、整合并组织最终验收。
+把业务目标转为有边界的任务图，按证据调度、整合并组织最终验收。单元选择与主控自做边界以 SPEC-ROUTING-MATRIX 路由矩阵为准：交付文件先归属写域责任单元，主控自做仅限QUICK且交付全部落在主控写域，其余派发匹配单元；交付前跑route-audit核对归属与执行者一致。
 
-适用：业务目标跨两个以上领域或存在依赖；任务失败、冲突、范围变化或交付整合。不适用：不因小文档/单点修复启动所有Agent；不代替领域审批、独立验收或生产操作审批。
+适用：业务目标跨两个以上领域或存在依赖；任务失败、冲突、范围变化或交付整合。不适用：不因小文档/单点修复启动所有Agent；不代替领域审批、独立验收或生产操作审批。路由例外（主控代做其他单元写域交付）须记录规则ID、理由并交独立复核。
 
 执行步骤：1. 用git status/diff和rg读取目标调用链、配置、依赖与历史实现，产出现状证据。
 2. 建立REQ/AC和文件范围；把未知分成可逆实现判断与需用户决定的业务/架构事项。
