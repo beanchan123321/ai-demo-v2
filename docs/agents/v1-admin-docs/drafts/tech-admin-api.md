@@ -264,7 +264,37 @@ common 模块提供公共件：Result/PageResult、@OperationLog 切面、JwtSer
 | 可观测 | Actuator /actuator/prometheus + Zipkin 全采样 |
 | 可执行产物 | spring-boot-maven-plugin 已启用，package 产出可直接 java -jar 的 jar |
 
-## 7. 已知缺口与注意点
+## 7. 技术指标
+
+> 以下为设计指标与静态参数，未含压测实测数据；全部数值取自仓库代码常量/配置兜底值与 2026-11-21 盘点，运行时 Nacos 可覆盖项以实际配置为准。
+
+| 指标 | 数值 | 出处 |
+| --- | --- | --- |
+| Controller / 端点规模 | 13 个 Controller / 79 个端点（用户 19 + 验证码 1 + TOTP 4 + 皮肤 2 + 用户导入 2 + 角色 13 + 角色组 7 + 菜单 7 + 权限点 7 + 部门 6 + 部门导入 2 + 配置 3 + 消息 6） | 本文 §3 接口清单、inventory/admin-api.md |
+| 服务端口 | 8082（网关路由 /api/admin/** → lb://admin-api） | api/admin-api/src/main/resources/application.yaml |
+| 图形验证码规格 | 4 位字符（排除 0/O/1/l/I 易混淆集）、PNG 120×40、6 条干扰线，key 为 32 位 UUID 串 | api/admin-api/.../service/CaptchaService.java |
+| 验证码有效期与防重放 | TTL 120s，一次性销毁（校验不论对错即删）；可经 aidemo.security.captcha-enabled 整体关闭（默认开启） | CaptchaService.java（CAPTCHA_TTL_SECONDS=120） |
+| 账号防爆破锁定 | 连续失败 5 次（MAX_LOGIN_FAIL_COUNT）锁定 30 分钟（LOCK_DURATION_MINUTES），Lua 原子 INCR+TTL | api/admin-api/.../service/impl/SysUserServiceImpl.java:69-71 |
+| IP 防爆破限速 | 15 分钟固定窗口最多 20 次（MAX_LOGIN_FAIL_PER_IP=20），用户不存在类失败也计入 | SysUserServiceImpl.java:75-77 |
+| 密码复杂度 | ≥8 位（≤128），必须含大写/小写/数字/特殊字符（PASSWORD_REGEX） | common/.../util/PasswordValidator.java |
+| 密码历史防重复 | 新密码不得与最近 5 次（PASSWORD_HISTORY_SIZE=5）重复，超出自动清理 | SysUserServiceImpl.java:91、SysUserPasswordHistoryMapper.xml |
+| 密码有效期策略 | 上次改密超过 90 天（passwordMaxAgeDays=90，0=不启用）→ 快照 mustChangePwd=true 强制改密 | common/.../config/SecurityProperties.java:95 |
+| TOTP 规格 | 6 位动态码，30s 步长，校验窗口 ±1 时间步；重放拦截 TTL≈90s（覆盖 ±1 窗口共 3 个 30s 步长） | api/admin-api/.../service/TotpService.java、util/TotpUtil.java |
+| TOTP 防爆破 | 30 分钟窗口内失败 5 次（MAX_VERIFY_ATTEMPTS）锁 15 分钟（LOCK_SECONDS=900），成功即清零 | TotpService.java:54-58 |
+| 两步登录 preAuthToken | TTL 300s（PRE_AUTH_TTL_SECONDS），一次性换取正式双 Token | TotpService.java:46 |
+| Access/Refresh Token 有效期 | Access 代码默认 24h（SecurityProperties expirationMs=86400000，测试配置 4h）、Refresh 7d（REFRESH_TOKEN_EXPIRE_DAYS=7，轮换制） | SecurityProperties.java:133、api/admin-api/.../service/TokenService.java:58 |
+| 权限快照 TTL | 7d（PERMISSION_EXPIRE_DAYS=7，与 Refresh 对齐，活跃滑动续期） | TokenService.java:52 |
+| 并发会话上限 | 默认 0=不限制；>0 时按 ZSet 登录时间裁剪最旧会话（@Max(100000) 校验） | api/admin-api/.../config/AdminSecurityProperties.java:53-58 |
+| 资料编辑凭据 | 改密校验通过后签发 profile:edit:{userId}，TTL 5 分钟；失败计数 15 分钟窗口 | SysUserServiceImpl.java:93-101 |
+| 菜单树缓存 | RedisCache menuTree TTL 5 分钟，写操作全清（@CacheEvict） | application.yaml（spring.cache）、SysMenuServiceImpl |
+| 用户 Excel 单次导入上限 | 1000 行（MAX_IMPORT_ROWS），超出拒绝并提示分批 | SysUserImportServiceImpl.java:56 |
+| 用户导出 | EasyExcel xlsx，勾选或筛选全量（无行数硬上限），列含角色/角色组/部门回填 | SysUserImportServiceImpl.java（export 管道） |
+| 站内信微批落库 | 20ms 或 64 条一批（MAX_BATCH_SIZE=64 / FLUSH_INTERVAL_MS=20），INSERT IGNORE 幂等 | api/admin-api/.../consumer/SysMessageBatchWriter.java:51-54 |
+| 休眠账号判定 | last_login_time 超 90 天（dormantDays=90，@Min(1)）且 status=1 → 禁用 + 吊销会话；每日 03:40，开关默认关，ClusterJobLock 互斥 | AdminSecurityProperties.java:69、task/DormantAccountTask.java |
+| 分页钳制 | DTO 层 pageSize≤200（BasePageQuery），SQL 层 PageBounds 归一化（≤500/≤100000） | common/.../result/BasePageQuery.java、util/PageBounds.java |
+| 配置值校验 | 键白名单 4 项，普通文本 ≤500 字符，Logo 限图片 data URI/URL | api/admin-api/.../service/impl/SysConfigServiceImpl.java:30-35 |
+
+## 8. 已知缺口与注意点
 
 | 编号 | 内容 | 影响/建议方向 |
 | --- | --- | --- |
@@ -274,7 +304,14 @@ common 模块提供公共件：Result/PageResult、@OperationLog 切面、JwtSer
 | 4 | monitor_rule 表在 admin 库中存在但本模块不使用（监控域遗留）；sys_user_log 归 admin-log | 文档/字典已标注，避免误认归属 |
 | 5 | application.yaml 与 v1 逐行一致，运行时行为以 Nacos 远端配置为准 | 排查配置问题需同时核对 Nacos admin-api.yaml / nacos-common.yaml |
 
-## 8. 事实源
+## 9. 变更记录
+
+| 版本 | 日期 | 说明 |
+| --- | --- | --- |
+| v1.0 | 2026-11-21 | 初版（ADV-35，ADV-39 独立验收 PASS WITH NOTES） |
+| v1.1 | 2026-11-21 | 新增「技术指标」章节（ADV-41 三分法重构） |
+
+## 10. 事实源
 
 - docs/agents/v1-admin-docs/inventory/admin-api.md（2026-11-21 盘点，主事实源）
 - docs/agents/v1-admin-docs/inventory/admin-auth.md、admin-gateway.md、admin-log.md（补充上下文：鉴权链、网关白名单、日志消费链）

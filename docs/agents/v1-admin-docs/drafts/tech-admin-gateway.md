@@ -31,10 +31,9 @@ admin-gateway 是平台唯一 HTTP 边缘入口（spring.application.name=admin-
 | data-bi | lb://data-bi | /api/bi/** | 同上 |
 | data-warehouse | lb://data-warehouse | /api/warehouse/** | 同上 |
 | terminal-monitoring | lb://terminal-monitoring | /api/terminal-monitoring/** | 同上（注释：terminal-service 路由已随服务下线删除） |
-| terminal-monitoring | lb://terminal-monitoring | /api/terminal-monitoring/** | 同上（注释：terminal-service 路由已随服务下线删除） |
-## 3. 全局过滤器链（9 个过滤器，执行顺序按 order 从小到大）
+## 3. 全局过滤器链（8 个过滤器，执行顺序按 order 从小到大）
 
-网关共 9 个 GlobalFilter + 1 个异常处理器（GatewayExceptionHandler，@Order(-2)）。执行顺序（HIGHEST_PRECEDENCE = -2147483648；order 值经源码现读核对）：
+网关共 8 个 GlobalFilter + 1 个异常处理器（GatewayExceptionHandler，@Order(-2)）。执行顺序（HIGHEST_PRECEDENCE = -2147483648；order 值经源码现读核对）：
 
 | 顺序 | 过滤器 | 职责摘要 |
 | --- | --- | --- |
@@ -86,9 +85,6 @@ AuthFilter 鉴权失败（401/403/503）与 GlobalLogFilter 全量访问日志�
 ### 4.5 跨域（CORS）
 
 SCG 原生 globalcors 唯一机制（自定义 CorsFilter 已删除），本地兜底配置 allowedOriginPatterns 仅 http://127.0.0.1:3000 与 http://localhost:3000，allowedMethods "*"、allowedHeaders "*"、allowCredentials true、maxAge 3600；exposedHeaders 强制暴露 Authorization/Content-Type/Content-Disposition/X-Encrypt-Type（前端靠后者识别 SM4 加密响应）。Nacos 加载成功时以 Nacos 配置为准。
-### 4.5 跨域（CORS）
-
-SCG 原生 globalcors 唯一机制（自定义 CorsFilter 已删除），本地兜底配置 allowedOriginPatterns 仅 http://127.0.0.1:3000 与 http://localhost:3000，allowedMethods "*"、allowedHeaders "*"、allowCredentials true、maxAge 3600；exposedHeaders 强制暴露 Authorization/Content-Type/Content-Disposition/X-Encrypt-Type（前端靠后者识别 SM4 加密响应）。Nacos 加载成功时以 Nacos 配置为准。
 ## 5. 异常处理与统一响应格式
 
 GatewayExceptionHandler（@Order(-2) 接管全部未捕获异常），输出 Result 形状 JSON：{"code":N,"message":"...","data":null}，Content-Type 显式 charset=UTF-8；完整异常细节只进网关日志，不回显内部服务名/堆栈（渗透测试整改项）。各过滤器短路响应同风格（手写 JSON，ObjectMapper 序列化防注入）：AuthFilter 401/403/400/503 用 {code,message} 两字段；SecurityCheckFilter 403 带 {code,message,data:null,timestamp}（ISO 时间，Asia/Shanghai）；Sm4DecryptFilter / HttpMethodWhitelistFilter 用三字段含 data:null；SM4 解密失败统一 400「数据校验失败，请刷新页面后重试」（细节不外露）。下游正常业务响应走 common 的 Result 包装，网关不做二次包装。
@@ -114,7 +110,33 @@ GatewayExceptionHandler（@Order(-2) 接管全部未捕获异常），输出 Res
 | 可观测 | actuator 仅 health/info/prometheus；health 只返回总体状态（show-details: never） |
 | 部署形态 | v2 多模块微服务，gateway 聚合下 spring-boot-maven-plugin 模块级启用，package 产出可直接 java -jar 的可执行 jar；start-gateway.bat 仍硬编码 v1 路径与 0.0.1-SNAPSHOT jar 名（迁移遗留痕迹，与 v2 1.0-SNAPSHOT 不符） |
 
-## 7. 已知缺口与注意点
+## 7. 技术指标
+
+> 以下为设计指标与静态参数，未含压测实测数据；全部数值取自仓库代码常量/配置兜底值与 2026-11-21 盘点，路由表与 CORS 等 Nacos 可覆盖项以运行时配置为准。
+
+| 指标 | 数值 | 出处 |
+| --- | --- | --- |
+| 服务端口 | 8080（server.port） | gateway/admin-gateway/src/main/resources/application.yaml |
+| 路由规模 | 7 条（admin-api / admin-auth / admin-log / monitor-service / data-bi / data-warehouse / terminal-monitoring），全部 lb:// + 仅 Path 断言，无路由级过滤器 | application.yaml（本地兜底路由表）、本文 §2 |
+| 全局过滤器链 | 8 个 GlobalFilter + 1 个异常处理器（@Order(-2)）；执行顺序：Marker（剥伪头）→ SM4 解密 → +1 方法白名单 → +2 CSRF/XSS → +3 鉴权 → +4 访问日志 → +4 SM4 响应加密 → -200 下载安全头 | 本文 §3（源码 order 现读） |
+| 鉴权超时 | WebClient 连接 3s / 响应 5s（CONNECT_TIMEOUT_MILLIS=3000 / responseTimeout 5s），超时不兜底直接 503 | gateway/.../filter/AuthFilter.java:93-95 |
+| 鉴权白名单 | 6 条：login、logout、captcha、/api/auth/health、/api/auth/refresh、/favicon.ico（AuthProperties 兜底，Nacos 热更） | gateway/.../config/AuthProperties.java:30-37 |
+| 方法白名单 | GET/POST/HEAD/OPTIONS（aidemo.security.allowed-methods 默认值），其余 405+Allow 头 | filter/HttpMethodWhitelistFilter.java |
+| 路径规范化防御 | 多重解码最多 3 次；点段/双斜杠/反斜杠/分号路径参数一律 400；白名单匹配为段边界语义（防 /loginAttack 绕过 /login） | filter/AuthFilter.java:399、446 |
+| 身份头剥离 | 无条件剥离 6 个入站身份头（X-Operator-Id/X-User-Id/X-User-Sig/X-User-Ts/X-Operator-Name/X-Username），校验通过后回写 | AuthFilter.java §4 流程 |
+| 身份头签名 | X-User-Sig = HMAC-SHA256(userId:ts, internalToken) 十六进制小写；下游 ±300s 时间窗校验 | AuthFilter.java:295-303、common ServletRequestUtil |
+| SM4 上行加密 | 开关 aidemo.security.require-sm4-encryption；白名单 5 条默认（logout/refresh/health/check/favicon），登录不豁免；请求体聚合上限 10MB（MAX_BODY_AGGREGATE_BYTES） | filter/Sm4DecryptFilter.java:54、common SecurityProperties.java:83-88 |
+| SM4 下行加密 | 开关默认关（sm4ResponseEncryption=false）；超 64MB 阈值（sm4ResponseEncryptMaxBytes）明文透传，豁免 /api/warehouse/publish-api/open | SecurityProperties.java:46、filter/Sm4ResponseEncryptFilter.java |
+| XSS 检测 | query/头/body 扫前 64KB（MAX_BODY_CHECK_BYTES），body 聚合上限 10MB | filter/SecurityCheckFilter.java:45-48 |
+| 审计限速 | 鉴权失败审计（AUTH_FAILURE）经 RocketMQ 异步投递；401 类在 admin-auth 侧同 ip+path 每分钟 1 条限速 | AuthFilter.java §4.3、admin-auth §4.6 |
+| 审计重试补偿 | 发送失败入有界内存队列 10000 条（BUFFER_CAPACITY），每 5s 重试（RETRY_INTERVAL_SECONDS），单条 ≤5 次、单轮 ≤500 条，超限丢弃并 60s 节流告警 | filter/AuditLogSender.java:32-40 |
+| CORS 策略 | 本地兜底 allowedOriginPatterns 仅 http://127.0.0.1:3000 与 http://localhost:3000，methods/headers "*"、allowCredentials true、maxAge 3600；exposedHeaders 强制暴露 X-Encrypt-Type 等 4 个头 | application.yaml globalcors、本文 §4.5 |
+| 限流 | Redis 令牌桶 KeyResolver（ipKeyResolver @Primary + userKeyResolver 备选）Bean 就绪；但路由未配置 RequestRateLimiter，限流实际未生效（就绪未挂载，如实记录） | config/RateLimiterConfig.java、本文 §3 限流段 |
+| 客户端 IP 采信 | 仅当 TCP 直连 ∈ trusted-proxies（默认空列表）才信任 XFF/X-Real-IP；XFF 自右向左 trusted-walk | util/ClientIpUtil.java、本文 §4.2 |
+| 异常应答 | GatewayExceptionHandler（@Order(-2)）统一 Result 形状 JSON；503/404/504/500 场景文案固定，不回显内部服务名/堆栈 | handler/GatewayExceptionHandler.java、本文 §5 |
+| 代码规模 | src 25 个文件（16 主代码 + 4 资源 + 5 测试），v1 → v2 SHA256 逐字节一致 | inventory/admin-gateway.md |
+
+## 8. 已知缺口与注意点
 
 | 类别 | 事实 |
 | --- | --- |
@@ -126,8 +148,15 @@ GatewayExceptionHandler（@Order(-2) 接管全部未捕获异常），输出 Res
 | SM4 白名单不含登录 | 登录/注册不豁免，必须 SM4 加密（B3-26 整改后默认值已移除 /v3/api-docs、/swagger-ui） |
 | 待运行时核实 | Nacos admin-gateway.yaml 真实路由表与 CORS 生效值；生产域名、trusted-proxies、SM4 开关的实际配置 |
 
-## 8. 事实源
+## 9. 变更记录
+
+| 版本 | 日期 | 说明 |
+| --- | --- | --- |
+| v1.0 | 2026-11-21 | 初版（ADV-35，ADV-39 独立验收 PASS WITH NOTES） |
+| v1.1 | 2026-11-21 | 新增「技术指标」章节；GlobalFilter 计数修正为 8（源码实数）；清理重复段（ADV-41） |
+
+## 10. 事实源
 
 - docs/agents/v1-admin-docs/inventory/admin-gateway.md（2026-11-21 盘点，主事实源）
 - docs/agents/v1-admin-docs/inventory/admin-auth.md、common.md（补充上下文：/check 契约、SecurityProperties/Sm4Util/IpCidr）
-- 仓库代码复核：gateway/admin-gateway/src/main/resources/application.yaml、src/main/java/com/aidemo/gateway/filter/ 下 9 个过滤器（GatewayMarkerFilter / Sm4DecryptFilter / HttpMethodWhitelistFilter / SecurityCheckFilter / AuthFilter / GlobalLogFilter / Sm4ResponseEncryptFilter / DownloadSecurityHeaderFilter 源码 order 现读）、config/AuthProperties.java、handler/GatewayExceptionHandler.java
+- 仓库代码复核：gateway/admin-gateway/src/main/resources/application.yaml、src/main/java/com/aidemo/gateway/filter/ 下 8 个过滤器（GatewayMarkerFilter / Sm4DecryptFilter / HttpMethodWhitelistFilter / SecurityCheckFilter / AuthFilter / GlobalLogFilter / Sm4ResponseEncryptFilter / DownloadSecurityHeaderFilter 源码 order 现读）、config/AuthProperties.java、handler/GatewayExceptionHandler.java

@@ -43,8 +43,9 @@
 | [sc2025-lb-webclient-trap.md](notes/sc2025-lb-webclient-trap.md) | Spring Cloud 2025.1 装配与配置陷阱 | WebClient.Builder 须自带 @LoadBalanced（5.x 行为变更）；SCG connect-timeout 是整数毫秒 | sc2025-lb-webclient-trap.md | 2026-10-24 |
 | [sm4-etm-interop.md](notes/sm4-etm-interop.md) | SM4 完整性方案（CBC+HMAC-SM3 EtM） | MAC 输入必须是 hex 串 ASCII 字节（勿先解码）；前后端开关同步升降级；离线解密须 output:'array' | sm4-etm-interop.md | 2026-10-27 |
 | [vqa-module-gap-audit-20261105.md](notes/vqa-module-gap-audit-20261105.md) | video-detection 建线与新模块接线审查 | 模块接线六项清单+并发模式+-am 打包纪律；新模块接线全缺是系统性缺口；状态 CAS、到期收敛、push 鉴权三类缺陷高频复现 | video-detection-service-module.md + vqa-module-gap-audit-20261105.md | 2026-11-05 |
-| [jira-first-workflow.md](notes/jira-first-workflow.md) | Jira-first 工作流与 ADV MCP 参数 | 大任务先建 Epic+子任务再开工、开工/完成流转状态；MCP 扁平参数与 assignee 默认创建者规则 | ADV-35 会话 | 2026-11-21 |
+| [jira-first-workflow.md](notes/jira-first-workflow.md) | Jira-first 工作流与 ADV MCP 参数 | 全员规则（TM10）：13个执行单元与主控开工前都建/挂 Epic+任務并流转状态；MCP 扁平参数与 assignee 默认创建者规则 | ADV-35/ADV-42 会话 | 2026-11-21 |
 | [notion-fullbody-exception.md](notes/notion-fullbody-exception.md) | Notion 全文发布例外 | Bean 指定模块文档全文进 Notion 属用户指示例外，台账见 notion-sync | ADV-35 会话 | 2026-11-21 |
+| [doc-three-way-split.md](notes/doc-three-way-split.md) | 文档三分法 | 需求/产品方案/技术方案三分离，三类职责与引用链规则 | ADV-41 会话 | 2026-11-21 |
 
 ## archive/v1/（环境类原样保留 3 篇）
 

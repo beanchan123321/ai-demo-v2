@@ -40,3 +40,17 @@ NOT_RUN / 遗留：
 | 6 | [common 技术开发文档](https://app.notion.com/p/41fc164a7ba0817484ddfd081a2d5dcb) | 02 分区新增完整正文子页；02 关键资产索引新增模块文档表 | 成功 |
 
 过程记录：首次建产品文档页时读文件输出截断，仅 590 字符入页，经 Bean 确认后已移入回收站并以完整内容重建（19408 字符，抽验通过）；删除操作遵循 Notion 确认要求（user_confirmed: true）。ADV-39 独立验收结论 PASS WITH NOTES（72 项核查、3 处低严重度笔误/重复段已修复并复验）；6 页与分区索引状态已更新为 v1.0，验收报告 docs/agents/v1-admin-docs/acceptance.md；NOT_RUN：Notion 正文 6 页全量逐页复核（由 Notion MCP 代理执行，验收代理会话无 Notion 工具，主控已抽验 2 页 + 修订复验 2 页）。
+
+## 2026-11-21 批次：文档三分法重构（ADV-41，Bean 评审意见）
+
+背景：Bean 评审指出需求与产品方案混写，按三分法拆分——需求文档（REQ-01～REQ-14）、产品方案（US-01～US-18 / AC 54 条）、技术方案（5 份补「技术指标」章节）。引用链 REQ → US/AC → 技术指标闭环。
+
+| # | Notion 页面 | 更新内容 | 结果 |
+| --- | --- | --- | --- |
+| 1 | [需求文档](https://app.notion.com/p/41fc164a7ba081009c19f3c1a7e13b55) | 01 分区新增完整正文子页 | 成功 |
+| 2 | [产品方案](https://app.notion.com/p/41fc164a7ba08194abf0c21d0fbc1bbd) | 01 分区新增完整正文子页 | 成功 |
+| 3 | 5 份模块技术文档（02 分区） | 各插入「技术指标」章节（19-23 行指标表，全部带代码出处），章节号顺延 | 成功 |
+| 4 | [旧「产品与需求文档」](https://app.notion.com/p/41fc164a7ba081418cc4e35043fff672) | 正文替换为三分法转向声明，历史版本可查 | 成功 |
+| 5 | 01 分区索引 | 新增需求/产品方案两行，旧行标注已拆分 | 成功 |
+
+验收与修订：ADV-41 独立验收 PASS WITH NOTES（52 项核查，5 处不一致：gateway GlobalFilter 计数 9→8、REQ-04 引用归属、log 表规模口径 5+1、编辑残留清理、技术文档变更记录）——全部修复并在 Notion 复验通过，技术文档升版 v1.1；旧混合页正文原内容不再保留正文副本（Notion 页面历史可回溯，仓库 draft 保留 product-requirements.md v1.0 全文）。验收报告 docs/agents/v1-admin-docs/acceptance-adv41.md。

@@ -133,7 +133,36 @@ admin-auth 是认证与权限验证服务（spring.application.name=admin-auth�
 | 可观测性 | logback 双通道：普通日志 neverBlock=true 可丢；ERROR 通道 neverBlock=false 不丢（保审计证据）；日志含 traceId |
 | 部署形态 | v2 多模块微服务，api 聚合 POM 构建，spring-boot-maven-plugin 模块级启用，package 产出可直接 java -jar 的可执行 jar |
 
-## 6. 已知缺口与注意点
+## 6. 技术指标
+
+> 以下为设计指标与静态参数，未含压测实测数据；全部数值取自仓库代码常量/配置兜底值与 2026-11-21 盘点，Nacos 运行时可覆盖项以实际配置为准。
+
+| 指标 | 数值 | 出处 |
+| --- | --- | --- |
+| 服务端口 | 8084（application.yaml / bootstrap.yaml 一致兜底） | api/admin-auth/src/main/resources/application.yaml |
+| 端点规模 | 3 个端点（/check、/refresh、/health，除 health 外均 POST） | 本文 §3 接口清单 |
+| /check 性能设计 | 网关侧 WebClient 连接超时 3s / 响应超时 5s，超时不兜底直接 503；校验为 JWT 离线验签 + Redis 查询，无数据库依赖 | gateway/.../filter/AuthFilter.java:93-95（CONNECT_TIMEOUT_MILLIS=3000 / responseTimeout 5s） |
+| /check 请求体约束 | path ≤500 字符、method ≤16 字符（强制大写），缺失 fail-closed 403 | api/admin-auth/.../controller/AuthController.java（body 校验） |
+| JWT 算法 | HS512（JJWT），claims 含 userId/username，subject=userId | common/.../util/JwtService.java |
+| JWT 密钥派生 | 原始密钥 ≥32 字符，SHA-512 摘要派生为 64 字节 HMAC-SHA512 签名密钥；JWT_SECRET 仅环境变量注入（SecurityProperties 无 setter） | JwtService.java:49-59、SecurityProperties.java |
+| Access Token 默认有效期 | 24h（代码默认 86400000ms；测试配置 14400000ms=4h）；不续期，靠 Refresh 轮换 | SecurityProperties.java:133 |
+| Refresh 轮换 TTL | 7d（auth:refresh:{uuid}），并发重放由 getAndDelete 语义保证仅首个请求生效 | api/admin-auth/.../service/AuthService.java（§4.3）、TokenService 契约 |
+| Refresh 索引 TTL | 8d（auth:refresh-ids:{userId}，= 7d+1d） | AuthService.java 轮换落库、api/admin-api/.../service/TokenService.java:360 |
+| 权限快照滑动续期 | TTL 7d，/check 成功后续期至 7 天（活跃滑动），快照缺失 fail-closed 401 | AuthService.java §4.4 |
+| 会话空闲超时 | 默认 30 分钟（auth.idle-timeout-minutes，0=关闭），Lua 原子 GET-比较-SET 滑动续期 | application.yaml（auth.idle-timeout-minutes）、AuthService.java §4.2 |
+| 空闲超时拉黑 | 超时 Token 按剩余 TTL 写入 token:blacklist:{jwt}，防「删键后重试」绕过 | AuthService.java §4.2 |
+| Token 黑名单 TTL | Access Token 剩余有效期（登出/空闲超时两种写入方） | AuthService.java §4.7 |
+| last-active 键 TTL | idle+1 分钟（auth:last-active:{userId}） | AuthService.java §4.7 |
+| 401 审计限速 | 同 ip+path 每分钟 1 条（auth:401audit SETNX，path 截断 120 字符防注入） | AuthService.java §4.6 |
+| Redis 6 类 key TTL 表 | permissions 7d 滑动 / refresh 7d / refresh-ids 8d / blacklist 剩余有效期 / last-active idle+1min / 401audit 1min | AuthService.java §4.7（Redis key 设计） |
+| 路径授权判定顺序 | 5 步默认拒绝：mustChangePwd 拦截 → permit 清单 → 自助接口 → apiPaths 主鉴权（METHOD:/path + Ant 通配） → 菜单兜底（默认关） | AuthService.java §4.5 |
+| fail-open 声明数 | 3 处（黑名单 Redis 故障、trusted-proxies 默认 RFC1918、401 审计限流 SETNX 失败），均为代码注释显式取舍 | AuthService.java §4.6 |
+| 内部鉴权 | X-Internal-Token 定长比较（MessageDigest.isEqual）或 allow-path-prefixes（默认 /actuator,/error）；未配置 fail-closed | common/.../filter/InternalAuthFilterConfig.java |
+| 身份头签名 | HMAC-SHA256(userId:ts, internalToken) + 时间窗 ±300s（MAX_SKEW_SECONDS），下游 ServletRequestUtil 验签采信 | common/.../util/ServletRequestUtil.java:40、gateway AuthFilter |
+| 客户端 IP 采信 | TCP 直连 ∈ trusted-proxies（默认 loopback+RFC1918）时采信 X-Real-IP；IPv4 CIDR 位运算，IPv6 精确匹配 | api/admin-auth/.../support/TrustedClientIpResolver.java |
+| 代码规模 | main 10 Java 文件 + 资源 3 + 测试 4（Testcontainers Redis 全链路集成测试） | inventory/admin-auth.md |
+
+## 7. 已知缺口与注意点
 
 | 类别 | 事实 |
 | --- | --- |
@@ -144,7 +173,14 @@ admin-auth 是认证与权限验证服务（spring.application.name=admin-auth�
 | 无登录/防爆破代码 | 防爆破（验证码/账号锁/IP 限速）全部在 admin-api；本模块自身无独立限流（依赖网关） |
 | 待运行时核实 | Nacos admin-auth.yaml 运行时生效值（端口/MQ 地址/idle-timeout/permit-paths）；部署清单环境变量注入情况 |
 
-## 7. 事实源
+## 8. 变更记录
+
+| 版本 | 日期 | 说明 |
+| --- | --- | --- |
+| v1.0 | 2026-11-21 | 初版（ADV-35，ADV-39 独立验收 PASS WITH NOTES） |
+| v1.1 | 2026-11-21 | 新增「技术指标」章节（ADV-41 三分法重构） |
+
+## 9. 事实源
 
 - docs/agents/v1-admin-docs/inventory/admin-auth.md（2026-11-21 盘点，主事实源）
 - docs/agents/v1-admin-docs/inventory/admin-api.md、admin-gateway.md、common.md（补充上下文：登录链路归属、网关鉴权链、SecurityProperties/JwtService/内部鉴权）

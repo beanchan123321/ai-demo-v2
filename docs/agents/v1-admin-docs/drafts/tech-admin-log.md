@@ -151,7 +151,6 @@ AuditLogServiceImpl.saveBatch 三重保护：
 | log_dead_letter（日志死信） | 8 | id(PK,雪花)、topic(100,NOT NULL)、consumer_group(100)、message_body(text)、fail_reason(1000)、create_time、replay_time(datetime,NULL=待重放)、replay_result(200)；索引：idx_topic、idx_create_time（无业务唯一列，重复入库靠 Redis SETNX 去重键兜底） |
 
 另有 1 张调度槽表 sys_scheduler_job_slot（ClusterJobLock 兜底，admin 库字典已有登记，两处 DDL 一致）。数据字典对账：DICTIONARY.md 表清单（17 表）均不含上述 5 张日志表，日志库字段级登记、数据分级标记、孤儿校验均未进入字典（字典尾注已自我声明「待接入后补登」）。
-另有 1 张调度槽表 sys_scheduler_job_slot（ClusterJobLock 兜底，admin 库字典已有登记，两处 DDL 一致）。数据字典对账：DICTIONARY.md 表清单（17 表）均不含上述 5 张日志表，日志库字段级登记、数据分级标记、孤儿校验均未进入字典（字典尾注已自我声明「待接入后补登」）。
 ## 5. 配置与部署要点
 
 | 项 | 说明 |
@@ -164,7 +163,34 @@ AuditLogServiceImpl.saveBatch 三重保护：
 | MyBatis | map-underscore-to-camel-case + mapper-locations classpath*:/mapper/**/*.xml；log-impl 走 common DesensitizedSqlLogImpl 时 SQL 日志脱敏 |
 | 部署形态 | v2 多模块微服务，api 聚合 POM 构建，spring-boot-maven-plugin 模块级启用，package 产出可直接 java -jar 的可执行 jar |
 
-## 6. 已知缺口与注意点
+## 6. 技术指标
+
+> 以下为设计指标与静态参数，未含压测实测数据；消费吞吐为代码内批处理参数推算的设计口径，实际吞吐随库表与消息体大小而变，需压测验证。
+
+| 指标 | 数值 | 出处 |
+| --- | --- | --- |
+| 服务端口 | 8085（application.yaml 兜底，Nacos 可覆盖） | api/admin-log/src/main/resources/application.yaml |
+| 端点规模 | 10 个端点（日志查询 7 + 死信重放 1 + 哈希链审计 2） | 本文 §3 接口清单 |
+| 消费者拓扑 | 3 主消费者 + 3 DLQ 消费者（6 个 @RocketMQMessageListener） | api/admin-log/.../consumer/（6 个 Consumer 类） |
+| 消费批拉取 | consumeMessageBatchMaxSize=50（CONSUME_BATCH_SIZE，三类主消费者一致），单事务多行插入 | UserOperationLogConsumer.java:54、OperationExceptionLogConsumer.java:45、AccessAuditLogConsumer.java:44 |
+| 消费失败重试 | maxReconsumeTimes=3（注解显式声明），3 次后进 %DLQ%{group} | 各 Consumer @RocketMQMessageListener 注解 |
+| 吞吐设计口径 | 批拉 50 条 × 单事务多行 insert + 批内 messageId 去重，按批处理减少逐条 insert 开销（单条仅个位数 TPS 的改造前口径见 SysMessageBatchWriter 同源注释）；无压测实测 | 各 Consumer.java 注释、inventory/admin-log.md |
+| 幂等机制 | messageId=UUID；批内去重 + INSERT ... ON DUPLICATE KEY UPDATE id=id，三表均有 uk_message_id 唯一键 | ops/mysql/init/03-log-schema.sql、consumer 实现 |
+| 哈希链校验分段 | 500 条/段（VERIFY_BATCH_SIZE=500），按 id 升序流式校验，双格式（v1/v2）兼容复核 | api/admin-log/.../service/impl/AuditLogServiceImpl.java:83 |
+| 哈希链写入互斥 | 三重保护：JVM synchronized + Redis SETNX 锁（租约 120s，竞争 50×200ms≈10s 有界重试）+ 事务内 FOR UPDATE 链尾行锁 | AuditLogServiceImpl.java、support/AuditChainLock.java:40-42 |
+| 哈希链巡检 | 每日 03:10（aidemo.audit.verify-cron 默认 0 10 3 * * ?），默认开启，ClusterJobLock 单节点执行 | task/AuditChainVerifyTask.java:68 |
+| 流水清理策略 | 每日 03:30（log.retention-cron），保留 200 天（log.retention-days，≤0 禁用）；每批 2000（BATCH_SIZE），单表单次上限 50 万（MAX_DELETE_PER_RUN=500_000），剩余次日继续 | task/LogRetentionTask.java:31-34、41 |
+| 清理范围 | 仅 user_operation_log / access_audit_log / operation_exception_log 三张流水表；admin_audit_log 与 log_dead_letter 不清理 | LogRetentionTask.java:23-24 |
+| 操作日志导出上限 | 单次 ≤10000 条（EXPORT_MAX_ROWS=10000；LogController 注释「5 万」为过期注释，以实现为准），keyset 分批每批 500（EXPORT_BATCH_SIZE） | api/admin-log/.../service/impl/UserOperationLogServiceImpl.java:44-47 |
+| 死信重放约束 | 单次默认 500 / 上限 1000（REPLAY_DEFAULT_LIMIT/REPLAY_MAX_LIMIT）；重投仅限 3 组固定 topic 白名单；仅待重放态可回填，防并发重复 | api/admin-log/.../service/impl/DeadLetterLogServiceImpl.java:57-58 |
+| 死信去重 | messageId 或 topic/group/body SHA-256 摘要 → Redis admin-log:dlq:dedup:* SETNX TTL 7 天（Redis 异常 fail-open） | DeadLetterLogServiceImpl.java |
+| 死信体上限 | message_body 截断 60000 字节（MESSAGE_BODY_MAX_BYTES） | DeadLetterLogServiceImpl.java:55 |
+| 审计分页钳制 | /api/log/audit-logs 本地钳制 pageNum≥1、pageSize 1–200；其余走 BasePageQuery/PageBounds 双层钳制 | AuditLogController.java、本文 §4.6 |
+| 应用日志保留 | logback 按天 + 100MB 滚动，保留 190 天，总量 10GB；ERROR 独立文件同步队列 8192 不丢弃 | api/admin-log/src/main/resources/logback-spring.xml、本文 §4.5 |
+| 表规模 | sys_user_log 库业务表 5 张（流水 3 + 哈希链 1 + 死信 1）+ 调度槽表 sys_scheduler_job_slot 1 张，共 6 张 DDL，事实源 ops/mysql/init/03-log-schema.sql | inventory/admin-log.md §4.7 |
+| 代码规模 | main 约 40 Java 文件 + 测试 12（controller 3 / consumer 7 / service 5+5 / task 2 / support 4 / entity 8 / mapper 5 / vo 6 / config 2） | inventory/admin-log.md |
+
+## 7. 已知缺口与注意点
 
 | 类别 | 事实 |
 | --- | --- |
@@ -176,7 +202,14 @@ AuditLogServiceImpl.saveBatch 三重保护：
 | 哈希链 v1 存量行 | 2026-11-15 前存量行不重算不迁移，verify 双格式兼容复核 |
 | 待运行时核实 | Nacos admin-log.yaml 生效值（端口/中间件地址/retention/verify 参数）、部署清单环境变量（MYSQL_LOG_USER/PASSWORD、SNOWFLAKE_WORKER_ID、LOG_DIR、RocketMQ 开关）、实际数据库连接目标 |
 
-## 7. 事实源
+## 8. 变更记录
+
+| 版本 | 日期 | 说明 |
+| --- | --- | --- |
+| v1.0 | 2026-11-21 | 初版（ADV-35，ADV-39 独立验收 PASS WITH NOTES） |
+| v1.1 | 2026-11-21 | 新增「技术指标」章节；表规模口径对齐为 5 业务表 + 1 调度槽表；清理重复段（ADV-41） |
+
+## 9. 事实源
 
 - docs/agents/v1-admin-docs/inventory/admin-log.md（2026-11-21 盘点，主事实源）
 - docs/agents/v1-admin-docs/inventory/admin-api.md、admin-gateway.md、common.md（补充上下文：@OperationLog 生产端、网关审计投递、Result/PageResult/切面）

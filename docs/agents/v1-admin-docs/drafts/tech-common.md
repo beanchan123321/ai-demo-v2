@@ -231,7 +231,40 @@ mybatis.configuration.log-impl 指定 com.aidemo.common.logging.DesensitizedSqlL
 
 即 common 本身尚未做 v2 化改造，属于「原样平移」状态；Spring Boot 4/Jackson 版本语义等潜在适配点是后续 v2 演进的候选工作面（当前以可编译运行的实际状态为准）。
 
-## 6. 事实源
+## 6. 技术指标
+
+> 以下为设计指标与静态参数，未含压测实测数据；全部数值取自仓库代码常量与 2026-11-21 盘点（common 为基础库，无独立运行时指标，以机制参数与规模口径为主）。
+
+| 指标 | 数值 | 出处 |
+| --- | --- | --- |
+| 模块规模 | main 39 个 Java 文件 + test 10 个（util 包 17 个工具类），全部分类清单一一致 | inventory/common.md、本文 §2 |
+| 统一响应码表 | 200 成功 / 400 参数校验·唯一键冲突·上传超限 / 404 路由不存在·方法不支持 / 500 未知系统异常（固定文案「系统繁忙」）；401/403 常量预留（由网关与过滤器直出）；业务自定义经 BusinessException(code, message) 直出 | 本文 §3.1、common/.../constant/CommonConstant.java、exception/BusinessException.java |
+| 异常响应结构 | {code, message, data:null, traceId}，HTTP 恒 200，前端以 body.code 判业务态 | 本文 §3.1 |
+| 分页双层钳制 | DTO 层 BasePageQuery：pageNum 默认 1、pageSize 默认 10、上限 200；SQL 层 PageBounds：MAX_PAGE_SIZE=500、MAX_PAGE_NUM=100000、默认 1/10 | common/.../result/BasePageQuery.java:47、util/PageBounds.java:19-22 |
+| 分页钳制口径 | CommonConstant.MAX_PAGE_SIZE=100 为旧常量，实际入 SQL 前钳制以 PageBounds（500）为准 | 本文 §3.3 |
+| SM4 传输加密 | SM4/CBC/PKCS5Padding + BouncyCastle，随机 IV；报文 = hex(IV,32字符) + hex(密文) [+ hex(HMAC-SM3,64字符)]，Encrypt-then-MAC | common/.../util/Sm4Util.java:26-49 |
+| SM4 完整性 | HMAC-SM3 EtM（RFC 2104 构造），MAC 密钥由主密钥 SM3(key+"aidemo-sm4-mac") 派生，不新增密钥；解密前先验 MAC，篡改即拒 | Sm4Util.java:49、251-264 |
+| 落库凭据加密 | SecretCrypto：SM4/CBC + 随机 IV，密文带 ENCv1: 前缀，无前缀按历史明文兼容读取；密钥支持 32 位 hex / 16B Base64 / 16 字符原文 | common/.../util/SecretCrypto.java:23 |
+| JWT 密钥派生 | 原始密钥 ≥32 字符，SHA-512 摘要派生 64 字节 HS512 HMAC 密钥；弱密钥直接拒绝启动 | common/.../util/JwtService.java:49-59 |
+| traceId 贯通 | 网关 X-Request-Id → MDC("traceId")（micrometer-tracing/Brave）→ Result.traceId / 日志统一携带；缺失回退请求头并截 64 字符 | 本文 §3.2 |
+| 雪花 ID 位分配 | 0 符号位 + 41 位时间戳（EPOCH=2024-01-01，可用 69 年）+ 5 位数据中心 + 5 位机器 + 12 位序列；时钟回退抛 IllegalStateException；worker/datacenter 各 0-31 | common/.../id/SnowflakeIdGenerator.java:24-34、19 |
+| 密码强度基线 | PASSWORD_REGEX：≥8 位（≤128）且含大小写/数字/特殊字符，DTO @Pattern 同源复用 | common/.../util/PasswordValidator.java:16-17 |
+| 内部鉴权 | X-Internal-Token 定长比较（MessageDigest.isEqual）或 allow-path-prefixes（默认 /actuator,/error）；fail-closed；身份头签名时间窗 ±300s | common/.../filter/InternalAuthFilterConfig.java、util/ServletRequestUtil.java:40 |
+| 集群任务互斥 | Redis SETNX 前置快路径（租约 2~30 分钟）+ MySQL sys_scheduler_job_slot 唯一索引裁决；Redis 调用统一 500ms 超时降级 | common/.../cluster/ClusterJobLock.java、本文 §3.5 |
+| 审计切面覆盖 | @OperationLog 三个业务服务共 18 个使用类（admin-api 13 / admin-auth 1 / admin-log 4），RocketMQ 异步投递，缺 template 静默跳过 | 本文 §3.4 |
+| 出站 HTTP 规范 | RestClients 强制显式正数连接/读超时，拒绝 0/负数（0=永不超时） | common/.../http/RestClients.java |
+| SQL 日志脱敏 | DesensitizedSqlLogImpl + SqlLogDesensitizer：password/secret/token/apikey/accesskey/authorization/privatekey 键名族包含匹配，Bearer/Basic、URL 参数、Map.toString 均覆盖，原子组防回溯 | common/.../logging/SqlLogDesensitizer.java |
+| 异常消息截断 | ThrowableTextUtil：堆栈转字符串封顶 2000 字符 | common/.../util/ThrowableTextUtil.java |
+| 测试锚点 | 10 个测试类（InternalAuthFilterConfigTest、Sm4UtilMacTest、ServletRequestUtilTest 等），安全/边界行为有测试锚点 | 本文 §2.13 |
+
+## 7. 变更记录
+
+| 版本 | 日期 | 说明 |
+| --- | --- | --- |
+| v1.0 | 2026-11-21 | 初版（ADV-35，ADV-39 独立验收 PASS WITH NOTES） |
+| v1.1 | 2026-11-21 | 新增「技术指标」章节（ADV-41 三分法重构） |
+
+## 8. 事实源
 
 - docs/agents/v1-admin-docs/inventory/common.md（2026-11-21 盘点，主事实源）
 - docs/agents/v1-admin-docs/inventory/admin-auth.md、admin-gateway.md、admin-log.md（补充上下文：Servlet/WebFlux 装配约束、网关过滤器链、日志消费链）
