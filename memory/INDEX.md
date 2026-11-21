@@ -1,58 +1,7 @@
-# memory INDEX
+# 项目记忆索引
 
-> 仓库唯一记忆入口。每篇一行：主题 | 一句话结论 | 来源 | 最后验证日期。
-> 使用规则见 AGENTS.md「项目 memory」段；memory 是经验不是规范，与 docs/standards 冲突时以规范为准。
-> 含环境细节的笔记与 archive/v1/ 使用前必须重新核实当前环境；过期内容标 DEPRECATED 并注明替代条目，不静默删除。
-> 导入来源：Codex 本地记忆 imported/zcode/ai-demo（2026-11-21，ADV-25 全量导入，38 篇源笔记合并为 36 个文件）。
+主题笔记在 notes/（经验，不是规范；与 docs/standards 冲突时以规范为准），V1 环境类存档在 archive/v1/，使用部署类记忆前先重新核实当前环境。
 
-## notes/（主题笔记 33 篇）
-
-| 笔记 | 主题 | 一句话结论 | 来源 | 最后验证 |
-| --- | --- | --- | --- | --- |
-| [air-gap-audit.md](notes/air-gap-audit.md) | 断网外网依赖审计方法与结论 | 断网审计要区分应用外呼与浏览器自身流量；断网后唯一隐性依赖是时钟（TOTP ±30s） | air-gap-audit.md | 2026-10-24 |
-| [b2a3-identity-header-signing-trap.md](notes/b2a3-identity-header-signing-trap.md) | 等保身份头签名守卫 | 服务间转发身份头必须同步补签 X-User-Ts/X-User-Sig，否则下游 fail-closed 守卫一律 401 | b2a3-identity-header-signing-trap.md | 2026-11-04 |
-| [bi-dataset-conventions.md](notes/bi-dataset-conventions.md) | BI 数据集约定与创建机制 | 参数化 SQL 数据集字段回退读取+系统注入参数；Doris 丢子查询内无 LIMIT 的 ORDER BY；空窗口除零返回 NULL | home-stat-datasets.md | 2026-10-22 |
-| [bi-materialized-doris-traps.md](notes/bi-materialized-doris-traps.md) | BI 大屏与 Doris 物化表陷阱总集 | 坑集中在 schema 位置对齐、连接池配置、公开页身份上下文、SM4 时代响应瘦身四处 | bi-materialized-doris-traps.md | 2026-10-26 |
-| [branch-strategy-1x-2x.md](notes/branch-strategy-1x-2x.md) | v1 双线分支策略 | 双线合并方向单向（发布线→开发线），架构绑定分支，反向合并必须用户确认 | branch-strategy-1x-2x.md | 2026-10-26 |
-| [build-env-gotchas.md](notes/build-env-gotchas.md) | 构建环境陷阱 | Maven 镜像负缓存要 -U 强刷；.gitignore 的 memory/ 规则会误伤任意层级的源码目录 | build-env-gotchas.md | 2026-10-24 |
-| [code-gen-tagging-convention.md](notes/code-gen-tagging-convention.md) | AI 生成代码标注约定 | AI 生成代码必须打 AI-GEN 标签含日期/动作/作者/说明，权威定义以仓库根文件为准 | code-gen-tagging-convention.md | 2026-11-04 |
-| [core-modules-security-fix.md](notes/core-modules-security-fix.md) | 四核心模块安全加固 | 安全加固有大量静默失效陷阱：YAML 配置不生效、旧前缀不识别、密钥 setter 可被 Nacos 覆盖 | core-modules-security-fix.md | 2026-10-24 |
-| [dashboard-timeout-rootcause.md](notes/dashboard-timeout-rootcause.md) | dashboard 超时根因链 | 浏览器报超时先对照网关日志；SM4 大响应 JS 解密阻塞主线程是超时真因；治本靠数据瘦身 | dashboard-timeout-rootcause.md | 2026-10-25 |
-| [data-sync-architecture.md](notes/data-sync-architecture.md) | SeaTunnel CDC 同步链路关键坑 | CDC 管道稳定性全在调度与锁：线程池/分布式锁/server-id 防撞/时区，配置改动必须重启验证 | data-sync-architecture.md | 2026-10-22 |
-| [dengbao-gap-review.md](notes/dengbao-gap-review.md) | 等保 2.0 三级差距整改 | 长期风险在配置写死宿主机地址与仓库默认口令残留，加固后必须全链路验证 | dengbao-gap-review.md | 2026-10-25 |
-| [deploy-29-build-and-njet-traps.md](notes/deploy-29-build-and-njet-traps.md) | .29 部署链陷阱 | compose 无 build 段时 build 是静默空操作；bind mount 跟 inode 不跟路径，dist 绝不能 mv 交换 | deploy-29-build-and-njet-traps.md | 2026-10-30 |
-| [device-org-scope.md](notes/device-org-scope.md) | 设备管理组织过滤 | 组织过滤靠前端展开 orgIds、分页参数是 page/size、跨库组织表真名是 sys_user.sys_dept | device-org-scope.md | 2026-10-22 |
-| [dw-cdc-restart-and-guards.md](notes/dw-cdc-restart-and-guards.md) | 数据仓 CDC 同步重启护栏 | 批量重启三层防双作业：接管护栏+轮询 CAS+唯一 jobName 后缀；健康判据看 metrics 增长而非 RUNNING | dw-cdc-38-tasks-26.md | 2026-11-05 |
-| [dw-idempotency-audit.md](notes/dw-idempotency-audit.md) | 数据仓幂等审查 | 幂等护栏必须用生产真实数据形状验证；修 bug 发布必须换新 tag；读取器冻结病与 Zeta restore 幻觉 | dw-idempotency-audit-20261105.md | 2026-11-05 |
-| [integration-test-env.md](notes/integration-test-env.md) | 集成测试环境（Testcontainers） | Testcontainers ≥1.21.4+本地 mysql:8.4+禁 ryuk+surefire 注入密钥；tinyInt1isBit=false | integration-test-env.md | 2026-10-23 |
-| [k26-doris-seatunnel-ops.md](notes/k26-doris-seatunnel-ops.md) | 26 环境运维 · Doris/SeaTunnel/MySQL | Doris hostNetwork 只需 firewalld 放行；REST 不可达多为 pod churn；CPU requests 满仓是排障总根因 | k26-doris-seatunnel-ops-20261105.md | 2026-11-05 |
-| [k8s-kylin-offline-install.md](notes/k8s-kylin-offline-install.md) | K8s 麒麟 V10 离线安装 | kubeadm 麒麟离线安装十条实测坑：CNI conflist 劫持、僵尸沙箱、cgroup v1、镜像源陷阱 | k8s-kylin-offline-install.md | 2026-10-26 |
-| [k8s-middleware-migration-playbook.md](notes/k8s-middleware-migration-playbook.md) | K8s 中间件+业务迁移操作手册 | 配置中心化三类例外留 manifest env；njet 必须 FQDN；大镜像落盘三段式；CM crash 期间 rollout 等自愈 | k8s-middleware-migration-20261026.md | 2026-11-04 |
-| [kylin-xinchuan-images.md](notes/kylin-xinchuan-images.md) | 信创镜像方案（麒麟+Dragonwell） | 麒麟 rootfs 无 wget/shadow-utils，useradd 必须 -m；njet file caps 要 setcap -r；SM4 响应密文不是乱码 | kylin-xinchuan-images.md | 2026-11-04 |
-| [log-mq-architecture.md](notes/log-mq-architecture.md) | 日志链路架构（MQ 生产/消费） | MQ 开关位置三处都查（nacos/compose env/静默降级）；哈希链审计写入必须全局串行 | log-mq-architecture.md | 2026-10-23 |
-| [log-mq-format-mismatch.md](notes/log-mq-format-mismatch.md) | MQ 死信风暴复盘与告警节流 | MQ 契约改动两端同步；框架层转换失败绕过业务兜底直进死信；告警同源节流 | log-mq-format-mismatch.md | 2026-10-24 |
-| [login-double-submit-and-timeout.md](notes/login-double-submit-and-timeout.md) | 登录排障（双重提交/超时假象） | 弹两次=回车双重提交+双 toast 叠加；服务端成功日志+客户端超时=慢 SQL 在成功日志之前 | login-enter-double-submit.md + login-timeout-26-cdc-window.md | 2026-11-05 |
-| [micro-frontend-architecture.md](notes/micro-frontend-architecture.md) | 微前端体系（MF + Vite）落地模式 | MF 动态注册+路由契约+种子ID纪律；@module-federation/vite 四坑与 dev 模式 type:'esm' 修复 | micro-frontend-architecture.md | 2026-10-25 |
-| [middleware-kylin-feasibility.md](notes/middleware-kylin-feasibility.md) | 中间件麒麟化（glibc 2.28）评估方法 | 麒麟V10=glibc2.28 同代可直接复用；Milvus rockylinux8 变体 COPY 方案；MySQL 升级不解决 glibc 问题 | middleware-kylin-feasibility.md | 2026-10-24 |
-| [mlps-three-roles.md](notes/mlps-three-roles.md) | 等保三权分立角色模型 | 业务员/系统管理员/审计员职责定版与 Redis 权限缓存鉴权链路；关联一律按 code 不硬编码 ID | mlps-three-roles.md | 2026-10-23 |
-| [opengauss-cdc-sync-29.md](notes/opengauss-cdc-sync-29.md) | OpenGauss CDC 同步修复全记录 | SeaTunnel 硬编码 MySQL-CDC 是根因；方言分发+slot 命名修复全通；pgjdbc 假阳性验证法是关键教训 | opengauss-cdc-sync-29.md | 2026-10-30 |
-| [opengauss-migration-estimate.md](notes/opengauss-migration-estimate.md) | MySQL→openGauss 迁移评估方法 | 24~40 人天评估框架：扫描基线+方言雷点矩阵+Phase 0 兼容验证收窄 ±10% | opengauss-migration-estimate.md | 2026-10-24 |
-| [perm-button-mapping.md](notes/perm-button-mapping.md) | 权限↔按钮映射与 403 弹窗治理 | 权限三处真相漂移陷阱；前端 hasApiAccess 门控必须带菜单兜底；显式 commit 纪律 | perm-button-mapping.md | 2026-10-25 |
-| [remote-deploy-1-29.md](notes/remote-deploy-1-29.md) | 远程 Docker 环境部署排障 runbook | bind mount inode 铁律、JVM 内存三处同步、SM4 响应加密 OOM 根因链、Nacos 推送与取 token 法 | remote-deploy-1-29.md | 2026-10-26 |
-| [sc2025-lb-webclient-trap.md](notes/sc2025-lb-webclient-trap.md) | Spring Cloud 2025.1 装配与配置陷阱 | WebClient.Builder 须自带 @LoadBalanced（5.x 行为变更）；SCG connect-timeout 是整数毫秒 | sc2025-lb-webclient-trap.md | 2026-10-24 |
-| [sm4-etm-interop.md](notes/sm4-etm-interop.md) | SM4 完整性方案（CBC+HMAC-SM3 EtM） | MAC 输入必须是 hex 串 ASCII 字节（勿先解码）；前后端开关同步升降级；离线解密须 output:'array' | sm4-etm-interop.md | 2026-10-27 |
-| [vqa-module-gap-audit-20261105.md](notes/vqa-module-gap-audit-20261105.md) | video-detection 建线与新模块接线审查 | 模块接线六项清单+并发模式+-am 打包纪律；新模块接线全缺是系统性缺口；状态 CAS、到期收敛、push 鉴权三类缺陷高频复现 | video-detection-service-module.md + vqa-module-gap-audit-20261105.md | 2026-11-05 |
-
-## archive/v1/（环境类原样保留 3 篇）
-
-| 笔记 | 主题 | 最后验证 |
+| 主题 | 文件 | 摘要 |
 | --- | --- | --- |
-| [deploy-20261024-interrupted.md](archive/v1/deploy-20261024-interrupted.md) | 中断部署恢复 runbook | 2026-10-24 |
-| [k26-connections-and-secrets.md](archive/v1/k26-connections-and-secrets.md) | 26 环境 K8s 连接与凭据结构（凭据值已抹除） | 2026-11-04 |
-| [server-192-168-1-26-kylin.md](archive/v1/server-192-168-1-26-kylin.md) | .26 麒麟部署目标机实态（root 密码已抹除） | 2026-10-26 |
-
-## 写入纪律
-
-- 任务收尾新增经验：写 `memory/notes/<topic>.md`（四段：现状/根因/结论/复用条件，头部元数据 topic/conclusion/source/last_verified/class）并在本表追加一行；追加不覆盖他人条目，主控负责去重与一致性。
-- Hook 白名单仅放行 `memory/` 目录整体；密钥正则与删除禁令继续生效。
-
+| Jira 受托人默认规则 | notes/jira-assignee-default.md | ADV 建单必须显式 assignee，未指定默认创建者本人（SPEC-TASK-MANAGEMENT-09） |

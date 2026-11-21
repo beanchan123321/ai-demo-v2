@@ -1,0 +1,71 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-12-TM09",
+  "from": "main_orchestrator",
+  "to": "acceptance",
+  "execution_mode": "QUICK",
+  "goal": "独立复核 SPEC-TASK-MANAGEMENT-09 受托人默认规则落盘的完整性与批准记账一致性",
+  "acceptance": [
+    {
+      "id": "AC-TM09-1",
+      "input": "docs/standards/orchestration/task-management.md 与 docs/standards/catalog.json",
+      "expected": "正文与catalog均含SPEC-TASK-MANAGEMENT-09且任务管理规范为9条规则、版本1.1.0一致"
+    },
+    {
+      "id": "AC-TM09-2",
+      "input": "py -3 .agents/tools/verify_agents.py 实际运行",
+      "expected": "退出码0且无FAIL项，覆盖计数70项规范/577条规则基线"
+    },
+    {
+      "id": "AC-TM09-3",
+      "input": "docs/agents/approvals/ADV-12-approved.json",
+      "expected": "含Bean关于Jira受托人默认规则的原话与TM09扩展scope，资产摘要与实际文件一致"
+    },
+    {
+      "id": "AC-TM09-4",
+      "input": ".artifacts/agent-system/adv-tm09/ 下 route-audit 与 deliverables 证据",
+      "expected": "7个交付文件MAPPED无路由违规，证据可复跑"
+    }
+  ],
+  "scope": {
+    "write": [
+      "docs/agents/acceptance/ADV-TM09-REVIEW.md"
+    ],
+    "forbidden": [
+      "src/**",
+      "pom.xml",
+      "package.json",
+      ".codex/hooks/**",
+      "docs/standards/**"
+    ]
+  },
+  "context": [
+    "docs/standards/orchestration/task-management.md",
+    "docs/standards/catalog.json",
+    "docs/agents/approvals/ADV-12-approved.json",
+    ".artifacts/agent-system/adv-tm09/deliverables.json",
+    ".artifacts/agent-system/adv-tm09/route-audit-latest.json",
+    "AGENTS.md"
+  ],
+  "verify": [
+    "system-verify"
+  ],
+  "workflow": "code-review",
+  "standards": [
+    {
+      "id": "STD-ORCHESTRATION",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-ACCEPTANCE",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "docs/agents/acceptance/ADV-TM09-REVIEW.md"
+  ],
+  "independent_reviewer": "main_orchestrator",
+  "status": "PASS"
+}
