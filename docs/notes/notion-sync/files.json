@@ -19,5 +19,9 @@
   {"repo": "docs/agents/v1-admin-docs/acceptance-adv45.md", "notion": "01 · 产品与需求（验收依据记录）", "status": "repo_only", "synced_at": "2026-11-21T23:45:00+08:00", "mode": "ledger"},
   {"repo": ".codex/agents/（13 单元配置 + runbooks + registry）", "notion": "07 · Agent 体系（主页 + 6 子页）", "status": "synced", "synced_at": "2026-11-22T00:25:00+08:00", "mode": "agent_system"}
  ,
- {"repo": "docs/architecture/data-warehouse-and-bi.md", "notion": "ai-demo-v2 项目页根级子页《数据仓与BI看板 V1→V2 迁移方案》（检索确认无「数据平台/数据与AI」分区，按预案直接挂项目页并记位置）", "status": "synced", "synced_at": "2026-11-22T18:27:22+08:00", "mode": "full_body", "notion_url": "https://app.notion.com/p/420c164a7ba081ed8615cdba10a00617", "note": "ADV-115 补传完成（2026-11-22 18:27 +08:00）：通道已恢复，检索 0 失败，全文子页创建成功，回读抽验命中（标题/版本头/9 章/末章）"}
+ {"repo": "docs/architecture/data-warehouse-and-bi.md", "notion": "ai-demo-v2 项目页 → 04 · 工程与质量 分区子页《数据仓与BI看板 V1→V2 迁移方案》", "status": "synced", "synced_at": "2026-11-22T18:27:22+08:00", "mode": "full_body", "notion_url": "https://app.notion.com/p/420c164a7ba081ed8615cdba10a00617", "hierarchy": "04 · 工程与质量 分区子页（Bean 2026-11-22 手动归位确认）", "note": "ADV-115 补传完成（2026-11-22 18:27 +08:00，检索 0 失败，全文子页创建成功，回读抽验命中）；归位由 Bean 2026-11-22 手动完成（页面 ID 不变 420c164a-7ba0-81ed-8615-cdba10a00617）"}
+ ,
+ {"repo": "docs/product/PRODUCT-SCHEME-DATA-PLATFORM.md", "notion": "01 · 产品与需求 分区子页《数据仓与BI看板 V1→V2 迁移 · 产品方案》", "status": "synced", "synced_at": "2026-11-22T20:08:00+08:00", "mode": "full_body", "notion_url": "https://app.notion.com/p/420c164a7ba08127aeb5dd84ccbd98dd", "note": "ADV-111 全文发布（PROD-DATA-PLATFORM v1.0，231 行），回读抽验命中（标题/文档码/版本头/三分离性质行）"}
+ ,
+ {"repo": "docs/requirements/DATA-PLATFORM-REQUIREMENTS.md", "notion": "01 · 产品与需求 分区子页《数据仓与BI看板 V1→V2 迁移 · 需求文档》", "status": "synced", "synced_at": "2026-11-22T20:08:00+08:00", "mode": "full_body", "notion_url": "https://app.notion.com/p/420c164a7ba08101999ae5aad70dbec2", "note": "ADV-111 全文发布（REQ-DATA-PLATFORM v1.0，323 行），回读抽验命中（标题/文档码/版本头/§1/REQ-01/追踪矩阵/变更记录）"}
 ]

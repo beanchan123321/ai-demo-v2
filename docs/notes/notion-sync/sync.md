@@ -157,3 +157,31 @@ NOT_RUN / 遗留：
 - files.json 登记 pending 条目（pending_reason 记录失败原因与补传要求）。
 - 通道恢复补传记录（2026-11-22 18:27 +08:00，已执行）：①notion_search 检索「数据平台」「数据与AI」各 1 次均成功（0 传输失败），项目页 fetch 核对子页面仅 01-08 分区与草稿页，确认无「数据平台/数据与AI」分区页，按预案分支直接挂项目页根级；②项目页下新建子页《数据仓与BI看板 V1→V2 迁移方案》（page_id 420c164a-7ba0-81ed-8615-cdba10a00617，URL：https://app.notion.com/p/420c164a7ba081ed8615cdba10a00617 ），写入 docs/architecture/data-warehouse-and-bi.md 全文（v1.0，2026-11-22，9 章，5823 字符，Markdown 按标题层级转换，章节无丢失）；③回读抽验命中：标题、版本头「v1.0（2026-11-22）」、文档码 TECH-DATA-PLATFORM、章节 1-9 标题、末章版本记录 v1.0 行；④files.json 条目 pending → synced（synced_at=2026-11-22T18:27:22+08:00，回填 Notion URL 与位置说明）。上列原「补传步骤」①-⑤全部执行完毕，无遗留。
 - NOT_RUN：分区检索、子页创建、全文写入、回读抽验（原批次因传输层失败未执行）→ 已于 2026-11-22 18:27 通道恢复补传全部执行完毕（见上方补传记录），本批 NOT_RUN 清零。
+
+## 2026-11-22 批次：ADV-115 归位修正（Bean 指示）
+
+背景：Bean 2026-11-22 指示《数据仓与BI看板 V1→V2 迁移方案》应放「04 · 工程与质量」分区，不能在项目页根级乱放。计划：notion_move_pages 移动 420c164a-7ba0-81ed-8615-cdba10a00617 至 04 分区（41ec164a-7ba0-81e4-896a-e3967f83d147）成为子页 → 04 页索引区追加一行 → 项目页根级抽验 → files.json 层级字段更新。
+
+| # | Notion 页面 | 计划更新 | 结果 |
+| --- | --- | --- | --- |
+| 1 | [《数据仓与BI看板 V1→V2 迁移方案》](https://app.notion.com/p/420c164a7ba081ed8615cdba10a00617) | 项目页根级 → 「04 · 工程与质量」子页（notion_move_pages） | 失败——Notion MCP 传输层持续报错，未执行 |
+| 2 | [04 · 工程与质量](https://app.notion.com/p/41ec164a7ba081e4896ae3967f83d147) | 索引区追加《数据仓与BI看板 V1→V2 迁移方案》行（沿用既有索引格式） | 失败——Notion MCP 传输层持续报错，未执行 |
+
+过程记录与 NOT_RUN：
+
+- 2026-11-22 19:49-19:50（+08:00）notion_fetch（迁移方案页与 04 分区页读取）连续 2 次失败，报「Transport send error / HTTP request failed（https://mcp.notion.com/mcp）」；按失败协议停止重试，不伪称已同步。页面未移动，层级保持：ai-demo-v2 项目页根级子页（page_id 不变 420c164a-7ba0-81ed-8615-cdba10a00617）。
+- NOT_RUN：页面移动、04 分区索引追加、项目页根级清理抽验（依赖 Notion 通道恢复后按本批计划补传）。
+- files.json 该条目保持 status=synced（正文 v1.0 已在 Notion），层级说明待通道恢复后改为「04 · 工程与质量 子页」并补记归位完成。
+- 归位确认（2026-11-22 20:04 +08:00）：Bean 2026-11-22 确认已手动完成归位（《数据仓与BI看板 V1→V2 迁移方案》现挂「04 · 工程与质量」分区下）；本轮子代理核验因会话未挂载 Notion 工具未执行（notion_verify_loc 19:59-20:01），以 Bean 确认为准。
+
+## 2026-11-22 批次：ADV-111 需求/产品方案 Notion 同步（三分离 01 分区归位）
+
+背景：数据仓与BI看板迁移批三分离文档收口——需求层 docs/requirements/DATA-PLATFORM-REQUIREMENTS.md（REQ-DATA-PLATFORM v1.0，323 行）与产品方案层 docs/product/PRODUCT-SCHEME-DATA-PLATFORM.md（PROD-DATA-PLATFORM v1.0，231 行 / 24.7KB，实际行数以仓库文件为准）全文发布至 01 · 产品与需求（41ec164a-7ba0-816a-b93f-e2d852865e99）子页，标题用文档名。本批同时完成 04 分区索引补行（任务 2）：04 · 工程与质量索引表沿用既有格式追加《数据仓与BI看板 V1→V2 迁移方案》行（update_content 定点扩展最后一行，回执 page_id 无 warnings）。
+
+| # | Notion 页面 | 更新内容 | 结果 |
+| --- | --- | --- | --- |
+| 1 | [数据仓与BI看板 V1→V2 迁移 · 需求文档](https://app.notion.com/p/420c164a7ba08101999ae5aad70dbec2) | 01 分区新建全文子页（REQ-DATA-PLATFORM v1.0） | 成功（2026-11-22T20:08+08:00，page_id 420c164a-7ba0-8101-999a-e5aad70dbec2） |
+| 2 | [数据仓与BI看板 V1→V2 迁移 · 产品方案](https://app.notion.com/p/420c164a7ba08127aeb5dd84ccbd98dd) | 01 分区新建全文子页（PROD-DATA-PLATFORM v1.0） | 成功（2026-11-22T20:08+08:00，page_id 420c164a-7ba0-8127-aeb5-dd84ccbd98dd） |
+| 3 | [04 · 工程与质量](https://app.notion.com/p/41ec164a7ba081e4896ae3967f83d147)（索引行） | 索引表追加迁移方案行（状态/负责人/关联 ADV-115） | 成功（2026-11-22T20:07+08:00） |
+
+回读抽验：两页标题、文档码（REQ-DATA-PLATFORM / PROD-DATA-PLATFORM）、版本头 v1.0（2026-11-22）、首节（需求页 §1 业务目标与范围 + REQ-01；产品页三分离中间层性质行）全部命中；需求页尾部抽验 P-01~P-07 待决项、§7 变更记录、关联文档清单完整，追踪矩阵 NOT_IMPLEMENTED 状态以 Notion 转义形态（NOT\_IMPLEMENTED）命中。无 warnings、无内容丢失。
