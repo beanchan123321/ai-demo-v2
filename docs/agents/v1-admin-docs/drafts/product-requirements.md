@@ -357,7 +357,7 @@
  | 缺口 | 站内消息消费依赖 RocketMQ 可用性；消费者位于 admin-api，发送侧/上游告警链路在本批范围外，端到端告警时效未验证 | admin-api §4 |
  | 缺口 | CORS 兜底仅本机 3000 端口，生产域名需 Nacos 覆盖（本地兜底值不适配生产） | admin-gateway §3 |
  | 缺口 | 角色组（sys_user_role_group）字典标注「当前未启用」（0 行）；功能代码完整，启用与否待产品决策 | DICTIONARY 表清单 |
- | 缺口 | 遗留端点 POST /api/admin/user/vo（未脱敏详情）全仓无调用方，属攻击面冗余，建议后续下线 | admin-api §2 |
+ | 缺口 | 遗留端点 POST /api/admin/user/vo（未脱敏详情）全仓无调用方，属攻击面冗余，建议后续下线——已下线（2026-11-22，ADV-117） | admin-api §2 |
  | 缺口 | TrustedClientIpResolver 默认可信代理含全部 RFC1918（fail-open），生产需 Nacos 显式收敛；网关 ClientIpUtil 默认空列表口径不同，两处配置需统一评审 | admin-auth §6 / admin-gateway §3 |
  | 缺口 | 日志 COUNT 无封顶（注释提及上限但实现未封顶），超大数据量分页 COUNT 存在性能风险 | admin-log §4 |
  | 缺口 | start-gateway.bat 硬编码 v1 路径与 jar 名（迁移遗留，不影响源码运行） | admin-gateway §6 |

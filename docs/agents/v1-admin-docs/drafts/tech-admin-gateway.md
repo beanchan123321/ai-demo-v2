@@ -108,7 +108,7 @@ GatewayExceptionHandler（@Order(-2) 接管全部未捕获异常），输出 Res
 | 内部令牌注意 | aidemo.internal-token 默认空串时 GatewayMarkerFilter 不注入 X-Internal-Token，此时下游 InternalAuthFilter 需要 X-Gateway-Verified 头才能放行 |
 | CORS 生产 | 兜底仅本机 3000 端口，生产域名需 Nacos 覆盖 |
 | 可观测 | actuator 仅 health/info/prometheus；health 只返回总体状态（show-details: never） |
-| 部署形态 | v2 多模块微服务，gateway 聚合下 spring-boot-maven-plugin 模块级启用，package 产出可直接 java -jar 的可执行 jar；start-gateway.bat 仍硬编码 v1 路径与 0.0.1-SNAPSHOT jar 名（迁移遗留痕迹，与 v2 1.0-SNAPSHOT 不符） |
+| 部署形态 | v2 多模块微服务，gateway 聚合下 spring-boot-maven-plugin 模块级启用，package 产出可直接 java -jar 的可执行 jar；start-gateway.bat 仍硬编码 v1 路径与 0.0.1-SNAPSHOT jar 名（迁移遗留痕迹，与 v2 1.0-SNAPSHOT 不符）——已修正（2026-11-22，ADV-117） |
 
 ## 7. 技术指标
 

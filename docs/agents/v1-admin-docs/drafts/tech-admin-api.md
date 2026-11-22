@@ -73,7 +73,7 @@ common 模块提供公共件：Result/PageResult、@OperationLog 切面、JwtSer
 | POST | /api/admin/user/page | 分页查询用户（用户名/状态/部门筛选），列表脱敏手机号/邮箱，回填 roleIds/groupIds | 需登录（网关 api_path 前缀授权） |
 | POST | /api/admin/user/detail | 用户详情（POST body IdSo）；非本人且非超管强制脱敏联系方式 | 需登录 + 按钮码 user:view |
 | POST | /api/admin/user | 新增用户；密码复杂度校验；绑定角色/角色组时另需 step-up；BCrypt 加密落库 | 需登录 + user:add |
-| POST | /api/admin/user/vo | 未脱敏详情（遗留端点，全仓无调用方） | 需登录 + user:edit |
+| POST | /api/admin/user/vo | 未脱敏详情（遗留端点，全仓无调用方）——已下线（2026-11-22，ADV-117） | 需登录 + user:edit |
 | POST | /api/admin/user/update | 更新用户；超管保护；改 status 叠加 user:status；角色/角色组改绑需 role:assign-user + 互斥矩阵 + step-up；变更后失效权限快照 | 需登录 + user:edit（按变更叠加） |
 | POST | /api/admin/user/delete | 逻辑删用户（级联清理角色/角色组关联），吊销会话；拒绝操作超管 | 需登录 + user:delete + step-up |
 | POST | /api/admin/user/batch-delete | 批量逻辑删用户，逐个吊销会话 | 需登录 + user:delete + step-up |
@@ -250,7 +250,7 @@ common 模块提供公共件：Result/PageResult、@OperationLog 切面、JwtSer
 | SysMessage | SysMessageMapper | sys_message | 站内消息（dedup_key 幂等） |
 | —（无实体） | common ClusterJobLock / SchedulerSlotStore | sys_scheduler_job_slot | 调度占位槽（休眠任务互斥） |
 
-未覆盖表：monitor_rule（监控域遗留，本模块不使用）与日志库 sys_user_log（归 admin-log）。
+未覆盖表：monitor_rule（监控域遗留，本模块不使用；已清理 2026-11-22，ADV-118，待执行 DROP 脚本 docs/data/cleanup-unused-tables-20261122.sql）与日志库 sys_user_log（归 admin-log）。
 
 ## 6. 配置与部署要点
 
@@ -299,9 +299,9 @@ common 模块提供公共件：Result/PageResult、@OperationLog 切面、JwtSer
 | 编号 | 内容 | 影响/建议方向 |
 | --- | --- | --- |
 | 1 | start-*.bat 启动脚本仍指向 v1 路径（C:\Users\Administrator\IdeaProjects4\ai-demo），v2 多模块目录结构未同步 | v2 环境下按脚本启动会落空；需按 v2 模块路径重写启动脚本 |
-| 2 | URL 去ID 改造遗留：含 ID 类参数的 GET 已翻转为 POST body（IdSo），但 /api/admin/user/vo 为未脱敏详情遗留端点，全仓无调用方 | 建议评估下线或收敛权限，避免暴露未脱敏出口 |
+| 2 | URL 去ID 改造遗留：含 ID 类参数的 GET 已翻转为 POST body（IdSo），但 /api/admin/user/vo 为未脱敏详情遗留端点，全仓无调用方——已下线（2026-11-22，ADV-117） | 建议评估下线或收敛权限，避免暴露未脱敏出口 |
 | 3 | 包名仍为 com.aidemo.api.admin，仅 Maven groupId 为 ai.demo；未见 ai.demo.v2 系包名 | v2 是 v1 的延续迁移（原样平移 + SEC/COD 安全整改注记），如后续做包重构属演进项，不在当前口径内 |
-| 4 | monitor_rule 表在 admin 库中存在但本模块不使用（监控域遗留）；sys_user_log 归 admin-log | 文档/字典已标注，避免误认归属 |
+| 4 | monitor_rule 表在 admin 库中存在但本模块不使用（监控域遗留）；sys_user_log 归 admin-log——monitor_rule 已清理（2026-11-22，ADV-118，待执行 DROP 脚本 docs/data/cleanup-unused-tables-20261122.sql） | 文档/字典已标注，避免误认归属 |
 | 5 | application.yaml 与 v1 逐行一致，运行时行为以 Nacos 远端配置为准 | 排查配置问题需同时核对 Nacos admin-api.yaml / nacos-common.yaml |
 
 ## 9. 变更记录

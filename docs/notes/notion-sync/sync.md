@@ -122,3 +122,19 @@ NOT_RUN / 遗留：
 ### 通道恢复补传（2026-11-22 12:55）
 
 主控确认 Notion 通道恢复后立即执行补传：①需求文档页回读抽验 7 处变更点全部命中（版本头 v1.2、编写依据、背景-2、需求来源、NFR-01 验收依据行、§8 口径、版本历史 v1.2 行；v1.1 版本头已消失），无补传动作；②产品方案页 4 处定点更新首次尝试即成功（page_id 41fc164a-7ba0-8194-abf0-c21d0fbc1bbd 回执，无 warnings）；③两页回读复核：产品方案页 v1.4 版本头、事实源口径新句、v1.4 变更记录行、矩阵行、两安全规范行全部命中且矩阵行仅出现 1 次（v1.3 版本头消失；两规范行中文件名被 Notion 自动链接化，属平台行为，与同页既有条目一致）；④files.json product-scheme 条目转 synced（synced_at=2026-11-22T12:55:36+08:00，本机时间）。ADV-106 两页同步全部完成，无遗留。
+
+## 2026-11-22 批次：技术债务清理文档状态同步（ADV-119）
+
+背景：技术债务清理批（ADV-116 统筹；ADV-117 java_developer、ADV-118 data_engineer 上游交付）后，既有 Notion 技术文档页中 4 处债务状态行已过期（遗留端点、monitor_rule、start-gateway.bat 硬编码），按最小定点口径同步；变更记录见 docs/changelog/ADV-116-119-tech-debt-cleanup.md。
+
+| # | Notion 页面 | 更新内容 | 结果 |
+| --- | --- | --- | --- |
+| 1 | [admin-api 技术开发文档](https://app.notion.com/p/41fc164a7ba0817b8cf3f97cf4012575) | 4 处定点替换：§3 API 表 POST /api/admin/user/vo 行、§5 未覆盖表注（monitor\_rule，Notion 端保留转义形态）、§8 缺口表 #2、§8 缺口表 #4，分别追加「已下线 / 已清理（2026-11-22，ADV-117 / ADV-118，DROP 脚本待执行）」状态 | 成功（2026-11-22T16:09+08:00） |
+| 2 | [admin-gateway 技术开发文档](https://app.notion.com/p/41fc164a7ba081bc9d4eee3353f7a2d8) | §6 部署形态行 start-gateway.bat 硬编码表述追加「已修正（2026-11-22，ADV-117）」 | 成功（2026-11-22T16:09+08:00） |
+
+说明与 NOT_RUN：
+
+- 需求文档页（41fc164a7ba081009c19f3c1a7e13b55）fetch 核查不含目标债务行（产品需求草稿 product-requirements.md 的缺口表行未镜像进 Notion），无同步目标；仓库侧标注已在 docs/agents/v1-admin-docs/drafts/product-requirements.md 完成。
+- 任务书参考的 tech-admin-gateway.md 第 124 行第二处硬编码表述在当前文件中不存在，仓库与 Notion 均按实际内容只更新 111 行一处。
+- 回读抽验：两页 5 处新文本全部命中、5 处旧文本消失（含 admin-api 缺口表 #4 括号形态）。
+- 过程备注：update_content 参数契约经 3 次探针校准（content_updates 数组形态），首次参数形态错误均在校验层被拒、无写入，无脏数据。
