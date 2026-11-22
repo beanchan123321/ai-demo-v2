@@ -1,0 +1,8 @@
+# mysqld-exporter 连接配置模板：
+# Copy-Item ops/prometheus/my.cnf.example ops/prometheus/my.cnf 后填入真实口令。
+# ops/prometheus/my.cnf 已加入 .gitignore，不入库；仅 optional-observability profile 需要。
+[client]
+user=exporter
+password=change-me-exporter
+host=mysql
+port=3306

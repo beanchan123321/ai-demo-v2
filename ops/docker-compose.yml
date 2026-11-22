@@ -1,0 +1,788 @@
+# ============================================================================
+# ai-demo-v2 基础服务编排（Docker Compose）
+# 默认覆盖：中间件 + 四个后端微服务 + MySQL/Nacos/Redis/RocketMQ 初始化链
+# 数据栈（ES/Milvus/Doris/SeaTunnel）与可观测性（Prometheus/Grafana/exporters/Zipkin）
+# 挂 compose profiles，按需启动，保证默认 up 只拉基础服务。
+#
+# 服务定义参考 V1 docker-compose.yml 对应服务块提取重构，不整文件照抄；
+# 镜像 tag 与根 pom.xml 技术栈表对齐（2026-11-22）。
+#
+# V1 教训（memory/notes/deploy-29-build-and-njet-traps.md）：
+#   - 应用服务必须有 build 段，否则 docker compose build 是静默空操作
+#   - 时区统一 Asia/Shanghai（审计时间一致性）
+# 凭据纪律：全部密钥经 VAR 占位从 ops/.env 注入，仓库内只有键名模板
+# ops/.env.example，任何文档不出现真实口令。
+#
+# 启动顺序与依赖链见 ops/README.md；本文件仅静态编排，未授权不启动容器。
+# ============================================================================
+
+name: ai-demo-v2
+
+# ----------------------------------------------------------------------------
+# 网段：V2 独立 /24。V1 的 172.20.0.0/24 在本机已被 sonarqube_sonar-net
+# （172.20.0.0/16）占用，不能照搬；ops/doris/fe.conf 与 be.conf 的
+# priority_networks 已同步改为 172.30.0.0/24。
+# ----------------------------------------------------------------------------
+networks:
+  ai-v2-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+volumes:
+  mysql_data:
+  redis_data:
+  nacos_logs:
+  es-data:
+  milvus-data:
+  milvus-etcd:
+  milvus-minio:
+  doris-fe-data:
+  doris-be-data:
+  seatunnel-logs:
+  prometheus_data:
+  grafana_data:
+
+services:
+  # ==========================================================================
+  # 数据栈（ES/Milvus/Doris/SeaTunnel）：挂 data-stack profile，按需启动
+  # ==========================================================================
+  # 中间件层
+  # ==========================================================================
+  mysql:
+    image: mysql:8.4.8
+    container_name: ai-v2-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?required in ops/.env}
+      MYSQL_DATABASE: sys_user
+      MYSQL_USER: ai_user
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?required in ops/.env}
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:${MYSQL_HOST_PORT:-13306}:3306"   # 宿主机 3306 已被既有栈占用，默认改映射
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql/init:/docker-entrypoint-initdb.d:ro
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+08:00
+      - --init-connect=SET NAMES utf8mb4
+      - --innodb-buffer-pool-size=256M
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:?required in ops/.env}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks: [ai-v2-net]
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: ai-v2-redis
+    restart: unless-stopped
+    # 等保要求：Redis 必须启用 requirepass
+    command: redis-server --maxmemory 128mb --maxmemory-policy allkeys-lru --requirepass "${REDIS_PASSWORD:?required in ops/.env}"
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?required in ops/.env}
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:${REDIS_HOST_PORT:-16379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      # $$ 延迟到容器运行时取容器内 env，不在 compose 解析期展开
+      test: ["CMD-SHELL", "redis-cli --no-auth-warning -a \"$$REDIS_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks: [ai-v2-net]
+
+  rocketmq-namesrv:
+    image: apache/rocketmq:5.3.4
+    container_name: ai-v2-rmq-namesrv
+    restart: unless-stopped
+    environment:
+      JAVA_OPT_EXT: "-server -Xms128m -Xmx128m"
+      TZ: Asia/Shanghai
+    command: sh mqnamesrv
+    ports:
+      - "127.0.0.1:${ROCKETMQ_NAMESRV_HOST_PORT:-19876}:9876"
+    healthcheck:
+      test: ["CMD-SHELL", "echo > /dev/tcp/localhost/9876 || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    networks: [ai-v2-net]
+
+  rocketmq-broker:
+    image: apache/rocketmq:5.3.4
+    container_name: ai-v2-rmq-broker
+    restart: unless-stopped
+    environment:
+      JAVA_OPT_EXT: "-server -Xms128m -Xmx128m"
+      NAMESRV_ADDR: rocketmq-namesrv:9876
+      TZ: Asia/Shanghai
+    command: sh mqbroker -n rocketmq-namesrv:9876
+    ports:
+      - "127.0.0.1:${ROCKETMQ_BROKER_HOST_PORT:-10911}:10911"
+    depends_on:
+      rocketmq-namesrv:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "sh mqadmin clusterList -n localhost:9876 >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    networks: [ai-v2-net]
+
+  nacos:
+    image: nacos/nacos-server:v3.1.1
+    container_name: ai-v2-nacos
+    restart: unless-stopped
+    environment:
+      MODE: standalone
+      NACOS_SERVER_PORT: 8080
+      NACOS_GRPC_CLIENT_PORT: 9848
+      NACOS_GRPC_FUNCTION_PORT: 9849
+      NACOS_AUTH_ENABLE: "true"
+      NACOS_AUTH_TOKEN: ${NACOS_AUTH_TOKEN:?required in ops/.env}
+      NACOS_AUTH_IDENTITY_KEY: ai-demo-nacos
+      NACOS_AUTH_IDENTITY_VALUE: ai-demo-nacos
+      SPRING_DATASOURCE_PLATFORM: mysql
+      MYSQL_SERVICE_HOST: mysql
+      MYSQL_SERVICE_PORT: 3306
+      MYSQL_SERVICE_DB_NAME: nacos_config
+      MYSQL_SERVICE_USER: nacos
+      MYSQL_SERVICE_PASSWORD: ${MYSQL_PASSWORD:?required in ops/.env}
+      MYSQL_SERVICE_DB_PARAM: characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&connectTimeout=10000&socketTimeout=30000&autoReconnect=true&useSSL=false&allowPublicKeyRetrieval=true
+      JVM_XMS: 256m
+      JVM_XMX: 256m
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:${NACOS_CONSOLE_HOST_PORT:-18848}:8848"
+      - "127.0.0.1:${NACOS_CLIENT_HOST_PORT:-18849}:8080"
+      - "127.0.0.1:${NACOS_GRPC_CLIENT_HOST_PORT:-19848}:9848"
+      - "127.0.0.1:${NACOS_GRPC_FUNCTION_HOST_PORT:-19849}:9849"
+    volumes:
+      - nacos_logs:/home/nacos/logs
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8848/nacos/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks: [ai-v2-net]
+
+  elasticsearch:
+    profiles: ["data-stack"]
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.4.2
+    container_name: ai-v2-es
+    restart: unless-stopped
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "true"
+      xpack.security.enrollment.enabled: "false"
+      xpack.security.transport.ssl.enabled: "false"
+      xpack.security.http.ssl.enabled: "false"
+      ELASTIC_PASSWORD: "${ELASTIC_PASSWORD:?required in ops/.env}"
+      ES_JAVA_OPTS: "-Xms512m -Xmx512m"
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:${ES_HTTP_HOST_PORT:-19200}:9200"
+      - "127.0.0.1:${ES_TRANSPORT_HOST_PORT:-19300}:9300"
+    volumes:
+      - es-data:/usr/share/elasticsearch/data
+    ulimits:
+      memlock: -1
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf -u elastic:$$ELASTIC_PASSWORD http://127.0.0.1:9200/_cluster/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+    networks: [ai-v2-net]
+
+  # --------------------------------------------------------------------------
+  # Milvus 知识栈（etcd + minio + standalone），沿用 V1 local26-aiinfra 模式
+  # 前置：Docker Desktop WSL2 需 vm.max_map_count>=262144（ES/Milvus 自检）
+  # --------------------------------------------------------------------------
+  milvus-etcd:
+    profiles: ["data-stack"]
+    image: quay.io/coreos/etcd:v3.5.18
+    container_name: ai-v2-milvus-etcd
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+    command: ["etcd", "-advertise-client-urls=http://127.0.0.1:2379", "-listen-client-urls=http://0.0.0.0:2379", "--data-dir=/etcd"]
+    volumes:
+      - milvus-etcd:/etcd
+    networks: [ai-v2-net]
+
+  milvus-minio:
+    profiles: ["data-stack"]
+    image: minio/minio:RELEASE.2025-09-07T16-13-09Z
+    container_name: ai-v2-milvus-minio
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+    command: ["minio", "server", "/minio_data", "--console-address", ":9001"]
+    ports:
+      - "127.0.0.1:${MINIO_API_HOST_PORT:-19000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_HOST_PORT:-19001}:9001"
+    volumes:
+      - milvus-minio:/minio_data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:9000/minio/health/ready"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+    networks: [ai-v2-net]
+
+  milvus:
+    profiles: ["data-stack"]
+    image: milvusdb/milvus:v2.4.17
+    container_name: ai-v2-milvus
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+      ETCD_ENDPOINTS: milvus-etcd:2379
+      MINIO_ADDRESS: milvus-minio:9000
+      COMMON_STORAGETYPE: minio
+      COMMON_SECURITY_AUTHORIZATIONENABLED: "true"
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+    command: ["milvus", "run", "standalone"]
+    ports:
+      - "127.0.0.1:${MILVUS_HOST_PORT:-19530}:19530"
+      - "127.0.0.1:${MILVUS_METRICS_HOST_PORT:-19091}:9091"
+    volumes:
+      - milvus-data:/var/lib/milvus
+    depends_on:
+      - milvus-etcd
+      - milvus-minio
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://127.0.0.1:9091/healthz"]
+      interval: 30s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+    networks: [ai-v2-net]
+
+  # --------------------------------------------------------------------------
+  # Doris 数据仓栈：sysctl 前置一次性任务 + FE + BE（FE/BE 固定 V2 网段 IP）
+  # --------------------------------------------------------------------------
+  doris-sysctl-init:
+    profiles: ["data-stack"]
+    image: alpine:3.20
+    container_name: ai-v2-doris-sysctl-init
+    restart: "no"
+    privileged: true
+    command: sh -c "sysctl -w vm.max_map_count=2000000 && echo 'vm.max_map_count=2000000 set successfully'"
+    networks: [ai-v2-net]
+
+  doris-fe:
+    profiles: ["data-stack"]
+    image: apache/doris:doris-fe-2.1.7
+    container_name: ai-v2-doris-fe
+    hostname: doris-fe
+    restart: unless-stopped
+    environment:
+      FE_MASTER_IP: 172.30.0.100
+      FE_MASTER_PORT: 9030
+      FE_CURRENT_IP: 172.30.0.100
+      FE_CURRENT_PORT: 9030
+      FE_ID: 1
+      FE_ENABLE_DYNAMIC_IP: "true"
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:${DORIS_FE_HTTP_HOST_PORT:-18030}:8030"
+      - "127.0.0.1:${DORIS_FE_QUERY_HOST_PORT:-19030}:9030"
+      - "127.0.0.1:${DORIS_FE_RPC_HOST_PORT:-19020}:9020"
+    volumes:
+      - doris-fe-data:/opt/apache-doris/fe/doris-meta
+      - ./doris/jdbc_drivers:/opt/apache-doris/jdbc_drivers
+      - ./doris/fe.conf:/opt/apache-doris/fe/conf/fe.conf
+    depends_on:
+      doris-sysctl-init:
+        condition: service_completed_successfully
+    networks:
+      ai-v2-net:
+        ipv4_address: 172.30.0.100
+    deploy:
+      resources:
+        limits:
+          memory: 4G   # fe.conf JAVA_OPTS_FOR_JDK_17 -Xmx4g
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8030/api/health"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+
+  doris-be:
+    profiles: ["data-stack"]
+    image: apache/doris:doris-be-2.1.7
+    container_name: ai-v2-doris-be
+    hostname: doris-be
+    restart: unless-stopped
+    privileged: true
+    environment:
+      FE_SERVERS: fe1:172.30.0.100:9030
+      BE_ADDR: 172.30.0.101:9060
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:${DORIS_BE_HTTP_HOST_PORT:-18040}:8040"
+      - "127.0.0.1:${DORIS_BE_HEARTBEAT_HOST_PORT:-19050}:9050"
+      - "127.0.0.1:${DORIS_BE_THRIFT_HOST_PORT:-19060}:9060"
+    volumes:
+      - doris-be-data:/opt/apache-doris/be/storage
+      - ./doris/be.conf:/opt/apache-doris/be/conf/be.conf
+      - ./doris/jdbc_drivers:/opt/apache-doris/jdbc_drivers
+    depends_on:
+      doris-fe:
+        condition: service_healthy
+    networks:
+      ai-v2-net:
+        ipv4_address: 172.30.0.101
+    deploy:
+      resources:
+        limits:
+          memory: 8G   # be.conf mem_limit=6144M + 堆外余量
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8040/api/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 120s
+
+  # --------------------------------------------------------------------------
+  # SeaTunnel 集成引擎（checkpoint 60s/timeout 600s 见 seatunnel/config）
+  # V1 教训：不在启动命令里跑 install-plugin.sh（离线必 127 crash-loop），
+  # connector jar 镜像内齐全，直接起 seatunnel-cluster。
+  # --------------------------------------------------------------------------
+  seatunnel-master:
+    profiles: ["data-stack"]
+    image: apache/seatunnel:2.3.13
+    container_name: ai-v2-seatunnel-master
+    hostname: seatunnel-master
+    restart: unless-stopped
+    environment:
+      HZ_NETWORK_RESTAPI_ENABLED: "true"
+      TZ: Asia/Shanghai
+    command: >
+      bash -c "mkdir -p /opt/seatunnel/logs &&
+      /opt/seatunnel/bin/seatunnel-cluster.sh
+      -DJvmOption='-Xms1g -Xmx2g -Dhz.network.rest-api.enabled=true'"
+    ports:
+      - "127.0.0.1:${SEATUNNEL_API_HOST_PORT:-15801}:5801"
+      - "127.0.0.1:${SEATUNNEL_HTTP_HOST_PORT:-15800}:5800"
+    volumes:
+      - seatunnel-logs:/opt/seatunnel/logs
+      - ./seatunnel/config/hazelcast.yaml:/opt/seatunnel/config/hazelcast.yaml
+      - ./seatunnel/config/seatunnel.yaml:/opt/seatunnel/config/seatunnel.yaml
+    healthcheck:
+      test: ["CMD-SHELL", "curl --silent --show-error --fail --connect-timeout 2 --max-time 5 http://127.0.0.1:5801/hazelcast/rest/maps/running-jobs >/dev/null"]
+      interval: 30s
+      timeout: 8s
+      retries: 5
+      start_period: 60s
+    networks: [ai-v2-net]
+
+  # ==========================================================================
+  # 微服务层（全部带 build 段 —— V1 教训：无 build 段 compose build 静默空操作）
+  # JVM 统一 -Duser.timezone=Asia/Shanghai（审计时间一致性）
+  # ==========================================================================
+  admin-gateway:
+    image: ai-v2/admin-gateway:local
+    build:
+      context: ..
+      dockerfile: ops/docker/Dockerfile.admin-gateway
+    container_name: ai-v2-admin-gateway
+    restart: unless-stopped
+    environment:
+      JAVA_OPTS: "-Xms128m -Xmx256m -XX:+UseZGC -XX:+UseContainerSupport -XX:+ExitOnOutOfMemoryError -Duser.timezone=Asia/Shanghai"
+      TZ: Asia/Shanghai
+      NACOS_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_DISCOVERY_USERNAME: nacos
+      SPRING_CLOUD_NACOS_DISCOVERY_PASSWORD: ${NACOS_PASSWORD:?required in ops/.env}
+      SPRING_CLOUD_NACOS_CONFIG_USERNAME: nacos
+      SPRING_CLOUD_NACOS_CONFIG_PASSWORD: ${NACOS_PASSWORD:?required in ops/.env}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?required in ops/.env}
+      JWT_SECRET: ${JWT_SECRET:?required in ops/.env}
+      SM4_KEY: ${SM4_KEY:?required in ops/.env}
+      AIDEMO_INTERNAL_TOKEN: ${AIDEMO_INTERNAL_TOKEN:?required in ops/.env}
+      ROCKETMQ_NAME_SERVER: rocketmq-namesrv:9876
+    ports:
+      - "127.0.0.1:${GATEWAY_HOST_PORT:-18080}:8080"   # 宿主机 8080 已被既有栈占用
+    depends_on:
+      nacos:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    networks: [ai-v2-net]
+
+  admin-api:
+    image: ai-v2/admin-api:local
+    build:
+      context: ..
+      dockerfile: ops/docker/Dockerfile.admin-api
+    container_name: ai-v2-admin-api
+    restart: unless-stopped
+    environment:
+      JAVA_OPTS: "-Xms128m -Xmx384m -XX:+UseZGC -XX:+UseContainerSupport -XX:+ExitOnOutOfMemoryError -Duser.timezone=Asia/Shanghai"
+      TZ: Asia/Shanghai
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_DISCOVERY_USERNAME: nacos
+      SPRING_CLOUD_NACOS_DISCOVERY_PASSWORD: ${NACOS_PASSWORD:?required in ops/.env}
+      SPRING_CLOUD_NACOS_CONFIG_USERNAME: nacos
+      SPRING_CLOUD_NACOS_CONFIG_PASSWORD: ${NACOS_PASSWORD:?required in ops/.env}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: "6379"
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?required in ops/.env}
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/sys_user?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: ai_user
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:?required in ops/.env}
+      DB_PASSWORD: ${MYSQL_PASSWORD:?required in ops/.env}
+      JWT_SECRET: ${JWT_SECRET:?required in ops/.env}
+      SM4_KEY: ${SM4_KEY:?required in ops/.env}
+      AIDEMO_INTERNAL_TOKEN: ${AIDEMO_INTERNAL_TOKEN:?required in ops/.env}
+      ROCKETMQ_NAME_SERVER: rocketmq-namesrv:9876
+    ports:
+      - "127.0.0.1:${ADMIN_API_HOST_PORT:-18082}:8082"
+    depends_on:
+      nacos:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rocketmq-namesrv:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8082/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    networks: [ai-v2-net]
+
+  admin-auth:
+    image: ai-v2/admin-auth:local
+    build:
+      context: ..
+      dockerfile: ops/docker/Dockerfile.admin-auth
+    container_name: ai-v2-admin-auth
+    restart: unless-stopped
+    environment:
+      JAVA_OPTS: "-Xms128m -Xmx256m -XX:+UseZGC -XX:+UseContainerSupport -XX:+ExitOnOutOfMemoryError -Duser.timezone=Asia/Shanghai"
+      TZ: Asia/Shanghai
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_DISCOVERY_USERNAME: nacos
+      SPRING_CLOUD_NACOS_DISCOVERY_PASSWORD: ${NACOS_PASSWORD:?required in ops/.env}
+      SPRING_CLOUD_NACOS_CONFIG_USERNAME: nacos
+      SPRING_CLOUD_NACOS_CONFIG_PASSWORD: ${NACOS_PASSWORD:?required in ops/.env}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: "6379"
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?required in ops/.env}
+      JWT_SECRET: ${JWT_SECRET:?required in ops/.env}
+      SM4_KEY: ${SM4_KEY:?required in ops/.env}
+      AIDEMO_INTERNAL_TOKEN: ${AIDEMO_INTERNAL_TOKEN:?required in ops/.env}
+      ROCKETMQ_NAME_SERVER: rocketmq-namesrv:9876
+    ports:
+      - "127.0.0.1:${ADMIN_AUTH_HOST_PORT:-18084}:8084"
+    depends_on:
+      nacos:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8084/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    networks: [ai-v2-net]
+
+  admin-log:
+    image: ai-v2/admin-log:local
+    build:
+      context: ..
+      dockerfile: ops/docker/Dockerfile.admin-log
+    container_name: ai-v2-admin-log
+    restart: unless-stopped
+    environment:
+      JAVA_OPTS: "-Xms256m -Xmx768m -XX:+UseZGC -XX:+UseContainerSupport -XX:+ExitOnOutOfMemoryError -Duser.timezone=Asia/Shanghai"
+      TZ: Asia/Shanghai
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_DISCOVERY_USERNAME: nacos
+      SPRING_CLOUD_NACOS_DISCOVERY_PASSWORD: ${NACOS_PASSWORD:?required in ops/.env}
+      SPRING_CLOUD_NACOS_CONFIG_USERNAME: nacos
+      SPRING_CLOUD_NACOS_CONFIG_PASSWORD: ${NACOS_PASSWORD:?required in ops/.env}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: "6379"
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?required in ops/.env}
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/sys_user_log?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: ai_user_log
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_LOG_PASSWORD:?required in ops/.env}
+      MYSQL_LOG_USER: ai_user_log
+      MYSQL_LOG_PASSWORD: ${MYSQL_LOG_PASSWORD:?required in ops/.env}
+      JWT_SECRET: ${JWT_SECRET:?required in ops/.env}
+      SM4_KEY: ${SM4_KEY:?required in ops/.env}
+      AIDEMO_INTERNAL_TOKEN: ${AIDEMO_INTERNAL_TOKEN:?required in ops/.env}
+      ROCKETMQ_NAME_SERVER: rocketmq-namesrv:9876
+    ports:
+      - "127.0.0.1:${ADMIN_LOG_HOST_PORT:-18085}:8085"
+    depends_on:
+      nacos:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rocketmq-namesrv:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8085/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    networks: [ai-v2-net]
+
+  data-warehouse:
+    profiles: ["data-stack"]
+    image: ai-v2/data-warehouse:local
+    build:
+      context: ..
+      dockerfile: ops/docker/Dockerfile.data-warehouse
+    container_name: ai-v2-data-warehouse
+    restart: unless-stopped
+    environment:
+      JAVA_OPTS: "-Xms1g -Xmx3g -XX:+UseZGC -XX:+UseContainerSupport -XX:+ExitOnOutOfMemoryError -Djava.net.preferIPv4Stack=true -Duser.timezone=Asia/Shanghai"
+      TZ: Asia/Shanghai
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_DISCOVERY_USERNAME: nacos
+      SPRING_CLOUD_NACOS_DISCOVERY_PASSWORD: ${NACOS_PASSWORD:?required in ops/.env}
+      SPRING_CLOUD_NACOS_CONFIG_USERNAME: nacos
+      SPRING_CLOUD_NACOS_CONFIG_PASSWORD: ${NACOS_PASSWORD:?required in ops/.env}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: "6379"
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?required in ops/.env}
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_USER: ai_user
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?required in ops/.env}
+      DATASOURCE_SECRET_KEY: ${DATASOURCE_SECRET_KEY:?required in ops/.env}
+      DATASOURCE_INTERNAL_WHITELIST: ${DATASOURCE_INTERNAL_WHITELIST:-}
+      DORIS_HOST: doris-fe
+      DORIS_PORT: "9030"
+      DORIS_USER: ${DORIS_USER:-root}
+      DORIS_PASSWORD: ${DORIS_PASSWORD:?required in ops/.env}
+      AIDEMO_DORIS_STREAMLOAD_USERNAME: ${AIDEMO_DORIS_STREAMLOAD_USERNAME:-root}
+      AIDEMO_DORIS_STREAMLOAD_PASSWORD: ${AIDEMO_DORIS_STREAMLOAD_PASSWORD:-}
+      SEATUNNEL_HOST: seatunnel-master
+      SEATUNNEL_PORT: "5801"
+      AI_API_KEY: ${AI_API_KEY:-disabled}
+      JWT_SECRET: ${JWT_SECRET:?required in ops/.env}
+      SM4_KEY: ${SM4_KEY:?required in ops/.env}
+      AIDEMO_INTERNAL_TOKEN: ${AIDEMO_INTERNAL_TOKEN:?required in ops/.env}
+      ROCKETMQ_NAME_SERVER: rocketmq-namesrv:9876
+    expose: ["9087"]
+    depends_on:
+      nacos:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rocketmq-namesrv:
+        condition: service_healthy
+      doris-fe:
+        condition: service_healthy
+      seatunnel-master:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9087/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    networks: [ai-v2-net]
+
+  data-bi:
+    profiles: ["data-stack"]
+    image: ai-v2/data-bi:local
+    build:
+      context: ..
+      dockerfile: ops/docker/Dockerfile.data-bi
+    container_name: ai-v2-data-bi
+    restart: unless-stopped
+    environment:
+      JAVA_OPTS: "-Xms256m -Xmx1g -XX:+UseZGC -XX:+UseContainerSupport -XX:+ExitOnOutOfMemoryError -Djava.net.preferIPv4Stack=true -Duser.timezone=Asia/Shanghai"
+      TZ: Asia/Shanghai
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_DISCOVERY_USERNAME: nacos
+      SPRING_CLOUD_NACOS_DISCOVERY_PASSWORD: ${NACOS_PASSWORD:?required in ops/.env}
+      SPRING_CLOUD_NACOS_CONFIG_USERNAME: nacos
+      SPRING_CLOUD_NACOS_CONFIG_PASSWORD: ${NACOS_PASSWORD:?required in ops/.env}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: "6379"
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?required in ops/.env}
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_USER: ai_user
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?required in ops/.env}
+      JWT_SECRET: ${JWT_SECRET:?required in ops/.env}
+      SM4_KEY: ${SM4_KEY:?required in ops/.env}
+      AIDEMO_INTERNAL_TOKEN: ${AIDEMO_INTERNAL_TOKEN:?required in ops/.env}
+      ROCKETMQ_NAME_SERVER: rocketmq-namesrv:9876
+    ports:
+      - "127.0.0.1:${DATA_BI_HOST_PORT:-19086}:9086"   # 仅保留本地调试入口，API 统一经网关
+    depends_on:
+      nacos:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rocketmq-namesrv:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9086/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    networks: [ai-v2-net]
+
+  # ==========================================================================
+  # 可观测性（profiles: optional-observability，按需启动）
+  # ==========================================================================
+  prometheus:
+    profiles: ["optional-observability"]
+    image: prom/prometheus:v2.55.1
+    container_name: ai-v2-prometheus
+    restart: "no"
+    environment:
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:${PROMETHEUS_HOST_PORT:-19090}:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alert_rules.yml:/etc/prometheus/alert_rules.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=30d
+    networks: [ai-v2-net]
+
+  grafana:
+    profiles: ["optional-observability"]
+    image: grafana/grafana:12.0.2
+    container_name: ai-v2-grafana
+    restart: "no"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?required in ops/.env}
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:${GRAFANA_HOST_PORT:-13001}:3000"
+    volumes:
+      - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    networks: [ai-v2-net]
+
+  mysqld-exporter:
+    profiles: ["optional-observability"]
+    image: prom/mysqld-exporter:v0.16.0
+    container_name: ai-v2-mysqld-exporter
+    restart: "no"
+    environment:
+      TZ: Asia/Shanghai
+    command:
+      - --config.my-cnf=/etc/my.cnf
+    ports:
+      - "127.0.0.1:${MYSQLD_EXPORTER_HOST_PORT:-19104}:9104"
+    volumes:
+      - ./prometheus/my.cnf:/etc/my.cnf:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks: [ai-v2-net]
+
+  redis-exporter:
+    profiles: ["optional-observability"]
+    image: oliver006/redis_exporter:v1.71.0-alpine
+    container_name: ai-v2-redis-exporter
+    restart: "no"
+    environment:
+      REDIS_ADDR: redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?required in ops/.env}
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:${REDIS_EXPORTER_HOST_PORT:-19121}:9121"
+    depends_on:
+      redis:
+        condition: service_healthy
+    networks: [ai-v2-net]
+
+  rocketmq-exporter:
+    profiles: ["optional-observability"]
+    image: apache/rocketmq-exporter:0.0.2-SNAPSHOT
+    container_name: ai-v2-rocketmq-exporter
+    restart: "no"
+    environment:
+      JAVA_OPTS: "-Xms64m -Xmx128m"
+      rocketmq.config.namesrvAddr: rocketmq-namesrv:9876
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:${ROCKETMQ_EXPORTER_HOST_PORT:-15557}:5557"
+    depends_on:
+      rocketmq-namesrv:
+        condition: service_healthy
+    networks: [ai-v2-net]
+
+  zipkin:
+    profiles: ["optional-observability"]
+    image: openzipkin/zipkin:3.5.0
+    container_name: ai-v2-zipkin
+    restart: "no"
+    environment:
+      STORAGE_TYPE: mem
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:${ZIPKIN_HOST_PORT:-19411}:9411"
+    networks: [ai-v2-net]
+  # ==========================================================================
+  # 可观测性（profiles: optional-observability，按需启动）
+  # ==========================================================================

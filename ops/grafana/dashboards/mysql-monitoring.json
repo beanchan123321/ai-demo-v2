@@ -1,0 +1,128 @@
+{
+    "id": null,
+    "uid": "mysql-monitoring",
+    "title": "MySQL 监控 - AI Demo",
+    "tags": ["mysql", "database", "ai-demo"],
+    "timezone": "browser",
+    "refresh": "15s",
+    "time": { "from": "now-1h", "to": "now" },
+    "panels": [
+      { "id": 1, "title": "连接与状态", "type": "row", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 } },
+      {
+        "id": 2, "title": "MySQL UP", "type": "stat",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 4, "w": 4, "x": 0, "y": 1 },
+        "targets": [{ "expr": "up{job=\"mysql\"}", "refId": "A", "instant": true, "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "thresholds": { "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] }, "mappings": [{ "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }] } },
+        "options": { "colorMode": "background", "graphMode": "none", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 3, "title": "活跃连接数", "type": "stat",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 4, "w": 5, "x": 4, "y": 1 },
+        "targets": [{ "expr": "mysql_global_status_threads_connected", "refId": "A", "instant": true, "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "unit": "short", "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 50 }, { "color": "red", "value": 100 }] } } },
+        "options": { "colorMode": "value", "graphMode": "area", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 4, "title": "运行线程数", "type": "stat",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 4, "w": 5, "x": 9, "y": 1 },
+        "targets": [{ "expr": "mysql_global_status_threads_running", "refId": "A", "instant": true, "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "unit": "short", "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 20 }, { "color": "red", "value": 50 }] } } },
+        "options": { "colorMode": "value", "graphMode": "area", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 5, "title": "慢查询数", "type": "stat",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 4, "w": 5, "x": 14, "y": 1 },
+        "targets": [{ "expr": "mysql_global_status_slow_queries", "refId": "A", "instant": true, "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "unit": "short", "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 10 }, { "color": "red", "value": 50 }] } } },
+        "options": { "colorMode": "value", "graphMode": "area", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 6, "title": "运行时间", "type": "stat",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 4, "w": 5, "x": 19, "y": 1 },
+        "targets": [{ "expr": "mysql_global_status_uptime", "refId": "A", "instant": true, "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "unit": "s", "thresholds": { "steps": [{ "color": "green", "value": null }] } } },
+        "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      { "id": 7, "title": "查询与流量", "type": "row", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 5 } },
+      {
+        "id": 8, "title": "QPS (Queries Per Second)", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 0, "y": 6 },
+        "targets": [{ "expr": "rate(mysql_global_status_queries[5m])", "legendFormat": "QPS", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "unit": "ops", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi" } }
+      },
+      {
+        "id": 9, "title": "TPS (Committed + Rolled Back)", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 12, "y": 6 },
+        "targets": [
+          { "expr": "rate(mysql_global_status_com_commit[5m])", "legendFormat": "Committed", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } },
+          { "expr": "rate(mysql_global_status_com_rollback[5m])", "legendFormat": "Rolled Back", "refId": "B", "datasource": { "type": "prometheus", "uid": "prometheus" } }
+        ],
+        "fieldConfig": { "defaults": { "unit": "ops", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi" } }
+      },
+      {
+        "id": 10, "title": "网络流量", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 0, "y": 15 },
+        "targets": [
+          { "expr": "rate(mysql_global_status_bytes_received[5m]) / 1024", "legendFormat": "Received KB/s", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } },
+          { "expr": "rate(mysql_global_status_bytes_sent[5m]) / 1024", "legendFormat": "Sent KB/s", "refId": "B", "datasource": { "type": "prometheus", "uid": "prometheus" } }
+        ],
+        "fieldConfig": { "defaults": { "unit": "KBs", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi" } }
+      },
+      {
+        "id": 11, "title": "连接数趋势", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 12, "y": 15 },
+        "targets": [
+          { "expr": "mysql_global_status_threads_connected", "legendFormat": "Connected", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } },
+          { "expr": "mysql_global_status_threads_running", "legendFormat": "Running", "refId": "B", "datasource": { "type": "prometheus", "uid": "prometheus" } },
+          { "expr": "mysql_global_variables_max_connections", "legendFormat": "Max", "refId": "C", "datasource": { "type": "prometheus", "uid": "prometheus" } }
+        ],
+        "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi" } }
+      },
+      { "id": 12, "title": "InnoDB 缓冲池", "type": "row", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 24 } },
+      {
+        "id": 13, "title": "缓冲池命中率", "type": "gauge",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 7, "w": 6, "x": 0, "y": 25 },
+        "targets": [{ "expr": "(1 - mysql_global_status_innodb_buffer_pool_reads / mysql_global_status_innodb_buffer_pool_read_requests) * 100", "refId": "A", "instant": true, "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100, "thresholds": { "steps": [{ "color": "red", "value": null }, { "color": "yellow", "value": 90 }, { "color": "green", "value": 99 }] } } },
+        "options": { "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 14, "title": "缓冲池使用量", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 7, "w": 9, "x": 6, "y": 25 },
+        "targets": [
+          { "expr": "mysql_global_status_innodb_buffer_pool_pages_data * mysql_global_variables_innodb_page_size / 1024 / 1024", "legendFormat": "Data Pages MB", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } },
+          { "expr": "mysql_global_status_innodb_buffer_pool_pages_free * mysql_global_variables_innodb_page_size / 1024 / 1024", "legendFormat": "Free Pages MB", "refId": "B", "datasource": { "type": "prometheus", "uid": "prometheus" } }
+        ],
+        "fieldConfig": { "defaults": { "unit": "decmbytes", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+      },
+      {
+        "id": 15, "title": "InnoDB 行操作速率", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 7, "w": 9, "x": 15, "y": 25 },
+        "targets": [
+          { "expr": "rate(mysql_global_status_innodb_rows_read[5m])", "legendFormat": "Read", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } },
+          { "expr": "rate(mysql_global_status_innodb_rows_inserted[5m])", "legendFormat": "Inserted", "refId": "B", "datasource": { "type": "prometheus", "uid": "prometheus" } },
+          { "expr": "rate(mysql_global_status_innodb_rows_updated[5m])", "legendFormat": "Updated", "refId": "C", "datasource": { "type": "prometheus", "uid": "prometheus" } },
+          { "expr": "rate(mysql_global_status_innodb_rows_deleted[5m])", "legendFormat": "Deleted", "refId": "D", "datasource": { "type": "prometheus", "uid": "prometheus" } }
+        ],
+        "fieldConfig": { "defaults": { "unit": "ops", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi" } }
+      }
+    ]
+}

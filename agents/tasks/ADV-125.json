@@ -1,0 +1,20 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-125",
+  "from": "Bean(经ADV-124授权)",
+  "to": "devops_engineer",
+  "execution_mode": "STANDARD",
+  "source_quote": "Bean 2026-11-22：参考V1，项目的基础服务搭建也要建立起来；应该由主控去安排，搭建、文档更新",
+  "goal": "参考V1 docker-compose.yml 为 v2 建立基础服务编排：ops/docker-compose.yml（中间件+四服务）+ ops/.env.example + 模块 Dockerfile + MySQL 账号初始化 + ops/README 更新",
+  "acceptance": [
+    {"id": "AC-CMP-1", "input": "docker compose -f ops/docker-compose.yml config --quiet", "expected": "exit 0 无错误输出"},
+    {"id": "AC-CMP-2", "input": "docker compose config --services（默认 profiles）", "expected": "仅 9 个基础服务（mysql/nacos/redis/rocketmq×2 + 四个应用服务）"},
+    {"id": "AC-CMP-3", "input": "数据栈/可观测性服务定义", "expected": "ES/Milvus/Doris/SeaTunnel 挂 data-stack、监控全家桶挂 optional-observability，默认 up 不拉起"},
+    {"id": "AC-CMP-4", "input": "仓库凭据纪律", "expected": "ops/.env.example 仅占位；.gitignore 覆盖 ops/.env 与 ops/prometheus/my.cnf；任何文件不含真实口令"},
+    {"id": "AC-CMP-5", "input": "ops/README.md 与 docs/guides/local-compose-basics.md", "expected": "两文档与编排实际端口/服务名/profiles 一致，宿主端口 1808x 口径统一"}
+  ],
+  "scope": {"write": ["ops/**", ".gitignore(仅编排相关条目)", "agents/tasks/ADV-125.json", ".artifacts/agent-system/ADV-125/**"]},
+  "status": "DONE",
+  "notes": "devops 执行单元两轮 429 中断后由主控接管收尾；中断前产物（doris/seatunnel/grafana 配置、00-nacos.sql、编排主体）保留并按 v2 现状裁剪：删除 data-warehouse/data-bi 服务（根 POM 无对应模块）、初始化脚本补 04-users.sh（.sql 不展开环境变量）",
+  "verified_at": "2026-11-22"
+}

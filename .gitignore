@@ -48,6 +48,10 @@ build/
 ### Local quality credentials ###
 .env.quality.local
 
+### 本地编排真实环境文件（占位模板 ops/.env.example 入库，真实值不入库）###
+ops/.env
+ops/prometheus/my.cnf
+
 ### Node / 前端工具链 ###
 node_modules/
 package-lock.json.tmp

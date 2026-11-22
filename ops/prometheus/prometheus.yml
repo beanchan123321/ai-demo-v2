@@ -14,3 +14,86 @@ scrape_configs:
         labels:
           service: ai-demo-v2
           env: local
+
+  # ---- 以下为 2026-11-22 数据仓/BI 编排接入（ADV-83，增量追加，既有条目未改动）----
+  # 抓取目标使用 ops/docker-compose.infra.yml 的容器名；业务服务容器内 expose
+  # 未映射宿主机，Prometheus 容器须加入 ai-v2-net 网络后按容器名直连
+  # （见 ops/README.md 启动顺序）。
+  - job_name: admin-gateway
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['ai-v2-admin-gateway:8080']
+        labels:
+          service: admin-gateway
+          env: v2-compose
+
+  - job_name: admin-api
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['ai-v2-admin-api:8082']
+        labels:
+          service: admin-api
+          env: v2-compose
+
+  - job_name: admin-auth
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['ai-v2-admin-auth:8084']
+        labels:
+          service: admin-auth
+          env: v2-compose
+
+  - job_name: admin-log
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['ai-v2-admin-log:8085']
+        labels:
+          service: admin-log
+          env: v2-compose
+
+  - job_name: data-warehouse
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['ai-v2-data-warehouse:9087']
+        labels:
+          service: data-warehouse
+          env: v2-compose
+
+  - job_name: data-bi
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['ai-v2-data-bi:9086']
+        labels:
+          service: data-bi
+          env: v2-compose
+
+  # ---- 中间件（v2-compose 栈）----
+  - job_name: milvus
+    static_configs:
+      - targets: ['ai-v2-milvus:9091']
+        labels:
+          service: milvus
+          env: v2-compose
+
+  - job_name: doris-fe
+    static_configs:
+      - targets: ['ai-v2-doris-fe:8030']
+        labels:
+          service: doris-fe
+          env: v2-compose
+
+  - job_name: doris-be
+    static_configs:
+      - targets: ['ai-v2-doris-be:8040']
+        labels:
+          service: doris-be
+          env: v2-compose
+
+  - job_name: seatunnel
+    static_configs:
+      # SeaTunnel 2.3.13 telemetry 默认关闭（seatunnel.yaml），目标保留占位，
+      # 开启 telemetry 后即生效
+      - targets: ['ai-v2-seatunnel-master:5801']
+        labels:
+          service: seatunnel
+          env: v2-compose

@@ -1,0 +1,220 @@
+{
+    "id": null,
+    "uid": "redis-monitoring",
+    "title": "Redis 监控 - AI Demo",
+    "tags": ["redis", "cache", "ai-demo"],
+    "timezone": "browser",
+    "refresh": "15s",
+    "time": { "from": "now-1h", "to": "now" },
+    "panels": [
+      { "id": 1, "title": "连接与状态", "type": "row", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 } },
+      {
+        "id": 2, "title": "Redis UP", "type": "stat",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 4, "w": 4, "x": 0, "y": 1 },
+        "targets": [{ "expr": "up{job=\"redis\"}", "refId": "A", "instant": true, "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "thresholds": { "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] }, "mappings": [{ "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }] } },
+        "options": { "colorMode": "background", "graphMode": "none", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 3, "title": "已用内存", "type": "stat",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 4, "w": 5, "x": 4, "y": 1 },
+        "targets": [{ "expr": "redis_memory_used_bytes / 1024 / 1024", "refId": "A", "instant": true, "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "unit": "decmbytes", "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 80 }, { "color": "red", "value": 110 }] } } },
+        "options": { "colorMode": "value", "graphMode": "area", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 4, "title": "内存使用率", "type": "gauge",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 4, "w": 5, "x": 9, "y": 1 },
+        "targets": [{ "expr": "redis_memory_used_bytes / redis_memory_max_bytes * 100", "refId": "A", "instant": true, "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100, "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 60 }, { "color": "red", "value": 85 }] } } },
+        "options": { "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 5, "title": "连接客户端数", "type": "stat",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 4, "w": 5, "x": 14, "y": 1 },
+        "targets": [{ "expr": "redis_connected_clients", "refId": "A", "instant": true, "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "unit": "short", "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 50 }, { "color": "red", "value": 100 }] } } },
+        "options": { "colorMode": "value", "graphMode": "area", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 6, "title": "运行时间", "type": "stat",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 4, "w": 5, "x": 19, "y": 1 },
+        "targets": [{ "expr": "redis_uptime_in_seconds", "refId": "A", "instant": true, "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "unit": "s", "thresholds": { "steps": [{ "color": "green", "value": null }] } } },
+        "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      { "id": 7, "title": "命令与流量", "type": "row", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 5 } },
+      {
+        "id": 8, "title": "命令处理速率 (OPS)", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 0, "y": 6 },
+        "targets": [{ "expr": "rate(redis_commands_processed_total[5m])", "legendFormat": "OPS", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "unit": "ops", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi" } }
+      },
+      {
+        "id": 9, "title": "命中率", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 12, "y": 6 },
+        "targets": [{ "expr": "redis_keyspace_hits_total / (redis_keyspace_hits_total + redis_keyspace_misses_total) * 100", "legendFormat": "Hit Rate %", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100, "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true }, "thresholds": { "steps": [{ "color": "red", "value": null }, { "color": "yellow", "value": 80 }, { "color": "green", "value": 95 }] } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "mean"] }, "tooltip": { "mode": "multi" } }
+      },
+      {
+        "id": 10, "title": "Keyspace 统计", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 0, "y": 15 },
+        "targets": [
+          { "expr": "redis_db0_keys", "legendFormat": "DB0 Keys", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } },
+          { "expr": "redis_db0_expires", "legendFormat": "DB0 Expires", "refId": "B", "datasource": { "type": "prometheus", "uid": "prometheus" } }
+        ],
+        "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi" } }
+      },
+      {
+        "id": 11, "title": "网络 I/O", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 12, "y": 15 },
+        "targets": [
+          { "expr": "rate(redis_net_input_bytes_total[5m]) / 1024", "legendFormat": "Input KB/s", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } },
+          { "expr": "rate(redis_net_output_bytes_total[5m]) / 1024", "legendFormat": "Output KB/s", "refId": "B", "datasource": { "type": "prometheus", "uid": "prometheus" } }
+        ],
+        "fieldConfig": { "defaults": { "unit": "KBs", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi" } }
+      },
+      { "id": 12, "title": "内存与持久化", "type": "row", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 24 } },
+      {
+        "id": 13, "title": "内存使用趋势", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 0, "y": 25 },
+        "targets": [
+          { "expr": "redis_memory_used_bytes / 1024 / 1024", "legendFormat": "Used MB", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } },
+          { "expr": "redis_memory_max_bytes / 1024 / 1024", "legendFormat": "Max MB", "refId": "B", "datasource": { "type": "prometheus", "uid": "prometheus" } }
+        ],
+        "fieldConfig": { "defaults": { "unit": "decmbytes", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi" } }
+      },
+      {
+        "id": 14, "title": "RDB/AOF 持久化", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 12, "y": 25 },
+        "targets": [
+          { "expr": "redis_rdb_last_bgsave_status", "legendFormat": "RDB Last Status", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } },
+          { "expr": "redis_aof_last_bgrewrite_status", "legendFormat": "AOF Last Status", "refId": "B", "datasource": { "type": "prometheus", "uid": "prometheus" } }
+        ],
+        "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+      }
+    ]
+}
+{
+  "dashboard": {
+    "id": null,
+    "uid": "redis-monitoring",
+    "title": "Redis 监控 - AI Demo",
+    "tags": ["redis", "cache", "ai-demo"],
+    "timezone": "browser",
+    "refresh": "15s",
+    "time": { "from": "now-1h", "to": "now" },
+    "panels": [
+      { "id": 1, "title": "连接与状态", "type": "row", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 } },
+      {
+        "id": 2, "title": "Redis UP", "type": "stat",
+        "gridPos": { "h": 4, "w": 4, "x": 0, "y": 1 },
+        "targets": [{ "expr": "up{job=\"redis\"}", "refId": "A", "instant": true }],
+        "fieldConfig": { "defaults": { "thresholds": { "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] }, "mappings": [{ "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }] } },
+        "options": { "colorMode": "background", "graphMode": "none", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 3, "title": "已用内存", "type": "stat",
+        "gridPos": { "h": 4, "w": 5, "x": 4, "y": 1 },
+        "targets": [{ "expr": "redis_memory_used_bytes / 1024 / 1024", "refId": "A", "instant": true }],
+        "fieldConfig": { "defaults": { "unit": "decmbytes", "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 80 }, { "color": "red", "value": 110 }] } } },
+        "options": { "colorMode": "value", "graphMode": "area", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 4, "title": "内存使用率", "type": "gauge",
+        "gridPos": { "h": 4, "w": 5, "x": 9, "y": 1 },
+        "targets": [{ "expr": "redis_memory_used_bytes / redis_memory_max_bytes * 100", "refId": "A", "instant": true }],
+        "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100, "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 60 }, { "color": "red", "value": 85 }] } } },
+        "options": { "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 5, "title": "连接客户端数", "type": "stat",
+        "gridPos": { "h": 4, "w": 5, "x": 14, "y": 1 },
+        "targets": [{ "expr": "redis_connected_clients", "refId": "A", "instant": true }],
+        "fieldConfig": { "defaults": { "unit": "short", "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 50 }, { "color": "red", "value": 100 }] } } },
+        "options": { "colorMode": "value", "graphMode": "area", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 6, "title": "运行时间", "type": "stat",
+        "gridPos": { "h": 4, "w": 5, "x": 19, "y": 1 },
+        "targets": [{ "expr": "redis_uptime_in_seconds", "refId": "A", "instant": true }],
+        "fieldConfig": { "defaults": { "unit": "s", "thresholds": { "steps": [{ "color": "green", "value": null }] } } },
+        "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      { "id": 7, "title": "命令与流量", "type": "row", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 5 } },
+      {
+        "id": 8, "title": "命令处理速率 (OPS)", "type": "timeseries",
+        "gridPos": { "h": 9, "w": 12, "x": 0, "y": 6 },
+        "targets": [{ "expr": "rate(redis_commands_processed_total[5m])", "legendFormat": "OPS", "refId": "A" }],
+        "fieldConfig": { "defaults": { "unit": "ops", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi" } }
+      },
+      {
+        "id": 9, "title": "命中率", "type": "timeseries",
+        "gridPos": { "h": 9, "w": 12, "x": 12, "y": 6 },
+        "targets": [{ "expr": "redis_keyspace_hits_total / (redis_keyspace_hits_total + redis_keyspace_misses_total) * 100", "legendFormat": "Hit Rate %", "refId": "A" }],
+        "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100, "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true }, "thresholds": { "steps": [{ "color": "red", "value": null }, { "color": "yellow", "value": 80 }, { "color": "green", "value": 95 }] } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "mean"] }, "tooltip": { "mode": "multi" } }
+      },
+      {
+        "id": 10, "title": "Keyspace 统计", "type": "timeseries",
+        "gridPos": { "h": 9, "w": 12, "x": 0, "y": 15 },
+        "targets": [
+          { "expr": "redis_db0_keys", "legendFormat": "DB0 Keys", "refId": "A" },
+          { "expr": "redis_db0_expires", "legendFormat": "DB0 Expires", "refId": "B" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi" } }
+      },
+      {
+        "id": 11, "title": "网络 I/O", "type": "timeseries",
+        "gridPos": { "h": 9, "w": 12, "x": 12, "y": 15 },
+        "targets": [
+          { "expr": "rate(redis_net_input_bytes_total[5m]) / 1024", "legendFormat": "Input KB/s", "refId": "A" },
+          { "expr": "rate(redis_net_output_bytes_total[5m]) / 1024", "legendFormat": "Output KB/s", "refId": "B" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "KBs", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi" } }
+      },
+      { "id": 12, "title": "内存与持久化", "type": "row", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 24 } },
+      {
+        "id": 13, "title": "内存使用趋势", "type": "timeseries",
+        "gridPos": { "h": 9, "w": 12, "x": 0, "y": 25 },
+        "targets": [
+          { "expr": "redis_memory_used_bytes / 1024 / 1024", "legendFormat": "Used MB", "refId": "A" },
+          { "expr": "redis_memory_max_bytes / 1024 / 1024", "legendFormat": "Max MB", "refId": "B" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "decmbytes", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi" } }
+      },
+      {
+        "id": 14, "title": "RDB/AOF 持久化", "type": "timeseries",
+        "gridPos": { "h": 9, "w": 12, "x": 12, "y": 25 },
+        "targets": [
+          { "expr": "redis_rdb_last_bgsave_status", "legendFormat": "RDB Last Status", "refId": "A" },
+          { "expr": "redis_aof_last_bgrewrite_status", "legendFormat": "AOF Last Status", "refId": "B" }
+        ],
+        "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull"] }, "tooltip": { "mode": "multi" } }
+      }
+    ]
+  },
+  "overwrite": true
+}

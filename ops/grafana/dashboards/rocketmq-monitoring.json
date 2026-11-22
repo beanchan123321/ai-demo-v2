@@ -1,0 +1,149 @@
+{
+    "id": null,
+    "uid": "rocketmq-monitoring",
+    "title": "RocketMQ 监控 - AI Demo",
+    "tags": ["rocketmq", "messaging", "ai-demo"],
+    "timezone": "browser",
+    "refresh": "15s",
+    "time": { "from": "now-1h", "to": "now" },
+    "panels": [
+      { "id": 1, "title": "Broker 状态", "type": "row", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 } },
+      {
+        "id": 2, "title": "RocketMQ Exporter UP", "type": "stat",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 4, "w": 6, "x": 0, "y": 1 },
+        "targets": [{ "expr": "up{job=\"rocketmq\"}", "refId": "A", "instant": true, "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "thresholds": { "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] }, "mappings": [{ "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }] } },
+        "options": { "colorMode": "background", "graphMode": "none", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 3, "title": "Broker 数量", "type": "stat",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 4, "w": 6, "x": 6, "y": 1 },
+        "targets": [{ "expr": "rocketmq_broker_tps", "refId": "A", "instant": true, "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "unit": "short", "thresholds": { "steps": [{ "color": "green", "value": null }] } } },
+        "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "reduceOptions": { "calcs": ["count"] } }
+      },
+      {
+        "id": 4, "title": "Topic 数量", "type": "stat",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 4, "w": 6, "x": 12, "y": 1 },
+        "targets": [{ "expr": "count(rocketmq_producer_tps)", "refId": "A", "instant": true, "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "unit": "short", "thresholds": { "steps": [{ "color": "green", "value": null }] } } },
+        "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 5, "title": "Consumer Group 数量", "type": "stat",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 4, "w": 6, "x": 18, "y": 1 },
+        "targets": [{ "expr": "count(rocketmq_consumer_tps)", "refId": "A", "instant": true, "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "unit": "short", "thresholds": { "steps": [{ "color": "green", "value": null }] } } },
+        "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      { "id": 6, "title": "消息吞吐", "type": "row", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 5 } },
+      {
+        "id": 7, "title": "Producer TPS (按 Topic)", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 0, "y": 6 },
+        "targets": [{ "expr": "rocketmq_producer_tps", "legendFormat": "{{topic}}", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "unit": "ops", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi" } }
+      },
+      {
+        "id": 8, "title": "Consumer TPS (按 Group)", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 12, "y": 6 },
+        "targets": [{ "expr": "rocketmq_consumer_tps", "legendFormat": "{{group}}", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "unit": "ops", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi" } }
+      },
+      {
+        "id": 9, "title": "消息堆积量 (按 Group)", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 0, "y": 15 },
+        "targets": [{ "expr": "rocketmq_consumer_accumulation", "legendFormat": "{{group}} - {{topic}}", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true }, "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 1000 }, { "color": "red", "value": 10000 }] } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi" } }
+      },
+      {
+        "id": 10, "title": "Broker 磁盘使用", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 12, "y": 15 },
+        "targets": [{ "expr": "rocketmq_brokeruntime_commitlog_disk_ratio * 100", "legendFormat": "{{broker}}", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "unit": "percent", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true }, "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 70 }, { "color": "red", "value": 90 }] } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi" } }
+      }
+    ]
+}
+{
+  "dashboard": {
+    "id": null,
+    "uid": "rocketmq-monitoring",
+    "title": "RocketMQ 监控 - AI Demo",
+    "tags": ["rocketmq", "messaging", "ai-demo"],
+    "timezone": "browser",
+    "refresh": "15s",
+    "time": { "from": "now-1h", "to": "now" },
+    "panels": [
+      { "id": 1, "title": "Broker 状态", "type": "row", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 } },
+      {
+        "id": 2, "title": "RocketMQ Exporter UP", "type": "stat",
+        "gridPos": { "h": 4, "w": 6, "x": 0, "y": 1 },
+        "targets": [{ "expr": "up{job=\"rocketmq\"}", "refId": "A", "instant": true }],
+        "fieldConfig": { "defaults": { "thresholds": { "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] }, "mappings": [{ "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }] } },
+        "options": { "colorMode": "background", "graphMode": "none", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 3, "title": "Broker 数量", "type": "stat",
+        "gridPos": { "h": 4, "w": 6, "x": 6, "y": 1 },
+        "targets": [{ "expr": "rocketmq_broker_tps", "refId": "A", "instant": true }],
+        "fieldConfig": { "defaults": { "unit": "short", "thresholds": { "steps": [{ "color": "green", "value": null }] } } },
+        "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "reduceOptions": { "calcs": ["count"] } }
+      },
+      {
+        "id": 4, "title": "Topic 数量", "type": "stat",
+        "gridPos": { "h": 4, "w": 6, "x": 12, "y": 1 },
+        "targets": [{ "expr": "count(rocketmq_producer_tps)", "refId": "A", "instant": true }],
+        "fieldConfig": { "defaults": { "unit": "short", "thresholds": { "steps": [{ "color": "green", "value": null }] } } },
+        "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 5, "title": "Consumer Group 数量", "type": "stat",
+        "gridPos": { "h": 4, "w": 6, "x": 18, "y": 1 },
+        "targets": [{ "expr": "count(rocketmq_consumer_tps)", "refId": "A", "instant": true }],
+        "fieldConfig": { "defaults": { "unit": "short", "thresholds": { "steps": [{ "color": "green", "value": null }] } } },
+        "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      { "id": 6, "title": "消息吞吐", "type": "row", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 5 } },
+      {
+        "id": 7, "title": "Producer TPS (按 Topic)", "type": "timeseries",
+        "gridPos": { "h": 9, "w": 12, "x": 0, "y": 6 },
+        "targets": [{ "expr": "rocketmq_producer_tps", "legendFormat": "{{topic}}", "refId": "A" }],
+        "fieldConfig": { "defaults": { "unit": "ops", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi" } }
+      },
+      {
+        "id": 8, "title": "Consumer TPS (按 Group)", "type": "timeseries",
+        "gridPos": { "h": 9, "w": 12, "x": 12, "y": 6 },
+        "targets": [{ "expr": "rocketmq_consumer_tps", "legendFormat": "{{group}}", "refId": "A" }],
+        "fieldConfig": { "defaults": { "unit": "ops", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi" } }
+      },
+      {
+        "id": 9, "title": "消息堆积量 (按 Group)", "type": "timeseries",
+        "gridPos": { "h": 9, "w": 12, "x": 0, "y": 15 },
+        "targets": [{ "expr": "rocketmq_consumer_accumulation", "legendFormat": "{{group}} - {{topic}}", "refId": "A" }],
+        "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true }, "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 1000 }, { "color": "red", "value": 10000 }] } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi" } }
+      },
+      {
+        "id": 10, "title": "Broker 磁盘使用", "type": "timeseries",
+        "gridPos": { "h": 9, "w": 12, "x": 12, "y": 15 },
+        "targets": [{ "expr": "rocketmq_brokeruntime_commitlog_disk_ratio * 100", "legendFormat": "{{broker}}", "refId": "A" }],
+        "fieldConfig": { "defaults": { "unit": "percent", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true }, "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 70 }, { "color": "red", "value": 90 }] } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi" } }
+      }
+    ]
+  },
+  "overwrite": true
+}

@@ -1,0 +1,27 @@
+# ai-demo-v2 admin-log 运行镜像（构建上下文 = 仓库根目录）
+FROM eclipse-temurin:25-jre
+
+LABEL org.opencontainers.image.title="ai-demo-v2 admin-log" \
+      org.opencontainers.image.description="ai-demo-v2 操作日志服务（模块 admin-log）"
+
+WORKDIR /app
+
+# 非 root 运行（SPEC-DOCKER-03）：appuser uid=100，与宿主机日志目录属主对齐
+# 双工具链幂等建号（Alpine 有 adduser，Debian/Ubuntu 有 useradd）
+RUN if command -v useradd >/dev/null 2>&1; then \
+      (getent group appgroup >/dev/null 2>&1 || groupadd appgroup) && \
+      (id -u appuser >/dev/null 2>&1 || useradd -u 100 -G appgroup appuser); \
+    else \
+      (grep -q '^appgroup:' /etc/group || addgroup -S appgroup) && \
+      (id -u appuser >/dev/null 2>&1 || adduser -S -D -u 100 -G appgroup appuser); \
+    fi
+
+COPY api/admin-log/target/admin-log-*.jar /app/app.jar
+RUN chown -R appuser:appgroup /app
+
+USER appuser
+EXPOSE 8085
+
+# JVM 堆与时区由 compose JAVA_OPTS 注入（含 -Duser.timezone=Asia/Shanghai）
+# exec 保证 SIGTERM 直达 JVM 进程（SPEC-DOCKER-04 信号传播）
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]

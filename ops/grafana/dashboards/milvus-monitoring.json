@@ -1,0 +1,104 @@
+{
+    "id": null,
+    "uid": "milvus-monitoring",
+    "title": "Milvus 监控 - AI Demo",
+    "tags": ["milvus", "vector-db", "ai-demo"],
+    "timezone": "browser",
+    "refresh": "15s",
+    "time": { "from": "now-1h", "to": "now" },
+    "panels": [
+      { "id": 1, "title": "服务状态", "type": "row", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 } },
+      {
+        "id": 2, "title": "Milvus UP", "type": "stat",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 4, "w": 6, "x": 0, "y": 1 },
+        "targets": [{ "expr": "up{job=\"milvus\"}", "refId": "A", "instant": true, "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "thresholds": { "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] }, "mappings": [{ "type": "value", "options": { "0": { "text": "DOWN", "color": "red" }, "1": { "text": "UP", "color": "green" } } }] } },
+        "options": { "colorMode": "background", "graphMode": "none", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 3, "title": "Collection 数量", "type": "stat",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 4, "w": 6, "x": 6, "y": 1 },
+        "targets": [{ "expr": "milvus_datacoord_collection_num", "refId": "A", "instant": true, "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "unit": "short", "thresholds": { "steps": [{ "color": "green", "value": null }] } } },
+        "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 4, "title": "总向量行数", "type": "stat",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 4, "w": 6, "x": 12, "y": 1 },
+        "targets": [{ "expr": "sum(milvus_datacoord_stored_rows_num)", "refId": "A", "instant": true, "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "unit": "short", "thresholds": { "steps": [{ "color": "green", "value": null }] } } },
+        "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 5, "title": "Proxy 节点数", "type": "stat",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 4, "w": 6, "x": 18, "y": 1 },
+        "targets": [{ "expr": "milvus_rootcoord_proxy_num", "refId": "A", "instant": true, "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "unit": "short", "thresholds": { "steps": [{ "color": "green", "value": null }] } } },
+        "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      { "id": 6, "title": "请求延迟", "type": "row", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 5 } },
+      {
+        "id": 7, "title": "Proxy 请求延迟 (P99)", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 0, "y": 6 },
+        "targets": [{ "expr": "histogram_quantile(0.99, sum(rate(milvus_proxy_req_latency_bucket[5m])) by (le, function_name)) * 1000", "legendFormat": "{{function_name}} P99", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "unit": "ms", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true }, "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 100 }, { "color": "red", "value": 500 }] } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi" } }
+      },
+      {
+        "id": 8, "title": "搜索延迟 (P99)", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 12, "y": 6 },
+        "targets": [{ "expr": "histogram_quantile(0.99, sum(rate(search_latency_bucket[5m])) by (le)) * 1000", "legendFormat": "Search P99", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "unit": "ms", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi" } }
+      },
+      { "id": 9, "title": "请求速率", "type": "row", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 15 } },
+      {
+        "id": 10, "title": "Proxy 请求速率 (按功能)", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 0, "y": 16 },
+        "targets": [
+          { "expr": "sum(rate(milvus_proxy_req_latency_count[5m])) by (function_name)", "legendFormat": "{{function_name}}/s", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } }
+        ],
+        "fieldConfig": { "defaults": { "unit": "ops", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi" } }
+      },
+      {
+        "id": 11, "title": "Segment 统计", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 12, "y": 16 },
+        "targets": [
+          { "expr": "sum(milvus_datacoord_segment_num)", "legendFormat": "Total Segments", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } },
+          { "expr": "sum(milvus_datacoord_segment_num{segment_state=\"Growing\"})", "legendFormat": "Growing Segments", "refId": "B", "datasource": { "type": "prometheus", "uid": "prometheus" } },
+          { "expr": "sum(milvus_datacoord_segment_num{segment_state=\"Flushed\"})", "legendFormat": "Flushed Segments", "refId": "C", "datasource": { "type": "prometheus", "uid": "prometheus" } }
+        ],
+        "fieldConfig": { "defaults": { "unit": "short", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi" } }
+      },
+      { "id": 12, "title": "存储与资源", "type": "row", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 25 } },
+      {
+        "id": 13, "title": "存储使用量 (Binlog + Index)", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 0, "y": 26 },
+        "targets": [
+          { "expr": "sum(milvus_datacoord_stored_binlog_size)", "legendFormat": "Binlog Size", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } },
+          { "expr": "sum(milvus_datacoord_stored_index_files_size)", "legendFormat": "Index Size", "refId": "B", "datasource": { "type": "prometheus", "uid": "prometheus" } }
+        ],
+        "fieldConfig": { "defaults": { "unit": "bytes", "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true } } },
+        "options": { "legend": { "displayMode": "table", "placement": "bottom", "calcs": ["lastNotNull", "max"] }, "tooltip": { "mode": "multi" } }
+      },
+      {
+        "id": 14, "title": "服务健康状态", "type": "stat",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 12, "y": 26 },
+        "targets": [{ "expr": "up{job=\"milvus\"}", "refId": "A", "instant": true, "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "thresholds": { "steps": [{ "color": "red", "value": null }, { "color": "green", "value": 1 }] }, "mappings": [{ "type": "value", "options": { "0": { "text": "UNHEALTHY", "color": "red" }, "1": { "text": "HEALTHY", "color": "green" } } }] } },
+        "options": { "colorMode": "background", "graphMode": "none", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      }
+    ]
+}

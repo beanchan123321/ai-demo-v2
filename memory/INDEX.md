@@ -5,7 +5,7 @@
 > 含环境细节的笔记与 archive/v1/ 使用前必须重新核实当前环境；过期内容标 DEPRECATED 并注明替代条目，不静默删除。
 > 导入来源：Codex 本地记忆 imported/zcode/ai-demo（2026-11-21，ADV-25 全量导入，38 篇源笔记合并为 36 个文件）。
 
-## notes/（主题笔记 41 篇）
+## notes/（主题笔记 42 篇）
 
 | 笔记 | 主题 | 一句话结论 | 来源 | 最后验证 |
 | --- | --- | --- | --- | --- |
@@ -14,6 +14,7 @@
 | [bi-dataset-conventions.md](notes/bi-dataset-conventions.md) | BI 数据集约定与创建机制 | 参数化 SQL 数据集字段回退读取+系统注入参数；Doris 丢子查询内无 LIMIT 的 ORDER BY；空窗口除零返回 NULL | home-stat-datasets.md | 2026-10-22 |
 | [bi-materialized-doris-traps.md](notes/bi-materialized-doris-traps.md) | BI 大屏与 Doris 物化表陷阱总集 | 坑集中在 schema 位置对齐、连接池配置、公开页身份上下文、SM4 时代响应瘦身四处 | bi-materialized-doris-traps.md | 2026-10-26 |
 | [branch-strategy-1x-2x.md](notes/branch-strategy-1x-2x.md) | v1 双线分支策略 | 双线合并方向单向（发布线→开发线），架构绑定分支，反向合并必须用户确认 | branch-strategy-1x-2x.md | 2026-10-26 |
+| [compose-baseline-v2.md](notes/compose-baseline-v2.md) | v2 基础服务 Compose 编排 | .sql init 不展开环境变量必须用 .sh；profiles 隔离数据栈/监控；服务清单按根 POM 裁剪不照抄 V1 | ADV-125 | 2026-11-22 |
 | [build-env-gotchas.md](notes/build-env-gotchas.md) | 构建环境陷阱 | Maven 镜像负缓存要 -U 强刷；.gitignore 的 memory/ 规则会误伤任意层级的源码目录 | build-env-gotchas.md | 2026-10-24 |
 | [code-gen-tagging-convention.md](notes/code-gen-tagging-convention.md) | AI 生成代码标注约定 | AI 生成代码必须打 AI-GEN 标签含日期/动作/作者/说明，权威定义以仓库根文件为准 | code-gen-tagging-convention.md | 2026-11-04 |
 | [core-modules-security-fix.md](notes/core-modules-security-fix.md) | 四核心模块安全加固 | 安全加固有大量静默失效陷阱：YAML 配置不生效、旧前缀不识别、密钥 setter 可被 Nacos 覆盖 | core-modules-security-fix.md | 2026-10-24 |

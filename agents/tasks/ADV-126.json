@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-126",
+  "from": "Bean(经ADV-124授权)",
+  "to": "tech_writer",
+  "execution_mode": "QUICK",
+  "source_quote": "Bean 2026-11-22：参考V1，项目的基础服务搭建也要建立起来；应该由主控去安排，搭建、文档更新",
+  "goal": "为 v2 基础服务编排补齐指南文档：docs/guides/local-compose-basics.md（前置条件/env/启动顺序/验证/常见问题/事实来源）",
+  "acceptance": [
+    {"id": "AC-DOC-1", "input": "docs/guides/local-compose-basics.md", "expected": "四服务端口 8080/8082/8084/8085 与各 application.yaml 一致；库名账号与 ops/mysql/init 及服务配置一致"},
+    {"id": "AC-DOC-2", "input": "常见问题章节", "expected": "覆盖 Nacos 注册空窗/端口占用/MySQL 首次初始化/broker 内存四项，数值来自 V1 实证不虚构"},
+    {"id": "AC-DOC-3", "input": "事实来源声明", "expected": "声明 ops/docker-compose.yml 与 ops/.env.example 为运行事实源，不一致时以编排为准；.artifacts/agent-system/ADV-126/ 三件套齐备"}
+  ],
+  "scope": {"write": ["docs/guides/**", ".artifacts/agent-system/ADV-126/**", "agents/tasks/ADV-126.json"]},
+  "status": "DONE",
+  "notes": "tech_writer 子单元独立完成并自审 PASS；主控在 ADV-125 收尾后回修：服务表补宿主机 1808x 映射列、prometheus 标注 optional-observability profile、中间件启动命令去掉 prometheus、补充 04-users.sh 账号事实源与 env 清单对齐",
+  "verified_at": "2026-11-22"
+}

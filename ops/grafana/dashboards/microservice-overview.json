@@ -1,0 +1,129 @@
+{
+    "id": null,
+    "uid": "microservice-overview",
+    "title": "微服务概览 - AI Demo",
+    "tags": ["microservice", "spring-boot", "ai-demo"],
+    "timezone": "browser",
+    "refresh": "15s",
+    "time": { "from": "now-1h", "to": "now" },
+    "panels": [
+      { "id": 1, "title": "服务概览", "type": "row", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 } },
+      {
+        "id": 2, "title": "总请求速率", "type": "stat",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 5, "w": 6, "x": 0, "y": 1 },
+        "targets": [{ "expr": "sum(rate(http_server_requests_seconds_count[5m]))", "instant": true, "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "thresholds": { "steps": [{ "color": "green", "value": null }] }, "unit": "reqps" } },
+        "options": { "colorMode": "value", "graphMode": "area", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 3, "title": "错误率", "type": "stat",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 5, "w": 6, "x": 6, "y": 1 },
+        "targets": [{ "expr": "sum(rate(http_server_requests_seconds_count{status=~\"5..\"}[5m])) / sum(rate(http_server_requests_seconds_count[5m])) * 100", "instant": true, "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "decimals": 2, "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 1 }, { "color": "red", "value": 5 }] }, "unit": "percent" } },
+        "options": { "colorMode": "value", "graphMode": "area", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 4, "title": "平均延迟", "type": "stat",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 5, "w": 6, "x": 12, "y": 1 },
+        "targets": [{ "expr": "sum(rate(http_server_requests_seconds_sum[5m])) / sum(rate(http_server_requests_seconds_count[5m])) * 1000", "instant": true, "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 200 }, { "color": "red", "value": 500 }] }, "unit": "ms" } },
+        "options": { "colorMode": "value", "graphMode": "area", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      {
+        "id": 5, "title": "活跃服务数", "type": "stat",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 5, "w": 6, "x": 18, "y": 1 },
+        "targets": [{ "expr": "sum(up{job=~\"admin-api|admin-auth|admin-gateway|admin-log|ai-agent|data-bi|data-warehouse|knowledge-base|rag-engine|report-service\"})", "instant": true, "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "thresholds": { "steps": [{ "color": "red", "value": null }, { "color": "yellow", "value": 8 }, { "color": "green", "value": 10 }] }, "unit": "short" } },
+        "options": { "colorMode": "value", "graphMode": "none", "justifyMode": "center", "reduceOptions": { "calcs": ["lastNotNull"] } }
+      },
+      { "id": 6, "title": "HTTP 请求", "type": "row", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 6 } },
+      {
+        "id": 7, "title": "各服务请求速率", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 0, "y": 7 },
+        "targets": [{ "expr": "rate(http_server_requests_seconds_count[5m])", "legendFormat": "{{job}} - {{method}} {{uri}}", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true }, "unit": "reqps" } },
+        "options": { "legend": { "calcs": ["lastNotNull", "max"], "displayMode": "table", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+      },
+      {
+        "id": 8, "title": "各服务请求延迟 (P99)", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 12, "y": 7 },
+        "targets": [{ "expr": "histogram_quantile(0.99, sum(rate(http_server_requests_seconds_bucket[5m])) by (job, le)) * 1000", "legendFormat": "{{job}}", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true }, "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 200 }, { "color": "red", "value": 500 }] }, "unit": "ms" } },
+        "options": { "legend": { "calcs": ["lastNotNull", "max"], "displayMode": "table", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+      },
+      {
+        "id": 9, "title": "各服务错误率", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 0, "y": 16 },
+        "targets": [{ "expr": "sum(rate(http_server_requests_seconds_count{status=~\"5..\"}[5m])) by (job) / sum(rate(http_server_requests_seconds_count[5m])) by (job) * 100", "legendFormat": "{{job}}", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true }, "thresholds": { "steps": [{ "color": "green", "value": null }, { "color": "yellow", "value": 1 }, { "color": "red", "value": 5 }] }, "unit": "percent" } },
+        "options": { "legend": { "calcs": ["lastNotNull", "max"], "displayMode": "table", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+      },
+      {
+        "id": 10, "title": "HTTP 状态码分布", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 12, "y": 16 },
+        "targets": [{ "expr": "sum(rate(http_server_requests_seconds_count[5m])) by (status)", "legendFormat": "HTTP {{status}}", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true, "stacking": { "mode": "normal" } }, "unit": "reqps" } },
+        "options": { "legend": { "calcs": ["lastNotNull"], "displayMode": "table", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+      },
+      { "id": 11, "title": "API 网关", "type": "row", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 25 } },
+      {
+        "id": 12, "title": "网关请求速率", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 0, "y": 26 },
+        "targets": [{ "expr": "rate(spring_cloud_gateway_requests_seconds_count[5m])", "legendFormat": "{{routeId}} - {{status}}", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true }, "unit": "reqps" } },
+        "options": { "legend": { "calcs": ["lastNotNull", "max"], "displayMode": "table", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+      },
+      {
+        "id": 13, "title": "网关路由延迟", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 12, "y": 26 },
+        "targets": [{ "expr": "rate(spring_cloud_gateway_requests_seconds_sum[5m]) / rate(spring_cloud_gateway_requests_seconds_count[5m]) * 1000", "legendFormat": "{{routeId}}", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true }, "unit": "ms" } },
+        "options": { "legend": { "calcs": ["lastNotNull", "max"], "displayMode": "table", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+      },
+      { "id": 14, "title": "Spring AI 指标", "type": "row", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 35 } },
+      {
+        "id": 15, "title": "AI Chat 客户端延迟", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 0, "y": 36 },
+        "targets": [{ "expr": "rate(spring_ai_chat_client_seconds_sum[5m]) / rate(spring_ai_chat_client_seconds_count[5m]) * 1000", "legendFormat": "{{job}}", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true }, "unit": "ms" } },
+        "options": { "legend": { "calcs": ["lastNotNull", "max"], "displayMode": "table", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+      },
+      {
+        "id": 16, "title": "AI 工具调用速率", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 12, "y": 36 },
+        "targets": [{ "expr": "rate(spring_ai_tool_seconds_count[5m])", "legendFormat": "{{job}} - {{tool}}", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true }, "unit": "ops" } },
+        "options": { "legend": { "calcs": ["lastNotNull", "max"], "displayMode": "table", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+      },
+      { "id": 17, "title": "Tomcat 会话", "type": "row", "gridPos": { "h": 1, "w": 24, "x": 0, "y": 45 } },
+      {
+        "id": 18, "title": "活跃会话数", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 0, "y": 46 },
+        "targets": [{ "expr": "tomcat_sessions_active_current_sessions", "legendFormat": "{{job}}", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true }, "unit": "short" } },
+        "options": { "legend": { "calcs": ["lastNotNull", "max"], "displayMode": "table", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+      },
+      {
+        "id": 19, "title": "会话创建速率", "type": "timeseries",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "gridPos": { "h": 9, "w": 12, "x": 12, "y": 46 },
+        "targets": [{ "expr": "rate(tomcat_sessions_created_sessions_total[5m])", "legendFormat": "{{job}}", "refId": "A", "datasource": { "type": "prometheus", "uid": "prometheus" } }],
+        "fieldConfig": { "defaults": { "custom": { "drawStyle": "line", "fillOpacity": 10, "lineWidth": 1, "showPoints": "never", "spanNulls": true }, "unit": "ops" } },
+        "options": { "legend": { "calcs": ["lastNotNull", "max"], "displayMode": "table", "placement": "bottom" }, "tooltip": { "mode": "multi" } }
+      }
+    ]
+}
+{"meta":{"type":"db","canSave":true,"canEdit":true,"canAdmin":true,"canStar":true,"canDelete":true,"slug":"e5beae-e69c8d-e58aa1-e6a682-e8a788-ai-demo","url":"/d/microservice-overview/e5beae-e69c8d-e58aa1-e6a682-e8a788-ai-demo","expires":"0001-01-01T00:00:00Z","created":"2026-07-26T02:13:17Z","updated":"2026-07-26T02:13:17Z","updatedBy":"admin","createdBy":"admin","version":1,"hasAcl":false,"isFolder":false,"apiVersion":"v0alpha1","folderId":0,"folderUid":"","folderTitle":"General","folderUrl":"","provisioned":false,"provisionedExternalId":"","annotationsPermissions":{"dashboard":{"canAdd":true,"canEdit":true,"canDelete":true},"organization":{"canAdd":true,"canEdit":true,"canDelete":true}}},"dashboard":{"id":7,"panels":[{"gridPos":{"h":1,"w":24,"x":0,"y":0},"id":1,"title":"服务概览","type":"row"},{"fieldConfig":{"defaults":{"thresholds":{"steps":[{"color":"green","value":null}]},"unit":"reqps"}},"gridPos":{"h":5,"w":6,"x":0,"y":1},"id":2,"options":{"colorMode":"value","graphMode":"area","justifyMode":"center","reduceOptions":{"calcs":["lastNotNull"]}},"targets":[{"expr":"sum(rate(http_server_requests_seconds_count[5m]))","instant":true,"refId":"A"}],"title":"总请求速率","type":"stat"},{"fieldConfig":{"defaults":{"decimals":2,"thresholds":{"steps":[{"color":"green","value":null},{"color":"yellow","value":1},{"color":"red","value":5}]},"unit":"percent"}},"gridPos":{"h":5,"w":6,"x":6,"y":1},"id":3,"options":{"colorMode":"value","graphMode":"area","justifyMode":"center","reduceOptions":{"calcs":["lastNotNull"]}},"targets":[{"expr":"sum(rate(http_server_requests_seconds_count{status=~\"5..\"}[5m])) / sum(rate(http_server_requests_seconds_count[5m])) * 100","instant":true,"refId":"A"}],"title":"错误率","type":"stat"},{"fieldConfig":{"defaults":{"thresholds":{"steps":[{"color":"green","value":null},{"color":"yellow","value":200},{"color":"red","value":500}]},"unit":"ms"}},"gridPos":{"h":5,"w":6,"x":12,"y":1},"id":4,"options":{"colorMode":"value","graphMode":"area","justifyMode":"center","reduceOptions":{"calcs":["lastNotNull"]}},"targets":[{"expr":"sum(rate(http_server_requests_seconds_sum[5m])) / sum(rate(http_server_requests_seconds_count[5m])) * 1000","instant":true,"refId":"A"}],"title":"平均延迟","type":"stat"},{"fieldConfig":{"defaults":{"thresholds":{"steps":[{"color":"red","value":null},{"color":"yellow","value":8},{"color":"green","value":10}]},"unit":"short"}},"gridPos":{"h":5,"w":6,"x":18,"y":1},"id":5,"options":{"colorMode":"value","graphMode":"none","justifyMode":"center","reduceOptions":{"calcs":["lastNotNull"]}},"targets":[{"expr":"sum(up{job=~\"admin-api|admin-auth|admin-gateway|admin-log|ai-agent|data-bi|data-warehouse|knowledge-base|rag-engine|report-service\"})","instant":true,"refId":"A"}],"title":"活跃服务数","type":"stat"},{"gridPos":{"h":1,"w":24,"x":0,"y":6},"id":6,"title":"HTTP 请求","type":"row"},{"fieldConfig":{"defaults":{"custom":{"drawStyle":"line","fillOpacity":10,"lineWidth":1,"showPoints":"never","spanNulls":true},"unit":"reqps"}},"gridPos":{"h":9,"w":12,"x":0,"y":7},"id":7,"options":{"legend":{"calcs":["lastNotNull","max"],"displayMode":"table","placement":"bottom"},"tooltip":{"mode":"multi"}},"targets":[{"expr":"rate(http_server_requests_seconds_count[5m])","legendFormat":"{{job}} - {{method}} {{uri}}","refId":"A"}],"title":"各服务请求速率","type":"timeseries"},{"fieldConfig":{"defaults":{"custom":{"drawStyle":"line","fillOpacity":10,"lineWidth":1,"showPoints":"never","spanNulls":true},"thresholds":{"steps":[{"color":"green","value":null},{"color":"yellow","value":200},{"color":"red","value":500}]},"unit":"ms"}},"gridPos":{"h":9,"w":12,"x":12,"y":7},"id":8,"options":{"legend":{"calcs":["lastNotNull","max"],"displayMode":"table","placement":"bottom"},"tooltip":{"mode":"multi"}},"targets":[{"expr":"histogram_quantile(0.99, sum(rate(http_server_requests_seconds_bucket[5m])) by (job, le)) * 1000","legendFormat":"{{job}}","refId":"A"}],"title":"各服务请求延迟 (P99)","type":"timeseries"},{"fieldConfig":{"defaults":{"custom":{"drawStyle":"line","fillOpacity":10,"lineWidth":1,"showPoints":"never","spanNulls":true},"thresholds":{"steps":[{"color":"green","value":null},{"color":"yellow","value":1},{"color":"red","value":5}]},"unit":"percent"}},"gridPos":{"h":9,"w":12,"x":0,"y":16},"id":9,"options":{"legend":{"calcs":["lastNotNull","max"],"displayMode":"table","placement":"bottom"},"tooltip":{"mode":"multi"}},"targets":[{"expr":"sum(rate(http_server_requests_seconds_count{status=~\"5..\"}[5m])) by (job) / sum(rate(http_server_requests_seconds_count[5m])) by (job) * 100","legendFormat":"{{job}}","refId":"A"}],"title":"各服务错误率","type":"timeseries"},{"fieldConfig":{"defaults":{"custom":{"drawStyle":"line","fillOpacity":10,"lineWidth":1,"showPoints":"never","spanNulls":true,"stacking":{"mode":"normal"}},"unit":"reqps"}},"gridPos":{"h":9,"w":12,"x":12,"y":16},"id":10,"options":{"legend":{"calcs":["lastNotNull"],"displayMode":"table","placement":"bottom"},"tooltip":{"mode":"multi"}},"targets":[{"expr":"sum(rate(http_server_requests_seconds_count[5m])) by (status)","legendFormat":"HTTP {{status}}","refId":"A"}],"title":"HTTP 状态码分布","type":"timeseries"},{"gridPos":{"h":1,"w":24,"x":0,"y":25},"id":11,"title":"API 网关","type":"row"},{"fieldConfig":{"defaults":{"custom":{"drawStyle":"line","fillOpacity":10,"lineWidth":1,"showPoints":"never","spanNulls":true},"unit":"reqps"}},"gridPos":{"h":9,"w":12,"x":0,"y":26},"id":12,"options":{"legend":{"calcs":["lastNotNull","max"],"displayMode":"table","placement":"bottom"},"tooltip":{"mode":"multi"}},"targets":[{"expr":"rate(spring_cloud_gateway_requests_seconds_count[5m])","legendFormat":"{{routeId}} - {{status}}","refId":"A"}],"title":"网关请求速率","type":"timeseries"},{"fieldConfig":{"defaults":{"custom":{"drawStyle":"line","fillOpacity":10,"lineWidth":1,"showPoints":"never","spanNulls":true},"unit":"ms"}},"gridPos":{"h":9,"w":12,"x":12,"y":26},"id":13,"options":{"legend":{"calcs":["lastNotNull","max"],"displayMode":"table","placement":"bottom"},"tooltip":{"mode":"multi"}},"targets":[{"expr":"rate(spring_cloud_gateway_requests_seconds_sum[5m]) / rate(spring_cloud_gateway_requests_seconds_count[5m]) * 1000","legendFormat":"{{routeId}}","refId":"A"}],"title":"网关路由延迟","type":"timeseries"},{"gridPos":{"h":1,"w":24,"x":0,"y":35},"id":14,"title":"Spring AI 指标","type":"row"},{"fieldConfig":{"defaults":{"custom":{"drawStyle":"line","fillOpacity":10,"lineWidth":1,"showPoints":"never","spanNulls":true},"unit":"ms"}},"gridPos":{"h":9,"w":12,"x":0,"y":36},"id":15,"options":{"legend":{"calcs":["lastNotNull","max"],"displayMode":"table","placement":"bottom"},"tooltip":{"mode":"multi"}},"targets":[{"expr":"rate(spring_ai_chat_client_seconds_sum[5m]) / rate(spring_ai_chat_client_seconds_count[5m]) * 1000","legendFormat":"{{job}}","refId":"A"}],"title":"AI Chat 客户端延迟","type":"timeseries"},{"fieldConfig":{"defaults":{"custom":{"drawStyle":"line","fillOpacity":10,"lineWidth":1,"showPoints":"never","spanNulls":true},"unit":"ops"}},"gridPos":{"h":9,"w":12,"x":12,"y":36},"id":16,"options":{"legend":{"calcs":["lastNotNull","max"],"displayMode":"table","placement":"bottom"},"tooltip":{"mode":"multi"}},"targets":[{"expr":"rate(spring_ai_tool_seconds_count[5m])","legendFormat":"{{job}} - {{tool}}","refId":"A"}],"title":"AI 工具调用速率","type":"timeseries"},{"gridPos":{"h":1,"w":24,"x":0,"y":45},"id":17,"title":"Tomcat 会话","type":"row"},{"fieldConfig":{"defaults":{"custom":{"drawStyle":"line","fillOpacity":10,"lineWidth":1,"showPoints":"never","spanNulls":true},"unit":"short"}},"gridPos":{"h":9,"w":12,"x":0,"y":46},"id":18,"options":{"legend":{"calcs":["lastNotNull","max"],"displayMode":"table","placement":"bottom"},"tooltip":{"mode":"multi"}},"targets":[{"expr":"tomcat_sessions_active_current_sessions","legendFormat":"{{job}}","refId":"A"}],"title":"活跃会话数","type":"timeseries"},{"fieldConfig":{"defaults":{"custom":{"drawStyle":"line","fillOpacity":10,"lineWidth":1,"showPoints":"never","spanNulls":true},"unit":"ops"}},"gridPos":{"h":9,"w":12,"x":12,"y":46},"id":19,"options":{"legend":{"calcs":["lastNotNull","max"],"displayMode":"table","placement":"bottom"},"tooltip":{"mode":"multi"}},"targets":[{"expr":"rate(tomcat_sessions_created_sessions_total[5m])","legendFormat":"{{job}}","refId":"A"}],"title":"会话创建速率","type":"timeseries"}],"refresh":"15s","tags":["microservice","spring-boot","ai-demo"],"time":{"from":"now-1h","to":"now"},"timezone":"browser","title":"微服务概览 - AI Demo","uid":"microservice-overview","version":1}}
