@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S3776/S135/S1141：loop() 拆分 collectMore/flushBatch，中断退出改置 running=false（语义不变）
+// Sonar S3776/S135/S1141：loop() 拆分 collectMore/flushBatch，中断退出改置 running=false（语义不变）
 package com.aidemo.api.admin.consumer;
 
 import com.aidemo.api.admin.entity.SysMessage;
@@ -160,7 +160,7 @@ public class SysMessageBatchWriter {
             try {
                 BatchItem first = queue.poll(FLUSH_INTERVAL_MS, TimeUnit.MILLISECONDS);
                 if (first != null) {
-                    //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776/S135/S1141：凑批与落库提取为私有方法；
+                    // Sonar S3776/S135/S1141：凑批与落库提取为私有方法；
                     // 中断改为置 running=false 退出（原 break 语义等价，循环体后无代码）
                     List<SysMessage> batch = new ArrayList<>(MAX_BATCH_SIZE);
                     List<CompletableFuture<Void>> futures = new ArrayList<>();

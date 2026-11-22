@@ -1,6 +1,5 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S6213：受限标识符 record 改名（语义不变）
-//@AI-GEN:2026-10-24 [MOD] by [GLM] CHB
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB - access_uri 改用 ACCESS_URI_MAX=500（列宽 varchar(500)，原误用 URI_MAX=255 截短合法 URI）；saveBatch 返回 0 行按"整批重复消息"幂等成功处理
+// Sonar S6213：受限标识符 record 改名（语义不变）
+// access_uri 改用 ACCESS_URI_MAX=500（列宽 varchar(500)，原误用 URI_MAX=255 截短合法 URI）；saveBatch 返回 0 行按"整批重复消息"幂等成功处理
 package com.aidemo.api.log.consumer;
 
 import com.aidemo.common.exception.BusinessException;
@@ -58,7 +57,7 @@ public class AccessAuditLogConsumer implements RocketMQListener<String>, RocketM
         List<AccessAuditLog> records = new ArrayList<>(messages.size());
         // 批内 messageId 去重：同批重复消息直接跳过（跨批重复由 message_id 唯一键 + ON DUPLICATE KEY UPDATE 兜底）
         Set<String> seenMessageIds = new HashSet<>();
-        //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S135：单条解析/去重/映射提取为 buildRecord（消除循环内多 continue）
+        // Sonar S135：单条解析/去重/映射提取为 buildRecord（消除循环内多 continue）
         for (String message : messages) {
             AccessAuditLog logRecord = buildRecord(message, seenMessageIds);
             if (logRecord != null) {
@@ -83,7 +82,7 @@ public class AccessAuditLogConsumer implements RocketMQListener<String>, RocketM
 
     /**
      * 单条消息解析 + 批内去重 + 实体映射；poison/重复返回 null（内部记日志/死信，不中断整批）。
-     * //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S135：自 onMessage 循环体提取，语义不变。
+     * // Sonar S135：自 onMessage 循环体提取，语义不变。
      */
     private AccessAuditLog buildRecord(String message, Set<String> seenMessageIds) {
         AccessAuditMessage msg;
@@ -108,7 +107,8 @@ public class AccessAuditLogConsumer implements RocketMQListener<String>, RocketM
         logRecord.setMessageId(messageId);
         logRecord.setUserId(msg.getUserId());
         logRecord.setUsername(TruncateUtil.truncate(msg.getUsername(), TruncateUtil.USERNAME_MAX));
-        logRecord.setAccessUri(TruncateUtil.truncate(msg.getAccessUri(), TruncateUtil.ACCESS_URI_MAX)); //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 原误用 URI_MAX(255) 截短 varchar(500) 列的合法值
+        // access_uri 为 varchar(500)：使用专用 ACCESS_URI_MAX 截断，勿复用 255 的 URI_MAX
+        logRecord.setAccessUri(TruncateUtil.truncate(msg.getAccessUri(), TruncateUtil.ACCESS_URI_MAX));
         logRecord.setHttpMethod(TruncateUtil.truncate(msg.getHttpMethod(), TruncateUtil.HTTP_METHOD_MAX));
         logRecord.setRequiredPerm(TruncateUtil.truncate(msg.getRequiredPerm(), TruncateUtil.REQUIRED_PERM_MAX));
         logRecord.setIp(TruncateUtil.truncate(msg.getIp(), TruncateUtil.IP_MAX));
@@ -128,7 +128,7 @@ public class AccessAuditLogConsumer implements RocketMQListener<String>, RocketM
     /** 单对象 / 数组双格式分流：数组逐元素，单对象包装为单元素批 */
     private List<String> splitMessages(String raw) {
         String payload = raw == null ? "" : raw.trim();
-        //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S1199/S3599/S108：去除冗余嵌套块与 TypeReference 双大括号初始化
+        // Sonar S1199/S3599/S108：去除冗余嵌套块与 TypeReference 双大括号初始化
         if (payload.startsWith("[")) {
             try {
                 return objectMapper.readValue(payload, new TypeReference<List<String>>() {});

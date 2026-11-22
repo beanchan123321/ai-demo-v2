@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<!-- 用户外观皮肤偏好（多皮肤切换服务端持久化） //@AI-GEN:2026-11-15 [NEW] by [GLM] CHB -->
+<!-- 用户外观皮肤偏好（多皮肤切换服务端持久化） // -->
 <mapper namespace="com.aidemo.api.admin.mapper.SysUserSkinPreferenceMapper">
 
     <select id="selectByUserId" resultType="com.aidemo.api.admin.entity.SysUserSkinPreference">

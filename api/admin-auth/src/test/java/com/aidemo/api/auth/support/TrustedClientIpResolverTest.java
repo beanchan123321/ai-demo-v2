@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-11 [NEW] by [GLM] CHB - N16 可信代理门控单测：可信对端采信 X-Real-IP、不可信对端忽略头、IPv4 CIDR 匹配边界
+// N16 可信代理门控单测：可信对端采信 X-Real-IP、不可信对端忽略头、IPv4 CIDR 匹配边界
 package com.aidemo.api.auth.support;
 
 import com.aidemo.api.auth.config.ClientIpProperties;
@@ -25,7 +25,7 @@ class TrustedClientIpResolverTest {
 
     @Mock private HttpServletRequest request;
 
-    //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S1450：@BeforeEach 装配的被测对象按测试生命周期判为局部变量模式，JUnit 标准写法保留字段（跨 @Test 复用），误报豁免
+    // S1450：@BeforeEach 装配的被测对象按测试生命周期判为局部变量模式，JUnit 标准写法保留字段（跨 @Test 复用），误报豁免
     @SuppressWarnings("java:S1450") // JUnit @BeforeEach 装配 + 跨 @Test 复用为标准测试写法，Sonar 按每测生命周期判误报
     private ClientIpProperties properties;
     private TrustedClientIpResolver resolver;

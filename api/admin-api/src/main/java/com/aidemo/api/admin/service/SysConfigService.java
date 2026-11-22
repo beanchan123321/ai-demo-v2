@@ -1,4 +1,4 @@
-// @AI-GEN:2026-11-12 [NEW] by [GLM] ZR（系统配置 Service）
+// 系统配置 Service
 package com.aidemo.api.admin.service;
 
 import com.aidemo.api.admin.entity.SysConfig;

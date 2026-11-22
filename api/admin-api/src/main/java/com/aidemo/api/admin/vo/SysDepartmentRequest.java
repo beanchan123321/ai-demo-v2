@@ -1,4 +1,3 @@
-//@AI-GEN:2026-10-23 [NEW] by [GLM] CHB
 package com.aidemo.api.admin.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -22,7 +21,7 @@ public class SysDepartmentRequest {
 
     @Schema(description = "部门名称")
     @NotBlank(message = "部门名称不能为空")
-    //@AI-GEN:2026-11-11 [MOD] by [GLM] CHB 50→100 对齐 DDL sys_dept.name varchar(100)（原 VO 与 DDL 不一致，60 字中文名前端放行后端必拒）
+    // 50→100 对齐 DDL sys_dept.name varchar(100)（原 VO 与 DDL 不一致，60 字中文名前端放行后端必拒）
     @Size(max = 100, message = "部门名称长度不能超过100个字符")
     private String name;
 

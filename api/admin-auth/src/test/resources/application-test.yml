@@ -28,7 +28,7 @@ rocketmq:
 # JWT/SM4 密钥只能来自环境变量（SecurityProperties 刻意不提供 setter，
 # 下方任何 yaml 形式的 secret/key 均无绑定目标、是死配置，勿再添加）。
 # 测试环境变量由 pom surefire 注入（JWT_SECRET/SM4_KEY DEV_ONLY 值）。
-# //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB（P1修配置：删除无绑定目标的 jwt.secret/refresh-expiration-ms/sm4.enabled/sm4.key 死键）
+# // P1修配置：删除无绑定目标的 jwt.secret/refresh-expiration-ms/sm4.enabled/sm4.key 死键
 aidemo:
   security:
     jwt:

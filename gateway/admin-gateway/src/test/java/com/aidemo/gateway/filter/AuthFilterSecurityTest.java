@@ -1,5 +1,3 @@
-//@AI-GEN:2026-11-13 [MOD] by [GLM] CHB - 整改架构债 A7：手工 JSON 统一走 JsonMapperFactory（补齐 JavaTime/忽略未知字段），禁止再 new ObjectMapper
-//@AI-GEN:2026-11-15 [MOD] by [GLM] CHB - 鉴权 fail-closed 回归：/check 响应缺 code 缺 userId 一律 401（COD-AUTH-01）；exchange 属性写入身份
 package com.aidemo.gateway.filter;
 
 import com.aidemo.gateway.config.AuthProperties;
@@ -172,7 +170,7 @@ class AuthFilterSecurityTest {
                 HttpStatus.UNAUTHORIZED);
     }
 
-    // ==================== 2026-11-15 fail-closed 回归（COD-AUTH-01）====================
+    // ==================== fail-closed 回归（COD-AUTH-01）====================
 
     /**
      * 构造以 stub 响应回放 /check 应答的 AuthFilter：exchangeFunction 直接返回给定 JSON，

@@ -1,5 +1,3 @@
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB（P2 配置校验：类加 @Validated，本类暂无数值字段）
-//@AI-GEN:2026-10-23 [MOD] by [GLM] CHB
 package com.aidemo.gateway.config;
 
 import lombok.Data;

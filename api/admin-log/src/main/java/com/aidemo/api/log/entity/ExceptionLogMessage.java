@@ -1,5 +1,4 @@
-//@AI-GEN:2026-10-23 [FIX] by [GLM] CHB
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB - SEC-018/N5：消息体补充 requestId（网关 X-Request-Id）供落库串链
+// SEC-018/N5：消息体补充 requestId（网关 X-Request-Id）供落库串链
 package com.aidemo.api.log.entity;
 
 import lombok.Data;

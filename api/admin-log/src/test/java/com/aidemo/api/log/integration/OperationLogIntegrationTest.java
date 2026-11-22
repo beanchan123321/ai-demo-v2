@@ -1,5 +1,5 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
-//@AI-GEN:2026-11-15 [MOD] by [GLM] CHB - D4 回归：selectPending 的 fail_reason 三值逻辑漏行修复（COALESCE）真库行为验证
+// Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
+// D4 回归：selectPending 的 fail_reason 三值逻辑漏行修复（COALESCE）真库行为验证
 package com.aidemo.api.log.integration;
 
 import com.aidemo.api.log.consumer.UserOperationLogConsumer;
@@ -228,7 +228,7 @@ class OperationLogIntegrationTest {
                 "Poison message should be recorded in log_dead_letter");
     }
 
-    //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB D4：selectPending 对 fail_reason 为 NULL 的行不可漏（三值逻辑）
+    // D4：selectPending 对 fail_reason 为 NULL 的行不可漏（三值逻辑）
     @Test
     @DisplayName("selectPending：fail_reason 为 NULL 的死信（非 poison）进入待重放清单，poison 行被排除")
     void selectPendingIncludesNullFailReasonRows() {

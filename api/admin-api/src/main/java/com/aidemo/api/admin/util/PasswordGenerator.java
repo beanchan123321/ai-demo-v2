@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-18 [NEW] by [GLM] CHB 新增统一随机密码生成器：重置密码系统生成（弹窗一次性展示）与 Excel 导入共用，
+// 新增统一随机密码生成器：重置密码系统生成（弹窗一次性展示）与 Excel 导入共用，
 // 逻辑自 SysUserImportServiceImpl 私有实现提取（DRY）； SecureRandom + 四类字符各≥1 + 洗牌，符合等保复杂度
 package com.aidemo.api.admin.util;
 

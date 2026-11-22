@@ -1,5 +1,4 @@
-//@AI-GEN:2026-10-23 [MOD] by [GLM] CHB
-//@AI-GEN:2026-11-07 [MOD] by [GLM] CHB - 新增 selectDetailById；导出改 keyset 分批流式（不含 TEXT）；COUNT 有界
+// 新增 selectDetailById；导出改 keyset 分批流式（不含 TEXT）；COUNT 有界
 package com.aidemo.api.log.mapper;
 
 import com.aidemo.api.log.entity.UserOperationLog;
@@ -21,13 +20,13 @@ public interface UserOperationLogMapper {
                                        @Param("offset") int offset,
                                        @Param("limit") int limit);
 
-    /** //@AI-GEN:2026-11-07 [NEW] by [GLM] CHB 详情（含 TEXT 大字段） */
+    /** // 详情（含 TEXT 大字段） */
     UserOperationLog selectDetailById(@Param("id") Long id);
 
     /**
      * 导出用：keyset 游标分批（create_time,id 降序），不含 TEXT 大字段。
      * cursorTime/cursorId 为上一批最后一行的游标，首批传 null。
-     * //@AI-GEN:2026-11-07 [MOD] by [GLM] CHB 以 keyset 替代大 OFFSET/全量 limit
+     * // 以 keyset 替代大 OFFSET/全量 limit
      */
     List<UserOperationLog> selectExportBatch(@Param("query") OperationLogPageQuery query,
                                              @Param("cursorTime") LocalDateTime cursorTime,

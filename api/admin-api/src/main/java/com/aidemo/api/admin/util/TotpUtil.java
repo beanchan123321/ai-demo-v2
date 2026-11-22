@@ -1,5 +1,4 @@
-//@AI-GEN:2026-10-24 [NEW] by [GLM] CHB
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 增加匹配步长解析（matchedTimeStep/codeForStep/currentStep）：支撑 verifyPlain 的同窗重放拦截（COD-AUTH-05）
+// 增加匹配步长解析（matchedTimeStep/codeForStep/currentStep）：支撑 verifyPlain 的同窗重放拦截（COD-AUTH-05）
 package com.aidemo.api.admin.util;
 
 import javax.crypto.Mac;
@@ -42,7 +41,7 @@ public final class TotpUtil {
     }
 
     /**
-     * 【2026-11-15 FIX】解析动态码命中的时间步：与当前及前后各 1 个窗口比对，
+     * 解析动态码命中的时间步：与当前及前后各 1 个窗口比对，
      * 命中返回对应 counter（供 verifyPlain 做同窗重放拦截），未命中/格式非法返回 null。
      */
     public static Long matchedTimeStep(String base32Secret, String code) {

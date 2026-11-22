@@ -1,5 +1,5 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB - 补 record/recordOrThrow 单测：messageId/body 摘要 SETNX 去重、重复跳过、Redis 异常 fail-open 放行落库、落库失败抛出（B3/C2/C3）
+// Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
+// 补 record/recordOrThrow 单测：messageId/body 摘要 SETNX 去重、重复跳过、Redis 异常 fail-open 放行落库、落库失败抛出（B3/C2/C3）
 package com.aidemo.api.log.service.impl;
 
 import com.aidemo.api.log.entity.LogDeadLetter;
@@ -165,7 +165,7 @@ class DeadLetterLogServiceImplTest {
         verify(logDeadLetterMapper).selectPending(isNull(), isNull(), eq(1000));
     }
 
-    // ---- //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB record/recordOrThrow：去重与失败语义 ----
+    // ---- // record/recordOrThrow：去重与失败语义 ----
 
     @Test
     @DisplayName("C2/C3：带 messageId 的 record 按 messageId 生成去重键 SETNX，首次落库")

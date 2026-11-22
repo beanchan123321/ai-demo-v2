@@ -1,6 +1,6 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB - SEC-024 批量插入：syncGroupRoles/syncUserGroups 循环单条 insert 改单条语句 foreach 批量
-//@AI-GEN:2026-11-15 [NEW] by [GLM] CHB - 角色组越权检查支撑：新增 getGroupGrantedRoleIds 批量解析组授予角色（COD-AUTH-03，用户改绑角色组前置校验）
+// Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
+// SEC-024 批量插入：syncGroupRoles/syncUserGroups 循环单条 insert 改单条语句 foreach 批量
+// 角色组越权检查支撑：新增 getGroupGrantedRoleIds 批量解析组授予角色（COD-AUTH-03，用户改绑角色组前置校验）
 package com.aidemo.api.admin.service.impl;
 
 import com.aidemo.api.admin.entity.SysDepartment;
@@ -67,7 +67,7 @@ public class SysRoleGroupServiceImpl implements SysRoleGroupService {
         int pn = PageBounds.safePageNum(pageNum);
         int ps = PageBounds.safePageSize(pageSize);
         int offset = PageBounds.safeOffset(pn, ps);
-        //@AI-GEN:2026-11-19 [FIX] by [GLM] CHB COD-SQL-04：LIKE 模糊字段预转义（%/_/反斜杠 按字面匹配，XML 已配 ESCAPE）
+        // COD-SQL-04：LIKE 模糊字段预转义（%/_/反斜杠 按字面匹配，XML 已配 ESCAPE）
         String escKeyword = SqlLikeEscape.escape(keyword);
         List<SysRoleGroup> records = sysRoleGroupMapper.selectPage(escKeyword, deptId, offset, ps);
         long total = sysRoleGroupMapper.countList(escKeyword, deptId);
@@ -215,7 +215,7 @@ public class SysRoleGroupServiceImpl implements SysRoleGroupService {
     }
 
     /**
-     * 【2026-11-15 FIX COD-AUTH-03】批量解析角色组授予的角色 ID（去重并集）。
+     * 批量解析角色组授予的角色 ID（去重并集）。
      * 供用户改绑角色组入口的越权检查（syncUserGroups 前校验目标组授予的角色不高于操作人）：
      * 单条 IN 查询替代逐组循环打库。
      */

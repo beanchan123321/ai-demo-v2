@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-13 [MOD] by [GLM] CHB - 整改架构债 A7：手工 JSON 统一走 JsonMapperFactory（补齐 JavaTime/忽略未知字段），禁止再 new ObjectMapper
+// 整改架构债 A7：手工 JSON 统一走 JsonMapperFactory（补齐 JavaTime/忽略未知字段），禁止再 new ObjectMapper
 package com.aidemo.api.auth.service;
 
 import com.aidemo.common.util.JwtService;
@@ -332,7 +332,7 @@ class AuthServiceTest {
         void shouldDenySelfProfileWhenMustChangePwd() {
             AuthService.TokenInfo info = new AuthService.TokenInfo(
                     9L, "viewer",
-                    List.of(), List.of(), List.of(), (String) null, true); //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S107 TokenPair 重载消歧
+                    List.of(), List.of(), List.of(), (String) null, true); // 强转 String 消歧构造器重载
 
             assertFalse(authService.checkPermission(info, "/api/admin/user/profile/current"));
             assertTrue(authService.checkPermission(info, "/api/admin/user/password"));

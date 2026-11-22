@@ -18,7 +18,7 @@ public class IdSo {
     @Schema(description = "主键ID")
     private Long id;
 
-    /** 【SEC-016】高危操作二次鉴别动态码（可选，仅删除类端点消费） //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB */
+    /** 【SEC-016】高危操作二次鉴别动态码（可选，仅删除类端点消费） // */
     @Schema(description = "TOTP 动态码（操作人已绑定双因素时的高危操作必填）")
     private String totpCode;
 }

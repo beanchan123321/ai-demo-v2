@@ -1,5 +1,5 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB - 告警发送非 SEND_OK（FLUSH_DISK_TIMEOUT/SLAVE_NOT_AVAILABLE 等）按失败处理：ERROR 日志 + 同步重投一次，重投仍失败再记 ERROR（原实现 onSuccess 只 debug 一笔带过，半成功状态=告警静默丢失）
+// Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
+// 告警发送非 SEND_OK（FLUSH_DISK_TIMEOUT/SLAVE_NOT_AVAILABLE 等）按失败处理：ERROR 日志 + 同步重投一次，重投仍失败再记 ERROR（原实现 onSuccess 只 debug 一笔带过，半成功状态=告警静默丢失）
 package com.aidemo.api.log.support;
 
 import com.fasterxml.jackson.databind.ObjectMapper;

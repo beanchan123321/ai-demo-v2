@@ -1,7 +1,6 @@
-//@AI-GEN:2026-10-23 [NEW] by [GLM] CHB
-//@AI-GEN:2026-11-11 [FIX] by [GLM] CHB - SEC-021/SEC-006：移除 page/verify 查询接口的 @OperationLog（对齐 LogController 既有口径：
+// SEC-021/SEC-006：移除 page/verify 查询接口的 @OperationLog（对齐 LogController 既有口径：
 // 查日志再产生日志会自反馈刷屏审计流水并放大哈希链争抢；改动只影响操作日志主题，不影响访问审计与哈希链本身）
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：page（username/action/page/pageSize）与 verify（无参）
+// URL去ID：page（username/action/page/pageSize）与 verify（无参）
 // 均无 ID 类参数，保持 GET（契约豁免清单）
 package com.aidemo.api.log.controller;
 

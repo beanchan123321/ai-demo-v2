@@ -29,7 +29,6 @@ public class SysRoleVO implements Serializable {
     private String description;
     @Schema(description = "所属单位ID（NULL=通用）")
     @JsonSerialize(using = ToStringSerializer.class)
-    //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
     private Long deptId;
     @Schema(description = "排序号")
     private Integer sortOrder;

@@ -1,4 +1,3 @@
-//@AI-GEN:2026-11-13 [NEW] by [GLM] CHB - A6 统一超时入口回归：非法超时 fail-fast + 读超时真实生效（防“0=永不超时”回归）
 package com.aidemo.common.http;
 
 import com.sun.net.httpserver.HttpServer;

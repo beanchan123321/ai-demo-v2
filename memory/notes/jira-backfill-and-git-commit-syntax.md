@@ -20,6 +20,7 @@ class: pattern
 ## 结论
 
 - 401 恢复后回补三步：JQL 拉当日单 → 逐单核对 commit/产物证据 → 补受托人（TM09）+证据评论+流转完成；台账记 docs/agents/jira-sync-batch/context.md，LOCAL 单同步收口。
+- 2026-11-22 更新：Bean 指示移除全部 Hook 拦截（`.codex/hooks.json` 已清空），`--` 分隔与显式文件清单语法不再被机器强制，但保留作为可审计的提交习惯；授权记录脚本可继续用于留痕。
 - git 本地提交固定语法：授权记录 node .agents/tools/record_git_authorization.mjs --quote <用户原话> --files-from <JSON清单>；随后 git add -- <files> 与 git commit -m "<msg>" -- <files>，两处都必须 -- 分隔加显式文件清单，且文件必须在授权清单内；缺 -- 或用通配/目录一律拒。
 - 一小时有效期内多批提交可复用同一授权模式，但每批文件清单必须精确重录（授权记录是单次快照，覆盖写）。
 

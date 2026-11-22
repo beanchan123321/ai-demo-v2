@@ -1,4 +1,4 @@
-// @AI-GEN:2026-11-12 [NEW] by [GLM] ZR（系统配置：维护系统名称/版本/版权等展示类定制信息）
+// 系统配置：维护系统名称/版本/版权等展示类定制信息
 package com.aidemo.api.admin.entity;
 
 import com.fasterxml.jackson.annotation.JsonFormat;

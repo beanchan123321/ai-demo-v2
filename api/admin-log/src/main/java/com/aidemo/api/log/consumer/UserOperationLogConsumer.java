@@ -1,8 +1,7 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S6213：受限标识符 record 改名 logEntity（语义不变）
-//@AI-GEN:2026-10-24 [MOD] by [GLM] CHB
-//@AI-GEN:2026-11-06 [MOD] by [GLM] CHB - 审计链批量写入：整批一次抢锁建链（配合 AuditLogService.saveBatch），替代逐条抢锁；压测中逐条模式曾断链 405 条
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB - SEC-018/N5：落库补充 requestId 映射（user_operation_log.request_id）
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB - 审计链写失败不再静默丢：该批原始消息体逐条落死信表（按 messageId 去重，可经重放接口重投回原主题，消费端幂等），原实现仅记 error 日志=审计静默丢失；另 saveBatch 返回 0 行按"整批重复消息"幂等成功处理
+// Sonar S6213：受限标识符 record 改名 logEntity（语义不变）
+// 审计链批量写入：整批一次抢锁建链（配合 AuditLogService.saveBatch），替代逐条抢锁；压测中逐条模式曾断链 405 条
+// SEC-018/N5：落库补充 requestId 映射（user_operation_log.request_id）
+// 审计链写失败不再静默丢：该批原始消息体逐条落死信表（按 messageId 去重，可经重放接口重投回原主题，消费端幂等），原实现仅记 error 日志=审计静默丢失；另 saveBatch 返回 0 行按"整批重复消息"幂等成功处理
 package com.aidemo.api.log.consumer;
 
 import com.aidemo.common.exception.BusinessException;
@@ -93,7 +92,7 @@ public class UserOperationLogConsumer implements RocketMQListener<String>, Rocke
         List<String> auditRawMsgs = new ArrayList<>();
         // 批内 messageId 去重：同批重复消息直接跳过（跨批重复由 message_id 唯一键 + ON DUPLICATE KEY UPDATE 兜底）
         Set<String> seenMessageIds = new HashSet<>();
-        //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S135：单条解析/去重/映射提取为 buildRecord（消除循环内多 continue）
+        // Sonar S135：单条解析/去重/映射提取为 buildRecord（消除循环内多 continue）
         for (String message : messages) {
             ParsedLog parsed = buildRecord(message, seenMessageIds);
             if (parsed == null) {
@@ -128,12 +127,12 @@ public class UserOperationLogConsumer implements RocketMQListener<String>, Rocke
         saveAuditChainBatch(auditMsgs, auditRawMsgs);
     }
 
-    /** 解析结果：消息 + 实体 //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S135 buildRecord 配套 */
+    /** 解析结果：消息 + 实体 // Sonar S135 buildRecord 配套 */
     private record ParsedLog(OperationLogMessage msg, UserOperationLog logEntity) {}
 
     /**
      * 单条消息解析 + 批内去重 + 实体映射；poison/重复返回 null（内部记日志/死信，不中断整批）。
-     * //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S135：自 onMessage 循环体提取，语义不变。
+     * // Sonar S135：自 onMessage 循环体提取，语义不变。
      */
     private ParsedLog buildRecord(String message, Set<String> seenMessageIds) {
         OperationLogMessage msg;
@@ -156,19 +155,20 @@ public class UserOperationLogConsumer implements RocketMQListener<String>, Rocke
             return null;
         }
         logRecord.setMessageId(messageId);
+        // 字段统一截断到列宽上限，防止超长入库
         logRecord.setModule(TruncateUtil.truncate(msg.getModule(), TruncateUtil.MODULE_MAX));
         logRecord.setOperation(TruncateUtil.truncate(msg.getOperation(), TruncateUtil.OPERATION_MAX));
         logRecord.setDescription(TruncateUtil.truncate(msg.getDescription(), TruncateUtil.DESCRIPTION_MAX));
         logRecord.setHttpMethod(TruncateUtil.truncate(msg.getHttpMethod(), TruncateUtil.HTTP_METHOD_MAX));
         logRecord.setRequestUri(TruncateUtil.truncate(msg.getRequestUri(), TruncateUtil.URI_MAX));
-        logRecord.setRequestParams(TruncateUtil.truncate(msg.getRequestParams(), TruncateUtil.REQUEST_PARAMS_MAX)); //@AI-GEN:2026-11-07 [FIX] by [GLM] CHB 原先无界入库
+        logRecord.setRequestParams(TruncateUtil.truncate(msg.getRequestParams(), TruncateUtil.REQUEST_PARAMS_MAX));
         logRecord.setExecutionTime(msg.getExecutionTime());
         logRecord.setStatus(msg.getStatus());
-        logRecord.setErrorMsg(TruncateUtil.truncate(msg.getErrorMsg(), TruncateUtil.ERROR_MSG_MAX)); //@AI-GEN:2026-11-07 [FIX] by [GLM] CHB 原先无界入库
+        logRecord.setErrorMsg(TruncateUtil.truncate(msg.getErrorMsg(), TruncateUtil.ERROR_MSG_MAX));
         logRecord.setOperatorId(msg.getOperatorId());
         logRecord.setOperatorName(TruncateUtil.truncate(msg.getOperatorName(), TruncateUtil.USERNAME_MAX));
         logRecord.setIp(TruncateUtil.truncate(msg.getIp(), TruncateUtil.IP_MAX));
-        logRecord.setRequestId(TruncateUtil.truncate(msg.getRequestId(), TruncateUtil.REQUEST_ID_MAX)); //@AI-GEN:2026-11-11 [MOD] by [GLM] CHB SEC-018/N5
+        logRecord.setRequestId(TruncateUtil.truncate(msg.getRequestId(), TruncateUtil.REQUEST_ID_MAX));
         return new ParsedLog(msg, logRecord);
     }
 

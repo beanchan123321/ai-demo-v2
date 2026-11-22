@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S8700：cutoff 时长校验改 ZonedDateTime（时区感知）计算，断言语义不变
+// Sonar S8700：cutoff 时长校验改 ZonedDateTime（时区感知）计算，断言语义不变
 package com.aidemo.api.admin.task;
 
 import com.aidemo.api.admin.config.AdminSecurityProperties;

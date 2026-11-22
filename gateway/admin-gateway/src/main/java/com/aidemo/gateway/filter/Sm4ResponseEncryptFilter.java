@@ -1,5 +1,3 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S3776：filter 拆出豁免判定/加密写出/超限中止私有方法（super.writeWith ≡ delegate.writeWith，行为逐句等价）
-//@AI-GEN:2026-10-23 [NEW] by [GLM] CHB
 package com.aidemo.gateway.filter;
 
 import com.aidemo.common.config.SecurityProperties;
@@ -115,9 +113,9 @@ public class Sm4ResponseEncryptFilter implements GlobalFilter, Ordered {
     }
 
     /**
-     * 豁免前缀判定（S3776 提取）。
-     * //@AI-GEN:2026-10-28 [NEW] by [GLM] ZR
-     * //@AI-GEN:2026-11-11 [FIX] by [GLM] ZR（问题46）豁免前缀先归一化再比较：去除尾部 "/"（长度>1 时）。
+     * 豁免前缀判定。
+     *
+     * 豁免前缀先归一化再比较：去除尾部 "/"（长度>1 时）。
      *     旧实现裸 startsWith(excluded)，配置写成 /xxx/open/ 时端点本体 /xxx/open 不命中，
      *     外部消费方收到无法解密的 SM4 密文（静默失效）；归一化后同类尾斜杠笔误天然免疫，
      *     也覆盖 Nacos 侧尚未重发布前的存量尾斜杠配置。依据：传输加密域（豁免清单命中语义）。
@@ -143,7 +141,7 @@ public class Sm4ResponseEncryptFilter implements GlobalFilter, Ordered {
     }
 
     /**
-     * 对已聚合的响应体加密或按阈值明文透传（S3776：从 flatMap lambda 提取）。
+     * 对已聚合的响应体加密或按阈值明文透传。
      * 注：装饰器的 super.writeWith 即转发 delegate.writeWith，二者等价，故此处直接写 delegate。
      */
     private Mono<Void> encryptBufferedBody(ServerHttpResponse delegate, String path, long maxBytes, DataBuffer buffer) {

@@ -1,5 +1,4 @@
-//@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
-//@AI-GEN:2026-11-15 [NEW] by [GLM] CHB - 角色组越权检查支撑：新增 getGroupGrantedRoleIds 批量解析组授予角色（COD-AUTH-03）
+// 角色组越权检查支撑：新增 getGroupGrantedRoleIds 批量解析组授予角色（COD-AUTH-03）
 package com.aidemo.api.admin.service;
 
 import com.aidemo.api.admin.entity.SysRoleGroup;
@@ -61,7 +60,7 @@ public interface SysRoleGroupService {
     List<Long> getUserGroupIds(Long userId);
 
     /**
-     * 【2026-11-15 FIX COD-AUTH-03】批量解析角色组授予的角色 ID（去重并集，单条 IN 查询）。
+     * 批量解析角色组授予的角色 ID（去重并集，单条 IN 查询）。
      * 供用户改绑角色组入口的越权检查（syncUserGroups 前校验目标组授予的角色不高于操作人）使用。
      *
      * @param groupIds 角色组 ID 集合

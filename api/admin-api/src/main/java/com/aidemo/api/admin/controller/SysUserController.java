@@ -1,9 +1,8 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S1192：重复字面量提取常量
-//@AI-GEN:2026-10-23 [MOD] by [GLM] CHB
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB 安全整改四项：SEC-011 用户改绑角色入口校验互斥矩阵；SEC-016 重置他人密码/删除用户/角色改绑三类高危操作 step-up TOTP 鉴别（开关 aidemo.security.stepup-required，未绑定 TOTP 的操作人放行并告警）；SEC-005 按钮级校验收敛到共享 ButtonPermissionChecker；SEC-027 登录失败 IP 维度限速（传客户端 IP）
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：page（查询对象含 departmentId）、detail/vo（id）翻转为 POST + JSON body
+// Sonar S1192：重复字面量提取常量
+// 安全整改四项：SEC-011 用户改绑角色入口校验互斥矩阵；SEC-016 重置他人密码/删除用户/角色改绑三类高危操作 step-up TOTP 鉴别（开关 aidemo.security.stepup-required，未绑定 TOTP 的操作人放行并告警）；SEC-005 按钮级校验收敛到共享 ButtonPermissionChecker；SEC-027 登录失败 IP 维度限速（传客户端 IP）
+// URL去ID：page（查询对象含 departmentId）、detail/vo（id）翻转为 POST + JSON body
 // （api_path /api/admin/user 裸路径，零种子改动；captcha/guide/status 等无 URL ID 参数端点保持 GET 豁免）
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 评审缺陷修复：①按钮级校验改传 HttpServletRequest（网关签名口径，COD-AUTH-01）②新增用户涉及角色/角色组绑定时 step-up 双因素（COD-AUTH-06）③roleIds 空串=清空全部角色同样走越权检查、groupIds 纳入同口径越权检查（COD-AUTH-03）④/update 改 status 需 user:status 权限且变更后失效权限快照（COD-AUTH-04）
+// 评审缺陷修复：①按钮级校验改传 HttpServletRequest（网关签名口径，COD-AUTH-01）②新增用户涉及角色/角色组绑定时 step-up 双因素（COD-AUTH-06）③roleIds 空串=清空全部角色同样走越权检查、groupIds 纳入同口径越权检查（COD-AUTH-03）④/update 改 status 需 user:status 权限且变更后失效权限快照（COD-AUTH-04）
 package com.aidemo.api.admin.controller;
 
 import com.aidemo.api.admin.entity.SysUser;
@@ -53,7 +52,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @Tag(name = "用户管理", description = "后台管理员账号管理接口")
 public class SysUserController {
-    //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S1192：重复字面量提取常量
+    // Sonar S1192：重复字面量提取常量
     private static final String MSG_USER_NOT_FOUND_WITH_ID = "用户不存在, id: {}";
     private static final String MSG_USER_NOT_FOUND = "用户不存在";
     private static final String IP_UNKNOWN = "unknown";
@@ -67,7 +66,7 @@ public class SysUserController {
     private final com.aidemo.api.admin.service.SysUserImportService sysUserImportService;
     private final com.aidemo.api.admin.service.CaptchaService captchaService;
     private final com.aidemo.api.admin.service.TotpService totpService;
-    //@AI-GEN:2026-11-03 [NEW] by [GLM] 登录回填所属单位名称（报告导出展示用）
+    // 登录回填所属单位名称（报告导出展示用）
     private final com.aidemo.api.admin.service.SysDepartmentService sysDepartmentService;
     /** 【SEC-005】包内共享按钮级校验支撑（原私有实现收敛） */
     private final ButtonPermissionChecker buttonPermissionChecker;
@@ -79,7 +78,6 @@ public class SysUserController {
     /**
      * ID列表转逗号分隔字符串
      */
-    //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
     private String joinCsv(List<Long> ids) {
         if (ids == null || ids.isEmpty()) {
             return null;
@@ -119,7 +117,6 @@ public class SysUserController {
     /**
      * 【等保2.0 三级】双因素登录第二步：preAuthToken + 验证器动态码。
      * 白名单路径（复用 /api/admin/user/login 前缀匹配）。
-     * //AI-GEN:2026-10-24 [NEW] by [GLM] CHB
      */
     @OperationLog(module = "用户管理", operation = "动态码登录", description = "双因素动态码登录")
     @Operation(summary = "双因素登录第二步（动态码）")
@@ -155,7 +152,7 @@ public class SysUserController {
         LoginVO loginVO = LoginVO.of(permResult.getToken(), permResult.getRefreshToken(), user);
         // roleIds 为 API 契约字段：sys_user.role_ids 列已删除，从 sys_user_role 关联表组装
         loginVO.getUser().setRoleIds(sysUserService.getRoleIdsCsv(user.getId()));
-        //@AI-GEN:2026-11-03 [NEW] by [GLM] 回填所属单位名称：仅暴露本人部门名称，查询异常不阻断登录
+        // 回填所属单位名称：仅暴露本人部门名称，查询异常不阻断登录
         try {
             if (user.getDepartmentId() != null) {
                 com.aidemo.api.admin.entity.SysDepartment department =
@@ -188,7 +185,6 @@ public class SysUserController {
      * 【等保2.0】退出登录 - 将Token加入黑名单使其立即失效，并注销 Refresh Token
      * 等保要求：用户主动退出登录时，系统应立即使该会话Token失效
      * body 可选携带 refreshToken：提供则精确注销；同时按用户反向索引吊销全部 refresh token
-     * 2026-10-23 [MOD] by [GLM] CHB
      */
     @OperationLog(module = "用户管理", operation = "退出登录", description = "退出登录")
     @Operation(summary = "退出登录（Token注销）")
@@ -209,7 +205,7 @@ public class SysUserController {
 
     @OperationLog(module = "用户管理", operation = "分页查询用户", description = "分页查询用户列表")
     @Operation(summary = "分页查询用户列表")
-    /** 分页查询用户列表。//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：查询对象含 departmentId（ID 类字段）→ POST body SysUserPageQuery（字段名不变，类不变） */
+    /** 分页查询用户列表。// URL去ID：查询对象含 departmentId（ID 类字段）→ POST body SysUserPageQuery（字段名不变，类不变） */
     @PostMapping("/page")
     public Result<PageResult<SysUserVO>> page(@RequestBody SysUserPageQuery query) {
 
@@ -224,13 +220,12 @@ public class SysUserController {
                 .map(SysUserVO::fromEntity)
                 .collect(Collectors.toList());
         // 【等保2.0】个人信息保护：列表批量展示脱敏手机号/邮箱（编辑走详情接口取完整值）
-        // AI-GEN:2026-10-23 [MOD] by [GLM] CHB
         voRecords.forEach(vo -> {
             vo.setPhone(com.aidemo.api.admin.util.PrivacyMask.maskPhone(vo.getPhone()));
             vo.setEmail(com.aidemo.api.admin.util.PrivacyMask.maskEmail(vo.getEmail()));
         });
         // 回填角色ID列表（sys_user_role 关联表）：一次 IN 批量查询，避免逐行 N+1
-        // 2026-10-23 [FIX] by [GLM] CHB：sys_user.role_ids 列已删除，roleIds 改由关联表组装
+        // sys_user.role_ids 列已删除，roleIds 改由关联表组装
         java.util.Map<Long, String> roleIdsByUser = sysUserService.getRoleIdsCsvByUserIds(
                 voRecords.stream().map(SysUserVO::getId).collect(Collectors.toList()));
         // 回填角色组ID列表（sys_user_role_group 关联表）
@@ -252,11 +247,11 @@ public class SysUserController {
     @OperationLog(module = "用户管理", operation = "查询用户详情", description = "根据ID查询用户")
     @Operation(summary = "根据ID查询用户")
     @PostMapping("/detail")
-    //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB 读接口收紧：接入 user:view 按钮级校验（网关 api_path 前缀放行了全部 user:* 码持有者，
+    // 读接口收紧：接入 user:view 按钮级校验（网关 api_path 前缀放行了全部 user:* 码持有者，
     // 显式要求"查看用户"码；合法调用方=UserList 编辑预取流（user:edit 持有者，角色 1/6 均含 user:view），查看型角色（业务员/审计员）本就被网关拦截，不受影响）
-    //@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：GET id → POST body IdSo
+    // URL去ID：GET id → POST body IdSo
     public Result<SysUserVO> getById(@Valid @RequestBody IdSo so, HttpServletRequest httpRequest) {
-        //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 操作人改走网关签名校验口径（COD-AUTH-01）
+        // 操作人改走网关签名校验口径（COD-AUTH-01）
         requireButtonPermission(httpRequest, "user:view");
         Long id = so.getId();
         log.info("根据ID查询用户, id: {}", id);
@@ -267,9 +262,9 @@ public class SysUserController {
         }
         user.setGroupIds(joinCsv(sysRoleGroupService.getUserGroupIds(id)));
         SysUserVO vo = SysUserVO.fromEntity(user);
-        // roleIds 从 sys_user_role 关联表组装（列已删除） 2026-10-23 [FIX] by [GLM] CHB
+        // roleIds 从 sys_user_role 关联表组装（列已删除）
         vo.setRoleIds(sysUserService.getRoleIdsCsv(id));
-        //@AI-GEN:2026-11-03 [FIX] by [GLM] ZR SEC-010 水平越权：非本人且非超管读取他人详情时，
+        // SEC-010 水平越权：非本人且非超管读取他人详情时，
         // 手机号/邮箱强制脱敏（列表口径一致），防止低权账号拉取他人联系方式
         // （2026-11-15 FIX：viewer 同步改走 ServletRequestUtil 签名校验口径，签名不可信按非本人脱敏）
         Long viewer = com.aidemo.common.util.ServletRequestUtil.getOperatorId(httpRequest);
@@ -284,7 +279,7 @@ public class SysUserController {
         return Result.success(vo);
     }
 
-    /** //@AI-GEN:2026-11-03 [NEW] by [GLM] ZR SEC-010：139****1111 掩码 */
+    /** // SEC-010：139****1111 掩码 */
     private String maskPhone(String phone) {
         if (phone == null || phone.length() < 7) {
             return phone == null ? null : "";
@@ -292,7 +287,7 @@ public class SysUserController {
         return phone.substring(0, 3) + "****" + phone.substring(phone.length() - 4);
     }
 
-    /** //@AI-GEN:2026-11-03 [NEW] by [GLM] ZR SEC-010：a***@domain 掩码 */
+    /** // SEC-010：a***@domain 掩码 */
     private String maskEmail(String email) {
         if (email == null || !email.contains("@")) {
             return email;
@@ -306,7 +301,7 @@ public class SysUserController {
     @Operation(summary = "新增用户")
     @PostMapping
     public Result<String> save(@Valid @RequestBody SysUserCreateRequest request, HttpServletRequest httpRequest) {
-        //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB COD-AUTH-06：涉及角色/角色组绑定（提权路径）时 step-up 双因素
+        // COD-AUTH-06：涉及角色/角色组绑定（提权路径）时 step-up 双因素
         log.info("操作: 新增用户, username: {}", request.getUsername());
 
         // 【等保2.0】密码复杂度校验（Controller层双重校验，Service层已有校验）
@@ -315,7 +310,7 @@ public class SysUserController {
             return Result.error(pwdResult.getMessage());
         }
 
-        // 【2026-11-15 FIX】创建用户并绑定角色/角色组属提权路径：操作人已绑定 TOTP 时必须校验动态码
+        // 创建用户并绑定角色/角色组属提权路径：操作人已绑定 TOTP 时必须校验动态码
         //（复用 StepUpTotpGuard，与角色改绑同口径；register 的唯一业务入口即本端点，导入走独立服务）。
         // 操作人取 ServletRequestUtil 网关签名校验口径（COD-AUTH-01），签名不可信时 guard 按 fail-closed 拒绝
         if (hasText(request.getRoleIds()) || hasText(request.getGroupIds())) {
@@ -326,48 +321,23 @@ public class SysUserController {
         SysUser user = new SysUser();
         BeanUtils.copyProperties(request, user);
         // roleIds 由 VO 契约字段传入，写 sys_user_role 关联表（不再落 sys_user.role_ids 列）
-        // 2026-10-23 [FIX] by [GLM] CHB
         boolean success = sysUserService.register(user, request.getRoleIds());
         log.info("新增用户结果: {}, username: {}, id: {}", success ? "成功" : "失败", request.getUsername(), user.getId());
-        // 返回新用户 ID（供默认驾驶舱等创建后置操作使用） //@AI-GEN:2026-10-16 [MOD] by [GLM] ZR
+        // 返回新用户 ID（供默认驾驶舱等创建后置操作使用） //
         return success ? Result.success(String.valueOf(user.getId())) : Result.error("新增失败");
     }
 
-    /** 【2026-11-15 FIX】空白串判断（roleIds/groupIds 是否参与了角色绑定） */
+    /** 空白串判断（roleIds/groupIds 是否参与了角色绑定） */
     private boolean hasText(String value) {
         return value != null && !value.isBlank();
-    }
-
-    @OperationLog(module = "用户管理", operation = "查询用户信息", description = "查询用户详情")
-    @Operation(summary = "查询用户详情")
-    @PostMapping("/vo")
-    //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB 读接口收紧：本端点返回未脱敏手机号/邮箱（/detail 已有 SEC-010 脱敏，此处没有），
-    // 且全仓无任何调用方，故接入 user:edit 按钮级校验（未脱敏 PII 仅限编辑者，角色 1/6 持有；无已知调用方，不存在误伤面）
-    //@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：GET id → POST body IdSo
-    public Result<SysUserVO> getVoById(@Valid @RequestBody IdSo so, HttpServletRequest httpRequest) {
-        //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 操作人改走网关签名校验口径（COD-AUTH-01）
-        requireButtonPermission(httpRequest, "user:edit");
-        Long id = so.getId();
-        log.info("查询用户详情, id: {}", id);
-        SysUser user = sysUserService.getById(id);
-        if (user == null) {
-            log.warn(MSG_USER_NOT_FOUND_WITH_ID, id);
-            return Result.error(MSG_USER_NOT_FOUND);
-        }
-        user.setGroupIds(joinCsv(sysRoleGroupService.getUserGroupIds(id)));
-        SysUserVO vo = SysUserVO.fromEntity(user);
-        // roleIds 从 sys_user_role 关联表组装（列已删除） 2026-10-23 [FIX] by [GLM] CHB
-        vo.setRoleIds(sysUserService.getRoleIdsCsv(id));
-        log.info("查询用户详情成功, id: {}", id);
-        return Result.success(vo);
     }
 
     @OperationLog(module = "用户管理", operation = "修改用户", description = "更新用户信息")
     @Operation(summary = "更新用户信息")
     @PostMapping("/update")
     public Result<Void> update(@Valid @RequestBody SysUserUpdateRequest request, HttpServletRequest httpRequest) {
-        //@AI-GEN:2026-10-27 [MOD] by [GLM] ZR 等保越权整改：update 涉及 roleIds 改绑（可提权），补按钮级权限+超管保护（原实现缺失）
-        //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB COD-AUTH-01/03/04：操作人走网关签名口径；roleIds 空串=清空全部角色同样走越权检查；groupIds 纳入同口径越权检查；改 status 需 user:status 权限
+        // 等保越权整改：update 涉及 roleIds 改绑（可提权），补按钮级权限+超管保护（原实现缺失）
+        // COD-AUTH-01/03/04：操作人走网关签名口径；roleIds 空串=清空全部角色同样走越权检查；groupIds 纳入同口径越权检查；改 status 需 user:status 权限
         Long id = request.getId();
         Long operatorId = requireButtonPermission(httpRequest, "user:edit");
         protectSuperAdmin(id, operatorId, "更新用户");
@@ -376,14 +346,14 @@ public class SysUserController {
             log.warn(MSG_USER_NOT_FOUND_WITH_ID, id);
             return Result.error(MSG_USER_NOT_FOUND);
         }
-        // 【2026-11-15 FIX COD-AUTH-04】status 变更走独立按钮权限码：/update 原本仅 user:edit 即可
+        // status 变更走独立按钮权限码：/update 原本仅 user:edit 即可
         // 禁用/启用账号（绕过 /status 端点的 user:status 校验），现对齐双端点口径
         if (request.getStatus() != null && !request.getStatus().equals(existing.getStatus())) {
             requireButtonPermission(httpRequest, "user:status");
         }
         // 【等保2.0】角色/角色组改绑是提权路径：实际发生变更时需 role:assign-user，且禁止分配超管角色；
         // 【SEC-011】目标角色集合互斥校验 + 【SEC-016】step-up 双因素鉴别（2026-11-11）
-        // 【2026-11-15 FIX COD-AUTH-03】roleIds 空串=清空全部角色（Service 全量覆盖语义）不再被跳过；
+        // roleIds 空串=清空全部角色（Service 全量覆盖语义）不再被跳过；
         // groupIds 与 roleIds 同口径越权检查（目标组授予的角色不得含超管，除非操作人本人是超管）
         requireRoleAssignPermission(operatorId, id, request.getRoleIds(), request.getGroupIds(), request.getTotpCode());
         log.info("操作: 更新用户, id: {}, operatorId: {}", id, operatorId);
@@ -391,9 +361,8 @@ public class SysUserController {
         BeanUtils.copyProperties(request, user);
         user.setId(id);
         // roleIds 由 VO 契约字段传入，同步 sys_user_role 关联表（不再落 sys_user.role_ids 列）
-        // 2026-10-23 [FIX] by [GLM] CHB
         boolean success = sysUserService.updateById(user, request.getRoleIds());
-        // 【2026-11-15 FIX COD-AUTH-04】改状态后必须失效权限快照缓存：禁用账号立即在网关按最小权限拒绝
+        // 改状态后必须失效权限快照缓存：禁用账号立即在网关按最小权限拒绝
         //（权限缓存清除后 admin-auth 读不到快照即 401/403，与 /status 端点行为对齐；禁用同时吊销 Refresh Token）
         if (request.getStatus() != null && !request.getStatus().equals(existing.getStatus())) {
             tokenService.evictPermissionCache(id);
@@ -410,13 +379,13 @@ public class SysUserController {
     @PostMapping("/delete")
     public Result<Void> delete(@Valid @RequestBody com.aidemo.api.admin.vo.IdSo body, HttpServletRequest httpRequest) {
         // 【等保2.0】按钮级权限二次校验
-        //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 操作人改走网关签名校验口径（COD-AUTH-01）
+        // 操作人改走网关签名校验口径（COD-AUTH-01）
         Long id = body.getId();
         Long operatorId = requireButtonPermission(httpRequest, "user:delete");
         // 【SEC-016】删除用户属高危操作：已绑定 TOTP 的操作人必须携带有效动态码
         requireStepUpTotp(operatorId, body.getTotpCode());
         log.info("操作: 删除用户, id: {}, operatorId: {}", id, operatorId);
-        // 超管/当前登录用户保护与级联清理在 Service 层完成 2026-10-23 [FIX] by [GLM] CHB
+        // 超管/当前登录用户保护与级联清理在 Service 层完成
         boolean success = sysUserService.removeById(id, operatorId);
         if (success) {
             // 【等保2.0】删除用户后吊销其全部会话，账号立即失效
@@ -429,16 +398,15 @@ public class SysUserController {
 
     @OperationLog(module = "用户管理", operation = "批量删除", description = "批量删除用户")
     @Operation(summary = "批量删除用户")
-    //@AI-GEN:2026-10-16 [NEW] by [GLM] ZR
     @PostMapping("/batch-delete")
     public Result<Void> batchDelete(@Valid @RequestBody com.aidemo.api.admin.vo.SysUserBatchDeleteRequest request,
             HttpServletRequest httpRequest) {
         // 【等保2.0】按钮级权限二次校验
-        //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 操作人改走网关签名校验口径（COD-AUTH-01）
+        // 操作人改走网关签名校验口径（COD-AUTH-01）
         Long operatorId = requireButtonPermission(httpRequest, "user:delete");
         // 【SEC-016】批量删除同属高危操作：已绑定 TOTP 的操作人必须携带有效动态码
         requireStepUpTotp(operatorId, request.getTotpCode());
-        // 超管/当前登录用户保护与批量级联清理在 Service 层完成 2026-10-23 [FIX] by [GLM] CHB
+        // 超管/当前登录用户保护与批量级联清理在 Service 层完成
         int count = sysUserService.batchDelete(request.getIds(), operatorId);
         // 【等保2.0】批量吊销被删除用户的会话
         request.getIds().forEach(id -> {
@@ -451,13 +419,12 @@ public class SysUserController {
 
     @OperationLog(module = "用户管理", operation = "导出", description = "导出用户 xlsx（勾选或按筛选条件全量）")
     @Operation(summary = "导出用户")
-    //@AI-GEN:2026-10-16 [NEW] by [GLM] ZR
     @PostMapping("/export")
     public byte[] export(@Valid @RequestBody com.aidemo.api.admin.vo.SysUserExportRequest request,
             jakarta.servlet.http.HttpServletResponse response,
             jakarta.servlet.http.HttpServletRequest httpRequest) throws java.io.IOException {
-        //@AI-GEN:2026-10-27 [MOD] by [GLM] ZR 等保越权整改：导出含个人信息，补按钮级权限校验（原实现缺失）
-        //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 操作人改走网关签名校验口径（COD-AUTH-01）
+        // 等保越权整改：导出含个人信息，补按钮级权限校验（原实现缺失）
+        // 操作人改走网关签名校验口径（COD-AUTH-01）
         requireButtonPermission(httpRequest, "user:export");
         // ids 非空=勾选导出；为空=按列表页筛选条件导出全部匹配用户（不分页）
         log.info("[export] 导出用户, ids={}, username={}, status={}, departmentId={}",
@@ -470,7 +437,7 @@ public class SysUserController {
     }
 
     @Operation(summary = "新人引导状态")
-    //@AI-GEN:2026-10-16 [NEW] by [GLM] ZR（首次登录弹出新人引导，完成后不再弹出）
+    // 首次登录弹出新人引导，完成后不再弹出
     @GetMapping("/guide/status")
     public Result<Boolean> guideStatus(@RequestHeader(value = "X-User-Id", required = false) String userId) {
         Long uid = parseUserId(userId);
@@ -523,7 +490,6 @@ public class SysUserController {
     }
 
     /** 解析网关传入的用户ID */
-    //@AI-GEN:2026-10-16 [NEW] by [GLM] ZR
     private Long parseUserId(String userId) {
         if (userId == null || userId.isBlank()) {
             throw new com.aidemo.common.exception.BusinessException(401, "未登录或缺少用户身份");
@@ -543,11 +509,11 @@ public class SysUserController {
      * 防止仅有查看权限的账号调用高危接口（前端 hasPermission 只是展示控制，不构成访问控制）。
      *
      * @return 操作人ID
-     * //@AI-GEN:2026-11-15 [MOD] by [GLM] CHB COD-AUTH-01：入参改 HttpServletRequest，
+     * // COD-AUTH-01：入参改 HttpServletRequest，
      * 操作人经 ServletRequestUtil 网关签名校验口径解析（内网直连伪造身份头无法通过）
      */
     private Long requireButtonPermission(HttpServletRequest request, String permCode) {
-        //@AI-GEN:2026-11-11 [MOD] by [GLM] CHB SEC-005：私有实现收敛到共享 ButtonPermissionChecker（判定口径不变）
+        // SEC-005：私有实现收敛到共享 ButtonPermissionChecker（判定口径不变）
         return buttonPermissionChecker.require(request, permCode);
     }
 
@@ -561,7 +527,7 @@ public class SysUserController {
 
     /**
      * 【等保2.0】角色/角色组改绑提权校验。
-     * <p>【2026-11-15 FIX COD-AUTH-03】语义修正：
+     * <p> 语义修正：
      * <ul>
      *   <li>roleIds 空（null=不触碰角色；空串/空白=清空全部角色，与 Service 全量覆盖语义一致）——
      *       只有 null 才跳过；空串在"当前持有角色非空"时同样视为实际变更并走完整越权检查
@@ -603,7 +569,7 @@ public class SysUserController {
     }
 
     /**
-     * 【2026-11-15 FIX COD-AUTH-03】角色组授予角色越权检查（syncUserGroups 前置校验）：
+     * 角色组授予角色越权检查（syncUserGroups 前置校验）：
      * 目标组授予的角色不得高于操作人——本 RBAC 无角色层级，按与直授 roleIds 相同口径落为
      * "不得包含超管角色（roleId=1），除非操作人本人是超管"；并校验"目标直授角色 ∪ 组授予角色"
      * 不命中互斥矩阵（组授予同样是用户最终生效角色，绕过矩阵即绕过三权分立）。
@@ -652,7 +618,6 @@ public class SysUserController {
     /**
      * 【SEC-011】目标角色集合互斥校验：update 的 roleIds 为该用户最终角色全量集合，
      * 解析 role_code 后任一互斥组内出现 ≥2 个角色即拒绝（403，文案不含角色明细）。
-     * //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB
      */
     private void checkRoleMutexForTargetSet(Long operatorId, Long targetUserId, String roleIds) {
         if (roleMutexPolicy.getGroupSpecs().isEmpty()) {
@@ -686,7 +651,6 @@ public class SysUserController {
     /**
      * 【SEC-016】高危操作 step-up 双因素鉴别：实现见 {@code support/StepUpTotpGuard}
      * （已绑定 TOTP 的操作人必须携带有效动态码；未绑定放行并告警，渐进式强制）。
-     * //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB
      */
     private void requireStepUpTotp(Long operatorId, String totpCode) {
         stepUpTotpGuard.require(operatorId, totpCode);
@@ -742,7 +706,7 @@ public class SysUserController {
             @Valid @RequestBody SysUserResetPasswordRequest request,
             HttpServletRequest httpRequest) {
         // 【等保2.0】按钮级权限二次校验：仅授予 user:reset-password 的账号可执行
-        //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 操作人改走网关签名校验口径（COD-AUTH-01）
+        // 操作人改走网关签名校验口径（COD-AUTH-01）
         Long id = request.getId();
         Long operatorId = requireButtonPermission(httpRequest, "user:reset-password");
         protectSuperAdmin(id, operatorId, "重置密码");
@@ -750,7 +714,7 @@ public class SysUserController {
         requireStepUpTotp(operatorId, request.getTotpCode());
         log.info("操作: 重置密码, userId: {}, operatorId: {}", id, operatorId);
         // 系统生成模式：后端生成强随机密码（用户不再输入），完整流程下沉 Service
-        // 2026-10-23 [FIX] by [GLM] CHB → //@AI-GEN:2026-11-18 [MOD] by [GLM] CHB 系统生成+明文一次性返回
+        // 系统生成+明文一次性返回
         String generatedPassword = sysUserService.resetPasswordWithGenerated(id);
         // 【等保2.0】重置密码后吊销目标用户全部会话，旧凭据立即失效
         tokenService.evictPermissionCache(id);
@@ -767,12 +731,12 @@ public class SysUserController {
             @Valid @RequestBody SysUserStatusRequest request,
             HttpServletRequest httpRequest) {
         // 【等保2.0】按钮级权限二次校验
-        //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 操作人改走网关签名校验口径（COD-AUTH-01）
+        // 操作人改走网关签名校验口径（COD-AUTH-01）
         Long id = request.getId();
         Long operatorId = requireButtonPermission(httpRequest, "user:status");
         protectSuperAdmin(id, operatorId, "启用/禁用");
         log.info("操作: 启用/禁用用户, id: {}, status: {}, operatorId: {}", id, request.getStatus(), operatorId);
-        // 业务流程下沉到 Service 2026-10-23 [FIX] by [GLM] CHB
+        // 业务流程下沉到 Service
         sysUserService.updateStatus(id, request.getStatus());
         // 【等保2.0】禁用用户立即吊销其全部会话：权限缓存清除后网关按最小权限拒绝，
         // Refresh Token 同步吊销，防止被禁用账号在 Token 有效期内继续访问

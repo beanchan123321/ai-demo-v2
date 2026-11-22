@@ -5,7 +5,7 @@
 > 含环境细节的笔记与 archive/v1/ 使用前必须重新核实当前环境；过期内容标 DEPRECATED 并注明替代条目，不静默删除。
 > 导入来源：Codex 本地记忆 imported/zcode/ai-demo（2026-11-21，ADV-25 全量导入，38 篇源笔记合并为 36 个文件）。
 
-## notes/（主题笔记 40 篇）
+## notes/（主题笔记 41 篇）
 
 | 笔记 | 主题 | 一句话结论 | 来源 | 最后验证 |
 | --- | --- | --- | --- | --- |
@@ -53,6 +53,7 @@
 | [comment-baseline-v1-cleanup.md](notes/comment-baseline-v1-cleanup.md) | 注释基线清理（V1 迭代注释→V1.0） | 批量删整行 XML 标签会残留 <!-- > 非法注释；骨架比对需配真 parser 复核，行内标签逐处改写 | ADV-73 会话 | 2026-11-22 |
 | [notion-mcp-oauth-and-transport-recovery.md](notes/notion-mcp-oauth-and-transport-recovery.md) | Notion MCP 登录与传输层故障处置 | OAuth 登录用 --no-browser 免 2 分钟回调窗口；Transport send error 属服务端瞬时中断约 30 分钟自愈，落台账等恢复后先抽验再补传 | ADV-105/106 会话 | 2026-11-22 |
 | [sca-boot4-nacos-prefix-migration.md](notes/sca-boot4-nacos-prefix-migration.md) | SCA+Boot4 Nacos 前缀迁移 | config 侧前缀已迁 spring.nacos.* 而 discovery 侧仍用 spring.cloud.nacos.discovery.*，两侧不对称；NACOS_* 环境变量失效，凭据必须双前缀注入 | LOCAL-ADV-BOOT42（ADV-104）冒烟实测 | 2026-11-22 |
+| [enterprise-hub-positioning.md](notes/enterprise-hub-positioning.md) | 项目定位（企业智能中枢） | ai-demo-v2 定位为企业智能中枢（Enterprise Intelligence Hub），六大能力：数据治理/数据分析/知识管理/AI 决策/智能监控/自动化执行；全 Agent 共享，唯一定义在根 AGENTS.md「项目定位」段 | Bean 2026-11-22 明确指令（LOCAL-20261122-POSITIONING） | 2026-11-22 |
 
 ## archive/v1/（环境类原样保留 3 篇）
 

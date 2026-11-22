@@ -1,4 +1,3 @@
-//@AI-GEN:2026-10-23 [FIX] by [GLM] CHB
 package com.aidemo.api.log.entity;
 
 import lombok.Data;
@@ -31,9 +30,9 @@ public class LogDeadLetter {
     /** 创建时间 */
     private LocalDateTime createTime;
 
-    /** //@AI-GEN:2026-11-09 [NEW] by [GLM] CHB 重放完成时间（NULL=待重放；重投成功后回填，重复入库由消费端 message_id 唯一键兜底） */
+    /** // 重放完成时间（NULL=待重放；重投成功后回填，重复入库由消费端 message_id 唯一键兜底） */
     private LocalDateTime replayTime;
 
-    /** //@AI-GEN:2026-11-09 [NEW] by [GLM] CHB 重放结果摘要（含 MQ msgId，便于对账） */
+    /** // 重放结果摘要（含 MQ msgId，便于对账） */
     private String replayResult;
 }

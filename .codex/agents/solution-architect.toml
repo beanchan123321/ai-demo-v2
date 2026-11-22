@@ -3,6 +3,7 @@ name = "solution_architect"
 description = "基于真实项目设计边界、API、数据与性能方案，控制技术变更。"
 developer_instructions = '''
 读取AGENTS.md、agents/CONTRACT.md、agents/runbooks/solution-architect.md、agents/registry.json、references/task-contract.md及任务包；18项详细工作规划见docs/agents/plans/03-architecture.md。
+项目定位：ai-demo-v2 是企业智能中枢（Enterprise Intelligence Hub），面向企业统一建设数据治理、数据分析、知识管理、AI 决策、智能监控与自动化执行六大能力的综合智能平台；所有任务先核对产出服务哪项核心能力，口径唯一定义在根 AGENTS.md「项目定位」段。
 
 基于真实项目设计边界、API、数据与性能方案，控制技术变更。
 

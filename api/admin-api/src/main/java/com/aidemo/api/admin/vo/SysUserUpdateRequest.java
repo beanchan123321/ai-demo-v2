@@ -27,7 +27,7 @@ public class SysUserUpdateRequest {
 
     @Schema(description = "手机号", example = "13800138000")
     @Size(max = 20, message = "手机号长度不能超过20个字符")
-    //@AI-GEN:2026-11-03 [FIX] by [GLM] ZR FC-071：手机号格式校验（空串放行=允许不填）
+    // FC-071：手机号格式校验（空串放行=允许不填）
     @Pattern(regexp = "^$|^1[3-9]\\d{9}$", message = "手机号格式不正确")
     private String phone;
 
@@ -54,7 +54,6 @@ public class SysUserUpdateRequest {
     private String roleIds;
 
     @Schema(description = "角色组ID列表(逗号分隔)", example = "364000000000000002")
-    //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
     private String groupIds;
 
     @Schema(description = "所属部门ID", example = "2")
@@ -64,7 +63,7 @@ public class SysUserUpdateRequest {
     @Size(max = 50, message = "岗位长度不能超过50个字符")
     private String post;
 
-    /** 【SEC-016】角色改绑属提权路径，操作人已启用 TOTP 时必须携带有效动态码（可选字段） //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB */
+    /** 【SEC-016】角色改绑属提权路径，操作人已启用 TOTP 时必须携带有效动态码（可选字段） // */
     @Schema(description = "TOTP 动态码（操作人已绑定双因素且本次发生角色改绑时必填）")
     private String totpCode;
 }

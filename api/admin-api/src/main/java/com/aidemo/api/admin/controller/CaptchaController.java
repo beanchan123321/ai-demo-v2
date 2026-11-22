@@ -1,4 +1,3 @@
-//@AI-GEN:2026-10-24 [NEW] by [GLM] CHB
 package com.aidemo.api.admin.controller;
 
 import com.aidemo.api.admin.service.CaptchaService;

@@ -1,4 +1,3 @@
-//@AI-GEN:2026-10-22 [NEW] by [GLM] CHB
 package com.aidemo.common.cluster;
 
 import lombok.extern.slf4j.Slf4j;

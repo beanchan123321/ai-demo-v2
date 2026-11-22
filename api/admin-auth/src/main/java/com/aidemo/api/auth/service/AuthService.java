@@ -1,5 +1,5 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S2184/S1066：乘法 long 化与嵌套 if 合并（语义不变）
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB（P1修会话链：空闲超时原子化+超时拉黑、轮换失败窗口收敛、轮换token入吊销索引、刷新重置活跃、getPermissions容错，COD-AUTH/COD-CON-02）
+// Sonar S2184/S1066：乘法 long 化与嵌套 if 合并（语义不变）
+// P1修会话链：空闲超时原子化+超时拉黑、轮换失败窗口收敛、轮换token入吊销索引、刷新重置活跃、getPermissions容错，COD-AUTH/COD-CON-02
 package com.aidemo.api.auth.service;
 
 import com.aidemo.common.util.JwtService;
@@ -23,7 +23,7 @@ import java.util.concurrent.TimeUnit;
 @Service
 @RequiredArgsConstructor
 public class AuthService {
-    //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S1192：重复字面量提取常量（自助路径与权限快照键）
+    // Sonar S1192：重复字面量提取常量（自助路径与权限快照键）
     private static final String SELF_SERVICE_MENU_CURRENT = "/api/admin/menu/current";
     private static final String PERM_KEY_USER_ID = "userId";
     private static final String PERM_KEY_USERNAME = "username";
@@ -82,7 +82,7 @@ public class AuthService {
             "/api/admin/role/list", "/api/admin/role-group/list",
             "/api/monitor/alert-event/unread", "/api/monitor/alert-event/read");
 
-    /** 【等保2.0】会话空闲超时（分钟，默认 30；0=关闭）。validateToken 滑动续期，超时返回 null 走 401 //@AI-GEN:2026-10-27 [NEW] by [GLM] ZR */
+    /** 【等保2.0】会话空闲超时（分钟，默认 30；0=关闭）。validateToken 滑动续期，超时返回 null 走 401 // */
     @Value("${auth.idle-timeout-minutes:30}")
     private long idleTimeoutMinutes;
 
@@ -143,8 +143,8 @@ public class AuthService {
             return null;
         }
 
-        // 4. 【等保2.0】会话空闲超时检查 //@AI-GEN:2026-10-27 [NEW] by [GLM] ZR
-        // 修复：续期必须放在空闲校验之后——原顺序让已超时 Token 继续把权限快照续到 7 天 //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB
+        // 4. 【等保2.0】会话空闲超时检查 //
+        // 修复：续期必须放在空闲校验之后——原顺序让已超时 Token 继续把权限快照续到 7 天 //
         if (idleTimeoutMinutes > 0 && !touchLastActive(String.valueOf(userId))) {
             log.warn("会话空闲超时: userId={}, 空闲超过 {} 分钟，要求重新登录", userId, idleTimeoutMinutes);
             // 超时即拉黑当前 Token（TTL=剩余有效期）：防止"删键后重试被当首次活跃"绕过超时
@@ -160,7 +160,7 @@ public class AuthService {
                 new TokenInfo.TokenPair(null, null), permData.mustChangePwd);
     }
 
-    /** 活跃续期原子脚本：0=首次/脏数据重建，1=活跃续期，2=已超时 //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB */
+    /** 活跃续期原子脚本：0=首次/脏数据重建，1=活跃续期，2=已超时 // */
     private static final org.springframework.data.redis.core.script.DefaultRedisScript<Long> TOUCH_LAST_ACTIVE_SCRIPT =
             new org.springframework.data.redis.core.script.DefaultRedisScript<>("""
 local prev = redis.call('GET', KEYS[1])
@@ -185,7 +185,7 @@ return 1
 
     /**
      * 会话活跃时间滑动续期：距上次活跃超过 idleTimeoutMinutes 返回 false。
-     * 首次出现（登录后首请求/键过期）视为活跃并建立键。 //@AI-GEN:2026-10-27 [NEW] by [GLM] ZR
+     * 首次出现（登录后首请求/键过期）视为活跃并建立键。 //
      */
     private boolean touchLastActive(String userId) {
         String key = "auth:last-active:" + userId;
@@ -229,7 +229,7 @@ return 1
         }
 
         // 1. 读取（先不删除）：全部后续步骤成功后才消费旧值并落新值，
-        //    避免"旧已消费、新已写入、中途失败"造成双 token 全失 + 孤儿新 token //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB
+        //    避免"旧已消费、新已写入、中途失败"造成双 token 全失 + 孤儿新 token //
         //    并发重放保护改由下方 DEL（getAndDelete 语义）保证：仅首个到达 setNx 标记的请求继续
         String key = REFRESH_TOKEN_PREFIX + refreshToken;
         String json;
@@ -247,7 +247,7 @@ return 1
 
         try {
             Map<String, Object> data = objectMapper.readValue(json, new TypeReference<Map<String, Object>>() {});
-            //@AI-GEN:2026-11-02 [FIX] by [GLM] ZR TC-0013：admin-api JacksonWebConfig 全局 Long→String 序列化（雪花ID精度保护）
+            // TC-0013：admin-api JacksonWebConfig 全局 Long→String 序列化（雪花ID精度保护）
             // 同样作用于写 Redis 的 Refresh Token 载荷，userId 实为字符串；原强转 (Number) 每次换发必抛
             // ClassCastException → 401。兼容两种类型解析。
             Object userIdRaw = data.get(PERM_KEY_USER_ID);
@@ -322,7 +322,7 @@ return 1
         try {
             json = redisTemplate.opsForValue().get(key);
         } catch (Exception e) {
-            // Redis 抖动按"快照缺失"处理返回 null → 网关 401 触发重登，而非 500 //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB
+            // Redis 抖动按"快照缺失"处理返回 null → 网关 401 触发重登，而非 500 //
             log.error("读取权限快照失败（Redis 异常按会话失效处理）: userId={}, {}", userId, e.getMessage());
             return null;
         }
@@ -339,7 +339,7 @@ return 1
 
     /**
      * 解析权限快照 JSON（新 Map 格式优先，解析失败兼容旧纯列表格式）。
-     * //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S1141：嵌套 try 提取为独立方法，解析语义不变。
+     * // Sonar S1141：嵌套 try 提取为独立方法，解析语义不变。
      */
     private PermissionData parsePermissionSnapshot(String json) throws Exception {
         try {
@@ -402,7 +402,7 @@ return 1
             return false;
         }
 
-        //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776：鉴权各阶段提取为私有方法（顺序与判定语义不变）：
+        // Sonar S3776：鉴权各阶段提取为私有方法（顺序与判定语义不变）：
         // mustChangePwd 拦截 → permit 放行 → 登录自助放行 → api_path 匹配 → 菜单兜底（默认拒绝）
         if (tokenInfo.isMustChangePwd()) {
             return mustChangePwdAllowed(tokenInfo, path);
@@ -433,7 +433,6 @@ return 1
      * 【等保2.0】强制改密用户在完成改密前仅允许自助接口（本人改密/登出/本人菜单）：
      * 前端路由守卫可被绕过，此处为后端强制拦截点，其余路径一律 403 并计入越权审计。
      * mustChangePwd 标记由 admin-api 登录时写入权限缓存（首次登录/管理员重置/密码超90天未换）。
-     * //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776：自 checkPermission 提取，语义不变。
      */
     private boolean mustChangePwdAllowed(TokenInfo tokenInfo, String path) {
         boolean allowed = "/api/admin/user/logout".equals(path)
@@ -449,7 +448,6 @@ return 1
 
     /**
      * permit 放行清单匹配（这些端点要求有效登录，看板细粒度授权由 data-bi 按发布范围执行）。
-     * //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776：自 checkPermission 提取，语义不变。
      */
     private boolean isPermitPath(String path) {
         if (path == null || permitPaths == null) {
@@ -475,7 +473,6 @@ return 1
      * 这些接口均由后端按登录身份过滤/校验（改密校验旧密码；改资料先校验登录密码并持有短时凭据），
      * 放行不构成越权；否则无 user:view/menu:view 权限的等保角色（业务员/审计员）
      * 会被强制改密页、空菜单或"个人信息保存 403"锁死。
-     * //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776：自 checkPermission 提取，语义不变。
      */
     private boolean isSelfServicePath(TokenInfo tokenInfo, String path) {
         return tokenInfo.getUserId() != null && path != null
@@ -490,7 +487,6 @@ return 1
     /**
      * 1. API 路径权限匹配（主要鉴权方式）：apiPaths 来自角色关联的权限表 api_path 字段，
      * 如：/api/user、/api/role、POST:/api/meeting、/api/bi/meeting-board/** 等。
-     * //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776：自 checkPermission 提取，语义不变。
      */
     private boolean matchesAnyApiPath(TokenInfo tokenInfo, List<String> apiPaths, String path, String method) {
         if (apiPaths == null || apiPaths.isEmpty()) {
@@ -508,14 +504,13 @@ return 1
 
     /**
      * 2. 菜单模块级授权（兼容旧版语义）— 【等保2.0 B2-A4】缺省拒绝。
-     * //@AI-GEN:2026-10-28 [MOD] by [GLM] ZR 等保越权整改二次修正：BI 等模块的接口（如 /api/bi/panel/home）无显式 api_path 种子，
+     * // 等保越权整改二次修正：BI 等模块的接口（如 /api/bi/panel/home）无显式 api_path 种子，
      * 历史上靠菜单子串兜底放行；上一轮收紧为精确匹配后误伤（首页驾驶舱全量 403）。
      * 现恢复"模块级"语义：路径 /api/{模块}/… 命中任一 /{模块}/… 菜单即放行——等价旧版意图，但不含跨模块子串漏洞
      * （如菜单 /system/role-group 不再能放行 /api/admin/role-group）。
-     * //@AI-GEN:2026-10-30 [MOD] by [GLM] 等保2.0 B2-A4：菜单 ≠ 接口授权。兜底放行等于"有菜单即可访问模块下
+     * 等保2.0 B2-A4：菜单 ≠ 接口授权。兜底放行等于"有菜单即可访问模块下
      * 任意未登记接口"，属垂直越权。改为默认拒绝（auth.menu-fallback-enabled=false），仅保留 WARN 作为
      * api_path 缺口清单；迁移期可由运维临时打开，补齐种子后关闭。
-     * //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776：自 checkPermission 提取，语义不变。
      */
     private boolean menuFallbackAllows(TokenInfo tokenInfo, List<String> menuPaths, String path, String method) {
         if (menuPaths == null || menuPaths.isEmpty()) {
@@ -635,7 +630,7 @@ return 1
             this(userId, username, menuPaths, permCodes, apiPaths, new TokenInfo.TokenPair(accessToken, null), mustChangePwd);
         }
 
-        /** 令牌对（S107 参数打包 //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB）：accessToken + 轮换后的新 refreshToken */
+        /** 令牌对（S107 参数打包 // ）：accessToken + 轮换后的新 refreshToken */
         public record TokenPair(String accessToken, String newRefreshToken) {
         }
 

@@ -1,5 +1,5 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S6213：受限标识符 record 改名（语义不变）
-//@AI-GEN:2026-11-07 [MOD] by [GLM] CHB - 补有界 COUNT 与 keyset 分批流式导出单测
+// Sonar S6213：受限标识符 record 改名（语义不变）
+// 补有界 COUNT 与 keyset 分批流式导出单测
 package com.aidemo.api.log.service.impl;
 
 import com.aidemo.api.log.entity.UserOperationLog;

@@ -1,5 +1,5 @@
-//@AI-GEN:2026-11-17 [FIX] by [GLM] CHB - 双构造器无 @Autowired 标注致 Spring 回退无参构造器失败（No default constructor found，上下文起不来）：给生产构造器补 @Autowired
-//@AI-GEN:2026-11-15 [NEW] by [GLM] CHB - 审计哈希链跨进程写锁（fail-closed，COD-FILE-03 并发写互斥）：替代 ClusterJobLock.tryLockRunning 的 fail-open 语义
+// 双构造器无 @Autowired 标注致 Spring 回退无参构造器失败（No default constructor found，上下文起不来）：给生产构造器补 @Autowired
+// 审计哈希链跨进程写锁（fail-closed，COD-FILE-03 并发写互斥）：替代 ClusterJobLock.tryLockRunning 的 fail-open 语义
 // （tryLockRunning 在 Redis 异常时降级放行并返回伪 token，与哈希链"宁可延迟也不能写坏链"矛盾——
 //  Redis 不可用期间两个副本同时进 doSaveBatch，空表时 SELECT...FOR UPDATE 锁不到行会各自以 GENESIS 建链导致分叉）。
 //  本锁 Redis 异常一律抛出让调用方中止本轮写入（MQ 重试），另以足够覆盖最坏批次时长的 TTL 兜底租约过期。

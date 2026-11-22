@@ -1,5 +1,3 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S3776：entryMatches 拆出 ipv4EntryMatches/parsePrefixLength，控制流语义不变
-//@AI-GEN:2026-11-11 [NEW] by [GLM] CHB - SEC-018/N5 服务侧审计 IP 可信代理门控的 CIDR 匹配工具（IPv4 前缀匹配；IPv6 不做前缀运算、按字面比较）
 package com.aidemo.common.util;
 
 import java.util.List;

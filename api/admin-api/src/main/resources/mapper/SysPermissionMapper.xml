@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!--//@AI-GEN:2026-10-23 [FIX] by [GLM] CHB-->
+<!--/-->
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.aidemo.api.admin.mapper.SysPermissionMapper">
 
@@ -64,8 +64,7 @@
         LIMIT #{offset}, #{limit}
     </select>
 
-    <!--AI-GEN:2026-10-14 [NEW] by [GLM] ZR-->
-    <!--2026-10-23 [FIX] by [GLM] CHB 权限链 JOIN sys_role 过滤已删/禁用角色（纵深防御）-->
+        <!--权限链 JOIN sys_role 过滤已删/禁用角色（纵深防御）-->
     <select id="selectByUserId" resultMap="BaseResultMap">
         SELECT DISTINCT t.id, t.menu_id, t.perm_name, t.perm_code, t.perm_type, t.api_path, t.description, t.status, t.deleted,
                t.create_time, t.update_time, t.create_by, t.update_by
@@ -96,7 +95,7 @@
         ORDER BY t.perm_code ASC
     </select>
 
-    <!-- 根据角色 ID 查询其所有权限列表（用于 getRoleMenus） -->
+    <!--根据角色 ID 查询其所有权限列表（用于 getRoleMenus）-->
     <select id="selectByRoleId" resultMap="BaseResultMap">
         SELECT DISTINCT p.id, p.menu_id, p.perm_name, p.perm_code, p.perm_type, p.api_path, p.description, p.status, p.deleted,
                p.create_time, p.update_time, p.create_by, p.update_by
@@ -108,9 +107,8 @@
         ORDER BY p.perm_code ASC
     </select>
 
-    <!-- 根据用户 ID 查询其有权访问的菜单 ID 列表 -->
-    <!--AI-GEN:2026-10-14 [NEW] by [GLM] ZR-->
-    <!--2026-10-23 [FIX] by [GLM] CHB 权限链 JOIN sys_role 过滤已删/禁用角色（纵深防御）-->
+    <!--根据用户 ID 查询其有权访问的菜单 ID 列表-->
+        <!--权限链 JOIN sys_role 过滤已删/禁用角色（纵深防御）-->
     <select id="selectMenuIdsByUserId" resultType="java.lang.Long">
         SELECT DISTINCT t.menu_id
         FROM (
@@ -140,8 +138,7 @@
         WHERE t.menu_id IS NOT NULL
     </select>
 
-    <!-- 反查持有某权限的用户 ID（直配角色 + 角色组），用于权限变更后失效用户权限缓存 -->
-    <!--2026-10-23 [NEW] by [GLM] CHB-->
+    <!--反查持有某权限的用户 ID（直配角色 + 角色组），用于权限变更后失效用户权限缓存-->
     <select id="selectUserIdsByPermissionId" resultType="java.lang.Long">
         SELECT DISTINCT t.user_id
         FROM (
@@ -188,7 +185,7 @@
             <if test="apiPath != null">api_path = #{apiPath},</if>
             <if test="description != null">description = #{description},</if>
             <if test="status != null">status = #{status},</if>
-            <!--2026-10-23 [FIX] by [GLM] CHB 移除 deleted 更新分支：逻辑删除只允许走专用 deleteById，防止业务更新误改删除标记-->
+            <!--移除 deleted 更新分支：逻辑删除只允许走专用 deleteById，防止业务更新误改删除标记-->
             <if test="updateTime != null">update_time = #{updateTime},</if>
             <if test="updateBy != null">update_by = #{updateBy},</if>
         </set>

@@ -1,9 +1,8 @@
-//@AI-GEN:2026-11-13 [MOD] by [GLM] CHB 审计操作名规范化：@OperationLog.operation 去英文裸名，统一中文业务描述
-//@AI-GEN:2026-10-23 [FIX] by [GLM] CHB
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB SEC-005 写接口按钮级二次校验：新增/编辑/删除分别要求 permission:add/edit/delete（网关 api_path 前缀授权不足以约束写操作，PRJ-AZL-01 红线3）
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：page（查询对象含 menuId）、menu（menuId）、detail（id）
+// 审计操作名规范化：@OperationLog.operation 去英文裸名，统一中文业务描述
+// SEC-005 写接口按钮级二次校验：新增/编辑/删除分别要求 permission:add/edit/delete（网关 api_path 前缀授权不足以约束写操作，PRJ-AZL-01 红线3）
+// URL去ID：page（查询对象含 menuId）、menu（menuId）、detail（id）
 // 翻转为 POST + JSON body；list（permType 非 ID）保持 GET（契约豁免）
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 按钮级校验改传 HttpServletRequest（网关签名口径 ServletRequestUtil，COD-AUTH-01），不再解析原始 X-User-Id
+// 按钮级校验改传 HttpServletRequest（网关签名口径 ServletRequestUtil，COD-AUTH-01），不再解析原始 X-User-Id
 package com.aidemo.api.admin.controller;
 
 import com.aidemo.common.annotation.OperationLog;
@@ -42,7 +41,7 @@ public class SysPermissionController {
     /** 【SEC-005】按钮级二次校验（与网关 /check 同源权限快照） */
     private final ButtonPermissionChecker buttonPermissionChecker;
 
-    /** 分页查询权限列表。//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：查询对象含 menuId → POST body SysPermissionRequest（字段名不变，类不变） */
+    /** 分页查询权限列表。// URL去ID：查询对象含 menuId → POST body SysPermissionRequest（字段名不变，类不变） */
     @OperationLog(module = "权限管理", operation = "分页查询权限", description = "分页查询权限列表")
     @Operation(summary = "分页查询权限列表")
     @PostMapping("/page")
@@ -77,7 +76,7 @@ public class SysPermissionController {
         if (permType != null) {
             list = sysPermissionService.getByPermType(permType);
         } else {
-            // Controller 不直接注入 Mapper，统一走 Service 2026-10-23 [FIX] by [GLM] CHB
+            // Controller 不直接注入 Mapper，统一走 Service
             list = sysPermissionService.listAll();
         }
         List<SysPermissionVO> voList = list.stream()
@@ -87,7 +86,7 @@ public class SysPermissionController {
         return Result.success(voList);
     }
 
-    /** 根据菜单 ID 查询权限列表。//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：GET menuId → POST body MenuIdSo */
+    /** 根据菜单 ID 查询权限列表。// URL去ID：GET menuId → POST body MenuIdSo */
     @OperationLog(module = "权限管理", operation = "按菜单查询权限", description = "根据菜单ID查询权限列表")
     @Operation(summary = "根据菜单ID查询权限列表")
     @PostMapping("/menu")
@@ -102,7 +101,7 @@ public class SysPermissionController {
         return Result.success(voList);
     }
 
-    /** 根据 ID 查询权限。//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：GET id → POST body IdSo */
+    /** 根据 ID 查询权限。// URL去ID：GET id → POST body IdSo */
     @OperationLog(module = "权限管理", operation = "查询权限详情", description = "根据ID查询权限")
     @Operation(summary = "根据ID查询权限")
     @PostMapping("/detail")
@@ -122,8 +121,8 @@ public class SysPermissionController {
     @Operation(summary = "新增权限")
     @PostMapping
     public Result<Void> save(@Valid @RequestBody SysPermissionRequest request, HttpServletRequest httpRequest) {
-        //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 操作人改走网关签名校验口径（COD-AUTH-01）
-        buttonPermissionChecker.require(httpRequest, "permission:add"); //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB SEC-005
+        // 操作人改走网关签名校验口径（COD-AUTH-01）
+        buttonPermissionChecker.require(httpRequest, "permission:add");
         log.info("操作: 新增权限, name: {}, permType: {}, menuId: {}", request.getPermName(), request.getPermType(), request.getMenuId());
         SysPermission permission = new SysPermission();
         BeanUtils.copyProperties(request, permission);
@@ -136,8 +135,8 @@ public class SysPermissionController {
     @Operation(summary = "更新权限")
     @PostMapping("/update")
     public Result<Void> update(@Valid @RequestBody SysPermissionRequest request, HttpServletRequest httpRequest) {
-        //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 操作人改走网关签名校验口径（COD-AUTH-01）
-        buttonPermissionChecker.require(httpRequest, "permission:edit"); //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB SEC-005
+        // 操作人改走网关签名校验口径（COD-AUTH-01）
+        buttonPermissionChecker.require(httpRequest, "permission:edit");
         Long id = request.getId();
         if (id == null) {
             throw new com.aidemo.common.exception.BusinessException("权限ID不能为空");
@@ -155,8 +154,8 @@ public class SysPermissionController {
     @Operation(summary = "删除权限")
     @PostMapping("/delete")
     public Result<Void> delete(@Valid @RequestBody com.aidemo.api.admin.vo.IdSo body, HttpServletRequest httpRequest) {
-        //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 操作人改走网关签名校验口径（COD-AUTH-01）
-        buttonPermissionChecker.require(httpRequest, "permission:delete"); //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB SEC-005
+        // 操作人改走网关签名校验口径（COD-AUTH-01）
+        buttonPermissionChecker.require(httpRequest, "permission:delete");
         Long id = body.getId();
         log.info("操作: 删除权限, id: {}", id);
         boolean success = sysPermissionService.removeById(id);

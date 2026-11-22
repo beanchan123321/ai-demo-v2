@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-15 [NEW] by [GLM] CHB（用户要求：外观切换数据表实现——用户皮肤偏好实体）
+// 用户要求：外观切换数据表实现——用户皮肤偏好实体
 package com.aidemo.api.admin.entity;
 
 import lombok.Data;

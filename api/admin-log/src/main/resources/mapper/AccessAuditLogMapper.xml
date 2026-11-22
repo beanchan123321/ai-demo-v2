@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!--AI-GEN:2026-10-23 [MOD] by [GLM] CHB-->
-<!--AI-GEN:2026-11-07 [MOD] by [GLM] CHB - 列表 deferred join + create_time,id 稳定排序；keyword 去 TEXT(error_message)；COUNT 有界-->
+<!-- 列表 deferred join + create_time,id 稳定排序；keyword 去 TEXT(error_message)；COUNT 有界 -->
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.aidemo.api.log.mapper.AccessAuditLogMapper">
@@ -13,7 +12,7 @@
         <if test="query.accessUri != null and query.accessUri != ''">
             AND access_uri LIKE CONCAT('%', #{query.accessUri}, '%') ESCAPE '\'
         </if>
-        <!--AI-GEN:2026-11-07 [MOD] by [GLM] CHB（keyword 只匹配非 TEXT 列：URI/用户名/IP/权限/服务；error_message 为 TEXT 不参与模糊检索）-->
+        <!-- keyword 只匹配非 TEXT 列：URI/用户名/IP/权限/服务；error_message 为 TEXT 不参与模糊检索 -->
         <if test="query.keyword != null and query.keyword != ''">
             AND (access_uri LIKE CONCAT('%', #{query.keyword}, '%') ESCAPE '\'
                  OR username LIKE CONCAT('%', #{query.keyword}, '%') ESCAPE '\'
@@ -66,7 +65,6 @@
     </insert>
 
     <!--
-      //@AI-GEN:2026-11-07 [MOD] by [GLM] CHB
       列表：deferred join 先走 (create_time,id) 覆盖索引分页，再按主键回表当前页；
       列表列已剔除 query_string/error_message 大字段（前端表格未绑定，详情走 selectDetailById）。
     -->
@@ -85,7 +83,7 @@
         ORDER BY l.create_time DESC, l.id DESC
     </select>
 
-    <!-- //@AI-GEN:2026-11-07 [NEW] by [GLM] CHB 详情：按 id 取全列（预留，前端暂无详情弹窗） -->
+    <!-- // 详情：按 id 取全列（预留，前端暂无详情弹窗） -->
     <select id="selectDetailById" resultType="com.aidemo.api.log.entity.AccessAuditLog">
         SELECT id, message_id, user_id, username, access_uri, http_method, required_perm,
                ip, user_agent, status_code, execution_time, success, log_type,

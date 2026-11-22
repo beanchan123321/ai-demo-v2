@@ -1,5 +1,5 @@
-//@AI-GEN:2026-11-11 [NEW] by [GLM] CHB - SEC-005 按钮级校验支撑类单测：无码 403、有码放行、身份头缺失/非法 403
-//@AI-GEN:2026-11-15 [MOD] by [GLM] CHB - 2026-11-15 FIX 回归：操作人改走 ServletRequestUtil 网关签名校验口径（COD-AUTH-01）——有效签名放行、伪造/缺失/未配令牌一律 403
+// SEC-005 按钮级校验支撑类单测：无码 403、有码放行、身份头缺失/非法 403
+// 2026-11-15 FIX 回归：操作人改走 ServletRequestUtil 网关签名校验口径（COD-AUTH-01）——有效签名放行、伪造/缺失/未配令牌一律 403
 package com.aidemo.api.admin.support;
 
 import com.aidemo.api.admin.service.TokenService;

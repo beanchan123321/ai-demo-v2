@@ -14,7 +14,7 @@ spring:
         file-extension: yaml
         refresh-enabled: true
   # autoconfigure 排除必须在 spring 下（曾误嵌 server: 下成死配置，DataSource/MybatisPlus 实际从未被排除）
-  # //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB（P1修配置：排除块从 server: 移回 spring: 顶层块，COD-GEN-02）
+  # // P1修配置：排除块从 server: 移回 spring: 顶层块，COD-GEN-02
   autoconfigure:
     exclude:
       - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration

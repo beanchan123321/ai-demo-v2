@@ -1,4 +1,3 @@
-//@AI-GEN:2026-11-13 [NEW] by [GLM] CHB - A6 技术债清零：出站 RestClient 统一构造入口，强制显式连接/读超时（0/负数/空直接拒绝，防 JDK "0=永不超时" 语义回归）
 package com.aidemo.common.http;
 
 import org.springframework.http.client.SimpleClientHttpRequestFactory;

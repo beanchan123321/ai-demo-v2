@@ -53,7 +53,7 @@ spring:
               uri: lb://data-warehouse
               predicates:
                 - Path=/api/warehouse/**
-            # @AI-GEN:2026-10-29 [MOD] by [GLM] wenzhenjian 补终端监控路由（terminal-service 路由已随服务下线删除）
+            # 终端监控路由（terminal-service 路由已随服务下线删除）
             - id: terminal-monitoring
               uri: lb://terminal-monitoring
               predicates:
@@ -79,8 +79,10 @@ spring:
                 allowCredentials: true
                 maxAge: 3600
   autoconfigure:
+    # Boot 4 模块化后 DataSource 自动配置类已从 org.springframework.boot.autoconfigure.jdbc
+    # 迁移到 spring-boot-jdbc 模块的 org.springframework.boot.jdbc.autoconfigure（2026-11-22 Boot 4.2 升级同步修正）
     exclude:
-      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
+      - org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration
       - org.mybatis.spring.boot.autoconfigure.MybatisAutoConfiguration
 
 # 日志配置

@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S100：测试方法名下划线改驼峰
+// Sonar S100：测试方法名下划线改驼峰
 // saveBatch 受影响行数为 0（ON DUPLICATE KEY UPDATE no-op 吞冲突）时按"整批重复消息"幂等成功，不得重投
 package com.aidemo.api.log.consumer;
 
@@ -43,7 +43,7 @@ class UserOperationLogConsumerTest {
     @Mock
     private DeadLetterLogService deadLetterLogService;
 
-    //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S1450：@BeforeEach 装配的被测对象按测试生命周期判为局部变量模式，JUnit 标准写法保留字段（跨 @Test 复用），误报豁免
+    // S1450：@BeforeEach 装配的被测对象按测试生命周期判为局部变量模式，JUnit 标准写法保留字段（跨 @Test 复用），误报豁免
     @SuppressWarnings("java:S1450") // JUnit @BeforeEach 装配 + 跨 @Test 复用为标准测试写法，Sonar 按每测生命周期判误报
     private UserOperationLogConsumer consumer;
     private final ObjectMapper objectMapper = JsonMapperFactory.create();

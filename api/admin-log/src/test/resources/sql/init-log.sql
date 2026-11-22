@@ -1,5 +1,4 @@
---AI-GEN:2026-10-23 [FIX] by [GLM] CHB
---AI-GEN:2026-11-11 [MOD] by [GLM] CHB - SEC-018/N5：三张日志表补 request_id varchar(64)（与 init.sql 生产 DDL 对齐）
+-- SEC-018/N5：三张日志表补 request_id varchar(64)（与 init.sql 生产 DDL 对齐）
 -- Test schema for admin-log integration tests
 CREATE DATABASE IF NOT EXISTS sys_user_log DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE sys_user_log;

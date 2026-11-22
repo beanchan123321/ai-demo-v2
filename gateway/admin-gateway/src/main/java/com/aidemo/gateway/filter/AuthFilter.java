@@ -1,7 +1,3 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S3776：filter 拆出身份剥离/鉴权转发/响应处理私有方法（决策顺序与日志不变）；S1192 认证服务异常/userId/username/message/X-Request-Id 提常量；S8491 删除悬空 Javadoc；S135 白名单循环归一化提取（单 continue）
-//@AI-GEN:2026-10-24 [MOD] by [GLM] CHB
-//@AI-GEN:2026-11-06 [MOD] by [GLM] CHB AUTH_FAILURE审计补statusCode/success；/check转发X-Real-IP；IP解析与审计发送收敛到ClientIpUtil/AuditLogSender
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 鉴权fail-closed：/check响应缺code或缺userId一律401（COD-AUTH-01）；isSuspiciousPath补分号参数消除与".."前缀段；白名单条目归一化；身份改经exchange属性供限流采信
 package com.aidemo.gateway.filter;
 
 import com.aidemo.gateway.config.AuthProperties;
@@ -56,7 +52,7 @@ public class AuthFilter implements GlobalFilter, Ordered {
     private static final String AUTH_CHECK_LB_URI = "lb://admin-auth/api/auth/check";
 
     /**
-     * 【2026-11-15 FIX】鉴权通过后写入 exchange 的身份属性（限流等下游组件的身份唯一来源）。
+     * 鉴权通过后写入 exchange 的身份属性（限流等下游组件的身份唯一来源）。
      * 入站 X-User-Id 头在入口已被无条件剥离（防伪造），AuthFilter 校验通过后才回写身份头
      * 并同步设置本属性；下游组件（如 RateLimiterConfig）只允许采信本属性，
      * 不得直接读入站身份头（COD-AUTH 身份红线）。
@@ -67,16 +63,16 @@ public class AuthFilter implements GlobalFilter, Ordered {
     private static final java.util.regex.Pattern ENCODED_SEQUENCE =
             java.util.regex.Pattern.compile("%[0-9a-fA-F]{2}");
 
-    /** auth 服务不可用/响应异常时对客户端的统一提示文案（S1192） */
+    /** auth 服务不可用/响应异常时对客户端的统一提示文案 */
     private static final String MSG_AUTH_SERVICE_ERROR = "认证服务异常";
-    /** /check 响应 JSON 的 claim 键名（S1192） */
+    /** /check 响应 JSON 的 claim 键名 */
     private static final String KEY_USER_ID = "userId";
     private static final String KEY_USERNAME = "username";
     private static final String KEY_MESSAGE = "message";
-    /** 网关↔admin-auth 请求 ID 透传头（S1192） */
+    /** 网关↔admin-auth 请求 ID 透传头 */
     private static final String HEADER_REQUEST_ID = "X-Request-Id";
 
-    private final String internalToken; //@AI-GEN:2026-10-27 [NEW] by [GLM] ZR 等保服务间鉴权
+    private final String internalToken; // 等保服务间鉴权
 
     public AuthFilter(AuthProperties authProperties,
                       ObjectMapper objectMapper,
@@ -207,7 +203,7 @@ public class AuthFilter implements GlobalFilter, Ordered {
                                           GatewayFilterChain chain, String responseBody) {
         try {
             JsonNode json = objectMapper.readTree(responseBody);
-            // 【2026-11-15 FIX·fail-closed】/check 响应缺 code 字段视为契约破坏，
+            // fail-closed：/check 响应缺 code 字段视为契约破坏，
             // 不得默认 200 放行：一律 401 拒绝并审计（旧实现 fail-open）
             if (!json.has("code") || json.get("code").isNull()) {
                 log.warn("auth响应缺少code字段, 视为鉴权失败, 路径: {}", path);
@@ -228,7 +224,7 @@ public class AuthFilter implements GlobalFilter, Ordered {
 
     /**
      * code==200：校验可信身份后回写身份头并放行转发。
-     * 【2026-11-15 FIX·fail-closed】code==200 但拿不到 userId：无法建立可信身份，一律 401 拒绝
+     * fail-closed：code==200 但拿不到 userId 时无法建立可信身份，一律 401 拒绝
      */
     private Mono<Void> forwardAuthenticated(ServerWebExchange exchange, String path,
                                             GatewayFilterChain chain, JsonNode json) {
@@ -318,7 +314,7 @@ public class AuthFilter implements GlobalFilter, Ordered {
      * admin-auth 回退 TCP 对端地址（=网关），与历史行为一致。
      */
     private Mono<String> callAuthCheck(String uri, String token, String bodyJson, ServerHttpRequest clientRequest) {
-        //@AI-GEN:2026-10-27 [MOD] by [GLM] ZR 等保服务间鉴权：/check 为网关发起的服务间调用，携带内部令牌与网关标记
+        // /check 为网关发起的服务间调用，携带内部令牌与网关标记
         String realIp = clientRequest.getHeaders().getFirst("X-Real-IP");
         String requestId = clientRequest.getHeaders().getFirst(HEADER_REQUEST_ID);
         return authWebClient.post()
@@ -410,7 +406,7 @@ public class AuthFilter implements GlobalFilter, Ordered {
      * 解码后路径含点段（./ ../）、双斜杠、反斜杠即视为可疑。
      * 这类路径可能骗过白名单 startsWith 前缀匹配后被下游容器 normalize 成受保护路径。
      *
-     * <p>【2026-11-15 FIX】补充两道防线：
+     * <p>两道补充防线：
      * <ul>
      *   <li>Tomcat 参数消除：每个 segment 先按第一个 {@code ';'} 截断再判断，
      *       {@code ..;jsessionid=xxx} 这类「点段+路径参数」不再漏判（Tomcat 会把
@@ -443,7 +439,7 @@ public class AuthFilter implements GlobalFilter, Ordered {
         for (String raw : authProperties.getWhitelistPaths()) {
             // 条目归一化：去首尾空白与多余尾斜杠（配置笔误 /login/ 时不再产生 /login// 匹配盲区），
             // 匹配仍是段边界语义：精确相等，或白名单路径后紧跟 "/"，
-            // 防止 /loginAttack 绕过 /login（2026-11-15 FIX·COD-AUTH 白名单前缀段边界）
+            // 防止 /loginAttack 绕过 /login（白名单前缀匹配是段边界语义）
             String whitePath = normalizeWhitelistEntry(raw);
             if (whitePath == null) {
                 continue;

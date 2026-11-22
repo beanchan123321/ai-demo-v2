@@ -1,5 +1,4 @@
-//@AI-GEN:2026-10-30 [NEW] by [GLM] 等保2.0 B2-B4 下载路径统一 attachment + nosniff
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB toLowerCase 显式 Locale.ROOT（COD-GEN-02：默认 locale 在土耳其语等环境下 I/i 折叠不一致，Content-Type 匹配漂移）
+// Content-Type 比较显式 Locale.ROOT：默认 locale（如土耳其语）下 I/i 折叠不一致，会导致下载类型匹配漂移
 package com.aidemo.gateway.filter;
 
 import lombok.extern.slf4j.Slf4j;

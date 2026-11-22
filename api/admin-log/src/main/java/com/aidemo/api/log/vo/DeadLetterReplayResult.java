@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-09 [NEW] by [GLM] CHB（死信重放结果 VO：成功/跳过/失败计数 + 首条失败原因）
+// 死信重放结果 VO：成功/跳过/失败计数 + 首条失败原因
 package com.aidemo.api.log.vo;
 
 import lombok.Data;

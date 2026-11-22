@@ -1,6 +1,3 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S3776：around 拆出注解解析/日志构建/成功收尾/失败处理私有方法；S1141 内层 try 提取 putParsedOperatorId；S1192 operatorId/operatorName/UNKNOWN 提常量（执行顺序与消息内容不变）
-//@AI-GEN:2026-10-23 [MOD] by [GLM] CHB
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB - SEC-018/N5：操作/异常日志事件补充 requestId（网关 X-Request-Id，截 64 字符），贯通网关↔服务审计链路
 package com.aidemo.common.aspect;
 
 import com.aidemo.common.annotation.OperationLog;
@@ -67,7 +64,6 @@ public class OperationLogAspect {
 
     /**
      * 【等保2.0】审计全覆盖：切点扩展为 方法级 @OperationLog 或 类级 @OperationLog（二选一即可触发）。
-     * //@AI-GEN:2026-10-27 [MOD] by [GLM] ZR
      */
     @Around("@annotation(operationLog) || @within(operationLog)")
     public Object around(ProceedingJoinPoint joinPoint, OperationLog operationLog) throws Throwable {
@@ -92,7 +88,7 @@ public class OperationLogAspect {
 
     /**
      * 类级注解回退：|| 双分支切点可能绑定 null，统一反射解析（方法优先、类兜底）
-     * //@AI-GEN:2026-10-27 [FIX] by [GLM] ZR 解析块上移（原位置在首个解引用之后，登录等未标注方法触发 NPE）
+     * 解析先于首个解引用执行：登录等未标注方法若先解引用会触发 NPE。
      */
     private OperationLog resolveEffectiveLog(ProceedingJoinPoint joinPoint, OperationLog operationLog) {
         OperationLog effectiveLog = operationLog;
@@ -121,7 +117,7 @@ public class OperationLogAspect {
         // 先尝试从请求头获取操作人信息（网关设置）；登录等白名单接口后续会从 request attribute 覆盖
         Long opId = ServletRequestUtil.getOperatorId(request);
         String opName = ServletRequestUtil.getOperatorName(request);
-        // //@AI-GEN:2026-10-28 [FIX] by [GLM] ZR 等保审计：服务间内部调用（无网关注入身份）操作人回退为"系统"，避免审计记录操作人为空
+        // 服务间内部调用（无网关注入身份）操作人回退为"系统"，避免审计记录操作人为空
         if (opName == null || opName.isBlank()) {
             opName = "系统";
         }
@@ -159,7 +155,7 @@ public class OperationLogAspect {
         }
     }
 
-    /** attribute 里的操作人 ID 解析为 Long 后覆盖；参数非数字标量时保持原值（S1141：内层 try 提取） */
+    /** attribute 里的操作人 ID 解析为 Long 后覆盖；参数非数字标量时保持原值 */
     private static void putParsedOperatorId(Map<String, Object> logMessage, Object attrId) {
         try {
             logMessage.put(KEY_OPERATOR_ID, Long.parseLong(attrId.toString()));
@@ -304,14 +300,14 @@ public class OperationLogAspect {
             @SuppressWarnings("unchecked")
             Map<String, Object> genericMap = objectMapper.convertValue(params, Map.class);
             Map<String, Object> desensitized = desensitizeMap(genericMap);
-            // //@AI-GEN:2026-10-27 [MOD] by [GLM] ZR 等保日志伪造防护：清洗用户输入中的换行符（防伪造日志行）
+            // 清洗用户输入中的换行符，防伪造日志行
             return sanitizeCrlf(objectMapper.writeValueAsString(desensitized));
         } catch (Exception e) {
             return "{}";
         }
     }
 
-    /** 清洗日志文本中的 CR/LF（防用户输入伪造日志行）//@AI-GEN:2026-10-27 [NEW] by [GLM] ZR */
+    /** 清洗日志文本中的 CR/LF（防用户输入伪造日志行） */
     private static String sanitizeCrlf(String s) {
         return s == null ? null : s.replace("\r", "\\r").replace("\n", "\\n");
      }

@@ -1,5 +1,4 @@
-//@AI-GEN:2026-10-23 [FIX] by [GLM] CHB
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 凭据字段退出 toString：password/totpSecret 加 @ToString.Exclude，防日志/异常消息泄露凭据（COD-LOG-01）
+// 凭据字段退出 toString：password/totpSecret 加 @ToString.Exclude，防日志/异常消息泄露凭据（COD-LOG-01）
 package com.aidemo.api.admin.entity;
 
 import lombok.Data;
@@ -11,7 +10,7 @@ import java.time.LocalDateTime;
 /**
  * 后台管理员实体类
  *
- * <p>【2026-11-15 FIX】凭据字段（password/totpSecret）标注 {@code @ToString.Exclude}：
+ * <p> 凭据字段（password/totpSecret）标注 {@code @ToString.Exclude}：
  * {@code @Data} 生成的 toString 不再输出凭据，防止对象被日志/异常消息打印时泄露。
  * 注意：{@code @Data} 生成的 equals/hashCode 仍包含这两个字段（保持实体字段全等比较语义，
  * 无 Persistable/相等性歧义场景，无需排除），本修复只影响字符串呈现面。</p>
@@ -34,7 +33,7 @@ public class SysUser implements Serializable {
     /**
      * 密码(加密存储)
      */
-    //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB toString 排除凭据（COD-LOG-01）
+    // toString 排除凭据（COD-LOG-01）
     @ToString.Exclude
     private String password;
 
@@ -66,9 +65,8 @@ public class SysUser implements Serializable {
     /**
      * 角色组ID列表(逗号分隔)，非数据库字段，落库到 sys_user_role_group 关联表
      * 注：用户-角色关联由 sys_user_role 表唯一承载（原 sys_user.role_ids 冗余列已删除，
-     * API 契约中的 roleIds 由 VO 层查 sys_user_role 组装） 2026-10-23 [FIX] by [GLM] CHB
+     * API 契约中的 roleIds 由 VO 层查 sys_user_role 组装）
      */
-    //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
     private String groupIds;
 
     /**
@@ -94,13 +92,11 @@ public class SysUser implements Serializable {
     /**
      * 密码修改时间：NULL=仍在使用初始密码（登录后需强制修改）
      */
-    //@AI-GEN:2026-10-13 [NEW] by [GLM] ZR
     private LocalDateTime pwdResetTime;
 
     /**
      * 新人引导完成时间：NULL=未完成（首页自动弹出新人引导）
      */
-    //@AI-GEN:2026-10-16 [NEW] by [GLM] ZR
     private LocalDateTime guideCompletedTime;
 
     /**
@@ -110,9 +106,9 @@ public class SysUser implements Serializable {
 
     /**
      * TOTP 双因素密钥（SM4 加密存储，RFC6238 Base32 密文的 hex(iv+cipher)）
-     * 【等保2.0 三级】口令+动态口令双因素 //AI-GEN:2026-10-24 [NEW] by [GLM] CHB
+     * 【等保2.0 三级】口令+动态口令双因素 //
      */
-    //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB toString 排除凭据（COD-LOG-01）
+    // toString 排除凭据（COD-LOG-01）
     @ToString.Exclude
     private String totpSecret;
 

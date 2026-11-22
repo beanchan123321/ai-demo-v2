@@ -1,5 +1,4 @@
-//@AI-GEN:2026-10-23 [FIX] by [GLM] CHB
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB - SEC-018/N5：实体补充 requestId 字段（request_id varchar(64)）供网关↔服务审计串链
+// SEC-018/N5：实体补充 requestId 字段（request_id varchar(64)）供网关↔服务审计串链
 package com.aidemo.api.log.entity;
 
 import lombok.Data;

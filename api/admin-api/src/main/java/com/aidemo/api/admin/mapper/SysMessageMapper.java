@@ -1,4 +1,3 @@
-//@AI-GEN:2026-10-27 [NEW] by [GLM] CHB
 package com.aidemo.api.admin.mapper;
 
 import com.aidemo.api.admin.entity.SysMessage;
@@ -13,13 +12,13 @@ import java.util.List;
 @Mapper
 public interface SysMessageMapper {
 
-    /** 分页查询当前用户消息（可按已读/类型/关联类型过滤，可只看未过期） //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S107 参数打包 */
+    /** 分页查询当前用户消息（可按已读/类型/关联类型过滤，可只看未过期） // S107 参数打包 */
     List<SysMessage> selectPage(@Param("f") com.aidemo.api.admin.vo.SysMessagePageFilter f,
                                 @Param("offset") int offset,
                                 @Param("limit") int limit);
 
     /** 当前用户消息总数（同上过滤条件） */
-    Integer selectCount(@Param("f") com.aidemo.api.admin.vo.SysMessagePageFilter f); //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S107 参数打包
+    Integer selectCount(@Param("f") com.aidemo.api.admin.vo.SysMessagePageFilter f);
 
     /** 当前用户未读数（顶部角标轮询） */
     Integer countUnread(@Param("userId") Long userId);
@@ -33,7 +32,7 @@ public interface SysMessageMapper {
     /** 当前用户全部标记已读 */
     int markAllRead(@Param("userId") Long userId);
 
-    // @AI-GEN:2026-10-27 [NEW] by [GLM] wenzhenjian 终端告警 → 系统消息写入（RocketMQ 消费侧）
+    // 终端告警 → 系统消息写入（RocketMQ 消费侧）
     /** 幂等检查：同告警(refId)同用户已存在的消息数 */
     int countByRefIdAndUser(@Param("refId") String refId, @Param("userId") Long userId);
 
@@ -41,7 +40,6 @@ public interface SysMessageMapper {
      * 幂等检查（带时间窗）：同关联对象(refType+refId)同用户在最近 minutes 分钟内的消息数。
      * 重启站内信的 refId 复用终端ID，需要时间窗判重，避免一条历史消息永久拦截该终端后续重启通知。
      *
-     * @AI-GEN:2026-10-30 [NEW] by [GLM] wenzhenjian
      */
     int countRecentByRefAndUser(@Param("refType") String refType,
                                 @Param("refId") String refId,
@@ -71,7 +69,6 @@ public interface SysMessageMapper {
 
     /**
      * 批量写入系统消息（消费端微批）：INSERT IGNORE + 唯一索引 (dedup_key,user_id) 保证幂等。
-     * @AI-GEN:2026-11-16 [NEW] by [GLM] ZR
      */
     int insertBatchIgnore(@Param("list") List<SysMessage> list);
 }

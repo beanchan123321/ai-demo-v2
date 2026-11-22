@@ -1,4 +1,3 @@
-//@AI-GEN:2026-11-11 [NEW] by [GLM] CHB - SEC-017 回归：访问日志查询串脱敏面钉死（token/password/passwd/pwd/passcode/secret/authorization）
 package com.aidemo.gateway.filter;
 
 import org.junit.jupiter.api.DisplayName;

@@ -1,5 +1,5 @@
-//@AI-GEN:2026-11-11 [NEW] by [GLM] CHB - SEC-005 按钮级二次校验支撑类：抽自 SysUserController/SysRoleController/SysMenuController 私有实现，包内共享（直查 sys_user 库口径不变）
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 评审缺陷修复：操作人身份不再解析原始 X-User-Id 头，改用 common ServletRequestUtil.getOperatorId(request)（网关 X-User-Ts/X-User-Sig HMAC 签名校验口径，COD-AUTH-01）——内网直连伪造身份头无法通过按钮权限反查提权
+// SEC-005 按钮级二次校验支撑类：抽自 SysUserController/SysRoleController/SysMenuController 私有实现，包内共享（直查 sys_user 库口径不变）
+// 评审缺陷修复：操作人身份不再解析原始 X-User-Id 头，改用 common ServletRequestUtil.getOperatorId(request)（网关 X-User-Ts/X-User-Sig HMAC 签名校验口径，COD-AUTH-01）——内网直连伪造身份头无法通过按钮权限反查提权
 package com.aidemo.api.admin.support;
 
 import com.aidemo.api.admin.service.TokenService;
@@ -19,7 +19,7 @@ import org.springframework.stereotype.Component;
  * 与网关 /check 同源同效）。原 SysUserController/SysRoleController/SysMenuController 的私有
  * requireButtonPermission 收敛到本类，新写 Controller 直接注入使用。</p>
  *
- * <p><b>【2026-11-15 FIX】操作人身份口径</b>：入参为 {@link HttpServletRequest}，操作人统一取
+ * <p><b> 操作人身份口径</b>：入参为 {@link HttpServletRequest}，操作人统一取
  * {@link ServletRequestUtil#getOperatorId(HttpServletRequest)}——优先 X-Operator-Id、兼容 X-User-Id，
  * 且必须通过网关身份头签名（X-User-Ts/X-User-Sig，HMAC-SHA256(userId:ts, 内部令牌)）与时间窗校验；
  * 签名缺失/伪造/过期一律按"缺少操作人身份"403 拒绝（fail-closed）。本服务部署已注入

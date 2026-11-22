@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-15 [NEW] by [GLM] CHB（用户要求：外观切换数据表实现——GET/POST /api/admin/user/skin，self-scoped 无 ID 参数）
+// 用户要求：外观切换数据表实现——GET/POST /api/admin/user/skin，self-scoped 无 ID 参数
 package com.aidemo.api.admin.controller;
 
 import com.aidemo.api.admin.service.SysUserSkinPreferenceService;

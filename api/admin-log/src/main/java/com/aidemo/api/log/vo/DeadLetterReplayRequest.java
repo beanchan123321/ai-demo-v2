@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-09 [NEW] by [GLM] CHB（死信重放请求 VO：支持按消费组/起始时间过滤，默认只重放"重试耗尽"类死信）
+// 死信重放请求 VO：支持按消费组/起始时间过滤，默认只重放"重试耗尽"类死信
 package com.aidemo.api.log.vo;
 
 import lombok.Data;

@@ -1,5 +1,5 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB - SEC-027 登录失败计数 DoS 防护：用户不存在分支不再写账号失败计数（防随机用户名灌满 Redis 失败计数键空间），改按客户端 IP 限速（login:fail:ip:{sha256(ip)}，20 次/15 分钟，超限统一"用户名或密码错误"拒绝）；存在用户保持原账号计数逻辑
+// Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
+// SEC-027 登录失败计数 DoS 防护：用户不存在分支不再写账号失败计数（防随机用户名灌满 Redis 失败计数键空间），改按客户端 IP 限速（login:fail:ip:{sha256(ip)}，20 次/15 分钟，超限统一"用户名或密码错误"拒绝）；存在用户保持原账号计数逻辑
 package com.aidemo.api.admin.service.impl;
 
 import com.aidemo.api.admin.entity.SysUser;
@@ -87,7 +87,7 @@ public class SysUserServiceImpl implements SysUserService {
                     + "return c", Long.class);
     /** Token黑名单 Redis key 前缀 */
     private static final String TOKEN_BLACKLIST_PREFIX = "token:blacklist:";
-    /** 【等保2.0】历史密码保留数量：新密码不得与最近 N 次重复 //AI-GEN:2026-10-24 [NEW] by [GLM] CHB */
+    /** 【等保2.0】历史密码保留数量：新密码不得与最近 N 次重复 // */
     private static final int PASSWORD_HISTORY_SIZE = 5;
     /** 个人信息自助修改：密码校验通过后签发的短时编辑凭据前缀（服务端持有，前端无法伪造） */
     private static final String PROFILE_EDIT_PREFIX = "profile:edit:";
@@ -174,7 +174,7 @@ public class SysUserServiceImpl implements SysUserService {
         String newHash = passwordEncoder.encode(newPassword);
         user.setPassword(newHash);
         // 密码已修改，解除强制改密
-        //@AI-GEN:2026-10-13 [NEW] by [GLM] ZR 修改密码后解除强制改密
+        // 修改密码后解除强制改密
         user.setPwdResetTime(LocalDateTime.now(TimeZones.CN));
         boolean result = this.updateFields(user);
         if (result) {
@@ -228,8 +228,8 @@ public class SysUserServiceImpl implements SysUserService {
     /**
      * 管理员重置密码（系统生成模式）：完整流程下沉到 Service（生成强随机密码 + 复杂度断言兜底 +
      * 撞历史自动重试 + BCrypt 加密 + 置空 pwdResetTime 强制改密 + 落库），返回明文供弹窗一次性展示
-     * //@AI-GEN:2026-11-18 [MOD] by [GLM] CHB 重置密码改系统生成，移除管理员输入路径（需求 2026-11-18）
-     * 原 2026-10-23 [NEW] by [GLM] CHB
+     * // 重置密码改系统生成，移除管理员输入路径（需求 2026-11-18）
+     * 原
      */
     @Override
     public String resetPasswordWithGenerated(Long id) {
@@ -277,7 +277,6 @@ public class SysUserServiceImpl implements SysUserService {
 
     /**
      * 启用/禁用用户：流程下沉到 Service
-     * 2026-10-23 [NEW] by [GLM] CHB
      */
     @Override
     public void updateStatus(Long id, Integer status) {
@@ -343,7 +342,7 @@ public class SysUserServiceImpl implements SysUserService {
             if (remainingAttempts <= 0) {
                 throw new BusinessException("密码错误次数过多，账号已被锁定，请" + LOCK_DURATION_MINUTES + "分钟后重试");
             }
-            //@AI-GEN:2026-11-03 [FIX] by [GLM] ZR SEC-002 用户名枚举：存在/不存在/禁用用户统一返回
+            // SEC-002 用户名枚举：存在/不存在/禁用用户统一返回
             // 「用户名或密码错误」（计数细节仅留日志），消除差异化响应构成的账号探测通道
             throw new BusinessException("用户名或密码错误");
         }
@@ -359,7 +358,6 @@ public class SysUserServiceImpl implements SysUserService {
 
     /**
      * 查询用户角色ID列表(逗号分隔)。sys_user_role 是唯一事实来源（原 sys_user.role_ids 冗余列已删除）。
-     * 2026-10-23 [NEW] by [GLM] CHB
      */
     @Override
     public String getRoleIdsCsv(Long userId) {
@@ -375,7 +373,6 @@ public class SysUserServiceImpl implements SysUserService {
 
     /**
      * 批量查询用户角色ID列表(逗号分隔)，列表页回填 VO.roleIds 用，一次 IN 查询避免逐行 N+1。
-     * 2026-10-23 [NEW] by [GLM] CHB
      */
     @Override
     public java.util.Map<Long, String> getRoleIdsCsvByUserIds(java.util.List<Long> userIds) {
@@ -399,7 +396,6 @@ public class SysUserServiceImpl implements SysUserService {
      *
      * @param token        JWT access token
      * @param refreshToken 前端登出回传的 refresh token（可选）
-     * 2026-10-23 [MOD] by [GLM] CHB
      */
     @Override
     public void logout(String token, String refreshToken) {
@@ -420,7 +416,7 @@ public class SysUserServiceImpl implements SysUserService {
             return;
         }
 
-        //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S2143：java.util.Date 改 java.time.Instant（jjwt API 返回值即刻转换，语义不变）
+        // Sonar S2143：java.util.Date 改 java.time.Instant（jjwt API 返回值即刻转换，语义不变）
         Instant expiration = claims.getExpiration() != null ? claims.getExpiration().toInstant() : null;
         if (expiration == null) {
             log.warn("登出: token无过期时间");
@@ -581,7 +577,7 @@ public class SysUserServiceImpl implements SysUserService {
         }
 
         // 同步 sys_user_role_group 关联表
-        //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR 同步角色组关联
+        // 同步角色组关联
         if (result && user.getGroupIds() != null) {
             sysRoleGroupService.syncUserGroups(user.getId(), parseIds(user.getGroupIds()));
         }
@@ -603,7 +599,7 @@ public class SysUserServiceImpl implements SysUserService {
         }
 
         // 同步 sys_user_role_group 关联表（syncUserGroups 内含权限缓存失效）
-        //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR 同步角色组关联
+        // 同步角色组关联
         if (user.getGroupIds() != null) {
             sysRoleGroupService.syncUserGroups(user.getId(), parseIds(user.getGroupIds()));
         }
@@ -724,7 +720,7 @@ public class SysUserServiceImpl implements SysUserService {
                 sysUserRoleMapper.insert(userRole);
             }
         }
-        //@AI-GEN:2026-11-02 [FIX] by [GLM] ZR TC-0026：角色改绑后必须失效权限快照（auth:permissions:{userId}，TTL 7 天），
+        // TC-0026：角色改绑后必须失效权限快照（auth:permissions:{userId}，TTL 7 天），
         // 否则旧快照在重新登录前持续生效，切角色后 apiPaths/菜单/权限码纹丝不动（角色组路径 syncUserGroups 已有同款失效）
         redisTemplate.delete(PERMISSION_CACHE_PREFIX + userId);
     }
@@ -732,7 +728,6 @@ public class SysUserServiceImpl implements SysUserService {
     /**
      * 解析逗号分隔的ID串为Long列表（忽略非法项）
      */
-    //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
     private List<Long> parseIds(String ids) {
         List<Long> result = new java.util.ArrayList<>();
         if (ids != null && !ids.trim().isEmpty()) {
@@ -752,7 +747,6 @@ public class SysUserServiceImpl implements SysUserService {
 
     /**
      * 删除用户（逻辑删，级联清理角色/角色组关联），内置超管与当前登录用户保护。
-     * 2026-10-23 [MOD] by [GLM] CHB
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -778,7 +772,7 @@ public class SysUserServiceImpl implements SysUserService {
         int pn = PageBounds.safePageNum(pageNum);
         int ps = PageBounds.safePageSize(pageSize);
         int offset = PageBounds.safeOffset(pn, ps);
-        //@AI-GEN:2026-11-19 [FIX] by [GLM] CHB COD-SQL-04：LIKE 模糊字段预转义（%/_/反斜杠 按字面匹配，XML 已配 ESCAPE）
+        // COD-SQL-04：LIKE 模糊字段预转义（%/_/反斜杠 按字面匹配，XML 已配 ESCAPE）
         String escUsername = SqlLikeEscape.escape(username);
         List<SysUser> records = sysUserMapper.selectPage(escUsername, status, departmentId, offset, ps);
         long total = sysUserMapper.countList(escUsername, status, departmentId);
@@ -797,7 +791,6 @@ public class SysUserServiceImpl implements SysUserService {
     }
 
     @Override
-    //@AI-GEN:2026-10-16 [NEW] by [GLM] ZR
     public boolean isGuideCompleted(Long userId) {
         SysUser user = this.getById(userId);
         return user != null && user.getGuideCompletedTime() != null;
@@ -806,7 +799,6 @@ public class SysUserServiceImpl implements SysUserService {
     /**
      * 批量删除用户（逻辑删）：拒绝删除超级管理员与当前登录用户；
      * 批量 UPDATE 一次完成软删 + username 改写，级联清理关联表，消除循环 N+1。
-     * 2026-10-23 [MOD] by [GLM] CHB
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -824,7 +816,6 @@ public class SysUserServiceImpl implements SysUserService {
 
     /**
      * 删除保护校验：不能删除超级管理员(id=1)、不能删除当前登录用户
-     * 2026-10-23 [NEW] by [GLM] CHB
      */
     private void checkDeleteAllowed(java.util.List<Long> ids, Long currentUserId) {
         if (ids.contains(1L)) {
@@ -838,7 +829,6 @@ public class SysUserServiceImpl implements SysUserService {
     /**
      * 执行批量软删（改写 username 释放唯一索引）并级联清理角色/角色组关联与权限缓存。
      * 仅处理未删除用户，返回实际删除条数。
-     * 2026-10-23 [NEW] by [GLM] CHB
      */
     private int doRemoveUsers(List<Long> ids) {
         int count = sysUserMapper.batchSoftDeleteWithRename(ids);
@@ -855,7 +845,6 @@ public class SysUserServiceImpl implements SysUserService {
     }
 
     @Override
-    //@AI-GEN:2026-10-16 [NEW] by [GLM] ZR
     public void completeGuide(Long userId) {
         SysUser user = this.getById(userId);
         if (user == null) {
@@ -863,7 +852,7 @@ public class SysUserServiceImpl implements SysUserService {
         }
         if (user.getGuideCompletedTime() == null) {
             user.setGuideCompletedTime(java.time.LocalDateTime.now(TimeZones.CN));
-            // roleIds 传 null：引导标记不触碰角色关联 2026-10-23 [FIX] by [GLM] CHB
+            // roleIds 传 null：引导标记不触碰角色关联
             this.updateById(user, null);
             log.info("新人引导完成标记已写入, userId: {}", userId);
         }

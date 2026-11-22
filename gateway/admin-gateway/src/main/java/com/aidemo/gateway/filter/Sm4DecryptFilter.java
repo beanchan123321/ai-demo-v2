@@ -1,6 +1,3 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S3776：filter 拆出强制加密策略/内容类型判定/解密转发私有方法（判定顺序、日志与响应语义不变）
-//@AI-GEN:2026-10-23 [MOD] by [GLM] CHB
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB chunked DELETE/PATCH 不再绕过（Transfer-Encoding 判定补齐）；强制加密白名单改用解码+段校验后的归一化路径（COD-INPUT-01）
 package com.aidemo.gateway.filter;
 
 import com.aidemo.common.config.SecurityProperties;
@@ -91,7 +88,7 @@ public class Sm4DecryptFilter implements GlobalFilter, Ordered {
     }
 
     /**
-     * 【2026-11-15 FIX】强制加密模式：白名单匹配前先归一化路径（与 AuthFilter 同口径：多重解码还原 +
+     * 强制加密模式：白名单匹配前先归一化路径（与 AuthFilter 同口径：多重解码还原 +
      * 点段/双斜杠/反斜杠段校验），再用解码后路径匹配白名单——
      * 旧实现直接用 URI 原始路径（保留 %2e%2e 等编码），编码变体可造成
      * 白名单命中语义与 AuthFilter 不一致。
@@ -134,7 +131,7 @@ public class Sm4DecryptFilter implements GlobalFilter, Ordered {
     private Mono<Void> decryptAndForward(ServerWebExchange exchange, ServerHttpRequest request,
                                          GatewayFilterChain chain, boolean isBase64Encoded) {
         // 读取并解密请求体
-        //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR（空请求体修复：join 对空体返回空 Mono，
+        // 空请求体处理：join 对空体返回空 Mono，
         // flatMap 不执行导致 chain.filter 永不调用，网关直接回 200 空响应且不转发下游，
         // 所有无 body 的 POST/PUT（启停/立即执行/重置计数等）被静默吞掉。
         // 补 defaultIfEmpty 占位空 buffer，空体时直接放行不解密。）
@@ -148,7 +145,7 @@ public class Sm4DecryptFilter implements GlobalFilter, Ordered {
                 });
     }
 
-    /** 单个聚合 buffer 的解密与转发（S3776：从 flatMap lambda 提取为独立方法） */
+    /** 单个聚合 buffer 的解密与转发 */
     private Mono<Void> decryptPayload(ServerWebExchange exchange, ServerHttpRequest request,
                                       GatewayFilterChain chain, DataBuffer dataBuffer, boolean isBase64Encoded) {
         byte[] bytes = new byte[dataBuffer.readableByteCount()];
@@ -225,7 +222,7 @@ public class Sm4DecryptFilter implements GlobalFilter, Ordered {
      * DELETE/PATCH 仅在携带请求体时处理——惯例上 DELETE 不带体
      * （{@code DELETE /documents/{id}} 之类），带体则说明是批量写操作。
      *
-     * <p>【2026-11-15 FIX】判定依据由「仅 {@code Content-Length > 0}」补齐为
+     * <p>判定依据是「{@code Content-Length > 0} 或 {@code Transfer-Encoding: chunked}」：
      * 「{@code Content-Length > 0} 或 {@code Transfer-Encoding: chunked}（大小写不敏感）」：
      * 分块传输的 DELETE/PATCH 无 Content-Length，旧实现直接跳过处理，
      * chunked 写请求体既不解密也不做强制加密校验，形成绕过面。

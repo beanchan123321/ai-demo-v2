@@ -1,6 +1,3 @@
-//@AI-GEN:2026-10-23 [NEW] by [GLM] CHB
-//@AI-GEN:2026-10-30 [MOD] by [GLM] 等保2.0 B2-A1/B2-A3：内部令牌单源化 + 签名校验 + fail-closed
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB - SEC-018/N5 回归：resolveClientIp 可信代理门控 trusted-walk（伪造 XFF 场景）与 getRequestId 截断
 package com.aidemo.common.util;
 
 import com.aidemo.common.auth.InternalAuthToken;

@@ -1,4 +1,3 @@
-//@AI-GEN:2026-10-23 [FIX] by [GLM] CHB
 package com.aidemo.api.admin.service;
 
 import com.aidemo.api.admin.entity.SysDepartment;
@@ -29,13 +28,11 @@ public interface SysDepartmentService {
 
     /**
      * 新增部门（Service 层完成 VO → 实体拷贝）
-     * 2026-10-23 [MOD] by [GLM] CHB
      */
     boolean save(SysDepartmentRequest request);
 
     /**
      * 更新部门（Service 层完成 VO → 实体拷贝，实体内部字段 deleted 等不可被更新）
-     * 2026-10-23 [MOD] by [GLM] CHB
      */
     boolean updateById(Long id, SysDepartmentRequest request);
 

@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN；S3776：importDepts/buildPending 拆分多轮插入与校验私有方法；S1172：processPending 删除未用参数 stillBlocked（语义不变）
+// Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN；S3776：importDepts/buildPending 拆分多轮插入与校验私有方法；S1172：processPending 删除未用参数 stillBlocked（语义不变）
 package com.aidemo.api.admin.service.impl;
 
 import com.aidemo.api.admin.entity.SysDepartment;
@@ -39,7 +39,7 @@ import com.aidemo.common.util.TimeZones;
 @Service
 @RequiredArgsConstructor
 public class SysDepartmentImportServiceImpl implements SysDepartmentImportService {
-    //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S1192：重复字面量提取常量
+    // Sonar S1192：重复字面量提取常量
     private static final String DEPT_TYPE_DEPARTMENT = "department";
 
 
@@ -101,7 +101,7 @@ public class SysDepartmentImportServiceImpl implements SysDepartmentImportServic
             Map<String, SysDepartment> createdByName = new HashMap<>();
 
             // 第一阶段：逐行校验，构建待插入实体（父级暂不解析）
-            //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S1141/S3776：单行校验 try/catch 提取为 tryBuildPending
+            // Sonar S1141/S3776：单行校验 try/catch 提取为 tryBuildPending
             for (ParsedRow parsed : rows) {
                 tryBuildPending(parsed, existingByName, batchNames, pending, errors);
             }
@@ -127,7 +127,7 @@ public class SysDepartmentImportServiceImpl implements SysDepartmentImportServic
 
     /**
      * 读取 Excel 全部行（类型转换单行失败记明细后跳过）。
-     * //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776：从 importDepts 提取，解析语义不变。
+     * // Sonar S3776：从 importDepts 提取，解析语义不变。
      *
      * @return 总行数 = 成功解析行数 + 转换失败行数
      */
@@ -193,7 +193,7 @@ public class SysDepartmentImportServiceImpl implements SysDepartmentImportServic
         while (!remaining.isEmpty() && pass <= remaining.size()) {
             pass++;
             List<PendingDept> stillBlocked = new ArrayList<>();
-            //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S135/S3776：单行处理提取为 processPending（消除循环内多 continue）
+            // Sonar S135/S3776：单行处理提取为 processPending（消除循环内多 continue）
             for (PendingDept p : remaining) {
                 if (!processPending(p, existingByName, createdByName, pending, errors, operator)) {
                     stillBlocked.add(p);

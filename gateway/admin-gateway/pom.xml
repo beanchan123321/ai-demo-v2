@@ -103,14 +103,12 @@
         <dependency>
             <groupId>org.apache.rocketmq</groupId>
             <artifactId>rocketmq-spring-boot-starter</artifactId>
-            <version>2.3.2</version>
         </dependency>
 
-        <!-- gRPC Netty (required by Spring Cloud Gateway 2025.x JsonToGrpc auto-config) -->
+        <!-- gRPC Netty（SCG JsonToGrpc 自动配置需要），版本收口根 POM grpc.version -->
         <dependency>
             <groupId>io.grpc</groupId>
             <artifactId>grpc-netty</artifactId>
-            <version>1.80.0</version>
         </dependency>
 
         <!-- Test -->

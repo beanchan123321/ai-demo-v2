@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-19 [NEW] by [GLM] CHB - LIKE 模糊查询通配符预转义公共工具（COD-SQL-04：XML LIKE 显式 ESCAPE 必须与 Service 侧预转义配套成对出现；
+// LIKE 模糊查询通配符预转义公共工具（COD-SQL-04：XML LIKE 显式 ESCAPE 必须与 Service 侧预转义配套成对出现；
 // 实现口径与 video-detection-service support/SqlLikeEscape 一致，vqa 为历史同实现保留不动，其余服务统一用本类）
 package com.aidemo.common.util;
 

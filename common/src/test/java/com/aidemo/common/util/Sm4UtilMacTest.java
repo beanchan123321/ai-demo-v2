@@ -1,5 +1,3 @@
-//@AI-GEN:2026-10-23 [NEW] by [GLM] CHB
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB - SEC-003 回归：128 字符边界（MAC 剥离 >= 条件）、127/160 字符行为与 mac=false 兼容
 package com.aidemo.common.util;
 
 import org.junit.jupiter.api.Test;

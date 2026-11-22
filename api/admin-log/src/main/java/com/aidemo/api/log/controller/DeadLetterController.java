@@ -1,6 +1,6 @@
-//@AI-GEN:2026-11-13 [MOD] by [GLM] CHB 审计操作名规范化：@OperationLog.operation 去英文裸名，统一中文业务描述
-//@AI-GEN:2026-11-09 [NEW] by [GLM] CHB（日志死信重放接口：把 log_dead_letter 中"重试耗尽"死信按消费组白名单重投原主题，补录丢失的日志流水；安全依据 COD-GEN-02：重放目标为固定白名单映射，不接受任意 topic 入参）
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB - N19/SEC：replay 高危操作接入服务内二次校验 DeadLetterReplayPermissionGuard（权限编码或运维白名单，fail-closed 403）
+// 审计操作名规范化：@OperationLog.operation 去英文裸名，统一中文业务描述
+// 日志死信重放接口：把 log_dead_letter 中"重试耗尽"死信按消费组白名单重投原主题，补录丢失的日志流水；安全依据 COD-GEN-02：重放目标为固定白名单映射，不接受任意 topic 入参
+// N19/SEC：replay 高危操作接入服务内二次校验 DeadLetterReplayPermissionGuard（权限编码或运维白名单，fail-closed 403）
 package com.aidemo.api.log.controller;
 
 import com.aidemo.api.log.service.DeadLetterLogService;

@@ -1,5 +1,4 @@
-//@AI-GEN:2026-10-24 [NEW] by [GLM] CHB
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 评审缺陷修复：①bind 已启用用户禁止重绑降级（COD-AUTH-02）②verifyPlain 加 Redis 失败计数节流（5 次/30 分钟窗口锁定 15 分钟）与同窗重放拦截（COD-AUTH-05）
+// 评审缺陷修复：①bind 已启用用户禁止重绑降级（COD-AUTH-02）②verifyPlain 加 Redis 失败计数节流（5 次/30 分钟窗口锁定 15 分钟）与同窗重放拦截（COD-AUTH-05）
 package com.aidemo.api.admin.service;
 
 import com.aidemo.api.admin.entity.SysUser;
@@ -26,7 +25,7 @@ import java.util.UUID;
  * 密钥以 SM4 加密落库（复用环境变量 SM4_KEY）；两步登录的第一步（口令通过后）
  * 不签发任何 token，只发 5 分钟一次性 preAuthToken，第二步动态码校验通过才完成登录。
  *
- * <p>【2026-11-15 FIX】动态码校验统一走 {@link #verifyPlain}（登录第二步/enable/disable/step-up 共用），
+ * <p> 动态码校验统一走 {@link #verifyPlain}（登录第二步/enable/disable/step-up 共用），
  * 内置两类防护（COD-AUTH-05）：
  * <ul>
  *   <li>节流：Redis 失败计数 {@code totp:attempts:{userId}}（30 分钟窗口），5 次失败置
@@ -45,23 +44,23 @@ public class TotpService {
     /** preAuthToken 有效期（秒）：足够用户打开验证器输入动态码 */
     private static final long PRE_AUTH_TTL_SECONDS = 300;
 
-    /** 【2026-11-15 FIX】动态码失败计数 Redis key 前缀（30 分钟滑动窗口由首次失败起算） */
+    /** 动态码失败计数 Redis key 前缀（30 分钟滑动窗口由首次失败起算） */
     private static final String ATTEMPTS_PREFIX = "totp:attempts:";
-    /** 【2026-11-15 FIX】动态码锁定 Redis key 前缀（达上限后置位，15 分钟自动解除） */
+    /** 动态码锁定 Redis key 前缀（达上限后置位，15 分钟自动解除） */
     private static final String LOCK_PREFIX = "totp:lock:";
-    /** 【2026-11-15 FIX】已使用时间步（重放拦截）Redis SET key 前缀 */
+    /** 已使用时间步（重放拦截）Redis SET key 前缀 */
     private static final String USED_STEP_PREFIX = "totp:used-step:";
-    /** 【2026-11-15 FIX】失败计数窗口内最大尝试次数（达上限锁定） */
+    /** 失败计数窗口内最大尝试次数（达上限锁定） */
     private static final int MAX_VERIFY_ATTEMPTS = 5;
-    /** 【2026-11-15 FIX】失败计数窗口（秒）= 30 分钟 */
+    /** 失败计数窗口（秒）= 30 分钟 */
     private static final long ATTEMPT_WINDOW_SECONDS = 1800;
-    /** 【2026-11-15 FIX】锁定时长（秒）= 15 分钟 */
+    /** 锁定时长（秒）= 15 分钟 */
     private static final long LOCK_SECONDS = 900;
-    /** 【2026-11-15 FIX】已使用时间步保留时长（秒）≈3 个步长窗口，覆盖 ±1 窗口重放面 */
+    /** 已使用时间步保留时长（秒）≈3 个步长窗口，覆盖 ±1 窗口重放面 */
     private static final long USED_STEP_TTL_SECONDS = 90;
 
     /**
-     * 【2026-11-15 FIX】INCR 与「首次失败才设置 TTL」原子完成（与 SysUserServiceImpl 登录失败计数同款 Lua），
+     * INCR 与「首次失败才设置 TTL」原子完成（与 SysUserServiceImpl 登录失败计数同款 Lua），
      * 避免 increment 成功而 expire 失败导致 key 永不过期。
      */
     private static final DefaultRedisScript<Long> ATTEMPT_INCR_SCRIPT = new DefaultRedisScript<>(
@@ -104,7 +103,7 @@ public class TotpService {
 
     /**
      * 绑定：生成新密钥（未启用状态），返回密钥明文与 otpauth URI 供前端出二维码。
-     * <p>【2026-11-15 FIX】已启用（totp_enabled=1）的用户禁止重新绑定：否则任何人凭登录态
+     * <p> 已启用（totp_enabled=1）的用户禁止重新绑定：否则任何人凭登录态
      * 即可覆写密钥并重置开关为未启用，把双因素"降级"成攻击者自己的验证器（COD-AUTH-02）。
      * 需换绑必须先走 disable（校验当前动态码）。
      */
@@ -155,7 +154,7 @@ public class TotpService {
 
     /**
      * 动态码明文校验（登录第二步/enable/disable/step-up 共用唯一入口）。
-     * <p>【2026-11-15 FIX】三段防护（COD-AUTH-05）：
+     * <p> 三段防护（COD-AUTH-05）：
      * <ol>
      *   <li>锁定检查：{@code totp:lock:{userId}} 存在即拒绝（30 分钟窗口内失败 5 次后置位，15 分钟），
      *       报"尝试次数过多"——封住无节流 6 位码在线爆破面（10^6 空间，30s 窗口内盲试概率极低）；</li>
@@ -191,7 +190,7 @@ public class TotpService {
     }
 
     /**
-     * 【2026-11-15 FIX】记录一次验证失败：Lua 原子 INCR+首次 EXPIRE（30 分钟窗口），
+     * 记录一次验证失败：Lua 原子 INCR+首次 EXPIRE（30 分钟窗口），
      * 计数达上限时置 15 分钟锁定 key（返回明确"尝试次数过多"，而非暴露剩余次数防探测细化）。
      */
     private void recordVerifyFailure(Long userId) {

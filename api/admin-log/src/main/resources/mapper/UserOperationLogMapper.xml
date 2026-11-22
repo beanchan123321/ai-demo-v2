@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!--AI-GEN:2026-10-23 [MOD] by [GLM] CHB-->
-<!--AI-GEN:2026-11-07 [MOD] by [GLM] CHB - 列表 deferred join + create_time,id 稳定排序；COUNT 有界；导出改 keyset 分批且不含 TEXT-->
-<!--AI-GEN:2026-11-11 [MOD] by [GLM] CHB - SEC-018/N5：写入与详情补 request_id（网关 X-Request-Id 串链），列表保持瘦列-->
+<!-- 列表 deferred join + create_time,id 稳定排序；COUNT 有界；导出改 keyset 分批且不含 TEXT -->
+<!-- SEC-018/N5：写入与详情补 request_id（网关 X-Request-Id 串链），列表保持瘦列 -->
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.aidemo.api.log.mapper.UserOperationLogMapper">
@@ -68,7 +67,6 @@
     </insert>
 
     <!--
-      //@AI-GEN:2026-11-07 [MOD] by [GLM] CHB
       列表：deferred join 让内层只在 (create_time,id) 覆盖索引上完成 LIMIT 分页，深翻页不再逐行回表读宽行；
       外层按主键只回表当前页 N 行。ORDER BY create_time DESC, id DESC 保证同秒批量写入时翻页不重不漏。
     -->
@@ -87,7 +85,7 @@
         ORDER BY l.create_time DESC, l.id DESC
     </select>
 
-    <!-- //@AI-GEN:2026-11-07 [NEW] by [GLM] CHB 详情：按 id 取全列（含 TEXT 大字段），供详情弹窗 -->
+    <!-- // 详情：按 id 取全列（含 TEXT 大字段），供详情弹窗 -->
     <select id="selectDetailById" resultType="com.aidemo.api.log.entity.UserOperationLog">
         SELECT id, message_id, module, operation, description, http_method, request_uri,
                request_params, execution_time, status, error_msg,
@@ -97,7 +95,6 @@
     </select>
 
     <!--
-      //@AI-GEN:2026-11-07 [MOD] by [GLM] CHB
       导出：keyset 游标分批（create_time,id 降序），每批由 Service 流式写 Excel；
       不取 request_params/error_msg TEXT 大字段，避免万行导出把大字段全量驻留堆内。
     -->

@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S2093：Graphics2D 改 try-with-resources（close 即 dispose，语义不变）
+// Sonar S2093：Graphics2D 改 try-with-resources（close 即 dispose，语义不变）
 package com.aidemo.api.admin.service;
 
 import com.aidemo.common.config.SecurityProperties;

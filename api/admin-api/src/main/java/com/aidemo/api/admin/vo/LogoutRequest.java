@@ -1,4 +1,3 @@
-//@AI-GEN:2026-10-23 [NEW] by [GLM] CHB
 package com.aidemo.api.admin.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;

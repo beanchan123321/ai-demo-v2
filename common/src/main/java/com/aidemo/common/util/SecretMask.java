@@ -8,7 +8,6 @@ package com.aidemo.common.util;
  * 之后所有外部认证都会失败，但错误信息只会是 "Authentication failed"，根因被隐藏。
  * 读取配置时用本工具提前识别，给出可操作的提示。</p>
  */
-//@AI-GEN:2026-10-22 [NEW] by CHB
 public final class SecretMask {
 
     /**

@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S1118：测试工具类补私有构造（@ArchTest 均为静态成员，不受影响）
+// Sonar S1118：测试工具类补私有构造（@ArchTest 均为静态成员，不受影响）
 // （controller 不得直接调用 mapper）。QD-09 外购工具例外；存量合规基线由本测试锁定，增量必合规。
 package com.aidemo.api.admin.arch;
 

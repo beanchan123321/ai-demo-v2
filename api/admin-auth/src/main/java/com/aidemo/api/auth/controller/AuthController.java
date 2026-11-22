@@ -1,7 +1,6 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S1192：重复字面量提取常量
-//@AI-GEN:2026-10-23 [FIX] by [GLM] CHB
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB N16 来源 IP 门控：/check 不再无条件信任 X-Real-IP——仅当 TCP 直连对端属于 aidemo.security.client-ip.trusted-proxies（默认 loopback+RFC1918）时采信，否则用 remoteAddr，防 localgw/内网直连 8083 伪造审计 IP
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB（P1修 /check：Authorization 改可选让无凭据流量进审计分支、每请求日志降 DEBUG、限流键封顶防膨胀，COD-AUTH/COD-LOG-01）
+// Sonar S1192：重复字面量提取常量
+// N16 来源 IP 门控：/check 不再无条件信任 X-Real-IP——仅当 TCP 直连对端属于 aidemo.security.client-ip.trusted-proxies（默认 loopback+RFC1918）时采信，否则用 remoteAddr，防 localgw/内网直连 8083 伪造审计 IP
+// P1修 /check：Authorization 改可选让无凭据流量进审计分支、每请求日志降 DEBUG、限流键封顶防膨胀，COD-AUTH/COD-LOG-01
 package com.aidemo.api.auth.controller;
 
 import com.aidemo.api.auth.service.AuthService;
@@ -33,7 +32,7 @@ import java.util.concurrent.TimeUnit;
 @RestController
 @RequestMapping("/api/auth")
 public class AuthController {
-    //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S1192：重复字面量提取常量（响应体/审计字段名）
+    // Sonar S1192：重复字面量提取常量（响应体/审计字段名）
     private static final String KEY_USER_ID = "userId";
     private static final String KEY_USERNAME = "username";
 
@@ -93,7 +92,7 @@ public class AuthController {
         }
 
         // 检查路径权限
-        //@AI-GEN:2026-10-27 [MOD] by [GLM] ZR 授权 fail-closed：path 缺失时拒绝（原实现跳过检查直接放行，等保越权整改项）
+        // 授权 fail-closed：path 缺失时拒绝（原实现跳过检查直接放行，等保越权整改项）
         if (path == null || path.isBlank()) {
             sendAccessAuditLog(tokenInfo.getUserId(), tokenInfo.getUsername(), null, "鉴权请求缺少path", servletRequest);
             return new Result<>(403, "鉴权请求缺少目标路径", null);
@@ -170,7 +169,7 @@ public class AuthController {
     private boolean shouldSend401Audit(HttpServletRequest request, String path) {
         try {
             String ip = getClientIp(request);
-            // 键封顶：path 是调用方可控输入，截断+去控制字符防 key 膨胀与注入 //@AI-GEN:2026-11-15 [FIX]
+            // 键封顶：path 是调用方可控输入，截断+去控制字符防 key 膨胀与注入 //
             String safePath = path == null ? "-" : path.replaceAll("[\r\n]", "").substring(0, Math.min(120, path.length()));
             String key = "auth:401audit:" + (ip == null ? "unknown" : ip) + ":" + safePath;
             Boolean first = redisTemplate.opsForValue().setIfAbsent(key, "1", 1, TimeUnit.MINUTES);

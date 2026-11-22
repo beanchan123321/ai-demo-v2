@@ -1,5 +1,3 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S3077：volatile List 改 AtomicReference 原子发布（仍是不可变 List 整体换引，语义不变）
-//@AI-GEN:2026-11-11 [NEW] by [GLM] CHB - SEC-018/N5 服务侧审计 IP 可信代理列表单一来源（静态持有器，由 ClientIpTrustedProxiesConfig 启动时装配）
 package com.aidemo.common.util;
 
 import java.util.List;
@@ -28,7 +26,7 @@ public final class ClientIpTrustedProxies {
             "169.254.0.0/16"     // IPv4 link-local（K8s Pod 网卡兜底地址）
     );
 
-    /** 原子发布的不可变列表引用（Sonar S3077：volatile 引用 + 可变集合语义不足以保证线程安全，改原子引用整体换值） */
+    /** 原子发布的不可变列表引用：volatile 引用叠加可变集合不足以保证线程安全，改原子引用整体换值 */
     private static final AtomicReference<List<String>> CONFIGURED = new AtomicReference<>(null);
 
     private ClientIpTrustedProxies() {

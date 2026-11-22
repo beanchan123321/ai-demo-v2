@@ -37,7 +37,6 @@ public class SysRoleRequest extends BasePageQuery {
     private String description;
 
     @Schema(description = "所属单位ID（查询时作为筛选条件；新增/编辑时为角色所属单位，空=通用）")
-    //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
     private Long deptId;
 
     @Schema(description = "排序号")
@@ -48,8 +47,8 @@ public class SysRoleRequest extends BasePageQuery {
     @Max(value = 1, message = "状态值不能大于1")
     private Integer status;
 
-    /** 【2026-11-15 FIX】非内置角色修改 roleCode 属提权面（roleCode 是互斥矩阵/网关 api_path 授权的关联键），
-     * 操作人已启用 TOTP 时必须携带有效动态码（可选字段） //@AI-GEN:2026-11-15 [NEW] by [GLM] CHB */
+    /** 非内置角色修改 roleCode 属提权面（roleCode 是互斥矩阵/网关 api_path 授权的关联键），
+     * 操作人已启用 TOTP 时必须携带有效动态码（可选字段） // */
     @Schema(description = "TOTP 动态码（操作人已绑定双因素且本次修改角色编码时必填）")
     private String totpCode;
 }

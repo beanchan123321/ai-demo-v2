@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-17 [NEW] by [GLM] ZR（monitor-service 站内信改投 sys-message-event：
+// （monitor-service 站内信改投 sys-message-event：
 // 验证 ALERT_EVENT 使用 ALERT:<refId> 幂等键，且原终端告警 ALARM:<refId> 契约不变）
 package com.aidemo.api.admin.consumer;
 

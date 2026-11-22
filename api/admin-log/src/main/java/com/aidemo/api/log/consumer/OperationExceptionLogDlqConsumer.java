@@ -1,5 +1,4 @@
-//@AI-GEN:2026-10-23 [MOD] by [GLM] CHB
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB - 落库失败不再静默 ACK：recordOrThrow 抛出触发 RECONSUME_LATER（重试上限由 maxReconsumeTimes 控制），空/空消息体保持跳过（语义上无消息体可落库）
+// 落库失败不再静默 ACK：recordOrThrow 抛出触发 RECONSUME_LATER（重试上限由 maxReconsumeTimes 控制），空/空消息体保持跳过（语义上无消息体可落库）
 package com.aidemo.api.log.consumer;
 
 import com.aidemo.api.log.service.DeadLetterLogService;

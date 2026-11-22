@@ -1,4 +1,3 @@
-//@AI-GEN:2026-11-13 [NEW] by [GLM] CHB - 架构债 A7 回归单测：手工 JSON 基线（JavaTime ISO 输出/数值不转字符串/忽略未知字段/展示层 Long→String）
 package com.aidemo.common.util;
 
 import com.fasterxml.jackson.databind.ObjectMapper;

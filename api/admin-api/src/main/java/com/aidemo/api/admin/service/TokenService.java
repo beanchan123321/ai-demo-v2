@@ -1,5 +1,5 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB - SEC-014 并发会话上限：登录成功注册会话（Redis ZSet session:reg:{userId}，member=refreshToken，score=时间戳），max-sessions-per-user>0 时裁剪最旧会话并吊销其 Refresh Token；默认 0=不限制保持现状
+// Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
+// SEC-014 并发会话上限：登录成功注册会话（Redis ZSet session:reg:{userId}，member=refreshToken，score=时间戳），max-sessions-per-user>0 时裁剪最旧会话并吊销其 Refresh Token；默认 0=不限制保持现状
 package com.aidemo.api.admin.service;
 
 import com.aidemo.api.admin.config.AdminSecurityProperties;
@@ -32,7 +32,7 @@ public class TokenService {
 
     private final StringRedisTemplate redisTemplate;
     private final JwtService jwtService;
-    /** 构造器注入 Spring 容器中 JacksonWebConfig 提供的 ObjectMapper，避免私有 new 破坏统一序列化配置 2026-10-23 [FIX] by [GLM] CHB */
+    /** 构造器注入 Spring 容器中 JacksonWebConfig 提供的 ObjectMapper，避免私有 new 破坏统一序列化配置 */
     private final ObjectMapper objectMapper;
     private final SysMenuMapper sysMenuMapper;
     private final SysPermissionMapper sysPermissionMapper;
@@ -47,7 +47,6 @@ public class TokenService {
      * 与 Refresh Token 有效期（REFRESH_TOKEN_EXPIRE_DAYS=7d）对齐：权限快照属于会话状态，
      * 若 TTL（旧值 24h）短于"Access 4h + Refresh 7d"的会话生命周期，长会话后段会因快照过期
      * 出现权限抖动；对齐后由登出/权限变更时主动失效（evict/invalidate）兜底。
-     * 2026-10-23 [FIX] by [GLM] CHB
      */
     private static final long PERMISSION_EXPIRE_DAYS = 7;
     /** Refresh Token Redis key 前缀 */
@@ -214,7 +213,6 @@ public class TokenService {
      * （旧 Access Token 在剩余有效期内自然过期，无需新增黑名单写放大）。
      * ZSet TTL 设为 Refresh 有效期 +1 天，兜底清理离线用户的注册表。</p>
      * <p>任何 Redis 异常只记 ERROR 不阻断本次登录（能力为增强项，不能拖垮主流程）。</p>
-     * //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB
      */
     private void enforceSessionLimit(Long userId, String refreshToken) {
         int maxSessions = adminSecurityProperties.getMaxSessionsPerUser();

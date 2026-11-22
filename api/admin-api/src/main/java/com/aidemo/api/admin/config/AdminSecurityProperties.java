@@ -1,5 +1,5 @@
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB（P2 配置校验：@Validated + 会话上限/休眠天数 @Min/@Max，绑定越界 fail-fast）
-//@AI-GEN:2026-11-11 [NEW] by [GLM] CHB - SEC-011/SEC-014/SEC-015/SEC-016：admin-api 模块级安全开关配置（角色互斥矩阵/高危操作双因素/并发会话上限/账号休眠）；common 的 SecurityProperties 属公共库不便扩列，本类承接 admin-api 专属新增项，同前缀 aidemo.security 绑定互不干扰
+// P2 配置校验：@Validated + 会话上限/休眠天数 @Min/@Max，绑定越界 fail-fast
+// SEC-011/SEC-014/SEC-015/SEC-016：admin-api 模块级安全开关配置（角色互斥矩阵/高危操作双因素/并发会话上限/账号休眠）；common 的 SecurityProperties 属公共库不便扩列，本类承接 admin-api 专属新增项，同前缀 aidemo.security 绑定互不干扰
 package com.aidemo.api.admin.config;
 
 import jakarta.validation.constraints.Max;
@@ -30,7 +30,7 @@ public class AdminSecurityProperties {
      * 默认按 init.sql 种子的三权分立内置角色写死 系统管理员↔数据审计员 互斥
      * （role_code 见 mysql/init/init.sql：SYS_ADMIN id=6 / DATA_AUDITOR id=7；
      * SUPER_ADMIN(1)/USER(4)/BUSINESS_USER(5) 不参与互斥）。</p>
-     * <p>【2026-11-15 FIX】书写形式（fail-fast：解析后组内 &lt;2 码直接启动失败，不再静默丢弃）：
+     * <p> 书写形式（fail-fast：解析后组内 &lt;2 码直接启动失败，不再静默丢弃）：
      * <ul>
      *   <li>YAML 列表（推荐，本文件在 Nacos 的标准形态）：每项一条引号包裹的逗号组，
      *       {@code role-mutex-groups: ["SYS_ADMIN,DATA_AUDITOR", "A,B"]}；</li>

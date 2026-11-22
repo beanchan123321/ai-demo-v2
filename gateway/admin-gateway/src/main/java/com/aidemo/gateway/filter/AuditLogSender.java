@@ -1,6 +1,3 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S1141：停机清刷的内层 try/catch 提取为 syncSendOnShutdown（失败仅告警并放弃该条的语义不变）
-//@AI-GEN:2026-11-06 [NEW] by [GLM] CHB 审计日志补偿发送器：MQ 发送失败入内存有界队列定时重发，超限丢弃并周期性告警
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB（P1修审计重试：毒消息重试封顶防占满缓冲、调度异常隔离、日志字段名纠偏，COD-AUD-01）
 package com.aidemo.gateway.filter;
 
 import jakarta.annotation.PreDestroy;
@@ -123,7 +120,7 @@ public class AuditLogSender {
     /**
      * 重试一轮：从队列取一批重新发送；发送仍失败的消息会在回调里重新入队（带计数，超限丢弃）。
      * 调度线程的任何未捕获异常都会永久终止本轮及后续 drain（ScheduledExecutorService 静默取消），
-     * 因此整体包 try/catch //@AI-GEN:2026-11-15 [FIX]
+     * 因此整体包 try/catch
      */
     private void drainBuffer() {
         try {
@@ -140,7 +137,7 @@ public class AuditLogSender {
         }
     }
 
-    /** 停机单条同步发送：失败仅告警并放弃该条（S1141：原内层 try 提取为独立方法） */
+    /** 停机单条同步发送：失败仅告警并放弃该条 */
     private void syncSendOnShutdown(RetryEntry entry) {
         try {
             rocketMQTemplate.syncSend(TOPIC, MessageBuilder.withPayload(entry.messageJson()).build(), 3000);
@@ -158,7 +155,7 @@ public class AuditLogSender {
             if (rocketMQTemplate != null && !buffer.isEmpty()) {
                 List<RetryEntry> batch = new ArrayList<>();
                 buffer.drainTo(batch);
-                // 停机清刷加总时长上限，避免串行 3s 超时 × N 条挂死停机 //@AI-GEN:2026-11-15 [FIX]
+                // 停机清刷加总时长上限，避免串行 3s 超时 × N 条挂死停机
                 long deadline = System.currentTimeMillis() + 15_000L;
                 for (RetryEntry entry : batch) {
                     if (System.currentTimeMillis() > deadline) {

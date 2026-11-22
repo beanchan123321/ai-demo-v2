@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-18 [NEW] by [GLM] CHB resetPasswordWithGenerated 单测：返回明文/BCrypt 存储/强制首登改密标记/历史记录/撞历史重试
+// resetPasswordWithGenerated 单测：返回明文/BCrypt 存储/强制首登改密标记/历史记录/撞历史重试
 package com.aidemo.api.admin.service.impl;
 
 import com.aidemo.api.admin.entity.SysUser;

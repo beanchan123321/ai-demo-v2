@@ -1,4 +1,3 @@
-//@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
 package com.aidemo.api.admin.entity;
 
 import lombok.Data;

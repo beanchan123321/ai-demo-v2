@@ -1,6 +1,6 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
-//@AI-GEN:2026-11-09 [NEW] by [GLM] CHB 重放功能
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB - 死信防丢失/防重三整改：①recordOrThrow（DLQ 消费者落库失败抛出触发 RECONSUME_LATER）；②messageId/body 摘要确定性去重键 + Redis SETNX（log_dead_letter 无业务唯一列，重复 DLQ 投递/审计链失败重试不再刷重复行）；③message_body 改按 UTF-8 字节截断（text 列上限 65535 字节，原 60000 字符全 CJK 可达 18 万字节插入失败即丢死信）
+// Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
+// 重放功能
+// 死信防丢失/防重三整改：①recordOrThrow（DLQ 消费者落库失败抛出触发 RECONSUME_LATER）；②messageId/body 摘要确定性去重键 + Redis SETNX（log_dead_letter 无业务唯一列，重复 DLQ 投递/审计链失败重试不再刷重复行）；③message_body 改按 UTF-8 字节截断（text 列上限 65535 字节，原 60000 字符全 CJK 可达 18 万字节插入失败即丢死信）
 package com.aidemo.api.log.service.impl;
 
 import com.aidemo.api.log.consumer.LogTopics;
@@ -50,7 +50,7 @@ public class DeadLetterLogServiceImpl implements DeadLetterLogService {
     /**
      * log_dead_letter.message_body 为 text 列（上限 65535 字节而非字符）：
      * 按 UTF-8 字节截断到 60000 字节，中文等 3 字节字符也不会超列
-     * （//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 原按 60000 字符截断，全 CJK 时可达 18 万字节插入失败）
+     * （// 原按 60000 字符截断，全 CJK 时可达 18 万字节插入失败）
      */
     private static final int MESSAGE_BODY_MAX_BYTES = 60_000;
     /** 单次重放默认/最大条数（分批重投，防一次压垮消费端） */
@@ -100,7 +100,7 @@ public class DeadLetterLogServiceImpl implements DeadLetterLogService {
      * 落库公共实现（异常向上抛，由调用方决定吞还是抛）。
      * 去重：优先 messageId，缺失时按 topic|group|body 的 SHA-256 摘要生成确定性 key
      * ——log_dead_letter 无业务唯一列（仅雪花主键），重复 DLQ 投递/整批重试只能靠本键在
-     * Redis SETNX 层防重（//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB，替代裸插）。
+     * Redis SETNX 层防重（// ，替代裸插）。
      */
     private void doRecord(String topic, String consumerGroup, String messageBody, String failReason, String messageId) {
         String truncatedTopic = TruncateUtil.truncate(topic, TOPIC_MAX);
@@ -163,7 +163,7 @@ public class DeadLetterLogServiceImpl implements DeadLetterLogService {
     }
 
     /**
-     * //@AI-GEN:2026-11-09 [NEW] by [GLM] CHB 死信重放：读待重放死信，按消费组白名单映射回原主题逐条同步重投，
+     * // 死信重放：读待重放死信，按消费组白名单映射回原主题逐条同步重投，
      * 成功即标记 replay_time（无事务包 MQ 发送，发送成功后单独回写，符合"事务内禁止 MQ 同步发送"规范）
      */
     @Override

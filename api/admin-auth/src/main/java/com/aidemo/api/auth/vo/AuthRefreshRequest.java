@@ -1,4 +1,3 @@
-//@AI-GEN:2026-10-23 [NEW] by [GLM] CHB
 package com.aidemo.api.auth.vo;
 
 import jakarta.validation.constraints.NotBlank;

@@ -1,6 +1,6 @@
-//@AI-GEN:2026-11-11 [NEW] by [GLM] CHB - N19/SEC：死信重放高危操作服务内二次校验（仿 video-detection ButtonPermissionChecker 模式，
+// N19/SEC：死信重放高危操作服务内二次校验（仿 video-detection ButtonPermissionChecker 模式，
 // 读 Redis auth:permissions:{userId} 的 permCodes，与网关 /check 同源同效；快照缺失/Redis 不可用一律拒绝 fail-closed）
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB - 默认权限码 log:deadLetter:replay（camelCase）改为 log:deadletter:replay：
+// 默认权限码 log:deadLetter:replay（camelCase）改为 log:deadletter:replay：
 //  与 init.sql 权限码命名约定（log:operation:view 等全小写）一致，并由 mysql/migration/20261115-admin-log-dlq-perm.sql
 //  登记种子 + 授予超管；原 camelCase 码在任何种子中都不存在，导致按默认配置校验时永远 403（白名单之外无人可用）
 package com.aidemo.api.log.support;

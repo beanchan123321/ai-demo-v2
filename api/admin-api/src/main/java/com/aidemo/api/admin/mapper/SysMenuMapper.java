@@ -1,4 +1,3 @@
-//@AI-GEN:2026-10-23 [FIX] by [GLM] CHB
 package com.aidemo.api.admin.mapper;
 
 import com.aidemo.api.admin.entity.SysMenu;

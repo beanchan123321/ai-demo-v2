@@ -1,4 +1,3 @@
-//@AI-GEN:2026-11-15 [NEW] by [GLM] CHB AuthFilter.isSuspiciousPath 段参数消除/编码穿越回归测试（COD-INPUT-01）
 package com.aidemo.gateway.filter;
 
 import org.junit.jupiter.api.DisplayName;
@@ -9,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * 【2026-11-15 FIX】{@link AuthFilter#isSuspiciousPath} 静态判定回归集：
+ * {@link AuthFilter#isSuspiciousPath} 静态判定回归集：
  * 点段、Tomcat 分号路径参数变体（..;jsessionid=xxx）、百分号编码还原、
  * 双斜杠与反斜杠必须全部判可疑；正常业务路径必须放行。
  */

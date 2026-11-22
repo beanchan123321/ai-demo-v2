@@ -59,7 +59,7 @@
         <neverBlock>true</neverBlock>
         <appender-ref ref="FILE"/>
     </appender>
-    <!-- ERROR 通道宁可短暂阻塞也不丢弃（审计/故障证据），队列 8192 //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB（P1修审计丢失） -->
+    <!-- ERROR 通道宁可短暂阻塞也不丢弃（审计/故障证据），队列 8192 // （P1修审计丢失） -->
     <appender name="ASYNC_ERROR_FILE" class="ch.qos.logback.classic.AsyncAppender">
         <queueSize>8192</queueSize>
         <discardingThreshold>0</discardingThreshold>

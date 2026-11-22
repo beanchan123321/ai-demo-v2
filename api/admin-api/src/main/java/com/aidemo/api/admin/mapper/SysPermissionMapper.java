@@ -1,4 +1,3 @@
-//@AI-GEN:2026-10-23 [FIX] by [GLM] CHB
 package com.aidemo.api.admin.mapper;
 
 import com.aidemo.api.admin.entity.SysPermission;
@@ -40,7 +39,6 @@ public interface SysPermissionMapper {
 
     /**
      * 反查持有某权限的用户 ID 列表（直配角色 + 角色组），用于权限变更后失效用户权限缓存
-     * 2026-10-23 [NEW] by [GLM] CHB
      */
     List<Long> selectUserIdsByPermissionId(@Param("permissionId") Long permissionId);
 

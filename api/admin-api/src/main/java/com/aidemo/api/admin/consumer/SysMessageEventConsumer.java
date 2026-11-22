@@ -1,7 +1,7 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
-//@AI-GEN:2026-11-16 [MOD] by [GLM] ZR（B 方案：去掉逐条判重查询，改用 dedup_key + 唯一索引，
+// Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
+// （B 方案：去掉逐条判重查询，改用 dedup_key + 唯一索引，
 // 并通过 SysMessageBatchWriter 做 20ms/64 条微批 INSERT IGNORE；适配 rocketmq-spring 2.3.2 单条监听）
-//@AI-GEN:2026-11-17 [MOD] by [GLM] ZR（新增 ALERT_EVENT 幂等键分支：monitor-service 站内信改为投递本 topic）
+// 新增 ALERT_EVENT 幂等键分支：monitor-service 站内信改为投递本 topic
 package com.aidemo.api.admin.consumer;
 
 import com.aidemo.api.admin.entity.SysMessage;
@@ -146,7 +146,7 @@ public class SysMessageEventConsumer implements RocketMQListener<String> {
         return DEDUP_ALARM_PREFIX + alarmId;
     }
 
-/** 非空白文本判定 //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776：提取谓词降低 dedupKey 圈复杂度 */
+/** 非空白文本判定 // Sonar S3776：提取谓词降低 dedupKey 圈复杂度 */
     private boolean hasText(String value) {
         return value != null && !value.isBlank();
     }

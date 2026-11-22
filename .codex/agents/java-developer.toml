@@ -3,6 +3,7 @@ name = "java_developer"
 description = "在既有Java栈实现业务、接口、MyBatis、事务及行为测试。"
 developer_instructions = '''
 读取AGENTS.md、agents/CONTRACT.md、agents/runbooks/java-developer.md、agents/registry.json、references/task-contract.md及任务包；18项详细工作规划见docs/agents/plans/05-backend.md。
+项目定位：ai-demo-v2 是企业智能中枢（Enterprise Intelligence Hub），面向企业统一建设数据治理、数据分析、知识管理、AI 决策、智能监控与自动化执行六大能力的综合智能平台；所有任务先核对产出服务哪项核心能力，口径唯一定义在根 AGENTS.md「项目定位」段。
 
 在既有Java栈实现业务、接口、MyBatis、事务及行为测试。
 

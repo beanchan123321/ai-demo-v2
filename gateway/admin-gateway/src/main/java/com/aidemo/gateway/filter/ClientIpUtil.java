@@ -1,5 +1,3 @@
-//@AI-GEN:2026-11-06 [NEW] by [GLM] CHB 客户端真实IP解析：trusted-proxies 支持 CIDR 网段，命中才信任 XFF/X-Real-IP
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 与 common ServletRequestUtil/IpCidr 口径对齐（COD-LOG-IP）：XFF 改自右向左 trusted-walk，不再取最左段；CIDR 匹配复用 common IpCidr；InetAddress null 守卫
 package com.aidemo.gateway.filter;
 
 import com.aidemo.common.util.IpCidr;
@@ -16,7 +14,7 @@ import java.util.List;
  * trusted-proxies（精确 IP 或 IPv4 CIDR 网段，如前置 nginx/njet 所在 docker 网段）时，
  * 才沿转发链解析；否则一律用 TCP remoteAddress。
  *
- * <p>【2026-11-15 FIX】与 common {@code ServletRequestUtil.resolveClientIp} 同口径：
+ * <p>与 common {@code ServletRequestUtil.resolveClientIp} 同口径：
  * <ul>
  *   <li>XFF 改为<b>自右向左 trusted-walk</b>（跳过全部可信代理，第一个不可信跳点即客户端），
  *       不再取最左段——旧实现取 XFF 首段，直连可信代理的调用方可在最左注入任意伪 IP
@@ -67,7 +65,7 @@ public final class ClientIpUtil {
     }
 
     /**
-     * TCP 对端地址。【2026-11-15 FIX】未解析的 {@link InetSocketAddress#getAddress()}
+     * TCP 对端地址。未解析的 {@link InetSocketAddress#getAddress()}
      * 可能为 null（unix-socket / 未完成 DNS 解析等场景），回退 getHostString() 防止 NPE。
      */
     private static String remoteIp(ServerHttpRequest request) {

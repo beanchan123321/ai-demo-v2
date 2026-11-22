@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S3626/S135：删除冗余 continue（空分支留注释，语义不变）
+// Sonar S3626/S135：删除冗余 continue（空分支留注释，语义不变）
 package com.aidemo.api.auth.support;
 
 import com.aidemo.api.auth.config.ClientIpProperties;
@@ -33,7 +33,7 @@ public class TrustedClientIpResolver {
 
     public TrustedClientIpResolver(ClientIpProperties properties) {
         this.properties = properties;
-        // 启动可见性：内置默认可信列表包含全部 RFC1918（fail-open），生产应显式配置 //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB（N16）
+        // 启动可见性：内置默认可信列表包含全部 RFC1918（fail-open），生产应显式配置 // （N16）
         log.warn("[client-ip] admin-auth 可信代理使用内置默认列表（RFC1918 全放行，fail-open）。"
                 + "生产环境请通过 Nacos 配置 aidemo.security.client-ip.trusted-proxies 显式收敛为网关/Pod 网段: {}",
                 properties.getTrustedProxies());
@@ -71,7 +71,7 @@ public class TrustedClientIpResolver {
             return false;
         }
         for (String entry : trusted) {
-            //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776/S135：单条目匹配提取为 matchesTrustedEntry（消除循环内 continue）
+            // Sonar S3776/S135：单条目匹配提取为 matchesTrustedEntry（消除循环内 continue）
             if (matchesTrustedEntry(normalized, entry)) {
                 return true;
             }
@@ -81,7 +81,7 @@ public class TrustedClientIpResolver {
 
     /**
      * 单条可信代理条目匹配：IPv4 CIDR 前缀匹配，否则精确匹配（IPv6 CIDR 不支持，仅精确匹配）。
-     * //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776/S135：自 isTrustedProxy 提取，匹配语义不变。
+     * // Sonar S3776/S135：自 isTrustedProxy 提取，匹配语义不变。
      */
     private boolean matchesTrustedEntry(String normalized, String entry) {
         if (entry == null || entry.isBlank()) {

@@ -1,4 +1,3 @@
-//@AI-GEN:2026-11-13 [NEW] by [GLM] CHB - 新增手工 JSON 唯一配置入口，整改架构债 A7（多处 new ObjectMapper 绕过全局配置）
 package com.aidemo.common.util;
 
 import com.fasterxml.jackson.databind.DeserializationFeature;

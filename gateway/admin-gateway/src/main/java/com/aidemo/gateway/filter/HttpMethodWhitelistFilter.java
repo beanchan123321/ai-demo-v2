@@ -1,4 +1,3 @@
-//@AI-GEN:2026-11-11 [NEW] by [GLM] CHB - N7：网关 HTTP 方法白名单（aidemo.security.allowed-methods，默认 GET,POST,HEAD,OPTIONS），
 // 早于 AuthFilter(+3) 执行；TRACE/TRACK/CONNECT/PUT/DELETE 等非白名单方法直接 405 短路。
 // 依据：前端 0 PUT/DELETE 调用、业务全 POST/GET；OPTIONS 保留给 CORS 预检。白名单外的
 // TRACE/TRACK 可被用于响应回显探测、CONNECT 可被滥用为代理隧道，入口一律拒绝。

@@ -1,4 +1,3 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S1118：常量类补私有构造隐藏隐式公共构造器
 package com.aidemo.common.constant;
 
 /**
@@ -8,7 +7,6 @@ public class CommonConstant {
 
     private CommonConstant() {
     }
-
 
     /**
      * UTF-8 字符集

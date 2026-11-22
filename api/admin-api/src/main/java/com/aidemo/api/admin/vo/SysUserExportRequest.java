@@ -1,4 +1,3 @@
-//@AI-GEN:2026-10-16 [NEW] by [GLM] ZR
 package com.aidemo.api.admin.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;

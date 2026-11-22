@@ -1,4 +1,3 @@
-//@AI-GEN:2026-10-30 [NEW] by [GLM] 等保2.0 B2-A1 内部令牌单源化
 package com.aidemo.common.auth;
 
 import jakarta.annotation.PostConstruct;

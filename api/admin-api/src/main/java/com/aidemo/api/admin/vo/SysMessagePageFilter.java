@@ -1,7 +1,7 @@
 package com.aidemo.api.admin.vo;
 
 /**
- * 系统消息分页筛选条件（S107 参数打包 //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB）：
+ * 系统消息分页筛选条件（S107 参数打包 // ）：
  * Controller 组装，Service 透传，Mapper 以单 @Param("f") 引用（XML #{f.xxx}）。
  *
  * @param userId         当前用户（所有查询第一条件）

@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
+// Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
 package com.aidemo.api.admin.service.impl;
 
 import com.aidemo.api.admin.entity.SysPermission;
@@ -36,7 +36,7 @@ public class SysPermissionServiceImpl implements SysPermissionService {
         return sysPermissionMapper.selectById(id);
     }
 
-    /** 查询所有未删除权限 2026-10-23 [NEW] by [GLM] CHB */
+    /** 查询所有未删除权限 */
     @Override
     public List<SysPermission> listAll() {
         log.info("查询所有权限列表");
@@ -76,7 +76,7 @@ public class SysPermissionServiceImpl implements SysPermissionService {
         log.info("操作: 更新权限, id: {}, name: {}", permission.getId(), permission.getPermName());
         permission.setUpdateTime(LocalDateTime.now(TimeZones.CN));
         boolean result = sysPermissionMapper.updateById(permission) > 0;
-        // perm_code/api_path 变化影响持有者的权限快照，失效受影响用户缓存 2026-10-23 [FIX] by [GLM] CHB
+        // perm_code/api_path 变化影响持有者的权限快照，失效受影响用户缓存
         if (result) {
             invalidateUserPermissionCache(sysPermissionMapper.selectUserIdsByPermissionId(permission.getId()));
         }
@@ -87,7 +87,7 @@ public class SysPermissionServiceImpl implements SysPermissionService {
     @Override
     public boolean removeById(Long id) {
         log.info("操作: 删除权限, id: {}", id);
-        // 先反查持有者再删，保证缓存失效覆盖到受影响用户 2026-10-23 [FIX] by [GLM] CHB
+        // 先反查持有者再删，保证缓存失效覆盖到受影响用户
         List<Long> userIds = sysPermissionMapper.selectUserIdsByPermissionId(id);
         boolean result = sysPermissionMapper.deleteById(id) > 0;
         invalidateUserPermissionCache(userIds);
@@ -111,7 +111,6 @@ public class SysPermissionServiceImpl implements SysPermissionService {
 
     /**
      * 失效用户 Redis 权限缓存（权限快照在登录时写入，不清缓存权限码/路径变更不生效）
-     * 2026-10-23 [NEW] by [GLM] CHB
      */
     private void invalidateUserPermissionCache(List<Long> userIds) {
         if (userIds == null || userIds.isEmpty()) {

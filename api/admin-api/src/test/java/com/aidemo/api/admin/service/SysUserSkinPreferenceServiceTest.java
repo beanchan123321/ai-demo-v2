@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-15 [NEW] by [GLM] CHB（外观偏好数据表实现回归测试）
+// 外观偏好数据表实现回归测试
 package com.aidemo.api.admin.service;
 
 import com.aidemo.api.admin.entity.SysUserSkinPreference;

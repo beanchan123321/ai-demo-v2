@@ -1,4 +1,3 @@
-//@AI-GEN:2026-10-27 [NEW] by [GLM] CHB
 package com.aidemo.api.admin.entity;
 
 import com.fasterxml.jackson.annotation.JsonFormat;

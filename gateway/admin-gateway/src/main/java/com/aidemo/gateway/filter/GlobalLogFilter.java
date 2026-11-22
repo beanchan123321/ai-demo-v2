@@ -1,6 +1,3 @@
-//@AI-GEN:2026-10-23 [MOD] by [GLM] CHB
-//@AI-GEN:2026-11-06 [MOD] by [GLM] CHB 审计IP改经 trusted-proxies 解析真实客户端；MQ失败改走 AuditLogSender 有界重试补偿
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB /actuator 跳过判定改段边界（path.equals || path.startsWith("/actuator/")），防 /actuatorxxx 裸前缀误判
 package com.aidemo.gateway.filter;
 
 import com.aidemo.gateway.config.AuthProperties;
@@ -57,7 +54,7 @@ public class GlobalLogFilter implements GlobalFilter, Ordered {
         exchange.getAttributes().put(START_TIME, System.currentTimeMillis());
 
         // 终态回调改 doFinally：then() 只在成功完成时执行，error 信号（鉴权超时/路由异常/下游断连）
-        // 永不触达——恰恰是最需要审计的事件 //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB（P1修审计在 error 信号丢失，COD-AUD-01）
+        // 永不触达——恰恰是最需要审计的事件
         return chain.filter(exchange).doFinally(signal -> {
             Long startTime = exchange.getAttribute(START_TIME);
             if (startTime == null) {
@@ -91,7 +88,6 @@ public class GlobalLogFilter implements GlobalFilter, Ordered {
 
     /**
      * 不记录访问日志的请求：CORS 预检、监控抓取与健康检查。
-     * 【2026-11-15 FIX】前缀匹配改段边界：精确 {@code /actuator} 或其子路径，
      * {@code /actuatorxxx} 之类裸 startsWith 误判不再发生。
      */
     private boolean shouldSkip(String method, String path) {
@@ -143,7 +139,6 @@ public class GlobalLogFilter implements GlobalFilter, Ordered {
      */
     static String sanitizeQuery(String query) {
         if (query == null || query.isBlank()) return null;
-        // 2026-11-11 [FIX] by [GLM] CHB 补 pwd/passcode（SEC-017 收尾：?pwd= 与 ?passcode= 不得进访问日志）
         return query.replaceAll("(?i)(^|&)(token|access_token|password|passwd|pwd|passcode|secret|authorization)=[^&]*", "$1$2=***");
     }
 

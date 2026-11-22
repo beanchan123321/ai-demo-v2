@@ -1,5 +1,3 @@
-//@AI-GEN:2026-10-27 [NEW] by [GLM] ZR
-//@AI-GEN:2026-10-30 [MOD] by [GLM] 等保2.0 B2-A1 单源化 + 默认开启 fail-closed；B2-A3 身份头守卫
 package com.aidemo.common.filter;
 
 import com.aidemo.common.auth.InternalAuthToken;
@@ -117,10 +115,9 @@ public class InternalAuthFilterConfig {
         return parsed.isEmpty() ? DEFAULT_ALLOW_PREFIXES : parsed;
     }
 
-    //@AI-GEN:2026-11-10 [FIX] by [GLM] CHB 放行匹配从裸 startsWith 收敛为「精确路径或目录前缀」
-    //（COD-AUTH-01 fail-closed/PRJ-INT-01）：消除前缀超集豁免——此前 /api/.../receiveXXX 也会命中
+    // 放行匹配必须是精确路径或目录前缀，消除前缀超集豁免：否则 /api/.../receiveXXX 也会命中
     // /api/.../receive 的匿名放行与身份头守卫旁路，任何以放行条目开头的未来端点会静默变成匿名可达。
-    // 语义：条目匹配「条目本身」或「条目 + / 开头的子路径」（/actuator → /actuator/health ✓，/actuatorX ✗）。
+    // 语义：条目匹配「条目本身」或「条目 + / 开头的子路径」（/actuator → /actuator/health，/actuatorX 不放行）。
     static boolean pathAllowed(String path, List<String> allow) {
         for (String entry : allow) {
             if (path.equals(entry)) {

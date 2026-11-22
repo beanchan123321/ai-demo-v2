@@ -5,7 +5,7 @@
 | 资产 | 说明 | 用途 |
 | --- | --- | --- |
 | [gw-sec-compliance-matrix.xlsx](gw-sec-compliance-matrix.xlsx) | 源文件：国网 344 条逐条对照与渗透用例底稿（含 344 条 sheet 与 F 列合并条目） | 审计追溯源；不直接引用为规则 |
-| [deps-baseline.csv](deps-baseline.csv) | 依赖基线（group,artifact,version,type，359 行） | 新增/升级依赖评审对照；按 SPEC-DEPENDENCY-SECURITY-03 执行 |
+| [deps-baseline.csv](deps-baseline.csv) | 依赖基线（group,artifact,version,type，表头+292 组件；2026-11-22 随 Boot 4.2 升级重生成，来源为根聚合 CycloneDX BOM target/bom.json，不含 ai.demo 内部模块） | 新增/升级依赖评审对照；按 SPEC-DEPENDENCY-SECURITY-03 执行 |
 | [code-security.md](../standards/security/code-security.md) | 代码开发安全规范（v2 九项结构） | COD 全域条款 |
 | [project-security.md](../standards/security/project-security.md) | 项目安全规范（v2 九项结构） | PRJ 全域条款 |
 | [v1-security-baseline.md](v1-security-baseline.md) | v1 速查版原样留档 | 仅参考，冲突时以 standards 两份为准 |

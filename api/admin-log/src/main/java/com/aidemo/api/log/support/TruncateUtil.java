@@ -1,7 +1,6 @@
-//@AI-GEN:2026-10-23 [FIX] by [GLM] CHB
-//@AI-GEN:2026-11-07 [MOD] by [GLM] CHB - 增加 TEXT 大列写入截断上限（压测根因修复：request_params/error_msg/exception_message/stack_trace 原先无界入库，列表页响应被放大到 10s+）
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB - SEC-018/N5：REQUEST_ID_MAX 100→64（与三张日志表 request_id varchar(64) 列宽对齐，生产端 OperationLogAspect 同口径截断）
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB - 截断正确性三修复（COD-FILE-01 外部输入定上限）：①新增 ACCESS_URI_MAX=500（access_uri 列宽 varchar(500)，原误用 URI_MAX=255 截短合法 URI）；②truncate 代理对回退（charAt 边界落在高代理上时少截一位，避免落库孤立代理→乱码）；③新增 truncateUtf8Bytes 按 UTF-8 字节截断（text 列上限是 65535 字节而非字符，原 60000 字符全 CJK 可达 18 万字节直接插入失败）
+// 增加 TEXT 大列写入截断上限（压测根因修复：request_params/error_msg/exception_message/stack_trace 原先无界入库，列表页响应被放大到 10s+）
+// SEC-018/N5：REQUEST_ID_MAX 100→64（与三张日志表 request_id varchar(64) 列宽对齐，生产端 OperationLogAspect 同口径截断）
+// 截断正确性三修复（COD-FILE-01 外部输入定上限）：①新增 ACCESS_URI_MAX=500（access_uri 列宽 varchar(500)，原误用 URI_MAX=255 截短合法 URI）；②truncate 代理对回退（charAt 边界落在高代理上时少截一位，避免落库孤立代理→乱码）；③新增 truncateUtf8Bytes 按 UTF-8 字节截断（text 列上限是 65535 字节而非字符，原 60000 字符全 CJK 可达 18 万字节直接插入失败）
 package com.aidemo.api.log.support;
 
 import java.nio.charset.StandardCharsets;
@@ -26,7 +25,7 @@ public final class TruncateUtil {
     public static final int HTTP_METHOD_MAX = 10;
     /** request_uri 截断上限（user_operation_log/operation_exception_log.request_uri 列宽 255） */
     public static final int URI_MAX = 255;
-    /** //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB access_audit_log.access_uri 列宽 500（init.sql:757），不能与 request_uri 的 255 混用 */
+    /** // access_audit_log.access_uri 列宽 500（init.sql:757），不能与 request_uri 的 255 混用 */
     public static final int ACCESS_URI_MAX = 500;
     /** username / operator_name 列宽（满足审查要求的 ≤64） */
     public static final int USERNAME_MAX = 50;
@@ -62,7 +61,7 @@ public final class TruncateUtil {
 
     /**
      * 按 maxLength 截断字符串，null 直接返回 null（保持列可空语义）
-     * //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 增加代理对回退：截断点若落在增补字符（如 emoji）的
+     * // 增加代理对回退：截断点若落在增补字符（如 emoji）的
      * 高代理上，回退一位按码点边界截断，避免落库孤立代理被渲染成 � 乱码
      */
     public static String truncate(String value, int maxLength) {
@@ -80,7 +79,7 @@ public final class TruncateUtil {
     }
 
     /**
-     * //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 按 UTF-8 字节数截断（MySQL text 列上限 65535 字节），
+     * // 按 UTF-8 字节数截断（MySQL text 列上限 65535 字节），
      * 回退到多字节序列边界，保证结果总是合法 UTF-8（不会出现半个汉字/孤立代理）。
      * 用于 message_body 等 text 字节列；varchar(n) 列按字符数算，仍用 {@link #truncate}。
      */

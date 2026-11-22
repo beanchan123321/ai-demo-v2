@@ -1,5 +1,5 @@
-//@AI-GEN:2026-11-11 [NEW] by [GLM] CHB - SEC-021 回归：哈希链每日巡检任务（开关关闭不校验/锁被占不校验/断链不抛异常仍完成巡检）
-//@AI-GEN:2026-11-15 [MOD] by [GLM] CHB - E1/E2 回归：时间桶改 cron 触发时刻（分钟）、TTL 26h→2h、verifyChain 抛异常被屏障捕获（槽位仍标记完成，markDone finally 语义）
+// SEC-021 回归：哈希链每日巡检任务（开关关闭不校验/锁被占不校验/断链不抛异常仍完成巡检）
+// E1/E2 回归：时间桶改 cron 触发时刻（分钟）、TTL 26h→2h、verifyChain 抛异常被屏障捕获（槽位仍标记完成，markDone finally 语义）
 package com.aidemo.api.log.task;
 
 import com.aidemo.api.log.service.AuditLogService;

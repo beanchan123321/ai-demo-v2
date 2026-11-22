@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 凭据字段退出 toString：oldPassword/newPassword 加 @ToString.Exclude，防日志/异常消息泄露口令（COD-LOG-01）
+// 凭据字段退出 toString：oldPassword/newPassword 加 @ToString.Exclude，防日志/异常消息泄露口令（COD-LOG-01）
 package com.aidemo.api.admin.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -12,7 +12,7 @@ import lombok.ToString;
 /**
  * 修改密码请求
  *
- * <p>【2026-11-15 FIX】oldPassword/newPassword 标注 {@code @ToString.Exclude}：
+ * <p> oldPassword/newPassword 标注 {@code @ToString.Exclude}：
  * {@code @Data} 生成的 toString 不再输出新旧口令；equals/hashCode 仍含这些字段
  * （请求 VO 的字段全等比较语义保持，无需排除）。</p>
  */

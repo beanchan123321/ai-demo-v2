@@ -16,11 +16,7 @@ import org.apache.ibatis.logging.slf4j.Slf4jImpl;
  *   configuration:
  *     log-impl: com.aidemo.common.logging.DesensitizedSqlLogImpl
  * </pre>
- *
- * @author Bolt
  */
-//@AI-GEN:2026-10-22 [NEW] by [GLM] CHB - 自定义 MyBatis Log 实现，SQL 参数日志脱敏
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB（P2修脱敏：warn/error 旁路补齐，SQL 异常消息同样可能携带参数值，COD-DATA-02）
 public class DesensitizedSqlLogImpl implements Log {
 
     private final Log delegate;

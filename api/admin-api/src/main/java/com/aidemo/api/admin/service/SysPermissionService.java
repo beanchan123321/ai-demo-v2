@@ -1,4 +1,3 @@
-//@AI-GEN:2026-10-23 [FIX] by [GLM] CHB
 package com.aidemo.api.admin.service;
 
 import com.aidemo.api.admin.entity.SysPermission;
@@ -15,7 +14,6 @@ public interface SysPermissionService {
 
     /**
      * 查询所有未删除权限（Controller 不得直接注入 Mapper）
-     * 2026-10-23 [NEW] by [GLM] CHB
      */
     List<SysPermission> listAll();
 

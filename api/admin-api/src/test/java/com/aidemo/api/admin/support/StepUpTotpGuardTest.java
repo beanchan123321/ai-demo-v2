@@ -1,5 +1,5 @@
-//@AI-GEN:2026-11-11 [NEW] by [GLM] CHB - SEC-016 step-up 双因素鉴别单测：已绑定+有效码放行、已绑定+缺失/错误码 403、未绑定渐进放行、开关关直通
-//@AI-GEN:2026-11-15 [MOD] by [GLM] CHB - 2026-11-15 FIX 回归：操作人不存在/查询异常改 fail-closed 抛 BusinessException（原 fail-open 已修）
+// SEC-016 step-up 双因素鉴别单测：已绑定+有效码放行、已绑定+缺失/错误码 403、未绑定渐进放行、开关关直通
+// 2026-11-15 FIX 回归：操作人不存在/查询异常改 fail-closed 抛 BusinessException（原 fail-open 已修）
 package com.aidemo.api.admin.support;
 
 import com.aidemo.api.admin.config.AdminSecurityProperties;
@@ -33,7 +33,7 @@ class StepUpTotpGuardTest {
     @Mock private TotpService totpService;
 
     private AdminSecurityProperties properties;
-    //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S1450：@BeforeEach 装配的被测对象按测试生命周期判为局部变量模式，JUnit 标准写法保留字段（跨 @Test 复用），误报豁免
+    // S1450：@BeforeEach 装配的被测对象按测试生命周期判为局部变量模式，JUnit 标准写法保留字段（跨 @Test 复用），误报豁免
     @SuppressWarnings("java:S1450") // JUnit @BeforeEach 装配 + 跨 @Test 复用为标准测试写法，Sonar 按每测生命周期判误报
     private StepUpTotpGuard guard;
 

@@ -1,6 +1,3 @@
-//@AI-GEN:2026-10-23 [MOD] by [GLM] CHB
-//@AI-GEN:2026-11-10 [FIX] by [GLM] CHB 上传超限文案去掉硬编码 50MB（各服务 multipart 上限不同，改通用文案）
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB - SEC-039：异常响应填充 traceId（MDC traceId → X-Request-Id 头 → null），前端可凭其反馈问题定位
 package com.aidemo.common.handler;
 
 import com.aidemo.common.annotation.OperationLog;
@@ -119,7 +116,7 @@ public class GlobalExceptionHandler {
 
     /**
      * 文件大小超限（应用层 MAX_UPLOAD_BYTES=50MB 与 multipart 层）。
-     * //@AI-GEN:2026-11-03 [FIX] by [GLM] ZR FC-074：超限此前落兜底 500「系统繁忙」，
+     * 超限必须返回可读提示且不进异常日志管道（属客户端输入问题，非系统故障）。
      * 不满足「超限有明确提示」预期；改为 400 可读提示，且不进异常日志管道（属客户端输入问题）。
      */
     @ExceptionHandler({
@@ -150,8 +147,8 @@ public class GlobalExceptionHandler {
      * 从请求解析真实操作类型：优先取命中端点的 {@code @OperationLog.operation()}；
      * 无该注解时回退取 springdoc {@code @Operation.summary()} 业务描述；
      * 两者都缺失才回退为「Bean#方法名」；过滤器阶段异常（Handler 未就绪）保持 unhandled。
-     * //@AI-GEN:2026-10-30 [FIX] by [GLM] ZR 修复异常日志 operation 恒为 unhandled、看不出出错的业务操作
-     * //@AI-GEN:2026-11-13 [FIX] by [GLM] CHB 异常日志不再出现 MetricAlarmConfigController#detail 这类裸方法名：
+     * 审计 operation 取命中端点的真实业务操作，不得恒为兜底值 unhandled（否则看不出出错操作）。
+     * 审计 operation 不得记「Bean#method」裸方法名：
      * 未标注 @OperationLog 的端点按 @Operation.summary 记录业务描述（如「告警配置详情」）
      */
     private String resolveOperation(HttpServletRequest request) {
@@ -197,7 +194,7 @@ public class GlobalExceptionHandler {
             // 业务级消息ID：消费端据此做幂等去重（RocketMQ at-least-once 语义下防重复入库）
             msg.put("messageId", java.util.UUID.randomUUID().toString());
             msg.put("module", "系统");
-            //@AI-GEN:2026-10-30 [FIX] by [GLM] ZR 操作类型解析为命中端点的真实操作（不再恒为 unhandled）
+            // 操作类型取命中端点的真实业务操作（不得恒为 unhandled）
             msg.put("operation", resolveOperation(request));
             msg.put("description", "未捕获异常");
             msg.put("httpMethod", request != null ? request.getMethod() : "UNKNOWN");

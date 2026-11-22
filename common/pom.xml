@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!--AI-GEN:2026-10-23 [MOD] by [GLM] CHB-->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
@@ -50,7 +49,7 @@
         </dependency>
 
         <!-- 异常日志操作名取 @Operation.summary 业务描述（GlobalExceptionHandler#resolveOperation）
-             //@AI-GEN:2026-11-13 [NEW] by [GLM] CHB 版本由根 POM dependencyManagement 统一管理 -->
+             版本由根 POM dependencyManagement 统一管理 -->
         <dependency>
             <groupId>io.swagger.core.v3</groupId>
             <artifactId>swagger-annotations-jakarta</artifactId>
@@ -101,7 +100,6 @@
         <dependency>
             <groupId>org.apache.rocketmq</groupId>
             <artifactId>rocketmq-spring-boot-starter</artifactId>
-            <version>2.3.2</version>
         </dependency>
 
         <!-- AspectJ Weaver for AOP -->
@@ -118,7 +116,7 @@
             <optional>true</optional>
         </dependency>
 
-        <!-- AI-GEN:2026-10-23 [MOD] by [GLM] CHB 单元测试（test scope 不向下游传递） -->
+        <!-- 单元测试（test scope 不向下游传递） -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>

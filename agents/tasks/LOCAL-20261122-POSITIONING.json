@@ -1,0 +1,79 @@
+{
+  "schema_version": 2,
+  "task_id": "LOCAL-20261122-POSITIONING",
+  "from": "Bean",
+  "to": "main_orchestrator",
+  "execution_mode": "STANDARD",
+  "source_quote": "Bean 2026-11-22：ai-demo-v2主要是一个企业智能中枢 (Enterprise Intelligence Hub)，集成了数据治理、数据分析、知识管理、AI 决策、智能监控和自动化执行的综合智能平台，给项目一个定位，要让每个agent都能获取到这个context，保证大家都是围绕这个核心建设",
+  "goal": "把 Bean 给定的项目定位（企业智能中枢，六大能力）固化为全 Agent 共享 context：AGENTS.md 定位段 + CONTRACT 0.1 锚点 + SHARED-CONTEXT/README 口径 + 13 份 TOML 定位行，批准记录哈希同步刷新",
+  "acceptance": [
+    {
+      "id": "AC-POS-1",
+      "input": "AGENTS.md、agents/CONTRACT.md、docs/agents/SHARED-CONTEXT.md、agents/README.md",
+      "expected": "四处均含企业智能中枢（Enterprise Intelligence Hub）同一口径，唯一定义指向根 AGENTS.md「项目定位」段"
+    },
+    {
+      "id": "AC-POS-2",
+      "input": ".codex/agents/*.toml（13 份）",
+      "expected": "每份 developer_instructions 首段含同一句项目定位，注入为单行插入，不改动其他内容"
+    },
+    {
+      "id": "AC-POS-3",
+      "input": "docs/agents/approvals/ADV-12-approved.json",
+      "expected": "scope 追加定位扩展、source_quotes 记录 Bean 原话，17 个改动资产 sha256 刷新且旧值进 previous_sha256"
+    },
+    {
+      "id": "AC-POS-4",
+      "input": "py -3 .agents/tools/verify_agents.py 全量校验",
+      "expected": "status PASS，不新增失败（基线 1737 检查全过）"
+    }
+  ],
+  "scope": {
+    "write": [
+      "AGENTS.md",
+      "agents/CONTRACT.md",
+      "agents/README.md",
+      "docs/agents/SHARED-CONTEXT.md",
+      "docs/agents/approvals/ADV-12-approved.json",
+      ".codex/agents/acceptance.toml",
+      ".codex/agents/ai-test-engineer.toml",
+      ".codex/agents/code-reviewer.toml",
+      ".codex/agents/data-engineer.toml",
+      ".codex/agents/devops-engineer.toml",
+      ".codex/agents/java-developer.toml",
+      ".codex/agents/main-orchestrator.toml",
+      ".codex/agents/product-manager.toml",
+      ".codex/agents/security-engineer.toml",
+      ".codex/agents/solution-architect.toml",
+      ".codex/agents/tech-writer.toml",
+      ".codex/agents/ui-ux-designer.toml",
+      ".codex/agents/vue-developer.toml",
+      "agents/tasks/LOCAL-20261122-POSITIONING.json",
+      "memory/notes/enterprise-hub-positioning.md",
+      "memory/INDEX.md"
+    ],
+    "forbidden": ["src/**", "docs/standards/**", "api/**", "gateway/**", "common/**", "v1/**"]
+  },
+  "context": [
+    "AGENTS.md",
+    "agents/CONTRACT.md",
+    "docs/agents/SHARED-CONTEXT.md",
+    "docs/agents/approvals/ADV-12-approved.json"
+  ],
+  "verify": ["design-verify"],
+  "workflow": "documentation-sync",
+  "standards": [
+    { "id": "STD-DOCUMENTATION", "version": "1.0.0", "status": "APPROVED" }
+  ],
+  "outputs": [
+    "AGENTS.md",
+    "agents/CONTRACT.md",
+    "agents/README.md",
+    "docs/agents/SHARED-CONTEXT.md",
+    ".codex/agents/main-orchestrator.toml",
+    "docs/agents/approvals/ADV-12-approved.json"
+  ],
+  "status": "PASS",
+  "jira_key": "ADV-122",
+  "sync_todo": "2026-11-22 主控回补：已建 ADV-122（任務，parent ADV-74，labels unit-main_orchestrator）并回填单号；状态流转由主控统一执行"
+}

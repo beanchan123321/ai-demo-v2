@@ -1,7 +1,7 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN；S8491 悬挂 Javadoc 改为普通块注释；S125 重写含代码样式的注释行（校验语义不变）
-//@AI-GEN:2026-11-06 [MOD] by [GLM] CHB - 哈希链批量化（压测 P0）：单锁+单事务整批串行建链，Redis 运行锁改有界阻塞重试，消除"审计链写入繁忙"瞬时失败断链（压测窗口 admin-log 报错 4934 次）
-//@AI-GEN:2026-11-11 [FIX] by [GLM] CHB - SEC-006：清理"save() 尚未接入生产链路"过时 javadoc 为现状描述（saveBatch 自 2026-11-06 起由 UserOperationLogConsumer 批量接入）
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB - 哈希链完整性五项整改：①空表首插互斥改 fail-closed 命名锁（原 ClusterJobLock.tryLockRunning 在 Redis 异常时 fail-open 放行，空表 FOR UPDATE 锁不到行会并发 GENESIS 分叉）；②锁租约 15s→120s 覆盖最坏批次时长（原 15s 只取不续，慢批中断链后另一副本持旧 prevHash 接链）；③释放固定放 finally；④哈希输入改长度前缀 v2 格式消除分隔符歧义碰撞（旧格式行不重算，verify 双格式兼容复核）；⑤verify 链上对 current_hash 判空/判长（原链断时 substring(0,16) NPE 掩盖断链根因）
+// Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN；S8491 悬挂 Javadoc 改为普通块注释；S125 重写含代码样式的注释行（校验语义不变）
+// 哈希链批量化（压测 P0）：单锁+单事务整批串行建链，Redis 运行锁改有界阻塞重试，消除"审计链写入繁忙"瞬时失败断链（压测窗口 admin-log 报错 4934 次）
+// SEC-006：清理"save() 尚未接入生产链路"过时 javadoc 为现状描述（saveBatch 自 2026-11-06 起由 UserOperationLogConsumer 批量接入）
+// 哈希链完整性五项整改：①空表首插互斥改 fail-closed 命名锁（原 ClusterJobLock.tryLockRunning 在 Redis 异常时 fail-open 放行，空表 FOR UPDATE 锁不到行会并发 GENESIS 分叉）；②锁租约 15s→120s 覆盖最坏批次时长（原 15s 只取不续，慢批中断链后另一副本持旧 prevHash 接链）；③释放固定放 finally；④哈希输入改长度前缀 v2 格式消除分隔符歧义碰撞（旧格式行不重算，verify 双格式兼容复核）；⑤verify 链上对 current_hash 判空/判长（原链断时 substring(0,16) NPE 掩盖断链根因）
 package com.aidemo.api.log.service.impl;
 
 import com.aidemo.api.log.entity.AdminAuditLog;
@@ -91,11 +91,11 @@ public class AuditLogServiceImpl implements AuditLogService {
      * 【等保2.0 B3-17】哈希链必须全局串行。JVM synchronized 只锁单进程；表为空时
      * SELECT ... FOR UPDATE 锁不到任何行，多副本会各自取 GENESIS 并 insert，链立刻分叉。
      * 因此在 JVM 锁之外再取跨进程命名锁（AuditChainLock，fail-closed）；
-     * //@AI-GEN:2026-11-06 [MOD] by [GLM] CHB - 拿不到锁不再瞬时失败（原实现并发下大量
+     * // 拿不到锁不再瞬时失败（原实现并发下大量
      * "审计链写入繁忙"直接丢弃交 MQ 重试，压测中放大为审计断链）：改为有界阻塞重试
      * （200ms 间隔、总上限约 10s），重试耗尽才抛出让 MQ 重试；整批单事务建链，
      * 批内任一条失败整体回滚，prevHash 不前移，链不分叉。
-     * //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB - 锁释放固定放 finally（原实现在正常路径释放、
+     * // 锁释放固定放 finally（原实现在正常路径释放、
      * 异常路径依赖外层 catch，重构后统一由 finally 保证）；Redis 异常 fail-closed 抛出。
      */
     @Override
@@ -160,7 +160,7 @@ public class AuditLogServiceImpl implements AuditLogService {
         int safePageSize = (pageSize == null || pageSize < 1) ? 20 : Math.min(pageSize, 200);
         log.info("[page] 分页查询审计日志, username={}, action={}, pageNum={}, pageSize={}", username, action, safePageNum, safePageSize);
         int offset = (int) Math.min((long) (safePageNum - 1) * safePageSize, Integer.MAX_VALUE);
-        //@AI-GEN:2026-11-19 [FIX] by [GLM] CHB COD-SQL-04：LIKE 模糊字段预转义（%/_/反斜杠 按字面匹配，XML 已配 ESCAPE）
+        // COD-SQL-04：LIKE 模糊字段预转义（%/_/反斜杠 按字面匹配，XML 已配 ESCAPE）
         String escUsername = SqlLikeEscape.escape(username);
         List<AdminAuditLog> records = adminAuditLogMapper.selectPage(escUsername, action, offset, safePageSize);
         long total = adminAuditLogMapper.count(escUsername, action);
@@ -174,7 +174,7 @@ public class AuditLogServiceImpl implements AuditLogService {
 
         // 分段流式校验：按 id 升序每次最多取 VERIFY_BATCH_SIZE 条，内存中只保留一段，
         // 不再一次性 load 全表（selectAllOrderByAsc 已废弃不用于校验）
-        //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776/S135：分段校验提取为 verifySegment，
+        // Sonar S3776/S135：分段校验提取为 verifySegment，
         // 由 finished 标志构成的单出口循环替代原来的双 break 写法（校验顺序与语义不变）
         String expectedPrevHash = GENESIS_HASH;
         int checkedCount = 0;
@@ -209,12 +209,12 @@ public class AuditLogServiceImpl implements AuditLogService {
         return result;
     }
 
-    /** 分段校验结果（是否已断裂/已检条数/下一段期望 prevHash/结果载体） //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 配套 */
+    /** 分段校验结果（是否已断裂/已检条数/下一段期望 prevHash/结果载体） // S3776 配套 */
     private record VerifyOutcome(boolean broken, int checkedCount, String expectedPrevHash, Map<String, Object> result) {}
 
     /**
      * 校验一个分段（逐条 prevHash 链接校验 + 双格式哈希复核）。
-     * //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776：自 verifyChain 提取，校验语义不变。
+     * // Sonar S3776：自 verifyChain 提取，校验语义不变。
      */
     private VerifyOutcome verifySegment(List<AdminAuditLog> logs, String expectedPrevHash,
                                         int checkedCount, Map<String, Object> result) {
@@ -228,7 +228,7 @@ public class AuditLogServiceImpl implements AuditLogService {
                         auditLog.getId(), abbreviate(expectedPrevHash), abbreviate(auditLog.getPrevHash()))));
             }
 
-            // //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 先判空/判长再比对：链已断（存储值被清空/截短）时
+            // // 先判空/判长再比对：链已断（存储值被清空/截短）时
             // 原实现在 substring(0,16) 处 NPE，反而掩盖断链根因
             String storedHash = auditLog.getCurrentHash();
             if (storedHash == null || storedHash.isEmpty()) {
@@ -261,7 +261,7 @@ public class AuditLogServiceImpl implements AuditLogService {
         return result;
     }
 
-    /** 哈希摘要日志/报文展示：判空防 NPE，超长截 16 位（//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB） */
+    /** 哈希摘要日志/报文展示：判空防 NPE，超长截 16 位（// ） */
     private static String abbreviate(String hash) {
         if (hash == null) {
             return "null";

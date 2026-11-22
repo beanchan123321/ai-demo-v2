@@ -1,5 +1,5 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S100：测试方法名下划线改驼峰
-//@AI-GEN:2026-11-15 [MOD] by [GLM] CHB - 补非 SEND_OK 回归：FLUSH_DISK_TIMEOUT 等半成功状态按失败处理并同步重投一次（原实现 debug 一笔带过=告警静默丢失）
+// Sonar S100：测试方法名下划线改驼峰
+// 补非 SEND_OK 回归：FLUSH_DISK_TIMEOUT 等半成功状态按失败处理并同步重投一次（原实现 debug 一笔带过=告警静默丢失）
 package com.aidemo.api.log.support;
 
 import com.aidemo.common.util.JsonMapperFactory;

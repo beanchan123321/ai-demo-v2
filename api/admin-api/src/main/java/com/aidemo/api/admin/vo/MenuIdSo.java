@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-11 [NEW] by [GLM] CHB URL去ID
+// URL去ID
 package com.aidemo.api.admin.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;

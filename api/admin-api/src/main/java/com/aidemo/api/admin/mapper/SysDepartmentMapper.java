@@ -1,4 +1,3 @@
-//@AI-GEN:2026-10-23 [FIX] by [GLM] CHB
 package com.aidemo.api.admin.mapper;
 
 import com.aidemo.api.admin.entity.SysDepartment;
@@ -20,7 +19,6 @@ public interface SysDepartmentMapper {
 
     /**
      * 按 ID 集合批量查询（用户导出回填部门名，消除 N+1）
-     * 2026-10-23 [NEW] by [GLM] CHB
      */
     List<SysDepartment> selectByIds(@Param("ids") List<Long> ids);
 

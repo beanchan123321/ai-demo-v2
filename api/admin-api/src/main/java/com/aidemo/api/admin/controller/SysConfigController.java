@@ -1,5 +1,5 @@
-// @AI-GEN:2026-11-12 [NEW] by [GLM] ZR（系统配置 Controller：公开读取 + 管理端读写 + 构建信息）
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 按钮级校验改传 HttpServletRequest（网关签名口径 ServletRequestUtil，COD-AUTH-01），不再解析原始 X-User-Id
+// 系统配置 Controller：公开读取 + 管理端读写 + 构建信息
+// 按钮级校验改传 HttpServletRequest（网关签名口径 ServletRequestUtil，COD-AUTH-01），不再解析原始 X-User-Id
 package com.aidemo.api.admin.controller;
 
 import com.aidemo.api.admin.service.SysConfigService;
@@ -59,10 +59,10 @@ public class SysConfigController {
 
     /** 批量保存（按钮级二次校验 + 操作审计） */
     @OperationLog(module = "系统配置", operation = "编辑", description = "保存系统名称/版本/版权等配置")
-    //@AI-GEN:2026-11-12 [FIX] by [GLM] ZR PUT→POST：网关 11.1 起默认方法白名单不含 PUT（与全仓 URL去ID 的 POST 风格一致）
+    // PUT→POST：网关 11.1 起默认方法白名单不含 PUT（与全仓 URL去ID 的 POST 风格一致）
     @PostMapping
     public Result<Void> save(@RequestBody Map<String, String> values, HttpServletRequest request) {
-        //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 操作人改走网关签名校验口径（COD-AUTH-01）
+        // 操作人改走网关签名校验口径（COD-AUTH-01）
         Long operatorId = buttonPermissionChecker.require(request, "sys-config:edit");
         sysConfigService.saveAll(values, operatorId);
         return Result.success();
@@ -74,7 +74,7 @@ public class SysConfigController {
         BuildProperties props = buildProperties.getIfAvailable();
         if (props != null) {
             build.put("version", props.getVersion());
-            // @AI-GEN:2026-11-12 [FIX] by [GLM] ZR Boot 4 BuildProperties.getTime() 返回 Instant
+            // Boot 4 BuildProperties.getTime() 返回 Instant
             java.time.Instant t = props.getTime();
             build.put("time", t == null ? null : t.toString());
         } else {

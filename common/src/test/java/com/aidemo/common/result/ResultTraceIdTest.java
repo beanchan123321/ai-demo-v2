@@ -1,4 +1,3 @@
-//@AI-GEN:2026-11-11 [NEW] by [GLM] CHB - SEC-039 回归：traceId 字段贯通且既有构造器/静态工厂完全兼容
 package com.aidemo.common.result;
 
 import org.junit.jupiter.api.DisplayName;

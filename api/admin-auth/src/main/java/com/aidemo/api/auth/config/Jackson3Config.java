@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-08 [NEW] by [GLM] CHB - 补齐 AGENTS 16.1 隐患（对齐其余五服务同构配置）；
+// 补齐 AGENTS 16.1 隐患（对齐其余五服务同构配置）；
 // /check 响应经网关 Jackson 3 反序列化，String→Long 算子已在 data-bi→warehouse 链路实证兼容
 package com.aidemo.api.auth.config;
 

@@ -1,4 +1,3 @@
-//@AI-GEN:2026-11-15 [NEW] by [GLM] CHB ClientIpUtil trusted-walk 与 InetAddress null 守卫回归测试（COD-LOG-IP 口径对齐 common ServletRequestUtil）
 package com.aidemo.gateway.filter;
 
 import org.junit.jupiter.api.DisplayName;

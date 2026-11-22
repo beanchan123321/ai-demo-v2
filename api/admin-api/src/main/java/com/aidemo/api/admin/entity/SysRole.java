@@ -36,7 +36,6 @@ public class SysRole implements Serializable {
     /**
      * 所属单位ID（关联sys_dept，NULL=通用）
      */
-    //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
     private Long deptId;
 
     /**

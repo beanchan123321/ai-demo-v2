@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-19 [NEW] by [GLM] CHB - S107 参数打包回归守护：getBoundSql 渲染级验证 selectPage/selectCount
+// S107 参数打包回归守护：getBoundSql 渲染级验证 selectPage/selectCount
 //的动态 SQL（record @Param("f") OGNL 属性访问 + <if> 条件渲染），不连库；背景：12e765ff 批量打包参数后
 //pageFilter 4 处 <if> 第二引用漏 f. 前缀，使用对应筛选即抛 BindingException（mock 型单测无法发现，见 552db7b0 同类 vqa 修复）
 package com.aidemo.api.admin.mapper;

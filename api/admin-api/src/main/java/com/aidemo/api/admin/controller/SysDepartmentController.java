@@ -1,8 +1,7 @@
-//@AI-GEN:2026-10-23 [FIX] by [GLM] CHB
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB SEC-005 写接口按钮级二次校验：新增/编辑/删除分别要求 dept:add/edit/delete（PRJ-AZL-01 红线3）
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：GET /detail（id）翻转为 POST + body IdSo；
+// SEC-005 写接口按钮级二次校验：新增/编辑/删除分别要求 dept:add/edit/delete（PRJ-AZL-01 红线3）
+// URL去ID：GET /detail（id）翻转为 POST + body IdSo；
 // tree、list（name/status 非 ID）保持 GET（契约豁免）
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 按钮级校验改传 HttpServletRequest（网关签名口径 ServletRequestUtil，COD-AUTH-01），不再解析原始 X-User-Id
+// 按钮级校验改传 HttpServletRequest（网关签名口径 ServletRequestUtil，COD-AUTH-01），不再解析原始 X-User-Id
 package com.aidemo.api.admin.controller;
 
 import com.aidemo.api.admin.entity.SysDepartment;
@@ -59,7 +58,7 @@ public class SysDepartmentController {
         return Result.success(list);
     }
 
-    /** 获取部门详情。//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：GET id → POST body IdSo */
+    /** 获取部门详情。// URL去ID：GET id → POST body IdSo */
     @Operation(summary = "获取部门详情")
     @PostMapping("/detail")
     @OperationLog(module = "部门管理", operation = "获取部门详情", description = "根据ID查询部门详情")
@@ -79,10 +78,9 @@ public class SysDepartmentController {
     @PostMapping
     @OperationLog(module = "部门管理", operation = "新增部门", description = "新增部门")
     // 使用请求 VO + @Valid 校验，不再直接接收实体（VO 不含 deleted 等内部字段）
-    // 2026-10-23 [FIX] by [GLM] CHB
     public Result<Void> save(@Valid @RequestBody SysDepartmentRequest request, HttpServletRequest httpRequest) {
-        //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 操作人改走网关签名校验口径（COD-AUTH-01）
-        buttonPermissionChecker.require(httpRequest, "dept:add"); //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB SEC-005
+        // 操作人改走网关签名校验口径（COD-AUTH-01）
+        buttonPermissionChecker.require(httpRequest, "dept:add");
         log.info("[save] 新增部门, name={}, parentId={}", request.getName(), request.getParentId());
         boolean success = departmentService.save(request);
         log.info("[save] 新增部门结果: {}, name={}", success ? "成功" : "失败", request.getName());
@@ -93,10 +91,9 @@ public class SysDepartmentController {
     @PostMapping("/update")
     @OperationLog(module = "部门管理", operation = "更新部门", description = "更新部门信息")
     // 使用请求 VO + @Valid 校验；Service 层拷贝到实体，deleted 字段不可通过 update 修改
-    // 2026-10-23 [FIX] by [GLM] CHB
     public Result<Void> update(@Valid @RequestBody SysDepartmentRequest request, HttpServletRequest httpRequest) {
-        //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 操作人改走网关签名校验口径（COD-AUTH-01）
-        buttonPermissionChecker.require(httpRequest, "dept:edit"); //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB SEC-005
+        // 操作人改走网关签名校验口径（COD-AUTH-01）
+        buttonPermissionChecker.require(httpRequest, "dept:edit");
         Long id = request.getId();
         if (id == null) {
             throw new com.aidemo.common.exception.BusinessException("部门ID不能为空");
@@ -111,8 +108,8 @@ public class SysDepartmentController {
     @PostMapping("/delete")
     @OperationLog(module = "部门管理", operation = "删除部门", description = "逻辑删除部门")
     public Result<Void> delete(@Valid @RequestBody com.aidemo.api.admin.vo.IdSo body, HttpServletRequest httpRequest) {
-        //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 操作人改走网关签名校验口径（COD-AUTH-01）
-        buttonPermissionChecker.require(httpRequest, "dept:delete"); //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB SEC-005
+        // 操作人改走网关签名校验口径（COD-AUTH-01）
+        buttonPermissionChecker.require(httpRequest, "dept:delete");
         Long id = body.getId();
         log.info("[delete] 删除部门, id={}", id);
         boolean success = departmentService.removeById(id);

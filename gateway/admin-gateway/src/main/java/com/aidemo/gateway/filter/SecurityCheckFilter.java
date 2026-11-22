@@ -1,6 +1,3 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S135：isBiPath/checkSameOrigin 循环守卫提取（单 continue）；S3776：checkSameOrigin 拆出单头校验方法；S1192「XSS攻击」提常量；S8688 时间戳显式 Asia/Shanghai（决策与消息内容不变）
-//@AI-GEN:2026-10-22 [MOD] by [GLM] CHB
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB Origin/Referer 为字面量 "null" 或解析不出主机时不再跳过同源校验（默认拒绝，可经 gateway.security-check.allow-null-origin 放行）（COD-AUTH-05 CSRF 域）；isBiPath 前缀匹配改段边界
 package com.aidemo.gateway.filter;
 
 import com.aidemo.common.util.TimeZones;
@@ -62,7 +59,7 @@ public class SecurityCheckFilter implements GlobalFilter, Ordered {
             Pattern.CASE_INSENSITIVE
     );
 
-    /** 检出 XSS 时返回给前端/日志的威胁类型文案（S1192） */
+    /** 检出 XSS 时返回给前端/日志的威胁类型文案 */
     private static final String XSS_BLOCK_MESSAGE = "XSS攻击";
 
     @Override
@@ -71,7 +68,7 @@ public class SecurityCheckFilter implements GlobalFilter, Ordered {
         String path = request.getPath().value();
 
         // 【等保2.0】CSRF 兜底：写方法校验 Origin/Referer 同源（头缺省放行——非浏览器客户端不带 Origin；
-        // 带 "null" 字面量源默认拒绝，见 checkSameOrigin）//@AI-GEN:2026-10-27 [NEW] by [GLM] ZR
+        // 带 "null" 字面量源默认拒绝，见 checkSameOrigin）
         org.springframework.http.HttpMethod httpMethod = request.getMethod();
         if (httpMethod == org.springframework.http.HttpMethod.POST || httpMethod == org.springframework.http.HttpMethod.PUT
                 || httpMethod == org.springframework.http.HttpMethod.DELETE || httpMethod == org.springframework.http.HttpMethod.PATCH) {
@@ -119,7 +116,7 @@ public class SecurityCheckFilter implements GlobalFilter, Ordered {
     /**
      * 判断是否为 BI body 检测白名单路径
      * 白名单来自 Nacos 配置 gateway.security-check.bypass-paths（未配置时用代码默认值）。
-     * 【2026-11-15 FIX】前缀匹配改段边界（条目 trim + 去尾斜杠归一化，之后必须整段相等
+     * 前缀匹配是段边界语义（条目 trim + 去尾斜杠归一化，之后必须整段相等
      * 或紧跟 "/"）：防止配置裸前缀 "/api/bi" 时 "/api/biEvil" 之类路径命中绕过 body 检测。
      */
     private boolean isBiPath(String path) {
@@ -271,9 +268,8 @@ public class SecurityCheckFilter implements GlobalFilter, Ordered {
     /**
      * CSRF 兜底校验：写方法携带 Origin/Referer 时，其主机名必须与请求 Host 的主机名一致（同源，忽略端口——
      * 代理/端口映射下网关收到的 Host 无对外端口）。头缺省（服务间调用、curl、E2E 等非浏览器客户端）放行；
-     * SM4 加密请求体本身已阻断跨站伪造，本校验仅为纵深防御。//@AI-GEN:2026-10-27 [NEW] by [GLM] ZR
-     * 2026-10-28 [FIX]: 端口比对误伤登录（Referer:3443 vs Host 无端口）——改仅比主机名
-     * 2026-11-15 [FIX] by [GLM] CHB（COD-AUTH-05）：字面量 {@code null} 源（沙箱 iframe /
+     * SM4 加密请求体本身已阻断跨站伪造，本校验仅为纵深防御。
+     * 字面量 {@code null} 源（沙箱 iframe /
      * 跨源重定向，浏览器会发 {@code Origin: null}）与解析不出主机的带值头，
      * 旧实现经 {@code uri.getHost() == null} 分支被<b>无条件跳过校验</b>（fail-open）。
      * 现改为按配置处理：默认视为跨站拒绝；仅当运维显式配置
@@ -298,7 +294,7 @@ public class SecurityCheckFilter implements GlobalFilter, Ordered {
 
     /**
      * 单个 Origin/Referer 头值校验：返回 null 表示放行（含配置放行），否则返回拦截原因。
-     * 字面量 "null" 源（沙箱 iframe、跨源重定向、file://）：显式拒绝，不再跳过（2026-11-15 FIX）。
+     * 字面量 "null" 源（沙箱 iframe、跨源重定向、file://）：显式拒绝，不再跳过。
      */
     private String checkSourceHeader(String host, String h, String v) {
         String value = v.trim();

@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
+// Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
 package com.aidemo.api.admin.service.impl;
 
 import com.aidemo.api.admin.entity.SysDepartment;
@@ -47,7 +47,7 @@ public class SysDepartmentServiceImpl implements SysDepartmentService {
     @Override
     public List<SysDepartment> list(String name, Integer status) {
         log.info("查询部门列表: name={}, status={}", name, status);
-        //@AI-GEN:2026-11-19 [FIX] by [GLM] CHB COD-SQL-04：LIKE 模糊字段预转义（%/_/反斜杠 按字面匹配，XML 已配 ESCAPE）
+        // COD-SQL-04：LIKE 模糊字段预转义（%/_/反斜杠 按字面匹配，XML 已配 ESCAPE）
         return departmentMapper.selectList(SqlLikeEscape.escape(name), status);
     }
 

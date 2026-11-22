@@ -1,4 +1,3 @@
-//@AI-GEN:2026-11-10 [NEW] by [GLM] CHB internal-auth放行匹配语义单测（COD-AUTH-01：精确路径或目录前缀，防前缀超集匿名豁免）
 package com.aidemo.common.filter;
 
 import org.junit.jupiter.api.Test;

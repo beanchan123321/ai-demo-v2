@@ -13,7 +13,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.1.2</version>
+        <version>4.2.0</version>
         <relativePath/>
     </parent>
 
@@ -40,34 +40,39 @@
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
 
         <!-- 微服务与配置 -->
-        <spring-cloud.version>2025.1.2</spring-cloud.version>
+        <spring-cloud.version>2026.0.0</spring-cloud.version>
+        <!-- SCA 无 Boot 4.2 官方适配声明（2026-11-22 核：Central 最新 2025.1.0.0），保持不动，为本次升级最大兼容风险点 -->
         <spring-cloud-alibaba.version>2025.1.0.0</spring-cloud-alibaba.version>
 
         <!-- AI 能力 -->
-        <spring-ai.version>2.0.0</spring-ai.version>
-        <milvus-sdk.version>2.5.8</milvus-sdk.version>
+        <spring-ai.version>2.1.0</spring-ai.version>
+        <!-- Milvus SDK 升 2.6 线最新 2.6.28；3.0.13 为跨大版本，仓库尚无 Milvus 使用面，本次不跨线 -->
+        <milvus-sdk.version>2.6.28</milvus-sdk.version>
 
         <!-- 数据访问：原生 MyBatis（不使用 MyBatis-Plus） -->
-        <mybatis-spring-boot.version>4.0.1</mybatis-spring-boot.version>
+        <mybatis-spring-boot.version>4.1.0</mybatis-spring-boot.version>
 
         <!-- 消息与安全 -->
-        <rocketmq-spring.version>2.3.2</rocketmq-spring.version>
-        <jjwt.version>0.12.6</jjwt.version>
+        <rocketmq-spring.version>2.3.6</rocketmq-spring.version>
+        <jjwt.version>0.13.0</jjwt.version>
 
         <!-- 接口文档：依赖保留、默认由配置关闭（与 1.0 安全口径一致） -->
-        <springdoc-openapi.version>3.0.0</springdoc-openapi.version>
+        <springdoc-openapi.version>3.2.1</springdoc-openapi.version>
         <knife4j.version>4.5.0</knife4j.version>
-        <swagger-annotations.version>2.2.38</swagger-annotations.version>
-        <fastjson2.version>2.0.53</fastjson2.version>
+        <swagger-annotations.version>2.2.56</swagger-annotations.version>
+        <fastjson2.version>2.0.66</fastjson2.version>
         <!-- 迁移自 v1 admin 四件套（2026-11-21，ADV-13） -->
         <easyexcel.version>4.0.3</easyexcel.version>
-        <bcprov.version>1.86</bcprov.version>
+        <bcprov.version>1.87</bcprov.version>
+        <!-- 网关 gRPC Netty（SCG JsonToGrpc 自动配置需要），自模块硬编码收口到根 POM -->
+        <grpc.version>1.85.1</grpc.version>
+        <!-- EasyExcel/POI 导出依赖；历史 1.24.0 缺 putArchiveEntry 曾致导出失败，统一收口并随最新稳定线升级 -->
+        <commons-compress.version>1.28.0</commons-compress.version>
 
         <!-- 测试与质量门禁 -->
-        <testcontainers.version>1.21.4</testcontainers.version>
-        <!-- 0.8.13 起支持 Java 25（类文件 major 69） -->
-        <jacoco.version>0.8.13</jacoco.version>
-        <cyclonedx.version>2.9.1</cyclonedx.version>
+        <testcontainers.version>2.0.5</testcontainers.version>
+        <jacoco.version>0.8.16</jacoco.version>
+        <cyclonedx.version>2.9.3</cyclonedx.version>
         <!-- ArchUnit 架构红线测试：Java 25 字节码需 >=1.4.1 -->
         <archunit.version>1.5.1</archunit.version>
         <!-- 覆盖率下限先挡倒退，再随模块落地逐季度抬升 -->
@@ -103,14 +108,9 @@
 
     <dependencyManagement>
         <dependencies>
-            <!-- Jackson 2.x 线（spring-ai/springdoc 等仍依赖 com.fasterxml），需先于 spring-ai-bom 导入以生效 -->
-            <dependency>
-                <groupId>com.fasterxml.jackson</groupId>
-                <artifactId>jackson-bom</artifactId>
-                <version>2.22.4</version>
-                <type>pom</type>
-                <scope>import</scope>
-            </dependency>
+            <!-- Jackson 3.x（tools.jackson，Jackson3Config 使用）由 Boot 4.2 BOM 自管 3.1.8；
+                 spring-ai/springdoc 等对 com.fasterxml 2.x 的传递依赖回落 Boot 自管 jackson-2-bom 2.21.8。
+                 2026-11-22 口径调整：不再保留 2.22.4 显式 pin，JSON 统一 3.0+。 -->
             <dependency>
                 <groupId>org.springframework.cloud</groupId>
                 <artifactId>spring-cloud-dependencies</artifactId>
@@ -206,6 +206,16 @@
                 <artifactId>archunit-junit5</artifactId>
                 <version>${archunit.version}</version>
                 <scope>test</scope>
+            </dependency>
+            <dependency>
+                <groupId>io.grpc</groupId>
+                <artifactId>grpc-netty</artifactId>
+                <version>${grpc.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.commons</groupId>
+                <artifactId>commons-compress</artifactId>
+                <version>${commons-compress.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

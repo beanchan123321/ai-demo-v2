@@ -12,7 +12,7 @@
 | 安全检测 | Trivy | 镜像漏洞扫描 | CI | `.github/workflows/quality.yml` → `trivy-image`（push main） | 由流水线执行 | 已接入，待首次 push 验证 |
 | 自动化测试 | Playwright | 前端 E2E | CLI | `quality/playwright/` | `npm run test:e2e` | 已接入，待应用页面 |
 | 接口测试 | Postman (newman) | API 回归、接口调试 | CLI | `quality/postman/` | `npm run test:api` | 已跑通 |
-| 单元测试 | JUnit 5 + JaCoCo | Java 单测与覆盖率门禁 | 原生代码执行 | `pom.xml`（surefire + jacoco 0.8.13） | `mvn -s .mvn/settings-v2.xml verify` | 已跑通 |
+| 单元测试 | JUnit 5 + JaCoCo | Java 单测与覆盖率门禁 | 原生代码执行 | `pom.xml`（surefire + jacoco 0.8.16） | `mvn -s .mvn/settings-v2.xml verify` | 已跑通 |
 | 前端质量 | ESLint | Vue/JS 规范检查 | CLI | `eslint.config.js`（flat config） | `npm run lint:js` | 已跑通 |
 | 前端质量 | Stylelint | CSS/SCSS/Vue 样式规范 | CLI | `.stylelintrc.json` + `.stylelintignore` | `npm run lint:css` | 已跑通 |
 | 性能测试 | JMeter | 并发、压力测试 | CLI | `quality/jmeter/` + `scripts/run-jmeter.ps1` | `pwsh scripts/run-jmeter.ps1` | 已跑通 |

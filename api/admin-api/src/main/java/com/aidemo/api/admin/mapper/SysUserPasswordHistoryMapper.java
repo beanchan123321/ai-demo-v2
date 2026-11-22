@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S6213：受限标识符 record 改名（语义不变）
+// Sonar S6213：受限标识符 record 改名（语义不变）
 package com.aidemo.api.admin.mapper;
 
 import com.aidemo.api.admin.entity.SysUserPasswordHistory;

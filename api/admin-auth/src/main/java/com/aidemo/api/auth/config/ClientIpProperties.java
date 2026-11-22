@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-11 [NEW] by [GLM] CHB - N16 可信代理配置：X-Real-IP 仅在直连对端属于可信代理网段时采信（默认 loopback + RFC1918）
+// N16 可信代理配置：X-Real-IP 仅在直连对端属于可信代理网段时采信（默认 loopback + RFC1918）
 package com.aidemo.api.auth.config;
 
 import lombok.Data;
@@ -24,7 +24,7 @@ public class ClientIpProperties {
      * <p>内置默认值包含全部 RFC1918 网段（fail-open）：直连 8083 的内网调用方可伪造
      * X-Real-IP 审计 IP。生产/演示环境应通过 Nacos 显式配置为网关/Pod 网段；
      * 未显式配置时启动会打 WARN 提示（见 TrustedClientIpResolver）。</p>
-     * //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB（P1安全：默认值保留兼容，但可见性 WARN 化，N16）
+     * // P1安全：默认值保留兼容，但可见性 WARN 化，N16
      */
     private List<String> trustedProxies = List.of(
             "127.0.0.1/32",

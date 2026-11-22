@@ -1,4 +1,3 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S8491 悬空 Javadoc 合并入字段注释；S1192 编译正则复用 PASSWORD_REGEX；S5869 去除字符类中的重复 '?'（字符集不变）
 package com.aidemo.common.util;
 
 import java.util.regex.Pattern;
@@ -11,7 +10,7 @@ public class PasswordValidator {
 
     /**
      * 密码强度正则：至少8位，包含大写字母、小写字母、数字、特殊字符；
-     * 与 PASSWORD_PATTERN 同源的注解用正则常量（供 DTO @Pattern 引用） //@AI-GEN:2026-10-27 [NEW] by [GLM] ZR
+     * 与 PASSWORD_PATTERN 同源的注解用正则常量（供 DTO @Pattern 引用）
      */
     public static final String PASSWORD_REGEX =
             "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[@$!%*?&#^()_+\\-=\\[\\]{};':\"\\\\|,.<>\\/]).{8,}$";

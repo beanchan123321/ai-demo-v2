@@ -1,4 +1,3 @@
-//@AI-GEN:2026-11-19 [NEW] by [GLM] CHB - SqlLikeEscape 公共工具单测（口径对齐 vqa 同名实现：\ % _ 转义，null/空串原样）
 package com.aidemo.common.util;
 
 import org.junit.jupiter.api.DisplayName;

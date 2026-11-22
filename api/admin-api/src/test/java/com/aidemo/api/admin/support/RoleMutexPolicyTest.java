@@ -1,5 +1,5 @@
-//@AI-GEN:2026-11-11 [NEW] by [GLM] CHB - SEC-011 互斥策略纯逻辑单测
-//@AI-GEN:2026-11-15 [MOD] by [GLM] CHB - 2026-11-15 FIX 回归：分号组内分隔兼容、畸形配置（组内 <2 码）fail-fast 抛 IllegalArgumentException
+// SEC-011 互斥策略纯逻辑单测
+// 2026-11-15 FIX 回归：分号组内分隔兼容、畸形配置（组内 <2 码）fail-fast 抛 IllegalArgumentException
 package com.aidemo.api.admin.support;
 
 import org.junit.jupiter.api.DisplayName;
@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * RoleMutexPolicy 单元测试（SEC-011 三权互斥矩阵纯逻辑）。
- * <p>【2026-11-15 FIX】分隔规则：条目内分号分隔多个组、逗号分隔组内角色码；
+ * <p> 分隔规则：条目内分号分隔多个组、逗号分隔组内角色码；
  * 不含分号的旧式条目整条视为单个逗号组；解析后组内 &lt;2 码 fail-fast 抛 IllegalArgumentException。</p>
  */
 class RoleMutexPolicyTest {

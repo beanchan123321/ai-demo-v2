@@ -1,6 +1,3 @@
-//@AI-GEN:2026-10-23 [FIX] by [GLM] CHB
-//@AI-GEN:2026-11-06 [MOD] by [GLM] CHB trusted-proxies 支持 CIDR 网段（与 ClientIpUtil 审计口径一致）
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 身份红线（COD-AUTH）：限流键不再读入站 X-User-Id 头，只采信 AuthFilter 校验后写入的 exchange 属性；IP 解析收敛到 ClientIpUtil（含 InetAddress null 守卫）
 package com.aidemo.gateway.config;
 
 import com.aidemo.gateway.filter.AuthFilter;
@@ -21,7 +18,7 @@ import reactor.core.publisher.Mono;
  *   <li>userKeyResolver — 纯按认证用户 ID 限流（备选）。</li>
  * </ul>
  *
- * <p>【2026-11-15 FIX·身份红线】旧实现直接读入站 {@code X-User-Id} 头作为限流键，
+ * <p>身份红线：限流键不得读入站 {@code X-User-Id} 头（旧实现直接读它作为限流键，
  * 该头在进入网关时是客户端可任意伪造的输入（AuthFilter 入口才剥离并回写），
  * 攻击者每请求换一个随机 X-User-Id 即可获得独立令牌桶，限流被完全绕过。
  * 现改为只读 {@link AuthFilter#AUTH_USER_ID_ATTR} exchange 属性——该属性只可能由

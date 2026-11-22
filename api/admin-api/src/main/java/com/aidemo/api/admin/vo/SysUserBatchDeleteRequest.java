@@ -1,5 +1,4 @@
-//@AI-GEN:2026-10-16 [NEW] by [GLM] ZR
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB - SEC-016 批量删除属高危操作，增加可选 totpCode 二次鉴别字段
+// SEC-016 批量删除属高危操作，增加可选 totpCode 二次鉴别字段
 package com.aidemo.api.admin.vo;
 
 import io.swagger.v3.oas.annotations.media.Schema;

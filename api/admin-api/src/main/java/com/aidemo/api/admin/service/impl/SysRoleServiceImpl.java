@@ -1,5 +1,5 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN；S3776：assignMenus/checkRoleMutexForUserAssignment 拆分私有方法（校验与写入顺序不变）
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB - SEC-011 三权互斥矩阵：assignUsers 逐用户校验"已持有角色+目标角色"是否命中互斥组（默认 SYS_ADMIN↔DATA_AUDITOR），命中抛 403；新增 getRoleCodesByIds
+// Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN；S3776：assignMenus/checkRoleMutexForUserAssignment 拆分私有方法（校验与写入顺序不变）
+// SEC-011 三权互斥矩阵：assignUsers 逐用户校验"已持有角色+目标角色"是否命中互斥组（默认 SYS_ADMIN↔DATA_AUDITOR），命中抛 403；新增 getRoleCodesByIds
 package com.aidemo.api.admin.service.impl;
 
 import com.aidemo.api.admin.entity.SysMenu;
@@ -59,7 +59,7 @@ public class SysRoleServiceImpl implements SysRoleService {
     private final SysPermissionMapper sysPermissionMapper;
     private final SysMenuMapper sysMenuMapper;
     private final SysDepartmentService sysDepartmentService;
-    private final org.springframework.data.redis.core.StringRedisTemplate stringRedisTemplate; //@AI-GEN:2026-10-16 [NEW] by [GLM] ZR
+    private final org.springframework.data.redis.core.StringRedisTemplate stringRedisTemplate;
     private final TokenService tokenService;
     /** 【SEC-011】角色互斥策略（组定义见 AdminSecurityProperties#roleMutexGroups） */
     private final com.aidemo.api.admin.support.RoleMutexPolicy roleMutexPolicy;
@@ -72,7 +72,7 @@ public class SysRoleServiceImpl implements SysRoleService {
                               SysDepartmentService sysDepartmentService,
                               org.springframework.data.redis.core.StringRedisTemplate stringRedisTemplate,
                               TokenService tokenService,
-                              com.aidemo.api.admin.support.RoleMutexPolicy roleMutexPolicy) { //@AI-GEN:2026-11-11 [MOD] by [GLM] CHB SEC-011
+                              com.aidemo.api.admin.support.RoleMutexPolicy roleMutexPolicy) {
         this.sysRoleMapper = sysRoleMapper;
         this.sysRoleMenuMapper = sysRoleMenuMapper;
         this.sysRolePermissionMapper = sysRolePermissionMapper;
@@ -91,7 +91,7 @@ public class SysRoleServiceImpl implements SysRoleService {
         return sysRoleMapper.selectById(id);
     }
 
-    /** 查询所有未删除角色 2026-10-23 [NEW] by [GLM] CHB */
+    /** 查询所有未删除角色 */
     @Override
     public List<SysRole> listAll() {
         return sysRoleMapper.selectList(null);
@@ -129,7 +129,7 @@ public class SysRoleServiceImpl implements SysRoleService {
                 .collect(Collectors.toList());
     }
 
-    /** 权限回显（字符串化：雪花 ID 超 JS 安全整数，数字会被前端精度丢失导致勾选回显失效） //@AI-GEN:2026-10-16 [NEW] by [GLM] ZR */
+    /** 权限回显（字符串化：雪花 ID 超 JS 安全整数，数字会被前端精度丢失导致勾选回显失效） // */
     @Override
     public java.util.List<String> getRolePermissionIdsAsStrings(Long roleId) {
         return getRolePermissionIds(roleId).stream().map(String::valueOf).collect(Collectors.toList());
@@ -161,7 +161,7 @@ public class SysRoleServiceImpl implements SysRoleService {
         sysRolePermissionMapper.deleteByRoleId(roleId);
         syncRolePermissions(roleId, distinctMenuIds);
 
-        // 菜单分配联动重写了权限链，按最新授权重建该角色全部用户的权限快照 2026-10-23 [FIX] by [GLM] CHB
+        // 菜单分配联动重写了权限链，按最新授权重建该角色全部用户的权限快照
         refreshUserPermissionCache(getRoleUserIds(roleId));
 
         log.info("分配角色菜单完成，roleId: {}, 菜单数量：{}", roleId, menuIds != null ? menuIds.size() : 0);
@@ -297,7 +297,7 @@ public class SysRoleServiceImpl implements SysRoleService {
         }
 
         // 插入新权限关联（只写 sys_role_permission；菜单授权由分配菜单接口独立维护，避免两套授权互相污染）
-        // SEC-024 批量化：单条语句 foreach，消除循环 N+1 //@AI-GEN:2026-11-11 [MOD] by [GLM] CHB
+        // SEC-024 批量化：单条语句 foreach，消除循环 N+1 //
         if (!validPermissionIds.isEmpty()) {
             List<SysRolePermission> rolePermissions = new ArrayList<>(validPermissionIds.size());
             for (Long permissionId : validPermissionIds) {
@@ -323,7 +323,6 @@ public class SysRoleServiceImpl implements SysRoleService {
 
     /**
      * 【SEC-011】按角色 ID 集合批量解析 role_code（一次 IN 查询）。
-     * //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB
      */
     @Override
     public java.util.Map<Long, String> getRoleCodesByIds(java.util.Collection<Long> ids) {
@@ -378,20 +377,20 @@ public class SysRoleServiceImpl implements SysRoleService {
         }
 
         // 用户角色关系唯一事实来源是 sys_user_role 关联表；
-        // 原"逐用户同步 sys_user.role_ids 冗余列"的双写已随列删除取消 2026-10-23 [FIX] by [GLM] CHB
+        // 原"逐用户同步 sys_user.role_ids 冗余列"的双写已随列删除取消
         Set<Long> affectedUserIds = new HashSet<>();
         if (oldUserIds != null) {
             affectedUserIds.addAll(oldUserIds);
         }
         affectedUserIds.addAll(distinctUserIds);
 
-        // 用户角色关系变化影响权限，按最新授权重建受影响用户的权限快照 2026-10-23 [FIX] by [GLM] CHB
+        // 用户角色关系变化影响权限，按最新授权重建受影响用户的权限快照
         refreshUserPermissionCache(affectedUserIds);
 
         log.info("分配角色用户完成, roleId: {}, 受影响 {} 个用户", roleId, affectedUserIds.size());
     }
 
-    /** 构造角色-权限关联实体（SEC-024 批量化抽取，ID 统一雪花发号） //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB */
+    /** 构造角色-权限关联实体（SEC-024 批量化抽取，ID 统一雪花发号） // */
     private SysRolePermission rolePermissionOf(Long roleId, Long permissionId) {
         SysRolePermission rolePermission = new SysRolePermission();
         rolePermission.setId(IdUtil.nextId());
@@ -407,7 +406,6 @@ public class SysRoleServiceImpl implements SysRoleService {
      * ↔ 数据审计员 DATA_AUDITOR），整单拒绝（403），文案不含角色明细防信息泄露。</p>
      * <p>实现注意：已持有角色一次 IN 批量查（selectByUserIds），角色码一次 IN 批量查（selectByIds），
      * 不在循环内打库。</p>
-     * //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB
      */
     private void checkRoleMutexForUserAssignment(SysRole role, Collection<Long> userIds) {
         if (userIds == null || userIds.isEmpty() || roleMutexPolicy.getGroupSpecs().isEmpty()) {
@@ -496,7 +494,7 @@ public class SysRoleServiceImpl implements SysRoleService {
             throw new BusinessException("角色不存在");
         }
 
-        //@AI-GEN:2026-11-03 [FIX] by [GLM] ZR FC-086：内置角色禁止删除（超管/系统预置角色被删会导致权限体系崩塌，
+        // FC-086：内置角色禁止删除（超管/系统预置角色被删会导致权限体系崩塌，
         // 本次测试曾实证 role1 可被 DELETE 级联清理用户关联），删除前强校验
         if (isBuiltInRole(role)) {
             log.warn("【等保2.0】内置角色保护: 尝试删除内置角色 {} ({})", role.getRoleName(), role.getRoleCode());
@@ -506,7 +504,7 @@ public class SysRoleServiceImpl implements SysRoleService {
         // 先反查受影响用户，保证缓存失效覆盖到被移除的用户（参照 SysRoleGroupServiceImpl.removeByIds）
         List<Long> userIds = getRoleUserIds(id);
 
-        //@AI-GEN:2026-11-03 [FIX] by [GLM] ZR FC-086：角色仍有关联用户时禁止删除（要求先解绑，避免用户权限悬空）
+        // FC-086：角色仍有关联用户时禁止删除（要求先解绑，避免用户权限悬空）
         if (!userIds.isEmpty()) {
             throw new BusinessException("角色已分配给 " + userIds.size() + " 个用户，请先解除关联后再删除");
         }
@@ -529,7 +527,7 @@ public class SysRoleServiceImpl implements SysRoleService {
 
     /**
      * 内置角色判定：id ≤ 1000 或 role_code 属于预置编码（SUPER_ADMIN/KB_ADMIN/CONF_ADMIN/USER/BUSINESS_USER/
-     * SYS_ADMIN/DATA_AUDITOR），由 init.sql 种子创建，禁止删除。//@AI-GEN:2026-11-03 [NEW] by [GLM] ZR
+     * SYS_ADMIN/DATA_AUDITOR），由 init.sql 种子创建，禁止删除。//
      */
     private boolean isBuiltInRole(SysRole role) {
         if (role.getId() != null && role.getId() <= 1000L) {
@@ -541,7 +539,7 @@ public class SysRoleServiceImpl implements SysRoleService {
     }
 
     /**
-     * 【2026-11-15 FIX】按 ID 判定内置角色（update 入口与 delete 共用同一规则，COD-AUTH-03）。
+     * 按 ID 判定内置角色（update 入口与 delete 共用同一规则，COD-AUTH-03）。
      * 角色不存在返回 false（"内置保护"只针对存在的内置角色，不存在角色由调用方按业务报错）。
      */
     @Override
@@ -580,7 +578,7 @@ public class SysRoleServiceImpl implements SysRoleService {
     }
 
     @Override
-    //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR 增加单位筛选
+    // 增加单位筛选
     public PageResult<SysRole> pageRoles(Integer pageNum, Integer pageSize, String roleName, Long deptId) {
         log.info("分页查询角色, pageNum: {}, pageSize: {}, roleName: {}, deptId: {}",
                 pageNum, pageSize, roleName, deptId);
@@ -588,7 +586,7 @@ public class SysRoleServiceImpl implements SysRoleService {
         int pn = PageBounds.safePageNum(pageNum);
         int ps = PageBounds.safePageSize(pageSize);
         int offset = PageBounds.safeOffset(pn, ps);
-        //@AI-GEN:2026-11-19 [FIX] by [GLM] CHB COD-SQL-04：LIKE 模糊字段预转义（%/_/反斜杠 按字面匹配，XML 已配 ESCAPE）
+        // COD-SQL-04：LIKE 模糊字段预转义（%/_/反斜杠 按字面匹配，XML 已配 ESCAPE）
         String escRoleName = SqlLikeEscape.escape(roleName);
         List<SysRole> records = sysRoleMapper.selectPage(escRoleName, deptId, offset, ps);
         long total = sysRoleMapper.countList(escRoleName, deptId);
@@ -597,7 +595,6 @@ public class SysRoleServiceImpl implements SysRoleService {
     }
 
     @Override
-    //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
     public SysRoleDetailVO getRoleDetail(Long roleId) {
         log.info("查询角色详情, roleId: {}", roleId);
         SysRole role = sysRoleMapper.selectById(roleId);

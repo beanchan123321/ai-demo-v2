@@ -1,5 +1,5 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
-//@AI-GEN:2026-11-15 [MOD] by [GLM] CHB - B4 回归：单表清理中途失败时 purgeTable 返回已删除数量（不再伪装成"删了 0 条"）
+// Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
+// B4 回归：单表清理中途失败时 purgeTable 返回已删除数量（不再伪装成"删了 0 条"）
 package com.aidemo.api.log.task;
 
 import com.aidemo.api.log.mapper.AccessAuditLogMapper;

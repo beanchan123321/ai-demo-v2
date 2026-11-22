@@ -1,5 +1,5 @@
-//@AI-GEN:2026-11-13 [MOD] by [GLM] CHB - 整改架构债 A7：手工 JSON 统一走 JsonMapperFactory（补齐 JavaTime/忽略未知字段），禁止再 new ObjectMapper
-//@AI-GEN:2026-11-15 [MOD] by [GLM] CHB - D5 回归：默认权限码 log:deadLetter:replay → log:deadletter:replay（全小写，与迁移种子 20261115-admin-log-dlq-perm.sql 一致），补默认值兜底断言
+// 整改架构债 A7：手工 JSON 统一走 JsonMapperFactory（补齐 JavaTime/忽略未知字段），禁止再 new ObjectMapper
+// D5 回归：默认权限码 log:deadLetter:replay → log:deadletter:replay（全小写，与迁移种子 20261115-admin-log-dlq-perm.sql 一致），补默认值兜底断言
 package com.aidemo.api.log.support;
 
 import com.aidemo.common.exception.BusinessException;
@@ -33,7 +33,7 @@ class DeadLetterReplayPermissionGuardTest {
     private ValueOperations<String, String> valueOperations;
 
     private final ObjectMapper objectMapper = JsonMapperFactory.create();
-    //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S1450：@BeforeEach 装配的被测对象按测试生命周期判为局部变量模式，JUnit 标准写法保留字段（跨 @Test 复用），误报豁免
+    // S1450：@BeforeEach 装配的被测对象按测试生命周期判为局部变量模式，JUnit 标准写法保留字段（跨 @Test 复用），误报豁免
     @SuppressWarnings("java:S1450") // JUnit @BeforeEach 装配 + 跨 @Test 复用为标准测试写法，Sonar 按每测生命周期判误报
     private DeadLetterReplayPermissionGuard guard;
 
@@ -44,7 +44,7 @@ class DeadLetterReplayPermissionGuardTest {
         lenient().when(stringRedisTemplate.opsForValue()).thenReturn(valueOperations);
     }
 
-    //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S1172 移除未用参数 userId
+    // S1172 移除未用参数 userId
     private void snapshot(String permCodesJson) {
         when(valueOperations.get(eq(PERM_KEY))).thenReturn(permCodesJson);
     }

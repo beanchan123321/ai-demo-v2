@@ -1,5 +1,3 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S2184 字节数乘法改 long 字面量（值不变 64MB）；S1192 DEV_ONLY/CHANGE_ME 占位符提常量（S9438 的字段不可加 final：@ConfigurationProperties 依赖 Lombok setter 绑定 Nacos，加 final 会静默断开配置绑定）
-//@AI-GEN:2026-10-23 [MOD] by [GLM] CHB
 package com.aidemo.common.config;
 
 import lombok.AccessLevel;
@@ -51,15 +49,15 @@ public class SecurityProperties implements InitializingBean {
      * 大响应明文透传后前端拦截器按 X-Encrypt-Type 头自适应，无需前端改动。
      * 默认 64MB：dataset/list pageSize=1000 的 JSON 响应 >256KB，低于此阈值会触发
      * DataBufferLimitException 中断路径（chunked 响应无 Content-Length 预判）导致前端收到"系统繁忙"。
-     * //@AI-GEN:2026-11-10 [FIX] by [GLM] ZR 默认 256KB→64MB（与 Nacos 生产配置对齐，消除环境差异依赖）
+     * 默认 64MB 与 Nacos 生产配置对齐，消除环境差异依赖。
      */
     private long sm4ResponseEncryptMaxBytes = 64L * 1024 * 1024;
     /**
      * 下行加密豁免路径前缀：命中前缀的响应明文透传（不设 X-Encrypt-Type 头）。
      * 默认豁免数据集发布 API 的外部调用端点——外部消费方无 SM4 密钥，密文对其无意义。
      * Nacos aidemo.security.sm4-response-encrypt-exclude-paths 可覆盖；改后需重启网关。
-     * //@AI-GEN:2026-10-28 [NEW] by [GLM] ZR 数据集发布 API 外部调用不加密
-     * //@AI-GEN:2026-11-11 [FIX] by [GLM] ZR（问题46）默认值去尾斜杠：open/ 的 startsWith
+     * 数据集发布 API 的外部调用端点豁免加密。
+     * 默认值不带尾斜杠：若写成 open/，startsWith 匹配放行的是 /open/**，
      *     匹配放行的是 /open/**，而 /open 本身（POST 调用端点）不命中，外部消费方会收到
      *     无法解密的 SM4 密文。依据：传输加密域（SM4 下行豁免清单必须覆盖端点本体）。
      */

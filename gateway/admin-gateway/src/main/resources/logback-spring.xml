@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB（P2 统一：pattern 补 traceId；ERROR 通道 neverBlock=false、队列 8192；全量通道队列 8192） -->
+<!-- 统一日志口径：访问日志 pattern 含 traceId；ERROR 通道不丢弃（宁可短暂阻塞）；全量通道队列 8192 -->
 <!--
   统一日志配置：控制台 + 滚动文件 + ERROR 独立文件
   - 文件位置：${LOG_DIR:-logs}/<spring.application.name>.log（容器内挂载到宿主机 ./logs/<服务名>/）
@@ -60,7 +60,7 @@
         <neverBlock>true</neverBlock>
         <appender-ref ref="FILE"/>
     </appender>
-    <!-- ERROR 通道宁可短暂阻塞也不丢弃（审计/故障证据），队列 8192 //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB -->
+    <!-- ERROR 通道宁可短暂阻塞也不丢弃（审计/故障证据），队列 8192 -->
     <appender name="ASYNC_ERROR_FILE" class="ch.qos.logback.classic.AsyncAppender">
         <queueSize>8192</queueSize>
         <discardingThreshold>0</discardingThreshold>

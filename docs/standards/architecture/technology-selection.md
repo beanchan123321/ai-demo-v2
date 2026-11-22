@@ -20,7 +20,7 @@ owner: solution_architect
 
 ## 2. 适用技术栈与事实源
 
-根pom.xml/package.json、AGENTS.md及docs/quality/DECISIONS.md优先。当前JDK25、单模块Spring Boot4.1.2/Spring AI2.0、原生MyBatis，MySQL等中间件尚未业务接入；Vue页面尚未建立。不为规范引入新框架、工具或统一包结构。
+根pom.xml/package.json、AGENTS.md及docs/quality/DECISIONS.md优先。当前JDK25、多模块Spring Boot4.2.0/Spring AI2.1.0、原生MyBatis，MySQL等中间件尚未业务接入；Vue页面尚未建立。不为规范引入新框架、工具或统一包结构。
 
 ## 3. 设计原则
 
@@ -34,7 +34,7 @@ owner: solution_architect
 | SPEC-TECHNOLOGY-SELECTION-02 | MUST | 比较功能、兼容性、维护、许可证、资源、迁移和回退成本 | 候选用同一评价维度 |
 | SPEC-TECHNOLOGY-SELECTION-03 | MUST | 版本从当前项目和官方来源核验，来源无法访问标未核验 | 记录来源日期和实际版本 |
 | SPEC-TECHNOLOGY-SELECTION-04 | MUST | 新增Java版本统一properties/dependencyManagement，不在使用处散写 | POM diff无重复版本 |
-| SPEC-TECHNOLOGY-SELECTION-05 | MUST | 验证JDK25/Boot4.1.2/AI2兼容，不沿用旧教程命令 | 最小POC实际编译运行 |
+| SPEC-TECHNOLOGY-SELECTION-05 | MUST | 验证JDK25/Boot4.2.0/AI2.1兼容，不沿用旧教程命令 | 最小POC实际编译运行 |
 | SPEC-TECHNOLOGY-SELECTION-06 | MUST | 工具安装、授权、网络和许可证分开检查 | 安装成功不冒充许可批准 |
 | SPEC-TECHNOLOGY-SELECTION-07 | MUST | 变更正式技术栈需Bean批准后同步AGENTS/POM与决策 | 批准有可追踪来源 |
 | SPEC-TECHNOLOGY-SELECTION-08 | MUST | 选型实验在明确范围运行，不写生产配置或提交凭证 | 产物和环境可复验 |

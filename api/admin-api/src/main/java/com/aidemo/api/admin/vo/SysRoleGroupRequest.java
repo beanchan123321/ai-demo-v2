@@ -1,4 +1,3 @@
-//@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
 package com.aidemo.api.admin.vo;
 
 import com.aidemo.common.result.BasePageQuery;

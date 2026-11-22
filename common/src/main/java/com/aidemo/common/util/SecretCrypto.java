@@ -15,7 +15,6 @@ import java.util.Base64;
  * <p>密钥长度为 16 字节，支持三种写法：32 位 hex（与 compose 里 SM4_KEY 一致）、16 字节 Base64、
  * 16 字符原文。密钥一旦更换，历史密文将无法解密，必须同步重新加密。</p>
  */
-//@AI-GEN:2026-10-22 [NEW] by CHB（配置敏感字段加密存储，替换明文落库）
 @Slf4j
 public final class SecretCrypto {
 

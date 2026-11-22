@@ -1,4 +1,3 @@
-//@AI-GEN:2026-10-27 [NEW] by [GLM] ZR
 package com.aidemo.gateway.filter;
 
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;

@@ -1,4 +1,3 @@
-//@AI-GEN:2026-10-28 [NEW] by [GLM] ZR 等保整改：取消无条件信任所有证书
 package com.aidemo.common.util;
 
 import javax.net.ssl.HostnameVerifier;

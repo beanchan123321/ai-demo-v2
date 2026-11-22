@@ -1,5 +1,4 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S1186：空方法补注释说明（EasyExcel 监听器回调，有意留空）；S3776：importOne 手机号/邮箱校验提取 applyPhone/applyEmail（校验顺序与文案不变）
-//@AI-GEN:2026-10-23 [FIX] by [GLM] CHB
+// Sonar S1186：空方法补注释说明（EasyExcel 监听器回调，有意留空）；S3776：importOne 手机号/邮箱校验提取 applyPhone/applyEmail（校验顺序与文案不变）
 package com.aidemo.api.admin.service.impl;
 
 import com.aidemo.api.admin.entity.SysUser;
@@ -39,8 +38,8 @@ import com.aidemo.common.util.SqlLikeEscape;
 public class SysUserImportServiceImpl implements SysUserImportService {
 
     private final SysUserService sysUserService;
-    private final com.aidemo.api.admin.mapper.SysDepartmentMapper sysDepartmentMapper; //@AI-GEN:2026-10-16 [NEW] by [GLM] ZR
-    /** 导出按 ID 集合批量查询用户（selectByIds），避免循环走 Service 2026-10-23 [NEW] by [GLM] CHB */
+    private final com.aidemo.api.admin.mapper.SysDepartmentMapper sysDepartmentMapper;
+    /** 导出按 ID 集合批量查询用户（selectByIds），避免循环走 Service */
     private final com.aidemo.api.admin.mapper.SysUserMapper sysUserMapper;
 
     /** 导出组装「角色 / 角色组」列：关联表与字典表均批量查询，避免逐用户 N+1 */
@@ -50,7 +49,7 @@ public class SysUserImportServiceImpl implements SysUserImportService {
     private final com.aidemo.api.admin.mapper.SysRoleGroupMapper sysRoleGroupMapper;
 
     /* 【等保2.0】已彻底移除固定默认口令常量：未填密码一律随机生成并强制首登改密 */
-    // 生成逻辑已提取至 com.aidemo.api.admin.util.PasswordGenerator（重置密码系统生成共用） //@AI-GEN:2026-11-18 [MOD] by [GLM] CHB
+    // 生成逻辑已提取至 com.aidemo.api.admin.util.PasswordGenerator（重置密码系统生成共用） //
 
     /** 单次导入行数上限：防止误传大文件拖垮导入流水线 */
     private static final int MAX_IMPORT_ROWS = 1000;
@@ -66,7 +65,6 @@ public class SysUserImportServiceImpl implements SysUserImportService {
         @ExcelProperty("姓名")
         private String realName;
         /** 列头即提示：模板不再写示例默认密码明文，留空则由系统统一设置（DEFAULT_PASSWORD） */
-        //@AI-GEN:2026-10-23 [FIX] by [GLM] CHB
         @ExcelProperty("密码(留空由系统统一设置)")
         private String password;
         @ExcelProperty("部门ID")
@@ -105,12 +103,12 @@ public class SysUserImportServiceImpl implements SysUserImportService {
             List<ParsedRow> rows = new ArrayList<>();
             total = readRows(file, rows, errors);
 
-            // 行数上限校验：防止误传超大文件批量打库 2026-10-23 [NEW] by [GLM] CHB
+            // 行数上限校验：防止误传超大文件批量打库
             if (total > MAX_IMPORT_ROWS) {
                 throw new BusinessException("单次导入不能超过 " + MAX_IMPORT_ROWS + " 行，请分批导入");
             }
 
-            //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S1141/S3776：单行导入 try/catch 提取为 tryImportOne
+            // Sonar S1141/S3776：单行导入 try/catch 提取为 tryImportOne
             for (ParsedRow parsed : rows) {
                 if (tryImportOne(parsed, batchUsernames, errors)) {
                     success++;
@@ -133,13 +131,13 @@ public class SysUserImportServiceImpl implements SysUserImportService {
 
     /**
      * 读取 Excel 全部行（类型转换单行失败记明细后跳过）。
-     * //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776：从 importUsers 提取，解析语义不变。
+     * // Sonar S3776：从 importUsers 提取，解析语义不变。
      *
      * @return 总行数 = 成功解析行数 + 转换失败行数
      */
     private int readRows(MultipartFile file, List<ParsedRow> rows,
                          List<SysUserImportResultVO.RowError> errors) throws java.io.IOException {
-        //@AI-GEN:2026-11-02 [FIX] by [GLM] ZR TC-0023：单行类型转换失败（如部门ID列填文本）此前直接抛出
+        // TC-0023：单行类型转换失败（如部门ID列填文本）此前直接抛出
         // "Convert data com.alibaba..." 裸异常且明细为空。覆写 onException 记行级明细后跳过该行继续解析。
         int[] convertFailures = new int[1];
         EasyExcel.read(file.getInputStream(), UserImportRow.class,
@@ -169,7 +167,7 @@ public class SysUserImportServiceImpl implements SysUserImportService {
 
     /**
      * 单行导入（校验/落库失败记行级错误）；返回是否导入成功。
-     * //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S1141：内联 try/catch 提取，语义不变。
+     * // Sonar S1141：内联 try/catch 提取，语义不变。
      */
     private boolean tryImportOne(ParsedRow parsed, Set<String> batchUsernames,
                                  List<SysUserImportResultVO.RowError> errors) {
@@ -193,7 +191,7 @@ public class SysUserImportServiceImpl implements SysUserImportService {
         if (batchUsernames.contains(username)) {
             throw new BusinessException("用户名在批内重复");
         }
-        //@AI-GEN:2026-10-27 [MOD] by [GLM] ZR 等保整改：未填密码改逐用户随机生成（固定默认口令已彻底移除）；
+        // 等保整改：未填密码改逐用户随机生成（固定默认口令已彻底移除）；
         // register 处 PasswordValidator 对 Excel 显式填写的口令做复杂度校验
         String password = row.getPassword() == null || row.getPassword().isBlank()
                 ? com.aidemo.api.admin.util.PasswordGenerator.generate() : row.getPassword().trim();
@@ -209,7 +207,6 @@ public class SysUserImportServiceImpl implements SysUserImportService {
         applyEmail(user, row);
         user.setGender(parseGender(row.getGender()));
         // roleIds 作为参数传给 register 写 sys_user_role 关联表（不再落 sys_user.role_ids 列）
-        // 2026-10-23 [FIX] by [GLM] CHB
         String roleIds = row.getRoleIds() == null || row.getRoleIds().isBlank() ? null : row.getRoleIds().trim();
         if (row.getGroupIds() != null && !row.getGroupIds().isBlank()) {
             user.setGroupIds(row.getGroupIds().trim());
@@ -257,7 +254,6 @@ public class SysUserImportServiceImpl implements SysUserImportService {
             sample.setUsername("zhangsan");
             sample.setRealName("张三");
             // 不写示例默认密码明文：密码单元格留空，由列头提示"留空由系统统一设置"，避免默认口令随模板扩散
-            //@AI-GEN:2026-10-23 [FIX] by [GLM] CHB
             sample.setDepartmentId(1L);
             sample.setPost("开发工程师");
             sample.setPhone("13800000000");
@@ -282,7 +278,7 @@ public class SysUserImportServiceImpl implements SysUserImportService {
         List<Long> distinctIds = ids == null ? List.of()
                 : ids.stream().filter(id -> id != null && id > 0).distinct().toList();
         // 勾选导出按 ID 集合批量查；未勾选时按列表页筛选条件查全量（selectList 与 selectPage 条件/排序同源）
-        //@AI-GEN:2026-11-19 [FIX] by [GLM] CHB COD-SQL-04：LIKE 模糊字段预转义（%/_/反斜杠 按字面匹配，XML 已配 ESCAPE）
+        // COD-SQL-04：LIKE 模糊字段预转义（%/_/反斜杠 按字面匹配，XML 已配 ESCAPE）
         List<SysUser> users = distinctIds.isEmpty()
                 ? sysUserMapper.selectList(SqlLikeEscape.escape(username), status, departmentId)
                 : sysUserMapper.selectByIds(distinctIds);
@@ -294,7 +290,7 @@ public class SysUserImportServiceImpl implements SysUserImportService {
 
         List<Long> userIds = users.stream().map(SysUser::getId).toList();
 
-        //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776：名称解析与行构建提取为私有方法（批量查询语义不变）
+        // Sonar S3776：名称解析与行构建提取为私有方法（批量查询语义不变）
         java.util.Map<Long, List<Long>> roleIdsByUser = loadRoleIdsByUser(userIds);
         java.util.Map<Long, String> roleNameById = loadRoleNames(roleIdsByUser);
         java.util.Map<Long, List<Long>> groupIdsByUser = loadGroupIdsByUser(userIds);
@@ -326,7 +322,7 @@ public class SysUserImportServiceImpl implements SysUserImportService {
         }
     }
 
-    /** 角色 ID 按用户分组（sys_user_role 一次 IN） //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776 提取 */
+    /** 角色 ID 按用户分组（sys_user_role 一次 IN） // Sonar S3776 提取 */
     private java.util.Map<Long, List<Long>> loadRoleIdsByUser(List<Long> userIds) {
         java.util.Map<Long, List<Long>> roleIdsByUser = new java.util.HashMap<>();
         for (com.aidemo.api.admin.entity.SysUserRole userRole : sysUserRoleMapper.selectByUserIds(userIds)) {
@@ -338,7 +334,7 @@ public class SysUserImportServiceImpl implements SysUserImportService {
         return roleIdsByUser;
     }
 
-    /** 角色 ID → 名称（一次 IN） //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776 提取 */
+    /** 角色 ID → 名称（一次 IN） // Sonar S3776 提取 */
     private java.util.Map<Long, String> loadRoleNames(java.util.Map<Long, List<Long>> roleIdsByUser) {
         java.util.Set<Long> allRoleIds = new java.util.LinkedHashSet<>();
         roleIdsByUser.values().forEach(allRoleIds::addAll);
@@ -351,7 +347,7 @@ public class SysUserImportServiceImpl implements SysUserImportService {
         return roleNameById;
     }
 
-    /** 角色组 ID 按用户分组（sys_user_role_group 一次 IN） //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776 提取 */
+    /** 角色组 ID 按用户分组（sys_user_role_group 一次 IN） // Sonar S3776 提取 */
     private java.util.Map<Long, List<Long>> loadGroupIdsByUser(List<Long> userIds) {
         java.util.Map<Long, List<Long>> groupIdsByUser = new java.util.HashMap<>();
         for (com.aidemo.api.admin.entity.SysUserRoleGroup relation : sysUserRoleGroupMapper.selectByUserIds(userIds)) {
@@ -363,7 +359,7 @@ public class SysUserImportServiceImpl implements SysUserImportService {
         return groupIdsByUser;
     }
 
-    /** 角色组 ID → 名称（全量下拉列表，数量级很小） //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776 提取 */
+    /** 角色组 ID → 名称（全量下拉列表，数量级很小） // Sonar S3776 提取 */
     private java.util.Map<Long, String> loadGroupNames() {
         java.util.Map<Long, String> groupNameById = new java.util.HashMap<>();
         for (com.aidemo.api.admin.entity.SysRoleGroup group : sysRoleGroupMapper.selectList()) {
@@ -372,7 +368,7 @@ public class SysUserImportServiceImpl implements SysUserImportService {
         return groupNameById;
     }
 
-    /** 单位名称：涉及部门一次 IN 查询，消除逐行查部门的 N+1 //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776 提取 */
+    /** 单位名称：涉及部门一次 IN 查询，消除逐行查部门的 N+1 // Sonar S3776 提取 */
     private java.util.Map<Long, String> loadDeptNames(List<SysUser> users) {
         java.util.Set<Long> deptIds = new java.util.LinkedHashSet<>();
         for (SysUser u : users) {
@@ -391,7 +387,7 @@ public class SysUserImportServiceImpl implements SysUserImportService {
 
     /**
      * 单个用户导出行（列顺序 = 表头顺序；手机号/邮箱脱敏口径与列表页一致）。
-     * //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776：从 exportUsers 提取，语义不变。
+     * // Sonar S3776：从 exportUsers 提取，语义不变。
      */
     private java.util.List<String> toExportRow(SysUser u,
                                                java.util.Map<Long, List<Long>> roleIdsByUser,

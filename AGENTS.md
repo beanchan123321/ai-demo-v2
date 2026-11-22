@@ -1,17 +1,21 @@
 # ai-demo-v2 Project Instructions
 
-## 技术栈基线（2026-11-20 对齐 IdeaProjects4/ai-demo）
+## 项目定位（Enterprise Intelligence Hub）
+
+ai-demo-v2 的核心定位是**企业智能中枢（Enterprise Intelligence Hub）**：面向企业统一建设数据治理、数据分析、知识管理、AI 决策、智能监控与自动化执行六大能力的综合智能平台。全部 Agent 与协作方的工作目标都围绕这一核心：任何需求拆解、方案设计、实现交付与验收判断，先回答「这块产出服务企业智能中枢的哪项能力」，不偏离方向做无关功能。本段为全项目唯一口径，13 个执行单元共享同一 context，衍生描述以本段为准。
+
+## 技术栈基线（2026-11-22 对齐根 pom.xml，Boot 4.2 升级口径见 docs/architecture/boot42-upgrade/CURRENT.md）
 
 根 `pom.xml` 是本项目技术栈的唯一事实源；新增依赖先收口到 `properties` / `dependencyManagement`，子模块不写版本。
 
 | 层次 | 选型 | 版本 |
 |---|---|---|
 | JDK | OpenJDK | 25 |
-| 后端框架 | Spring Boot | 4.1.2 |
-| 微服务 | Spring Cloud / Spring Cloud Alibaba | 2025.1.2 / 2025.1.0.0 |
-| AI | Spring AI（OpenAI 兼容协议接 DashScope） | 2.0.0 |
-| 向量库 | Milvus（服务端 / Java SDK） | 2.4.17 / 2.5.8 |
-| 数据访问 | 原生 MyBatis（不使用 MyBatis-Plus） | 4.0.1 |
+| 后端框架 | Spring Boot | 4.2.0 |
+| 微服务 | Spring Cloud / Spring Cloud Alibaba | 2026.0.0 / 2025.1.0.0（SCA 无 Boot 4.2 官方适配声明，已知风险点） |
+| AI | Spring AI（OpenAI 兼容协议接 DashScope） | 2.1.0 |
+| 向量库 | Milvus（服务端 / Java SDK） | 2.4.17 / 2.6.28 |
+| 数据访问 | 原生 MyBatis（不使用 MyBatis-Plus） | 4.1.0 |
 | 数据库 | MySQL | 8.4.8 |
 | 缓存 | Redis | 7.4 |
 | 配置/注册中心 | Nacos | 3.1.1 |
@@ -99,24 +103,24 @@ Use this page as the project's doc hub: background, stage goals, decisions, and 
 
 沿用规则：v1 中的「已拍板」结论（如 BLD-04 Stylelint 不引入）只作为 v1 的历史口径参考；v2 的生效口径以 `docs/quality/DECISIONS.md` 为准，两者不一致时按 v2 执行，且**不修改 v1 文档**。
 
-## Agent 执行体系（12 个执行单元）
+## Agent 执行体系（13 个执行单元）
 
-本仓库采用 `.codex/agents/*.toml` 自定义 Agent 配置，12 个单元按任务执行，共享项目上下文、工具、规范和任务包。Bean 已明确批准本批规划、配置、Skills、Workflow 与规范并要求生效，不重复索要批准。
+本仓库采用 `.codex/agents/*.toml` 自定义 Agent 配置，13 个单元按任务执行，共享项目上下文、工具、规范和任务包。Bean 已明确批准本批规划、配置、Skills、Workflow 与规范并要求生效，不重复索要批准。
 
 | 位置 | 作用 |
 | --- | --- |
 | `.codex/agents/` | 机器加载的 Agent 配置（name / description / developer_instructions） |
 | `.agents/skills/` | 仓库级技能（Codex 自动发现） |
-| `agents/README.md` | 12 单元索引、正式契约、配置与各自 18 项执行手册 |
+| `agents/README.md` | 13 单元索引、正式契约、配置与各自 18 项执行手册 |
 | `agents/registry.json` | 任务责任、写域、工具、Skills、Workflow 和规范关联 |
 | `agents/tools/` | 共享工具注册与使用手册；按任务选择，不全量执行 |
-| `docs/standards/` | 70 份完整细则、18 份领域总则及生命周期，状态 APPROVED |
+| `docs/standards/` | 79 份完整细则、18 份领域总则及生命周期，状态 APPROVED |
 | `docs/agents/approvals/ADV-12-approved.json` | 本会话用户批准来源与生效内容 SHA256 |
 | `docs/workflows/` | 12 类按需 Workflow 的 JSON 与执行说明 |
 | `references/` | 技术栈基线、目录地图、命令清单、任务包契约、DoD |
 | Notion「07 · Agent 体系」 | 原项目文档中心与导航；本批仓库执行资产以已批准的本地版本为准，远端同步单独记录 |
 
-单元：Main Orchestrator、Requirements、Architecture、Design、Backend、Frontend、Code Quality、AI Test、Security、DevOps、Documentation、Acceptance。保留原 10 个稳定标识，新增 main_orchestrator 与 acceptance；controller / independent_acceptance 为旧任务包兼容别名。
+单元：Main Orchestrator、Requirements、Architecture、Design、Backend、Frontend、Code Quality、AI Test、Security、DevOps、Documentation、Acceptance、Data Engineer。保留原 10 个稳定标识，新增 main_orchestrator 与 acceptance，2026-11-21 新增 data_engineer；controller / independent_acceptance 为旧任务包兼容别名。
 
 协作约定：跨角色通过任务包（`references/task-contract.md`）交接；同一目录同一时刻唯一写者，公共文件串行。任何角色均可提出跨领域规范改进，由指定正文写者整合、统一审核；已批准版本后续实质修改先建立新 DRAFT。只有会话、用户或适用指令明确允许时才委派，不默认启动全部单元。
 
@@ -124,9 +128,9 @@ Use this page as the project's doc hub: background, stage goals, decisions, and 
 
 决策权在执行方：用户安排的工作即视为授权，方案落地、路径取舍与收尾处理由执行单元或主控直接决定并推进，不因非必要事项回问用户；只有高危、不可逆或超出已授权范围的动作需要事先确认（2026-11-21 Bean 指令）。
 
-Git 写操作需要用户明确授权；本次 Bean 已授权主控执行本地 `git add/commit`，未授权 push/merge。用户明确同意后，主控记录真实用户原话、仓库、会话、HEAD、有效期及精确文件摘要，由 Hook 校验后直接提交，不重复索要已有授权。Hook 授权策略已获批准并由 Bean 应用；说明见 `docs/agents/hook-update/README.md`。不得绕过机器拒绝、提交密钥；未经单独明确授权不得删除文件、发布生产、修改生产数据或执行破坏性基础设施操作；v1 保持只读。
+Git 写操作需要用户明确授权；本次 Bean 已授权主控执行本地 `git add/commit`，未授权 push/merge。用户明确同意后，主控记录真实用户原话、仓库、会话、HEAD、有效期及精确文件摘要后直接提交，不重复索要已有授权。2026-11-22 Bean 指示移除 Hook 强制拦截（`.codex/hooks.json` 已清空），授权、密钥保护、v1 只读与破坏性操作确认改为 Agent 自律执行，不再由 PreToolUse 拦截；`docs/agents/hook-update/README.md` 为历史记录。不得绕过用户授权、提交密钥；未经单独明确授权不得删除文件、发布生产、修改生产数据或执行破坏性基础设施操作；v1 保持只读。
 
 本地工作契约和规范立即适用；新建自定义 Agent 实例读取新 TOML，已运行实例不宣称热加载。配置生效、文件检查通过与全部角色业务能力实测分别报告。
 
-首次使用需在 CLI 执行 `/hooks` 审核并信任项目 Hook（Codex 默认不运行未信任的 Hook）。
+2026-11-22 起 `.codex/hooks.json` 已清空（Bean 指示移除拦截），无需 `/hooks` 信任流程；如未来恢复 Hook 配置，首次使用需在 CLI 执行 `/hooks` 审核并信任。
 文档入口：https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e （07 · Agent 体系）

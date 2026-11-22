@@ -20,7 +20,7 @@ owner: security_engineer
 
 ## 2. 适用技术栈与事实源
 
-Spring Boot 4.1.2/JDK25/原生 MyBatis/Vue3 多模块（AGENTS.md 基线）。国密 SM4/SM3 与 BCrypt 为既定口径；CI 静态门禁与凭据扫描工具链按 docs/quality/TOOLCHAIN.md 接线状态如实报告，未接线不得宣称已机械执行。依赖基线事实源：docs/security/deps-baseline.csv；评审源文件：docs/security/gw-sec-compliance-matrix.xlsx（344 条 sheet 与 F 列合并条目）。
+Spring Boot 4.2.0/JDK25/原生 MyBatis/Vue3 多模块（AGENTS.md 基线）。国密 SM4/SM3 与 BCrypt 为既定口径；CI 静态门禁与凭据扫描工具链按 docs/quality/TOOLCHAIN.md 接线状态如实报告，未接线不得宣称已机械执行。依赖基线事实源：docs/security/deps-baseline.csv；评审源文件：docs/security/gw-sec-compliance-matrix.xlsx（344 条 sheet 与 F 列合并条目）。
 
 ## 3. 设计原则
 

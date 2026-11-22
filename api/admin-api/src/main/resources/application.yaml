@@ -1,4 +1,3 @@
-#//@AI-GEN:2026-10-23 [FIX] by [GLM] CHB
 spring:
   application:
     name: admin-api
@@ -45,7 +44,7 @@ management:
   endpoints:
     web:
       exposure:
-        # 2026-10-23 [FIX] by [GLM] CHB 移除 env/beans 敏感端点（配置与内部结构泄露）；
+        # 移除 env/beans 敏感端点（配置与内部结构泄露）；
         # 保留 metrics/prometheus 供 Prometheus 抓取（移除会断监控链路）
         include: health,info,metrics,prometheus
   endpoint:

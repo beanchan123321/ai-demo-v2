@@ -1,4 +1,3 @@
-//@AI-GEN:2026-10-27 [NEW] by [GLM] CHB
 package com.aidemo.api.admin.service.impl;
 
 import com.aidemo.api.admin.entity.SysMessage;
@@ -28,7 +27,7 @@ public class SysMessageServiceImpl implements SysMessageService {
 
     @Override
     public PageResult<SysMessage> page(com.aidemo.api.admin.vo.SysMessagePageFilter filter,
-                                       Integer pageNum, Integer pageSize) { //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S107 参数打包
+                                       Integer pageNum, Integer pageSize) {
         int actualPageNum = pageNum != null ? pageNum : 1;
         int actualPageSize = pageSize != null ? pageSize : 10;
         int offset = (actualPageNum - 1) * actualPageSize;

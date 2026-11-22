@@ -1,4 +1,3 @@
-//@AI-GEN:2026-10-23 [FIX] by [GLM] CHB
 package com.aidemo.api.admin.service;
 
 import com.aidemo.api.admin.entity.SysMenu;
@@ -14,7 +13,6 @@ public interface SysMenuService {
 
     /**
      * 查询所有未删除菜单（Controller 不得直接注入 Mapper）
-     * 2026-10-23 [NEW] by [GLM] CHB
      */
     List<SysMenu> listAll();
 

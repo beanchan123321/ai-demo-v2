@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<!--//@AI-GEN:2026-10-23 [FIX] by [GLM] CHB-->
+<!--/-->
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.aidemo.api.admin.mapper.SysUserRoleMapper">
 
@@ -23,12 +23,12 @@
         FROM sys_user_role WHERE user_id = #{userId}
     </select>
 
-    <!-- 查询用户角色 ID 列表（替代原 sys_user.role_ids 冗余列） 2026-10-23 [NEW] by [GLM] CHB-->
+    <!--查询用户角色 ID 列表（替代原 sys_user.role_ids 冗余列）-->
     <select id="selectRoleIdsByUserId" resultType="java.lang.Long">
         SELECT role_id FROM sys_user_role WHERE user_id = #{userId}
     </select>
 
-    <!-- 按用户 ID 集合批量查询关联（列表页回填 roleIds，避免逐行 N+1） 2026-10-23 [NEW] by [GLM] CHB-->
+    <!--按用户 ID 集合批量查询关联（列表页回填 roleIds，避免逐行 N+1）-->
     <select id="selectByUserIds" resultMap="BaseResultMap">
         SELECT <include refid="Base_Column_List"/>
         FROM sys_user_role WHERE user_id IN
@@ -45,7 +45,7 @@
         DELETE FROM sys_user_role WHERE user_id = #{userId}
     </delete>
 
-    <!-- 按用户 ID 集合批量清理关联（删除用户时级联） 2026-10-23 [NEW] by [GLM] CHB-->
+    <!--按用户 ID 集合批量清理关联（删除用户时级联）-->
     <delete id="deleteByUserIds">
         DELETE FROM sys_user_role WHERE user_id IN
         <foreach collection="userIds" item="userId" open="(" separator="," close=")">
@@ -53,7 +53,7 @@
         </foreach>
     </delete>
 
-    <!-- SEC-024：单条语句批量插入（foreach），消除分配角色用户循环 N+1 //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB -->
+    <!--SEC-024：单条语句批量插入（foreach），消除分配角色用户循环 N+1 //-->
     <insert id="batchInsert" parameterType="java.util.List">
         INSERT INTO sys_user_role (id, user_id, role_id)
         VALUES

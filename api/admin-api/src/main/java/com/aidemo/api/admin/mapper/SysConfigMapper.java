@@ -1,4 +1,4 @@
-// @AI-GEN:2026-11-12 [NEW] by [GLM] ZR（系统配置 Mapper）
+// 系统配置 Mapper
 package com.aidemo.api.admin.mapper;
 
 import com.aidemo.api.admin.entity.SysConfig;

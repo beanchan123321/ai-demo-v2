@@ -1,4 +1,3 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S1165/S9438：code/message 构造后不再变更，加 final（无 setter，339 处调用方仅经构造器与 @Getter 访问，语义不变）
 package com.aidemo.common.exception;
 
 import lombok.Getter;

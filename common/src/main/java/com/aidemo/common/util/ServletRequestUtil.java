@@ -1,6 +1,3 @@
-//@AI-GEN:2026-10-23 [NEW] by [GLM] CHB
-//@AI-GEN:2026-10-30 [MOD] by [GLM] 等保2.0 B2-A1 单源化 + fail-closed
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB - SEC-018/N5：getClientIp 改为可信代理门控的 trusted-walk 解析（resolveClientIp），并新增 getRequestId 供审计事件贯通
 package com.aidemo.common.util;
 
 import com.aidemo.common.auth.InternalAuthToken;

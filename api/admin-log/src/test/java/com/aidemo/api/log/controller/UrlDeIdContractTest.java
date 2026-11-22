@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S1068：删除未用字段 objectMapper
+// Sonar S1068：删除未用字段 objectMapper
 package com.aidemo.api.log.controller;
 
 import com.aidemo.api.log.entity.AccessAuditLog;

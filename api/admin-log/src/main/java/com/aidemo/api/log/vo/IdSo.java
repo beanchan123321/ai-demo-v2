@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-11 [NEW] by [GLM] CHB URL去ID
+// URL去ID
 package com.aidemo.api.log.vo;
 
 import jakarta.validation.constraints.NotNull;

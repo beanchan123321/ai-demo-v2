@@ -1,4 +1,3 @@
-//@AI-GEN:2026-10-27 [NEW] by [GLM] CHB
 package com.aidemo.api.admin.service;
 
 import com.aidemo.api.admin.entity.SysMessage;
@@ -19,7 +18,7 @@ public interface SysMessageService {
      * @param unexpired      是否只看未过期消息（手动重启确认时效内）
      */
     PageResult<SysMessage> page(com.aidemo.api.admin.vo.SysMessagePageFilter filter,
-                                Integer pageNum, Integer pageSize); //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S107 参数打包
+                                Integer pageNum, Integer pageSize);
 
     /** 当前用户未读数（角标轮询） */
     Integer countUnread(Long userId);

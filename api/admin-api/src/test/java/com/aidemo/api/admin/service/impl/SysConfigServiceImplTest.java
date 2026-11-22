@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-17 [NEW] by [GLM] ZR（系统配置 Logo 校验：data URI/URL 白名单、100KB 上限、普通文本 500 字符边界）
+// 系统配置 Logo 校验：data URI/URL 白名单、100KB 上限、普通文本 500 字符边界
 package com.aidemo.api.admin.service.impl;
 
 import com.aidemo.api.admin.mapper.SysConfigMapper;
@@ -27,7 +27,7 @@ class SysConfigServiceImplTest {
     @Mock
     private SysConfigMapper sysConfigMapper;
 
-    //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S1450：@BeforeEach 装配的被测对象按测试生命周期判为局部变量模式，JUnit 标准写法保留字段（跨 @Test 复用），误报豁免
+    // S1450：@BeforeEach 装配的被测对象按测试生命周期判为局部变量模式，JUnit 标准写法保留字段（跨 @Test 复用），误报豁免
     @SuppressWarnings("java:S1450") // JUnit @BeforeEach 装配 + 跨 @Test 复用为标准测试写法，Sonar 按每测生命周期判误报
     private SysConfigServiceImpl service;
 

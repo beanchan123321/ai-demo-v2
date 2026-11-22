@@ -1,4 +1,3 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S1192 claim 键名提常量；S2143 时间计算改 java.time（Instant），签发/过期时刻语义与 Token 内容不变
 package com.aidemo.common.util;
 
 import com.aidemo.common.config.SecurityProperties;

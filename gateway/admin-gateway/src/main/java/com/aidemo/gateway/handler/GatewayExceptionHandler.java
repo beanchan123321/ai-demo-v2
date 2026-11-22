@@ -1,5 +1,3 @@
-//@AI-GEN:2026-10-23 [NEW] by [GLM] CHB
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB NotFoundException 映射 404（LB 无实例仍 503）；HttpStatus.resolve 只调一次；401/403/405 给准确提示；响应 Content-Type 显式 charset=UTF-8（COD-GEN-02 错误响应域）
 package com.aidemo.gateway.handler;
 
 import lombok.extern.slf4j.Slf4j;
@@ -58,7 +56,7 @@ public class GatewayExceptionHandler implements ErrorWebExceptionHandler {
             message = "服务暂时不可用，请稍后重试";
             log.warn("网关转发失败(无可用实例): {} {}", ex.getMessage(), path);
         } else if (ex instanceof NotFoundException) {
-            // 【2026-11-15 FIX】非 LB 语义的 NotFoundException（无匹配路由）回映射 404，
+            // 非 LB 语义的 NotFoundException（无匹配路由）回映射 404，
             // 不再无条件 503；完整异常细节只进网关日志，不回显内部服务名
             status = HttpStatus.NOT_FOUND;
             message = "请求的资源不存在";
@@ -72,7 +70,7 @@ public class GatewayExceptionHandler implements ErrorWebExceptionHandler {
             message = "服务暂时不可用，请稍后重试";
             log.warn("网关连接下游失败: {} {}", ex.getMessage(), path);
         } else if (ex instanceof ResponseStatusException rse) {
-            // 【2026-11-15 FIX】resolve 只调一次（提升局部变量）；
+            // HttpStatus.resolve 只调一次（提升局部变量）；
             // 4xx 不再统一"请稍后重试"，401/403/405 给各自准确提示（404 在上方/此处均覆盖）
             int code = rse.getStatusCode().value();
             HttpStatus resolved = HttpStatus.resolve(code);
@@ -85,7 +83,7 @@ public class GatewayExceptionHandler implements ErrorWebExceptionHandler {
         }
 
         response.setStatusCode(status);
-        // 【2026-11-15 FIX】显式携带 charset=UTF-8：APPLICATION_JSON 默认不带 charset，
+        // 显式携带 charset=UTF-8：APPLICATION_JSON 默认不带 charset，
         // 个别客户端/中间盒按 ISO-8859-1 解码中文 message 会乱码
         response.getHeaders().setContentType(new MediaType(MediaType.APPLICATION_JSON, StandardCharsets.UTF_8));
         String body = String.format(

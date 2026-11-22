@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-18 [NEW] by [GLM] CHB PasswordGenerator 单测：长度/四类字符/复杂度正则全过（重置密码系统生成的根基）
+// PasswordGenerator 单测：长度/四类字符/复杂度正则全过（重置密码系统生成的根基）
 package com.aidemo.api.admin.util;
 
 import com.aidemo.common.util.PasswordValidator;

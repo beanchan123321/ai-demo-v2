@@ -1,6 +1,4 @@
-//@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
-//@AI-GEN:2026-10-23 [FIX] by [GLM] CHB
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB - SEC-024 批量插入：新增 batchInsert（单条语句 foreach），消除同步用户角色组循环 N+1
+// SEC-024 批量插入：新增 batchInsert（单条语句 foreach），消除同步用户角色组循环 N+1
 package com.aidemo.api.admin.mapper;
 
 import org.apache.ibatis.annotations.Mapper;
@@ -31,13 +29,13 @@ public interface SysUserRoleGroupMapper {
 
     int insert(@Param("userId") Long userId, @Param("groupId") Long groupId);
 
-    /** SEC-024：单条语句批量插入（foreach），消除循环 N+1 //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB */
+    /** SEC-024：单条语句批量插入（foreach），消除循环 N+1 // */
     int batchInsert(@Param("userId") Long userId, @Param("groupIds") List<Long> groupIds);
 
     int deleteByUserId(@Param("userId") Long userId);
 
     int deleteByGroupIds(@Param("groupIds") List<Long> groupIds);
 
-    /** 按用户 ID 集合批量清理关联（删除用户时级联） 2026-10-23 [NEW] by [GLM] CHB */
+    /** 按用户 ID 集合批量清理关联（删除用户时级联） */
     int deleteByUserIds(@Param("userIds") List<Long> userIds);
 }

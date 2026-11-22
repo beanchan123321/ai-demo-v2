@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S100：测试方法名下划线改驼峰
+// Sonar S100：测试方法名下划线改驼峰
 // 竞争重试耗尽返回 null、compare-and-delete 释放、释放异常不外抛
 package com.aidemo.api.log.support;
 

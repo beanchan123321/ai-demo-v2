@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-15 [NEW] by [GLM] CHB - 2026-11-15 FIX 回归单测：①bind 已启用用户禁止重绑降级（COD-AUTH-02）②verifyPlain 节流锁定（5 次/30 分钟窗口锁 15 分钟）③同窗重放拦截（SADD 原子判重）④成功清零失败计数
+// 2026-11-15 FIX 回归单测：①bind 已启用用户禁止重绑降级（COD-AUTH-02）②verifyPlain 节流锁定（5 次/30 分钟窗口锁 15 分钟）③同窗重放拦截（SADD 原子判重）④成功清零失败计数
 package com.aidemo.api.admin.service;
 
 import com.aidemo.api.admin.entity.SysUser;
@@ -58,7 +58,7 @@ class TotpServiceTest {
     @Mock private ValueOperations<String, String> valueOperations;
     @Mock private SetOperations<String, String> setOperations;
 
-    //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S1450：@BeforeEach 装配的被测对象按测试生命周期判为局部变量模式，JUnit 标准写法保留字段（跨 @Test 复用），误报豁免
+    // S1450：@BeforeEach 装配的被测对象按测试生命周期判为局部变量模式，JUnit 标准写法保留字段（跨 @Test 复用），误报豁免
     @SuppressWarnings("java:S1450") // JUnit @BeforeEach 装配 + 跨 @Test 复用为标准测试写法，Sonar 按每测生命周期判误报
     private TotpService totpService;
 

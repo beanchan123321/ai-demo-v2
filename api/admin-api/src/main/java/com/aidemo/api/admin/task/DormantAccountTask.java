@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
+// Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
 package com.aidemo.api.admin.task;
 
 import com.aidemo.api.admin.config.AdminSecurityProperties;

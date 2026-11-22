@@ -1,5 +1,7 @@
 # 现有体系检查与12单元评估报告
 
+> 2026-11-22 版本基线已更新（Spring Boot 4.2.0 升级），见 docs/architecture/boot42-upgrade；本文保留 2026-11-20 检查时点记录，版本表述以下方原文为准，不代表当前状态。
+
 检查日期 2026-11-20（Asia/Shanghai）；追踪 ADV-12。检查先于实施，原配置和受保护文件摘要保存在 .artifacts/agent-system/baseline。
 
 ## 已核实基线

@@ -20,7 +20,7 @@ Vue/CSS/SCSS样式与设计令牌。触发：样式修改或布局缺陷。责�
 
 ## 2. 适用技术栈与事实源
 
-根pom.xml/package.json、AGENTS.md及docs/quality/DECISIONS.md优先。当前JDK25、单模块Spring Boot4.1.2/Spring AI2.0、原生MyBatis，MySQL等中间件尚未业务接入；Vue页面尚未建立。不为规范引入新框架、工具或统一包结构。
+根pom.xml/package.json、AGENTS.md及docs/quality/DECISIONS.md优先。当前JDK25、多模块Spring Boot4.2.0/Spring AI2.1.0、原生MyBatis，MySQL等中间件尚未业务接入；Vue页面尚未建立。不为规范引入新框架、工具或统一包结构。
 
 ## 3. 设计原则
 

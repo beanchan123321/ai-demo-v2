@@ -1,5 +1,5 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB - saveBatch 返回 insertBatch 受影响行数（ON DUPLICATE KEY UPDATE no-op 时为 0=整批重复消息，供消费端判幂等成功）
+// Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
+// saveBatch 返回 insertBatch 受影响行数（ON DUPLICATE KEY UPDATE no-op 时为 0=整批重复消息，供消费端判幂等成功）
 package com.aidemo.api.log.service.impl;
 
 import com.aidemo.api.log.entity.OperationExceptionLog;
@@ -60,7 +60,7 @@ public class OperationExceptionLogServiceImpl implements OperationExceptionLogSe
     @Override
     public PageResult<OperationExceptionLog> page(ExceptionLogPageQuery query) {
         log.debug("[page] 分页查询操作异常日志, pageNum={}, pageSize={}", query.getPageNum(), query.getPageSize());
-        //@AI-GEN:2026-11-19 [FIX] by [GLM] CHB COD-SQL-04：LIKE 模糊字段预转义（%/_/反斜杠 按字面匹配，XML 已配 ESCAPE）
+        // COD-SQL-04：LIKE 模糊字段预转义（%/_/反斜杠 按字面匹配，XML 已配 ESCAPE）
         query.setOperatorName(SqlLikeEscape.escape(query.getOperatorName()));
         query.setExceptionType(SqlLikeEscape.escape(query.getExceptionType()));
         query.setKeyword(SqlLikeEscape.escape(query.getKeyword()));
@@ -71,7 +71,7 @@ public class OperationExceptionLogServiceImpl implements OperationExceptionLogSe
         return PageResult.of(records, total, query.getPageNum(), query.getPageSize());
     }
 
-    /** //@AI-GEN:2026-11-07 [NEW] by [GLM] CHB 详情按 id 取全列 */
+    /** // 详情按 id 取全列 */
     @Override
     public OperationExceptionLog getById(Long id) {
         OperationExceptionLog detail = operationExceptionLogMapper.selectDetailById(id);

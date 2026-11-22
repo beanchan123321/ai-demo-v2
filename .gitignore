@@ -4,6 +4,9 @@ target/
 !**/src/test/**/target/
 .kotlin
 
+### 本地运行日志 ###
+logs/
+
 ### Python 编译缓存 ###
 __pycache__/
 *.py[cod]

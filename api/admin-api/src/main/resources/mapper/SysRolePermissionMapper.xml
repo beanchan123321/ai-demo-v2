@@ -23,7 +23,7 @@
         ORDER BY rp.permission_id
     </select>
 
-    <!-- SEC-024：单条语句批量插入（foreach），消除分配权限/菜单权限链循环 N+1 //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB -->
+    <!-- SEC-024：单条语句批量插入（foreach），消除分配权限/菜单权限链循环 N+1 // -->
     <insert id="batchInsert" parameterType="java.util.List">
         INSERT INTO sys_role_permission (id, role_id, permission_id)
         VALUES

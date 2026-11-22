@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S100：测试方法名下划线改驼峰；S4030：超限用例改内联构造 201 条 ID（不改变断言语义）
+// Sonar S100：测试方法名下划线改驼峰；S4030：超限用例改内联构造 201 条 ID（不改变断言语义）
 package com.aidemo.api.admin.service.impl;
 
 import com.aidemo.api.admin.mapper.SysMessageMapper;
@@ -75,7 +75,7 @@ class SysMessageServiceImplDeleteTest {
     @Test
     @DisplayName("删除：超过 200 条上限时拒绝，避免超长 IN 列表")
     void deleteBatchOverLimitRejected() {
-        //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S4030：改为内联构造，消除"只写不读"的集合局部变量
+        // Sonar S4030：改为内联构造，消除"只写不读"的集合局部变量
         BusinessException ex = assertThrows(BusinessException.class,
                 () -> service.deleteBatch(USER_ID, LongStream.rangeClosed(1, 201).boxed().toList()));
 

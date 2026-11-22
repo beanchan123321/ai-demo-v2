@@ -1,4 +1,3 @@
-//@AI-GEN:2026-11-18 [NEW] by [GLM] CHB - SQL 日志脱敏器行为回归：JSON/Map/URL/Bearer 四形态掩码、键名包含式命中、转义引号/超长输入线性安全（S8786/S5998 重写后防回归）
 package com.aidemo.common.logging;
 
 import org.junit.jupiter.api.DisplayName;
@@ -9,7 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
  * SqlLogDesensitizer 行为回归：四种敏感形态的掩码输出、非敏感内容不误伤、
- * 转义引号等边界的值边界识别、超长输入不回溯爆炸（S8786/S5998 线性化后防回归）。
+ * 转义引号等边界的值边界识别、超长输入不发生回溯爆炸（防回归）。
  */
 class SqlLogDesensitizerTest {
 

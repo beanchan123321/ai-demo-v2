@@ -1,4 +1,3 @@
-//@AI-GEN:2026-10-23 [FIX] by [GLM] CHB
 package com.aidemo.api.log.mapper;
 
 import com.aidemo.api.log.entity.AdminAuditLog;

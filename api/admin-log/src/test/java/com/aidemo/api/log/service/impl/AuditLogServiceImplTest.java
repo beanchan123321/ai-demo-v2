@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S100：测试方法名下划线改驼峰
+// Sonar S100：测试方法名下划线改驼峰
 // v1 存量行兼容复核、verify 对空/短 current_hash 的判空（原实现链断时 substring NPE）
 package com.aidemo.api.log.service.impl;
 
@@ -45,7 +45,7 @@ class AuditLogServiceImplTest {
     @Mock
     private AuditChainLock auditChainLock;
 
-    //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S1450：@BeforeEach 装配的被测对象按测试生命周期判为局部变量模式，JUnit 标准写法保留字段（跨 @Test 复用），误报豁免
+    // S1450：@BeforeEach 装配的被测对象按测试生命周期判为局部变量模式，JUnit 标准写法保留字段（跨 @Test 复用），误报豁免
     @SuppressWarnings("java:S1450") // JUnit @BeforeEach 装配 + 跨 @Test 复用为标准测试写法，Sonar 按每测生命周期判误报
     private TransactionTemplate transactionTemplate;
     private AuditLogServiceImpl service;

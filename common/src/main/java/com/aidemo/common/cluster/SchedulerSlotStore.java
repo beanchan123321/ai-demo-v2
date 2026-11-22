@@ -1,5 +1,3 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S1068：删除从未使用的 acquireCount 字段（含 AtomicLong import）
-//@AI-GEN:2026-10-22 [NEW] by [GLM] CHB
 package com.aidemo.common.cluster;
 
 import lombok.extern.slf4j.Slf4j;

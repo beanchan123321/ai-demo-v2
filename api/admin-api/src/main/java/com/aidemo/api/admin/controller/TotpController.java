@@ -1,5 +1,4 @@
-//@AI-GEN:2026-11-13 [MOD] by [GLM] CHB 审计操作名规范化：@OperationLog.operation 去英文裸名，统一中文业务描述
-//@AI-GEN:2026-10-24 [NEW] by [GLM] CHB
+// 审计操作名规范化：@OperationLog.operation 去英文裸名，统一中文业务描述
 package com.aidemo.api.admin.controller;
 
 import com.aidemo.api.admin.service.TotpService;

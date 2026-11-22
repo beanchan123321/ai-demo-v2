@@ -1,4 +1,3 @@
-//@AI-GEN:2026-10-23 [FIX] by [GLM] CHB
 package com.aidemo.api.admin.vo;
 
 import com.aidemo.api.admin.entity.SysUser;
@@ -47,7 +46,6 @@ public class SysUserVO implements Serializable {
     @Schema(description = "角色ID列表(逗号分隔)。API 契约字段：sys_user.role_ids 列已删除，由 Controller 从 sys_user_role 关联表组装回填")
     private String roleIds;
     @Schema(description = "角色组ID列表(逗号分隔)")
-    //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
     private String groupIds;
     @Schema(description = "所属部门ID")
     private Long departmentId;
@@ -77,7 +75,7 @@ public class SysUserVO implements Serializable {
         vo.setEmail(user.getEmail());
         vo.setAvatar(user.getAvatar());
         vo.setGender(user.getGender());
-        // roleIds 不再从实体拷贝：sys_user.role_ids 列已删除，由调用方查 sys_user_role 回填 2026-10-23 [FIX] by [GLM] CHB
+        // roleIds 不再从实体拷贝：sys_user.role_ids 列已删除，由调用方查 sys_user_role 回填
         vo.setGroupIds(user.getGroupIds());
         vo.setDepartmentId(user.getDepartmentId());
         vo.setPost(user.getPost());

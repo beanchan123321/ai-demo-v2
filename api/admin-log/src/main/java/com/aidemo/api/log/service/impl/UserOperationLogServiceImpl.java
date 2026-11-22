@@ -1,7 +1,7 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
-//@AI-GEN:2026-11-07 [MOD] by [GLM] CHB - 新增 getById；分页 COUNT 有界；导出改 keyset 分批流式写 Excel（不含 TEXT）
-//@AI-GEN:2026-11-10 [FIX] by [GLM] CHB 导出单元格公式注入中和(COD-INJ-03渗透XSS类:=+-@TAB/CR前缀前置单引号,与vqa VqaExcelWriter同源)
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB - saveBatch 返回 insertBatch 受影响行数（ON DUPLICATE KEY UPDATE no-op 时为 0=整批重复消息，供消费端判幂等成功）
+// Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
+// 新增 getById；分页 COUNT 有界；导出改 keyset 分批流式写 Excel（不含 TEXT）
+// 导出单元格公式注入中和(COD-INJ-03渗透XSS类:=+-@TAB/CR前缀前置单引号,与vqa VqaExcelWriter同源)
+// saveBatch 返回 insertBatch 受影响行数（ON DUPLICATE KEY UPDATE no-op 时为 0=整批重复消息，供消费端判幂等成功）
 package com.aidemo.api.log.service.impl;
 
 import com.alibaba.excel.EasyExcel;
@@ -96,7 +96,7 @@ public class UserOperationLogServiceImpl implements UserOperationLogService {
     /**
      * 导出操作日志 Excel（按查询条件，单次上限 EXPORT_MAX_ROWS 条）
      * 读查询不加 @OperationLog：查日志产生日志会形成自反馈，刷屏审计流水。
-     * 实现要点（//@AI-GEN:2026-11-07 [MOD] by [GLM] CHB）：
+     * 实现要点（// ）：
      * 1) keyset 游标（create_time,id）分批查询，不再大 OFFSET / 一次性 limit 全量；
      * 2) SQL 不取 request_params/error_msg TEXT 大字段，单批仅 500 行；
      * 3) 直接流式写入 response（autoCloseStream=false，避免 EasyExcel 关闭 Servlet 流），
@@ -116,7 +116,7 @@ public class UserOperationLogServiceImpl implements UserOperationLogService {
         response.setCharacterEncoding("utf-8");
         response.setHeader("Content-Disposition", "attachment;filename*=utf-8''" + fileName);
 
-        //@AI-GEN:2026-11-19 [FIX] by [GLM] CHB COD-SQL-04：LIKE 模糊字段预转义（%/_/反斜杠 按字面匹配，XML 已配 ESCAPE）
+        // COD-SQL-04：LIKE 模糊字段预转义（%/_/反斜杠 按字面匹配，XML 已配 ESCAPE）
         query.setOperatorName(SqlLikeEscape.escape(query.getOperatorName()));
         query.setKeyword(SqlLikeEscape.escape(query.getKeyword()));
         LocalDateTime cursorTime = null;
@@ -128,7 +128,7 @@ public class UserOperationLogServiceImpl implements UserOperationLogService {
                 .build();
         WriteSheet sheet = EasyExcel.writerSheet("操作日志").build();
         try {
-            //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776/S135：行构建提取为 toExportRow，双 break 改 finished 单出口（语义不变）
+            // Sonar S3776/S135：行构建提取为 toExportRow，双 break 改 finished 单出口（语义不变）
             boolean finished = false;
             while (!finished && exported < EXPORT_MAX_ROWS) {
                 int batchSize = Math.min(EXPORT_BATCH_SIZE, EXPORT_MAX_ROWS - exported);
@@ -167,7 +167,7 @@ public class UserOperationLogServiceImpl implements UserOperationLogService {
 
     /**
      * 单行导出列（列顺序 = 表头顺序；公式注入中和 + 状态/时间格式化）。
-     * //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776：自 export 提取，语义不变。
+     * // Sonar S3776：自 export 提取，语义不变。
      */
     private List<Object> toExportRow(UserOperationLog r) {
         List<Object> row = new ArrayList<>(10);
@@ -187,7 +187,7 @@ public class UserOperationLogServiceImpl implements UserOperationLogService {
     @Override
     public PageResult<UserOperationLog> page(OperationLogPageQuery query) {
         log.debug("[page] 分页查询用户操作日志, pageNum={}, pageSize={}", query.getPageNum(), query.getPageSize());
-        //@AI-GEN:2026-11-19 [FIX] by [GLM] CHB COD-SQL-04：LIKE 模糊字段预转义（%/_/反斜杠 按字面匹配，XML 已配 ESCAPE）
+        // COD-SQL-04：LIKE 模糊字段预转义（%/_/反斜杠 按字面匹配，XML 已配 ESCAPE）
         query.setOperatorName(SqlLikeEscape.escape(query.getOperatorName()));
         query.setKeyword(SqlLikeEscape.escape(query.getKeyword()));
         int offset = (query.getPageNum() - 1) * query.getPageSize();
@@ -197,7 +197,7 @@ public class UserOperationLogServiceImpl implements UserOperationLogService {
         return PageResult.of(records, total, query.getPageNum(), query.getPageSize());
     }
 
-    /** //@AI-GEN:2026-11-07 [NEW] by [GLM] CHB 详情按 id 取全列 */
+    /** // 详情按 id 取全列 */
     @Override
     public UserOperationLog getById(Long id) {
         UserOperationLog detail = userOperationLogMapper.selectDetailById(id);

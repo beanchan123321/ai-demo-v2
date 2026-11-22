@@ -1,5 +1,5 @@
-//@AI-GEN:2026-11-11 [NEW] by [GLM] CHB - SEC-016 高危操作 step-up 双因素鉴别支撑类：已绑定 TOTP 的操作人必须携带有效动态码（开关 aidemo.security.stepup-required），未绑定放行并告警（渐进式强制）
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 评审缺陷修复：fail-open 收敛——操作人查询异常/操作人不存在改为 fail-closed 抛 BusinessException（COD-AUTH-06），未绑定 TOTP 保持自愿放行；全路径补日志
+// SEC-016 高危操作 step-up 双因素鉴别支撑类：已绑定 TOTP 的操作人必须携带有效动态码（开关 aidemo.security.stepup-required），未绑定放行并告警（渐进式强制）
+// 评审缺陷修复：fail-open 收敛——操作人查询异常/操作人不存在改为 fail-closed 抛 BusinessException（COD-AUTH-06），未绑定 TOTP 保持自愿放行；全路径补日志
 package com.aidemo.api.admin.support;
 
 import com.aidemo.api.admin.config.AdminSecurityProperties;

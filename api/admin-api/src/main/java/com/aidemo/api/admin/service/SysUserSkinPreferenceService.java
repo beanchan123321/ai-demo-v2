@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-15 [NEW] by [GLM] CHB（用户要求：外观切换数据表实现）
+// 用户要求：外观切换数据表实现
 package com.aidemo.api.admin.service;
 
 import com.aidemo.api.admin.entity.SysUserSkinPreference;

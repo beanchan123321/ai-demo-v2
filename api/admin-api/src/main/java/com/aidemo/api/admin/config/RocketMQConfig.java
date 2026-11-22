@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-17 [MOD] by [GLM] ZR（审计 Producer 使用独立 instanceName，与 admin-api 站内信消费者客户端隔离，
+// （审计 Producer 使用独立 instanceName，与 admin-api 站内信消费者客户端隔离，
 // 避免站内信积压时共用 MQClientInstance 导致「操作日志发送失败」）
 package com.aidemo.api.admin.config;
 

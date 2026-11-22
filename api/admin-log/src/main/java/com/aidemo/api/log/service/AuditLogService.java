@@ -17,7 +17,7 @@ public interface AuditLogService {
     void save(AdminAuditLog auditLog);
 
     /**
-     * //@AI-GEN:2026-11-06 [NEW] by [GLM] CHB - 批量保存审计日志：整批一次抢锁、单事务串行建链
+     * // 批量保存审计日志：整批一次抢锁、单事务串行建链
      * （压测 P0 改造：消除逐条抢锁导致的"审计链写入繁忙"断链，批内任一条失败整体回滚）
      */
     void saveBatch(List<AdminAuditLog> batch);

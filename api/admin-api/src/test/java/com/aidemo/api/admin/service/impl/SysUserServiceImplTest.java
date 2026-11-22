@@ -1,4 +1,3 @@
-//AI-GEN:2026-10-23 [MOD] by [GLM] CHB
 package com.aidemo.api.admin.service.impl;
 
 import com.aidemo.api.admin.entity.SysUser;

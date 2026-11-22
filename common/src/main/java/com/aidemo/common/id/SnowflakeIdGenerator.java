@@ -1,4 +1,3 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S112：时钟回退的 RuntimeException 具体化为 IllegalStateException（同为 unchecked，消息不变）
 package com.aidemo.common.id;
 
 /**

@@ -1,4 +1,3 @@
-//@AI-GEN:2026-11-11 [NEW] by [GLM] CHB - SEC-018/N5 启动时把 aidemo.security.client-ip.trusted-proxies 装配进 ClientIpTrustedProxies 静态持有器
 package com.aidemo.common.util;
 
 import jakarta.annotation.PostConstruct;

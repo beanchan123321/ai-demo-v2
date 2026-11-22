@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB - 开启 @EnableScheduling：SEC-015 账号休眠定时任务依赖（模块内无其他 @Scheduled Bean，不影响既有行为）
+// 开启 @EnableScheduling：SEC-015 账号休眠定时任务依赖（模块内无其他 @Scheduled Bean，不影响既有行为）
 package com.aidemo.api.admin;
 
 import io.swagger.v3.oas.annotations.OpenAPIDefinition;

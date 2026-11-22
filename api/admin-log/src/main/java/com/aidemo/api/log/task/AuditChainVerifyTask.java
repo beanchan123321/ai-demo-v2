@@ -1,6 +1,6 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
+// Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
 // 开关 aidemo.audit.verify-enabled 默认开启；ClusterJobLock 集群单节点执行），断链时 ERROR 日志带定位信息供告警采集
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB - 巡检调度两处修正：①时间桶由"日期"改为"cron 触发时刻(分钟)"——verify-cron 是可配置项，
+// 巡检调度两处修正：①时间桶由"日期"改为"cron 触发时刻(分钟)"——verify-cron 是可配置项，
 //  原日期桶使同一天内的第 2..N 次触发全部被槽位挡掉（配置每小时巡检实际只跑一次）；②巡检动作内全捕获异常：
 //  ClusterJobLock.runOnce 只在 action 正常返回后才 markDone，原实现 verifyChain 抛异常会穿透导致槽位停留
 //  RUNNING 26h（TTL 内同槽无法重试），现在异常记 ERROR 后正常返回，槽位必达 DONE（finally 语义）；

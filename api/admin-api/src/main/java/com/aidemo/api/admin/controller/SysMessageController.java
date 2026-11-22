@@ -1,4 +1,3 @@
-//@AI-GEN:2026-10-27 [NEW] by [GLM] CHB
 package com.aidemo.api.admin.controller;
 
 import com.aidemo.api.admin.entity.SysMessage;
@@ -56,7 +55,7 @@ public class SysMessageController {
             @RequestParam(defaultValue = "1") Integer pageNum,
             @RequestParam(defaultValue = "10") Integer pageSize) {
         Long userId = requireUserId(userIdHeader);
-        //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S107 参数打包
+        // S107 参数打包
         var filter = new com.aidemo.api.admin.vo.SysMessagePageFilter(
                 userId, readFlag, msgType, refType, excludeRestart, unexpired);
         return Result.success(sysMessageService.page(filter, pageNum, pageSize));

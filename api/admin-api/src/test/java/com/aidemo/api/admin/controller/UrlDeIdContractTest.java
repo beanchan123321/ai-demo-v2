@@ -1,5 +1,5 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - 构造器适配：SysRoleController 移除未用 tokenService 依赖
-//@AI-GEN:2026-11-15 [MOD] by [GLM] CHB - 2026-11-15 FIX 回归适配：ButtonPermissionChecker.require 入参改 HttpServletRequest（网关签名口径，COD-AUTH-01）；SysMenuController/SysRoleController 构造器新增 StepUpTotpGuard
+// 构造器适配：SysRoleController 移除未用 tokenService 依赖
+// 2026-11-15 FIX 回归适配：ButtonPermissionChecker.require 入参改 HttpServletRequest（网关签名口径，COD-AUTH-01）；SysMenuController/SysRoleController 构造器新增 StepUpTotpGuard
 package com.aidemo.api.admin.controller;
 
 import com.aidemo.api.admin.entity.SysMenu;
@@ -92,7 +92,7 @@ class UrlDeIdContractTest {
 
     @BeforeEach
     void setUp() {
-        //@AI-GEN:2026-11-15 [MOD] by [GLM] CHB 构造器适配：menu/role 控制器新增 StepUpTotpGuard 依赖
+        // 构造器适配：menu/role 控制器新增 StepUpTotpGuard 依赖
         SysMenuController menuController = new SysMenuController(sysMenuService, buttonPermissionChecker, stepUpTotpGuard);
         SysDepartmentController deptController = new SysDepartmentController(departmentService, buttonPermissionChecker);
         SysRoleController roleController = new SysRoleController(sysRoleService,
@@ -126,8 +126,7 @@ class UrlDeIdContractTest {
                 "/api/admin/permission/menu?menuId=1",
                 "/api/admin/permission/detail?id=1",
                 "/api/admin/user/page?pageNum=1&pageSize=10",
-                "/api/admin/user/detail?id=1",
-                "/api/admin/user/vo?id=1");
+                "/api/admin/user/detail?id=1");
     }
 
     @ParameterizedTest(name = "[{index}] 旧 GET 已删除：{0}")
@@ -197,7 +196,7 @@ class UrlDeIdContractTest {
                         .content("{\"id\":2}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
-        //@AI-GEN:2026-11-15 [MOD] by [GLM] CHB checker 入参改 HttpServletRequest（网关签名口径）
+        // checker 入参改 HttpServletRequest（网关签名口径）
         verify(buttonPermissionChecker).require(any(HttpServletRequest.class), eq("role:assign-user"));
         verify(sysRoleService).getRoleUserIds(2L);
     }
@@ -272,23 +271,9 @@ class UrlDeIdContractTest {
                         .content("{\"id\":6}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
-        //@AI-GEN:2026-11-15 [MOD] by [GLM] CHB checker 入参改 HttpServletRequest（网关签名口径）
+        // checker 入参改 HttpServletRequest（网关签名口径）
         verify(buttonPermissionChecker).require(any(HttpServletRequest.class), eq("user:view"));
         verify(sysUserService).getById(6L);
-    }
-
-    @Test
-    @DisplayName("POST /user/vo：body {id} + user:edit 按钮校验保留")
-    void userVoByPostBody() throws Exception {
-        when(sysUserService.getById(6L)).thenReturn(new SysUser());
-        mockMvc.perform(post("/api/admin/user/vo")
-                        .header("X-User-Id", "42")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"id\":6}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(200));
-        //@AI-GEN:2026-11-15 [MOD] by [GLM] CHB checker 入参改 HttpServletRequest（网关签名口径）
-        verify(buttonPermissionChecker).require(any(HttpServletRequest.class), eq("user:edit"));
     }
 
     @Test

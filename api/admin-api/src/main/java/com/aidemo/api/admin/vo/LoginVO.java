@@ -1,4 +1,3 @@
-//@AI-GEN:2026-10-23 [FIX] by [GLM] CHB
 package com.aidemo.api.admin.vo;
 
 import com.aidemo.api.admin.entity.SysUser;
@@ -30,13 +29,11 @@ public class LoginVO implements Serializable {
     private UserInfo user;
 
     @Schema(description = "是否需要强制修改密码（true=仍在使用初始密码，前端需跳转改密页）")
-    //@AI-GEN:2026-10-13 [NEW] by [GLM] ZR
     private Boolean mustChangePwd;
 
     /**
      * 【等保2.0 三级】双因素登录：true=口令已通过但需要第二步动态码，此时不签发 token。
      * 前端应展示动态码输入框并携带 preAuthToken 调用 /api/admin/user/login/totp。
-     * //AI-GEN:2026-10-24 [NEW] by [GLM] CHB
      */
     @Schema(description = "是否需要双因素动态码（第一步口令已通过）")
     private Boolean needTotp;
@@ -74,7 +71,7 @@ public class LoginVO implements Serializable {
         @Schema(description = "创建时间")
         private LocalDateTime createTime;
 
-        //@AI-GEN:2026-11-03 [NEW] by [GLM] 质量评分报告导出需要展示「所属单位」，登录时一并返回
+        // 质量评分报告导出需要展示「所属单位」，登录时一并返回
         @Schema(description = "所属单位ID")
         @JsonSerialize(using = ToStringSerializer.class)
         private Long departmentId;
@@ -104,14 +101,12 @@ public class LoginVO implements Serializable {
         userInfo.setAvatar(user.getAvatar());
         userInfo.setGender(user.getGender());
         // roleIds 由 Controller 登录后从 sys_user_role 关联表组装回填（sys_user.role_ids 列已删除）
-        // 2026-10-23 [FIX] by [GLM] CHB
         userInfo.setStatus(user.getStatus());
         userInfo.setLastLoginTime(user.getLastLoginTime());
         userInfo.setCreateTime(user.getCreateTime());
-        //@AI-GEN:2026-11-03 [NEW] by [GLM] deptName 由 Controller 查部门表回填，避免 VO 依赖 Service
+        // 由 Controller 查部门表回填，避免 VO 依赖 Service
         userInfo.setDepartmentId(user.getDepartmentId());
         vo.setUser(userInfo);
-        //@AI-GEN:2026-10-13 [NEW] by [GLM] ZR
         vo.setMustChangePwd(user.getPwdResetTime() == null);
         return vo;
     }

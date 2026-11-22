@@ -1,6 +1,3 @@
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB（P2 配置校验：类加 @Validated，本类暂无数值字段）
-//@AI-GEN:2026-10-22 [NEW] by [GLM] CHB
-//@AI-GEN:2026-11-15 [MOD] by [GLM] CHB 新增 allow-null-origin：Origin/Referer 字面量 "null" 源默认拒绝（fail-closed），运维可显式放行（与 SecurityCheckFilter 2026-11-15 CSRF 修复配套）
 package com.aidemo.gateway.config;
 
 import lombok.Data;

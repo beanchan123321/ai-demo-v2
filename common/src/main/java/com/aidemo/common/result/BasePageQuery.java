@@ -22,7 +22,7 @@ public class BasePageQuery implements Serializable {
      */
     private Integer pageSize = 10;
 
-    /** 显式 getter：Lombok 生成的实现 Sonar 不可见（S1450/S9438），语义与 Lombok 版一致 //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB */
+    /** 显式 getter：Lombok 生成的实现静态扫描不可见，语义与 Lombok 版一致 */
     public Integer getPageNum() {
         return pageNum;
     }

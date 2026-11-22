@@ -1,5 +1,5 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S3776：RoleMutexPolicy 构造器拆出 parseGroupSpec（语义不变）
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 评审缺陷修复：①接受分号作为组内分隔（兼容 Spring 扁平 key 逗号被宽松绑定拆散的问题）②组内 <2 个角色码的畸形配置 log.warn + 抛 IllegalArgumentException（fail-fast，不再静默丢弃）（COD-AUTH-07）
+// Sonar S3776：RoleMutexPolicy 构造器拆出 parseGroupSpec（语义不变）
+// 评审缺陷修复：①接受分号作为组内分隔（兼容 Spring 扁平 key 逗号被宽松绑定拆散的问题）②组内 <2 个角色码的畸形配置 log.warn + 抛 IllegalArgumentException（fail-fast，不再静默丢弃）（COD-AUTH-07）
 package com.aidemo.api.admin.support;
 
 import org.slf4j.Logger;
@@ -17,7 +17,7 @@ import java.util.Set;
  * <p>解析 {@code aidemo.security.role-mutex-groups}（角色码不区分大小写），判定一个角色码集合内
  * 是否出现同组 ≥2 个互斥角色。</p>
  *
- * <p><b>【2026-11-15 FIX】分隔符与 fail-fast 规则</b>：每条配置项为<b>一个互斥组</b>，组内角色码用
+ * <p><b> 分隔符与 fail-fast 规则</b>：每条配置项为<b>一个互斥组</b>，组内角色码用
  * <b>逗号或分号</b>分隔（分号作组内分隔，专治 Spring 宽松绑定把扁平 key 的逗号串按列表拆散的问题）：
  * <ul>
  *   <li>旧式兼容：{@code "SYS_ADMIN,DATA_AUDITOR"}（YAML 列表逐项引号书写）整条视为单个互斥组，行为与旧版一致；</li>
@@ -51,7 +51,7 @@ public class RoleMutexPolicy {
                     continue;
                 }
                 // 每条配置 = 一个互斥组；组内角色码逗号或分号分隔（2026-11-15 FIX：分号兼容扁平 key 形态）
-                //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776：单组解析提取为 parseGroupSpec（fail-fast 语义不变）
+                // Sonar S3776：单组解析提取为 parseGroupSpec（fail-fast 语义不变）
                 parsed.add(parseGroupSpec(spec));
                 specs.add(spec.trim());
             }

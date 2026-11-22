@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
+// Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
 package com.aidemo.api.admin.service.impl;
 
 import com.aidemo.api.admin.entity.SysMenu;
@@ -50,7 +50,7 @@ public class SysMenuServiceImpl implements SysMenuService {
         return menu;
     }
 
-    /** 查询所有未删除菜单 2026-10-23 [NEW] by [GLM] CHB */
+    /** 查询所有未删除菜单 */
     @Override
     public List<SysMenu> listAll() {
         log.info("查询所有菜单列表");
@@ -82,13 +82,13 @@ public class SysMenuServiceImpl implements SysMenuService {
                     }
                     return parentId.equals(menu.getParentId());
                 })
-                                //@AI-GEN:2026-11-04 [FIX] by [GLM] ZR：sortOrder 为 NULL 时 comparingInt 拆箱 NPE，
+                                // sortOrder 为 NULL 时 comparingInt 拆箱 NPE，
                 // 导致一条脏数据打挂全站 menu/tree（分配菜单/菜单管理等全部依赖页面报「系统繁忙」）。
                 // null 视作排最后，不再中断建树。
                 .sorted(Comparator.comparing(
                         (SysMenu m) -> m.getSortOrder() == null ? Integer.MAX_VALUE : m.getSortOrder()))
                 .collect(Collectors.toList());
-        //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3864：peek 副作用改为收集后统一挂子树（排序仅按 sortOrder，语义不变）
+        // Sonar S3864：peek 副作用改为收集后统一挂子树（排序仅按 sortOrder，语义不变）
         collected.forEach(menu -> {
             List<SysMenu> children = buildMenuTree(allMenus, menu.getId());
             if (!children.isEmpty()) {

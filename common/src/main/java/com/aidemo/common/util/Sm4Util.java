@@ -1,7 +1,3 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S1118 补私有构造；S112 七处 RuntimeException 具体化为 IllegalArgumentException（同为 unchecked，消息文本与无 cause 包装方式保持不变）
-//@AI-GEN:2026-11-17 [FIX] by [GLM] CHB - Sonar S2119：new SecureRandom() 每次调用即弃，改为类级复用实例（SecureRandom 线程安全，IV/密钥随机性不受影响）
-//@AI-GEN:2026-10-23 [MOD] by [GLM] CHB
-//@AI-GEN:2026-11-11 [FIX] by [GLM] CHB - SEC-003：requireMac=false 时尾部 MAC 剥离条件由 >128 修正为 >=128（恰 128 hex 字符的最小合法 EtM 报文此前无法剥离 MAC）
 package com.aidemo.common.util;
 
 import lombok.extern.slf4j.Slf4j;
@@ -37,7 +33,7 @@ public class Sm4Util {
     private static final int KEY_LENGTH = 16; // 128 bits
     private static final int IV_LENGTH = 16;  // 128 bits
 
-    /** 纯静态工具类，禁止实例化（Sonar S1118） */
+    /** 纯静态工具类，禁止实例化 */
     private Sm4Util() {
     }
 
@@ -48,7 +44,7 @@ public class Sm4Util {
     /** MAC 密钥派生盐，与前端 sm4.js 必须保持一致，修改会导致前后端互验失败 */
     private static final String MAC_KEY_SALT = "aidemo-sm4-mac";
 
-    /** 共享安全随机源：SecureRandom#nextBytes 线程安全，避免每次调用重建实例（S2119） */
+    /** 共享安全随机源：SecureRandom#nextBytes 线程安全，避免每次调用重建实例 */
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     // 静态初始化块，注册 Bouncy Castle Provider
@@ -169,9 +165,8 @@ public class Sm4Util {
             // 此时 MAC 会被当作密文参与解密，最终抛 pad block corrupted（密文长度恰好多 64）。
             // 这里在开关为 false 时做一次「尾部 MAC 识别」：只有 MAC 确实校验通过才剥离，
             // 校验不通过则保持原样（仍按失败处理），既修复互通又不放宽完整性校验。
-            // //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB - SEC-003 边界条件：最小合法 EtM 报文
-            // = hex(IV,32) + hex(单分组密文,32) + hex(MAC,64) 恰为 128 字符，
-            // 原条件 `> 128` 让它无法进入剥离分支，MAC 被当密文解密必然失败；修正为 `>= 128`。
+            // 最小合法 EtM 报文 = hex(IV,32) + hex(单分组密文,32) + hex(MAC,64) 恰为 128 字符：
+            // 剥离阈值必须用 >= 128 才能覆盖该最小报文：若只允许大于 128，最小报文的 MAC 会被当作密文参与解密，必然失败。
             if (!requireMac && ciphertext.length() >= 32 + 32 + MAC_HEX_LENGTH) {
                 int split = ciphertext.length() - MAC_HEX_LENGTH;
                 String macCandidate = ciphertext.substring(split);

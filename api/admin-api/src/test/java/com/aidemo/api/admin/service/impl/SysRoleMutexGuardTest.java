@@ -1,4 +1,4 @@
-//@AI-GEN:2026-11-11 [NEW] by [GLM] CHB - SEC-011 assignUsers 互斥校验单测：互斥角色同授拒绝且不产生半写、非互斥放行、超管角色不受影响
+// SEC-011 assignUsers 互斥校验单测：互斥角色同授拒绝且不产生半写、非互斥放行、超管角色不受影响
 package com.aidemo.api.admin.service.impl;
 
 import com.aidemo.api.admin.entity.SysRole;

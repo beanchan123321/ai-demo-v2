@@ -1,4 +1,3 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S1118：静态工具类补私有构造隐藏隐式公共构造器
 package com.aidemo.common.util;
 
 import java.util.Objects;
@@ -10,7 +9,6 @@ public class StringUtil {
 
     private StringUtil() {
     }
-
 
     /**
      * 判断字符串是否为空
