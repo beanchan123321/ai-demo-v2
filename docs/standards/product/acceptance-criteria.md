@@ -63,7 +63,7 @@ AC-HEALTH-404：给定/actuator/health返回404与JSON.status=UP，运行健康�
 
 ## 8. 验证、工具和交付验收
 
-适用工具：repository、jira、agent-system。版本/安装/调用/参数/输出/错误与许可证见agents/tools/registry.json和references/commands.md。先probe，工具缺失标BLOCKED；命令ID：system-verify。没有注册命令或相应脚本的人工检查要记录检查步骤和原始证据，不虚构自动化。
+适用工具：repository、ones、agent-system。版本/安装/调用/参数/输出/错误与许可证见agents/tools/registry.json和references/commands.md。先probe，工具缺失标BLOCKED；命令ID：system-verify。没有注册命令或相应脚本的人工检查要记录检查步骤和原始证据，不虚构自动化。
 
 可判定验收：所有必需AC可复验，至少覆盖正例、反例、边界，AC→实现→测试→原始证据完整。
 

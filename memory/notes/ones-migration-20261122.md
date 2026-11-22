@@ -43,6 +43,7 @@ Jira（Atlassian）与 Notion MCP 频繁掉线（此前已有 401 中断、OAuth
 4. get_issue_type_hierarchy_configs 证明「大型工作」类型支持父子工作项层级（field014/field114），无需复用史诗类型。
 5. 10 并发槽限制下的委派策略：主控只保留批准哈希轮换与 ONES 操作，文档改写按写域委派给 tech_writer（文档类）单元，避免主控单点串行改大量文件。
 6. 状态流转必须走 get_issue_executable_workflows 拿 workflow id（如「未开始→进行中」id=AvhHsbD1），再 execute_issue_workflow；不同类型/状态可流转目标不同。
+7. 批量中文替换严禁用 PowerShell 读 apply_patch 落盘的 UTF-8 脚本/patch（PowerShell 按 ANSI 解码造成系统性错字与 JSON 结构损坏，2026-11-22 Batch8 事故，主控回滚后 Python 字节模式重做）；处理中文文件一律 Python 字节模式（encoding='utf-8'，wb 写回），基线恢复用 git show HEAD:<path> 读字节写回，不用 git checkout/restore。
 
 ## 复用条件
 

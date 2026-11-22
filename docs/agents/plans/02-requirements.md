@@ -14,7 +14,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 
 把目标转成可执行需求、业务流程、角色权限、边界与验收标准。
 
-当前核实：原product_manager标识保留，已有任务包Skill和Jira ADV-12。尚缺独立需求任务的输入—AC—交接行为验收。
+当前核实：原product_manager标识保留，已有任务包Skill，ONES项目（projectID=JVjXfvOqG2jpNYn4）就绪。尚缺独立需求任务的输入—AC—交接行为验收。
 
 本角色负责领域交付和对任何领域提出改进；拥有某规范只代表协调维护责任。正式规范批准归Bean或指定审批人，最终独立验收由未参与该实现的执行者完成。
 
@@ -47,7 +47,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 - 核对权限、数据归属、状态和NFR
 - 验收条件能被独立执行者复验
 
-任务追踪：开工前先在ADV建立/挂接Jira单据（先查重，建大型工作Epic与具体任務并写父单）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人。
+任务追踪：开工前先在ONES（ONES MCP，projectID=JVjXfvOqG2jpNYn4）建立/挂接ADV工单（先查重，建大型工作并挂到对应单元模块，具体任務写父单=该单元大型工作）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人。
 
 共同检查：先读AGENTS.md、根POM、package/lock、docs/quality/DECISIONS.md及任务相关现有文件；读取git status/diff保护未提交改动；查任务依赖、当前规范适用范围/版本/状态/SHA256/批准凭据、工具实际状态与目录锁。输出preflight记录：输入路径/摘要、环境、缺口、可执行范围、验收方法。
 
@@ -71,8 +71,8 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 | 工具ID | 当前状态与角色用途 |
 | --- | --- |
 | repository | Git 2.54.0.windows.1；rg 15.2.0（本会话版本检查）；目录、实现、配置、差异和历史检查；全部执行单元共享。 |
-| jira | Atlassian Rovo MCP；ADV任务追踪（大型工作/任務/状态流转/受托人）；全员共享工具，执行规则见SPEC-TASK-MANAGEMENT-10。 |
-| jira | 本会话真实search/createJiraIssue成功，ADV-12存在；权限每会话重核；Requirements/Main共享任务追踪，记录需求/依赖/未完成，避免重复单据。 |
+| ones | ONES MCP；ADV任务追踪（大型工作/任務/状态流转/受托人，projectID=JVjXfvOqG2jpNYn4）；全员共享工具，执行规则见SPEC-TASK-MANAGEMENT-10。 |
+| ones | 2026-11-22 ONES迁移实测create/ONESQL/workflow流转成功（ADV-1~14）；权限每会话重核；Requirements/Main共享任务追踪，记录需求/依赖/未完成，避免重复单据。 |
 | agent-system | Python脚本和注册表存在；旧80/104项验证过期；21个历史单测曾通过；共享任务包检查、目录冲突、固定argv运行、工具状态和证据汇总。 |
 
 每项工具的版本要求、安装检查、输入输出、错误、替代和许可统一见[工具手册](../../../agents/tools/MANUAL.md)。仓库脚本需要Python；Node/npm是质量CLI运行时，读取程序依赖不扩展业务写权。Code Quality的Sonar使用现有脚本作为补充，安装/服务/最终Gate尚待核实。
@@ -93,15 +93,15 @@ rg --version
 
 安装处理：缺失时从组织已批准的 Git for Windows / ripgrep 官方发行包选择固定版本，校验来源与摘要后放入批准的工具目录；本阶段不安装。
 
-### jira
+### ones
 
-版本要求：调用当时工具schema；cloudId=a2a12af0-0e85-4c0d-b937-68897004320a，project=ADV。
+版本要求：调用当时工具schema；projectID=JVjXfvOqG2jpNYn4，标识=ADV。
 
 ~~~text
-发现可用Atlassian工具后，用search查精确"ADV-12"或getJiraIssue读取该key；工具可见不等于授权成功。
+who_am_i({}) 返回 BeanChan/3st1jtGm 即连通；建单前用ONESQL查重；工具可见不等于授权成功。
 ~~~
 
-安装处理：使用已配置MCP连接；若认证失效按连接器返回指引重连，不自行读取Token。当前旧端点迁移由用户连接设置处理。
+安装处理：使用已配置ONES MCP连接；认证失效按连接器指引重连，不自行读取Token。
 
 ### agent-system
 

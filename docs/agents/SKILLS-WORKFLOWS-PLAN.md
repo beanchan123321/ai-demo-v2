@@ -12,7 +12,7 @@
 | quality-gate-run | .agents/skills/quality-gate-run/SKILL.md | 记录发现数/hash/目标、Sonar最终Gate、N/A和BLOCKED；遵守D-01/D-02 | 命令成功但缺输出/零发现/输入变化/子集执行不总PASS |
 | security-scan-triage | .agents/skills/security-scan-triage/SKILL.md | 保留扫描分工，补AI/RAG/工具信任边界和脱敏；规则/许可先核 | 合成发现/工具错误/误报/未安装分开，修复载荷复验 |
 
-外部技能按实际任务选择：Figma官方设计/设计到代码/Code Connect，code-review，playwright，Notion knowledge-capture；不复制到项目另造同名能力。使用前读取对应SKILL.md，插件工具以当前schema为准。
+外部技能按实际任务选择：Figma官方设计/设计到代码/Code Connect，code-review，playwright；Notion knowledge-capture 已随 2026-11-22 ONES 迁移停用；不复制到项目另造同名能力。使用前读取对应SKILL.md，插件工具以当前schema为准。
 
 ## 拟新增的共享Skill（均未创建）
 
@@ -21,7 +21,7 @@
 | .agents/skills/project-context-check/SKILL.md | 所有单元接包，task/范围/事实源 | git/rg读项目；记录未提交改动、标准/工具/目标/hash；对照上游摘要 | context/preflight；失效hash/目标或缺POM/脚本必须准确拒绝/阻塞 |
 | .agents/skills/standards-change-proposal/SKILL.md | 任意角色发现任意领域规范缺口 | 查catalog去重；在本角色写域生成9项正文/旧新条文/正反例/影响；主控登记并统一审核 | proposal+待审正文；未批准不能覆盖APPROVED；跨域不越权写 |
 | .agents/skills/independent-acceptance/SKILL.md | 需独立验收，AC与真实输出 | 核非作者、文件/hash/目标/发现数；适用行为复验；按AC决定 | 验收矩阵、失败/未覆盖；自己实现、旧报告、空测试不能签独立通过 |
-| .agents/skills/documentation-sync/SKILL.md | 事实变化或规范批准后同步 | 对照实际diff/原始结果；核本地链接/参数；授权后最小更新既有Notion | 本地文档/同步结果/待同步；外部失败不伪造成功 |
+| .agents/skills/documentation-sync/SKILL.md | 事实变化或规范批准后同步 | 对照实际diff/原始结果；核本地链接/参数；授权后最小更新既有ONES Wiki | 本地文档/同步结果/待同步；外部失败不伪造成功 |
 
 每个Skill使用name/description frontmatter，正文明确输入、前置、固定命令/工具参数、解析、失败、权限、交付和版本。先本地审阅，再检查目录/引用/工具真实存在；结构可解析只是一层，必须有行为正反例。新Skill不包含自动Git、生产操作或全局安装。
 
@@ -37,7 +37,7 @@
 - AI Test：现有 agent-task-packet、quality-gate-run、playwright；共享project-context-check和standards-change-proposal；按任务调用独立验收/文档同步。
 - Security：现有 security-scan-triage、agent-task-packet；共享project-context-check和standards-change-proposal；按任务调用独立验收/文档同步。
 - DevOps：现有 quality-gate-run、agent-task-packet；共享project-context-check和standards-change-proposal；按任务调用独立验收/文档同步。
-- Documentation：现有 agent-task-packet、notion:notion-knowledge-capture；共享project-context-check和standards-change-proposal；使用documentation-sync。
+- Documentation：现有 agent-task-packet（notion:notion-knowledge-capture 已随 ONES 迁移停用）；共享project-context-check和standards-change-proposal；使用documentation-sync。
 - Acceptance：现有 agent-task-packet、quality-gate-run、playwright、figma:figma-design-to-code；共享project-context-check和standards-change-proposal；使用independent-acceptance。
 
 ## 12类Workflow的详细目标
@@ -89,7 +89,7 @@
 | 触发 | 目标含糊、业务流程/权限/状态待定义 |
 | 输入 | 用户目标、现有功能、角色资源、约束和关键未知 |
 | 参与单元 | Requirements主写，Main协调；Architecture/Design/AI Test审可实现/可测 |
-| 工具 | repository、jira、agent-system，复用任务包Skill |
+| 工具 | repository、ones、agent-system，复用任务包Skill |
 | 依赖 | 事实→范围→状态/权限→故事/AC→可测审阅 |
 | 输出文件 | docs/requirements/<task>/{requirements,process,stories,acceptance}.md |
 | 验收条件 | 每条REQ有可测AC和归属，关键未知显式，未编造业务决策 |
@@ -258,18 +258,18 @@
 | 项目 | 方案 |
 | --- | --- |
 | 触发 | 实现/规范/架构/部署变化需文档同步 |
-| 输入 | 最终真实diff/验证、批准来源、现有文档和官方Notion页面 |
+| 输入 | 最终真实diff/验证、批准来源、现有文档和官方ONES Wiki页面 |
 | 参与单元 | Documentation主写；领域拥有者审事实，Main协调官方入口 |
-| 工具 | repository、agent-system、Notion MCP，复用knowledge-capture Skill |
+| 工具 | repository、agent-system、ONES MCP |
 | 依赖 | 最终事实/批准→本地文档→一致性检查→授权同步→核结果 |
-| 输出文件 | README/docs/guides/docs/changelog/docs/notes和既有Notion授权页面 |
+| 输出文件 | README/docs/guides/docs/changelog/docs/notes和既有ONES Wiki授权页面 |
 | 验收条件 | 文档与当前事实一致、链接有效、未假称同步/批准/能力通过 |
 | 失败处理 | 外部权限/冲突保留本地待同步；不整页覆盖未知子内容 |
 
 1. 对照源码/脚本/配置/规范清单和原始证据，定位漂移。
 2. 最小更新本地文档，说明实际能力、未完成和版本。
 3. 核文档链接/命令/目录，保留历史和正式批准来源。
-4. 授权同步时先fetch官方Notion及语法规范，按唯一old_str最小更新，不建第二项目。
+4. 授权同步时先读取官方ONES Wiki原文及语法规范，最小定点更新，不建第二项目。
 5. 记录warnings/异步结果/真实URL和待同步清单，领域复核后交主控。
 
 ## 整合顺序和完成条件

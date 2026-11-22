@@ -37,7 +37,7 @@ owner: tech_writer
 | SPEC-DOCUMENTATION-VERSIONING-05 | MUST | 记录修改理由、条款ID、影响任务和验证，不只写“更新” | 版本差异可审阅 |
 | SPEC-DOCUMENTATION-VERSIONING-06 | MUST | 任务包固定规范版本与状态，过期引用需重新评估 | 验证器拒绝stale standard |
 | SPEC-DOCUMENTATION-VERSIONING-07 | MUST | 废弃说明替代版本、迁移期限和旧任务处理，不直接删正文 | 历史链接仍可解释 |
-| SPEC-DOCUMENTATION-VERSIONING-08 | MUST | 仓库/Notion同时标版本与同步状态，失败不得声称一致 | 远端返回与本地摘要比对 |
+| SPEC-DOCUMENTATION-VERSIONING-08 | MUST | 仓库/ONES Wiki同时标版本与同步状态，失败不得声称一致 | 远端返回与本地摘要比对 |
 
 ## 5. 实施步骤与推荐做法
 
@@ -63,7 +63,7 @@ owner: tech_writer
 
 ## 8. 验证、工具和交付验收
 
-适用工具：repository、notion、agent-system。版本/安装/调用/参数/输出/错误与许可证见agents/tools/registry.json和references/commands.md。先probe，工具缺失标BLOCKED；命令ID：system-verify。没有注册命令或相应脚本的人工检查要记录检查步骤和原始证据，不虚构自动化。
+适用工具：repository、ones、agent-system。版本/安装/调用/参数/输出/错误与许可证见agents/tools/registry.json和references/commands.md。先probe，工具缺失标BLOCKED；命令ID：system-verify。没有注册命令或相应脚本的人工检查要记录检查步骤和原始证据，不虚构自动化。
 
 可判定验收：所有版本/状态/引用一致，审批可追踪，任务包无失效规范且历史可还原。
 

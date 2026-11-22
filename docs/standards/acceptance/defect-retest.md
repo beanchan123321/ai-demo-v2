@@ -37,7 +37,7 @@ owner: acceptance
 | SPEC-DEFECT-RETEST-05 | MUST | 实现者与验收者分离，AI Test执行和Acceptance独立判定可串行 | 身份与写域可查 |
 | SPEC-DEFECT-RETEST-06 | MUST | 失败/阻塞保持开放，不用未复现自动判修复 | 状态与证据一致 |
 | SPEC-DEFECT-RETEST-07 | MUST | 保留首次失败、修复后结果和剩余风险，安全证据脱敏 | 链路可追踪 |
-| SPEC-DEFECT-RETEST-08 | MUST | Jira关闭遵循实际权限和证据；本地报告通过不自动做Git/生产操作 | 无越权发布/提交 |
+| SPEC-DEFECT-RETEST-08 | MUST | ONES工单关闭遵循实际权限和证据；本地报告通过不自动做Git/生产操作 | 无越权发布/提交 |
 
 ## 5. 实施步骤与推荐做法
 

@@ -7,7 +7,7 @@ Codex 的**仓库级技能加载路径是 `.agents/skills/`**（官方约定，�
 | --- | --- |
 | 使用/新增可加载技能 | `.agents/skills/<name>/SKILL.md` |
 | 复制一份新技能骨架 | `skills/_template/SKILL.md` |
-| 查看技能与 Agent 的对应关系 | Notion「07 · Agent 体系 → 7.2 职责与权限矩阵」、`agents/README.md` |
+| 查看技能与 Agent 的对应关系 | ONES Wiki「07 · Agent 体系 → 7.2 职责与权限矩阵」、`agents/README.md` |
 
 ## 现有技能
 

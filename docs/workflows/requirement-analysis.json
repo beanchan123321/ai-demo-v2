@@ -56,7 +56,7 @@
   ],
   "tools": [
     "repository",
-    "jira",
+    "ones",
     "agent-system",
     "maven"
   ],
@@ -85,7 +85,7 @@
     "record": "docs/agents/approvals/ADV-12-approved.json"
   },
   "participation": "Requirements主写，Main协调；Architecture/Design/AI Test审可实现/可测",
-  "tool_selection": "repository、jira、agent-system，复用任务包Skill",
+  "tool_selection": "repository、ones、agent-system，复用任务包Skill",
   "selection_rule": "只运行当前任务相关命令；设计/配置/文档修改优先design-verify，不默认构建服务、扫描、UI或部署；依赖实际存在且有授权才执行",
   "runtime_validation": "NOT_RUN_THIS_ACTIVATION"
 }

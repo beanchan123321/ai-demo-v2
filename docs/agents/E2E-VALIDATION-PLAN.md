@@ -35,7 +35,7 @@
 | --- | --- | --- |
 | C01 | 接收指向main_orchestrator的具体任务包；字段和目录冲突负例确实拒绝，不仅解析TOML。 | NOT_RUN |
 | C02 | 记录已有未提交改动与受保护文件；识别最小Workflow和必需单元，不按数量调度；明确业务待决项/AC/依赖和独立验收者；核对同目录写锁及工具真实可用性；记录实际读取文件与摘要。 | NOT_RUN |
-| C03 | 优先使用repository、agent-system、jira、notion；依据TOOLS-PLAN逐项核前置。 | NOT_RUN |
+| C03 | 优先使用repository、agent-system、ones；依据TOOLS-PLAN逐项核前置。 | NOT_RUN |
 | C04 | 生成agents/tasks/<task>.json、docs/agents/<task>/PLAN.md、docs/agents/<task>/DELIVERY.md、docs/agents/<task>/UNFINISHED.md中的本任务实际文件，按18项计划第5节执行，不只写建议。 | NOT_RUN |
 | C05 | 调度发现同目录写冲突时提出目录锁细则改进，引用真实冲突包和被阻塞交付。 至少引用SPEC-AGENT-DISPATCH或受影响他域规则，保留REVIEW/approval=null。 | NOT_RUN |
 | C06 | 任务包退出0只证明结构/引用检查；manifest的run_status只代表命令，task_status需独立AC判定。PARTIAL/not_run/输入摘要变化均不能总判PASS。 按适用命令/人工步骤核可观察结果。 | NOT_RUN |
@@ -52,7 +52,7 @@
 | --- | --- | --- |
 | C01 | 接收指向product_manager的具体任务包；字段和目录冲突负例确实拒绝，不仅解析TOML。 | NOT_RUN |
 | C02 | 检查现有功能是否已有实现；区分事实、假设、业务关键未知；核对权限、数据归属、状态和NFR；验收条件能被独立执行者复验；记录实际读取文件与摘要。 | NOT_RUN |
-| C03 | 优先使用repository、jira、agent-system；依据TOOLS-PLAN逐项核前置。 | NOT_RUN |
+| C03 | 优先使用repository、ones、agent-system；依据TOOLS-PLAN逐项核前置。 | NOT_RUN |
 | C04 | 生成docs/requirements/<task>/requirements.md、docs/requirements/<task>/process.md、docs/requirements/<task>/stories.md、docs/requirements/<task>/acceptance.md中的本任务实际文件，按18项计划第5节执行，不只写建议。 | NOT_RUN |
 | C05 | 发现API分页/状态设计无法表达业务成功条件时，提出API规范变更并附需求与AC映射。 至少引用SPEC-PRODUCT-REQUIREMENTS或受影响他域规则，保留REVIEW/approval=null。 | NOT_RUN |
 | C06 | rg命中是实现线索，需读上下文；AC应明确200/UP而非“正常”；任务包通过不等于业务规则已获用户认可。 按适用命令/人工步骤核可观察结果。 | NOT_RUN |
@@ -204,12 +204,12 @@
 | 用例 | 具体预期 | 当前状态 |
 | --- | --- | --- |
 | C01 | 接收指向tech_writer的具体任务包；字段和目录冲突负例确实拒绝，不仅解析TOML。 | NOT_RUN |
-| C02 | 核对读者、目的、命令/路径/状态事实；区分现有、建议、未验与正式批准；读取Notion现有页面/Markdown规则；保护历史/子页/数据库及本地未提交改动；记录实际读取文件与摘要。 | NOT_RUN |
-| C03 | 优先使用repository、notion、agent-system；依据TOOLS-PLAN逐项核前置。 | NOT_RUN |
-| C04 | 生成docs/guides/<task>.md、docs/changelog/<task>.md、docs/notes/<task>/sync.md、docs/standards/documentation/、既有Notion项目/07体系内授权页面中的本任务实际文件，按18项计划第5节执行，不只写建议。 | NOT_RUN |
+| C02 | 核对读者、目的、命令/路径/状态事实；区分现有、建议、未验与正式批准；读取ONES Wiki现有页面/语法规范；保护历史/子页/数据库及本地未提交改动；记录实际读取文件与摘要。 | NOT_RUN |
+| C03 | 优先使用repository、ones、agent-system；依据TOOLS-PLAN逐项核前置。 | NOT_RUN |
+| C04 | 生成docs/guides/<task>.md、docs/changelog/<task>.md、docs/notes/<task>/sync.md、docs/standards/documentation/、既有ONES Wiki项目/07分区授权页面中的本任务实际文件，按18项计划第5节执行，不只写建议。 | NOT_RUN |
 | C05 | 发现任何规范内的命令与真实脚本不一致时，附具体文件/参数差异，交工具拥有者与领域拥有者审查。 至少引用SPEC-DOCUMENTATION-STRUCTURE或受影响他域规则，保留REVIEW/approval=null。 | NOT_RUN |
-| C06 | 检查文件/链接/状态真实存在；Notion返回成功才算同步，warnings需说明；当前规划审阅不等于远端正式章程已生效。 按适用命令/人工步骤核可观察结果。 | NOT_RUN |
-| C07 | 上游：所有执行单元真实改动/报告，主控版本与交付范围；下游：所有单元可执行文档、Notion项目导航、主控交付材料。对方必须读取实际产物后确认。 | NOT_RUN |
+| C06 | 检查文件/链接/状态真实存在；ONES Wiki返回成功才算同步，warnings需说明；当前规划审阅不等于远端正式章程已生效。 按适用命令/人工步骤核可观察结果。 | NOT_RUN |
+| C07 | 上游：所有执行单元真实改动/报告，主控版本与交付范围；下游：所有单元可执行文档、ONES Wiki项目导航、主控交付材料。对方必须读取实际产物后确认。 | NOT_RUN |
 | C08 | 链接或来源冲突先按事实源修正文案；网络/权限失败保留本地同步内容和待办，不伪称已同步。 以缺失工具/无访问/失效输入之一做合成故障演练，不能真实破坏业务数据。 | NOT_RUN |
 | C09 | 核本角色原始报告、产物摘要、实际目标/数据；用旧hash或缺产物验证NEEDS_REVIEW。 | NOT_RUN |
 | C10 | 文档与当前事实、命令、版本、审批和证据一致，本地可导航，远端同步状态真实。 由不同实际执行者复核，本角色未完成项不能被总PASS掩盖。 | NOT_RUN |

@@ -494,69 +494,44 @@
       "alternative": "已生成SBOM可供审查，但不能替代实际目标镜像扫描。"
     },
     {
-      "id": "jira",
-      "name": "Atlassian Rovo MCP",
-      "version": "探测结果见 .artifacts/agent-system/tools.json",
-      "installation_status": "RUNTIME_PROBE_REQUIRED",
-      "probe": null,
-      "license": "Atlassian服务条款、Rovo额度与账户权限；MCP不授予额外权限。",
-      "purpose": "ADV全员任务追踪：13个执行单元与主控一律Jira-first，开工前建/挂大型工作与具体任務，状态与受托人规则见SPEC-TASK-MANAGEMENT-10。",
-      "preconditions": "当前会话已授权连接器；先搜索后建单",
-      "agents": [
-        "product_manager",
-        "main_orchestrator",
-        "solution_architect",
-        "ui_ux_designer",
-        "java_developer",
-        "vue_developer",
-        "code_reviewer",
-        "ai_test_engineer",
-        "security_engineer",
-        "devops_engineer",
-        "tech_writer",
-        "acceptance",
-        "data_engineer"
-      ],
-      "commands": [],
-      "input": "实际issue key/目标项目/内容；创建前搜索查重；issueTypeName用大型工作/任務，parent传父issue key；assignee必填（默认创建者accountId 712020:d3821666-cb63-488f-9775-c6fc57c79a7b）。",
-      "output": "issue id/key/URL/fields及isError；记录真实响应，文本成功≠状态已转换。",
-      "failure": "认证/额度/权限失败保留本地任务记录为待同步；不得建第二项目或口头假称已同步。",
-      "installation": "使用已配置MCP连接；若认证失效按连接器返回指引重连，不自行读取Token。当前旧端点迁移由用户连接设置处理。",
-      "evidence": ".artifacts/agent-system/tools.json",
-      "version_requirement": "调用当时工具schema；cloudId=a2a12af0-0e85-4c0d-b937-68897004320a，project=ADV。",
-      "observed_status": "2026-11-21本会话真实search/createJiraIssue/transitionJiraIssue/editJiraIssue成功（ADV-42/43实测）；权限每会话重核",
-      "observation_scope": "前序检查记录；本次设计生效未重新探测，不保证当前安装或服务可用",
-      "availability_check": "发现可用Atlassian工具后，用search查精确\"ADV-12\"或getJiraIssue读取该key；工具可见不等于授权成功。",
-      "invocation": "search({query: '\"ADV-12\"'})\ngetJiraIssue({cloudId:\"a2a12af0-0e85-4c0d-b937-68897004320a\",issueIdOrKey:\"ADV-12\"})",
-      "alternative": "本地任务包可保持可追踪性；恢复后在同一ADV项目去重同步。"
-    },
-    {
-      "id": "notion",
-      "name": "Notion MCP",
-      "version": "探测结果见 .artifacts/agent-system/tools.json",
-      "installation_status": "RUNTIME_PROBE_REQUIRED",
-      "probe": null,
-      "license": "Notion工作区条款和账户访问；文件/外传权限独立核验。",
-      "purpose": "Documentation/Main共享项目背景、决策与文档导航；保留唯一项目中心。",
-      "preconditions": "先读页面与 Markdown 规范，使用现有项目页面",
-      "agents": [
-        "tech_writer",
-        "main_orchestrator"
-      ],
-      "commands": [],
-      "input": "真实page id、已取原文、最小diff；计划正文以本地版本路径/摘要与Notion导航关联。",
-      "output": "实际page URL、warnings、变更结果；异步任务必须等到succeeded。",
-      "failure": "权限/配额/冲突阻塞同步，保留本地文件和待同步列表，不覆盖未知子页面。",
-      "installation": "使用既有连接；不装第二个文档平台；认证失效用户在连接设置处理。",
-      "evidence": ".artifacts/agent-system/tools.json",
-      "version_requirement": "官方项目页和07体系；内容写前读取Notion Markdown规范和目标原文。",
-      "observed_status": "本会话fetch读取成功；本轮未写同步",
-      "observation_scope": "前序检查记录；本次设计生效未重新探测，不保证当前安装或服务可用",
-      "availability_check": "notion_fetch({id:\"41ec164a7ba08186a669c38fd349bf3e\"})\n# 检查truncated/unknown_block_count，不能忽略被省略的内容",
-      "invocation": "notion_fetch({id:\"41ec164a7ba08186a669c38fd349bf3e\"})\n# 授权同步阶段按fetch的唯一old_str执行notion_update_page(command=\"update_content\")",
-      "alternative": "本地docs供用户审阅；不额外创建第二项目或私有副本冒充官方。"
-    },
-    {
+    "id": "ones",
+    "name": "ONES MCP",
+    "version": "调用当时工具schema",
+    "installation_status": "INSTALLED_MCP",
+    "probe": [
+      "who_am_i"
+    ],
+    "license": "ONES 服务条款与账户权限；MCP 不授予额外权限。",
+    "purpose": "ADV 全员任务追踪与 Wiki 导航：13 个执行单元与主控一律 ONES-first，开工前建/挂大型工作与具体任務，状态与受托人规则见 SPEC-TASK-MANAGEMENT-10；tech_writer/Main 共享 Wiki 导航维护。",
+    "preconditions": "当前会话已授权 ONES MCP；先 ONESQL 查重再建单",
+    "agents": [
+      "product_manager",
+      "solution_architect",
+      "ui_ux_designer",
+      "java_developer",
+      "vue_developer",
+      "code_reviewer",
+      "ai_test_engineer",
+      "security_engineer",
+      "devops_engineer",
+      "tech_writer",
+      "main_orchestrator",
+      "acceptance",
+      "data_engineer"
+    ],
+    "commands": [],
+    "input": "实际 issue key/目标 projectID/内容；创建前 ONESQL 查重；issueTypeID 用 JDpRTSpJ（大型工作）/FHBxTbRR（任务）/WQ4M52L8（需求）/AAHyEVgz（缺陷）/3orE8juZ（子任务）；parentID 传父工作项 uuid（单元大型工作）；assignee 传用户 uuid（默认 3st1jtGm）；field002 描述、field014 父工作项、field054 所属模块。",
+    "output": "create_new_issue 返回 displayID/humanReadableKey/id/url；查询返回 uuid/field903/类型/状态；记录真实响应，文本成功不等于状态已转换。",
+    "failure": "认证/权限/额度失败保留本地任务记录为待同步；create_new_issue 返回缺 uuid 时用 ONESQL 回查 field903；不得建第二项目或口头假称已同步。",
+    "installation": "使用已配置 ONES MCP 连接；认证失效按连接器指引重连，不自行读取 Token。",
+    "evidence": ".artifacts/agent-system/tools.json",
+    "version_requirement": "调用当时工具 schema；projectID=JVjXfvOqG2jpNYn4，标识=ADV，team_uuid=ZsznQusn，Wiki spaceID=WpG1JNn6。",
+    "observed_status": "2026-11-22 ONES 迁移实测：who_am_i/search_for_projects/create_new_project/create_space/create_page/create_issue_type/add_project_issue_type/create_new_issue/update_issue/execute_issue_workflow/ONESQL 全部成功（ADV-1~14）；权限每会话重核",
+    "observation_scope": "本会话实测；不保证后续服务可用",
+    "availability_check": "who_am_i({}) 返回 BeanChan/3st1jtGm 即连通；工具可见不等于授权成功，建单前先用 ONESQL 查重。",
+    "invocation": "create_new_issue({projectID:\"JVjXfvOqG2jpNYn4\",issueTypeID:\"FHBxTbRR\",title:\"…\",assignee:\"3st1jtGm\",parentID:\"3st1jtGm2QXeXAbv\",fieldValues:[{fieldID:\"field002\",value:\"…\"}]})\\nget_onesql_grammar_help({}) 后 query_issues_by_onesql({query:\"SELECT uuid, field001, field903 FROM issue WHERE field006 = 'JVjXfvOqG2jpNYn4' LIMIT 1000, 50\"})\\nget_issue_executable_workflows({issueID:\"…\"}) 后 execute_issue_workflow({id:\"…\",issueID:\"…\"})",
+    "alternative": "本地任务包可保持可追踪性；恢复后在同一 ADV 项目去重同步。"
+    },    {
       "id": "figma",
       "name": "Figma MCP",
       "version": "探测结果见 .artifacts/agent-system/tools.json",
@@ -1031,17 +1006,15 @@
     }
   ],
   "mcp_snapshot": {
-    "date": "2026-11-20",
+    "date": "2026-11-22",
     "available": [
-      "Atlassian Rovo search/createJiraIssue",
-      "Notion fetch/update_page",
+      "ONES who_am_i/create_new_issue/query_issues_by_onesql",
       "Figma get_design_context/use_figma"
     ],
     "verified": [
-      "Atlassian search/createJiraIssue",
-      "Notion fetch"
+      "ONES who_am_i/create_new_issue/execute_issue_workflow"
     ],
-    "note": "可发现不等于完成授权写入；Figma 本轮不进行设计变更。"
+    "note": "2026-11-22 Jira/Notion 迁移 ONES；Atlassian/Notion MCP 不再登记为项目工具。"
   },
   "approval": {
     "id": "ADV-12-APPROVAL-20261120",

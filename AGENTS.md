@@ -32,17 +32,15 @@ ai-demo-v2 的核心定位是**企业智能中枢（Enterprise Intelligence Hub�
 - 质量门禁：JaCoCo 覆盖率下限 1%（`verify` 生效），CycloneDX 生成 SBOM，ArchUnit 做架构红线。
 - 版本升级、模块拆分或更换中间件时，同步更新本表与根 `pom.xml`，否则视为未完成。
 
-## Project Tracking (Jira)
+## Project Tracking (ONES)
 
-- This project's official tracker is the Jira space **ai-demo-v2** (key `ADV`) on `beanchan123321.atlassian.net`.
-- Space URL: https://beanchan123321.atlassian.net/browse/ADV
-- Cloud ID: `a2a12af0-0e85-4c0d-b937-68897004320a`
-- Space type: team-managed software project (Kanban board), created 2026-11-20.
-
-When doing work for ai-demo-v2, track tasks, bugs, and stories in the `ADV` Jira space via the Atlassian Rovo tools (e.g. `createJiraIssue`, `searchJiraIssuesUsingJql`) using the cloud ID above.
-When creating ADV issues, explicitly set the assignee; if the user does not specify an owner, assign the issue to the creator's own account by default (SPEC-TASK-MANAGEMENT-09).
-
-Every executing unit follows the same Jira-first flow as the main orchestrator: before touching deliverable files, search ADV for duplicates, create or attach the work to a 大型工作 (Epic) and a concrete 任務 with the correct parent, set an explicit assignee (default: creator's own account), transition to 進行中 when starting and 完成 when done (SPEC-TASK-MANAGEMENT-10). Offline/Jira-unavailable fallback: keep a LOCAL task id and a sync TODO in the task record; never fabricate an issue key.
+- This project's official tracker is the ONES project **ai-demo-v2** (identifier ADV) at https://ones.cn/project/#/team/ZsznQusn/project/JVjXfvOqG2jpNYn4.
+- projectID: JVjXfvOqG2jpNYn4; team UUID: ZsznQusn; created 2026-11-22 (Jira/Notion migration; legacy Jira ADV keys remain historical only).
+- Issue types: 大型工作 JDpRTSpJ; 任务 FHBxTbRR; 需求 WQ4M52L8; 缺陷 AAHyEVgz; 子任务 3orE8juZ. Key fields: 描述 field002, 父工作项 field014, 所属模块 field054.
+- Track tasks, bugs, and stories via the ONES MCP tools (create_new_issue, query_issues_by_onesql, execute_issue_workflow) using the projectID above.
+- When creating ADV issues, explicitly set the assignee; if the user does not specify an owner, assign the issue to the creator's own account by default (SPEC-TASK-MANAGEMENT-09).
+- 13 个执行单元各有一个常驻大型工作作归口父单：main_orchestrator=ADV-1、product_manager=ADV-2、solution_architect=ADV-3、ui_ux_designer=ADV-4、java_developer=ADV-5、vue_developer=ADV-6、code_reviewer=ADV-7、ai_test_engineer=ADV-8、security_engineer=ADV-9、devops_engineer=ADV-10、tech_writer=ADV-11、acceptance=ADV-12、data_engineer=ADV-13（全部受托人 Bean）。单元大型工作挂到 ONES 项目对应模块（模块负责人即对应 Agent；模块在 ONES UI 建好后补挂 field054）。
+- Every executing unit follows the same ONES-first flow as the main orchestrator: before touching deliverable files, search ADV for duplicates (ONESQL), create or attach the work to the unit 大型工作 and a concrete 任務 under it, set an explicit assignee (default: creator's own account), transition to 进行中 when starting and 完成/已完成 when done (SPEC-TASK-MANAGEMENT-10). Offline/ONES-unavailable fallback: keep a LOCAL task id and a sync TODO in the task record; never fabricate an issue key.
 
 ## Design Source (Figma)
 
@@ -52,12 +50,11 @@ Every executing unit follows the same Jira-first flow as the main orchestrator: 
 
 Use this file as the single design source for ai-demo-v2. Read or edit it with the Figma MCP tools (`get_design_context`, `get_screenshot`, `use_figma`) instead of creating new files for each screen.
 
-## Project Docs (Notion)
+## Project Docs (ONES Wiki)
 
-- The project home in Notion is the **ai-demo-v2** page: https://app.notion.com/p/41ec164a7ba081ebb830f120b2292ea5
-- Page ID: `41ec164a-7ba0-81eb-b830-f120b2292ea5` (workspace "chan bean的工作空间")
-
-Use this page as the project's doc hub: background, stage goals, decisions, and meeting notes go here (as sub-pages). Do not create a second ai-demo-v2 project page.
+- The project doc hub is the ONES Wiki space ai-demo-v2: https://ones.cn/wiki/#/team/ZsznQusn/space/WpG1JNn6
+- spaceID: WpG1JNn6; home page: S9eYDFAn (created 2026-11-22, Jira/Notion migration).
+- Use this space as the project's doc hub: background, stage goals, decisions, and meeting notes go here (as sub-pages). The repository stays the single source of truth for executable content; the Wiki carries navigation and conclusions. Do not create a second ai-demo-v2 hub page.
 
 ## Source Repository (GitHub)
 
@@ -118,13 +115,13 @@ Use this page as the project's doc hub: background, stage goals, decisions, and 
 | `docs/agents/approvals/ADV-12-approved.json` | 本会话用户批准来源与生效内容 SHA256 |
 | `docs/workflows/` | 12 类按需 Workflow 的 JSON 与执行说明 |
 | `references/` | 技术栈基线、目录地图、命令清单、任务包契约、DoD |
-| Notion「07 · Agent 体系」 | 原项目文档中心与导航；本批仓库执行资产以已批准的本地版本为准，远端同步单独记录 |
+| ONES Wiki「ai-demo-v2」 | 项目文档中心与导航（spaceID=WpG1JNn6）；本批仓库执行资产以已批准的本地版本为准，远端同步单独记录 |
 
 单元：Main Orchestrator、Requirements、Architecture、Design、Backend、Frontend、Code Quality、AI Test、Security、DevOps、Documentation、Acceptance、Data Engineer。保留原 10 个稳定标识，新增 main_orchestrator 与 acceptance，2026-11-21 新增 data_engineer；controller / independent_acceptance 为旧任务包兼容别名。
 
 协作约定：跨角色通过任务包（`references/task-contract.md`）交接；同一目录同一时刻唯一写者，公共文件串行。任何角色均可提出跨领域规范改进，由指定正文写者整合、统一审核；已批准版本后续实质修改先建立新 DRAFT。只有会话、用户或适用指令明确允许时才委派，不默认启动全部单元。
 
-验证与变更成比例：机械校验只用于其守护的资产本身被修改时——改到 agents 配置、规范结构、工作流或批准链资产，运行 `py -3 .agents/tools/verify_agents.py` 做文件语法、引用、责任与批准摘要检查；纯文档、任务包、经验笔记或 Notion 产物不触发扫描，作者自审即可。无业务变更时不运行 Maven、服务、浏览器、安全扫描或部署。作者完成自测，最终独立验收需未参与该产物实现者，不能伪造独立通过。
+验证与变更成比例：机械校验只用于其守护的资产本身被修改时——改到 agents 配置、规范结构、工作流或批准链资产，运行 `py -3 .agents/tools/verify_agents.py` 做文件语法、引用、责任与批准摘要检查；纯文档、任务包、经验笔记或 ONES Wiki 产物不触发扫描，作者自审即可。无业务变更时不运行 Maven、服务、浏览器、安全扫描或部署。作者完成自测，最终独立验收需未参与该产物实现者，不能伪造独立通过。
 
 决策权在执行方：用户安排的工作即视为授权，方案落地、路径取舍与收尾处理由执行单元或主控直接决定并推进，不因非必要事项回问用户；只有高危、不可逆或超出已授权范围的动作需要事先确认（2026-11-21 Bean 指令）。
 
@@ -133,4 +130,4 @@ Git 写操作需要用户明确授权；主控记录真实用户原话、仓库�
 本地工作契约和规范立即适用；新建自定义 Agent 实例读取新 TOML，已运行实例不宣称热加载。配置生效、文件检查通过与全部角色业务能力实测分别报告。
 
 2026-11-22 起 `.codex/hooks.json` 已清空（Bean 指示移除拦截），无需 `/hooks` 信任流程；如未来恢复 Hook 配置，首次使用需在 CLI 执行 `/hooks` 审核并信任。
-文档入口：https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e （07 · Agent 体系）
+文档入口：https://ones.cn/wiki/#/team/ZsznQusn/space/WpG1JNn6 （ONES Wiki · ai-demo-v2）

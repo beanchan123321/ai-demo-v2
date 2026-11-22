@@ -498,65 +498,35 @@ Get-Command trivy -ErrorAction SilentlyContinue
 trivy image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 --format json --output .artifacts/agent-system/trivy-example.json ai-demo-v2:local
 ~~~
 
-## jira · Atlassian Rovo MCP
+## ones · ONES MCP
 
 | 项目 | 执行规则 |
 | --- | --- |
-| 用途与场景 | ADV全员任务追踪：13个执行单元与主控一律Jira-first，开工前建/挂大型工作与具体任務，状态与受托人规则见SPEC-TASK-MANAGEMENT-10。 |
+| 用途与场景 | ADV全员任务追踪与Wiki导航：13个执行单元与主控一律ONES-first，开工前建/挂大型工作与具体任務，状态与受托人规则见SPEC-TASK-MANAGEMENT-10。 |
 | 适用角色 | 13个执行单元全部（全员共享工具）：product_manager、solution_architect、ui_ux_designer、java_developer、vue_developer、code_reviewer、ai_test_engineer、security_engineer、devops_engineer、tech_writer、main_orchestrator、acceptance、data_engineer |
-| 版本要求 | 调用当时工具schema；cloudId=a2a12af0-0e85-4c0d-b937-68897004320a，project=ADV。 |
-| 历史观察 | 2026-11-21本会话真实search/createJiraIssue/transitionJiraIssue/editJiraIssue成功（ADV-42/43实测）；权限每会话重核 |
-| 安装与前提 | 使用已配置MCP连接；若认证失效按连接器返回指引重连，不自行读取Token。当前旧端点迁移由用户连接设置处理。 |
-| 调用前置 | 当前会话已授权连接器；先搜索后建单 |
-| 输入与参数 | 实际issue key/目标项目/内容；创建前搜索查重；issueTypeName用大型工作/任務，parent传父issue key；assignee必填（默认创建者accountId 712020:d3821666-cb63-488f-9775-c6fc57c79a7b）。 |
-| 输出与解析 | issue id/key/URL/fields及isError；记录真实响应，文本成功≠状态已转换。 |
-| 错误处理 | 认证/额度/权限失败保留本地任务记录为待同步；不得建第二项目或口头假称已同步。 |
+| 版本要求 | 调用当时工具schema；projectID=JVjXfvOqG2jpNYn4，标识=ADV，team_uuid=ZsznQusn，Wiki spaceID=WpG1JNn6。 |
+| 历史观察 | 2026-11-22 ONES迁移实测create/ONESQL/workflow流转成功（ADV-1~14）；权限每会话重核 |
+| 安装与前提 | 使用已配置ONES MCP连接；认证失效按连接器指引重连，不自行读取Token。 |
+| 调用前置 | 当前会话已授权连接器；先ONESQL查重再建单 |
+| 输入与参数 | 实际issue key/目标projectID/内容；issueTypeID用JDpRTSpJ（大型工作）/FHBxTbRR（任务）/WQ4M52L8（需求）/AAHyEVgz（缺陷）/3orE8juZ（子任务）；parentID传父工作项uuid（单元大型工作）；assignee传用户uuid（默认3st1jtGm）；field002描述、field014父工作项、field054所属模块。 |
+| 输出与解析 | create_new_issue返回displayID/humanReadableKey/id/url；查询返回uuid/field903/类型/状态；记录真实响应，文本成功≠状态已转换。 |
+| 错误处理 | 认证/权限/额度失败保留本地任务记录为待同步；create_new_issue返回缺uuid时用ONESQL回查field903；不得建第二项目或口头假称已同步。 |
 | 替代与限制 | 本地任务包可保持可追踪性；恢复后在同一ADV项目去重同步。 |
-| 许可与使用限制 | Atlassian服务条款、Rovo额度与账户权限；MCP不授予额外权限。 |
+| 许可与使用限制 | ONES服务条款与账户权限；MCP不授予额外权限。 |
 
 安装/可用性检查（按需运行）：
 
 ~~~text
-发现可用Atlassian工具后，用search查精确"ADV-12"或getJiraIssue读取该key；工具可见不等于授权成功。
+who_am_i({}) 返回 BeanChan/3st1jtGm 即连通；工具可见不等于授权成功，建单前先用ONESQL查重。
 ~~~
 
 调用示例（目标/数据/写副作用须落在任务授权范围）：
 
 ~~~text
-search({query: '"ADV-12"'})
-getJiraIssue({cloudId:"a2a12af0-0e85-4c0d-b937-68897004320a",issueIdOrKey:"ADV-12"})
+create_new_issue({projectID:"JVjXfvOqG2jpNYn4",issueTypeID:"FHBxTbRR",title:"…",assignee:"3st1jtGm",parentID:"3st1jtGm2QXeXAbv",fieldValues:[{fieldID:"field002",value:"…"}]})
+get_onesql_grammar_help({}) 后 query_issues_by_onesql({query:"SELECT uuid, field001, field903 FROM issue WHERE field006 = 'JVjXfvOqG2jpNYn4' LIMIT 1000, 50"})
+get_issue_executable_workflows({issueID:"…"}) 后 execute_issue_workflow({id:"…",issueID:"…"})
 ~~~
-
-## notion · Notion MCP
-
-| 项目 | 执行规则 |
-| --- | --- |
-| 用途与场景 | Documentation/Main共享项目背景、决策与文档导航；保留唯一项目中心。 |
-| 适用角色 | tech_writer、main_orchestrator |
-| 版本要求 | 官方项目页和07体系；内容写前读取Notion Markdown规范和目标原文。 |
-| 历史观察 | 本会话fetch读取成功；本轮未写同步 |
-| 安装与前提 | 使用既有连接；不装第二个文档平台；认证失效用户在连接设置处理。 |
-| 调用前置 | 先读页面与 Markdown 规范，使用现有项目页面 |
-| 输入与参数 | 真实page id、已取原文、最小diff；计划正文以本地版本路径/摘要与Notion导航关联。 |
-| 输出与解析 | 实际page URL、warnings、变更结果；异步任务必须等到succeeded。 |
-| 错误处理 | 权限/配额/冲突阻塞同步，保留本地文件和待同步列表，不覆盖未知子页面。 |
-| 替代与限制 | 本地docs供用户审阅；不额外创建第二项目或私有副本冒充官方。 |
-| 许可与使用限制 | Notion工作区条款和账户访问；文件/外传权限独立核验。 |
-
-安装/可用性检查（按需运行）：
-
-~~~text
-notion_fetch({id:"41ec164a7ba08186a669c38fd349bf3e"})
-# 检查truncated/unknown_block_count，不能忽略被省略的内容
-~~~
-
-调用示例（目标/数据/写副作用须落在任务授权范围）：
-
-~~~text
-notion_fetch({id:"41ec164a7ba08186a669c38fd349bf3e"})
-# 授权同步阶段按fetch的唯一old_str执行notion_update_page(command="update_content")
-~~~
-
 ## figma · Figma MCP
 
 | 项目 | 执行规则 |

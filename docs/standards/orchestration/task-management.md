@@ -2,7 +2,7 @@
 id: SPEC-TASK-MANAGEMENT
 status: APPROVED
 content_status: COMPLETE
-version: 1.3.0
+version: 1.4.0
 owner: main_orchestrator
 ---
 
@@ -12,9 +12,9 @@ owner: main_orchestrator
 
 ## 1. 目的和适用范围
 
-任务标识、范围、AC、状态、变更和跟踪。触发：新任务、需求变化、阻塞或交接。责任单元：main_orchestrator；协作范围见agents/registry.json，规范责任不自动授予业务文件写权。2026-11-21起按SPEC-TASK-MANAGEMENT-10，Jira-first为13个执行单元与主控的全员义务。
+任务标识、范围、AC、状态、变更和跟踪。触发：新任务、需求变化、阻塞或交接。责任单元：main_orchestrator；协作范围见agents/registry.json，规范责任不自动授予业务文件写权。2026-11-21起按SPEC-TASK-MANAGEMENT-10执行全员任务追踪义务，2026-11-22迁移后为ONES-first，13个执行单元与主控一致执行。
 
-输入：用户指令、Jira ADV历史、实际项目文件和规范索引。
+输入：用户指令、ONES ADV历史、实际项目文件和规范索引。
 
 输出：任务包、任务状态与AC结果映射。
 
@@ -39,8 +39,8 @@ owner: main_orchestrator
 | SPEC-TASK-MANAGEMENT-07 | MUST | 范围变化保留前版本、差异、AC影响和批准来源；不得静默扩大写域。 | 变更后重新校验与通知依赖者。 |
 | SPEC-TASK-MANAGEMENT-08 | MUST | 任务记录未完成、风险、负责人和下一行动；Git写须有明确用户授权并满足机器策略，不以提交作为自动验收条件。 | 交付包能区分文件完成、命令完成、独立验收和待用户动作。 |
 | SPEC-TASK-MANAGEMENT-09 | MUST | 创建或更新ADV工单时必须显式设置受托人；用户未明确指定执行人时默认指派给当前创建者（Bean账号），不得留空或依赖系统自动规则。 | 新建/更新工单的追踪记录中assignee为非空具体账号，与用户指令或默认规则一致。 |
-| SPEC-TASK-MANAGEMENT-10 | MUST | 所有执行单元与主控一致执行Jira-first：接包后开工前先搜索ADV查重，建立/挂接大型工作（Epic）与具体任務并写明父单；实际开工流转「进行中」，完成流转「完成」；ADV工单key写入任务包或交付记录。Jira不可用时保留LOCAL号与同步待办，不编造工单号。 | 任务包/交付记录含真实ADV工单key与状态流转记录；无单开工视为违规；离线例外有LOCAL号与同步待办。 |
-| SPEC-TASK-MANAGEMENT-11 | MUST | 建单或挂接前必须先做单元路由检查：先定位执行单元的归口大型工作（summary 含「大型工作 ·」且 label 含 unit-<unit_id>，如 devops_engineer→ADV-83、tech_writer→ADV-84；无对应归口时暂挂 ADV-87 其他归口），再执行查重、建任務、设显式受托人并加 unit-<unit_id> 标签；不得为已在归口 Epic 管辖的工作新建重复大型工作；归口缺失或歧义时报告主控裁决，不自行另建。 | 新任務 parent 为该单元归口 Epic key 且 label 含 unit-<unit_id>；任务包/交付记录含路由检查证据（归口 Epic key、查重结果、受托人）。 |
+| SPEC-TASK-MANAGEMENT-10 | MUST | 所有执行单元与主控一致执行ONES-first：接包后开工前先搜索ADV查重，建立/挂接大型工作与任务并写明父单；实际开工流转「进行中」，完成流转「完成」；ADV工单key写入任务包或交付记录。ONES不可用时保留LOCAL号与同步待办，不编造工单号。 | 任务包/交付记录含真实ADV工单key与状态流转记录；无单开工视为违规；离线例外有LOCAL号与同步待办。 |
+| SPEC-TASK-MANAGEMENT-11 | MUST | 建单或挂接前必须先做单元路由检查：先定位执行单元的归口大型工作（ONES 项目内与本单元同名的「<unit_id> · 单元大型工作」，如 main_orchestrator→ADV-1、tech_writer→ADV-11），再执行查重、建任务、设显式受托人；不得为已在归口大型工作管辖的工作新建重复大型工作；归口缺失或歧义时报告主控裁决，不自行另建。 | 新任务 parent 为该单元归口大型工作 key；任务包/交付记录含路由检查证据（归口单 key、查重结果、受托人）。 |
 
 ## 5. 实施步骤与推荐做法
 
@@ -62,11 +62,11 @@ ADV-12-HEALTH的AC指定200/UP成功、401/404失败，并列出实际smoke文�
 
 ### 异常或反例
 
-一项“完成知识平台所有能力”任务没有文件范围或AC，或者将失败任务改成完成以满足计划；创建ADV工单时不设置受托人留空，或以“之后再指派”为由交付无主单据，违反SPEC-TASK-MANAGEMENT-09。执行单元接到任务后不建/不挂ADV单据就修改交付文件，或交付记录里写了一个Jira查不到的工单号，违反SPEC-TASK-MANAGEMENT-10。
+一项“完成知识平台所有能力”任务没有文件范围或AC，或者将失败任务改成完成以满足计划；创建ADV工单时不设置受托人留空，或以“之后再指派”为由交付无主单据，违反SPEC-TASK-MANAGEMENT-09。执行单元接到任务后不建/不挂ADV单据就修改交付文件，或交付记录里写了一个ONES查不到的工单号，违反SPEC-TASK-MANAGEMENT-10。
 
 ## 8. 验证、工具和交付验收
 
-适用工具：repository、agent-system、jira、notion。版本/安装/调用/参数/输出/错误与许可证见agents/tools/registry.json和references/commands.md。先probe，工具缺失标BLOCKED；命令ID：system-verify。没有注册命令或相应脚本的人工检查要记录检查步骤和原始证据，不虚构自动化。
+适用工具：repository、agent-system、ones。版本/安装/调用/参数/输出/错误与许可证见agents/tools/registry.json和references/commands.md。先probe，工具缺失标BLOCKED；命令ID：system-verify。没有注册命令或相应脚本的人工检查要记录检查步骤和原始证据，不虚构自动化。
 
 可判定验收：ID唯一、上下文有效、写域和命令合法；每条AC有状态、证据和独立复核，未决项可追踪。
 
@@ -76,7 +76,7 @@ Workflow：docs/workflows/feature-development.md。原始报告保留首次失�
 
 ## 9. 版本、评审及维护
 
-1.3.0 · 2026-11-22 · APPROVED · Bean明确指令建单先检查（ADV-12-APPROVAL-20261122-TM11）：「为什么这些jira没有创建在ADV83，自己创建一个ADV124，要遵守规则」「要解决这个问题，以后不要再犯，形成先检查的规则」——新增SPEC-TASK-MANAGEMENT-11单元归口路由检查，重复Epic ADV-124关闭留痕。1.2.0 · 2026-11-21 · APPROVED · Bean明确指令全员Jira-first（ADV-12-TM10）：每一个agent干活都和主控一样先建Jira大型工作与具体任务再开工，不偷偷干。1.1.0 · 2026-11-21 · Bean明确指令新增受托人规则（ADV-12-APPROVAL-20261121-TM09）：创建ADV工单必须显式设置受托人，未指派时默认创建者。1.0.0 · 2026-11-20 首批细则由Bean明确批准。批准记录与SHA256见 docs/agents/approvals/ADV-12-approved.json。后续实质修改进入新的DRAFT版本，不能静默沿用本次批准。
+1.4.0 · 2026-11-22 · APPROVED · Bean指令项目管理与Wiki迁移至ONES（ADV-14）：任务追踪/受托人/单元归口路由检查改ONES-first（projectID JVjXfvOqG2jpNYn4，单元归口大型工作ADV-1~13），ONES不可用仍保留LOCAL号与同步待办。1.3.0 · 2026-11-22 · APPROVED · Bean明确指令建单先检查（ADV-12-APPROVAL-20261122-TM11）：「为什么这些jira没有创建在ADV83，自己创建一个ADV124，要遵守规则」「要解决这个问题，以后不要再犯，形成先检查的规则」——新增SPEC-TASK-MANAGEMENT-11单元归口路由检查，重复Epic ADV-124关闭留痕。1.2.0 · 2026-11-21 · APPROVED · Bean明确指令全员Jira-first（ADV-12-TM10）：每一个agent干活都和主控一样先建Jira大型工作与具体任务再开工，不偷偷干。1.1.0 · 2026-11-21 · Bean明确指令新增受托人规则（ADV-12-APPROVAL-20261121-TM09）：创建ADV工单必须显式设置受托人，未指派时默认创建者。1.0.0 · 2026-11-20 首批细则由Bean明确批准。批准记录与SHA256见 docs/agents/approvals/ADV-12-approved.json。后续实质修改进入新的DRAFT版本，不能静默沿用本次批准。
 
 关联领域总则：docs/standards/README.md。跨领域重复概念只引用对应责任规范，不能产生相反阈值。
 

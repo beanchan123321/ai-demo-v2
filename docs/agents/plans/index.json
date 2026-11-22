@@ -89,8 +89,8 @@
       "tools": [
         "repository",
         "agent-system",
-        "jira",
-        "notion"
+        "ones",
+        "ones"
       ],
       "commands": [
         "system-verify",
@@ -128,7 +128,7 @@
       "sections": 18,
       "tools": [
         "repository",
-        "jira",
+        "ones",
         "agent-system"
       ],
       "commands": [
@@ -502,7 +502,7 @@
       "sections": 18,
       "tools": [
         "repository",
-        "notion",
+        "ones",
         "agent-system"
       ],
       "commands": [
@@ -525,7 +525,7 @@
       ],
       "status": "APPROVED",
       "external_skills": [
-        "notion:notion-knowledge-capture"
+        "ones:ones-wiki-maintenance"
       ]
     },
     {

@@ -62,7 +62,7 @@
   ],
   "tools": [
     "repository",
-    "jira",
+    "ones",
     "agent-system",
     "maven",
     "figma",
@@ -73,7 +73,7 @@
     "stylelint",
     "newman",
     "jmeter",
-    "notion"
+    "ones"
   ],
   "standards": [
     "product",

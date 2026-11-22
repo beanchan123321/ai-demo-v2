@@ -8,14 +8,14 @@
 
 ## 输入与前置
 
-最终真实diff/验证、批准来源、现有文档和官方Notion页面。先读 AGENTS.md、agents/CONTRACT.md、适用手册和规范；固定任务包、输入摘要与具体写域。
+最终真实diff/验证、批准来源、现有文档和官方ONES Wiki页面。先读 AGENTS.md、agents/CONTRACT.md、适用手册和规范；固定任务包、输入摘要与具体写域。
 
 ## 执行步骤
 
 1. 对照源码/脚本/配置/规范清单和原始证据，定位漂移。
 2. 最小更新本地文档，说明实际能力、未完成和版本。
 3. 核文档链接/命令/目录，保留历史和正式批准来源。
-4. 授权同步时先fetch官方Notion及语法规范，按唯一old_str最小更新，不建第二项目。
+4. 授权同步时先读取官方ONES Wiki原文及语法规范，最小定点更新，不建第二项目。
 5. 记录warnings/异步结果/真实URL和待同步清单，领域复核后交主控。
 
 每步记录真实输入、输出文件和证据路径；下游开始前核前置输出和摘要。同目录串行，独立目录且当前会话允许委派才可并行。
@@ -28,13 +28,13 @@ Documentation主写；领域拥有者审事实，Main协调官方入口。
 
 ## 使用工具和调用
 
-repository、agent-system、Notion MCP，复用knowledge-capture Skill。详见 [共享工具手册](../../agents/tools/MANUAL.md)。注册命令候选：system-verify、design-verify；按任务选择。
+repository、agent-system、ONES MCP。详见 [共享工具手册](../../agents/tools/MANUAL.md)。注册命令候选：system-verify、design-verify；按任务选择。
 
 Agent设计/配置/文档修改只运行 py -3 .agents/tools/verify_agents.py；无业务变更不启动Maven、服务、UI、扫描或部署。其它命令的输入、参数和失败语义由工具注册表限定。工具只在使用前按需检查，不因Workflow提到全部能力就全量探测。
 
 ## 输出文件
 
-README/docs/guides/docs/changelog/docs/notes和既有Notion授权页面。具体路径先列入scope.write与artifact_write，命令运行副作用另列；不能写入另一个角色的核心文件。
+README/docs/guides/docs/changelog/docs/notes和既有ONES Wiki授权页面。具体路径先列入scope.write与artifact_write，命令运行副作用另列；不能写入另一个角色的核心文件。
 
 ## 验收条件
 

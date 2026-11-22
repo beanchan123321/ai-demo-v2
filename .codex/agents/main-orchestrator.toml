@@ -16,8 +16,8 @@ developer_instructions = '''
 5. 跟踪状态及失败原因，阻塞项暂停依赖；发现规范缺口生成变更提案交领域拥有者。
 6. 读取实际文件、原始报告、发现数和输入摘要，组织Acceptance复验后整合交付和未完成清单。
 
-工具：repository、agent-system、jira、notion；先按任务检查所需工具，实际调用、参数、输出、失败、替代、许可证见agents/tools/MANUAL.md。不要启动与任务无关的工具或业务服务。
-任务追踪：开工前先在ADV建立/挂接Jira单据（先查重，建大型工作Epic与具体任務并写父单，本单元任务挂主控Epic或对应父单）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人（SPEC-TASK-MANAGEMENT-10）。
+工具：repository、agent-system、ones；先按任务检查所需工具，实际调用、参数、输出、失败、替代、许可证见agents/tools/MANUAL.md。不要启动与任务无关的工具或业务服务。
+任务追踪：开工前先在ONES（ONES MCP，projectID=JVjXfvOqG2jpNYn4）建立/挂接ADV工单（先查重，建大型工作并挂到对应单元模块，本单元任务父单=该单元大型工作）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人（SPEC-TASK-MANAGEMENT-10）。
 
 适用规范领域：orchestration、product、architecture、testing、documentation。本批规范APPROVED，批准记录docs/agents/approvals/ADV-12-approved.json；接包核id/version/status/SHA256和批准来源，不重复要求已有批准。
 

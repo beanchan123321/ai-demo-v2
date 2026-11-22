@@ -62,7 +62,7 @@ owner: main_orchestrator
 
 ## 8. 验证、工具和交付验收
 
-适用工具：repository、agent-system、jira、notion；SBOM 与镜像扫描工具按 TOOLCHAIN.md 接线状态执行。配置基线、变量清单、发版台账与放行判定记录入 .artifacts/agent-system/<task>/release-config-management/（或主控指定的台账目录）。可判定验收：环境差异全登记、配置变更可追溯 Git 版本、必填变量 fail-fast 且 example 同步、制品元数据齐全、发版台账逐字段可查、放行门禁逐项判定留痕。
+适用工具：repository、agent-system、ones；SBOM 与镜像扫描工具按 TOOLCHAIN.md 接线状态执行。配置基线、变量清单、发版台账与放行判定记录入 .artifacts/agent-system/<task>/release-config-management/（或主控指定的台账目录）。可判定验收：环境差异全登记、配置变更可追溯 Git 版本、必填变量 fail-fast 且 example 同步、制品元数据齐全、发版台账逐字段可查、放行门禁逐项判定留痕。
 
 Workflow：docs/workflows/deployment-verification.md（发布类任务）与 feature-development.md（配置类变更）。命令 ID：system-verify。
 

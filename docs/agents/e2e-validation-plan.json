@@ -88,7 +88,7 @@
       "agent": "main_orchestrator",
       "capability": "C03",
       "scenario": "组织健康可靠性任务并拒收过期证据",
-      "expected": "优先使用repository、agent-system、jira、notion；依据TOOLS-PLAN逐项核前置。",
+      "expected": "优先使用repository、agent-system、ones；依据TOOLS-PLAN逐项核前置。",
       "evidence": "实际工具版本和可用性输出、选用理由及未覆盖",
       "status": "NOT_RUN"
     },
@@ -178,7 +178,7 @@
       "agent": "product_manager",
       "capability": "C03",
       "scenario": "把现有健康探测写成可测试契约",
-      "expected": "优先使用repository、jira、agent-system；依据TOOLS-PLAN逐项核前置。",
+      "expected": "优先使用repository、ones、agent-system；依据TOOLS-PLAN逐项核前置。",
       "evidence": "实际工具版本和可用性输出、选用理由及未覆盖",
       "status": "NOT_RUN"
     },
@@ -979,7 +979,7 @@
       "agent": "tech_writer",
       "capability": "C02",
       "scenario": "修复角色、工具和历史验证口径漂移",
-      "expected": "核对读者、目的、命令/路径/状态事实；区分现有、建议、未验与正式批准；读取Notion现有页面/Markdown规则；保护历史/子页/数据库及本地未提交改动；记录实际读取文件与摘要。",
+      "expected": "核对读者、目的、命令/路径/状态事实；区分现有、建议、未验与正式批准；读取ONES Wiki现有页面/语法规范；保护历史/子页/数据库及本地未提交改动；记录实际读取文件与摘要。",
       "evidence": "preflight路径/hash、引用的具体事实、未提交改动保护记录",
       "status": "NOT_RUN"
     },
@@ -988,7 +988,7 @@
       "agent": "tech_writer",
       "capability": "C03",
       "scenario": "修复角色、工具和历史验证口径漂移",
-      "expected": "优先使用repository、notion、agent-system；依据TOOLS-PLAN逐项核前置。",
+      "expected": "优先使用repository、ones、agent-system；依据TOOLS-PLAN逐项核前置。",
       "evidence": "实际工具版本和可用性输出、选用理由及未覆盖",
       "status": "NOT_RUN"
     },
@@ -997,7 +997,7 @@
       "agent": "tech_writer",
       "capability": "C04",
       "scenario": "修复角色、工具和历史验证口径漂移",
-      "expected": "在授权文档准确区分现有/候选/历史，链接真实证据；远端阶段授权后在既有Notion最小更新 预期：不说12已加载/59已批准/8已重跑；JMeter不误判缺失；未同步真实列出，不建第二项目",
+      "expected": "在授权文档准确区分现有/候选/历史，链接真实证据；远端阶段授权后在既有ONES Wiki最小更新 预期：不说12已加载/59已批准/8已重跑；JMeter不误判缺失；未同步真实列出，不建第二项目",
       "evidence": "授权指南/变更/同步记录、来源和链接检查",
       "status": "NOT_RUN"
     },
@@ -1015,7 +1015,7 @@
       "agent": "tech_writer",
       "capability": "C06",
       "scenario": "修复角色、工具和历史验证口径漂移",
-      "expected": "比对JSON/目录/正文/报告与本地链接；外部同步需真实回执与warnings 前置：来源可读；正式配置/外部写按阶段授权，Notion规则先读",
+      "expected": "比对JSON/目录/正文/报告与本地链接；外部同步需真实回执与warnings 前置：来源可读；正式配置/外部写按阶段授权，ONES Wiki规则先读",
       "evidence": "本次原始报告/argv/cwd/目标/发现数/退出码/hash及逐AC映射，见DOMAIN-SCENARIOS.md",
       "status": "NOT_RUN"
     },
@@ -1024,7 +1024,7 @@
       "agent": "tech_writer",
       "capability": "C07",
       "scenario": "修复角色、工具和历史验证口径漂移",
-      "expected": "上游：所有执行单元真实改动/报告，主控版本与交付范围；下游：所有单元可执行文档、Notion项目导航、主控交付材料。对方必须读取实际产物后确认。",
+      "expected": "上游：所有执行单元真实改动/报告，主控版本与交付范围；下游：所有单元可执行文档、ONES Wiki项目导航、主控交付材料。对方必须读取实际产物后确认。",
       "evidence": "交接包/上下文/hash、下游接收或退回原因",
       "status": "NOT_RUN"
     },

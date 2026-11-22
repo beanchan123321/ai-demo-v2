@@ -17,7 +17,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "ecb3f2f51671ba4c610232e88075b891370144d0e2cf9b40df3e39a3e9b0e921"
+        "sha256": "d73b1cd522d4528f264e03d6e2c29dff7c0a794ebc2ee19575f6bc9c2cd0f3a4"
       },
       "specifications": [
         "SPEC-DATA-WAREHOUSE",
@@ -740,7 +740,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "0df761cff8e9b6828f1baa528068ba4905b09abcd517101ff7c179ac94d798fb"
+        "sha256": "6ae6e9e8c6e6e0e005fa45e9be67c5895d6305671097648cda13e6ac264e4139"
       },
       "sources": [
         "AGENTS.md",
@@ -789,7 +789,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "047242dcb69a8604c99481ba7c91b3d66c951882b8b4bc6ab21e6ffd0574c72d"
+        "sha256": "cdc285c5071ad41d29112e48309da210a273c2dbe8e303dcb94e3ec1b0503336"
       },
       "history": [
         {
@@ -823,7 +823,8 @@
           "date": "2026-11-22",
           "note": "建单先检查规则：任务管理规范升1.3.0新增SPEC-TASK-MANAGEMENT-11单元归口路由检查（ADV-124重复归口偏差纠正，Bean 2026-11-22 会话批准）",
           "approval_id": "ADV-12-APPROVAL-20261122-TM11"
-        }
+        },
+        {"version": "1.4.0", "status": "APPROVED", "date": "2026-11-22", "note": "ONES迁移：SPEC-TASK-MANAGEMENT升1.4.0，任务追踪/受托人/单元归口路由检查改ONES-first，documentation与product等领域规范工具口径同步改ONES（ADV-14，Bean 2026-11-22 会话指令）"}
       ],
       "status": "APPROVED",
       "content_status": "COMPLETE",

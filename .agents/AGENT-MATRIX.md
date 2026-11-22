@@ -4,8 +4,8 @@
 
 | 角色 | 默认写域上限 | 工具 | 规范领域 |
 | --- | --- | --- | --- |
-| main_orchestrator | docs/agents/**<br>agents/**<br>references/**<br>.agents/**<br>.codex/agents/**（单元配置，主控托管）<br>docs/standards/orchestration/**<br>docs/standards/*.json（目录级索引）<br>docs/standards/README.md<br>AGENTS.md（自做仅限QUICK，其余按SPEC-ROUTING-MATRIX派发） | repository、agent-system、jira、notion | orchestration、product、architecture、testing、documentation |
-| product_manager | docs/requirements/**<br>docs/standards/product/** | repository、jira、agent-system | product |
+| main_orchestrator | docs/agents/**<br>agents/**<br>references/**<br>.agents/**<br>.codex/agents/**（单元配置，主控托管）<br>docs/standards/orchestration/**<br>docs/standards/*.json（目录级索引）<br>docs/standards/README.md<br>AGENTS.md（自做仅限QUICK，其余按SPEC-ROUTING-MATRIX派发） | repository、agent-system、ones | orchestration、product、architecture、testing、documentation |
+| product_manager | docs/requirements/**<br>docs/standards/product/** | repository、ones、agent-system | product |
 | solution_architect | docs/architecture/**<br>docs/standards/architecture/**<br>docs/standards/database/**<br>docs/standards/api/** | repository、maven、agent-system | architecture、database、api、performance |
 | ui_ux_designer | docs/design/**<br>docs/standards/ui-ux/**<br>docs/standards/design-system/**<br>docs/standards/interaction/**<br>docs/standards/responsive/** | repository、figma、playwright、agent-system | ui-ux、design-system、interaction、responsive |
 | java_developer | src/main/java/**<br>src/main/resources/**<br>src/test/java/**<br>docs/standards/backend/** | repository、maven、java-runtime、agent-system | backend、api、database、security |
@@ -14,7 +14,7 @@
 | ai_test_engineer | quality/**<br>src/test/java/**/*IT.java<br>scripts/test/**<br>docs/testing/**<br>docs/standards/performance/**<br>docs/standards/testing/test-strategy.md<br>docs/standards/testing/test-cases.md<br>docs/standards/testing/unit-tests.md<br>docs/standards/testing/api-tests.md<br>docs/standards/testing/ui-automation.md<br>docs/standards/testing/regression-testing.md | repository、maven、playwright、newman、jmeter、agent-system | testing、performance、api、responsive |
 | security_engineer | docs/security/**<br>security/**<br>docs/standards/security/** | repository、gitleaks、semgrep、snyk、trivy、maven、agent-system、sonar | security、api、database |
 | devops_engineer | ops/**<br>scripts/**<br>.github/workflows/**<br>docs/deployment/**<br>docs/standards/deployment/** | repository、maven、java-runtime、docker、prometheus、agent-system、sonar | deployment、security、performance |
-| tech_writer | README.md<br>docs/guides/**<br>docs/changelog/**<br>docs/notes/**<br>docs/standards/documentation/** | repository、notion、agent-system | documentation |
+| tech_writer | README.md<br>docs/guides/**<br>docs/changelog/**<br>docs/notes/**<br>docs/standards/documentation/** | repository、ones、agent-system | documentation |
 | acceptance | docs/agents/acceptance/**<br>docs/standards/acceptance/** | repository、agent-system、playwright、newman、figma | acceptance、testing、ui-ux、interaction、responsive |
 | data_engineer | docs/architecture/data/**<br>docs/standards/data-warehouse/** | repository、maven、agent-system | data-warehouse、database、architecture |
 

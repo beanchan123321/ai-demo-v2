@@ -50,7 +50,7 @@
         "写独立故事和输入/操作/可判定预期AC，列业务待决。",
         "向方案/设计/测试交接并核收到同版本，重大业务决定交Bean。"
       ],
-      "tools": "repository、jira、agent-system，复用任务包Skill",
+      "tools": "repository、ones、agent-system，复用任务包Skill",
       "dependency": "事实→范围→状态/权限→故事/AC→可测审阅",
       "output": "docs/requirements/<task>/{requirements,process,stories,acceptance}.md",
       "accept": "每条REQ有可测AC和归属，关键未知显式，未编造业务决策",
@@ -203,18 +203,18 @@
     {
       "id": "documentation-sync",
       "trigger": "实现/规范/架构/部署变化需文档同步",
-      "input": "最终真实diff/验证、批准来源、现有文档和官方Notion页面",
+      "input": "最终真实diff/验证、批准来源、现有文档和官方ONES Wiki页面",
       "units": "Documentation主写；领域拥有者审事实，Main协调官方入口",
       "steps": [
         "对照源码/脚本/配置/规范清单和原始证据，定位漂移。",
         "最小更新本地文档，说明实际能力、未完成和版本。",
         "核文档链接/命令/目录，保留历史和正式批准来源。",
-        "授权同步时先fetch官方Notion及语法规范，按唯一old_str最小更新，不建第二项目。",
+        "授权同步时先读取官方ONES Wiki原文及语法规范，最小定点更新，不建第二项目。",
         "记录warnings/异步结果/真实URL和待同步清单，领域复核后交主控。"
       ],
-      "tools": "repository、agent-system、Notion MCP，复用knowledge-capture Skill",
+      "tools": "repository、agent-system、ONES MCP",
       "dependency": "最终事实/批准→本地文档→一致性检查→授权同步→核结果",
-      "output": "README/docs/guides/docs/changelog/docs/notes和既有Notion授权页面",
+      "output": "README/docs/guides/docs/changelog/docs/notes和既有ONES Wiki授权页面",
       "accept": "文档与当前事实一致、链接有效、未假称同步/批准/能力通过",
       "failure": "外部权限/冲突保留本地待同步；不整页覆盖未知子内容"
     }

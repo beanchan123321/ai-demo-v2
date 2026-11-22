@@ -6,7 +6,7 @@
 
 ## 快照内容与保存
 
-任务主控在docs/agents/<task>/context.md记录目标、范围、REQ/AC、Jira key、关键决定、授权来源、依赖任务ID、标准ID/版本/状态、相关Figma节点和环境；在.artifacts/agent-system/<task>/<run>/inputs.json记录下表摘要。两者不含凭据值。规范列表多于一份时记录精确版本，不只写“最新规范”。
+任务主控在docs/agents/<task>/context.md记录目标、范围、REQ/AC、ONES工单key、关键决定、授权来源、依赖任务ID、标准ID/版本/状态、相关Figma节点和环境；在.artifacts/agent-system/<task>/<run>/inputs.json记录下表摘要。两者不含凭据值。规范列表多于一份时记录精确版本，不只写“最新规范”。
 
 | 数据 | 必须记录 | 有效性 |
 | --- | --- | --- |
@@ -14,7 +14,7 @@
 | 构建/运行 | pom、settings、resources、package/lock、测试配置与工具版本 | 任一影响输入变化时复核证据 |
 | 验收 | 任务包摘要、目标URL、路径、请求方法、合成数据、断言 | 目标变化不可复用旧PASS |
 | 规范 | 正式文件ID/版本/状态和批准来源；待审文档另列 | 新REVIEW不能覆盖APPROVED |
-| 远端 | Jira/Notion/Figma真实标识、读取时间、返回版本或节点 | 可见工具≠有读写权限；冲突需重读 |
+| 远端 | ONES/Figma真实标识、读取时间、返回版本或节点 | 可见工具≠有读写权限；冲突需重读 |
 | 证据 | 实际argv、cwd、起止/耗时/退出码、发现/执行数、原始报告摘要 | 只读到摘要不能声称已读原文 |
 
 当前run_task.py输入覆盖不全，尤其Java资源、settings、治理mjs等依赖必须补齐；下一阶段先测试“输入变更使证据失效”，再扩展自动执行。

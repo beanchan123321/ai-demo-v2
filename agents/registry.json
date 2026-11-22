@@ -17,7 +17,7 @@
       ],
       "tools": [
         "repository",
-        "jira",
+        "ones",
         "agent-system"
       ],
       "standards": [
@@ -68,7 +68,7 @@
         "maven",
         "gitnexus",
         "agent-system",
-        "jira"
+        "ones"
       ],
       "standards": [
         "architecture",
@@ -122,7 +122,7 @@
         "figma",
         "playwright",
         "agent-system",
-        "jira"
+        "ones"
       ],
       "standards": [
         "ui-ux",
@@ -184,7 +184,7 @@
         "maven",
         "java-runtime",
         "agent-system",
-        "jira"
+        "ones"
       ],
       "standards": [
         "backend",
@@ -245,7 +245,7 @@
         "figma",
         "gitnexus",
         "agent-system",
-        "jira"
+        "ones"
       ],
       "standards": [
         "frontend",
@@ -307,7 +307,7 @@
         "security-gates",
         "agent-system",
         "sonar",
-        "jira"
+        "ones"
       ],
       "standards": [
         "testing",
@@ -370,7 +370,7 @@
         "jmeter",
         "gitnexus",
         "agent-system",
-        "jira"
+        "ones"
       ],
       "standards": [
         "testing",
@@ -434,7 +434,7 @@
         "gitnexus",
         "agent-system",
         "sonar",
-        "jira"
+        "ones"
       ],
       "standards": [
         "security",
@@ -494,7 +494,7 @@
         "prometheus",
         "agent-system",
         "sonar",
-        "jira"
+        "ones"
       ],
       "standards": [
         "deployment",
@@ -545,9 +545,9 @@
       ],
       "tools": [
         "repository",
-        "notion",
+        "ones",
         "agent-system",
-        "jira"
+        "ones"
       ],
       "standards": [
         "documentation"
@@ -572,7 +572,7 @@
         "documentation-sync"
       ],
       "external_skills": [
-        "notion:notion-knowledge-capture"
+        "ones:ones-wiki-maintenance"
       ],
       "workflows": [
         "documentation-sync"
@@ -602,8 +602,8 @@
         "repository",
         "agent-system",
         "gitnexus",
-        "jira",
-        "notion"
+        "ones",
+        "ones"
       ],
       "standards": [
         "orchestration",
@@ -659,7 +659,7 @@
         "playwright",
         "newman",
         "figma",
-        "jira"
+        "ones"
       ],
       "standards": [
         "acceptance",
@@ -716,7 +716,7 @@
         "repository",
         "maven",
         "agent-system",
-        "jira"
+        "ones"
       ],
       "standards": [
         "data-warehouse",
@@ -761,8 +761,8 @@
       "tools": [
         "repository",
         "agent-system",
-        "jira",
-        "notion"
+        "ones",
+        "ones"
       ],
       "standards": [
         "documentation",
