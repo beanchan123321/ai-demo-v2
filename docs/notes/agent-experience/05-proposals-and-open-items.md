@@ -7,7 +7,7 @@
 ## 核心结论
 
 - ADV-14、ADV-22 所代表的规范缺口提案审核未完成：等统一审核决策后转 APPROVED 并合入 docs/standards/ui-ux/，届时回写 Jira 状态（docs/agents/jira-sync-batch/context.md 未完成/待办段）。
-- push 授权已常态开放（2026-11-22）：主控与执行单元工作收尾必须 commit+push，merge 仍需单独确认（AGENTS.md Git 授权段、docs/agents/approvals/ADV-12-approved.json）。
+- push/merge 授权已常态开放（2026-11-22）：主控与执行单元工作收尾必须 commit+push（AGENTS.md Git 授权段、docs/agents/approvals/ADV-12-approved.json）。
 - 任务包/运行器存在待补防御：完整非对象/复杂类型防御、有效目标验证、最终统一输入摘要、资源/缓存覆盖须单独治理实现与正反例，本轮不扩大运行器能力（docs/agents/UNFINISHED.md；docs/agents 的任务包契约也注明未知字段/复杂类型严格防御仍列未完成项，见 references/task-contract.md）。
 - Notion 7.2 职责矩阵与 7.5 章程仍为 10 角色版：新增角色需 TOML + 矩阵 + 章程 + 协作链路同批修订，归 owner 后续批次（docs/notes/notion-sync/sync.md NOT_RUN/遗留段）。
 - Sonar 后台最终 Gate：原脚本未完整等待，需后续最小修正 ceTaskId → analysisId → Gate 并真实验证，不只看上传成功（docs/agents/UNFINISHED.md）。
@@ -24,7 +24,7 @@
 ## 易错点
 
 - 把"未执行"当"已完成"或反之：逐项核对状态字段（NOT_RUN / NEXT_INSTANTIATION / NOT_RUN_THIS_ACTIVATION）后再引用（docs/agents/UNFINISHED.md 状态表）。
-- push 已并入常态授权，但 merge 与生产动作仍需单独确认：不要把「推送授权」当「合并授权」（AGENTS.md Git 授权段）。
+- push/merge 已并入常态授权，生产与破坏性动作仍需单独确认：不要把「推送授权」当「生产发布授权」（AGENTS.md Git 授权段）。
 - 提案待审不等于规范生效：ADV-14/22 合入 docs/standards/ui-ux/ 前，对应规范保持 DRAFT/待审状态，不能按提案内容执行门禁（docs/agents/jira-sync-batch/context.md）。
 - 不能用空 lint 或设计文件代替 UI/数据库/集成等角色能力验收（docs/agents/UNFINISHED.md UI/数据库/集成等角色能力行）。
 

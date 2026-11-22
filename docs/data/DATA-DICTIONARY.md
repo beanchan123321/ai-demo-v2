@@ -6,11 +6,11 @@
 > v1 全库无 FOREIGN KEY 约束，以下「引用关系」为经全量数据孤儿校验的逻辑外键；v2 初始化包见 ops/mysql/init/。
 > 重新生成：先导出 dict-rows.txt（见文件尾注），再运行本脚本。
 
-## 表清单（17 张）
+## 表清单（17 张；2026-11-22 ADV-118 判定清理 monitor_rule，清理后 16 张）
 
 | 表 | 说明 | 列数 |
 |---|---|---|
-| monitor_rule | 监控规则（监控域遗留表，v2 admin 四件套未使用，随库保留） | 20 |
+| monitor_rule | 监控规则（监控域遗留表，v2 零业务引用）——**已清理（2026-11-22，待执行 DROP 脚本 docs/data/cleanup-unused-tables-20261122.sql）** | 20 |
 | sys_config | 系统配置（KV，含 Logo 等公开配置） | 8 |
 | sys_dept | 部门（自关联树） | 15 |
 | sys_menu | 菜单（自关联树，目录/菜单两级） | 15 |
@@ -54,7 +54,7 @@
 
 ## 列定义
 
-### monitor_rule — 监控规则（监控域遗留表，v2 admin 四件套未使用，随库保留）
+### monitor_rule — 监控规则（监控域遗留表）【已清理 2026-11-22（ADV-118），待执行 DROP 脚本 docs/data/cleanup-unused-tables-20261122.sql；以下列定义为历史留存】
 
 | 列 | 类型 | 可空 | 键 | 默认 | 说明 |
 |---|---|---|---|---|---|

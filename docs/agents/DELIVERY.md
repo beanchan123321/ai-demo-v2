@@ -20,5 +20,5 @@ Bean已批准的12个任务驱动执行单元、完整规范与工作流已配�
 
 本地契约和规范立即适用，自定义Agent下一次实例化读取新TOML。当前任务没有业务源码变更，不运行业务构建、服务、UI、全量扫描或部署。未参与作者工作的独立验收本轮未运行。
 
-Git add/commit/push 属常态授权（2026-11-22）；提交清单与实际新增/修改文件见[文件清单](FILES.md)，真实结果写入被忽略的.artifacts/agent-system/git-commit-result.json并在最终答复给出提交号与推送结果。已有业务及IDE改动不属于此清单；merge 须单独确认。
+Git add/commit/push/merge 属常态授权（2026-11-22）；提交清单与实际新增/修改文件见[文件清单](FILES.md)，真实结果写入被忽略的.artifacts/agent-system/git-commit-result.json并在最终答复给出提交号与推送结果。已有业务及IDE改动不属于此清单。
 
