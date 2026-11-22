@@ -2,7 +2,7 @@
 
 > **文档码**：TECH-DATA-PLATFORM
 > **版本**：v1.0（2026-11-22）
-> **性质**：技术方案层（三分法口径见 memory/notes/doc-three-way-split.md：本文件回答「开发什么、用什么技术、技术纪律到哪」；需求与验收引用 docs/requirements/DATA-PLATFORM-REQUIREMENTS.md，不在此复制）
+> **性质**：**已归档**——本文件为数据仓与 BI 的历史迁移技术方案，实质内容已于 2026-11-22 拆分重写为常规服务技术开发文档，本文仅留档，不再更新。现行事实源：docs/architecture/data-warehouse.md（数据管理面）与 docs/architecture/data-bi.md（BI 分析面）；需求与产品基线见 docs/product/DATA-PLATFORM-PRD-V1.0.md（V1.0，需求+产品合并版）。
 > **授权来源**：主控派发（Bean 2026-11-22 批准的数据仓与BI迁移批次，Jira ADV-84 父单 / ADV-115 本单）。docs/architecture/** 常规写域为 solution_architect，本轮经主控授权由 tech_writer 落盘。
 > **能力锚点**：企业智能中枢六大能力中的「数据治理」与「数据分析」；发布 API 与驾驶舱为「AI 决策」「智能监控」提供数据底座。
 > **关联 Jira**：ADV-84（迁移批次父单）｜ADV-111（需求）｜ADV-112（服务迁移）｜ADV-113（Docker 部署）｜ADV-114（数据字典）｜ADV-115（文档/Notion 收口，本单）
@@ -12,7 +12,7 @@
 
 | 层 | 内容 | 事实源 | 本文件职责 |
 |---|---|---|---|
-| 需求层 | REQ-01~10、ACC、角色矩阵、待决项 P-01~P-07 | docs/requirements/DATA-PLATFORM-REQUIREMENTS.md | 引用，不复制 |
+| 需求层 | REQ-01~10、ACC、角色矩阵、待决项 P-01~P-07 | docs/product/DATA-PLATFORM-PRD-V1.0.md（v1.0 合并版，历史路径 docs/requirements/DATA-PLATFORM-REQUIREMENTS.md 已并入该文档） | 引用，不复制 |
 | 技术方案层（本文件） | 服务架构、技术选型、同步/物化/治理链路纪律、v1 经验红线、部署形态 | 本文 | 承载 |
 | 数据层 | 表结构、字段枚举、血缘登记 | docs/architecture/data/DICTIONARY.md | 引用，不复制表结构 |
 | 规范层 | 16 条数据仓与 BI 强制规则（DW-01~16） | docs/standards/data-warehouse/data-warehouse.md（APPROVED v1.1.0） | 引用，不复制条款 |
@@ -105,7 +105,7 @@ v1 AI Agent/RAG/knowledge-base 服务已下线且不迁移；本域仅承袭以�
 
 ## 8. 迁移待确认项
 
-技术实现待决项 P-01~P-07（凭据加密实现、租户模型、SM4 加密链、物化 AFTER 子句、网关豁免白名单、三处渲染统一、性能预算）统一登记在 docs/requirements/DATA-PLATFORM-REQUIREMENTS.md §6，本文不重复登记、不代答；实现交付时按其结论落地并回填本文件相应章节。
+技术实现待决项 P-01~P-07（凭据加密实现、租户模型、SM4 加密链、物化 AFTER 子句、网关豁免白名单、三处渲染统一、性能预算）统一登记在 docs/product/DATA-PLATFORM-PRD-V1.0.md §1.6（历史路径 docs/requirements/DATA-PLATFORM-REQUIREMENTS.md §6 已并入），本文不重复登记、不代答；实现交付时按其结论落地并回填对应服务技术文档相应章节。
 
 ## 9. 版本记录
 

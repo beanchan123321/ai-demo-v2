@@ -5,7 +5,7 @@
 > 含环境细节的笔记与 archive/v1/ 使用前必须重新核实当前环境；过期内容标 DEPRECATED 并注明替代条目，不静默删除。
 > 导入来源：Codex 本地记忆 imported/zcode/ai-demo（2026-11-21，ADV-25 全量导入，38 篇源笔记合并为 36 个文件）。
 
-## notes/（主题笔记 50 篇）
+## notes/（主题笔记 53 篇）
 
 | 笔记 | 主题 | 一句话结论 | 来源 | 最后验证 |
 | --- | --- | --- | --- | --- |
@@ -61,6 +61,7 @@
 | [v1-toolchain-integration-adv127.md](notes/v1-toolchain-integration-adv127.md) | V1 工具链整合（ADV-127） | 安全门禁三件套与 GitNexus 图谱已注册生效（23 工具/16 命令），AI 评审工具落 quality/ai/；Kodus/GitLab CI/EvoSuite/OCR 不移植；GitNexus 须便携 Node22+全局 dist 入口 | ADV-127 会话 | 2026-11-22 |
 | [agent-tooling-output-traps-20261122.md](notes/agent-tooling-output-traps-20261122.md) | 主控会话工具链卡点 | exec 嵌套输出必须显式转发、PowerShell 变量会被 JSON 层吞、跨轮等待用当轮 cell id、内联转义地狱改走脚本落盘 | 2026-11-22 日终收口会话 | 2026-11-22 |
 | [governance-hash-rotation-runbook.md](notes/governance-hash-rotation-runbook.md) | 治理哈希轮换 runbook | 改已批准资产必须同步轮换批准记录与 catalog 双处哈希（canonical UTF-8/LF，单级 previous），CRLF 行尾会坑换行锚点，收尾以 verify 1741 全过为准 | 2026-11-22 DW/BI 迁移批收口 | 2026-11-22 |
+| [ones-migration-20261122.md](notes/ones-migration-20261122.md) | ONES 迁移（Jira/Notion → ONES） | 项目追踪与 Wiki 迁移 ONES（projectID=JVjXfvOqG2jpNYn4、spaceID=WpG1JNn6），类型口径大型工作+任务，13 单元大型工作 ADV-1~13 作归口父单，大型工作挂单元模块且模块负责人=对应 Agent | Bean 会话明确指令（ADV-14，2026-11-22） | 2026-11-22 |
 
 ## archive/v1/（环境类原样保留 3 篇）
 
