@@ -1,7 +1,7 @@
 # ONES 迁移（Jira/Notion → ONES，2026-11-22 Bean 指令）
 
 - topic: ones-migration-20261122
-- conclusion: Jira/Notion 掉线弃用，项目追踪与 Wiki 迁移 ONES；类型口径大型工作+任务，13 执行单元各建一个大型工作作父单（单元归口），后续大型工作挂对应单元模块、模块负责人即对应 Agent；仓库与 memory 口径已同步改写
+- conclusion: Jira/Notion 掉线弃用，项目追踪与 Wiki 迁移 ONES；类型口径大型工作+任务，13 执行单元各建一个大型工作作父单（单元归口），后续大型工作一律挂对应单元大型工作之下（不使用模块）；仓库与 memory 口径已同步改写
 - source: Bean 会话明确指令（ADV-14，2026-11-22）
 - last_verified: 2026-11-22
 - class: 工具运维
@@ -29,11 +29,11 @@ Jira（Atlassian）与 Notion MCP 频繁掉线（此前已有 401 中断、OAuth
 
 - 项目：ai-demo-v2，标识 ADV，projectID=JVjXfvOqG2jpNYn4，URL https://ones.cn/project/#/team/ZsznQusn/project/JVjXfvOqG2jpNYn4
 - Wiki 空间：ai-demo-v2，spaceID=WpG1JNn6，首页 S9eYDFAn，URL https://ones.cn/wiki/#/team/ZsznQusn/space/WpG1JNn6；首页含 01~07 分区导航与「仓库唯一事实源」约定
-- 工作项类型口径：大型工作 id=JDpRTSpJ（单元归口父单）；任务 id=FHBxTbRR（可挂父工作项 field014）；内置需求 WQ4M52L8、缺陷 AAHyEVgz、子任务 3orE8juZ；描述 field002；所属模块 field054
+- 工作项类型口径：大型工作 id=JDpRTSpJ（单元归口父单）；任务 id=FHBxTbRR（可挂父工作项 field014）；内置需求 WQ4M52L8、缺陷 AAHyEVgz、子任务 3orE8juZ；描述 field002；父工作项 field014
 - 13 个执行单元大型工作（父单，受托人 Bean/3st1jtGm，状态未开始）：main_orchestrator=ADV-1(3st1jtGm2QXeXAbv)、product_manager=ADV-2(3st1jtGm75marVJ4)、solution_architect=ADV-3(3st1jtGmJtDkbtPM)、ui_ux_designer=ADV-4(3st1jtGmTbUCeNZf)、java_developer=ADV-5(3st1jtGmSFjMthpE)、vue_developer=ADV-6(3st1jtGm72Nzseig)、code_reviewer=ADV-7(3st1jtGmrNqajsdZ)、ai_test_engineer=ADV-8(3st1jtGmSzSnSJSQ)、security_engineer=ADV-9(3st1jtGmGFbBG33Z)、devops_engineer=ADV-10(3st1jtGmSpDHEvkx)、tech_writer=ADV-11(3st1jtGmC1aCtccX)、acceptance=ADV-12(3st1jtGmLyCTnzKi)、data_engineer=ADV-13(3st1jtGmABFiWEZ2)
 - 迁移任务：ADV-14(3st1jtGmBx3FpGVM)，类型任务，父单=ADV-1（main_orchestrator 大型工作），已流转「进行中」；ONES 新编号 ADV-1~14 与 Jira 历史 ADV 编号（ADV-1~127 等）无对应关系
 - 仓库口径改写范围（并行单元执行，ADV-14）：AGENTS.md、agents/CONTRACT.md（3.3.0）、references/task-contract.md、agents/registry.json、agents/tools/registry.json、agents/tools/MANUAL.md、13 份 .codex/agents/*.toml、docs/standards/orchestration/task-management.md（1.3.0）、docs/workflows/documentation-sync.md/.json；批准记录哈希由主控统一轮换
-- 待办：单元对应 ONES 项目模块需在 ONES UI 建好后，把各单元大型工作挂 field054 所属模块；模块负责人=对应 Agent（Bean 指令）
+- 2026-11-22 修订：Bean 指令「不要用模块，用大型任务」——取消挂模块方案，单元工单统一挂对应单元大型工作；Notion 项目文档中心与分区已迁移 ONES Wiki（spaceID=WpG1JNn6）
 
 ### 经验教训
 
@@ -49,7 +49,7 @@ Jira（Atlassian）与 Notion MCP 频繁掉线（此前已有 401 中断、OAuth
 
 - 后续所有 ai-demo-v2 任务建单走 ONES（ONES-first）：主控按单元建大型工作归口，执行单元任務挂父单并流转；建单口径与字段见本笔记「ONES 落地事实」。
 - Jira/Notion 相关记忆（jira-first-workflow、notion-sync 系列）作为历史处置经验保留，不再作为当前流程依据；执行前以本笔记与 AGENTS.md ONES 节为准。
-- ONES UI 中单元模块建成后，主控把 13 个大型工作挂 field054 并更新本笔记。
+- Notion 中心页仅作历史归档，后续文档维护一律在 ONES Wiki；仓库正文唯一事实源口径不变。
 
 
 ## 2026-11-22 追加：V1.0 迭代建立（ADV-15）

@@ -36,10 +36,10 @@ ai-demo-v2 的核心定位是**企业智能中枢（Enterprise Intelligence Hub�
 
 - This project's official tracker is the ONES project **ai-demo-v2** (identifier ADV) at https://ones.cn/project/#/team/ZsznQusn/project/JVjXfvOqG2jpNYn4.
 - projectID: JVjXfvOqG2jpNYn4; team UUID: ZsznQusn; created 2026-11-22 (Jira/Notion migration; legacy Jira ADV keys remain historical only).
-- Issue types: 大型工作 JDpRTSpJ; 任务 FHBxTbRR; 需求 WQ4M52L8; 缺陷 AAHyEVgz; 子任务 3orE8juZ. Key fields: 描述 field002, 父工作项 field014, 所属模块 field054.
+- Issue types: 大型工作 JDpRTSpJ; 任务 FHBxTbRR; 需求 WQ4M52L8; 缺陷 AAHyEVgz; 子任务 3orE8juZ. Key fields: 描述 field002, 父工作项 field014.
 - Track tasks, bugs, and stories via the ONES MCP tools (create_new_issue, query_issues_by_onesql, execute_issue_workflow) using the projectID above.
 - When creating ADV issues, explicitly set the assignee; if the user does not specify an owner, assign the issue to the creator's own account by default (SPEC-TASK-MANAGEMENT-09).
-- 13 个执行单元各有一个常驻大型工作作归口父单：main_orchestrator=ADV-1、product_manager=ADV-2、solution_architect=ADV-3、ui_ux_designer=ADV-4、java_developer=ADV-5、vue_developer=ADV-6、code_reviewer=ADV-7、ai_test_engineer=ADV-8、security_engineer=ADV-9、devops_engineer=ADV-10、tech_writer=ADV-11、acceptance=ADV-12、data_engineer=ADV-13（全部受托人 Bean）。单元大型工作挂到 ONES 项目对应模块（模块负责人即对应 Agent；模块在 ONES UI 建好后补挂 field054）。
+- 13 个执行单元各有一个常驻大型工作作归口父单：main_orchestrator=ADV-1、product_manager=ADV-2、solution_architect=ADV-3、ui_ux_designer=ADV-4、java_developer=ADV-5、vue_developer=ADV-6、code_reviewer=ADV-7、ai_test_engineer=ADV-8、security_engineer=ADV-9、devops_engineer=ADV-10、tech_writer=ADV-11、acceptance=ADV-12、data_engineer=ADV-13（全部受托人 Bean）。单元相关工单统一归口到对应单元大型工作之下（Bean 2026-11-22 指令：不用模块，用大型任务）。
 - Every executing unit follows the same ONES-first flow as the main orchestrator: before touching deliverable files, search ADV for duplicates (ONESQL), create or attach the work to the unit 大型工作 and a concrete 任務 under it, set an explicit assignee (default: creator's own account), transition to 进行中 when starting and 完成/已完成 when done (SPEC-TASK-MANAGEMENT-10). Offline/ONES-unavailable fallback: keep a LOCAL task id and a sync TODO in the task record; never fabricate an issue key.
 
 ## Design Source (Figma)

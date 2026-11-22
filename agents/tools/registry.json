@@ -520,7 +520,7 @@
       "data_engineer"
     ],
     "commands": [],
-    "input": "实际 issue key/目标 projectID/内容；创建前 ONESQL 查重；issueTypeID 用 JDpRTSpJ（大型工作）/FHBxTbRR（任务）/WQ4M52L8（需求）/AAHyEVgz（缺陷）/3orE8juZ（子任务）；parentID 传父工作项 uuid（单元大型工作）；assignee 传用户 uuid（默认 3st1jtGm）；field002 描述、field014 父工作项、field054 所属模块。",
+    "input": "实际 issue key/目标 projectID/内容；创建前 ONESQL 查重；issueTypeID 用 JDpRTSpJ（大型工作）/FHBxTbRR（任务）/WQ4M52L8（需求）/AAHyEVgz（缺陷）/3orE8juZ（子任务）；parentID 传父工作项 uuid（单元大型工作）；assignee 传用户 uuid（默认 3st1jtGm）；field002 描述、field014 父工作项。",
     "output": "create_new_issue 返回 displayID/humanReadableKey/id/url；查询返回 uuid/field903/类型/状态；记录真实响应，文本成功不等于状态已转换。",
     "failure": "认证/权限/额度失败保留本地任务记录为待同步；create_new_issue 返回缺 uuid 时用 ONESQL 回查 field903；不得建第二项目或口头假称已同步。",
     "installation": "使用已配置 ONES MCP 连接；认证失效按连接器指引重连，不自行读取 Token。",

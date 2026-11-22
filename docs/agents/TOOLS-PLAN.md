@@ -511,7 +511,7 @@ trivy image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 --format jso
 | 历史观察 | 2026-11-22 ONES迁移实测create/ONESQL/workflow流转成功（ADV-1~14）；权限每会话重核 |
 | 安装与前提 | 使用已配置ONES MCP连接；认证失效按连接器指引重连，不自行读取Token。 |
 | 调用前置 | 当前会话已授权连接器；先ONESQL查重再建单 |
-| 输入与参数 | 实际issue key/目标projectID/内容；issueTypeID用JDpRTSpJ（大型工作）/FHBxTbRR（任务）/WQ4M52L8（需求）/AAHyEVgz（缺陷）/3orE8juZ（子任务）；parentID传父工作项uuid（单元大型工作）；assignee传用户uuid（默认3st1jtGm）；field002描述、field014父工作项、field054所属模块。 |
+| 输入与参数 | 实际issue key/目标projectID/内容；issueTypeID用JDpRTSpJ（大型工作）/FHBxTbRR（任务）/WQ4M52L8（需求）/AAHyEVgz（缺陷）/3orE8juZ（子任务）；parentID传父工作项uuid（单元大型工作）；assignee传用户uuid（默认3st1jtGm）；field002描述、field014父工作项。 |
 | 输出与解析 | create_new_issue返回displayID/humanReadableKey/id/url；查询返回uuid/field903/类型/状态；记录真实响应，文本成功≠状态已转换。 |
 | 错误处理 | 认证/权限/额度失败保留本地任务记录为待同步；create_new_issue返回缺uuid时用ONESQL回查field903；不得建第二项目或口头假称已同步。 |
 | 替代与限制 | 本地任务包可保持可追踪性；恢复后在同一ADV项目去重同步。 |
