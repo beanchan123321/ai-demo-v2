@@ -115,7 +115,7 @@ MCP使用当前发现的schema：Jira search/createJiraIssue/editJiraIssue，clo
 
 ## 权限与证据
 
-Git写操作需要用户明确授权；用户已授权本会话本地提交后，主控只需确认提交路径、排除用户既有改动并执行明确的git add/commit。Hook保留授权、路径、密钥、删除、生产和远端写保护，不再要求逐文件SHA、HEAD和索引对象校验。push/merge仍未授权。
+Git写操作需要用户明确授权；Bean 已于 2026-11-22 授权主控与项目常态 add/commit/push：任务收尾必须以明确的 git add/commit 提交并推送 origin/main，提交路径需排除用户既有改动；merge 仍需单独确认。Hook 已移除，授权、密钥、删除与生产保护由 Agent 自律执行。
 
 运行器写.artifacts/agent-system/runs/<run>/manifest.json及逐命令stdout/stderr，含退出码、耗时、输入SHA256和未运行项；默认target报告复制到.artifacts归档，不改框架配置。缺工具或授权为BLOCKED，不能计PASS。
 

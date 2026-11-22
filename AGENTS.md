@@ -128,7 +128,7 @@ Use this page as the project's doc hub: background, stage goals, decisions, and 
 
 决策权在执行方：用户安排的工作即视为授权，方案落地、路径取舍与收尾处理由执行单元或主控直接决定并推进，不因非必要事项回问用户；只有高危、不可逆或超出已授权范围的动作需要事先确认（2026-11-21 Bean 指令）。
 
-Git 写操作需要用户明确授权；本次 Bean 已授权主控执行本地 `git add/commit`，未授权 push/merge。用户明确同意后，主控记录真实用户原话、仓库、会话、HEAD、有效期及精确文件摘要后直接提交，不重复索要已有授权。2026-11-22 Bean 指示移除 Hook 强制拦截（`.codex/hooks.json` 已清空），授权、密钥保护、v1 只读与破坏性操作确认改为 Agent 自律执行，不再由 PreToolUse 拦截；`docs/agents/hook-update/README.md` 为历史记录。不得绕过用户授权、提交密钥；未经单独明确授权不得删除文件、发布生产、修改生产数据或执行破坏性基础设施操作；v1 保持只读。
+Git 写操作需要用户明确授权；主控记录真实用户原话、仓库、会话、HEAD、有效期及精确文件摘要后执行。2026-11-22 Bean 已授权主控与项目常态 `git add/commit/push`（默认推送 origin/main），工作收尾必须提交并推送 GitHub，不重复索要已有授权；merge 仍需单独确认。2026-11-22 Bean 指示移除 Hook 强制拦截（`.codex/hooks.json` 已清空），授权、密钥保护、v1 只读与破坏性操作确认改为 Agent 自律执行，不再由 PreToolUse 拦截；`docs/agents/hook-update/README.md` 为历史记录。不得绕过用户授权、提交密钥；未经单独明确授权不得删除文件、发布生产、修改生产数据或执行破坏性基础设施操作；v1 保持只读。
 
 本地工作契约和规范立即适用；新建自定义 Agent 实例读取新 TOML，已运行实例不宣称热加载。配置生效、文件检查通过与全部角色业务能力实测分别报告。
 

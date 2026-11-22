@@ -1,14 +1,15 @@
 # ai-demo-v2 数据字典（admin 平台库）
 
 > 字典版本：dict-v1.0.0-20261121 · 登记规范：SPEC-DATA-DICTIONARY（docs/standards/data-warehouse/data-dictionary.md）· 管辖：data_engineer。
+> 来源：v1 生产库导出（MySQL 8.4.8，2026-11-21，ADV-13）；覆盖 admin 平台库 17 张表（2026-11-22 ADV-118 判定清理 monitor_rule，清理后 16 张，见 docs/data/cleanup-unused-tables-20261122.sql），日志库 sys_user_log 待接入后补登。
 > v1 全库无 FOREIGN KEY，引用关系为经全量孤儿校验的逻辑外键；v2 初始化包见 ops/mysql/init/。
 > 重新生成：导出 dict-rows.txt（见尾注）后运行 scripts/gen-dict-md.ps1；治理段由本脚本统一产出。
 
-## 表清单（17 张）
+## 表清单（17 张；2026-11-22 ADV-118 判定清理 monitor_rule，清理后 16 张）
 
 | 表 | 说明 | 列数 |
 |---|---|---|
-| monitor_rule | 监控规则（监控域遗留表，v2 admin 四件套未使用，随库保留） | 20 |
+| monitor_rule | 监控规则（监控域遗留表，v2 零业务引用）——**已清理（2026-11-22，待执行 DROP 脚本 docs/data/cleanup-unused-tables-20261122.sql）** | 20 |
 | sys_config | 系统配置（KV，含 Logo 等公开配置） | 8 |
 | sys_dept | 部门（自关联树） | 15 |
 | sys_menu | 菜单（自关联树，目录/菜单两级） | 15 |
@@ -54,8 +55,8 @@
 
 | 字段 | 目标对象 | 语义 | 治理方式 |
 |---|---|---|---|
-| monitor_rule.datasource_id | v1 BI 域数据源表（admin 库未含该表） | 数据源主键，监控域遗留 | 目标表随监控域迁移评估，纳入 SPEC-DATA-DICTIONARY-07 补强清单 |
-| monitor_rule.agent_id | v1 监控域 agent 表 | 关联 agent 主键 | 同上，随监控域迁移评估 |
+| monitor_rule.datasource_id | v1 BI 域数据源表（admin 库未含该表） | 数据源主键，监控域遗留 | 所在表 monitor_rule 已清理（2026-11-22，ADV-118，待执行 DROP 脚本 docs/data/cleanup-unused-tables-20261122.sql），随表失效，无需补强 |
+| monitor_rule.agent_id | v1 监控域 agent 表 | 关联 agent 主键 | 所在表已清理（同上，ADV-118），随表失效 |
 | sys_message.ref_type + sys_message.ref_id | ALERT_EVENT 等业务对象（多态引用） | ref_id 语义随 ref_type 决定目标表 | 告警事件表在 v2 落地后登记 ref_type→表映射 |
 | sys_message.event_id | 重启确认凭证对象 | 重启触发事件 ID（字符串语义关联，非外键） | 字段注释承载语义，随告警域设计补登记 |
 
@@ -79,11 +80,12 @@
 
 | 日期 | 版本 | 变更 | 批准来源 |
 |---|---|---|---|
+| 2026-11-22 | dict-v1.1.0-20261122 | 无用表清理判定（ADV-118）：monitor_rule 全仓零业务引用，标注已清理（待执行 DROP 脚本 docs/data/cleanup-unused-tables-20261122.sql）；弱引用 monitor_rule.datasource_id/agent_id 随表失效；表数口径清理后 16 张 | Bean 指令「一些没用的表清理掉」（2026-11-22），统筹 ADV-116 |
 | 2026-11-21 | dict-v1.0.0-20261121 | v1 导出迁移登记（ADV-13）；补弱引用清单、数据分级标记与版本记录（PROP-20261121-DICT-GOV-01） | Bean 批准，docs/agents/approvals/ADV-12-approved.json |
 
 ## 列定义
 
-### monitor_rule — 监控规则（监控域遗留表，v2 admin 四件套未使用，随库保留）
+### monitor_rule — 监控规则（监控域遗留表）【已清理 2026-11-22（ADV-118），待执行 DROP 脚本 docs/data/cleanup-unused-tables-20261122.sql；以下列定义为历史留存，随 DROP 执行后归档】
 
 | 列 | 类型 | 可空 | 键 | 默认 | 说明 |
 |---|---|---|---|---|

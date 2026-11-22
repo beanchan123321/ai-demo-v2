@@ -12,7 +12,7 @@
 | Sonar后台最终Gate | 原脚本未完整等待 | 对应真实分析的ceTaskId→analysisId→Gate需后续最小修正和真实验证，不只看上传成功 |
 | UI/数据库/集成等角色能力 | 缺本轮对应业务任务证据 | 有实际需求/工程/数据/Figma节点及环境时验收；不能用空lint或设计文件代替 |
 | 外部文档同步 | 本轮未执行 | Notion仍使用原项目中心；需要同步时基于已批准本地摘要做最小更新，不创建第二中心 |
-| Git本地提交 | 本地提交已授权；Hook已应用；实际结果独立记录 | 正常入口核有效授权后精确文件提交，保留IDE已有暂存；结果见.artifacts/agent-system/git-commit-result.json及Git历史，push/merge未授权 |
+| Git提交与推送 | add/commit/push 已常态授权（2026-11-22）；merge 需单独确认 | 任务收尾必须精确文件提交并推送 origin/main，保留IDE已有暂存；结果见.artifacts/agent-system/git-commit-result.json及Git历史 |
 | 流程复杂度 | 已改为QUICK / STANDARD / FULL三档 | 后续任务按影响面选择模式；不再默认生成完整任务包、全量工具探测或独立验收 |
 
 历史独立报告的具体发现保留在acceptance/ADV-12.md，不能自动认定本轮修复或复验。
