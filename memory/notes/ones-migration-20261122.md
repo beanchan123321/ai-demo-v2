@@ -72,3 +72,10 @@ Jira（Atlassian）与 Notion MCP 频繁掉线（此前已有 401 中断、OAuth
 - 事故与修正：首建 13 个单元 Epic 镜像（ADV-18~30）与既有单元大型工作重复（Bean 指出），已改用 update_issue 改挂 field014（响应 parent.id 核对通过）、镜像改名前缀【已重复·待删除】（ONES MCP 无删除接口，需 UI 手动删）；教训：迁移前先核对目标容器是否已存在，避免二次归口
 - 工具坑：update_issue 可改父单/标题/描述；workflow id 每次单取（list 里按 name 匹配目标态）；ONESQL 全量游标查询首次返回 0 行，改用按标题 ~ 检索
 - 2026-11-23 补：13 个根单元大型工作（ADV-1~13）按 Bean 指令流转「进行中」（此前仅镜像/任务流转，根容器遗漏）；ONESQL 检索接口跨日返回 0 行，uuid 核实改走 get_issue_details 标题比对
+
+## 2026-11-23 追加 4：需求基线录入 ONES（ADV-72 收尾）
+
+- 需求基线 REQ-01~10（docs/product/DATA-PLATFORM-PRD-V1.0.md）已录入 ONES：ADV-81~90，类型「需求」（WQ4M52L8），归口父单 product_manager · 单元大型工作（ADV-2/3st1jtGm75marVJ4），全部挂 V1.0 迭代（field011，10/10 回读验证），状态「待规划」，负责人 Bean
+- 录入任务 ADV-72=3st1jtGmU7mXEbi5（父单 ADV-2，任务类型）；工单描述含业务问题/目标用户/可观察结果/关键口径/ACC 锚点/状态 NEEDS_VERIFICATION，ACC 全文不抄录、以 PRD 为准
+- 口径：需求录入 ≠ 实现单；ACC 验收执行后按五态结论回填 PRD 与工单（PRD §1.4 初始态全部 NEEDS_VERIFICATION）
+- 实操确认：需求类型 field011 同样可用 update_issue 设置迭代；ONESQL WHERE 支持 field011.name 选择验证迭代归属
