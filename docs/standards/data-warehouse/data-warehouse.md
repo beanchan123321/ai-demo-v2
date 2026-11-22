@@ -2,13 +2,13 @@
 id: SPEC-DATA-WAREHOUSE
 status: APPROVED
 content_status: COMPLETE
-version: 1.1.0
+version: 1.2.0
 owner: data_engineer
 ---
 
 # 数据仓库与 BI 规范
 
-规划对象：Data Engineering（新领域）；来源：v1 06-data-ai 三份细则（DE 数仓建模与指标/SYN 同步/DGO 治理）与 12-dba 跨引擎条款、BI 编辑器与可视化交互条款，经 Bean 明确批准并入 v2（批准记录 ADV-12-APPROVAL-20261121-SPEC-EXT）。Bean 确认 Doris、BI、数仓为 v2 后期规划，本规范按待迁移资产吸收，环境绑定已剥离。数据字典为本领域管辖资产（Bean 2026-11-21 指定）。
+规划对象：Data Engineering（新领域）；来源：v1 06-data-ai 三份细则（DE 数仓建模与指标/SYN 同步/DGO 治理）与 12-dba 跨引擎条款、BI 编辑器与可视化交互条款，经 Bean 明确批准并入 v2（批准记录 ADV-12-APPROVAL-20261121-SPEC-EXT）。Bean 2026-11-22 会话指令：Doris 与 SeaTunnel 技术沿用，自本版起为已采用技术（原「后期规划」口径废止）。数据字典为本领域管辖资产（Bean 2026-11-21 指定），dw/bi 域登记见 docs/architecture/data/DICTIONARY.md 静态维护段。
 
 ## 1. 目的和适用范围
 
@@ -20,7 +20,7 @@ owner: data_engineer
 
 ## 2. 适用技术栈与事实源
 
-MySQL 8.4.8 与 Doris（服务端版本接入时在部署配置登记）。v1 的静态 IP、凭据名、具体脚本路径不迁移；凭据存在性按环境配置规范登记。数据字典登记于 docs/architecture/data/（本角色写域），其他角色的数据文档变更经任务包协作。
+MySQL 8.4.8 与 Doris（已采用，Bean 2026-11-22 指令）；同步引擎 SeaTunnel（已采用，工程模式见 docs/architecture/data/dw-bi-migration/SYNC.md）。v1 的静态 IP、凭据名、具体脚本路径不迁移；凭据存在性按环境配置规范登记。数据字典登记于 docs/architecture/data/（本角色写域），其他角色的数据文档变更经任务包协作。
 
 ## 3. 设计原则
 
@@ -72,5 +72,6 @@ Workflow：docs/workflows/architecture-design.md。命令 ID：system-verify。
 
 ## 9. 版本、评审及维护
 
+1.2.0 · 2026-11-22 · APPROVED · Bean 2026-11-22 会话指令：Doris/SeaTunnel 从「规划」改为「已采用」（技术沿用），同步登记 dw/bi 域数据字典（DICTIONARY.md 静态维护段，29 表）与 dw-bi-migration 链路文档；无规则条款增删，版本 +0.1。
 1.1.0 · 2026-11-21 · APPROVED · ADV-29 增补 DW-15（BI 看板只读态边界）与 DW-16（卡片级故障隔离），批准 ADV-12-APPROVAL-20261121-R2；批准记录见 docs/agents/approvals/ADV-12-approved.json。
 1.0.0 · 2026-11-21 · APPROVED · Bean 批准新领域并入 v2 并指定数据字典归本角色管辖（本会话明确指示）；批准记录见 docs/agents/approvals/ADV-12-approved.json。关联：SPEC-DATABASE-DESIGN（源库建模）、SPEC-DBA-OPERATIONS（源库运维）、SPEC-INTERACTION-STATE-FEEDBACK（BI 加载反馈）、SPEC-PROJECT-SECURITY-09（数据分类分级）。

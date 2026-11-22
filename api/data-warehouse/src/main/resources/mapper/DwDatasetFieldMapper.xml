@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--AI-GEN:2026-10-16 [MOD] by [GLM] CHB-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.warehouse.mapper.DwDatasetFieldMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.warehouse.entity.DwDatasetField">
+        <id column="id" property="id"/>
+        <result column="table_id" property="tableId"/>
+        <result column="origin_name" property="originName"/>
+        <result column="name" property="name"/>
+        <result column="group_type" property="groupType"/>
+        <result column="type" property="type"/>
+        <result column="de_type" property="deType"/>
+        <result column="checked" property="checked"/>
+        <result column="column_index" property="columnIndex"/>
+        <result column="ext_field" property="extField"/>
+        <!--AI-GEN:2026-10-20 [NEW] by [GLM] ZR-->
+        <result column="field_length" property="fieldLength"/>
+        <result column="is_primary" property="isPrimary"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, table_id, origin_name, name, group_type, type, de_type, checked, column_index, ext_field, field_length, is_primary
+    </sql>
+
+    <select id="selectByTableId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM dw_dataset_field
+        WHERE table_id = #{tableId}
+        ORDER BY column_index
+    </select>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM dw_dataset_field
+        WHERE id = #{id}
+    </select>
+
+    <insert id="batchInsert">
+        INSERT INTO dw_dataset_field (id, table_id, origin_name, name, group_type, type, de_type, checked, column_index, ext_field, field_length, is_primary)
+        VALUES
+        <foreach collection="list" item="f" separator=",">
+            (#{f.id}, #{f.tableId}, #{f.originName}, #{f.name}, #{f.groupType}, #{f.type}, #{f.deType}, #{f.checked}, #{f.columnIndex}, COALESCE(#{f.extField}, 0), #{f.fieldLength}, COALESCE(#{f.isPrimary}, 0))
+        </foreach>
+    </insert>
+
+    <update id="updateById" parameterType="com.aidemo.api.warehouse.entity.DwDatasetField">
+        UPDATE dw_dataset_field
+        <set>
+            <if test="name != null">name = #{name},</if>
+            <if test="groupType != null">group_type = #{groupType},</if>
+            <if test="deType != null">de_type = #{deType},</if>
+            <if test="checked != null">checked = #{checked},</if>
+            <if test="columnIndex != null">column_index = #{columnIndex},</if>
+            <if test="extField != null">ext_field = #{extField},</if>
+            <!--AI-GEN:2026-10-20 [NEW] by [GLM] ZR-->
+            <if test="fieldLength != null">field_length = #{fieldLength},</if>
+            <if test="isPrimary != null">is_primary = #{isPrimary},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteByTableId">
+        DELETE FROM dw_dataset_field WHERE table_id = #{tableId}
+    </delete>
+
+    <!-- 表结构重提取时仅删除物理字段，保留计算字段 -->
+    <!--AI-GEN:2026-10-13 [NEW] by [GLM] ZR-->
+    <delete id="deletePhysicalByTableId">
+        DELETE FROM dw_dataset_field WHERE table_id = #{tableId} AND ext_field = 0
+    </delete>
+
+    <update id="updateSchemaMetadata">
+        UPDATE dw_dataset_field
+        SET origin_name = #{field.originName},
+            type = #{field.type},
+            de_type = #{field.deType},
+            column_index = #{field.columnIndex}
+        WHERE id = #{field.id}
+    </update>
+
+    <delete id="deleteByTableIdAndOriginName">
+        DELETE FROM dw_dataset_field
+        WHERE table_id = #{tableId} AND origin_name = #{originName}
+    </delete>
+
+    <delete id="deleteById">
+        DELETE FROM dw_dataset_field WHERE id = #{id}
+    </delete>
+
+</mapper>

@@ -1,15 +1,15 @@
 # ai-demo-v2 数据字典（admin 平台库）
 
 > 字典版本：dict-v1.0.0-20261121 · 登记规范：SPEC-DATA-DICTIONARY（docs/standards/data-warehouse/data-dictionary.md）· 管辖：data_engineer。
-> 来源：v1 生产库导出（MySQL 8.4.8，2026-11-21，ADV-13）；覆盖 admin 平台库 17 张表（2026-11-22 ADV-118 判定清理 monitor_rule，清理后 16 张，见 docs/data/cleanup-unused-tables-20261122.sql），日志库 sys_user_log 待接入后补登。
+> 来源：v1 生产库导出（MySQL 8.4.8，2026-11-21，ADV-13）；覆盖 admin 平台库 17 表，日志库 sys_user_log 待接入后补登。
 > v1 全库无 FOREIGN KEY，引用关系为经全量孤儿校验的逻辑外键；v2 初始化包见 ops/mysql/init/。
 > 重新生成：导出 dict-rows.txt（见尾注）后运行 scripts/gen-dict-md.ps1；治理段由本脚本统一产出。
 
-## 表清单（17 张；2026-11-22 ADV-118 判定清理 monitor_rule，清理后 16 张）
+## 表清单（17 张）
 
 | 表 | 说明 | 列数 |
 |---|---|---|
-| monitor_rule | 监控规则（监控域遗留表，v2 零业务引用）——**已清理（2026-11-22，待执行 DROP 脚本 docs/data/cleanup-unused-tables-20261122.sql）** | 20 |
+| monitor_rule | 监控规则（监控域遗留表，v2 admin 四件套未使用，随库保留） | 20 |
 | sys_config | 系统配置（KV，含 Logo 等公开配置） | 8 |
 | sys_dept | 部门（自关联树） | 15 |
 | sys_menu | 菜单（自关联树，目录/菜单两级） | 15 |
@@ -55,8 +55,8 @@
 
 | 字段 | 目标对象 | 语义 | 治理方式 |
 |---|---|---|---|
-| monitor_rule.datasource_id | v1 BI 域数据源表（admin 库未含该表） | 数据源主键，监控域遗留 | 所在表 monitor_rule 已清理（2026-11-22，ADV-118，待执行 DROP 脚本 docs/data/cleanup-unused-tables-20261122.sql），随表失效，无需补强 |
-| monitor_rule.agent_id | v1 监控域 agent 表 | 关联 agent 主键 | 所在表已清理（同上，ADV-118），随表失效 |
+| monitor_rule.datasource_id | v1 BI 域数据源表（admin 库未含该表） | 数据源主键，监控域遗留 | 目标表随监控域迁移评估，纳入 SPEC-DATA-DICTIONARY-07 补强清单 |
+| monitor_rule.agent_id | v1 监控域 agent 表 | 关联 agent 主键 | 同上，随监控域迁移评估 |
 | sys_message.ref_type + sys_message.ref_id | ALERT_EVENT 等业务对象（多态引用） | ref_id 语义随 ref_type 决定目标表 | 告警事件表在 v2 落地后登记 ref_type→表映射 |
 | sys_message.event_id | 重启确认凭证对象 | 重启触发事件 ID（字符串语义关联，非外键） | 字段注释承载语义，随告警域设计补登记 |
 
@@ -80,12 +80,11 @@
 
 | 日期 | 版本 | 变更 | 批准来源 |
 |---|---|---|---|
-| 2026-11-22 | dict-v1.1.0-20261122 | 无用表清理判定（ADV-118）：monitor_rule 全仓零业务引用，标注已清理（待执行 DROP 脚本 docs/data/cleanup-unused-tables-20261122.sql）；弱引用 monitor_rule.datasource_id/agent_id 随表失效；表数口径清理后 16 张 | Bean 指令「一些没用的表清理掉」（2026-11-22），统筹 ADV-116 |
 | 2026-11-21 | dict-v1.0.0-20261121 | v1 导出迁移登记（ADV-13）；补弱引用清单、数据分级标记与版本记录（PROP-20261121-DICT-GOV-01） | Bean 批准，docs/agents/approvals/ADV-12-approved.json |
 
 ## 列定义
 
-### monitor_rule — 监控规则（监控域遗留表）【已清理 2026-11-22（ADV-118），待执行 DROP 脚本 docs/data/cleanup-unused-tables-20261122.sql；以下列定义为历史留存，随 DROP 执行后归档】
+### monitor_rule — 监控规则（监控域遗留表，v2 admin 四件套未使用，随库保留）
 
 | 列 | 类型 | 可空 | 键 | 默认 | 说明 |
 |---|---|---|---|---|
@@ -333,6 +332,8 @@
 
 ## 数据质量审计（导出时点）
 
+> 注：本脚本产出仅覆盖 admin 段；DICTIONARY.md 尾部「数据仓与 BI 域字典」为静态维护段（dw/bi 表来自 V1 DDL 迁移基线，非在线导出），由 data_engineer 手工维护，重生成不触及。
+
 v1 库历史数据瑕疵（已从种子剔除，.artifacts/mysql-export/ 全量归档保留原貌）：
 
 1. sys_user_role 2 行 user_id=373351612644589600：JS 数字精度损坏（真实用户 test 为 …589568），剔除。
@@ -359,3 +360,572 @@ mysql -u<user> -p <logdb> < ops/mysql/init/03-log-schema.sql  # 日志库 sys_us
 # SQL 主体见 .artifacts/mysql-export/gen-dict.sh（ADV-13 会话已验证），导出后 docker cp 到本地
 docker cp ai-mysql:/tmp/dict-rows.txt .artifacts/mysql-export/dict-rows.txt
 ```
+
+<!-- STATIC-SECTION-START: dw-bi -->
+---
+
+# 数据仓与 BI 域字典（静态维护段）
+
+> 来源：V1 生产库 DDL 迁移基线（2026-11-22），非在线导出。表清单取 V1 DDL 迁移链终态：mysql/init/zz-add-data-bi.sql（bi_* 基线）、migration/migrate-bi-to-warehouse.sql + migrate-materialized-table.sql + add-dw-* / add-bi-* / sync-restart-batch-20261022 / v6.1 / v6.3 / v6.4 / ai_data_intelligence / b2-c3 / zz-100 / 20261113-a2-drop-legacy-bi-tables（v1 仓库 mysql/ 目录）；实体类辅助核对（BiChartView 等）。
+> 本章节为静态维护段：scripts/gen-dict-md.ps1 只再生 admin 段（表清单/引用关系/列定义/数据质量审计），本段不进脚本管道，dw/bi 表不来自在线导出 dict-rows.txt；结构变更由 data_engineer 按 DDL 迁移链手工维护（先改本段再改实现，SPEC-DATA-WAREHOUSE-14）；脚本重生成时按 STATIC-SECTION-START 标记原样保留本段。分层/血缘/同步/指标见 docs/architecture/data/dw-bi-migration/（MODEL/SYNC/METRIC）。
+> 覆盖：data_warehouse 13 张 dw_* 表 + data_bi 16 张 bi_* 表，共 29 张。旧表 bi_datasource / bi_dataset_group / bi_dataset_table / bi_dataset_field 已被 20261113-a2-drop-legacy-bi-tables.sql 删除，不登记。
+> 两库均无 FOREIGN KEY，下列引用关系均为经代码与孤儿校验确认的逻辑外键（SPEC-DATA-DICTIONARY-06）。
+
+## dw 数据仓域（data_warehouse 库，13 张）
+
+| 表 | 说明 | 列数 |
+|---|---|---|
+| dw_datasource | 数据源配置（连接信息 JSON，配置加密存储） | 12 |
+| dw_dataset_group | 数据集分组（树形） | 8 |
+| dw_dataset_table | 数据集定义（db/sql/api，Doris 物化绑定） | 12 |
+| dw_dataset_field | 数据集字段元数据（含计算字段/长度/主键标记） | 13 |
+| dw_dataset_digest | 数据集 AI 摘要（每集一条） | 9 |
+| dw_dataset_field_meta | 字段扩展元数据（显示名/枚举/敏感标记） | 11 |
+| dw_dataset_recommend | 数据集 AI 查询推荐（每集一条） | 9 |
+| dw_dataset_join | 数据集多表 JOIN 配置 | 10 |
+| dw_published_api | 数据集发布 API（token 摘要存储） | 13 |
+| dw_materialized_table | Doris 物化表刷新配置 | 9 |
+| dw_seatunnel_job | SeaTunnel 作业执行记录 | 12 |
+| dw_sync_restart_batch | CDC 批量重启批次进度（多实例共享） | 13 |
+| dw_sync_task | 同步任务（CDC/批量，水位与作业 ID 登记） | 18 |
+
+## bi 可视化域（data_bi 库，16 张）
+
+| 表 | 说明 | 列数 |
+|---|---|---|
+| bi_chart_view | 图表视图（轴/样式/过滤/联动/下钻/高级配置） | 23 |
+| bi_field_permission | 字段级权限（隐藏/脱敏/可见） | 10 |
+| bi_meeting_board_setting | 会议看板配置（字段/数据集绑定） | 16 |
+| bi_panel_design | 大屏组件布局 | 8 |
+| bi_panel_filter | 大屏过滤组件 | 13 |
+| bi_panel_group | 大屏/仪表板定义（草稿主行） | 17 |
+| bi_panel_home_scope | 驾驶舱首页作用域绑定 | 8 |
+| bi_panel_link | 大屏公开链接（token 唯一，含上下文快照） | 9 |
+| bi_panel_publish_target | 大屏发布目标（角色/角色组） | 5 |
+| bi_panel_publish_user | 大屏发布用户授权 | 3 |
+| bi_panel_published | 大屏发布冻结内容（查看端读此表） | 5 |
+| bi_panel_share | 大屏分享配置（user/role） | 5 |
+| bi_panel_template | 大屏模板（含图表配置 JSON） | 10 |
+| bi_row_permission | 行级权限规则 | 11 |
+| bi_template_usage | 模板使用记录 | 7 |
+| bi_user_favorite | 用户收藏（panel/dataset） | 5 |
+
+## 引用关系（逻辑外键，dw/bi 域）
+
+| 子表.列 | 引用目标 | 关系说明 |
+|---|---|---|
+| dw_dataset_table.group_id | dw_dataset_group.id | 数据集归属分组 |
+| dw_dataset_table.datasource_id | dw_datasource.id | 数据集数据源，db 型必填 |
+| dw_dataset_table.doris_table | dw_materialized_table.table_name / Doris mat_* | 按名弱绑定（doris_sync=1 时） |
+| dw_dataset_field.table_id | dw_dataset_table.id | 字段归属数据集 |
+| dw_dataset_digest.dataset_id | dw_dataset_table.id | 数据集摘要，每集一条 |
+| dw_dataset_field_meta.dataset_id | dw_dataset_table.id | 字段扩展元数据 |
+| dw_dataset_recommend.dataset_id | dw_dataset_table.id | 查询推荐，每集一条 |
+| dw_dataset_join.dataset_id | dw_dataset_table.id | 主数据集（左表） |
+| dw_dataset_join.join_dataset_id | dw_dataset_table.id | 关联数据集（右表） |
+| dw_published_api.dataset_id | dw_dataset_table.id | 发布 API 的源数据集 |
+| dw_sync_task.source_datasource_id | dw_datasource.id | 同步任务源数据源 |
+| dw_sync_restart_batch.active_task_id | dw_sync_task.id | 批次当前处理任务，可空 |
+| bi_chart_view.panel_id | bi_panel_group.id | 图表归属大屏 |
+| bi_chart_view.table_id | dw_dataset_table.id | 图表数据集绑定，跨库可空 |
+| bi_panel_design.panel_id | bi_panel_group.id | 组件布局归属大屏 |
+| bi_panel_filter.panel_id | bi_panel_group.id | 过滤组件归属大屏 |
+| bi_panel_filter.dataset_id | dw_dataset_table.id | 过滤组件绑定数据集，可空 |
+| bi_panel_link.panel_id | bi_panel_group.id | 公开链接归属大屏，每屏一条 |
+| bi_panel_published.panel_id | bi_panel_group.id | 发布冻结内容，每屏一条 |
+| bi_panel_share.panel_id | bi_panel_group.id | 分享目标归属大屏 |
+| bi_panel_publish_user.panel_id | bi_panel_group.id | 指定用户发布授权 |
+| bi_panel_publish_target.panel_id | bi_panel_group.id | 指定角色/角色组发布授权 |
+| bi_panel_home_scope.panel_id | bi_panel_group.id | 作用域首页大屏 |
+| bi_row_permission.dataset_id | dw_dataset_table.id | 行权限归属数据集，跨库 |
+| bi_field_permission.dataset_id | dw_dataset_table.id | 字段权限归属数据集，跨库 |
+| bi_meeting_board_setting.month_dataset_id | dw_dataset_table.id | 月看板数据集，跨库可空 |
+| bi_meeting_board_setting.day_dataset_id | dw_dataset_table.id | 日看板数据集，跨库可空 |
+| bi_template_usage.template_id | bi_panel_template.id | 使用记录归属模板 |
+| bi_template_usage.panel_id | bi_panel_group.id | 模板生成的大屏 |
+
+## 多态引用（target_type/scope_type 决定目标表）
+
+| 字段组 | 取值与目标 | 使用表 |
+|---|---|---|
+| target_type + target_id | user→sys_user.id；role→sys_role.id | bi_panel_share / bi_row_permission / bi_field_permission |
+| target_type + target_id | ROLE→sys_role.id；ROLE_GROUP→sys_role_group.id | bi_panel_publish_target |
+| target_type + target_id | panel→bi_panel_group.id；dataset→dw_dataset_table.id | bi_user_favorite |
+| scope_type + scope_id | USER→sys_user.id；ROLE_GROUP→sys_role_group.id | bi_panel_home_scope |
+
+## 弱引用（跨引擎/按名绑定，SPEC-DATA-DICTIONARY-06）
+
+| 字段 | 目标对象 | 语义 | 治理方式 |
+|---|---|---|---|
+| dw_materialized_table.refresh_sql | Doris ods/mat 表 | 刷新 SQL 内按库.表名引用，无库内约束 | 改 Doris 表结构前先核 refresh_sql 引用，物化链路变更走 SYNC.md 流程 |
+| dw_dataset_table.info | 源库/Doris 实体 | SQL/db 型数据集按 info JSON 引用源对象 | 字段提取失败或源对象删除时同步停用数据集 |
+| dw_sync_task.target_table | Doris {target}_cdc_data | 同步目标表按名派生 | 停作业后核验目标表零写入再改名/删表 |
+
+## 数据分级标记（SPEC-DATA-SECURITY-01，缺省=内部）
+
+| 表.列 | 级别 | 说明 |
+|---|---|---|
+| dw_datasource.configuration | 敏感 | 连接配置 JSON，含加密凭据，出参剥离凭据 |
+| dw_published_api.token | 敏感 | 历史令牌（B2-C3 起废弃，仅存量兼容） |
+| dw_published_api.token_salt | 敏感 | 令牌盐 |
+| dw_published_api.token_hash | 内部 | 令牌摘要 SHA-256(salt+明文)，可存 |
+| bi_panel_link.pwd | 敏感 | 分享密码 BCrypt 哈希 |
+| bi_panel_link.context_snapshot | 内部 | 创建人上下文快照（用户/部门参数），不外传 |
+| dw_dataset_field_meta.is_sensitive | 内部 | 敏感字段标记位 |
+| bi_panel_template.panel_data / charts / snapshot | 内部 | 大屏配置与快照，出参最小化 |
+
+## 版本记录（dw/bi 域）
+
+| 日期 | 变更 | 来源 |
+|---|---|---|
+| 2026-11-22 | 新增本章节：登记 data_warehouse 13 张 dw_* + data_bi 16 张 bi_* 表（V1 DDL 迁移链终态，非在线导出）；补引用关系/多态引用/弱引用/数据分级标记 | Bean 2026-11-22 指令（Doris/SeaTunnel 沿用 + 数据字典处理好），ADV-86 |
+
+## 列定义
+
+### dw_datasource — 数据源配置（连接信息 JSON，配置加密存储）
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| id | bigint | 否 | PK | — | 雪花ID |
+| name | varchar(100) | 否 | UQ(name,type,deleted) | — | 数据源名称 |
+| description | varchar(1000) | 是 |  | — | 描述 |
+| type | varchar(20) | 否 | UQ(name,type,deleted) | — | 类型：mysql / api |
+| configuration | json | 否 |  | — | 连接配置（JSON，凭据加密） |
+| status | varchar(20) | 是 |  | unknown | 状态：success/error/unknown |
+| version | varchar(100) | 是 |  | 0 | 数据库版本 |
+| create_by | varchar(50) | 是 |  | — | 创建人用户名 |
+| create_time | datetime | 是 |  | CURRENT_TIMESTAMP | 创建时间 |
+| update_time | datetime | 是 |  | CURRENT_TIMESTAMP | 更新时间；自动更新 |
+| deleted | tinyint | 是 | UQ(name,type,deleted) | 0 | 删除标记 0=正常 1=已删除 |
+
+### dw_dataset_group — 数据集分组（树形）
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| id | bigint | 否 | PK | — | 雪花ID |
+| name | varchar(100) | 否 |  | — | 分组名称 |
+| pid | bigint | 是 |  | 0 | 父级ID，0=根 |
+| level | int | 是 |  | 0 | 层级 |
+| type | varchar(20) | 是 |  | group | group=文件夹 |
+| create_by | varchar(50) | 是 |  | — | 创建人用户名 |
+| create_time | datetime | 是 |  | CURRENT_TIMESTAMP | 创建时间 |
+| update_time | datetime | 是 |  | CURRENT_TIMESTAMP | 更新时间；自动更新 |
+
+### dw_dataset_table — 数据集定义（db/sql/api，Doris 物化绑定）
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| id | bigint | 否 | PK | — | 雪花ID |
+| name | varchar(100) | 否 | UQ(name,group_id,deleted) | — | 数据集名称 |
+| group_id | bigint | 是 |  | — | 所属分组ID |
+| datasource_id | bigint | 是 |  | — | 关联数据源ID |
+| type | varchar(10) | 否 |  | — | 类型：db / sql / api |
+| info | json | 是 |  | — | 表名/SQL/API 配置（JSON） |
+| doris_sync | tinyint | 是 |  | 0 | 是否同步到 Doris |
+| doris_table | varchar(200) | 是 |  | — | Doris 对应表名（物化绑定） |
+| deleted | tinyint | 是 | UQ(name,group_id,deleted) | 0 | 删除标记 |
+| create_by | varchar(50) | 是 |  | — | 创建人用户名 |
+| create_time | datetime | 是 |  | CURRENT_TIMESTAMP | 创建时间 |
+| update_time | datetime | 是 |  | CURRENT_TIMESTAMP | 更新时间；自动更新 |
+
+### dw_dataset_field — 数据集字段元数据（含计算字段/长度/主键标记）
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| id | bigint | 否 | PK | — | 雪花ID |
+| table_id | bigint | 否 | IDX | — | 所属数据集ID |
+| origin_name | varchar(200) | 是 |  | — | 原始列名（计算字段存表达式） |
+| name | varchar(200) | 是 |  | — | 显示名称 |
+| group_type | varchar(10) | 是 |  | — | d=维度，q=度量 |
+| type | varchar(50) | 是 |  | — | 原始数据类型 |
+| de_type | varchar(10) | 是 |  | 0 | 0=text，1=date，2=int，3=float |
+| checked | tinyint | 是 |  | 1 | 是否启用 |
+| column_index | int | 是 |  | — | 列顺序 |
+| ext_field | tinyint | 否 |  | 0 | 0=物理字段 1=计算字段 |
+| field_length | int | 是 |  | — | 字段长度（文本类超长截断，NULL=不限制） |
+| is_primary | tinyint | 是 |  | 0 | 主键标记（1=主键，每表至多一个） |
+| create_time | datetime | 是 |  | CURRENT_TIMESTAMP | 创建时间 |
+
+### dw_dataset_digest — 数据集 AI 摘要（每集一条）
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| id | bigint | 否 | PK | — | 主键 |
+| dataset_id | bigint | 否 | UQ | — | 关联 dw_dataset_table.id |
+| summary | text | 否 |  | — | 自然语言描述：数据内容、规模、维度、用途 |
+| row_count_estimate | bigint | 是 |  | 0 | 估计行数 |
+| time_range | varchar(100) | 是 |  | — | 数据时间范围 |
+| update_frequency | varchar(50) | 是 |  | — | 更新频率：real-time/60s/daily/manual |
+| data_domain | varchar(100) | 是 |  | — | 数据域：knowledge/user/log/analytics |
+| create_time | datetime | 是 |  | CURRENT_TIMESTAMP | 创建时间 |
+| update_time | datetime | 是 |  | CURRENT_TIMESTAMP | 更新时间；自动更新 |
+
+### dw_dataset_field_meta — 字段扩展元数据（显示名/枚举/敏感标记）
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| id | bigint | 否 | PK | — | 主键 |
+| dataset_id | bigint | 否 | UQ(dataset_id,field_name) | — | 关联 dw_dataset_table.id |
+| field_name | varchar(128) | 否 | UQ(dataset_id,field_name) | — | 字段名（对应 dw_dataset_field.name） |
+| display_name | varchar(128) | 是 |  | — | 中文含义/显示名 |
+| alias | varchar(128) | 是 |  | — | 别名（LLM 可能用到的其他叫法） |
+| enum_values | varchar(1000) | 是 |  | — | 枚举值（JSON 数组） |
+| is_sensitive | tinyint | 是 |  | 0 | 是否敏感字段：0=否，1=是 |
+| is_indexed | tinyint | 是 |  | 0 | 是否索引/推荐过滤 |
+| description | varchar(500) | 是 |  | — | 字段说明 |
+| create_time | datetime | 是 |  | CURRENT_TIMESTAMP | 创建时间 |
+| update_time | datetime | 是 |  | CURRENT_TIMESTAMP | 更新时间；自动更新 |
+
+### dw_dataset_recommend — 数据集 AI 查询推荐（每集一条）
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| id | bigint | 否 | PK | — | 主键 |
+| dataset_id | bigint | 否 | UQ | — | 关联 dw_dataset_table.id |
+| recommended_filters | varchar(1000) | 是 |  | — | 推荐过滤字段（JSON 数组） |
+| recommended_dimensions | varchar(1000) | 是 |  | — | 推荐维度字段（JSON 数组） |
+| recommended_metrics | varchar(1000) | 是 |  | — | 推荐度量字段（JSON 数组） |
+| recommended_time_field | varchar(128) | 是 |  | — | 推荐时间字段 |
+| sample_queries | text | 是 |  | — | 示例查询（JSON 数组） |
+| create_time | datetime | 是 |  | CURRENT_TIMESTAMP | 创建时间 |
+| update_time | datetime | 是 |  | CURRENT_TIMESTAMP | 更新时间；自动更新 |
+
+### dw_dataset_join — 数据集多表 JOIN 配置
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| id | bigint | 否 | PK | — | 雪花ID |
+| dataset_id | bigint | 否 | IDX | — | 主数据集ID（左表） |
+| join_dataset_id | bigint | 否 |  | — | 关联数据集ID（右表） |
+| join_type | varchar(16) | 否 |  | LEFT | JOIN类型：LEFT/INNER/RIGHT/FULL |
+| left_field | varchar(128) | 否 |  | — | 左表关联字段 |
+| right_field | varchar(128) | 否 |  | — | 右表关联字段 |
+| enabled | tinyint | 否 |  | 1 | 是否启用 |
+| sort_order | int | 否 |  | 0 | 排序（多个JOIN时） |
+| create_time | datetime | 否 |  | CURRENT_TIMESTAMP | 创建时间 |
+| update_time | datetime | 否 |  | CURRENT_TIMESTAMP | 更新时间；自动更新 |
+
+### dw_published_api — 数据集发布 API（token 摘要存储）
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| id | bigint | 否 | PK | — | 雪花ID |
+| name | varchar(128) | 否 |  | — | 接口名称 |
+| dataset_id | bigint | 否 | IDX | — | 源数据集ID |
+| api_code | varchar(32) | 否 | UQ | — | 接口编码（开放路径段） |
+| token | varchar(255) | 否 |  | (空串) | 历史令牌（明文/ENCv1，B2-C3 起废弃） |
+| token_hash | varchar(64) | 是 |  | — | 令牌摘要 SHA-256(salt+明文) |
+| token_salt | varchar(64) | 是 |  | — | 令牌盐 |
+| description | varchar(1000) | 是 |  | — | 描述 |
+| status | tinyint | 否 |  | 1 | 1=启用 0=停用 |
+| create_by | varchar(64) | 是 |  | — | 创建人 |
+| create_time | datetime | 否 |  | CURRENT_TIMESTAMP | 创建时间 |
+| update_time | datetime | 否 |  | CURRENT_TIMESTAMP | 更新时间；自动更新 |
+| deleted | int | 否 |  | 0 | 删除标记 |
+
+### dw_materialized_table — Doris 物化表刷新配置
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| id | bigint | 否 | PK | — | 主键 |
+| table_name | varchar(100) | 否 | UQ | — | 物化表名（Doris） |
+| description | varchar(500) | 是 |  | — | 说明 |
+| refresh_sql | text | 否 |  | — | 刷新 SQL（SELECT 形式，INSERT...SELECT 由执行器包裹） |
+| sort_order | int | 是 |  | 0 | 刷新顺序 |
+| enabled | tinyint | 是 |  | 1 | 1=启用 0=禁用 |
+| refresh_interval | int | 是 |  | 300 | 刷新间隔（秒） |
+| create_time | datetime | 是 |  | CURRENT_TIMESTAMP | 创建时间 |
+| update_time | datetime | 是 |  | CURRENT_TIMESTAMP | 更新时间；自动更新 |
+
+### dw_seatunnel_job — SeaTunnel 作业执行记录
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| id | bigint | 否 | PK | — | 主键 |
+| job_id | varchar(100) | 否 |  | — | SeaTunnel 分配的作业ID |
+| job_name | varchar(200) | 是 |  | — | 作业名（带唯一后缀） |
+| job_type | varchar(50) | 是 |  | — | cdc_sync / etl_transform |
+| status | varchar(20) | 是 |  | — | CREATED/RUNNING/FAILED/CANCELED |
+| start_time | datetime | 是 |  | — | 开始时间 |
+| end_time | datetime | 是 |  | — | 结束时间 |
+| read_row_count | bigint | 是 |  | 0 | 已读取行数 |
+| write_row_count | bigint | 是 |  | 0 | 已写入行数 |
+| config | json | 是 |  | — | SeaTunnel Job HOCON 配置 |
+| create_time | datetime | 是 |  | CURRENT_TIMESTAMP | 创建时间 |
+| update_time | datetime | 是 |  | CURRENT_TIMESTAMP | 更新时间；自动更新 |
+
+### dw_sync_restart_batch — CDC 批量重启批次进度（多实例共享）
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| batch_id | varchar(36) | 否 | PK | — | 批次ID（UUID） |
+| status | varchar(24) | 否 | IDX | — | QUEUED/RUNNING/SUCCEEDED/COMPLETED_WITH_ERRORS/FAILED/INTERRUPTED |
+| total | int | 否 |  | 0 | 批次内任务总数 |
+| processed | int | 否 |  | 0 | 已处理任务数 |
+| started | int | 否 |  | 0 | 成功启动任务数 |
+| failed | int | 否 |  | 0 | 失败任务数 |
+| active_task_id | bigint | 是 |  | — | 当前处理任务ID（dw_sync_task.id） |
+| active_table | varchar(200) | 是 |  | — | 当前处理源表名 |
+| errors | text | 是 |  | — | 失败明细（JSON 数组字符串） |
+| submitted_at | datetime | 否 |  | — | 提交时间 |
+| finished_at | datetime | 是 |  | — | 结束时间 |
+| create_time | datetime | 否 |  | CURRENT_TIMESTAMP | 创建时间 |
+| update_time | datetime | 否 |  | CURRENT_TIMESTAMP | 进度心跳；自动更新 |
+
+### dw_sync_task — 同步任务（CDC/批量，水位与作业 ID 登记）
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| id | bigint | 否 | PK | — | 主键 |
+| name | varchar(200) | 否 |  | — | 任务名称 |
+| source_datasource_id | bigint | 否 |  | — | 源数据源ID |
+| source_table | varchar(200) | 否 |  | — | 源表名 |
+| target_table | varchar(200) | 否 |  | — | Doris 目标表（落 *_cdc_data） |
+| sync_mode | varchar(20) | 是 |  | cdc | cdc=实时CDC，batch=定时批量 |
+| cron_expression | varchar(100) | 是 |  | — | 批量模式 cron 表达式 |
+| seatunnel_job_id | varchar(100) | 是 |  | — | SeaTunnel 作业ID |
+| status | varchar(20) | 是 |  | stopped | stopped/running/error |
+| last_sync_time | datetime | 是 |  | — | 最近同步时间 |
+| sync_count | bigint | 是 |  | 0 | 已同步行数 |
+| error_message | text | 是 |  | — | 最近错误信息 |
+| incremental_column | varchar(100) | 是 |  | — | 增量同步依据列名（update_time/create_time/id） |
+| last_watermark | varchar(100) | 是 |  | — | 上次同步水位线（时间戳或最大ID） |
+| create_by | varchar(50) | 是 |  | — | 创建人用户名 |
+| create_time | datetime | 是 |  | CURRENT_TIMESTAMP | 创建时间 |
+| update_time | datetime | 是 |  | CURRENT_TIMESTAMP | 更新时间；自动更新 |
+| deleted | tinyint | 是 |  | 0 | 删除标记 |
+
+### bi_chart_view — 图表视图（轴/样式/过滤/联动/下钻/高级配置）
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| id | bigint | 否 | PK | — | 雪花ID |
+| name | varchar(128) | 否 |  | — | 图表名称 |
+| title | varchar(128) | 是 |  | — | 图表标题 |
+| panel_id | bigint | 否 | IDX | — | 所属大屏ID |
+| table_id | bigint | 是 | IDX | — | 关联数据集ID（跨库 dw_dataset_table.id） |
+| type | varchar(32) | 否 |  | — | 图表类型（bar/line/pie/table-normal/gauge/map 等） |
+| render | varchar(16) | 是 |  | echarts | 渲染引擎 |
+| x_axis | text | 是 |  | — | X轴字段（JSON） |
+| x_axis_ext | text | 是 |  | — | X轴扩展字段 |
+| y_axis | text | 是 |  | — | Y轴字段（JSON） |
+| y_axis_ext | text | 是 |  | — | Y轴扩展字段 |
+| custom_attr | text | 是 |  | — | 视觉属性（JSON） |
+| custom_style | text | 是 |  | — | 样式（JSON） |
+| custom_filter | text | 是 |  | — | 过滤条件（JSON） |
+| result_count | int | 是 |  | 1000 | 最大返回行数 |
+| refresh_enable | int | 是 |  | 0 | 是否自动刷新 |
+| refresh_time | int | 是 |  | 60 | 刷新间隔（秒） |
+| linkage_config | text | 是 |  | — | 联动配置（JSON） |
+| jump_config | text | 是 |  | — | 跳转配置（JSON） |
+| drill_config | text | 是 |  | — | 下钻配置（JSON） |
+| advanced_config | text | 是 |  | — | 高级配置（JSON：辅助线/阈值/趋势线/预测） |
+| create_time | datetime | 是 |  | CURRENT_TIMESTAMP | 创建时间 |
+| update_time | datetime | 是 |  | CURRENT_TIMESTAMP | 更新时间；自动更新 |
+
+### bi_panel_group — 大屏/仪表板定义（草稿主行）
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| id | bigint | 否 | PK | — | 雪花ID |
+| name | varchar(128) | 否 |  | — | 大屏名称 |
+| pid | bigint | 是 |  | 0 | 父级ID |
+| level | int | 是 |  | 1 | 层级 |
+| node_type | varchar(16) | 是 |  | panel | folder=文件夹，panel=大屏 |
+| panel_style | longtext | 是 |  | — | 全局样式（JSON） |
+| panel_data | longtext | 是 |  | — | 组件布局（JSON） |
+| snapshot | mediumtext | 是 |  | — | 看板预览快照（base64） |
+| status | varchar(16) | 是 |  | draft | draft / published |
+| publish_scope | varchar(16) | 否 |  | ALL | 发布范围：ALL/SELECTED |
+| is_home | tinyint | 否 |  | 0 | 系统首页驾驶舱标记（0=否，1=是，全局唯一） |
+| create_by | varchar(64) | 是 |  | — | 创建人 |
+| create_time | datetime | 是 |  | CURRENT_TIMESTAMP | 创建时间 |
+| update_by | varchar(64) | 是 |  | — | 更新人 |
+| update_time | datetime | 是 |  | CURRENT_TIMESTAMP | 更新时间；自动更新 |
+| deleted | int | 是 |  | 0 | 删除标记 |
+| is_default | tinyint | 是 |  | 0 | 默认驾驶舱标记（1=系统内置默认，全表唯一） |
+
+### bi_panel_design — 大屏组件布局
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| id | bigint | 否 | PK | — | 雪花ID |
+| panel_id | bigint | 否 | IDX | — | 所属大屏ID |
+| component_id | varchar(64) | 否 |  | — | 组件唯一标识 |
+| component_type | varchar(16) | 是 |  | view | view=图表，public=公共 |
+| component_style | text | 是 |  | — | 组件样式（JSON） |
+| component_position | text | 是 |  | — | 组件位置（JSON） |
+| component_details | text | 是 |  | — | 组件详情（JSON） |
+| update_time | datetime | 是 |  | CURRENT_TIMESTAMP | 更新时间；自动更新 |
+
+### bi_panel_filter — 大屏过滤组件
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| id | bigint | 否 | PK | — | 雪花ID |
+| panel_id | bigint | 否 | IDX | — | 所属大屏ID |
+| component_id | varchar(64) | 否 |  | — | 组件唯一标识 |
+| filter_type | varchar(32) | 否 |  | — | 过滤类型：select/daterange/text/number |
+| field_name | varchar(128) | 是 |  | — | 绑定的数据集字段名 |
+| dataset_id | bigint | 是 |  | — | 绑定的数据集ID（跨库可空） |
+| label | varchar(128) | 是 |  | — | 显示标签 |
+| default_value | varchar(256) | 是 |  | — | 默认值 |
+| options_json | text | 是 |  | — | 选项配置（JSON） |
+| style_json | text | 是 |  | — | 样式配置（JSON） |
+| required | tinyint | 否 |  | 0 | 是否必填 |
+| create_time | datetime | 否 |  | CURRENT_TIMESTAMP | 创建时间 |
+| update_time | datetime | 否 |  | CURRENT_TIMESTAMP | 更新时间；自动更新 |
+
+### bi_panel_share — 大屏分享配置（user/role）
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| id | bigint | 否 | PK | — | 雪花ID |
+| panel_id | bigint | 否 | IDX | — | 大屏ID |
+| target_type | varchar(16) | 否 |  | — | user / role |
+| target_id | bigint | 否 |  | — | 目标用户/角色ID |
+| create_time | datetime | 是 |  | CURRENT_TIMESTAMP | 创建时间 |
+
+### bi_panel_publish_user — 大屏发布用户授权
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| panel_id | bigint | 否 | PK(panel_id,user_id) | — | 大屏ID |
+| user_id | bigint | 否 | PK(panel_id,user_id) | — | 获准查看的用户ID |
+| create_time | datetime | 是 |  | CURRENT_TIMESTAMP | 授权时间 |
+
+### bi_panel_publish_target — 大屏发布目标（角色/角色组）
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| id | bigint | 否 | PK | — | 主键（雪花ID） |
+| panel_id | bigint | 否 | UQ(panel,type,target) | — | 大屏ID |
+| target_type | varchar(20) | 否 | UQ(panel,type,target) | — | ROLE=角色 / ROLE_GROUP=角色组 |
+| target_id | bigint | 否 | UQ(panel,type,target) | — | 目标ID（sys_role.id / sys_role_group.id） |
+| create_time | datetime | 是 |  | CURRENT_TIMESTAMP | 创建时间 |
+
+### bi_panel_published — 大屏发布冻结内容（查看端读此表）
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| panel_id | bigint | 否 | PK | — | 大屏ID（bi_panel_group.id） |
+| content | longtext | 否 |  | — | 发布冻结内容JSON（panelStyle/panelData/snapshot/charts[]/publishScope） |
+| publish_scope | varchar(32) | 是 |  | ALL | 发布范围 ALL/SELECTED/ROLE/ROLE_GROUP |
+| published_by | varchar(64) | 是 |  | — | 发布人 |
+| published_time | datetime | 是 |  | — | 发布时间 |
+
+### bi_panel_link — 大屏公开链接（token 唯一，含上下文快照）
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| id | bigint | 否 | PK | — | 雪花ID |
+| panel_id | bigint | 否 | UQ | — | 大屏ID（每屏一条） |
+| token | varchar(64) | 否 | UQ | — | 公开链接不透明令牌 |
+| context_snapshot | json | 是 |  | — | 创建分享时的用户上下文快照（公开页身份来源） |
+| valid | int | 否 |  | 1 | 是否有效 |
+| enable_pwd | int | 是 |  | 0 | 是否启用密码 |
+| pwd | varchar(128) | 是 |  | — | 访问密码（BCrypt哈希） |
+| expire_time | datetime | 是 |  | — | 链接过期时间（到期拒绝公开访问） |
+| create_time | datetime | 是 |  | CURRENT_TIMESTAMP | 创建时间 |
+
+### bi_panel_home_scope — 驾驶舱首页作用域绑定
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| id | bigint | 否 | PK | — | 雪花ID |
+| scope_type | varchar(16) | 否 | UQ(scope_type,scope_id) | — | 作用域类型：ROLE_GROUP / USER |
+| scope_id | bigint | 否 | UQ(scope_type,scope_id) | 0 | 作用域ID |
+| panel_id | bigint | 否 |  | — | 首页大屏ID |
+| create_by | varchar(64) | 是 |  | — | 创建人 |
+| create_time | datetime | 否 |  | CURRENT_TIMESTAMP | 创建时间 |
+| update_by | varchar(64) | 是 |  | — | 更新人 |
+| update_time | datetime | 否 |  | CURRENT_TIMESTAMP | 更新时间；自动更新 |
+
+### bi_meeting_board_setting — 会议看板配置（字段/数据集绑定）
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| id | bigint | 否 | PK | — | 主键 |
+| setting_key | varchar(64) | 否 | UQ | — | 配置键（如 default） |
+| month_dataset_id | bigint | 是 |  | — | 月看板数据集ID（跨库 dw_dataset_table.id） |
+| day_dataset_id | bigint | 是 |  | — | 日看板数据集ID（跨库 dw_dataset_table.id） |
+| display_mode | varchar(16) | 否 |  | basic | 显示模式 |
+| resolution_width | int | 否 |  | 1920 | 分辨率宽 |
+| resolution_height | int | 否 |  | 1080 | 分辨率高 |
+| month_fields_json | text | 否 |  | — | 月看板展示字段（JSON 数组） |
+| day_fields_json | text | 否 |  | — | 日看板展示字段（JSON 数组） |
+| basic_month_fields_json | text | 是 |  | — | basic 模式月字段（JSON 数组） |
+| basic_day_fields_json | text | 是 |  | — | basic 模式日字段（JSON 数组） |
+| large_month_fields_json | text | 是 |  | — | large 模式月字段（JSON 数组） |
+| large_day_fields_json | text | 是 |  | — | large 模式日字段（JSON 数组） |
+| auto_height | tinyint(1) | 否 |  | 1 | 是否自适应高度 |
+| create_time | datetime | 否 |  | CURRENT_TIMESTAMP | 创建时间 |
+| update_time | datetime | 否 |  | CURRENT_TIMESTAMP | 更新时间；自动更新 |
+
+### bi_panel_template — 大屏模板（含图表配置 JSON）
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| id | bigint | 否 | PK | — | 雪花ID |
+| name | varchar(128) | 否 |  | — | 模板名称 |
+| template_type | varchar(16) | 是 |  | self | system=系统，self=自建 |
+| category | varchar(16) | 是 |  | — | 模板分类：ops/overview/monitor，NULL=未分类 |
+| panel_style | longtext | 是 |  | — | 全局样式（JSON） |
+| panel_data | longtext | 是 |  | — | 组件布局（JSON） |
+| charts | longtext | 是 |  | — | 图表配置（JSON 数组，含原始ID与完整渲染配置） |
+| snapshot | mediumtext | 是 |  | — | 缩略图（base64） |
+| create_by | varchar(64) | 是 |  | — | 创建人 |
+| create_time | datetime | 是 |  | CURRENT_TIMESTAMP | 创建时间 |
+
+### bi_template_usage — 模板使用记录
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| id | bigint | 否 | PK | — | 雪花ID |
+| template_id | bigint | 否 | IDX | — | 模板ID |
+| panel_id | bigint | 否 | IDX | — | 由模板创建的大屏ID |
+| user_id | bigint | 否 |  | — | 使用者用户ID |
+| username | varchar(64) | 是 |  | — | 使用者用户名（网关注入） |
+| real_name | varchar(64) | 是 |  | — | 使用者姓名（网关注入） |
+| create_time | datetime | 否 |  | CURRENT_TIMESTAMP | 使用时间 |
+
+### bi_row_permission — 行级权限规则
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| id | bigint | 否 | PK | — | 雪花ID |
+| dataset_id | bigint | 否 | IDX | — | 数据集ID（跨库 dw_dataset_table.id） |
+| target_type | varchar(16) | 否 | IDX(target_type,target_id) | — | user / role |
+| target_id | bigint | 否 | IDX(target_type,target_id) | — | 目标用户/角色ID |
+| field_name | varchar(128) | 否 |  | — | 过滤字段名 |
+| operator | varchar(16) | 否 |  | = | 操作符：=/!=/IN/LIKE/>/< |
+| filter_value | varchar(512) | 否 |  | — | 过滤值 |
+| enabled | tinyint | 否 |  | 1 | 是否启用 |
+| create_by | varchar(64) | 是 |  | — | 创建人（NULL=历史无主放行） |
+| create_time | datetime | 否 |  | CURRENT_TIMESTAMP | 创建时间 |
+| update_time | datetime | 否 |  | CURRENT_TIMESTAMP | 更新时间；自动更新 |
+
+### bi_field_permission — 字段级权限（隐藏/脱敏/可见）
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| id | bigint | 否 | PK | — | 雪花ID |
+| dataset_id | bigint | 否 | IDX | — | 数据集ID（跨库 dw_dataset_table.id） |
+| field_name | varchar(128) | 否 |  | — | 字段名 |
+| target_type | varchar(16) | 否 | IDX(target_type,target_id) | — | user / role |
+| target_id | bigint | 否 | IDX(target_type,target_id) | — | 目标ID |
+| permission | varchar(16) | 否 |  | hidden | hidden=隐藏 / masked=脱敏 / visible=可见 |
+| mask_rule | varchar(32) | 是 |  | — | 脱敏规则：phone/email/idcard/custom |
+| create_by | varchar(64) | 是 |  | — | 创建人（NULL=历史无主放行） |
+| create_time | datetime | 否 |  | CURRENT_TIMESTAMP | 创建时间 |
+| update_time | datetime | 否 |  | CURRENT_TIMESTAMP | 更新时间；自动更新 |
+
+### bi_user_favorite — 用户收藏（panel/dataset）
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| id | bigint | 否 | PK | — | 雪花ID |
+| user_id | bigint | 否 | UQ(user,type,target) | — | 用户ID |
+| target_type | varchar(32) | 否 | UQ(user,type,target) | — | 收藏类型：panel / dataset |
+| target_id | bigint | 否 | UQ(user,type,target) | — | 目标ID |
+| create_time | datetime | 否 |  | CURRENT_TIMESTAMP | 创建时间 |

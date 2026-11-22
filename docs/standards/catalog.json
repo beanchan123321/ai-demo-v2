@@ -5367,15 +5367,15 @@
       ],
       "status": "APPROVED",
       "content_status": "COMPLETE",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "approval": {
         "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
         "approved_by": "Bean",
         "approved_at": "2026-11-21T00:00:00.000Z",
         "source": "本会话用户明确指令：挂起的事全同意，执行吧",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "scope": "数据仓库与 BI 细则增补升版 1.1.0（ADV-29 DW-DASHBOARD 增补，规则 14→16）；正文与哈希由正文单元/主控收口，目录元数据由目录同步单元维护",
-        "sha256": "10e534df69c17cee3c6009e464f6bdf439227a312eccb39c56b37461299e8d45"
+        "scope": "数据仓库与 BI 细则增补升版 1.1.0（ADV-29 DW-DASHBOARD 增补，规则 14→16）；正文与哈希由正文单元/主控收口，目录元数据由目录同步单元维护；2026-11-22 DW/BI 迁移批：升版 1.2.0（Doris/SeaTunnel 已采用，无条款增删）",
+        "sha256": "e4a864f8620eae01df08f1f6c0a4c02658a2215ac60e469777e9c0504a883b22"
       }
     },
     {

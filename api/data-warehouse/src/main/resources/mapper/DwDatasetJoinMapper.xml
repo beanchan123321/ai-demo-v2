@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.warehouse.mapper.DwDatasetJoinMapper">
+    <resultMap id="BaseResultMap" type="com.aidemo.api.warehouse.entity.DwDatasetJoin">
+        <id column="id" property="id"/>
+        <result column="dataset_id" property="datasetId"/>
+        <result column="join_dataset_id" property="joinDatasetId"/>
+        <result column="join_type" property="joinType"/>
+        <result column="left_field" property="leftField"/>
+        <result column="right_field" property="rightField"/>
+        <result column="enabled" property="enabled"/>
+        <result column="sort_order" property="sortOrder"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+    <select id="selectByDatasetId" resultMap="BaseResultMap">
+        SELECT * FROM dw_dataset_join WHERE dataset_id = #{datasetId} ORDER BY sort_order
+    </select>
+    <insert id="insert" parameterType="com.aidemo.api.warehouse.entity.DwDatasetJoin">
+        INSERT INTO dw_dataset_join (id, dataset_id, join_dataset_id, join_type, left_field, right_field, enabled, sort_order, create_time, update_time)
+        VALUES (#{id}, #{datasetId}, #{joinDatasetId}, #{joinType}, #{leftField}, #{rightField}, #{enabled}, #{sortOrder}, NOW(), NOW())
+    </insert>
+    <update id="updateById" parameterType="com.aidemo.api.warehouse.entity.DwDatasetJoin">
+        UPDATE dw_dataset_join
+        <set>
+            <if test="joinDatasetId != null">join_dataset_id = #{joinDatasetId},</if>
+            <if test="joinType != null">join_type = #{joinType},</if>
+            <if test="leftField != null">left_field = #{leftField},</if>
+            <if test="rightField != null">right_field = #{rightField},</if>
+            <if test="enabled != null">enabled = #{enabled},</if>
+            <if test="sortOrder != null">sort_order = #{sortOrder},</if>
+            update_time = NOW(),
+        </set>
+        WHERE id = #{id}
+    </update>
+    <delete id="deleteById">DELETE FROM dw_dataset_join WHERE id = #{id}</delete>
+    <delete id="deleteByDatasetId">DELETE FROM dw_dataset_join WHERE dataset_id = #{datasetId}</delete>
+</mapper>

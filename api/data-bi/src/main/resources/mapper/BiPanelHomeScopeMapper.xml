@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--AI-GEN:2026-10-14 [NEW] by [GLM] ZR-->
+<mapper namespace="com.aidemo.api.bi.mapper.BiPanelHomeScopeMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.bi.entity.BiPanelHomeScope">
+        <id column="id" property="id"/>
+        <result column="scope_type" property="scopeType"/>
+        <result column="scope_id" property="scopeId"/>
+        <result column="panel_id" property="panelId"/>
+        <result column="create_by" property="createBy"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_by" property="updateBy"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <sql id="baseColumn">
+        id, scope_type, scope_id, panel_id, create_by, create_time, update_by, update_time
+    </sql>
+
+    <select id="selectByScope" resultMap="BaseResultMap">
+        SELECT <include refid="baseColumn"/>
+        FROM bi_panel_home_scope
+        WHERE scope_type = #{scopeType} AND scope_id = #{scopeId}
+    </select>
+
+    <select id="selectRoleGroupBindings" resultMap="BaseResultMap">
+        SELECT <include refid="baseColumn"/>
+        FROM bi_panel_home_scope
+        WHERE scope_type = 'ROLE_GROUP'
+          AND scope_id IN
+        <foreach collection="groupIds" item="gid" open="(" separator="," close=")">
+            #{gid}
+        </foreach>
+        ORDER BY update_time DESC
+    </select>
+
+    <select id="selectByScopeType" resultMap="BaseResultMap">
+        SELECT <include refid="baseColumn"/>
+        FROM bi_panel_home_scope
+        WHERE scope_type = #{scopeType}
+        ORDER BY update_time DESC
+    </select>
+
+    <select id="selectAll" resultMap="BaseResultMap">
+        SELECT <include refid="baseColumn"/>
+        FROM bi_panel_home_scope
+        ORDER BY update_time DESC
+    </select>
+
+    <insert id="upsert" parameterType="com.aidemo.api.bi.entity.BiPanelHomeScope">
+        INSERT INTO bi_panel_home_scope (id, scope_type, scope_id, panel_id, create_by, create_time, update_by, update_time)
+        VALUES (#{id}, #{scopeType}, #{scopeId}, #{panelId}, #{createBy}, NOW(), #{updateBy}, NOW())
+        ON DUPLICATE KEY UPDATE
+            panel_id = VALUES(panel_id),
+            update_by = VALUES(update_by),
+            update_time = NOW()
+    </insert>
+
+    <delete id="deleteByScope">
+        DELETE FROM bi_panel_home_scope
+        WHERE scope_type = #{scopeType} AND scope_id = #{scopeId}
+    </delete>
+
+    <delete id="deleteByPanelId">
+        DELETE FROM bi_panel_home_scope
+        WHERE panel_id = #{panelId}
+    </delete>
+
+    <!-- 跨库只读：用户所属启用角色组（sys_role_group.status=1 且未删除） -->
+    <select id="selectUserGroupIds" resultType="java.lang.Long">
+        SELECT g.id
+        FROM sys_user.sys_user_role_group ug
+        INNER JOIN sys_user.sys_role_group g ON g.id = ug.group_id
+        WHERE ug.user_id = #{userId}
+          AND g.status = 1
+          AND g.deleted = 0
+    </select>
+
+    <!-- 跨库只读：用户所属启用角色（AI-GEN:2026-10-16 [NEW] by [GLM] ZR） -->
+    <select id="selectUserRoleIds" resultType="java.lang.Long">
+        SELECT r.id
+        FROM sys_user.sys_user_role ur
+        INNER JOIN sys_user.sys_role r ON r.id = ur.role_id
+        WHERE ur.user_id = #{userId}
+          AND r.status = 1
+          AND r.deleted = 0
+    </select>
+
+    <!-- 角色级首页绑定（AI-GEN:2026-10-16 [NEW] by [GLM] ZR） -->
+    <select id="selectRoleBindings" resultMap="BaseResultMap">
+        SELECT <include refid="baseColumn"/>
+        FROM bi_panel_home_scope
+        WHERE scope_type = 'ROLE'
+          AND scope_id IN
+        <foreach collection="roleIds" item="rid" open="(" separator="," close=")">
+            #{rid}
+        </foreach>
+        ORDER BY update_time DESC
+    </select>
+
+</mapper>

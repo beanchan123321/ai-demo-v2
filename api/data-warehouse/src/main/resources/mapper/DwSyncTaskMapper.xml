@@ -1,0 +1,173 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--AI-GEN:2026-10-21 [MOD] by [GLM] CHB-->
+<!--AI-GEN:2026-11-17 [FIX] by [GLM] CHB selectAllCdcTasks/selectBatchTasksWithCron 两处新增 SELECT * 改显式列清单（AGENTS 10.2 + GW-SELECT-STAR 基线不得越；OCR HIGH+CI 门禁）-->
+<!--AI-GEN:2026-11-17 [MOD] by [GLM] CHB 新增 selectBySeatunnelJobId：SeaTunnel 作业页重启反查归属任务-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.warehouse.mapper.DwSyncTaskMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.warehouse.entity.DwSyncTask">
+        <id column="id" property="id"/>
+        <result column="name" property="name"/>
+        <result column="source_datasource_id" property="sourceDatasourceId"/>
+        <result column="source_table" property="sourceTable"/>
+        <result column="target_table" property="targetTable"/>
+        <result column="sync_mode" property="syncMode"/>
+        <result column="cron_expression" property="cronExpression"/>
+        <result column="seatunnel_job_id" property="seatunnelJobId"/>
+        <result column="status" property="status"/>
+        <result column="last_sync_time" property="lastSyncTime"/>
+        <result column="sync_count" property="syncCount"/>
+        <result column="error_message" property="errorMessage"/>
+        <result column="incremental_column" property="incrementalColumn"/>
+        <result column="last_watermark" property="lastWatermark"/>
+        <result column="create_by" property="createBy"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="deleted" property="deleted"/>
+    </resultMap>
+
+    <insert id="insert">
+        INSERT INTO dw_sync_task (id, name, source_datasource_id, source_table, target_table,
+            sync_mode, cron_expression, seatunnel_job_id, status, create_by, create_time, update_time, deleted)
+        VALUES (#{id}, #{name}, #{sourceDatasourceId}, #{sourceTable}, #{targetTable},
+            #{syncMode}, #{cronExpression}, #{seatunnelJobId}, #{status}, #{createBy}, NOW(), NOW(), 0)
+    </insert>
+
+    <update id="update">
+        UPDATE dw_sync_task
+        <set>
+            <if test="name != null">name = #{name},</if>
+            <if test="sourceDatasourceId != null">source_datasource_id = #{sourceDatasourceId},</if>
+            <if test="sourceTable != null">source_table = #{sourceTable},</if>
+            <if test="targetTable != null">target_table = #{targetTable},</if>
+            <if test="syncMode != null">sync_mode = #{syncMode},</if>
+            <!--//@AI-GEN:2026-11-16 [FIX] by [GLM] CHB cron 支持清空：定时(batch)切回 CDC 时前端不再提交 cron 字段
+                （Service 收到 null），守卫跳过会残留旧 cron；本语句仅编辑流程调用（启停走 updateStatus）-->
+            cron_expression = #{cronExpression},
+            update_time = NOW()
+        </set>
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="deleteById">
+        UPDATE dw_sync_task SET deleted = 1, update_time = NOW() WHERE id = #{id}
+    </update>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT * FROM dw_sync_task WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <!-- 按当前作业 ID 反查任务；seatunnel_job_id 每次启动被覆盖，只命中「当前」作业（历史作业走 config 反解） -->
+    <select id="selectBySeatunnelJobId" resultMap="BaseResultMap">
+        SELECT * FROM dw_sync_task
+        WHERE seatunnel_job_id = #{seatunnelJobId} AND deleted = 0
+        ORDER BY id
+        LIMIT 1
+    </select>
+
+    <select id="selectList" resultMap="BaseResultMap">
+        SELECT * FROM dw_sync_task WHERE deleted = 0
+        <if test="keyword != null and keyword != ''">
+            AND name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\'
+        </if>
+        ORDER BY create_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countList" resultType="int">
+        SELECT COUNT(*) FROM dw_sync_task WHERE deleted = 0
+        <if test="keyword != null and keyword != ''">
+            AND name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\'
+        </if>
+    </select>
+
+    <update id="updateStatus">
+        UPDATE dw_sync_task SET status = #{status}, seatunnel_job_id = #{seatunnelJobId},
+            error_message = CASE WHEN #{status} = 'running' THEN NULL ELSE error_message END,
+            update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="updateSyncCount">
+        UPDATE dw_sync_task SET sync_count = #{syncCount}, last_sync_time = NOW(),
+            status = 'running', error_message = NULL, update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <select id="selectSyncingTasks" resultMap="BaseResultMap">
+        SELECT * FROM dw_sync_task WHERE deleted = 0
+        AND (status = 'syncing' OR (status = 'running' AND sync_mode = 'cdc'))
+    </select>
+
+    <select id="selectAllCdcTasks" resultMap="BaseResultMap">
+        SELECT id, name, source_datasource_id, source_table, target_table, sync_mode, cron_expression,
+               seatunnel_job_id, status, last_sync_time, sync_count, error_message, incremental_column,
+               last_watermark, create_by, create_time, update_time, deleted
+        FROM dw_sync_task WHERE deleted = 0 AND sync_mode = 'cdc'
+    </select>
+
+    <select id="selectBatchTasksWithCron" resultMap="BaseResultMap">
+        SELECT id, name, source_datasource_id, source_table, target_table, sync_mode, cron_expression,
+               seatunnel_job_id, status, last_sync_time, sync_count, error_message, incremental_column,
+               last_watermark, create_by, create_time, update_time, deleted
+        FROM dw_sync_task
+        WHERE deleted = 0 AND sync_mode = 'batch'
+        AND cron_expression IS NOT NULL AND cron_expression != ''
+        AND status NOT IN ('syncing', 'running')
+    </select>
+
+    <update id="updateStatusAndError">
+        UPDATE dw_sync_task
+        SET status = #{status}, seatunnel_job_id = #{seatunnelJobId},
+            error_message = #{errorMessage}, update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!-- 轮询专用 CAS：状态/作业号在读取后未被其它实例改写才落库（多 pod 防覆盖）；
+         expectedJobId 为 NULL 时匹配 job_id 为 NULL/空串的行（缺 jobId 的历史任务路径） -->
+    <update id="updateStatusAndErrorIfJob">
+        UPDATE dw_sync_task
+        SET status = #{status}, seatunnel_job_id = #{seatunnelJobId},
+            error_message = #{errorMessage}, update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+          AND status IN ('running', 'syncing')
+          AND ( (#{expectedJobId} IS NOT NULL AND seatunnel_job_id = #{expectedJobId})
+             OR (#{expectedJobId} IS NULL AND (seatunnel_job_id IS NULL OR seatunnel_job_id = '')) )
+    </update>
+
+    <!-- 保存后自动重同步失败的守卫标记：仅当任务确实停在 stopped（旧作业已停、新作业未起）
+         才标 error 交守卫接管；若其它实例已将其拉起（running/新作业）则不动 -->
+    <update id="markErrorIfStopped">
+        UPDATE dw_sync_task
+        SET status = 'error', seatunnel_job_id = NULL,
+            error_message = #{errorMessage}, update_time = NOW()
+        WHERE id = #{id} AND deleted = 0 AND status = 'stopped'
+    </update>
+
+    <update id="updateStatusAndSyncCountIfJob">
+        UPDATE dw_sync_task
+        SET status = #{status}, seatunnel_job_id = #{seatunnelJobId},
+            sync_count = #{syncCount}, last_sync_time = NOW(),
+            error_message = CASE WHEN #{status} IN ('running', 'syncing', 'completed') THEN NULL ELSE error_message END,
+            update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+          AND status IN ('running', 'syncing')
+          AND seatunnel_job_id = #{expectedJobId}
+    </update>
+
+    <update id="updateStatusAndSyncCount">
+        UPDATE dw_sync_task
+        SET status = #{status}, seatunnel_job_id = #{seatunnelJobId},
+            sync_count = #{syncCount}, last_sync_time = NOW(),
+            error_message = CASE WHEN #{status} IN ('running', 'syncing', 'completed') THEN NULL ELSE error_message END,
+            update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="updateWatermark">
+        UPDATE dw_sync_task
+        SET incremental_column = #{incrementalColumn}, last_watermark = #{lastWatermark},
+            update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+</mapper>

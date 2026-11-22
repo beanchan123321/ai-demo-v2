@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--AI-GEN:2026-10-30 [MOD] by [GLM] 等保2.0 B2-C3 令牌改存摘要（token 列只读兼容历史 ENCv1）-->
+<!--AI-GEN:2026-10-23 [MOD] by [GLM] CHB-->
+<!--AI-GEN:2026-10-13 [NEW] by [GLM] ZR-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.warehouse.mapper.DwPublishedApiMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.warehouse.entity.DwPublishedApi">
+        <id column="id" property="id"/>
+        <result column="name" property="name"/>
+        <result column="dataset_id" property="datasetId"/>
+        <result column="api_code" property="apiCode"/>
+        <!-- 历史行仍是 ENCv1 密文，读取时解密以支持一次性的兼容校验；新行该列为空串 -->
+        <result column="token" property="token" typeHandler="com.aidemo.api.warehouse.config.EncryptedTokenTypeHandler"/>
+        <result column="token_hash" property="tokenHash"/>
+        <result column="token_salt" property="tokenSalt"/>
+        <result column="description" property="description"/>
+        <result column="status" property="status"/>
+        <result column="create_by" property="createBy"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="deleted" property="deleted"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, name, dataset_id, api_code, token, token_hash, token_salt, description, status, create_by, create_time, update_time, deleted
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM dw_published_api
+        WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <select id="selectByCode" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM dw_published_api
+        WHERE api_code = #{apiCode} AND deleted = 0
+    </select>
+
+    <select id="selectByDatasetId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM dw_published_api
+        WHERE dataset_id = #{datasetId} AND deleted = 0
+        ORDER BY create_time DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectAll" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM dw_published_api
+        WHERE deleted = 0
+        ORDER BY create_time DESC
+    </select>
+
+    <insert id="insert" parameterType="com.aidemo.api.warehouse.entity.DwPublishedApi">
+        INSERT INTO dw_published_api (id, name, dataset_id, api_code, token, token_hash, token_salt, description, status, create_by, create_time, update_time, deleted)
+        VALUES (#{id}, #{name}, #{datasetId}, #{apiCode}, #{token}, #{tokenHash}, #{tokenSalt}, #{description}, #{status}, #{createBy}, NOW(), NOW(), 0)
+    </insert>
+
+    <update id="updateById" parameterType="com.aidemo.api.warehouse.entity.DwPublishedApi">
+        UPDATE dw_published_api
+        <set>
+            <if test="name != null">name = #{name},</if>
+            <if test="token != null">token = #{token},</if>
+            <if test="tokenHash != null">token_hash = #{tokenHash},</if>
+            <if test="tokenSalt != null">token_salt = #{tokenSalt},</if>
+            <if test="description != null">description = #{description},</if>
+            <if test="status != null">status = #{status},</if>
+            update_time = NOW(),
+        </set>
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <delete id="deleteById">
+        UPDATE dw_published_api SET deleted = 1, update_time = NOW()
+        WHERE id = #{id}
+    </delete>
+
+</mapper>

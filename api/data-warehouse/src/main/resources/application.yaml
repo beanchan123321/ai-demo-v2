@@ -1,0 +1,115 @@
+spring:
+  application:
+    name: data-warehouse
+  # SCA 2025.1.0.0 + Boot 4 config-data 模式：config 侧地址/凭据前缀迁移为 spring.nacos.*；
+  # discovery 侧仍绑定 spring.cloud.nacos.discovery.*，两侧凭据支持同值双前缀注入
+  nacos:
+    server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
+    username: ${NACOS_USERNAME:}
+    password: ${NACOS_PASSWORD:}
+  config:
+    import:
+      - optional:nacos:data-warehouse.yaml
+      - optional:nacos:nacos-common.yaml
+  autoconfigure:
+    exclude:
+      - org.springframework.security.config.annotation.web.configuration.WebSecurityConfiguration
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
+        username: ${NACOS_USERNAME:}
+        password: ${NACOS_PASSWORD:}
+  ai:
+    openai:
+      # 无模型凭据时保持非 AI 数据仓库端点可用
+      api-key: ${SPRING_AI_OPENAI_API_KEY:disabled}
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/data_warehouse?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:ai_user}
+    password: "${MYSQL_PASSWORD:}"
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 100MB
+  jackson:
+    property-naming-strategy: LOWER_CAMEL_CASE
+
+server:
+  port: 9087
+  connection-timeout: 20000
+  tomcat:
+    # 拥塞时尽快释放挂住连接，避免线程池被占满放大 503
+    connection-timeout: 20000
+
+# RocketMQ 配置
+rocketmq:
+  name-server: ${ROCKETMQ_NAME_SERVER:rocketmq-namesrv:9876}
+  producer:
+    group: data-warehouse-producer
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # 本地兜底不得暴露 env/beans/conditions；Nacos admin 配置（health,info,prometheus）优先级更高
+        include: health,info,prometheus
+  endpoint:
+    health:
+      # 【等保2.0 B3-13】不对外暴露组件拓扑（DB/Redis 明细）
+      show-details: never
+
+# MyBatis 配置
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+  mapper-locations: classpath*:/mapper/**/*.xml
+
+# 数据仓库配置
+warehouse:
+  # 数据源配置凭据加密（落库加密、读取解密）：SM4 密钥，16 字节（32 位 hex / 16 字节 Base64 / 16 字符原文），
+  # 生产环境通过 DATASOURCE_SECRET_KEY 固定注入；更换密钥会导致历史密文无法解密。
+  # 【等保2.0】不设内置兜底：未配置即启动失败，避免仓库内的默认密钥被直接用于加密落库
+  secret-key: ${DATASOURCE_SECRET_KEY:}
+  # 数据大屏服务（data-bi）：数据集引用关系走服务调用，不跨库直查 data_bi；
+  # data-bi 未启动时引用查询降级为空，不影响数据仓库主流程
+  bi:
+    base-url: ${BI_SERVICE_URL:http://data-bi:9086}
+  # 监控服务：监控规则 / AI 报告任务对数据集的引用
+  monitor:
+    base-url: ${MONITOR_SERVICE_URL:http://monitor-service:8091}
+  # CDC 控制面开关：生产实例开启，本地远程基础设施 overlay 关闭，避免多个实例管理同一批 CDC 作业
+  cdc:
+    control-enabled: ${WAREHOUSE_CDC_CONTROL_ENABLED:true}
+  materialized:
+    refresh:
+      enabled: ${WAREHOUSE_MATERIALIZED_REFRESH_ENABLED:true}
+  # Apache Doris OLAP 引擎
+  doris:
+    jdbc-url: jdbc:mysql://${DORIS_HOST:doris-fe}:${DORIS_PORT:9030}/${DORIS_DATABASE:datahub}
+    database: ${DORIS_DATABASE:datahub}
+    username: ${DORIS_USER:root}
+    password: ${DORIS_PASSWORD:}
+    max-pool-size: 20
+    query-timeout: 30
+  # SeaTunnel 数据集成
+  seatunnel:
+    rest-url: http://${SEATUNNEL_HOST:seatunnel-master}:${SEATUNNEL_PORT:5801}
+    connect-timeout: 10
+    read-timeout: 30
+  # 动态数据源连接池
+  datasource:
+    pool:
+      initial-size: 5
+      min-idle: 5
+      max-active: 50
+      query-timeout: 30
+  # 图表查询
+  chart:
+    default-result-count: 1000
+    max-result-count: 10000
+  # API 数据源
+  api:
+    connect-timeout: 10
+    read-timeout: 30

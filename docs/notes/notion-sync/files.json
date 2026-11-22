@@ -18,4 +18,6 @@
   {"repo": "docs/agents/v1-admin-docs/ADV-45-ac-acceptance-checklist.xlsx", "notion": "01 · 产品与需求", "status": "synced", "synced_at": "2026-11-22T00:05:00+08:00", "mode": "reference"},
   {"repo": "docs/agents/v1-admin-docs/acceptance-adv45.md", "notion": "01 · 产品与需求（验收依据记录）", "status": "repo_only", "synced_at": "2026-11-21T23:45:00+08:00", "mode": "ledger"},
   {"repo": ".codex/agents/（13 单元配置 + runbooks + registry）", "notion": "07 · Agent 体系（主页 + 6 子页）", "status": "synced", "synced_at": "2026-11-22T00:25:00+08:00", "mode": "agent_system"}
+ ,
+ {"repo": "docs/architecture/data-warehouse-and-bi.md", "notion": "ai-demo-v2 项目页根级子页《数据仓与BI看板 V1→V2 迁移方案》（检索确认无「数据平台/数据与AI」分区，按预案直接挂项目页并记位置）", "status": "synced", "synced_at": "2026-11-22T18:27:22+08:00", "mode": "full_body", "notion_url": "https://app.notion.com/p/420c164a7ba081ed8615cdba10a00617", "note": "ADV-115 补传完成（2026-11-22 18:27 +08:00）：通道已恢复，检索 0 失败，全文子页创建成功，回读抽验命中（标题/版本头/9 章/末章）"}
 ]

@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--AI-GEN:2026-10-23 [MOD] by [GLM] CHB-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.bi.mapper.BiChartViewMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.bi.entity.BiChartView">
+        <id column="id" property="id"/>
+        <result column="name" property="name"/>
+        <result column="title" property="title"/>
+        <result column="panel_id" property="panelId"/>
+        <result column="table_id" property="tableId"/>
+        <result column="type" property="type"/>
+        <result column="render" property="render"/>
+        <result column="x_axis" property="xAxis"/>
+        <result column="x_axis_ext" property="xAxisExt"/>
+        <result column="y_axis" property="yAxis"/>
+        <result column="y_axis_ext" property="yAxisExt"/>
+        <result column="custom_attr" property="customAttr"/>
+        <result column="custom_style" property="customStyle"/>
+        <result column="custom_filter" property="customFilter"/>
+        <result column="result_count" property="resultCount"/>
+        <result column="refresh_enable" property="refreshEnable"/>
+        <result column="refresh_time" property="refreshTime"/>
+        <result column="linkage_config" property="linkageConfig"/>
+        <result column="jump_config" property="jumpConfig"/>
+        <result column="drill_config" property="drillConfig"/>
+        <result column="advanced_config" property="advancedConfig"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, name, title, panel_id, table_id, type, render,
+        x_axis, x_axis_ext, y_axis, y_axis_ext,
+        custom_attr, custom_style, custom_filter,
+        result_count, refresh_enable, refresh_time,
+        linkage_config, jump_config, drill_config, advanced_config,
+        create_time, update_time
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM bi_chart_view
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectByPanelId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM bi_chart_view
+        WHERE panel_id = #{panelId}
+        ORDER BY create_time ASC
+    </select>
+
+    <insert id="insert" parameterType="com.aidemo.api.bi.entity.BiChartView">
+        INSERT INTO bi_chart_view (id, name, title, panel_id, table_id, type, render,
+            x_axis, x_axis_ext, y_axis, y_axis_ext,
+            custom_attr, custom_style, custom_filter,
+            result_count, refresh_enable, refresh_time,
+            linkage_config, jump_config, drill_config, advanced_config,
+            create_time, update_time)
+        VALUES (#{id}, #{name}, #{title}, #{panelId}, #{tableId}, #{type}, #{render},
+            #{xAxis}, #{xAxisExt}, #{yAxis}, #{yAxisExt},
+            #{customAttr}, #{customStyle}, #{customFilter},
+            #{resultCount}, #{refreshEnable}, #{refreshTime},
+            #{linkageConfig}, #{jumpConfig}, #{drillConfig}, #{advancedConfig},
+            NOW(), NOW())
+    </insert>
+
+    <!-- 批量插入图表（SEC-024）：编辑器 batch-save 新建图表合并为单条多值 INSERT，替代循环单条 insert //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB -->
+    <insert id="insertBatch">
+        INSERT INTO bi_chart_view (id, name, title, panel_id, table_id, type, render,
+            x_axis, x_axis_ext, y_axis, y_axis_ext,
+            custom_attr, custom_style, custom_filter,
+            result_count, refresh_enable, refresh_time,
+            linkage_config, jump_config, drill_config, advanced_config,
+            create_time, update_time)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.id}, #{item.name}, #{item.title}, #{item.panelId}, #{item.tableId}, #{item.type}, #{item.render},
+            #{item.xAxis}, #{item.xAxisExt}, #{item.yAxis}, #{item.yAxisExt},
+            #{item.customAttr}, #{item.customStyle}, #{item.customFilter},
+            #{item.resultCount}, #{item.refreshEnable}, #{item.refreshTime},
+            #{item.linkageConfig}, #{item.jumpConfig}, #{item.drillConfig}, #{item.advancedConfig},
+            NOW(), NOW())
+        </foreach>
+    </insert>
+
+    <update id="updateById" parameterType="com.aidemo.api.bi.entity.BiChartView">
+        UPDATE bi_chart_view
+        <set>
+            <if test="name != null">name = #{name},</if>
+            <if test="title != null">title = #{title},</if>
+            <!-- table_id 全量覆盖：解绑数据集（tableId=null）时必须清空，否则残留幽灵引用 -->
+            table_id = #{tableId},
+            <if test="type != null">type = #{type},</if>
+            <if test="render != null">render = #{render},</if>
+            <if test="xAxis != null">x_axis = #{xAxis},</if>
+            <if test="xAxisExt != null">x_axis_ext = #{xAxisExt},</if>
+            <if test="yAxis != null">y_axis = #{yAxis},</if>
+            <if test="yAxisExt != null">y_axis_ext = #{yAxisExt},</if>
+            <if test="customAttr != null">custom_attr = #{customAttr},</if>
+            <if test="customStyle != null">custom_style = #{customStyle},</if>
+            <if test="customFilter != null">custom_filter = #{customFilter},</if>
+            <if test="resultCount != null">result_count = #{resultCount},</if>
+            <if test="refreshEnable != null">refresh_enable = #{refreshEnable},</if>
+            <if test="refreshTime != null">refresh_time = #{refreshTime},</if>
+            <if test="linkageConfig != null">linkage_config = #{linkageConfig},</if>
+            <if test="jumpConfig != null">jump_config = #{jumpConfig},</if>
+            <if test="drillConfig != null">drill_config = #{drillConfig},</if>
+            <if test="advancedConfig != null">advanced_config = #{advancedConfig},</if>
+            update_time = NOW(),
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM bi_chart_view WHERE id = #{id}
+    </delete>
+
+    <delete id="deleteByPanelId">
+        DELETE FROM bi_chart_view WHERE panel_id = #{panelId}
+    </delete>
+
+    <!-- //@AI-GEN:2026-11-15 [NEW] by [GLM] CHB COD-AUTH：按数据集反查引用看板 ID 集合（去重，AI 分析归属校验用） -->
+    <select id="selectPanelIdsByDatasetId" resultType="long">
+        SELECT DISTINCT panel_id FROM bi_chart_view WHERE table_id = #{tableId}
+    </select>
+
+    <select id="countByTableId" resultType="int">
+        SELECT COUNT(*) FROM bi_chart_view WHERE table_id = #{tableId}
+    </select>
+
+</mapper>

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+  "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.bi.mapper.BiPanelTemplateMapper">
+
+  <resultMap id="BaseResultMap" type="com.aidemo.api.bi.entity.BiPanelTemplate">
+    <id column="id" property="id"/>
+    <result column="name" property="name"/>
+    <result column="template_type" property="templateType"/>
+    <result column="category" property="category"/>
+    <result column="panel_style" property="panelStyle"/>
+    <result column="panel_data" property="panelData"/>
+    <result column="charts" property="charts"/>
+    <result column="snapshot" property="snapshot"/>
+    <result column="create_by" property="createBy"/>
+    <result column="create_time" property="createTime"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, name, template_type, category, panel_style, panel_data, charts, snapshot, create_by, create_time
+  </sql>
+
+  <!-- //@AI-GEN:2026-11-07 [MOD] by [GLM] CHB 列表不返回 panel_data/charts 大 JSON（卡片仅用 style/snapshot；编辑器/应用模板走 selectById）
+       //@AI-GEN:2026-11-13 [MOD] by [GLM] CHB 列表补 category（模板市场分类页签真实过滤） -->
+  <select id="selectAll" resultMap="BaseResultMap">
+    SELECT id, name, template_type, category, panel_style, snapshot, create_by, create_time
+    FROM bi_panel_template
+    ORDER BY template_type ASC, create_time DESC
+  </select>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM bi_panel_template WHERE id = #{id}
+  </select>
+
+  <!-- //@AI-GEN:2026-11-15 [NEW] by [GLM] CHB COD-AUTH：/usages 归属校验前置的轻量元数据行（不取大 JSON） -->
+  <select id="selectMetaById" resultMap="BaseResultMap">
+    SELECT id, name, template_type, create_by, create_time
+    FROM bi_panel_template WHERE id = #{id}
+  </select>
+
+  <insert id="insert">
+    INSERT INTO bi_panel_template (id, name, template_type, category, panel_style, panel_data, charts, snapshot, create_by, create_time)
+    VALUES (#{id}, #{name}, #{templateType}, #{category}, #{panelStyle}, #{panelData}, #{charts}, #{snapshot}, #{createBy}, NOW())
+  </insert>
+
+  <update id="updateById">
+    UPDATE bi_panel_template
+    <set>
+      <if test="name != null">name = #{name},</if>
+      <if test="category != null">category = #{category},</if>
+      <if test="panelStyle != null">panel_style = #{panelStyle},</if>
+      <if test="panelData != null">panel_data = #{panelData},</if>
+      <if test="charts != null">charts = #{charts},</if>
+      <if test="snapshot != null">snapshot = #{snapshot},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <delete id="deleteById">
+    DELETE FROM bi_panel_template WHERE id = #{id}
+  </delete>
+
+</mapper>

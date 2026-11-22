@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--AI-GEN:2026-10-12 [NEW] by [GLM] ZR-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.bi.mapper.BiTemplateUsageMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.bi.entity.BiTemplateUsage">
+        <id column="id" property="id"/>
+        <result column="template_id" property="templateId"/>
+        <result column="panel_id" property="panelId"/>
+        <result column="user_id" property="userId"/>
+        <result column="username" property="username"/>
+        <result column="real_name" property="realName"/>
+        <result column="create_time" property="createTime"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, template_id, panel_id, user_id, username, real_name, create_time
+    </sql>
+
+    <insert id="insert" parameterType="com.aidemo.api.bi.entity.BiTemplateUsage">
+        INSERT INTO bi_template_usage (id, template_id, panel_id, user_id, username, real_name, create_time)
+        VALUES (#{id}, #{templateId}, #{panelId}, #{userId}, #{username}, #{realName}, NOW())
+    </insert>
+
+    <select id="selectByTemplateId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM bi_template_usage
+        WHERE template_id = #{templateId}
+        ORDER BY create_time DESC, id DESC
+    </select>
+
+</mapper>

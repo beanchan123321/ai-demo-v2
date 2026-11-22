@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.bi.mapper.BiPanelFilterMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.bi.entity.BiPanelFilter">
+        <id column="id" property="id"/>
+        <result column="panel_id" property="panelId"/>
+        <result column="component_id" property="componentId"/>
+        <result column="filter_type" property="filterType"/>
+        <result column="field_name" property="fieldName"/>
+        <result column="dataset_id" property="datasetId"/>
+        <result column="label" property="label"/>
+        <result column="default_value" property="defaultValue"/>
+        <result column="options_json" property="optionsJson"/>
+        <result column="style_json" property="styleJson"/>
+        <result column="required" property="required"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, panel_id, component_id, filter_type, field_name, dataset_id,
+        label, default_value, options_json, style_json, required,
+        create_time, update_time
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM bi_panel_filter
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectByPanelId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM bi_panel_filter
+        WHERE panel_id = #{panelId}
+        ORDER BY create_time ASC
+    </select>
+
+    <insert id="insert" parameterType="com.aidemo.api.bi.entity.BiPanelFilter">
+        INSERT INTO bi_panel_filter (id, panel_id, component_id, filter_type, field_name, dataset_id,
+            label, default_value, options_json, style_json, required, create_time, update_time)
+        VALUES (#{id}, #{panelId}, #{componentId}, #{filterType}, #{fieldName}, #{datasetId},
+            #{label}, #{defaultValue}, #{optionsJson}, #{styleJson}, #{required}, NOW(), NOW())
+    </insert>
+
+    <update id="updateById" parameterType="com.aidemo.api.bi.entity.BiPanelFilter">
+        UPDATE bi_panel_filter
+        <set>
+            <if test="componentId != null">component_id = #{componentId},</if>
+            <if test="filterType != null">filter_type = #{filterType},</if>
+            <if test="fieldName != null">field_name = #{fieldName},</if>
+            <if test="datasetId != null">dataset_id = #{datasetId},</if>
+            <if test="label != null">label = #{label},</if>
+            <if test="defaultValue != null">default_value = #{defaultValue},</if>
+            <if test="optionsJson != null">options_json = #{optionsJson},</if>
+            <if test="styleJson != null">style_json = #{styleJson},</if>
+            <if test="required != null">required = #{required},</if>
+            update_time = NOW(),
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM bi_panel_filter WHERE id = #{id}
+    </delete>
+
+    <delete id="deleteByPanelId">
+        DELETE FROM bi_panel_filter WHERE panel_id = #{panelId}
+    </delete>
+
+</mapper>

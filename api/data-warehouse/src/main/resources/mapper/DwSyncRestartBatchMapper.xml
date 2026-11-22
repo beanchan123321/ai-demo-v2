@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--AI-GEN:2026-10-22 [NEW] by [GLM] CHB-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.warehouse.mapper.DwSyncRestartBatchMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.warehouse.entity.DwSyncRestartBatch">
+        <id column="batch_id" property="batchId"/>
+        <result column="status" property="status"/>
+        <result column="total" property="total"/>
+        <result column="processed" property="processed"/>
+        <result column="started" property="started"/>
+        <result column="failed" property="failed"/>
+        <result column="active_task_id" property="activeTaskId"/>
+        <result column="active_table" property="activeTable"/>
+        <result column="errors" property="errors"/>
+        <result column="submitted_at" property="submittedAt"/>
+        <result column="finished_at" property="finishedAt"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        batch_id, status, total, processed, started, failed, active_task_id, active_table,
+        errors, submitted_at, finished_at, create_time, update_time
+    </sql>
+
+    <insert id="insert">
+        INSERT INTO dw_sync_restart_batch
+            (batch_id, status, total, processed, started, failed, errors, submitted_at)
+        VALUES
+            (#{batchId}, #{status}, #{total}, 0, 0, 0, #{errors}, #{submittedAt})
+    </insert>
+
+    <select id="selectByBatchId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM dw_sync_restart_batch
+        WHERE batch_id = #{batchId}
+    </select>
+
+    <select id="countActive" resultType="int">
+        SELECT COUNT(*) FROM dw_sync_restart_batch
+        WHERE status IN ('QUEUED', 'RUNNING')
+    </select>
+
+    <update id="updateProgress">
+        UPDATE dw_sync_restart_batch
+        SET status = #{status},
+            total = #{total},
+            processed = #{processed},
+            started = #{started},
+            failed = #{failed},
+            active_task_id = #{activeTaskId},
+            active_table = #{activeTable},
+            errors = #{errors},
+            finished_at = #{finishedAt}
+        WHERE batch_id = #{batchId}
+    </update>
+
+    <update id="interruptStaleRunning">
+        UPDATE dw_sync_restart_batch
+        SET status = 'INTERRUPTED',
+            finished_at = NOW(),
+            errors = COALESCE(CONCAT(#{reason}, '；原错误: ', errors), #{reason})
+        WHERE status = 'RUNNING' AND update_time &lt; #{staleBefore}
+    </update>
+
+    <delete id="deleteOldFinished">
+        DELETE FROM dw_sync_restart_batch
+        WHERE status IN ('SUCCEEDED', 'COMPLETED_WITH_ERRORS', 'FAILED', 'INTERRUPTED')
+          AND batch_id NOT IN (
+            SELECT batch_id FROM (
+                SELECT batch_id FROM dw_sync_restart_batch
+                WHERE status IN ('SUCCEEDED', 'COMPLETED_WITH_ERRORS', 'FAILED', 'INTERRUPTED')
+                ORDER BY update_time DESC LIMIT #{keepCount}
+            ) keep
+          )
+    </delete>
+</mapper>

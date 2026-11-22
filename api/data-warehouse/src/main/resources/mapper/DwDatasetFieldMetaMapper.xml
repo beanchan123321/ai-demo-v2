@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.warehouse.mapper.DwDatasetFieldMetaMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.warehouse.entity.DwDatasetFieldMeta">
+        <id column="id" property="id"/>
+        <result column="dataset_id" property="datasetId"/>
+        <result column="field_name" property="fieldName"/>
+        <result column="display_name" property="displayName"/>
+        <result column="alias" property="alias"/>
+        <result column="enum_values" property="enumValues"/>
+        <result column="is_sensitive" property="isSensitive"/>
+        <result column="is_indexed" property="isIndexed"/>
+        <result column="description" property="description"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <select id="selectByDatasetId" resultMap="BaseResultMap">
+        SELECT * FROM dw_dataset_field_meta WHERE dataset_id = #{datasetId} ORDER BY id ASC
+    </select>
+
+    <insert id="insert">
+        INSERT INTO dw_dataset_field_meta (id, dataset_id, field_name, display_name, alias, enum_values, is_sensitive, is_indexed, description)
+        VALUES (#{id}, #{datasetId}, #{fieldName}, #{displayName}, #{alias}, #{enumValues}, #{isSensitive}, #{isIndexed}, #{description})
+    </insert>
+
+    <insert id="batchInsert">
+        INSERT INTO dw_dataset_field_meta (id, dataset_id, field_name, display_name, alias, enum_values, is_sensitive, is_indexed, description)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.id}, #{item.datasetId}, #{item.fieldName}, #{item.displayName}, #{item.alias},
+             #{item.enumValues}, #{item.isSensitive}, #{item.isIndexed}, #{item.description})
+        </foreach>
+        ON DUPLICATE KEY UPDATE
+            display_name = VALUES(display_name),
+            alias = VALUES(alias),
+            enum_values = VALUES(enum_values),
+            is_sensitive = VALUES(is_sensitive),
+            is_indexed = VALUES(is_indexed),
+            description = VALUES(description),
+            update_time = NOW()
+    </insert>
+
+    <delete id="deleteByDatasetId">
+        DELETE FROM dw_dataset_field_meta WHERE dataset_id = #{datasetId}
+    </delete>
+</mapper>

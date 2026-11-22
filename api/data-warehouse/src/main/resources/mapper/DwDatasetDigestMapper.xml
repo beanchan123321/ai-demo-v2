@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.warehouse.mapper.DwDatasetDigestMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.warehouse.entity.DwDatasetDigest">
+        <id column="id" property="id"/>
+        <result column="dataset_id" property="datasetId"/>
+        <result column="summary" property="summary"/>
+        <result column="row_count_estimate" property="rowCountEstimate"/>
+        <result column="time_range" property="timeRange"/>
+        <result column="update_frequency" property="updateFrequency"/>
+        <result column="data_domain" property="dataDomain"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <select id="selectByDatasetId" resultMap="BaseResultMap">
+        SELECT * FROM dw_dataset_digest WHERE dataset_id = #{datasetId} LIMIT 1
+    </select>
+
+    <insert id="insert">
+        INSERT INTO dw_dataset_digest (id, dataset_id, summary, row_count_estimate, time_range, update_frequency, data_domain)
+        VALUES (#{id}, #{datasetId}, #{summary}, #{rowCountEstimate}, #{timeRange}, #{updateFrequency}, #{dataDomain})
+    </insert>
+
+    <update id="update">
+        UPDATE dw_dataset_digest
+        <set>
+            <if test="summary != null">summary = #{summary},</if>
+            <if test="rowCountEstimate != null">row_count_estimate = #{rowCountEstimate},</if>
+            <if test="timeRange != null">time_range = #{timeRange},</if>
+            <if test="updateFrequency != null">update_frequency = #{updateFrequency},</if>
+            <if test="dataDomain != null">data_domain = #{dataDomain},</if>
+            update_time = NOW()
+        </set>
+        WHERE dataset_id = #{datasetId}
+    </update>
+
+    <insert id="upsert">
+        INSERT INTO dw_dataset_digest (id, dataset_id, summary, row_count_estimate, time_range, update_frequency, data_domain)
+        VALUES (#{id}, #{datasetId}, #{summary}, #{rowCountEstimate}, #{timeRange}, #{updateFrequency}, #{dataDomain})
+        ON DUPLICATE KEY UPDATE
+            summary = VALUES(summary),
+            row_count_estimate = VALUES(row_count_estimate),
+            time_range = VALUES(time_range),
+            update_frequency = VALUES(update_frequency),
+            data_domain = VALUES(data_domain),
+            update_time = NOW()
+    </insert>
+</mapper>

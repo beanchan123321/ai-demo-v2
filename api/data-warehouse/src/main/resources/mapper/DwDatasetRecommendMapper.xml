@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.warehouse.mapper.DwDatasetRecommendMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.warehouse.entity.DwDatasetRecommend">
+        <id column="id" property="id"/>
+        <result column="dataset_id" property="datasetId"/>
+        <result column="recommended_filters" property="recommendedFilters"/>
+        <result column="recommended_dimensions" property="recommendedDimensions"/>
+        <result column="recommended_metrics" property="recommendedMetrics"/>
+        <result column="recommended_time_field" property="recommendedTimeField"/>
+        <result column="sample_queries" property="sampleQueries"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <select id="selectByDatasetId" resultMap="BaseResultMap">
+        SELECT * FROM dw_dataset_recommend WHERE dataset_id = #{datasetId} LIMIT 1
+    </select>
+
+    <insert id="insert">
+        INSERT INTO dw_dataset_recommend (id, dataset_id, recommended_filters, recommended_dimensions,
+            recommended_metrics, recommended_time_field, sample_queries)
+        VALUES (#{id}, #{datasetId}, #{recommendedFilters}, #{recommendedDimensions},
+            #{recommendedMetrics}, #{recommendedTimeField}, #{sampleQueries})
+    </insert>
+
+    <update id="update">
+        UPDATE dw_dataset_recommend
+        <set>
+            <if test="recommendedFilters != null">recommended_filters = #{recommendedFilters},</if>
+            <if test="recommendedDimensions != null">recommended_dimensions = #{recommendedDimensions},</if>
+            <if test="recommendedMetrics != null">recommended_metrics = #{recommendedMetrics},</if>
+            <if test="recommendedTimeField != null">recommended_time_field = #{recommendedTimeField},</if>
+            <if test="sampleQueries != null">sample_queries = #{sampleQueries},</if>
+            update_time = NOW()
+        </set>
+        WHERE dataset_id = #{datasetId}
+    </update>
+
+    <insert id="upsert">
+        INSERT INTO dw_dataset_recommend (id, dataset_id, recommended_filters, recommended_dimensions,
+            recommended_metrics, recommended_time_field, sample_queries)
+        VALUES (#{id}, #{datasetId}, #{recommendedFilters}, #{recommendedDimensions},
+            #{recommendedMetrics}, #{recommendedTimeField}, #{sampleQueries})
+        ON DUPLICATE KEY UPDATE
+            recommended_filters = VALUES(recommended_filters),
+            recommended_dimensions = VALUES(recommended_dimensions),
+            recommended_metrics = VALUES(recommended_metrics),
+            recommended_time_field = VALUES(recommended_time_field),
+            sample_queries = VALUES(sample_queries),
+            update_time = NOW()
+    </insert>
+</mapper>

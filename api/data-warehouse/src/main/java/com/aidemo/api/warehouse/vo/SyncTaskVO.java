@@ -1,0 +1,22 @@
+package com.aidemo.api.warehouse.vo;
+
+import lombok.Data;
+import java.time.LocalDateTime;
+
+@Data
+public class SyncTaskVO {
+    private Long id;
+    private String name;
+    private Long sourceDatasourceId;
+    private String sourceDatasourceName;
+    private String sourceTable;
+    private String targetTable;
+    private String syncMode;
+    private String cronExpression;
+    private String seatunnelJobId;
+    private String status;
+    private LocalDateTime lastSyncTime;
+    private Long syncCount;
+    private String errorMessage;
+    private LocalDateTime createTime;
+}

@@ -1,6 +1,8 @@
  # 数据字典生成器（单一事实源）：从 .artifacts/mysql-export/dict-rows.txt（information_schema 导出）生成 docs/architecture/data/DICTIONARY.md
  # 依据 SPEC-DATA-DICTIONARY（docs/standards/data-warehouse/data-dictionary.md）；治理段（弱引用/数据分级/版本记录/孤儿校验）为统一产出，重生成不得删除
  # 用法：powershell -File scripts/gen-dict-md.ps1   （需先从 mysql 容器导出 dict-rows.txt，见字典尾注）
+ # 【静态维护段声明】本脚本只再生 admin 段（表清单/引用关系/列定义/数据质量审计）；DICTIONARY.md 尾部「数据仓与 BI 域字典」章节为静态维护段，
+ # dw/bi 表不来自在线导出 dict-rows.txt（来源为 V1 DDL 迁移链），由 data_engineer 按 DDL 变更手工维护，重生成脚本不得删除或改写该段。
  $ErrorActionPreference = 'Stop'
  $root = Split-Path -Parent $PSScriptRoot
  $rows = Import-Csv -Path (Join-Path $root '.artifacts/mysql-export/dict-rows.txt') -Delimiter '|' -Header table,col,type,nullable,key,default,comment,extra -Encoding UTF8
@@ -115,6 +117,8 @@
  [void]$out.AppendLine('')
  [void]$out.AppendLine('## 数据质量审计（导出时点）')
  [void]$out.AppendLine('')
+ [void]$out.AppendLine('> 注：本脚本产出仅覆盖 admin 段；DICTIONARY.md 尾部「数据仓与 BI 域字典」为静态维护段（dw/bi 表来自 V1 DDL 迁移基线，非在线导出），由 data_engineer 手工维护，重生成不触及。')
+ [void]$out.AppendLine('')
  [void]$out.AppendLine('v1 库历史数据瑕疵（已从种子剔除，.artifacts/mysql-export/ 全量归档保留原貌）：')
  [void]$out.AppendLine('')
  [void]$out.AppendLine('1. sys_user_role 2 行 user_id=373351612644589600：JS 数字精度损坏（真实用户 test 为 …589568），剔除。')
@@ -143,5 +147,19 @@
  [void]$out.AppendLine('```')
  $target = Join-Path $root 'docs/architecture/data/DICTIONARY.md'
  New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+# 静态维护段保留：DICTIONARY.md 尾部「数据仓与 BI 域字典」（STATIC-SECTION-START 标记起）为手工维护段，
+# 重生成时原样提取回填，脚本只再生 admin 段，不触及 dw/bi 内容。
+$dictPath = $target
+$staticTail = ''
+if (Test-Path $dictPath) {
+  $existing = Get-Content -Raw $dictPath
+  $marker = '<!-- STATIC-SECTION-START: dw-bi -->'
+  $idx = $existing.IndexOf($marker)
+  if ($idx -ge 0) { $staticTail = $existing.Substring($idx) }
+}
+if ($staticTail) {
+  [void]$out.AppendLine('')
+  [void]$out.Append($staticTail)
+}
  [System.IO.File]::WriteAllText($target, $out.ToString(), [System.Text.UTF8Encoding]::new($false))
  Write-Output ('written: ' + $target + ' ' + (Get-Item $target).Length + ' bytes')

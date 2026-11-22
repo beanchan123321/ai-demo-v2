@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.bi.mapper.BiUserFavoriteMapper">
+    <resultMap id="BaseResultMap" type="com.aidemo.api.bi.entity.BiUserFavorite">
+        <id column="id" property="id"/>
+        <result column="user_id" property="userId"/>
+        <result column="target_type" property="targetType"/>
+        <result column="target_id" property="targetId"/>
+        <result column="create_time" property="createTime"/>
+    </resultMap>
+    <select id="selectByUserId" resultMap="BaseResultMap">
+        SELECT * FROM bi_user_favorite WHERE user_id = #{userId}
+        <if test="targetType != null"> AND target_type = #{targetType}</if>
+        ORDER BY create_time DESC
+    </select>
+    <select id="selectOne" resultMap="BaseResultMap">
+        SELECT * FROM bi_user_favorite WHERE user_id = #{userId} AND target_type = #{targetType} AND target_id = #{targetId} LIMIT 1
+    </select>
+    <insert id="insert" parameterType="com.aidemo.api.bi.entity.BiUserFavorite">
+        INSERT INTO bi_user_favorite (id, user_id, target_type, target_id, create_time)
+        VALUES (#{id}, #{userId}, #{targetType}, #{targetId}, NOW())
+    </insert>
+    <delete id="deleteById">DELETE FROM bi_user_favorite WHERE id = #{id}</delete>
+</mapper>

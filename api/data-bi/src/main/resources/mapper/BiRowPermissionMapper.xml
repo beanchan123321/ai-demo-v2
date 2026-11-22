@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB 行级权限补 create_by 归属列：显式列清单替代 SELECT *、
+     新增 selectById（删除/更新前归属校验前置）、insert 记录操作人；updateById 不改 create_by（保留属主）
+     //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB COD-AUTH：selectByDatasetId 读路径按创建者隔离（create_by=operator），
+     历史 create_by 为 NULL 的行对所有人隐藏（fail-closed，行为变更：此前全员可见） -->
+<mapper namespace="com.aidemo.api.bi.mapper.BiRowPermissionMapper">
+    <resultMap id="BaseResultMap" type="com.aidemo.api.bi.entity.BiRowPermission">
+        <id column="id" property="id"/>
+        <result column="dataset_id" property="datasetId"/>
+        <result column="target_type" property="targetType"/>
+        <result column="target_id" property="targetId"/>
+        <result column="field_name" property="fieldName"/>
+        <result column="operator" property="operator"/>
+        <result column="filter_value" property="filterValue"/>
+        <result column="enabled" property="enabled"/>
+        <result column="create_by" property="createBy"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+    <sql id="Base_Column_List">
+        id, dataset_id, target_type, target_id, field_name, operator, filter_value, enabled, create_by, create_time, update_time
+    </sql>
+    <select id="selectByDatasetId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM bi_row_permission
+        WHERE dataset_id = #{datasetId} AND create_by = #{operator}
+        ORDER BY create_time
+    </select>
+    <select id="selectByTarget" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM bi_row_permission WHERE target_type = #{targetType} AND target_id = #{targetId} AND enabled = 1
+    </select>
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/> FROM bi_row_permission WHERE id = #{id}
+    </select>
+    <insert id="insert" parameterType="com.aidemo.api.bi.entity.BiRowPermission">
+        INSERT INTO bi_row_permission (id, dataset_id, target_type, target_id, field_name, operator, filter_value, enabled, create_by, create_time, update_time)
+        VALUES (#{id}, #{datasetId}, #{targetType}, #{targetId}, #{fieldName}, #{operator}, #{filterValue}, #{enabled}, #{createBy}, NOW(), NOW())
+    </insert>
+    <update id="updateById" parameterType="com.aidemo.api.bi.entity.BiRowPermission">
+        UPDATE bi_row_permission
+        <set>
+            <if test="fieldName != null">field_name = #{fieldName},</if>
+            <if test="operator != null">operator = #{operator},</if>
+            <if test="filterValue != null">filter_value = #{filterValue},</if>
+            <if test="enabled != null">enabled = #{enabled},</if>
+            update_time = NOW(),
+        </set>
+        WHERE id = #{id}
+    </update>
+    <delete id="deleteById">DELETE FROM bi_row_permission WHERE id = #{id}</delete>
+    <delete id="deleteByDatasetId">DELETE FROM bi_row_permission WHERE dataset_id = #{datasetId}</delete>
+</mapper>

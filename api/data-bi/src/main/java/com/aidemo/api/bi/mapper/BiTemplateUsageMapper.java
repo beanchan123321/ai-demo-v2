@@ -1,0 +1,16 @@
+//@AI-GEN:2026-10-12 [NEW] by [GLM] ZR
+package com.aidemo.api.bi.mapper;
+
+import com.aidemo.api.bi.entity.BiTemplateUsage;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import java.util.List;
+
+@Mapper
+public interface BiTemplateUsageMapper {
+
+    int insert(BiTemplateUsage usage);
+
+    /** 按模板查询使用记录，按使用时间倒序 */
+    List<BiTemplateUsage> selectByTemplateId(@Param("templateId") Long templateId);
+}

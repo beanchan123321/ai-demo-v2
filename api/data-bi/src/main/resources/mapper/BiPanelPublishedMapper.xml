@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 大屏发布冻结内容（草稿/发布分离） //@AI-GEN:2026-11-09 [NEW] by [GLM] ZR -->
+<mapper namespace="com.aidemo.api.bi.mapper.BiPanelPublishedMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.bi.entity.BiPanelPublished">
+        <id column="panel_id" property="panelId"/>
+        <result column="content" property="content"/>
+        <result column="publish_scope" property="publishScope"/>
+        <result column="published_by" property="publishedBy"/>
+        <result column="published_time" property="publishedTime"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">panel_id, content, publish_scope, published_by, published_time</sql>
+
+    <insert id="insertOrUpdate">
+        INSERT INTO bi_panel_published (panel_id, content, publish_scope, published_by, published_time)
+        VALUES (#{panelId}, #{content}, #{publishScope}, #{publishedBy}, #{publishedTime})
+        ON DUPLICATE KEY UPDATE
+            content = VALUES(content),
+            publish_scope = VALUES(publish_scope),
+            published_by = VALUES(published_by),
+            published_time = VALUES(published_time)
+    </insert>
+
+    <select id="selectByPanelId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM bi_panel_published
+        WHERE panel_id = #{panelId}
+    </select>
+
+    <select id="selectByPanelIds" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM bi_panel_published
+        WHERE panel_id IN
+        <foreach collection="panelIds" item="item" open="(" separator="," close=")">#{item}</foreach>
+    </select>
+</mapper>

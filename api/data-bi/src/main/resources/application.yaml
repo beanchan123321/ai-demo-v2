@@ -1,0 +1,58 @@
+spring:
+  application:
+    name: data-bi
+  # SCA 2025.1.0.0 + Boot 4 config-data 模式：config 侧地址/凭据前缀迁移为 spring.nacos.*；
+  # discovery 侧仍绑定 spring.cloud.nacos.discovery.*，两侧凭据支持同值双前缀注入
+  nacos:
+    server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
+    username: ${NACOS_USERNAME:}
+    password: ${NACOS_PASSWORD:}
+  config:
+    import:
+      - optional:nacos:data-bi.yaml
+      - optional:nacos:nacos-common.yaml
+  autoconfigure:
+    exclude:
+      - org.springframework.security.config.annotation.web.configuration.WebSecurityConfiguration
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
+        username: ${NACOS_USERNAME:}
+        password: ${NACOS_PASSWORD:}
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/data_bi?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:ai_user}
+    password: "${MYSQL_PASSWORD:}"
+  jackson:
+    property-naming-strategy: LOWER_CAMEL_CASE
+
+server:
+  port: 9086
+
+# RocketMQ 配置
+rocketmq:
+  name-server: ${ROCKETMQ_NAME_SERVER:rocketmq-namesrv:9876}
+  producer:
+    group: data-bi-producer
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      # 【等保2.0 B3-13】不对外暴露组件拓扑（DB/Redis 明细）
+      show-details: never
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+
+# MyBatis 配置
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+  mapper-locations: classpath*:/mapper/**/*.xml

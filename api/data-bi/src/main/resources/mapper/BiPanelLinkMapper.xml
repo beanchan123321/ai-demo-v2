@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+  "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.bi.mapper.BiPanelLinkMapper">
+
+  <resultMap id="BaseResultMap" type="com.aidemo.api.bi.entity.BiPanelLink">
+    <id column="id" property="id"/>
+    <result column="panel_id" property="panelId"/>
+    <result column="token" property="token"/>
+    <result column="context_snapshot" property="contextSnapshot"/>
+    <result column="valid" property="valid"/>
+    <result column="enable_pwd" property="enablePwd"/>
+    <result column="pwd" property="pwd"/>
+    <result column="expire_time" property="expireTime"/>
+    <result column="create_time" property="createTime"/>
+  </resultMap>
+
+  <sql id="Base_Column_List">
+    id, panel_id, token, context_snapshot, valid, enable_pwd, pwd, expire_time, create_time
+  </sql>
+
+  <select id="selectById" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM bi_panel_link WHERE id = #{id}
+  </select>
+
+  <select id="selectByPanelId" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM bi_panel_link WHERE panel_id = #{panelId}
+  </select>
+
+  <select id="selectByToken" resultMap="BaseResultMap">
+    SELECT <include refid="Base_Column_List"/>
+    FROM bi_panel_link WHERE token = #{token}
+  </select>
+
+  <insert id="insert">
+    INSERT INTO bi_panel_link (id, panel_id, token, context_snapshot, valid, enable_pwd, pwd, expire_time, create_time)
+    VALUES (#{id}, #{panelId}, #{token}, #{contextSnapshot}, #{valid}, #{enablePwd}, #{pwd}, #{expireTime}, NOW())
+  </insert>
+
+  <update id="updateById">
+    UPDATE bi_panel_link
+    <set>
+      <if test="token != null">token = #{token},</if>
+      <if test="contextSnapshot != null">context_snapshot = #{contextSnapshot},</if>
+      <if test="valid != null">valid = #{valid},</if>
+      <if test="enablePwd != null">enable_pwd = #{enablePwd},</if>
+      <!--//@AI-GEN:2026-11-16 [FIX] by [GLM] CHB pwd 支持清空：LinkServiceImpl 关闭密码保护时 setPwd(null)
+          「关闭保护则清除」，守卫跳过导致 BCrypt 哈希残留库中；两处调用方均持库中完整实体，恒写安全-->
+      pwd = #{pwd},
+      <if test="expireTime != null">expire_time = #{expireTime},</if>
+    </set>
+    WHERE id = #{id}
+  </update>
+
+  <delete id="deleteByPanelId">
+    DELETE FROM bi_panel_link WHERE panel_id = #{panelId}
+  </delete>
+
+</mapper>

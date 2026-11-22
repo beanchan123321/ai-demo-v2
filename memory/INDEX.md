@@ -5,7 +5,7 @@
 > 含环境细节的笔记与 archive/v1/ 使用前必须重新核实当前环境；过期内容标 DEPRECATED 并注明替代条目，不静默删除。
 > 导入来源：Codex 本地记忆 imported/zcode/ai-demo（2026-11-21，ADV-25 全量导入，38 篇源笔记合并为 36 个文件）。
 
-## notes/（主题笔记 42 篇）
+## notes/（主题笔记 50 篇）
 
 | 笔记 | 主题 | 一句话结论 | 来源 | 最后验证 |
 | --- | --- | --- | --- | --- |
@@ -57,6 +57,8 @@
 | [sca-boot4-nacos-prefix-migration.md](notes/sca-boot4-nacos-prefix-migration.md) | SCA+Boot4 Nacos 前缀迁移 | config 侧前缀已迁 spring.nacos.* 而 discovery 侧仍用 spring.cloud.nacos.discovery.*，两侧不对称；NACOS_* 环境变量失效，凭据必须双前缀注入 | LOCAL-ADV-BOOT42（ADV-104）冒烟实测 | 2026-11-22 |
 | [enterprise-hub-positioning.md](notes/enterprise-hub-positioning.md) | 项目定位（企业智能中枢） | ai-demo-v2 定位为企业智能中枢（Enterprise Intelligence Hub），六大能力：数据治理/数据分析/知识管理/AI 决策/智能监控/自动化执行；全 Agent 共享，唯一定义在根 AGENTS.md「项目定位」段 | Bean 2026-11-22 明确指令（LOCAL-20261122-POSITIONING） | 2026-11-22 |
 | [v1-toolchain-integration-adv127.md](notes/v1-toolchain-integration-adv127.md) | V1 工具链整合（ADV-127） | 安全门禁三件套与 GitNexus 图谱已注册生效（23 工具/16 命令），AI 评审工具落 quality/ai/；Kodus/GitLab CI/EvoSuite/OCR 不移植；GitNexus 须便携 Node22+全局 dist 入口 | ADV-127 会话 | 2026-11-22 |
+| [agent-tooling-output-traps-20261122.md](notes/agent-tooling-output-traps-20261122.md) | 主控会话工具链卡点 | exec 嵌套输出必须显式转发、PowerShell 变量会被 JSON 层吞、跨轮等待用当轮 cell id、内联转义地狱改走脚本落盘 | 2026-11-22 日终收口会话 | 2026-11-22 |
+| [governance-hash-rotation-runbook.md](notes/governance-hash-rotation-runbook.md) | 治理哈希轮换 runbook | 改已批准资产必须同步轮换批准记录与 catalog 双处哈希（canonical UTF-8/LF，单级 previous），CRLF 行尾会坑换行锚点，收尾以 verify 1741 全过为准 | 2026-11-22 DW/BI 迁移批收口 | 2026-11-22 |
 
 ## archive/v1/（环境类原样保留 3 篇）
 

@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.warehouse.mapper.DwDatasetTableMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.warehouse.entity.DwDatasetTable">
+        <id column="id" property="id"/>
+        <result column="name" property="name"/>
+        <result column="group_id" property="groupId"/>
+        <result column="datasource_id" property="datasourceId"/>
+        <result column="type" property="type"/>
+        <result column="info" property="info"/>
+        <result column="create_by" property="createBy"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="deleted" property="deleted"/>
+        <result column="doris_sync" property="dorisSync"/>
+        <result column="doris_table" property="dorisTable"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, name, group_id, datasource_id, type, info, create_by, create_time, update_time, deleted, doris_sync, doris_table
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM dw_dataset_table
+        WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <select id="selectByGroupId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM dw_dataset_table
+        WHERE group_id = #{groupId} AND deleted = 0
+        ORDER BY create_time DESC
+    </select>
+
+    <select id="selectList" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM dw_dataset_table
+        WHERE deleted = 0
+        <if test="groupId != null">
+            AND group_id = #{groupId}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\'
+        </if>
+        ORDER BY create_time DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countList" resultType="int">
+        SELECT COUNT(*)
+        FROM dw_dataset_table
+        WHERE deleted = 0
+        <if test="groupId != null">
+            AND group_id = #{groupId}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\'
+        </if>
+    </select>
+
+    <select id="selectByName" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM dw_dataset_table
+        WHERE name = #{name} AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectByDorisTable" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM dw_dataset_table
+        WHERE doris_table = #{dorisTable} AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <insert id="insert" parameterType="com.aidemo.api.warehouse.entity.DwDatasetTable">
+        INSERT INTO dw_dataset_table (id, name, group_id, datasource_id, type, info, create_by, create_time, update_time, deleted, doris_sync, doris_table)
+        VALUES (#{id}, #{name}, #{groupId}, #{datasourceId}, #{type}, #{info}, #{createBy}, NOW(), NOW(), 0, #{dorisSync}, #{dorisTable})
+    </insert>
+
+    <update id="updateById" parameterType="com.aidemo.api.warehouse.entity.DwDatasetTable">
+        UPDATE dw_dataset_table
+        <set>
+            <if test="name != null">name = #{name},</if>
+            <!--//@AI-GEN:2026-11-16 [FIX] by [GLM] CHB 所属分组支持清空（移出分组=置 NULL）：编辑表单提交全量 payload，
+                前端 tree-select 清空后 groupId 为 null；其余调用方（DorisSchema/ExcelImport/DatasetService）均先
+                selectById 取完整实体再改标记，恒写不会误清-->
+            group_id = #{groupId},
+            <if test="datasourceId != null">datasource_id = #{datasourceId},</if>
+            <if test="type != null">type = #{type},</if>
+            <if test="info != null">info = #{info},</if>
+            <if test="dorisSync != null">doris_sync = #{dorisSync},</if>
+            <if test="dorisTable != null">doris_table = #{dorisTable},</if>
+            update_time = NOW(),
+        </set>
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!-- 软删同时改名腾出 uk_name_group 唯一键位：同名记录可反复建删（截断防 varchar(100) 溢出） -->
+    <!--AI-GEN:2026-10-20 [MOD] by [GLM] ZR（根治软删唯一键冲突）-->
+    <update id="deleteById">
+        UPDATE dw_dataset_table SET deleted = 1, name = CONCAT(SUBSTRING(name, 1, 70), '_del_', id), update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <select id="countByDatasourceId" resultType="int">
+        SELECT COUNT(*) FROM dw_dataset_table
+        WHERE datasource_id = #{datasourceId} AND deleted = 0
+    </select>
+
+    <!-- 被引用的数据集名单（删除数据源拦截时展示） -->
+    <!--AI-GEN:2026-10-16 [NEW] by [GLM] ZR-->
+    <select id="selectNamesByDatasourceId" resultType="string">
+        SELECT name FROM dw_dataset_table
+        WHERE datasource_id = #{datasourceId} AND deleted = 0
+        ORDER BY create_time
+    </select>
+
+    <!-- 按数据源取数据集列表（API 调度刷新后重路由 doris_table） -->
+    <!--AI-GEN:2026-10-20 [NEW] by [GLM] ZR-->
+    <select id="selectByDatasourceId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM dw_dataset_table
+        WHERE datasource_id = #{datasourceId} AND deleted = 0
+        ORDER BY create_time
+    </select>
+
+    <!-- 引用该数据源的数据集信息（详情弹窗展示） -->
+    <!--AI-GEN:2026-10-16 [NEW] by [GLM] ZR-->
+    <select id="selectRefDatasetInfos" resultType="map">
+        SELECT id AS `id`,
+               name AS `name`,
+               DATE_FORMAT(create_time, '%Y-%m-%d %H:%i:%s') AS `createTime`
+        FROM dw_dataset_table
+        WHERE datasource_id = #{datasourceId} AND deleted = 0
+        ORDER BY create_time DESC
+    </select>
+
+    <!-- 数据集被大屏引用的两条查询（selectRefPanelNames / selectRefPanelInfos）已移除：
+         原实现跨库直查 data_bi，单独启动 data-warehouse 会因缺库/缺权限报错。
+         现由 data-bi 的 GET /api/bi/panel/refs/by-dataset/{datasetId} 提供，data-warehouse 侧见 DataBiClient。 -->
+    <!--AI-GEN:2026-10-22 [DEL] by CHB-->
+
+</mapper>

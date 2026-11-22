@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.bi.mapper.BiPanelDesignMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.bi.entity.BiPanelDesign">
+        <id column="id" property="id"/>
+        <result column="panel_id" property="panelId"/>
+        <result column="component_id" property="componentId"/>
+        <result column="component_type" property="componentType"/>
+        <result column="component_style" property="componentStyle"/>
+        <result column="component_position" property="componentPosition"/>
+        <result column="component_details" property="componentDetails"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, panel_id, component_id, component_type,
+        component_style, component_position, component_details, update_time
+    </sql>
+
+    <select id="selectByPanelId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM bi_panel_design
+        WHERE panel_id = #{panelId}
+        ORDER BY id ASC
+    </select>
+
+    <select id="selectByComponentId" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM bi_panel_design
+        WHERE panel_id = #{panelId} AND component_id = #{componentId}
+        LIMIT 1
+    </select>
+
+    <insert id="insert" parameterType="com.aidemo.api.bi.entity.BiPanelDesign">
+        INSERT INTO bi_panel_design (id, panel_id, component_id, component_type,
+            component_style, component_position, component_details, update_time)
+        VALUES (#{id}, #{panelId}, #{componentId}, #{componentType},
+            #{componentStyle}, #{componentPosition}, #{componentDetails}, NOW())
+    </insert>
+
+    <update id="updateById" parameterType="com.aidemo.api.bi.entity.BiPanelDesign">
+        UPDATE bi_panel_design
+        <set>
+            <if test="componentStyle != null">component_style = #{componentStyle},</if>
+            <if test="componentPosition != null">component_position = #{componentPosition},</if>
+            <if test="componentDetails != null">component_details = #{componentDetails},</if>
+            update_time = NOW(),
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM bi_panel_design WHERE id = #{id}
+    </delete>
+
+    <delete id="deleteByPanelId">
+        DELETE FROM bi_panel_design WHERE panel_id = #{panelId}
+    </delete>
+
+    <insert id="batchInsert">
+        INSERT INTO bi_panel_design (id, panel_id, component_id, component_type,
+            component_style, component_position, component_details, update_time)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            (#{item.id}, #{item.panelId}, #{item.componentId}, #{item.componentType},
+             #{item.componentStyle}, #{item.componentPosition}, #{item.componentDetails}, NOW())
+        </foreach>
+    </insert>
+
+</mapper>

@@ -69,6 +69,14 @@
         <!-- EasyExcel/POI 导出依赖；历史 1.24.0 缺 putArchiveEntry 曾致导出失败，统一收口并随最新稳定线升级 -->
         <commons-compress.version>1.28.0</commons-compress.version>
 
+        <!-- data-warehouse / data-bi 自 v1 迁移依赖（ADV-78）：版本自 v1 收口，子模块不写版本 -->
+        <postgresql.version>42.7.14</postgresql.version>
+        <druid.version>1.2.24</druid.version>
+        <jsqlparser.version>4.9</jsqlparser.version>
+        <json-path.version>2.9.0</json-path.version>
+        <jsch.version>0.2.19</jsch.version>
+        <poi.version>5.4.1</poi.version>
+
         <!-- 测试与质量门禁 -->
         <testcontainers.version>2.0.5</testcontainers.version>
         <jacoco.version>0.8.16</jacoco.version>
@@ -216,6 +224,48 @@
                 <groupId>org.apache.commons</groupId>
                 <artifactId>commons-compress</artifactId>
                 <version>${commons-compress.version}</version>
+            </dependency>
+
+            <!-- data-warehouse / data-bi 模块依赖版本收口（ADV-78 迁移） -->
+            <dependency>
+                <groupId>org.postgresql</groupId>
+                <artifactId>postgresql</artifactId>
+                <version>${postgresql.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.alibaba</groupId>
+                <artifactId>druid</artifactId>
+                <version>${druid.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.github.jsqlparser</groupId>
+                <artifactId>jsqlparser</artifactId>
+                <version>${jsqlparser.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.jayway.jsonpath</groupId>
+                <artifactId>json-path</artifactId>
+                <version>${json-path.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.github.mwiede</groupId>
+                <artifactId>jsch</artifactId>
+                <version>${jsch.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.poi</groupId>
+                <artifactId>poi</artifactId>
+                <version>${poi.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.poi</groupId>
+                <artifactId>poi-ooxml</artifactId>
+                <version>${poi.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.apache.poi</groupId>
+                <artifactId>poi-ooxml-lite</artifactId>
+                <version>${poi.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

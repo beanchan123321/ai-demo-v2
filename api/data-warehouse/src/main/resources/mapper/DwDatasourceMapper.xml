@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--AI-GEN:2026-10-23 [MOD] by [GLM] CHB-->
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.warehouse.mapper.DwDatasourceMapper">
+
+    <!--AI-GEN:2026-10-22 [MOD] by [Bolt] configuration 列透明加解密：读解密、写加密 -->
+    <resultMap id="BaseResultMap" type="com.aidemo.api.warehouse.entity.DwDatasource">
+        <id column="id" property="id"/>
+        <result column="name" property="name"/>
+        <result column="description" property="description"/>
+        <result column="type" property="type"/>
+        <result column="configuration" property="configuration"
+                typeHandler="com.aidemo.api.warehouse.config.EncryptedConfigTypeHandler"/>
+        <result column="status" property="status"/>
+        <result column="version" property="version"/>
+        <result column="create_by" property="createBy"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="deleted" property="deleted"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, name, description, type, configuration, status, version,
+        create_by, create_time, update_time, deleted
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM dw_datasource
+        WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <!--AI-GEN:2026-11-06 [NEW] by [GLM] CHB 批量按 ID 查数据源（列表页名称回填去 N+1）-->
+    <select id="selectByIds" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM dw_datasource
+        WHERE deleted = 0
+          AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </select>
+
+    <select id="selectList" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM dw_datasource
+        WHERE deleted = 0
+        <if test="type != null and type != ''">
+            AND type = #{type}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\'
+        </if>
+        ORDER BY create_time DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countList" resultType="int">
+        SELECT COUNT(*)
+        FROM dw_datasource
+        WHERE deleted = 0
+        <if test="type != null and type != ''">
+            AND type = #{type}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\'
+        </if>
+    </select>
+
+    <select id="selectByNameAndType" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM dw_datasource
+        WHERE name = #{name} AND type = #{type} AND deleted = 0
+    </select>
+
+    <insert id="insert" parameterType="com.aidemo.api.warehouse.entity.DwDatasource">
+        INSERT INTO dw_datasource (
+            id, name, description, type, configuration, status, version,
+            create_by, create_time, update_time, deleted
+        ) VALUES (
+            #{id}, #{name}, #{description}, #{type},
+            #{configuration,typeHandler=com.aidemo.api.warehouse.config.EncryptedConfigTypeHandler},
+            #{status}, #{version},
+            #{createBy}, #{createTime}, #{updateTime}, 0
+        )
+    </insert>
+
+    <update id="updateById" parameterType="com.aidemo.api.warehouse.entity.DwDatasource">
+        UPDATE dw_datasource
+        <set>
+            <if test="name != null">name = #{name},</if>
+            <if test="description != null">description = #{description},</if>
+            <if test="configuration != null">configuration = #{configuration,typeHandler=com.aidemo.api.warehouse.config.EncryptedConfigTypeHandler},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="version != null">version = #{version},</if>
+            update_time = #{updateTime},
+        </set>
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!-- 软删同时改名腾出 uk_name_type 唯一键位：同名记录可反复建删（截断防 varchar(100) 溢出） -->
+    <!--AI-GEN:2026-10-20 [MOD] by [GLM] ZR（根治软删唯一键冲突）-->
+    <update id="deleteById">
+        UPDATE dw_datasource SET deleted = 1, name = CONCAT(SUBSTRING(name, 1, 70), '_del_', id), update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+</mapper>

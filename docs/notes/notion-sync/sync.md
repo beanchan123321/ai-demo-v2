@@ -138,3 +138,22 @@ NOT_RUN / 遗留：
 - 任务书参考的 tech-admin-gateway.md 第 124 行第二处硬编码表述在当前文件中不存在，仓库与 Notion 均按实际内容只更新 111 行一处。
 - 回读抽验：两页 5 处新文本全部命中、5 处旧文本消失（含 admin-api 缺口表 #4 括号形态）。
 - 过程备注：update_content 参数契约经 3 次探针校准（content_updates 数组形态），首次参数形态错误均在校验层被拒、无写入，无脏数据。
+
+## 2026-11-22 批次：数据仓与BI技术方案发布（ADV-115，Bean 指定全文进 Notion）
+
+## 2026-11-22 批次：数据仓与BI技术方案发布（ADV-115，Bean 指定全文进 Notion）
+
+背景：数据仓与BI看板 V1→V2 迁移批（ADV-84 父单）文档收口；本地技术方案 docs/architecture/data-warehouse-and-bi.md v1.0 已落盘（tech_writer，经主控授权写入 docs/architecture/），按 Bean 指定全文进 Notion（例外口径 memory/notes/notion-fullbody-exception.md）。
+目标：项目页 41ec164a-7ba0-81eb-b830-f120b2292ea5（ai-demo-v2）下检索「数据平台/数据与AI」分区，有则其下新建子页《数据仓与BI看板 V1→V2 迁移方案》写全文，无分区则直接挂项目页并记明位置。
+
+| # | Notion 页面 | 计划更新 | 结果 |
+| --- | --- | --- | --- |
+| 1 | ai-demo-v2 项目页（41ec164a-7ba0-81eb-b830-f120b2292ea5）根级子页[《数据仓与BI看板 V1→V2 迁移方案》](https://app.notion.com/p/420c164a7ba081ed8615cdba10a00617)（检索确认无「数据平台/数据与AI」分区，按预案改挂项目页并记位置） | 检索分区（2 次均成功、0 传输失败）→ 项目页下全文新建子页 → 回填 URL 与层级 → 回读抽验 | 成功（2026-11-22T18:27:22+08:00，page_id 420c164a-7ba0-81ed-8615-cdba10a00617）；原登记的传输层失败未复现 |
+
+过程记录与 NOT_RUN：
+
+- 2026-11-22 17:35-17:36（+08:00）notion_search（检索「数据平台」分区）与 Notion MCP 资源读取连续 2 次失败，报「Transport send error / HTTP request failed（mcp.notion.com）」；按失败协议停止重试，不伪称已同步。
+- 本地交付不受影响：docs/architecture/data-warehouse-and-bi.md 已落盘自检（v1.0，82 行 / 约 10.7KB，章节 1-9 完整）。
+- files.json 登记 pending 条目（pending_reason 记录失败原因与补传要求）。
+- 通道恢复补传记录（2026-11-22 18:27 +08:00，已执行）：①notion_search 检索「数据平台」「数据与AI」各 1 次均成功（0 传输失败），项目页 fetch 核对子页面仅 01-08 分区与草稿页，确认无「数据平台/数据与AI」分区页，按预案分支直接挂项目页根级；②项目页下新建子页《数据仓与BI看板 V1→V2 迁移方案》（page_id 420c164a-7ba0-81ed-8615-cdba10a00617，URL：https://app.notion.com/p/420c164a7ba081ed8615cdba10a00617 ），写入 docs/architecture/data-warehouse-and-bi.md 全文（v1.0，2026-11-22，9 章，5823 字符，Markdown 按标题层级转换，章节无丢失）；③回读抽验命中：标题、版本头「v1.0（2026-11-22）」、文档码 TECH-DATA-PLATFORM、章节 1-9 标题、末章版本记录 v1.0 行；④files.json 条目 pending → synced（synced_at=2026-11-22T18:27:22+08:00，回填 Notion URL 与位置说明）。上列原「补传步骤」①-⑤全部执行完毕，无遗留。
+- NOT_RUN：分区检索、子页创建、全文写入、回读抽验（原批次因传输层失败未执行）→ 已于 2026-11-22 18:27 通道恢复补传全部执行完毕（见上方补传记录），本批 NOT_RUN 清零。

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.warehouse.mapper.DwDatasetGroupMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.warehouse.entity.DwDatasetGroup">
+        <id column="id" property="id"/>
+        <result column="name" property="name"/>
+        <result column="pid" property="pid"/>
+        <result column="level" property="level"/>
+        <result column="type" property="type"/>
+        <result column="create_by" property="createBy"/>
+        <result column="create_time" property="createTime"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, name, pid, level, type, create_by, create_time
+    </sql>
+
+    <select id="selectAll" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM dw_dataset_group
+        ORDER BY level, name
+    </select>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM dw_dataset_group
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectByPid" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM dw_dataset_group
+        WHERE pid = #{pid}
+        ORDER BY name
+    </select>
+
+    <insert id="insert" parameterType="com.aidemo.api.warehouse.entity.DwDatasetGroup">
+        INSERT INTO dw_dataset_group (id, name, pid, level, type, create_by, create_time)
+        VALUES (#{id}, #{name}, #{pid}, #{level}, #{type}, #{createBy}, NOW())
+    </insert>
+
+    <update id="updateById" parameterType="com.aidemo.api.warehouse.entity.DwDatasetGroup">
+        UPDATE dw_dataset_group
+        <set>
+            <if test="name != null">name = #{name},</if>
+            <if test="pid != null">pid = #{pid},</if>
+            <if test="level != null">level = #{level},</if>
+            <if test="type != null">type = #{type},</if>
+        </set>
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM dw_dataset_group WHERE id = #{id}
+    </delete>
+
+    <select id="countByPid" resultType="int">
+        SELECT COUNT(*) FROM dw_dataset_group WHERE pid = #{pid}
+    </select>
+
+</mapper>
