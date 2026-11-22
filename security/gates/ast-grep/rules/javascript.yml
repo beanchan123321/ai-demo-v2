@@ -1,0 +1,24 @@
+# 前端 JS AST 规则（ast-grep）。v2 移植（ADV-127）：源 V1 .ast-grep/rules/javascript.yml。
+# .vue 模板规则由 Semgrep generic 规则覆盖；frontend/ 建立前本组规则天然零命中。
+id: js-inner-html
+language: JavaScript
+severity: error
+message: innerHTML 存在 XSS 风险，改用 textContent 或转义（GW-FE-INNERHTML）
+rule:
+  pattern: $EL.innerHTML = $V
+---
+id: js-eval
+language: JavaScript
+severity: error
+message: 禁止 eval / window.eval 动态执行（GW-FE-EVAL）
+rule:
+  any:
+    - pattern: eval($$$A)
+    - pattern: window.eval($$$A)
+---
+id: js-echarts-star-import
+language: JavaScript
+severity: warning
+message: 禁止 `import * as echarts`，统一走 utils/echarts.js 按需注册（前端规范）
+rule:
+  pattern: import * as $NS from "echarts"

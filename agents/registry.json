@@ -66,6 +66,7 @@
       "tools": [
         "repository",
         "maven",
+        "gitnexus",
         "agent-system",
         "jira"
       ],
@@ -242,6 +243,7 @@
         "stylelint",
         "playwright",
         "figma",
+        "gitnexus",
         "agent-system",
         "jira"
       ],
@@ -301,6 +303,8 @@
         "eslint",
         "stylelint",
         "maven",
+        "gitnexus",
+        "security-gates",
         "agent-system",
         "sonar",
         "jira"
@@ -364,6 +368,7 @@
         "playwright",
         "newman",
         "jmeter",
+        "gitnexus",
         "agent-system",
         "jira"
       ],
@@ -422,9 +427,11 @@
         "repository",
         "gitleaks",
         "semgrep",
+        "security-gates",
         "snyk",
         "trivy",
         "maven",
+        "gitnexus",
         "agent-system",
         "sonar",
         "jira"
@@ -594,6 +601,7 @@
       "tools": [
         "repository",
         "agent-system",
+        "gitnexus",
         "jira",
         "notion"
       ],

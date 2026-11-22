@@ -1,0 +1,6 @@
+# quality/ai 本地产物与凭据隔离（ADV-127）
+.env.local
+testgen/out/
+vue-review/out/
+node_modules/
+

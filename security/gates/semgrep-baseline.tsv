@@ -1,0 +1,3 @@
+# semgrep 存量基线（空）—— semgrep CLI 在本机可用后执行：
+#   semgrep scan --config security/gates/semgrep.yml --metrics=off --json --output .artifacts/gates/semgrep.json
+#   py -3 security/gates/semgrep_gate.py --report .artifacts/gates/semgrep.json --update-baseline

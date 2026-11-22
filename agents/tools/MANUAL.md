@@ -1,6 +1,6 @@
 # 共享工具使用手册
 
-状态 APPROVED；本批批准见 [批准记录](../../docs/agents/approvals/ADV-12-approved.json)。下列21项复用已有工具与脚本；批准代表使用规则生效，不代表已安装、认证或运行成功。历史观察只作定位，真正任务仅探测需要的工具，不全量启动构建、扫描、服务或浏览器。
+状态 APPROVED；本批批准见 [批准记录](../../docs/agents/approvals/ADV-12-approved.json)。下列23项复用已有工具与脚本（ADV-127 新增 security-gates 与 gitnexus）；批准代表使用规则生效，不代表已安装、认证或运行成功。历史观察只作定位，真正任务仅探测需要的工具，不全量启动构建、扫描、服务或浏览器。
 
 原始日志、退出码、时间、目标与输入SHA256写 .artifacts/agent-system/<task>/<run>/<role>/。工具缺失记MISSING；程序不能运行记BROKEN；必需认证/服务/输入缺失记BLOCKED；检查实际不符合记FAIL；无运行记NOT_RUN。替代有覆盖差异时记录差异与审批依据。
 
@@ -415,10 +415,10 @@ gitleaks dir . --redact --report-format json --report-path .artifacts/agent-syst
 | 用途与场景 | Security源代码安全模式检查；与代码评审共享发现。 |
 | 适用角色 | security_engineer |
 | 版本要求 | 未来固定支持目标语言的版本；验证Windows支持，不强行假设pip安装成功。 |
-| 历史观察 | 未安装，项目本地规则未建立，未扫描 |
-| 安装与前提 | 官方兼容运行环境/已有WSL/组织镜像先选一种；新增环境需审批。先审规则来源许可，禁止自动拉不明registry规则。 |
-| 调用前置 | 规则存在且确认许可证；不自动下载并执行不明规则 |
-| 输入与参数 | 已审本地规则和授权源码范围；--error让发现反映退出状态。 |
+| 历史观察 | CLI 未安装；security/gates/semgrep.yml（8条规则）与空基线已就位（ADV-127），CLI 可用后 --update-baseline 激活 |
+| 安装与前提 | 官方兼容运行环境/已有WSL/组织镜像先选一种；新增环境需审批。规则源=security/gates/semgrep.yml（仓库自审，不自动拉 registry 规则）。 |
+| 调用前置 | 规则与基线在 security/gates/（ADV-127 已建立）；不自动下载并执行不明规则 |
+| 输入与参数 | security/gates/semgrep.yml 和授权源码范围；--error 让发现反映退出状态；结果过 semgrep_gate.py 对比基线。 |
 | 输出与解析 | results/errors、规则/路径/行、语言解析覆盖、忽略/跳过数；扫描无覆盖不记通过。 |
 | 错误处理 | 配置缺失/不支持语言/解析失败分别标BLOCKED或覆盖缺口；不要使用\|\| true。 |
 | 替代与限制 | Code Quality人工数据流检查可并行，不等同静态安全扫描覆盖。 |
@@ -434,8 +434,9 @@ Get-Command semgrep -ErrorAction SilentlyContinue
 调用示例（目标/数据/写副作用须落在任务授权范围）：
 
 ~~~text
-# 候选，security/semgrep.yml尚未创建，进入实施后先评审规则
-semgrep scan --config security/semgrep.yml --error --json --output .artifacts/agent-system/semgrep-example.json
+# 规则与基线已就位（ADV-127）：security/gates/semgrep.yml；CLI 未装时改用 security-gates 的 GW-SEC 门禁
+semgrep scan --config security/gates/semgrep.yml --metrics=off --json --output .artifacts/agent-system/semgrep-report.json
+py -3 security/gates/semgrep_gate.py --report .artifacts/agent-system/semgrep-report.json
 ~~~
 
 ## snyk · Snyk CLI
@@ -648,8 +649,69 @@ Get-Content -LiteralPath sonar-project.properties
 powershell -File scripts/sonar-scan.ps1 -SonarHostUrl http://localhost:9000 -ProjectKey ai-demo-v2
 ~~~
 
-## Sonar本次分析关联
+## security-gates · 安全静态门禁三件套
 
+| 项目 | 执行规则 |
+| --- | --- |
+| 用途与场景 | 静态安全与代码模式门禁（ADV-127 移植自 V1）：GW-SEC 12类安全规则基线增量、ast-grep AST 规则、Semgrep vue/JS 规则；security_engineer 与 code_reviewer 共享。 |
+| 适用角色 | security_engineer、code_reviewer |
+| 版本要求 | 脚本随仓库演进；ast-grep/Semgrep 引擎 CLI 未装（未授权不安装），激活时固定版本。 |
+| 历史观察 | 2026-11-22 ADV-127 实测：GW-SEC 建基线 47条/87处 后复跑退出 0；ast_grep_gate 负例退出 1 阻断生效。 |
+| 安装与前提 | 仓库自带；py -3 >=3.11；从仓库根运行；ast-grep/semgrep CLI 装好后各跑一次 scan + gate --update-baseline 激活空基线。 |
+| 调用前置 | 基线文件与脚本同目录；整改缩量后 --update-baseline 重建并随代码同批提交。 |
+| 输入与参数 | 授权扫描源码（api/**、common/**、gateway/**、frontend/**）；基线 TSV/TXT；不接收凭据文件。 |
+| 输出与解析 | 退出 0=无新增违规；>0=新增违规清单（规则/文件/行/P级）。 |
+| 错误处理 | 新增违规必须整改或 allowlist 说明误报；基线漂移按 CIC-01 归因；禁止重跑碰运气/降门禁/扩基线遮丑；执行错误不冒充通过。 |
+| 替代与限制 | 人工评审可并行不能替代基线增量门禁；Sonar 质量面不同互不替代。 |
+| 许可与使用限制 | 仓库内部脚本以项目 LICENSE 为准；规则条款引用 docs/standards/security；引擎许可启用时另核。 |
+
+安装/可用性检查（按需运行）：
+
+~~~text
+Test-Path security/gates/check_code_security.py
+py -3 security/gates/check_code_security.py --help
+~~~
+
+调用示例（目标/数据/写副作用须落在任务授权范围）：
+
+~~~text
+py -3 security/gates/check_code_security.py
+py -3 security/gates/check_code_security.py --update-baseline  # 整改缩量后重建
+~~~
+
+## gitnexus · GitNexus 代码知识图谱
+
+| 项目 | 执行规则 |
+| --- | --- |
+| 用途与场景 | 代码知识图谱（ADV-127 接入）：变更影响面 detect-changes、符号爆炸半径 impact、符号 360° 视图 context、索引新鲜度 status；架构影响分析/开发自检/评审范围圈定/回归推导的图谱级证据。 |
+| 适用角色 | solution_architect、java_developer、vue_developer、code_reviewer、ai_test_engineer、security_engineer、main_orchestrator |
+| 版本要求 | 固定 1.6.x；Node >=22.18（便携 D:/data/tools/node22）；CLI 入口与索引 analyzer identity 必须同源（全局 dist 入口，不用 run.cjs 自举）。 |
+| 历史观察 | 2026-11-22 ADV-127 实测：v2 索引建成；version 探测 1.6.12 退出 0；detect-changes 真实改动面输出三行退出 0；status 耗时 30~60s。 |
+| 安装与前提 | 本机已装 gitnexus@1.6.12；缺失时经组织批准 npm install -g 固定版本；索引 .gitnexus/（gitignored），analyze 建立后查询可用；analyze 与查询不并发。 |
+| 调用前置 | 统一走 scripts/gitnexus.ps1（自动前置 Git mingw64 修复 FTS）；调用方超时预算 ≥120s。 |
+| 输入与参数 | impact/context 需 -Symbol；detect-changes 用 git 状态或 -BaseRef（-Scope compare）；不外传代码。 |
+| 输出与解析 | detect-changes 解析 Changes/Affected processes/Risk level 三行；impact/context 输出符号关系与执行流；status 输出 up-to-date/stale。 |
+| 错误处理 | 退出 2 为 HIGH/CRITICAL/UNKNOWN 需人工确认；UNKNOWN 视为未解决不得当低风险；索引未建/过期先 analyze。 |
+| 替代与限制 | rg 文本检索可部分替代符号查找，但不能给出执行流与影响面。 |
+| 许可与使用限制 | GitNexus 条款随发行包核验；索引数据仅本地。 |
+
+安装/可用性检查（按需运行）：
+
+~~~text
+powershell -NoProfile -File scripts/gitnexus.ps1 version
+powershell -NoProfile -File scripts/gitnexus.ps1 status
+~~~
+
+调用示例（目标/数据/写副作用须落在任务授权范围）：
+
+~~~text
+powershell -NoProfile -File scripts/gitnexus.ps1 analyze [-Force]
+powershell -NoProfile -File scripts/gitnexus.ps1 detect-changes -Scope all
+powershell -NoProfile -File scripts/gitnexus.ps1 impact -Symbol <name>
+powershell -NoProfile -File scripts/gitnexus.ps1 context -Symbol <name> [-Content]
+~~~
+
+## Sonar本次分析关联
 分析前固定输入摘要；从本次生成的report-task.txt读取ceTaskId；用实际服务支持的GET /api/ce/task?id=<ceTaskId>有限查询，SUCCESS后只用该analysisId读取GET /api/qualitygates/project_status?analysisId=<analysisId>。记录task/run、ceTaskId、analysisId、Gate状态、conditions和脱敏响应。HTTP200或Scanner退出0不代表Gate通过；输入变更使结果过期。原脚本未闭环等待，本轮不改脚本、不执行扫描；相关能力保持待真实验证。
 
 ## 固定命令入口

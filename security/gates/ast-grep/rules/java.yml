@@ -1,0 +1,36 @@
+# Java AST 规则（ast-grep）。v2 移植（ADV-127）：源 V1 .ast-grep/rules/java.yml。
+# 条款引用重映射：v2 权威规范 = docs/standards/security/code-security.md（SPEC-CODE-SECURITY）。
+id: java-system-out
+language: Java
+severity: warning
+message: 禁止 System.out/System.err，统一 SLF4J（GW-DEBUG-OUT / SPEC-CODE-SECURITY 日志条款）
+rule:
+  any:
+    - pattern: System.out.println($$$A)
+    - pattern: System.out.print($$$A)
+    - pattern: System.out.printf($$$A)
+    - pattern: System.err.println($$$A)
+    - pattern: System.err.print($$$A)
+---
+id: java-print-stack-trace
+language: Java
+severity: warning
+message: 禁止 printStackTrace，改用 log.error("上下文", e)（GW-DEBUG-OUT）
+rule:
+  pattern: $E.printStackTrace()
+---
+id: java-new-object-mapper
+language: Java
+severity: warning
+message: 手工 JSON 必须走 common 的 JsonMapperFactory（v2 架构约定 A7）
+rule:
+  pattern: new ObjectMapper()
+---
+id: java-runtime-exec
+language: Java
+severity: error
+message: 禁止运行外部命令（GW-CMD-EXEC）；确需执行须走白名单并审计
+rule:
+  any:
+    - pattern: Runtime.getRuntime().exec($$$A)
+    - pattern: new ProcessBuilder($$$A)
