@@ -79,3 +79,11 @@ Jira（Atlassian）与 Notion MCP 频繁掉线（此前已有 401 中断、OAuth
 - 录入任务 ADV-72=3st1jtGmU7mXEbi5（父单 ADV-2，任务类型）；工单描述含业务问题/目标用户/可观察结果/关键口径/ACC 锚点/状态 NEEDS_VERIFICATION，ACC 全文不抄录、以 PRD 为准
 - 口径：需求录入 ≠ 实现单；ACC 验收执行后按五态结论回填 PRD 与工单（PRD §1.4 初始态全部 NEEDS_VERIFICATION）
 - 实操确认：需求类型 field011 同样可用 update_issue 设置迭代；ONESQL WHERE 支持 field011.name 选择验证迭代归属
+
+## 2026-11-23 追加 5：Wiki「产品与需求」分区收敛为两份 V1.0 文档
+
+- Bean 指令：产品与需求分区 6 份文档未合并，应收敛为需求文档、产品文档各一份，版本均 1.0
+- 落位：新建「需求文档 V1.0」（DR23erBj，管理端 REQ-01~14 + 数据仓 REQ-01~10/ACC/P-01~07）与「产品文档 V1.0」（43r6PPWW，管理端 US-01~18/AC54 + 数据仓 PROD-F-01~10/角色矩阵/角色旅程/追溯表），均挂 01 分区 TXvjgK9Z；create_page 回读量长度并抽验编号关键词通过
+- 事实源映射：仓库 docs/agents/v1-admin-docs/drafts/requirements.md、product-scheme.md（管理端），docs/product/DATA-PLATFORM-PRD-V1.0.md（数据仓，§1→需求页、§2~§6→产品页）；编号体系零删改，验收锚点跨页互指
+- 旧 6 页处置：PRD 重复残页 4Ha2ByRM、旧需求 TfH6PAEF、旧产品方案 DkmXFqVV、管理端需求 P5RoBWbU、管理端产品方案 37uCnEdc、残页来源 2tXb2HEC——MCP 无页面更新/删除接口，未打 DEPRECATED 注记（页面不能改），需 UI 手动删除或归档；删除前新两页为唯一当前口径
+- 经验：create_page 页头 blockquote 元信息会被 ONES 压成普通段落（内容不丢、格式降级）；同分区两页各分两域时用「第一部分/第二部分」H1 组织，跨页引用写全标题便于 UI 检索
