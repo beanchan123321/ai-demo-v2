@@ -1,5 +1,4 @@
 package com.aidemo.api.warehouse.config;
-
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
@@ -7,10 +6,8 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
-
 import java.util.List;
 import java.util.Map;
-
 /**
  * 数据源配置历史明文迁移：启动时把 dw_datasource.configuration 里仍是明文的密码/密钥就地加密。
  *
@@ -19,15 +16,13 @@ import java.util.Map;
  *
  * <p>幂等：已加密（ENCv1: 前缀）的配置扫描不到明文敏感字段，直接跳过。</p>
  */
-//@AI-GEN:2026-10-22 [NEW] by [Bolt]
+// by [Bolt]
 @Slf4j
 @Component
 @Order(30)
 @RequiredArgsConstructor
 public class DatasourceSecretMigration implements ApplicationRunner {
-
     private final JdbcTemplate jdbcTemplate;
-
     @Override
     public void run(ApplicationArguments args) {
         try {
@@ -36,7 +31,6 @@ public class DatasourceSecretMigration implements ApplicationRunner {
             log.error("[DatasourceSecretMigration] 数据源凭据加密迁移失败：{}", e.getMessage(), e);
         }
     }
-
     private void migrate() {
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
                 "SELECT id, name, configuration FROM dw_datasource WHERE deleted = 0");

@@ -1,12 +1,11 @@
-//@AI-GEN:2026-11-17 [FIX] by [GLM] CHB - Sonar S5850：清洗正则 ^_|_$ 显式分组为 (^_)|(_$) 明确优先级
-//@AI-GEN:2026-11-11 [FIX] by [GLM] CHB - SEC-022/COD-GEN-01/10.3 三连修复：①拆两阶段（阶段A小事务落元数据，
+// by [GLM] CHB - Sonar S5850：清洗正则 ^_|_$ 显式分组为 (^_)|(_$) 明确优先级
+// by [GLM] CHB - SEC-022/COD-GEN-01/10.3 三连修复：①拆两阶段（阶段A小事务落元数据，
 // 阶段B提交后执行 Doris DDL 与分批 Stream Load，失败反向清理/标记未同步，全程不再包 @Transactional 长事务）；
 // ②doReadSync 全量入堆改分批监听器（每批≤1000行，总行数上限 aidemo.doris.streamload.max-rows 默认50000，超限拒绝）；
 // ③Stream Load 凭据改配置注入（aidemo.doris.streamload.username/password，替换原硬编码 root 空口令 Basic 认证头），
 // HttpClient 显式 connect/read 超时；④e.getMessage 直出改固定友好文案+log（COD-GEN 异常外传红线）
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S8688/S6353/S1192/S3776：.now() 显式时区、\W 简写字符类、excel_ 前缀提常量、类型推断按列提取方法
+// by [GLM] CHB - Sonar S8688/S6353/S1192/S3776：.now() 显式时区、\W 简写字符类、excel_ 前缀提常量、类型推断按列提取方法
 package com.aidemo.api.warehouse.service.impl;
-
 import com.aidemo.api.warehouse.config.DorisConfig;
 import com.aidemo.common.util.TimeZones;
 import com.aidemo.api.warehouse.config.DorisStreamLoadProperties;
@@ -26,7 +25,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
-
 import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -36,7 +34,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
-
 /**
  * Excel/CSV 文件导入服务
  * 两阶段导入：阶段A（小事务）分批解析 + 校验 + 落数据集元数据；阶段B（事务提交后）执行 Doris 建表 DDL
@@ -45,7 +42,6 @@ import java.util.*;
 @Slf4j
 @Service
 public class ExcelImportService {
-
     private final DwDatasetTableMapper tableMapper;
     private final DwDatasetFieldMapper fieldMapper;
     private final DorisSchemaServiceImpl dorisSchemaService;
@@ -53,10 +49,8 @@ public class ExcelImportService {
     private final ObjectMapper objectMapper;
     private final DorisStreamLoadProperties streamLoadProps;
     private final TransactionTemplate transactionTemplate;
-
     /** Doris Stream Load HTTP client（connect 超时取配置值，实例级复用） */
     private final HttpClient httpClient;
-
     public ExcelImportService(DwDatasetTableMapper tableMapper,
                               DwDatasetFieldMapper fieldMapper,
                               DorisSchemaServiceImpl dorisSchemaService,
@@ -75,21 +69,17 @@ public class ExcelImportService {
                 .connectTimeout(Duration.ofMillis(streamLoadProps.getConnectTimeoutMs()))
                 .build();
     }
-
     /**
      * 导入结果
      */
     public record ExcelImportResult(String tableName, int rowCount, int fieldCount) {}
-
-    /** 上传文件大小上限：20MB //@AI-GEN:2026-10-28 [NEW] by [GLM] ZR */
+    /** 上传文件大小上限：20MB // by [GLM] ZR */
     private static final long MAX_IMPORT_BYTES = 20L * 1024 * 1024;
-
     /** 解析/写入手动分批大小：每批 ≤1000 行（SEC-022 防全量驻留堆内） */
     private static final int BATCH_SIZE = 1000;
-
     /**
      * 生成 Excel 导入模板：Sheet1 示例数据（首行=字段名），Sheet2 填写说明。
-     * //@AI-GEN:2026-10-28 [NEW] by [GLM] ZR 数据源 Excel 导入模板下载
+     * // by [GLM] ZR 数据源 Excel 导入模板下载
      */
     public byte[] generateTemplate() {
         try (java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream()) {
@@ -119,14 +109,11 @@ public class ExcelImportService {
             throw new BusinessException("模板生成失败，请稍后重试");
         }
     }
-
     /** 解析产物：表头 + 数据行（行数受 maxRows 上限约束，堆占用有界） */
     private record ParsedExcel(List<String> headers, List<Map<Integer, String>> dataRows) {}
-
     /** 阶段A落库的元数据（含已插入 id 列表，供阶段B失败时反向清理与对账） */
     private record ImportMetadata(long tableId, String dorisTableName, String datasetName,
                                   List<Long> fieldIds, int fieldCount, int rowCount) {}
-
     /**
      * 导入 Excel/CSV 文件（两阶段，无方法级长事务）
      *
@@ -143,8 +130,7 @@ public class ExcelImportService {
         }
         String filename = file.getOriginalFilename();
         log.info("开始导入 Excel/CSV 文件: {}, 数据集名称: {}", filename, datasetName);
-
-        // 【等保/健壮性】文件基础校验 //@AI-GEN:2026-10-28 [NEW] by [GLM] ZR
+        // 【等保/健壮性】文件基础校验 // by [GLM] ZR
         String lower = filename == null ? "" : filename.toLowerCase();
         if (!lower.endsWith(".xlsx") && !lower.endsWith(".xls") && !lower.endsWith(".csv")) {
             throw new BusinessException("仅支持 .xlsx / .xls / .csv 格式文件");
@@ -152,30 +138,24 @@ public class ExcelImportService {
         if (file.getSize() > MAX_IMPORT_BYTES) {
             throw new BusinessException("文件超过大小限制（最大 20MB）");
         }
-
         // 2. 检查数据集名称唯一性
         if (tableMapper.selectByName(datasetName) != null) {
             throw new BusinessException("数据集名称已存在：" + datasetName);
         }
-
         // 3. 【SEC-022 fail-fast】Stream Load 凭据未配置时直接拒绝，不产生任何元数据脏数据
         ensureStreamLoadCredentials();
-
         // ── 阶段A-1：分批解析（每批≤1000行经监听器回调，总行数上限可配置，无 doReadSync 全量入堆）──
         ParsedExcel parsed = parseFile(file);
         if (parsed.dataRows().isEmpty()) {
             throw new BusinessException("文件至少需要包含表头和一行数据");
         }
-
         // 4. 推断字段类型
         List<String> inferredTypes = inferFieldTypes(parsed.headers(), parsed.dataRows());
-
         // ── 阶段A-2：小事务落元数据（表 + 字段），记录已插入 id 列表 ──
         String dorisTableName = generateDorisTableName(datasetName);
         List<DwDatasetField> fields = buildFields(parsed.headers(), inferredTypes);
         ImportMetadata meta = transactionTemplate.execute(status ->
                 persistMetadata(datasetName, groupId, filename, dorisTableName, fields, parsed.dataRows().size(), operatorId));
-
         // ── 阶段B-1（事务已提交）：执行 Doris 建表 DDL；失败反向清理元数据 ──
         try {
             dorisSchemaService.createDorisTable(meta.tableId());
@@ -186,7 +166,6 @@ public class ExcelImportService {
             log.warn("Doris 建表失败: {}", e.getMessage());
             throw new BusinessException("Doris 建表失败，请确认 Doris 服务可用后重试");
         }
-
         // ── 阶段B-2（事务外）：分批 Stream Load 写入；失败不回滚元数据，标记未同步 + 对账日志 ──
         int totalBatches = (parsed.dataRows().size() + BATCH_SIZE - 1) / BATCH_SIZE;
         int loadedBatches = 0;
@@ -212,7 +191,6 @@ public class ExcelImportService {
             log.warn("数据写入 Doris 失败: {}", e.getMessage());
             throw new BusinessException("数据写入 Doris 失败，导入已中止；数据集已保留并标记为未同步，请稍后重试或联系管理员");
         }
-
         // 5. 更新 dorisSync 标记（导入成功）
         DwDatasetTable table = tableMapper.selectById(meta.tableId());
         if (table != null) {
@@ -220,10 +198,8 @@ public class ExcelImportService {
             table.setUpdateTime(LocalDateTime.now(TimeZones.CN));
             tableMapper.updateById(table);
         }
-
         return new ExcelImportResult(dorisTableName, parsed.dataRows().size(), fields.size());
     }
-
     /**
      * 【SEC-022】Stream Load 凭据 fail-fast：username/password 任一为空即拒绝导入。
      * 友好提示不泄露缺失项与取值细节（运维侧按配置键排查）。
@@ -236,7 +212,6 @@ public class ExcelImportService {
             throw new BusinessException("数据导入服务未完成部署配置（Doris 凭据缺失），请联系管理员");
         }
     }
-
     /**
      * 分批解析 Excel/CSV：EasyExcel 逐行回调（headRowNumber=0，首行即表头），
      * 首行做表头校验，数据行受 maxRows 上限约束（超限立即拒绝，未落任何元数据）。
@@ -248,7 +223,6 @@ public class ExcelImportService {
         try (InputStream in = file.getInputStream()) {
             EasyExcel.read(in, new AnalysisEventListener<Map<Integer, String>>() {
                 private int rowIndex = 0;
-
                 @Override
                 public void invoke(Map<Integer, String> row, AnalysisContext context) {
                     if (rowIndex++ == 0) {
@@ -260,7 +234,6 @@ public class ExcelImportService {
                     }
                     dataRows.add(row);
                 }
-
                 @Override
                 public void doAfterAllAnalysed(AnalysisContext context) {
                     // 分批读取结束，无需处理
@@ -280,15 +253,13 @@ public class ExcelImportService {
             log.warn("Excel/CSV 解析失败: {}", e.getMessage());
             throw new BusinessException("文件解析失败，请确认为有效的 Excel/CSV 文件");
         }
-
         if (headerHolder[0] == null) {
             throw new BusinessException("文件为空，请参照导入模板填写");
         }
         List<String> headers = validateHeader(headerHolder[0]);
         return new ParsedExcel(headers, dataRows);
     }
-
-    /** 表头校验：非空、≤50 字符、不重复（首行为字段名） //@AI-GEN:2026-10-28 [MOD] by [GLM] ZR */
+    /** 表头校验：非空、≤50 字符、不重复（首行为字段名） // by [GLM] ZR */
     private List<String> validateHeader(Map<Integer, String> headerRow) {
         int columnCount = headerRow.size();
         if (columnCount == 0) {
@@ -312,7 +283,6 @@ public class ExcelImportService {
         }
         return headers;
     }
-
     /**
      * 阶段A：小事务持久化元数据（数据集表 + 字段），返回已插入 id 列表供对账/反向清理
      */
@@ -320,7 +290,6 @@ public class ExcelImportService {
                                            String dorisTableName, List<DwDatasetField> fields,
                                            int rowCount, String operatorId) {
         long tableId = IdUtil.nextId();
-
         DwDatasetTable table = new DwDatasetTable();
         table.setId(tableId);
         table.setName(datasetName);
@@ -335,7 +304,6 @@ public class ExcelImportService {
         table.setUpdateTime(LocalDateTime.now(TimeZones.CN));
         table.setDeleted(0);
         tableMapper.insert(table);
-
         List<Long> fieldIds = new ArrayList<>(fields.size());
         for (DwDatasetField field : fields) {
             field.setTableId(tableId);
@@ -346,7 +314,6 @@ public class ExcelImportService {
                 tableId, datasetName, dorisTableName, fields.size(), rowCount);
         return new ImportMetadata(tableId, dorisTableName, datasetName, fieldIds, fields.size(), rowCount);
     }
-
     /** 依据表头 + 类型推断结果构建字段元数据（清洗列名） */
     private List<DwDatasetField> buildFields(List<String> headers, List<String> inferredTypes) {
         List<DwDatasetField> fields = new ArrayList<>(headers.size());
@@ -355,7 +322,6 @@ public class ExcelImportService {
             String safeName = sanitizeColumnName(originName, i);
             String sqlType = inferredTypes.get(i);
             int deType = inferDeType(sqlType);
-
             DwDatasetField field = new DwDatasetField();
             field.setId(IdUtil.nextId());
             field.setOriginName(originName);
@@ -370,7 +336,6 @@ public class ExcelImportService {
         }
         return fields;
     }
-
     /**
      * 【SEC-022 对账】阶段B建表失败时反向清理已写入的元数据（独立小事务，按 tableId 批量删除）。
      * 元数据均归属本导入批次（字段以 tableId 关联），单条集合删除等价于"按已插入 id 列表批量删"，
@@ -389,10 +354,8 @@ public class ExcelImportService {
                     meta.tableId(), meta.fieldIds(), e.getMessage(), e);
         }
     }
-
     /** Excel 导入 label/表名前缀（S1192） */
     private static final String EXCEL_LABEL_PREFIX = "excel_";
-
     /**
      * 生成 Doris 表名
      * Doris 表名 regex: ^[a-zA-Z][a-zA-Z0-9-_]*$
@@ -408,27 +371,22 @@ public class ExcelImportService {
         }
         return "dw_" + safe.toLowerCase();
     }
-
     /**
      * 通过采样数据行推断每个字段的 SQL 类型
      */
     private List<String> inferFieldTypes(List<String> headers, List<Map<Integer, String>> dataRows) {
         int columnCount = headers.size();
         List<String> types = new ArrayList<>(columnCount);
-
         for (int col = 0; col < columnCount; col++) {
             types.add(inferColumnType(dataRows, col));
         }
-
         return types;
     }
-
-    /** 按列采样推断类型：全整数→INT、全小数→DOUBLE、其余（含全空）→STRING //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 整块提取 */
+    /** 按列采样推断类型：全整数→INT、全小数→DOUBLE、其余（含全空）→STRING // by [GLM] CHB S3776 整块提取 */
     private String inferColumnType(List<Map<Integer, String>> dataRows, int col) {
         boolean allInt = true;
         boolean allDouble = true;
         boolean anyNonEmpty = false;
-
         for (Map<Integer, String> row : dataRows) {
             String val = row.get(col);
             if (val == null || val.trim().isEmpty()) {
@@ -436,7 +394,6 @@ public class ExcelImportService {
             }
             anyNonEmpty = true;
             String trimmed = val.trim();
-
             if (allInt && !isIntLiteral(trimmed)) {
                 allInt = false;
             }
@@ -444,7 +401,6 @@ public class ExcelImportService {
                 allDouble = false;
             }
         }
-
         if (!anyNonEmpty) {
             return "STRING";
         }
@@ -453,7 +409,6 @@ public class ExcelImportService {
         }
         return allDouble ? "DOUBLE" : "STRING";
     }
-
     /** 采样值是否为整数常量 */
     private static boolean isIntLiteral(String value) {
         try {
@@ -463,7 +418,6 @@ public class ExcelImportService {
             return false;
         }
     }
-
     /** 采样值是否为浮点常量 */
     private static boolean isDoubleLiteral(String value) {
         try {
@@ -473,7 +427,6 @@ public class ExcelImportService {
             return false;
         }
     }
-
     /**
      * SQL 类型 → deType（0=文本, 1=日期, 2=整数, 3=浮点）
      */
@@ -486,7 +439,6 @@ public class ExcelImportService {
             default -> 0;
         };
     }
-
     /**
      * 清洗列名使其符合 Doris SQL 标识符规范
      * Doris 列名 regex: ^[_a-zA-Z@0-9\s/][.a-zA-Z0-9_+-/?@#$%^&*"\s,:]{0,255}$
@@ -514,7 +466,6 @@ public class ExcelImportService {
         }
         return safe;
     }
-
     /**
      * 将数据行构建为 JSON 数组字符串（用于 Doris Stream Load，单批 ≤1000 行）
      */
@@ -536,7 +487,6 @@ public class ExcelImportService {
             throw new BusinessException("数据转换失败，请检查文件内容格式");
         }
     }
-
     /**
      * 【SEC-022】Basic 认证头：Base64(username:password)，凭据来自配置注入（替换原硬编码 root 空口令 Basic 头）。
      * 调用前 ensureStreamLoadCredentials 已 fail-fast，此处兜底校验。
@@ -550,7 +500,6 @@ public class ExcelImportService {
         String token = username + ":" + password;
         return "Basic " + Base64.getEncoder().encodeToString(token.getBytes(StandardCharsets.UTF_8));
     }
-
     /**
      * Doris Stream Load 写入（使用 Java HttpClient，connect/read 超时取配置值，支持 307 重定向）。
      * 包级可见仅为单元测试 spy 桩化（真实 HTTP 不在单测内执行）。
@@ -570,11 +519,9 @@ public class ExcelImportService {
                 // .header("Expect", "100-continue")
                 .PUT(HttpRequest.BodyPublishers.ofString(jsonData, StandardCharsets.UTF_8))
                 .build();
-
         HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
         int statusCode = response.statusCode();
         String body = response.body();
-
         // Doris FE 返回 307 重定向到 BE 节点
         if (statusCode == 307) {
             String location = response.headers().firstValue("Location").orElse(null);
@@ -596,20 +543,16 @@ public class ExcelImportService {
             statusCode = response.statusCode();
             body = response.body();
         }
-
         if (statusCode != 200) {
             throw new BusinessException("Doris Stream Load 响应异常: HTTP " + statusCode);
         }
-
         JsonNode result = objectMapper.readTree(body);
         String status = result.has("Status") ? result.get("Status").asText() : "";
         if (!"Success".equalsIgnoreCase(status) && !"Publish Timeout".equalsIgnoreCase(status)) {
             throw new BusinessException("Doris Stream Load 状态异常: " + status);
         }
-
         log.info("Stream Load 批次完成: table={}, rows={}", targetTable, rowCount);
     }
-
     /**
      * JSON 字符串值转义
      */

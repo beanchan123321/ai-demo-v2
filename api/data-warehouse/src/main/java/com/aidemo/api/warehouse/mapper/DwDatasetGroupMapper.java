@@ -1,10 +1,8 @@
 package com.aidemo.api.warehouse.mapper;
-
 import com.aidemo.api.warehouse.entity.DwDatasetGroup;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import java.util.List;
-
 @Mapper
 public interface DwDatasetGroupMapper {
     List<DwDatasetGroup> selectAll();

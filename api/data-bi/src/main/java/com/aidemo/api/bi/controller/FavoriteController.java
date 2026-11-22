@@ -1,9 +1,8 @@
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：GET /check（targetType+targetId 属 ID 类参数组合）
+// by [GLM] CHB URL去ID：GET /check（targetType+targetId 属 ID 类参数组合）
 // 翻转为 POST + JSON body（复用 FavoriteToggleRequest）；/list 仅 header userId + targetType 非 ID 类筛选，保持 GET（契约豁免）
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB COD-AUTH 身份口径统一：X-User-Id 由可选改必填（缺失 401）——
+// by [GLM] CHB COD-AUTH 身份口径统一：X-User-Id 由可选改必填（缺失 401）——
 // 收藏是按用户隔离的个人数据，匿名/缺身份请求不再放行（原缺省返回空列表或空操作）
 package com.aidemo.api.bi.controller;
-
 import com.aidemo.api.bi.entity.BiUserFavorite;
 import com.aidemo.api.bi.service.FavoriteService;
 import com.aidemo.common.exception.BusinessException;
@@ -15,19 +14,15 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
-
 import java.util.List;
-
 @Slf4j
 @Tag(name = "用户收藏", description = "收藏驾驶舱/数据集")
 @RestController
 @RequestMapping("/api/bi/favorite")
 @RequiredArgsConstructor
 public class FavoriteController {
-
     private final FavoriteService favoriteService;
-
-    /** 查询用户收藏列表。豁免：userId 来自网关注入头（非 URL 参数），targetType 非 ID 类筛选，保持 GET（契约豁免清单） //@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID */
+    /** 查询用户收藏列表。豁免：userId 来自网关注入头（非 URL 参数），targetType 非 ID 类筛选，保持 GET（契约豁免清单） // by [GLM] CHB URL去ID */
     @Operation(summary = "查询用户收藏列表")
     @OperationLog(module = "驾驶舱", operation = "查询", description = "查询收藏列表")
     @GetMapping("/list")
@@ -38,10 +33,9 @@ public class FavoriteController {
         log.info("[FavoriteController#list] GET /api/bi/favorite/list, userId={}, targetType={}", userId, targetType);
         return Result.success(favoriteService.listByUser(userId, targetType));
     }
-
     @Operation(summary = "切换收藏状态")
     @OperationLog(module = "驾驶舱", operation = "收藏", description = "切换收藏")
-    //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB COD-FE-01：参数由 query 迁入 body（前端 data 传体走 SM4 加密）。
+    // by [GLM] CHB COD-FE-01：参数由 query 迁入 body（前端 data 传体走 SM4 加密）。
     @PostMapping("/toggle")
     public Result<Long> toggle(
             @Valid @RequestBody com.aidemo.api.bi.vo.FavoriteToggleRequest request,
@@ -52,8 +46,7 @@ public class FavoriteController {
         Long resultId = favoriteService.toggleFavorite(userId, request.getTargetType(), request.getTargetId());
         return Result.success(resultId);
     }
-
-    /** 检查是否已收藏。//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：GET targetType+targetId → POST body FavoriteToggleRequest（既有 DTO 复用） */
+    /** 检查是否已收藏。// by [GLM] CHB URL去ID：GET targetType+targetId → POST body FavoriteToggleRequest（既有 DTO 复用） */
     @Operation(summary = "检查是否已收藏")
     @PostMapping("/check")
     public Result<Boolean> check(
@@ -64,8 +57,7 @@ public class FavoriteController {
                 userId, request.getTargetType(), request.getTargetId());
         return Result.success(favoriteService.isFavorite(userId, request.getTargetType(), request.getTargetId()));
     }
-
-    /** 收藏按用户隔离，身份头缺失即 401（原可空，匿名请求静默返回空集） //@AI-GEN:2026-11-15 [NEW] by [GLM] CHB COD-AUTH */
+    /** 收藏按用户隔离，身份头缺失即 401（原可空，匿名请求静默返回空集） // by [GLM] CHB COD-AUTH */
     private void requireUserId(Long userId) {
         if (userId == null || userId <= 0) {
             throw new BusinessException(401, "未登录或缺少用户身份");

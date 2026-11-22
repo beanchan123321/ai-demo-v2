@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!--AI-GEN:2026-10-16 [MOD] by [GLM] CHB-->
+<!-- by [GLM] CHB -->
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.aidemo.api.warehouse.mapper.DwDatasetFieldMapper">
@@ -15,7 +15,7 @@
         <result column="checked" property="checked"/>
         <result column="column_index" property="columnIndex"/>
         <result column="ext_field" property="extField"/>
-        <!--AI-GEN:2026-10-20 [NEW] by [GLM] ZR-->
+        <!-- by [GLM] ZR -->
         <result column="field_length" property="fieldLength"/>
         <result column="is_primary" property="isPrimary"/>
     </resultMap>
@@ -54,7 +54,7 @@
             <if test="checked != null">checked = #{checked},</if>
             <if test="columnIndex != null">column_index = #{columnIndex},</if>
             <if test="extField != null">ext_field = #{extField},</if>
-            <!--AI-GEN:2026-10-20 [NEW] by [GLM] ZR-->
+            <!-- by [GLM] ZR -->
             <if test="fieldLength != null">field_length = #{fieldLength},</if>
             <if test="isPrimary != null">is_primary = #{isPrimary},</if>
         </set>
@@ -66,7 +66,7 @@
     </delete>
 
     <!-- 表结构重提取时仅删除物理字段，保留计算字段 -->
-    <!--AI-GEN:2026-10-13 [NEW] by [GLM] ZR-->
+    <!-- by [GLM] ZR -->
     <delete id="deletePhysicalByTableId">
         DELETE FROM dw_dataset_field WHERE table_id = #{tableId} AND ext_field = 0
     </delete>

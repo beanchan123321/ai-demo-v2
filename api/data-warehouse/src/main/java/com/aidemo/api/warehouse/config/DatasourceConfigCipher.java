@@ -1,7 +1,6 @@
-//@AI-GEN:2026-11-13 [MOD] by [GLM] CHB - 整改架构债 A7：手工 JSON 统一走 JsonMapperFactory（补齐 JavaTime/忽略未知字段），禁止再 new ObjectMapper
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S3077/S3010/S3776/S135：crypto 改 AtomicReference、去冗余局部变量、scan/walk 拆分对象与数组处理、合并循环 continue
+// by [GLM] CHB - 整改架构债 A7：手工 JSON 统一走 JsonMapperFactory（补齐 JavaTime/忽略未知字段），禁止再 new ObjectMapper
+// by [GLM] CHB - Sonar S3077/S3010/S3776/S135：crypto 改 AtomicReference、去冗余局部变量、scan/walk 拆分对象与数组处理、合并循环 continue
 package com.aidemo.api.warehouse.config;
-
 import com.aidemo.common.util.SecretCrypto;
 import com.aidemo.common.util.JsonMapperFactory;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -11,12 +10,10 @@ import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
-
 import java.util.LinkedHashSet;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
-
 /**
  * 数据源连接配置的敏感字段加解密（落库加密 / 使用时解密）。
  *
@@ -26,22 +23,18 @@ import java.util.concurrent.atomic.AtomicReference;
  *
  * <p>密文带 {@code ENCv1:} 前缀，历史明文读取时原样返回，可平滑迁移。</p>
  */
-//@AI-GEN:2026-10-22 [NEW] by [Bolt]
+// by [Bolt]
 @Slf4j
 @Component
 public class DatasourceConfigCipher {
-
     /** 需要加密的字段名（已归一化：小写且去掉 - 和 _） */
     private static final Set<String> SECRET_KEYS = Set.of(
             "password", "sshpassword", "clientsecret", "keyvalue", "authkeyvalue",
             "accesstoken", "accesskeysecret", "secret", "token", "authorization",
             "cookie", "xapikey", "apikey", "refreshtoken", "privatekey");
-
     // 【等保2.0】禁止代码内置兜底密钥：未配置直接启动失败，避免"漏配即等同明文"
     private static final ObjectMapper MAPPER = JsonMapperFactory.create();
-
     private static final AtomicReference<SecretCrypto> CRYPTO = new AtomicReference<>();
-
     public DatasourceConfigCipher(@Value("${warehouse.secret-key:}") String configuredKey) {
         if (configuredKey == null || configuredKey.isBlank()) {
             throw new IllegalStateException("[DatasourceConfigCipher] 未配置 warehouse.secret-key，"
@@ -51,14 +44,12 @@ public class DatasourceConfigCipher {
         CRYPTO.set(new SecretCrypto(configuredKey, "warehouse.secret-key"));
         log.info("[DatasourceConfigCipher] 数据源配置加密已启用，算法=SM4/CBC");
     }
-
     @PostConstruct
     void check() {
         if (CRYPTO.get() == null) {
             throw new IllegalStateException("数据源配置加密密钥未初始化");
         }
     }
-
     /**
      * 供 MyBatis TypeHandler 静态调用（无 Spring 上下文时的兜底）
      */
@@ -82,17 +73,14 @@ public class DatasourceConfigCipher {
             return created;
         }
     }
-
     /** 加密 JSON 中的敏感字段（幂等） */
     public static String encrypt(String json) {
         return transform(json, true);
     }
-
     /** 解密 JSON 中的敏感字段（历史明文原样保留） */
     public static String decrypt(String json) {
         return transform(json, false);
     }
-
     /**
      * 是否存在未加密的敏感字段（迁移任务判断用）
      */
@@ -106,7 +94,6 @@ public class DatasourceConfigCipher {
             return false;
         }
     }
-
     private static boolean scan(JsonNode node) {
         if (node == null) {
             return false;
@@ -119,7 +106,6 @@ public class DatasourceConfigCipher {
         }
         return false;
     }
-
     private static boolean scanObject(JsonNode node) {
         var fields = node.fields();
         while (fields.hasNext()) {
@@ -136,7 +122,6 @@ public class DatasourceConfigCipher {
         }
         return false;
     }
-
     private static boolean scanArray(JsonNode node) {
         for (JsonNode item : node) {
             if (item.isContainerNode() && scan(item)) {
@@ -145,7 +130,6 @@ public class DatasourceConfigCipher {
         }
         return false;
     }
-
     private static String transform(String json, boolean encrypt) {
         if (json == null || json.isBlank()) {
             return json;
@@ -163,7 +147,6 @@ public class DatasourceConfigCipher {
             return json;
         }
     }
-
     private static void walk(JsonNode node, boolean encrypt) {
         if (node.isObject()) {
             walkObject(node, encrypt);
@@ -171,7 +154,6 @@ public class DatasourceConfigCipher {
             walkArray(node, encrypt);
         }
     }
-
     private static void walkObject(JsonNode node, boolean encrypt) {
         ObjectNode object = (ObjectNode) node;
         Set<String> names = new LinkedHashSet<>();
@@ -189,7 +171,6 @@ public class DatasourceConfigCipher {
             }
         }
     }
-
     private static void walkArray(JsonNode node, boolean encrypt) {
         for (JsonNode item : node) {
             if (item.isContainerNode()) {
@@ -197,12 +178,10 @@ public class DatasourceConfigCipher {
             }
         }
     }
-
     /** 空串与已掩码（纯星号）值不需要加解密 */
     private static boolean needsTransform(String text) {
         return !text.isBlank() && !text.matches("\\*+");
     }
-
     private static boolean isSecretKey(String name) {
         if (name == null || name.isBlank()) {
             return false;
@@ -210,7 +189,6 @@ public class DatasourceConfigCipher {
         String normalized = name.toLowerCase(Locale.ROOT).replace("-", "").replace("_", "");
         return SECRET_KEYS.contains(normalized);
     }
-
     /**
      * 配置密钥（供 TypeHandler 无 Spring 上下文时使用）
      */

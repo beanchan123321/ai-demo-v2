@@ -1,14 +1,11 @@
-//@AI-GEN:2026-10-22 [MOD] by [GLM] CHB
+// by [GLM] CHB
 package com.aidemo.api.warehouse.vo;
-
 import com.aidemo.api.warehouse.provider.QueryResult;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-
 import java.util.List;
 import java.util.Map;
-
 /**
  * 图表数据响应
  */
@@ -22,7 +19,6 @@ public class ChartDataVO {
     private List<Map<String, Object>> rows;
     /** 总行数 */
     private long total;
-
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
@@ -35,7 +31,6 @@ public class ChartDataVO {
         /** 字段中文显示名（来自数据集字段元数据），前端仅用于展示，可为 null */
         private String label;
     }
-
     public static ChartDataVO fromQueryResult(QueryResult qr) {
         ChartDataVO vo = new ChartDataVO();
         if (qr.getFields() != null) {
@@ -53,7 +48,6 @@ public class ChartDataVO {
         vo.setTotal(qr.getTotal());
         return vo;
     }
-
     private static int mapDeType(String sqlType) {
         if (sqlType == null) return 0;
         String upper = sqlType.toUpperCase();

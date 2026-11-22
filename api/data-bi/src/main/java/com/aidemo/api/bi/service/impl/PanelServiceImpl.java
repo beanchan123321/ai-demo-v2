@@ -1,8 +1,7 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S3776/S1192/S8491：publish/getHomePanelForUser/setHomeScope/resolvePublishTargets 拆分，重复字面量常量化，悬挂 Javadoc 归位 tryHomePanel（语义不变）
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB 读路径 IDOR 收口（COD-AUTH）：getById 补草稿读私有校验、
+// by [GLM] CHB - Sonar S3776/S1192/S8491：publish/getHomePanelForUser/setHomeScope/resolvePublishTargets 拆分，重复字面量常量化，悬挂 Javadoc 归位 tryHomePanel（语义不变）
+// by [GLM] CHB 读路径 IDOR 收口（COD-AUTH）：getById 补草稿读私有校验、
 // listHomeScopes 按大屏创建者隔离、save/setHomeScope 身份口径收紧（operator 缺失 401，杜绝 "null" 字面量 create_by）
 package com.aidemo.api.bi.service.impl;
-
 import com.aidemo.api.bi.entity.BiPanelPublished;
 import com.aidemo.api.bi.entity.BiChartView;
 import com.aidemo.api.bi.entity.BiPanelDesign;
@@ -22,7 +21,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -30,12 +28,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import com.aidemo.common.util.SqlLikeEscape;
-
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class PanelServiceImpl implements PanelService {
-
     private final BiPanelGroupMapper panelGroupMapper;
     private final BiChartViewMapper chartViewMapper;
     private final BiPanelPublishedMapper panelPublishedMapper;
@@ -43,32 +39,30 @@ public class PanelServiceImpl implements PanelService {
     private final BiPanelLinkMapper linkMapper;
     private final BiPanelShareMapper shareMapper;
     private final BiPanelFilterMapper filterMapper;
-    //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR（首页作用域绑定）
+    // by [GLM] ZR（首页作用域绑定）
     private final BiPanelHomeScopeMapper homeScopeMapper;
-
     /**
      * 查询大屏目录树，可按关键词过滤。
-     * //@AI-GEN:2026-11-13 [MOD] by [GLM] CHB 按操作人可见性过滤（草稿私有 + 发布范围收敛），
+     * // by [GLM] CHB 按操作人可见性过滤（草稿私有 + 发布范围收敛），
      * 并为每个节点回传 canEdit（创建者本人/admin/历史无主），前端据此隐藏写操作入口。
      */
     @Override
     public List<PanelVO> tree(String keyword, String operatorName, Long userId) {
         log.info("[tree] 查询大屏目录树, keyword={}, operator={}, userId={}", keyword, operatorName, userId);
-        //@AI-GEN:2026-11-19 [FIX] by [GLM] CHB COD-SQL-04：LIKE 模糊字段预转义（%/_/反斜杠 按字面匹配，XML 已配 ESCAPE）
+        // by [GLM] CHB COD-SQL-04：LIKE 模糊字段预转义（%/_/反斜杠 按字面匹配，XML 已配 ESCAPE）
         List<BiPanelGroup> all = panelGroupMapper.selectVisibleTree(SqlLikeEscape.escape(keyword), operatorName, userId);
         List<PanelVO> tree = buildTree(all, 0L);
         markCanEdit(tree, operatorName);
         log.debug("[tree] 目录树查询完成, keyword={}, 节点数={}", keyword, tree.size());
         return tree;
     }
-
     /**
      * 归属判定（写口径）：仅创建者本人可编辑。
-     * //@AI-GEN:2026-11-13 [MOD] by [GLM] CHB 用户拍板：admin 不再豁免写操作——驾驶舱（含已发布/草稿）
+     * // by [GLM] CHB 用户拍板：admin 不再豁免写操作——驾驶舱（含已发布/草稿）
      * 仅创建者可改删，admin 视同普通用户（对他人看板仅保留可见、预览与个人首页自助）。
-     * //@AI-GEN:2026-11-13 [MOD] by [GLM] CHB 用户拍板取消"历史无主放行"（实测 26 无 create_by 空行）：
+     * // by [GLM] CHB 用户拍板取消"历史无主放行"（实测 26 无 create_by 空行）：
      * 空 create_by 不再人人可编辑，无主行 fail-closed（隐藏、不可写，仅可 SQL 处置）。
-     * //@AI-GEN:2026-11-15 [MOD] by [GLM] CHB COD-AUTH：双方 trim + 非空白判定（单一归属判定源，
+     * // by [GLM] CHB COD-AUTH：双方 trim + 非空白判定（单一归属判定源，
      * 消除空白字符串两侧相等即放行的边角），全模块归属比较统一走本方法。
      */
     @Override
@@ -80,8 +74,7 @@ public class PanelServiceImpl implements PanelService {
         String operator = operatorName.trim();
         return !owner.isEmpty() && !operator.isEmpty() && owner.equals(operator);
     }
-
-    /** 递归回填 canEdit //@AI-GEN:2026-11-13 [NEW] by [GLM] CHB */
+    /** 递归回填 canEdit // by [GLM] CHB */
     private void markCanEdit(List<PanelVO> nodes, String operatorName) {
         for (PanelVO vo : nodes) {
             vo.setCanEdit(isEditableBy(vo.getCreateBy(), operatorName));
@@ -90,11 +83,10 @@ public class PanelServiceImpl implements PanelService {
             }
         }
     }
-
     /**
      * 草稿读私有：非 published 的 panel 仅创建者本人可读，其余 403 防枚举。
-     * //@AI-GEN:2026-11-13 [NEW] by [GLM] CHB 封编辑器 URL 直达读他人草稿
-     * //@AI-GEN:2026-11-13 [MOD] by [GLM] CHB admin 草稿可见豁免取消（草稿严格私有，每人只见自己的）
+     * // by [GLM] CHB 封编辑器 URL 直达读他人草稿
+     * // by [GLM] CHB admin 草稿可见豁免取消（草稿严格私有，每人只见自己的）
      */
     @Override
     public void assureDraftReadAccess(Long id, String operatorName) {
@@ -107,10 +99,9 @@ public class PanelServiceImpl implements PanelService {
             throw new BusinessException(403, "看板不存在或无权查看");
         }
     }
-
     /**
      * 根据 ID 查询大屏详情，包含图表列表和组件布局。
-     * //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB COD-AUTH：编辑器装载补草稿读私有校验——
+     * // by [GLM] CHB COD-AUTH：编辑器装载补草稿读私有校验——
      * published 面板所有人可读（assureDraftReadAccess no-op），草稿仅创建者可读；
      * 防新增调用方绕过控制器守卫直读他人草稿画布/图表配置。调用方现状：
      * PanelController#detail（原控制器级校验收编入此）、PanelController#export-template（此前已 assureWriteAccess）。
@@ -125,19 +116,15 @@ public class PanelServiceImpl implements PanelService {
             throw new BusinessException("驾驶舱不存在");
         }
         PanelVO vo = PanelVO.fromEntity(entity);
-
         // 加载图表列表
         List<BiChartView> charts = chartViewMapper.selectByPanelId(id);
         vo.setCharts(charts.stream().map(ChartVO::fromEntity).collect(Collectors.toList()));
-
         // 加载组件布局
         List<BiPanelDesign> designs = panelDesignMapper.selectByPanelId(id);
         vo.setDesigns(designs);
-
         log.debug("[getById] 大屏详情查询完成, id={}, 图表数={}, 布局数={}", id, vo.getCharts().size(), vo.getDesigns().size());
         return vo;
     }
-
     /**
      * 查询当前登录用户获准查看的已发布看板。列表仅返回卡片展示字段。
      */
@@ -145,7 +132,7 @@ public class PanelServiceImpl implements PanelService {
     public List<PanelVO> listPublishedForUser(Long userId) {
         requireAuthenticatedUser(userId);
         List<BiPanelGroup> entities = panelGroupMapper.selectPublishedForUser(userId);
-        // 草稿/发布分离：已发布卡片快照取冻结版 //@AI-GEN:2026-11-09 [NEW] by [GLM] ZR
+        // 草稿/发布分离：已发布卡片快照取冻结版 // by [GLM] ZR
         List<Long> ids = entities.stream().map(BiPanelGroup::getId).toList();
         Map<Long, BiPanelPublished> blobMap = ids.isEmpty() ? Map.of()
                 : panelPublishedMapper.selectByPanelIds(ids).stream()
@@ -166,7 +153,6 @@ public class PanelServiceImpl implements PanelService {
             return vo;
         }).toList();
     }
-
     /**
      * 按当前登录用户授权查询已发布看板详情；未授权与不存在统一拒绝，避免枚举看板。
      */
@@ -177,7 +163,7 @@ public class PanelServiceImpl implements PanelService {
         if (entity == null) {
             throw new BusinessException(403, "看板不存在或无权查看");
         }
-        // 草稿/发布分离：发布态读冻结内容（面板大字段+图表配置），保存草稿不影响查看端 //@AI-GEN:2026-11-09 [NEW] by [GLM] ZR
+        // 草稿/发布分离：发布态读冻结内容（面板大字段+图表配置），保存草稿不影响查看端 // by [GLM] ZR
         List<BiChartView> charts = applyPublishedContent(entity);
         if (charts == null) charts = chartViewMapper.selectByPanelId(id);
         PanelVO vo = PanelVO.fromEntity(entity);
@@ -185,15 +171,13 @@ public class PanelServiceImpl implements PanelService {
         vo.setDesigns(panelDesignMapper.selectByPanelId(id));
         return vo;
     }
-
     @Override
     public void ensurePanelReadAccess(Long id, Long userId) {
         loadReadablePanelMeta(id, userId);
     }
-
     /**
      * 读取看板元数据并完成可读性判定。
-     * //@AI-GEN:2026-11-07 [MOD] by [GLM] CHB
+     * // by [GLM] CHB
      * 原实现 ensurePanelReadAccess + ensurePublishedChartDataAccess 各查一次 selectById（整行含 panel_data/snapshot），
      * 图表取数热路径每请求重复 2-3 次；改为轻量行 + 只回 1 的授权判定，且两条守卫共用同一次查询。
      */
@@ -209,7 +193,6 @@ public class PanelServiceImpl implements PanelService {
         }
         return panel;
     }
-
     @Override
     public void ensurePublishedChartDataAccess(Long panelId, Long chartId, Long datasetId, Long userId) {
         BiPanelGroup panel = loadReadablePanelMeta(panelId, userId);
@@ -219,7 +202,7 @@ public class PanelServiceImpl implements PanelService {
         // 大屏管理者（角色授过"数据大屏"菜单，可进编辑器）编辑已发布大屏时，
         // 新增/换绑数据集的图表尚未入库（chartId 为空或不匹配），放行其预览查询；
         // 普通查看者仍要求图表与数据集均已绑定在该已发布看板上。
-        //@AI-GEN:2026-10-15 [NEW] by [GLM] ZR
+        // by [GLM] ZR
         if (panelGroupMapper.countDashboardEditorGrant(userId) > 0) {
             return;
         }
@@ -228,7 +211,6 @@ public class PanelServiceImpl implements PanelService {
             throw new BusinessException(403, "图表或数据集不属于该已发布看板");
         }
     }
-
     @Override
     public void ensurePublishedAccess(Long id, Long userId) {
         requireAuthenticatedUser(userId);
@@ -236,16 +218,14 @@ public class PanelServiceImpl implements PanelService {
             throw new BusinessException(403, "看板不存在或无权查看");
         }
     }
-
     private void requireAuthenticatedUser(Long userId) {
         if (userId == null || userId <= 0) {
             throw new BusinessException(401, "未登录或用户身份无效");
         }
     }
-
     /**
      * 写路径操作人身份强制：operatorName 缺失即 401，杜绝 create_by 落 NULL/空或字面量 "null"。
-     * //@AI-GEN:2026-11-15 [NEW] by [GLM] CHB COD-AUTH 身份口径统一（原 create_by 可能成无主行）
+     * // by [GLM] CHB COD-AUTH 身份口径统一（原 create_by 可能成无主行）
      */
     private String requireOperatorName(String operatorName) {
         if (operatorName == null || operatorName.isBlank()) {
@@ -253,13 +233,12 @@ public class PanelServiceImpl implements PanelService {
         }
         return operatorName;
     }
-
     /**
      * 创建大屏（含文件夹或画布），自动计算层级和默认样式。
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB COD-AUTH：create_by 是所有权凭据，operator 缺失 401（不再落无主行）
+    // by [GLM] CHB COD-AUTH：create_by 是所有权凭据，operator 缺失 401（不再落无主行）
     public void save(PanelRequest request, String operatorName) {
         log.info("[save] 创建大屏, name={}, nodeType={}, operator={}", request.getName(), request.getNodeType(), operatorName);
         final String operator = requireOperatorName(operatorName);
@@ -271,7 +250,6 @@ public class PanelServiceImpl implements PanelService {
         // 【等保2.0】记录创建者（网关注入操作人），作为写操作所有权凭据
         entity.setCreateBy(operator);
         entity.setUpdateBy(operator);
-
         // 计算 level
         if (entity.getPid() > 0) {
             BiPanelGroup parent = panelGroupMapper.selectMetaById(entity.getPid());
@@ -279,7 +257,6 @@ public class PanelServiceImpl implements PanelService {
         } else {
             entity.setLevel(1);
         }
-
         // 默认画布样式
         if (NODE_TYPE_PANEL.equals(entity.getNodeType())) {
             entity.setPanelStyle(request.getPanelStyle() != null ? request.getPanelStyle() :
@@ -289,20 +266,18 @@ public class PanelServiceImpl implements PanelService {
             entity.setStatus("draft");
             entity.setPublishScope("ALL");
         }
-
-        // 同名唯一校验（按创建者隔离：同一人名下唯一）：大屏 / 文件夹（软删不占名） //@AI-GEN:2026-11-09 [NEW] by [GLM] ZR
-        //@AI-GEN:2026-11-13 [MOD] by [GLM] CHB 用户拍板：同名判定按人，别人已用不阻塞本人
+        // 同名唯一校验（按创建者隔离：同一人名下唯一）：大屏 / 文件夹（软删不占名） // by [GLM] ZR
+        // by [GLM] CHB 用户拍板：同名判定按人，别人已用不阻塞本人
         assertNameUnique(null, entity.getName(), entity.getNodeType(), entity.getPid(), entity.getCreateBy());
         panelGroupMapper.insert(entity);
         log.info("[save] 大屏创建完成, panelId={}, name={}", entity.getId(), entity.getName());
     }
-
     /**
-     * 【AI-GEN:2026-11-09 [NEW] by [GLM] ZR】同名唯一校验：大屏（panel）按创建者隔离（同一人名下唯一，
+     * 【 // by [GLM] ZR】同名唯一校验：大屏（panel）按创建者隔离（同一人名下唯一，
      * 别人已用的名称不阻塞本人）、文件夹（folder）同层级唯一；软删行不占名。
      * createBy 传该节点的创建者（重命名取库内 create_by，创建取当前操作人），为空退回全局校验；
      * 创建时 excludeId 传 null，重命名时传自身 id。
-     * //@AI-GEN:2026-11-13 [MOD] by [GLM] CHB 用户拍板：同名判定按人，不再全局唯一
+     * // by [GLM] CHB 用户拍板：同名判定按人，不再全局唯一
      */
     private void assertNameUnique(Long excludeId, String name, String nodeType, Long pid, String createBy) {
         String trimmed = name == null ? "" : name.trim();
@@ -313,10 +288,9 @@ public class PanelServiceImpl implements PanelService {
             throw new BusinessException("名称「" + trimmed + "」已被您创建的其他驾驶舱使用，请更换后重试");
         }
     }
-
     /**
      * 【等保2.0】大屏写操作所有权校验：仅创建者本人（或历史无主大屏）可修改/删除。
-     * //@AI-GEN:2026-11-13 [MOD] by [GLM] CHB admin 不再豁免写操作（仅创建者/历史无主可改删），
+     * // by [GLM] CHB admin 不再豁免写操作（仅创建者/历史无主可改删），
      * admin 对他人看板仅保留只读可见与个人首页自助，详见 isEditableBy。
      */
     @Override
@@ -332,7 +306,6 @@ public class PanelServiceImpl implements PanelService {
         log.warn("【等保2.0】大屏所有权拦截: operator={}, owner={}, panelId={}", operatorName, owner, id);
         throw new BusinessException(403, "仅驾驶舱创建者可执行该操作");
     }
-
     /**
      * 更新大屏属性（名称、样式、数据、状态）。
      */
@@ -341,14 +314,14 @@ public class PanelServiceImpl implements PanelService {
     public void update(Long id, PanelRequest request, String operatorName) {
         log.info("[update] 更新大屏, id={}, operator={}", id, operatorName);
         assureWriteAccess(id, operatorName);
-        // //@AI-GEN:2026-11-07 [MOD] by [GLM] CHB 只取元数据：更新字段来自请求，无需把旧 panel_data/snapshot 读回
+        // // by [GLM] CHB 只取元数据：更新字段来自请求，无需把旧 panel_data/snapshot 读回
         BiPanelGroup entity = panelGroupMapper.selectMetaById(id);
         if (entity == null) {
             throw new BusinessException("驾驶舱不存在");
         }
         if (request.getName() != null) {
             String newName = request.getName().trim();
-            // 同名唯一校验（排除自身，按创建者隔离；node_type/pid/create_by 以库内现值为准） //@AI-GEN:2026-11-09 [NEW] by [GLM] ZR
+            // 同名唯一校验（排除自身，按创建者隔离；node_type/pid/create_by 以库内现值为准） // by [GLM] ZR
             assertNameUnique(id, newName, entity.getNodeType(), entity.getPid(), entity.getCreateBy());
             entity.setName(newName);
         }
@@ -360,11 +333,10 @@ public class PanelServiceImpl implements PanelService {
         panelGroupMapper.updateById(entity);
         log.info("[update] 大屏更新完成, id={}", id);
     }
-
     /**
      * 【轻量改名】只更新 name/update_by/update_time：复用动态 updateById（仅设值 name/update_by，
      * 其余列不进 SET），跳过 update 路径的画布大字段读写；名称冲突校验与所有权校验同 update。
-     * //@AI-GEN:2026-11-11 [NEW] by [GLM] ZR（问题16：目录树内联改名不再走全量 update）
+     * // by [GLM] ZR（问题16：目录树内联改名不再走全量 update）
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -385,12 +357,11 @@ public class PanelServiceImpl implements PanelService {
         panelGroupMapper.updateById(upd);
         log.info("[renamePanel] 大屏重命名完成, id={}, name={}", id, name);
     }
-
     /**
      * 保存已发布看板的图表后同步刷新发布冻结内容：scope 沿用现有发布范围记录
      * （bi_panel_published.publish_scope 优先，回退看板行 publish_scope），
      * 使发布后新增/改动的图表进入冻结内容，查看端不再 403。
-     * //@AI-GEN:2026-11-11 [NEW] by [GLM] ZR（问题31）
+     * // by [GLM] ZR（问题31）
      */
     @Override
     public void refreshPublishedContent(Long panelId) {
@@ -408,7 +379,6 @@ public class PanelServiceImpl implements PanelService {
         freezePublishedContent(panelId, scope);
         log.info("[refreshPublishedContent] 发布冻结内容已随图表保存刷新, panelId={}, scope={}", panelId, scope);
     }
-
     /**
      * 删除大屏及其关联的图表、布局、链接、分享、过滤组件（级联删除）。
      * 文件夹类型需检查是否存在子节点。
@@ -422,11 +392,10 @@ public class PanelServiceImpl implements PanelService {
         if (entity == null) {
             throw new BusinessException("驾驶舱不存在");
         }
-        // 默认驾驶舱守卫：系统内置面板不可删除 //@AI-GEN:2026-10-20 [NEW] by [GLM] ZR
+        // 默认驾驶舱守卫：系统内置面板不可删除 // by [GLM] ZR
         if (entity.getIsDefault() != null && entity.getIsDefault() == 1) {
             throw new BusinessException("系统内置驾驶舱不可删除");
         }
-
         // 文件夹: 检查子节点
         if ("folder".equals(entity.getNodeType())) {
             int childCount = panelGroupMapper.countByPid(id);
@@ -435,24 +404,21 @@ public class PanelServiceImpl implements PanelService {
                 throw new BusinessException("文件夹下存在子项，无法删除");
             }
         }
-
         // 级联删除
         chartViewMapper.deleteByPanelId(id);
         panelDesignMapper.deleteByPanelId(id);
         linkMapper.deleteByPanelId(id);
         shareMapper.deleteByPanelId(id);
         filterMapper.deleteByPanelId(id);
-        //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR（级联清理发布授权与首页作用域绑定，避免悬挂引用）
+        // by [GLM] ZR（级联清理发布授权与首页作用域绑定，避免悬挂引用）
         panelGroupMapper.deletePublishUsersByPanelId(id);
         homeScopeMapper.deleteByPanelId(id);
         panelGroupMapper.deleteById(id);
         log.info("[delete] 大屏删除完成, id={}", id);
     }
-
-
     /**
-     * 设为默认驾驶舱（系统内置）：清其它标记，要求已发布；来源置为系统设置 //@AI-GEN:2026-10-20 [NEW] by [GLM] ZR
-     * //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB 等保遗留 #6：改全局默认驾驶舱影响所有人首页，
+     * 设为默认驾驶舱（系统内置）：清其它标记，要求已发布；来源置为系统设置 // by [GLM] ZR
+     * // by [GLM] CHB 等保遗留 #6：改全局默认驾驶舱影响所有人首页，
      * 语义等同 publish，先复用 assureWriteAccess（创建者本人/admin/历史无主大屏）。
      */
     @Override
@@ -475,10 +441,9 @@ public class PanelServiceImpl implements PanelService {
         panelGroupMapper.updateById(upd);
         log.info("[setDefaultPanel] 默认驾驶舱已设置, id={}, name={}", id, panel.getName());
     }
-
     /**
-     * 取消默认驾驶舱 //@AI-GEN:2026-10-20 [NEW] by [GLM] ZR
-     * //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB 等保遗留 #6：同 setDefaultPanel，先做所有权校验。
+     * 取消默认驾驶舱 // by [GLM] ZR
+     * // by [GLM] CHB 等保遗留 #6：同 setDefaultPanel，先做所有权校验。
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -498,39 +463,34 @@ public class PanelServiceImpl implements PanelService {
         panelGroupMapper.updateById(upd);
         log.info("[unsetDefaultPanel] 默认驾驶舱已取消, id={}", id);
     }
-
     /**
      * 发布大屏并原子更新发布范围及指定用户授权。
-     * //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB P0-4 IDOR：发布/改发布范围等同编辑大屏，
+     * // by [GLM] CHB P0-4 IDOR：发布/改发布范围等同编辑大屏，
      * 先复用 assureWriteAccess（创建者本人或 admin、历史无主大屏放行），拦截越权改授权名单。
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776：发布范围/目标解析与落库提取为私有方法（校验口径不变）
+    // by [GLM] CHB Sonar S3776：发布范围/目标解析与落库提取为私有方法（校验口径不变）
     public void publish(Long id, PublishRequest request, String operatorName) {
         assureWriteAccess(id, operatorName);
         BiPanelGroup entity = panelGroupMapper.selectMetaById(id);
         if (entity == null || !NODE_TYPE_PANEL.equals(entity.getNodeType())) {
             throw new BusinessException("驾驶舱不存在");
         }
-
         String scope = resolvePublishScope(request);
         PublishTargets targets = resolvePublishTargets(request, scope);
-
         panelGroupMapper.deletePublishUsersByPanelId(id);
         panelGroupMapper.deletePublishTargetsByPanelId(id);
         insertPublishTargets(id, scope, targets);
         entity.setPublishScope(scope);
         entity.setStatus(STATUS_PUBLISHED);
-        // 草稿/发布分离：发布时冻结当前草稿内容（面板大字段+全部图表配置），查看端读冻结版 //@AI-GEN:2026-11-09 [NEW] by [GLM] ZR
+        // 草稿/发布分离：发布时冻结当前草稿内容（面板大字段+全部图表配置），查看端读冻结版 // by [GLM] ZR
         freezePublishedContent(id, scope);
         panelGroupMapper.updateById(entity);
         log.info("[publish] 大屏发布完成, id={}, scope={}, userCount={}", id, scope, targets.userIds().size());
     }
-
     /** 发布目标集合（指定用户/角色/角色组） */
     private record PublishTargets(Set<Long> userIds, Set<Long> roleIds, Set<Long> groupIds) {}
-
     /** 解析发布范围（缺省 ALL；仅支持 ALL/SELECTED/ROLE/ROLE_GROUP，非法即 400） */
     private String resolvePublishScope(PublishRequest request) {
         String scope = request == null || request.getScope() == null || request.getScope().isBlank()
@@ -540,15 +500,13 @@ public class PanelServiceImpl implements PanelService {
         }
         return scope;
     }
-
     /** 解析并校验发布目标（ID 有效性 + 各作用域最小目标数） */
     private PublishTargets resolvePublishTargets(PublishRequest request, String scope) {
         Set<Long> userIds = resolveTargetIds(request == null ? null : request.getTargetUserIds(), "指定用户ID无效");
         if (SCOPE_SELECTED.equals(scope) && userIds.isEmpty()) {
             throw new BusinessException(400, "指定用户发布时至少选择一位用户");
         }
-
-        // 角色/角色组发布目标（AI-GEN:2026-10-15 [MOD] by [GLM] ZR）
+        // 角色/角色组发布目标（ by [GLM] ZR）
         Set<Long> roleIds = resolveTargetIds(request == null ? null : request.getTargetRoleIds(), "发布目标ID无效");
         Set<Long> groupIds = resolveTargetIds(request == null ? null : request.getTargetRoleGroupIds(), "发布目标ID无效");
         if (SCOPE_ROLE.equals(scope) && roleIds.isEmpty()) {
@@ -559,7 +517,6 @@ public class PanelServiceImpl implements PanelService {
         }
         return new PublishTargets(userIds, roleIds, groupIds);
     }
-
     /** 发布目标 ID 列表去重 + 有效性校验（null 视为空；含非正整数即 400） */
     private Set<Long> resolveTargetIds(List<Long> requestedIds, String invalidMessage) {
         if (requestedIds == null) {
@@ -571,10 +528,9 @@ public class PanelServiceImpl implements PanelService {
         }
         return ids;
     }
-
     /** 删除旧目标后按作用域写新目标（SEC-024：逐条 insert 合并为 foreach 批量插入） */
     private void insertPublishTargets(Long id, String scope, PublishTargets targets) {
-        // SEC-024：三段逐条 insert 合并为 foreach 批量插入 //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB
+        // SEC-024：三段逐条 insert 合并为 foreach 批量插入 // by [GLM] CHB
         if (SCOPE_SELECTED.equals(scope) && !targets.userIds().isEmpty()) {
             panelGroupMapper.insertPublishUsers(id, new ArrayList<>(targets.userIds()));
         } else if (SCOPE_ROLE.equals(scope) && !targets.roleIds().isEmpty()) {
@@ -591,8 +547,7 @@ public class PanelServiceImpl implements PanelService {
             panelGroupMapper.insertPublishTargets(id, rows);
         }
     }
-
-    //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S1192：重复字面量提取常量（节点类型/发布状态/范围/JSON 键）
+    // by [GLM] CHB Sonar S1192：重复字面量提取常量（节点类型/发布状态/范围/JSON 键）
     private static final String NODE_TYPE_PANEL = "panel";
     private static final String STATUS_PUBLISHED = "published";
     private static final String KEY_SNAPSHOT = "snapshot";
@@ -609,11 +564,10 @@ public class PanelServiceImpl implements PanelService {
     private static final String HOME_SOURCE_ROLE = "ROLE";
     private static final String HOME_SOURCE_ROLE_GROUP = "ROLE_GROUP";
     private static final String HOME_SOURCE_GLOBAL = "GLOBAL";
-    // ═══ 草稿/发布分离（AI-GEN:2026-11-09 [NEW] by [GLM] ZR）═══
+    // ═══ 草稿/发布分离（ by [GLM] ZR）═══
     private static final com.fasterxml.jackson.databind.ObjectMapper PUBLISHED_CONTENT_MAPPER =
             new com.fasterxml.jackson.databind.ObjectMapper()
                     .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
-
     /** 发布时冻结当前草稿内容（面板大字段 + 全部图表配置）到 bi_panel_published */
     private void freezePublishedContent(Long panelId, String scope) {
         BiPanelGroup full = panelGroupMapper.selectById(panelId);
@@ -630,14 +584,13 @@ public class PanelServiceImpl implements PanelService {
         try {
             pp.setContent(PUBLISHED_CONTENT_MAPPER.writeValueAsString(content));
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
-            // SEC-025：内部序列化异常细节不下发给前端，固定文案 + 服务端日志定位 //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB
+            // SEC-025：内部序列化异常细节不下发给前端，固定文案 + 服务端日志定位 // by [GLM] CHB
             log.warn("[publish] 发布内容序列化失败, panelId={}", panelId, e);
             throw new BusinessException("发布内容处理失败，请稍后重试");
         }
         pp.setPublishScope(scope);
         panelPublishedMapper.insertOrUpdate(pp);
     }
-
     @Override
     public List<BiChartView> applyPublishedContent(BiPanelGroup entity) {
         if (entity == null || !STATUS_PUBLISHED.equals(entity.getStatus())) {
@@ -664,7 +617,6 @@ public class PanelServiceImpl implements PanelService {
             return null;
         }
     }
-
     @Override
     public com.aidemo.api.bi.vo.ChartVO getPublishedChartVO(Long panelId, Long chartId) {
         BiPanelPublished pp = panelPublishedMapper.selectByPanelId(panelId);
@@ -683,7 +635,7 @@ public class PanelServiceImpl implements PanelService {
             }
         }
         // 历史发布（无冻结内容）兼容：回退实时行。
-        // //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB P0-4 IDOR（渗透用例 406）：回退分支必须校验
+        // // by [GLM] CHB P0-4 IDOR（渗透用例 406）：回退分支必须校验
         // 图表实际归属大屏与链接 panelId 一致，防用他人大屏的 chartId 越权读取实时图表。
         BiChartView live = chartViewMapper.selectById(chartId);
         if (live == null || live.getPanelId() == null || !live.getPanelId().equals(panelId)) {
@@ -693,16 +645,15 @@ public class PanelServiceImpl implements PanelService {
         }
         return ChartVO.fromEntity(live);
     }
-
     /**
      * 设为系统首页驾驶舱（清除原首页标记，要求大屏已发布）。
-     * //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB 等保遗留 #6：全局首页影响所有用户，
+     * // by [GLM] CHB 等保遗留 #6：全局首页影响所有用户，
      * 语义等同 publish（scope=ALL 全局设置），先复用 assureWriteAccess（创建者本人/admin），
      * 不另造 admin-only 判定。
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    //@AI-GEN:2026-10-12 [NEW] by [GLM] ZR
+    // by [GLM] ZR
     public void setHomePanel(Long id, String operatorName) {
         log.info("[setHomePanel] 设为首页, id={}, operator={}", id, operatorName);
         assureWriteAccess(id, operatorName);
@@ -718,44 +669,38 @@ public class PanelServiceImpl implements PanelService {
         panelGroupMapper.updateById(entity);
         log.info("[setHomePanel] 首页设置完成, id={}, name={}", id, entity.getName());
     }
-
     @Override
-    //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR（三级解析：个人 > 角色组 > 全局；任一级无权查看则继续降级）
-    //@AI-GEN:2026-11-13 [MOD] by [GLM] CHB 回传 homeSource（USER/ROLE_GROUP/ROLE/GLOBAL/DEFAULT）与 personalHomeId：
+    // by [GLM] ZR（三级解析：个人 > 角色组 > 全局；任一级无权查看则继续降级）
+    // by [GLM] CHB 回传 homeSource（USER/ROLE_GROUP/ROLE/GLOBAL/DEFAULT）与 personalHomeId：
     // 个人绑定解除后会降级命中全局/角色组首页，若仍按"实际首页"判定，前端会把继承首页误显示为「取消我的首页」且点击无效
     public PanelVO getHomePanelForUser(Long userId) {
         requireAuthenticatedUser(userId);
-
         // 个人绑定（即使本人当前无权查看该大屏也回传，供前端准确显示"我的首页"状态）
         BiPanelHomeScope personal = homeScopeMapper.selectByScope("USER", userId);
         Long personalPanelId = personal == null ? null : personal.getPanelId();
-
         // 1. 个人专属首页
         PanelVO vo = tryHomePanel(personalPanelId, userId, "个人");
         if (vo != null) {
             return annotateHomeSource(vo, HOME_SOURCE_USER, personalPanelId);
         }
-
-        //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776：角色组/角色绑定降级提取为私有方法（降级顺序不变）
+        // by [GLM] CHB Sonar S3776：角色组/角色绑定降级提取为私有方法（降级顺序不变）
         // 2. 角色组专属首页（多组按绑定更新时间倒序，命中第一个有权看的）
         vo = tryScopeHome(homeScopeMapper.selectUserGroupIds(userId), userId, personalPanelId, "角色组", HOME_SOURCE_ROLE_GROUP, homeScopeMapper::selectRoleGroupBindings);
         if (vo != null) {
             return vo;
         }
-
-        // 3. 角色级首页（所属启用角色，多角色按绑定更新时间倒序） //@AI-GEN:2026-10-16 [NEW] by [GLM] ZR
+        // 3. 角色级首页（所属启用角色，多角色按绑定更新时间倒序） // by [GLM] ZR
         vo = tryScopeHome(homeScopeMapper.selectUserRoleIds(userId), userId, personalPanelId, "角色", HOME_SOURCE_ROLE, homeScopeMapper::selectRoleBindings);
         if (vo != null) {
             return vo;
         }
-
         // 4. 全局首页（is_home）
         BiPanelGroup home = panelGroupMapper.selectHomePanel();
         vo = tryHomePanel(home == null ? null : home.getId(), userId, "全局");
         if (vo != null) {
             return annotateHomeSource(vo, HOME_SOURCE_GLOBAL, personalPanelId);
         }
-        // 5. 默认驾驶舱兜底（系统内置，已发布；仍过权限校验）//@AI-GEN:2026-10-20 [NEW] by [GLM] ZR
+        // 5. 默认驾驶舱兜底（系统内置，已发布；仍过权限校验）// by [GLM] ZR
         com.aidemo.api.bi.entity.BiPanelGroup defPanel = panelGroupMapper.selectDefaultPanel();
         if (defPanel != null) {
             vo = tryHomePanel(defPanel.getId(), userId, "默认驾驶舱");
@@ -766,10 +711,9 @@ public class PanelServiceImpl implements PanelService {
         log.debug("[getHomePanelForUser] 三级首页均未命中, 回退默认首页, userId={}", userId);
         return null;
     }
-
     /**
      * 按绑定列表降级尝试首页（命中第一个有权看的即返回并标注来源）。
-     * //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776：角色组/角色两段循环的共用提取（降级顺序不变）。
+     * // by [GLM] CHB Sonar S3776：角色组/角色两段循环的共用提取（降级顺序不变）。
      */
     private PanelVO tryScopeHome(List<Long> scopeIds, Long userId, Long personalPanelId,
                                  String sourcePrefix, String homeSource,
@@ -785,18 +729,16 @@ public class PanelServiceImpl implements PanelService {
         }
         return null;
     }
-
     /**
      * 标注生效首页来源与个人绑定，供前端区分"我的首页"和继承来的首页。
-     * //@AI-GEN:2026-11-13 [NEW] by [GLM] CHB
+     * // by [GLM] CHB
      */
     private PanelVO annotateHomeSource(PanelVO vo, String homeSource, Long personalHomeId) {
         vo.setHomeSource(homeSource);
         vo.setPersonalHomeId(personalHomeId);
         return vo;
     }
-
-    /** 查询大屏发布范围与授权名单 //@AI-GEN:2026-10-15 [NEW] by [GLM] ZR */
+    /** 查询大屏发布范围与授权名单 // by [GLM] ZR */
     @Override
     public java.util.Map<String, Object> getPublishInfo(Long panelId) {
         BiPanelGroup panel = panelGroupMapper.selectMetaById(panelId);
@@ -824,40 +766,38 @@ public class PanelServiceImpl implements PanelService {
         info.put("roleGroups", roleGroups);
         return info;
     }
-
     /**
      * 解析首页作用域 ID 并执行归属校验：
      * USER 默认绑本人（代设他人须过大屏归属校验）；ROLE/ROLE_GROUP 必须显式指定且影响一群用户 → 归属校验。
-     * //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776：自 setHomeScope 提取，校验口径不变。
+     * // by [GLM] CHB Sonar S3776：自 setHomeScope 提取，校验口径不变。
      */
     private Long resolveHomeScopeId(Long panelId, HomeScopeRequest request, String scopeType,
                                     Long operatorUserId, String operatorName) {
         Long scopeId;
         if (SCOPE_USER.equals(scopeType)) {
-            // USER 作用域默认绑当前登录用户；用户管理创建用户时可代指定 targetUserId //@AI-GEN:2026-10-16 [MOD] by [GLM] ZR
+            // USER 作用域默认绑当前登录用户；用户管理创建用户时可代指定 targetUserId // by [GLM] ZR
             scopeId = request.getTargetUserId() != null && request.getTargetUserId() > 0
                     ? request.getTargetUserId() : operatorUserId;
-            //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB 代设他人个人首页等同改他人配置 → 大屏归属校验；
+            // by [GLM] CHB 代设他人个人首页等同改他人配置 → 大屏归属校验；
             // 绑本人（自助场景）放行，保持普通用户设置个人驾驶舱能力。
             if (!java.util.Objects.equals(scopeId, operatorUserId)) {
                 assureWriteAccess(panelId, operatorName);
             }
             return scopeId;
         }
-        // 角色级首页必须指定角色 //@AI-GEN:2026-10-16 [NEW] by [GLM] ZR
+        // 角色级首页必须指定角色 // by [GLM] ZR
         if (request.getScopeId() == null || request.getScopeId() <= 0) {
             throw new BusinessException(400, SCOPE_ROLE.equals(scopeType) ? "角色首页必须指定角色" : "角色组首页必须指定角色组");
         }
         scopeId = request.getScopeId();
-        //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB 角色/角色组首页影响一群用户的首页 → 大屏归属校验（等同 publish）
+        // by [GLM] CHB 角色/角色组首页影响一群用户的首页 → 大屏归属校验（等同 publish）
         assureWriteAccess(panelId, operatorName);
         return scopeId;
     }
-
     /**
      * 尝试按授权加载首页大屏，无权或不存在返回 null 继续降级。
      */
-    //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
+    // by [GLM] ZR
     private PanelVO tryHomePanel(Long panelId, Long userId, String source) {
         if (panelId == null) {
             return null;
@@ -871,18 +811,17 @@ public class PanelServiceImpl implements PanelService {
             return null;
         }
     }
-
     /**
      * 按作用域设置首页驾驶舱。
      * GLOBAL 复用 is_home；ROLE_GROUP/USER 写绑定表（同作用域仅一个面板，重复设置即覆盖）。
-     * //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB 等保遗留 #6：改全局/角色组/角色/他人个人首页
+     * // by [GLM] CHB 等保遗留 #6：改全局/角色组/角色/他人个人首页
      * 影响他人首页，语义等同 publish，先复用 assureWriteAccess（创建者本人/admin/历史无主大屏）；
      * 仅 USER 作用域绑定本人时免大屏归属校验（个人偏好自助设置，绑定记录归本人所有）。
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
-    //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB COD-AUTH：绑定 create_by 原经 String.valueOf(operatorUserId)，
+    // by [GLM] ZR
+    // by [GLM] CHB COD-AUTH：绑定 create_by 原经 String.valueOf(operatorUserId)，
     // userId 缺失时会落字面量 "null"——现入口先强制登录身份（401），杜绝 "null" 字符串入库。
     public void setHomeScope(Long panelId, HomeScopeRequest request, Long operatorUserId, String operatorName) {
         requireAuthenticatedUser(operatorUserId);
@@ -894,7 +833,6 @@ public class PanelServiceImpl implements PanelService {
             setHomePanel(panelId, operatorName);
             return;
         }
-
         BiPanelGroup entity = panelGroupMapper.selectMetaById(panelId);
         if (entity == null || !NODE_TYPE_PANEL.equals(entity.getNodeType())) {
             throw new BusinessException("驾驶舱不存在");
@@ -902,11 +840,9 @@ public class PanelServiceImpl implements PanelService {
         if (!STATUS_PUBLISHED.equalsIgnoreCase(entity.getStatus())) {
             throw new BusinessException(400, "请先发布驾驶舱，再设为首页");
         }
-
-        //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776：作用域 ID 解析与归属校验提取为 resolveHomeScopeId（校验口径不变）
+        // by [GLM] CHB Sonar S3776：作用域 ID 解析与归属校验提取为 resolveHomeScopeId（校验口径不变）
         Long scopeId = resolveHomeScopeId(panelId, request, scopeType, operatorUserId, operatorName);
         String operator = String.valueOf(operatorUserId);
-
         BiPanelHomeScope scope = new BiPanelHomeScope();
         scope.setId(IdUtil.nextId());
         scope.setScopeType(scopeType);
@@ -918,10 +854,9 @@ public class PanelServiceImpl implements PanelService {
         log.info("[setHomeScope] 首页作用域设置完成, panelId={}, scopeType={}, scopeId={}, operator={}",
                 panelId, scopeType, scopeId, operator);
     }
-
     /**
      * 查询全部首页作用域绑定（管理页展示）。
-     * //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB COD-AUTH 读路径按大屏创建者隔离：
+     * // by [GLM] CHB COD-AUTH 读路径按大屏创建者隔离：
      * 前端仅角色组管理配置页（RoleGroupList.vue）调用该端点（首页渲染走 /panel/home 三级解析，不依赖此列表），
      * 故对绑定的大屏逐条做 isEditableBy 归属过滤——操作人只能看到/管理自己创建的大屏的绑定，
      * 与 setHomeScope/deleteHomeScope 的 assureWriteAccess 写口径一致（他人面板的绑定本就不可管理，
@@ -934,7 +869,7 @@ public class PanelServiceImpl implements PanelService {
         if (scopes.isEmpty()) {
             return List.of();
         }
-        // //@AI-GEN:2026-11-07 [FIX] by [GLM] CHB 批量取名称，消除循环 selectById（N+1，且原查询整行含大字段）
+        // // by [GLM] CHB 批量取名称，消除循环 selectById（N+1，且原查询整行含大字段）
         List<Long> panelIds = scopes.stream()
                 .map(BiPanelHomeScope::getPanelId)
                 .filter(java.util.Objects::nonNull)
@@ -953,10 +888,9 @@ public class PanelServiceImpl implements PanelService {
                         panelMetas.get(entity.getPanelId()).getName()))
                 .toList();
     }
-
     @Override
-    //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
-    //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB 等保遗留 #6：解除 ROLE_GROUP 绑定影响一群用户的首页，
+    // by [GLM] ZR
+    // by [GLM] CHB 等保遗留 #6：解除 ROLE_GROUP 绑定影响一群用户的首页，
     // 先反查绑定记录所属大屏并复用 assureWriteAccess（创建者本人/admin）；USER 作用域保留
     // "仅本人解除自身绑定"（绑定记录归本人所有，属个人偏好自助，不做大屏归属校验）。
     public void deleteHomeScope(String scopeType, Long scopeId, Long operatorUserId, String operatorName) {
@@ -977,10 +911,9 @@ public class PanelServiceImpl implements PanelService {
         homeScopeMapper.deleteByScope(type, scopeId);
         log.info("[deleteHomeScope] 首页作用域绑定已解除, scopeType={}, scopeId={}, operator={}", type, scopeId, operatorName);
     }
-
     /**
      * 取消发布大屏，将状态置为 draft。
-     * //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB P0-4 IDOR：取消发布等同编辑大屏，先做所有权校验。
+     * // by [GLM] CHB P0-4 IDOR：取消发布等同编辑大屏，先做所有权校验。
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -997,12 +930,11 @@ public class PanelServiceImpl implements PanelService {
         panelGroupMapper.updateById(entity);
         log.info("[unpublish] 取消发布完成, id={}", id);
     }
-
     /**
      * 引用指定数据集的大屏清单（图表绑定 / 过滤组件 / 画布组件三条通道）。
      * 查询全部在本库完成，供 data-warehouse 走服务调用，避免跨库直连。
      */
-    //@AI-GEN:2026-10-22 [NEW] by CHB
+    // by CHB
     @Override
     public List<Map<String, Object>> listRefPanelsByDataset(Long datasetId) {
         if (datasetId == null || datasetId <= 0) {
@@ -1010,16 +942,12 @@ public class PanelServiceImpl implements PanelService {
         }
         return panelGroupMapper.selectRefPanelsByDataset(datasetId);
     }
-
     // ── 树构建 ──────────────────────────────────────
-
     private List<PanelVO> buildTree(List<BiPanelGroup> all, Long pid) {
         Map<Long, List<BiPanelGroup>> grouped = all.stream()
                 .collect(Collectors.groupingBy(BiPanelGroup::getPid));
-
         return buildChildren(grouped, pid);
     }
-
     private List<PanelVO> buildChildren(Map<Long, List<BiPanelGroup>> grouped, Long pid) {
         List<BiPanelGroup> children = grouped.getOrDefault(pid, new ArrayList<>());
         return children.stream().map(child -> {

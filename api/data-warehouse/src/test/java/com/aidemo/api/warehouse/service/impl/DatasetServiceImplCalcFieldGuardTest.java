@@ -1,6 +1,5 @@
-//@AI-GEN:2026-11-11 [NEW] by [GLM] CHB - SEC-010 计算字段 AST 校验接入与试算 SQL 包裹回归测试
+// by [GLM] CHB - SEC-010 计算字段 AST 校验接入与试算 SQL 包裹回归测试
 package com.aidemo.api.warehouse.service.impl;
-
 import com.aidemo.api.warehouse.client.DataBiClient;
 import com.aidemo.api.warehouse.client.MonitorRefClient;
 import com.aidemo.api.warehouse.config.DorisConfig;
@@ -24,10 +23,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-
 import java.util.List;
 import java.util.Map;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -39,19 +36,16 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
-
 /**
  * SEC-010：计算字段表达式校验由 contains 黑名单改为 BiSqlValidator AST 白名单；
  * 试算 SQL 改为「SELECT (表达式) FROM ( 原SQL先过校验器 ) t LIMIT 1」。本集固定两处回归。
  */
 class DatasetServiceImplCalcFieldGuardTest {
-
     private DwDatasetTableMapper tableMapper;
     private DwDatasetFieldMapper fieldMapper;
     private DwDatasourceMapper datasourceMapper;
     private ProviderFactory providerFactory;
     private DatasetServiceImpl service;
-
     @BeforeEach
     void setUp() {
         tableMapper = mock(DwDatasetTableMapper.class);
@@ -64,7 +58,6 @@ class DatasetServiceImplCalcFieldGuardTest {
                 new PublishedApiParamGuard(new ObjectMapper()),
                 mock(DataBiClient.class), mock(MonitorRefClient.class));
     }
-
     private DatasetCalcFieldRequest request(Long tableId, String expression) {
         DatasetCalcFieldRequest request = new DatasetCalcFieldRequest();
         request.setTableId(tableId);
@@ -72,7 +65,6 @@ class DatasetServiceImplCalcFieldGuardTest {
         request.setExpression(expression);
         return request;
     }
-
     private DwDatasetTable table(String type, String info) {
         DwDatasetTable table = new DwDatasetTable();
         table.setId(9L);
@@ -81,7 +73,6 @@ class DatasetServiceImplCalcFieldGuardTest {
         table.setDatasourceId(100L);
         return table;
     }
-
     @Test
     @DisplayName("SEC-010 原黑名单绕过样本 \"( select\\n 1)\" 在保存入口即被 AST 校验拒绝")
     void saveCalcFieldRejectsBypassSample() {
@@ -90,7 +81,6 @@ class DatasetServiceImplCalcFieldGuardTest {
                 () -> service.saveCalcField(request(9L, "( select\n 1)")));
         verifyNoInteractions(fieldMapper);
     }
-
     @Test
     @DisplayName("SEC-010 试算入口拒绝 SLEEP 等白名单外函数")
     void validateCalcFieldRejectsDangerousFunction() {
@@ -98,7 +88,6 @@ class DatasetServiceImplCalcFieldGuardTest {
         assertThrows(BusinessException.class,
                 () -> service.validateCalcField(request(9L, "SLEEP(1)")));
     }
-
     @Test
     @DisplayName("SEC-010 SQL 数据集试算：原 SQL 先过校验器再包裹为派生表，外层 LIMIT 1")
     void trialSqlDatasetWrapsValidatedSourceSql() {
@@ -120,16 +109,13 @@ class DatasetServiceImplCalcFieldGuardTest {
         existing.setTableId(9L);
         existing.setExtField(1);
         when(fieldMapper.selectById(77L)).thenReturn(existing);
-
         service.saveCalcField(updateRequest);
-
         ArgumentCaptor<String> sqlCaptor = ArgumentCaptor.forClass(String.class);
         verify(provider).executeQuery(anyString(), sqlCaptor.capture(), eq(1));
         String executedSql = sqlCaptor.getValue();
         assertEquals("SELECT (1+1) AS calc_result FROM (SELECT id FROM dw_user) t LIMIT 1",
                 executedSql);
     }
-
     @Test
     @DisplayName("SEC-010 SQL 数据集原 SQL 含系统库时试算被校验器拒绝，不落库")
     void trialRejectsSystemSchemaSourceSql() {
@@ -139,7 +125,6 @@ class DatasetServiceImplCalcFieldGuardTest {
                 () -> service.saveCalcField(request(9L, "1+1")));
         verify(fieldMapper, never()).batchInsert(any());
     }
-
     @Test
     @DisplayName("SEC-010 Doris 表名标识符白名单：非法物化表名拒绝")
     void trialRejectsIllegalDorisTableName() {

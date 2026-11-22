@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<!--AI-GEN:2026-10-14 [NEW] by [GLM] ZR-->
+<!-- by [GLM] ZR -->
 <mapper namespace="com.aidemo.api.bi.mapper.BiPanelHomeScopeMapper">
 
     <resultMap id="BaseResultMap" type="com.aidemo.api.bi.entity.BiPanelHomeScope">
@@ -77,7 +77,7 @@
           AND g.deleted = 0
     </select>
 
-    <!-- 跨库只读：用户所属启用角色（AI-GEN:2026-10-16 [NEW] by [GLM] ZR） -->
+    <!-- 跨库只读：用户所属启用角色（ by [GLM] ZR） -->
     <select id="selectUserRoleIds" resultType="java.lang.Long">
         SELECT r.id
         FROM sys_user.sys_user_role ur
@@ -87,7 +87,7 @@
           AND r.deleted = 0
     </select>
 
-    <!-- 角色级首页绑定（AI-GEN:2026-10-16 [NEW] by [GLM] ZR） -->
+    <!-- 角色级首页绑定（ by [GLM] ZR） -->
     <select id="selectRoleBindings" resultMap="BaseResultMap">
         SELECT <include refid="baseColumn"/>
         FROM bi_panel_home_scope

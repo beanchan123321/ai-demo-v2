@@ -1,5 +1,4 @@
 package com.aidemo.api.warehouse.service.impl;
-
 import com.aidemo.api.warehouse.entity.DwDatasetField;
 import com.aidemo.api.warehouse.entity.DwDatasetTable;
 import com.aidemo.api.warehouse.mapper.DwDatasetFieldMapper;
@@ -12,14 +11,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S135：合并循环守卫为单一 continue
+// by [GLM] CHB - Sonar S135：合并循环守卫为单一 continue
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-
 /**
  * 数据集字段同步服务。
  *
@@ -34,11 +31,9 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class DatasetFieldSyncService {
-
     private final DwDatasetFieldMapper fieldMapper;
     private final ObjectMapper objectMapper;
     private final SqlColumnExtractor sqlColumnExtractor;
-
     /**
      * 解析数据集 SQL 并补全缺失的字段定义。
      *
@@ -54,7 +49,6 @@ public class DatasetFieldSyncService {
         if (sql == null || sql.isBlank()) {
             return List.of();
         }
-
         SqlColumnExtractor.ExtractResult extracted = sqlColumnExtractor.extract(sql);
         List<SqlColumnExtractor.SqlColumn> columns = extracted.columns();
         if (columns.isEmpty()) {
@@ -63,21 +57,18 @@ public class DatasetFieldSyncService {
             }
             return columns;
         }
-
         List<DwDatasetField> existing = fieldMapper.selectByTableId(table.getId());
         // 以 origin_name（SQL 原始列名）为唯一标识判重：name 存的是中文显示名，不能用于匹配
         Set<String> existingKeys = existing.stream()
                 .map(this::fieldKey)
                 .filter(k -> k != null && !k.isBlank())
                 .collect(Collectors.toSet());
-
         List<DwDatasetField> missing = new ArrayList<>();
         int nextIndex = existing.stream()
                 .map(DwDatasetField::getColumnIndex)
                 .filter(i -> i != null)
                 .max(Integer::compareTo)
                 .orElse(-1) + 1;
-
         for (SqlColumnExtractor.SqlColumn column : columns) {
             String name = column.outputName();
             if (name == null || name.isBlank() || !existingKeys.add(name)) {
@@ -97,20 +88,17 @@ public class DatasetFieldSyncService {
             field.setGroupType((field.getDeType() == 2 || field.getDeType() == 3) ? "q" : "d");
             missing.add(field);
         }
-
         if (missing.isEmpty()) {
             log.info("字段定义已覆盖 SQL 全部输出列, datasetId={}, 字段数={}, 输出列={}",
                     table.getId(), existing.size(), columns.size());
             return columns;
         }
-
         fieldMapper.batchInsert(missing);
         log.info("补全数据集字段完成（含关联表字段）, datasetId={}, 原有={}, 新增={}, 明细={}",
                 table.getId(), existing.size(), missing.size(),
                 missing.stream().map(DwDatasetField::getOriginName).collect(Collectors.joining(", ")));
         return columns;
     }
-
     /**
      * 回写字段中文显示名。
      * <p>仅更新当前显示名仍为占位（空或与原始列名相同）的字段，
@@ -131,7 +119,7 @@ public class DatasetFieldSyncService {
             boolean placeholder = field.getName() == null
                     || field.getName().isBlank()
                     || field.getName().equals(field.getOriginName());
-            // 仅更新「有中文映射且显示名仍为占位」的字段（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S135 合并守卫）
+            // 仅更新「有中文映射且显示名仍为占位」的字段（ // by [GLM] CHB S135 合并守卫）
             if (display == null || display.isBlank() || !placeholder) {
                 continue;
             }
@@ -145,7 +133,6 @@ public class DatasetFieldSyncService {
             log.info("回写字段中文显示名完成, datasetId={}, 更新={}", datasetId, updated);
         }
     }
-
     /**
      * 字段唯一标识：优先取原始列名，历史数据回退到 name
      */
@@ -155,7 +142,6 @@ public class DatasetFieldSyncService {
         }
         return field.getName();
     }
-
     /**
      * 从数据集 info(JSON) 中提取 SQL 文本
      */
@@ -173,7 +159,6 @@ public class DatasetFieldSyncService {
         }
         return null;
     }
-
     /**
      * 推断新增字段的 SQL 类型：优先复用已有字段的类型，否则按列名约定推断
      */
@@ -198,7 +183,6 @@ public class DatasetFieldSyncService {
         }
         return "VARCHAR";
     }
-
     /**
      * SQL 类型 → DE 类型映射
      */

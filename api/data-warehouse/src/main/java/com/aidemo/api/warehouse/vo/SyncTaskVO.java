@@ -1,8 +1,6 @@
 package com.aidemo.api.warehouse.vo;
-
 import lombok.Data;
 import java.time.LocalDateTime;
-
 @Data
 public class SyncTaskVO {
     private Long id;

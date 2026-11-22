@@ -1,8 +1,6 @@
 package com.aidemo.api.warehouse.service;
-
 import com.aidemo.api.warehouse.vo.QueryRequest;
 import com.aidemo.api.warehouse.vo.QueryResponse;
-
 /**
  * AI Agent 统一数据查询服务 — 一个接口覆盖全部数据查询能力。
  *
@@ -11,7 +9,6 @@ import com.aidemo.api.warehouse.vo.QueryResponse;
  * Provider 可执行的 SQL 或内存操作。
  */
 public interface AiDataQueryService {
-
     /**
      * 统一查询入口。
      *

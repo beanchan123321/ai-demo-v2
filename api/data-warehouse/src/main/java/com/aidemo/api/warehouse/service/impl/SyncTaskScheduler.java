@@ -1,6 +1,5 @@
-//@AI-GEN:2026-10-22 [MOD] by [GLM] CHB
+// by [GLM] CHB
 package com.aidemo.api.warehouse.service.impl;
-
 import com.aidemo.api.warehouse.entity.DwSeaTunnelJob;
 import com.aidemo.api.warehouse.entity.DwSyncTask;
 import com.aidemo.api.warehouse.mapper.DwSeaTunnelJobMapper;
@@ -15,8 +14,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
-
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S1192/S8688/S135/S3776：任务状态 error 提常量、.now() 显式时区、守卫循环合并 continue、pollTask 作业缺失/状态分派提取私有方法
+// by [GLM] CHB - Sonar S1192/S8688/S135/S3776：任务状态 error 提常量、.now() 显式时区、守卫循环合并 continue、pollTask 作业缺失/状态分派提取私有方法
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -24,7 +22,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-
 /**
  * 同步任务状态轮询调度器
  * 每 30 秒检查正在运行的 SeaTunnel 作业，查询作业状态并更新同步任务。
@@ -34,27 +31,22 @@ import java.util.concurrent.TimeUnit;
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "warehouse.cdc.control-enabled", havingValue = "true", matchIfMissing = true)
 public class SyncTaskScheduler {
-
     /**
      * 作业状态连续查不到（SeaTunnel 明确表示不存在）达到该次数后，把任务标记为 error，避免永久假 running。
      * 注意必须大于 SeaTunnel pod 重启后全部作业 restore 的窗口（38 作业实测 ~10 分钟）：
      * restore 未完成期间 job-info 404 会被计为 miss，阈值过低会让守卫把全部任务判死并
      * 触发 TRUNCATE+全量重灌（2026-11-05 实锤）。30 次 × 30s = 15 分钟留足余量。
-     * //@AI-GEN:2026-11-05 [FIX] by [GLM] CHB 阈值覆盖 restore 窗口
+     * // by [GLM] CHB 阈值覆盖 restore 窗口
      */
     private static final int MARK_ERROR_AFTER_MISSES = 30;
-
     /** 同步任务失败状态值（S1192） */
     private static final String STATUS_ERROR = "error";
     /** SeaTunnel 状态 JSON 字段 jobStatus（S1192） */
     private static final String FIELD_JOB_STATUS = "jobStatus";
-
     /** error 状态任务的自动重启守卫：最多自动拉起次数（超过后保留 error 供人工排查）。 */
     private static final int AUTO_RESTART_MAX_ATTEMPTS = 10;
-
     /** 自动重启的最小间隔（分钟）：避免失败风暴（如 Doris 不可用）时反复撞墙。 */
     private static final long AUTO_RESTART_MIN_INTERVAL_MINUTES = 3;
-
     /**
      * 批量拉起时相邻任务的重启间隔（毫秒）：错峰提交。
      * 每次拉起都触发 TRUNCATE+initial 全量快照重灌，多作业同时快照会堆高
@@ -62,17 +54,14 @@ public class SyncTaskScheduler {
      * 10 秒错峰让前一作业的快照高峰过去后再提交下一个。
      */
     private static final long AUTO_RESTART_STAGGER_MS = 10_000;
-
     /** 任务 ID → {自动重启次数}，配合 error 状态里的时间戳做间隔控制（集群锁内单实例访问）。 */
     private final Map<Long, Integer> autoRestartCount = new ConcurrentHashMap<>();
-
     private final DwSyncTaskMapper syncTaskMapper;
     private final DwSeaTunnelJobMapper jobMapper;
     private final SeaTunnelJobManager seaTunnelJobManager;
     private final CdcClusterLock cdcClusterLock;
     private final SyncTaskService syncTaskService;
     private final Map<String, Integer> jobStatusMissCount = new ConcurrentHashMap<>();
-
     /**
      * 独立调度线程池：不与 @Scheduled 共享调度器。
      * Spring 默认调度线程池曾出现本任务在某轮后静默停止调度（无异常日志、线程空闲、
@@ -84,18 +73,15 @@ public class SyncTaskScheduler {
                 t.setDaemon(true);
                 return t;
             });
-
     @PostConstruct
     public void startPolling() {
         ownScheduler.scheduleWithFixedDelay(this::pollSafely, 30, 30, TimeUnit.SECONDS);
         log.info("SeaTunnel 同步轮询守卫已启动（独立线程，30s 周期）");
     }
-
     @PreDestroy
     public void stopPolling() {
         ownScheduler.shutdownNow();
     }
-
     /**
      * 每 30 秒轮询运行中的 SeaTunnel 任务（包含持续运行的 CDC）+ 失败自动重启守卫。
      * MySQL advisory lock ensures only one data-warehouse node polls the shared engine.
@@ -111,12 +97,10 @@ public class SyncTaskScheduler {
             log.error("同步任务状态轮询异常（捕获 Throwable 保住后续调度）", t);
         }
     }
-
     private void pollAndGuardLocked() {
         pollSyncingTasksLocked();
         autoRestartErrorTasks();
     }
-
     /**
      * 失败任务自动重启守卫：error 状态的 CDC 任务在退避间隔后自动重新拉起。
      * 常见失败（checkpoint 超时、Stream Load 307 抖动、SeaTunnel 重启作业丢失）
@@ -143,7 +127,7 @@ public class SyncTaskScheduler {
                 log.error("同步任务自动重启次数用尽（{}），保留 error 待人工处理: id={}, table={}",
                         attempts, task.getId(), task.getSourceTable());
             }
-            // 失败未满退避间隔或重启次数用尽：本轮跳过（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S135 合并 continue）
+            // 失败未满退避间隔或重启次数用尽：本轮跳过（ // by [GLM] CHB S135 合并 continue）
             if (attemptsExhausted || (failedAt != null && failedAt.isAfter(threshold))) {
                 continue;
             }
@@ -165,7 +149,6 @@ public class SyncTaskScheduler {
             }
         }
     }
-
     private void pollSyncingTasksLocked() {
         List<DwSyncTask> syncingTasks = syncTaskMapper.selectSyncingTasks();
         if (syncingTasks.isEmpty()) {
@@ -175,7 +158,6 @@ public class SyncTaskScheduler {
             pollTask(task);
         }
     }
-
     private void pollTask(DwSyncTask task) {
         String jobId = task.getSeatunnelJobId();
         if (jobId == null || jobId.isBlank() || jobId.startsWith("cdc-")) {
@@ -183,12 +165,11 @@ public class SyncTaskScheduler {
                     ? "旧版 JDBC 轮询任务标识无效；请重新启动以提交 SeaTunnel MySQL-CDC 作业"
                     : "SeaTunnel Job ID 缺失";
             log.warn("任务 {} 缺少有效 SeaTunnel jobId，标记为 error", task.getId());
-            //@AI-GEN:2026-11-05 [FIX] by [GLM] CHB 缺 jobId 路径同样走 CAS（expected=当前 job_id，允许 NULL/空串）
+            // by [GLM] CHB 缺 jobId 路径同样走 CAS（expected=当前 job_id，允许 NULL/空串）
             casWrite(syncTaskMapper.updateStatusAndErrorIfJob(
                     task.getId(), STATUS_ERROR, null, jobId, reason), task.getId(), jobId);
             return;
         }
-
         try {
             JobStatusQuery query = queryJobStatus(task, jobId);
             if (query.failed()) {
@@ -211,17 +192,14 @@ public class SyncTaskScheduler {
             }
             jobStatusMissCount.remove(jobId);
             log.debug("任务 {} jobId={} SeaTunnel 状态: {}", task.getId(), jobId, jobStatus);
-
             applyJobStatus(task, jobId, status, jobStatus);
         } catch (Exception e) {
             log.error("轮询任务 {} jobId={} 异常: {}", task.getId(), jobId, e.getMessage());
         }
     }
-
     /** 状态查询结果：failed=true 表示瞬时故障（调用方跳过本轮，不计数） */
     private record JobStatusQuery(boolean failed, JsonNode status) {}
-
-    /** 查询 SeaTunnel 作业状态；网络/解析类瞬时故障仅告警并按 failed 返回（不中断轮询） //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S1141 嵌套 try 提取 */
+    /** 查询 SeaTunnel 作业状态；网络/解析类瞬时故障仅告警并按 failed 返回（不中断轮询） // by [GLM] CHB S1141 嵌套 try 提取 */
     private JobStatusQuery queryJobStatus(DwSyncTask task, String jobId) {
         try {
             return new JobStatusQuery(false, seaTunnelJobManager.getJobStatus(jobId));
@@ -230,8 +208,7 @@ public class SyncTaskScheduler {
             return new JobStatusQuery(true, null);
         }
     }
-
-    /** 作业 404 缺失的连续计数与 CAS 标记 error //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 整块提取 */
+    /** 作业 404 缺失的连续计数与 CAS 标记 error // by [GLM] CHB S3776 整块提取 */
     private void handleMissingJob(DwSyncTask task, String jobId) {
         int misses = jobStatusMissCount.merge(jobId, 1, Integer::sum);
         if (misses >= MARK_ERROR_AFTER_MISSES) {
@@ -247,7 +224,6 @@ public class SyncTaskScheduler {
                     task.getId(), misses, MARK_ERROR_AFTER_MISSES, jobId);
         }
     }
-
     /** 作业状态半空记录的连续计数与 CAS 标记 error */
     private void handleBlankJobStatus(DwSyncTask task, String jobId) {
         int misses = jobStatusMissCount.merge(jobId, 1, Integer::sum);
@@ -259,8 +235,7 @@ public class SyncTaskScheduler {
             }
         }
     }
-
-    /** 按引擎作业状态分派任务落库（CAS：作业号未被并发替换才写） //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 整块提取 */
+    /** 按引擎作业状态分派任务落库（CAS：作业号未被并发替换才写） // by [GLM] CHB S3776 整块提取 */
     private void applyJobStatus(DwSyncTask task, String jobId, JsonNode status, String jobStatus) {
         switch (jobStatus.toUpperCase()) {
             case "FINISHED" -> {
@@ -297,7 +272,6 @@ public class SyncTaskScheduler {
             }
         }
     }
-
     /**
      * 轮询结果落库（多 pod CAS）：仅当任务状态与作业号在读取后未被改写才落库。
      *
@@ -305,7 +279,7 @@ public class SyncTaskScheduler {
      * 另一实例已重启任务（新 jobId 落库），直接写库会把新作业状态覆盖回旧作业的终态
      * （假 error/假 running），随后自动重启守卫再拉起一个作业，造成同表双作业双写。
      * affected=0 表示已被并发改写，放弃本轮写入。
-     * //@AI-GEN:2026-11-04 [NEW] by [GLM] CHB 多实例轮询 CAS
+     * // by [GLM] CHB 多实例轮询 CAS
      */
     private boolean casWrite(int affected, Long taskId, String jobId) {
         if (affected == 0) {
@@ -314,7 +288,6 @@ public class SyncTaskScheduler {
         }
         return true;
     }
-
     /**
      * 更新 dw_seatunnel_job 监控记录
      */
@@ -330,7 +303,6 @@ public class SyncTaskScheduler {
             log.warn("更新 dw_seatunnel_job 失败: jobId={}, {}", jobId, e.getMessage());
         }
     }
-
     /**
      * 从 SeaTunnel 作业状态中提取写入行数
      */
@@ -355,7 +327,6 @@ public class SyncTaskScheduler {
         }
         return 0L;
     }
-
     /**
      * 从 SeaTunnel 作业状态中提取错误信息
      */

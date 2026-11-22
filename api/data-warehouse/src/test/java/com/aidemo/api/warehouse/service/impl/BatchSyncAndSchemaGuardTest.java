@@ -1,6 +1,5 @@
-//@AI-GEN:2026-10-21 [NEW] by [GLM] CHB
+// by [GLM] CHB
 package com.aidemo.api.warehouse.service.impl;
-
 import com.aidemo.api.warehouse.config.DorisConfig;
 import com.aidemo.api.warehouse.mapper.DwDatasourceMapper;
 import com.aidemo.api.warehouse.mapper.DwSyncTaskMapper;
@@ -8,18 +7,14 @@ import com.aidemo.api.warehouse.seatunnel.SeaTunnelJobManager;
 import org.junit.jupiter.api.Test;
 import org.springframework.scheduling.support.CronExpression;
 import org.springframework.test.util.ReflectionTestUtils;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
-
 class BatchSyncAndSchemaGuardTest {
-
     // ── cron 解析（batch 定时调度 + 保存校验共用逻辑） ─────────────────────────
-
     @Test
     void parsesStandardAndQuartzQuestionMarkCron() {
         assertNotNull(BatchSyncScheduler.parseCronExpression("0 0 2 * * ?"));
@@ -28,7 +23,6 @@ class BatchSyncAndSchemaGuardTest {
         assertNull(BatchSyncScheduler.parseCronExpression(null));
         assertNull(BatchSyncScheduler.parseCronExpression(" "));
     }
-
     @Test
     void quartzQuestionMarkBehavesLikeStar() {
         CronExpression fromQuestion = BatchSyncScheduler.parseCronExpression("0 0 2 * * ?");
@@ -36,16 +30,13 @@ class BatchSyncAndSchemaGuardTest {
         java.time.LocalDateTime anchor = java.time.LocalDateTime.of(2026, 10, 20, 10, 0);
         assertEquals(fromStar.next(anchor), fromQuestion.next(anchor));
     }
-
     // ── MySQL → Doris 类型映射（无符号整型防溢出） ─────────────────────────────
-
     private String mapType(String mysqlType) {
         SyncTaskServiceImpl service = new SyncTaskServiceImpl(mock(DwSyncTaskMapper.class), mock(com.aidemo.api.warehouse.mapper.DwSyncRestartBatchMapper.class),
                 mock(DwDatasourceMapper.class), mock(SeaTunnelJobManager.class),
                 mock(CdcClusterLock.class), new DorisConfig(), Runnable::run);
         return ReflectionTestUtils.invokeMethod(service, "mapMysqlToDorisType", mysqlType);
     }
-
     @Test
     void mapsUnsignedIntegersToNextWiderSignedType() {
         assertEquals("smallint", mapType("TINYINT UNSIGNED(3,0)"));
@@ -57,9 +48,7 @@ class BatchSyncAndSchemaGuardTest {
         assertEquals("string", mapType("TEXT(65535,0)"));
         assertEquals("varchar(1020)", mapType("VARCHAR(255,0)"));
     }
-
     // ── varchar 长度按 utf8mb4 字节系数放宽（MySQL 计字符，Doris 计字节） ──────
-
     @Test
     void widensVarcharByUtf8mb4ByteFactorForChineseValues() {
         // 2026-11-05 实锤：sys_permission.perm_name varchar(50)（字符）→ Doris varchar(50)（字节），
@@ -78,16 +67,13 @@ class BatchSyncAndSchemaGuardTest {
         String ddl = createDdl(columns, java.util.List.of("id"), true);
         assertTrue(ddl.contains("`perm_name` varchar(200)"), ddl);
     }
-
     // ── PostgreSQL / openGauss → Doris 类型映射（JDBC TYPE_NAME） ─────────────
-
     private String mapPgType(String pgType) {
         SyncTaskServiceImpl service = new SyncTaskServiceImpl(mock(DwSyncTaskMapper.class), mock(com.aidemo.api.warehouse.mapper.DwSyncRestartBatchMapper.class),
                 mock(DwDatasourceMapper.class), mock(SeaTunnelJobManager.class),
                 mock(CdcClusterLock.class), new DorisConfig(), Runnable::run);
         return ReflectionTestUtils.invokeMethod(service, "mapSourceToDorisType", "opengauss", pgType);
     }
-
     @Test
     void mapsPostgresFamilyTypesToDoris() {
         assertEquals("bigint", mapPgType("int8(20,0)"));
@@ -106,16 +92,13 @@ class BatchSyncAndSchemaGuardTest {
         assertEquals("string", mapPgType("text(2147483647,0)"));
         assertEquals("string", mapPgType("json(2147483647,0)"));
     }
-
     // ── 源表类型变更检测（同族不误报，跨族/精度变化告警） ───────────────────────
-
     private boolean mismatch(String mysqlType, String dorisType) {
         SyncTaskServiceImpl service = new SyncTaskServiceImpl(mock(DwSyncTaskMapper.class), mock(com.aidemo.api.warehouse.mapper.DwSyncRestartBatchMapper.class),
                 mock(DwDatasourceMapper.class), mock(SeaTunnelJobManager.class),
                 mock(CdcClusterLock.class), new DorisConfig(), Runnable::run);
         return ReflectionTestUtils.invokeMethod(service, "isTypeMismatch", mysqlType, dorisType);
     }
-
     @Test
     void detectsTypeFamilyAndPrecisionChanges() {
         // varchar(100)（源）vs varchar(255)（Doris）：同族不告警
@@ -129,16 +112,13 @@ class BatchSyncAndSchemaGuardTest {
         // datetime 一致
         assertFalse(mismatch("DATETIME(19,0)", "datetime"));
     }
-
     // ── 首次接入自动建表 DDL ───────────────────────────────────────────────────
-
     private String createDdl(java.util.Map<String, String> columns, java.util.List<String> pk, boolean uniqueKey) {
         SyncTaskServiceImpl service = new SyncTaskServiceImpl(mock(DwSyncTaskMapper.class), mock(com.aidemo.api.warehouse.mapper.DwSyncRestartBatchMapper.class),
                 mock(DwDatasourceMapper.class), mock(SeaTunnelJobManager.class),
                 mock(CdcClusterLock.class), new DorisConfig(), Runnable::run);
         return ReflectionTestUtils.invokeMethod(service, "buildCreateTableSql", "t_cdc_data", columns, pk, uniqueKey, "mysql");
     }
-
     @Test
     void buildsUniqueKeyTableWithPrimaryKeyColumnsFirst() {
         java.util.Map<String, String> columns = new java.util.LinkedHashMap<>();
@@ -153,7 +133,6 @@ class BatchSyncAndSchemaGuardTest {
         assertTrue(ddl.contains("DISTRIBUTED BY HASH(`id`)"), ddl);
         assertTrue(ddl.contains("\"replication_num\"=\"1\""), ddl);
     }
-
     @Test
     void buildsDuplicateKeyTableForBatchMode() {
         java.util.Map<String, String> columns = new java.util.LinkedHashMap<>();
@@ -164,7 +143,6 @@ class BatchSyncAndSchemaGuardTest {
         // 无 PK 时列序保持源表顺序
         assertTrue(ddl.indexOf("`id` bigint") < ddl.indexOf("`name` varchar"), ddl);
     }
-
     @Test
     void rejectsPrimaryKeyOutsideSourceColumns() {
         java.util.Map<String, String> columns = new java.util.LinkedHashMap<>();
@@ -174,9 +152,7 @@ class BatchSyncAndSchemaGuardTest {
                 () -> createDdl(columns, java.util.List.of("not_exist"), true));
         assertTrue(ex.getMessage().contains("主键列"), ex.getMessage());
     }
-
     // ── CDC server-id 分配（稳定派生 + 避开已占用） ─────────────────────────────
-
     @Test
     void derivesStableServerIdBaseWithinSafeRange() {
         long snowflakeId = 3_414_994_201_996_165_12L;
@@ -188,7 +164,6 @@ class BatchSyncAndSchemaGuardTest {
         long next = com.aidemo.api.warehouse.seatunnel.SeaTunnelJobManager.deriveServerIdBase(snowflakeId + 1);
         assertTrue(base != next || base == com.aidemo.api.warehouse.seatunnel.SeaTunnelJobManager.deriveServerIdBase(snowflakeId + 1));
     }
-
     @Test
     void picksBaseWhenFreeAndWalksUpWhenOccupied() {
         java.util.Set<Long> used = new java.util.HashSet<>();

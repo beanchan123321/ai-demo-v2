@@ -1,6 +1,5 @@
-//@AI-GEN:2026-10-30 [MOD] by [GLM] 等保2.0 B2-C3：可逆加密 → 摘要存储，兼容历史明文/ENCv1
+// by [GLM] 等保2.0 B2-C3：可逆加密 → 摘要存储，兼容历史明文/ENCv1
 package com.aidemo.api.warehouse.config;
-
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
@@ -8,10 +7,8 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
-
 import java.util.List;
 import java.util.Map;
-
 /**
  * 发布接口令牌迁移：把库中的明文 / {@code ENCv1} 可逆密文统一改成 {@code SHA-256(盐+明文)} 摘要。
  *
@@ -34,11 +31,8 @@ import java.util.Map;
 @Order(35)
 @RequiredArgsConstructor
 public class PublishedApiTokenMigration implements ApplicationRunner {
-
     private static final int TOKEN_COLUMN_LENGTH = 255;
-
     private final JdbcTemplate jdbcTemplate;
-
     @Override
     public void run(ApplicationArguments args) {
         try {
@@ -49,7 +43,6 @@ public class PublishedApiTokenMigration implements ApplicationRunner {
             log.error("[PublishedApiTokenMigration] 发布接口令牌摘要迁移失败：{}", e.getMessage(), e);
         }
     }
-
     private void widenTokenColumn() {
         try {
             List<Map<String, Object>> rows = jdbcTemplate.queryForList(
@@ -70,12 +63,10 @@ public class PublishedApiTokenMigration implements ApplicationRunner {
             log.warn("[PublishedApiTokenMigration] token 列长度检查/扩展失败：{}", e.getMessage());
         }
     }
-
     private void ensureHashColumns() {
         addColumnIfAbsent("token_hash", "VARCHAR(64) DEFAULT NULL COMMENT '令牌摘要 SHA-256(salt+明文)' AFTER token");
         addColumnIfAbsent("token_salt", "VARCHAR(64) DEFAULT NULL COMMENT '令牌盐' AFTER token_hash");
     }
-
     private void addColumnIfAbsent(String column, String definition) {
         Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM information_schema.COLUMNS "
@@ -87,7 +78,6 @@ public class PublishedApiTokenMigration implements ApplicationRunner {
         jdbcTemplate.execute("ALTER TABLE dw_published_api ADD COLUMN " + column + " " + definition);
         log.info("[PublishedApiTokenMigration] 已新增列 dw_published_api.{}", column);
     }
-
     private void migrate() {
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
                 "SELECT id, name, token, token_hash FROM dw_published_api "

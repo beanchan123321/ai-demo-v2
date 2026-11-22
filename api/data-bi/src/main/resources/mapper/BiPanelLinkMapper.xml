@@ -46,8 +46,7 @@
       <if test="contextSnapshot != null">context_snapshot = #{contextSnapshot},</if>
       <if test="valid != null">valid = #{valid},</if>
       <if test="enablePwd != null">enable_pwd = #{enablePwd},</if>
-      <!--//@AI-GEN:2026-11-16 [FIX] by [GLM] CHB pwd 支持清空：LinkServiceImpl 关闭密码保护时 setPwd(null)
-          「关闭保护则清除」，守卫跳过导致 BCrypt 哈希残留库中；两处调用方均持库中完整实体，恒写安全-->
+      <!--// by [GLM] CHB pwd 支持清空：LinkServiceImpl 关闭密码保护时 setPwd(null) 「关闭保护则清除」，守卫跳过导致 BCrypt 哈希残留库中；两处调用方均持库中完整实体，恒写安全 -->
       pwd = #{pwd},
       <if test="expireTime != null">expire_time = #{expireTime},</if>
     </set>

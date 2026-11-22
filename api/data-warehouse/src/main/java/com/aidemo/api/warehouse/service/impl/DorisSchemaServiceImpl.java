@@ -1,6 +1,5 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S3776/S1192/S4034/S1612/S6353/S131：Doris 类型提常量、DDL 生成按块提取方法、noneMatch+方法引用替换否定 anyMatch、列名正则 \w 简写、switch 补 default
+// by [GLM] CHB - Sonar S3776/S1192/S4034/S1612/S6353/S131：Doris 类型提常量、DDL 生成按块提取方法、noneMatch+方法引用替换否定 anyMatch、列名正则 \w 简写、switch 补 default
 package com.aidemo.api.warehouse.service.impl;
-
 import com.aidemo.api.warehouse.config.DorisConfig;
 import com.aidemo.common.exception.BusinessException;
 import com.aidemo.api.warehouse.entity.DwDatasetField;
@@ -12,7 +11,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-
 import javax.sql.DataSource;
 import com.alibaba.druid.pool.DruidDataSource;
 import java.util.ArrayList;
@@ -20,16 +18,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class DorisSchemaServiceImpl implements DorisSchemaService {
-
     private final DorisConfig dorisConfig;
     private final DwDatasetTableMapper tableMapper;
     private final DwDatasetFieldMapper fieldMapper;
-
     /** Doris 列类型常量（S1192） */
     private static final String TYPE_INT = "INT";
     private static final String TYPE_BIGINT = "BIGINT";
@@ -39,18 +34,14 @@ public class DorisSchemaServiceImpl implements DorisSchemaService {
     private static final String TYPE_BOOLEAN = "BOOLEAN";
     private static final String TYPE_DOUBLE = "DOUBLE";
     private static final String TYPE_STRING = "STRING";
-
     /** Doris 允许作为 DUPLICATE KEY 的类型（FLOAT/DOUBLE/STRING 不允许做 key 列） */
     private static final List<String> KEY_COMPATIBLE_TYPES = List.of(TYPE_INT, TYPE_BIGINT, TYPE_SMALLINT,
             TYPE_TINYINT, TYPE_DATETIME, "DATE", TYPE_BOOLEAN, "DECIMAL");
-
     private volatile JdbcTemplate dorisJdbcTemplate;
-
     /** 类型是否可作 key 列（大小写不敏感） */
     private static boolean isKeyCompatibleType(String sqlType) {
         return KEY_COMPATIBLE_TYPES.stream().anyMatch(sqlType::equalsIgnoreCase);
     }
-
     private JdbcTemplate getDorisJdbcTemplate() {
         if (dorisJdbcTemplate == null) {
             synchronized (this) {
@@ -78,13 +69,11 @@ public class DorisSchemaServiceImpl implements DorisSchemaService {
         }
         return dorisJdbcTemplate;
     }
-
     @Override
     public void createDorisTable(String tableName, Long sourceDatasourceId, String sourceTable) {
         // 通过 DwDatasetTable 获取字段元数据（tableId 应该已经在 Entity 中）
         throw new UnsupportedOperationException("需要表 ID，请使用 createDorisTable(Long tableId)");
     }
-
     @Override
     public void createDorisTable(Long datasetTableId) {
         log.info("[createDorisTable] 开始创建Doris表, datasetTableId={}", datasetTableId);
@@ -93,20 +82,17 @@ public class DorisSchemaServiceImpl implements DorisSchemaService {
         if (datasetTable == null) {
             throw new IllegalArgumentException("数据集不存在：" + datasetTableId);
         }
-
         // 2. 获取字段列表
         List<DwDatasetField> fields = fieldMapper.selectByTableId(datasetTableId);
         if (fields.isEmpty()) {
             log.warn("数据集 {} 没有字段定义，无法创建 Doris 表", datasetTableId);
             return;
         }
-
         // 3. 使用预生成的 Doris 表名（由 ExcelImportService 清洗过）
         String dorisTableName = datasetTable.getDorisTable();
         if (dorisTableName == null || dorisTableName.isBlank()) {
             dorisTableName = "dw_" + datasetTable.getName().toLowerCase().replaceAll("[^a-z0-9_]", "_");
         }
-
         // 4. 检查是否已存在
         if (tableExists(dorisTableName)) {
             log.info("Doris 表已存在，跳过创建：{}", dorisTableName);
@@ -116,26 +102,21 @@ public class DorisSchemaServiceImpl implements DorisSchemaService {
             tableMapper.updateById(datasetTable);
             return;
         }
-
         // 5. 生成 DDL
         String ddl = generateDorisDdl(dorisTableName, fields);
-
         try {
             log.info("执行 Doris 建表 DDL:\n{}", truncate(ddl, 500));
             getDorisJdbcTemplate().execute(ddl);
             log.info("Doris 表创建成功：{}", dorisTableName);
-
             // 6. 更新标记
             datasetTable.setDorisSync(1);
             datasetTable.setDorisTable(dorisTableName);
             tableMapper.updateById(datasetTable);
-
         } catch (Exception e) {
             log.error("Doris 表创建失败：{} - {}", dorisTableName, e.getMessage(), e);
             throw new BusinessException("Doris 表创建失败：" + e.getMessage(), e);
         }
     }
-
     /**
      * 生成 Doris Duplicate Key 表 DDL
      *
@@ -151,7 +132,6 @@ public class DorisSchemaServiceImpl implements DorisSchemaService {
                 .filter(f -> isKeyCompatibleType(mapToSqlType(f.getType(), f.getDeType())))
                 .limit(3)
                 .collect(Collectors.toList());
-
         // 2. 如果没有兼容类型的列，使用第一个字段（改为 VARCHAR(255) 以兼容 key 列）
         if (sortKeyFields.isEmpty()) {
             DwDatasetField first = fields.get(0);
@@ -159,25 +139,20 @@ public class DorisSchemaServiceImpl implements DorisSchemaService {
             sortKeyFields = List.of(first);
         }
         final List<DwDatasetField> effectiveSortKeys = sortKeyFields;
-
         List<String> sortKeyColNames = effectiveSortKeys.stream()
                 .map(f -> "`" + f.getName() + "`")
                 .collect(Collectors.toList());
-
         // 3. 重排列定义：key 列在前，其余列在后（保持原始相对顺序）
         List<DwDatasetField> orderedFields = orderKeyFieldsFirst(fields, effectiveSortKeys);
-
-        // 4. 生成列定义 //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776：列定义块提取为 buildColumnDef/orderKeyFieldsFirst
+        // 4. 生成列定义 // by [GLM] CHB S3776：列定义块提取为 buildColumnDef/orderKeyFieldsFirst
         String columnDefs = orderedFields.stream()
                 .map(f -> buildColumnDef(f, effectiveSortKeys))
                 .filter(java.util.Objects::nonNull)
                 .map(def -> "  " + def)
                 .collect(Collectors.joining(",\n"));
-
         StringBuilder ddl = new StringBuilder();
         ddl.append("CREATE TABLE IF NOT EXISTS `").append(tableName).append("` (\n");
         ddl.append(columnDefs);
-
         ddl.append("\n)\n");
         ddl.append("ENGINE=OLAP\n");
         ddl.append("DUPLICATE KEY(").append(String.join(", ", sortKeyColNames)).append(")\n");
@@ -187,11 +162,9 @@ public class DorisSchemaServiceImpl implements DorisSchemaService {
         ddl.append("  \"replication_num\" = \"1\",\n");
         ddl.append("  \"storage_format\" = \"V2\"\n");
         ddl.append(");\n");
-
         return ddl.toString();
     }
-
-    /** key 列排前、其余列保持原始相对顺序 //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 提取 */
+    /** key 列排前、其余列保持原始相对顺序 // by [GLM] CHB S3776 提取 */
     private static List<DwDatasetField> orderKeyFieldsFirst(List<DwDatasetField> fields, List<DwDatasetField> sortKeyFields) {
         Set<String> keyFieldNames = sortKeyFields.stream()
                 .map(DwDatasetField::getName)
@@ -207,8 +180,7 @@ public class DorisSchemaServiceImpl implements DorisSchemaService {
         }
         return orderedFields;
     }
-
-    /** 单列 DDL：sortKey 唯一且类型不兼容 key（如 STRING）时降级 VARCHAR(255) //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 提取 */
+    /** 单列 DDL：sortKey 唯一且类型不兼容 key（如 STRING）时降级 VARCHAR(255) // by [GLM] CHB S3776 提取 */
     private String buildColumnDef(DwDatasetField f, List<DwDatasetField> sortKeyFields) {
         String colDef = formatColumnDef(f);
         // 如果该字段是 sortKey 且原本类型不适合做 key（如 STRING），改为 VARCHAR(255)
@@ -221,7 +193,6 @@ public class DorisSchemaServiceImpl implements DorisSchemaService {
         }
         return colDef;
     }
-
     /**
      * 格式化列定义
      */
@@ -234,24 +205,21 @@ public class DorisSchemaServiceImpl implements DorisSchemaService {
         }
         return "`" + name + "` " + sqlType + comment;
     }
-
     /**
      * SQL 类型映射（MySQL → Doris）
      */
     private String mapToSqlType(String sqlType, Integer deType) {
-        // 优先使用 deType（维度/度量类型） //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776：deType 分支与类型名分支提取为独立方法
+        // 优先使用 deType（维度/度量类型） // by [GLM] CHB S3776：deType 分支与类型名分支提取为独立方法
         String byDeType = deType == null ? null : mapByDeType(sqlType, deType);
         if (byDeType != null) {
             return byDeType;
         }
-
         // 回退到原始 type
         if (sqlType == null || sqlType.isBlank()) {
             return TYPE_STRING;
         }
         return mapByTypeName(sqlType.toUpperCase());
     }
-
     /** deType 维度/度量类型映射；未识别的 deType 返回 null 走类型名映射（与原 switch 无 default 直落语义一致） */
     private static String mapByDeType(String sqlType, int deType) {
         return switch (deType) {
@@ -259,12 +227,11 @@ public class DorisSchemaServiceImpl implements DorisSchemaService {
             case 2 -> // INT — 但 BIGINT 须保留
                     sqlType != null && sqlType.toUpperCase().contains(TYPE_BIGINT) ? TYPE_BIGINT : TYPE_INT;
             case 3 -> TYPE_DOUBLE; // FLOAT
-            // 未识别的 deType 落回类型名映射 //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S131
+            // 未识别的 deType 落回类型名映射 // by [GLM] CHB S131
             default -> null;
         };
     }
-
-    /** 按原始类型名关键字映射 MySQL → Doris（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 按类型族拆分，命中顺序与原实现一致） */
+    /** 按原始类型名关键字映射 MySQL → Doris（ // by [GLM] CHB S3776 按类型族拆分，命中顺序与原实现一致） */
     private static String mapByTypeName(String upper) {
         String mapped = mapDateTimeType(upper);
         if (mapped != null) return mapped;
@@ -275,14 +242,12 @@ public class DorisSchemaServiceImpl implements DorisSchemaService {
         mapped = mapTextBoolType(upper);
         return mapped != null ? mapped : TYPE_STRING;
     }
-
     /** 日期/时间族：DATE、TIME（TIMESTAMP 除外——含 INT 之外的分支维持原判定顺序） */
     private static String mapDateTimeType(String upper) {
         if (upper.contains("DATE")) return TYPE_DATETIME;
         if (upper.contains("TIME") && !upper.contains("TIMESTAMP")) return TYPE_DATETIME;
         return null;
     }
-
     /** 整数族：命中顺序 TINYINT → SMALLINT → MEDIUMINT → BIGINT → INT/INTEGER */
     private static String mapIntegerType(String upper) {
         if (upper.contains(TYPE_TINYINT)) return TYPE_TINYINT;
@@ -292,14 +257,12 @@ public class DorisSchemaServiceImpl implements DorisSchemaService {
         if (upper.contains("INT") || upper.contains("INTEGER")) return TYPE_INT;
         return null;
     }
-
     /** 浮点/精确小数族 */
     private static String mapFloatDecimalType(String upper) {
         if (upper.contains("FLOAT")) return "FLOAT";
         if (upper.contains(TYPE_DOUBLE) || upper.contains("DECIMAL") || upper.contains("NUMERIC")) return TYPE_DOUBLE;
         return null;
     }
-
     /** 布尔/文本族 */
     private static String mapTextBoolType(String upper) {
         if (upper.contains(TYPE_BOOLEAN) || upper.contains("BOOL")) return TYPE_BOOLEAN;
@@ -308,7 +271,6 @@ public class DorisSchemaServiceImpl implements DorisSchemaService {
         }
         return null;
     }
-
     /**
      * SQL 转义（单引号双写）
      */
@@ -316,7 +278,6 @@ public class DorisSchemaServiceImpl implements DorisSchemaService {
         if (str == null) return "";
         return str.replace("'", "''");
     }
-
     /**
      * 检查 Doris 表是否存在
      *
@@ -335,7 +296,6 @@ public class DorisSchemaServiceImpl implements DorisSchemaService {
             return false;
         }
     }
-
     /**
      * 截断字符串用于日志
      */

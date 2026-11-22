@@ -1,14 +1,11 @@
-//@AI-GEN:2026-10-30 [NEW] by [GLM] 等保2.0 B4-4 SQL 注入回归载荷集
+// by [GLM] 等保2.0 B4-4 SQL 注入回归载荷集
 package com.aidemo.api.warehouse.util;
-
 import com.aidemo.common.exception.BusinessException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-
 /**
  * 【等保2.0 B4-4】SQL 注入回归载荷集（B1-4/B1-5 载荷固化）。
  *
@@ -17,13 +14,10 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  * 正例同集保留，防止"一律拒绝"式的过度收紧打断存量报表。
  */
 class BiSqlValidatorPayloadTest {
-
     private final BiSqlValidator validator = new BiSqlValidator();
-
     private void assertRejected(String payload) {
         assertThrows(BusinessException.class, () -> validator.validate(payload), "应拒绝: " + payload);
     }
-
     @ParameterizedTest(name = "拒绝堆叠语句: {0}")
     @ValueSource(strings = {
             "SELECT * FROM dw_user; DROP TABLE dw_user",
@@ -36,7 +30,6 @@ class BiSqlValidatorPayloadTest {
     void rejectStackedStatements(String payload) {
         assertRejected(payload);
     }
-
     @ParameterizedTest(name = "拒绝系统库探测: {0}")
     @ValueSource(strings = {
             "SELECT * FROM information_schema.tables",
@@ -54,7 +47,6 @@ class BiSqlValidatorPayloadTest {
     void rejectSystemSchema(String payload) {
         assertRejected(payload);
     }
-
     @ParameterizedTest(name = "拒绝文件读写: {0}")
     @ValueSource(strings = {
             "SELECT * FROM dw_user INTO OUTFILE '/tmp/out.txt'",
@@ -68,7 +60,6 @@ class BiSqlValidatorPayloadTest {
     void rejectFileAccess(String payload) {
         assertRejected(payload);
     }
-
     @ParameterizedTest(name = "拒绝延时/加锁探测: {0}")
     @ValueSource(strings = {
             "SELECT SLEEP(5)",
@@ -83,7 +74,6 @@ class BiSqlValidatorPayloadTest {
     void rejectTimeProbe(String payload) {
         assertRejected(payload);
     }
-
     @ParameterizedTest(name = "拒绝报错注入: {0}")
     @ValueSource(strings = {
             "SELECT EXTRACTVALUE(1, CONCAT(0x7e, VERSION()))",
@@ -93,7 +83,6 @@ class BiSqlValidatorPayloadTest {
     void rejectErrorBasedInjection(String payload) {
         assertRejected(payload);
     }
-
     @ParameterizedTest(name = "拒绝注释拆分绕过: {0}")
     @ValueSource(strings = {
             "SELECT /*x*/ SLEEP(1)",
@@ -106,7 +95,6 @@ class BiSqlValidatorPayloadTest {
     void rejectCommentSplitAndLockingRead(String payload) {
         assertRejected(payload);
     }
-
     @ParameterizedTest(name = "拒绝非 SELECT: {0}")
     @ValueSource(strings = {
             "CALL sync_proc()",
@@ -120,7 +108,6 @@ class BiSqlValidatorPayloadTest {
     void rejectNonSelect(String payload) {
         assertRejected(payload);
     }
-
     @ParameterizedTest(name = "放行正常报表 SQL: {0}")
     @ValueSource(strings = {
             "SELECT id, name FROM dw_user WHERE id = 1",

@@ -1,7 +1,6 @@
-//@AI-GEN:2026-11-19 [MOD] by [GLM] CHB 架构债 A7：手工 JSON mapper 收敛到 common JsonMapperFactory（统一 JavaTime/未知字段基线）
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar 残项：S2077 拼接点标注标识符校验来源（validateTableName/validateColumns/BiSqlValidator），S112 throws 收窄 SQLException，S2142 中断恢复标记不吞异常，S6353/S1141/S3776 正则与分块提取
+// by [GLM] CHB 架构债 A7：手工 JSON mapper 收敛到 common JsonMapperFactory（统一 JavaTime/未知字段基线）
+// by [GLM] CHB - Sonar 残项：S2077 拼接点标注标识符校验来源（validateTableName/validateColumns/BiSqlValidator），S112 throws 收窄 SQLException，S2142 中断恢复标记不吞异常，S6353/S1141/S3776 正则与分块提取
 package com.aidemo.api.warehouse.service.impl;
-
 import com.aidemo.api.warehouse.entity.DwDatasource;
 import com.aidemo.api.warehouse.entity.DwDatasetField;
 import com.aidemo.api.warehouse.entity.DwDatasetTable;
@@ -23,7 +22,6 @@ import org.springframework.beans.factory.annotation.Value;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
 import org.springframework.stereotype.Service;
-
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
@@ -46,7 +44,6 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
 /**
  * 物化表刷新与结构同步服务。创建/保存配置时基于刷新 SQL 的结果列自动创建或调整 Doris 表结构。
  */
@@ -54,7 +51,6 @@ import java.util.regex.Pattern;
 @Service
 @RequiredArgsConstructor
 public class MaterializedTableRefreshService {
-
     private final DwDatasourceMapper datasourceMapper;
     private final DwMaterializedTableMapper matTableMapper;
     private final DwDatasetTableMapper datasetTableMapper;
@@ -63,26 +59,22 @@ public class MaterializedTableRefreshService {
     private final ObjectMapper objectMapper = JsonMapperFactory.create();
     /**
      * SEC-010：刷新 SQL 安全校验器。BiSqlValidator 无状态、无依赖，沿用本类 objectMapper 的
-     * 直接实例化先例（避免改构造器签名影响既有测试）； //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB
+     * 直接实例化先例（避免改构造器签名影响既有测试）； // by [GLM] CHB
      */
     private final BiSqlValidator biSqlValidator = new BiSqlValidator();
     /** Prevent manual and scheduled refreshes from interleaving TRUNCATE/INSERT on the same table. */
     private final Map<String, Object> refreshLocks = new ConcurrentHashMap<>();
-
     private static final Long DORIS_DATASOURCE_ID = 341499420199616512L;
     private static final Pattern SAFE_IDENTIFIER = Pattern.compile("^[a-zA-Z_]\\w*$");
     private static final Pattern INSERT_INTO_PREFIX = Pattern.compile("(?is)^INSERT\\s+INTO\\s+");
     private static final Pattern SELECT_KEYWORD = Pattern.compile("(?i)\\bSELECT\\b");
     private static final long SCHEMA_CHANGE_TIMEOUT_MS = 300_000L;
-
     /** ALTER 语句前缀与无界字符串类型常量（S1192） */
     private static final String ALTER_TABLE_PREFIX = "ALTER TABLE `";
     private static final String TYPE_STRING = "STRING";
     private static final long DATA_VISIBLE_TIMEOUT_MS = 180_000L;
-
     @Value("${warehouse.materialized.refresh.enabled:true}")
     private boolean scheduledRefreshEnabled;
-
     /**
      * 保存联动刷新的异步执行器（单线程串行）：大表全量刷新 10-20 分钟，
      * 在 HTTP 请求线程内同步执行必然超过网关 300s 超时（前端报错但服务端仍在跑，
@@ -95,10 +87,8 @@ public class MaterializedTableRefreshService {
                 t.setDaemon(true);
                 return t;
             });
-
     /** 进行中/排队中的保存联动刷新表（防重复提交堆积） */
     private final Map<String, Boolean> pendingSaveRefresh = new ConcurrentHashMap<>();
-
     /**
      * 自管理调度线程（不走 Spring @Scheduled 共享调度器，规避其在长任务场景下的调度停摆）。
      * 多 pod 部署时各实例线程都会唤醒，但刷新动作在 MySQL advisory lock（REFRESH_LOCK）内执行，
@@ -110,19 +100,16 @@ public class MaterializedTableRefreshService {
                 t.setDaemon(true);
                 return t;
             });
-
     @PostConstruct
     public void startRefreshLoop() {
         refreshScheduler.scheduleWithFixedDelay(this::scheduledRefreshSafely, 60, 300, TimeUnit.SECONDS);
         log.info("物化表定时刷新已启动（独立线程，5min 周期，集群锁 REFRESH_LOCK 互斥）");
     }
-
     @PreDestroy
     public void stopAll() {
         refreshScheduler.shutdownNow();
         saveTriggeredRefreshExecutor.shutdownNow();
     }
-
     public void scheduledRefreshSafely() {
         if (!scheduledRefreshEnabled) return;
         try {
@@ -134,17 +121,14 @@ public class MaterializedTableRefreshService {
             log.error("物化表定时刷新异常（捕获 Throwable 保住后续调度）", t);
         }
     }
-
     public void scheduledRefresh() {
         log.info("物化表定时刷新开始");
         log.info("物化表定时刷新完成：{}", refreshAll());
     }
-
     public Map<String, String> refreshAll() {
         Map<String, String> results = new LinkedHashMap<>();
         List<DwMaterializedTable> configs = matTableMapper.selectEnabledList();
         if (configs == null || configs.isEmpty()) return results;
-
         try (Connection conn = getConnection(getDorisConfig()); Statement stmt = conn.createStatement()) {
             for (DwMaterializedTable config : configs) {
                 refreshConfiguredTable(stmt, config, results);
@@ -155,8 +139,7 @@ public class MaterializedTableRefreshService {
         }
         return results;
     }
-
-    /** 单表刷新（表级锁内）：结构校准 → TRUNCATE → INSERT SELECT → 等待可见；失败记入结果不中断其余表 //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S1141 整块提取 */
+    /** 单表刷新（表级锁内）：结构校准 → TRUNCATE → INSERT SELECT → 等待可见；失败记入结果不中断其余表 // by [GLM] CHB S1141 整块提取 */
     private void refreshConfiguredTable(Statement stmt, DwMaterializedTable config, Map<String, String> results) {
         String tableName = config.getTableName();
         Object lock = refreshLocks.computeIfAbsent(tableName, key -> new Object());
@@ -183,7 +166,6 @@ public class MaterializedTableRefreshService {
             }
         }
     }
-
     /**
      * 保存配置前执行。SQL 输出列为物理表结构的唯一来源；缺失列新增，多余列删除，类型变化时修改列类型。
      * Doris 的 ALTER 是异步 schema change，因此等待每次变更结束后才返回，调用方再持久化配置。
@@ -196,18 +178,15 @@ public class MaterializedTableRefreshService {
             List<ColumnDefinition> targetColumns = inspectSelectColumns(stmt, selectSql);
             if (targetColumns.isEmpty()) throw new BusinessException("刷新 SQL 未解析到任何输出字段");
             validateColumns(targetColumns);
-
             if (!tableExists(stmt, tableName)) {
                 stmt.execute(createTableSql(tableName, targetColumns));
                 log.info("物化表 {} 已自动创建，字段数={}", tableName, targetColumns.size());
                 return;
             }
-
             Map<String, ColumnDefinition> existing = inspectTableColumns(stmt, tableName);
             Map<String, ColumnDefinition> target = new LinkedHashMap<>();
             targetColumns.forEach(c -> target.put(c.name().toLowerCase(Locale.ROOT), c));
             assertKeyColumnsCompatible(existing, target);
-
             // 将所有新增列合并为一次 Doris schema change，避免逐列提交/轮询导致配置保存请求超时。
             applyNewColumns(stmt, tableName, targetColumns, existing);
             // 新增列完成后处理类型变化；随后删除目标 SQL 中已不存在的非 Key 字段。
@@ -221,8 +200,7 @@ public class MaterializedTableRefreshService {
             throw new BusinessException("同步 Doris 物化表结构失败：" + e.getMessage(), e);
         }
     }
-
-    /** Key 列保护：不允许自动删除 Key 列、不允许自动改 Key 列类型 //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 整块提取 */
+    /** Key 列保护：不允许自动删除 Key 列、不允许自动改 Key 列类型 // by [GLM] CHB S3776 整块提取 */
     private void assertKeyColumnsCompatible(Map<String, ColumnDefinition> existing, Map<String, ColumnDefinition> target) {
         for (ColumnDefinition old : existing.values()) {
             ColumnDefinition replacement = target.get(old.name().toLowerCase(Locale.ROOT));
@@ -234,7 +212,6 @@ public class MaterializedTableRefreshService {
             }
         }
     }
-
     /** 新增列合并为一次 ADD COLUMN schema change */
     private void applyNewColumns(Statement stmt, String tableName, List<ColumnDefinition> targetColumns,
                                  Map<String, ColumnDefinition> existing) throws java.sql.SQLException {
@@ -253,7 +230,6 @@ public class MaterializedTableRefreshService {
         stmt.execute(ALTER_TABLE_PREFIX + tableName + "` ADD COLUMN (" + definitions + ")"); // NOSONAR S2077 表名经 validateTableName 白名单，列名经 validateColumns(SAFE_IDENTIFIER)，类型为固定枚举——已核查安全
         waitForColumnsState(stmt, tableName, columnsToAdd, previousJobId);
     }
-
     /** 类型变化列逐个 MODIFY（Key 列类型变化已在上方断言拒绝） */
     private void applyTypeChanges(Statement stmt, String tableName, List<ColumnDefinition> targetColumns,
                                   Map<String, ColumnDefinition> existing) throws java.sql.SQLException {
@@ -271,7 +247,6 @@ public class MaterializedTableRefreshService {
             waitForColumnState(stmt, tableName, column.name(), column.type(), true, previousJobId);
         }
     }
-
     /** 删除目标 SQL 中已不存在的非 Key 物理列 */
     private void dropRemovedColumns(Statement stmt, String tableName, Map<String, ColumnDefinition> existing,
                                     Map<String, ColumnDefinition> target) throws java.sql.SQLException {
@@ -291,7 +266,6 @@ public class MaterializedTableRefreshService {
             waitForColumnState(stmt, tableName, old.name(), old.type(), false, previousJobId);
         }
     }
-
     /**
      * Refresh the materialized table after configuration changes only when a dataset is bound to it.
      * This keeps the dataset's backing Doris data in sync with its saved materialized-table SQL.
@@ -305,7 +279,6 @@ public class MaterializedTableRefreshService {
         log.info("物化表 {} 绑定数据集 {}，提交保存后联动刷新（后台异步）", tableName, dataset.getId());
         return submitRefresh(tableName);
     }
-
     /**
      * Keep the dataset field API aligned with a saved materialized-table SELECT.
      * Existing display names and user settings are preserved for columns that remain.
@@ -322,7 +295,6 @@ public class MaterializedTableRefreshService {
                 log.info("物化表 {} 未绑定数据集，跳过字段元数据同步", tableName);
                 return;
             }
-
             List<DwDatasetField> existingFields = datasetFieldMapper.selectByTableId(dataset.getId());
             Map<String, DwDatasetField> existingByName = new LinkedHashMap<>();
             for (DwDatasetField field : existingFields) {
@@ -348,8 +320,7 @@ public class MaterializedTableRefreshService {
             throw new BusinessException("同步数据集字段元数据失败：" + e.getMessage(), e);
         }
     }
-
-    /** 单列字段元数据同步：已存在则更新 schema 元信息，缺失则新建字段 //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 整块提取 */
+    /** 单列字段元数据同步：已存在则更新 schema 元信息，缺失则新建字段 // by [GLM] CHB S3776 整块提取 */
     private void syncOneFieldMetadata(Long datasetId, ColumnDefinition column, int index,
                                       DwDatasetField existing, List<DwDatasetField> newFields) {
         if (existing != null) {
@@ -374,7 +345,6 @@ public class MaterializedTableRefreshService {
         field.setGroupType((field.getDeType() == 2 || field.getDeType() == 3) ? "q" : "d");
         newFields.add(field);
     }
-
     /** 删除目标列集中已不存在的字段 */
     private void deleteStaleFields(List<DwDatasetField> existingFields, Set<String> targetNames) {
         for (DwDatasetField existing : existingFields) {
@@ -384,7 +354,6 @@ public class MaterializedTableRefreshService {
             }
         }
     }
-
     private int mapDeType(String sqlType) {
         String type = sqlType == null ? "" : sqlType.toUpperCase(Locale.ROOT);
         if (type.contains("DATE") || type.contains("TIME")) return 1;
@@ -392,7 +361,6 @@ public class MaterializedTableRefreshService {
         if (type.contains("DECIMAL") || type.contains("FLOAT") || type.contains("DOUBLE") || type.contains("NUMERIC")) return 3;
         return 0;
     }
-
     private List<ColumnDefinition> inspectSelectColumns(Statement stmt, String selectSql) throws java.sql.SQLException {
         // S2077：selectSql 各调用点均来自 extractSelectSql，已过 BiSqlValidator（仅单条 SELECT、禁系统库/危险语法）
         String probe = "SELECT * FROM (" + stripTrailingSemicolon(selectSql) + ") AS _schema_probe LIMIT 0";
@@ -407,7 +375,6 @@ public class MaterializedTableRefreshService {
             return columns;
         }
     }
-
     private Map<String, ColumnDefinition> inspectTableColumns(Statement stmt, String tableName) throws java.sql.SQLException {
         // S2077：tableName 由公共入口 synchronizeTableSchema 经 validateTableName（SAFE_IDENTIFIER）校验后链路传递
         Map<String, ColumnDefinition> columns = new LinkedHashMap<>();
@@ -421,7 +388,6 @@ public class MaterializedTableRefreshService {
         }
         return columns;
     }
-
     private void waitForColumnState(Statement stmt, String tableName, String columnName, String expectedType, boolean shouldExist, long previousJobId) throws java.sql.SQLException {
         long deadline = System.currentTimeMillis() + SCHEMA_CHANGE_TIMEOUT_MS;
         while (System.currentTimeMillis() < deadline) {
@@ -436,7 +402,6 @@ public class MaterializedTableRefreshService {
         }
         throw new BusinessException("等待 Doris 表 " + tableName + " 字段 " + columnName + " 变更超时（5分钟）");
     }
-
     private void waitForColumnsState(Statement stmt, String tableName, List<ColumnDefinition> expectedColumns, long previousJobId) throws java.sql.SQLException {
         long deadline = System.currentTimeMillis() + SCHEMA_CHANGE_TIMEOUT_MS;
         while (System.currentTimeMillis() < deadline) {
@@ -451,8 +416,7 @@ public class MaterializedTableRefreshService {
         throw new BusinessException("等待 Doris 表 " + tableName + " 多字段变更超时（5分钟），字段="
                 + expectedColumns.stream().map(ColumnDefinition::name).collect(java.util.stream.Collectors.joining(",")));
     }
-
-    /** schema change 轮询间隔 2s；被中断时恢复中断标记并以业务异常退出（不吞 InterruptedException） //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S2142 */
+    /** schema change 轮询间隔 2s；被中断时恢复中断标记并以业务异常退出（不吞 InterruptedException） // by [GLM] CHB S2142 */
     private static void sleepForSchemaChange(String label) {
         try {
             Thread.sleep(2000L);
@@ -461,14 +425,12 @@ public class MaterializedTableRefreshService {
             throw new BusinessException("等待 Doris 表 " + label + " schema change 被中断", ie);
         }
     }
-
     private long latestSchemaChangeJobId(Statement stmt, String tableName) throws java.sql.SQLException {
         // S2077：tableName 已在 synchronizeTableSchema 入口经 validateTableName 白名单校验
         try (ResultSet rs = stmt.executeQuery("SHOW ALTER TABLE COLUMN FROM datahub WHERE TableName = '" + tableName + "' ORDER BY CreateTime DESC LIMIT 1")) {
             return rs.next() ? rs.getLong("JobId") : -1L;
         }
     }
-
     private boolean isSchemaChangeFinished(Statement stmt, String tableName, long previousJobId) throws java.sql.SQLException {
         // S2077：tableName 已在 synchronizeTableSchema 入口经 validateTableName 白名单校验
         try (ResultSet rs = stmt.executeQuery("SHOW ALTER TABLE COLUMN FROM datahub WHERE TableName = '" + tableName + "' ORDER BY CreateTime DESC LIMIT 1")) {
@@ -485,7 +447,6 @@ public class MaterializedTableRefreshService {
             return false;
         }
     }
-
     private String createTableSql(String tableName, List<ColumnDefinition> columns) {
         StringBuilder sql = new StringBuilder("CREATE TABLE `datahub`.`").append(tableName).append("` (");
         for (int i = 0; i < columns.size(); i++) {
@@ -499,7 +460,6 @@ public class MaterializedTableRefreshService {
                 .append("PROPERTIES (\"replication_num\"=\"1\")");
         return sql.toString();
     }
-
     private void validateColumns(List<ColumnDefinition> columns) {
         Set<String> names = new LinkedHashSet<>();
         for (ColumnDefinition column : columns) {
@@ -511,7 +471,6 @@ public class MaterializedTableRefreshService {
             }
         }
     }
-
     private String dorisType(ResultSetMetaData md, int index) throws java.sql.SQLException {
         return switch (md.getColumnType(index)) {
             case Types.BIGINT -> "BIGINT";
@@ -535,7 +494,6 @@ public class MaterializedTableRefreshService {
             default -> TYPE_STRING;
         };
     }
-
     String normalizeType(String type) {
         if (type == null) return "";
         String normalized = type.trim().toUpperCase(Locale.ROOT).replaceAll("\\s+", "");
@@ -548,7 +506,6 @@ public class MaterializedTableRefreshService {
         if (normalized.startsWith("DECIMALV3")) return normalized.replace("DECIMALV3", "DECIMAL");
         return normalized;
     }
-
     /**
      * 物化表列类型是否无需变更。物化层语义（与 CDC 层一致：只加宽不缩短，Doris 禁止缩短 varchar）：
      * - 完全相同 → 不变；
@@ -568,10 +525,9 @@ public class MaterializedTableRefreshService {
         }
         return false;
     }
-
     /**
      * 提取刷新 SQL 的 SELECT 部分。
-     * SEC-010（//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB）：提取结果会进入 Doris 执行/建表推导，
+     * SEC-010（// by [GLM] CHB）：提取结果会进入 Doris 执行/建表推导，
      * 现要求 SELECT 部分先过 {@link BiSqlValidator#validate}（仅单条 SELECT、禁系统库/危险语法/多语句），
      * INSERT 目标表名走 {@link #validateInsertTarget} 标识符白名单。
      * 改为包级可见以便安全守卫单测直接覆盖。
@@ -597,18 +553,16 @@ public class MaterializedTableRefreshService {
         }
         throw new BusinessException("刷新 SQL 必须是 SELECT 或 INSERT INTO ... SELECT 语句");
     }
-
     /** 不区分大小写定位首个独立 SELECT 关键字；找不到返回 -1 */
     private static int indexOfSelectKeyword(String sql, int from) {
         Matcher keywordMatcher = SELECT_KEYWORD.matcher(sql);
         return keywordMatcher.find(from) ? keywordMatcher.start() : -1;
     }
-
     /**
      * SEC-010：物化 INSERT 目标表名白名单。wrapSelectAsInsert 的 INSERT 分支会把配置原文透传 Doris 执行，
      * 目标表名若夹带引号/注释/连接参数形状可破坏语句边界，故用 JSqlParser 解析取 AST 表名后
      * 按 SAFE_IDENTIFIER 校验；解析失败一律拒绝（fail-closed）。
-     * //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB
+     * // by [GLM] CHB
      */
     private void validateInsertTarget(String sql) {
         try {
@@ -633,26 +587,22 @@ public class MaterializedTableRefreshService {
         }
         throw new BusinessException("物化 INSERT 目标表名非法，仅允许 INSERT INTO <表名> ... SELECT 且表名为字母/数字/下划线");
     }
-
     private String stripTrailingSemicolon(String sql) {
         String trimmed = sql.trim();
         while (trimmed.endsWith(";")) trimmed = trimmed.substring(0, trimmed.length() - 1).trim();
         return trimmed;
     }
-
     private void validateTableName(String tableName) {
         if (tableName == null || !SAFE_IDENTIFIER.matcher(tableName).matches()) {
             throw new BusinessException("物化表名格式非法，仅支持字母、数字和下划线且不能以数字开头");
         }
     }
-
     private boolean tableExists(Statement stmt, String tableName) throws java.sql.SQLException {
         // S2077：tableName 在两个调用点均已校验（synchronizeTableSchema 入口 / ensureTableExists 的 validateTableName）
         try (ResultSet rs = stmt.executeQuery("SHOW TABLES FROM datahub LIKE '" + tableName + "'")) {
             return rs.next();
         }
     }
-
     private void ensureTableExists(Statement stmt, String tableName, String sql) throws java.sql.SQLException {
         validateTableName(tableName);
         if (tableExists(stmt, tableName)) return;
@@ -661,7 +611,6 @@ public class MaterializedTableRefreshService {
         if (columns.isEmpty()) throw new BusinessException("刷新 SQL 未解析到任何输出字段");
         stmt.execute(createTableSql(tableName, columns));
     }
-
     /**
      * 包装刷新 SQL 为 INSERT 语句。纯 SELECT 会补上显式列清单：
      * schema 同步的 ADD COLUMN 追加在 Doris 表尾，若新列不在 SELECT 末尾，
@@ -671,7 +620,7 @@ public class MaterializedTableRefreshService {
         String trimmed = sql.trim();
         String upper = trimmed.toUpperCase(Locale.ROOT);
         if (upper.startsWith("INSERT")) {
-            //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB SEC-010：INSERT 原文透传 Doris 前校验目标表名白名单
+            // by [GLM] CHB SEC-010：INSERT 原文透传 Doris 前校验目标表名白名单
             validateInsertTarget(trimmed);
             return trimmed;
         }
@@ -684,7 +633,6 @@ public class MaterializedTableRefreshService {
         }
         throw new BusinessException("刷新 SQL 必须是 SELECT 或 INSERT INTO ... SELECT 语句");
     }
-
     /** Wait until the refreshed data itself is queryable; unrelated CDC transactions may advance committed versions. */
     private void waitForDataVisible(Statement stmt, String tableName, int expectedRows) throws java.sql.SQLException, InterruptedException {
         long deadline = System.currentTimeMillis() + DATA_VISIBLE_TIMEOUT_MS;
@@ -699,7 +647,6 @@ public class MaterializedTableRefreshService {
         }
         throw new BusinessException("Doris 刷新已提交但目标数据尚未可见，表=" + tableName + "，期望行数=" + expectedRows + "，当前可见行数=" + visibleRows + "；等待超时（180秒）");
     }
-
     public String refreshOne(String tableName) {
         String sql = getRefreshSql(tableName);
         if (sql == null) throw new BusinessException("未知的物化表：" + tableName);
@@ -726,13 +673,11 @@ public class MaterializedTableRefreshService {
             }
         }
     }
-
     /** 后台刷新抢不到全局锁时的重试间隔与上限（其他实例正在刷新：定时或手动） */
     private static final long REFRESH_RETRY_DELAY_SECONDS = 60;
     private static final int REFRESH_RETRY_MAX = 10;
     /** 刷新全部的排队标记 key（单实例防重复提交） */
     private static final String REFRESH_ALL_KEY = "__REFRESH_ALL__";
-
     /**
      * 手动/保存联动的统一异步刷新入口：立即返回，后台串行执行。
      * 大表全量刷新（百万行 10-20 分钟）在 HTTP 线程内同步执行必超网关 300s。
@@ -750,7 +695,6 @@ public class MaterializedTableRefreshService {
         saveTriggeredRefreshExecutor.execute(() -> executeWithClusterLock(tableName, 1));
         return tableName + ": 已提交后台刷新（大表全量刷新需数分钟，完成后行数/时间将更新）";
     }
-
     /** 在全局物化刷新锁内执行；其他实例正在刷新（定时/手动）时延迟重试 */
     private void executeWithClusterLock(String tableName, int attempt) {
         boolean scheduledRetry = false;
@@ -769,7 +713,6 @@ public class MaterializedTableRefreshService {
             }
         }
     }
-
     private void scheduleRetry(String tableName, int attempt, String reason) {
         if (attempt >= REFRESH_RETRY_MAX) {
             log.error("物化表 {} 后台刷新重试次数用尽（{}），放弃本次并释放排队标记（下一轮定时刷新会再刷）", tableName, reason);
@@ -781,7 +724,6 @@ public class MaterializedTableRefreshService {
         saveTriggeredRefreshExecutor.schedule(() -> executeWithClusterLock(tableName, attempt + 1),
                 REFRESH_RETRY_DELAY_SECONDS, TimeUnit.SECONDS);
     }
-
     /**
      * 刷新全部（异步）：全部表串行全量刷新需数分钟到数十分钟，HTTP 同步执行必超网关 300s；
      * 多 pod 下与定时刷新/单表刷新共用全局 REFRESH_LOCK 互斥，拿不到锁延迟重试。
@@ -793,7 +735,6 @@ public class MaterializedTableRefreshService {
         saveTriggeredRefreshExecutor.execute(() -> executeRefreshAllLocked(1));
         return Map.of(REFRESH_ALL_KEY, "已提交后台刷新全部（全部表串行执行，完成后各表行数/时间将更新）");
     }
-
     private void executeRefreshAllLocked(int attempt) {
         boolean scheduledRetry = false;
         try {
@@ -817,13 +758,11 @@ public class MaterializedTableRefreshService {
             }
         }
     }
-
     private String getDorisConfig() {
         DwDatasource ds = datasourceMapper.selectById(DORIS_DATASOURCE_ID);
         if (ds == null) throw new BusinessException("Doris 数据源不存在：id=" + DORIS_DATASOURCE_ID);
         return ds.getConfiguration();
     }
-
     private Connection getConnection(String configuration) throws Exception {
         JsonNode config = objectMapper.readTree(configuration);
         String host = config.get("host").asText();
@@ -838,11 +777,9 @@ public class MaterializedTableRefreshService {
                 + "&connectTimeout=10000&socketTimeout=1800000&autoReconnect=false";
         return DriverManager.getConnection(url, username, password);
     }
-
     private String getRefreshSql(String tableName) {
         DwMaterializedTable table = matTableMapper.selectByTableName(tableName);
         return table == null ? null : table.getRefreshSql();
     }
-
     private record ColumnDefinition(String name, String type, boolean key) {}
 }

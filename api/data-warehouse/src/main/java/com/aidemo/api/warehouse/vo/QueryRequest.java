@@ -1,11 +1,9 @@
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB（P0修安全：filters 级联 @Valid + 上限，使 FilterSpec.op 约束在入口生效，COD-GEN-02）
+// by [GLM] CHB（P0修安全：filters 级联 @Valid + 上限，使 FilterSpec.op 约束在入口生效，COD-GEN-02）
 package com.aidemo.api.warehouse.vo;
-
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
-
 /**
  * 统一查询请求 — 一个请求对象覆盖全部数据查询能力
  *
@@ -29,48 +27,34 @@ import lombok.Data;
  */
 @Data
 public class QueryRequest {
-
     /** 数据集 ID（必填） */
     private Long datasetId;
-
     /** 字段裁剪 — 只返回指定列 */
     private java.util.List<FieldSpec> fields;
-
     /** 条件过滤 — WHERE 子句（级联校验 FilterSpec.op 白名单） */
     @Valid
     @Size(max = 20, message = "过滤条件数量不能超过 20")
     private java.util.List<FilterSpec> filters;
-
     /** 分组 — GROUP BY 子句 */
     private java.util.List<GroupBySpec> groups;
-
     /** 聚合 — SELECT 中的聚合函数 */
     private java.util.List<AggregateSpec> metrics;
-
     /** 排序 — ORDER BY 子句 */
     private java.util.List<OrderBySpec> orders;
-
     /** 游标分页 */
     private CursorSpec cursor;
-
     /** 偏移量（offset-based 分页） */
     private Integer offset;
-
     /** 返回行数上限（分页 / TopN） */
     private Integer limit;
-
     /** 随机抽样 */
     private SampleSpec sample;
-
     /** 时间窗口 */
     private TimeWindowSpec window;
-
     /** 是否返回 EXPLAIN 执行计划 */
     private boolean explain;
-
     /** 是否返回列级 Profiling（distinct/null/min/max/avg） */
     private boolean profile;
-
     /** 是否返回自然语言摘要 */
     private boolean summary;
 }

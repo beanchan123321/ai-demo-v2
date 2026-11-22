@@ -1,6 +1,5 @@
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：GET /tree 无 ID 类参数，保持 GET（契约豁免清单）
+// by [GLM] CHB URL去ID：GET /tree 无 ID 类参数，保持 GET（契约豁免清单）
 package com.aidemo.api.warehouse.controller;
-
 import com.aidemo.api.warehouse.service.DatasetGroupService;
 import com.aidemo.api.warehouse.vo.DatasetGroupRequest;
 import com.aidemo.api.warehouse.vo.DatasetGroupVO;
@@ -13,18 +12,14 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
-
 import java.util.List;
-
 @Slf4j
 @Tag(name = "数据集分组", description = "分组树 CRUD")
 @RestController
 @RequestMapping("/api/warehouse/dataset/group")
 @RequiredArgsConstructor
 public class DatasetGroupController {
-
     private final DatasetGroupService datasetGroupService;
-
     @Operation(summary = "获取分组树")
     @OperationLog(module = "数据集分组", operation = "查询", description = "获取数据集分组树")
     @GetMapping("/tree")
@@ -32,7 +27,6 @@ public class DatasetGroupController {
         log.info("[tree] 获取分组树");
         return Result.success(datasetGroupService.tree());
     }
-
     @Operation(summary = "创建分组")
     @OperationLog(module = "数据集分组", operation = "新增", description = "新增数据集分组")
     @PostMapping("/save")
@@ -41,7 +35,6 @@ public class DatasetGroupController {
         datasetGroupService.save(request);
         return Result.success();
     }
-
     @Operation(summary = "编辑分组")
     @OperationLog(module = "数据集分组", operation = "编辑", description = "编辑数据集分组")
     @PostMapping("/update")
@@ -53,7 +46,6 @@ public class DatasetGroupController {
         datasetGroupService.update(request.getId(), request);
         return Result.success();
     }
-
     @Operation(summary = "删除分组")
     @OperationLog(module = "数据集分组", operation = "删除", description = "删除数据集分组")
     @PostMapping("/delete")

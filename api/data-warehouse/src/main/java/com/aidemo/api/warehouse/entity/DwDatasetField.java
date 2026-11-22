@@ -1,8 +1,6 @@
 package com.aidemo.api.warehouse.entity;
-
 import lombok.Data;
 import java.io.Serializable;
-
 /**
  * 数据集字段实体类，对应表 dw_dataset_field。
  * <p>用于定义数据集中的字段信息，包括原始字段名、显示名、分组类型和数据类型等，
@@ -13,7 +11,6 @@ import java.io.Serializable;
 @Data
 public class DwDatasetField implements Serializable {
     private static final long serialVersionUID = 1L;
-
     /** 主键ID */
     private Long id;
     
@@ -43,14 +40,11 @@ public class DwDatasetField implements Serializable {
     
     /** 列索引序号 */
     private Integer columnIndex;
-
     /** 是否计算字段: 0=物理字段, 1=计算字段（origin_name 存表达式） */
-    //@AI-GEN:2026-10-13 [NEW] by [GLM] ZR 
+    // by [GLM] ZR
     private Integer extField;
-
-    /** 字段长度（文本类超长截断；NULL=不限制） //@AI-GEN:2026-10-20 [NEW] by [GLM] ZR */
+    /** 字段长度（文本类超长截断；NULL=不限制） // by [GLM] ZR */
     private Integer fieldLength;
-
-    /** 主键标记（1=主键，每表至多一个） //@AI-GEN:2026-10-20 [NEW] by [GLM] ZR */
+    /** 主键标记（1=主键，每表至多一个） // by [GLM] ZR */
     private Integer isPrimary;
 }

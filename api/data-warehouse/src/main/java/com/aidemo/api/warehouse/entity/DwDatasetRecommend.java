@@ -1,8 +1,6 @@
 package com.aidemo.api.warehouse.entity;
-
 import lombok.Data;
 import java.time.LocalDateTime;
-
 /**
  * 查询推荐实体类，对应表 dw_dataset_recommend。
  * <p>用于存储数据集的智能查询推荐配置，包括推荐过滤器、维度、指标、时间字段和示例查询等，

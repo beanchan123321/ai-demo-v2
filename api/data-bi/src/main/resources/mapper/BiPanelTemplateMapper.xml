@@ -20,8 +20,7 @@
     id, name, template_type, category, panel_style, panel_data, charts, snapshot, create_by, create_time
   </sql>
 
-  <!-- //@AI-GEN:2026-11-07 [MOD] by [GLM] CHB 列表不返回 panel_data/charts 大 JSON（卡片仅用 style/snapshot；编辑器/应用模板走 selectById）
-       //@AI-GEN:2026-11-13 [MOD] by [GLM] CHB 列表补 category（模板市场分类页签真实过滤） -->
+  <!-- // by [GLM] CHB 列表不返回 panel_data/charts 大 JSON（卡片仅用 style/snapshot；编辑器/应用模板走 selectById） //列表补 category（模板市场分类页签真实过滤） -->
   <select id="selectAll" resultMap="BaseResultMap">
     SELECT id, name, template_type, category, panel_style, snapshot, create_by, create_time
     FROM bi_panel_template
@@ -33,7 +32,7 @@
     FROM bi_panel_template WHERE id = #{id}
   </select>
 
-  <!-- //@AI-GEN:2026-11-15 [NEW] by [GLM] CHB COD-AUTH：/usages 归属校验前置的轻量元数据行（不取大 JSON） -->
+  <!-- // by [GLM] CHB COD-AUTH：/usages 归属校验前置的轻量元数据行（不取大 JSON） -->
   <select id="selectMetaById" resultMap="BaseResultMap">
     SELECT id, name, template_type, create_by, create_time
     FROM bi_panel_template WHERE id = #{id}

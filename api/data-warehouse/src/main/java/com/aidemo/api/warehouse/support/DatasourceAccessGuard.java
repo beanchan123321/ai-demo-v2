@@ -1,9 +1,8 @@
-//@AI-GEN:2026-11-11 [NEW] by [GLM] CHB - SEC-005c（COD-GEN-11）数据源写操作归属校验器：
+// by [GLM] CHB - SEC-005c（COD-GEN-11）数据源写操作归属校验器：
 // create_by==操作人 放行，或操作人权限快照（Redis auth:permissions:{userId} 的 permCodes）含
 // aidemo.warehouse.datasource-admin-perm（默认 warehouse:datasource:manage，init.sql 权限 1251 已有该码）放行，否则 403。
 // 快照缺失/Redis 异常一律拒绝（fail-closed，与 video-detection ButtonPermissionChecker 同源同效语义）。
 package com.aidemo.api.warehouse.support;
-
 import com.aidemo.common.exception.BusinessException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -11,7 +10,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
-
 /**
  * 数据源写操作归属校验器（服务内防线，网关外直连兜底）。
  * <p>放行条件（满足其一）：</p>
@@ -27,13 +25,10 @@ import org.springframework.stereotype.Component;
 @Slf4j
 @Component
 public class DatasourceAccessGuard {
-
     private static final String PERMISSION_PREFIX = "auth:permissions:";
-
     private final StringRedisTemplate stringRedisTemplate;
     private final ObjectMapper objectMapper;
     private final String adminPermCode;
-
     public DatasourceAccessGuard(StringRedisTemplate stringRedisTemplate,
                                  ObjectMapper objectMapper,
                                  @Value("${aidemo.warehouse.datasource-admin-perm:warehouse:datasource:manage}")
@@ -42,7 +37,6 @@ public class DatasourceAccessGuard {
         this.objectMapper = objectMapper;
         this.adminPermCode = adminPermCode;
     }
-
     /**
      * 校验当前操作人可对该数据源执行写操作，否则抛 403。
      *
@@ -61,7 +55,6 @@ public class DatasourceAccessGuard {
                 operatorIdHeader, operatorName, owner, adminPermCode);
         throw new BusinessException(403, "仅数据源创建者或数据源管理员可执行该操作");
     }
-
     /**
      * 读取权限快照判断是否持有管理权限码。
      * 快照缺失（未登录/会话过期）或 Redis 异常均返回 false（fail-closed）。

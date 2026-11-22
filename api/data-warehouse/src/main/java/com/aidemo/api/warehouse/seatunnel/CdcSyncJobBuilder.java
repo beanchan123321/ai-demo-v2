@@ -1,17 +1,13 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S1118：纯静态工具类补私有构造器
+// by [GLM] CHB - Sonar S1118：纯静态工具类补私有构造器
 package com.aidemo.api.warehouse.seatunnel;
-
 import com.aidemo.api.warehouse.entity.DwSyncTask;
-
 /**
  * SeaTunnel CDC 同步 Job HOCON 配置构建器
  * 生成 MySQL CDC → Doris Sink 的 Job 配置
  */
 public class CdcSyncJobBuilder {
-
     private CdcSyncJobBuilder() {
     }
-
     /**
      * 根据同步任务构建 SeaTunnel HOCON 配置
      */

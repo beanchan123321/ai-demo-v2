@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!--AI-GEN:2026-10-21 [MOD] by [GLM] CHB-->
-<!--AI-GEN:2026-11-17 [FIX] by [GLM] CHB selectAllCdcTasks/selectBatchTasksWithCron 两处新增 SELECT * 改显式列清单（AGENTS 10.2 + GW-SELECT-STAR 基线不得越；OCR HIGH+CI 门禁）-->
-<!--AI-GEN:2026-11-17 [MOD] by [GLM] CHB 新增 selectBySeatunnelJobId：SeaTunnel 作业页重启反查归属任务-->
+<!-- by [GLM] CHB -->
+<!-- by [GLM] CHB selectAllCdcTasks/selectBatchTasksWithCron 两处新增 SELECT * 改显式列清单（AGENTS 10.2 + GW-SELECT-STAR 基线不得越；OCR HIGH+CI 门禁） -->
+<!-- by [GLM] CHB 新增 selectBySeatunnelJobId：SeaTunnel 作业页重启反查归属任务 -->
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.aidemo.api.warehouse.mapper.DwSyncTaskMapper">
 
@@ -41,8 +41,7 @@
             <if test="sourceTable != null">source_table = #{sourceTable},</if>
             <if test="targetTable != null">target_table = #{targetTable},</if>
             <if test="syncMode != null">sync_mode = #{syncMode},</if>
-            <!--//@AI-GEN:2026-11-16 [FIX] by [GLM] CHB cron 支持清空：定时(batch)切回 CDC 时前端不再提交 cron 字段
-                （Service 收到 null），守卫跳过会残留旧 cron；本语句仅编辑流程调用（启停走 updateStatus）-->
+            <!--// by [GLM] CHB cron 支持清空：定时(batch)切回 CDC 时前端不再提交 cron 字段 （Service 收到 null），守卫跳过会残留旧 cron；本语句仅编辑流程调用（启停走 updateStatus） -->
             cron_expression = #{cronExpression},
             update_time = NOW()
         </set>

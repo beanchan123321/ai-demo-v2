@@ -1,7 +1,6 @@
-//@AI-GEN:2026-11-19 [MOD] by [GLM] CHB 架构债 A7：手工 JSON mapper 收敛到 common JsonMapperFactory（统一 JavaTime/未知字段基线）
-//@AI-GEN:2026-10-16 [NEW] by [GLM] ZR
+// by [GLM] CHB 架构债 A7：手工 JSON mapper 收敛到 common JsonMapperFactory（统一 JavaTime/未知字段基线）
+// by [GLM] ZR
 package com.aidemo.api.warehouse.provider;
-
 import com.aidemo.common.exception.BusinessException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.aidemo.common.util.JsonMapperFactory;
@@ -10,10 +9,8 @@ import com.jcraft.jsch.JSch;
 import com.jcraft.jsch.Session;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-
 /**
  * 数据源 SSH 隧道管理器（飞书 5.3：SSH 主机/端口/账户，密码或 SSH Key 认证）。
  *
@@ -26,21 +23,16 @@ import java.util.concurrent.ConcurrentHashMap;
 @Slf4j
 @Component
 public class SshTunnelManager {
-
     private static final ObjectMapper MAPPER = JsonMapperFactory.create();
     private static final int SSH_CONNECT_TIMEOUT_MS = 10_000;
-
     /** 隧道缓存：key = tunnelKey(config, defaultPort)，多条数据源可共享 */
     private final Map<String, Tunnel> tunnels = new ConcurrentHashMap<>();
-
     /** 解析后的有效连接目标 */
     public record Target(String host, int port) {}
-
     private static class Tunnel {
         Session session;
         int localPort;
     }
-
     /**
      * 解析数据源的有效连接目标：未启用 SSH 时原样返回 host/port；
      * 启用时建立（或复用）隧道，返回 127.0.0.1:{本地转发端口}。
@@ -56,7 +48,6 @@ public class SshTunnelManager {
         String targetHost = config.get("host").asText();
         int targetPort = config.path("port").asInt(defaultPort);
         String key = tunnelKey(ssh, targetHost, targetPort);
-
         Tunnel tunnel = tunnels.compute(key, (k, existing) -> {
             if (existing != null && existing.session != null && existing.session.isConnected()) {
                 return existing;
@@ -71,7 +62,6 @@ public class SshTunnelManager {
         log.debug("[SshTunnelManager] 使用隧道 {} -> 127.0.0.1:{}", key, tunnel.localPort);
         return new Target("127.0.0.1", tunnel.localPort);
     }
-
     /** 按数据源配置回收隧道（删除/连接配置变更时调用；无 SSH 节点则无操作） */
     public void closeByKey(String configuration, int defaultPort) {
         try {
@@ -88,18 +78,15 @@ public class SshTunnelManager {
             log.warn("[SshTunnelManager] 回收隧道失败: {}", e.getMessage());
         }
     }
-
     private String tunnelKey(JsonNode ssh, String targetHost, int targetPort) {
         return ssh.path("host").asText() + ":" + ssh.path("port").asInt(22) + ":" + ssh.path("username").asText()
                 + "->" + targetHost + ":" + targetPort;
     }
-
     private Tunnel openTunnel(JsonNode ssh, String targetHost, int targetPort) throws Exception {
         String sshHost = ssh.get("host").asText();
         int sshPort = ssh.path("port").asInt(22);
         String sshUser = ssh.get("username").asText();
         String authType = ssh.path("authType").asText("password");
-
         JSch jsch = new JSch();
         Session session;
         if ("key".equals(authType)) {
@@ -125,7 +112,6 @@ public class SshTunnelManager {
         t.localPort = localPort;
         return t;
     }
-
     private void closeQuietly(Tunnel t) {
         if (t == null) return;
         try {

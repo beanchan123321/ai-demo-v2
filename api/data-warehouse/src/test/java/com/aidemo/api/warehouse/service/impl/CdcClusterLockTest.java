@@ -1,14 +1,11 @@
-//@AI-GEN:2026-10-16 [NEW] by [GLM] CHB
+// by [GLM] CHB
 package com.aidemo.api.warehouse.service.impl;
-
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
-
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
-
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -16,9 +13,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-
 class CdcClusterLockTest {
-
     @Test
     void runsActionAndReleasesLockWhenAcquired() throws Exception {
         JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
@@ -39,18 +34,14 @@ class CdcClusterLockTest {
             ConnectionCallback<?> callback = invocation.getArgument(0);
             return callback.doInConnection(connection);
         });
-
         CdcClusterLock clusterLock = new CdcClusterLock(jdbcTemplate);
         boolean[] invoked = {false};
-
         boolean locked = clusterLock.tryRun(CdcClusterLock.CONTROL_LOCK, () -> invoked[0] = true);
-
         assertTrue(locked);
         assertTrue(invoked[0]);
         verify(acquireStatement).setString(1, CdcClusterLock.CONTROL_LOCK);
         verify(releaseStatement).setString(1, CdcClusterLock.CONTROL_LOCK);
     }
-
     @Test
     void doesNotRunActionWhenAnotherNodeOwnsLock() throws Exception {
         JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
@@ -65,12 +56,9 @@ class CdcClusterLockTest {
             ConnectionCallback<?> callback = invocation.getArgument(0);
             return callback.doInConnection(connection);
         });
-
         CdcClusterLock clusterLock = new CdcClusterLock(jdbcTemplate);
         boolean[] invoked = {false};
-
         boolean locked = clusterLock.tryRun(CdcClusterLock.CONTROL_LOCK, () -> invoked[0] = true);
-
         assertFalse(locked);
         assertFalse(invoked[0]);
         verify(connection, never()).prepareStatement("SELECT RELEASE_LOCK(?)");

@@ -1,12 +1,11 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S3776：executeChartDataQuery 拆分令牌构建与 HTTP 调用（语义不变）
-//@AI-GEN:2026-11-04 [MOD] by [GLM] CHB
-//@AI-GEN:2026-11-06 [FIX] by [GLM] CHB - RestClient 补连接/读超时(5s/60s，压测 P0)：原零超时导致 data-warehouse 拥塞时 data-bi 线程被无限挂起逐级传导 503
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：对端 GET 端点（ai/datasets/fields、ai/digest、ai/recommend、chart/user-context）
+// by [GLM] CHB - Sonar S3776：executeChartDataQuery 拆分令牌构建与 HTTP 调用（语义不变）
+// by [GLM] CHB
+// by [GLM] CHB - RestClient 补连接/读超时(5s/60s，压测 P0)：原零超时导致 data-warehouse 拥塞时 data-bi 线程被无限挂起逐级传导 503
+// by [GLM] CHB URL去ID：对端 GET 端点（ai/datasets/fields、ai/digest、ai/recommend、chart/user-context）
 // 翻转为 POST + JSON body（Wave A 同批，与 data-warehouse Controller 同步改）
-//@AI-GEN:2026-11-13 [MOD] by [GLM] CHB - A6：出站客户端改走 common RestClients 统一超时入口
-//@AI-GEN:2026-11-14 [MOD] by [GLM] CHB - A10：直连地址改 lb:// + 配置（warehouse.base-url），走 Nacos 服务发现与 LoadBalancer
+// by [GLM] CHB - A6：出站客户端改走 common RestClients 统一超时入口
+// by [GLM] CHB - A10：直连地址改 lb:// + 配置（warehouse.base-url），走 Nacos 服务发现与 LoadBalancer
 package com.aidemo.api.bi.client;
-
 import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.http.RestClients;
 import com.aidemo.common.result.Result;
@@ -16,11 +15,9 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
-
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
-
 /**
  * 数据仓库服务客户端
  * 通过 RestClient 调用 data-warehouse 的图表数据查询 API
@@ -28,7 +25,7 @@ import java.util.Map;
 @Slf4j
 @Component
 public class DataWarehouseClient {
-    //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S1192：重复字面量提取常量（身份头/请求键名）
+    // by [GLM] CHB Sonar S1192：重复字面量提取常量（身份头/请求键名）
     private static final String HEADER_USER_ID = "X-User-Id";
     private static final String HEADER_OPERATOR_ID = "X-Operator-Id";
     private static final String HEADER_OPERATOR_NAME = "X-Operator-Name";
@@ -36,34 +33,30 @@ public class DataWarehouseClient {
     private static final String KEY_TABLE_ID = "tableId";
     private static final String KEY_USER_ID = "userId";
     private static final String KEY_USER_CONTEXT = "userContext";
-
-
     private final RestClient restClient;
     private final JwtService jwtService;
-    /** 【等保2.0】服务间共享密钥 //@AI-GEN:2026-10-27 [NEW] by [GLM] ZR */
+    /** 【等保2.0】服务间共享密钥 // by [GLM] ZR */
     private final String internalToken;
-
     public DataWarehouseClient(JwtService jwtService,
             @Qualifier("loadBalancedRestClientBuilder") RestClient.Builder lbBuilder,
             @Value("${warehouse.base-url:lb://data-warehouse}") String baseUrl,
             @Value("${aidemo.internal-token:}") String internalToken) {
         this.jwtService = jwtService;
         this.internalToken = internalToken;
-        // //@AI-GEN:2026-11-06 [FIX] by [GLM] CHB 超时对齐 meeting-management 样板（SimpleClientHttpRequestFactory）
-        // //@AI-GEN:2026-11-13 [MOD] by [GLM] CHB A6：统一走 RestClients；warehouse 侧 Doris queryTimeout=30s，读超时留一倍余量
-        // //@AI-GEN:2026-11-14 [MOD] by [GLM] CHB A10：lb:// 经 @LoadBalanced Builder（clone 后追加本客户端配置，避免污染共享 Bean）
+        // // by [GLM] CHB 超时对齐 meeting-management 样板（SimpleClientHttpRequestFactory）
+        // // by [GLM] CHB A6：统一走 RestClients；warehouse 侧 Doris queryTimeout=30s，读超时留一倍余量
+        // // by [GLM] CHB A10：lb:// 经 @LoadBalanced Builder（clone 后追加本客户端配置，避免污染共享 Bean）
         this.restClient = lbBuilder.clone()
                 .baseUrl(baseUrl)
                 .requestFactory(RestClients.simpleRequestFactory(Duration.ofSeconds(5), Duration.ofSeconds(60)))
                 .requestInterceptor(identityInterceptor(internalToken))
-                .defaultHeader("X-Internal-Token", internalToken) //@AI-GEN:2026-10-27 [MOD] by [GLM] ZR 等保服务间鉴权
+                .defaultHeader("X-Internal-Token", internalToken) // by [GLM] ZR 等保服务间鉴权
                 .build();
         log.info("[warehouse] 客户端初始化, baseUrl={}", baseUrl);
     }
-
     /**
-     * //@AI-GEN:2026-10-28 [NEW] by [GLM] ZR 等保审计：内部调用转发当前登录用户身份头（操作日志可归因到真实操作人）
-     * //@AI-GEN:2026-11-04 [MOD] by [GLM] CHB 转发后补签 X-User-Ts/X-User-Sig（B2-A3 守卫要求）；
+     * // by [GLM] ZR 等保审计：内部调用转发当前登录用户身份头（操作日志可归因到真实操作人）
+     * // by [GLM] CHB 转发后补签 X-User-Ts/X-User-Sig（B2-A3 守卫要求）；
      * 包内可见以便单测装配到桩工厂验证。
      */
     static org.springframework.http.client.ClientHttpRequestInterceptor identityInterceptor(String internalToken) {
@@ -81,10 +74,9 @@ public class DataWarehouseClient {
             return execution.execute(request, body);
         };
     }
-
     /**
      * 获取数据集字段列表
-     * //@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：对端翻转 POST + body {"id":…}
+     * // by [GLM] CHB URL去ID：对端翻转 POST + body {"id":…}
      */
     @SuppressWarnings("unchecked")
     public Map<String, Object> getDatasetFields(Long datasetId) {
@@ -103,10 +95,9 @@ public class DataWarehouseClient {
             throw new BusinessException("获取字段列表服务不可用，请稍后重试");
         }
     }
-
     /**
      * 获取数据摘要
-     * //@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：对端翻转 POST + body {KEY_DATASET_ID:…}
+     * // by [GLM] CHB URL去ID：对端翻转 POST + body {KEY_DATASET_ID:…}
      */
     @SuppressWarnings("unchecked")
     public Map<String, Object> getDatasetDigest(Long datasetId) {
@@ -125,10 +116,9 @@ public class DataWarehouseClient {
             throw new BusinessException("获取数据摘要服务不可用，请稍后重试");
         }
     }
-
     /**
      * 获取推荐配置
-     * //@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：对端翻转 POST + body {KEY_DATASET_ID:…}
+     * // by [GLM] CHB URL去ID：对端翻转 POST + body {KEY_DATASET_ID:…}
      */
     @SuppressWarnings("unchecked")
     public Map<String, Object> getDatasetRecommend(Long datasetId) {
@@ -147,7 +137,6 @@ public class DataWarehouseClient {
             throw new BusinessException("获取推荐配置服务不可用，请稍后重试");
         }
     }
-
     /**
      * 统一查询
      */
@@ -168,7 +157,6 @@ public class DataWarehouseClient {
             throw new BusinessException("统一查询服务不可用，请稍后重试");
         }
     }
-
     /**
      * 查询会议看板物化数据集，并将日期范围下推到 Doris。
      * datasetId 必须来自会议看板设置，生产配置指向 mat_meeting_board_detail 的 db 类型数据集。
@@ -207,9 +195,8 @@ public class DataWarehouseClient {
             throw new BusinessException("会议物化数据服务不可用，请稍后重试");
         }
     }
-
     /**
-     * //@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：对端 /chart/user-context 翻转 POST + body {KEY_USER_ID:…}；
+     * // by [GLM] CHB URL去ID：对端 /chart/user-context 翻转 POST + body {KEY_USER_ID:…}；
      * 对端 userId=当前登录用户强校验保留（X-User-Id 头 + Authorization 继续透传）。
      */
     @SuppressWarnings("unchecked")
@@ -227,14 +214,13 @@ public class DataWarehouseClient {
             throw new BusinessException("无法解析完整分享者上下文，不能创建公开链接");
         }
     }
-
     /**
      * 数据集存在性探测（模板应用降级用）：调用 data-warehouse 既有端点 GET /ai/datasets/fields。
      * 数据集删除时其字段级联清理（DatasetServiceImpl#delete → fieldMapper.deleteByTableId），
      * 故"调用成功且字段列表非空"= 数据集可用；字段为空 = 数据集缺失/已删除。
      *
      * @return true=数据集存在；false=数据集缺失（调用成功但无字段）；null=服务不可用等无法判定
-     *         （调用方应跳过降级，保持图表原样）。 //@AI-GEN:2026-11-11 [NEW] by [GLM] ZR（问题44）
+     *         （调用方应跳过降级，保持图表原样）。 // by [GLM] ZR（问题44）
      */
     public Boolean datasetHasFields(Long datasetId) {
         try {
@@ -252,7 +238,6 @@ public class DataWarehouseClient {
             return null;
         }
     }
-
     /**
      * 获取图表数据 - 代理到 data-warehouse 的 SQL 查询引擎
      */
@@ -260,23 +245,20 @@ public class DataWarehouseClient {
     public Map<String, Object> getChartData(Map<String, Object> request) {
         return getChartData(request, null, null);
     }
-
     /**
      * 带用户身份的图表查询：SQL 参数系统注入（CURRENT_USER_*）需要用户上下文。
-     * //@AI-GEN:2026-10-16 [NEW] by [GLM] ZR
+     * // by [GLM] ZR
      */
     public Map<String, Object> getChartData(Map<String, Object> request, String userId, String operatorName) {
         request.remove(KEY_USER_CONTEXT);
         return executeChartDataQuery(request, userId, operatorName, false);
     }
-
     public Map<String, Object> getChartDataWithUserContext(Map<String, Object> request, Map<String, Object> userContext) {
         request.put(KEY_USER_CONTEXT, userContext);
         return executeChartDataQuery(request, String.valueOf(userContext.get(KEY_USER_ID)),
                 String.valueOf(userContext.get("username")), true);
     }
-
-    //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776：拆分服务令牌构建与 HTTP 调用（映射/鉴权/异常语义不变）
+    // by [GLM] CHB Sonar S3776：拆分服务令牌构建与 HTTP 调用（映射/鉴权/异常语义不变）
     private Map<String, Object> executeChartDataQuery(Map<String, Object> request, String userId,
                                                        String operatorName, boolean trustedContext) {
         try {
@@ -293,7 +275,6 @@ public class DataWarehouseClient {
             throw new BusinessException("数据查询服务不可用，请稍后重试");
         }
     }
-
     /** 分享上下文令牌构建：校验部门与用户一致性后签发（trustedContext 分支） */
     private String buildDatasetContextToken(Map<String, Object> request, String userId) {
         Object userContextValue = request.get(KEY_USER_CONTEXT);
@@ -313,12 +294,10 @@ public class DataWarehouseClient {
         }
         return jwtService.generateDatasetContextToken(contextUserId, username, deptId, deptIds);
     }
-
     /** 操作人令牌构建（userId 非空时签发普通服务令牌） */
     private String buildOperatorToken(String userId, String operatorName) {
         return userId != null && !userId.isBlank() ? jwtService.generateToken(Long.valueOf(userId), operatorName) : null;
     }
-
     /** 发起图表查询 HTTP 调用：成功回数据，否则抛业务异常 */
     @SuppressWarnings("unchecked")
     private Map<String, Object> postChartData(Map<String, Object> request, String userId,
@@ -339,13 +318,12 @@ public class DataWarehouseClient {
         }
         throw new BusinessException("数据查询失败: " + (result != null ? result.getMessage() : "无响应"));
     }
-
     /**
      * 【等保2.0 B2-A3】下游 identityHeaderGuardFilter 要求：携带 X-Operator-Id/X-User-Id 的请求
      * 必须带网关同源签名（HMAC-SHA256(subject:ts, internalToken)，hex 小写），否则一律 401。
      * 这里在发出前对最终身份头补签，与网关 AuthFilter.signIdentity 同构；
      * subject 取值与守卫一致（优先 X-Operator-Id）。
-     * //@AI-GEN:2026-11-04 [NEW] by [GLM] CHB
+     * // by [GLM] CHB
      */
     static void signIdentityHeaders(org.springframework.http.HttpHeaders headers, String internalToken) {
         String operatorId = headers.getFirst(HEADER_OPERATOR_ID);
@@ -367,7 +345,6 @@ public class DataWarehouseClient {
         headers.set("X-User-Ts", ts);
         headers.set("X-User-Sig", hmacSha256Hex(subject + ":" + ts, internalToken));
     }
-
     /** HMAC-SHA256，十六进制小写；与网关 signIdentity、下游 ServletRequestUtil 校验对齐 */
     private static String hmacSha256Hex(String data, String key) {
         try {

@@ -1,5 +1,4 @@
 package com.aidemo.api.warehouse;
-
 import io.swagger.v3.oas.annotations.OpenAPIDefinition;
 import io.swagger.v3.oas.annotations.info.Contact;
 import io.swagger.v3.oas.annotations.info.Info;
@@ -8,7 +7,6 @@ import org.mybatis.spring.annotation.MapperScan;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
-
 /**
  * Data Warehouse 启动类 - 数据源管理 / 数据集 / SeaTunnel + Doris 数据仓库
  */
@@ -26,7 +24,6 @@ import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
         )
 )
 public class DataWarehouseApplication {
-
     public static void main(String[] args) {
         SpringApplication.run(DataWarehouseApplication.class, args);
         log.info("========================================");

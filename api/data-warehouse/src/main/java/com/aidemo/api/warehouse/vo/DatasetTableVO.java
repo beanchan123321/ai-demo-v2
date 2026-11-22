@@ -1,11 +1,9 @@
 package com.aidemo.api.warehouse.vo;
-
 import com.aidemo.api.warehouse.entity.DwDatasetTable;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import lombok.Data;
 import java.time.LocalDateTime;
-
 @Data
 public class DatasetTableVO {
     @JsonSerialize(using = ToStringSerializer.class)
@@ -19,12 +17,11 @@ public class DatasetTableVO {
     private String info;
     private String datasourceName;
     private String dorisTable;
-    /** 是否已同步 Doris: 0/1 //@AI-GEN:2026-10-20 [NEW] by [GLM] ZR */
+    /** 是否已同步 Doris: 0/1 // by [GLM] ZR */
     private Integer dorisSync;
     private String createBy;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
-
     public static DatasetTableVO fromEntity(DwDatasetTable t) {
         DatasetTableVO vo = new DatasetTableVO();
         vo.setId(t.getId());

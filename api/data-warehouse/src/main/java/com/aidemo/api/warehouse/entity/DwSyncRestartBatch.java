@@ -1,10 +1,7 @@
-//@AI-GEN:2026-10-23 [MOD] by [GLM] CHB - 补充实体类缺失注释
+// by [GLM] CHB - 补充实体类缺失注释
 package com.aidemo.api.warehouse.entity;
-
 import lombok.Data;
-
 import java.time.LocalDateTime;
-
 /**
  * CDC 批量重启批次进度（多实例共享，存 DB）。
  * update_time 由 MySQL ON UPDATE 维护，作为执行实例存活的心跳：

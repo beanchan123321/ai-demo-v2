@@ -1,5 +1,4 @@
 package com.aidemo.api.bi.config;
-
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.EnableCaching;
@@ -10,9 +9,7 @@ import org.springframework.data.redis.cache.RedisCacheManager;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
-
 import java.time.Duration;
-
 /**
  * BI 模块 Redis 缓存配置
  *
@@ -26,7 +23,6 @@ import java.time.Duration;
 @Configuration
 @EnableCaching
 public class BiCacheConfig {
-
     @Bean
     public CacheManager cacheManager(RedisConnectionFactory connectionFactory) {
         RedisCacheConfiguration defaultConfig = RedisCacheConfiguration.defaultCacheConfig()
@@ -34,19 +30,16 @@ public class BiCacheConfig {
                 .serializeValuesWith(
                         RedisSerializationContext.SerializationPair.fromSerializer(new GenericJackson2JsonRedisSerializer()))
                 .disableCachingNullValues();
-
         RedisCacheConfiguration aiAnalysisConfig = RedisCacheConfiguration.defaultCacheConfig()
                 .entryTtl(Duration.ofMinutes(15))
                 .serializeValuesWith(
                         RedisSerializationContext.SerializationPair.fromSerializer(new GenericJackson2JsonRedisSerializer()))
                 .disableCachingNullValues();
-
         RedisCacheManager manager = RedisCacheManager.builder(connectionFactory)
                 .cacheDefaults(defaultConfig)
                 .withCacheConfiguration("ai-analysis", aiAnalysisConfig)
                 .transactionAware()
                 .build();
-
         log.info("BiCacheConfig 初始化完成: chart-data TTL=5min, ai-analysis TTL=15min");
         return manager;
     }

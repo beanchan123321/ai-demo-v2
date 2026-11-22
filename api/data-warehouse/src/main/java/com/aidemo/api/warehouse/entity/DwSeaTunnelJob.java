@@ -1,8 +1,6 @@
 package com.aidemo.api.warehouse.entity;
-
 import lombok.Data;
 import java.time.LocalDateTime;
-
 /**
  * SeaTunnel作业状态记录实体类，对应表 dw_sea_tunnel_job。
  * <p>用于跟踪和管理 SeaTunnel 数据集成作业的执行状态，包括作业配置、执行时间、

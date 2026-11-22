@@ -1,11 +1,9 @@
-//@AI-GEN:2026-10-16 [MOD] by [GLM] CHB
+// by [GLM] CHB
 package com.aidemo.api.warehouse.service;
-
 import com.aidemo.common.result.PageResult;
 import com.aidemo.api.warehouse.vo.SyncTaskRequest;
 import com.aidemo.api.warehouse.vo.SyncTaskVO;
 import com.aidemo.api.warehouse.vo.CdcRestartBatchVO;
-
 public interface SyncTaskService {
     PageResult<SyncTaskVO> page(String keyword, int pageNum, int pageSize);
     SyncTaskVO getById(Long id);
@@ -14,7 +12,6 @@ public interface SyncTaskService {
     void start(Long id);
     void stop(Long id);
     void delete(Long id);
-
     /**
      * 重启同步任务（先停止再启动）
      */

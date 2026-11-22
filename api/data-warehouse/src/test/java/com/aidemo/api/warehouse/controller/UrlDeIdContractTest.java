@@ -1,7 +1,6 @@
-//@AI-GEN:2026-11-11 [NEW] by [GLM] CHB URL去ID
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S1068：移除未使用的 objectMapper 字段
+// by [GLM] CHB URL去ID
+// by [GLM] CHB - Sonar S1068：移除未使用的 objectMapper 字段
 package com.aidemo.api.warehouse.controller;
-
 import com.aidemo.api.warehouse.mapper.DwMaterializedTableMapper;
 import com.aidemo.api.warehouse.provider.ApiProvider;
 import com.aidemo.api.warehouse.service.AiDataQueryService;
@@ -36,10 +35,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
-
 import java.util.List;
 import java.util.stream.Stream;
-
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -49,7 +46,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-
 /**
  * data-warehouse「URL 去 ID」契约回归（契约 .deploy26/CONTRACT-URL-DEID.md，Wave A）：
  * <ul>
@@ -66,7 +62,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ExtendWith(MockitoExtension.class)
 @DisplayName("data-warehouse URL去ID 契约：GET→POST 翻转与旧 GET 删除")
 class UrlDeIdContractTest {
-
     @Mock private DatasetService datasetService;
     @Mock private DorisSchemaService dorisSchemaService;
     @Mock private DatasourceService datasourceService;
@@ -84,9 +79,7 @@ class UrlDeIdContractTest {
     @Mock private AiDataQueryService aiDataQueryService;
     @Mock private DataIntelligenceService dataIntelligenceService;
     @Mock private AiConfigGenerationServiceImpl aiConfigGenerationService;
-
     private MockMvc mockMvc;
-
     @BeforeEach
     void setUp() {
         DatasetController datasetController = new DatasetController(datasetService, dorisSchemaService);
@@ -105,7 +98,6 @@ class UrlDeIdContractTest {
                 .setControllerAdvice(new GlobalExceptionHandler(null, new ObjectMapper()))
                 .build();
     }
-
     /** 全部被翻转端点的旧 GET 形态：一律应 404（方法不支持/无映射），不留兼容双路径 */
     static Stream<String> flippedLegacyGetUrls() {
         return Stream.of(
@@ -131,7 +123,6 @@ class UrlDeIdContractTest {
                 "/api/warehouse/ai/schema?datasetId=1",
                 "/api/warehouse/ai/recommend?datasetId=1");
     }
-
     @ParameterizedTest(name = "[{index}] 旧 GET 已删除：{0}")
     @DisplayName("全部被翻转端点：旧 GET 一律 404（方法不支持），ID 不再出现在 URL")
     @MethodSource("flippedLegacyGetUrls")
@@ -140,7 +131,6 @@ class UrlDeIdContractTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(404));
     }
-
     @Test
     @DisplayName("POST /dataset/list：body {groupId,keyword,pageNum,pageSize}，字段名与原 query 一致")
     void datasetListByPostBody() throws Exception {
@@ -153,7 +143,6 @@ class UrlDeIdContractTest {
                 .andExpect(jsonPath("$.code").value(200));
         verify(datasetService).page(9L, "订单", 2, 50);
     }
-
     @Test
     @DisplayName("POST /dataset/detail：body {id} 命中详情，Service 调用不变")
     void datasetDetailByPostBody() throws Exception {
@@ -165,7 +154,6 @@ class UrlDeIdContractTest {
                 .andExpect(jsonPath("$.code").value(200));
         verify(datasetService).getById(1L);
     }
-
     @Test
     @DisplayName("POST /dataset/detail：body 缺 id → 400（@NotNull 生效）")
     void datasetDetailMissingIdShould400() throws Exception {
@@ -176,7 +164,6 @@ class UrlDeIdContractTest {
                 .andExpect(jsonPath("$.code").value(400));
         verify(datasetService, never()).getById(any());
     }
-
     @Test
     @DisplayName("POST /datasource/tableFields：body {id,tableName} 双参数绑定")
     void datasourceTableFieldsByPostBody() throws Exception {
@@ -188,7 +175,6 @@ class UrlDeIdContractTest {
                 .andExpect(jsonPath("$.code").value(200));
         verify(datasourceService).getTableFields(3L, "dw_order");
     }
-
     @Test
     @DisplayName("POST /datasource/validate/saved：冲突改径后的新端点可用；旧 GET /validate 不再映射")
     void datasourceValidateSavedByPostBody() throws Exception {
@@ -200,7 +186,6 @@ class UrlDeIdContractTest {
                 .andExpect(jsonPath("$.code").value(200));
         verify(datasourceService).validateById(5L);
     }
-
     @Test
     @DisplayName("POST /sync/restart-all-cdc/status：body {batchId}（String 类 ID 参数同样迁移）")
     void cdcRestartStatusByPostBody() throws Exception {
@@ -212,7 +197,6 @@ class UrlDeIdContractTest {
                 .andExpect(jsonPath("$.code").value(200));
         verify(syncTaskService).getCdcRestartBatch("batch-1");
     }
-
     @Test
     @DisplayName("POST /sync/status：body {id} 查实时状态")
     void syncStatusByPostBody() throws Exception {
@@ -224,7 +208,6 @@ class UrlDeIdContractTest {
                 .andExpect(jsonPath("$.code").value(200));
         verify(syncTaskService).getById(7L);
     }
-
     @Test
     @DisplayName("POST /chart/user-context：body userId 与 token 用户一致 → 200（强校验保留，来源改 body）")
     void userContextByPostBodyAllowed() throws Exception {
@@ -242,7 +225,6 @@ class UrlDeIdContractTest {
                 .andExpect(jsonPath("$.code").value(200));
         verify(sqlParamInjector).loadUser(42L);
     }
-
     @Test
     @DisplayName("POST /chart/user-context：body userId != token 用户 → 403（强校验不变，无法越权读他人上下文）")
     void userContextByPostBodyForbiddenOnMismatch() throws Exception {
@@ -258,7 +240,6 @@ class UrlDeIdContractTest {
                 .andExpect(jsonPath("$.code").value(403));
         verify(sqlParamInjector, never()).loadUser(any());
     }
-
     @Test
     @DisplayName("POST /seatunnel/jobs/detail：body {jobId}（既有 SeaTunnelJobIdSo 复用）")
     void seatunnelJobDetailByPostBody() throws Exception {
@@ -270,7 +251,6 @@ class UrlDeIdContractTest {
                 .andExpect(jsonPath("$.code").value(200));
         verify(seaTunnelJobService).getByJobId("st-job-1");
     }
-
     @Test
     @DisplayName("POST /seatunnel/jobs/restart：body {jobId}（2026-11-17 新增重启链路契约）")
     void seatunnelJobRestartByPostBody() throws Exception {
@@ -281,7 +261,6 @@ class UrlDeIdContractTest {
                 .andExpect(jsonPath("$.code").value(200));
         verify(seaTunnelJobService).restartJob("st-job-9");
     }
-
     @Test
     @DisplayName("POST /publish-api/by-dataset：body {datasetId}")
     void publishApiByDatasetByPostBody() throws Exception {
@@ -293,7 +272,6 @@ class UrlDeIdContractTest {
                 .andExpect(jsonPath("$.code").value(200));
         verify(publishedApiService).getByDataset(8L);
     }
-
     @Test
     @DisplayName("POST /ai/digest|schema|recommend：body {datasetId} 三端点统一绑定 DatasetIdSo")
     void aiMetaByPostBody() throws Exception {
@@ -311,7 +289,6 @@ class UrlDeIdContractTest {
         verify(dataIntelligenceService).getFieldMetas(6L);
         verify(dataIntelligenceService).getRecommend(6L);
     }
-
     @Test
     @DisplayName("豁免端点保持 GET：datasource/types 无参数仍可 GET（契约豁免清单抽查）")
     void exemptEndpointStaysGet() throws Exception {
@@ -319,7 +296,6 @@ class UrlDeIdContractTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
     }
-
     @Test
     @DisplayName("豁免端点保持 GET：open?code=&token= 外部契约仍可 GET（豁免清单抽查）")
     void openApiStaysGet() throws Exception {

@@ -1,30 +1,24 @@
-//@AI-GEN:2026-11-11 [NEW] by [GLM] CHB - SEC-010 计算字段表达式 AST 白名单与外层 LIMIT 判定回归测试（含黑名单绕过样本 "( select\n 1)"）
+// by [GLM] CHB - SEC-010 计算字段表达式 AST 白名单与外层 LIMIT 判定回归测试（含黑名单绕过样本 "( select\n 1)"）
 package com.aidemo.api.warehouse.util;
-
 import com.aidemo.common.exception.BusinessException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
 /**
  * SEC-010：计算字段表达式校验（JSqlParser AST 节点/函数白名单）与 hasOuterLimit 回归测试。
  * 原实现为 contains 黑名单，存在 "( select\n 1)" 换行拆词等绕过样本，本集固定该回归。
  */
 class BiSqlValidatorCalcExpressionTest {
-
     private final BiSqlValidator validator = new BiSqlValidator();
-
     private void assertRejected(String expression) {
         assertThrows(BusinessException.class, () -> validator.validateCalcExpression(expression),
                 "应拒绝表达式: " + expression);
     }
-
     @ParameterizedTest(name = "放行合法表达式: {0}")
     @ValueSource(strings = {
             "1+1",
@@ -57,7 +51,6 @@ class BiSqlValidatorCalcExpressionTest {
         assertDoesNotThrow(() -> validator.validateCalcExpression(expression),
                 "不应拒绝: " + expression);
     }
-
     @ParameterizedTest(name = "拒绝注入/危险表达式: {0}")
     @ValueSource(strings = {
             "( select\n 1)",
@@ -92,7 +85,6 @@ class BiSqlValidatorCalcExpressionTest {
     void rejectMaliciousExpressions(String expression) {
         assertRejected(expression);
     }
-
     @Test
     @DisplayName("SEC-010 空值与超长表达式拒绝")
     void rejectBlankAndTooLong() {
@@ -101,7 +93,6 @@ class BiSqlValidatorCalcExpressionTest {
         assertRejected("   ");
         assertRejected("x".repeat(2001));
     }
-
     @Test
     @DisplayName("SEC-010 原黑名单绕过样本必须拒绝（换行拆词 + 注释拆分）")
     void rejectBlacklistBypassSamples() {
@@ -110,7 +101,6 @@ class BiSqlValidatorCalcExpressionTest {
         assertRejected("SLEEP/**/(1)");
         assertRejected("sElEcT 1");
     }
-
     @Test
     @DisplayName("SEC-010 引号注入形状列名拒绝，反引号正常列名放行")
     void rejectQuoteInjectionColumnShape() {
@@ -118,7 +108,6 @@ class BiSqlValidatorCalcExpressionTest {
         assertRejected("`amount``.salary + 1");
         assertRejected("\"amount + \"\" , (SELECT 1) --\" + 1");
     }
-
     @Test
     @DisplayName("SEC-010 hasOuterLimit：外层 LIMIT 识别，子查询 LIMIT 不算外层")
     void hasOuterLimitDetectsOnlyOuterLimit() {

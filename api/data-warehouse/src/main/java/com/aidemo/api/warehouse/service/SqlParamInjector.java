@@ -1,8 +1,7 @@
-//@AI-GEN:2026-11-19 [MOD] by [GLM] CHB 架构债 A7：手工 JSON mapper 收敛到 common JsonMapperFactory（统一 JavaTime/未知字段基线）
-//@AI-GEN:2026-10-16 [NEW] by [GLM] ZR
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S127/S1192/S8688/S125/S3776/S135：引号扫描 while 化、类型/作用域提常量、.now() 显式时区、注释改写避免误判为注释代码、条件构建逐项提取
+// by [GLM] CHB 架构债 A7：手工 JSON mapper 收敛到 common JsonMapperFactory（统一 JavaTime/未知字段基线）
+// by [GLM] ZR
+// by [GLM] CHB - Sonar S127/S1192/S8688/S125/S3776/S135：引号扫描 while 化、类型/作用域提常量、.now() 显式时区、注释改写避免误判为注释代码、条件构建逐项提取
 package com.aidemo.api.warehouse.service;
-
 import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.util.TimeZones;
 import com.alibaba.druid.util.StringUtils;
@@ -11,7 +10,6 @@ import com.aidemo.common.util.JsonMapperFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -20,8 +18,6 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
-
 /**
  * SQL 参数注入器（飞书 5.4：自定义 SQL 数据集参数设置，仅 SQL 类型数据集使用）。
  *
@@ -43,27 +39,21 @@ import java.util.regex.Pattern;
 @Slf4j
 @Component
 public class SqlParamInjector {
-
     /** 参数类型/作用域/来源与系统键常量（S1192） */
     private static final String TYPE_NUMERICAL = "numerical";
     private static final String SCOPE_GLOBAL = "global";
     private static final String SOURCE_SYSTEM = "system";
     private static final String FIELD_SYSTEM_KEY = "systemKey";
     private static final String SYSTEM_KEY_DEPT_TREE = "CURRENT_DEPT_AND_CHILDREN";
-
     private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{(\\w+)}");
     private static final DateTimeFormatter DATETIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
-
     private final ObjectMapper objectMapper = JsonMapperFactory.create();
-
     private final javax.sql.DataSource dataSource;
     private volatile org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
-
     public SqlParamInjector(javax.sql.DataSource dataSource) {
         this.dataSource = dataSource;
     }
-
     private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate() {
         if (jdbcTemplate == null) {
             synchronized (this) {
@@ -74,7 +64,6 @@ public class SqlParamInjector {
         }
         return jdbcTemplate;
     }
-
     /**
      * 用户上下文（CURRENT_USER_* 注入的数据来源）
      *
@@ -84,15 +73,13 @@ public class SqlParamInjector {
      * @param deptId   所属部门（CURRENT_USER_DEPT）
      * @param deptIds  本部门及全部下级部门 ID（CURRENT_DEPT_AND_CHILDREN）；调用方已算好时直接使用，避免重复查库
      */
-    //@AI-GEN:2026-10-22 [CHG] by [GLM] CHB（新增 deptIds：调用方随请求携带完整用户上下文）
+    // by [GLM] CHB（新增 deptIds：调用方随请求携带完整用户上下文）
     public record UserContext(Long userId, String username, String realName, Long deptId, List<String> deptIds) {
-
         /** 兼容既有调用：不带部门树时由注入器按需查询 */
         public UserContext(Long userId, String username, String realName, Long deptId) {
             this(userId, username, realName, deptId, null);
         }
     }
-
     /**
      * 参数绑定结果：${name} 编译为 JDBC ? 占位，值随 args 传递
      *
@@ -100,10 +87,9 @@ public class SqlParamInjector {
      * @param validationSql 校验用 SQL（占位符替换为类型哑值；? 不是合法 SQL，不能直接送解析器）
      * @param args          参数值（数值 BigDecimal、时间 LocalDate(Time)、文本 String）
      */
-    //@AI-GEN:2026-10-30 [MOD] by [GLM] CHB 等保：字面量拼接改参数绑定（P0-07）
+    // by [GLM] CHB 等保：字面量拼接改参数绑定（P0-07）
     public record InjectedSql(String sql, String validationSql, List<Object> args) {
     }
-
     /**
      * SQL 数据集参数注入：将 SQL 中的 ${name} 编译为参数绑定
      *
@@ -130,7 +116,7 @@ public class SqlParamInjector {
         while (m.find()) {
             String name = m.group(1);
             Binding b = resolveBinding(name, defs, runtimeValues, userContext);
-            //@AI-GEN:2026-11-04 [FIX] by [GLM] ZR chart/data Parameter index out of range：
+            // by [GLM] ZR chart/data Parameter index out of range：
             //MySQL/Doris 方言下 '"..."' 内的 ? 是字符串字面量而非 JDBC 占位符（如 numbers("number" = "${days}")），
             //引号内的占位符退化为类型化字面量内联（保持 10-30 参数绑定改造前的可运行行为），引号外仍用 ? 绑定
             if (insideQuotedLiteral(sql, m.start())) {
@@ -155,12 +141,10 @@ public class SqlParamInjector {
         log.info("[SqlParamInjector] 注入参数(绑定): {}", names);
         return new InjectedSql(bound.toString(), dummy.toString(), List.copyOf(args));
     }
-
     /** 单次占位符展开：绑定片段 / 哑值片段 / 内联字面量 / 参数值 */
     private record Binding(String placeholderSql, String dummySql, String literalSql, List<Object> args) {
     }
-
-    //@AI-GEN:2026-11-04 [NEW] by [GLM] ZR：判断 pos 位置是否处于引号字符串字面量内。
+    // by [GLM] ZR：判断 pos 位置是否处于引号字符串字面量内。
     //扫描 SQL 前缀，跟踪未闭合的单引号与双引号（MySQL/Doris 方言双引号即字符串字面量）；
     //处理 SQL 标准的 '' 转义与反斜杠转义。反引号 ` 是标识符引用，? 在其中同样不是参数位，一并计入。
     private static boolean insideQuotedLiteral(String sql, int pos) {
@@ -169,7 +153,7 @@ public class SqlParamInjector {
         final char DQ = '"';
         final char BT = '`';
         final char BS = '\\';
-        //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S127：for 内计数器赋值改 while 手动游标
+        // by [GLM] CHB Sonar S127：for 内计数器赋值改 while 手动游标
         int i = 0;
         while (i < pos) {
             char ch = sql.charAt(i);
@@ -190,15 +174,13 @@ public class SqlParamInjector {
         }
         return inQuote != 0;
     }
-
-    /** 内联字面量：数值裸拼，其余单引号包裹并转义（用于引号内退化路径） //@AI-GEN:2026-11-04 [NEW] by [GLM] ZR */
+    /** 内联字面量：数值裸拼，其余单引号包裹并转义（用于引号内退化路径） // by [GLM] ZR */
     private static String literalValue(String raw, String type) {
         if (TYPE_NUMERICAL.equals(type)) {
             return raw;
         }
         return "'" + raw.replace("'", "''") + "'";
     }
-
     /**
      * 解析单个占位符 → 绑定片段
      *
@@ -235,7 +217,6 @@ public class SqlParamInjector {
         String literal = literalValue(rawValue, type);
         return new Binding("?", dummyLiteral(type), literal, List.of(toBoundArg(rawValue, type, name)));
     }
-
     /**
      * 解析参数原始值（未引号化；编辑器运行值优先于系统注入）
      */
@@ -244,7 +225,7 @@ public class SqlParamInjector {
         if ("editor".equals(scope)) {
             String v = runtimeValues == null ? null : runtimeValues.get(name);
             if (v == null || v.isBlank()) {
-                //@AI-GEN:2026-11-11 [FIX] by [GLM] ZR（问题44：editor 参数无运行值时回退参数定义的默认值
+                // by [GLM] ZR（问题44：editor 参数无运行值时回退参数定义的默认值
                 //（defaultValue 优先，兼容既有 fixedValue 字段），仅默认值同样缺失才报错——
                 //图表渲染等未携带编辑器运行值的链路不再直接失败）
                 String fallback = firstNonBlank(def.path("defaultValue").asText(null),
@@ -266,8 +247,7 @@ public class SqlParamInjector {
         }
         return v;
     }
-
-    //@AI-GEN:2026-11-11 [NEW] by [GLM] ZR（问题44：取首个非空白值，全空白返回 null）
+    // by [GLM] ZR（问题44：取首个非空白值，全空白返回 null）
     private static String firstNonBlank(String a, String b) {
         if (a != null && !a.isBlank()) {
             return a;
@@ -277,11 +257,10 @@ public class SqlParamInjector {
         }
         return null;
     }
-
     /**
      * 本单位及全部下级部门 ID（调用方已随请求携带时直接使用，避免重复查库）
      */
-    //@AI-GEN:2026-10-22 [NEW] by [GLM] CHB
+    // by [GLM] CHB
     private List<String> resolveDeptIds(String paramName, UserContext ctx) {
         requireUser(ctx, paramName);
         if (ctx.deptId() == null) {
@@ -294,7 +273,6 @@ public class SqlParamInjector {
         }
         return ids;
     }
-
     /**
      * 绑定值类型：数值 → BigDecimal，时间 → LocalDate/LocalDateTime，文本 → String。
      *
@@ -315,7 +293,6 @@ public class SqlParamInjector {
         }
         return raw;
     }
-
     private Object toNumberArg(String raw, String name) {
         String v = raw == null ? "" : raw.trim();
         try {
@@ -328,7 +305,6 @@ public class SqlParamInjector {
             }
         }
     }
-
     /**
      * 校验用哑值：类型合法但无意义的字面量，仅让 SQL 解析器能解析（{@code ?} 不是合法 SQL）
      */
@@ -337,7 +313,6 @@ public class SqlParamInjector {
         if ("time".equals(type)) return "'2020-01-01 00:00:00'";
         return "'x'";
     }
-
     /**
      * 系统键解析
      */
@@ -355,7 +330,7 @@ public class SqlParamInjector {
                     throw new BusinessException("当前用户未配置部门，无法注入参数 " + paramName);
                 }
                 return String.valueOf(ctx.deptId());
-            //@AI-GEN:2026-10-30 [MOD] by [GLM] CHB：部门树为多值语义，由 resolveBinding / buildDbConditions 特例展开
+            // by [GLM] CHB：部门树为多值语义，由 resolveBinding / buildDbConditions 特例展开
             case SYSTEM_KEY_DEPT_TREE:
                 throw new BusinessException("参数 " + paramName + " 的部门树注入需在调用方展开为多值");
             case "NOW":
@@ -366,13 +341,11 @@ public class SqlParamInjector {
                 throw new BusinessException("参数 " + paramName + " 的系统注入键无效: " + systemKey);
         }
     }
-
     private void requireUser(UserContext ctx, String paramName) {
         if (ctx == null || ctx.userId() == null) {
             throw new BusinessException("参数 " + paramName + " 需要用户上下文（系统注入），但当前请求未携带用户身份");
         }
     }
-
     /**
      * 数值字面量：超出 int4 范围时显式转 DECIMAL，避免 PostgreSQL 把裸数字推断成 integer 后溢出。
      *
@@ -393,7 +366,6 @@ public class SqlParamInjector {
         }
         return raw;
     }
-
     /**
      * 按类型转义为 SQL 字面量（仅表数据集条件构建路径使用；SQL 数据集已改参数绑定）
      *
@@ -422,7 +394,6 @@ public class SqlParamInjector {
         }
         return quoteText(raw, name, dialect);
     }
-
     /**
      * 文本字面量引号化（方言感知）
      */
@@ -436,7 +407,6 @@ public class SqlParamInjector {
         }
         return "'" + v.replace("'", "''") + "'";
     }
-
     /**
      * 是否需转义反斜杠：MySQL 系（sql_mode 未含 NO_BACKSLASH_ESCAPES）需要。
      *
@@ -446,7 +416,6 @@ public class SqlParamInjector {
         String d = dialect == null ? "" : dialect.trim().toLowerCase(Locale.ROOT);
         return !(d.equals("postgresql") || d.equals("postgres") || d.equals("opengauss"));
     }
-
     /**
      * 解析 params 定义 JSON → name → def
      */
@@ -470,20 +439,17 @@ public class SqlParamInjector {
         }
         return defs;
     }
-
     /**
      * 用户信息缓存：userId → UserContext，60 秒过期
      */
     private final Map<Long, CacheEntry> userCache = new ConcurrentHashMap<>();
     private static final long USER_CACHE_MS = 60_000L;
-
     /**
      * 【等保2.0 B3-20】缓存条目硬上限。两类 key（userId/deptId）都来自请求参数，
      * ConcurrentHashMap 无上限时可用大量不存在的 ID 把堆撑满（缓存穿透 + OOM）。
      * 缓存只是性能优化，超限整体清空即可，不影响正确性。
      */
     private static final int CACHE_MAX_SIZE = 5_000;
-
     private <K, V> void putBounded(Map<K, V> cache, K key, V value) {
         if (cache.size() >= CACHE_MAX_SIZE) {
             cache.clear();
@@ -491,10 +457,8 @@ public class SqlParamInjector {
         }
         cache.put(key, value);
     }
-
     private record CacheEntry(UserContext ctx, long at) {
     }
-
     /**
      * 加载用户上下文（跨库 sys_user；供 CURRENT_USER_* 注入）
      */
@@ -519,15 +483,12 @@ public class SqlParamInjector {
             return null;
         }
     }
-
     /**
      * 部门及下级缓存：deptId → ID 列表，60 秒过期
      */
     private record DeptListEntry(List<String> ids, long at) {
     }
-
     private final Map<String, DeptListEntry> deptCache = new ConcurrentHashMap<>();
-
     /**
      * 加载本单位及全部下级部门 ID（递归 CTE；含停用部门——历史数据仍归属这些部门）
      */
@@ -540,7 +501,7 @@ public class SqlParamInjector {
         try {
             // 注意：RowCallbackHandler 每行回调一次，回调时光标已在当前行，
             // 直接读取；不能再执行 rs.next()（会把第一行——本单位——跳过）
-            //@AI-GEN:2026-10-16 [FIX] by [GLM] ZR
+            // by [GLM] ZR
             // 【等保2.0 B3-4】递归 CTE 加深度上限：dept.parent_id 若因脏数据成环（A→B→A），
             // 递归会一直展开到 MySQL 的 cte_max_recursion_depth（默认 1000）才报错，
             // 单次请求即可打满 CPU/临时表。depth < 10 覆盖正常企业层级（通常 ≤6 级）。
@@ -561,7 +522,6 @@ public class SqlParamInjector {
                 new DeptListEntry(List.copyOf(ids), System.currentTimeMillis()));
         return ids;
     }
-
     /**
      * 数据库表类型数据集的参数条件构建（飞书 5.3 延伸）：
      * 每个参数 = 绑定字段的等值条件，查询时 AND 拼接为 WHERE（行级权限过滤）。
@@ -574,7 +534,7 @@ public class SqlParamInjector {
      * @param dialect        数据源类型（决定字面量转义规则：mysql 系转义反斜杠，pg 系不转义）
      * @return "cond1 AND cond2"，无参数时返回 null
      */
-    //@AI-GEN:2026-10-16 [NEW] by [GLM] ZR
+    // by [GLM] ZR
     public String buildDbConditions(String paramsDefJson, Map<String, String> runtimeValues,
                                     UserContext userContext, Set<String> allowedColumns,
                                     String quoteChar, String dialect) {
@@ -598,8 +558,7 @@ public class SqlParamInjector {
         }
         return conditions.isEmpty() ? null : String.join(" AND ", conditions);
     }
-
-    /** 单个参数定义 → 表字段条件；bindField 为空返回 null 跳过（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776/S135 整块提取） */
+    /** 单个参数定义 → 表字段条件；bindField 为空返回 null 跳过（ // by [GLM] CHB S3776/S135 整块提取） */
     private String buildConditionForDef(JsonNode def, Map<String, String> runtimeValues, UserContext userContext,
                                         Set<String> allowedColumns, String quoteChar, String dialect) {
         String name = def.path("name").asText("");
@@ -615,7 +574,7 @@ public class SqlParamInjector {
             throw new BusinessException("参数「" + (name.isBlank() ? bindField : name) + "」绑定的字段不在该数据集字段列表中");
         }
         String systemKey = def.path(FIELD_SYSTEM_KEY).asText("");
-        // 特例：本单位及下级单位 → 绑定字段 IN (本部门及全部下级) //@AI-GEN:2026-10-16 [NEW] by [GLM] ZR
+        // 特例：本单位及下级单位 → 绑定字段 IN (本部门及全部下级) // by [GLM] ZR
         if (SOURCE_SYSTEM.equals(source) && SYSTEM_KEY_DEPT_TREE.equals(systemKey)) {
             return buildDeptTreeInCondition(name, bindField, type, userContext, quoteChar, dialect);
         }
@@ -623,7 +582,6 @@ public class SqlParamInjector {
         String rawValue = resolveRawValue(name, def, scope, source, runtimeValues, userContext);
         return buildDbCondition(bindField, quoteChar, rawValue, type, name, dialect);
     }
-
     /** 部门树特例：绑定字段 IN (本部门及全部下级) */
     private String buildDeptTreeInCondition(String name, String bindField, String type, UserContext userContext,
                                             String quoteChar, String dialect) {
@@ -636,18 +594,16 @@ public class SqlParamInjector {
         }
         return quoteChar + bindField + quoteChar + " IN (" + list + ")";
     }
-
     /**
      * 单个绑定字段的等值条件。
      * 特例：值来自 CURRENT_DEPT_AND_CHILDREN（本单位及下级单位，JSON 数组字符串）时生成 IN 形态。
      */
-    //@AI-GEN:2026-10-16 [NEW] by [GLM] ZR
+    // by [GLM] ZR
     private String buildDbCondition(String bindField, String quoteChar, String rawValue, String type,
                                     String name, String dialect) {
         String escaped = escape(rawValue, type, name, dialect);
         return quoteChar + bindField + quoteChar + " = " + escaped;
     }
-
     /**
      * 从 SQL 提取占位符名列表（前端"解析参数"的后端校验口径一致）
      */

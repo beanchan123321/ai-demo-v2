@@ -1,8 +1,6 @@
 package com.aidemo.api.warehouse.entity;
-
 import lombok.Data;
 import java.time.LocalDateTime;
-
 /**
  * 物化表配置实体类，对应表 dw_materialized_table。
  * <p>用于管理物化表的配置信息，包括刷新SQL、刷新间隔、启用状态等，

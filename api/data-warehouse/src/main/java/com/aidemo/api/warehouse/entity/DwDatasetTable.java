@@ -1,9 +1,7 @@
 package com.aidemo.api.warehouse.entity;
-
 import lombok.Data;
 import java.io.Serializable;
 import java.time.LocalDateTime;
-
 /**
  * 数据集定义实体类，对应表 dw_dataset_table。
  * <p>数据集的核心定义实体，记录数据集的名称、类型、数据源、分组等基本信息，
@@ -16,7 +14,6 @@ import java.time.LocalDateTime;
 @Data
 public class DwDatasetTable implements Serializable {
     private static final long serialVersionUID = 1L;
-
     /** 主键ID */
     private Long id;
     

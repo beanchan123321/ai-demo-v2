@@ -1,7 +1,6 @@
-//@AI-GEN:2026-10-28 [NEW] by [GLM] ZR
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S3776/S1192：translate 按错误族提取私有方法（分支语义与顺序不变）、"does not exist" 提常量
+// by [GLM] ZR
+// by [GLM] CHB - Sonar S3776/S1192：translate 按错误族提取私有方法（分支语义与顺序不变）、"does not exist" 提常量
 package com.aidemo.api.warehouse.provider;
-
 /**
  * SQL 执行报错翻译器：把数据库原始报错翻译为"友好结论 + 修复建议 + 原始信息"三段式中文提示。
  *
@@ -9,13 +8,10 @@ package com.aidemo.api.warehouse.provider;
  * （末尾保留原始报错便于排查），未命中返回 null（调用方沿用原始信息）。</p>
  */
 public final class SqlErrorTranslator {
-
     private SqlErrorTranslator() {
     }
-
     /** 对象缺失类报错的关键字（S1192） */
     private static final String DOES_NOT_EXIST = "does not exist";
-
     /**
      * 翻译查询执行报错
      *
@@ -30,7 +26,6 @@ public final class SqlErrorTranslator {
         String d = dialect == null ? "" : dialect.toLowerCase();
         String e = raw.toLowerCase();
         boolean pgLike = d.contains("postgres") || d.contains("opengauss") || d.contains("gauss");
-
         String translated = translateObjectMissing(e, raw);
         if (translated != null) {
             return translated;
@@ -57,8 +52,7 @@ public final class SqlErrorTranslator {
         }
         return translateRowShape(e, raw);
     }
-
-    /** 对象不存在（大小写/schema 两类高频误因分别提示）//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 提取 */
+    /** 对象不存在（大小写/schema 两类高频误因分别提示）// by [GLM] CHB S3776 提取 */
     private static String translateObjectMissing(String e, String raw) {
         if (e.contains("relation") && e.contains(DOES_NOT_EXIST)) {
             String t = extractQuoted(e, "relation");
@@ -68,7 +62,7 @@ public final class SqlErrorTranslator {
             return "表或视图不存在（" + (t != null ? t : "对象名") + "）：" + hint
                     + " 原始报错: " + raw;
         }
-        //@AI-GEN:2026-11-11 [FIX] by [GLM] ZR（问题50：函数不存在分支——典型为 MySQL 专用函数跑在 PG/openGauss 上；
+        // by [GLM] ZR（问题50：函数不存在分支——典型为 MySQL 专用函数跑在 PG/openGauss 上；
         //按需求该分支不带原始报错，避免数据库内部签名信息直接透出给终端用户。
         //e2e 实测修正：必须放在 column 分支之前——PG 的函数报错尾部常带 "Where: referenced column: xxx"，
         //列分支的 contains("column") 会先命中导致误翻译成"列不存在"；列报错永远不会含 "function xxx does not exist"，
@@ -82,7 +76,6 @@ public final class SqlErrorTranslator {
         }
         return null;
     }
-
     /** 语法错误（含反引号方言误用识别） */
     private static String translateSyntaxError(String e, String raw, boolean pgLike) {
         if (!e.contains("syntax error at or near") && !e.contains("syntax error")) {
@@ -95,7 +88,6 @@ public final class SqlErrorTranslator {
         }
         return "SQL 语法错误" + near + "：请检查关键字拼写、逗号/括号配对、引号闭合。 原始报错: " + raw;
     }
-
     /** 唯一键/重复 */
     private static String translateDuplicateKey(String e, String raw) {
         if (!e.contains("duplicate entry") && !e.contains("duplicate key value")) {
@@ -105,7 +97,6 @@ public final class SqlErrorTranslator {
         return "唯一键冲突（数据重复）：违反唯一约束" + (key != null ? " " + key : "")
                 + "，请去除重复数据或调整唯一键。 原始报错: " + raw;
     }
-
     /** 类型问题 */
     private static String translateTypeMismatch(String e, String raw) {
         if (e.contains("invalid input syntax for type") || e.contains("truncated incorrect") || e.contains("incorrect datetime value")
@@ -114,7 +105,6 @@ public final class SqlErrorTranslator {
         }
         return null;
     }
-
     /** 聚合/分组 */
     private static String translateGroupBy(String e, String raw) {
         if (e.contains("must appear in the group by") || e.contains("aggregate functions are not allowed")
@@ -123,7 +113,6 @@ public final class SqlErrorTranslator {
         }
         return null;
     }
-
     /** 连接/权限 */
     private static String translateConnectionOrPermission(String e, String raw) {
         if (e.contains("access denied")) {
@@ -140,7 +129,6 @@ public final class SqlErrorTranslator {
         }
         return null;
     }
-
     /** 行数/列数/锁 */
     private static String translateRowShape(String e, String raw) {
         if (e.contains("column count doesn't match") || e.contains("insert has more expressions")) {
@@ -151,7 +139,6 @@ public final class SqlErrorTranslator {
         }
         return null;
     }
-
     /** 提取带引号的错误对象名（relation "x" / near "x" / for key "x"） */
     private static String extractQuoted(String e, String keyword) {
         int k = e.indexOf(keyword);
@@ -165,7 +152,6 @@ public final class SqlErrorTranslator {
         int q2 = e.indexOf('"', q1 + 1);
         return q2 < 0 ? null : e.substring(q1 + 1, q2);
     }
-
     private static boolean hasUppercase(String s) {
         for (int i = 0; i < s.length(); i++) {
             if (Character.isUpperCase(s.charAt(i))) {

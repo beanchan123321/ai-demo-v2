@@ -1,16 +1,12 @@
 package com.aidemo.api.bi.vo;
-
 import com.aidemo.api.bi.entity.BiPanelFilter;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import lombok.Data;
 import org.springframework.beans.BeanUtils;
-
 import java.time.LocalDateTime;
-
 @Data
 public class FilterVO {
-
     @JsonSerialize(using = ToStringSerializer.class)
     private Long id;
     @JsonSerialize(using = ToStringSerializer.class)
@@ -27,7 +23,6 @@ public class FilterVO {
     private Integer required;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
-
     public static FilterVO fromEntity(BiPanelFilter entity) {
         FilterVO vo = new FilterVO();
         BeanUtils.copyProperties(entity, vo);

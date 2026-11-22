@@ -1,11 +1,9 @@
-//@AI-GEN:2026-10-30 [NEW] by [GLM] 等保2.0 B2-C3/B2-C4 发布接口令牌哈希化 + 定长比对
+// by [GLM] 等保2.0 B2-C3/B2-C4 发布接口令牌哈希化 + 定长比对
 package com.aidemo.api.warehouse.config;
-
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.HexFormat;
-
 /**
  * 发布接口访问令牌的摘要与校验。
  *
@@ -23,20 +21,16 @@ import java.util.HexFormat;
  * 高熵随机串（约 190 bit），离线爆破不可行；加迭代只会拉长每次开放接口调用的耗时。
  */
 public final class PublishedApiTokenCodec {
-
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final HexFormat HEX = HexFormat.of();
-
     private PublishedApiTokenCodec() {
     }
-
     /** 生成 16 字节随机盐（32 位十六进制） */
     public static String newSalt() {
         byte[] salt = new byte[16];
         RANDOM.nextBytes(salt);
         return HEX.formatHex(salt);
     }
-
     /** SHA-256(salt + plaintext)，十六进制小写，64 字符 */
     public static String hash(String salt, String plaintext) {
         try {
@@ -48,7 +42,6 @@ public final class PublishedApiTokenCodec {
             throw new IllegalStateException("SHA-256 不可用", e);
         }
     }
-
     /**
      * 定长比对。任一参数为空返回 false（不抛异常，避免登录/开放接口因脏数据 500）。
      */
@@ -61,7 +54,6 @@ public final class PublishedApiTokenCodec {
         return MessageDigest.isEqual(computed.getBytes(StandardCharsets.UTF_8),
                 storedHash.getBytes(StandardCharsets.UTF_8));
     }
-
     /** 定长比对两个明文令牌（仅用于历史明文/密文行的兼容校验） */
     public static boolean verifyPlain(String stored, String presented) {
         if (stored == null || presented == null) {

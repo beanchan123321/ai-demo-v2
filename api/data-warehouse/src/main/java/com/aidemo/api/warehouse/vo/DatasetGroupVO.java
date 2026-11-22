@@ -1,5 +1,4 @@
 package com.aidemo.api.warehouse.vo;
-
 import com.aidemo.api.warehouse.entity.DwDatasetGroup;
 import com.aidemo.api.warehouse.entity.DwDatasetTable;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
@@ -7,7 +6,6 @@ import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import lombok.Data;
 import java.time.LocalDateTime;
 import java.util.List;
-
 @Data
 public class DatasetGroupVO {
     @JsonSerialize(using = ToStringSerializer.class)
@@ -22,7 +20,6 @@ public class DatasetGroupVO {
     private List<DatasetGroupVO> children;
     /** 分组下的数据集列表 */
     private List<DatasetTableVO> datasets;
-
     public static DatasetGroupVO fromEntity(DwDatasetGroup g) {
         DatasetGroupVO vo = new DatasetGroupVO();
         vo.setId(g.getId());

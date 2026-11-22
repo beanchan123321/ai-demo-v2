@@ -1,5 +1,4 @@
 package com.aidemo.api.warehouse.service.impl;
-
 import com.aidemo.api.warehouse.entity.DwDatasetGroup;
 import com.aidemo.api.warehouse.mapper.DwDatasetGroupMapper;
 import com.aidemo.api.warehouse.service.DatasetGroupService;
@@ -11,18 +10,14 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S3864：Stream.peek 换 map（副作用保留在 map 内）
+// by [GLM] CHB - Sonar S3864：Stream.peek 换 map（副作用保留在 map 内）
 import java.util.*;
 import java.util.stream.Collectors;
-
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class DatasetGroupServiceImpl implements DatasetGroupService {
-
     private final DwDatasetGroupMapper groupMapper;
-
     /**
      * 获取数据集分组树
      *
@@ -37,7 +32,6 @@ public class DatasetGroupServiceImpl implements DatasetGroupService {
                 .collect(Collectors.toList());
         return buildTree(voList, 0L);
     }
-
     private List<DatasetGroupVO> buildTree(List<DatasetGroupVO> list, Long pid) {
         return list.stream()
                 .filter(g -> Objects.equals(g.getPid(), pid))
@@ -47,7 +41,6 @@ public class DatasetGroupServiceImpl implements DatasetGroupService {
                 })
                 .collect(Collectors.toList());
     }
-
     /**
      * 创建数据集分组
      *
@@ -72,7 +65,6 @@ public class DatasetGroupServiceImpl implements DatasetGroupService {
         }
         groupMapper.insert(group);
     }
-
     /**
      * 更新数据集分组
      *
@@ -88,7 +80,6 @@ public class DatasetGroupServiceImpl implements DatasetGroupService {
         group.setName(request.getName());
         groupMapper.updateById(group);
     }
-
     /**
      * 删除数据集分组（有子分组时不允许删除）
      *

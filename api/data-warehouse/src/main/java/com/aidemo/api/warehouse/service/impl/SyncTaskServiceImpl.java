@@ -1,7 +1,6 @@
-//@AI-GEN:2026-11-19 [MOD] by [GLM] CHB 架构债 A7：手工 JSON mapper 收敛到 common JsonMapperFactory（统一 JavaTime/未知字段基线）
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar 残项：S2077 目标表标识符白名单+拼接点来源标注，S107 列变更参数打包 record，S3776 类型变更分类按族提取，S112/S1659 收窄 throws 与分行声明
+// by [GLM] CHB 架构债 A7：手工 JSON mapper 收敛到 common JsonMapperFactory（统一 JavaTime/未知字段基线）
+// by [GLM] CHB - Sonar 残项：S2077 目标表标识符白名单+拼接点来源标注，S107 列变更参数打包 record，S3776 类型变更分类按族提取，S112/S1659 收窄 throws 与分行声明
 package com.aidemo.api.warehouse.service.impl;
-
 import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.result.PageResult;
 import com.aidemo.api.warehouse.config.DorisConfig;
@@ -20,7 +19,6 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.aidemo.common.util.JsonMapperFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Qualifier;
-
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.DriverManager;
@@ -45,16 +43,13 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-
 import java.util.List;
 import java.util.stream.Collectors;
 import com.aidemo.common.util.SqlLikeEscape;
-
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class SyncTaskServiceImpl implements SyncTaskService {
-
     private final DwSyncTaskMapper syncTaskMapper;
     private final DwSyncRestartBatchMapper restartBatchMapper;
     private final DwDatasourceMapper datasourceMapper;
@@ -64,15 +59,13 @@ public class SyncTaskServiceImpl implements SyncTaskService {
     private final ObjectMapper objectMapper = JsonMapperFactory.create();
     @Qualifier("cdcRestartExecutor")
     private final Executor cdcRestartExecutor;
-
     /**
      * Doris 物理目标表名白名单（与 SeaTunnelJobManager 的 [A-Za-z0-9_$]+ 口径对齐；
      * physicalTargetTable 已统一 toLowerCase，故仅保留小写形态）。
-     * //@AI-GEN:2026-11-18 [NEW] by [GLM] CHB Sonar S2077
+     * // by [GLM] CHB Sonar S2077
      */
     private static final java.util.regex.Pattern SAFE_IDENTIFIER =
             java.util.regex.Pattern.compile("^[a-z0-9_$]+$");
-
     /** 任务状态字面量（S1192） */
     private static final String STATUS_STOPPED = "stopped";
     private static final String STATUS_RUNNING = "running";
@@ -93,10 +86,8 @@ public class SyncTaskServiceImpl implements SyncTaskService {
     private static final String DESCRIBE_PREFIX = "DESCRIBE `";
     private static final String JDBC_COLUMN_NAME = "COLUMN_NAME";
     private static final String ALTER_TABLE_PREFIX = "ALTER TABLE `";
-
     @Value("${warehouse.cdc.control-enabled:true}")
     private boolean cdcControlEnabled;
-
     /**
      * CDC 批量重启的逐任务提交间隔（毫秒）：每任务重启即触发一次全量快照，秒级连发会让
      * 38 个快照堆叠在同一时间窗，单盘 IO 打满（2026-11-05 26 实测 load 28 / wa 40% /
@@ -106,7 +97,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
      */
     @Value("${warehouse.cdc.restart-stagger-ms:30000}")
     private long cdcRestartStaggerMs;
-
     /**
      * 分页查询同步任务
      *
@@ -119,7 +109,7 @@ public class SyncTaskServiceImpl implements SyncTaskService {
     public PageResult<SyncTaskVO> page(String keyword, int pageNum, int pageSize) {
         log.info("[page] 分页查询同步任务, keyword={}, page={}/{}", keyword, pageNum, pageSize);
         int offset = (pageNum - 1) * pageSize;
-        //@AI-GEN:2026-11-19 [FIX] by [GLM] CHB COD-SQL-04：LIKE 模糊字段预转义（%/_/反斜杠 按字面匹配，XML 已配 ESCAPE）
+        // by [GLM] CHB COD-SQL-04：LIKE 模糊字段预转义（%/_/反斜杠 按字面匹配，XML 已配 ESCAPE）
         String escKeyword = SqlLikeEscape.escape(keyword);
         List<DwSyncTask> list = syncTaskMapper.selectList(escKeyword, offset, pageSize);
         int total = syncTaskMapper.countList(escKeyword);
@@ -127,7 +117,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         List<SyncTaskVO> voList = list.stream().map(t -> toVO(t, dsNames)).collect(Collectors.toList());
         return PageResult.of(voList, (long) total, pageNum, pageSize);
     }
-
     /**
      * 根据 ID 查询同步任务详情
      *
@@ -143,7 +132,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         }
         return toVO(task);
     }
-
     /**
      * 创建同步任务
      *
@@ -170,7 +158,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         log.info("创建同步任务：id={}, name={}", task.getId(), task.getName());
         return task.getId();
     }
-
     /** batch 模式填写了 cron 时校验格式（6 位，兼容 Quartz 的 ?），避免保存后调度器静默跳过 */
     private void validateBatchCron(SyncTaskRequest request) {
         if (!"batch".equalsIgnoreCase(request.getSyncMode())
@@ -184,7 +171,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             throw new BusinessException("Cron 表达式非法（应为 6 位：秒 分 时 日 月 周，如 0 0 2 * * ?）：" + e.getMessage());
         }
     }
-
     /**
      * 同步任务源数据源类型白名单：仅 JDBC 类（mysql/postgresql/opengauss）。
      * API/Doris 数据源无法生成同步作业（无 CDC/JDBC 源语义），前端下拉已过滤，此处兜底防直调 API 绕过。
@@ -200,7 +186,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
                     + ds.getType());
         }
     }
-
     /**
      * 更新同步任务配置
      * <p>
@@ -250,11 +235,10 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             }
         }
     }
-
     /** 保存触发的自动重启失败时标 error，让失败自动重启守卫在退避后接管拉起。
      *  CAS：仅当任务确实停在 stopped（旧作业已停、新作业未起）才标 error；
      *  若另一实例已将其拉起（running/新作业），不得用本次失败覆盖新状态。
-     *  //@AI-GEN:2026-11-05 [FIX] by [GLM] CHB 守卫标记防并发覆盖 */
+     *  // by [GLM] CHB 守卫标记防并发覆盖 */
     private void markErrorForGuard(Long id, String reason) {
         try {
             int affected = syncTaskMapper.markErrorIfStopped(id,
@@ -266,7 +250,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             log.error("标记任务为 error 失败: id={}", id, e);
         }
     }
-
     /**
      * 启动同步任务
      *
@@ -294,7 +277,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             throw new BusinessException("同步控制操作正在其他数据仓实例执行，请稍后重试");
         }
     }
-
     private DwSyncTask requireTask(Long id) {
         DwSyncTask task = syncTaskMapper.selectById(id);
         if (task == null) {
@@ -302,9 +284,7 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         }
         return task;
     }
-
     // ── 目标表自动建表 + 表结构变化检查（源表 → Doris 目标表） ─────────────────
-
     /**
      * Doris 目标表不存在时按源表结构自动建表，免去首次接入的手工 DDL。
      * CDC 任务建 {target}_cdc_data：UNIQUE KEY(源表主键) 模型（CDC upsert/DELETE 依赖），
@@ -323,7 +303,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             String username = cfg.path("username").asText("root");
             String password = cfg.path("password").asText("");
             if (host.isBlank() || database.isBlank()) return;
-
             String targetTable = physicalTargetTable(task);
             if (dorisTableExists(targetTable)) {
                 return;
@@ -344,7 +323,7 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             }
             String ddl = buildCreateTableSql(targetTable, sourceColumns, pkColumns, cdc, dialect);
             try (Connection conn = getDorisConnection(); Statement stmt = conn.createStatement()) {
-                stmt.setQueryTimeout(dorisConfig.getQueryTimeout()); //@AI-GEN:2026-11-05 [FIX] by [GLM] CHB 应用配置超时
+                stmt.setQueryTimeout(dorisConfig.getQueryTimeout()); // by [GLM] CHB 应用配置超时
                 stmt.execute(ddl);
             }
             log.info("Doris 目标表不存在，已按源表结构自动创建: task={}, table={}, uniqueKey={}",
@@ -356,11 +335,10 @@ public class SyncTaskServiceImpl implements SyncTaskService {
                     task.getId(), task.getSourceTable(), e.getMessage());
         }
     }
-
     /** Doris 目标表是否存在（SHOW TABLES，与 DESCRIBE 失败区分开） */
     private boolean dorisTableExists(String table) throws java.sql.SQLException {
         try (Connection conn = getDorisConnection(); Statement stmt = conn.createStatement()) {
-            stmt.setQueryTimeout(dorisConfig.getQueryTimeout()); //@AI-GEN:2026-11-05 [FIX] by [GLM] CHB 应用配置超时
+            stmt.setQueryTimeout(dorisConfig.getQueryTimeout()); // by [GLM] CHB 应用配置超时
             try (ResultSet rs = stmt.executeQuery(
                     // S2077：table 来自 physicalTargetTable（标识符白名单校验），库名 dorisConfig.getDatabase() 为内部配置
                     "SHOW TABLES FROM `" + dorisConfig.getDatabase() + "` LIKE '" + table + "'")) {
@@ -368,7 +346,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             }
         }
     }
-
     /**
      * 生成建表 DDL。Doris 要求 Key 列必须声明在列清单最前，因此 UNIQUE KEY 模式
      * 先输出主键列（KEY_SEQ 顺序），再输出其余列（源表列序）；DUPLICATE KEY 用首列。
@@ -396,7 +373,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
                 .append("PROPERTIES (\"replication_num\"=\"1\")")
                 .toString();
     }
-
     /**
      * 对比源表与 Doris 目标表结构，源表新增列自动 ALTER 补齐到目标表。
      * CDC 任务目标表为 {target}_cdc_data（SeaTunnel CDC 落表），批量任务为原目标表。
@@ -414,9 +390,7 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             String username = cfg.path("username").asText("root");
             String password = cfg.path("password").asText("");
             if (host.isBlank() || database.isBlank()) return;
-
             String targetTable = physicalTargetTable(task);
-
             Map<String, String> sourceColumns = readSourceColumns(dialect, host, port, database, task.getSourceTable(), username, password);
             // PG 系列名区分大小写（Debezium 按原名发出），Doris 侧需保留原大小写比对；
             // MySQL 历史行为统一小写
@@ -426,7 +400,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
                 return;
             }
             Set<String> keyColumns = readDorisKeyColumns(targetTable, !"pg".equals(dialectFamily(dialect)));
-
             SchemaChangePlan plan = planSchemaChanges(task, targetTable, dialect, sourceColumns, dorisColumns, keyColumns);
             applySchemaChanges(task, targetTable, plan);
         } catch (Exception e) {
@@ -434,10 +407,8 @@ public class SyncTaskServiceImpl implements SyncTaskService {
                     task.getId(), task.getSourceTable(), e.getMessage());
         }
     }
-
-    /** 一轮结构对齐的变更计划：ALTER 语句队列 + 期望终态（列名 → 期望类型） //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 提取 */
+    /** 一轮结构对齐的变更计划：ALTER 语句队列 + 期望终态（列名 → 期望类型） // by [GLM] CHB S3776 提取 */
     private record SchemaChangePlan(List<String> alterStatements, Map<String, String> expectedAfterChange) {}
-
     /** 按源表列逐列生成新增/加宽计划，再为源表已删除的 Doris 列生成 DROP 计划 */
     private SchemaChangePlan planSchemaChanges(DwSyncTask task, String targetTable, String dialect,
                                                Map<String, String> sourceColumns, Map<String, String> dorisColumns,
@@ -454,15 +425,13 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         }
         return new SchemaChangePlan(alterStatements, expectedAfterChange);
     }
-
     /** 单列变更上下文（S107 参数打包）：任务/目标表/Key 列 + 变更语句收集器 + 该列新旧类型 */
     private record ColumnChange(DwSyncTask task, String targetTable, Set<String> keyColumns,
                                 List<String> alterStatements, Map<String, String> expectedAfterChange,
                                 String column, String dorisType, String desiredType) {}
-
-    /** 单列变更计划：源表新增列 → ADD；安全加宽 → MODIFY；不兼容变化仅告警 //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S135 合并 continue/S107 参数打包 */
+    /** 单列变更计划：源表新增列 → ADD；安全加宽 → MODIFY；不兼容变化仅告警 // by [GLM] CHB S135 合并 continue/S107 参数打包 */
     private void planColumnChange(ColumnChange c) {
-        //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S2077 加固：列名来自源库 JDBC 元数据，拼接 ALTER 前补标识符白名单校验（fail-closed，防御异形列名）
+        // by [GLM] CHB S2077 加固：列名来自源库 JDBC 元数据，拼接 ALTER 前补标识符白名单校验（fail-closed，防御异形列名）
         if (!SAFE_IDENTIFIER.matcher(c.column()).matches()) {
             log.warn("源表列名不满足标识符白名单，跳过自动变更（需人工处理）: task={}, table={}, column={}",
                     c.task().getId(), c.targetTable(), c.column());
@@ -486,7 +455,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         log.warn("源表字段类型不兼容变化（不自动变更，请人工处理）: task={}, table={}, column={}, doris={}, desired={}",
                 c.task().getId(), c.targetTable(), c.column(), c.dorisType(), c.desiredType());
     }
-
     /** 安全加宽（varchar 变长/整数宽化/float→double/decimal 提精度）：Key 列不允许 MODIFY，仅告警 */
     private void planSafeWiden(ColumnChange c) {
         if (c.keyColumns().contains(c.column())) {
@@ -502,14 +470,13 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         log.info("源表字段加宽，自动同步 Doris 列类型: task={}, table={}, column={}, {} -> {}",
                 c.task().getId(), c.targetTable(), c.column(), c.dorisType(), c.desiredType());
     }
-
     /** 源表已删除列的 DROP 计划：Key 列不自动处理，需人工迁移 */
     private void planColumnDrop(DwSyncTask task, String targetTable, Set<String> keyColumns,
                                 Map<String, String> sourceColumns, List<String> alterStatements, String column) {
         if (sourceColumns.containsKey(column)) {
             return;
         }
-        //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S2077 加固：DROP 目标列名同样补白名单校验（fail-closed）
+        // by [GLM] CHB S2077 加固：DROP 目标列名同样补白名单校验（fail-closed）
         if (!SAFE_IDENTIFIER.matcher(column).matches()) {
             log.warn("Doris 目标表列名不满足标识符白名单，跳过自动 DROP（需人工处理）: task={}, table={}, column={}",
                     task.getId(), targetTable, column);
@@ -527,7 +494,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         log.warn("源表已无此字段，自动删除 Doris 目标表旧列（如为改名，新名列已自动新增）: task={}, table={}, column={}",
                 task.getId(), targetTable, column);
     }
-
     /** 执行变更计划：逐条提交 ALTER 并等待异步 schema change 生效 */
     private void applySchemaChanges(DwSyncTask task, String targetTable, SchemaChangePlan plan) throws Exception {
         if (plan.alterStatements().isEmpty()) {
@@ -535,7 +501,7 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             return;
         }
         try (Connection conn = getDorisConnection(); Statement stmt = conn.createStatement()) {
-            stmt.setQueryTimeout(dorisConfig.getQueryTimeout()); //@AI-GEN:2026-11-05 [FIX] by [GLM] CHB 应用配置超时
+            stmt.setQueryTimeout(dorisConfig.getQueryTimeout()); // by [GLM] CHB 应用配置超时
             for (String alter : plan.alterStatements()) {
                 stmt.execute(alter); // NOSONAR S6912 Doris ALTER 为异步 schema change 作业：逐条提交并逐条留痕，executeBatch 语义不等价（失败粒度/错误映射不同）
                 log.info("表结构变更已提交: task={}, sql={}", task.getId(), alter);
@@ -545,10 +511,8 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             waitForColumnsVisible(stmt, targetTable, plan.expectedAfterChange());
         }
     }
-
     /** 类型变更分类：完全一致 / 安全加宽（可自动 MODIFY）/ 不兼容变化（人工处理） */
     enum TypeChange { EQUAL, SAFE_WIDEN, UNSAFE_CHANGE }
-
     TypeChange classifyTypeChange(String current, String desired) {
         String cur = normalizeTypeForCompare(current);
         String des = normalizeTypeForCompare(desired);
@@ -562,12 +526,10 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         TypeChange decimalChange = classifyDecimalFamily(cur, des);
         return decimalChange == null ? TypeChange.UNSAFE_CHANGE : decimalChange;
     }
-
     /** 类型比较归一化：去空白转小写 */
     private static String normalizeTypeForCompare(String type) {
         return type == null ? "" : type.toLowerCase().replaceAll("\\s+", "");
     }
-
     /** string 族（varchar/char/text/string）：两侧都不是 string 族返回 null；同类按长度只加宽不缩短 */
     private TypeChange classifyStringFamily(String cur, String des) {
         Integer curLen = varcharLength(cur);
@@ -584,7 +546,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         if (desLen == null) return TypeChange.SAFE_WIDEN;       // varchar -> text/string
         return desLen >= curLen ? TypeChange.SAFE_WIDEN : TypeChange.UNSAFE_CHANGE;
     }
-
     /** 整数族加宽：两侧都不是整数族返回 null；同类按档位比较 */
     private TypeChange classifyIntegerFamily(String cur, String des) {
         int curRank = integerRank(cur);
@@ -596,7 +557,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         if (curRank > 0 || desRank > 0) return TypeChange.UNSAFE_CHANGE;
         return null;
     }
-
     /** decimal 提精度（同 scale，精度加大）：非 decimal 对返回 null */
     private TypeChange classifyDecimalFamily(String cur, String des) {
         java.util.regex.Matcher mc = java.util.regex.Pattern.compile("decimal\\((\\d+),(\\d+)\\)").matcher(cur);
@@ -612,12 +572,10 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         if (p2 == p1 && s2 == s1) return TypeChange.EQUAL;
         return TypeChange.UNSAFE_CHANGE;
     }
-
     private Integer varcharLength(String type) {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(?:var)?char\\((\\d+)\\)$").matcher(type);
         return m.find() ? Integer.parseInt(m.group(1)) : null;
     }
-
     private int integerRank(String type) {
         return switch (type) {
             case DORIS_TYPE_TINYINT -> 1;
@@ -628,12 +586,11 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             default -> 0;
         };
     }
-
     /** Doris 目标表的 Key 列（DESCRIBE 第 4 列 Key=YES）：Key 列不允许 MODIFY/DROP */
     private Set<String> readDorisKeyColumns(String table, boolean lowercaseKeys) {
         Set<String> keys = new java.util.HashSet<>();
         try (Connection conn = getDorisConnection(); Statement stmt = conn.createStatement()) {
-            stmt.setQueryTimeout(dorisConfig.getQueryTimeout()); //@AI-GEN:2026-11-05 [FIX] by [GLM] CHB 应用配置超时
+            stmt.setQueryTimeout(dorisConfig.getQueryTimeout()); // by [GLM] CHB 应用配置超时
             // S2077：table 来自 physicalTargetTable（标识符白名单校验），库名为内部配置
             try (ResultSet rs = stmt.executeQuery(DESCRIBE_PREFIX + dorisConfig.getDatabase() + "`.`" + table + "`")) { // NOSONAR S2077 标识符经白名单校验，已核查安全
                 while (rs.next()) {
@@ -647,7 +604,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         }
         return keys;
     }
-
     /**
      * 等待 Doris 异步 schema change 生效：期望的列存在且类型与期望一致（新增列=新类型，加宽列=新类型）。
      * 超时告警放行（守卫兜底重试）。
@@ -680,19 +636,16 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         log.warn("等待 Doris schema change 生效超时（120s，放行提交；若作业失败将由守卫自动重试）: table={}, expected={}",
                 targetTable, expectedColumns);
     }
-
     /** 类型规范化比较（忽略大小写/空格差异，如 "VARCHAR(50)" 与 "varchar(50)" 相等） */
     private String normalizeType(String type) {
         return type == null ? "" : type.toLowerCase().replaceAll("\\s+", "");
     }
-
     /** 类型族归一化后比较，识别源表类型变更（varchar 扩容、int→bigint 等）；
      *  生产链路已由 classifyTypeChange 覆盖，方法由 BatchSyncAndSchemaGuardTest 反射回归保留
-     *  （ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S1144 复核：测试反射引用，保留不删） */
+     *  （ // by [GLM] CHB S1144 复核：测试反射引用，保留不删） */
     boolean isTypeMismatch(String mysqlType, String dorisType) {
         return !normalizeTypeFamily(mapMysqlToDorisType(mysqlType)).equals(normalizeTypeFamily(dorisType));
     }
-
     /** varchar/char/text/string 同族；datetime/date/decimal 保留精度差异可被识别 */
     private String normalizeTypeFamily(String type) {
         String t = type == null ? "" : type.toLowerCase().replaceAll("\\s+", "");
@@ -703,21 +656,17 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         if (t.startsWith(DORIS_TYPE_LARGEINT)) return DORIS_TYPE_LARGEINT;
         return t.replaceAll("\\(\\d+\\)", "");
     }
-
     /** 数据源方言：mysql / opengauss / postgresql（未知按 mysql 处理，保持历史行为） */
     private String sourceDialect(DwDatasource ds) {
         return ds.getType() == null ? "mysql" : ds.getType().toLowerCase();
     }
-
     private int defaultPort(String dialect) {
         return "pg".equals(dialectFamily(dialect)) ? 5432 : 3306;
     }
-
     /** PG 系方言归并（opengauss/postgresql 共用 PostgreSQL 协议与驱动） */
     private String dialectFamily(String dialect) {
         return ("opengauss".equals(dialect) || "postgresql".equals(dialect)) ? "pg" : dialect;
     }
-
     /** 读取源表列名 → 类型定义（按 ORDINAL_POSITION 排序，保持与源表一致的列序）。
      *  PG 系列名区分大小写（Debezium/Stream Load 按原名列名匹配），不做小写归一。 */
     private Map<String, String> readSourceColumns(String dialect, String host, int port, String database,
@@ -726,7 +675,7 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         Map<Integer, Map.Entry<String, String>> byOrdinal = new java.util.TreeMap<>();
         String url = pg
                 ? "jdbc:postgresql://" + host + ":" + port + "/" + database + "?connectTimeout=5&socketTimeout=30"
-                // //@AI-GEN:2026-11-07 [FIX] by [GLM] CHB 元数据读取补 connect/socket 超时（源库不可达不得挂死）
+                // // by [GLM] CHB 元数据读取补 connect/socket 超时（源库不可达不得挂死）
                 : "jdbc:mysql://" + host + ":" + port + "/" + database
                 + "?useUnicode=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=Asia/Shanghai&connectTimeout=5000&socketTimeout=30000";
         try (Connection conn = DriverManager.getConnection(url, username, password)) {
@@ -745,7 +694,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         byOrdinal.values().forEach(entry -> columns.put(entry.getKey(), entry.getValue()));
         return columns;
     }
-
     /** 读取源表主键列（按 KEY_SEQ 排序）。CDC 目标表 UNIQUE KEY 依赖它做 upsert 去重。 */
     private List<String> readSourcePrimaryKeys(String dialect, String host, int port, String database,
                                                String table, String username, String password) throws java.sql.SQLException {
@@ -753,7 +701,7 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         Map<Integer, String> bySeq = new java.util.TreeMap<>();
         String url = pg
                 ? "jdbc:postgresql://" + host + ":" + port + "/" + database + "?connectTimeout=5&socketTimeout=30"
-                // //@AI-GEN:2026-11-07 [FIX] by [GLM] CHB 主键读取补 connect/socket 超时
+                // // by [GLM] CHB 主键读取补 connect/socket 超时
                 : "jdbc:mysql://" + host + ":" + port + "/" + database
                 + "?useUnicode=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=Asia/Shanghai&connectTimeout=5000&socketTimeout=30000";
         try (Connection conn = DriverManager.getConnection(url, username, password)) {
@@ -767,12 +715,11 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         }
         return new ArrayList<>(bySeq.values());
     }
-
     /** 读取 Doris 目标表列名 → 类型（DESCRIBE）。lowercaseKeys=false 供 PG 系（列名区分大小写）使用 */
     private Map<String, String> readDorisColumns(String table, boolean lowercaseKeys) throws Exception {
         Map<String, String> columns = new LinkedHashMap<>();
         try (Connection conn = getDorisConnection(); Statement stmt = conn.createStatement()) {
-            stmt.setQueryTimeout(dorisConfig.getQueryTimeout()); //@AI-GEN:2026-11-05 [FIX] by [GLM] CHB 应用配置超时
+            stmt.setQueryTimeout(dorisConfig.getQueryTimeout()); // by [GLM] CHB 应用配置超时
             // S2077：table 来自 physicalTargetTable（标识符白名单校验），库名为内部配置
             try (ResultSet rs = stmt.executeQuery(DESCRIBE_PREFIX + dorisConfig.getDatabase() + "`.`" + table + "`")) { // NOSONAR S2077 标识符经白名单校验，已核查安全
                 while (rs.next()) {
@@ -784,19 +731,16 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         }
         return columns;
     }
-
     /** MySQL 类型 → Doris 类型映射（按 JDBC TYPE_NAME 匹配）。无符号整型映射到下一档有符号类型防溢出。 */
     private String mapMysqlToDorisType(String mysqlType) {
         String type = mysqlType == null ? "" : mysqlType.toLowerCase();
         return mapTypeToDoris(type, false);
     }
-
     /** 源方言 → Doris 类型映射分发。 */
     private String mapSourceToDorisType(String dialect, String sourceType) {
         String type = sourceType == null ? "" : sourceType.toLowerCase();
         return mapTypeToDoris(type, "pg".equals(dialectFamily(dialect)));
     }
-
     /**
      * 源列类型 → Doris 类型（输入形如 "varchar(200,0)"，JDBC TYPE_NAME+精度拼接）。
      * pg=true 时匹配 PostgreSQL 系 TYPE_NAME（int2/int4/int8/bpchar/numeric/timestamptz 等）。
@@ -854,7 +798,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             default -> DORIS_TYPE_STRING;
         };
     }
-
     /**
      * JDBC 组装的类型形如 varchar(255,0)（长度,小数位），正则需兼容带小数位的写法，
      * 否则匹配失败会静默落到默认长度 100。
@@ -871,18 +814,16 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\((\\d+)(?:,\\d+)?\\)").matcher(type);
         // long 乘法防 PG 超大声明长度（如 10485760）×4 溢出为负
         long len = m.find() ? Long.parseLong(m.group(1)) : 100L;
-        return DORIS_TYPE_VARCHAR + "(" + (int) Math.min(len * 4, 65533L) + ")"; //@AI-GEN:2026-11-05 [FIX] by [GLM] CHB MySQL字符长度→Doris字节长度乘utf8mb4系数4，防中文值超长被Stream Load过滤
+        return DORIS_TYPE_VARCHAR + "(" + (int) Math.min(len * 4, 65533L) + ")"; // by [GLM] CHB MySQL字符长度→Doris字节长度乘utf8mb4系数4，防中文值超长被Stream Load过滤
     }
-
     /** Doris JDBC 连接（执行 ALTER 等结构变更）；带兜底 connect/socket 超时，
-     *  防止 Doris 不可达时无限挂起并占死 CONTROL_LOCK //@AI-GEN:2026-11-05 [FIX] by [GLM] CHB */
+     *  防止 Doris 不可达时无限挂起并占死 CONTROL_LOCK // by [GLM] CHB */
     private Connection getDorisConnection() throws java.sql.SQLException {
         return DriverManager.getConnection(
                 dorisConfig.getSafeJdbcUrl(), dorisConfig.getUsername(), dorisConfig.getPassword());
     }
-
     /** CDC 落 {target}_cdc_data staging 表，批量任务直接写目标表。
-     *  //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S2077：target_table 为用户输入（SyncTaskRequest 仅 @NotBlank），
+     *  // by [GLM] CHB Sonar S2077：target_table 为用户输入（SyncTaskRequest 仅 @NotBlank），
      *  其结果被拼接进 SHOW TABLES / DESCRIBE / TRUNCATE / CREATE TABLE 等 DDL，落配置前补标识符白名单（fail-closed），
      *  与 SeaTunnelJobManager.submitCdcJob 的目标表名守卫同口径。 */
     String physicalTargetTable(DwSyncTask task) {
@@ -893,7 +834,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         }
         return physical;
     }
-
     /** 提交前清空目标表。CDC 清 staging 表（失败可忽略：UNIQUE KEY 幂等，重灌覆盖）；
      *  批量任务清业务表——失败必须阻断提交：DUPLICATE KEY 表无主键去重，TRUNCATE 失败后
      *  全量 SELECT 追加到旧数据上会把行数翻倍（静默数据错误）。 */
@@ -913,7 +853,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             }
         }
     }
-
     private void startInternal(DwSyncTask task) {
         Long id = task.getId();
         log.info("[start] 开始启动同步任务, id={}", id);
@@ -928,7 +867,7 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         // 同理。此时若继续走建表→TRUNCATE→提交，会出现同一目标表两个作业双写，且
         // TRUNCATE 会清掉正在流式的数据。因此先于建表/清空按 jobName 查引擎：
         // 已有活跃作业则直接接管（修正任务状态），不再重复提交。
-        //@AI-GEN:2026-11-04 [NEW] by [GLM] CHB 同任务双作业护栏
+        // by [GLM] CHB 同任务双作业护栏
         // 2026-11-05 [FIX] by [GLM] CHB：target_table 存逻辑名（datahub.dm_xxx），引擎 sink 是
         // dm_xxx_cdc_data 物理名——必须传 physicalTargetTable，否则护栏对 CDC 永远 0 命中
         String activeJobId = seaTunnelJobManager.findActiveJobIdByTask(task.getName(), physicalTargetTable(task));
@@ -958,7 +897,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             throw new BusinessException("启动同步任务失败：" + e.getMessage());
         }
     }
-
     /**
      * 停止同步任务
      *
@@ -969,7 +907,7 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         DwSyncTask task = requireTask(id);
         boolean cdc = "cdc".equalsIgnoreCase(task.getSyncMode());
         if (!cdc) {
-            //@AI-GEN:2026-11-05 [FIX] by [GLM] CHB 批量任务停止同样走集群锁（与 start/restart 对齐）
+            // by [GLM] CHB 批量任务停止同样走集群锁（与 start/restart 对齐）
             boolean acquired = cdcClusterLock.tryRun(CdcClusterLock.CONTROL_LOCK, () -> {
                 stopInternal(requireTask(id));
             });
@@ -985,7 +923,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             throw new BusinessException("CDC 控制操作正在其他数据仓实例执行，请稍后重试");
         }
     }
-
     private void stopInternal(DwSyncTask task) {
         Long id = task.getId();
         log.info("[stop] 开始停止同步任务, id={}", id);
@@ -1006,7 +943,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             throw new BusinessException("停止同步任务失败：" + e.getMessage());
         }
     }
-
     /**
      * 删除同步任务
      *
@@ -1015,7 +951,7 @@ public class SyncTaskServiceImpl implements SyncTaskService {
     @Override
     public void delete(Long id) {
         log.info("[delete] 开始删除同步任务, id={}", id);
-        //@AI-GEN:2026-11-05 [FIX] by [GLM] CHB 删除同样走集群锁（与 start/stop/restart 对齐，防与其它实例启停竞态）
+        // by [GLM] CHB 删除同样走集群锁（与 start/stop/restart 对齐，防与其它实例启停竞态）
         boolean acquired = cdcClusterLock.tryRun(CdcClusterLock.CONTROL_LOCK, () -> {
             DwSyncTask task = syncTaskMapper.selectById(id);
             if (task == null) {
@@ -1031,7 +967,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             throw new BusinessException("同步控制操作正在其他数据仓实例执行，请稍后重试");
         }
     }
-
     /**
      * 重启同步任务（先停后启）
      *
@@ -1049,7 +984,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         }
         return out[0];
     }
-
     /**
      * 批次提交（短锁内执行）：批次进度落 DB（多 pod 共享），执行在线程池内推进并持续写库。
      * 提交前先把心跳停更的 RUNNING 批次标记为 INTERRUPTED（执行实例崩溃/重启的残留）。
@@ -1079,7 +1013,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         }
         return toBatchVO(restartBatchMapper.selectByBatchId(batchId));
     }
-
     @Override
     public CdcRestartBatchVO getCdcRestartBatch(String batchId) {
         // 惰性中断治理：执行实例崩溃后批次会停在 RUNNING，这里按心跳兜底判定
@@ -1091,7 +1024,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         }
         return toBatchVO(batch);
     }
-
     private void runRestartBatch(String batchId, List<DwSyncTask> tasks) {
         DwSyncRestartBatch batch = new DwSyncRestartBatch();
         batch.setBatchId(batchId);
@@ -1120,8 +1052,7 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             restartBatchMapper.deleteOldFinished(20);
         }
     }
-
-    /** 批次内逐任务重启并推进 DB 心跳进度 //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 整块提取（原 tryRun lambda 体） */
+    /** 批次内逐任务重启并推进 DB 心跳进度 // by [GLM] CHB S3776 整块提取（原 tryRun lambda 体） */
     private void restartAllBatchTasks(String batchId, List<DwSyncTask> tasks, DwSyncRestartBatch batch,
                                       int[] started, int[] failed, List<String> errors) {
         int processed = 0;
@@ -1161,8 +1092,7 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         }
         batch.setStatus(failed[0] == 0 ? "SUCCEEDED" : "COMPLETED_WITH_ERRORS");
     }
-
-    /** 批次实体 → 对外 VO（errors 为 JSON 数组字符串，还原为列表 //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3077 配套改 CopyOnWriteArrayList） */
+    /** 批次实体 → 对外 VO（errors 为 JSON 数组字符串，还原为列表 // by [GLM] CHB S3077 配套改 CopyOnWriteArrayList） */
     private CdcRestartBatchVO toBatchVO(DwSyncRestartBatch batch) {
         CdcRestartBatchVO vo = new CdcRestartBatchVO();
         vo.setBatchId(batch.getBatchId());
@@ -1178,7 +1108,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         vo.setFinishedAt(batch.getFinishedAt());
         return vo;
     }
-
     private String toErrorsJson(List<String> errors) {
         if (errors == null || errors.isEmpty()) return null;
         try {
@@ -1187,7 +1116,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             return String.join("；", errors);
         }
     }
-
     private List<String> fromErrorsJson(String json) {
         if (json == null || json.isBlank()) return new ArrayList<>();
         try {
@@ -1196,7 +1124,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             return new ArrayList<>(List.of(json));
         }
     }
-
     private void restartCdcTaskInternal(DwSyncTask task) {
         String oldJobId = task.getSeatunnelJobId();
         if (oldJobId != null && !oldJobId.isBlank() && !oldJobId.startsWith("cdc-")) {
@@ -1218,13 +1145,12 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         DwSyncTask latestTask = requireTask(task.getId());
         startInternal(latestTask);
     }
-
     @Override
     public void restart(Long id) {
         DwSyncTask task = requireTask(id);
         boolean cdc = "cdc".equalsIgnoreCase(task.getSyncMode());
         if (!cdc) {
-            //@AI-GEN:2026-11-05 [FIX] by [GLM] CHB 批量任务重启同样走集群锁：
+            // by [GLM] CHB 批量任务重启同样走集群锁：
             // 双实例并发 TRUNCATE/INSERT 对 DUPLICATE KEY 表会行数翻倍，与 CDC 同等防护
             boolean acquired = cdcClusterLock.tryRun(CdcClusterLock.CONTROL_LOCK,
                     () -> restartCdcTaskInternal(requireTask(id)));
@@ -1241,7 +1167,6 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         }
         log.info("同步任务重启成功：id={}", id);
     }
-
     private SyncTaskVO toVO(DwSyncTask task) {
         SyncTaskVO vo = new SyncTaskVO();
         vo.setId(task.getId());
@@ -1270,8 +1195,7 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         }
         return vo;
     }
-
-    /** //@AI-GEN:2026-11-06 [NEW] by [GLM] CHB - 列表页专用：数据源名称由批量查询的 Map 回填 */
+    /** // by [GLM] CHB - 列表页专用：数据源名称由批量查询的 Map 回填 */
     private SyncTaskVO toVO(DwSyncTask task, Map<Long, String> nameById) {
         SyncTaskVO vo = new SyncTaskVO();
         vo.setId(task.getId());
@@ -1291,9 +1215,8 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         vo.setCreateTime(task.getCreateTime());
         return vo;
     }
-
     /**
-     * //@AI-GEN:2026-11-06 [NEW] by [GLM] CHB - 批量收集任务引用的数据源名称（一次 IN 查询）
+     * // by [GLM] CHB - 批量收集任务引用的数据源名称（一次 IN 查询）
      */
     private Map<Long, String> datasourceNamesOf(List<DwSyncTask> tasks) {
         List<Long> ids = tasks.stream()

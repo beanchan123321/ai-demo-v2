@@ -1,8 +1,7 @@
-//@AI-GEN:2026-11-11 [NEW] by [GLM] CHB SEC-005/SEC-005c 数据源写操作归属校验单测：
+// by [GLM] CHB SEC-005/SEC-005c 数据源写操作归属校验单测：
 // update/delete 经 DatasourceAccessGuard 校验（创建者本人 或 权限快照含管理权限码）；
 // 校验通过放行、校验拒绝 403 且无任何副作用、数据源不存在报业务异常
 package com.aidemo.api.warehouse.service.impl;
-
 import com.aidemo.api.warehouse.entity.DwDatasource;
 import com.aidemo.api.warehouse.mapper.DwDatasetTableMapper;
 import com.aidemo.api.warehouse.mapper.DwDatasourceMapper;
@@ -19,9 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-
 import java.util.List;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -32,7 +29,6 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-
 /**
  * DatasourceServiceImpl 归属校验（SEC-005c）单元测试。
  *
@@ -43,12 +39,10 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 @DisplayName("DatasourceServiceImpl - 数据源写操作归属校验（SEC-005c）")
 class DatasourceServiceImplOwnershipTest {
-
     private static final long DS_ID = 700000000000000001L;
     private static final String OWNER = "alice";
     private static final String OTHER = "bob";
     private static final String OPERATOR_ID = "42";
-
     @Mock
     private DwDatasourceMapper datasourceMapper;
     @Mock
@@ -61,15 +55,12 @@ class DatasourceServiceImplOwnershipTest {
     private BiProvider biProvider;
     @Mock
     private DatasourceAccessGuard accessGuard;
-
     private DatasourceServiceImpl service;
-
     @BeforeEach
     void setUp() {
         service = new DatasourceServiceImpl(datasourceMapper, datasetTableMapper, providerFactory,
                 sshTunnelManager, accessGuard);
     }
-
     private DwDatasource datasource(String createBy) {
         DwDatasource ds = new DwDatasource();
         ds.setId(DS_ID);
@@ -79,7 +70,6 @@ class DatasourceServiceImplOwnershipTest {
         ds.setCreateBy(createBy);
         return ds;
     }
-
     private DatasourceRequest request() {
         DatasourceRequest request = new DatasourceRequest();
         request.setId(DS_ID);
@@ -88,7 +78,6 @@ class DatasourceServiceImplOwnershipTest {
         request.setConfiguration("{\"url\":\"http://example.internal\"}");
         return request;
     }
-
     /** 放行路径公共桩：guard 放行 + 名称唯一性检查通过 + 连接测试成功 */
     private void stubHappyPath(DwDatasource ds, String operatorName) {
         when(datasourceMapper.selectById(DS_ID)).thenReturn(ds);
@@ -97,9 +86,7 @@ class DatasourceServiceImplOwnershipTest {
         when(providerFactory.getProvider("api")).thenReturn(biProvider);
         when(biProvider.checkStatus(anyString())).thenReturn(CheckResult.ok("1.0"));
     }
-
     // ── update ───────────────────────────────────────
-
     @Test
     @DisplayName("update：创建者本人（guard 放行）可编辑")
     void updateByOwnerAllowed() {
@@ -108,7 +95,6 @@ class DatasourceServiceImplOwnershipTest {
         verify(accessGuard).assureWriteAccess(OWNER, OPERATOR_ID, OWNER);
         verify(datasourceMapper).updateById(any(DwDatasource.class));
     }
-
     @Test
     @DisplayName("update：非创建者但持管理权限码（guard 放行，超管/业务员路径）可编辑")
     void updateWithAdminPermAllowed() {
@@ -117,7 +103,6 @@ class DatasourceServiceImplOwnershipTest {
         verify(accessGuard).assureWriteAccess(OWNER, OPERATOR_ID, OTHER);
         verify(datasourceMapper).updateById(any(DwDatasource.class));
     }
-
     @Test
     @DisplayName("update：guard 403 拦截（非创建者且无管理码），且不触发连接测试/更新等任何副作用")
     void updateBlockedByGuard() {
@@ -130,7 +115,6 @@ class DatasourceServiceImplOwnershipTest {
         verify(providerFactory, never()).getProvider(anyString());
         verify(datasourceMapper, never()).updateById(any(DwDatasource.class));
     }
-
     @Test
     @DisplayName("update：数据源不存在报业务异常（先于归属校验）")
     void updateMissingDatasource() {
@@ -139,9 +123,7 @@ class DatasourceServiceImplOwnershipTest {
                 () -> service.update(DS_ID, request(), OPERATOR_ID, OWNER));
         assertEquals("数据源不存在", ex.getMessage());
     }
-
     // ── delete ───────────────────────────────────────
-
     @Test
     @DisplayName("delete：创建者本人（guard 放行）可删除")
     void deleteByOwnerAllowed() {
@@ -153,7 +135,6 @@ class DatasourceServiceImplOwnershipTest {
         verify(accessGuard).assureWriteAccess(OWNER, OPERATOR_ID, OWNER);
         verify(datasourceMapper).deleteById(DS_ID);
     }
-
     @Test
     @DisplayName("delete：guard 403 拦截（非创建者且无管理码），不执行删除与依赖检查")
     void deleteBlockedByGuard() {
@@ -166,7 +147,6 @@ class DatasourceServiceImplOwnershipTest {
         verify(datasourceMapper, never()).deleteById(any(Long.class));
         verify(datasetTableMapper, never()).selectNamesByDatasourceId(any(Long.class));
     }
-
     @Test
     @DisplayName("delete：数据源不存在报业务异常（先于归属校验）")
     void deleteMissingDatasource() {

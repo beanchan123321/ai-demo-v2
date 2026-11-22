@@ -1,5 +1,4 @@
 package com.aidemo.api.bi.service.impl;
-
 import com.aidemo.api.bi.entity.BiUserFavorite;
 import com.aidemo.api.bi.mapper.BiUserFavoriteMapper;
 import com.aidemo.api.bi.service.FavoriteService;
@@ -8,16 +7,12 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.List;
-
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class FavoriteServiceImpl implements FavoriteService {
-
     private final BiUserFavoriteMapper favoriteMapper;
-
     /**
      * 查询指定用户的收藏列表，可按目标类型过滤。
      */
@@ -28,7 +23,6 @@ public class FavoriteServiceImpl implements FavoriteService {
         log.debug("[listByUser] 查询完成, userId={}, 收藏数={}", userId, list.size());
         return list;
     }
-
     /**
      * 切换收藏状态：已收藏则取消（删除），未收藏则添加。
      * 返回收藏记录 ID，取消收藏时返回 null。
@@ -52,7 +46,6 @@ public class FavoriteServiceImpl implements FavoriteService {
         log.info("[toggleFavorite] 添加收藏, favoriteId={}, userId={}, targetId={}", entity.getId(), userId, targetId);
         return entity.getId();
     }
-
     /**
      * 检查指定目标是否已被用户收藏。
      */

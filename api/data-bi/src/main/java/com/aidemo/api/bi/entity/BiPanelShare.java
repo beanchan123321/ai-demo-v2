@@ -1,9 +1,7 @@
 package com.aidemo.api.bi.entity;
-
 import lombok.Data;
 import java.io.Serializable;
 import java.time.LocalDateTime;
-
 /**
  * 大屏分享实体 — 对应表 bi_panel_share。
  *
@@ -21,19 +19,14 @@ import java.time.LocalDateTime;
 @Data
 public class BiPanelShare implements Serializable {
     private static final long serialVersionUID = 1L;
-
     /** 主键 ID */
     private Long id;
-
     /** 被分享的大屏 ID，关联 bi_panel_group.id */
     private Long panelId;
-
     /** 分享目标类型: user=分享给用户 / role=分享给角色 */
     private String targetType;
-
     /** 分享目标 ID，当 targetType=user 时为用户 ID，为 role 时为角色 ID */
     private Long targetId;
-
     /** 分享时间 */
     private LocalDateTime createTime;
 }

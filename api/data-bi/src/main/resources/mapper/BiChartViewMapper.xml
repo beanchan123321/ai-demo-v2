@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!--AI-GEN:2026-10-23 [MOD] by [GLM] CHB-->
+<!-- by [GLM] CHB -->
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.aidemo.api.bi.mapper.BiChartViewMapper">
@@ -67,7 +67,7 @@
             NOW(), NOW())
     </insert>
 
-    <!-- 批量插入图表（SEC-024）：编辑器 batch-save 新建图表合并为单条多值 INSERT，替代循环单条 insert //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB -->
+    <!-- 批量插入图表（SEC-024）：编辑器 batch-save 新建图表合并为单条多值 INSERT，替代循环单条 insert // by [GLM] CHB -->
     <insert id="insertBatch">
         INSERT INTO bi_chart_view (id, name, title, panel_id, table_id, type, render,
             x_axis, x_axis_ext, y_axis, y_axis_ext,
@@ -122,7 +122,7 @@
         DELETE FROM bi_chart_view WHERE panel_id = #{panelId}
     </delete>
 
-    <!-- //@AI-GEN:2026-11-15 [NEW] by [GLM] CHB COD-AUTH：按数据集反查引用看板 ID 集合（去重，AI 分析归属校验用） -->
+    <!-- // by [GLM] CHB COD-AUTH：按数据集反查引用看板 ID 集合（去重，AI 分析归属校验用） -->
     <select id="selectPanelIdsByDatasetId" resultType="long">
         SELECT DISTINCT panel_id FROM bi_chart_view WHERE table_id = #{tableId}
     </select>

@@ -1,8 +1,6 @@
 package com.aidemo.api.warehouse.entity;
-
 import lombok.Data;
 import java.time.LocalDateTime;
-
 /**
  * 数据同步任务实体类，对应表 dw_sync_task。
  * <p>用于管理数据仓库的数据同步任务，支持 CDC 实时同步和定时批量同步两种模式，

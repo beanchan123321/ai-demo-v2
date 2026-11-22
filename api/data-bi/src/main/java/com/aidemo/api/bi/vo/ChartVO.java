@@ -1,16 +1,12 @@
 package com.aidemo.api.bi.vo;
-
 import com.aidemo.api.bi.entity.BiChartView;
 import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import lombok.Data;
 import org.springframework.beans.BeanUtils;
-
 import java.time.LocalDateTime;
-
 @Data
 public class ChartVO {
-
     @JsonSerialize(using = ToStringSerializer.class)
     private Long id;
     private String name;
@@ -37,10 +33,8 @@ public class ChartVO {
     private String advancedConfig;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
-
     /** 数据集名称（展示用） */
     private String datasetName;
-
     public static ChartVO fromEntity(BiChartView entity) {
         ChartVO vo = new ChartVO();
         BeanUtils.copyProperties(entity, vo);

@@ -1,6 +1,5 @@
-//@AI-GEN:2026-11-19 [MOD] by [GLM] CHB 架构债 A7：手工 JSON mapper 收敛到 common JsonMapperFactory（统一 JavaTime/未知字段基线）
+// by [GLM] CHB 架构债 A7：手工 JSON mapper 收敛到 common JsonMapperFactory（统一 JavaTime/未知字段基线）
 package com.aidemo.api.warehouse.service.impl;
-
 import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.result.PageResult;
 import com.aidemo.api.warehouse.entity.DwSeaTunnelJob;
@@ -18,27 +17,22 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import com.aidemo.common.util.SqlLikeEscape;
-
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class SeaTunnelJobServiceImpl implements SeaTunnelJobService {
-
     /** 提交落库 config 的 sink.label-prefix 形如 mysql_cdc_<taskId> / cdc_<taskId> / batch_<taskId>（见 SeaTunnelJobManager 各 builder） */
     private static final Pattern LABEL_PREFIX_TASK_ID = Pattern.compile("(?:mysql_cdc|cdc|batch)_(\\d+)$");
-
     private final DwSeaTunnelJobMapper jobMapper;
     private final SeaTunnelJobManager jobManager;
     private final DwSyncTaskMapper syncTaskMapper;
     private final SyncTaskService syncTaskService;
     private final ObjectMapper objectMapper = JsonMapperFactory.create();
-
     /**
      * 分页查询 SeaTunnel 作业列表
      *
@@ -54,7 +48,7 @@ public class SeaTunnelJobServiceImpl implements SeaTunnelJobService {
         // 空串按「不筛选」处理，避免前端清空输入后仍带上空条件
         String kw = (keyword == null || keyword.isBlank()) ? null : keyword.trim();
         String st = (status == null || status.isBlank()) ? null : status.trim();
-        //@AI-GEN:2026-11-19 [FIX] by [GLM] CHB COD-SQL-04：LIKE 模糊字段预转义（%/_/反斜杠 按字面匹配，XML 已配 ESCAPE）
+        // by [GLM] CHB COD-SQL-04：LIKE 模糊字段预转义（%/_/反斜杠 按字面匹配，XML 已配 ESCAPE）
         String escKw = SqlLikeEscape.escape(kw);
         List<DwSeaTunnelJob> list = jobMapper.selectList(offset, pageSize, escKw, st);
         int total = jobMapper.countList(escKw, st);
@@ -62,7 +56,6 @@ public class SeaTunnelJobServiceImpl implements SeaTunnelJobService {
         log.info("[page] 查询完成, 返回数量={}, 总数={}", voList.size(), total);
         return PageResult.of(voList, (long) total, pageNum, pageSize);
     }
-
     /**
      * 根据作业 ID 查询详情
      *
@@ -78,7 +71,6 @@ public class SeaTunnelJobServiceImpl implements SeaTunnelJobService {
         }
         return toVO(job);
     }
-
     /**
      * 停止 SeaTunnel 作业
      *
@@ -96,7 +88,6 @@ public class SeaTunnelJobServiceImpl implements SeaTunnelJobService {
             throw new BusinessException("停止作业失败：" + e.getMessage());
         }
     }
-
     /**
      * 重启 SeaTunnel 作业：反查归属同步任务后委托 SyncTaskService.restart(taskId)，
      * 复用既有重启链路（集群锁 → 停止当前作业并等待终态 → TRUNCATE 目标表 → 重新提交）。
@@ -131,7 +122,6 @@ public class SeaTunnelJobServiceImpl implements SeaTunnelJobService {
                 jobId, taskId, newJobId, vo.getNewJobStatus());
         return vo;
     }
-
     /**
      * 重启完成后即时查询新作业引擎侧状态。失败/未知一律降级为 UNKNOWN 并仅 WARN——
      * 重启本身已成功，状态查询只是反馈增强，不得让增强步骤推翻主操作结果（也不得谎报状态）。
@@ -152,7 +142,6 @@ public class SeaTunnelJobServiceImpl implements SeaTunnelJobService {
             return "UNKNOWN";
         }
     }
-
     /**
      * jobId → 归属同步任务 ID。双通道：
      * <ol>
@@ -186,7 +175,6 @@ public class SeaTunnelJobServiceImpl implements SeaTunnelJobService {
         }
         return taskId;
     }
-
     /** 从落库提交配置的 sink.label-prefix 反解 taskId；config 缺失/解析失败/无归属前缀返回 null */
     private Long extractTaskIdFromConfig(String config) {
         if (config == null || config.isBlank()) {
@@ -206,7 +194,6 @@ public class SeaTunnelJobServiceImpl implements SeaTunnelJobService {
         }
         return null;
     }
-
     private SeaTunnelJobVO toVO(DwSeaTunnelJob job) {
         SeaTunnelJobVO vo = new SeaTunnelJobVO();
         vo.setJobId(job.getJobId());

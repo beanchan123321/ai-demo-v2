@@ -1,7 +1,6 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
+// by [GLM] CHB - Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
 // save 的 create_by 只取网关操作人（缺失 401，不再回退请求体）；归属比较统一 trim + 非空白
 package com.aidemo.api.bi.service.impl;
-
 import com.aidemo.api.bi.entity.BiChartView;
 import com.aidemo.api.bi.entity.BiPanelGroup;
 import com.aidemo.api.bi.entity.BiPanelTemplate;
@@ -29,7 +28,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
-
 import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -38,30 +36,26 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import com.aidemo.common.util.TimeZones;
-
 /**
  * 大屏模板服务：模板 CRUD、zip 导入导出、使用模板新建大屏（含图表重建与图表 ID 重写）、使用记录。
- * //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB 等保遗留 #6：模板保存（更新分支改写他人模板、
+ * // by [GLM] CHB 等保遗留 #6：模板保存（更新分支改写他人模板、
  * 新增分支复制他人大屏画布）补归属校验，与模板删除同口径（创建者本人/admin/历史无主）。
  */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class TemplateServiceImpl implements TemplateService {
-
     private final BiPanelTemplateMapper templateMapper;
     private final BiPanelGroupMapper panelGroupMapper;
     private final BiTemplateUsageMapper templateUsageMapper;
     private final BiChartViewMapper chartViewMapper;
     private final ObjectMapper objectMapper;
-    /** 复用 PanelServiceImpl#assureWriteAccess 的统一所有权判定（创建者本人/admin/历史无主大屏） //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB */
+    /** 复用 PanelServiceImpl#assureWriteAccess 的统一所有权判定（创建者本人/admin/历史无主大屏） // by [GLM] CHB */
     private final PanelService panelService;
-    /** 模板重建图表的数据集存在性探测（问题44 降级标记 unbound 用） //@AI-GEN:2026-11-11 [NEW] by [GLM] ZR */
+    /** 模板重建图表的数据集存在性探测（问题44 降级标记 unbound 用） // by [GLM] ZR */
     private final com.aidemo.api.bi.client.DataWarehouseClient dataWarehouseClient;
-
-    /** 模板市场分类白名单：与前端页签 ops/overview/monitor 一一对应 //@AI-GEN:2026-11-13 [NEW] by [GLM] CHB */
+    /** 模板市场分类白名单：与前端页签 ops/overview/monitor 一一对应 // by [GLM] CHB */
     private static final java.util.Set<String> ALLOWED_CATEGORIES = java.util.Set.of("ops", "overview", "monitor");
-
     @Override
     public List<TemplateVO> list() {
         log.info("[list] 查询模板列表");
@@ -71,7 +65,6 @@ public class TemplateServiceImpl implements TemplateService {
         log.debug("[list] 查询完成, 模板数={}", list.size());
         return list;
     }
-
     @Override
     public TemplateVO getById(Long id) {
         log.info("[getById] 查询模板详情, id={}", id);
@@ -82,10 +75,9 @@ public class TemplateServiceImpl implements TemplateService {
         }
         return TemplateVO.fromEntity(entity);
     }
-
     /**
      * 保存模板（新增或更新）。
-     * //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB 等保遗留 #6：原实现任意有模块权限的用户可
+     * // by [GLM] CHB 等保遗留 #6：原实现任意有模块权限的用户可
      * 覆写他人模板（更新分支）或把他人大屏画布复制成自己的模板（sourcePanelId 分支）；
      * 现更新分支复用 delete 同款归属校验（仅创建者本人/admin/历史无主可改），新增分支
      * 从 sourcePanelId 复制前先 assureWriteAccess（同 export-template 口径）；createBy
@@ -95,14 +87,13 @@ public class TemplateServiceImpl implements TemplateService {
     @Transactional(rollbackFor = Exception.class)
     public TemplateVO save(TemplateRequest request, String operatorName) {
         log.info("[save] 保存模板, name={}, id={}, operator={}", request.getName(), request.getId(), operatorName);
-        //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776：更新/新建分支提取为私有方法（归属校验口径不变）
+        // by [GLM] CHB Sonar S3776：更新/新建分支提取为私有方法（归属校验口径不变）
         BiPanelTemplate entity = request.getId() != null
                 ? updateTemplate(request, operatorName)
                 : createTemplate(request, operatorName);
         log.info("[save] 模板保存完成, id={}", entity.getId());
         return TemplateVO.fromEntity(entity);
     }
-
     /**
      * 更新分支：不做名称必填校验，允许仅更新快照等部分字段；更新前做归属校验。
      */
@@ -134,7 +125,6 @@ public class TemplateServiceImpl implements TemplateService {
         log.info("[save] 更新模板: id={}, name={}", entity.getId(), entity.getName());
         return entity;
     }
-
     /**
      * 新建分支：名称必填；sourcePanelId 复制源大屏内容（先所有权校验）；create_by 只取网关注入操作人。
      */
@@ -155,16 +145,15 @@ public class TemplateServiceImpl implements TemplateService {
             entity.setCharts(request.getCharts());
         }
         entity.setSnapshot(request.getSnapshot());
-        //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB COD-AUTH：create_by 只取网关注入操作人（缺失 401），
+        // by [GLM] CHB COD-AUTH：create_by 只取网关注入操作人（缺失 401），
         // 原实现回退 request.getCreateBy()，客户端可伪造归属成他人模板
         entity.setCreateBy(requireOperatorName(operatorName));
         templateMapper.insert(entity);
         log.info("[save] 创建模板: id={}, name={}", entity.getId(), entity.getName());
         return entity;
     }
-
     /**
-     * 从源大屏复制样式、布局与图表配置（等同导出大屏内容 → 先做所有权校验）//@AI-GEN:2026-11-11 [FIX] by [GLM] CHB
+     * 从源大屏复制样式、布局与图表配置（等同导出大屏内容 → 先做所有权校验）// by [GLM] CHB
      */
     private void copyFromSourcePanel(BiPanelTemplate entity, Long sourcePanelId, String operatorName) {
         panelService.assureWriteAccess(sourcePanelId, operatorName);
@@ -178,16 +167,15 @@ public class TemplateServiceImpl implements TemplateService {
         try {
             entity.setCharts(objectMapper.writeValueAsString(sourceCharts));
         } catch (IOException e) {
-            // SEC-025：内部序列化异常细节不下发给前端，固定文案 + 服务端日志定位 //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB
+            // SEC-025：内部序列化异常细节不下发给前端，固定文案 + 服务端日志定位 // by [GLM] CHB
             log.warn("[save] 模板图表数据序列化失败, sourcePanelId={}", sourcePanelId, e);
             throw new BusinessException("模板图表数据处理失败，请稍后重试");
         }
     }
-
     @Override
     @Transactional(rollbackFor = Exception.class)
-    //@AI-GEN:2026-10-12 [NEW] by [GLM] ZR 
-    //@AI-GEN:2026-11-13 [MOD] by [GLM] CHB 导入支持指定分类（校验后落库，空=未分类）
+    // by [GLM] ZR
+    // by [GLM] CHB 导入支持指定分类（校验后落库，空=未分类）
     public TemplateVO importFromZip(MultipartFile file, String createBy, String category) {
         log.info("[importFromZip] 导入模板, fileName={}, size={}", file.getOriginalFilename(), file.getSize());
         if (file == null || file.isEmpty()) {
@@ -221,10 +209,9 @@ public class TemplateServiceImpl implements TemplateService {
         log.info("[importFromZip] 模板导入完成, id={}, name={}", entity.getId(), entity.getName());
         return TemplateVO.fromEntity(entity);
     }
-
     @Override
     @Transactional(rollbackFor = Exception.class)
-    //@AI-GEN:2026-10-12 [NEW] by [GLM] ZR 
+    // by [GLM] ZR
     public PanelVO useTemplate(Long templateId, Long userId, String username, String realName, String panelName) {
         log.info("[useTemplate] 使用模板, templateId={}, userId={}, panelName={}", templateId, userId, panelName);
         if (userId == null || userId <= 0) {
@@ -237,8 +224,8 @@ public class TemplateServiceImpl implements TemplateService {
         BiPanelGroup panel = new BiPanelGroup();
         panel.setId(IdUtil.nextId());
         // 同名唯一校验配套：自动命名（用户输入/模板名）撞本人名下重名时追加序号，避免使用模板被唯一校验拦截
-        // //@AI-GEN:2026-11-09 [NEW] by [GLM] ZR
-        // //@AI-GEN:2026-11-13 [MOD] by [GLM] CHB 同名判定按人（create_by=username），别人已用不追序号
+        // // by [GLM] ZR
+        // // by [GLM] CHB 同名判定按人（create_by=username），别人已用不追序号
         String baseName = panelName != null && !panelName.isBlank() ? panelName.trim() : template.getName();
         String finalName = baseName;
         for (int n = 2; panelGroupMapper.countNameConflict(null, finalName, "panel", 0L, username) > 0; n++) {
@@ -248,7 +235,7 @@ public class TemplateServiceImpl implements TemplateService {
         panel.setPid(0L);
         panel.setLevel(1);
         panel.setNodeType("panel");
-        //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB 等保遗留 #6：模板生成的大屏原先不记 create_by（成无主屏，
+        // by [GLM] CHB 等保遗留 #6：模板生成的大屏原先不记 create_by（成无主屏，
         // 任意人可改删）；现记录操作人（网关注入 X-Username），与 PanelServiceImpl#save 口径一致。
         panel.setCreateBy(username);
         panel.setUpdateBy(username);
@@ -259,7 +246,6 @@ public class TemplateServiceImpl implements TemplateService {
         panel.setPublishScope("ALL");
         rebuildTemplateCharts(template, panel);
         panelGroupMapper.insert(panel);
-
         BiTemplateUsage usage = new BiTemplateUsage();
         usage.setId(IdUtil.nextId());
         usage.setTemplateId(templateId);
@@ -269,14 +255,12 @@ public class TemplateServiceImpl implements TemplateService {
         usage.setRealName(realName);
         usage.setCreateTime(LocalDateTime.now(TimeZones.CN));
         templateUsageMapper.insert(usage);
-
         log.info("[useTemplate] 模板使用完成, templateId={}, newPanelId={}, name={}, userId={}",
                 templateId, panel.getId(), panel.getName(), userId);
         return PanelVO.fromEntity(panel);
     }
-
     /** 按模板 charts 配置重建图表（生成新 ID），并重写 panelData 中的图表 ID 引用 */
-    //@AI-GEN:2026-10-12 [NEW] by [GLM] ZR 
+    // by [GLM] ZR
     private void rebuildTemplateCharts(BiPanelTemplate template, BiPanelGroup panel) {
         String charts = template.getCharts();
         if (charts == null || charts.isBlank()) {
@@ -292,7 +276,7 @@ public class TemplateServiceImpl implements TemplateService {
         if (!chartsNode.isArray() || chartsNode.isEmpty()) {
             return;
         }
-        //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776：数据集探测与单图构建提取为私有方法（降级口径不变）
+        // by [GLM] CHB Sonar S3776：数据集探测与单图构建提取为私有方法（降级口径不变）
         Map<Long, Boolean> datasetProbe = probeDatasets(chartsNode);
         LinkedHashMap<String, String> idMap = new LinkedHashMap<>();
         for (JsonNode cn : chartsNode) {
@@ -306,12 +290,11 @@ public class TemplateServiceImpl implements TemplateService {
         panel.setPanelData(rewritePanelDataChartIds(panel.getPanelData(), idMap));
         log.info("[useTemplate] 模板图表重建完成, count={}, name={}", idMap.size(), panel.getName());
     }
-
     /**
      * 数据集存在性探测（按 tableId 去重，单次模板应用至多 N 次远程调用）：
      * 缺失（false）→ 图表保留但 customAttr 标记 unbound:true，前端渲染降级提示；
      * 无法判定（null，服务不可用）→ 不降级，保持图表原样由前端兜底。
-     * //@AI-GEN:2026-11-11 [FIX] by [GLM] ZR（问题44：模板跨环境应用时数据集缺失整体失败）
+     * // by [GLM] ZR（问题44：模板跨环境应用时数据集缺失整体失败）
      */
     private Map<Long, Boolean> probeDatasets(JsonNode chartsNode) {
         Map<Long, Boolean> datasetProbe = new LinkedHashMap<>();
@@ -323,7 +306,6 @@ public class TemplateServiceImpl implements TemplateService {
         }
         return datasetProbe;
     }
-
     /** 单图重建落库；数据集缺失降级：不删除图表，customAttr 标记 unbound:true（前端渲染读取） */
     private void insertRebuiltChart(BiPanelTemplate template, JsonNode cn, BiPanelGroup panel,
                                     long newId, Map<Long, Boolean> datasetProbe) {
@@ -357,16 +339,15 @@ public class TemplateServiceImpl implements TemplateService {
         chart.setAdvancedConfig(textOrNull(cn, "advancedConfig"));
         chartViewMapper.insert(chart);
     }
-
     /** 将 panelData 里 order/layouts 的旧图表 ID 重写为新 ID（兼容对象布局与数组布局两种结构） */
-    //@AI-GEN:2026-10-12 [NEW] by [GLM] ZR 
+    // by [GLM] ZR
     private String rewritePanelDataChartIds(String panelData, Map<String, String> idMap) {
         if (panelData == null || panelData.isBlank() || idMap.isEmpty()) {
             return panelData;
         }
         try {
             JsonNode root = objectMapper.readTree(panelData);
-            //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776：对象/数组两种布局重写提取为私有方法（结构兼容口径不变）
+            // by [GLM] CHB Sonar S3776：对象/数组两种布局重写提取为私有方法（结构兼容口径不变）
             if (root.isObject() && root.path("order").isArray() && root.path("layouts").isObject()) {
                 rewriteObjectLayout(root, idMap);
                 return objectMapper.writeValueAsString(root);
@@ -381,7 +362,6 @@ public class TemplateServiceImpl implements TemplateService {
         }
         return panelData;
     }
-
     /** 对象布局重写：order 数组按 idMap 换新 ID，layouts 键名同步重命名 */
     private void rewriteObjectLayout(JsonNode root, Map<String, String> idMap) {
         ArrayNode order = (ArrayNode) root.get("order");
@@ -403,7 +383,6 @@ public class TemplateServiceImpl implements TemplateService {
             }
         }
     }
-
     /** 数组布局重写：逐元素按 idMap 换新 ID */
     private void rewriteArrayIds(ArrayNode arr, Map<String, String> idMap) {
         for (int i = 0; i < arr.size(); i++) {
@@ -413,16 +392,14 @@ public class TemplateServiceImpl implements TemplateService {
             }
         }
     }
-
     private String textOrNull(JsonNode node, String field) {
         JsonNode v = node.path(field);
         return v.isMissingNode() || v.isNull() ? null : v.asText(null);
     }
-
     /**
      * 在图表 customAttr JSON 中写入 unbound:true（数据集缺失降级标记，前端渲染时读取）。
      * customAttr 缺失/非对象（空串、非法 JSON）时新建对象兜底，原非对象内容无法保留。
-     * //@AI-GEN:2026-11-11 [NEW] by [GLM] ZR（问题44）
+     * // by [GLM] ZR（问题44）
      */
     private String markChartUnbound(String customAttr) {
         try {
@@ -445,20 +422,17 @@ public class TemplateServiceImpl implements TemplateService {
             return "{\"unbound\":true}";
         }
     }
-
     private Long longOrNull(JsonNode node, String field) {
         JsonNode v = node.path(field);
         return v.isMissingNode() || v.isNull() ? null : v.asLong();
     }
-
     private Integer intOrNull(JsonNode node, String field) {
         JsonNode v = node.path(field);
         return v.isMissingNode() || v.isNull() ? null : v.asInt();
     }
-
     @Override
-    //@AI-GEN:2026-10-12 [NEW] by [GLM] ZR
-    //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB COD-AUTH：使用清单暴露由模板生成的面板名（他人面板信息），
+    // by [GLM] ZR
+    // by [GLM] CHB COD-AUTH：使用清单暴露由模板生成的面板名（他人面板信息），
     // 先经轻量 selectMetaById 取模板归属，仅模板创建者（admin/历史无主同写口径）可查，其余 403。
     public List<TemplateUsageVO> listUsages(Long templateId, String operatorName) {
         log.info("[listUsages] 查询模板使用记录, templateId={}, operator={}", templateId, operatorName);
@@ -468,9 +442,9 @@ public class TemplateServiceImpl implements TemplateService {
         }
         assureTemplateUsageReadAccess(meta, operatorName);
         // 每次使用一条记录（不做按用户去重，去重会让历史生成的大屏行丢失）
-        //@AI-GEN:2026-10-15 [MOD] by [GLM] ZR
+        // by [GLM] ZR
         List<BiTemplateUsage> usages = templateUsageMapper.selectByTemplateId(templateId);
-        // //@AI-GEN:2026-11-07 [FIX] by [GLM] CHB 大屏名称批量查询，替代循环 selectById（N+1 且取整行大字段）
+        // // by [GLM] CHB 大屏名称批量查询，替代循环 selectById（N+1 且取整行大字段）
         List<Long> panelIds = usages.stream()
                 .map(BiTemplateUsage::getPanelId)
                 .filter(java.util.Objects::nonNull)
@@ -495,10 +469,9 @@ public class TemplateServiceImpl implements TemplateService {
                 .sorted(Comparator.comparing(TemplateUsageVO::getUsedAt, Comparator.nullsLast(Comparator.reverseOrder())))
                 .toList();
     }
-
     /**
      * 删除模板。
-     * //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB P0-4 IDOR：原实现任意有模块权限的用户可删他人模板，
+     * // by [GLM] CHB P0-4 IDOR：原实现任意有模块权限的用户可删他人模板，
      * 现保留"系统模板不可删"守卫，另加创建者归属校验——仅创建者本人或 admin 可删；
      * 历史无主模板（createBy 为空）放行，与 PanelServiceImpl#assureWriteAccess 口径一致。
      */
@@ -516,11 +489,10 @@ public class TemplateServiceImpl implements TemplateService {
         templateMapper.deleteById(id);
         log.info("[delete] 删除模板: id={}, name={}", entity.getId(), entity.getName());
     }
-
     /**
      * 校验并规范化模板分类：空值→null（未分类），非法值抛 400。
      * 与前端模板市场分类页签 ops/overview/monitor 对齐，防止任意字符串落库。
-     * //@AI-GEN:2026-11-13 [NEW] by [GLM] CHB
+     * // by [GLM] CHB
      */
     private String normalizeCategory(String category) {
         if (category == null || category.isBlank()) {
@@ -532,12 +504,11 @@ public class TemplateServiceImpl implements TemplateService {
         }
         return normalized;
     }
-
     /**
      * 模板写操作归属校验（delete 与 save 更新分支共用）：仅创建者本人或 admin 可操作；
      * 历史无主模板（createBy 为空）放行，与 PanelServiceImpl#assureWriteAccess 口径一致。
-     * //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB（自 delete 内联校验抽取，save 更新分支复用）
-     * //@AI-GEN:2026-11-15 [MOD] by [GLM] CHB COD-AUTH：归属比较加 trim + 非空白（与 PanelServiceImpl#isEditableBy
+     * // by [GLM] CHB（自 delete 内联校验抽取，save 更新分支复用）
+     * // by [GLM] CHB COD-AUTH：归属比较加 trim + 非空白（与 PanelServiceImpl#isEditableBy
      * 同一判定语义；本模块保留 admin 豁免与无主放行，故不走 panelService.isEditableBy 直接判定）
      */
     private void assureTemplateWriteAccess(BiPanelTemplate entity, String operatorName) {
@@ -549,10 +520,9 @@ public class TemplateServiceImpl implements TemplateService {
         log.warn("【等保】模板写操作所有权拦截: operator={}, owner={}, templateId={}", operatorName, owner, entity.getId());
         throw new BusinessException(403, "仅模板创建者可执行该操作");
     }
-
     /**
      * 模板使用记录读归属校验（/usages）：口径与写操作一致——创建者本人 / admin / 历史无主放行，其余 403。
-     * //@AI-GEN:2026-11-15 [NEW] by [GLM] CHB COD-AUTH（读路径 IDOR：防枚举他人用模板生成的面板）
+     * // by [GLM] CHB COD-AUTH（读路径 IDOR：防枚举他人用模板生成的面板）
      */
     private void assureTemplateUsageReadAccess(BiPanelTemplate entity, String operatorName) {
         String owner = entity.getCreateBy();
@@ -563,10 +533,9 @@ public class TemplateServiceImpl implements TemplateService {
         log.warn("【等保】模板使用记录读拦截: operator={}, owner={}, templateId={}", operatorName, owner, entity.getId());
         throw new BusinessException(403, "仅模板创建者可查看使用记录");
     }
-
     /**
      * 归属同一性判定：双方 trim 后非空白且相等（空白两侧不再视为同一人）。
-     * //@AI-GEN:2026-11-15 [NEW] by [GLM] CHB COD-AUTH
+     * // by [GLM] CHB COD-AUTH
      */
     private boolean isSameIdentity(String owner, String operatorName) {
         if (owner == null || operatorName == null) {
@@ -576,10 +545,9 @@ public class TemplateServiceImpl implements TemplateService {
         String p = operatorName.trim();
         return !o.isEmpty() && !p.isEmpty() && o.equals(p);
     }
-
     /**
      * 写路径操作人身份强制：operatorName 缺失即 401，杜绝 create_by 落 NULL 或请求体伪造值。
-     * //@AI-GEN:2026-11-15 [NEW] by [GLM] CHB COD-AUTH
+     * // by [GLM] CHB COD-AUTH
      */
     private String requireOperatorName(String operatorName) {
         if (operatorName == null || operatorName.isBlank()) {
@@ -587,10 +555,9 @@ public class TemplateServiceImpl implements TemplateService {
         }
         return operatorName;
     }
-
     /**
      * 应用模板到大屏（覆写大屏画布）。
-     * //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB P0-4 IDOR（COD-GEN-11，渗透用例 406）：
+     * // by [GLM] CHB P0-4 IDOR（COD-GEN-11，渗透用例 406）：
      * 原实现任意有模块权限的用户可覆写他人大屏画布，应用前先复用 assureWriteAccess
      * 校验目标大屏写权限（创建者本人/admin/历史无主大屏）。
      */

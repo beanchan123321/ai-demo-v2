@@ -1,7 +1,6 @@
-//@AI-GEN:2026-10-12 [MOD] by [GLM] CHB
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S1068/S3776/S3358/S8688/S1192/S125：删未用字段、Prompt/解析按块提取、嵌套三元提取、.now() 显式时区、fieldMetas 提常量、注释改写
+// by [GLM] CHB
+// by [GLM] CHB - Sonar S1068/S3776/S3358/S8688/S1192/S125：删未用字段、Prompt/解析按块提取、嵌套三元提取、.now() 显式时区、fieldMetas 提常量、注释改写
 package com.aidemo.api.warehouse.service.impl;
-
 import com.aidemo.api.warehouse.config.DorisConfig;
 import com.aidemo.common.util.TimeZones;
 import com.aidemo.api.warehouse.entity.DwDatasetDigest;
@@ -23,7 +22,6 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -31,7 +29,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
-
 /**
  * AI 配置生成服务 — 基于大模型自动生成数据集的摘要、字段元数据、查询推荐
  *
@@ -47,15 +44,12 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class AiConfigGenerationServiceImpl {
-
     /** AI 调用最大尝试次数（应对 DNS / 网络瞬时抖动） */
     private static final int AI_MAX_ATTEMPTS = 3;
     /** 重试基础等待毫秒数 */
     private static final long AI_RETRY_BASE_DELAY_MS = 800L;
-
     @Value("${spring.ai.openai.api-key:disabled}")
     private String openAiApiKey;
-
     private final ChatClient chatClient;
     private final DwDatasetTableMapper tableMapper;
     private final DwDatasetFieldMapper fieldMapper;
@@ -63,12 +57,9 @@ public class AiConfigGenerationServiceImpl {
     private final DatasetFieldSyncService datasetFieldSyncService;
     private final DorisConfig dorisConfig;
     private final ObjectMapper objectMapper;
-
     /** AI 响应 JSON 的字段元数据键名（S1192） */
     private static final String FIELD_FIELD_METAS = "fieldMetas";
-
     private volatile JdbcTemplate dorisJdbcTemplate;
-
     private JdbcTemplate getDorisJdbcTemplate() {
         if (dorisJdbcTemplate == null) {
             synchronized (this) {
@@ -94,7 +85,6 @@ public class AiConfigGenerationServiceImpl {
         }
         return dorisJdbcTemplate;
     }
-
     /**
      * AI 生成配置结果
      */
@@ -103,7 +93,6 @@ public class AiConfigGenerationServiceImpl {
         List<DwDatasetFieldMeta> fieldMetas,
         DwDatasetRecommend recommend
     ) {}
-
     /**
      * 生成 AI 配置（摘要 + 字段元数据 + 查询推荐）
      *
@@ -120,32 +109,25 @@ public class AiConfigGenerationServiceImpl {
         if (table == null) {
             throw new BusinessException("数据集不存在: " + datasetId);
         }
-
         // 2. 以 SQL 实际输出列为准同步字段定义（独立事务提交，含 LEFT JOIN 关联表字段）
         List<SqlColumnExtractor.SqlColumn> sqlColumns = datasetFieldSyncService.syncFromSql(table);
-
         List<DwDatasetField> fields = fieldMapper.selectByTableId(datasetId);
         if (fields.isEmpty()) {
             throw new BusinessException("数据集没有字段定义: " + datasetId);
         }
         log.info("AI 生成配置字段准备完成, datasetId={}, 字段数={}, SQL 输出列={}, 关联表列={}",
                 datasetId, fields.size(), sqlColumns.size(), countJoinColumns(sqlColumns));
-
         // 3. 获取样本数据；未同步 Doris 的数据集允许为空样本，仍可基于字段元数据生成配置
         List<Map<String, Object>> sampleData = getSampleData(table.getDorisTable(), 20);
-
         // 4. 构建 Prompt
         String prompt = buildPrompt(table, fields, sqlColumns, sampleData, auxiliaryText);
-
         // 5. 调用 AI 生成配置
         log.info("调用 AI 生成配置, datasetId={}, auxiliaryText={}", datasetId, auxiliaryText);
         String aiResponse = callAiWithRetry(prompt);
         log.debug("AI 响应: {}", aiResponse);
-
         // 6. 解析 AI 响应（含字段遗漏兜底）
         return parseAiResponse(datasetId, aiResponse, fields);
     }
-
     /**
      * 调用 AI，带有限次重试。
      * <p>容器的 DNS 解析在 Docker Desktop 重启后存在瞬时抖动，
@@ -176,7 +158,6 @@ public class AiConfigGenerationServiceImpl {
         }
         throw new BusinessException("AI 服务调用失败: " + (last != null ? last.getMessage() : "未知原因"), last);
     }
-
     /**
      * 构建 Prompt
      */
@@ -188,37 +169,28 @@ public class AiConfigGenerationServiceImpl {
         for (SqlColumnExtractor.SqlColumn c : sqlColumns) {
             columnIndex.putIfAbsent(c.outputName(), c);
         }
-
         StringBuilder sb = new StringBuilder();
-
         sb.append("你是一个数据仓库元数据管理专家。请根据以下数据集信息，生成数据摘要、字段元数据和查询推荐配置。\n\n");
-
-        // 数据集基本信息与 SQL（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 提取 appendDatasetOverview）
+        // 数据集基本信息与 SQL（ // by [GLM] CHB S3776 提取 appendDatasetOverview）
         appendDatasetOverview(sb, table);
-
-        // 字段定义（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776/S3358 提取 appendFieldTable）
+        // 字段定义（ // by [GLM] CHB S3776/S3358 提取 appendFieldTable）
         appendFieldTable(sb, fields, columnIndex);
-
-        // 样本数据（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 提取 appendSampleData）
+        // 样本数据（ // by [GLM] CHB S3776 提取 appendSampleData）
         appendSampleData(sb, sampleData);
-
         // 辅助文本
         if (auxiliaryText != null && !auxiliaryText.isBlank()) {
             sb.append("## 用户提供的辅助分析文本\n");
             sb.append(auxiliaryText).append("\n\n");
         }
-
         // 输出格式要求
         sb.append("## 输出要求\n");
         sb.append("请严格按照以下 JSON 格式输出，不要包含其他内容：\n\n");
         sb.append("\n");
-
         long joinCount = countJoinColumns(sqlColumns);
         if (joinCount > 0) {
             sb.append("> 注意：其中 ").append(joinCount)
               .append(" 个字段来自 LEFT JOIN 关联表，这些字段同样必须生成字段解释。\n\n");
         }
-
         // 输出格式要求
         sb.append("## 输出要求\n");
         sb.append("请严格按照以下 JSON 格式输出，不要包含其他内容：\n\n");
@@ -250,7 +222,6 @@ public class AiConfigGenerationServiceImpl {
                     "sampleQueries": [{"name": "查询简称", "query": "自然语言查询描述"}]
                   }
                 }
-
                 注意：
                 - fieldMetas 必须覆盖"字段定义"中的全部 %d 个字段，一个都不能遗漏，
                   包括来源为 LEFT JOIN 关联表的字段；顺序与字段定义保持一致
@@ -262,10 +233,8 @@ public class AiConfigGenerationServiceImpl {
                 - sampleQueries: 基于该数据集可能问的 3-5 个示例查询，每个包含 name（简短名称）和 query（自然语言描述）
                 - 所有数组字段必须输出实际的 JSON 数组，不能为空数组或空字符串
                 """.formatted(fields.size()));
-
         return sb.toString();
     }
-
     /**
      * 字段唯一标识：优先取 SQL 原始列名，历史数据回退到 name
      */
@@ -275,7 +244,6 @@ public class AiConfigGenerationServiceImpl {
         }
         return field.getName();
     }
-
     /**
      * 从数据集 info(JSON) 中提取 SQL 文本
      */
@@ -293,8 +261,7 @@ public class AiConfigGenerationServiceImpl {
         }
         return null;
     }
-
-    /** 数据集基本信息 + SQL 概览段落（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 整块搬移） */
+    /** 数据集基本信息 + SQL 概览段落（ // by [GLM] CHB S3776 整块搬移） */
     private void appendDatasetOverview(StringBuilder sb, DwDatasetTable table) {
         sb.append("## 数据集信息\n");
         sb.append("- 名称: ").append(table.getName()).append("\n");
@@ -303,7 +270,6 @@ public class AiConfigGenerationServiceImpl {
             sb.append("- Doris 表: ").append(table.getDorisTable()).append("\n");
         }
         sb.append("\n");
-
         // 数据集 SQL（含多表关联，用于让模型理解字段所属表）
         String sql = extractSqlFromInfo(table.getInfo());
         if (sql != null && !sql.isBlank()) {
@@ -311,8 +277,7 @@ public class AiConfigGenerationServiceImpl {
             sb.append("```sql\n").append(sql).append("\n```\n\n");
         }
     }
-
-    /** 字段定义表段落：来源表/关联方式标注（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 整块搬移） */
+    /** 字段定义表段落：来源表/关联方式标注（ // by [GLM] CHB S3776 整块搬移） */
     private void appendFieldTable(StringBuilder sb, List<DwDatasetField> fields,
                                   Map<String, SqlColumnExtractor.SqlColumn> columnIndex) {
         sb.append("## 字段定义（共 ").append(fields.size()).append(" 个字段）\n");
@@ -334,15 +299,13 @@ public class AiConfigGenerationServiceImpl {
         }
         sb.append("\n");
     }
-
-    /** 关联方式标注：列信息缺失为 "-"，主表列为主表，关联表列为 LEFT JOIN 标注（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3358 提取嵌套三元） */
+    /** 关联方式标注：列信息缺失为 "-"，主表列为主表，关联表列为 LEFT JOIN 标注（ // by [GLM] CHB S3358 提取嵌套三元） */
     private static String joinTypeLabel(SqlColumnExtractor.SqlColumn c) {
         if (c == null) {
             return "-";
         }
         return c.fromJoin() ? "LEFT JOIN 关联表" : "主表";
     }
-
     /** 样本数据 Markdown 表段落（前 20 行内的 sampleData 原样输出） */
     private void appendSampleData(StringBuilder sb, List<Map<String, Object>> sampleData) {
         sb.append("## 样本数据（前 20 行）\n");
@@ -366,11 +329,9 @@ public class AiConfigGenerationServiceImpl {
         }
         sb.append("\n");
     }
-
     private long countJoinColumns(List<SqlColumnExtractor.SqlColumn> columns) {
         return columns.stream().filter(SqlColumnExtractor.SqlColumn::fromJoin).count();
     }
-
     /**
      * 获取样本数据
      */
@@ -387,7 +348,6 @@ public class AiConfigGenerationServiceImpl {
             return List.of();
         }
     }
-
     /**
      * 解析 AI 响应
      */
@@ -396,35 +356,26 @@ public class AiConfigGenerationServiceImpl {
             // 提取 JSON（AI 可能在 JSON 前后加了说明文字）
             String jsonStr = extractJson(aiResponse);
             JsonNode root = objectMapper.readTree(jsonStr);
-
-            // 解析 digest（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 提取 parseDigest）
+            // 解析 digest（ // by [GLM] CHB S3776 提取 parseDigest）
             DwDatasetDigest digest = parseDigest(root, datasetId);
-
-            // 解析 fieldMetas + 兜底补齐（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 提取 parseFieldMetas）
+            // 解析 fieldMetas + 兜底补齐（ // by [GLM] CHB S3776 提取 parseFieldMetas）
             List<DwDatasetFieldMeta> fieldMetas = parseFieldMetas(root, datasetId, fields);
-
-            // 解析 recommend（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 提取 parseRecommend）
+            // 解析 recommend（ // by [GLM] CHB S3776 提取 parseRecommend）
             DwDatasetRecommend recommend = parseRecommend(root, datasetId);
-
             // 保存到数据库
             dataIntelligenceService.saveDigest(digest);
             dataIntelligenceService.saveFieldMetas(fieldMetas);
             dataIntelligenceService.saveRecommend(recommend);
-
-            // 将 AI 生成的中文名回写到字段定义（仅填充占位显示名）（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 提取 collectDisplayNames）
+            // 将 AI 生成的中文名回写到字段定义（仅填充占位显示名）（ // by [GLM] CHB S3776 提取 collectDisplayNames）
             datasetFieldSyncService.updateDisplayNames(datasetId, collectDisplayNames(fieldMetas));
-
             log.info("AI 配置生成并保存成功, datasetId={}, fieldMetas={}", datasetId, fieldMetas.size());
-
             return new AiConfigResult(digest, fieldMetas, recommend);
-
         } catch (Exception e) {
             log.error("解析 AI 响应失败: {}", e.getMessage(), e);
             throw new BusinessException("AI 配置生成失败: " + e.getMessage());
         }
     }
-
-    /** digest 段解析（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 整块搬移） */
+    /** digest 段解析（ // by [GLM] CHB S3776 整块搬移） */
     private DwDatasetDigest parseDigest(JsonNode root, Long datasetId) {
         DwDatasetDigest digest = new DwDatasetDigest();
         digest.setDatasetId(datasetId);
@@ -440,7 +391,6 @@ public class AiConfigGenerationServiceImpl {
         digest.setUpdateTime(LocalDateTime.now(TimeZones.CN));
         return digest;
     }
-
     /** fieldMetas 段解析 + AI 漏掉字段补占位元数据（保证字段解释与字段定义一一对应） */
     private List<DwDatasetFieldMeta> parseFieldMetas(JsonNode root, Long datasetId, List<DwDatasetField> fields) {
         List<DwDatasetFieldMeta> fieldMetas = new ArrayList<>();
@@ -454,7 +404,6 @@ public class AiConfigGenerationServiceImpl {
                 }
             }
         }
-
         // 兜底：AI 漏掉的字段补一条占位元数据，保证字段解释与字段定义一一对应
         List<String> missed = fillMissedFieldMetas(fields, datasetId, byFieldName, fieldMetas);
         if (!missed.isEmpty()) {
@@ -462,7 +411,6 @@ public class AiConfigGenerationServiceImpl {
         }
         return fieldMetas;
     }
-
     /** 单条字段元数据解析 */
     private DwDatasetFieldMeta parseFieldMeta(JsonNode fm, Long datasetId) {
         DwDatasetFieldMeta meta = new DwDatasetFieldMeta();
@@ -478,7 +426,6 @@ public class AiConfigGenerationServiceImpl {
         meta.setUpdateTime(LocalDateTime.now(TimeZones.CN));
         return meta;
     }
-
     /** AI 漏掉字段补占位元数据；返回缺失字段名清单 */
     private List<String> fillMissedFieldMetas(List<DwDatasetField> fields, Long datasetId,
                                               Map<String, DwDatasetFieldMeta> byFieldName,
@@ -506,7 +453,6 @@ public class AiConfigGenerationServiceImpl {
         }
         return missed;
     }
-
     /** recommend 段解析 */
     private DwDatasetRecommend parseRecommend(JsonNode root, Long datasetId) {
         DwDatasetRecommend recommend = new DwDatasetRecommend();
@@ -523,7 +469,6 @@ public class AiConfigGenerationServiceImpl {
         recommend.setUpdateTime(LocalDateTime.now(TimeZones.CN));
         return recommend;
     }
-
     /** AI 中文名回写映射（仅非空字段名/显示名） */
     private static Map<String, String> collectDisplayNames(List<DwDatasetFieldMeta> fieldMetas) {
         Map<String, String> displayNames = new HashMap<>();
@@ -535,7 +480,6 @@ public class AiConfigGenerationServiceImpl {
         }
         return displayNames;
     }
-
     /**
      * 从 AI 响应中提取 JSON
      */
@@ -548,7 +492,6 @@ public class AiConfigGenerationServiceImpl {
         }
         return text;
     }
-
     /**
      * 从 JSON 节点提取字段值为字符串（兼容文本节点和数组节点）
      */

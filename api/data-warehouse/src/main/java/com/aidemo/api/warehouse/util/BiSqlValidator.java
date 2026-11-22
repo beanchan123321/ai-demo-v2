@@ -1,7 +1,6 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S5998：checkCalcColumn 的列名正则拆为逐段校验（消除嵌套重复在超长输入下的递归栈溢出风险），校验语义不变
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar 残项 S5843：危险语法正则再拆为四条独立 Pattern 顺序匹配（替代单条复杂备选正则，命中即拒绝语义不变）；前序 S5843/S3776/S135/S127 同批
+// by [GLM] CHB - Sonar S5998：checkCalcColumn 的列名正则拆为逐段校验（消除嵌套重复在超长输入下的递归栈溢出风险），校验语义不变
+// by [GLM] CHB - Sonar 残项 S5843：危险语法正则再拆为四条独立 Pattern 顺序匹配（替代单条复杂备选正则，命中即拒绝语义不变）；前序 S5843/S3776/S135/S127 同批
 package com.aidemo.api.warehouse.util;
-
 import com.aidemo.common.exception.BusinessException;
 import lombok.extern.slf4j.Slf4j;
 import net.sf.jsqlparser.JSQLParserException;
@@ -30,12 +29,10 @@ import net.sf.jsqlparser.statement.Statement;
 import net.sf.jsqlparser.statement.select.Select;
 import net.sf.jsqlparser.util.TablesNamesFinder;
 import org.springframework.stereotype.Component;
-
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Pattern;
-
 /**
  * BI SQL 安全校验器。
  *
@@ -54,31 +51,25 @@ import java.util.regex.Pattern;
 @Slf4j
 @Component
 public class BiSqlValidator {
-
     /** 系统 schema：任何业务查询都不应触达 */
     private static final Set<String> FORBIDDEN_SCHEMAS = Set.of(
             "information_schema", "performance_schema", "mysql", "sys",
             "pg_catalog", "pg_toast", "pg_temp", "pg_information_schema");
-
-    /** 危险函数：文件读写、延时探测、加锁、外链、报错注入（//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S5843：由单复杂正则拆为两段顺序匹配，先函数后语法，命中即拒绝语义不变） */
+    /** 危险函数：文件读写、延时探测、加锁、外链、报错注入（// by [GLM] CHB S5843：由单复杂正则拆为两段顺序匹配，先函数后语法，命中即拒绝语义不变） */
     private static final Pattern FORBIDDEN_FUNCTION_PATTERN = Pattern.compile(
             "\\b(LOAD_FILE|BENCHMARK|SLEEP|PG_SLEEP|PG_READ_FILE|PG_READ_BINARY_FILE|PG_LS_DIR"
                     + "|GET_LOCK|RELEASE_LOCK|MASTER_POS_WAIT|LO_IMPORT|LO_EXPORT|DBLINK"
                     + "|UPDATEXML|EXTRACTVALUE)\\s*\\(");
-
     /** 危险语法：写文件、LOAD DATA、锁定读——BI 查询是只读分析，带锁会把生产表锁住（B4-4 回归集补充） */
     private static final List<Pattern> FORBIDDEN_SYNTAX_PATTERNS = List.of(
             Pattern.compile("\\bINTO\\s+(OUTFILE|DUMPFILE)\\b"),
             Pattern.compile("\\bLOAD\\s+DATA\\b"),
             Pattern.compile("\\bFOR\\s+(UPDATE|SHARE|NO\\s+KEY\\s+UPDATE)\\b"),
             Pattern.compile("\\bLOCK\\s+IN\\s+SHARE\\s+MODE\\b"));
-
     /** 单条语句最大长度：超长 SQL 只可能是构造攻击或误用，直接拒绝 */
     private static final int MAX_SQL_LENGTH = 100_000;
-
-    /** 标识符单段形状（字母数字下划线 $），配合 isSafeColumnName 逐段校验 //@AI-GEN:2026-11-18 [NEW] by [GLM] CHB */
+    /** 标识符单段形状（字母数字下划线 $），配合 isSafeColumnName 逐段校验 // by [GLM] CHB */
     private static final Pattern IDENTIFIER_SEGMENT = Pattern.compile("[A-Za-z0-9_$]+");
-
     /**
      * 校验 SQL 语句安全性。
      *
@@ -99,7 +90,6 @@ public class BiSqlValidator {
             log.warn("BI SQL 校验拒绝 - 包含多条语句: {}", truncate(sql));
             throw new BusinessException("SQL 不允许包含多条语句");
         }
-
         Statement stmt;
         try {
             stmt = CCJSqlParserUtil.parse(single);
@@ -107,23 +97,19 @@ public class BiSqlValidator {
             log.warn("BI SQL 解析失败: sql={}, error={}", truncate(sql), e.getMessage());
             throw new BusinessException("SQL 语法错误，无法解析");
         }
-
         if (!(stmt instanceof Select)) {
             log.warn("BI SQL 校验拒绝 - 非 SELECT 语句: type={}, sql={}",
                     stmt.getClass().getSimpleName(), truncate(sql));
             throw new BusinessException("仅允许 SELECT 查询语句");
         }
-
         // 解析器规范化后（注释/多余空白已归一）再做危险函数匹配，避免 /**/ 拆分绕过；
         // 字符串字面量先抹成空格再匹配，否则 WHERE remark LIKE '%for update%' 这类正常报表会被误杀
         String normalized = " " + maskStringLiterals(stmt.toString()).toUpperCase(Locale.ROOT)
                 .replaceAll("\\s+", " ") + " ";
         rejectForbidden(normalized, sql);
-
         checkTables(stmt, sql);
         log.debug("BI SQL 校验通过: {}", truncate(sql));
     }
-
     /** 危险函数/语法两段顺序匹配（先函数后语法，与原单正则的备选顺序一致），命中即拒绝 */
     private void rejectForbidden(String normalized, String rawSql) {
         var fnMatcher = FORBIDDEN_FUNCTION_PATTERN.matcher(normalized);
@@ -139,7 +125,6 @@ public class BiSqlValidator {
             }
         }
     }
-
     /** 遍历 AST 中全部表引用（含子查询、JOIN、CTE），拒绝系统 schema 与 pg_* 系统表 */
     private void checkTables(Statement stmt, String rawSql) {
         List<String> tables;
@@ -171,11 +156,10 @@ public class BiSqlValidator {
             }
         }
     }
-
     /**
      * 把单引号字符串字面量替换成等长的空格，避免把字面量内容当成 SQL 语法匹配。
      * 只处理单引号（标准 SQL 字符串），双引号/反引号是标识符，必须保留给表名校验。
-     * //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S127/S135：for 改 while 消循环内计数器赋值与多重 continue
+     * // by [GLM] CHB Sonar S127/S135：for 改 while 消循环内计数器赋值与多重 continue
      */
     private String maskStringLiterals(String sql) {
         if (sql == null || sql.indexOf('\'') < 0) {
@@ -205,29 +189,24 @@ public class BiSqlValidator {
         }
         return new String(chars);
     }
-
     private String truncate(String sql) {
         return sql.length() > 200 ? sql.substring(0, 200) + "..." : sql;
     }
-
     // ==================== SEC-010 计算字段表达式 AST 白名单 ====================
-
     /**
      * 计算字段允许的标量函数白名单。
      * 延时（SLEEP/BENCHMARK/PG_SLEEP）、文件（LOAD_FILE）、系统/信息（USER/DATABASE/VERSION）、
      * 报错注入（EXTRACTVALUE/UPDATEXML）等危险函数不在白名单内被一律拒绝。
-     * //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB SEC-010
+     * // by [GLM] CHB SEC-010
      */
     private static final Set<String> CALC_FUNCTIONS = Set.of(
             "ABS", "CEILING", "FLOOR", "ROUND", "COALESCE", "IFNULL", "NULLIF",
             "CONCAT", "LOWER", "UPPER", "TRIM", "SUBSTRING", "LENGTH", "CHAR_LENGTH",
             "REPLACE", "LEFT", "RIGHT", "DATE_FORMAT", "STR_TO_DATE",
             "YEAR", "MONTH", "DAY", "NOW", "CURDATE", "DATEDIFF", "TIMESTAMPDIFF", "IF");
-
     /** TimeKeyExpression（CURRENT_DATE 等无括号关键字表达式）白名单 */
     private static final Set<String> CALC_TIME_KEYS = Set.of(
             "CURRENT_DATE", "CURRENT_TIME", "CURRENT_TIMESTAMP", "LOCALTIME", "LOCALTIMESTAMP");
-
     /**
      * SEC-010：计算字段表达式白名单校验（替代原 contains 黑名单）。
      *
@@ -261,7 +240,6 @@ public class BiSqlValidator {
         checkCalcNode(ast, expression);
         log.debug("计算字段表达式校验通过: {}", truncate(expression));
     }
-
     /** 按节点类型白名单递归校验表达式 AST；未白名单节点（含子查询）一律拒绝 */
     private void checkCalcNode(Expression expr, String raw) {
         if (expr == null) {
@@ -323,14 +301,12 @@ public class BiSqlValidator {
                 expr.getClass().getSimpleName(), truncate(raw));
         throw new BusinessException("表达式包含不允许的成分: " + expr.getClass().getSimpleName());
     }
-
     /** 字面量：整数/小数/字符串/日期/时间戳/NULL */
     private static boolean isCalcLiteral(Expression expr) {
         return expr instanceof LongValue || expr instanceof DoubleValue || expr instanceof StringValue
                 || expr instanceof DateValue || expr instanceof TimestampValue || expr instanceof NullValue;
     }
-
-    /** 括号/正负号/NOT 单子节点包装：递归校验其唯一子表达式；命中返回 true //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 提取 */
+    /** 括号/正负号/NOT 单子节点包装：递归校验其唯一子表达式；命中返回 true // by [GLM] CHB S3776 提取 */
     private boolean checkCalcUnaryWrapper(Expression expr, String raw) {
         if (expr instanceof Parenthesis p) {
             checkCalcNode(p.getExpression(), raw);
@@ -346,8 +322,7 @@ public class BiSqlValidator {
         }
         return false;
     }
-
-    /** CASE 表达式：SWITCH/WHEN/THEN/ELSE 各分支逐一递归校验 //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 提取 */
+    /** CASE 表达式：SWITCH/WHEN/THEN/ELSE 各分支逐一递归校验 // by [GLM] CHB S3776 提取 */
     private void checkCalcCase(CaseExpression ce, String raw) {
         if (ce.getSwitchExpression() != null) {
             checkCalcNode(ce.getSwitchExpression(), raw);
@@ -363,7 +338,6 @@ public class BiSqlValidator {
             checkCalcNode(ce.getElseExpression(), raw);
         }
     }
-
     /** TimeKeyExpression（CURRENT_DATE 等无括号关键字）白名单校验 */
     private void checkCalcTimeKey(TimeKeyExpression tke) {
         String name = tke.getStringValue() == null ? "" : tke.getStringValue().trim().toUpperCase(Locale.ROOT);
@@ -371,7 +345,6 @@ public class BiSqlValidator {
             throw new BusinessException("表达式包含不允许的关键字: " + name);
         }
     }
-
     /** 函数白名单：函数名不在 CALC_FUNCTIONS 即拒绝（含 SLEEP/USER/DATABASE/VERSION 等），参数递归校验 */
     private void checkCalcFunction(Function fn, String raw) {
         String name = fn.getName() == null ? "" : fn.getName().trim().toUpperCase(Locale.ROOT);
@@ -386,7 +359,6 @@ public class BiSqlValidator {
             checkCalcNode((Expression) fn.getNamedParameters(), raw);
         }
     }
-
     /** 列名校验：解反引号/双引号/方括号后必须仍为标识符形状，拒绝引号注入形状 */
     private void checkCalcColumn(Column col, String raw) {
         String name = col.getColumnName();
@@ -402,10 +374,9 @@ public class BiSqlValidator {
             throw new BusinessException("表达式包含非法列名");
         }
     }
-
     /**
      * 列名形状：a / a.b.c 形式，各段仅字母数字下划线 $。
-     * //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S5998：原单正则 {@code [A-Za-z0-9_$]+(\.[A-Za-z0-9_$]+)*}
+     * // by [GLM] CHB Sonar S5998：原单正则 {@code [A-Za-z0-9_$]+(\.[A-Za-z0-9_$]+)*}
      * 的嵌套重复在超长输入下（matches 全串匹配逐段递归）可致 StackOverflowError，
      * 拆为按 "." 分段后逐段校验，语义等价（空段/空串/首尾点均拒绝）。
      */
@@ -420,7 +391,6 @@ public class BiSqlValidator {
         }
         return true;
     }
-
     /**
      * SEC-010：外层 SQL 是否已带 LIMIT（JSqlParser AST 判定）。
      *

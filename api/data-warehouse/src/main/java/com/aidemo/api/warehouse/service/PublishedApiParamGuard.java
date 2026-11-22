@@ -1,17 +1,14 @@
-//@AI-GEN:2026-11-19 [NEW] by [GLM] ZR
+// by [GLM] ZR
 package com.aidemo.api.warehouse.service;
-
 import com.aidemo.common.exception.BusinessException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-
 /**
  * 开放接口发布参数准入校验。
  *
@@ -32,20 +29,15 @@ import java.util.Set;
 @Component
 @RequiredArgsConstructor
 public class PublishedApiParamGuard {
-
     /** 依赖登录用户上下文的系统注入键 */
     private static final Set<String> USER_CONTEXT_SYSTEM_KEYS =
             Set.of("CURRENT_USER_ID", "CURRENT_USER_NAME", "CURRENT_USER_DEPT", "CURRENT_DEPT_AND_CHILDREN");
-
     private static final String BLOCKED_REASON_PREFIX =
             "该数据集存在依赖登录用户上下文的系统注入参数，开放接口免登录、无用户身份，";
-
     private static final String BLOCKED_ADVICE =
             "处理建议：① 将参数改为「固定值」（或复制数据集，将组织/单位等条件固定后再发布）；"
                     + "② 或改由具备登录态的内部系统调用该数据集（具体接入方式请联系统一接入方）。";
-
     private final ObjectMapper objectMapper;
-
     /**
      * 发布/启用准入：命中依赖登录用户上下文的系统注入参数即拒绝。
      *
@@ -63,7 +55,6 @@ public class PublishedApiParamGuard {
         // 响应只给通用提示，不回显参数名/系统键（避免暴露内部定义与调用面）；明细仅落服务端日志
         throw new BusinessException(400, BLOCKED_REASON_PREFIX + scene + "后无法查询。" + BLOCKED_ADVICE);
     }
-
     /**
      * 编辑已启用接口的数据集：仅在本次修改新增/变更出依赖登录用户上下文的参数时拒绝。
      *
@@ -87,7 +78,6 @@ public class PublishedApiParamGuard {
                 + "已发布的开放接口将无法查询。如需修改，请先将相关参数改为「固定值」，"
                 + "或删除/停用该开放接口后再编辑。");
     }
-
     /** 命中参数清单（{@code ${name}(systemKey)} 描述）；info 解析失败不拦截，运行期仍会给出具体参数错误 */
     public List<String> findUserContextBlocked(String info, Long datasetId) {
         if (info == null || info.isBlank()) {

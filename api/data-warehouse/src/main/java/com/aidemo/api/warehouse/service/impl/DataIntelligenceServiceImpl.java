@@ -1,5 +1,4 @@
 package com.aidemo.api.warehouse.service.impl;
-
 import com.aidemo.api.warehouse.entity.DwDatasetDigest;
 import com.aidemo.api.warehouse.entity.DwDatasetFieldMeta;
 import com.aidemo.api.warehouse.entity.DwDatasetRecommend;
@@ -12,18 +11,14 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.List;
-
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class DataIntelligenceServiceImpl implements DataIntelligenceService {
-
     private final DwDatasetDigestMapper digestMapper;
     private final DwDatasetFieldMetaMapper fieldMetaMapper;
     private final DwDatasetRecommendMapper recommendMapper;
-
     /**
      * 获取数据集摘要信息
      *
@@ -35,7 +30,6 @@ public class DataIntelligenceServiceImpl implements DataIntelligenceService {
         log.info("[getDigest] 查询数据集摘要, datasetId={}", datasetId);
         return digestMapper.selectByDatasetId(datasetId);
     }
-
     /**
      * 获取数据集字段元数据列表
      *
@@ -47,7 +41,6 @@ public class DataIntelligenceServiceImpl implements DataIntelligenceService {
         log.info("[getFieldMetas] 查询字段元数据, datasetId={}", datasetId);
         return fieldMetaMapper.selectByDatasetId(datasetId);
     }
-
     /**
      * 获取数据集查询推荐配置
      *
@@ -59,7 +52,6 @@ public class DataIntelligenceServiceImpl implements DataIntelligenceService {
         log.info("[getRecommend] 查询推荐配置, datasetId={}", datasetId);
         return recommendMapper.selectByDatasetId(datasetId);
     }
-
     /**
      * 保存数据集摘要信息
      *
@@ -74,7 +66,6 @@ public class DataIntelligenceServiceImpl implements DataIntelligenceService {
         digestMapper.upsert(digest);
         log.info("[saveDigest] 摘要保存完成, datasetId={}", digest.getDatasetId());
     }
-
     /**
      * 批量保存字段元数据（先删后插）
      *
@@ -93,7 +84,6 @@ public class DataIntelligenceServiceImpl implements DataIntelligenceService {
         fieldMetaMapper.batchInsert(metas);
         log.info("[saveFieldMetas] 字段元数据保存完成, datasetId={}, count={}", datasetId, metas.size());
     }
-
     /**
      * 保存查询推荐配置
      *

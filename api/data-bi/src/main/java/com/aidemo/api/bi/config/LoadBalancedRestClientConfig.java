@@ -1,11 +1,9 @@
-//@AI-GEN:2026-11-14 [NEW] by [GLM] CHB - 架构债 A10：data-bi → data-warehouse 改 lb:// 服务发现，提供 @LoadBalanced RestClient.Builder（与 monitor-service/gateway 同模式）
+// by [GLM] CHB - 架构债 A10：data-bi → data-warehouse 改 lb:// 服务发现，提供 @LoadBalanced RestClient.Builder（与 monitor-service/gateway 同模式）
 package com.aidemo.api.bi.config;
-
 import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.client.RestClient;
-
 /**
  * 服务间负载均衡 RestClient 配置。
  *
@@ -19,7 +17,6 @@ import org.springframework.web.client.RestClient;
  */
 @Configuration
 public class LoadBalancedRestClientConfig {
-
     @Bean
     @LoadBalanced
     public RestClient.Builder loadBalancedRestClientBuilder() {

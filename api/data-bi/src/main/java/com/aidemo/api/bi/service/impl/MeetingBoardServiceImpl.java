@@ -1,6 +1,5 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S3776/S135/S1192/S1172：dayBoard 三阶段拆分、queryMeetings 行合并提取、字面量常量化、addUnassignedCellDetail 删除未用参数 ignored（语义不变）
+// by [GLM] CHB - Sonar S3776/S135/S1192/S1172：dayBoard 三阶段拆分、queryMeetings 行合并提取、字面量常量化、addUnassignedCellDetail 删除未用参数 ignored（语义不变）
 package com.aidemo.api.bi.service.impl;
-
 import com.aidemo.api.bi.client.DataWarehouseClient;
 import com.aidemo.api.bi.service.MeetingBoardService;
 import com.aidemo.api.bi.mapper.BiMeetingBoardSettingMapper;
@@ -9,7 +8,6 @@ import com.aidemo.common.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -22,7 +20,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.stream.Collectors;
-
 /**
  * 会议看板服务实现（BI 模块）
  * <p>通过数据仓库（会议明细数据集）获取会议明细，在 BI 侧完成日历/矩阵聚合。
@@ -32,18 +29,15 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class MeetingBoardServiceImpl implements MeetingBoardService {
-
     private final DataWarehouseClient dataWarehouseClient;
     private final BiMeetingBoardSettingMapper settingMapper;
-
     /** 工作小时：9-18 点（朝九晚六，含端点） */
     private static final int WORK_START_HOUR = 9;
     private static final int WORK_END_HOUR = 18;
-
     /** 非工作时段标签 */
     private static final String BEFORE_WORK_SLOT = "9点前";
     private static final String AFTER_WORK_SLOT = "18点后";
-    //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S1192：重复字面量提取常量
+    // by [GLM] CHB Sonar S1192：重复字面量提取常量
     private static final String KEY_DEFAULT_SETTING = "default";
     private static final String KEY_MEETINGS = "meetings";
     private static final String KEY_LABEL = "label";
@@ -51,10 +45,8 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
     private static final String KEY_ROOM_NAME = "roomName";
     private static final String LABEL_UNASSIGNED_ROOM = "未分配会议室";
     private static final String LABEL_UNNAMED_ORG = "未命名组织";
-
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
     private static final DateTimeFormatter DATETIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-
     private static List<String> buildWorkSlots() {
         List<String> slots = new ArrayList<>();
         for (int h = WORK_START_HOUR; h <= WORK_END_HOUR; h++) {
@@ -62,9 +54,7 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
         }
         return slots;
     }
-
     private static final List<String> WORK_SLOTS = buildWorkSlots();
-
     @Override
     public Map<String, Object> monthBoard(int year, int month, Long orgId, String supportStaffs) {
         if (month < 1 || month > 12) {
@@ -72,24 +62,19 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
         }
         LocalDate first = LocalDate.of(year, month, 1);
         LocalDate nextMonth = first.plusMonths(1);
-
         BiMeetingBoardSetting setting = settingMapper.selectDefault(KEY_DEFAULT_SETTING);
         List<MeetingDetail> meetings = filterByStaff(
                 queryMeetings(first, nextMonth, setting == null ? null : setting.getMonthDatasetId()),
                 supportStaffs);
-
         // 单位列表（过滤前全量提取，供前端筛选下拉）
         List<Map<String, Object>> orgs = extractOrgs(meetings);
-
         // 按单位过滤
         if (orgId != null) {
             meetings = filterMeetingsByOrg(meetings, orgId);
         }
-
         Map<String, List<MeetingDetail>> byDay = meetings.stream()
                 .collect(Collectors.groupingBy(MeetingDetail::getStartDate,
                         TreeMap::new, Collectors.toList()));
-
         List<Map<String, Object>> days = new ArrayList<>();
         for (Map.Entry<String, List<MeetingDetail>> e : byDay.entrySet()) {
             List<MeetingDetail> list = e.getValue();
@@ -103,7 +88,6 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
             day.put(KEY_MEETINGS, list.stream().map(this::toSlimMeeting).collect(Collectors.toList()));
             days.add(day);
         }
-
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("year", year);
         result.put("month", month);
@@ -111,36 +95,29 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
         result.put("days", days);
         return result;
     }
-
-    //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776/S135/S1192：dayBoard 拆分为列构建/矩阵填充/单元格详情三个阶段（口径与输出不变）
+    // by [GLM] CHB Sonar S3776/S135/S1192：dayBoard 拆分为列构建/矩阵填充/单元格详情三个阶段（口径与输出不变）
     @Override
     public Map<String, Object> dayBoard(String date, Long orgId, String supportStaffs) {
         LocalDate d = LocalDate.parse(date, DATE_FMT);
         LocalDate next = d.plusDays(1);
-
         BiMeetingBoardSetting setting = settingMapper.selectDefault(KEY_DEFAULT_SETTING);
         List<MeetingDetail> meetings = filterByStaff(
                 queryMeetings(d, next, setting == null ? null : setting.getDayDatasetId()),
                 supportStaffs);
-
         List<String> timeSlots = new ArrayList<>();
         timeSlots.add(BEFORE_WORK_SLOT);
         timeSlots.addAll(WORK_SLOTS);
         timeSlots.add(AFTER_WORK_SLOT);
-
         // 单位列表（过滤前全量提取，供前端筛选下拉）
         List<Map<String, Object>> orgs = extractOrgs(meetings);
-
         // 横坐标：组织 × 会议室（去重，保持出现顺序；可按 orgId 过滤）
         List<Map<String, Object>> columns = new ArrayList<>();
         Map<String, Map<String, Object>> colMap = new LinkedHashMap<>();
         buildOrgRoomColumns(meetings, orgId, columns, colMap);
         columns.sort(Comparator.comparing((Map<String, Object> c) -> String.valueOf(c.getOrDefault(KEY_ORG_NAME, "")), Comparator.nullsLast(String::compareTo))
                 .thenComparing(c -> String.valueOf(c.getOrDefault(KEY_ROOM_NAME, "")), Comparator.nullsLast(String::compareTo)));
-
         // 未分配会议室列：仅在未按单位筛选时显示（其不属于任何单位）
         addUnassignedColumn(meetings, orgId, columns, colMap);
-
         int colCount = columns.size();
         int[][] matrix = new int[timeSlots.size()][colCount];
         Map<String, Integer> colIndex = new LinkedHashMap<>();
@@ -148,7 +125,6 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
             colIndex.put(String.valueOf(columns.get(i).get(KEY_LABEL)), i);
         }
         fillMatrix(meetings, orgId, timeSlots, colIndex, matrix);
-
         List<List<Integer>> matrixList = new ArrayList<>();
         for (int[] rowArr : matrix) {
             List<Integer> rowList = new ArrayList<>();
@@ -157,9 +133,7 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
             }
             matrixList.add(rowList);
         }
-
         List<List<List<Map<String, Object>>>> cells = buildCellGrid(meetings, orgId, timeSlots, colIndex, colCount);
-
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("date", date);
         result.put("timeSlots", timeSlots);
@@ -170,7 +144,6 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
         result.put(KEY_MEETINGS, meetings);
         return result;
     }
-
     /** 组织 × 会议室列提取（去重保序，可按 orgId 过滤） */
     private void buildOrgRoomColumns(List<MeetingDetail> meetings, Long orgId,
                                      List<Map<String, Object>> columns, Map<String, Map<String, Object>> colMap) {
@@ -193,7 +166,6 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
             }
         }
     }
-
     /** 未分配会议室列（无房间的会议且未按单位筛选时追加占位列） */
     private void addUnassignedColumn(List<MeetingDetail> meetings, Long orgId,
                                      List<Map<String, Object>> columns, Map<String, Map<String, Object>> colMap) {
@@ -210,18 +182,15 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
             columns.add(col);
         }
     }
-
     /** 组织过滤判定：orgId 为空全匹配，否则要求 roomId 所属单位一致 */
     private boolean roomMatchesOrg(Long orgId, MeetingRoom room) {
         return orgId == null || orgId.equals(room.getOrgId());
     }
-
     /** 会议的时间槽下标（未知槽位归入班后槽） */
     private int slotIndexOf(List<String> timeSlots, MeetingDetail m) {
         int row = timeSlots.indexOf(m.getTimeSlot());
         return row < 0 ? timeSlots.indexOf(AFTER_WORK_SLOT) : row;
     }
-
     /** 填充 时间槽 × 会议室 计数矩阵 */
     private void fillMatrix(List<MeetingDetail> meetings, Long orgId,
                             List<String> timeSlots, Map<String, Integer> colIndex, int[][] matrix) {
@@ -243,7 +212,6 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
             }
         }
     }
-
     /** 无房间会议计数（仅未按单位筛选且存在占位列时） */
     private void bumpUnassignedCell(Long orgId, Map<String, Integer> colIndex, int row, int[][] matrix) {
         if (orgId == null) {
@@ -253,7 +221,6 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
             }
         }
     }
-
     /** 单元格详情：cells[si][ci] = 该时间槽 × 会议室下的会议摘要列表 */
     private List<List<List<Map<String, Object>>>> buildCellGrid(List<MeetingDetail> meetings, Long orgId,
                                                                 List<String> timeSlots, Map<String, Integer> colIndex,
@@ -285,7 +252,6 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
         }
         return cells;
     }
-
     /** 无房间会议的单元格详情追加（仅未按单位筛选且存在占位列时） */
     private void addUnassignedCellDetail(Long orgId, Map<String, Integer> colIndex, int row,
                                          List<List<List<Map<String, Object>>>> cells, MeetingDetail m) {
@@ -296,7 +262,6 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
             }
         }
     }
-
     /**
      * 月看板详情弹窗：某天的会议全量明细（含会场/保障员/终端）。
      * 与月看板共用月度数据集与相同的过滤口径（保障员 → 单位）。
@@ -305,7 +270,6 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
     public Map<String, Object> dayBoardDetail(String date, Long orgId, String supportStaffs) {
         LocalDate d = LocalDate.parse(date, DATE_FMT);
         LocalDate next = d.plusDays(1);
-
         BiMeetingBoardSetting setting = settingMapper.selectDefault(KEY_DEFAULT_SETTING);
         List<MeetingDetail> meetings = filterByStaff(
                 queryMeetings(d, next, setting == null ? null : setting.getMonthDatasetId()),
@@ -313,13 +277,11 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
         if (orgId != null) {
             meetings = filterMeetingsByOrg(meetings, orgId);
         }
-
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("date", date);
         result.put(KEY_MEETINGS, meetings);
         return result;
     }
-
     /**
      * 构造单元格会议摘要（供日看板单元格展示）
      * <p>room 非空时，保障员取该分会场绑定的保障员；room 为空（未分配会议室）时取会议级保障员。</p>
@@ -336,9 +298,7 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
                 ? room.getSupportStaffs() : m.getSupportStaffs());
         return summary;
     }
-
     // ── 内部方法 ──────────────────────────────────
-
     /**
      * 从会议明细中提取单位去重列表（供前端筛选下拉）
      */
@@ -362,7 +322,6 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
         }
         return orgs;
     }
-
     /**
      * 按单位过滤会议：保留「至少有一个会议室属于该单位」的会议
      */
@@ -371,7 +330,6 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
         Set<String> names = Arrays.stream(supportStaffs.split(",")).map(String::trim).filter(s -> !s.isBlank()).collect(Collectors.toSet());
         return meetings.stream().filter(m -> m.getSupportStaffs().stream().anyMatch(s -> names.contains(s.getName())) || m.getRooms().stream().anyMatch(r -> r.getSupportStaffs().stream().anyMatch(s -> names.contains(s.getName())))).collect(Collectors.toList());
     }
-
     private List<MeetingDetail> filterMeetingsByOrg(List<MeetingDetail> meetings, Long orgId) {
         if (orgId == null) {
             return meetings;
@@ -381,7 +339,6 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
                 .map(m -> copyForOrg(m, orgId))
                 .collect(Collectors.toList());
     }
-
     /**
      * 按单位构造筛选后的会议副本：rooms/supportStaffs 仅保留该单位，
      * detail 快照保留完整数据（缓存中的原对象不可变，所有修改都发生在副本上）。
@@ -403,7 +360,6 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
         m.setSupportStaffs(staffs);
         return m;
     }
-
     /** 月看板瘦身副本：预计算参会单位串并剥离会场明细（会场明细占响应约 98% 体积），缓存原对象不变 */
     private MeetingDetail toSlimMeeting(MeetingDetail src) {
         MeetingDetail m = copyScalars(src);
@@ -411,7 +367,6 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
         m.setSupportStaffs(src.getSupportStaffs());
         return m;
     }
-
     /** 复制会议标量字段，rooms/supportStaffs 初始化为空列表，detail 快照为 null */
     private MeetingDetail copyScalars(MeetingDetail src) {
         MeetingDetail m = new MeetingDetail();
@@ -431,7 +386,6 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
         m.setTimeSlot(src.getTimeSlot());
         return m;
     }
-
     /** 参会单位串：主会场排第一并标注（主会场），按单位去重；与前端 meetingOrgs 口径一致 */
     private String buildOrgNames(MeetingDetail m) {
         List<MeetingRoom> rooms = m.getRooms();
@@ -453,7 +407,6 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
         }
         return names.isEmpty() ? "-" : String.join("、", names);
     }
-
     /**
      * 从数据仓库会议物化数据集查询指定时间范围，并合并会议室明细。
      * 日期过滤已下推至 Doris；本地日期判断仅作为结果边界校验。
@@ -466,8 +419,7 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
         if (rows == null || rows.isEmpty()) {
             return new ArrayList<>();
         }
-
-        //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S3776：单行合并提取为 mergeRow/mergeRoomAndStaff（去重口径不变）
+        // by [GLM] CHB Sonar S3776：单行合并提取为 mergeRow/mergeRoomAndStaff（去重口径不变）
         Map<Long, MeetingDetail> detailMap = new LinkedHashMap<>();
         for (Map<String, Object> row : rows) {
             mergeRow(detailMap, row, startInclusive, endExclusive);
@@ -479,7 +431,6 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
                 rows.size(), meetings.size(), System.currentTimeMillis() - begin);
         return meetings;
     }
-
     /** 单行物化记录合并：构建明细 + 日期边界过滤 + 会议室/保障员去重合并 */
     private void mergeRow(Map<Long, MeetingDetail> detailMap, Map<String, Object> row,
                           LocalDate startInclusive, LocalDate endExclusive) {
@@ -494,13 +445,11 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
         MeetingDetail merged = detailMap.computeIfAbsent(detail.getId(), id -> detail);
         mergeRoomAndStaff(merged, row);
     }
-
     /** 会议室去重合并（因 JOIN 保障员/终端会产生笛卡尔积，同一会议室重复出现）；保障员归属分会场并汇总到会议级 */
     private void mergeRoomAndStaff(MeetingDetail merged, Map<String, Object> row) {
         // 会议室去重（因 JOIN 保障员/终端会产生笛卡尔积，同一会议室重复出现）
         MeetingRoom room = buildRoom(row);
         SupportStaff staff = buildSupportStaff(row);
-
         if (room != null) {
             MeetingRoom existing = merged.getRooms().stream()
                     .filter(r -> sameRoom(r, room))
@@ -515,13 +464,11 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
                 existing.getSupportStaffs().add(staff);
             }
         }
-
         // 会议级保障员汇总（供日看板单元格展示，去重）
         if (staff != null && merged.getSupportStaffs().stream().noneMatch(s -> sameStaff(s, staff))) {
             merged.getSupportStaffs().add(staff);
         }
     }
-
     private boolean sameRoom(MeetingRoom a, MeetingRoom b) {
         if (a.getRoomId() != null && b.getRoomId() != null) {
             return a.getRoomId().equals(b.getRoomId());
@@ -529,7 +476,6 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
         return a.getRoomId() == null && b.getRoomId() == null
                 && java.util.Objects.equals(a.getRoomName(), b.getRoomName());
     }
-
     private boolean sameStaff(SupportStaff a, SupportStaff b) {
         if (a.getStaffId() != null && b.getStaffId() != null) {
             return a.getStaffId().equals(b.getStaffId());
@@ -537,14 +483,12 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
         return a.getStaffId() == null && b.getStaffId() == null
                 && java.util.Objects.equals(a.getName(), b.getName());
     }
-
     private MeetingDetail buildDetail(Map<String, Object> row) {
         LocalDateTime start = toLocalDateTime(row.get("start_time"));
         LocalDateTime end = toLocalDateTime(row.get("end_time"));
         if (start == null) {
             return null;
         }
-
         MeetingDetail d = new MeetingDetail();
         d.setId(toLong(row.get("id")));
         d.setMeetingNo(str(row.get("meeting_no")));
@@ -564,7 +508,6 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
         d.setSupportStaffs(new ArrayList<>());
         return d;
     }
-
     private SupportStaff buildSupportStaff(Map<String, Object> row) {
         Long staffId = toLong(row.get("support_staff_id"));
         String name = str(row.get("support_staff_name"));
@@ -580,7 +523,6 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
         s.setStaffType(str(row.get("support_staff_type")));
         return s;
     }
-
     private MeetingRoom buildRoom(Map<String, Object> row) {
         Long roomId = toLong(row.get("room_id"));
         String roomName = str(row.get("room_name_snapshot"));
@@ -603,7 +545,6 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
         room.setCallAddress(str(row.get("call_address")));
         return room;
     }
-
     private String timeSlotOf(int hour) {
         if (hour < WORK_START_HOUR) {
             return BEFORE_WORK_SLOT;
@@ -613,13 +554,10 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
         }
         return hour + "点";
     }
-
     // ── 类型转换工具 ──────────────────────────────
-
     private String str(Object v) {
         return v == null ? null : v.toString();
     }
-
     private Long toLong(Object v) {
         if (v == null) {
             return null;
@@ -633,7 +571,6 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
             return null;
         }
     }
-
     private int toInt(Object v) {
         if (v == null) {
             return 0;
@@ -647,7 +584,6 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
             return 0;
         }
     }
-
     private LocalDateTime toLocalDateTime(Object v) {
         if (v == null) {
             return null;
@@ -667,9 +603,7 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
             return null;
         }
     }
-
     // ── 内部 DTO ──────────────────────────────────
-
     /** 会议明细（含会议室列表与保障员列表） */
     public static class MeetingDetail {
         private Long id;
@@ -693,7 +627,6 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
         /** 完整明细快照：仅在按单位筛选（copyForOrg）时填充，无筛选保持 null 由前端回退 rooms，避免响应重复 */
         private List<MeetingRoom> detailRooms;
         private List<SupportStaff> detailSupportStaffs;
-
         public Long getId() { return id; }
         public void setId(Long id) { this.id = id; }
         public String getMeetingNo() { return meetingNo; }
@@ -733,7 +666,6 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
         public List<SupportStaff> getSupportStaffs() { return supportStaffs; }
         public void setSupportStaffs(List<SupportStaff> v) { this.supportStaffs = v; }
     }
-
     /** 保障员信息 */
     public static class SupportStaff {
         private Long staffId;
@@ -742,7 +674,6 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
         private String extensionPhone;
         private String email;
         private String staffType;
-
         public Long getStaffId() { return staffId; }
         public void setStaffId(Long v) { this.staffId = v; }
         public String getName() { return name; }
@@ -756,7 +687,6 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
         public String getStaffType() { return staffType; }
         public void setStaffType(String v) { this.staffType = v; }
     }
-
     /** 会议室绑定信息（含终端与分会场保障员） */
     public static class MeetingRoom {
         private Long roomId;
@@ -774,7 +704,6 @@ public class MeetingBoardServiceImpl implements MeetingBoardService {
         private String terminalMode;
         private String callProtocol;
         private String callAddress;
-
         public Long getRoomId() { return roomId; }
         public void setRoomId(Long v) { this.roomId = v; }
         public String getRoomName() { return roomName; }

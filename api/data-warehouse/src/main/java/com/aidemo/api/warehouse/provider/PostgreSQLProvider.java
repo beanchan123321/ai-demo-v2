@@ -1,7 +1,6 @@
-//@AI-GEN:2026-11-19 [MOD] by [GLM] CHB 架构债 A7：手工 JSON mapper 收敛到 common JsonMapperFactory（统一 JavaTime/未知字段基线）
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S3776/S1192：executeQuery 三级重试链提取为独立私有方法、方言/字段名/固定文案提常量
+// by [GLM] CHB 架构债 A7：手工 JSON mapper 收敛到 common JsonMapperFactory（统一 JavaTime/未知字段基线）
+// by [GLM] CHB - Sonar S3776/S1192：executeQuery 三级重试链提取为独立私有方法、方言/字段名/固定文案提常量
 package com.aidemo.api.warehouse.provider;
-
 import com.alibaba.druid.pool.DruidDataSource;
 import com.aidemo.common.exception.BusinessException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -9,11 +8,9 @@ import com.aidemo.common.util.JsonMapperFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-
 import java.sql.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
-
 /**
  * PostgreSQL / OpenGauss 数据源 Provider 实现
  * <p>支持 PostgreSQL 17+ 和 OpenGauss (PostgreSQL 兼容数据库)
@@ -22,9 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @Slf4j
 @Component
 public class PostgreSQLProvider extends BiProvider {
-
     private static final ObjectMapper MAPPER = JsonMapperFactory.create();
-
     /** 方言标识、configuration JSON 字段名与兜底文案常量（S1192） */
     private static final String DIALECT_POSTGRES = "postgres";
     private static final String FIELD_SCHEMA = "schema";
@@ -35,17 +30,13 @@ public class PostgreSQLProvider extends BiProvider {
     /** 配置键名 sslMode（S1192） */
     private static final String FIELD_SSL_MODE = "sslMode";
     private static final String QUERY_ERROR_FALLBACK = "查询执行失败，请检查 SQL 语法与数据源方言";
-
     /** 连接池缓存：datasourceId → DruidDataSource */
     private final Map<Long, DruidDataSource> poolCache = new ConcurrentHashMap<>();
-
-    //@AI-GEN:2026-10-16 [NEW] by [GLM] ZR（SSH 隧道）
+    // by [GLM] ZR（SSH 隧道）
     private final SshTunnelManager sshTunnelManager;
-
     public PostgreSQLProvider(SshTunnelManager sshTunnelManager) {
         this.sshTunnelManager = sshTunnelManager;
     }
-
     @Override
     public CheckResult checkStatus(String configuration) {
         try (Connection conn = getConnection(configuration)) {
@@ -56,7 +47,6 @@ public class PostgreSQLProvider extends BiProvider {
             return CheckResult.failSanitized("PostgreSQL ", e);
         }
     }
-
     @Override
     public List<TableInfo> getTables(String configuration) {
         List<TableInfo> tables = new ArrayList<>();
@@ -69,7 +59,6 @@ public class PostgreSQLProvider extends BiProvider {
                     "LEFT JOIN pg_description d ON d.objoid = c.oid AND d.objsubid = 0 " +
                     "WHERE n.nspname = ? AND relkind IN ('r', 'v') " +
                     "ORDER BY c.relname";
-
             try (PreparedStatement stmt = conn.prepareStatement(sql)) {
                 stmt.setString(1, resolveSchema(configuration));
                 try (ResultSet rs = stmt.executeQuery()) {
@@ -88,7 +77,6 @@ public class PostgreSQLProvider extends BiProvider {
         }
         return tables;
     }
-
     /**
      * 读取数据源配置中的 schema（缺省 public），避免写死导致非 public 库表列不出来。
      * 【等保2.0 B3-2】schema 会拼进 JDBC URL 的 currentSchema，必须按标识符白名单校验，
@@ -111,7 +99,6 @@ public class PostgreSQLProvider extends BiProvider {
         }
         return "public";
     }
-
     /** 去掉 tableName 中的 schema 前缀，仅保留表名参与匹配 */
     private String stripSchema(String tableName) {
         if (tableName == null) {
@@ -120,7 +107,6 @@ public class PostgreSQLProvider extends BiProvider {
         int idx = tableName.lastIndexOf('.');
         return idx >= 0 ? tableName.substring(idx + 1) : tableName;
     }
-
     @Override
     public List<FieldInfo> getTableFields(String configuration, String tableName) {
         List<FieldInfo> fields = new ArrayList<>();
@@ -138,7 +124,6 @@ public class PostgreSQLProvider extends BiProvider {
                     "WHERE n.nspname = ? AND lower(c.relname) = lower(?) " +
                     "AND a.attnum > 0 AND NOT a.attisdropped " +
                     "ORDER BY a.attnum";
-
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 // 【修正】原实现写死 schema='public' 且大小写严格匹配；
                 // openGauss 表名常为大小写混合（如 HcMeetingRoomTerminal），用户输入小写时查不到字段
@@ -162,26 +147,21 @@ public class PostgreSQLProvider extends BiProvider {
         }
         return fields;
     }
-
     @Override
     public QueryResult executeQuery(String configuration, String sql, int limit) {
         return executeQuery(configuration, sql, List.of(), limit);
     }
-
     @Override
     public QueryResult executeQuery(String configuration, String sql, List<Object> args, int limit) {
         String trimmedSql = sql.trim();
         if (trimmedSql.endsWith(";")) {
             trimmedSql = trimmedSql.substring(0, trimmedSql.length() - 1).trim();
         }
-
-        // 【AI-GEN:2026-11-09 [FIX] by [GLM] ZR】openGauss/PG 系不支持反引号引用（数据集参数绑定按 MySQL/Doris 风格生成 `列`），
+        // 【 by [GLM] ZR】openGauss/PG 系不支持反引号引用（数据集参数绑定按 MySQL/Doris 风格生成 `列`），
         // 本 Provider 仅服务 pg/opengauss 类型，统一把反引号规范化为双引号，避免语法错误
         trimmedSql = trimmedSql.replace('`', '"');
-
         String upperSql = trimmedSql.toUpperCase();
         String limitedSql = upperSql.contains(" LIMIT ") ? trimmedSql : trimmedSql + " LIMIT " + limit;
-
         try {
             return runQuery(configuration, limitedSql, args);
         } catch (Exception e) {
@@ -190,13 +170,12 @@ public class PostgreSQLProvider extends BiProvider {
             return retryOnMissingRelation(configuration, limitedSql, args, e);
         }
     }
-
-    /** relation 不存在三级重试链第一级：加引号重试；无可替换项则按固定文案拒绝 //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 整链提取 */
+    /** relation 不存在三级重试链第一级：加引号重试；无可替换项则按固定文案拒绝 // by [GLM] CHB S3776 整链提取 */
     private QueryResult retryOnMissingRelation(String configuration, String limitedSql, List<Object> args, Exception firstError) {
         String retried = quoteMissingRelation(firstError.getMessage(), limitedSql);
         if (retried == null) {
             log.error("查询执行失败：{}；SQL={}", firstError.getMessage(), abbreviate(limitedSql));
-            //@AI-GEN:2026-11-11 [FIX] by [GLM] ZR（问题50：兜底报错去原始信息——PG 原始报错常带库内 schema/函数签名等内部细节，
+            // by [GLM] ZR（问题50：兜底报错去原始信息——PG 原始报错常带库内 schema/函数签名等内部细节，
             //统一固定文案，原始异常保留在 cause 与上方日志）
             throw translateOrFallback(firstError);
         }
@@ -204,20 +183,19 @@ public class PostgreSQLProvider extends BiProvider {
             log.warn("[PG] relation 不存在，按原始大小写加引号重试");
             return runQuery(configuration, retried, args);
         } catch (Exception e2) {
-            // 【AI-GEN:2026-11-09 [FIX] by [GLM] ZR】数据集字段 origin_name 抽取时已被折叠为小写，上面的加引号重试
+            // 【 by [GLM] ZR】数据集字段 origin_name 抽取时已被折叠为小写，上面的加引号重试
             // 仍是小写、对帕斯卡卡名库表（如 BG_MeetingDetail）必然再失败——改查 information_schema 按不区分
             // 大小写解析库内真实表名后整体替换重试一次。
             return retryWithResolvedCase(configuration, retried, args, e2);
         }
     }
-
     /** 三级重试链第二级：information_schema 解析库内真实表名后整体替换再重试一次 */
     private QueryResult retryWithResolvedCase(String configuration, String retried, List<Object> args, Exception secondError) {
         String resolved = resolveRelationActualCase(configuration, secondError.getMessage());
         String sql3 = resolved == null ? null : replaceRelationName(retried, secondError.getMessage(), resolved);
         if (sql3 == null) {
             log.error("查询执行失败（重试后）：{}；SQL={}", secondError.getMessage(), abbreviate(retried));
-            //@AI-GEN:2026-11-11 [FIX] by [GLM] ZR（问题50：兜底报错去原始信息，原始异常保留在 cause 与日志）
+            // by [GLM] ZR（问题50：兜底报错去原始信息，原始异常保留在 cause 与日志）
             throw translateOrFallback(secondError);
         }
         try {
@@ -225,17 +203,15 @@ public class PostgreSQLProvider extends BiProvider {
             return runQuery(configuration, sql3, args);
         } catch (Exception e3) {
             log.error("查询执行失败（真实表名重试后）：{}；SQL={}", e3.getMessage(), abbreviate(sql3));
-            //@AI-GEN:2026-11-11 [FIX] by [GLM] ZR（问题50：兜底报错去原始信息，原始异常保留在 cause 与日志）
+            // by [GLM] ZR（问题50：兜底报错去原始信息，原始异常保留在 cause 与日志）
             throw translateOrFallback(e3);
         }
     }
-
     /** 异常文案翻译：可翻译则用译文，否则固定兜底文案（原始异常保留为 cause） */
     private static BusinessException translateOrFallback(Exception e) {
         String translated = SqlErrorTranslator.translate(DIALECT_POSTGRES, e.getMessage());
         return new BusinessException(translated != null ? translated : QUERY_ERROR_FALLBACK, e);
     }
-
     /** 执行一次查询并把结果映射为 QueryResult */
     private QueryResult runQuery(String configuration, String sql, List<Object> args) throws Exception {
         List<FieldInfo> fields = new ArrayList<>();
@@ -245,14 +221,11 @@ public class PostgreSQLProvider extends BiProvider {
             applyQueryTimeout(ps, configuration);
             bindArgs(ps, args);
             try (ResultSet rs = ps.executeQuery()) {
-
                 // 【排障】记录实际连接到的库与 schema：查询成功但 0 行时，
                 // 需要与客户端连的库/schema 对比，判断是数据确实为空还是连错了库
                 log.info("[PG] catalog={}, schema={}", conn.getCatalog(), safeSchema(conn));
-
                 ResultSetMetaData meta = rs.getMetaData();
                 int columnCount = meta.getColumnCount();
-
                 for (int i = 1; i <= columnCount; i++) {
                     fields.add(new FieldInfo(
                             meta.getColumnLabel(i),
@@ -261,7 +234,6 @@ public class PostgreSQLProvider extends BiProvider {
                             i
                     ));
                 }
-
                 while (rs.next()) {
                     Map<String, Object> row = new LinkedHashMap<>();
                     for (int i = 1; i <= columnCount; i++) {
@@ -273,7 +245,6 @@ public class PostgreSQLProvider extends BiProvider {
         }
         return new QueryResult(fields, rows, rows.size());
     }
-
     /** 取当前连接 schema，失败时返回未知（不影响主流程） */
     private String safeSchema(Connection conn) {
         try {
@@ -282,11 +253,9 @@ public class PostgreSQLProvider extends BiProvider {
             return "unknown";
         }
     }
-
     private String abbreviate(String sql) {
         return sql.length() > 800 ? sql.substring(0, 800) + "..." : sql;
     }
-
     /**
      * 从 {@code relation "xxx" does not exist} 中取出表名，把 SQL 中同名的未加引号标识符包上双引号。
      * 找不到可替换项时返回 null（例如表确实不存在，或已带引号）。
@@ -311,9 +280,8 @@ public class PostgreSQLProvider extends BiProvider {
         String replaced = mm.replaceAll("\"" + missing + "\"");
         return replaced.equals(sql) ? null : replaced;
     }
-
     /**
-     * 【AI-GEN:2026-11-09 [FIX] by [GLM] ZR】从 "relation \"x\" does not exist" 错误解析缺失表名，
+     * 【 // by [GLM] ZR】从 "relation \"x\" does not exist" 错误解析缺失表名，
      * 查 information_schema 按不区分大小写解析库内真实表名；解析不到或与缺失名一致时返回 null。
      * （数据集字段 origin_name 抽取时被折叠为小写，而库内实际是帕斯卡卡名，引号加小写名永远查不到真实表。）
      */
@@ -339,7 +307,6 @@ public class PostgreSQLProvider extends BiProvider {
         }
         return null;
     }
-
     /** 取错误信息里的缺失关系名（不含引号）；非 relation 类缺失（如 column）返回 null */
     private String missingRelationName(String message) {
         if (message == null || !message.contains("does not exist")) {
@@ -349,7 +316,6 @@ public class PostgreSQLProvider extends BiProvider {
                 .compile("relation \"([^\"]+)\" does not exist").matcher(message);
         return m.find() ? m.group(1) : null;
     }
-
     /** 把 SQL 里（不区分大小写、裸写或带引号）的旧关系名整体替换为带双引号的真实表名 */
     private String replaceRelationName(String sql, String message, String actual) {
         String missing = missingRelationName(message);
@@ -363,7 +329,6 @@ public class PostgreSQLProvider extends BiProvider {
         String replaced = mm.replaceAll("\"" + java.util.regex.Matcher.quoteReplacement(actual) + "\"");
         return replaced.equals(sql) ? null : replaced;
     }
-
     /**
      * 创建一次性连接（用于测试连通性）
      */
@@ -371,7 +336,7 @@ public class PostgreSQLProvider extends BiProvider {
         JsonNode config = MAPPER.readTree(configuration);
         
         // 安全获取配置项，避免 NullPointerException
-        //@AI-GEN:2026-10-16 [MOD] by [GLM] ZR（SSH 隧道 + JDBC 直连）
+        // by [GLM] ZR（SSH 隧道 + JDBC 直连）
         SshTunnelManager.Target target = sshTunnelManager.resolve(config, 5432);
         String host = target.host();
         int port = target.port();
@@ -379,16 +344,15 @@ public class PostgreSQLProvider extends BiProvider {
         String username = config.has(FIELD_USERNAME) ? config.get(FIELD_USERNAME).asText() : "testuser";
         String password = config.has(FIELD_PASSWORD) ? config.get(FIELD_PASSWORD).asText() : "test123";
         String sslMode = config.has(FIELD_SSL_MODE) ? config.get(FIELD_SSL_MODE).asText(SSL_MODE_DISABLE) : SSL_MODE_DISABLE;
-        //@AI-GEN:2026-10-27 [MOD] by [GLM] ZR 等保整改：host/database/jdbcUrl 白名单校验（sslMode 枚举化）
+        // by [GLM] ZR 等保整改：host/database/jdbcUrl 白名单校验（sslMode 枚举化）
         JdbcUrlSanitizer.requireHost(host, "host");
         JdbcUrlSanitizer.requireIdentifier(database, FIELD_DATABASE);
         if (!java.util.Set.of(SSL_MODE_DISABLE, "require", "verify-ca", "verify-full", "prefer").contains(sslMode)) {
             throw new BusinessException("数据源配置非法：SSL 模式取值错误（仅支持 disable/prefer/require/verify-ca/verify-full）");
         }
-
         String url;
         if ("jdbc".equals(config.path("connectionType").asText("host"))) {
-            //@AI-GEN:2026-11-07 [MOD] by [GLM] CHB 直连 URL 兜底超时（PG 单位秒），避免源库不可达无限挂起
+            // by [GLM] CHB 直连 URL 兜底超时（PG 单位秒），避免源库不可达无限挂起
             url = JdbcUrlSanitizer.withPostgresTimeoutDefaults(
                     JdbcUrlSanitizer.sanitizeJdbcUrl(config.path("jdbcUrl").asText("")), 10, 60);
         } else {
@@ -397,10 +361,8 @@ public class PostgreSQLProvider extends BiProvider {
                 "jdbc:postgresql://%s:%d/%s?currentSchema=%s&ssl=%s&socketTimeout=30&connectTimeout=10",
                 host, port, database, resolveSchema(configuration), sslMode);
         }
-
         return DriverManager.getConnection(url, username, password);
     }
-
     /**
      * 获取或创建连接池（用于数据集查询）
      */
@@ -413,7 +375,6 @@ public class PostgreSQLProvider extends BiProvider {
             }
         });
     }
-
     /**
      * 移除连接池
      */
@@ -424,7 +385,6 @@ public class PostgreSQLProvider extends BiProvider {
             log.info("关闭数据源连接池：datasourceId={}", datasourceId);
         }
     }
-
     /**
      * 重建连接池
      */
@@ -432,7 +392,6 @@ public class PostgreSQLProvider extends BiProvider {
         removePool(datasourceId);
         getOrCreatePool(datasourceId, configuration);
     }
-
     private DruidDataSource createPool(String configuration) throws Exception {
         JsonNode config = MAPPER.readTree(configuration);
         String host = config.get("host").asText();
@@ -444,13 +403,12 @@ public class PostgreSQLProvider extends BiProvider {
         int minIdle = config.has("minPoolSize") ? config.get("minPoolSize").asInt(5) : 5;
         int maxActive = config.has("maxPoolSize") ? config.get("maxPoolSize").asInt(50) : 50;
         String sslMode = config.has(FIELD_SSL_MODE) ? config.get(FIELD_SSL_MODE).asText(SSL_MODE_DISABLE) : SSL_MODE_DISABLE;
-
-        //@AI-GEN:2026-10-27 [MOD] by [GLM] ZR 等保整改：host/database/jdbcUrl 白名单校验
+        // by [GLM] ZR 等保整改：host/database/jdbcUrl 白名单校验
         JdbcUrlSanitizer.requireHost(host, "host");
         JdbcUrlSanitizer.requireIdentifier(database, FIELD_DATABASE);
         String url;
         if ("jdbc".equals(config.path("connectionType").asText("host"))) {
-            //@AI-GEN:2026-11-07 [MOD] by [GLM] CHB 直连 URL 兜底超时（PG 单位秒），避免源库不可达无限挂起
+            // by [GLM] CHB 直连 URL 兜底超时（PG 单位秒），避免源库不可达无限挂起
             url = JdbcUrlSanitizer.withPostgresTimeoutDefaults(
                     JdbcUrlSanitizer.sanitizeJdbcUrl(config.path("jdbcUrl").asText("")), 10, 60);
         } else {
@@ -464,7 +422,6 @@ public class PostgreSQLProvider extends BiProvider {
                 "jdbc:postgresql://%s:%d/%s?currentSchema=%s&ssl=%s&socketTimeout=60&connectTimeout=20",
                 host, port, database, resolveSchema(configuration), sslMode);
         }
-
         DruidDataSource ds = new DruidDataSource();
         ds.setUrl(url);
         ds.setUsername(username);
@@ -473,7 +430,7 @@ public class PostgreSQLProvider extends BiProvider {
         ds.setInitialSize(initialSize);
         ds.setMinIdle(minIdle);
         ds.setMaxActive(maxActive);
-        // //@AI-GEN:2026-11-07 [MOD] by [GLM] CHB 池等待 30s→5s，快速失败避免线程排队占满
+        // // by [GLM] CHB 池等待 30s→5s，快速失败避免线程排队占满
         ds.setMaxWait(5000);
         ds.setTimeBetweenEvictionRunsMillis(60000);
         ds.setMinEvictableIdleTimeMillis(300000);
@@ -488,12 +445,10 @@ public class PostgreSQLProvider extends BiProvider {
         ds.setLogAbandoned(true);
         ds.setConnectionErrorRetryAttempts(0);
         ds.setBreakAfterAcquireFailure(true);
-
         ds.init();
         log.info("创建 Druid 连接池成功：{}:{}/{}", host, port, database);
         return ds;
     }
-
     /**
      * 获取连接：优先使用连接池，回退到一次性连接
      */
@@ -502,13 +457,12 @@ public class PostgreSQLProvider extends BiProvider {
         if (dsId != null) {
             DruidDataSource ds = poolCache.get(dsId);
             if (ds != null) {
-                // //@AI-GEN:2026-11-07 [FIX] by [GLM] CHB 池耗尽直接失败，禁止绕过池上限新建连接
+                // // by [GLM] CHB 池耗尽直接失败，禁止绕过池上限新建连接
                 return ds.getConnection();
             }
         }
         return getConnection(configuration);
     }
-
     /**
      * 从 configuration JSON 提取 datasourceId（如果存在）
      */
@@ -524,7 +478,6 @@ public class PostgreSQLProvider extends BiProvider {
         }
         return null;
     }
-
     /**
      * 关闭所有连接池（服务停止时调用）
      */

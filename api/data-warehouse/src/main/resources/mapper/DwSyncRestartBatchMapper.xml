@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!--AI-GEN:2026-10-22 [NEW] by [GLM] CHB-->
+<!-- by [GLM] CHB -->
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.aidemo.api.warehouse.mapper.DwSyncRestartBatchMapper">
 

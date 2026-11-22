@@ -1,8 +1,7 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S1068/S1192：删除未用注入字段 objectMapper；"default" 提取常量
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：含 ID 类参数 orgId 的 GET（month/day/day-detail）翻转为
+// by [GLM] CHB - Sonar S1068/S1192：删除未用注入字段 objectMapper；"default" 提取常量
+// by [GLM] CHB URL去ID：含 ID 类参数 orgId 的 GET（month/day/day-detail）翻转为
 // POST + JSON body（orgId 可空，body 不传该字段即查全部组织）；/setting 无参数保持 GET（契约豁免）
 package com.aidemo.api.bi.controller;
-
 import com.aidemo.api.bi.vo.MeetingBoardDayQuery;
 import com.aidemo.api.bi.vo.MeetingBoardMonthQuery;
 import com.aidemo.common.annotation.OperationLog;
@@ -17,12 +16,10 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.Map;
 import com.aidemo.api.bi.entity.BiMeetingBoardSetting;
 import com.aidemo.api.bi.mapper.BiMeetingBoardSettingMapper;
 import com.fasterxml.jackson.core.JsonProcessingException;
-
 /**
  * 会议看板（BI 模块）
  * <p>看板聚合逻辑在 BI 侧；数据通过数据仓库（数据集/物化表）获取。</p>
@@ -33,20 +30,16 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 @RequestMapping("/api/bi/meeting-board")
 @RequiredArgsConstructor
 public class MeetingBoardController {
-    //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB Sonar S1192：重复字面量提取常量
+    // by [GLM] CHB Sonar S1192：重复字面量提取常量
     private static final String KEY_DEFAULT_SETTING = "default";
-
-
     private final MeetingBoardService meetingBoardService;
     private final BiMeetingBoardSettingMapper settingMapper;
-
-    /** 获取会议看板设置。豁免：无参数（单配置无 ID 类参数），保持 GET（契约豁免清单） //@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID */
+    /** 获取会议看板设置。豁免：无参数（单配置无 ID 类参数），保持 GET（契约豁免清单） // by [GLM] CHB URL去ID */
     @Operation(summary = "获取会议看板设置")
     @GetMapping("/setting")
     public Result<BiMeetingBoardSetting> setting() {
         return Result.success(settingMapper.selectDefault(KEY_DEFAULT_SETTING));
     }
-
     @Operation(summary = "保存会议看板设置")
     @OperationLog(module = "会议看板", operation = "保存设置", description = "保存会议看板设置")
     @PostMapping("/setting")
@@ -70,9 +63,8 @@ public class MeetingBoardController {
         }
         return Result.success(null);
     }
-
     /**
-     * 月看板数据。//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：GET year+month+orgId+supportStaffs →
+     * 月看板数据。// by [GLM] CHB URL去ID：GET year+month+orgId+supportStaffs →
      * POST body MeetingBoardMonthQuery（orgId 属 ID 类参数；body 不传该字段即查全部组织，与原可空语义一致）。
      */
     @Operation(summary = "月看板数据")
@@ -82,9 +74,8 @@ public class MeetingBoardController {
                 query.getYear(), query.getMonth(), query.getOrgId(), query.getSupportStaffs());
         return Result.success(meetingBoardService.monthBoard(query.getYear(), query.getMonth(), query.getOrgId(), query.getSupportStaffs()));
     }
-
     /**
-     * 日看板数据。//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：GET date+orgId+supportStaffs →
+     * 日看板数据。// by [GLM] CHB URL去ID：GET date+orgId+supportStaffs →
      * POST body MeetingBoardDayQuery（orgId 可空：不传即查全部组织）。
      */
     @Operation(summary = "日看板数据")
@@ -94,8 +85,7 @@ public class MeetingBoardController {
                 query.getDate(), query.getOrgId(), query.getSupportStaffs());
         return Result.success(meetingBoardService.dayBoard(query.getDate(), query.getOrgId(), query.getSupportStaffs()));
     }
-
-    /** 月看板详情弹窗数据（含会场明细）。//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：GET → POST body MeetingBoardDayQuery（与 /day 同 DTO 复用）。 */
+    /** 月看板详情弹窗数据（含会场明细）。// by [GLM] CHB URL去ID：GET → POST body MeetingBoardDayQuery（与 /day 同 DTO 复用）。 */
     @Operation(summary = "月看板详情弹窗数据（含会场明细）")
     @PostMapping("/day-detail")
     public Result<Map<String, Object>> dayDetail(@jakarta.validation.Valid @RequestBody MeetingBoardDayQuery query) {

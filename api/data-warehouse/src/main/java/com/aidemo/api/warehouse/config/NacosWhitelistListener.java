@@ -1,6 +1,5 @@
-//@AI-GEN:2026-10-28 [NEW] by [GLM] ZR SSRF 白名单 Nacos 直接订阅（保证热更新）
+// by [GLM] ZR SSRF 白名单 Nacos 直接订阅（保证热更新）
 package com.aidemo.api.warehouse.config;
-
 import com.aidemo.api.warehouse.provider.JdbcUrlSanitizer;
 import com.alibaba.nacos.api.NacosFactory;
 import com.alibaba.nacos.api.config.ConfigService;
@@ -12,11 +11,9 @@ import org.springframework.core.env.Environment;
 import org.yaml.snakeyaml.LoaderOptions;
 import org.yaml.snakeyaml.Yaml;
 import org.yaml.snakeyaml.constructor.SafeConstructor;
-
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.Executor;
-
 /**
  * 直接订阅 Nacos 的 data-warehouse.yaml，把 {@code warehouse.datasource.internal-whitelist}
  * 推入 {@link JdbcUrlSanitizer}。
@@ -29,18 +26,14 @@ import java.util.concurrent.Executor;
 @Slf4j
 @Configuration
 public class NacosWhitelistListener {
-
     private static final String DATA_ID = "data-warehouse.yaml";
-
     private final Environment environment;
     private final String group;
-
     public NacosWhitelistListener(Environment environment,
                                   @Value("${spring.cloud.nacos.config.group:DEFAULT_GROUP}") String group) {
         this.environment = environment;
         this.group = group;
     }
-
     @jakarta.annotation.PostConstruct
     public void subscribe() {
         String serverAddr = environment.getProperty("spring.cloud.nacos.config.server-addr",
@@ -66,7 +59,6 @@ public class NacosWhitelistListener {
                 public Executor getExecutor() {
                     return null;
                 }
-
                 @Override
                 public void receiveConfigInfo(String configInfo) {
                     apply(configInfo, "Nacos 变更");
@@ -77,7 +69,6 @@ public class NacosWhitelistListener {
             log.warn("[SSRF白名单] 订阅 Nacos 配置失败，将使用环境变量兜底: {}", e.getMessage());
         }
     }
-
     /** 解析 YAML 并推送白名单值；解析失败保留原值 */
     @SuppressWarnings("unchecked")
     private void apply(String yamlContent, String reason) {

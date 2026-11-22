@@ -1,8 +1,7 @@
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar 残项：S3776 明细/API/Doris 轴/条件按块提取，S107 明细查询参数打包 record，S135 循环单 continue 化，S1192 常量复用
-//@AI-GEN:2026-11-17 [FIX] by [GLM] CHB - Sonar S3923：toSqlLiteral 三元两分支同值，直取 asText()
-//@AI-GEN:2026-10-26 [MOD] by [GLM] CHB
+// by [GLM] CHB - Sonar 残项：S3776 明细/API/Doris 轴/条件按块提取，S107 明细查询参数打包 record，S135 循环单 continue 化，S1192 常量复用
+// by [GLM] CHB - Sonar S3923：toSqlLiteral 三元两分支同值，直取 asText()
+// by [GLM] CHB
 package com.aidemo.api.warehouse.service.impl;
-
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONArray;
 import com.alibaba.fastjson2.JSONObject;
@@ -25,16 +24,13 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
-
 @Slf4j
-
 @Service
 @RequiredArgsConstructor
 public class ChartDataServiceImpl implements ChartDataService {
@@ -51,10 +47,8 @@ public class ChartDataServiceImpl implements ChartDataService {
     private static final String SQL_COUNT_PREFIX = "COUNT(";
     private static final String TYPE_TABLE_NORMAL = "table-normal";
     private static final String SQL_SELECT_STAR_FROM = "SELECT * FROM (";
-
-    //@AI-GEN:2026-10-16 [NEW] by [GLM] ZR（SQL 参数注入器）
+    // by [GLM] ZR（SQL 参数注入器）
     private final SqlParamInjector sqlParamInjector;
-
     private final DwDatasetTableMapper tableMapper;
     private final DwDatasourceMapper datasourceMapper;
     private final DwDatasetFieldMapper fieldMapper;
@@ -62,13 +56,11 @@ public class ChartDataServiceImpl implements ChartDataService {
     private final ObjectMapper objectMapper;
     private final BiSqlValidator biSqlValidator;
     private final DorisConfig dorisConfig;
-
     /** Doris 连接参数（从 dorisConfig 提取） */
     private String dorisHost = "doris-fe";
     private int dorisPort = 9030;
     private String dorisUsername = "root";
     private String dorisPassword = "";
-
     @jakarta.annotation.PostConstruct
     private void initDorisParams() {
         String url = dorisConfig.getJdbcUrl();
@@ -86,7 +78,6 @@ public class ChartDataServiceImpl implements ChartDataService {
         dorisUsername = dorisConfig.getUsername();
         dorisPassword = dorisConfig.getPassword();
     }
-
     /**
      * 图表数据查询 — 根据图表配置查询数据（支持 db/sql/api 三种数据集类型）
      *
@@ -97,39 +88,32 @@ public class ChartDataServiceImpl implements ChartDataService {
     public ChartDataVO getChartData(ChartDataRequest request) {
         return getChartData(request, null);
     }
-
-    /** 带用户上下文的图表查询（SQL 参数系统注入需要） //@AI-GEN:2026-10-16 [NEW] by [GLM] ZR */
+    /** 带用户上下文的图表查询（SQL 参数系统注入需要） // by [GLM] ZR */
     public ChartDataVO getChartData(ChartDataRequest request, Long userId) {
         return getChartData(request, userId, request.getUserContext());
     }
-
     public ChartDataVO getChartData(ChartDataRequest request, Long userId, com.aidemo.api.warehouse.vo.DatasetUserContext suppliedContext) {
         SqlParamInjector.UserContext effectiveContext = resolveEffectiveContext(suppliedContext, userId);
         log.info("[getChartData] 图表数据查询: tableId={}, chartType={}", request.getTableId(), request.getType());
-
         // 1. 获取数据集表信息
         DwDatasetTable table = tableMapper.selectById(request.getTableId());
         if (table == null) {
             throw new BusinessException("数据集不存在");
         }
-
         // 2. 获取数据源信息
         DwDatasource datasource = datasourceMapper.selectById(table.getDatasourceId());
         if (datasource == null) {
             throw new BusinessException("数据源不存在");
         }
-
         // 3. 根据类型构建并执行查询
         String type = table.getType();
         String info = table.getInfo();
-
-        // 解析字段信息（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 提取 buildFieldInfos）
+        // 解析字段信息（ // by [GLM] CHB S3776 提取 buildFieldInfos）
         List<DwDatasetField> allFields = fieldMapper.selectByTableId(table.getId());
         List<FieldInfo> fieldInfos = buildFieldInfos(allFields);
         // 计算/引用字段查询别名 c_{id} → 前端请求使用的字段名（计算字段=表达式文本），结果组装时回映射
         Map<String, String> calcAliasToName = buildCalcAliasMap(fieldInfos);
-
-        // Doris 路由：如果数据集已同步到 Doris，优先走 Doris OLAP 引擎（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 提取 tryDorisRoute）
+        // Doris 路由：如果数据集已同步到 Doris，优先走 Doris OLAP 引擎（ // by [GLM] CHB S3776 提取 tryDorisRoute）
         QueryResult dorisRouted = tryDorisRoute(table, request, fieldInfos, effectiveContext, calcAliasToName, allFields);
         if (dorisRouted != null) {
             ChartDataVO vo = ChartDataVO.fromQueryResult(dorisRouted);
@@ -137,9 +121,7 @@ public class ChartDataServiceImpl implements ChartDataService {
                     request.getTableId(), vo.getRows() != null ? vo.getRows().size() : 0);
             return vo;
         }
-
         QueryResult result;
-
         switch (type) {
             case "db":
                 result = buildAndExecuteDbChartQuery(datasource, info, request, fieldInfos, effectiveContext);
@@ -153,8 +135,7 @@ public class ChartDataServiceImpl implements ChartDataService {
             default:
                 throw new BusinessException("不支持的数据集类型：" + type);
         }
-
-        //@AI-GEN:2026-11-11 [FIX] by [GLM] ZR（问题49：计算/引用字段查询列 c_{id} 回映射为前端请求的字段名，前端契约零改动）
+        // by [GLM] ZR（问题49：计算/引用字段查询列 c_{id} 回映射为前端请求的字段名，前端契约零改动）
         remapCalcFieldAliases(result, calcAliasToName);
         applyDisplayLabels(result, request, allFields);
         ChartDataVO vo = ChartDataVO.fromQueryResult(result);
@@ -162,17 +143,15 @@ public class ChartDataServiceImpl implements ChartDataService {
                 vo.getRows() != null ? vo.getRows().size() : 0);
         return vo;
     }
-
-    /** 注入上下文：调用方显式携带优先，否则回退按 X-User-Id 解析（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 提取） */
+    /** 注入上下文：调用方显式携带优先，否则回退按 X-User-Id 解析（ // by [GLM] CHB S3776 提取） */
     private SqlParamInjector.UserContext resolveEffectiveContext(com.aidemo.api.warehouse.vo.DatasetUserContext suppliedContext, Long userId) {
         return suppliedContext == null
                 ? sqlParamInjector.loadUser(userId)
                 : new SqlParamInjector.UserContext(suppliedContext.getUserId(), suppliedContext.getUsername(), suppliedContext.getRealName(), suppliedContext.getDeptId(), suppliedContext.getDeptIds());
     }
-
     /** 数据集字段 → Provider 查询字段视图（补 extField/fieldId/expression 扩展元数据） */
     private List<FieldInfo> buildFieldInfos(List<DwDatasetField> allFields) {
-        //@AI-GEN:2026-11-11 [FIX] by [GLM] ZR（问题49：FieldInfo 补数据集扩展字段元数据 extField/fieldId/expression——
+        // by [GLM] ZR（问题49：FieldInfo 补数据集扩展字段元数据 extField/fieldId/expression——
         //计算字段(extField=1)的 origin_name 是表达式文本而非物理列，原实现把它当物理列名拼进 SQL 导致图表查询必败）
         List<FieldInfo> fieldInfos = new ArrayList<>(allFields.size());
         for (DwDatasetField f : allFields) {
@@ -188,8 +167,7 @@ public class ChartDataServiceImpl implements ChartDataService {
         }
         return fieldInfos;
     }
-
-    /** Doris 优先路由：已同步数据集走 OLAP 引擎；成功即回映射/回填后返回 VO 结果，失败回退原始数据源（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 整块提取） */
+    /** Doris 优先路由：已同步数据集走 OLAP 引擎；成功即回映射/回填后返回 VO 结果，失败回退原始数据源（ // by [GLM] CHB S3776 整块提取） */
     private QueryResult tryDorisRoute(DwDatasetTable table, ChartDataRequest request, List<FieldInfo> fieldInfos,
                                       SqlParamInjector.UserContext effectiveContext, Map<String, String> calcAliasToName,
                                       List<DwDatasetField> allFields) {
@@ -203,12 +181,11 @@ public class ChartDataServiceImpl implements ChartDataService {
             log.warn("[getChartData] Doris 查询失败，回退到原始数据源");
             return null;
         }
-        //@AI-GEN:2026-11-11 [FIX] by [GLM] ZR（问题49：计算/引用字段查询列 c_{id} 回映射为前端请求的字段名，前端契约零改动）
+        // by [GLM] ZR（问题49：计算/引用字段查询列 c_{id} 回映射为前端请求的字段名，前端契约零改动）
         remapCalcFieldAliases(dorisResult, calcAliasToName);
         applyDisplayLabels(dorisResult, request, allFields);
         return dorisResult;
     }
-
     /**
      * 为查询结果字段回填中文显示名（label）：维度列按 origin_name 匹配数据集字段，
      * 度量列（f{i} 别名）按 yAxis 配置顺序映射回数据集字段。
@@ -243,7 +220,6 @@ public class ChartDataServiceImpl implements ChartDataService {
             }
         }
     }
-
     /**
      * 数据库类型图表查询（SELECT * FROM table WHERE ... GROUP BY ... Aggregation(yAxis)）
      */
@@ -255,58 +231,47 @@ public class ChartDataServiceImpl implements ChartDataService {
             if (tableName == null || tableName.isBlank()) {
                 throw new BusinessException("数据集信息无效，未指定表名");
             }
-
             BiProvider provider = providerFactory.getProvider(datasource.getType());
             String config = injectDatasourceId(datasource.getConfiguration(), datasource.getId());
-
             // 解析 xAxis 和 yAxis 配置
             String xAxisJson = toAxisJson(request.getXAxis());
             String yAxisJson = toAxisJson(request.getYAxis());
-
             JSONArray xAxis = JSON.parseArray(xAxisJson);
             JSONArray yAxis = JSON.parseArray(yAxisJson);
-
             // 字段查询和过滤均通过数据集原始字段名匹配，显示名仅作为兼容别名。
             Map<String, FieldInfo> fieldMap = buildFieldMap(allFields);
-            //@AI-GEN:2026-11-11 [FIX] by [GLM] ZR（问题49：字段 ID 索引——计算/引用字段解引用用）
+            // by [GLM] ZR（问题49：字段 ID 索引——计算/引用字段解引用用）
             Map<Long, FieldInfo> byId = indexFieldsById(allFields);
-
-            // 构建聚合函数列表：AVG(SUM(COUNT(...)))（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 提取 buildAggExprs）
+            // 构建聚合函数列表：AVG(SUM(COUNT(...)))（ // by [GLM] CHB S3776 提取 buildAggExprs）
             List<String> aggExprs = buildAggExprs(yAxis, fieldMap, byId);
-
-            // 构建 GROUP BY 字段（xAxis）//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 提取 buildDimensionCols
+            // 构建 GROUP BY 字段（xAxis）// by [GLM] CHB S3776 提取 buildDimensionCols
             AxisCols axisCols = buildDimensionCols(xAxis, fieldMap, byId);
             List<String> groupByFields = axisCols.groupByFields();
             List<String> selectAxisCols = axisCols.selectAxisCols();
-
             // 构建 WHERE 条件（自定义过滤器）
             WhereClause whereClause = buildWhereClause(request.getCustomFilter(), fieldMap, false);
-            // 表数据集参数条件注入（飞书 5.3 延伸） //@AI-GEN:2026-10-16 [NEW] by [GLM] ZR
+            // 表数据集参数条件注入（飞书 5.3 延伸） // by [GLM] ZR
             JsonNode dbParamsNode = infoNode.has(FIELD_PARAMS) ? infoNode.get(FIELD_PARAMS) : null;
             whereClause = mergeParamConditions(whereClause, dbParamsNode == null ? null : dbParamsNode.toString(),
                     request.getParams(), effectiveContext, fieldMap.keySet(), datasource.getType());
-
             // 构建 LIMIT（可选 OFFSET 分页：概览组件为避免大响应按页循环拉全量）
-            //@AI-GEN:2026-10-25 [MOD] by [GLM] CHB
+            // by [GLM] CHB
             int limit = request.getResultCount() != null ? request.getResultCount() : 1000;
             String limitClause = buildLimitClause(request);
-            //@AI-GEN:2026-10-22 [FIX] by [GLM] ZR（明细表：列字段=投影列清单且不聚合；原逻辑把列字段误作 GROUP BY 去重明细）
+            // by [GLM] ZR（明细表：列字段=投影列清单且不聚合；原逻辑把列字段误作 GROUP BY 去重明细）
             QueryResult detail = queryTableNormalDetail(new DetailQuery(request, xAxis, tableName, fieldMap, byId,
                     whereClause, limitClause, limit, provider, config));
             if (detail != null) {
                 return detail;
             }
-
-            // 构建最终 SQL（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 提取 buildAggregateSql）
+            // 构建最终 SQL（ // by [GLM] CHB S3776 提取 buildAggregateSql）
             String finalSql = buildAggregateSql(tableName, selectAxisCols, groupByFields, aggExprs,
                     whereClause, request, limitClause);
             log.debug("生成 SQL: {}", truncate(finalSql, 200));
-
             // SQL 校验 + 执行
             biSqlValidator.validate(finalSql);
             return provider.executeQuery(config, finalSql,
                     whereClause == null ? List.of() : whereClause.args(), limit);
-
         } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {
@@ -314,11 +279,9 @@ public class ChartDataServiceImpl implements ChartDataService {
             throw new BusinessException("图表查询失败：" + e.getMessage());
         }
     }
-
     /** 维度列构建结果：GROUP BY 列 + SELECT 投影列 */
     private record AxisCols(List<String> groupByFields, List<String> selectAxisCols) {}
-
-    /** 构建聚合表达式列表：yAxis 逐项 AGG(...) AS f{i}；计算/引用字段内联展开 //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 整块搬移 */
+    /** 构建聚合表达式列表：yAxis 逐项 AGG(...) AS f{i}；计算/引用字段内联展开 // by [GLM] CHB S3776 整块搬移 */
     private List<String> buildAggExprs(JSONArray yAxis, Map<String, FieldInfo> fieldMap, Map<Long, FieldInfo> byId) {
         List<String> aggExprs = new ArrayList<>();
         for (int i = 0; i < yAxis.size(); i++) {
@@ -327,15 +290,14 @@ public class ChartDataServiceImpl implements ChartDataService {
             // 前端使用 "agg" 键，兼容 "aggregation"
             String aggregation = getStringValueOrDefault(item, "agg",
                     getStringValueOrDefault(item, "aggregation", "auto"));
-            // 历史上 alias 优先取 "alias"/"name"，后统一改为 f{i} 固定别名（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S1854 去无用赋值）
+            // 历史上 alias 优先取 "alias"/"name"，后统一改为 f{i} 固定别名（ // by [GLM] CHB S1854 去无用赋值）
             String alias = "f" + i;
             FieldInfo fi = fieldMap.get(fieldOriginName);
             if (fi == null) {
                 log.warn("字段未找到：{}", fieldOriginName);
                 continue;
             }
-
-            //@AI-GEN:2026-11-11 [FIX] by [GLM] ZR（问题49：度量为计算/引用字段时聚合内层改为内联展开 AGG((表达式))，
+            // by [GLM] ZR（问题49：度量为计算/引用字段时聚合内层改为内联展开 AGG((表达式))，
             //原实现把表达式文本当物理列名拼 SUM(表达式原文)，含函数/空格/逗号即生成非法或语义错误的 SQL；普通字段不变）
             String sqlFunc = isCalcLikeField(fi)
                     ? mapAggregationToSql(aggregation, "(" + resolveSelectExpr(fi, byId, 0) + ")")
@@ -345,10 +307,9 @@ public class ChartDataServiceImpl implements ChartDataService {
         }
         return aggExprs;
     }
-
     /** 构建维度列：xAxis 逐项；计算/引用字段 SELECT (表达式) AS `c_{id}`、GROUP BY 引用别名 */
     private AxisCols buildDimensionCols(JSONArray xAxis, Map<String, FieldInfo> fieldMap, Map<Long, FieldInfo> byId) {
-        //@AI-GEN:2026-11-11 [FIX] by [GLM] ZR（问题49：维度为计算/引用字段时 SELECT 输出 (表达式) AS `c_{id}`、
+        // by [GLM] ZR（问题49：维度为计算/引用字段时 SELECT 输出 (表达式) AS `c_{id}`、
         //GROUP BY 引用别名 c_{id}（MySQL/PG/Doris 均支持按别名分组）；普通字段保持裸列名原行为不变）
         List<String> groupByFields = new ArrayList<>();
         List<String> selectAxisCols = new ArrayList<>();
@@ -372,7 +333,6 @@ public class ChartDataServiceImpl implements ChartDataService {
         }
         return new AxisCols(groupByFields, selectAxisCols);
     }
-
     /** 表数据集参数条件并入 WHERE（空条件原样返回） */
     private WhereClause mergeParamConditions(WhereClause whereClause, String dbParamsJson,
                                              java.util.Map<String, String> runtimeParams,
@@ -387,21 +347,18 @@ public class ChartDataServiceImpl implements ChartDataService {
                 ? new WhereClause(paramConditions, List.of())
                 : new WhereClause(whereClause.sql() + SQL_AND + paramConditions, whereClause.args());
     }
-
     /** 构建 LIMIT（可选 OFFSET 分页：概览组件为避免大响应按页循环拉全量） */
     private static String buildLimitClause(ChartDataRequest request) {
         int limit = request.getResultCount() != null ? request.getResultCount() : 1000;
         return SQL_LIMIT + limit
                 + (request.getOffset() != null && request.getOffset() > 0 ? SQL_OFFSET + request.getOffset() : "");
     }
-
     /** 明细表查询上下文：投影列 + WHERE + 分页 + Provider 执行参数（S107 参数打包，调用点同步组装） */
     private record DetailQuery(ChartDataRequest request, JSONArray tableCols, String tableName,
                                Map<String, FieldInfo> fieldMap, Map<Long, FieldInfo> byId,
                                WhereClause whereClause, String limitClause, int limit,
                                BiProvider provider, String config) {}
-
-    /** 明细表（table-normal）查询：列字段=投影列清单且不聚合；非明细或无投影列返回 null 走聚合路径（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776/S107 整块搬移+参数打包） */
+    /** 明细表（table-normal）查询：列字段=投影列清单且不聚合；非明细或无投影列返回 null 走聚合路径（ // by [GLM] CHB S3776/S107 整块搬移+参数打包） */
     private QueryResult queryTableNormalDetail(DetailQuery q) {
         if (!TYPE_TABLE_NORMAL.equals(q.request().getType())) {
             return null;
@@ -414,7 +371,7 @@ public class ChartDataServiceImpl implements ChartDataService {
         if (q.whereClause() != null && !q.whereClause().isEmpty()) {
             detailSql += SQL_WHERE + q.whereClause().sql();
         }
-        //@AI-GEN:2026-10-25 [MOD] by [GLM] CHB（OFFSET 分页必须配确定性排序且从第 1 页起生效，
+        // by [GLM] CHB（OFFSET 分页必须配确定性排序且从第 1 页起生效，
         // 否则 Doris/并行扫描页间顺序漂移导致跨页重复丢行——offset=0 不排序会让首页与后续页错位）
         if (q.request().getOffset() != null) {
             detailSql += SQL_ORDER_BY + pageOrderOrdinals(colNames.size());
@@ -423,14 +380,13 @@ public class ChartDataServiceImpl implements ChartDataService {
         biSqlValidator.validate(detailSql);
         QueryResult detail = q.provider().executeQuery(q.config(), detailSql,
                 q.whereClause() == null ? List.of() : q.whereClause().args(), q.limit());
-        //@AI-GEN:2026-11-09 [NEW] by [GLM] CHB - 明细表真实总数：与明细同 WHERE 的 COUNT(*)，翻页请求不重复计数（分页 offset>0 只取行）
+        // by [GLM] CHB - 明细表真实总数：与明细同 WHERE 的 COUNT(*)，翻页请求不重复计数（分页 offset>0 只取行）
         if (q.request().getOffset() == null || q.request().getOffset() == 0) {
             applyRealTotal(q.provider(), q.config(), "`" + q.tableName() + "`", q.whereClause(), detail);
         }
         return detail;
     }
-
-    //@AI-GEN:2026-11-11 [FIX] by [GLM] ZR（问题49：明细投影列——计算/引用字段按 (表达式) AS `c_{id}` 展开，
+    // by [GLM] ZR（问题49：明细投影列——计算/引用字段按 (表达式) AS `c_{id}` 展开，
     //原实现把表达式整体反引号包裹（`a+b`）生成不存在的物理列导致查询必败；普通字段不变）
     /** 明细/SQL 投影列清单（去重保序）：originName 命中字段白名单，计算/引用字段展开表达式（表格/投影共用） */
     private List<String> buildDetailProjectionCols(JSONArray cols, Map<String, FieldInfo> fieldMap,
@@ -453,13 +409,12 @@ public class ChartDataServiceImpl implements ChartDataService {
         }
         return colNames;
     }
-
-    /** 构建聚合 SQL：维度/度量投影 + WHERE + GROUP BY + OFFSET 确定性排序（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 整块搬移） */
+    /** 构建聚合 SQL：维度/度量投影 + WHERE + GROUP BY + OFFSET 确定性排序（ // by [GLM] CHB S3776 整块搬移） */
     private String buildAggregateSql(String tableName, List<String> selectAxisCols, List<String> groupByFields,
                                      List<String> aggExprs, WhereClause whereClause, ChartDataRequest request,
                                      String limitClause) {
         StringBuilder sql = new StringBuilder(SQL_SELECT_PREFIX);
-        //@AI-GEN:2026-11-11 [FIX] by [GLM] ZR（问题49：SELECT 维度列改用 selectAxisCols（计算字段带 c_{id} 别名），投影列数与 GROUP BY 数量保持一致）
+        // by [GLM] ZR（问题49：SELECT 维度列改用 selectAxisCols（计算字段带 c_{id} 别名），投影列数与 GROUP BY 数量保持一致）
         if (!selectAxisCols.isEmpty()) {
             sql.append(String.join(", ", selectAxisCols));
         } else if (!groupByFields.isEmpty()) {
@@ -472,7 +427,6 @@ public class ChartDataServiceImpl implements ChartDataService {
         if (groupByFields.isEmpty() && aggExprs.isEmpty()) {
             sql.append("*");
         }
-
         sql.append(" FROM ").append(tableName);
         if (whereClause != null && !whereClause.isEmpty()) {
             sql.append(SQL_WHERE).append(whereClause.sql());
@@ -480,7 +434,7 @@ public class ChartDataServiceImpl implements ChartDataService {
         if (!groupByFields.isEmpty()) {
             sql.append(" GROUP BY ").append(String.join(", ", groupByFields));
         }
-        //@AI-GEN:2026-10-25 [MOD] by [GLM] CHB（OFFSET 分页配确定性排序且从第 1 页起生效；SELECT * 投影列数未知时按首列兜底）
+        // by [GLM] CHB（OFFSET 分页配确定性排序且从第 1 页起生效；SELECT * 投影列数未知时按首列兜底）
         if (request.getOffset() != null && !groupByFields.isEmpty()) {
             sql.append(SQL_ORDER_BY).append(pageOrderOrdinals(groupByFields.size() + aggExprs.size()));
         } else if (request.getOffset() != null) {
@@ -489,8 +443,7 @@ public class ChartDataServiceImpl implements ChartDataService {
         sql.append(limitClause);
         return sql.toString();
     }
-
-    //@AI-GEN:2026-10-25 [NEW] by [GLM] CHB
+    // by [GLM] CHB
     /** OFFSET 分页的确定性排序：按投影列序号 ORDER BY 1,2,...,N（全列排序消除并行扫描顺序漂移） */
     private static String pageOrderOrdinals(int colCount) {
         if (colCount <= 0) {
@@ -505,7 +458,6 @@ public class ChartDataServiceImpl implements ChartDataService {
         }
         return sb.toString();
     }
-
     /**
      * SQL 类型图表查询（直接执行用户自定义 SQL）
      */
@@ -517,12 +469,10 @@ public class ChartDataServiceImpl implements ChartDataService {
             if (customSql == null || customSql.isBlank()) {
                 throw new BusinessException("SQL 类型数据集缺少 SQL 定义");
             }
-
             BiProvider provider = providerFactory.getProvider(datasource.getType());
             String config = injectDatasourceId(datasource.getConfiguration(), datasource.getId());
-
-            // SQL 参数编译为绑定（${name} → ?，飞书 5.4） //@AI-GEN:2026-10-16 [NEW] by [GLM] ZR
-            //@AI-GEN:2026-10-30 [MOD] by [GLM] CHB 等保：字面量拼接改参数绑定（P0-07）
+            // SQL 参数编译为绑定（${name} → ?，飞书 5.4） // by [GLM] ZR
+            // by [GLM] CHB 等保：字面量拼接改参数绑定（P0-07）
             JsonNode paramsNode = infoNode.has(FIELD_PARAMS) ? infoNode.get(FIELD_PARAMS) : null;
             SqlParamInjector.InjectedSql injected = sqlParamInjector.inject(customSql,
                     paramsNode == null ? null : paramsNode.toString(),
@@ -531,20 +481,17 @@ public class ChartDataServiceImpl implements ChartDataService {
             ChartSql exec = buildChartSql(injected.sql(), request, allFields, false);
             biSqlValidator.validate(buildChartSql(injected.validationSql(), request, allFields, true).sql());
             String finalSql = exec.sql();
-
             log.debug("预 processed SQL: {}", truncate(finalSql, 200));
-
             int limit = request.getResultCount() != null ? request.getResultCount() : 1000;
             // 参数顺序：内层用户 SQL 的 ${} 参数在前，外层 customFilter 的 ? 在后，与 SQL 中占位符顺序一致
             List<Object> execArgs = new ArrayList<>(injected.args());
             execArgs.addAll(exec.args());
             QueryResult result = provider.executeQuery(config, finalSql, execArgs, limit);
-            //@AI-GEN:2026-11-09 [NEW] by [GLM] CHB - SQL 数据集明细表真实总数：customFilter 同口径 COUNT 包装（首页才计数，翻页不重复）
+            // by [GLM] CHB - SQL 数据集明细表真实总数：customFilter 同口径 COUNT 包装（首页才计数，翻页不重复）
             if (TYPE_TABLE_NORMAL.equals(request.getType()) && (request.getOffset() == null || request.getOffset() == 0)) {
                 applyRealTotalSql(provider, config, injected, request, allFields, result);
             }
             return result;
-
         } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {
@@ -552,13 +499,12 @@ public class ChartDataServiceImpl implements ChartDataService {
             throw new BusinessException("SQL 图表查询失败：" + e.getMessage());
         }
     }
-
     /**
      * SQL 图表外层包装：字段插值 + 明细表投影 + 分页（顺序即外层嵌套顺序）
      *
      * <p>执行 SQL 与校验 SQL 走同一套包装：参数以 ? 原位占位，外层只做首尾包裹，args 顺序始终有效。
      */
-    //@AI-GEN:2026-10-30 [NEW] by [GLM] CHB 等保：参数绑定后执行/校验共用同一包装逻辑
+    // by [GLM] CHB 等保：参数绑定后执行/校验共用同一包装逻辑
     private ChartSql buildChartSql(String coreSql, ChartDataRequest request, List<FieldInfo> allFields,
                                    boolean forValidation) {
         // 【等保2.0 B3-7】customFilter 的值走参数绑定；校验路径必须内联哑值，
@@ -570,8 +516,8 @@ public class ChartDataServiceImpl implements ChartDataService {
             finalSql = SQL_SELECT_STAR_FROM + finalSql + ") AS _chart_source WHERE " + filter.sql();
             args.addAll(filter.args());
         }
-        //@AI-GEN:2026-10-22 [FIX] by [GLM] ZR（明细表列字段生效：SQL 类型包外层 SELECT 投影，列名以数据集字段白名单校验防注入）
-        //@AI-GEN:2026-11-06 [FIX] by [GLM] ZR 投影仅限明细表 table-normal：折线/柱状等聚合图 x_axis 只是分组维度，
+        // by [GLM] ZR（明细表列字段生效：SQL 类型包外层 SELECT 投影，列名以数据集字段白名单校验防注入）
+        // by [GLM] ZR 投影仅限明细表 table-normal：折线/柱状等聚合图 x_axis 只是分组维度，
         // 无差别投影会把用户 SQL 返回的 y 轴度量列整个切掉（折线图 5「数据查询后图表不显示」回归根因），聚合型图表须放行全部列
         String xAxisJsonForProjection = toAxisJson(request.getXAxis());
         JSONArray projectionCols = JSON.parseArray(xAxisJsonForProjection);
@@ -585,19 +531,17 @@ public class ChartDataServiceImpl implements ChartDataService {
             }
         }
         int limit = request.getResultCount() != null ? request.getResultCount() : 1000;
-        //@AI-GEN:2026-10-25 [NEW] by [GLM] CHB（SQL 类型分页：OFFSET+确定性排序必须落最外层且从第 1 页起生效；
+        // by [GLM] CHB（SQL 类型分页：OFFSET+确定性排序必须落最外层且从第 1 页起生效；
         // 无投影外层时再包一层 SELECT，避免用户 SQL 自带 LIMIT 导致语法冲突）
         finalSql = applyChartPaging(finalSql, request, projectionColCount, limit);
         return new ChartSql(finalSql, args);
     }
-
     /** 投影结果：包装后 SQL 与投影列数 */
     private record ProjectionApplied(String sql, int columnCount) {}
-
-    /** SQL 类型明细投影：xAxis 列字段白名单包装 SELECT 投影；无有效投影列返回 null（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 整块搬移） */
+    /** SQL 类型明细投影：xAxis 列字段白名单包装 SELECT 投影；无有效投影列返回 null（ // by [GLM] CHB S3776 整块搬移） */
     private ProjectionApplied applyDetailProjection(String finalSql, JSONArray projectionCols, List<FieldInfo> allFields) {
         Map<String, FieldInfo> projFieldMap = buildFieldMap(allFields);
-        //@AI-GEN:2026-11-11 [FIX] by [GLM] ZR（问题49：字段 ID 索引——投影列计算/引用字段解引用用）
+        // by [GLM] ZR（问题49：字段 ID 索引——投影列计算/引用字段解引用用）
         Map<Long, FieldInfo> projById = indexFieldsById(allFields);
         List<String> projCols = buildDetailProjectionCols(projectionCols, projFieldMap, projById);
         if (projCols.isEmpty()) {
@@ -607,8 +551,7 @@ public class ChartDataServiceImpl implements ChartDataService {
                 SQL_SELECT_PREFIX + String.join(", ", projCols) + " FROM (" + finalSql + ") AS _chart_projection",
                 projCols.size());
     }
-
-    /** SQL 类型分页：OFFSET+确定性排序落最外层；无投影外层时再包一层 SELECT（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 整块搬移） */
+    /** SQL 类型分页：OFFSET+确定性排序落最外层；无投影外层时再包一层 SELECT（ // by [GLM] CHB S3776 整块搬移） */
     private String applyChartPaging(String finalSql, ChartDataRequest request, int projectionColCount, int limit) {
         if (request.getOffset() == null) {
             return finalSql;
@@ -623,12 +566,10 @@ public class ChartDataServiceImpl implements ChartDataService {
                 + SQL_LIMIT + limit
                 + (request.getOffset() > 0 ? SQL_OFFSET + request.getOffset() : "");
     }
-
     /** 【等保2.0 B3-7】外层包装结果：SQL 与 customFilter 绑定参数 */
     private record ChartSql(String sql, List<Object> args) {
     }
-
-    //@AI-GEN:2026-11-09 [NEW] by [GLM] CHB - 表数据集真实总数：COUNT(*) 与明细同 WHERE（含参数条件），失败保留行数口径兜底
+    // by [GLM] CHB - 表数据集真实总数：COUNT(*) 与明细同 WHERE（含参数条件），失败保留行数口径兜底
     private void applyRealTotal(BiProvider provider, String config, String fromClause, WhereClause whereClause, QueryResult result) {
         try {
             String countSql = "SELECT COUNT(*) AS _total FROM " + fromClause
@@ -640,8 +581,7 @@ public class ChartDataServiceImpl implements ChartDataService {
             log.warn("真实总数统计失败，保留行数口径：{}", e.getMessage());
         }
     }
-
-    //@AI-GEN:2026-11-09 [NEW] by [GLM] CHB - SQL 数据集真实总数：customFilter 同口径 WHERE 包装后 COUNT(*)，校验 SQL 走同一套包装（占位符还原哑值）
+    // by [GLM] CHB - SQL 数据集真实总数：customFilter 同口径 WHERE 包装后 COUNT(*)，校验 SQL 走同一套包装（占位符还原哑值）
     private void applyRealTotalSql(BiProvider provider, String config, SqlParamInjector.InjectedSql injected,
                                    ChartDataRequest request, List<FieldInfo> allFields, QueryResult result) {
         try {
@@ -654,8 +594,7 @@ public class ChartDataServiceImpl implements ChartDataService {
             log.warn("SQL 数据集真实总数统计失败，保留行数口径：{}", e.getMessage());
         }
     }
-
-    //@AI-GEN:2026-11-09 [NEW] by [GLM] CHB - COUNT 结果回填（取首行 _total；列名由包装 SQL 固定别名保证）
+    // by [GLM] CHB - COUNT 结果回填（取首行 _total；列名由包装 SQL 固定别名保证）
     private void applyTotalFromCount(QueryResult countRes, QueryResult result) {
         if (countRes != null && countRes.getRows() != null && !countRes.getRows().isEmpty()) {
             Object v = countRes.getRows().get(0).get("_total");
@@ -664,8 +603,7 @@ public class ChartDataServiceImpl implements ChartDataService {
             }
         }
     }
-
-    //@AI-GEN:2026-11-09 [NEW] by [GLM] CHB - 真实总数外层包装：customFilter WHERE 包裹 + COUNT(*)（不投影不分页，口径与明细一致）
+    // by [GLM] CHB - 真实总数外层包装：customFilter WHERE 包裹 + COUNT(*)（不投影不分页，口径与明细一致）
     private ChartSql buildCountSql(String coreSql, ChartDataRequest request, List<FieldInfo> allFields,
                                    boolean forValidation) {
         String finalSql = coreSql == null ? "" : coreSql.trim().replaceFirst(";\\s*$", "");
@@ -677,7 +615,6 @@ public class ChartDataServiceImpl implements ChartDataService {
         }
         return new ChartSql("SELECT COUNT(*) AS _total FROM (" + finalSql + ") AS _count_t", args);
     }
-
     /**
      * API 类型图表查询（从 API 拉取数据后本地聚合）
      */
@@ -688,44 +625,34 @@ public class ChartDataServiceImpl implements ChartDataService {
             if (!(provider instanceof ApiProvider apiProvider)) {
                 throw new BusinessException("API Provider 不可用");
             }
-
             JsonNode infoNode = objectMapper.readTree(info);
             int apiIndex = infoNode.has("apiDefinitionIndex") ? infoNode.get("apiDefinitionIndex").asInt() : 0;
             String config = datasource.getConfiguration();
-
             // 从 API 拉取原始数据
             String rawData = apiProvider.fetchApiData(config, apiIndex);
-
             // 解析 JSON 数据为行列表
             JSONArray dataArray = parseApiDataToJsonArray(rawData, objectMapper);
             List<Map<String, Object>> rows = dataArrayToList(dataArray);
-
             // 本地聚合（xAxis 分组，yAxis 聚合）
             String xAxisJson = toAxisJson(request.getXAxis());
             String yAxisJson = toAxisJson(request.getYAxis());
-
             JSONArray xAxis = JSON.parseArray(xAxisJson);
             JSONArray yAxis = JSON.parseArray(yAxisJson);
-
             Map<String, FieldInfo> fieldMap = buildFieldMap(allFields);
             List<FilterCondition> filters = parseFilterConditions(request.getCustomFilter(), fieldMap);
             if (!filters.isEmpty()) {
                 rows = rows.stream().filter(row -> matchesFilters(row, filters)).collect(Collectors.toList());
             }
-
             // 分组聚合
             Map<List<String>, List<Map<String, Object>>> groups = groupApiRows(rows, xAxis);
-
             // 构建最终结果行
             List<Map<String, Object>> resultRows = buildApiResultRows(groups, xAxis, yAxis);
-
             // 构建 QueryResult
             QueryResult result = new QueryResult();
             result.setFields(new ArrayList<>(fieldMap.values()));
             result.setRows(resultRows);
             result.setTotal(resultRows.size());
             return result;
-
         } catch (BusinessException e) {
             throw e;
         } catch (Exception e) {
@@ -733,7 +660,6 @@ public class ChartDataServiceImpl implements ChartDataService {
             throw new BusinessException("API 图表查询失败：" + e.getMessage());
         }
     }
-
     /** API 行按 xAxis 维度分组（保持首次出现顺序） */
     private Map<List<String>, List<Map<String, Object>>> groupApiRows(List<Map<String, Object>> rows,
                                                                             JSONArray xAxis) {
@@ -750,7 +676,6 @@ public class ChartDataServiceImpl implements ChartDataService {
         }
         return groups;
     }
-
     /** API 分组结果 → 输出行（维度列 + 度量聚合列） */
     private List<Map<String, Object>> buildApiResultRows(Map<List<String>, List<Map<String, Object>>> groups,
                                                                JSONArray xAxis, JSONArray yAxis) {
@@ -774,13 +699,11 @@ public class ChartDataServiceImpl implements ChartDataService {
         }
         return resultRows;
     }
-
     /**
      * 解析 API 返回的 JSON 数据为数组
      */
     private JSONArray parseApiDataToJsonArray(String rawData, ObjectMapper mapper) throws Exception {
         JsonNode root = mapper.readTree(rawData);
-
         // 自动推断数据结构
         if (root.isArray()) {
             return (JSONArray) JSON.toJSON(root);
@@ -803,7 +726,6 @@ public class ChartDataServiceImpl implements ChartDataService {
         }
         throw new BusinessException("无法解析 API 返回的数据结构");
     }
-
     /**
      * 将 JSONArray 转换为 List<Map<String,Object>>
      */
@@ -821,7 +743,6 @@ public class ChartDataServiceImpl implements ChartDataService {
         }
         return result;
     }
-
     /**
      * 计算聚合值（SUM / AVG / COUNT / MAX / MIN）
      */
@@ -861,7 +782,6 @@ public class ChartDataServiceImpl implements ChartDataService {
                 return (long) rows.size();
         }
     }
-
     /**
      * 将聚合类型映射到 SQL 函数
      */
@@ -876,7 +796,6 @@ public class ChartDataServiceImpl implements ChartDataService {
             default -> SQL_COUNT_PREFIX + fieldName + ")";
         };
     }
-
     /**
      * 字段 map 以原始列名为主键，同时兼容历史配置使用的显示名。
      */
@@ -891,7 +810,6 @@ public class ChartDataServiceImpl implements ChartDataService {
         }
         return fieldMap;
     }
-
     /**
      * 统一解析新旧前端过滤格式：originName/operator 与 field/op。
      */
@@ -900,7 +818,6 @@ public class ChartDataServiceImpl implements ChartDataService {
         try {
             JsonNode root = objectMapper.readTree(customFilterJson);
             if (!root.isArray()) throw new BusinessException("过滤条件必须是数组");
-
             List<FilterCondition> filters = new ArrayList<>();
             for (JsonNode item : root) {
                 if (item.isObject()) {
@@ -915,8 +832,7 @@ public class ChartDataServiceImpl implements ChartDataService {
             throw new BusinessException("过滤条件格式无效");
         }
     }
-
-    /** 单条过滤条件解析：between 拆两条件、白名单操作符校验（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776/S135 整块提取） */
+    /** 单条过滤条件解析：between 拆两条件、白名单操作符校验（ // by [GLM] CHB S3776/S135 整块提取） */
     private List<FilterCondition> parseFilterItem(JsonNode item, Map<String, FieldInfo> fieldMap) {
         String fieldKey = firstText(item, FIELD_ORIGIN_NAME, FIELD_FIELD, "name");
         JsonNode value = item.get("value");
@@ -924,7 +840,6 @@ public class ChartDataServiceImpl implements ChartDataService {
                 || (value.isTextual() && value.asText().isBlank())) {
             return List.of();
         }
-
         FieldInfo field = fieldMap.get(fieldKey);
         if (field == null) {
             throw new BusinessException("过滤字段未定义于当前数据集：" + fieldKey);
@@ -932,7 +847,6 @@ public class ChartDataServiceImpl implements ChartDataService {
         String operator = firstText(item, "operator", "op");
         if (operator == null || operator.isBlank()) operator = "=";
         operator = operator.toLowerCase();
-
         if ("between".equals(operator) && value.isArray() && value.size() == 2) {
             return List.of(new FilterCondition(field.getName(), ">=", value.get(0)),
                     new FilterCondition(field.getName(), "<=", value.get(1)));
@@ -942,7 +856,6 @@ public class ChartDataServiceImpl implements ChartDataService {
         }
         throw new BusinessException("不支持的过滤操作符：" + operator);
     }
-
     private String firstText(JsonNode item, String... keys) {
         for (String key : keys) {
             JsonNode value = item.get(key);
@@ -950,14 +863,12 @@ public class ChartDataServiceImpl implements ChartDataService {
         }
         return null;
     }
-
     /** 【等保2.0 B3-7】WHERE 子句与其绑定参数 */
     private record WhereClause(String sql, List<Object> args) {
         boolean isEmpty() {
             return sql == null || sql.isBlank();
         }
     }
-
     /**
      * 构建 WHERE 条件。
      * 【等保2.0 B3-7】执行路径用 ? 绑定值，不再依赖字符串转义（转义正确性取决于
@@ -978,7 +889,6 @@ public class ChartDataServiceImpl implements ChartDataService {
         }
         return conditions.isEmpty() ? null : new WhereClause(String.join(SQL_AND, conditions), args);
     }
-
     /**
      * 构建单个 WHERE 条件表达式。
      */
@@ -988,13 +898,11 @@ public class ChartDataServiceImpl implements ChartDataService {
             return buildInCondition(column, value, field, forValidation);
         }
         if (value == null || value.isContainerNode()) return null;
-
         String strVal = value.asText();
         if (forValidation) {
-            // 校验路径（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 提取 buildValidationCondition）
+            // 校验路径（ // by [GLM] CHB S3776 提取 buildValidationCondition）
             return buildValidationCondition(column, operator, toSqlLiteral(value), escapeValue(strVal));
         }
-
         Object bound = bindValue(value, field);
         return switch (operator.toLowerCase()) {
             case "=" -> new WhereClause(column + " = ?", List.of(bound));
@@ -1007,8 +915,7 @@ public class ChartDataServiceImpl implements ChartDataService {
             default -> null;
         };
     }
-
-    /** IN 条件：校验路径内联哑值 / 执行路径参数绑定（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 整块搬移） */
+    /** IN 条件：校验路径内联哑值 / 执行路径参数绑定（ // by [GLM] CHB S3776 整块搬移） */
     private WhereClause buildInCondition(String column, JsonNode value, FieldInfo field, boolean forValidation) {
         if (value == null || !value.isArray() || value.isEmpty()) return null;
         List<String> marks = new ArrayList<>();
@@ -1025,8 +932,7 @@ public class ChartDataServiceImpl implements ChartDataService {
         if (marks.isEmpty()) return null;
         return new WhereClause(column + " IN (" + String.join(",", marks) + ")", args);
     }
-
-    /** 校验路径单条件：内联哑值表达式；不支持的运算符返回 null（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 提取） */
+    /** 校验路径单条件：内联哑值表达式；不支持的运算符返回 null（ // by [GLM] CHB S3776 提取） */
     private static WhereClause buildValidationCondition(String column, String operator, String sqlValue, String escaped) {
         String sql = switch (operator.toLowerCase()) {
             case "=" -> column + " = " + sqlValue;
@@ -1040,7 +946,6 @@ public class ChartDataServiceImpl implements ChartDataService {
         };
         return sql == null ? null : new WhereClause(sql, List.of());
     }
-
     /**
      * 绑定值：数值列且值可解析时按 BigDecimal 绑定，避免 PG 这类强类型库把 varchar 参数
      * 与数值列比较时报 operator does not exist；其余按字符串绑定。
@@ -1053,11 +958,9 @@ public class ChartDataServiceImpl implements ChartDataService {
                 || type.contains("real") || type.contains("serial");
         return numericColumn && isNumeric(text) ? new java.math.BigDecimal(text) : text;
     }
-
     /** Doris 路径维度/度量列构建结果 */
     private record DorisAxisCols(List<String> selectCols, List<String> groupCols) {}
-
-    /** X 轴维度（DATE_FORMAT 日期格式化 + 计算字段内联）与 Y 轴度量列构建（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 整块搬移） */
+    /** X 轴维度（DATE_FORMAT 日期格式化 + 计算字段内联）与 Y 轴度量列构建（ // by [GLM] CHB S3776 整块搬移） */
     private DorisAxisCols buildDorisAxisCols(ChartDataRequest request, Map<String, FieldInfo> fieldMap,
                                              Map<Long, FieldInfo> byId) {
         List<String> selectCols = new ArrayList<>();
@@ -1066,7 +969,6 @@ public class ChartDataServiceImpl implements ChartDataService {
         appendDorisAggCols(request, fieldMap, byId, selectCols);
         return new DorisAxisCols(selectCols, groupCols);
     }
-
     /** X 轴（维度）列构建 */
     private void appendDorisDimensionCols(ChartDataRequest request, Map<String, FieldInfo> fieldMap,
                                           Map<Long, FieldInfo> byId, List<String> selectCols, List<String> groupCols) {
@@ -1082,7 +984,7 @@ public class ChartDataServiceImpl implements ChartDataService {
             if (field.isEmpty()) {
                 continue;
             }
-            //@AI-GEN:2026-11-11 [FIX] by [GLM] ZR（问题49：维度为计算/引用字段时表达式内联展开 (expr) AS `c_{id}`、
+            // by [GLM] ZR（问题49：维度为计算/引用字段时表达式内联展开 (expr) AS `c_{id}`、
             //GROUP BY 引用别名——原 quoteDorisIdentifier 把整个表达式反引号包裹成非法列名；普通字段路径不变）
             if (isCalcLikeField(fieldInfo) && fieldInfo.getFieldId() != null) {
                 appendCalcDimensionCol(fieldInfo, deType, byId, selectCols, groupCols);
@@ -1091,8 +993,7 @@ public class ChartDataServiceImpl implements ChartDataService {
             }
         }
     }
-
-    /** 计算字段维度列：表达式内联展开 (expr) AS `c_{id}` //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 提取 */
+    /** 计算字段维度列：表达式内联展开 (expr) AS `c_{id}` // by [GLM] CHB S3776 提取 */
     private void appendCalcDimensionCol(FieldInfo fieldInfo, Integer deType, Map<Long, FieldInfo> byId,
                                         List<String> selectCols, List<String> groupCols) {
         String calcAlias = "`c_" + fieldInfo.getFieldId() + "`";
@@ -1104,7 +1005,6 @@ public class ChartDataServiceImpl implements ChartDataService {
         }
         groupCols.add(calcAlias);
     }
-
     /** 普通字段维度列：日期字段使用 DATE_FORMAT 格式化 */
     private void appendPlainDimensionCol(String field, Integer deType, List<String> selectCols, List<String> groupCols) {
         String quotedField = quoteDorisIdentifier(field);
@@ -1116,7 +1016,6 @@ public class ChartDataServiceImpl implements ChartDataService {
         }
         groupCols.add(quotedField);
     }
-
     /** Y 轴（度量）列构建 */
     private void appendDorisAggCols(ChartDataRequest request, Map<String, FieldInfo> fieldMap,
                                     Map<Long, FieldInfo> byId, List<String> selectCols) {
@@ -1132,7 +1031,7 @@ public class ChartDataServiceImpl implements ChartDataService {
             if (field.isEmpty()) {
                 continue;
             }
-            //@AI-GEN:2026-11-11 [FIX] by [GLM] ZR（问题49：度量为计算/引用字段时聚合内层改为内联展开 AGG((表达式))，
+            // by [GLM] ZR（问题49：度量为计算/引用字段时聚合内层改为内联展开 AGG((表达式))，
             //别名改 agg_c_{id}——原别名把表达式原文（含括号/逗号/空格）拼进 SUM_xxx；普通字段路径不变）
             if (isCalcLikeField(fieldInfo) && fieldInfo.getFieldId() != null) {
                 selectCols.add(agg + "(" + resolveSelectExpr(fieldInfo, byId, 0) + SQL_AS_EXPR
@@ -1143,8 +1042,7 @@ public class ChartDataServiceImpl implements ChartDataService {
             }
         }
     }
-
-    /** 表 info 安全解析；解析失败仅告警（调用方不注入参数条件）——数据范围放大风险留痕（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S1141 嵌套 try 提取） */
+    /** 表 info 安全解析；解析失败仅告警（调用方不注入参数条件）——数据范围放大风险留痕（ // by [GLM] CHB S1141 嵌套 try 提取） */
     private JsonNode parseTableInfoSafe(DwDatasetTable table) {
         // 【等保2.0 B3-25】info 解析失败会丢掉参数条件（数据范围可能被放大），不能静默吞掉
         try {
@@ -1154,13 +1052,11 @@ public class ChartDataServiceImpl implements ChartDataService {
             return null;
         }
     }
-
     private String toSqlLiteral(JsonNode value) {
         if (value == null || value.isNull()) return "NULL";
         String text = value.asText();
         return isNumeric(text) ? text : "'" + escapeValue(text) + "'";
     }
-
     private boolean matchesFilters(Map<String, Object> row, List<FilterCondition> filters) {
         for (FilterCondition filter : filters) {
             Object actual = row.get(filter.column());
@@ -1168,7 +1064,6 @@ public class ChartDataServiceImpl implements ChartDataService {
         }
         return true;
     }
-
     private boolean matchesFilter(Object actual, String operator, JsonNode expected) {
         if ("in".equals(operator)) {
             if (expected == null || !expected.isArray()) return false;
@@ -1191,7 +1086,6 @@ public class ChartDataServiceImpl implements ChartDataService {
             default -> false;
         };
     }
-
     private int compareFilterValues(Object actual, JsonNode expected) {
         String actualText = String.valueOf(actual);
         String expectedText = expected == null ? "" : expected.asText();
@@ -1200,7 +1094,6 @@ public class ChartDataServiceImpl implements ChartDataService {
         }
         return actualText.compareTo(expectedText);
     }
-
     /**
      * 判断字符串是否为数字。
      */
@@ -1213,7 +1106,6 @@ public class ChartDataServiceImpl implements ChartDataService {
             return false;
         }
     }
-
     /**
      * 转义 SQL 特殊字符
      */
@@ -1223,14 +1115,12 @@ public class ChartDataServiceImpl implements ChartDataService {
                   .replace("'", "''")
                   .replace("\"", "\\\"");
     }
-
     /**
      * 截断 SQL 用于日志
      */
     private String truncate(String sql, int maxLen) {
         return sql.length() > maxLen ? sql.substring(0, maxLen) + "..." : sql;
     }
-
     /**
      * 将 xAxis/yAxis 的 Object 值转为 JSON 字符串（兼容 String 和 Array 两种输入）
      */
@@ -1245,7 +1135,6 @@ public class ChartDataServiceImpl implements ChartDataService {
             return "[]";
         }
     }
-
     /**
      * Fastjson2 辅助方法：获取 String 值（支持 default）
      */
@@ -1256,7 +1145,6 @@ public class ChartDataServiceImpl implements ChartDataService {
         String val = obj.getString(key);
         return val != null ? val : defaultValue;
     }
-
     /**
      * Fastjson2 辅助方法：获取 String 值
      */
@@ -1266,17 +1154,14 @@ public class ChartDataServiceImpl implements ChartDataService {
         }
         return obj.getString(key);
     }
-
     private String quoteDorisIdentifier(String identifier) {
         return "`" + identifier.replace("`", "``") + "`";
     }
-
-    //@AI-GEN:2026-11-11 [NEW] by [GLM] ZR（问题49：计算/引用字段支撑方法集——表达式内联展开 + 别名回映射）
+    // by [GLM] ZR（问题49：计算/引用字段支撑方法集——表达式内联展开 + 别名回映射）
     /** 是否数据集计算字段(extField=1)或引用/复制字段(extField=2)；null 视为物理列 */
     private static boolean isCalcLikeField(FieldInfo fi) {
         return fi != null && fi.getExtField() != null && fi.getExtField() != 0;
     }
-
     /** 按数据集字段 ID 建索引（引用字段解引用用） */
     private static Map<Long, FieldInfo> indexFieldsById(List<FieldInfo> fields) {
         Map<Long, FieldInfo> byId = new LinkedHashMap<>();
@@ -1287,7 +1172,6 @@ public class ChartDataServiceImpl implements ChartDataService {
         }
         return byId;
     }
-
     /** 计算/引用字段查询别名 c_{id} → 前端请求时使用的字段名（计算字段=表达式文本）映射 */
     private static Map<String, String> buildCalcAliasMap(List<FieldInfo> fields) {
         Map<String, String> map = new LinkedHashMap<>();
@@ -1298,7 +1182,6 @@ public class ChartDataServiceImpl implements ChartDataService {
         }
         return map;
     }
-
     /**
      * 字段解析为可查询表达式（仿 DatasetServiceImpl.resolveFieldExpression）：
      * ext=0 反引号包裹的物理列名 / ext=1 表达式文本 / ext=2 递归解引用到源字段（深度上限 3 防循环引用）。
@@ -1311,7 +1194,7 @@ public class ChartDataServiceImpl implements ChartDataService {
         }
         Integer ext = fi.getExtField();
         if (ext != null && ext == 2) {
-            // 引用字段解引用（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 提取 resolveRefSource）
+            // 引用字段解引用（ // by [GLM] CHB S3776 提取 resolveRefSource）
             FieldInfo source = resolveRefSource(fi, byId);
             return resolveSelectExpr(source, byId, depth + 1);
         }
@@ -1321,8 +1204,7 @@ public class ChartDataServiceImpl implements ChartDataService {
         }
         return "`" + fi.getName() + "`";
     }
-
-    /** 引用字段（extField=2）解引用到源字段：格式/存在性/循环引用校验（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 整块提取） */
+    /** 引用字段（extField=2）解引用到源字段：格式/存在性/循环引用校验（ // by [GLM] CHB S3776 整块提取） */
     private FieldInfo resolveRefSource(FieldInfo fi, Map<Long, FieldInfo> byId) {
         String ref = fi.getName();
         String display = fi.getComment() != null && !fi.getComment().isBlank() ? fi.getComment() : ref;
@@ -1344,7 +1226,6 @@ public class ChartDataServiceImpl implements ChartDataService {
         }
         return source;
     }
-
     /**
      * 把查询结果中计算/引用字段列（别名 c_{id}）的键映射回前端请求时使用的字段名：
      * fields 列表与 rows 行键同步改名（LinkedHashMap 重建保持列序），前端契约零改动。
@@ -1369,8 +1250,7 @@ public class ChartDataServiceImpl implements ChartDataService {
             result.setRows(remapRowKeys(rows, aliasToName));
         }
     }
-
-    /** 行内是否含 c_{id} 别名键（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 提取） */
+    /** 行内是否含 c_{id} 别名键（ // by [GLM] CHB S3776 提取） */
     private static boolean needsAliasRemap(List<Map<String, Object>> rows, Map<String, String> aliasToName) {
         for (Map<String, Object> row : rows) {
             for (String alias : aliasToName.keySet()) {
@@ -1381,7 +1261,6 @@ public class ChartDataServiceImpl implements ChartDataService {
         }
         return false;
     }
-
     /** 行键别名 → 原字段名重建（LinkedHashMap 保持列序） */
     private static List<Map<String, Object>> remapRowKeys(List<Map<String, Object>> rows, Map<String, String> aliasToName) {
         List<Map<String, Object>> remapped = new ArrayList<>(rows.size());
@@ -1394,9 +1273,7 @@ public class ChartDataServiceImpl implements ChartDataService {
         }
         return remapped;
     }
-
     private record FilterCondition(String column, String operator, JsonNode value) { }
-
     /**
      * 向数据源配置 JSON 注入 datasourceId，供 Provider 侧复用连接池。
      * 原配置无该键时 Provider 每次查询都 DriverManager 新建连接（含 DNS 解析/握手），
@@ -1415,37 +1292,32 @@ public class ChartDataServiceImpl implements ChartDataService {
             return configuration;
         }
     }
-
-    /** Doris OLAP 引擎查询：构建聚合 SQL 并通过 DorisProvider 执行（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S8491 悬空 Javadoc 归位） */
+    /** Doris OLAP 引擎查询：构建聚合 SQL 并通过 DorisProvider 执行（ // by [GLM] CHB S8491 悬空 Javadoc 归位） */
     private QueryResult executeDorisChartQuery(DwDatasetTable table, ChartDataRequest request,
                                                 List<FieldInfo> allFields, SqlParamInjector.UserContext effectiveContext) {
         try {
             // 构建 Doris 配置 JSON
-            //@AI-GEN:2026-10-26 [MOD] by [GLM] CHB（注入 datasourceId 复用连接池，避免每次查询新建连接）
+            // by [GLM] CHB（注入 datasourceId 复用连接池，避免每次查询新建连接）
             String dorisConfigJson = "{\"host\":\"" + dorisHost + "\",\"port\":" + dorisPort
                     + ",\"username\":\"" + dorisUsername + "\",\"password\":\"" + dorisPassword + "\",\"database\":\"" + dorisConfig.getDatabase()
                     + "\",\"datasourceId\":" + table.getDatasourceId() + "}";
-
             // 构建 SQL
             String dorisTable = table.getDorisTable();
             Map<String, FieldInfo> fieldMap = buildFieldMap(allFields);
-            //@AI-GEN:2026-11-11 [FIX] by [GLM] ZR（问题49：字段 ID 索引——Doris 路径计算/引用字段解引用用）
+            // by [GLM] ZR（问题49：字段 ID 索引——Doris 路径计算/引用字段解引用用）
             Map<Long, FieldInfo> byId = indexFieldsById(allFields);
-
-            // X/Y 轴列构建（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 提取 buildDorisAxisCols）
+            // X/Y 轴列构建（ // by [GLM] CHB S3776 提取 buildDorisAxisCols）
             DorisAxisCols axisCols = buildDorisAxisCols(request, fieldMap, byId);
             List<String> selectCols = axisCols.selectCols();
             List<String> groupCols = axisCols.groupCols();
-
             if (selectCols.isEmpty()) {
                 selectCols.add("*");
             }
-
             StringBuilder sql = new StringBuilder(SQL_SELECT_PREFIX);
             sql.append(String.join(", ", selectCols));
             sql.append(" FROM `" + dorisConfig.getDatabase() + "`.`" + dorisTable + "`");
             WhereClause whereClause = buildWhereClause(request.getCustomFilter(), fieldMap, false);
-            // 表数据集参数条件注入（飞书 5.3 延伸） //@AI-GEN:2026-10-16 [NEW] by [GLM] ZR（ //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776/S1141 提取 parseTableInfoSafe）
+            // 表数据集参数条件注入（飞书 5.3 延伸） // by [GLM] ZR（ // by [GLM] CHB S3776/S1141 提取 parseTableInfoSafe）
             JsonNode infoNode = parseTableInfoSafe(table);
             whereClause = mergeParamConditions(whereClause,
                     infoNode == null || !infoNode.has(FIELD_PARAMS) ? null : infoNode.get(FIELD_PARAMS).toString(),
@@ -1453,40 +1325,34 @@ public class ChartDataServiceImpl implements ChartDataService {
             if (whereClause != null && !whereClause.isEmpty()) {
                 sql.append(SQL_WHERE).append(whereClause.sql());
             }
-
             // GROUP BY
             if (!groupCols.isEmpty()) {
                 sql.append(" GROUP BY ").append(String.join(", ", groupCols));
             }
-
             // ORDER BY（可选）
-            //@AI-GEN:2026-10-25 [MOD] by [GLM] CHB（OFFSET 分页改用全投影列排序且从第 1 页起生效：
+            // by [GLM] CHB（OFFSET 分页改用全投影列排序且从第 1 页起生效：
             // 原单列排序/Doris 并行扫描在翻页间顺序漂移，会跨页重复丢行）
             if (request.getOffset() != null) {
                 sql.append(SQL_ORDER_BY).append(pageOrderOrdinals(Math.max(1, selectCols.size())));
             } else if (!groupCols.isEmpty()) {
                 sql.append(SQL_ORDER_BY).append(groupCols.get(0));
             }
-
             int limit = (request.getResultCount() != null && request.getResultCount() > 0)
                     ? request.getResultCount() : 1000;
-            //@AI-GEN:2026-10-25 [MOD] by [GLM] CHB（支持 LIMIT n OFFSET m 分页）
+            // by [GLM] CHB（支持 LIMIT n OFFSET m 分页）
             sql.append(SQL_LIMIT).append(limit);
             if (request.getOffset() != null && request.getOffset() > 0) {
                 sql.append(SQL_OFFSET).append(request.getOffset());
             }
-
             log.info("[DorisChartQuery] SQL: {}", sql);
-
             // 通过 ProviderFactory 获取 DorisProvider 执行查询
             BiProvider dorisProvider = providerFactory.getProvider("doris");
             return dorisProvider.executeQuery(dorisConfigJson, sql.toString(),
                     whereClause == null ? List.of() : whereClause.args(), limit);
-
         } catch (Exception e) {
             // Doris 路由失败（表不存在/连接失败等）统一回退原始数据源，不直抛；
             // DorisProvider 会把 SQL 错误包成 BusinessException，不能只兜 Exception
-            //@AI-GEN:2026-10-15 [NEW] by [GLM] ZR
+            // by [GLM] ZR
             log.warn("[DorisChartQuery] Doris 查询失败，回退原始数据源: {}", e.getMessage());
             return null;  // 返回 null 触发回退逻辑
         }

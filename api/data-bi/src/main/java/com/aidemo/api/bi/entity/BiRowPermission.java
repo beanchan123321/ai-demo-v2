@@ -1,9 +1,7 @@
 package com.aidemo.api.bi.entity;
-
 import lombok.Data;
 import java.io.Serializable;
 import java.time.LocalDateTime;
-
 /**
  * 行级权限实体 — 对应表 bi_row_permission。
  *
@@ -23,37 +21,26 @@ import java.time.LocalDateTime;
 @Data
 public class BiRowPermission implements Serializable {
     private static final long serialVersionUID = 1L;
-
     /** 主键 ID */
     private Long id;
-
     /** 数据集 ID，关联目标数据集 */
     private Long datasetId;
-
     /** 权限目标类型: user=用户级权限 / role=角色级权限 */
     private String targetType;
-
     /** 权限目标 ID，当 targetType=user 时为用户 ID，为 role 时为角色 ID */
     private Long targetId;
-
     /** 过滤字段名，数据集中用于行过滤的字段标识 */
     private String fieldName;
-
     /** 比较运算符: eq=等于 / neq=不等于 / in=包含 / notin=不包含 / like=模糊匹配 / between=范围 */
     private String operator;
-
     /** 过滤值，与 operator 配合使用；多值时以逗号分隔，between 时用逗号分隔上下限 */
     private String filterValue;
-
     /** 是否启用: 0=已禁用, 1=已启用 */
     private Integer enabled;
-
-    /** 创建人（网关注入操作人，写操作归属判定凭据；NULL=历史无主放行） //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB */
+    /** 创建人（网关注入操作人，写操作归属判定凭据；NULL=历史无主放行） // by [GLM] CHB */
     private String createBy;
-
     /** 创建时间 */
     private LocalDateTime createTime;
-
     /** 最后更新时间 */
     private LocalDateTime updateTime;
 }

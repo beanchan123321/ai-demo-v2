@@ -1,9 +1,7 @@
-//@AI-GEN:2026-10-23 [MOD] by [GLM] CHB - 补充实体类缺失注释
+// by [GLM] CHB - 补充实体类缺失注释
 package com.aidemo.api.warehouse.entity;
-
 import lombok.Data;
 import java.time.LocalDateTime;
-
 /**
  * Dataset JOIN 配置实体 - 暂时存根，防止编译错误
  */

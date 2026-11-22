@@ -1,9 +1,7 @@
 package com.aidemo.api.warehouse.service;
-
 import com.aidemo.common.result.PageResult;
 import com.aidemo.api.warehouse.vo.SeaTunnelJobRestartVO;
 import com.aidemo.api.warehouse.vo.SeaTunnelJobVO;
-
 public interface SeaTunnelJobService {
     PageResult<SeaTunnelJobVO> page(int pageNum, int pageSize, String keyword, String status);
     SeaTunnelJobVO getByJobId(String jobId);

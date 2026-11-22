@@ -1,9 +1,7 @@
 package com.aidemo.api.warehouse.entity;
-
 import lombok.Data;
 import java.io.Serializable;
 import java.time.LocalDateTime;
-
 /**
  * 数据集分组实体类，对应表 dw_dataset_group。
  * <p>用于数据集的目录树结构管理，支持多级分组，通过 pid 字段建立父子关系，
@@ -14,7 +12,6 @@ import java.time.LocalDateTime;
 @Data
 public class DwDatasetGroup implements Serializable {
     private static final long serialVersionUID = 1L;
-
     /** 主键ID */
     private Long id;
     

@@ -1,8 +1,6 @@
 package com.aidemo.api.warehouse.entity;
-
 import lombok.Data;
 import java.time.LocalDateTime;
-
 /**
  * 数据集摘要实体类，对应表 dw_dataset_digest。
  * <p>用于存储数据集的统计摘要信息，包括数据量估算、时间范围、更新频率和数据域等元数据，

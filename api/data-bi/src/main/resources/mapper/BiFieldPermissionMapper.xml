@@ -1,9 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<!-- //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB 字段权限补 create_by 归属列：显式列清单替代 SELECT *、
-     新增 selectById（删除/更新前归属校验前置）、insert 记录操作人；updateById 不改 create_by（保留属主）
-     //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB COD-AUTH：selectByDatasetId 读路径按创建者隔离（create_by=operator），
-     历史 create_by 为 NULL 的行对所有人隐藏（fail-closed，行为变更：此前全员可见） -->
+<!-- // by [GLM] CHB 字段权限补 create_by 归属列：显式列清单替代 SELECT *、 新增 selectById（删除/更新前归属校验前置）、insert 记录操作人；updateById 不改 create_by（保留属主） //COD-AUTH：selectByDatasetId 读路径按创建者隔离（create_by=operator）， 历史 create_by 为 NULL 的行对所有人隐藏（fail-closed，行为变更：此前全员可见） -->
 <mapper namespace="com.aidemo.api.bi.mapper.BiFieldPermissionMapper">
     <resultMap id="BaseResultMap" type="com.aidemo.api.bi.entity.BiFieldPermission">
         <id column="id" property="id"/>
@@ -36,8 +33,7 @@
         UPDATE bi_field_permission
         <set>
             <if test="permission != null">permission = #{permission},</if>
-            <!--//@AI-GEN:2026-11-16 [FIX] by [GLM] CHB 脱敏规则支持清空：权限从 masked 切回可见/隐藏或清空脱敏规则时
-                前端提交 null，守卫跳过会残留旧规则；saveFieldPermission 传入完整表单实体，恒写安全-->
+            <!--// by [GLM] CHB 脱敏规则支持清空：权限从 masked 切回可见/隐藏或清空脱敏规则时 前端提交 null，守卫跳过会残留旧规则；saveFieldPermission 传入完整表单实体，恒写安全 -->
             mask_rule = #{maskRule},
             update_time = NOW(),
         </set>

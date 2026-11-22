@@ -1,6 +1,5 @@
-//@AI-GEN:2026-10-23 [NEW] by [GLM] CHB
+// by [GLM] CHB
 package com.aidemo.api.warehouse.config;
-
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.client.producer.DefaultMQProducer;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
@@ -13,9 +12,7 @@ import org.springframework.messaging.converter.ByteArrayMessageConverter;
 import org.springframework.messaging.converter.CompositeMessageConverter;
 import org.springframework.messaging.converter.MessageConverter;
 import org.springframework.messaging.converter.StringMessageConverter;
-
 import java.util.List;
-
 /**
  * RocketMQ 手动配置
  * 由于 rocketmq-spring-boot-starter 2.3.2 的自动配置在 Spring Boot 4.x 下无法自动创建
@@ -24,25 +21,18 @@ import java.util.List;
 @Slf4j
 @Configuration
 public class RocketMQConfig {
-
     @Value("${rocketmq.name-server:localhost:9876}")
     private String nameServer;
-
     @Value("${rocketmq.producer.group:data-warehouse-producer-group}")
     private String producerGroup;
-
     @Value("${rocketmq.producer.send-message-timeout:3000}")
     private int sendMsgTimeout;
-
     @Value("${rocketmq.producer.max-message-size:4194304}")
     private int maxMessageSize;
-
     @Value("${rocketmq.producer.compress-message-body-threshold:4096}")
     private int compressMessageBodyThreshold;
-
     @Value("${rocketmq.producer.retry-times-when-send-failed:2}")
     private int retryTimesWhenSendFailed;
-
     @Bean
     @Primary
     public MessageConverter rocketMQMessageConverter() {
@@ -50,7 +40,6 @@ public class RocketMQConfig {
                 new ByteArrayMessageConverter(),
                 new StringMessageConverter()));
     }
-
     @Bean
     @ConditionalOnProperty(name = "rocketmq.name-server")
     public DefaultMQProducer defaultMQProducer() {
@@ -65,7 +54,6 @@ public class RocketMQConfig {
         log.info("RocketMQ 生产者 Bean 创建完成: nameServer={}, group={}", nameServer, producerGroup);
         return producer;
     }
-
     @Bean
     @ConditionalOnProperty(name = "rocketmq.name-server")
     public RocketMQTemplate rocketMQTemplate(DefaultMQProducer producer, MessageConverter messageConverter) {

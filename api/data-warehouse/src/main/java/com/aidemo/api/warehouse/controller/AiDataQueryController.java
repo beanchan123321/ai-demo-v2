@@ -1,9 +1,8 @@
-//@AI-GEN:2026-10-10 [MOD] by [GLM] CHB
-//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：含 ID 类参数的 GET（datasets/fields、digest、schema、recommend）
+// by [GLM] CHB
+// by [GLM] CHB URL去ID：含 ID 类参数的 GET（datasets/fields、digest、schema、recommend）
 // 翻转为 POST + JSON body；GET /datasets（keyword/pageNum/pageSize）无 ID 类参数保持 GET（契约豁免）
-//@AI-GEN:2026-11-15 [FIX] by [GLM] CHB（P0修安全：/query 入口补 @Valid，激活 QueryRequest/FilterSpec 校验，COD-GEN-02）
+// by [GLM] CHB（P0修安全：/query 入口补 @Valid，激活 QueryRequest/FilterSpec 校验，COD-GEN-02）
 package com.aidemo.api.warehouse.controller;
-
 import com.aidemo.api.warehouse.entity.DwDatasetDigest;
 import com.aidemo.api.warehouse.entity.DwDatasetFieldMeta;
 import com.aidemo.api.warehouse.entity.DwDatasetRecommend;
@@ -21,11 +20,9 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.*;
-
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-
 /**
  * AI Agent 数据查询接口 — 统一查询 + 元数据发现
  *
@@ -45,16 +42,13 @@ import java.util.Map;
 @RequestMapping("/api/warehouse/ai")
 @RequiredArgsConstructor
 public class AiDataQueryController {
-
     private final DatasetService datasetService;
     private final AiDataQueryService aiDataQueryService;
     private final DataIntelligenceService dataIntelligenceService;
     private final AiConfigGenerationServiceImpl aiConfigGenerationService;
-
     // ═══════════════════════════════════════════════════
     // 统一查询（覆盖全部 12 大数据能力）
     // ═══════════════════════════════════════════════════
-
     @Operation(summary = "统一数据查询（分页/过滤/裁剪/排序/聚合/TopN/分组/时间窗口/抽样/游标/摘要/执行计划）")
     @PostMapping("/query")
     @OperationLog(module = "数据集", operation = "查询", description = "AI统一数据查询")
@@ -62,12 +56,10 @@ public class AiDataQueryController {
         log.info("[query] 统一查询请求, datasetId={}", request.getDatasetId());
         return Result.success(aiDataQueryService.query(request));
     }
-
     // ═══════════════════════════════════════════════════
     // 元数据发现（Metadata Discovery）
     // ═══════════════════════════════════════════════════
-
-    /** 获取数据集清单。豁免：keyword/pageNum/pageSize 均非 ID 类参数，保持 GET（契约豁免清单） //@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID */
+    /** 获取数据集清单。豁免：keyword/pageNum/pageSize 均非 ID 类参数，保持 GET（契约豁免清单） // by [GLM] CHB URL去ID */
     @Operation(summary = "获取数据集清单")
     @GetMapping("/datasets")
     @OperationLog(module = "数据集", operation = "查询", description = "AI查询数据集清单")
@@ -78,8 +70,7 @@ public class AiDataQueryController {
         log.info("[listDatasets] 获取数据集清单, keyword={}, page={}/{}", keyword, pageNum, pageSize);
         return Result.success(datasetService.page(null, keyword, pageNum, pageSize));
     }
-
-    /** 获取数据集字段定义。//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：GET id → POST body IdSo（data-bi DataWarehouseClient 已同步翻转） */
+    /** 获取数据集字段定义。// by [GLM] CHB URL去ID：GET id → POST body IdSo（data-bi DataWarehouseClient 已同步翻转） */
     @Operation(summary = "获取数据集字段定义")
     @PostMapping("/datasets/fields")
     @OperationLog(module = "数据集", operation = "查询", description = "AI查询数据集字段定义")
@@ -87,12 +78,10 @@ public class AiDataQueryController {
         log.info("[getFields] 获取字段定义, datasetId={}", so.getId());
         return Result.success(datasetService.getFields(so.getId()));
     }
-
     // ═══════════════════════════════════════════════════
     // 数据智能（Digest / Schema Discovery / Recommendation）
     // ═══════════════════════════════════════════════════
-
-    /** 获取数据摘要（Data Digest）。//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：GET datasetId → POST body DatasetIdSo */
+    /** 获取数据摘要（Data Digest）。// by [GLM] CHB URL去ID：GET datasetId → POST body DatasetIdSo */
     @Operation(summary = "获取数据摘要（Data Digest）")
     @PostMapping("/digest")
     @OperationLog(module = "数据集", operation = "查询", description = "查询数据摘要")
@@ -101,8 +90,7 @@ public class AiDataQueryController {
         DwDatasetDigest digest = dataIntelligenceService.getDigest(so.getDatasetId());
         return Result.success(digest);
     }
-
-    /** 获取字段扩展元数据（Schema Discovery）。//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：GET datasetId → POST body DatasetIdSo */
+    /** 获取字段扩展元数据（Schema Discovery）。// by [GLM] CHB URL去ID：GET datasetId → POST body DatasetIdSo */
     @Operation(summary = "获取字段扩展元数据（Schema Discovery）")
     @PostMapping("/schema")
     @OperationLog(module = "数据集字段", operation = "查询", description = "查询字段扩展元数据")
@@ -110,8 +98,7 @@ public class AiDataQueryController {
         log.info("[getSchema] 获取字段扩展元数据, datasetId={}", so.getDatasetId());
         return Result.success(dataIntelligenceService.getFieldMetas(so.getDatasetId()));
     }
-
-    /** 获取查询推荐（Recommendation）。//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：GET datasetId → POST body DatasetIdSo */
+    /** 获取查询推荐（Recommendation）。// by [GLM] CHB URL去ID：GET datasetId → POST body DatasetIdSo */
     @Operation(summary = "获取查询推荐（Recommendation）")
     @PostMapping("/recommend")
     @OperationLog(module = "数据集", operation = "查询", description = "查询数据集推荐配置")
@@ -120,9 +107,7 @@ public class AiDataQueryController {
         DwDatasetRecommend recommend = dataIntelligenceService.getRecommend(so.getDatasetId());
         return Result.success(recommend);
     }
-
     // ── 写入端点（数据集管理页面编辑用） ────────────
-
     @Operation(summary = "保存数据摘要")
     @PostMapping("/digest/save")
     @OperationLog(module = "数据集", operation = "编辑", description = "保存数据摘要")
@@ -131,7 +116,6 @@ public class AiDataQueryController {
         dataIntelligenceService.saveDigest(digest);
         return Result.success(null);
     }
-
     @Operation(summary = "保存字段扩展元数据（批量覆盖）")
     @PostMapping("/schema/save")
     @OperationLog(module = "数据集字段", operation = "批量编辑", description = "保存字段扩展元数据")
@@ -140,7 +124,6 @@ public class AiDataQueryController {
         dataIntelligenceService.saveFieldMetas(metas);
         return Result.success(null);
     }
-
     @Operation(summary = "保存查询推荐")
     @PostMapping("/recommend/save")
     @OperationLog(module = "数据集", operation = "编辑", description = "保存查询推荐配置")
@@ -149,11 +132,9 @@ public class AiDataQueryController {
         dataIntelligenceService.saveRecommend(recommend);
         return Result.success(null);
     }
-
     // ═══════════════════════════════════════════════════
     // AI 配置生成
     // ═══════════════════════════════════════════════════
-
     @Operation(summary = "AI 生成数据集配置（摘要+字段元数据+查询推荐）")
     @PostMapping("/generate-config")
     @OperationLog(module = "数据集", operation = "生成", description = "AI生成数据集配置")
@@ -170,9 +151,7 @@ public class AiDataQueryController {
         }
         log.info("[generateConfig] AI生成配置请求, datasetId={}", datasetId);
         String auxiliaryText = request.get("auxiliaryText") != null ? request.get("auxiliaryText").toString() : "";
-
         AiConfigGenerationServiceImpl.AiConfigResult result = aiConfigGenerationService.generateConfig(datasetId, auxiliaryText);
-
         Map<String, Object> response = new HashMap<>();
         response.put("digest", result.digest());
         response.put("fieldMetas", result.fieldMetas());

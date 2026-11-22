@@ -1,8 +1,7 @@
-//@AI-GEN:2026-11-19 [MOD] by [GLM] CHB 架构债 A7：手工 JSON mapper 收敛到 common JsonMapperFactory（统一 JavaTime/未知字段基线）
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S2077：DROP TABLE 拼接点标注 apiTableName 的 SAFE_IDENTIFIER 白名单校验来源
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S6353/S1141/S3776/S8688/S1192/S3358：正则 \w 简写、单数据源刷新与索引解析提取私有方法、isDue 拆 cron/simple、.now() 显式时区、Doris 类型提常量、嵌套三元提取
+// by [GLM] CHB 架构债 A7：手工 JSON mapper 收敛到 common JsonMapperFactory（统一 JavaTime/未知字段基线）
+// by [GLM] CHB - Sonar S2077：DROP TABLE 拼接点标注 apiTableName 的 SAFE_IDENTIFIER 白名单校验来源
+// by [GLM] CHB - Sonar S6353/S1141/S3776/S8688/S1192/S3358：正则 \w 简写、单数据源刷新与索引解析提取私有方法、isDue 拆 cron/simple、.now() 显式时区、Doris 类型提常量、嵌套三元提取
 package com.aidemo.api.warehouse.service.impl;
-
 import com.aidemo.api.warehouse.entity.DwDatasetTable;
 import com.aidemo.api.warehouse.entity.DwDatasource;
 import com.aidemo.api.warehouse.mapper.DwDatasetTableMapper;
@@ -20,7 +19,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Service;
-
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -34,7 +32,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
-
 /**
  * API 数据源更新调度器。
  *
@@ -54,26 +51,22 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "warehouse.api-refresh.enabled", havingValue = "true", matchIfMissing = true)
 public class ApiSourceRefreshScheduler {
-
     private final DwDatasourceMapper datasourceMapper;
     private final DwDatasetTableMapper datasetTableMapper;
     private final ApiProvider apiProvider;
-    //@AI-GEN:2026-10-22 [NEW] by [GLM] CHB（集群判重：Redis 主备切换下也不会重复刷新）
+    // by [GLM] CHB（集群判重：Redis 主备切换下也不会重复刷新）
     private final ClusterJobLock clusterJobLock;
     /** 手动刷新跨实例互斥（MySQL GET_LOCK）；调度路径用 ClusterJobLock 判重，手动路径无周期槽可判 */
     private final CdcClusterLock cdcClusterLock;
     private final ObjectMapper objectMapper = JsonMapperFactory.create();
-
     /** 与 MaterializedTableRefreshService 保持一致：Doris 数据源固定 ID */
     private static final Long DORIS_DATASOURCE_ID = 341499420199616512L;
     private static final Pattern SAFE_IDENTIFIER = Pattern.compile("^[a-zA-Z_]\\w*$");
     private static final DateTimeFormatter TIME_FMT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-
     /** 本实例最近一次执行时间（simple 间隔与 cron 到期判断基线） */
     private final Map<Long, LocalDateTime> lastRunByDs = new ConcurrentHashMap<>();
     /** 数据源级互斥，防止扫描与手动刷新并发写同一物化表 */
     private final Map<Long, Object> refreshLocks = new ConcurrentHashMap<>();
-
     @Scheduled(fixedRate = 60000, initialDelay = 60000)
     public void scanAndRefresh() {
         // 同一个 60s 周期内只让一个节点刷新，判重落在 MySQL 唯一索引上
@@ -90,8 +83,7 @@ public class ApiSourceRefreshScheduler {
             log.error("[ApiRefresh] 调度扫描异常", e);
         }
     }
-
-    /** 到期即刷新；失败仅记错不影响其余数据源 //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S1141 提取 */
+    /** 到期即刷新；失败仅记错不影响其余数据源 // by [GLM] CHB S1141 提取 */
     private void refreshIfDueQuietly(DwDatasource ds) {
         try {
             if (isDue(ds)) {
@@ -101,9 +93,8 @@ public class ApiSourceRefreshScheduler {
             log.error("[ApiRefresh] 数据源 {} 调度刷新失败: {}", ds.getId(), e.getMessage());
         }
     }
-
     /** 手动立即刷新（保存后立即执行 / 前端「立即刷新」按钮）。
-     *  //@AI-GEN:2026-11-05 [FIX] by [GLM] CHB 手动刷新补跨实例全局锁（调度路径有 ClusterJobLock 判重，手动路径无周期槽可判） */
+     *  // by [GLM] CHB 手动刷新补跨实例全局锁（调度路径有 ClusterJobLock 判重，手动路径无周期槽可判） */
     public Map<String, Object> refreshNow(Long dsId) {
         Map<String, Object>[] out = new Map[1];
         boolean acquired = cdcClusterLock.tryRun("ai_demo_api_source_refresh", () ->
@@ -113,9 +104,7 @@ public class ApiSourceRefreshScheduler {
         }
         return out[0];
     }
-
     // ── 到期判断 ─────────────────────────────────────────────
-
     private boolean isDue(DwDatasource ds) {
         JsonNode schedule = parseSchedule(ds.getConfiguration());
         if (schedule == null) return false;
@@ -127,15 +116,13 @@ public class ApiSourceRefreshScheduler {
         LocalDateTime end = parseTime(schedule.path("endTime").asText(null));
         if (start != null && now.isBefore(start)) return false;
         if (end != null && now.isAfter(end)) return false;
-
         LocalDateTime last = lastRunByDs.get(ds.getId());
         if ("cron".equals(mode)) {
             return isCronDue(schedule, last, now);
         }
-        // simple：每 N 分钟/小时/天 //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3776 拆 cron/simple
+        // simple：每 N 分钟/小时/天 // by [GLM] CHB S3776 拆 cron/simple
         return isSimpleDue(schedule, last, now);
     }
-
     /** cron 模式到期判断：表达式合法且 now 已越过 last 的下一次触发点 */
     private static boolean isCronDue(JsonNode schedule, LocalDateTime last, LocalDateTime now) {
         String expr = schedule.path("cronExpression").asText("");
@@ -143,7 +130,6 @@ public class ApiSourceRefreshScheduler {
         if (last == null) return true;
         return !CronExpression.parse(expr).next(last).isAfter(now);
     }
-
     /** simple 间隔模式到期判断 */
     private static boolean isSimpleDue(JsonNode schedule, LocalDateTime last, LocalDateTime now) {
         long value = schedule.path("intervalValue").asLong(0);
@@ -156,7 +142,6 @@ public class ApiSourceRefreshScheduler {
         };
         return last.plus(interval).isBefore(now) || last.plus(interval).isEqual(now);
     }
-
     private JsonNode parseSchedule(String configuration) {
         try {
             JsonNode node = objectMapper.readTree(configuration);
@@ -166,7 +151,6 @@ public class ApiSourceRefreshScheduler {
             return null;
         }
     }
-
     private LocalDateTime parseTime(String text) {
         if (text == null || text.isBlank()) return null;
         try {
@@ -175,9 +159,7 @@ public class ApiSourceRefreshScheduler {
             return null;
         }
     }
-
     // ── 全量刷新：拉取 → 物化 Doris → 数据集路由 ──────────────
-
     private Map<String, Object> refreshDatasource(Long dsId) {
         Object lock = refreshLocks.computeIfAbsent(dsId, key -> new Object());
         synchronized (lock) {
@@ -214,7 +196,6 @@ public class ApiSourceRefreshScheduler {
             return Map.of("results", tableResults, "refreshTime", LocalDateTime.now(TimeZones.CN).format(TIME_FMT));
         }
     }
-
     /** 单表全量物化：拉取 → DROP/CREATE → 批量插入，返回写入行数 */
     private int materializeTable(JsonNode config, int idx, String tableName) throws Exception {
         String raw = apiProvider.fetchApiData(config.toString(), idx);
@@ -249,7 +230,6 @@ public class ApiSourceRefreshScheduler {
         }
         return rows.size();
     }
-
     /** 把引用本数据源各 API 定义的数据集指向对应物化表（doris_sync=1） */
     private void routeDatasets(Long dsId) {
         try {
@@ -266,8 +246,7 @@ public class ApiSourceRefreshScheduler {
             log.warn("[ApiRefresh] 数据集路由更新失败: {}", e.getMessage());
         }
     }
-
-    /** 从数据集表 info 解析 apiDefinitionIndex；损坏时退化为 0 并留痕（等保2.0 B3-25） //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S1141 提取 */
+    /** 从数据集表 info 解析 apiDefinitionIndex；损坏时退化为 0 并留痕（等保2.0 B3-25） // by [GLM] CHB S1141 提取 */
     private int resolveApiDefinitionIndex(DwDatasetTable table) {
         try {
             JsonNode info = objectMapper.readTree(table.getInfo());
@@ -281,7 +260,6 @@ public class ApiSourceRefreshScheduler {
         }
         return 0;
     }
-
     private String apiTableName(Long dsId, int idx) {
         String name = "api_" + dsId + "_" + idx;
         if (!SAFE_IDENTIFIER.matcher(name).matches()) {
@@ -289,16 +267,12 @@ public class ApiSourceRefreshScheduler {
         }
         return name;
     }
-
     // ── 列解析 / DDL / 值规整 ─────────────────────────────────
-
     private record ColumnSpec(String name, String dorisType, Integer length, boolean primary) {}
-
     /** Doris 列类型常量（S1192） */
     private static final String TYPE_BIGINT = "BIGINT";
     private static final String TYPE_DOUBLE = "DOUBLE";
     private static final String TYPE_STRING = "STRING";
-
     /** 字段映射优先，缺省从首行数据推断 */
     private List<ColumnSpec> resolveColumns(JsonNode apiDef, List<Map<String, Object>> rows) {
         List<ColumnSpec> columns = new ArrayList<>();
@@ -320,7 +294,6 @@ public class ApiSourceRefreshScheduler {
         }
         return columns;
     }
-
     private String mapDorisType(String type, Integer length) {
         return switch (type == null ? "" : type.toLowerCase(Locale.ROOT)) {
             case "bigint", "int", "integer" -> TYPE_BIGINT;
@@ -331,14 +304,12 @@ public class ApiSourceRefreshScheduler {
             default -> (length != null && length * 4L <= 65533) ? "VARCHAR(" + length * 4 + ")" : TYPE_STRING;
         };
     }
-
     private String inferDorisType(Object value) {
         if (value instanceof Integer || value instanceof Long) return TYPE_BIGINT;
         if (value instanceof Boolean) return "TINYINT";
         if (value instanceof Double || value instanceof Float) return TYPE_DOUBLE;
         return TYPE_STRING;
     }
-
     private String buildCreateSql(String tableName, List<ColumnSpec> columns) {
         StringBuilder sql = new StringBuilder("CREATE TABLE `datahub`.`").append(tableName).append("` (");
         for (int i = 0; i < columns.size(); i++) {
@@ -353,7 +324,6 @@ public class ApiSourceRefreshScheduler {
                 .append(" PROPERTIES (\"replication_num\"=\"1\")");
         return sql.toString();
     }
-
     private String buildInsertSql(String tableName, List<ColumnSpec> columns) {
         StringBuilder sql = new StringBuilder("INSERT INTO `datahub`.`").append(tableName).append("` (");
         for (int i = 0; i < columns.size(); i++) {
@@ -367,7 +337,6 @@ public class ApiSourceRefreshScheduler {
         }
         return sql.append(")").toString();
     }
-
     /** 按列类型规整 + 超长截断（字段长度在写入层生效） */
     private Object normalize(ColumnSpec column, Object value) {
         if (value == null) return null;
@@ -386,21 +355,18 @@ public class ApiSourceRefreshScheduler {
             return (column.length() != null && s.length() > column.length()) ? s.substring(0, column.length()) : s;
         }
     }
-
-    /** Boolean → 1/0；其余按字符串解析为 int //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S3358 提取 */
+    /** Boolean → 1/0；其余按字符串解析为 int // by [GLM] CHB S3358 提取 */
     private static int toTinyInt(Object value) {
         if (value instanceof Boolean b) {
-            return b.booleanValue() ? 1 : 0; //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB S5411 装箱布尔显式拆箱
+            return b.booleanValue() ? 1 : 0; // by [GLM] CHB S5411 装箱布尔显式拆箱
         }
         return Integer.parseInt(String.valueOf(value).trim());
     }
-
     private String getDorisConfig() {
         DwDatasource ds = datasourceMapper.selectById(DORIS_DATASOURCE_ID);
         if (ds == null) throw new BusinessException("Doris 数据源不存在：id=" + DORIS_DATASOURCE_ID);
         return ds.getConfiguration();
     }
-
     private Connection getConnection(String configuration) throws Exception {
         JsonNode config = objectMapper.readTree(configuration);
         String host = config.get("host").asText();
@@ -408,7 +374,7 @@ public class ApiSourceRefreshScheduler {
         String database = config.has("database") ? config.get("database").asText() : "datahub";
         String username = config.has("username") ? config.get("username").asText() : "root";
         String password = config.has("password") ? config.get("password").asText() : "";
-        // //@AI-GEN:2026-11-07 [FIX] by [GLM] CHB 补 connect/socket 超时：FE 不可达时调度线程不得无限挂起
+        // // by [GLM] CHB 补 connect/socket 超时：FE 不可达时调度线程不得无限挂起
         String url = "jdbc:mysql://" + host + ":" + port + "/" + database
                 + "?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai"
                 + "&connectTimeout=5000&socketTimeout=300000";

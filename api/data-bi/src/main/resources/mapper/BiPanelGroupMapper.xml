@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!--AI-GEN:2026-10-10 [MOD] by [GLM] CHB-->
+<!-- by [GLM] CHB -->
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.aidemo.api.bi.mapper.BiPanelGroupMapper">
@@ -36,10 +36,7 @@
     </select>
 
     <!--
-      //@AI-GEN:2026-11-07 [NEW] by [GLM] CHB
-      轻量行：权限/状态/名称等元数据场景不取 panel_style/panel_data/snapshot 大字段，
-      避免一次守卫查询把数百 KB 的布局 JSON/快照图读回应用层。
-    -->
+      // by [GLM] CHB 轻量行：权限/状态/名称等元数据场景不取 panel_style/panel_data/snapshot 大字段， 避免一次守卫查询把数百 KB 的布局 JSON/快照图读回应用层。 -->
     <select id="selectMetaById" resultMap="BaseResultMap">
         SELECT id, name, pid, level, node_type, status, publish_scope, is_home, is_default,
                create_by, create_time, update_by, update_time, deleted
@@ -47,8 +44,7 @@
         WHERE id = #{id} AND deleted = 0
     </select>
 
-    <!-- //@AI-GEN:2026-11-07 [NEW] by [GLM] CHB 批量取名称（替代循环 selectById 的 N+1）
-         //@AI-GEN:2026-11-15 [MOD] by [GLM] CHB COD-AUTH：补 create_by（home-scope/list 按创建者隔离过滤） -->
+    <!-- // by [GLM] CHB 批量取名称（替代循环 selectById 的 N+1） //COD-AUTH：补 create_by（home-scope/list 按创建者隔离过滤） -->
     <select id="selectNamesByIds" resultMap="BaseResultMap">
         SELECT id, name, create_by
         FROM bi_panel_group
@@ -59,7 +55,7 @@
         </foreach>
     </select>
 
-    <!-- //@AI-GEN:2026-11-07 [MOD] by [GLM] CHB 目录树不返回 panel_style/panel_data（编辑器详情页单独走 selectById） -->
+    <!-- // by [GLM] CHB 目录树不返回 panel_style/panel_data（编辑器详情页单独走 selectById） -->
     <select id="selectByPid" resultMap="BaseResultMap">
         SELECT id, name, pid, level, node_type, snapshot, status, publish_scope, is_home, is_default,
                create_by, create_time, update_by, update_time, deleted
@@ -82,10 +78,7 @@
         ORDER BY node_type ASC, create_time DESC
     </select>
 
-    <!-- //@AI-GEN:2026-11-13 [NEW] by [GLM] CHB 目录树可见性过滤（草稿私有 + 发布范围收敛）：
-         草稿仅创建者本人可见（草稿严格私有，每人只见自己的 //@AI-GEN:2026-11-13 [MOD] admin 豁免取消）；
-         已发布按发布范围命中当前用户或创建者本人可见（admin 不豁免）；folder 恒可见。
-         发布范围 EXISTS 子查询与 selectPublishedForUser 同构。 -->
+    <!-- // by [GLM] CHB 目录树可见性过滤（草稿私有 + 发布范围收敛）： 草稿仅创建者本人可见（草稿严格私有，每人只见自己的 // admin 豁免取消）； 已发布按发布范围命中当前用户或创建者本人可见（admin 不豁免）；folder 恒可见。 发布范围 EXISTS 子查询与 selectPublishedForUser 同构。 -->
     <select id="selectVisibleTree" resultMap="BaseResultMap">
         SELECT p.id, p.name, p.pid, p.level, p.node_type, p.snapshot, p.status, p.publish_scope,
                p.is_home, p.is_default, p.create_by, p.create_time, p.update_by, p.update_time, p.deleted
@@ -171,7 +164,7 @@
     </select>
 
     <!-- 已发布看板可读性判定：只回 1，不取 panel_data/snapshot 大字段（供守卫路径） -->
-    <!-- //@AI-GEN:2026-11-07 [NEW] by [GLM] CHB 替代守卫路径整行查询 -->
+    <!-- // by [GLM] CHB 替代守卫路径整行查询 -->
     <select id="existsPublishedByIdForUser" resultType="int">
         SELECT 1
         FROM bi_panel_group p
@@ -242,7 +235,7 @@
         LIMIT 1
     </select>
 
-    <!-- 默认驾驶舱（系统内置，已发布）//@AI-GEN:2026-10-20 [NEW] by [GLM] ZR -->
+    <!-- 默认驾驶舱（系统内置，已发布）// by [GLM] ZR -->
     <select id="selectDefaultPanel" resultMap="BaseResultMap">
         SELECT id, name, status, node_type
         FROM bi_panel_group
@@ -253,7 +246,7 @@
         LIMIT 1
     </select>
 
-    <!-- 清除全部默认驾驶舱标记 //@AI-GEN:2026-10-20 [NEW] by [GLM] ZR -->
+    <!-- 清除全部默认驾驶舱标记 // by [GLM] ZR -->
     <update id="clearDefaultFlag">
         UPDATE bi_panel_group SET is_default = 0 WHERE is_default = 1
     </update>
@@ -264,8 +257,8 @@
     </update>
 
     <!-- 同名唯一校验：大屏（panel）按创建者隔离（同名仅本人名下唯一，别人已用不阻塞）、文件夹（folder）同层级唯一；软删行不占名 -->
-    <!--AI-GEN:2026-11-09 [NEW] by [GLM] ZR-->
-    <!--AI-GEN:2026-11-13 [MOD] by [GLM] CHB 用户拍板：同名判定按人（create_by），createBy 为空退回全局校验 -->
+    <!-- by [GLM] ZR -->
+    <!-- by [GLM] CHB 用户拍板：同名判定按人（create_by），createBy 为空退回全局校验 -->
     <select id="countNameConflict" resultType="int">
         SELECT COUNT(*) FROM bi_panel_group
         WHERE deleted = 0
@@ -277,7 +270,7 @@
     </select>
 
     <!-- 判定用户是否为大屏管理者：任一角色授过"数据大屏"菜单（path=/bi/dashboard）即视为可进编辑器 -->
-    <!--AI-GEN:2026-10-15 [NEW] by [GLM] ZR-->
+    <!-- by [GLM] ZR -->
     <select id="countDashboardEditorGrant" resultType="int">
         SELECT COUNT(1)
         FROM sys_user.sys_user_role ur
@@ -298,7 +291,7 @@
         VALUES (#{panelId}, #{userId}, NOW())
     </insert>
 
-    <!-- 批量插入发布用户名单（SEC-024，替代循环单条 insert //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB） -->
+    <!-- 批量插入发布用户名单（SEC-024，替代循环单条 insert // by [GLM] CHB） -->
     <insert id="insertPublishUsers">
         INSERT INTO bi_panel_publish_user (panel_id, user_id, create_time)
         VALUES
@@ -307,7 +300,7 @@
         </foreach>
     </insert>
 
-    <!-- 角色/角色组发布目标（AI-GEN:2026-10-15 [NEW] by [GLM] ZR） -->
+    <!-- 角色/角色组发布目标（ by [GLM] ZR） -->
     <delete id="deletePublishTargetsByPanelId">
         DELETE FROM bi_panel_publish_target WHERE panel_id = #{panelId}
     </delete>
@@ -317,7 +310,7 @@
         VALUES (#{id}, #{panelId}, #{targetType}, #{targetId}, NOW())
     </insert>
 
-    <!-- 批量插入角色/角色组发布目标（SEC-024，id 由 Java 侧预生成 //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB） -->
+    <!-- 批量插入角色/角色组发布目标（SEC-024，id 由 Java 侧预生成 // by [GLM] CHB） -->
     <insert id="insertPublishTargets">
         INSERT INTO bi_panel_publish_target (id, panel_id, target_type, target_id, create_time)
         VALUES
@@ -326,7 +319,7 @@
         </foreach>
     </insert>
 
-    <!-- 发布用户名单（AI-GEN:2026-10-15 [NEW] by [GLM] ZR） -->
+    <!-- 发布用户名单（ by [GLM] ZR） -->
     <select id="selectPublishUserNames" resultType="map">
         SELECT pu.user_id AS `id`, u.username AS `username`, IFNULL(u.real_name, u.username) AS `realName`
         FROM bi_panel_publish_user pu
@@ -335,7 +328,7 @@
         ORDER BY pu.create_time
     </select>
 
-    <!-- 发布角色/角色组名单（AI-GEN:2026-10-15 [NEW] by [GLM] ZR） -->
+    <!-- 发布角色/角色组名单（ by [GLM] ZR） -->
     <select id="selectPublishTargetNames" resultType="map">
         <choose>
             <when test="targetType == 'ROLE'">

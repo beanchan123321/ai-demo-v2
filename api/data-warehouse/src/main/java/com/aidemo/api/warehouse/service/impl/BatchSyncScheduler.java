@@ -1,10 +1,8 @@
-//@AI-GEN:2026-10-21 [NEW] by [GLM] CHB
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S8688/S1612：.now() 显式时区、lambda 换 Objects::nonNull 方法引用
+// by [GLM] CHB
+// by [GLM] CHB - Sonar S8688/S1612：.now() 显式时区、lambda 换 Objects::nonNull 方法引用
 package com.aidemo.api.warehouse.service.impl;
-
 import com.aidemo.api.warehouse.entity.DwSyncTask;
 import com.aidemo.common.util.TimeZones;
-
 import java.util.Objects;
 import com.aidemo.api.warehouse.mapper.DwSyncTaskMapper;
 import com.aidemo.api.warehouse.service.SyncTaskService;
@@ -15,7 +13,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.support.CronExpression;
 import org.springframework.stereotype.Service;
-
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
@@ -24,7 +21,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
-
 /**
  * 定时批量同步调度器：按 dw_sync_task.cron_expression 周期性触发 batch 任务。
  * <p>
@@ -37,13 +33,11 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "warehouse.cdc.control-enabled", havingValue = "true", matchIfMissing = true)
 public class BatchSyncScheduler {
-
     private final DwSyncTaskMapper syncTaskMapper;
     private final SyncTaskService syncTaskService;
     private final CdcClusterLock cdcClusterLock;
     /** 任务最近一次被调度触发的时刻（内存态）：防止任务失败后每分钟重试风暴 */
     private final Map<Long, LocalDateTime> lastTriggerAt = new ConcurrentHashMap<>();
-
     /**
      * 自管理调度线程（与 SyncTaskScheduler/MaterializedTableRefreshService 同模式，
      * 不走 Spring @Scheduled 共享调度器）。多 pod 下靠 BATCH_TRIGGER_LOCK 互斥。
@@ -54,18 +48,15 @@ public class BatchSyncScheduler {
                 t.setDaemon(true);
                 return t;
             });
-
     @PostConstruct
     public void startTriggerLoop() {
         ownScheduler.scheduleWithFixedDelay(this::triggerSafely, 45, 60, TimeUnit.SECONDS);
         log.info("定时批量任务调度已启动（独立线程，60s 周期，集群锁 BATCH_TRIGGER_LOCK 互斥）");
     }
-
     @PreDestroy
     public void stopTriggerLoop() {
         ownScheduler.shutdownNow();
     }
-
     public void triggerSafely() {
         try {
             boolean acquired = cdcClusterLock.tryRun(CdcClusterLock.BATCH_TRIGGER_LOCK, this::triggerLocked);
@@ -76,7 +67,6 @@ public class BatchSyncScheduler {
             log.error("批量任务定时调度异常（捕获 Throwable 保住后续调度）", t);
         }
     }
-
     private void triggerLocked() {
         List<DwSyncTask> tasks = syncTaskMapper.selectBatchTasksWithCron();
         if (tasks.isEmpty()) {
@@ -91,7 +81,6 @@ public class BatchSyncScheduler {
             }
         }
     }
-
     private void triggerIfDue(DwSyncTask task) {
         CronExpression cron = parseCronExpression(task.getCronExpression());
         if (cron == null) {
@@ -116,7 +105,6 @@ public class BatchSyncScheduler {
                 task.getId(), task.getName(), task.getCronExpression());
         syncTaskService.start(task.getId());
     }
-
     /**
      * 解析 cron 表达式（6 位：秒 分 时 日 月 周）。兼容 Quartz 风格的 {@code ?}（视同 {@code *}）。
      *

@@ -1,8 +1,6 @@
-//@AI-GEN:2026-10-10 [MOD] by [GLM] CHB
+// by [GLM] CHB
 package com.aidemo.api.bi.vo;
-
 import lombok.Data;
-
 @Data
 public class PanelRequest {
     private Long id;

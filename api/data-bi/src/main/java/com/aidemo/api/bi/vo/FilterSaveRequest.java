@@ -1,7 +1,5 @@
 package com.aidemo.api.bi.vo;
-
 import lombok.Data;
-
 @Data
 public class FilterSaveRequest {
     private Long id;

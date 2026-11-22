@@ -1,10 +1,8 @@
 package com.aidemo.api.warehouse.mapper;
-
 import com.aidemo.api.warehouse.entity.DwSeaTunnelJob;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import java.util.List;
-
 @Mapper
 public interface DwSeaTunnelJobMapper {
     int insert(DwSeaTunnelJob job);

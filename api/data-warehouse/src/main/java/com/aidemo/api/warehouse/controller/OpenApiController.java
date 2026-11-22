@@ -1,7 +1,6 @@
-//@AI-GEN:2026-10-13 [NEW] by [GLM] ZR
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S1123/S1133：@Deprecated 补 Javadoc @deprecated 标签与移除计划
+// by [GLM] ZR
+// by [GLM] CHB - Sonar S1123/S1133：@Deprecated 补 Javadoc @deprecated 标签与移除计划
 package com.aidemo.api.warehouse.controller;
-
 import com.aidemo.api.warehouse.service.PublishedApiService;
 import com.aidemo.api.warehouse.provider.QueryResult;
 import com.aidemo.common.result.Result;
@@ -14,7 +13,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-
 /**
  * 数据集开放访问端点（对外 API）。
  *
@@ -24,7 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
  *
  * <p>豁免（契约豁免清单）：外部消费方按 code+token 契约 GET 接入（含旧路径 /open/{code}），
  * 不参与 URL 去 ID 翻转。
- * //@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID
+ * // by [GLM] CHB URL去ID
  */
 @Slf4j
 @Tag(name = "数据集开放接口", description = "已发布数据集的对外访问端点")
@@ -32,9 +30,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/warehouse/open")
 @RequiredArgsConstructor
 public class OpenApiController {
-
     private final PublishedApiService publishedApiService;
-
     @Operation(summary = "按令牌获取数据集数据")
     @GetMapping("/open")
     public Result<QueryResult> query(@RequestParam("code") String code,
@@ -44,7 +40,6 @@ public class OpenApiController {
         log.info("[open] 开放接口访问, code={}, pageNum={}, pageSize={}", code, pageNum, pageSize);
         return Result.success(publishedApiService.queryOpen(code, token, pageNum, pageSize));
     }
-
     /**
      * 兼容旧路径：外部系统已按 /api/warehouse/open/{code} 接入，保留至下一个大版本后移除。
      *

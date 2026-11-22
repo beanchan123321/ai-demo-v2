@@ -1,8 +1,6 @@
 package com.aidemo.api.warehouse.entity;
-
 import lombok.Data;
 import java.time.LocalDateTime;
-
 /**
  * 字段扩展元数据实体类，对应表 dw_dataset_field_meta。
  * <p>用于存储数据集字段的扩展元数据信息，包括显示名、别名、枚举值、敏感性标记和索引状态等，

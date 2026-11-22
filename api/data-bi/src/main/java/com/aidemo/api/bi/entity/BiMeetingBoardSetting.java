@@ -1,9 +1,7 @@
-//@AI-GEN:2026-10-23 [MOD] by [GLM] CHB - 补充实体类缺失注释
+// by [GLM] CHB - 补充实体类缺失注释
 package com.aidemo.api.bi.entity;
-
 import lombok.Data;
 import java.time.LocalDateTime;
-
 /**
  * 会议数据看板配置实体
  * 管理会议月度/日度看板的数据集绑定、展示模式与字段配置
