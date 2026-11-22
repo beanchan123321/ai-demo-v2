@@ -63,3 +63,11 @@ Jira（Atlassian）与 Notion MCP 频繁掉线（此前已有 401 中断、OAuth
 - Wiki 同步件口径：仓库正文 → Wiki 单页（01 产品与需求 / 02 架构与决策分区），页头加「Wiki 同步件+仓库路径+commit」声明；旧页打「已并入」注记保留（MCP 无页面更新/删除接口，改注记需 create_page 时代重做或 UI 处理）
 - exec 嵌套读取大文件必须用块读取（ReadAllText 单命令整体返回），max_output_tokens 不足会静默截断且遥测混乱——首次 PRD Wiki 同步只进了 1348 字符残页，块读取后 31212 字符全量成功；同步后必须量 content.length 并抽验首尾/关键词
 - 本批落位：PRD V1.0 合并页 2tXb2HEC（01 分区）、data-warehouse 技术文档 5ff6cQpH、data-bi 技术文档 7f9fU25B（02 分区）；残页 4Ha2ByRM 待 UI 手动删除
+
+## 2026-11-22 追加 3：Jira 历史工单 54 单全量迁移（ADV-17 收尾）
+
+- 口径（Bean 指令）：「历史的jira任务也需要迁移到ones」「要原封不动迁移过去，要对应好所有大型任务」——标题/描述原文不改写，仅追加【迁移来源】块（Jira 编号/原类型/原状态/原创建时间）
+- 实际落位：Jira ADV 54 工单 = 13 单元 Epic（ADV-74~86）并入既有单元大型工作 ADV-1~13（描述追加【归口来源】块）+ ADV-87「其他」→ ONES ADV-31（挂 main_orchestrator）+ ADV-124「基础服务编排搭建」→ ONES ADV-32（挂 devops_engineer）+ 39 任务（ADV-88~127）→ ONES ADV-33~71 直挂单元大型工作
+- 状态映射：進行中→进行中（14）、完成→已完成（38）、已關閉→已完成（2，ONES 无已关闭终态，来源块保留原状态）
+- 事故与修正：首建 13 个单元 Epic 镜像（ADV-18~30）与既有单元大型工作重复（Bean 指出），已改用 update_issue 改挂 field014（响应 parent.id 核对通过）、镜像改名前缀【已重复·待删除】（ONES MCP 无删除接口，需 UI 手动删）；教训：迁移前先核对目标容器是否已存在，避免二次归口
+- 工具坑：update_issue 可改父单/标题/描述；workflow id 每次单取（list 里按 name 匹配目标态）；ONESQL 全量游标查询首次返回 0 行，改用按标题 ~ 检索
