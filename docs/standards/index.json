@@ -816,6 +816,13 @@
           "date": "2026-11-21",
           "note": "全员Jira-first规则扩展：任务管理规范升1.2.0新增SPEC-TASK-MANAGEMENT-10（ADV-42/43）",
           "approval_id": "ADV-12-APPROVAL-20261121-SPEC-EXT"
+        },
+        {
+          "version": "1.3.0",
+          "status": "APPROVED",
+          "date": "2026-11-22",
+          "note": "建单先检查规则：任务管理规范升1.3.0新增SPEC-TASK-MANAGEMENT-11单元归口路由检查（ADV-124重复归口偏差纠正，Bean 2026-11-22 会话批准）",
+          "approval_id": "ADV-12-APPROVAL-20261122-TM11"
         }
       ],
       "status": "APPROVED",
