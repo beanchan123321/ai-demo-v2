@@ -43,12 +43,16 @@
 | [sc2025-lb-webclient-trap.md](notes/sc2025-lb-webclient-trap.md) | Spring Cloud 2025.1 装配与配置陷阱 | WebClient.Builder 须自带 @LoadBalanced（5.x 行为变更）；SCG connect-timeout 是整数毫秒 | sc2025-lb-webclient-trap.md | 2026-10-24 |
 | [sm4-etm-interop.md](notes/sm4-etm-interop.md) | SM4 完整性方案（CBC+HMAC-SM3 EtM） | MAC 输入必须是 hex 串 ASCII 字节（勿先解码）；前后端开关同步升降级；离线解密须 output:'array' | sm4-etm-interop.md | 2026-10-27 |
 | [vqa-module-gap-audit-20261105.md](notes/vqa-module-gap-audit-20261105.md) | video-detection 建线与新模块接线审查 | 模块接线六项清单+并发模式+-am 打包纪律；新模块接线全缺是系统性缺口；状态 CAS、到期收敛、push 鉴权三类缺陷高频复现 | video-detection-service-module.md + vqa-module-gap-audit-20261105.md | 2026-11-05 |
-| [jira-first-workflow.md](notes/jira-first-workflow.md) | Jira-first 工作流与 ADV MCP 参数 | 全员规则（TM10）：13个执行单元与主控开工前都建/挂 Epic+任務并流转状态；MCP 扁平参数与 assignee 默认创建者规则 | ADV-35/ADV-42 会话 | 2026-11-21 |
+| [jira-first-workflow.md](notes/jira-first-workflow.md) | Jira-first 工作流与 ADV MCP 参数 | 全员规则（TM10）+ 执行单元分类体系（13单元归口Epic+unit标签，2026-11-22）；v2 MCP 端点参数格式变更清单 | ADV-35/ADV-42/ADV-72 会话 | 2026-11-22 |
 | [jira-backfill-and-git-commit-syntax.md](notes/jira-backfill-and-git-commit-syntax.md) | Jira 401 中断批量回补与 git 授权提交语法 | 401 恢复后先查产物再批量回写；git add/commit 必须用 -- 分隔加显式文件清单，授权先经 record_git_authorization.mjs 记原话 | 2026-11-21~22 日终收口会话 | 2026-11-22 |
 | [notion-fullbody-exception.md](notes/notion-fullbody-exception.md) | Notion 全文发布例外 | Bean 指定模块文档全文进 Notion 属用户指示例外，台账见 notion-sync | ADV-35 会话 | 2026-11-21 |
 | [doc-three-way-split.md](notes/doc-three-way-split.md) | 文档三分法 | 需求/产品方案/技术方案三分离，三类职责与引用链规则 | ADV-41 会话 | 2026-11-21 |
 | [lightweight-quick-ops.md](notes/lightweight-quick-ops.md) | 单点快指令轻流程 | 按指令体量配流程：快指令直接执行最小留痕，结构性变更才走完整流程 | Bean 反馈 | 2026-11-21 |
 | [v1-docs-absorption-round2.md](notes/v1-docs-absorption-round2.md) | V1 吸收第二轮方法论 | 分区级判定会漏增量，逐份复核+引用链反查补盲区，提案→批准→落盘四位一体闭环 | ADV-27 会话 | 2026-11-21 |
+| [notion-agent-docs-sync-lag.md](notes/notion-agent-docs-sync-lag.md) | Agent 文档同步滞后治理 | 外部文档同步纳入收尾检查单：diff 驱动补「外部页面同步+台账遗留清零」两问；mention 随改名自动更新、Jira 探测有真实副作用 | ADV-48 会话 | 2026-11-22 |
+| [comment-baseline-v1-cleanup.md](notes/comment-baseline-v1-cleanup.md) | 注释基线清理（V1 迭代注释→V1.0） | 批量删整行 XML 标签会残留 <!-- > 非法注释；骨架比对需配真 parser 复核，行内标签逐处改写 | ADV-73 会话 | 2026-11-22 |
+| [notion-mcp-oauth-and-transport-recovery.md](notes/notion-mcp-oauth-and-transport-recovery.md) | Notion MCP 登录与传输层故障处置 | OAuth 登录用 --no-browser 免 2 分钟回调窗口；Transport send error 属服务端瞬时中断约 30 分钟自愈，落台账等恢复后先抽验再补传 | ADV-105/106 会话 | 2026-11-22 |
+| [sca-boot4-nacos-prefix-migration.md](notes/sca-boot4-nacos-prefix-migration.md) | SCA+Boot4 Nacos 前缀迁移 | config 侧前缀已迁 spring.nacos.* 而 discovery 侧仍用 spring.cloud.nacos.discovery.*，两侧不对称；NACOS_* 环境变量失效，凭据必须双前缀注入 | LOCAL-ADV-BOOT42（ADV-104）冒烟实测 | 2026-11-22 |
 
 ## archive/v1/（环境类原样保留 3 篇）
 

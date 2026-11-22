@@ -1,6 +1,6 @@
 # ai-demo-v2 管理端基础模块 产品方案
 
-> 版本：v1.3 · 编写日期：2026-11-21 · 文档性质：产品方案（ADV-41 三分法之二）
+> 版本：v1.4 · 编写日期：2026-11-22 · 文档性质：产品方案（ADV-41 三分法之二）
 > 承接：docs/agents/v1-admin-docs/drafts/requirements.md REQ-01～REQ-14 及其非功能约束。
 
 ## 1. 文档说明
@@ -11,7 +11,7 @@
 | 承接范围 | requirements.md REQ-01～REQ-14；功能域清单、用户故事 US-01～US-13 与页面能力对应重组自原混合稿 product-requirements.md（按 ADV-41 处置）。 |
 | 分工口径 | 产品方案定信息架构、用户路径、页面地图与业务优先级；URL/路由规范、参数与版本策略、权限路径映射、SEO/埋点/兼容性由技术方案与实现负责（Bean 2026-11-21 评审确立）。 |
 | 编号规则 | REQ 编号见需求文档；US-01～US-13 沿用原混合稿编号并保持稳定，US-14～US-18 为本次新增；AC 编号格式为 AC-<US>-<序>，一经发布不复用、不重排。 |
-| 事实源口径 | 以 2026-11-21 独立验收（PASS WITH NOTES，docs/agents/v1-admin-docs/acceptance.md）核对的代码盘点为事实基础；本文产品规则数值均可回溯至文末「事实源」，与代码冲突时以代码为准并触发修订。 |
+| 事实源口径 | 以 2026-11-21 独立验收（PASS WITH NOTES，docs/agents/v1-admin-docs/acceptance.md）核对的代码盘点为事实基础；安全合规验收依据以等保 2.0 三级及等保合规对照矩阵、代码安全规范、项目安全规范为准；本文产品规则数值均可回溯至文末「事实源」，与代码冲突时以代码为准并触发修订。 |
 
 ## 2. 产品定位与用户角色
 
@@ -562,6 +562,7 @@ US ↔ AC ↔ REQ 总表，供需求文档「验收入口」回填引用，亦�
 | v1.0 | 2026-11-21 | 初版：按 ADV-41 三分法重组功能方案（10 功能域）、用户故事 US-01～US-18 与 AC 54 条，承接 REQ-01～REQ-14 | 产品 Agent（product_manager） | Bean 2026-11-21 评审要求 |
 | v1.2 | 2026-11-21 | ADV-45 产品要素归位：全文去路径表述（页面-接口对应改页面-能力对应、AC 改功能语言）；新增第 3 章信息架构与页面地图（IA 表、页面进出关系、5 条用户路径、P0/P1 优先级与深链诉求）；技术承接分工写入文档关系（REQ/US/AC 编号不变） | 产品 Agent（product_manager） | Bean 2026-11-21 评审第三点（ADV-45） |
 | v1.3 | 2026-11-21 | 按独立验收意见（acceptance-adv45.md 第 4 节）修正 4 处残留表述：待确认项与 REQ-04 验收入口改客户语言（需求文档 v1.1 同批落实）、AC-11-1 导出列名改为「请求地址（导出文件列名）」、已知缺口去中间件名改「见技术文档」；REQ/US/AC 编号不变 | 产品 Agent（product_manager） | Bean 2026-11-21 评审第三点（ADV-45） |
+| v1.4 | 2026-11-22 | 验收依据补全（Bean 2026-11-22 指示）：事实源口径在等保 2.0 三级基础上并列等保合规对照矩阵与代码安全规范、项目安全规范（正文用可读名称，仓库路径仅在文末事实源表）；REQ/US/AC 编号与验收入口不变 | 产品 Agent（product_manager） | Bean 2026-11-22 指示（ADV-105） |
 
 ## 10. 事实源
 
@@ -570,6 +571,8 @@ US ↔ AC ↔ REQ 总表，供需求文档「验收入口」回填引用，亦�
 | docs/agents/v1-admin-docs/drafts/requirements.md | REQ 编号、需求口径与非功能约束 | 需求文档（ADV-41 之一） |
 | docs/agents/v1-admin-docs/drafts/product-requirements.md | 功能域清单、US-01～US-13、页面能力对应的重组底稿 | 代码盘点转述（混合稿） |
 | docs/agents/v1-admin-docs/acceptance.md | 已验证事实（PASS WITH NOTES，2026-11-21） | 独立验收 |
+| docs/security/gw-sec-compliance-matrix.xlsx | 等保合规对照矩阵：等保 2.0 三级条款逐条对照台账（344 条原始条款） | 合规矩阵台账 |
+| docs/standards/security/code-security.md、docs/standards/security/project-security.md | 代码安全规范、项目安全规范：由矩阵合并条目衍生的工程执行口径 | 安全规范 APPROVED v1.0.0 |
 | docs/agents/v1-admin-docs/inventory/*.md | 五模块代码盘点，行为/参数/阈值回溯依据 | 代码盘点 |
 | docs/architecture/data/DICTIONARY.md | 数据表口径（admin 平台库 17 张 sys_* 表） | 数据字典 dict-v1.0.0-20261121 |
 | memory/notes/mlps-three-roles.md | 等保 2.0 三级三权分立背景 | 经验（已按现行口径核对） |
