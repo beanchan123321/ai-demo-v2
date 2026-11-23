@@ -122,7 +122,7 @@
     "memory/notes/ones-figma-full-connection.md",
     "memory/INDEX.md"
   ],
-  "status": "RUNNING",
+  "status": "COMPLETE",
   "route_exception": "docs/workflows/**与docs/standards/catalog.json|index.json属治理资产，registry写域无对应归属单元；按既往ADV-12批治理口径由主控统一落盘，交付后交独立复核（ROUTE-03例外记录）",
   "jira_sync_todo": "已转正（2026-11-23）：ONES需求单ADV-91（WQ4M52L8，父单=ADV-2 product_manager大型工作）+执行任务ADV-92（FHBxTbRR，父单=ADV-1 main_orchestrator大型工作），受托人=BeanChan(3st1jtGm)；ADV-92流转进行中，ADV-91流转方案设计中；本LOCAL号保留作兜底对照"
 }
