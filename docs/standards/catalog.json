@@ -1210,7 +1210,7 @@
       "domain": "ui-ux",
       "status": "APPROVED",
       "content_status": "COMPLETE",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "file": "docs/standards/ui-ux/ui-visual.md",
       "workflow": "ui-design",
       "rules": [
@@ -1261,6 +1261,42 @@
           "requirement": "loading/empty/error/disabled/focus/selected完整且不闪动布局",
           "verification": "状态矩阵逐个设计与标注",
           "level": "MUST"
+        },
+        {
+          "id": "SPEC-UI-VISUAL-09",
+          "requirement": "列表操作列「删除」及同类破坏性文字链接全站统一使用同一语义危险色令牌（全局 danger 文本色，实际令牌名以设计令牌表为准），仅允许引用全局令牌；禁止页面、模块或组件自定十六进制、RGB 或私有色值，hover/active 由同一令牌体系派生",
+          "verification": "检索操作列删除链接的颜色来源，确认引用同一全局令牌且无硬编码色值；两个以上列表页取色比对一致",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UI-VISUAL-10",
+          "requirement": "页面按钮必须按操作层级区分类型并带背景：主操作=主色实底；次操作=白底+1px 边框（描边按钮）；危险操作=危险色实底；禁止无背景的裸文字按钮（含工具栏、弹窗页脚、表单页动作区）；列表操作列按 SPEC-UI-TABLE-01 保留的 link 形态不受本条约束",
+          "verification": "逐按钮核对类型、背景、边框与操作层级映射；截图中不存在无背景的动作按钮；设计稿与实现取色一致",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UI-VISUAL-11",
+          "requirement": "弹窗内 radio 状态选项（如 正常/禁用、显示/隐藏）的文案统一使用中性文本色；仅选中态可用主色（文字或选中标记），未选中项禁止用红/绿等状态语义色渲染文字；选中差异由选中标记与文案表达，不靠文字变色",
+          "verification": "弹窗 radio 逐项取色：未选中为中性色、选中为主色；检索无状态色内联样式；灰度走查仍能分辨选中态",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UI-VISUAL-12",
+          "requirement": "弹窗与列表页中的排序输入框必须与输入控件一致：1px 边框、同一圆角/高度/内边距令牌，不得无边框裸展示或仅以下划线、背景填充区分可输入区域",
+          "verification": "排序输入框样式审查（border-width=1px、边框为控件边框令牌）；与同表单普通输入框截图比对一致",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UI-VISUAL-13",
+          "requirement": "工具栏搜索输入框与下拉选择框必须有 1px 边框，边框颜色、圆角、高度与输入控件一致；不得以无边框、仅背景填充或仅占位符提示区分可输入区域",
+          "verification": "工具栏控件样式审查与截图比对；键盘聚焦时边框/焦点环可见",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UI-VISUAL-14",
+          "requirement": "弹窗确认按钮仅用文字，不使用图标（含成功勾、警告三角等）；按钮类型与背景按 SPEC-UI-VISUAL-10 执行，图标不得替代或重复按钮文案",
+          "verification": "弹窗页脚 DOM 与截图核对无 icon 节点；按钮文案与操作语义一致",
+          "level": "MUST"
         }
       ],
       "approval": {
@@ -1270,8 +1306,8 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "2fcb3dab6ae185ea17b1975c2cf72f0c26cdcaf1e442449801d78ec9059e4c77",
-        "previous_sha256": "8880529d68deef92fecdf339cbe6152240ac4b68095433ef926029d73e92c15d"
+        "sha256": "12918d0e2e02d470a2bafb2b28cfddbb3aa611e3326e25b0198053af55975b24",
+        "previous_sha256": "2fcb3dab6ae185ea17b1975c2cf72f0c26cdcaf1e442449801d78ec9059e4c77"
       },
       "commands": [
         "system-verify"
@@ -5617,11 +5653,17 @@
           "level": "MUST",
           "requirement": "内容区以卡片分组，卡片间距/内边距走令牌，页面不自造间距值；单屏信息密度优先级：关键操作与统计 > 主列表 > 辅助说明；首屏必须同时可见页头+筛选+表格首屏行，不为装饰性内容挤占",
           "verification": "首屏无滚动可见性核查；间距令牌引用审查"
+        },
+        {
+          "id": "SPEC-UI-PAGE-PATTERNS-10",
+          "level": "MUST",
+          "requirement": "支持批量导入的列表页（含用户管理）必须同时提供「下载模板」入口与批量导入弹窗；弹窗固定三要素：模板下载（标明当前模板版本与文件格式）、文件上传（格式/大小限制、可替换已选文件）、结果反馈（成功与失败条数、逐行失败原因、可重试）；导入完成后刷新列表并保留当前筛选条件",
+          "verification": "逐页核对工具栏「下载模板」与「导入」入口；弹窗三要素与失败明细走查；导入成功后列表刷新且筛选保留实测"
         }
       ],
       "status": "APPROVED",
       "content_status": "COMPLETE",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "approval": {
         "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
         "approved_by": "Bean",
@@ -5629,7 +5671,8 @@
         "source": "本会话用户明确指令：我复核通过了，直接标注就好",
         "scope": "设计标准缺口收编：ADV-12-SC-005/006/007 转正为 SPEC-UI-PAGE-PATTERNS/SPEC-UI-TABLE/SPEC-UI-ACCESSIBILITY（3项20条），落盘 docs/standards/ui-ux/，catalog/index/registry/总则同步",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "3324499780202281dbcdce9bc25c672929c17e82dcd3b08a2603a35d6ecbba73"
+        "sha256": "de1571702da319aca343c7fb0cde819019246575be62d2dddce1d407d9bb2ed1",
+        "previous_sha256": "3324499780202281dbcdce9bc25c672929c17e82dcd3b08a2603a35d6ecbba73"
       }
     },
     {
@@ -5649,8 +5692,8 @@
         {
           "id": "SPEC-UI-TABLE-01",
           "level": "MUST",
-          "requirement": "操作列固定右侧，列头「操作」，不参与排序/导出/列隐藏；操作项为 link 按钮且左右留空，禁止挤成无空隙文字串；≤3 个直接平铺，>3 个保留高频 2 个+「更多」下拉（下拉内含危险操作时红色 item）；操作文案 2 字动词，纯图标禁止；危险操作（删除/停用）红色+确认弹窗；无权限操作不渲染（不留灰字占位）",
-          "verification": "操作列结构与权限渲染走查；相邻 link 间距实测"
+          "requirement": "操作列固定右侧，列头「操作」，不参与排序/导出/列隐藏；操作项为 link 按钮且左右留空，禁止挤成无空隙文字串；≤3 个直接平铺，>3 个保留高频 2 个+「更多」下拉（下拉内含危险操作时红色 item）；操作文案 2 字动词，纯图标禁止；危险操作（删除/停用）使用全局语义危险色令牌（SPEC-UI-VISUAL-09）并配确认弹窗，页面不得自定色值；无权限操作不渲染（不留灰字占位）",
+          "verification": "操作列结构与权限渲染走查；相邻 link 间距实测；删除链接颜色来源为同一全局令牌"
         },
         {
           "id": "SPEC-UI-TABLE-02",
@@ -5673,8 +5716,8 @@
         {
           "id": "SPEC-UI-TABLE-05",
           "level": "MUST",
-          "requirement": "表头文字不换行（单行）；排序列用组件原生 sortable 且后端排序字段白名单；表头列内 filter 仅限列内枚举，跨字段筛选走工具栏筛选区（SPEC-UI-PAGE-PATTERNS-03）；表头背景/边框走令牌，不自定义表头样式",
-          "verification": "排序字段白名单核对；表头样式令牌审查"
+          "requirement": "表头文字不换行（单行）；排序列仅限后端排序字段白名单中的可排序字段（时间/数值等），并启用组件原生 sortable；未启用排序的列必须完全不渲染排序指示器（上下箭头），不得全列铺排序图标；表头列内 filter 仅限列内枚举，跨字段筛选走工具栏筛选区（SPEC-UI-PAGE-PATTERNS-03）；表头背景/边框走令牌，不自定义表头样式",
+          "verification": "逐列核对 sortable 与后端白名单一致；未启用排序的列无箭头及排序 DOM；表头样式令牌审查"
         },
         {
           "id": "SPEC-UI-TABLE-06",
@@ -5697,7 +5740,7 @@
       ],
       "status": "APPROVED",
       "content_status": "COMPLETE",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "approval": {
         "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
         "approved_by": "Bean",
@@ -5705,7 +5748,8 @@
         "source": "本会话用户明确指令：我复核通过了，直接标注就好",
         "scope": "设计标准缺口收编：ADV-12-SC-005/006/007 转正为 SPEC-UI-PAGE-PATTERNS/SPEC-UI-TABLE/SPEC-UI-ACCESSIBILITY（3项20条），落盘 docs/standards/ui-ux/，catalog/index/registry/总则同步",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "8662458ddc3ce2c126eb2b4e1063e51a866aa648b7186e5012f58419e660f95b"
+        "sha256": "2422568010c281eb2ffd737fc42d5c041edf7c899a445605ecdfa6b54123aa48",
+        "previous_sha256": "df1b9394fed23f576de201ef7947ed8f13ea010943f85297975d321d96788409"
       }
     },
     {

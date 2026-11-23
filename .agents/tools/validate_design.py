@@ -60,7 +60,7 @@ def main() -> int:
         check("approved registries", all(x.get("status") == "APPROVED"
               for x in (registry, tools, plans, catalog, domains, workflows)))
         check("requested specification coverage", len(specs) == 79 and len(domains["standards"]) == 18
-              and sum(len(s["rules"]) for s in specs.values()) == 641)
+              and sum(len(s["rules"]) for s in specs.values()) == 648)
         check("unique tools and commands", len(tool_ids) == len(tools["tools"])
               and len(command_ids) == len(tools["commands"]))
         check("workflow and plan coverage", len(workflow_ids) == 12 and len(plans["agents"]) == 13

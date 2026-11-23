@@ -174,7 +174,7 @@ MCP get_screenshot：官方fileKey，实际nodeId和sessionId
 
 相关已批准规范（按任务选择适用规则、记录ID/版本/状态）：
 
-- [UI 视觉规范](../../docs/standards/ui-ux/ui-visual.md) · SPEC-UI-VISUAL · 1.0.0/APPROVED
+- [UI 视觉规范](../../docs/standards/ui-ux/ui-visual.md) · SPEC-UI-VISUAL · 1.1.0/APPROVED
 - [UX 设计规范](../../docs/standards/ui-ux/ux-design.md) · SPEC-UX-DESIGN · 1.0.0/APPROVED
 - [Figma 交付规范](../../docs/standards/ui-ux/figma-delivery.md) · SPEC-FIGMA-DELIVERY · 1.0.0/APPROVED
 - [交互规范](../../docs/standards/interaction/interaction-design.md) · SPEC-INTERACTION-DESIGN · 1.0.0/APPROVED
