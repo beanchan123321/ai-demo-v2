@@ -64,7 +64,7 @@
 | [ones-migration-20261122.md](notes/ones-migration-20261122.md) | ONES 迁移（Jira/Notion → ONES） | 项目追踪与 Wiki 迁移 ONES（projectID=JVjXfvOqG2jpNYn4、spaceID=WpG1JNn6），类型口径大型工作+任务，13 单元大型工作 ADV-1~13 作归口父单（不使用模块）；Jira 历史 54 工单已原样迁入；Wiki 终版=需求/产品文档 V1.0.1（终版）各一份（3FMZaWGz/XkodhuiD，REQ-01~28/US-01~32/ACC 62 条，9 条拍板沿用 v1），V1.0 及坏页 12+ 张待 UI 清理；ADV-81~90+ADV-72 锚点已全部换新编号（复检 11/11 PASS）；ONES Wiki 渲染规则：create_page 表格必须带 |---| 分隔行、回读会省略分隔行、相邻文本行需空行分隔 | Bean 会话明确指令（ADV-14/ADV-17/ADV-72/分区收敛/地图修正 2026-11-23） | 2026-11-23 |
 | [ones-figma-full-connection.md](notes/ones-figma-full-connection.md) | ONES/Figma 全连接口径 | 需求单+迭代记录（TM-12）、bug入ONES监管（TM-13）、全员可读ONES与Figma；契约3.4.0+13单元同步 | Bean 会话（LOCAL-20261123-ONES-FIGMA） | 2026-11-23 |
 | [b5-cdc-materialized-exec-env-20261123.md](notes/b5-cdc-materialized-exec-env-20261123.md) | B5 CDC/物化执行环境与 harness 陷阱 | Doris root@localhost 带密码而 root@% 空密码的双账号陷阱；V2 物化链硬编码 V1 种子数据源 ID 需补种+DatasourceSecretMigration 自动加密；DESCRIBE 多行解析与批次终态 precheck 两大脚本范式 | B5 执行批次（LOCAL-20261122-TEST-EXEC-B5） | 2026-11-23 |
-| [figma-system-ui-fix-20261123.md](notes/figma-system-ui-fix-20261123.md) | Figma 系统管理页视觉修正批次 | 批量视觉治理先小样本验证再全量（含弹窗背景克隆层）；危险按钮泛化会误伤表格单元格；排序指示器是排序表头实例的可覆盖子节点 | Bean 会话（ADV-103） | 2026-11-23 |
+| [figma-system-ui-fix-20261123.md](notes/figma-system-ui-fix-20261123.md) | Figma 系统管理/日志/数据仓库/告警管理视觉升级批次 | 批量视觉治理先小样本验证再全量；旧主题色按语义与节点类型分流，弹窗加宽需先修 FILL 与 overflow，标签/分页/占位符统一 token | Bean 会话（ADV-103/104） | 2026-11-23 |
 
 ## archive/v1/（环境类原样保留 3 篇）
 

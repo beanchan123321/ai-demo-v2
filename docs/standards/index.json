@@ -327,7 +327,7 @@
       "domain": "ui-ux",
       "title": "UI/UX",
       "status": "APPROVED",
-      "version": "1.3.1",
+      "version": "1.3.3",
       "owner": "ui_ux_designer",
       "file": "docs/standards/ui-ux/STANDARD.md",
       "approval": {
@@ -337,8 +337,8 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "a4f19eb4d4be3162067453cefd5c939ef0f319abe62651a394a4285a5b47ed71",
-        "previous_sha256": "94bd94fa7c8d3a8dd26cc0d23d1d7ab8b922fffd23c090d232f076a2bbd2931f"
+        "sha256": "eb610720105d61c5fab99f2aad5157d5b3f1dea01fc1384b3a2460c304f1694d",
+        "previous_sha256": "aa3557340f583a6fb13e488d1b8a66c024398cf3ca0d60aab1e4330030a4b417"
       },
       "sources": [
         "AGENTS.md",
@@ -399,6 +399,18 @@
           "status": "APPROVED",
           "date": "2026-11-23",
           "note": "2026-11-23 Bean 会话指示详情弹窗参照 HTML 参考稿重构、去掉布局风格选择、宽高按原来的、异常日志参数在上异常在下：页面布局模式规范升 1.3.1 校准 SPEC-UI-PAGE-PATTERNS-14（800×594/800×712、Header 56、Body 20·24、Footer 64、元信息带格线表格、深色代码块、异常详情参数在堆栈之上、页脚复制完整日志+关闭）；来源为 Bean 会话指示，未新增批准记录"
+        },
+        {
+          "version": "1.3.2",
+          "status": "APPROVED",
+          "date": "2026-11-23",
+          "note": "2026-11-23 Bean 会话指出「导出的按钮还是没按设计规范给与导出的图标」「搜索栏存在边框缺失」：UI 视觉规范升 1.2.2，SPEC-UI-VISUAL-13 补齐分页每页条数/跳页输入与页面顶部 AI 搜索栏容器描边令牌（1px #CBD5E1，禁止 #E2E8F0），SPEC-UI-VISUAL-15 补齐导出图标口径（导出固定 Export 16px 前置、主操作白色/次操作 #475569，禁止 Plus 与占位图形；下载模板用 Export 图形、导入用 Import 图形）；与 Figma 设计规范页同步；来源为 Bean 会话指示，未新增批准记录"
+        },
+        {
+          "version": "1.3.3",
+          "status": "APPROVED",
+          "date": "2026-11-23",
+          "note": "2026-11-23 Bean 会话「数据仓库、告警管理，同样按这套标准，进行设计升级」"
         }
       ],
       "content_status": "COMPLETE",

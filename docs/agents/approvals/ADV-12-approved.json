@@ -145,8 +145,8 @@
     },
     {
       "file": ".agents/tools/validate_design.py",
-      "sha256": "eeee3481242cf32eaf304345a4ac93d77beeb5986ce77cb77efde1164f7480f1",
-      "previous_sha256": "c2c32c81ce70c3420c3f79ffeca57516ec1a506506f86eb82ef24956b708011b"
+      "sha256": "c343756de2e292ed200fb5c7c1ff75321bb0eb18c29d476d3cbc1065274fe26f",
+      "previous_sha256": "eeee3481242cf32eaf304345a4ac93d77beeb5986ce77cb77efde1164f7480f1"
     },
     {
       "file": ".agents/tools/verify_agents.py",
@@ -600,8 +600,8 @@
     },
     {
       "file": "docs/standards/catalog.json",
-      "sha256": "de53ece6c76119c8117256a6fabce4f6062592b871db1451c33f98025764476c",
-      "previous_sha256": "d979abd57d514d0946eebb10c0c58dc13b89924a600a856c80821593300e547f"
+      "sha256": "218736f44548007de0ad29c176d9b25ac1bc094755bb85b48279dc2f9789626e",
+      "previous_sha256": "069c811a04543148500bd264a9c4e9a5eed83eec071eda56a0546aa4c3cbb5f4"
     },
     {
       "file": "docs/standards/data-warehouse/STANDARD.md",
@@ -745,8 +745,8 @@
     },
     {
       "file": "docs/standards/index.json",
-      "sha256": "d648da0cd1e5d39c3ec1bc60dc661a8dc3326356e0aa5c6aca37d00db9431556",
-      "previous_sha256": "c03c5d5de15c76365eeefb7de0e906c98d62937dbded90244f6a0667d7260cb3"
+      "sha256": "486fec4fa315b0cb249cf51a24fff5760e31f4e80199384b9a0c9a66ed855276",
+      "previous_sha256": "6691f17596a16edd8167df5cb2875ba0cb76ac039da73906d8e0110d2fc24e17"
     },
     {
       "file": "docs/standards/interaction/STANDARD.md",
@@ -925,8 +925,8 @@
     },
     {
       "file": "docs/standards/ui-ux/STANDARD.md",
-      "sha256": "a4f19eb4d4be3162067453cefd5c939ef0f319abe62651a394a4285a5b47ed71",
-      "previous_sha256": "94bd94fa7c8d3a8dd26cc0d23d1d7ab8b922fffd23c090d232f076a2bbd2931f"
+      "sha256": "eb610720105d61c5fab99f2aad5157d5b3f1dea01fc1384b3a2460c304f1694d",
+      "previous_sha256": "aa3557340f583a6fb13e488d1b8a66c024398cf3ca0d60aab1e4330030a4b417"
     },
     {
       "file": "docs/standards/ui-ux/accessibility.md",
@@ -940,8 +940,8 @@
     },
     {
       "file": "docs/standards/ui-ux/page-patterns.md",
-      "sha256": "ddeb6d85c2ec492c1eeb666fa381971ffeee570a9f96c6b47b4783299b4b1c53",
-      "previous_sha256": "2c11337d1541a62052e160ae20c26e1c749013bbd6410333bc2bac3bf9349b95"
+      "sha256": "7fce6050dc07343c14f0bd114c9ccbc07dc059f1e4beed73d2c6b0831444092c",
+      "previous_sha256": "ddeb6d85c2ec492c1eeb666fa381971ffeee570a9f96c6b47b4783299b4b1c53"
     },
     {
       "file": "docs/standards/ui-ux/table.md",
@@ -950,8 +950,8 @@
     },
     {
       "file": "docs/standards/ui-ux/ui-visual.md",
-      "sha256": "aa75aa747e369d92c6352e2b0380b14fe86970419141d8f2ad7a08fabbc82b3f",
-      "previous_sha256": "12918d0e2e02d470a2bafb2b28cfddbb3aa611e3326e25b0198053af55975b24"
+      "sha256": "ac8d6639721ead15e12f2392d9706ae57733d5d89de9a70d4d83a172a72eabc7",
+      "previous_sha256": "aa75aa747e369d92c6352e2b0380b14fe86970419141d8f2ad7a08fabbc82b3f"
     },
     {
       "file": "docs/standards/ui-ux/ux-design.md",
