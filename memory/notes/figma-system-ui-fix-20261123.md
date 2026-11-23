@@ -27,3 +27,10 @@ class: pattern
 ## 复用条件
 
 后续对同一 Figma 文件做批量视觉治理时：先 get_metadata/use_figma 盘点节点模式，小样本试跑，全量应用（含弹窗背景克隆），逐页截图回归；涉及已批准规范资产时同步轮换批准链哈希（catalog/index/STANDARD/正文四件套 + validate 常量）。
+
+## 补充（第三批：空值占位 + 固定值列 + 溢出截断）
+
+- 空值统一用半角 "-"，次要色 #94a3b8，随列对齐；53 个空单元格已填充（排除 checkbox 列与 Sticky 占位）。
+- 固定值列（状态/菜单类型/是否可见/性别/权限类型）已确认全部居中，无需再改对齐。
+- **Figma 文本截断踩坑**：只设 `textTruncation='ENDING'` 与 `maxLines` 不会收敛高度，节点仍按原 2 行（h=46）渲染。可靠做法：先 `await figma.loadFontAsync({family:'Noto Sans SC', style:'Regular'})`（未加载字体会直接报 "Cannot write to node with unloaded font"，且 `textAutoResize`/`maxLines`/`textTruncation` 全部写入失败）→ `textAutoResize='NONE'` → `resize(w, 单行行高)` → 再把承载它的 Container 同步 resize 到单行高度，才能与同行其他单元格对齐。
+- 该 API 版本 `maxLines` 读回恒为 null，不能作为校验依据；校验看 `textAutoResize==='TRUNCATE'`、`textTruncation==='ENDING'` 与高度=单行行高。

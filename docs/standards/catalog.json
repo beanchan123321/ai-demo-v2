@@ -5698,20 +5698,20 @@
         {
           "id": "SPEC-UI-TABLE-02",
           "level": "MUST",
-          "requirement": "列对齐：文本/名称/编码左对齐；数字/金额/时长右对齐；时间同表一致（格式 YYYY-MM-DD HH:mm）；状态/等级/标签居中并用徽标双编码（色+文案）；列宽策略=页面表格关键列 min-width+弹性列收尾，弹窗/详情表格固定数值防挤压；长文本省略号+tooltip 全文，URL/编码类等宽字体展示并配复制；同一列表页列序变更属 UI 变更需说明",
-          "verification": "逐列核对对齐与格式；列序变更记录"
+          "requirement": "列对齐：文本/名称/编码左对齐；数字/金额/时长右对齐；时间同表一致（格式 YYYY-MM-DD HH:mm）；固定值列（状态/等级/菜单类型/是否可见/性别/权限类型等枚举与布尔徽标）内容居中且必须单行展示，并用徽标双编码（色+文案）；列宽策略=页面表格关键列 min-width+弹性列收尾，弹窗/详情表格固定数值防挤压；长文本省略号+tooltip 全文，URL/编码类等宽字体展示并配复制；同一列表页列序变更属 UI 变更需说明",
+          "verification": "逐列核对对齐与格式；固定值列居中且单行实测；列序变更记录"
         },
         {
           "id": "SPEC-UI-TABLE-03",
           "level": "MUST",
-          "requirement": "短固定值列（数值/枚举/短标签等值域小且固定的列）显式定宽并保证内容单行放得下，禁止自动布局挤压折行；组合单元格（主值+注解）同行展示，禁止上下堆叠；宽度预算=主值+注解+间距+单元格内边距，超长兜底用 title 属性",
-          "verification": "短值列定宽实测；组合单元格同行渲染核查"
+          "requirement": "单元格内容按列宽展示：短固定值列（数值/枚举/短标签等）显式定宽并按值域最大长度预算；任何单元格放不下时单行省略号截断（…）并以悬浮 tooltip 显示全文，禁止撑破列宽或换行折行；实现口径优先 Element Plus `show-overflow-tooltip`，自写样式用 `text-overflow: ellipsis; white-space: nowrap`；组合单元格（主值+注解）同行展示，禁止上下堆叠",
+          "verification": "单元格省略号与 tooltip 全文实测；列宽不被撑破、无折行；列定义核对 show-overflow-tooltip/nowrap"
         },
         {
           "id": "SPEC-UI-TABLE-04",
           "level": "MUST",
-          "requirement": "空值统一占位「—」（NULL/空串/undefined 一致），禁止空白单元格让用户猜「没数据还是没加载」；布尔语义用标签（启用/停用徽标），禁止裸 0/1、true/false；数字空值用「—」而非 0（0 是业务值）",
-          "verification": "各类型空值渲染走查"
+          "requirement": "空值统一占位半角 ASCII 连字符「-」（NULL/空串/undefined 一致），占位符使用次要文字色令牌，对齐方式随列（固定值列居中、文本列左对齐）；禁止空白单元格让用户猜「没数据还是没加载」；布尔语义用标签（启用/停用徽标），禁止裸 0/1、true/false；数字空值用「-」而非 0（0 是业务值）",
+          "verification": "空值渲染为半角「-」且颜色/对齐核对；各类型空值走查"
         },
         {
           "id": "SPEC-UI-TABLE-05",
@@ -5740,7 +5740,7 @@
       ],
       "status": "APPROVED",
       "content_status": "COMPLETE",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "approval": {
         "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
         "approved_by": "Bean",
@@ -5748,8 +5748,8 @@
         "source": "本会话用户明确指令：我复核通过了，直接标注就好",
         "scope": "设计标准缺口收编：ADV-12-SC-005/006/007 转正为 SPEC-UI-PAGE-PATTERNS/SPEC-UI-TABLE/SPEC-UI-ACCESSIBILITY（3项20条），落盘 docs/standards/ui-ux/，catalog/index/registry/总则同步",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "2422568010c281eb2ffd737fc42d5c041edf7c899a445605ecdfa6b54123aa48",
-        "previous_sha256": "df1b9394fed23f576de201ef7947ed8f13ea010943f85297975d321d96788409"
+        "sha256": "a494b962a7f04cccedf6dd7cc25101ca3bf57e56d7dd823940e45e402c962c04",
+        "previous_sha256": "2422568010c281eb2ffd737fc42d5c041edf7c899a445605ecdfa6b54123aa48"
       }
     },
     {

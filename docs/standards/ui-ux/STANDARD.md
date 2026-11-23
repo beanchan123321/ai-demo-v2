@@ -2,7 +2,7 @@
 id: STD-UI-UX
 status: APPROVED
 content_status: COMPLETE
-version: 1.1.0
+version: 1.2.0
 owner: ui_ux_designer
 ---
 
@@ -66,6 +66,7 @@ Figma 回读截图 + 实现界面独立检查；参考 W3C WCAG2.2，待正式�
 
 ## 9. 版本和变更记录
 
+1.2.0 · 2026-11-23 · APPROVED · 数据表格规范升 1.2.0：空值占位统一半角「-」（次要色、随列对齐），固定值列居中且单行，单元格按列宽展示、放不下时单行省略号+tooltip。2026-11-23 Bean 会话确认空值占位与固定值列显示口径，未新增批准记录。
 1.1.0 · 2026-11-23 · APPROVED · 收编系统管理页面视觉修正口径：UI 视觉规范新增 SPEC-UI-VISUAL-09~14，页面布局模式规范新增 SPEC-UI-PAGE-PATTERNS-10，数据表格规范 SPEC-UI-TABLE-01 补充危险色令牌引用、SPEC-UI-TABLE-05 补充排序指示器边界。2026-11-23 Bean 会话确认系统管理页面视觉修正口径生效；来源为 Bean 会话指示，未新增批准记录。
 0.1.0 DRAFT为原始总则；1.0.0于2026-11-20完成细则并获Bean明确批准，状态APPROVED；2026-11-21 设计缺口收编批准新增页面布局模式/数据表格/可访问性底线三份细则（ADV-12-APPROVAL-20261121-DSG，并入 docs/agents/approvals/ADV-12-approved.json）。批准记录与SHA256见 docs/agents/approvals/ADV-12-approved.json；后续变更遵循../LIFECYCLE.md。
 

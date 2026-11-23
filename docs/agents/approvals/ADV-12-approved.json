@@ -600,8 +600,8 @@
     },
     {
       "file": "docs/standards/catalog.json",
-      "sha256": "c7d0005d2fcc67f0de8d8b403e2d8b2adf4cdb75475266e11e7f6be3d702266c",
-      "previous_sha256": "c20fea48b096ca99c0da11f3fdddc048f10ce13dbd18bf566f65ce6a53a40110"
+      "sha256": "357a47de872377133ad47a2b62d0d5b6ff34c4336539cdc21c83f31db45e7040",
+      "previous_sha256": "c7d0005d2fcc67f0de8d8b403e2d8b2adf4cdb75475266e11e7f6be3d702266c"
     },
     {
       "file": "docs/standards/data-warehouse/STANDARD.md",
@@ -745,8 +745,8 @@
     },
     {
       "file": "docs/standards/index.json",
-      "sha256": "5b3db25fd7dea085a9e6c6ae37b3b2751bae03615ea01b980bf89ac3952e04c8",
-      "previous_sha256": "1db9b5e66488a4be3a42df731cff1cfcffc9cb8ba6b66af54f695006eb6341bc"
+      "sha256": "a06c39deacc90a40cac9962bfa57c7fb2b6c6cb5d1e6eaae43e37eccc0108aea",
+      "previous_sha256": "5b3db25fd7dea085a9e6c6ae37b3b2751bae03615ea01b980bf89ac3952e04c8"
     },
     {
       "file": "docs/standards/interaction/STANDARD.md",
@@ -925,8 +925,8 @@
     },
     {
       "file": "docs/standards/ui-ux/STANDARD.md",
-      "sha256": "987418eaef0f624e4955a5f6c5307dfa7caa9ac5d9c7be6632ec013d3a1fd400",
-      "previous_sha256": "b1f94a8a6082edfb8806ae1fb51e518d68111ae41d90f85d893e7f21875734c6"
+      "sha256": "3893b86ae574db92b6d524acf2f0718a73653eb69b85e87bf52ee8d6286931f9",
+      "previous_sha256": "987418eaef0f624e4955a5f6c5307dfa7caa9ac5d9c7be6632ec013d3a1fd400"
     },
     {
       "file": "docs/standards/ui-ux/accessibility.md",
@@ -945,8 +945,8 @@
     },
     {
       "file": "docs/standards/ui-ux/table.md",
-      "sha256": "2422568010c281eb2ffd737fc42d5c041edf7c899a445605ecdfa6b54123aa48",
-      "previous_sha256": "8662458ddc3ce2c126eb2b4e1063e51a866aa648b7186e5012f58419e660f95b"
+      "sha256": "a494b962a7f04cccedf6dd7cc25101ca3bf57e56d7dd823940e45e402c962c04",
+      "previous_sha256": "2422568010c281eb2ffd737fc42d5c041edf7c899a445605ecdfa6b54123aa48"
     },
     {
       "file": "docs/standards/ui-ux/ui-visual.md",
