@@ -327,7 +327,7 @@
       "domain": "ui-ux",
       "title": "UI/UX",
       "status": "APPROVED",
-      "version": "1.2.0",
+      "version": "1.2.2",
       "owner": "ui_ux_designer",
       "file": "docs/standards/ui-ux/STANDARD.md",
       "approval": {
@@ -337,7 +337,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "3893b86ae574db92b6d524acf2f0718a73653eb69b85e87bf52ee8d6286931f9"
+        "sha256": "01396b9d09d05decbdc008d0f916d21e3e433b794b9bed2accbe3601cad33e5b"
       },
       "sources": [
         "AGENTS.md",
@@ -374,6 +374,18 @@
           "status": "APPROVED",
           "date": "2026-11-23",
           "note": "2026-11-23 Bean 会话确认空值占位与固定值列显示口径：数据表格规范升 1.2.0（空值半角「-」+次要色+随列对齐、固定值列居中单行、按列宽省略号+tooltip）；来源为 Bean 会话指示，未新增批准记录"
+        },
+        {
+          "version": "1.2.1",
+          "status": "APPROVED",
+          "date": "2026-11-23",
+          "note": "2026-11-23 Bean 会话确认占位符边距口径：数据表格规范升 1.2.1（空值「-」与同列文本同左右内边距 8px、同对齐，禁止贴单元格边缘）；来源为 Bean 会话指示，未新增批准记录"
+        },
+        {
+          "version": "1.2.2",
+          "status": "APPROVED",
+          "date": "2026-11-23",
+          "note": "2026-11-23 Bean 会话确认整页骨架统一口径：页面布局模式规范升 1.2.0 新增 SPEC-UI-PAGE-PATTERNS-11（列表页整页骨架统一+弹窗背景复用当页列表），数据表格规范升 1.2.2（TABLE-06 行高 40px/单行省略不撑高/弹窗克隆层归一）；来源为 Bean 会话指示，未新增批准记录"
         }
       ],
       "content_status": "COMPLETE",

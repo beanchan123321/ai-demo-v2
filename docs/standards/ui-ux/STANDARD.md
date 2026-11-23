@@ -2,7 +2,7 @@
 id: STD-UI-UX
 status: APPROVED
 content_status: COMPLETE
-version: 1.2.0
+version: 1.2.2
 owner: ui_ux_designer
 ---
 
@@ -30,6 +30,7 @@ owner: ui_ux_designer
 | SPEC-UI-VISUAL-10 | 按钮按主/次/危险分级并带背景，禁止无背景裸文字动作按钮（操作列 link 除外） | 按钮类型与背景逐项走查 |
 | SPEC-UI-VISUAL-13 | 工具栏搜索框与下拉框必须 1px 边框，与输入控件一致 | 样式审查与截图比对 |
 | SPEC-UI-PAGE-PATTERNS-10 | 批量导入页必须提供「下载模板」入口与含模板下载/文件上传/结果反馈的导入弹窗 | 入口与弹窗三要素走查 |
+| SPEC-UI-PAGE-PATTERNS-11 | 列表页整页骨架统一（侧栏 248/Header 64/主区 pad 24-32/内容列 1608 gap20：标题 68+AI 栏 72+提示 18+工具栏 68+表格卡片 562），弹窗背景复用当页列表最新设计 | 与系统管理基准逐块比对；弹窗背景层截图比对 |
 | SPEC-UX-DESIGN-01 | 从用户目标定义主路径、次路径与结束条件，不以菜单数量代表范围 | 每路径关联REQ/AC |
 | SPEC-UX-DESIGN-02 | 导航和术语与业务一致，说明当前位置、返回与保留状态 | 可从深链接进入并恢复任务 |
 | SPEC-FIGMA-DELIVERY-01 | 使用官方文件并在已知fileKey后先create_session，同任务复用sessionId | 会话与节点链接写入交付记录 |
@@ -44,7 +45,7 @@ owner: ui_ux_designer
 - [UI 视觉规范](ui-visual.md)：14条规则，ui_ux_designer，ui-design
 - [UX 设计规范](ux-design.md)：8条规则，ui_ux_designer，ui-design
 - [Figma 交付规范](figma-delivery.md)：8条规则，ui_ux_designer，ui-design
-- [页面布局模式规范](page-patterns.md)：10条规则，ui_ux_designer，ui-design
+- [页面布局模式规范](page-patterns.md)：11条规则，ui_ux_designer，ui-design
 - [数据表格规范](table.md)：8条规则，ui_ux_designer，ui-design
 - [可访问性底线规范](accessibility.md)：3条规则，ui_ux_designer，ui-design
 
@@ -66,6 +67,7 @@ Figma 回读截图 + 实现界面独立检查；参考 W3C WCAG2.2，待正式�
 
 ## 9. 版本和变更记录
 
+1.2.1 · 2026-11-23 · APPROVED · 数据表格规范升 1.2.1：空值占位符与同列文本使用相同左右内边距（8px）与对齐方式，禁止贴单元格边缘。2026-11-23 Bean 会话确认占位符边距口径，未新增批准记录。
 1.2.0 · 2026-11-23 · APPROVED · 数据表格规范升 1.2.0：空值占位统一半角「-」（次要色、随列对齐），固定值列居中且单行，单元格按列宽展示、放不下时单行省略号+tooltip。2026-11-23 Bean 会话确认空值占位与固定值列显示口径，未新增批准记录。
 1.1.0 · 2026-11-23 · APPROVED · 收编系统管理页面视觉修正口径：UI 视觉规范新增 SPEC-UI-VISUAL-09~14，页面布局模式规范新增 SPEC-UI-PAGE-PATTERNS-10，数据表格规范 SPEC-UI-TABLE-01 补充危险色令牌引用、SPEC-UI-TABLE-05 补充排序指示器边界。2026-11-23 Bean 会话确认系统管理页面视觉修正口径生效；来源为 Bean 会话指示，未新增批准记录。
 0.1.0 DRAFT为原始总则；1.0.0于2026-11-20完成细则并获Bean明确批准，状态APPROVED；2026-11-21 设计缺口收编批准新增页面布局模式/数据表格/可访问性底线三份细则（ADV-12-APPROVAL-20261121-DSG，并入 docs/agents/approvals/ADV-12-approved.json）。批准记录与SHA256见 docs/agents/approvals/ADV-12-approved.json；后续变更遵循../LIFECYCLE.md。

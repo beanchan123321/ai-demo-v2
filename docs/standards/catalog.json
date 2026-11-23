@@ -5598,7 +5598,7 @@
         "system-verify"
       ],
       "evidence": ".artifacts/agent-system/<task>/page-patterns/",
-      "scope": "页面结构选型、页头一致性、筛选区触发与间距、工具栏换行、双栏页规则",
+      "scope": "页面结构选型、页头一致性、筛选区触发与间距、工具栏换行、双栏页规则、列表页整页骨架与弹窗背景复用",
       "rules": [
         {
           "id": "SPEC-UI-PAGE-PATTERNS-01",
@@ -5659,11 +5659,17 @@
           "level": "MUST",
           "requirement": "支持批量导入的列表页（含用户管理）必须同时提供「下载模板」入口与批量导入弹窗；弹窗固定三要素：模板下载（标明当前模板版本与文件格式）、文件上传（格式/大小限制、可替换已选文件）、结果反馈（成功与失败条数、逐行失败原因、可重试）；导入完成后刷新列表并保留当前筛选条件",
           "verification": "逐页核对工具栏「下载模板」与「导入」入口；弹窗三要素与失败明细走查；导入成功后列表刷新且筛选保留实测"
+        },
+        {
+          "id": "SPEC-UI-PAGE-PATTERNS-11",
+          "level": "MUST",
+          "requirement": "列表页整页骨架全站统一，以系统管理页为基准版：侧栏 248px（Logo 区 80px + 菜单区 320px + 弹性留白 + AI 工作空间 96px）；顶栏 64px；主内容区自顶栏下方起、内边距上下 24px 左右 32px；内容列 1608px、块间距 20px，自上而下=页面标题区 68px（标题+副描述，右上角 AI 助手入口）→ AI 指令栏 72px → 表格说明提示 18px → 工具栏 68px（筛选控件与搜索/重置，输入与下拉带 1px 边框）→ 表格卡片 562px（卡片操作栏 32px + 12px 间隔 + 表容器 440px + 分页器 44px，数据行高 40px、表宽 1574px）；详情弹窗背景必须复用当页列表最新设计（克隆层行高/列宽同批归一），不得保留旧版页面背景",
+          "verification": "新列表页与系统管理基准逐块比对（侧栏/Header/主区/内容列与块高）；弹窗背景层与当页列表截图比对；行高 40px 与分页器尺寸核对"
         }
       ],
       "status": "APPROVED",
       "content_status": "COMPLETE",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "approval": {
         "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
         "approved_by": "Bean",
@@ -5671,8 +5677,8 @@
         "source": "本会话用户明确指令：我复核通过了，直接标注就好",
         "scope": "设计标准缺口收编：ADV-12-SC-005/006/007 转正为 SPEC-UI-PAGE-PATTERNS/SPEC-UI-TABLE/SPEC-UI-ACCESSIBILITY（3项20条），落盘 docs/standards/ui-ux/，catalog/index/registry/总则同步",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "de1571702da319aca343c7fb0cde819019246575be62d2dddce1d407d9bb2ed1",
-        "previous_sha256": "3324499780202281dbcdce9bc25c672929c17e82dcd3b08a2603a35d6ecbba73"
+        "sha256": "4c90fe84ae39622ee53be0610efe12f41c32abff5d822f8c0f2fdd7dc43a493d",
+        "previous_sha256": "de1571702da319aca343c7fb0cde819019246575be62d2dddce1d407d9bb2ed1"
       }
     },
     {
@@ -5710,8 +5716,8 @@
         {
           "id": "SPEC-UI-TABLE-04",
           "level": "MUST",
-          "requirement": "空值统一占位半角 ASCII 连字符「-」（NULL/空串/undefined 一致），占位符使用次要文字色令牌，对齐方式随列（固定值列居中、文本列左对齐）；禁止空白单元格让用户猜「没数据还是没加载」；布尔语义用标签（启用/停用徽标），禁止裸 0/1、true/false；数字空值用「-」而非 0（0 是业务值）",
-          "verification": "空值渲染为半角「-」且颜色/对齐核对；各类型空值走查"
+          "requirement": "空值统一占位半角 ASCII 连字符「-」（NULL/空串/undefined 一致），占位符使用次要文字色令牌，对齐方式随列（固定值列居中、文本列左对齐）；占位符与同列文本使用相同的左右内边距（8px）与对齐方式，禁止贴单元格边缘渲染；禁止空白单元格让用户猜「没数据还是没加载」；布尔语义用标签（启用/停用徽标），禁止裸 0/1、true/false；数字空值用「-」而非 0（0 是业务值）",
+          "verification": "空值渲染为半角「-」且颜色/对齐核对；占位符左右内边距与同列文本一致（8px）、不贴边/不溢出；各类型空值走查"
         },
         {
           "id": "SPEC-UI-TABLE-05",
@@ -5722,8 +5728,8 @@
         {
           "id": "SPEC-UI-TABLE-06",
           "level": "MUST",
-          "requirement": "行规范：斑马纹/边框/hover 全站统一口径，模块不自创；行高随内容自适应，不强制 height 挤压多行内容；整行可点时 hover 有 cursor 与背景提示，但行内操作列点击不触发行事件（事件隔离）；选择列与行点击跳详情不混用（同表二选一）",
-          "verification": "行内操作点击不触发行跳转实测；交互形态二选一核对"
+          "requirement": "行规范：斑马纹/边框/hover 全站统一口径，模块不自创；列表页数据行统一行高 40px，需要 32px 紧凑行高的密集监控表必须显式声明并整表一致，禁止同表混用两种行高；单元格内容单行省略号截断不撑高行，禁止因个别长内容把行高拉大；克隆/复用弹窗背景层时与当页列表同批归一行高与列宽；整行可点时 hover 有 cursor 与背景提示，但行内操作列点击不触发行事件（事件隔离）；选择列与行点击跳详情不混用（同表二选一）",
+          "verification": "行内操作点击不触发行跳转实测；交互形态二选一核对；数据行高 40px（紧凑表显式声明）且同表一致、单元格不撑高行走查；弹窗克隆层行高与当页列表一致比对"
         },
         {
           "id": "SPEC-UI-TABLE-07",
@@ -5740,7 +5746,7 @@
       ],
       "status": "APPROVED",
       "content_status": "COMPLETE",
-      "version": "1.2.0",
+      "version": "1.2.2",
       "approval": {
         "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
         "approved_by": "Bean",
@@ -5748,8 +5754,8 @@
         "source": "本会话用户明确指令：我复核通过了，直接标注就好",
         "scope": "设计标准缺口收编：ADV-12-SC-005/006/007 转正为 SPEC-UI-PAGE-PATTERNS/SPEC-UI-TABLE/SPEC-UI-ACCESSIBILITY（3项20条），落盘 docs/standards/ui-ux/，catalog/index/registry/总则同步",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "a494b962a7f04cccedf6dd7cc25101ca3bf57e56d7dd823940e45e402c962c04",
-        "previous_sha256": "2422568010c281eb2ffd737fc42d5c041edf7c899a445605ecdfa6b54123aa48"
+        "sha256": "8001b92a81702ec484aa1d537f7b62ee24ab5ccf539bedb19b318245cfa936d3",
+        "previous_sha256": "1112b2f227137b76225129e06f9a524ae3cf5af5dd623a0211a36a4206952a38"
       }
     },
     {
