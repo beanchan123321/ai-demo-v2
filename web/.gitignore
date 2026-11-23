@@ -1,0 +1,9 @@
+node_modules/
+**/dist/
+**/.mf/
+.logs/
+*.log
+figma-audit-summary.json
+figma-audit-err.txt
+audit2.json
+audit2.err

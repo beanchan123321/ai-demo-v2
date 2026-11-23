@@ -1,0 +1,11 @@
+body {
+  background: var(--surface-page);
+}
+
+#app {
+  min-height: 100vh;
+}
+
+.el-message-box {
+  border-radius: var(--radius-lg);
+}

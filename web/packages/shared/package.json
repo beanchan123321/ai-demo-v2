@@ -1,0 +1,19 @@
+{
+  "name": "@web/shared",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "main": "src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./src": "./src/index.js",
+    "./src/*": "./src/*",
+    "./styles/tokens.css": "./src/styles/tokens.css",
+    "./styles/effects.css": "./src/styles/effects.css"
+  },
+  "dependencies": {
+    "axios": "^1.15.2",
+    "element-plus": "2.13.7",
+    "@element-plus/icons-vue": "^2.3.2"
+  }
+}

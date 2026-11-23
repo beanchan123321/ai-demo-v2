@@ -1,0 +1,16 @@
+{
++  "compilerOptions": {
++    "target": "ESNext",
++    "module": "ESNext",
++    "moduleResolution": "Bundler",
++    "allowJs": true,
++    "checkJs": false,
++    "noEmit": true,
++    "jsx": "preserve",
++    "baseUrl": ".",
++    "paths": {
++      "@/*": ["src/*"]
++    }
++  },
++  "include": ["src/**/*.js", "src/**/*.vue", "src/**/*.ts"]
++}
