@@ -1,9 +1,9 @@
 <template>
   <span
     class="status-tag"
-    :class="`tone-${resolved.tone}`"
+    :class="[ `tone-${resolved.tone}`, { 'status-tag--sm': size === 'sm' } ]"
   >
-    <i class="dot" />{{ resolved.label }}
+    {{ resolved.label }}
   </span>
 </template>
 
@@ -14,6 +14,7 @@ const props = defineProps({
   value: { type: [String, Number, Boolean], default: '' },
   label: { type: String, default: '' },
   tone: { type: String, default: '' },
+  size: { type: String, default: '' },
   map: { type: Object, default: () => ({}) }
 })
 
@@ -39,22 +40,24 @@ const resolved = computed(() => {
 </script>
 
 <style scoped>
+/* Figma 47:460 状态胶囊：h24 / r4 / px9 / 12px 400 / 1px #e2e8f0 描边 / 无圆点；
+   数据仓库 60:328 为 h20 / px7 紧凑变体（size="sm"） */
 .status-tag {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 3px 10px;
-  border-radius: 999px;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--border-default);
+  border-radius: 4px;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
+  line-height: 12px;
   white-space: nowrap;
 }
 
-.dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentcolor;
+.status-tag--sm {
+  height: 20px;
+  padding: 0 7px;
 }
 
 .tone-success { color: var(--success-strong); background: var(--success-soft); }
@@ -62,5 +65,5 @@ const resolved = computed(() => {
 .tone-danger { color: var(--danger-strong); background: var(--danger-soft); }
 .tone-info { color: var(--info-strong); background: var(--info-soft); }
 .tone-ai { color: var(--ai-strong); background: var(--ai-soft); }
-.tone-neutral { color: var(--neutral-strong); background: var(--neutral-soft); }
+.tone-neutral { color: var(--ink-500); background: var(--neutral-soft); }
 </style>

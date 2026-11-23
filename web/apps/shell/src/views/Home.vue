@@ -21,11 +21,34 @@
             @click="goDashboard(dash)"
           >
             <span class="dash-link__thumb">
-              <img
-                :src="dashThumb"
-                :alt="dash.name"
-                loading="lazy"
+              <svg
+                v-if="kpis.length"
+                class="thumb-chart"
+                role="img"
+                :aria-label="thumbSummary"
+                viewBox="0 0 210 112"
               >
+                <rect
+                  v-for="bar in thumbBars"
+                  :key="bar.key"
+                  :x="bar.x"
+                  :y="bar.y"
+                  :width="bar.w"
+                  :height="bar.h"
+                  :fill="bar.color"
+                  rx="2"
+                />
+                <polyline
+                  :points="trendPoints"
+                  fill="none"
+                  stroke="rgba(255, 255, 255, 0.55)"
+                  stroke-width="1.5"
+                />
+              </svg>
+              <span
+                v-else
+                class="thumb-empty"
+              >暂无指标</span>
             </span>
             <span class="dash-link__name">{{ dash.name }}</span>
           </a>
@@ -66,12 +89,11 @@ import { useRouter } from 'vue-router'
 import { EmptyState } from '@web/shared/src'
 import { getUser } from '@web/shared/src/auth'
 import { getOverview } from '@/api/shell'
-import dashThumb from '@web/shared/src/assets/dashboard-thumb.png'
-
 const router = useRouter()
 const loading = ref(false)
-const overview = reactive({ dashboards: [] })
+const overview = reactive({ dashboards: [], kpis: [] })
 const dashboards = computed(() => overview.dashboards || [])
+const kpis = computed(() => overview.kpis || [])
 
 const profile = reactive({ username: '-', realName: '-', email: '-', phone: '-', lastLoginTime: '-' })
 
@@ -89,8 +111,10 @@ async function loadOverview() {
   try {
     const res = await getOverview()
     overview.dashboards = res.data?.dashboards || []
+    overview.kpis = res.data?.kpis || []
   } catch {
     overview.dashboards = []
+    overview.kpis = []
   } finally {
     loading.value = false
   }
@@ -99,6 +123,36 @@ async function loadOverview() {
 function goDashboard() {
   router.push('/bi/dashboard')
 }
+
+/* 迷你缩略图由 /overview 的 KPI 真实数据驱动（Figma 35:136 容器 210x112） */
+const thumbColors = { users: '#60a5fa', panels: '#34d399', datasets: '#a78bfa', alerts: '#fbbf24' }
+
+const thumbBars = computed(() => {
+  const list = kpis.value
+  if (!list.length) return []
+  const max = Math.max(...list.map((k) => Number(k.value) || 0))
+  const denom = Math.log10(max + 1) || 1
+  return list.map((k, i) => {
+    const value = Number(k.value) || 0
+    const h = 10 + Math.round(62 * (Math.log10(value + 1) / denom))
+    return {
+      key: k.key || i,
+      x: 20 + i * 45,
+      w: 33,
+      h,
+      y: 96 - h,
+      color: thumbColors[k.key] || '#60a5fa'
+    }
+  })
+})
+
+const trendPoints = computed(() =>
+  thumbBars.value.map((b) => `${b.x + b.w / 2},${b.y - 6}`).join(' ')
+)
+
+const thumbSummary = computed(() =>
+  kpis.value.map((k) => `${k.label} ${k.value}${k.suffix || ''}`).join(' · ')
+)
 
 onMounted(() => {
   fillProfile()
@@ -188,10 +242,19 @@ onMounted(() => {
   background: #1a1a2e;
 }
 
-.dash-link__thumb img {
+.thumb-chart {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  display: block;
+}
+
+.thumb-empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.6);
 }
 
 .dash-link__name {

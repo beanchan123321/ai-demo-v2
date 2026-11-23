@@ -1,7 +1,7 @@
 <template>
   <div
     class="admin-layout"
-    :class="{ 'is-collapsed': collapsed, 'is-home': isHome }"
+    :class="{ 'is-collapsed': collapsed, 'is-home': isHome, 'is-warehouse': isWarehouse }"
   >
     <aside class="sidebar">
       <div
@@ -372,6 +372,9 @@ const opened = reactive({
 })
 
 const isHome = computed(() => route.path === '/home')
+
+/* Figma 60:2 数据仓库 Main 内容内边距 24；系统管理 47:2 等保持 32 */
+const isWarehouse = computed(() => route.path.startsWith('/warehouse'))
 
 function toggle(key) {
   if (collapsed.value) {
@@ -800,8 +803,13 @@ loadUnread()
 .content {
   flex: 1;
   min-height: 0;
+  /* Figma 47:2 系统管理内容区：上 24 / 左右 32 */
   padding: 24px 32px 32px;
   background: var(--surface-page);
+}
+
+.is-warehouse .content {
+  padding: 24px;
 }
 
 .is-home .content {
@@ -949,7 +957,8 @@ loadUnread()
   }
 
   .content,
-  .is-home .content {
+  .is-home .content,
+  .is-warehouse .content {
     padding: 16px;
   }
 
