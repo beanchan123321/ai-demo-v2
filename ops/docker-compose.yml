@@ -59,6 +59,9 @@ services:
       MYSQL_DATABASE: sys_user
       MYSQL_USER: ai_user
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?required in ops/.env}
+      # 04-users.sh 需要（init 脚本显式建 ai_user_log 与 nacos 账号）；
+      # 首启缺失会导致 unbound variable、账号漏建、Nacos 认证失败
+      MYSQL_LOG_PASSWORD: ${MYSQL_LOG_PASSWORD:?required in ops/.env}
       TZ: Asia/Shanghai
     ports:
       - "127.0.0.1:${MYSQL_HOST_PORT:-13306}:3306"   # 宿主机 3306 已被既有栈占用，默认改映射
@@ -112,7 +115,8 @@ services:
     ports:
       - "127.0.0.1:${ROCKETMQ_NAMESRV_HOST_PORT:-19876}:9876"
     healthcheck:
-      test: ["CMD-SHELL", "echo > /dev/tcp/localhost/9876 || exit 1"]
+      # /bin/sh(dash) 不支持 /dev/tcp 伪设备，必须显式走 bash
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/localhost/9876 || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -234,6 +238,10 @@ services:
     restart: unless-stopped
     environment:
       TZ: Asia/Shanghai
+      # SEC-01 P1 修复：MinIO root 凭据不再走镜像默认值（minioadmin），
+      # 与 milvus 服务的连接凭据同源注入（ops/.env，不入库）
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:?required in ops/.env}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:?required in ops/.env}
     command: ["minio", "server", "/minio_data", "--console-address", ":9001"]
     ports:
       - "127.0.0.1:${MINIO_API_HOST_PORT:-19000}:9000"
@@ -259,8 +267,15 @@ services:
       MINIO_ADDRESS: milvus-minio:9000
       COMMON_STORAGETYPE: minio
       COMMON_SECURITY_AUTHORIZATIONENABLED: "true"
-      MINIO_ACCESS_KEY: minioadmin
-      MINIO_SECRET_KEY: minioadmin
+      # SEC-01 P1 修复：凭据经 ops/.env 注入，禁止硬编码
+      MINIO_ACCESS_KEY: ${MINIO_ACCESS_KEY:?required in ops/.env}
+      MINIO_SECRET_KEY: ${MINIO_SECRET_KEY:?required in ops/.env}
+      # Milvus 2.4 配置键 minio.accessKeyID/minio.secretAccessKey 的环境映射
+      # （点换下划线全大写）；上面两个旧名保留作兼容，实际生效为下面两组
+      MINIO_ACCESSKEYID: ${MINIO_ACCESS_KEY:?required in ops/.env}
+      MINIO_SECRETACCESSKEY: ${MINIO_SECRET_KEY:?required in ops/.env}
+      MINIO_ACCESS_KEY_ID: ${MINIO_ACCESS_KEY:?required in ops/.env}
+      MINIO_SECRET_ACCESS_KEY: ${MINIO_SECRET_KEY:?required in ops/.env}
     command: ["milvus", "run", "standalone"]
     ports:
       - "127.0.0.1:${MILVUS_HOST_PORT:-19530}:19530"
@@ -435,7 +450,8 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health || exit 1"]
+      # temurin JRE 无 wget/curl，用 bash TCP 探活
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/8080 || exit 1"]
       interval: 15s
       timeout: 10s
       retries: 5
@@ -481,7 +497,7 @@ services:
       rocketmq-namesrv:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8082/actuator/health || exit 1"]
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/8082 || exit 1"]
       interval: 15s
       timeout: 10s
       retries: 5
@@ -519,7 +535,7 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8084/actuator/health || exit 1"]
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/8084 || exit 1"]
       interval: 15s
       timeout: 10s
       retries: 5
@@ -566,7 +582,7 @@ services:
       rocketmq-namesrv:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8085/actuator/health || exit 1"]
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/8085 || exit 1"]
       interval: 15s
       timeout: 10s
       retries: 5
@@ -627,7 +643,7 @@ services:
       seatunnel-master:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9087/actuator/health || exit 1"]
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/9087 || exit 1"]
       interval: 15s
       timeout: 10s
       retries: 5
@@ -674,7 +690,7 @@ services:
       rocketmq-namesrv:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:9086/actuator/health || exit 1"]
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/9086 || exit 1"]
       interval: 15s
       timeout: 10s
       retries: 5
