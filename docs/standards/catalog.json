@@ -1210,7 +1210,7 @@
       "domain": "ui-ux",
       "status": "APPROVED",
       "content_status": "COMPLETE",
-      "version": "1.1.0",
+      "version": "1.2.1",
       "file": "docs/standards/ui-ux/ui-visual.md",
       "workflow": "ui-design",
       "rules": [
@@ -1288,14 +1288,20 @@
         },
         {
           "id": "SPEC-UI-VISUAL-13",
-          "requirement": "工具栏搜索输入框与下拉选择框必须有 1px 边框，边框颜色、圆角、高度与输入控件一致；不得以无边框、仅背景填充或仅占位符提示区分可输入区域",
-          "verification": "工具栏控件样式审查与截图比对；键盘聚焦时边框/焦点环可见",
+          "requirement": "工具栏搜索输入框与下拉选择框必须有 1px 边框，边框颜色、圆角、高度与输入控件一致；不得以无边框、仅背景填充或仅占位符提示区分可输入区域。输入类控件统一令牌：白底 + 1px #CBD5E1 描边（禁止 #E2E8F0 浅灰描边、禁止内外双层描边）；筛选/工具栏输入 32 高、圆角 4；大号智能搜索框 44 高、圆角 8；聚焦态仅在原 1px 边框上换主色，不叠加第二层描边",
+          "verification": "工具栏控件样式审查与截图比对；取色确认描边为 #CBD5E1、背景 #FFFFFF、无 #E2E8F0 与双层描边；量取筛选输入 32/r4、智能搜索 44/r8；键盘聚焦时边框/焦点环可见且只有一层",
           "level": "MUST"
         },
         {
           "id": "SPEC-UI-VISUAL-14",
           "requirement": "弹窗确认按钮仅用文字，不使用图标（含成功勾、警告三角等）；按钮类型与背景按 SPEC-UI-VISUAL-10 执行，图标不得替代或重复按钮文案",
           "verification": "弹窗页脚 DOM 与截图核对无 icon 节点；按钮文案与操作语义一致",
+          "level": "MUST"
+        },
+        {
+          "id": "SPEC-UI-VISUAL-15",
+          "requirement": "全项目操作语义统一并落到按钮令牌：主操作=#2563EB 实底/#FFFFFF 字/圆角 6/高 32/前置 16px 白色图标，用于搜索、新增、导出、确定，每屏仅 1 个；次操作=#FFFFFF 底/1px #CBD5E1 边框/#475569 字/圆角 6/高 32，用于重置、取消、批量导入、下载模板；危险操作=#EF4444 实底/#FFFFFF 字，仅用于不可逆确认主按钮；列表行内文字动作固定「详情 #64748B、编辑 #1D4ED8、删除 #B91C1C」且不加底色；弹窗页脚确认=主操作、取消=次操作且右置；筛选区「搜索」必须是主色实底按钮，禁止白色描边或裸文字",
+          "verification": "逐页核对按钮四类语义与取色；筛选区搜索按钮为 #2563EB 实底；列表行内详情为灰、编辑为蓝、删除为红且无底色；弹窗页脚仅主/次两档按钮且右置",
           "level": "MUST"
         }
       ],
@@ -1306,8 +1312,8 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "12918d0e2e02d470a2bafb2b28cfddbb3aa611e3326e25b0198053af55975b24",
-        "previous_sha256": "2fcb3dab6ae185ea17b1975c2cf72f0c26cdcaf1e442449801d78ec9059e4c77"
+        "sha256": "aa75aa747e369d92c6352e2b0380b14fe86970419141d8f2ad7a08fabbc82b3f",
+        "previous_sha256": "22bc25e42627d50100f52c1b17fffcc471b0504e9cca6aa392c48448a34e0d8d"
       },
       "commands": [
         "system-verify"
@@ -1554,7 +1560,7 @@
       "domain": "design-system",
       "status": "APPROVED",
       "content_status": "COMPLETE",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "file": "docs/standards/design-system/component-library.md",
       "workflow": "ui-design",
       "rules": [
@@ -1605,6 +1611,12 @@
           "requirement": "破坏性API改动有版本、使用处清单、迁移和回归",
           "verification": "调用处全部找到并验证",
           "level": "MUST"
+        },
+        {
+          "id": "SPEC-COMPONENT-LIBRARY-09",
+          "requirement": "可复用交互组件清单以设计规范页为准并保持同步：Button、Tag、Badge、Input、Card、StatCard/KpiCard、NavItemLight、PageHeader、TableRow、ActivityItem、CapabilityCard、Sparkline、LogoMark，以及系统管理沉淀的 System/Action（主/次 × Default/Hover/Pressed）、System/SmartInput、System/Sortable header、System/Icon、System/PageHeader、System/PromptCard、时间范围筛选、详情弹窗模板；新增或改版列表页先复用清单内组件，缺件先补组件再回写清单",
+          "verification": "对照清单逐项确认组件存在且被页面实例引用；新增页面无清单外的重复造件；清单变更与设计规范页同一任务内同步",
+          "level": "MUST"
         }
       ],
       "approval": {
@@ -1614,8 +1626,8 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "7ebfcd33562acf77169ea26ad0a665c23ba03b10d1090f3739eefad1f815abf6",
-        "previous_sha256": "0865726c6906781e724a921bd992be20cf4201c6c45c8afc8f1c57d150218edb"
+        "sha256": "92e4eb86b81097fc97849ffeb3c40ea13f26e8a81d8c3e0eba6061f92f7a8c86",
+        "previous_sha256": "7ebfcd33562acf77169ea26ad0a665c23ba03b10d1090f3739eefad1f815abf6"
       },
       "commands": [
         "system-verify"
@@ -5598,7 +5610,7 @@
         "system-verify"
       ],
       "evidence": ".artifacts/agent-system/<task>/page-patterns/",
-      "scope": "页面结构选型、页头一致性、筛选区触发与间距、工具栏换行、双栏页规则、列表页整页骨架与弹窗背景复用",
+      "scope": "页面结构选型、页头一致性、筛选区触发与间距、工具栏换行、双栏页规则、列表页整页骨架与弹窗背景复用、时间范围控件、只读日志页操作、详情弹窗版式、Figma 规范冲突裁决",
       "rules": [
         {
           "id": "SPEC-UI-PAGE-PATTERNS-01",
@@ -5615,8 +5627,8 @@
         {
           "id": "SPEC-UI-PAGE-PATTERNS-03",
           "level": "MUST",
-          "requirement": "筛选区位于表格上方卡片内，字段横排 ≤6 个，超出折叠「展开/收起」；搜索与重置按钮成对出现置于筛选区右侧，禁止只留其一；凡存在搜索按钮的筛选区（含详情页内嵌筛选区、列表型弹窗选择器），查询仅由「点击搜索」或「筛选控件内按回车」触发——筛选控件的 change/clear/blur 及对条件的 watch 防抖一律不得自动触发查询；联动类变更（如级联下拉重载选项、统计粒度切换重载统计）不属于查询触发，允许保留独立联动 handler",
-          "verification": "逐控件核对事件绑定；输入框失焦/下拉变更/清空输入均不发起请求实测"
+          "requirement": "筛选区位于表格上方卡片内，字段横排 ≤6 个，超出折叠「展开/收起」；搜索与重置按钮成对出现，紧跟最后一个筛选字段左对齐、与末个控件间距 16px，禁止用弹性留白把搜索/重置推到工具栏最右端；搜索按钮按 SPEC-UI-VISUAL-15 使用主色实底，禁止只留其一；凡存在搜索按钮的筛选区（含详情页内嵌筛选区、列表型弹窗选择器），查询仅由「点击搜索」或「筛选控件内按回车」触发——筛选控件的 change/clear/blur 及对条件的 watch 防抖一律不得自动触发查询；联动类变更（如级联下拉重载选项、统计粒度切换重载统计）不属于查询触发，允许保留独立联动 handler",
+          "verification": "逐控件核对事件绑定；搜索/重置紧贴最后一个筛选字段且左对齐、间距 16px；搜索按钮为主色实底；输入框失焦/下拉变更/清空输入均不发起请求实测"
         },
         {
           "id": "SPEC-UI-PAGE-PATTERNS-04",
@@ -5665,11 +5677,35 @@
           "level": "MUST",
           "requirement": "列表页整页骨架全站统一，以系统管理页为基准版：侧栏 248px（Logo 区 80px + 菜单区 320px + 弹性留白 + AI 工作空间 96px）；顶栏 64px；主内容区自顶栏下方起、内边距上下 24px 左右 32px；内容列 1608px、块间距 20px，自上而下=页面标题区 68px（标题+副描述，右上角 AI 助手入口）→ AI 指令栏 72px → 表格说明提示 18px → 工具栏 68px（筛选控件与搜索/重置，输入与下拉带 1px 边框）→ 表格卡片 562px（卡片操作栏 32px + 12px 间隔 + 表容器 440px + 分页器 44px，数据行高 40px、表宽 1574px）；详情弹窗背景必须复用当页列表最新设计（克隆层行高/列宽同批归一），不得保留旧版页面背景",
           "verification": "新列表页与系统管理基准逐块比对（侧栏/Header/主区/内容列与块高）；弹窗背景层与当页列表截图比对；行高 40px 与分页器尺寸核对"
+        },
+        {
+          "id": "SPEC-UI-PAGE-PATTERNS-12",
+          "level": "MUST",
+          "requirement": "时间范围筛选控件规格固定：整体 292×32、圆角 6、1px #CBD5E1 边框；左侧日历图标 14×14、距左内边距 10；起止输入各宽 115，分隔符「-」宽 10 居中、色 #94A3B8；图标、分隔符与占位文字垂直居中，整体在筛选行内与相邻控件同基线；禁止图标贴边、文字溢出或控件被压缩变形",
+          "verification": "量取控件整体尺寸与内部三段宽度；截图核对图标/分隔符/文字垂直居中且不贴边不溢出；1280 与 1440 视口各查一次"
+        },
+        {
+          "id": "SPEC-UI-PAGE-PATTERNS-13",
+          "level": "MUST",
+          "requirement": "只读日志类列表（操作日志/异常日志/访问日志等不可编辑数据）的卡片操作栏只保留「导出」一个主操作按钮；禁止刷新、列设置与导出并列常驻；导出按当前筛选条件执行并给出结果反馈，导出权限不足时不渲染按钮",
+          "verification": "逐页核对卡片操作栏仅有「导出」；导出结果条数与当前筛选一致；无权限账号下按钮不渲染"
+        },
+        {
+          "id": "SPEC-UI-PAGE-PATTERNS-14",
+          "level": "MUST",
+          "requirement": "详情弹窗版式固定：容器宽 800、圆角 12、1px #E2E8F0 描边、阴影 0 18 40 -8（18%）、遮罩 #0F172A 45%；操作日志详情 800×594、异常日志详情 800×712（同宽同版式，高度随内容）；Header 高 56，标题 15 Medium #0F172A，状态胶囊 22 高 r4，右上 32×32 关闭按钮（r6 无底色）且不得溢出卡片；Body 内边距 20·24，元信息表格与代码块间距 16；元信息表格 r8、1px #E2E8F0、行高 41，标签列 112 用 #F8FAFC 底与 #64748B 字，值用 #1E293B，四列 112·262 交替，通栏行承载操作描述与请求接口（GET 徽标 + 复制路径）；代码块 #0F172A 底 / 1px #1E293B / r8 / 标题栏 36 #1E293B / 正文 12.5·21 JetBrains Mono 带行号，堆栈限高滚动；异常详情内容顺序为「元信息 → 请求参数 → 异常堆栈」；Footer 高 64、#F8FAFC 底，右置「复制完整日志」次操作与「关闭」主操作，均不加图标；分割线左右边距与正文一致（24），禁止通栏突出；仅保留「带格线表格」一套版式，禁止提供布局风格切换",
+          "verification": "量取容器宽高（操作日志 800×594、异常日志 800×712）、Header/Body/Footer 尺寸与内边距；关闭按钮在卡片内不溢出；分割线左右各 24；长值与堆栈样本不撑破卡片；异常详情参数块位于堆栈之上；弹窗内不存在布局风格切换控件"
+        },
+        {
+          "id": "SPEC-UI-PAGE-PATTERNS-15",
+          "level": "MUST",
+          "requirement": "设计口径冲突时以官方 Figma 设计规范页为准（file HMQcM06vmEIs2vjctF2Hjo，page「00 · 设计规范」节点 0:1）：本仓库 docs/standards 与规范页不一致的按规范页修改并回写本仓库；同一交互语义全项目只有一个形态与一种颜色，页面不得自造变体（如详情链接用蓝色、搜索按钮用白色描边）；规范页更新后须在同一任务内同步本仓库细则与组件清单",
+          "verification": "取冲突项逐一比对规范页节点与本仓库条款并记录裁决结论；同语义控件跨 3 个以上页面取色与形态一致；规范页更新有对应仓库条款或组件清单变更记录"
         }
       ],
       "status": "APPROVED",
       "content_status": "COMPLETE",
-      "version": "1.2.0",
+      "version": "1.3.1",
       "approval": {
         "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
         "approved_by": "Bean",
@@ -5677,8 +5713,8 @@
         "source": "本会话用户明确指令：我复核通过了，直接标注就好",
         "scope": "设计标准缺口收编：ADV-12-SC-005/006/007 转正为 SPEC-UI-PAGE-PATTERNS/SPEC-UI-TABLE/SPEC-UI-ACCESSIBILITY（3项20条），落盘 docs/standards/ui-ux/，catalog/index/registry/总则同步",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "4c90fe84ae39622ee53be0610efe12f41c32abff5d822f8c0f2fdd7dc43a493d",
-        "previous_sha256": "de1571702da319aca343c7fb0cde819019246575be62d2dddce1d407d9bb2ed1"
+        "sha256": "ddeb6d85c2ec492c1eeb666fa381971ffeee570a9f96c6b47b4783299b4b1c53",
+        "previous_sha256": "2c11337d1541a62052e160ae20c26e1c749013bbd6410333bc2bac3bf9349b95"
       }
     },
     {
@@ -5698,8 +5734,8 @@
         {
           "id": "SPEC-UI-TABLE-01",
           "level": "MUST",
-          "requirement": "操作列固定右侧，列头「操作」，不参与排序/导出/列隐藏；操作项为 link 按钮且左右留空，禁止挤成无空隙文字串；≤3 个直接平铺，>3 个保留高频 2 个+「更多」下拉（下拉内含危险操作时红色 item）；操作文案 2 字动词，纯图标禁止；危险操作（删除/停用）使用全局语义危险色令牌（SPEC-UI-VISUAL-09）并配确认弹窗，页面不得自定色值；无权限操作不渲染（不留灰字占位）",
-          "verification": "操作列结构与权限渲染走查；相邻 link 间距实测；删除链接颜色来源为同一全局令牌"
+          "requirement": "操作列固定右侧，列头「操作」，不参与排序/导出/列隐藏；操作项顺序固定为「详情→编辑→删除」，操作项为 link 按钮且左右留空，禁止挤成无空隙文字串；≤3 个直接平铺，>3 个保留高频 2 个+「更多」下拉（下拉内含危险操作时红色 item）；操作文案 2 字动词，纯图标禁止；行内文字色按 SPEC-UI-VISUAL-15：详情 #64748B、编辑 #1D4ED8、删除 #B91C1C，均不加底色；危险操作（删除/停用）配确认弹窗且引用全局语义危险色令牌（SPEC-UI-VISUAL-09），页面不得自定色值；无权限操作不渲染（不留灰字占位）",
+          "verification": "操作列结构与顺序（详情→编辑→删除）走查；相邻 link 间距实测；详情灰/编辑蓝/删除红取色一致且无底色；删除链接颜色来源为同一全局令牌"
         },
         {
           "id": "SPEC-UI-TABLE-02",
@@ -5722,8 +5758,8 @@
         {
           "id": "SPEC-UI-TABLE-05",
           "level": "MUST",
-          "requirement": "表头文字不换行（单行）；排序列仅限后端排序字段白名单中的可排序字段（时间/数值等），并启用组件原生 sortable；未启用排序的列必须完全不渲染排序指示器（上下箭头），不得全列铺排序图标；表头列内 filter 仅限列内枚举，跨字段筛选走工具栏筛选区（SPEC-UI-PAGE-PATTERNS-03）；表头背景/边框走令牌，不自定义表头样式",
-          "verification": "逐列核对 sortable 与后端白名单一致；未启用排序的列无箭头及排序 DOM；表头样式令牌审查"
+          "requirement": "表头文字不换行（单行）；排序控件仅时间类字段（创建时间/更新时间/操作时间等）显示并启用组件原生 sortable，数值、枚举、名称等其余字段一律不显示排序控件；未启用排序的列必须完全不渲染排序指示器（上下箭头），不得全列铺排序图标；表头列内 filter 仅限列内枚举，跨字段筛选走工具栏筛选区（SPEC-UI-PAGE-PATTERNS-03）；表头背景/边框走令牌，不自定义表头样式",
+          "verification": "逐列核对只有时间类字段有排序控件且与后端白名单一致；非时间列无箭头及排序 DOM；表头样式令牌审查"
         },
         {
           "id": "SPEC-UI-TABLE-06",
@@ -5746,7 +5782,7 @@
       ],
       "status": "APPROVED",
       "content_status": "COMPLETE",
-      "version": "1.2.2",
+      "version": "1.2.3",
       "approval": {
         "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
         "approved_by": "Bean",
@@ -5754,8 +5790,8 @@
         "source": "本会话用户明确指令：我复核通过了，直接标注就好",
         "scope": "设计标准缺口收编：ADV-12-SC-005/006/007 转正为 SPEC-UI-PAGE-PATTERNS/SPEC-UI-TABLE/SPEC-UI-ACCESSIBILITY（3项20条），落盘 docs/standards/ui-ux/，catalog/index/registry/总则同步",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "8001b92a81702ec484aa1d537f7b62ee24ab5ccf539bedb19b318245cfa936d3",
-        "previous_sha256": "1112b2f227137b76225129e06f9a524ae3cf5af5dd623a0211a36a4206952a38"
+        "sha256": "64f2da3332c5be575413a1110b546207f52da84c16bbd1cfffbf86b3ce49e246",
+        "previous_sha256": "8001b92a81702ec484aa1d537f7b62ee24ab5ccf539bedb19b318245cfa936d3"
       }
     },
     {

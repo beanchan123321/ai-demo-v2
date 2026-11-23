@@ -327,7 +327,7 @@
       "domain": "ui-ux",
       "title": "UI/UX",
       "status": "APPROVED",
-      "version": "1.2.2",
+      "version": "1.3.1",
       "owner": "ui_ux_designer",
       "file": "docs/standards/ui-ux/STANDARD.md",
       "approval": {
@@ -337,7 +337,8 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "01396b9d09d05decbdc008d0f916d21e3e433b794b9bed2accbe3601cad33e5b"
+        "sha256": "a4f19eb4d4be3162067453cefd5c939ef0f319abe62651a394a4285a5b47ed71",
+        "previous_sha256": "94bd94fa7c8d3a8dd26cc0d23d1d7ab8b922fffd23c090d232f076a2bbd2931f"
       },
       "sources": [
         "AGENTS.md",
@@ -386,6 +387,18 @@
           "status": "APPROVED",
           "date": "2026-11-23",
           "note": "2026-11-23 Bean 会话确认整页骨架统一口径：页面布局模式规范升 1.2.0 新增 SPEC-UI-PAGE-PATTERNS-11（列表页整页骨架统一+弹窗背景复用当页列表），数据表格规范升 1.2.2（TABLE-06 行高 40px/单行省略不撑高/弹窗克隆层归一）；来源为 Bean 会话指示，未新增批准记录"
+        },
+        {
+          "version": "1.3.0",
+          "status": "APPROVED",
+          "date": "2026-11-23",
+          "note": "2026-11-23 Bean 会话裁决「两边冲突按 Figma 设计规范执行」：UI 视觉规范升 1.2.1（VISUAL-15 操作语义与按钮分层令牌、VISUAL-13 输入类控件 1px #CBD5E1 白底/筛选 32-r4/智能搜索 44-r8/禁止 #E2E8F0 与双层描边）；页面布局模式规范升 1.3.0（03 搜索重置紧跟筛选组、12 时间范围控件、13 只读日志仅导出、14 详情弹窗 800 宽含 800×618 与 800×844、15 Figma 冲突裁决）；数据表格规范升 1.2.3（排序仅时间类字段、操作列固定详情→编辑→删除三色语义）；组件库规范升 1.1.0（09 可复用交互组件清单）；规则总数 655；来源为 Bean 会话指示，未新增批准记录"
+        },
+        {
+          "version": "1.3.1",
+          "status": "APPROVED",
+          "date": "2026-11-23",
+          "note": "2026-11-23 Bean 会话指示详情弹窗参照 HTML 参考稿重构、去掉布局风格选择、宽高按原来的、异常日志参数在上异常在下：页面布局模式规范升 1.3.1 校准 SPEC-UI-PAGE-PATTERNS-14（800×594/800×712、Header 56、Body 20·24、Footer 64、元信息带格线表格、深色代码块、异常详情参数在堆栈之上、页脚复制完整日志+关闭）；来源为 Bean 会话指示，未新增批准记录"
         }
       ],
       "content_status": "COMPLETE",

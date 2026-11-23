@@ -2,7 +2,7 @@
 id: STD-UI-UX
 status: APPROVED
 content_status: COMPLETE
-version: 1.2.2
+version: 1.3.1
 owner: ui_ux_designer
 ---
 
@@ -14,7 +14,7 @@ owner: ui_ux_designer
 
 ## 2. 适用技术栈与事实源
 
-根pom.xml、package.json、AGENTS.md与docs/quality/DECISIONS.md是当前事实源。JDK25/Boot4.2.0/AI2.1/原生MyBatis多模块；不因规范更换栈、拆模块或引入框架。外部来源本轮无法访问的事实注明未核验，见../SOURCES.md。
+根pom.xml、package.json、AGENTS.md与docs/quality/DECISIONS.md是当前事实源。JDK25/Boot4.2.0/AI2.1/原生MyBatis多模块；不因规范更换栈、拆模块或引入框架。外部来源本轮无法访问的事实注明未核验，见../SOURCES.md。设计口径以官方 Figma 设计规范页（HMQcM06vmEIs2vjctF2Hjo，page「00 · 设计规范」）为唯一事实源：本领域细则与其冲突时按 Figma 执行并在同一任务内回写仓库（SPEC-UI-PAGE-PATTERNS-15）。
 
 ## 3. 设计原则
 
@@ -31,6 +31,11 @@ owner: ui_ux_designer
 | SPEC-UI-VISUAL-13 | 工具栏搜索框与下拉框必须 1px 边框，与输入控件一致 | 样式审查与截图比对 |
 | SPEC-UI-PAGE-PATTERNS-10 | 批量导入页必须提供「下载模板」入口与含模板下载/文件上传/结果反馈的导入弹窗 | 入口与弹窗三要素走查 |
 | SPEC-UI-PAGE-PATTERNS-11 | 列表页整页骨架统一（侧栏 248/Header 64/主区 pad 24-32/内容列 1608 gap20：标题 68+AI 栏 72+提示 18+工具栏 68+表格卡片 562），弹窗背景复用当页列表最新设计 | 与系统管理基准逐块比对；弹窗背景层截图比对 |
+| SPEC-UI-VISUAL-15 | 操作语义统一：主操作 #2563EB 实底/次操作白底 1px 描边/危险操作 #EF4444 实底；行内固定 详情 #64748B、编辑 #1D4ED8、删除 #B91C1C 且无底色；筛选区搜索必须主色实底 | 四类按钮取色与几何逐页核对；同义操作跨页一致 |
+| SPEC-UI-PAGE-PATTERNS-12 | 时间范围控件固定 292×32/圆角 6/1px #CBD5E1，日历图标 14 内缩 10，起止各 115，分隔符 10 居中 | 量取尺寸与内部三段宽度；垂直居中不贴边 |
+| SPEC-UI-PAGE-PATTERNS-13 | 只读日志类列表卡片操作栏只保留「导出」一个主按钮，禁止刷新/列设置并列常驻 | 操作栏按钮清点；导出结果与筛选一致 |
+| SPEC-UI-PAGE-PATTERNS-14 | 详情弹窗 800 宽/圆角 12/遮罩 #0F172A 45%，Header 56、Body 24、键值行 40、标签列 96、Footer 64，分割线左右 24 不通栏 | 量取版式尺寸；长值与堆栈不撑破卡片 |
+| SPEC-UI-PAGE-PATTERNS-15 | 与官方 Figma 设计规范页（HMQcM06vmEIs2vjctF2Hjo，page 00）冲突时按 Figma 执行并回写本仓库；同一语义全项目唯一形态与颜色 | 冲突项逐一裁决记录；同语义控件跨页取色一致 |
 | SPEC-UX-DESIGN-01 | 从用户目标定义主路径、次路径与结束条件，不以菜单数量代表范围 | 每路径关联REQ/AC |
 | SPEC-UX-DESIGN-02 | 导航和术语与业务一致，说明当前位置、返回与保留状态 | 可从深链接进入并恢复任务 |
 | SPEC-FIGMA-DELIVERY-01 | 使用官方文件并在已知fileKey后先create_session，同任务复用sessionId | 会话与节点链接写入交付记录 |
@@ -42,10 +47,10 @@ owner: ui_ux_designer
 
 独立细则：
 
-- [UI 视觉规范](ui-visual.md)：14条规则，ui_ux_designer，ui-design
+- [UI 视觉规范](ui-visual.md)：15条规则，ui_ux_designer，ui-design
 - [UX 设计规范](ux-design.md)：8条规则，ui_ux_designer，ui-design
 - [Figma 交付规范](figma-delivery.md)：8条规则，ui_ux_designer，ui-design
-- [页面布局模式规范](page-patterns.md)：11条规则，ui_ux_designer，ui-design
+- [页面布局模式规范](page-patterns.md)：15条规则，ui_ux_designer，ui-design
 - [数据表格规范](table.md)：8条规则，ui_ux_designer，ui-design
 - [可访问性底线规范](accessibility.md)：3条规则，ui_ux_designer，ui-design
 
@@ -67,6 +72,9 @@ Figma 回读截图 + 实现界面独立检查；参考 W3C WCAG2.2，待正式�
 
 ## 9. 版本和变更记录
 
+1.3.1 · 2026-11-23 · APPROVED · 页面布局模式规范升 1.3.1，按 Figma 实做校准 SPEC-UI-PAGE-PATTERNS-14 详情弹窗版式：容器 800×594（操作）/ 800×712（异常），Header 56、Body 内边距 20·24、Footer 64；元信息改带格线表格（标签列 112、四列 112·262、通栏行承载描述与请求接口）；代码块改深色 #0F172A、标题栏 36、JetBrains Mono 12.5·21 带行号；异常详情顺序改为「元信息 → 请求参数 → 异常堆栈」；页脚改「复制完整日志」次操作 +「关闭」主操作；删除「布局风格」切换，仅保留带格线表格一套版式。2026-11-23 Bean 会话指示参照 HTML 参考稿重构详情弹窗、宽高按原来的、异常日志参数在上异常在下，未新增批准记录。
+1.3.0 · 2026-11-23 · APPROVED · 对齐官方 Figma 设计规范页并以其为冲突裁决基准：UI 视觉规范升 1.2.1（新增 SPEC-UI-VISUAL-15 操作语义与按钮分层令牌、筛选区搜索主色实底；SPEC-UI-VISUAL-13 补齐输入类控件 1px #CBD5E1 白底、筛选输入 32/r4、智能搜索 44/r8、禁止 #E2E8F0 与双层描边）；页面布局模式规范升 1.3.0 改写 03（搜索/重置紧跟筛选组左对齐）并新增 12 时间范围控件、13 只读日志页仅导出、14 详情弹窗版式、15 Figma 冲突裁决；数据表格规范升 1.2.3（排序仅时间类字段、操作列固定 详情→编辑→删除 三色语义）；组件库规范升 1.1.0 新增 09 可复用交互组件清单。2026-11-23 Bean 会话指示「两边冲突按 Figma 设计规范执行」，未新增批准记录。
+1.2.2 · 2026-11-23 · APPROVED · 页面布局模式规范升 1.2.0 新增 SPEC-UI-PAGE-PATTERNS-11（列表页整页骨架统一：侧栏 248/Header 64/主区 pad 24-32/内容列 1608 gap20 与五个标准块尺寸，弹窗背景复用当页列表最新设计）；数据表格规范升 1.2.2（TABLE-06 行高 40px、单元格单行省略不撑高、弹窗克隆层归一）。2026-11-23 Bean 会话确认日志管理整页按系统管理标准改造口径，未新增批准记录。
 1.2.1 · 2026-11-23 · APPROVED · 数据表格规范升 1.2.1：空值占位符与同列文本使用相同左右内边距（8px）与对齐方式，禁止贴单元格边缘。2026-11-23 Bean 会话确认占位符边距口径，未新增批准记录。
 1.2.0 · 2026-11-23 · APPROVED · 数据表格规范升 1.2.0：空值占位统一半角「-」（次要色、随列对齐），固定值列居中且单行，单元格按列宽展示、放不下时单行省略号+tooltip。2026-11-23 Bean 会话确认空值占位与固定值列显示口径，未新增批准记录。
 1.1.0 · 2026-11-23 · APPROVED · 收编系统管理页面视觉修正口径：UI 视觉规范新增 SPEC-UI-VISUAL-09~14，页面布局模式规范新增 SPEC-UI-PAGE-PATTERNS-10，数据表格规范 SPEC-UI-TABLE-01 补充危险色令牌引用、SPEC-UI-TABLE-05 补充排序指示器边界。2026-11-23 Bean 会话确认系统管理页面视觉修正口径生效；来源为 Bean 会话指示，未新增批准记录。
