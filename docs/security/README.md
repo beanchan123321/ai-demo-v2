@@ -9,5 +9,6 @@
 | [code-security.md](../standards/security/code-security.md) | 代码开发安全规范（v2 九项结构） | COD 全域条款 |
 | [project-security.md](../standards/security/project-security.md) | 项目安全规范（v2 九项结构） | PRJ 全域条款 |
 | [v1-security-baseline.md](v1-security-baseline.md) | v1 速查版原样留档 | 仅参考，冲突时以 standards 两份为准 |
+| [security-audit-20261122-v1iter.md](security-audit-20261122-v1iter.md) | 2026-11-22 V1.0 迭代启动安全审计（配置/凭据/鉴权链/依赖门禁/等保复现核查；P0=0，P1=2，P2=4，P3=4，BLOCKED=Snyk/Trivy） | 本轮安全结论与整改建议，证据档案见 .artifacts |
 
 优先级与冲突裁决：与 v2 security 领域 APPROVED 规范冲突时取更严者；本目录资产不替代 AGENTS.md 与 docs/quality/DECISIONS.md。规范正文见 docs/standards/security/ 两份新增细则（SPEC-CODE-SECURITY、SPEC-PROJECT-SECURITY）。
