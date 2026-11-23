@@ -2,7 +2,7 @@
 id: STD-UI-UX
 status: APPROVED
 content_status: COMPLETE
-version: 1.3.3
+version: 1.3.4
 owner: ui_ux_designer
 ---
 
@@ -36,6 +36,8 @@ owner: ui_ux_designer
 | SPEC-UI-PAGE-PATTERNS-13 | 只读日志类列表卡片操作栏只保留「导出」一个主按钮，禁止刷新/列设置并列常驻 | 操作栏按钮清点；导出结果与筛选一致 |
 | SPEC-UI-PAGE-PATTERNS-14 | 详情弹窗 800 宽/圆角 12/遮罩 #0F172A 45%，Header 56、Body 24、键值行 40、标签列 96、Footer 64，分割线左右 24 不通栏 | 量取版式尺寸；长值与堆栈不撑破卡片 |
 | SPEC-UI-PAGE-PATTERNS-15 | 与官方 Figma 设计规范页（HMQcM06vmEIs2vjctF2Hjo，page 00）冲突时按 Figma 执行并回写本仓库；同一语义全项目唯一形态与颜色 | 冲突项逐一裁决记录；同语义控件跨页取色一致 |
+| SPEC-UI-VISUAL-16 | 成功语义文字固定 #047857；表单普通选项、字段值与描述文字保持中性色，禁止因复用标签样式被染成绿色 | 文本节点按语义取色；普通表单文字中性色 |
+| SPEC-UI-PAGE-PATTERNS-17 | 告警详情专用浅色版式（通知历史/告警管理共用）：680/r12、Header 56、Body 20、KPI→四列参数表→单张浅色通知报文卡、Footer 64；禁止深色底/代码行号/代码块/多个下半框/场景预览切换 | 量取版式尺寸与顺序；通知历史与告警管理截图核对；禁止项走查 |
 | SPEC-UX-DESIGN-01 | 从用户目标定义主路径、次路径与结束条件，不以菜单数量代表范围 | 每路径关联REQ/AC |
 | SPEC-UX-DESIGN-02 | 导航和术语与业务一致，说明当前位置、返回与保留状态 | 可从深链接进入并恢复任务 |
 | SPEC-FIGMA-DELIVERY-01 | 使用官方文件并在已知fileKey后先create_session，同任务复用sessionId | 会话与节点链接写入交付记录 |
@@ -47,10 +49,10 @@ owner: ui_ux_designer
 
 独立细则：
 
-- [UI 视觉规范](ui-visual.md)：15条规则，ui_ux_designer，ui-design
+- [UI 视觉规范](ui-visual.md)：16条规则，ui_ux_designer，ui-design
 - [UX 设计规范](ux-design.md)：8条规则，ui_ux_designer，ui-design
 - [Figma 交付规范](figma-delivery.md)：8条规则，ui_ux_designer，ui-design
-- [页面布局模式规范](page-patterns.md)：15条规则，ui_ux_designer，ui-design
+- [页面布局模式规范](page-patterns.md)：17条规则，ui_ux_designer，ui-design
 - [数据表格规范](table.md)：8条规则，ui_ux_designer，ui-design
 - [可访问性底线规范](accessibility.md)：3条规则，ui_ux_designer，ui-design
 
@@ -71,6 +73,8 @@ Figma 回读截图 + 实现界面独立检查；参考 W3C WCAG2.2，待正式�
 交付至少包含任务/规范版本、范围、实际文件、规则ID→AC→原始报告、工具与退出码、未执行/不适用依据、风险与复验。运行证据写.artifacts/agent-system/<task>/；测试/功能验收与结构校验分别判断。
 
 ## 9. 版本和变更记录
+
+1.3.4 · 2026-11-23 · APPROVED · 对齐告警详情弹窗统一语义并补齐治理链：数据表格规范升 1.2.4（TABLE-05 排序指示器 16×16/7×4/#64748B/1.5px/三态且与标题垂直居中，TABLE-06 列表表格仅 1px #F1F5F9 横向分隔线、无竖边框）；UI 视觉规范升 1.2.3（VISUAL-16 成功语义文字 #047857、普通表单文字中性色）；页面布局模式规范升 1.3.4（PATTERNS-17 告警详情专用 680 浅色版式，PATTERNS-14 仅适用于日志详情）；规则总数 658。2026-11-23 Bean 会话「告警管理 · 告警详情弹窗这个也是」、创建时间箭头与表格竖边框问题、发送渠道与规则配置文字语义问题，与 Figma 设计规范页同步，未新增批准记录。
 
 1.3.3 · 2026-11-23 · APPROVED · 页面布局模式规范升 1.3.2：新增 SPEC-UI-PAGE-PATTERNS-16（存量页面数据仓库/监控告警按系统管理基准同标准升级；语义色唯一并禁用旧主题残留色与旧标签底色；状态标签四档固定；面包屑当前项 #1D4ED8、分隔图标 #2563EB；排序图标仅时间列；空值「-」取 #94A3B8；固定短值列居中、长文本按列宽换行并以「…」截断；#E2E8F0 / #F1F5F9 / #CBD5E1 三档描边不得混用）。来源：Bean 2026-11-23 会话（数据仓库、告警管理同样按这套标准进行设计升级）。
 
