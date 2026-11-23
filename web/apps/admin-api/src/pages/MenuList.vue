@@ -3,7 +3,7 @@
   <div class="page-shell menu-page">
     <PageHeader
       title="菜单管理"
-      subtitle="维护平台导航与页面入口，菜单结构决定各能力在智能中枢中的可达路径"
+      subtitle="构建清晰、一致的应用导航体系"
       :breadcrumb="['系统管理', '菜单管理']"
     >
       <template #actions>
@@ -19,7 +19,7 @@
       </template>
     </PageHeader>
 
-    <AiAskBar placeholder="例如：找出没有配置权限的菜单" />
+    <AiAskBar placeholder="例如：检查菜单结构与路由配置" />
 
     <p class="scroll-hint">
       菜单树默认全部展开，可折叠后逐级查看
@@ -502,9 +502,14 @@ function openEdit(row) {
 }
 
 .header-ai-btn {
+  width: 136px;
   height: 40px;
   gap: 6px;
-  padding: 0 14px;
+  padding: 0 12px;
+  color: var(--ink-700);
+  background: var(--brand-50);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
 }
 
 .scroll-hint {
@@ -530,15 +535,43 @@ function openEdit(row) {
 }
 
 .tb-btn--130 {
+  width: 130px;
   min-width: 130px;
+  padding: 0 12px;
 }
 
 .tb-btn--104 {
+  width: 104px;
   min-width: 104px;
+  padding: 0 12px;
 }
 
 .table-card :deep(.el-table .el-table__cell) {
-  padding: 9px 0;
+  padding: 8px 0;
+}
+
+.table-card :deep(.el-table .cell) {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.table-card :deep(.el-table td.el-table__cell .cell) {
+  color: #13293d;
+}
+
+.table-card :deep(.status-tag) {
+  height: 24px;
+  padding: 0 9px;
+  gap: 0;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 12px;
+  border: 1px solid var(--border-default);
+  border-radius: 4px;
+}
+
+.table-card :deep(.status-tag .dot) {
+  display: none;
 }
 
 .menu-dir {

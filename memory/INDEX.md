@@ -65,6 +65,7 @@
 | [ones-figma-full-connection.md](notes/ones-figma-full-connection.md) | ONES/Figma 全连接口径 | 需求单+迭代记录（TM-12）、bug入ONES监管（TM-13）、全员可读ONES与Figma；契约3.4.0+13单元同步 | Bean 会话（LOCAL-20261123-ONES-FIGMA） | 2026-11-23 |
 | [b5-cdc-materialized-exec-env-20261123.md](notes/b5-cdc-materialized-exec-env-20261123.md) | B5 CDC/物化执行环境与 harness 陷阱 | Doris root@localhost 带密码而 root@% 空密码的双账号陷阱；V2 物化链硬编码 V1 种子数据源 ID 需补种+DatasourceSecretMigration 自动加密；DESCRIBE 多行解析与批次终态 precheck 两大脚本范式 | B5 执行批次（LOCAL-20261122-TEST-EXEC-B5） | 2026-11-23 |
 | [figma-system-ui-fix-20261123.md](notes/figma-system-ui-fix-20261123.md) | Figma 系统管理/日志/数据仓库/告警管理视觉升级批次 | 批量视觉治理先小样本验证再全量；旧主题色按语义与节点类型分流，弹窗加宽需先修 FILL 与 overflow，标签/分页/占位符统一 token | Bean 会话（ADV-103/104） | 2026-11-23 |
+| [dw-figma-selfcheck-element-plus-traps.md](notes/dw-figma-selfcheck-element-plus-traps.md) | 数据仓库 Figma 自校与 Element Plus 陷阱 | 固定列 sticky!important 需同等优先级覆盖，列宽>容器时被钳制盖首列；自校度量/截图工作流与端口归属核对要点；shell padding 32→24 属跨域依赖 | ADV-110 会话 | 2026-11-24 |
 
 ## archive/v1/（环境类原样保留 3 篇）
 

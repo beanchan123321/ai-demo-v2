@@ -3,7 +3,7 @@
   <div class="page-shell dept-page">
     <PageHeader
       title="组织管理"
-      subtitle="维护企业组织层级与负责人，作为用户归属、数据权限与审批范围的基础"
+      subtitle="连接组织、岗位与人员，协同企业运营"
       :breadcrumb="['系统管理', '组织管理']"
     >
       <template #actions>
@@ -19,7 +19,7 @@
       </template>
     </PageHeader>
 
-    <AiAskBar placeholder="例如：列出没有负责人的单位" />
+    <AiAskBar placeholder="例如：梳理组织层级与负责人" />
 
     <el-alert
       v-if="loadError"
@@ -61,9 +61,10 @@
               type="primary"
               :icon="Plus"
               class="tb-btn tb-btn--104"
+              aria-label="新增顶级组织"
               @click="openCreate(null)"
             >
-              新增顶级组织
+              顶级组织
             </el-button>
           </div>
         </header>
@@ -512,28 +513,31 @@ function openEdit(row) {
 }
 
 .header-ai-btn {
+  width: 136px;
   height: 40px;
   gap: 6px;
-  padding: 0 14px;
+  padding: 0 12px;
+  color: var(--ink-700);
+  background: var(--brand-50);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
 }
 
 .dept-grid {
   display: grid;
-  grid-template-columns: 548px minmax(0, 1fr);
+  grid-template-columns: 536px minmax(0, 1fr);
+  gap: 12px;
   min-height: 646px;
 }
 
 .dept-tree-card {
   padding: 16px;
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
+  border-radius: 12px;
 }
 
 .dept-detail-card {
   padding: 20px;
-  border-left: 0;
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
+  border-radius: 12px;
 }
 
 .dept-tree-head {
@@ -541,7 +545,14 @@ function openEdit(row) {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 48px;
+  min-height: 32px;
+}
+
+.panel-title {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 400;
+  color: var(--ink-700);
 }
 
 .dept-tree-actions {
@@ -568,7 +579,7 @@ function openEdit(row) {
 
 .dept-search :deep(.el-input__wrapper) {
   height: 32px;
-  border-radius: 8px;
+  border-radius: 4px;
 }
 
 .dept-tree {
@@ -647,7 +658,31 @@ function openEdit(row) {
 }
 
 .dept-children__table :deep(.el-table .el-table__cell) {
-  padding: 9px 0;
+  padding: 8px 0;
+}
+
+.dept-children__table :deep(.el-table .cell) {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.dept-children__table :deep(.el-table td.el-table__cell .cell) {
+  color: #13293d;
+}
+
+.dept-page :deep(.status-tag) {
+  height: 24px;
+  padding: 0 9px;
+  gap: 0;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 12px;
+  border: 1px solid var(--border-default);
+  border-radius: 4px;
+}
+
+.dept-page :deep(.status-tag .dot) {
+  display: none;
 }
 
 .op-edit {
@@ -683,7 +718,7 @@ function openEdit(row) {
 
   .dept-tree-card,
   .dept-detail-card {
-    border-radius: var(--radius-lg);
+    border-radius: 12px;
     border-left: 1px solid var(--border-strong);
   }
 }

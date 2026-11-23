@@ -167,20 +167,22 @@ a {
 }
 
 .el-table {
-  --el-table-header-bg-color: #f8fafc;
-  --el-table-header-text-color: #475569;
+  --el-table-header-bg-color: #f5f7fa;
+  --el-table-header-text-color: #334155;
   --el-table-row-hover-bg-color: #f6f9ff;
-  --el-table-border-color: #eef2f6;
-  font-size: 13px;
+  --el-table-border-color: #f1f5f9;
+  font-size: 14px;
 }
 
 .el-table th.el-table__cell {
-  font-weight: 600;
-  letter-spacing: 0.02em;
+  height: 40px;
+  padding: 8px 0;
+  font-size: 12px;
+  font-weight: 400;
 }
 
 .el-table .el-table__cell {
-  padding: 11px 0;
+  padding: 8px 0;
 }
 
 .el-pagination {

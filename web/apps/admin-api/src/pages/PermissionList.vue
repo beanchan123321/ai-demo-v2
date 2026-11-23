@@ -3,7 +3,7 @@
   <div class="page-shell permission-page">
     <PageHeader
       title="权限管理"
-      subtitle="登记页面与按钮级权限点，作为角色授权与服务端鉴权的统一依据"
+      subtitle="以最小权限原则，守护企业数据安全"
       :breadcrumb="['系统管理', '权限管理']"
     >
       <template #actions>
@@ -19,7 +19,7 @@
       </template>
     </PageHeader>
 
-    <AiAskBar placeholder="例如：列出未绑定菜单的权限点" />
+    <AiAskBar placeholder="例如：梳理页面权限与按钮权限" />
 
     <p class="scroll-hint">
       表格支持横向滚动，查看完整字段与操作
@@ -493,9 +493,14 @@ function openEdit(row) {
 }
 
 .header-ai-btn {
+  width: 136px;
   height: 40px;
   gap: 6px;
-  padding: 0 14px;
+  padding: 0 12px;
+  color: var(--ink-700);
+  background: var(--brand-50);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
 }
 
 .scroll-hint {
@@ -506,11 +511,11 @@ function openEdit(row) {
 }
 
 .permission-page :deep(.perm-filter-menu) {
-  width: 280px;
+  width: 240px;
 }
 
 .permission-page :deep(.perm-filter-type) {
-  width: 268px;
+  width: 228px;
 }
 
 .table-card {
@@ -530,12 +535,95 @@ function openEdit(row) {
 }
 
 .table-card :deep(.el-table .el-table__cell) {
-  padding: 9px 0;
+  padding: 8px 0;
+}
+
+.table-card :deep(.el-table .cell) {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.table-card :deep(.el-table td.el-table__cell .cell) {
+  color: #13293d;
+}
+
+.table-card :deep(.status-tag) {
+  height: 24px;
+  padding: 0 9px;
+  gap: 0;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 12px;
+  border: 1px solid var(--border-default);
+  border-radius: 4px;
+}
+
+.table-card :deep(.status-tag .dot) {
+  display: none;
 }
 
 .table-card :deep(.el-pagination) {
-  justify-content: flex-start;
-  padding-top: 16px;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 12px;
+}
+
+.table-card :deep(.el-pagination__total) {
+  margin-right: 8px;
+  font-size: 14px;
+  color: var(--neutral-strong);
+}
+
+.table-card :deep(.el-pagination__sizes) {
+  margin-right: 0;
+}
+
+.table-card :deep(.el-pagination__sizes .el-select) {
+  width: 128px;
+}
+
+.table-card :deep(.el-pagination__sizes .el-select__wrapper) {
+  min-height: 32px;
+  border-radius: 4px;
+}
+
+.table-card :deep(.el-pagination .btn-prev),
+.table-card :deep(.el-pagination .btn-next) {
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  border-radius: 2px;
+  background: var(--surface-sunken);
+}
+
+.table-card :deep(.el-pager li) {
+  min-width: 32px;
+  height: 32px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 32px;
+  color: var(--ink-700);
+  background: var(--surface-page);
+  border-radius: 2px;
+}
+
+.table-card :deep(.el-pager li.is-active) {
+  color: #fff;
+  background: var(--brand-500);
+}
+
+.table-card :deep(.el-pagination__jump) {
+  width: 130px;
+  margin-left: 8px;
+  padding-left: 16px;
+}
+
+.table-card :deep(.el-pagination__jump .el-input) {
+  width: 56px;
+}
+
+.table-card :deep(.el-pagination__jump .el-input__wrapper) {
+  height: 34px;
 }
 
 .op-cell {

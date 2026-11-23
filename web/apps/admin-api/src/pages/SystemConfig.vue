@@ -57,109 +57,114 @@
           </h2>
           <span class="config-card__note">仅展示/定制类配置；运行参数类配置由配置中心（Nacos）管理</span>
         </header>
-        <el-form
-          ref="formRef"
-          :model="form"
-          :rules="rules"
-          label-position="left"
-          label-width="96px"
-          class="config-form"
-          @submit.prevent
-        >
-          <div class="logo-row">
-            <span class="logo-label">系统 Logo</span>
-            <div class="logo-main">
-              <div class="logo-box">
-                <el-icon :size="28">
-                  <Monitor />
-                </el-icon>
-              </div>
-              <div class="logo-actions">
-                <el-tooltip
-                  content="接口待接入"
-                  placement="top"
-                >
-                  <span class="op-disabled">
-                    <el-button
-                      :icon="Picture"
-                      size="small"
-                      disabled
-                    >
-                      选择图片
-                    </el-button>
-                  </span>
-                </el-tooltip>
-                <el-tooltip
-                  content="接口待接入"
-                  placement="top"
-                >
-                  <span class="op-disabled">
-                    <el-button
-                      :icon="RefreshLeft"
-                      size="small"
-                      disabled
-                    >
-                      重置为默认
-                    </el-button>
-                  </span>
-                </el-tooltip>
+        <div class="config-card__body">
+          <el-form
+            ref="formRef"
+            :model="form"
+            :rules="rules"
+            label-position="left"
+            label-width="110px"
+            class="config-form"
+            @submit.prevent
+          >
+            <div class="logo-row">
+              <span class="logo-label">系统 Logo</span>
+              <div class="logo-main">
+                <div class="logo-box">
+                  <el-icon :size="28">
+                    <Monitor />
+                  </el-icon>
+                </div>
+                <div class="logo-actions">
+                  <el-tooltip
+                    content="接口待接入"
+                    placement="top"
+                  >
+                    <span class="op-disabled">
+                      <el-button
+                        :icon="Picture"
+                        class="logo-btn logo-btn--104"
+                        disabled
+                      >
+                        选择图片
+                      </el-button>
+                    </span>
+                  </el-tooltip>
+                  <el-tooltip
+                    content="接口待接入"
+                    placement="top"
+                  >
+                    <span class="op-disabled">
+                      <el-button
+                        :icon="RefreshLeft"
+                        class="logo-btn logo-btn--118"
+                        disabled
+                      >
+                        重置为默认
+                      </el-button>
+                    </span>
+                  </el-tooltip>
+                </div>
+                <p class="logo-hint">
+                  建议为正方形 PNG/JPEG/WebP，不超过 100KB；不配置或重置时使用内置默认 Logo（浏览器标签同步展示 Logo）。
+                </p>
               </div>
             </div>
-          </div>
-          <p class="logo-hint">
-            建议为正方形 PNG/JPEG/WebP，不超过 100KB；不配置或重置时使用内置默认 Logo（浏览器标签同步展示 Logo）。
-          </p>
-          <el-form-item
-            label="系统名称"
-            prop="system.name"
-          >
-            <el-input
-              v-model="form['system.name']"
-              maxlength="50"
-              show-word-limit
-              placeholder="请输入系统名称（5-50 字）"
-            />
-          </el-form-item>
-          <el-form-item
-            label="版本"
-            prop="system.version"
-          >
-            <el-input
-              v-model="form['system.version']"
-              maxlength="32"
-              placeholder="如：1.0.0"
-            />
-          </el-form-item>
-          <el-form-item
-            label="版权信息"
-            prop="system.copyright"
-          >
-            <el-input
-              v-model="form['system.copyright']"
-              maxlength="500"
-              show-word-limit
-              placeholder="如：© 2026 AI Admin"
-            />
-          </el-form-item>
-        </el-form>
-        <footer class="config-card__footer">
-          <el-button
-            type="primary"
-            :icon="DocumentChecked"
-            :loading="saving"
-            :disabled="!canSave || saving"
-            @click="submit"
-          >
-            保存
-          </el-button>
-          <el-button
-            :icon="Refresh"
-            :disabled="saving"
-            @click="loadConfig"
-          >
-            重置
-          </el-button>
-        </footer>
+            <el-form-item
+              label="系统名称"
+              prop="system.name"
+            >
+              <el-input
+                v-model="form['system.name']"
+                maxlength="50"
+                show-word-limit
+                placeholder="请输入系统名称（5-50 字）"
+              />
+            </el-form-item>
+            <el-form-item
+              label="版本"
+              prop="system.version"
+            >
+              <el-input
+                v-model="form['system.version']"
+                maxlength="32"
+                placeholder="如：1.0.0"
+              />
+            </el-form-item>
+            <el-form-item
+              label="版权信息"
+              prop="system.copyright"
+            >
+              <el-input
+                v-model="form['system.copyright']"
+                type="textarea"
+                :rows="2"
+                resize="none"
+                maxlength="500"
+                show-word-limit
+                placeholder="如：© 2026 AI Admin"
+              />
+            </el-form-item>
+          </el-form>
+          <footer class="config-card__footer">
+            <el-button
+              type="primary"
+              :icon="DocumentChecked"
+              :loading="saving"
+              :disabled="!canSave || saving"
+              @click="submit"
+            >
+              保存
+            </el-button>
+            <el-button
+              :icon="Refresh"
+              :disabled="saving"
+              @click="loadConfig"
+            >
+              重置
+            </el-button>
+          </footer>
+        </div>
       </section>
 
       <section class="panel-card config-card config-extended">
@@ -261,43 +266,45 @@
             构建信息
           </h2>
         </header>
-        <dl class="build-grid">
-          <div class="build-item">
-            <dt class="build-item__label">
-              前端构建时间
-            </dt>
-            <dd class="build-item__value">
-              -
-            </dd>
-          </div>
-          <div class="build-item">
-            <dt class="build-item__label">
-              后端版本
-            </dt>
-            <dd class="build-item__value mono">
-              {{ build.version || '-' }}
-            </dd>
-          </div>
-          <div class="build-item">
-            <dt class="build-item__label">
-              后端构建时间
-            </dt>
-            <dd class="build-item__value">
-              {{ formatDateTime(build.time) }}
-            </dd>
-          </div>
-          <div class="build-item">
-            <dt class="build-item__label">
-              配置更新时间
-            </dt>
-            <dd class="build-item__value">
-              -
-            </dd>
-          </div>
-        </dl>
-        <p class="build-note">
-          构建时间在打包时自动写入，用于部署后确认各环境实际运行的产物版本。
-        </p>
+        <div class="config-card__body">
+          <dl class="build-grid">
+            <div class="build-item">
+              <dt class="build-item__label">
+                前端构建时间
+              </dt>
+              <dd class="build-item__value">
+                -
+              </dd>
+            </div>
+            <div class="build-item">
+              <dt class="build-item__label">
+                后端版本
+              </dt>
+              <dd class="build-item__value mono">
+                {{ build.version || '-' }}
+              </dd>
+            </div>
+            <div class="build-item">
+              <dt class="build-item__label">
+                后端构建时间
+              </dt>
+              <dd class="build-item__value">
+                {{ formatDateTime(build.time) }}
+              </dd>
+            </div>
+            <div class="build-item">
+              <dt class="build-item__label">
+                配置更新时间
+              </dt>
+              <dd class="build-item__value">
+                -
+              </dd>
+            </div>
+          </dl>
+          <p class="build-note">
+            构建时间在打包时自动写入，用于部署后确认各环境实际运行的产物版本。
+          </p>
+        </div>
       </section>
     </template>
   </div>
@@ -409,13 +416,18 @@ onMounted(loadConfig)
 }
 
 .header-ai-btn {
+  width: 136px;
   height: 40px;
   gap: 6px;
-  padding: 0 14px;
+  padding: 0 12px;
+  color: var(--ink-700);
+  background: var(--brand-50);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
 }
 
 .config-card {
-  padding: 20px 24px;
+  padding: 0;
 }
 
 .config-card__head {
@@ -423,19 +435,23 @@ onMounted(loadConfig)
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  margin-bottom: 16px;
+  min-height: 56px;
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--border-default);
 }
 
 .config-card__title {
   margin: 0;
   font-size: 16px;
-  font-weight: 600;
-  color: var(--ink-900);
+  line-height: 19px;
+  font-weight: 400;
+  color: var(--ink-700);
 }
 
 .config-card__note,
 .config-card__derive {
   font-size: 12px;
+  line-height: 18px;
   color: var(--ink-400);
   text-align: right;
 }
@@ -444,7 +460,26 @@ onMounted(loadConfig)
   flex-shrink: 0;
 }
 
-.config-form,
+.config-card__body {
+  padding: 20px;
+}
+
+.config-form {
+  width: 640px;
+  max-width: 100%;
+  padding-bottom: 18px;
+}
+
+.config-extended {
+  padding: 20px;
+}
+
+.config-extended .config-card__head {
+  min-height: 0;
+  padding: 0 0 16px;
+  margin-bottom: 16px;
+}
+
 .config-extended .el-form {
   max-width: 720px;
 }
@@ -452,20 +487,24 @@ onMounted(loadConfig)
 .logo-row {
   display: flex;
   align-items: flex-start;
-  gap: 16px;
+  height: 176px;
+  margin-bottom: 18px;
 }
 
 .logo-label {
-  flex: 0 0 80px;
-  padding-top: 8px;
+  flex: 0 0 110px;
+  padding-top: 4px;
   font-size: 14px;
+  line-height: 22px;
   color: var(--ink-700);
 }
 
 .logo-main {
   display: flex;
+  flex-direction: column;
   align-items: flex-start;
-  gap: 16px;
+  width: 530px;
+  max-width: 100%;
 }
 
 .logo-box {
@@ -484,6 +523,22 @@ onMounted(loadConfig)
   display: flex;
   align-items: center;
   gap: 8px;
+  height: 32px;
+  margin-top: 8px;
+}
+
+.logo-btn {
+  height: 32px;
+  margin-left: 0;
+  padding: 0 12px;
+}
+
+.logo-btn--104 {
+  width: 104px;
+}
+
+.logo-btn--118 {
+  width: 118px;
 }
 
 .op-disabled {
@@ -491,19 +546,44 @@ onMounted(loadConfig)
 }
 
 .logo-hint {
-  margin: 10px 0 24px 96px;
-  max-width: 560px;
+  margin: 8px 0 0;
+  max-width: 530px;
   font-size: 12px;
   line-height: 20px;
   color: var(--ink-400);
 }
 
 .config-form :deep(.el-input),
+.config-form :deep(.el-textarea) {
+  width: 530px;
+  max-width: 100%;
+}
+
+.config-form :deep(.el-input__wrapper) {
+  height: 32px;
+}
+
+.config-form :deep(.el-textarea__inner) {
+  height: 52px;
+  min-height: 52px;
+}
+
+.config-form :deep(.el-form-item) {
+  margin-bottom: 18px;
+}
+
+.config-form > :deep(.el-form-item:last-child) {
+  margin-bottom: 0;
+}
+
+.config-basic .config-card__body {
+  padding-bottom: 22px;
+}
+
 .config-extended :deep(.el-input) {
   max-width: 420px;
 }
 
-.config-form :deep(.el-form-item),
 .config-extended :deep(.el-form-item) {
   margin-bottom: 22px;
 }
@@ -512,12 +592,14 @@ onMounted(loadConfig)
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 12px;
-  padding-left: 96px;
+  margin-top: 18px;
+  padding-left: 110px;
 }
 
 .config-card__footer :deep(.el-button) {
+  height: 32px;
   margin-left: 0;
+  padding: 0 12px;
 }
 
 .switch-row {
@@ -549,42 +631,71 @@ onMounted(loadConfig)
   color: var(--ink-400);
 }
 
+.config-build {
+  border-radius: 4px;
+}
+
+.config-build .config-card__body {
+  padding: 16px 16px 30px;
+}
+
 .build-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px 24px;
+  grid-template-columns: 138px 197px 138px 167px;
+  width: 640px;
+  max-width: 100%;
   margin: 0;
+  border: 1px solid var(--border-default);
 }
 
 .build-item {
-  display: flex;
-  align-items: stretch;
-  min-height: 36px;
+  display: contents;
+}
+
+.build-grid > * {
+  border-right: 1px solid var(--border-default);
+}
+
+.build-grid > :nth-child(4n) {
+  border-right: 0;
+}
+
+.build-grid > :nth-child(-n + 4) {
+  border-bottom: 1px solid var(--border-default);
 }
 
 .build-item__label {
-  flex: 0 0 140px;
   display: flex;
   align-items: center;
-  padding: 0 12px;
-  font-size: 13px;
-  color: var(--ink-500);
-  background: var(--surface-sunken);
+  height: 32px;
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 23px;
+  font-weight: 400;
+  color: var(--ink-700);
+  background: var(--surface-page);
 }
 
 .build-item__value {
   display: flex;
   align-items: center;
+  height: 32px;
   margin: 0;
-  padding: 0 12px;
-  font-size: 13px;
-  color: var(--ink-900);
+  padding: 0 8px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 23px;
+  color: #13293d;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: #fff;
 }
 
 .build-note {
-  margin: 14px 0 0;
+  margin: 4px 0 0;
   font-size: 12px;
-  color: var(--ink-400);
+  line-height: 18px;
+  color: var(--ink-500);
 }
 
 .skeleton-list {
@@ -605,13 +716,28 @@ onMounted(loadConfig)
   }
 
   .build-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: 96px minmax(0, 1fr) 96px minmax(0, 1fr);
   }
 
   .config-card__footer,
   .logo-hint {
     padding-left: 0;
     margin-left: 0;
+  }
+
+  .logo-row {
+    flex-direction: column;
+    height: auto;
+  }
+
+  .logo-label {
+    flex: none;
+    padding-top: 0;
+    margin-bottom: 8px;
+  }
+
+  .logo-main {
+    width: 100%;
   }
 }
 </style>

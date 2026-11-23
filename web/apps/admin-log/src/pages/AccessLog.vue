@@ -54,16 +54,11 @@
         <span class="filter-field__label">时间范围</span>
         <div class="range-field">
           <el-date-picker
-            v-model="query.startTime"
-            type="datetime"
-            placeholder="开始时间"
-            value-format="YYYY-MM-DD HH:mm:ss"
-          />
-          <span class="range-sep">-</span>
-          <el-date-picker
-            v-model="query.endTime"
-            type="datetime"
-            placeholder="结束时间"
+            v-model="timeRange"
+            type="datetimerange"
+            range-separator="-"
+            start-placeholder="开始时间"
+            end-placeholder="结束时间"
             value-format="YYYY-MM-DD HH:mm:ss"
           />
         </div>
@@ -106,7 +101,10 @@
           :loading="exporting"
           @click="handleExport"
         >
-          导出
+          <el-icon :size="16">
+            <Download />
+          </el-icon>
+          <span>导出</span>
         </el-button>
       </div>
 
@@ -170,13 +168,7 @@
             show-overflow-tooltip
           >
             <template #default="{ row }">
-              <span class="reason-cell">
-                <StatusTag
-                  :label="row.result === 'DENIED' ? '拒绝' : '放行'"
-                  :tone="row.result === 'DENIED' ? 'danger' : 'success'"
-                />
-                <span class="reason-text">{{ dash(row.reason) }}</span>
-              </span>
+              <span class="reason-text">{{ row.reason || (row.result === 'DENIED' ? '拒绝' : '允许') }}</span>
             </template>
           </el-table-column>
           <el-table-column
@@ -241,15 +233,14 @@
 
 <script setup>
 // @AI-GEN:2026-11-23 [UPD] by [Codex] vue_developer - 访问审计逻辑：分页/内联筛选/导出，结果与原因合并展示，序号守卫丢弃过期响应
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { MagicStick } from '@element-plus/icons-vue'
+import { Download, MagicStick } from '@element-plus/icons-vue'
 import {
   AiAskBar,
   EmptyState,
   FilterBar,
   PageHeader,
-  StatusTag,
   formatDateTime,
   useTablePage
 } from '@web/shared'
@@ -277,6 +268,16 @@ const { loading, list, total, query, load } = useTablePage(
 )
 
 const loadError = ref('')
+
+const timeRange = computed({
+  get() {
+    return query.startTime && query.endTime ? [query.startTime, query.endTime] : null
+  },
+  set(value) {
+    query.startTime = value?.[0] ?? ''
+    query.endTime = value?.[1] ?? ''
+  }
+})
 
 async function reload(resetPage = false) {
   loadError.value = ''
@@ -368,6 +369,22 @@ onBeforeUnmount(() => {
 <style scoped>
 .log-page {
   gap: 20px;
+  background: #f4f8fc;
+  min-width: 0;
+  overflow-x: clip;
+}
+
+/* AI 栏局部覆盖（Figma 59:2）：label Medium、badge Regular、placeholder #64748b */
+.log-page :deep(.ai-ask .ai-ask__label) {
+  font-weight: 500;
+}
+
+.log-page :deep(.ai-ask .ai-ask__badge) {
+  font-weight: 400;
+}
+
+.log-page :deep(.ai-ask .ai-ask__input .el-input__inner::placeholder) {
+  color: #64748b;
 }
 
 .ai-entry {
@@ -414,9 +431,15 @@ onBeforeUnmount(() => {
 .filter-field__label {
   padding-right: 12px;
   font-size: 14px;
-  line-height: 22px;
-  color: var(--ink-700);
+  line-height: 32px;
+  color: #606266;
+  text-align: right;
   white-space: nowrap;
+}
+
+.log-filter :deep(.filter-field .el-input__wrapper),
+.log-filter :deep(.filter-field .el-select__wrapper) {
+  border-radius: 4px;
 }
 
 .log-filter :deep(.filter-field .el-input),
@@ -439,21 +462,34 @@ onBeforeUnmount(() => {
 .range-field {
   display: flex;
   align-items: center;
-  gap: 6px;
+}
+
+.log-filter :deep(.range-field .el-date-editor.el-range-editor) {
   width: 292px;
+  height: 32px;
+  border-radius: 6px;
+  padding: 0 10px;
+  box-shadow: 0 0 0 1px var(--border-strong) inset;
 }
 
-.log-filter :deep(.range-field .el-date-editor.el-input) {
-  width: 140px;
-}
-
-.range-sep {
+.log-filter :deep(.range-field .el-range-input) {
+  width: 115px;
   font-size: 14px;
-  color: var(--ink-400);
+  text-align: center;
+}
+
+.log-filter :deep(.range-field .el-range-separator) {
+  padding: 0 5px;
+  color: #30343b;
+  font-size: 14px;
 }
 
 .table-card {
+  height: 562px;
   padding: 16px;
+  overflow: hidden;
+  border-color: #dce6f2;
+  border-radius: 12px;
 }
 
 .table-toolbar {
@@ -464,6 +500,7 @@ onBeforeUnmount(() => {
 }
 
 .export-btn {
+  width: 74px;
   min-width: 74px;
   height: 32px;
   padding: 0 12px;
@@ -498,16 +535,15 @@ onBeforeUnmount(() => {
 
 .log-table {
   width: 100%;
+  --el-table-border-color: #ebeef5;
 }
 
 .log-table :deep(.el-table__cell) {
   height: 40px;
-  padding: 0;
   border-bottom: 1px solid #ebeef5;
 }
 
 .log-table :deep(th.el-table__cell) {
-  background: #f8fafc;
   font-size: 12px;
   font-weight: 500;
   color: #1f2937;
@@ -516,47 +552,13 @@ onBeforeUnmount(() => {
 .log-table :deep(.cell) {
   padding: 0 8px;
   font-size: 14px;
-  line-height: 22px;
+  line-height: 23px;
   color: #1f2937;
-}
-
-.log-table :deep(.status-tag) {
-  height: 20px;
-  padding: 0 6px;
-  gap: 4px;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.log-table :deep(.status-tag.tone-success) {
-  color: #047857;
-  background: #f0f9eb;
-  border-color: #e1f3d8;
-}
-
-.log-table :deep(.status-tag.tone-danger) {
-  color: #b91c1c;
-  background: #fef2f2;
-  border-color: #fecaca;
-}
-
-.log-table :deep(.status-tag .dot) {
-  width: 5px;
-  height: 5px;
-}
-
-.reason-cell {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 100%;
 }
 
 .reason-text {
   overflow: hidden;
-  color: var(--ink-700);
+  color: #1f2937;
   font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -581,7 +583,7 @@ onBeforeUnmount(() => {
 .pager-row :deep(.el-pagination__total) {
   height: 19px;
   line-height: 19px;
-  color: var(--ink-700);
+  color: #606266;
 }
 
 .pager-row :deep(.el-pagination__sizes .el-select) {
@@ -591,6 +593,8 @@ onBeforeUnmount(() => {
 
 .pager-row :deep(.el-pagination__sizes .el-select__wrapper) {
   min-height: 32px;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--border-strong) inset;
 }
 
 .pager-row :deep(.btn-prev),
@@ -602,7 +606,7 @@ onBeforeUnmount(() => {
   margin: 0 4px;
   border-radius: 6px;
   background: #f1f5f9;
-  color: var(--ink-700);
+  color: #30343b;
   font-size: 14px;
 }
 
@@ -614,7 +618,22 @@ onBeforeUnmount(() => {
 
 .pager-row :deep(.el-pagination__jump) {
   margin-left: auto;
-  color: var(--ink-700);
+  color: #606266;
+}
+
+.pager-row :deep(.el-pagination__jump .el-input) {
+  width: 56px;
+}
+
+.pager-row :deep(.el-pagination__jump .el-input__wrapper) {
+  height: 32px;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--border-strong) inset;
+}
+
+.pager-row :deep(.el-pagination__jump .el-input__inner) {
+  color: #606266;
+  text-align: center;
 }
 
 .load-alert {
@@ -622,23 +641,74 @@ onBeforeUnmount(() => {
 }
 
 @media (width <= 900px) {
+  .table-card {
+    height: auto;
+    overflow: hidden;
+  }
+
+  /* 表格保持 Figma 列宽，横向滚动收敛在卡片内，不撑破 document */
+  .table-area {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .log-table {
+    min-width: 1574px;
+  }
+
   .log-filter :deep(.filter-bar__fields) {
     flex-direction: column;
     align-items: stretch;
   }
 
   .filter-field {
+    flex-direction: column;
+    align-items: stretch;
+    height: auto;
+    gap: 6px;
     width: 100%;
+  }
+
+  .filter-field__label {
+    padding-right: 0;
+    text-align: left;
   }
 
   .log-filter :deep(.filter-field .el-input),
   .log-filter :deep(.filter-field .el-select),
-  .log-filter :deep(.range-field .el-date-editor.el-input) {
+  .log-filter :deep(.range-field .el-date-editor.el-range-editor) {
     width: 100%;
+    min-width: 0;
   }
 
   .range-field {
     width: 100%;
+    min-width: 0;
+  }
+
+  .pager-row {
+    height: auto;
+    flex-wrap: wrap;
+    padding-bottom: 12px;
+  }
+
+  .pager-row :deep(.el-pagination) {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .pager-row :deep(.el-pagination__jump) {
+    margin-left: 0;
+  }
+
+  .log-page :deep(.page-header__actions) {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .ai-entry {
+    width: auto;
+    max-width: 100%;
   }
 }
 </style>

@@ -658,9 +658,14 @@ async function submitForm() {
 }
 
 .header-ai-btn {
+  width: 136px;
   height: 40px;
   gap: 6px;
-  padding: 0 14px;
+  padding: 0 12px;
+  color: var(--ink-700);
+  background: var(--brand-50);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
 }
 
 .scroll-hint {
@@ -690,6 +695,15 @@ async function submitForm() {
   padding: 8px 0;
 }
 
+.table-card :deep(.el-table .cell) {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+
+.table-card :deep(.el-table td.el-table__cell .cell) {
+  color: #13293d;
+}
+
 .table-card :deep(.el-table__header .el-table__cell) {
   padding: 8px 0;
 }
@@ -699,8 +713,67 @@ async function submitForm() {
 }
 
 .table-card :deep(.el-pagination) {
-  justify-content: flex-start;
-  padding-top: 16px;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 12px;
+}
+
+.table-card :deep(.el-pagination__total) {
+  margin-right: 8px;
+  font-size: 14px;
+  color: var(--neutral-strong);
+}
+
+.table-card :deep(.el-pagination__sizes) {
+  margin-right: 0;
+}
+
+.table-card :deep(.el-pagination__sizes .el-select) {
+  width: 128px;
+}
+
+.table-card :deep(.el-pagination__sizes .el-select__wrapper) {
+  min-height: 32px;
+  border-radius: 4px;
+}
+
+.table-card :deep(.el-pagination .btn-prev),
+.table-card :deep(.el-pagination .btn-next) {
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  border-radius: 2px;
+  background: var(--surface-sunken);
+}
+
+.table-card :deep(.el-pager li) {
+  min-width: 32px;
+  height: 32px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 32px;
+  color: var(--ink-700);
+  background: var(--surface-page);
+  border-radius: 2px;
+}
+
+.table-card :deep(.el-pager li.is-active) {
+  color: #fff;
+  background: var(--brand-500);
+}
+
+.table-card :deep(.el-pagination__jump) {
+  width: 130px;
+  margin-left: 8px;
+  padding-left: 16px;
+}
+
+.table-card :deep(.el-pagination__jump .el-input) {
+  width: 56px;
+}
+
+.table-card :deep(.el-pagination__jump .el-input__wrapper) {
+  height: 34px;
 }
 
 .app-code {

@@ -39,6 +39,7 @@
         <el-input
           v-model="query.keyword"
           class="bi-search"
+          :prefix-icon="Search"
           placeholder="搜索模板"
           clearable
           @keyup.enter="handleSearch"
@@ -47,7 +48,8 @@
           type="primary"
           @click="handleSearch"
         >
-          搜索
+          <el-icon><Search /></el-icon>
+          <span>搜索</span>
         </el-button>
         <el-button
           type="primary"
@@ -275,18 +277,19 @@
 
     <el-dialog
       v-model="formVisible"
-      title="新建模板"
-      width="460px"
+      title="从大屏创建模板"
+      width="480px"
       append-to-body
       :close-on-click-modal="false"
       :before-close="handleFormClose"
-      class="bi-dialog"
+      class="bi-dialog bi-figma-dialog"
     >
       <el-form
         ref="formRef"
         :model="form"
         :rules="formRules"
-        label-width="88px"
+        label-width="80px"
+        class="tpl-create-form"
         @submit.prevent
       >
         <el-form-item
@@ -295,10 +298,29 @@
         >
           <el-input
             v-model="form.name"
-            maxlength="50"
+            maxlength="128"
             show-word-limit
-            placeholder="如 运营周报模板"
+            placeholder="输入模板名称"
           />
+        </el-form-item>
+        <el-form-item
+          label="来源大屏"
+          prop="sourcePanel"
+        >
+          <el-select
+            v-model="form.sourcePanel"
+            filterable
+            :loading="panelLoading"
+            placeholder="选择大屏"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="panel in panelOptions"
+              :key="panel"
+              :label="panel"
+              :value="panel"
+            />
+          </el-select>
         </el-form-item>
         <el-form-item
           label="模板分类"
@@ -309,7 +331,8 @@
             filterable
             allow-create
             default-first-option
-            placeholder="选择或输入分类"
+            clearable
+            placeholder="未分类（可选）"
             style="width: 100%"
           >
             <el-option
@@ -333,7 +356,7 @@
           :loading="saving"
           @click="submitForm"
         >
-          保存
+          创建
         </el-button>
       </template>
     </el-dialog>
@@ -343,7 +366,7 @@
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Monitor, Plus, Upload } from '@element-plus/icons-vue'
+import { Monitor, Plus, Search, Upload } from '@element-plus/icons-vue'
 import { EmptyState, formatDateTime, useTablePage } from '@web/shared/src'
 import {
   deleteTemplate,
@@ -539,6 +562,10 @@ async function openUseDialog(item) {
   useForm.targetName = String(item.name || '').replace(/模板$/, '') + '驾驶舱'
   snapshotUseForm()
   useVisible.value = true
+  await loadPanelOptions()
+}
+
+async function loadPanelOptions() {
   panelLoading.value = true
   try {
     const res = await getPanelPage({ pageNum: 1, pageSize: 50 })
@@ -597,27 +624,32 @@ const formVisible = ref(false)
 const formRef = ref(null)
 const saving = ref(false)
 const formSnapshot = ref('')
-const form = reactive({ id: '', name: '', category: '' })
+const form = reactive({ id: '', name: '', sourcePanel: '', category: '' })
 const formRules = {
   name: [
-    { required: true, message: '请输入模板名称（不超过 50 个字符）', trigger: 'blur' },
-    { max: 50, message: '模板名称不能超过 50 个字符', trigger: 'blur' }
+    { required: true, message: '请输入模板名称（不超过 128 个字符）', trigger: 'blur' },
+    { max: 128, message: '模板名称不能超过 128 个字符', trigger: 'blur' }
   ],
-  category: [{ required: true, message: '请选择或输入模板分类', trigger: 'change' }]
+  sourcePanel: [{ required: true, message: '请选择来源大屏', trigger: 'change' }]
+}
+
+function formSnapshotOf() {
+  return { name: form.name, sourcePanel: form.sourcePanel, category: form.category }
 }
 
 function snapshotForm() {
-  formSnapshot.value = JSON.stringify({ name: form.name, category: form.category })
+  formSnapshot.value = JSON.stringify(formSnapshotOf())
 }
 
 function openCreate() {
-  Object.assign(form, { id: '', name: '', category: '' })
+  Object.assign(form, { id: '', name: '', sourcePanel: '', category: '' })
   snapshotForm()
   formVisible.value = true
+  loadPanelOptions()
 }
 
 async function handleFormClose(done) {
-  if (JSON.stringify({ name: form.name, category: form.category }) === formSnapshot.value) {
+  if (JSON.stringify(formSnapshotOf()) === formSnapshot.value) {
     done()
     return
   }
@@ -634,7 +666,11 @@ async function submitForm() {
   const valid = await formRef.value.validate().catch(() => false)
   if (!valid) return
   saving.value = true
-  const payload = { name: form.name.trim(), category: form.category.trim() }
+  const payload = {
+    name: form.name.trim(),
+    sourcePanel: form.sourcePanel,
+    category: form.category.trim()
+  }
   try {
     try {
       await saveTemplate({ ...payload, chartCount: 0 })
@@ -694,6 +730,7 @@ async function confirmDelete(item) {
 <style scoped>
 .bi-page {
   min-width: 0;
+  gap: 16px;
 }
 
 .bi-toolbar {
@@ -719,7 +756,15 @@ async function confirmDelete(item) {
 }
 
 .bi-toolbar__filters :deep(.el-button + .el-button) {
-  margin-left: 0;
+  margin-left: 4px;
+}
+
+.bi-toolbar__filters :deep(.el-button + .el-button) {
+  margin-left: 4px;
+}
+
+.bi-search {
+  margin-left: 4px;
 }
 
 .bi-sort-field {
@@ -739,7 +784,7 @@ async function confirmDelete(item) {
   display: flex;
   align-items: center;
   height: 40px;
-  margin-top: 12px;
+  margin-top: -4px;
   border-bottom: 2px solid #dce6f2;
 }
 
@@ -766,11 +811,19 @@ async function confirmDelete(item) {
 .bi-tab.is-active::after {
   content: '';
   position: absolute;
-  right: 0;
+  right: 20px;
   bottom: -2px;
   left: 0;
   height: 2px;
   background: var(--brand-500);
+}
+
+.bi-tab:first-child.is-active::after {
+  left: 0;
+}
+
+.bi-tab:last-child.is-active::after {
+  right: 0;
 }
 
 .bi-tab:focus-visible {
@@ -782,6 +835,7 @@ async function confirmDelete(item) {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 16px;
+  margin-top: 16px;
 }
 
 .t-card {
@@ -851,8 +905,8 @@ async function confirmDelete(item) {
 
 .t-badge--custom {
   color: var(--ink-500);
-  background: #f8fafc;
-  border: 1px solid var(--border-default);
+  background: #f4f4f5;
+  border: 1px solid #e9e9eb;
 }
 
 .t-badge--cat {
@@ -889,7 +943,17 @@ async function confirmDelete(item) {
 .t-del-btn {
   height: 24px;
   padding: 0 11px;
+  border-color: #fab6b6;
+  color: var(--danger-strong);
+  background: #fef0f0;
   font-size: 12px;
+}
+
+.t-del-btn:hover,
+.t-del-btn:focus {
+  border-color: #f56c6c;
+  color: var(--danger-strong);
+  background: #fef0f0;
 }
 
 .t-use-btn:hover,
@@ -946,11 +1010,44 @@ async function confirmDelete(item) {
   color: var(--ink-500);
 }
 
+/* Figma 71:2 从大屏创建模板弹窗：w480 / label 80 宽 12px / 名称 0-128 计数 */
+.tpl-create-form :deep(.el-form-item__label) {
+  font-size: 12px;
+}
+
+:global(.bi-figma-dialog) {
+  border: 1px solid var(--brand-100);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 12px 32px rgb(15 23 42 / 16%);
+}
+
+:global(.bi-figma-dialog .el-dialog__title) {
+  font-size: 18px;
+  line-height: 24px;
+  color: var(--ink-900);
+}
+
+:global(.bi-figma-dialog .el-dialog__header) {
+  padding: 0 32px 16px 0;
+  margin-right: 0;
+  border-bottom: 0;
+}
+
+:global(.bi-figma-dialog .el-dialog__body) {
+  padding: 0;
+}
+
+:global(.bi-figma-dialog .el-dialog__footer) {
+  padding-top: 18px;
+  padding-bottom: 0;
+  border-top: 0;
+}
+
 :global(.bi-dialog) {
   display: flex;
   flex-direction: column;
   max-height: 85vh;
-  margin-top: 7.5vh;
+  margin-top: 162px;
 }
 
 :global(.bi-dialog .el-dialog__header) {

@@ -585,6 +585,11 @@ onMounted(() => {
 </script>
 
 <style scoped>
+/* Figma 62:2：卡片圆角 12（ADV-110 自校） */
+.panel-card {
+  border-radius: 12px;
+}
+
 .dw-page--flush {
   gap: 0;
 }
@@ -593,11 +598,45 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 16px 20px 8px;
+  padding: 16px 16px 0;
+  flex-wrap: wrap;
 }
 
 .table-body {
-  padding: 0 20px 16px;
+  padding: 12px 16px 16px;
+}
+
+/* Figma 62:2 表头：40 高 / #f5f7fa / 12px Medium #1f2937；单元格 px8 */
+.data-table :deep(th.el-table__cell) {
+  font-weight: 500;
+  color: #1f2937;
+}
+
+.data-table :deep(.el-table__cell .cell) {
+  padding: 0 8px;
+}
+
+.data-table :deep(.el-tag) {
+  height: 20px;
+  padding: 0 7px;
+  border: 1px solid var(--border-default);
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 12px;
+  background: var(--success-soft);
+  color: var(--success-strong);
+}
+
+.dw-page :deep(.el-pagination) {
+  padding-top: 12px;
+  min-height: 46px;
+  align-items: center;
+}
+
+/* Figma 60:752「共 38 条」14px #475569 */
+.dw-page :deep(.el-pagination__total) {
+  color: #475569;
 }
 
 .strong {
@@ -692,11 +731,17 @@ onMounted(() => {
 
 @media (width <= 900px) {
   .table-body {
-    padding: 0 12px 16px;
+    padding: 12px 12px 16px;
   }
 
   .table-toolbar {
-    padding: 16px 12px 8px;
+    padding: 16px 12px 0;
+  }
+
+  /* 窄屏：固定右列随表横向滚动，避免 sticky 覆盖首列 */
+  .data-table :deep(.el-table-fixed-column--right) {
+    /* Element Plus 用 position: sticky !important 实现固定列，需同等优先级覆盖 */
+    position: static !important;
   }
 
   .num-row {

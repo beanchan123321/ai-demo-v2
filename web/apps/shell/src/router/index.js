@@ -41,15 +41,17 @@ router.beforeEach(async (to) => {
   }
 
   if (token && (to.meta?.requiresAuth || to.name === 'NotFound')) {
-    const rawPath = to.redirectedFrom?.fullPath || to.fullPath
+    const rawFullPath = to.redirectedFrom?.fullPath || to.fullPath
+    // 微应用路由注册表只存 pathname，带 query 的直达链接需拆出 path 再判断
+    const rawPath = rawFullPath.split('?')[0].split('#')[0]
     try {
       await setupMicroModules(router)
     } catch (error) {
       console.error('[micro] 模块注册失败:', error)
     }
     // 刷新直达微应用页面：NotFound 兜底后再跳回原始路径（防自我重定向死循环）
-    if (to.redirectedFrom && to.fullPath !== rawPath && isRouteRegistered(rawPath)) {
-      return rawPath
+    if (to.redirectedFrom && to.fullPath !== rawFullPath && isRouteRegistered(rawPath)) {
+      return rawFullPath
     }
   }
   return true

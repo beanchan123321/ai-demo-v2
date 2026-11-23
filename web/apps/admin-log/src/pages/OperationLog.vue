@@ -78,16 +78,11 @@
         <span class="filter-field__label">时间范围</span>
         <div class="range-field">
           <el-date-picker
-            v-model="query.startTime"
-            type="datetime"
-            placeholder="开始时间"
-            value-format="YYYY-MM-DD HH:mm:ss"
-          />
-          <span class="range-sep">-</span>
-          <el-date-picker
-            v-model="query.endTime"
-            type="datetime"
-            placeholder="结束时间"
+            v-model="timeRange"
+            type="datetimerange"
+            range-separator="-"
+            start-placeholder="开始时间"
+            end-placeholder="结束时间"
             value-format="YYYY-MM-DD HH:mm:ss"
           />
         </div>
@@ -130,7 +125,10 @@
           :loading="exporting"
           @click="handleExport"
         >
-          导出
+          <el-icon :size="16">
+            <Download />
+          </el-icon>
+          <span>导出</span>
         </el-button>
       </div>
 
@@ -193,6 +191,7 @@
           <el-table-column
             label="操作人ID"
             width="170"
+            align="right"
             show-overflow-tooltip
           >
             <template #default="{ row }">
@@ -211,6 +210,7 @@
           <el-table-column
             label="耗时(ms)"
             width="100"
+            align="right"
           >
             <template #default="{ row }">
               {{ dash(row.executionTime) }}
@@ -219,6 +219,9 @@
           <el-table-column
             label="状态"
             width="90"
+            align="left"
+            header-align="center"
+            class-name="status-col"
           >
             <template #default="{ row }">
               <StatusTag
@@ -250,6 +253,7 @@
           <el-table-column
             label="操作"
             width="74"
+            align="center"
           >
             <template #default="{ row }">
               <button
@@ -384,15 +388,17 @@
               <tr>
                 <th>请求接口</th>
                 <td colspan="3">
-                  <span class="method-chip">{{ dash(detail.httpMethod) }}</span>
-                  <span class="mono uri-text">{{ dash(detail.requestUri) }}</span>
-                  <button
-                    type="button"
-                    class="link-btn link-btn--brand"
-                    @click="copyUri"
-                  >
-                    复制路径
-                  </button>
+                  <div class="uri-row">
+                    <span class="method-chip">{{ dash(detail.httpMethod) }}</span>
+                    <span class="mono uri-text">{{ dash(detail.requestUri) }}</span>
+                    <button
+                      type="button"
+                      class="link-btn link-btn--brand"
+                      @click="copyUri"
+                    >
+                      复制路径
+                    </button>
+                  </div>
                 </td>
               </tr>
             </tbody>
@@ -470,7 +476,7 @@
 // @AI-GEN:2026-11-23 [UPD] by [Codex] vue_developer - 操作日志逻辑：分页/内联筛选/导出/详情弹窗，序号守卫丢弃过期响应
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Close, MagicStick } from '@element-plus/icons-vue'
+import { Close, Download, MagicStick } from '@element-plus/icons-vue'
 import {
   AiAskBar,
   EmptyState,
@@ -506,6 +512,16 @@ const { loading, list, total, query, load } = useTablePage(
 )
 
 const loadError = ref('')
+
+// 时间范围单一控件（Figma 57:209）：双向映射 startTime/endTime
+const timeRange = computed({
+  get: () => (query.startTime && query.endTime ? [query.startTime, query.endTime] : ''),
+  set: (value) => {
+    const range = Array.isArray(value) ? value : ['', '']
+    query.startTime = range[0] || ''
+    query.endTime = range[1] || ''
+  }
+})
 
 async function reload(resetPage = false) {
   loadError.value = ''
@@ -733,6 +749,22 @@ onBeforeUnmount(() => {
 <style scoped>
 .log-page {
   gap: 20px;
+  background: #f4f8fc;
+  min-width: 0;
+  overflow-x: clip;
+}
+
+/* AI 栏局部覆盖（Figma 57:181）：label Medium、badge Regular、placeholder #64748b */
+.log-page :deep(.ai-ask .ai-ask__label) {
+  font-weight: 500;
+}
+
+.log-page :deep(.ai-ask .ai-ask__badge) {
+  font-weight: 400;
+}
+
+.log-page :deep(.ai-ask .ai-ask__input .el-input__inner::placeholder) {
+  color: #64748b;
 }
 
 .ai-entry {
@@ -779,9 +811,15 @@ onBeforeUnmount(() => {
 .filter-field__label {
   padding-right: 12px;
   font-size: 14px;
-  line-height: 22px;
-  color: var(--ink-700);
+  line-height: 32px;
+  color: #606266;
+  text-align: right;
   white-space: nowrap;
+}
+
+.log-filter :deep(.filter-field .el-input__wrapper),
+.log-filter :deep(.filter-field .el-select__wrapper) {
+  border-radius: 4px;
 }
 
 .log-filter :deep(.filter-field .el-input),
@@ -808,21 +846,34 @@ onBeforeUnmount(() => {
 .range-field {
   display: flex;
   align-items: center;
-  gap: 6px;
+}
+
+.log-filter :deep(.range-field .el-date-editor.el-range-editor) {
   width: 292px;
+  height: 32px;
+  border-radius: 6px;
+  padding: 0 10px;
+  box-shadow: 0 0 0 1px var(--border-strong) inset;
 }
 
-.log-filter :deep(.range-field .el-date-editor.el-input) {
-  width: 140px;
-}
-
-.range-sep {
+.log-filter :deep(.range-field .el-range-input) {
+  width: 115px;
   font-size: 14px;
-  color: var(--ink-400);
+  text-align: center;
+}
+
+.log-filter :deep(.range-field .el-range-separator) {
+  padding: 0 5px;
+  color: #30343b;
+  font-size: 14px;
 }
 
 .table-card {
+  height: 562px;
   padding: 16px;
+  overflow: hidden;
+  border-color: #dce6f2;
+  border-radius: 12px;
 }
 
 .table-toolbar {
@@ -833,6 +884,7 @@ onBeforeUnmount(() => {
 }
 
 .export-btn {
+  width: 74px;
   min-width: 74px;
   height: 32px;
   padding: 0 12px;
@@ -867,16 +919,15 @@ onBeforeUnmount(() => {
 
 .log-table {
   width: 100%;
+  --el-table-border-color: #ebeef5;
 }
 
 .log-table :deep(.el-table__cell) {
   height: 40px;
-  padding: 0;
   border-bottom: 1px solid #ebeef5;
 }
 
 .log-table :deep(th.el-table__cell) {
-  background: #f8fafc;
   font-size: 12px;
   font-weight: 500;
   color: #1f2937;
@@ -885,7 +936,7 @@ onBeforeUnmount(() => {
 .log-table :deep(.cell) {
   padding: 0 8px;
   font-size: 14px;
-  line-height: 22px;
+  line-height: 23px;
   color: #1f2937;
 }
 
@@ -895,12 +946,20 @@ onBeforeUnmount(() => {
 
 .log-table :deep(.status-tag) {
   height: 20px;
-  padding: 0 6px;
+  padding: 0 7px;
   gap: 4px;
   border: 1px solid transparent;
   border-radius: 4px;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 400;
+}
+
+.log-table :deep(.status-tag .dot) {
+  display: none;
+}
+
+.log-table :deep(.status-col .cell) {
+  padding-left: 20px;
 }
 
 .log-table :deep(.status-tag.tone-success) {
@@ -913,11 +972,6 @@ onBeforeUnmount(() => {
   color: #b91c1c;
   background: #fef2f2;
   border-color: #fecaca;
-}
-
-.log-table :deep(.status-tag .dot) {
-  width: 5px;
-  height: 5px;
 }
 
 .link-btn {
@@ -959,7 +1013,7 @@ onBeforeUnmount(() => {
 .pager-row :deep(.el-pagination__total) {
   height: 19px;
   line-height: 19px;
-  color: var(--ink-700);
+  color: #606266;
 }
 
 .pager-row :deep(.el-pagination__sizes .el-select) {
@@ -969,6 +1023,8 @@ onBeforeUnmount(() => {
 
 .pager-row :deep(.el-pagination__sizes .el-select__wrapper) {
   min-height: 32px;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--border-strong) inset;
 }
 
 .pager-row :deep(.btn-prev),
@@ -980,7 +1036,7 @@ onBeforeUnmount(() => {
   margin: 0 4px;
   border-radius: 6px;
   background: #f1f5f9;
-  color: var(--ink-700);
+  color: #30343b;
   font-size: 14px;
 }
 
@@ -992,7 +1048,22 @@ onBeforeUnmount(() => {
 
 .pager-row :deep(.el-pagination__jump) {
   margin-left: auto;
-  color: var(--ink-700);
+  color: #606266;
+}
+
+.pager-row :deep(.el-pagination__jump .el-input) {
+  width: 56px;
+}
+
+.pager-row :deep(.el-pagination__jump .el-input__wrapper) {
+  height: 32px;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--border-strong) inset;
+}
+
+.pager-row :deep(.el-pagination__jump .el-input__inner) {
+  color: #606266;
+  text-align: center;
 }
 
 .load-alert {
@@ -1002,7 +1073,7 @@ onBeforeUnmount(() => {
 .dlg-head {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
 }
 
 .dlg-title {
@@ -1022,19 +1093,22 @@ onBeforeUnmount(() => {
   gap: 4px;
   border: 1px solid transparent;
   border-radius: 4px;
-  font-size: 12px;
+  font-size: 11px;
+  font-weight: 500;
 }
 
 .dlg-status :deep(.status-tag.tone-success) {
-  color: #047857;
-  background: #f0f9eb;
-  border-color: #e1f3d8;
+  color: #059669;
+  background: #ecfdf5;
 }
 
 .dlg-status :deep(.status-tag.tone-danger) {
-  color: #b91c1c;
+  color: #dc2626;
   background: #fef2f2;
-  border-color: #fecaca;
+}
+
+.dlg-status :deep(.status-tag .dot) {
+  display: none;
 }
 
 .dlg-close {
@@ -1082,21 +1156,31 @@ onBeforeUnmount(() => {
 .method-chip {
   display: inline-flex;
   align-items: center;
-  height: 18px;
-  margin-right: 8px;
+  height: 20px;
   padding: 0 6px;
   border-radius: 3px;
   background: var(--brand-50);
   color: var(--brand-500);
   font-family: 'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
 }
 
 .uri-text {
-  font-size: 13px;
-  color: var(--ink-700);
+  font-size: 12.5px;
+  color: #1e293b;
   word-break: break-all;
+}
+
+.uri-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.uri-row .link-btn--brand {
+  margin-left: auto;
+  font-size: 12px;
 }
 
 .code-card {
@@ -1109,14 +1193,15 @@ onBeforeUnmount(() => {
 .code-bar {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   height: 36px;
-  padding: 0 12px;
+  padding: 0 14px;
   background: #1e293b;
 }
 
 .code-title {
-  font-size: 13px;
+  font-size: 12.5px;
+  font-weight: 500;
   color: #e2e8f0;
 }
 
@@ -1137,7 +1222,7 @@ onBeforeUnmount(() => {
   border: none;
   background: none;
   color: #cbd5e1;
-  font-size: 12px;
+  font-size: 11.5px;
   cursor: pointer;
 }
 
@@ -1148,16 +1233,16 @@ onBeforeUnmount(() => {
 .code-body {
   max-height: 171px;
   overflow: auto;
-  padding: 10px 0;
+  padding: 12px 14px;
 }
 
 .code-line {
   display: flex;
   gap: 12px;
-  padding: 0 12px;
+  height: 21px;
   font-family: 'JetBrains Mono', 'SFMono-Regular', Consolas, monospace;
   font-size: 12.5px;
-  line-height: 20px;
+  line-height: 21px;
   white-space: pre;
 }
 
@@ -1175,14 +1260,14 @@ onBeforeUnmount(() => {
 
 .tk-key { color: #7dd3fc; }
 .tk-str { color: #6ee7b7; }
-.tk-num { color: #fbbf24; }
-.tk-lit { color: #c4b5fd; }
+.tk-num { color: #fcd34d; }
+.tk-lit { color: #d8b4fe; }
 .tk-punct { color: #94a3b8; }
 .tk-plain { color: #e2e8f0; }
 
 .code-empty {
   margin: 0;
-  padding: 6px 12px;
+  padding: 0;
   font-size: 12.5px;
   color: #94a3b8;
 }
@@ -1202,12 +1287,13 @@ onBeforeUnmount(() => {
 .btn-primary {
   height: 32px;
   padding: 0 12px;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
   border-radius: var(--radius-sm);
 }
 
 .btn-secondary {
+  min-width: 108px;
   color: var(--ink-700);
   background: #fff;
   border: 1px solid var(--border-strong);
@@ -1221,23 +1307,74 @@ onBeforeUnmount(() => {
 }
 
 @media (width <= 900px) {
+  .table-card {
+    height: auto;
+    overflow: hidden;
+  }
+
+  /* 表格保持 Figma 列宽，横向滚动收敛在卡片内，不撑破 document */
+  .table-area {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .log-table {
+    min-width: 1574px;
+  }
+
   .log-filter :deep(.filter-bar__fields) {
     flex-direction: column;
     align-items: stretch;
   }
 
   .filter-field {
+    flex-direction: column;
+    align-items: stretch;
+    height: auto;
+    gap: 6px;
     width: 100%;
+  }
+
+  .filter-field__label {
+    padding-right: 0;
+    text-align: left;
   }
 
   .log-filter :deep(.filter-field .el-input),
   .log-filter :deep(.filter-field .el-select),
-  .log-filter :deep(.range-field .el-date-editor.el-input) {
+  .log-filter :deep(.range-field .el-date-editor.el-range-editor) {
     width: 100%;
+    min-width: 0;
   }
 
   .range-field {
     width: 100%;
+    min-width: 0;
+  }
+
+  .pager-row {
+    height: auto;
+    flex-wrap: wrap;
+    padding-bottom: 12px;
+  }
+
+  .pager-row :deep(.el-pagination) {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .pager-row :deep(.el-pagination__jump) {
+    margin-left: 0;
+  }
+
+  .log-page :deep(.page-header__actions) {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .ai-entry {
+    width: auto;
+    max-width: 100%;
   }
 }
 </style>
@@ -1249,16 +1386,16 @@ onBeforeUnmount(() => {
   padding: 0;
   border: 1px solid #e2e8f0;
   border-radius: 12px;
-  box-shadow: 0 24px 60px -24px rgb(15 23 42 / 35%);
+  box-shadow: 0 18px 40px -8px rgb(15 23 41 / 18%);
 }
 
 .log-dialog-overlay .el-dialog__header {
   margin: 0;
-  padding: 0 16px 0 24px;
+  padding: 0 24px;
   height: 56px;
   display: flex;
   align-items: center;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid #f1f5f9;
 }
 
 .log-dialog-overlay .el-dialog__headerbtn {
@@ -1286,7 +1423,7 @@ onBeforeUnmount(() => {
 .log-dialog-overlay .meta-table th,
 .log-dialog-overlay .meta-table td {
   height: 41px;
-  padding: 8px 12px;
+  padding: 8px 14px;
   border-bottom: 1px solid #e2e8f0;
   border-right: 1px solid #e2e8f0;
   font-size: 13px;

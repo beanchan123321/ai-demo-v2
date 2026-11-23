@@ -41,6 +41,7 @@ export default defineConfig(({ mode }) => {
         '/micro/admin-log': { target: 'http://localhost:3003', changeOrigin: true },
         '/micro/data-warehouse': { target: 'http://localhost:3004', changeOrigin: true },
         '/micro/data-bi': { target: 'http://localhost:3005', changeOrigin: true },
+        '/micro/monitor': { target: 'http://localhost:3006', changeOrigin: true },
         ...(useMock ? {} : { '/api': { target, changeOrigin: true } })
       }
     },

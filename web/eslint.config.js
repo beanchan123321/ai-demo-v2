@@ -4,7 +4,8 @@ import pluginVue from 'eslint-plugin-vue'
 
 export default [
   {
-    ignores: ['**/node_modules/**', '**/dist/**', '**/.mf/**', 'test-results/**', 'playwright-report/**']
+    // .artifacts 存放运行产物与验收脚本（.cjs 探针），不属于产品源码
+    ignores: ['**/node_modules/**', '**/dist/**', '**/.mf/**', 'test-results/**', 'playwright-report/**', '**/.artifacts/**', '.artifacts/**']
   },
   js.configs.recommended,
   ...pluginVue.configs['flat/recommended'],

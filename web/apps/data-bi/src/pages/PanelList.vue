@@ -6,6 +6,7 @@
         <el-input
           v-model="query.keyword"
           class="bi-search"
+          :prefix-icon="Search"
           placeholder="搜索驾驶舱..."
           clearable
           @keyup.enter="handleSearch"
@@ -14,41 +15,48 @@
           type="primary"
           @click="handleSearch"
         >
-          搜索
+          <el-icon><Search /></el-icon>
+          <span>搜索</span>
         </el-button>
-        <el-button @click="resetFilters">
-          重置
+        <el-button
+          class="bi-reset-btn"
+          @click="resetFilters"
+        >
+          <el-icon><Refresh /></el-icon>
+          <span>重置</span>
         </el-button>
-        <el-select
-          v-model="draftSort"
-          class="bi-sort-field"
-        >
-          <el-option
-            label="创建时间"
-            value="createTime"
-          />
-          <el-option
-            label="更新时间"
-            value="updateTime"
-          />
-          <el-option
-            label="名称"
-            value="name"
-          />
-        </el-select>
-        <el-select
-          v-model="draftOrder"
-          class="bi-sort-order"
-        >
-          <el-option
-            label="降序"
-            value="desc"
-          />
-          <el-option
-            label="升序"
-            value="asc"
-          />
-        </el-select>
+        <div class="bi-sort-group">
+          <el-select
+            v-model="draftSort"
+            class="bi-sort-field"
+          >
+            <el-option
+              label="创建时间"
+              value="createTime"
+            />
+            <el-option
+              label="更新时间"
+              value="updateTime"
+            />
+            <el-option
+              label="名称"
+              value="name"
+            />
+          </el-select>
+          <el-select
+            v-model="draftOrder"
+            class="bi-sort-order"
+          >
+            <el-option
+              label="降序"
+              value="desc"
+            />
+            <el-option
+              label="升序"
+              value="asc"
+            />
+          </el-select>
+        </div>
       </div>
       <el-button
         type="primary"
@@ -303,18 +311,18 @@
 
     <el-dialog
       v-model="formVisible"
-      :title="formMode === 'create' ? '新建大屏' : '编辑驾驶舱'"
-      width="460px"
+      :title="formMode === 'create' ? '新建驾驶舱' : '编辑驾驶舱'"
+      width="420px"
       append-to-body
       :close-on-click-modal="false"
       :before-close="handleFormClose"
-      class="bi-dialog"
+      class="bi-dialog bi-figma-dialog"
     >
       <el-form
         ref="formRef"
         :model="form"
         :rules="formRules"
-        label-width="92px"
+        label-width="100px"
         @submit.prevent
       >
         <el-form-item
@@ -329,23 +337,62 @@
           />
         </el-form-item>
         <el-form-item
-          label="所属文件夹"
-          prop="folder"
+          v-if="formMode === 'create'"
+          label="创建方式"
+        >
+          <el-radio-group
+            v-model="form.createMode"
+            class="bi-create-mode"
+          >
+            <el-radio value="blank">
+              空白画布
+            </el-radio>
+            <el-radio value="template">
+              通过模板创建
+            </el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item
+          v-if="formMode === 'create' && form.createMode === 'template'"
+          label="选择模板"
         >
           <el-select
-            v-model="form.folder"
+            v-model="form.templateId"
             filterable
-            allow-create
-            default-first-option
-            clearable
-            placeholder="选择或输入文件夹"
+            :loading="templateLoading"
+            placeholder="选择模板"
             style="width: 100%"
           >
             <el-option
-              v-for="folder in folderOptions"
-              :key="folder"
-              :label="folder"
-              :value="folder"
+              v-for="tpl in templateOptions"
+              :key="tpl.id"
+              :label="tpl.name"
+              :value="tpl.id"
+            />
+          </el-select>
+          <div class="form-tip">
+            模板选择为设计扩展能力，用于从已有模板初始化驾驶舱内容。
+          </div>
+        </el-form-item>
+        <el-form-item
+          v-if="formMode === 'create'"
+          label="画布尺寸"
+        >
+          <el-select
+            v-model="form.canvasSize"
+            style="width: 100%"
+          >
+            <el-option
+              label="1920 × 1080 (推荐)"
+              value="1920x1080"
+            />
+            <el-option
+              label="2560 × 1440"
+              value="2560x1440"
+            />
+            <el-option
+              label="3840 × 2160"
+              value="3840x2160"
             />
           </el-select>
         </el-form-item>
@@ -362,7 +409,7 @@
           :loading="saving"
           @click="submitForm"
         >
-          保存
+          {{ formMode === 'create' ? '创建' : '保存' }}
         </el-button>
       </template>
     </el-dialog>
@@ -372,9 +419,9 @@
 <script setup>
 import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { EditPen, MoreFilled, Plus, View } from '@element-plus/icons-vue'
+import { EditPen, MoreFilled, Plus, Refresh, Search, View } from '@element-plus/icons-vue'
 import { EmptyState, StatusTag, formatDateTime, useTablePage } from '@web/shared/src'
-import { deletePanel, getPanelPage, publishPanel, savePanel, updatePanel } from '../api/bi'
+import { deletePanel, getPanelPage, getTemplatePage, publishPanel, savePanel, updatePanel } from '../api/bi'
 
 const panelStatusMap = {
   1: { label: '已发布', tone: 'success' },
@@ -383,6 +430,8 @@ const panelStatusMap = {
 
 const loadError = ref('')
 const folderOptions = ref([])
+const templateOptions = ref([])
+const templateLoading = ref(false)
 const actionLoading = reactive({})
 const draftSort = ref('createTime')
 const draftOrder = ref('desc')
@@ -569,7 +618,15 @@ const formMode = ref('create')
 const formRef = ref(null)
 const saving = ref(false)
 const formSnapshot = ref('')
-const form = reactive({ id: '', name: '', folder: '', status: 0 })
+const form = reactive({
+  id: '',
+  name: '',
+  folder: '',
+  createMode: 'blank',
+  canvasSize: '1920x1080',
+  templateId: '',
+  status: 0
+})
 const formRules = {
   name: [
     { required: true, message: '请输入驾驶舱名称（不超过 50 个字符）', trigger: 'blur' },
@@ -577,19 +634,50 @@ const formRules = {
   ]
 }
 
+function formSnapshotOf() {
+  return {
+    name: form.name,
+    folder: form.folder,
+    createMode: form.createMode,
+    canvasSize: form.canvasSize,
+    templateId: form.templateId
+  }
+}
+
 function snapshotForm() {
-  formSnapshot.value = JSON.stringify({ name: form.name, folder: form.folder })
+  formSnapshot.value = JSON.stringify(formSnapshotOf())
 }
 
 function isFormDirty() {
-  return JSON.stringify({ name: form.name, folder: form.folder }) !== formSnapshot.value
+  return JSON.stringify(formSnapshotOf()) !== formSnapshot.value
 }
 
 function openCreate() {
   formMode.value = 'create'
-  Object.assign(form, { id: '', name: '', folder: '', status: 0 })
+  Object.assign(form, {
+    id: '',
+    name: '',
+    folder: '',
+    createMode: 'blank',
+    canvasSize: '1920x1080',
+    templateId: '',
+    status: 0
+  })
   snapshotForm()
   formVisible.value = true
+  loadTemplateOptions()
+}
+
+async function loadTemplateOptions() {
+  templateLoading.value = true
+  try {
+    const res = await getTemplatePage({ pageNum: 1, pageSize: 50 })
+    templateOptions.value = res?.data?.records ?? []
+  } catch {
+    templateOptions.value = []
+  } finally {
+    templateLoading.value = false
+  }
 }
 
 function openEdit(item) {
@@ -625,8 +713,20 @@ async function submitForm() {
   if (!formRef.value || saving.value) return
   const valid = await formRef.value.validate().catch(() => false)
   if (!valid) return
+  if (formMode.value === 'create' && form.createMode === 'template' && !form.templateId) {
+    ElMessage.warning('请选择用于初始化驾驶舱的模板')
+    return
+  }
   saving.value = true
-  const payload = { name: form.name.trim(), folder: form.folder || '未分组' }
+  const payload = {
+    name: form.name.trim(),
+    folder: form.folder || '未分组',
+    createMode: form.createMode,
+    canvasSize: form.canvasSize
+  }
+  if (formMode.value === 'create' && form.createMode === 'template') {
+    payload.templateId = form.templateId
+  }
   try {
     if (formMode.value === 'create') {
       try {
@@ -730,6 +830,7 @@ function handleCardCommand(command, item) {
 <style scoped>
 .bi-page {
   min-width: 0;
+  gap: 16px;
 }
 
 .bi-toolbar {
@@ -744,6 +845,12 @@ function handleCardCommand(command, item) {
   align-items: center;
   gap: 16px;
   flex-wrap: wrap;
+}
+
+.bi-sort-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
 .bi-toolbar__filters :deep(.el-button + .el-button) {
@@ -786,6 +893,8 @@ function handleCardCommand(command, item) {
   flex-direction: column;
   min-width: 0;
   height: 202px;
+  border: 1px solid #ebeef5;
+  border-radius: 8px;
   overflow: hidden;
 }
 
@@ -855,12 +964,12 @@ function handleCardCommand(command, item) {
 
 .bi-card__badge {
   position: absolute;
-  top: 8px;
+  top: 11px;
   right: 8px;
-  padding: 2px 7px;
+  padding: 3px 7px;
   border-radius: 4px;
   font-size: 12px;
-  line-height: 16px;
+  line-height: 12px;
 }
 
 .bi-card__badge.is-published {
@@ -887,6 +996,7 @@ function handleCardCommand(command, item) {
 .bi-card__name {
   flex: 1;
   min-width: 0;
+  max-width: 140px;
   margin: 0;
   overflow: hidden;
   font-size: 14px;
@@ -907,8 +1017,8 @@ function handleCardCommand(command, item) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   padding: 0;
   border: 0;
   border-radius: 6px;
@@ -951,6 +1061,13 @@ function handleCardCommand(command, item) {
 
 .grid-empty {
   grid-column: 1 / -1;
+}
+
+.form-tip {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ink-500);
 }
 
 .pager {
@@ -1064,7 +1181,7 @@ function handleCardCommand(command, item) {
   display: flex;
   flex-direction: column;
   max-height: 85vh;
-  margin-top: 7.5vh;
+  margin-top: 162px;
 }
 
 :global(.bi-dialog .el-dialog__header) {
@@ -1081,6 +1198,35 @@ function handleCardCommand(command, item) {
   flex: none;
   padding-top: 12px;
   border-top: 1px solid var(--border-default);
+}
+
+/* Figma 70:2 新建驾驶舱弹窗口径：w420 / radius 14 / border #dbeafe / shadow 0 12px 32px rgba(15,23,42,0.16) */
+:global(.bi-figma-dialog) {
+  border: 1px solid var(--brand-100);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 12px 32px rgb(15 23 42 / 16%);
+}
+
+:global(.bi-figma-dialog .el-dialog__title) {
+  font-size: 18px;
+  line-height: 24px;
+  color: var(--ink-900);
+}
+
+:global(.bi-figma-dialog .el-dialog__header) {
+  padding: 0 32px 16px 0;
+  margin-right: 0;
+  border-bottom: 0;
+}
+
+:global(.bi-figma-dialog .el-dialog__body) {
+  padding: 0;
+}
+
+:global(.bi-figma-dialog .el-dialog__footer) {
+  padding-top: 18px;
+  padding-bottom: 0;
+  border-top: 0;
 }
 
 :global(.bi-preview-dialog) {

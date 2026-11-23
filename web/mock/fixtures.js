@@ -102,7 +102,11 @@ export const messages = Array.from({ length: 8 }, (_, i) => ({
   title: ['数据同步任务完成', '异常日志告警', '权限变更提醒', '物化表刷新完成', '安全巡检报告', '系统升级公告', '数据集被引用', '登录异常'][i],
   content: '这是一条来自企业智能中枢的系统消息（演示数据）。',
   type: ['success', 'warning', 'info', 'success', 'warning', 'info', 'info', 'danger'][i],
+  msgType: ['SYSTEM', 'ALERT', 'NOTICE', 'SYSTEM', 'ALERT', 'NOTICE', 'NOTICE', 'ALERT'][i],
+  source: ['调度中心', '智能监控', '权限中心', '数据仓库', '安全中心', '平台运维', '数据仓库', '认证中心'][i],
+  sender: ['系统调度', '智能监控', 'Bean', '系统调度', '安全中心', '平台运维', '数据工程师', '认证中心'][i],
   read: i > 3,
+  readFlag: i > 3 ? 1 : 0,
   createTime: iso(i, 10 + i)
 }))
 
@@ -232,7 +236,8 @@ export const defaultMicroApps = [
   { id: '1', appCode: 'admin-api', appName: '系统管理', entryUrl: '/micro/admin-api/remoteEntry.js', routePrefix: '/system', version: '1.0.0', description: '用户、角色、菜单、权限、组织、系统配置与微服务管理', sortOrder: 1, status: 1, updateTime: iso(1) },
   { id: '2', appCode: 'admin-log', appName: '日志管理', entryUrl: '/micro/admin-log/remoteEntry.js', routePrefix: '/log', version: '1.0.0', description: '操作日志、异常日志与访问审计', sortOrder: 2, status: 1, updateTime: iso(2) },
   { id: '3', appCode: 'data-warehouse', appName: '数据仓库', entryUrl: '/micro/data-warehouse/remoteEntry.js', routePrefix: '/warehouse', version: '1.0.0', description: '数据源、数据集、同步任务与物化表', sortOrder: 3, status: 1, updateTime: iso(2) },
-  { id: '4', appCode: 'data-bi', appName: '数据分析', entryUrl: '/micro/data-bi/remoteEntry.js', routePrefix: '/bi', version: '1.0.0', description: '驾驶舱与模板管理', sortOrder: 4, status: 1, updateTime: iso(3) }
+  { id: '4', appCode: 'data-bi', appName: '数据分析', entryUrl: '/micro/data-bi/remoteEntry.js', routePrefix: '/bi', version: '1.0.0', description: '驾驶舱与模板管理', sortOrder: 4, status: 1, updateTime: iso(3) },
+  { id: '5', appCode: 'monitor', appName: '监控管理', entryUrl: '/micro/monitor/remoteEntry.js', routePrefix: '/monitor', version: '1.0.0', description: '监控规则、通知渠道、告警事件、通知历史与监控日志', sortOrder: 5, status: 1, updateTime: iso(3) }
 ]
 
 export const overview = {
@@ -259,3 +264,105 @@ export const overview = {
     { id: 5, title: '物化表 mv_dataset_usage 刷新完成', user: '系统调度', time: '2 小时前', tone: 'success' }
   ]
 }
+
+/* ---------------- 角色组 ---------------- */
+
+export const seatunnelJobs = [
+  { jobId: 'st-1001', jobName: '用户主数据入湖', engine: 'SeaTunnel Zeta', status: 'RUNNING', parallelism: 4, checkpointInterval: 30, readCount: 1286034, writeCount: 1286011, startTime: iso(1, 2), updateTime: iso(0, 9) },
+  { jobId: 'st-1002', jobName: '订单明细增量同步', engine: 'SeaTunnel Zeta', status: 'RUNNING', parallelism: 8, checkpointInterval: 60, readCount: 8654321, writeCount: 8654300, startTime: iso(2, 4), updateTime: iso(0, 9) },
+  { jobId: 'st-1003', jobName: '商品维表全量', engine: 'SeaTunnel Engine', status: 'FINISHED', parallelism: 2, checkpointInterval: 30, readCount: 48211, writeCount: 48211, startTime: iso(3, 1), updateTime: iso(3, 3) },
+  { jobId: 'st-1004', jobName: '库存快照同步', engine: 'SeaTunnel Zeta', status: 'FAILED', parallelism: 4, checkpointInterval: 30, readCount: 90211, writeCount: 0, startTime: iso(1, 6), updateTime: iso(1, 7) },
+  { jobId: 'st-1005', jobName: '会员标签回写', engine: 'SeaTunnel Engine', status: 'STOPPED', parallelism: 2, checkpointInterval: 30, readCount: 312004, writeCount: 312000, startTime: iso(5, 2), updateTime: iso(4, 8) },
+  { jobId: 'st-1006', jobName: '渠道日报聚合', engine: 'SeaTunnel Zeta', status: 'RUNNING', parallelism: 4, checkpointInterval: 60, readCount: 77410, writeCount: 77408, startTime: iso(0, 1), updateTime: iso(0, 10) }
+]
+
+export const roleGroups = [
+  { id: '1', groupName: '平台治理组', groupCode: 'PLATFORM_GOV', description: '平台治理与配置复核', roleIds: ['1', '5'], roleNames: '超级管理员,安全管理员', memberCount: 4, sortOrder: 1, status: 1, createTime: iso(300) },
+  { id: '2', groupName: '数据资产组', groupCode: 'DATA_ASSET', description: '数据源、数据集与物化表维护', roleIds: ['2', '4'], roleNames: '数据审计员,数据工程师', memberCount: 7, sortOrder: 2, status: 1, createTime: iso(280) },
+  { id: '3', groupName: '经营分析组', groupCode: 'BIZ_ANALYTICS', description: '驾驶舱与模板使用', roleIds: ['3'], roleNames: '业务运营', memberCount: 9, sortOrder: 3, status: 1, createTime: iso(260) },
+  { id: '4', groupName: '外部访客组', groupCode: 'GUEST', description: '只读访客归口', roleIds: ['6'], roleNames: '只读访客', memberCount: 2, sortOrder: 4, status: 0, createTime: iso(120) }
+]
+
+/* ---------------- 智能监控 ---------------- */
+
+const monitorRuleNames = [
+  '核心库连接数超限',
+  '同步任务失败率异常',
+  '驾驶舱查询耗时超阈值',
+  '数据集质量分下降',
+  '网关 5xx 比例升高',
+  '定时任务连续失败',
+  '磁盘使用率告警',
+  '慢 SQL 数量突增'
+]
+
+export const monitorRules = monitorRuleNames.map((name, i) => ({
+  id: String(501 + i),
+  name,
+  description: `${name}时触发通知，交由值班组处理`,
+  cronExpression: ['0 */5 * * * ?', '0 0 * * * ?', '0 */15 * * * ?', '0 0 8 * * ?'][i % 4],
+  frequencyType: i % 3 === 0 ? 'custom' : 'preset',
+  alertMethods: i % 2 === 0 ? ['SITE', 'EMAIL'] : ['EMAIL'],
+  alertLevel: ['CRITICAL', 'MAJOR', 'MINOR', 'WARNING'][i % 4],
+  alertType: i % 4 === 3 ? 'SYSTEM' : 'DATASET',
+  datasetId: i % 4 === 3 ? null : String(201 + (i % 5)),
+  datasetName: i % 4 === 3 ? null : `业务明细数据集 ${(i % 5) + 1}`,
+  channelIds: [String(301 + (i % 3))],
+  channelNames: ['值班邮件', '运维短信', '企业微信机器人'][i % 3],
+  notificationLimit: 5,
+  notifiedCount: i % 3,
+  enabled: i % 5 !== 4 ? 1 : 0,
+  lastExecuteTime: iso(i % 3, 7 + (i % 8)),
+  createTime: iso(90 - i * 4),
+  metrics: [
+    { metricName: `指标${(i % 3) + 1}`, field: ['error_rate', 'cost_ms', 'quality_score'][i % 3], operator: ['>', '>=', '<'][i % 3], threshold: [5, 800, 90][i % 3] }
+  ]
+}))
+
+export const monitorChannels = Array.from({ length: 6 }, (_, i) => ({
+  id: String(301 + i),
+  name: ['值班邮件', '运维短信', '企业微信机器人', '管理层周报', '数据组邮件组', '告警webhook'][i],
+  type: ['EMAIL', 'SMS', 'WEBHOOK', 'EMAIL', 'EMAIL', 'WEBHOOK'][i],
+  targetUserIds: [String(10001 + i)],
+  targetUserNames: users[i].realName,
+  phoneNumber: i === 1 ? '138****8001' : null,
+  emails: i % 3 === 0 ? 'oncall@aidemo.cn' : null,
+  webhookUrl: i % 3 === 2 ? 'https://qyapi.example.com/hook/alert' : null,
+  enabled: i === 5 ? 0 : 1,
+  createTime: iso(80 - i * 6)
+}))
+
+export const alertEvents = Array.from({ length: 14 }, (_, i) => ({
+  id: String(801 + i),
+  ruleName: monitorRuleNames[i % monitorRuleNames.length],
+  channelName: monitorChannels[i % monitorChannels.length].name,
+  recipient: users[(i + 2) % 8].realName,
+  alertLevel: ['CRITICAL', 'MAJOR', 'MINOR', 'WARNING'][i % 4],
+  status: ['SENT', 'FAILED', 'PENDING'][i % 3],
+  errorMessage: i % 3 === 1 ? 'SMTP 550 收件人不可达' : null,
+  createTime: iso(i % 5, 6 + (i % 10))
+}))
+
+export const notifyHistory = Array.from({ length: 18 }, (_, i) => ({
+  id: String(901 + i),
+  ruleName: monitorRuleNames[i % monitorRuleNames.length],
+  channelName: monitorChannels[i % monitorChannels.length].name,
+  recipient: users[(i + 1) % 8].realName,
+  content: `【${['紧急', '重要', '次要', '提示'][i % 4]}】${monitorRuleNames[i % monitorRuleNames.length]} 已触发，请及时处理`,
+  sendStatus: i % 7 === 3 ? 'FAILED' : 'SUCCESS',
+  sendTime: iso(i % 6, 8 + (i % 9))
+}))
+
+export const monitorLogs = Array.from({ length: 22 }, (_, i) => ({
+  id: String(1001 + i),
+  level: ['INFO', 'WARN', 'ERROR'][i % 3],
+  module: ['规则调度', '通知发送', '指标采集', '告警收敛'][i % 4],
+  message: [
+    '规则调度完成，扫描 128 个指标',
+    '通知渠道响应超时，已进入重试队列',
+    '指标采集失败：数据源连接被拒绝',
+    '同类告警已合并，抑制 3 条重复通知'
+  ][i % 4],
+  traceId: `tr-${(900000 + i * 37).toString(16)}`,
+  createTime: iso(i % 4, 5 + (i % 12))
+}))

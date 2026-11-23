@@ -1,414 +1,778 @@
+<!-- 登录页 · 按 Figma 42:2（登录 · 智慧大脑 · 1920）重建；交互规则同步 V1（等保2.0 验证码 / 防重入 / 行内校验） -->
 <template>
   <div class="login-page">
-    <section class="login-hero aurora-bg">
-      <div class="login-hero__top">
-        <span class="brand-mark">
-          <svg
-            viewBox="0 0 32 32"
-            aria-hidden="true"
-          ><path
-            d="M8 23V9h4l4 8 4-8h4v14h-4v-7l-3 6h-2l-3-6v7z"
-            fill="currentColor"
-          /></svg>
-        </span>
-        <span>
-          <strong>企业智能中枢</strong>
-          <small>Enterprise Intelligence Hub</small>
-        </span>
-      </div>
-
-      <div class="login-hero__copy stagger-in">
-        <p class="eyebrow">
-          AI-NATIVE · DATA INTELLIGENCE
-        </p>
-        <h1>让数据、知识与 AI<br>在同一张中枢上协同</h1>
-        <p class="lede">
-          统一数据治理、数据分析、知识管理、AI 决策、智能监控与自动化执行，
-          把分散的业务系统收束为可观测、可决策、可执行的企业智能底座。
-        </p>
-      </div>
-
-      <div class="login-hero__stats">
-        <div
-          v-for="item in heroStats"
-          :key="item.label"
-          class="hero-stat glass-dark"
-        >
-          <strong>{{ item.value }}</strong>
-          <span>{{ item.label }}</span>
-        </div>
-      </div>
-
-      <div class="login-hero__capabilities">
-        <span
-          v-for="cap in capabilities"
-          :key="cap"
-        >{{ cap }}</span>
-      </div>
-    </section>
-
-    <section class="login-panel">
-      <div class="login-card glass">
-        <p class="login-card__eyebrow">
-          WELCOME BACK
-        </p>
-        <h2>登录控制台</h2>
-        <p class="login-card__sub">
-          使用企业账号进入智能中枢工作台
-        </p>
-
-        <el-form
-          ref="formRef"
-          :model="form"
-          :rules="rules"
-          label-position="top"
-          size="large"
-          @submit.prevent="submit"
-        >
-          <el-form-item
-            label="账号"
-            prop="username"
+    <div class="login-body">
+      <section
+        class="login-brand"
+        aria-labelledby="login-title"
+      >
+        <header class="brand">
+          <img
+            class="brand__logo"
+            :src="logoUrl"
+            alt="企业智能中枢"
           >
-            <el-input
-              v-model="form.username"
-              placeholder="请输入用户名"
-              autocomplete="username"
-            >
-              <template #prefix>
-                <el-icon><User /></el-icon>
-              </template>
-            </el-input>
-          </el-form-item>
-          <el-form-item
-            label="密码"
-            prop="password"
-          >
-            <el-input
-              v-model="form.password"
-              type="password"
-              show-password
-              placeholder="请输入密码"
-              autocomplete="current-password"
-              @keyup.enter="submit"
-            >
-              <template #prefix>
-                <el-icon><Lock /></el-icon>
-              </template>
-            </el-input>
-          </el-form-item>
+        </header>
 
-          <div class="login-row">
-            <el-checkbox v-model="remember">
-              记住账号
-            </el-checkbox>
-            <span class="login-hint">演示环境：任意账号 / 密码</span>
+        <div class="account">
+          <div class="welcome">
+            <p class="welcome__eyebrow">
+              ENTERPRISE INTELLIGENCE HUB
+            </p>
+            <h1
+              id="login-title"
+              class="welcome__title"
+            >
+              企业智能中枢
+            </h1>
+            <p class="welcome__sub">
+              欢迎回来，请登录您的账号
+            </p>
           </div>
 
-          <el-button
-            class="login-submit"
-            type="primary"
-            :loading="loading"
-            native-type="submit"
+          <el-form
+            v-if="!totpStep"
+            ref="formRef"
+            class="login-form"
+            :model="form"
+            :rules="rules"
+            label-position="top"
+            hide-required-asterisk
+            @submit.prevent="submit"
           >
-            进入智能中枢
-            <el-icon class="ml6">
-              <Right />
-            </el-icon>
-          </el-button>
-        </el-form>
+            <el-form-item
+              label="用户名"
+              prop="username"
+            >
+              <el-input
+                v-model="form.username"
+                placeholder="请输入用户名"
+                autocomplete="username"
+                clearable
+                @keyup.enter="submit"
+              />
+            </el-form-item>
 
-        <div class="login-card__foot">
-          <span class="pulse-dot" />
-          服务运行正常 · {{ configName }} {{ configVersion }}
+            <el-form-item
+              label="密码"
+              prop="password"
+            >
+              <el-input
+                v-model="form.password"
+                type="password"
+                show-password
+                placeholder="请输入密码"
+                autocomplete="off"
+                @keyup.enter="submit"
+              />
+            </el-form-item>
+
+            <el-form-item
+              label="验证码"
+              prop="captchaCode"
+            >
+              <div class="captcha-row">
+                <el-input
+                  v-model="form.captchaCode"
+                  placeholder="请输入验证码"
+                  maxlength="4"
+                  @keyup.enter="submit"
+                />
+                <button
+                  type="button"
+                  class="captcha-box"
+                  :title="captchaHint"
+                  :aria-label="captchaHint"
+                  @click="refreshCaptcha"
+                >
+                  <img
+                    v-if="captchaImage"
+                    :src="captchaImage"
+                    alt="验证码，点击刷新"
+                  >
+                  <span v-else>{{ captchaLoading ? '加载中' : '点击刷新' }}</span>
+                </button>
+              </div>
+            </el-form-item>
+
+            <el-button
+              class="login-submit"
+              type="primary"
+              native-type="submit"
+              :loading="loading"
+            >
+              登录
+            </el-button>
+          </el-form>
+
+          <el-form
+            v-else
+            class="login-form totp-form"
+            @submit.prevent="submitTotp"
+          >
+            <el-alert
+              type="info"
+              :closable="false"
+              show-icon
+              title="请打开验证器 App，输入当前 6 位动态码"
+              class="totp-alert"
+            />
+            <el-form-item label="动态码">
+              <el-input
+                v-model="totpCode"
+                placeholder="6 位动态码"
+                maxlength="6"
+                @keyup.enter="submitTotp"
+              />
+            </el-form-item>
+            <div class="totp-actions">
+              <el-button
+                class="login-submit"
+                type="primary"
+                :loading="loading"
+                @click="submitTotp"
+              >
+                验证
+              </el-button>
+              <el-button
+                link
+                @click="backToStepOne"
+              >
+                返回重新登录
+              </el-button>
+            </div>
+          </el-form>
         </div>
-      </div>
-      <p class="login-copyright">
-        {{ copyright }}
-      </p>
-    </section>
+
+        <footer class="secure">
+          <span class="secure__dot" />
+          <span>安全认证 · 可信连接 · 智慧协同</span>
+        </footer>
+      </section>
+
+      <section
+        class="visual"
+        aria-hidden="true"
+      >
+        <div class="visual__grid" />
+        <div class="visual__claim">
+          <span class="ai-badge">AI · 智慧中枢</span>
+          <p class="visual__title">
+            连接企业数据，驱动智慧决策
+          </p>
+        </div>
+        <div class="visual__stage">
+          <span class="orbit" />
+          <span class="halo" />
+          <img
+            class="brain"
+            :src="brainUrl"
+            alt=""
+          >
+          <span
+            v-for="n in 8"
+            :key="n"
+            class="particle"
+            :class="`particle--${n}`"
+          />
+        </div>
+      </section>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
-import { Lock, Right, User } from '@element-plus/icons-vue'
 import { setAuth } from '@web/shared/src/auth'
-import { getPublicConfig, login } from '@/api/shell'
+import logoUrl from '@web/shared/src/assets/logo.svg'
+import brainUrl from '@/assets/login/brain.svg'
+import { getCaptcha, getPublicConfig, login, loginTotp } from '@/api/shell'
 
 const router = useRouter()
 const route = useRoute()
 const formRef = ref(null)
 const loading = ref(false)
-const remember = ref(true)
-const configName = ref('企业智能中枢')
-const configVersion = ref('v2.0.0')
 const copyright = ref('© 2026 ai-demo-v2')
 
+// 演示环境预填（V2 既有行为，便于本地联调）；生产首次进入由浏览器自动填充接管
 const form = reactive({
   username: localStorage.getItem('ai-demo-last-user') || 'admin',
-  password: 'admin123'
+  password: 'admin123',
+  captchaKey: '',
+  captchaCode: ''
 })
 
 const rules = {
-  username: [{ required: true, message: '请输入用户名', trigger: 'blur' }],
-  password: [{ required: true, message: '请输入密码', trigger: 'blur' }]
+  username: [
+    { required: true, message: '请输入用户名', trigger: 'blur' },
+    { min: 2, max: 50, message: '用户名长度应在 2-50 个字符之间', trigger: 'blur' }
+  ],
+  password: [
+    { required: true, message: '请输入密码', trigger: 'blur' },
+    { min: 8, max: 128, message: '密码长度应在 8-128 个字符之间', trigger: 'blur' }
+  ],
+  captchaCode: [
+    { required: true, message: '请输入验证码', trigger: 'blur' },
+    { len: 4, message: '验证码为 4 位字符', trigger: 'blur' }
+  ]
 }
 
-const heroStats = [
-  { value: '6', label: '核心能力域' },
-  { value: '99.98%', label: '平台可用性' },
-  { value: '1.2w+', label: '知识文档' }
-]
+// ── 图形验证码（等保2.0：一次性、点击刷新） ─────────────
+const captchaImage = ref('')
+const captchaLoading = ref(false)
+const captchaHint = ref('点击刷新验证码')
 
-const capabilities = ['数据治理', '数据分析', '知识管理', 'AI 决策', '智能监控', '自动化执行']
+async function refreshCaptcha() {
+  if (captchaLoading.value) return
+  captchaLoading.value = true
+  try {
+    const res = await getCaptcha()
+    captchaImage.value = res.data?.image || ''
+    form.captchaKey = res.data?.key || ''
+    form.captchaCode = ''
+    captchaHint.value = '点击刷新验证码'
+  } catch {
+    // 验证码接口不可用不阻断页面：登录时后端会给出明确错误
+    captchaImage.value = ''
+    captchaHint.value = '验证码接口暂不可用，点击重试'
+  } finally {
+    captchaLoading.value = false
+  }
+}
+
+// ── 双因素第二步（等保三级） ───────────────────────────
+const totpStep = ref(false)
+const totpCode = ref('')
+const preAuthToken = ref('')
 
 async function submit() {
-  if (!formRef.value) return
+  if (!formRef.value || loading.value) return
   const valid = await formRef.value.validate().catch(() => false)
-  if (!valid) return
+  if (!valid) {
+    ElMessage.warning('请填写完整的登录信息')
+    return
+  }
   loading.value = true
   try {
-    const res = await login({ username: form.username.trim(), password: form.password })
+    const res = await login({
+      username: form.username.trim(),
+      password: form.password,
+      captchaKey: form.captchaKey,
+      captchaCode: form.captchaCode.trim()
+    })
     const data = res.data || {}
     if (data.needTotp) {
-      ElMessage.warning('该账号已开启双因素认证，请联系管理员在正式环境完成验证')
+      preAuthToken.value = data.preAuthToken
+      totpStep.value = true
+      totpCode.value = ''
       return
     }
-    setAuth({ token: data.token, refreshToken: data.refreshToken, user: data.user, permCodes: data.permCodes })
-    if (remember.value) localStorage.setItem('ai-demo-last-user', form.username.trim())
-    else localStorage.removeItem('ai-demo-last-user')
-    ElMessage.success(`欢迎回来，${data.user?.realName || form.username}`)
-    router.replace(route.query.redirect || '/home')
+    applyLogin(data)
+  } catch {
+    // 错误提示由请求层统一弹出；验证码一次性销毁，失败后必须刷新
+  } finally {
+    loading.value = false
+    if (!totpStep.value) refreshCaptcha()
+  }
+}
+
+async function submitTotp() {
+  if (loading.value) return
+  if (!/^\d{6}$/.test(totpCode.value)) {
+    ElMessage.warning('请输入 6 位动态码')
+    return
+  }
+  loading.value = true
+  try {
+    const res = await loginTotp({ preAuthToken: preAuthToken.value, code: totpCode.value })
+    applyLogin(res.data || {})
   } catch (error) {
-    if (!error?.isApiError) ElMessage.error(error?.message || '登录失败')
+    if (String(error?.message || '').includes('过期')) backToStepOne()
   } finally {
     loading.value = false
   }
 }
 
-onMounted(async () => {
-  try {
-    const res = await getPublicConfig()
-    const configs = res.data?.configs || {}
-    configName.value = configs['system.name'] || configName.value
-    configVersion.value = configs['system.version'] || configVersion.value
-    copyright.value = configs['system.copyright'] || copyright.value
-  } catch {
-    // 配置接口不可用不阻塞登录
-  }
+function applyLogin(data) {
+  setAuth({ token: data.token, refreshToken: data.refreshToken, user: data.user, permCodes: data.permCodes })
+  localStorage.setItem('ai-demo-last-user', form.username.trim())
+  ElMessage.success(`欢迎回来，${data.user?.realName || form.username}`)
+  router.replace(route.query.redirect || '/home')
+}
+
+function backToStepOne() {
+  totpStep.value = false
+  totpCode.value = ''
+  preAuthToken.value = ''
+  form.password = ''
+  refreshCaptcha()
+}
+
+let configTimer = null
+
+onMounted(() => {
+  refreshCaptcha()
+  // 系统配置只影响页脚版权，慢接口不阻塞首屏
+  configTimer = window.setTimeout(async () => {
+    try {
+      const res = await getPublicConfig()
+      copyright.value = res.data?.configs?.['system.copyright'] || copyright.value
+    } catch {
+      // 配置接口不可用不影响登录
+    }
+  }, 300)
+})
+
+onBeforeUnmount(() => {
+  if (configTimer) window.clearTimeout(configTimer)
 })
 </script>
 
 <style scoped>
+/* Figma 42:2：Body p24 gap24；左栏 672/p40；右栏 flex1 圆角 20 底色 #eff6ff */
 .login-page {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(420px, 0.85fr);
   min-height: 100vh;
-  background: #f6f8fc;
+  background: var(--surface-card, #fff);
 }
 
-.login-hero {
+.login-body {
   display: flex;
+  gap: 24px;
+  align-items: stretch;
+  min-height: 100vh;
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+.login-brand {
+  display: flex;
+  flex: 0 0 672px;
   flex-direction: column;
   justify-content: space-between;
-  padding: 44px 64px 40px;
-  color: #e2e8f0;
-  background: linear-gradient(150deg, #0b1a2b 0%, #10263c 45%, #0d1f33 100%);
-  overflow: hidden;
+  width: 672px;
+  padding: 40px;
+  box-sizing: border-box;
 }
 
-.login-hero__top {
+.brand {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
+  height: 100px;
+}
+
+.brand__logo {
+  display: block;
+  width: 134px;
+  height: 28px;
+}
+
+.account {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  width: 440px;
+  max-width: 100%;
+  animation: rise-in 0.5s ease-out both;
+}
+
+.welcome {
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
 
-.login-hero__top span:last-child {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.3;
-}
-
-.login-hero__top strong {
-  font-size: 16px;
-  color: #f8fafc;
-}
-
-.login-hero__top small {
-  font-size: 10px;
-  letter-spacing: 0.08em;
-  color: rgb(148 163 184 / 80%);
-}
-
-.brand-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  border-radius: 13px;
-  color: #fff;
-  background: linear-gradient(135deg, #3b82f6, #1d4ed8 55%, #6d28d9);
-  box-shadow: 0 14px 28px -14px rgb(59 130 246 / 90%);
-}
-
-.brand-mark svg {
-  width: 26px;
-  height: 26px;
-}
-
-.login-hero__copy {
-  max-width: 620px;
-}
-
-.eyebrow {
-  margin: 0 0 14px;
-  font-size: 11px;
-  letter-spacing: 0.22em;
-  color: #7dd3fc;
-}
-
-.login-hero__copy h1 {
+.welcome__eyebrow {
   margin: 0;
-  font-size: 44px;
-  line-height: 1.28;
-  letter-spacing: -0.02em;
-  color: #f8fafc;
+  font-size: 12px;
+  line-height: 18px;
+  letter-spacing: 0.04em;
+  color: var(--brand-600, #1d4ed8);
 }
 
-.lede {
-  max-width: 540px;
-  margin: 20px 0 0;
+.welcome__title {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 42px;
+  color: var(--ink-900, #0f172a);
+}
+
+.welcome__sub {
+  margin: 0;
   font-size: 14px;
-  line-height: 1.9;
-  color: rgb(203 213 225 / 82%);
+  line-height: 22px;
+  color: var(--ink-500, #64748b);
 }
 
-.login-hero__stats {
-  display: flex;
-  gap: 14px;
-  flex-wrap: wrap;
-}
-
-.glass-dark {
-  padding: 16px 22px;
-  border-radius: 14px;
-  background: rgb(255 255 255 / 6%);
-  border: 1px solid rgb(255 255 255 / 10%);
-  backdrop-filter: blur(10px);
-}
-
-.hero-stat strong {
-  display: block;
-  font-size: 22px;
-  color: #f8fafc;
-}
-
-.hero-stat span {
-  font-size: 11px;
-  color: rgb(148 163 184 / 85%);
-}
-
-.login-hero__capabilities {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.login-hero__capabilities span {
-  padding: 5px 12px;
-  border-radius: 999px;
-  font-size: 11px;
-  color: rgb(191 219 254 / 85%);
-  background: rgb(37 99 235 / 16%);
-  border: 1px solid rgb(96 165 250 / 18%);
-}
-
-.login-panel {
+.login-form {
   display: flex;
   flex-direction: column;
+  gap: 20px;
+}
+
+.login-form :deep(.el-form-item) {
+  display: block;
+  margin: 0;
+}
+
+.login-form :deep(.el-form-item__label) {
+  display: block;
+  height: auto;
+  padding: 0 0 8px;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 22px;
+  color: var(--ink-700, #334155);
+}
+
+.login-form :deep(.el-form-item__content) {
+  display: block;
+  line-height: normal;
+}
+
+.login-form :deep(.el-input__wrapper) {
+  height: 52px;
+  padding: 0 12px;
+  border: 1px solid var(--border-default, #e2e8f0);
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+.login-form :deep(.el-input__wrapper:hover) {
+  border-color: #cbd5e1;
+}
+
+.login-form :deep(.el-input__wrapper.is-focus) {
+  border-color: var(--brand-500, #2563eb);
+  box-shadow: 0 0 0 3px rgb(37 99 235 / 12%);
+}
+
+.login-form :deep(.el-input__inner) {
+  height: 50px;
+  font-size: 14px;
+  color: var(--ink-900, #0f172a);
+}
+
+.login-form :deep(.el-input__inner::placeholder) {
+  color: var(--ink-500, #64748b);
+}
+
+.login-form :deep(.el-form-item__error) {
+  padding-top: 4px;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.captcha-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.captcha-row :deep(.el-input) {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.captcha-box {
+  display: flex;
+  flex: 0 0 126px;
   align-items: center;
   justify-content: center;
-  gap: 18px;
-  padding: 40px 32px;
-  background:
-    radial-gradient(circle at 85% 10%, rgb(37 99 235 / 10%), transparent 42%),
-    radial-gradient(circle at 10% 90%, rgb(109 40 217 / 8%), transparent 46%),
-    #f6f8fc;
+  width: 126px;
+  height: 52px;
+  padding: 0;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--ink-500, #64748b);
+  cursor: pointer;
+  background: var(--surface-card, #fff);
+  border: 1px solid var(--border-default, #e2e8f0);
+  border-radius: 10px;
+  transition: border-color 0.2s ease;
 }
 
-.login-card {
-  width: min(420px, 100%);
-  padding: 36px 36px 28px;
-  border-radius: 20px;
-  box-shadow: 0 30px 70px -50px rgb(15 23 42 / 45%), 0 1px 0 rgb(255 255 255 / 80%) inset;
+.captcha-box:hover {
+  border-color: #cbd5e1;
 }
 
-.login-card__eyebrow {
-  margin: 0 0 6px;
-  font-size: 10px;
-  letter-spacing: 0.2em;
-  color: var(--brand-600);
-}
-
-.login-card h2 {
-  margin: 0;
-  font-size: 26px;
-  color: var(--ink-900);
-}
-
-.login-card__sub {
-  margin: 6px 0 24px;
-  font-size: 13px;
-  color: var(--ink-500);
-}
-
-.login-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin: -4px 0 20px;
-}
-
-.login-hint {
-  font-size: 11px;
-  color: var(--ink-400);
+.captcha-box img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .login-submit {
   width: 100%;
-  height: 44px;
+  height: 52px;
   font-size: 14px;
+  font-weight: 500;
+  border: 0;
+  border-radius: 10px;
+  background: var(--brand-500, #2563eb);
+  transition: background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-.ml6 {
-  margin-left: 6px;
+.login-submit:hover,
+.login-submit:focus-visible {
+  background: var(--brand-600, #1d4ed8);
+  box-shadow: 0 10px 24px -14px rgb(37 99 235 / 90%);
+  transform: translateY(-1px);
 }
 
-.login-card__foot {
+.totp-alert {
+  margin-bottom: 4px;
+}
+
+.totp-actions {
   display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.secure {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  height: 100px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--ink-500, #64748b);
+}
+
+.secure__dot {
+  width: 6px;
+  height: 6px;
+  background: #16a34a;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px rgb(22 163 74 / 12%);
+  animation: dot-pulse 2.4s ease-in-out infinite;
+}
+
+/* ── 右侧智慧大脑（特效层：网格 / 轨道 / 光晕 / 粒子） ── */
+.visual {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  margin-top: 22px;
-  font-size: 11px;
-  color: var(--ink-400);
+  min-width: 0;
+  overflow: hidden;
+  background: #eff6ff;
+  border-radius: 20px;
+  isolation: isolate;
 }
 
-.login-copyright {
-  font-size: 11px;
-  color: var(--ink-400);
+.visual__grid {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    repeating-linear-gradient(to right, #dbeafe 0 1px, transparent 1px 64px),
+    repeating-linear-gradient(to bottom, #dbeafe 0 1px, transparent 1px 64px);
+  opacity: 0.35;
+  animation: grid-drift 26s linear infinite;
 }
 
-@media (width <= 980px) {
-  .login-page {
-    grid-template-columns: 1fr;
+.visual__claim {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  align-items: center;
+  animation: rise-in 0.7s ease-out 0.1s both;
+}
+
+.ai-badge {
+  padding: 6px 12px;
+  font-size: 12px;
+  line-height: 18px;
+  color: #6d28d9;
+  background: #f5f3ff;
+  border-radius: 20px;
+}
+
+.visual__title {
+  margin: 0;
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 42px;
+  color: var(--ink-900, #0f172a);
+}
+
+.visual__stage {
+  position: relative;
+  width: 720px;
+  max-width: 100%;
+  height: 640px;
+  max-height: 62vh;
+  animation: rise-in 0.9s ease-out 0.18s both;
+}
+
+.brain {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  animation: brain-float 9s ease-in-out infinite;
+}
+
+.orbit {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 1;
+  width: 78%;
+  aspect-ratio: 1;
+  background: conic-gradient(from 0deg, rgb(37 99 235 / 0%) 0deg, rgb(37 99 235 / 26%) 70deg, rgb(139 92 246 / 24%) 150deg, rgb(34 211 238 / 22%) 230deg, rgb(37 99 235 / 0%) 330deg);
+  border-radius: 50%;
+  filter: blur(18px);
+  transform: translate(-50%, -50%);
+  animation: orbit-spin 22s linear infinite;
+}
+
+.halo {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 0;
+  width: 56%;
+  aspect-ratio: 1;
+  background: radial-gradient(circle, rgb(37 99 235 / 22%) 0%, rgb(37 99 235 / 6%) 55%, transparent 72%);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  animation: halo-pulse 6s ease-in-out infinite;
+}
+
+.particle {
+  position: absolute;
+  z-index: 3;
+  width: 5px;
+  height: 5px;
+  background: #2563eb;
+  border-radius: 50%;
+  box-shadow: 0 0 10px 2px rgb(37 99 235 / 45%);
+  animation: particle-drift 7s ease-in-out infinite;
+}
+
+.particle--1 { top: 18%; left: 26%; animation-delay: 0s; }
+.particle--2 { top: 30%; left: 74%; background: #8b5cf6; animation-delay: 0.9s; }
+.particle--3 { top: 62%; left: 16%; background: #22d3ee; animation-delay: 1.7s; }
+.particle--4 { top: 76%; left: 66%; animation-delay: 2.4s; }
+.particle--5 { top: 12%; left: 52%; background: #22d3ee; animation-delay: 3.1s; }
+.particle--6 { top: 48%; left: 88%; background: #8b5cf6; animation-delay: 3.8s; }
+.particle--7 { top: 86%; left: 38%; animation-delay: 4.5s; }
+.particle--8 { top: 42%; left: 8%; animation-delay: 5.2s; }
+
+@keyframes rise-in {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes brain-float {
+  0%, 100% { transform: translateY(-6px) scale(1); }
+  50% { transform: translateY(8px) scale(1.015); }
+}
+
+@keyframes orbit-spin {
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+@keyframes halo-pulse {
+  0%, 100% { opacity: 0.55; transform: translate(-50%, -50%) scale(0.94); }
+  50% { opacity: 0.9; transform: translate(-50%, -50%) scale(1.06); }
+}
+
+@keyframes particle-drift {
+  0%, 100% { opacity: 0.35; transform: translate3d(0, 0, 0); }
+  50% { opacity: 0.95; transform: translate3d(6px, -12px, 0); }
+}
+
+@keyframes grid-drift {
+  to { background-position: 64px 64px, 64px 64px; }
+}
+
+@keyframes dot-pulse {
+  0%, 100% { box-shadow: 0 0 0 4px rgb(22 163 74 / 12%); }
+  50% { box-shadow: 0 0 0 7px rgb(22 163 74 / 6%); }
+}
+
+/* 1920 以下逐级收窄：右栏是氛围层，允许先让位给表单 */
+@media (width <= 1440px) {
+  .login-brand {
+    flex-basis: 560px;
+    width: 560px;
+    padding: 32px;
   }
 
-  .login-hero {
+  .visual__stage {
+    height: 520px;
+  }
+}
+
+@media (width <= 1120px) {
+  .login-body {
+    justify-content: center;
+  }
+
+  .login-brand {
+    flex: 0 1 560px;
+    width: 100%;
+    max-width: 560px;
+    padding: 24px;
+  }
+
+  .visual {
     display: none;
+  }
+}
+
+@media (width <= 640px) {
+  .login-body {
+    padding: 20px 16px;
+  }
+
+  .login-brand {
+    padding: 8px 0;
+  }
+
+  .brand {
+    height: 64px;
+  }
+
+  .welcome__title {
+    font-size: 26px;
+    line-height: 36px;
+  }
+
+  .account {
+    gap: 24px;
+  }
+
+  .secure {
+    height: 64px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brain,
+  .orbit,
+  .halo,
+  .particle,
+  .visual__grid,
+  .secure__dot,
+  .account,
+  .visual__claim,
+  .visual__stage {
+    animation: none;
   }
 }
 </style>

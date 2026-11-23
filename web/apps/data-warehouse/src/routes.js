@@ -1,4 +1,4 @@
-// @AI-GEN:2026-11-23 [NEW] by [Codex] vue_developer - 数据仓库微应用路由：数据源/数据集/数据同步/物化表
+// @AI-GEN:2026-11-23 [UPDATE] by [Codex] vue_developer - 数据仓库微应用路由：数据源/数据集/数据同步/物化表/SeaTunnel监控（ADV-110 61:2）
 export default {
   routes: [
     {
@@ -24,6 +24,12 @@ export default {
       name: 'WarehouseMaterialized',
       component: './MaterializedList',
       meta: { title: '物化表', icon: 'SetUp' }
+    },
+    {
+      path: '/warehouse/seatunnel',
+      name: 'WarehouseSeatunnel',
+      component: './SeaTunnelMonitor',
+      meta: { title: 'SeaTunnel监控', icon: 'Monitor' }
     }
   ]
 }

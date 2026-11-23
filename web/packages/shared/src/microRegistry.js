@@ -43,6 +43,16 @@ export const DEFAULT_MICRO_APPS = [
     description: '驾驶舱与模板管理',
     sortOrder: 4,
     status: 1
+  },
+  {
+    appCode: 'monitor',
+    appName: '监控管理',
+    entryUrl: '/micro/monitor/remoteEntry.js',
+    routePrefix: '/monitor',
+    version: '1.0.0',
+    description: '监控规则、通知渠道、告警事件、通知历史与监控日志',
+    sortOrder: 5,
+    status: 1
   }
 ]
 

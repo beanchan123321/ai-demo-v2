@@ -1,61 +1,25 @@
 <template>
   <div
     class="admin-layout"
-    :class="{ 'is-collapsed': collapsed }"
+    :class="{ 'is-collapsed': collapsed, 'is-home': isHome }"
   >
     <aside class="sidebar">
       <div
         class="brand"
         @click="router.push('/home')"
       >
-        <span class="brand__mark">
-          <svg
-            viewBox="0 0 28 28"
-            aria-hidden="true"
-          >
-            <rect
-              x="3.5"
-              y="3.5"
-              width="21"
-              height="21"
-              rx="6"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-            />
-            <path
-              d="M14 8.5v11M8.5 14h11"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-            />
-            <circle
-              cx="14"
-              cy="14"
-              r="2.4"
-              fill="currentColor"
-            />
-          </svg>
-        </span>
         <span
-          v-show="!collapsed"
-          class="brand__text"
+          class="brand__logo"
+          :class="{ 'is-mark': collapsed }"
         >
-          <strong>企业智能中枢</strong>
-          <small>Enterprise Intelligence Hub</small>
+          <img
+            :src="logoUrl"
+            alt="企业智能中枢"
+          >
         </span>
       </div>
 
       <nav class="nav">
-        <button
-          class="nav__home"
-          :class="{ active: route.path === '/home' }"
-          @click="router.push('/home')"
-        >
-          <el-icon><HomeFilled /></el-icon>
-          <span v-show="!collapsed">概览</span>
-        </button>
-
         <div
           v-for="group in visibleGroups"
           :key="group.key"
@@ -63,15 +27,22 @@
         >
           <button
             class="nav__group-title"
-            :class="{ active: route.path.startsWith(groupPrefix(group)) }"
+            :class="{ active: isGroupActive(group) }"
+            :title="group.name"
             @click="toggle(group.key)"
           >
-            <el-icon><component :is="icons[group.icon]" /></el-icon>
-            <span v-show="!collapsed">{{ group.name }}</span>
+            <span class="nav__icon">
+              <el-icon :size="16"><component :is="icons[group.icon]" /></el-icon>
+            </span>
+            <span
+              v-show="!collapsed"
+              class="nav__label"
+            >{{ group.name }}</span>
             <el-icon
               v-show="!collapsed"
               class="nav__chevron"
               :class="{ open: opened[group.key] }"
+              :size="16"
             >
               <ArrowDown />
             </el-icon>
@@ -89,7 +60,9 @@
                 :title="item.name"
                 @click="router.push(item.path)"
               >
-                <span class="nav__icon"><el-icon><component :is="itemIcon(item)" /></el-icon></span>
+                <span class="nav__icon">
+                  <el-icon :size="16"><component :is="itemIcon(item)" /></el-icon>
+                </span>
                 <span
                   v-show="!collapsed"
                   class="nav__label"
@@ -103,47 +76,71 @@
           </transition>
         </div>
       </nav>
-
-      <div class="sidebar__footer">
-        <strong v-show="!collapsed">AI · 企业智能中枢</strong>
-        <small v-show="!collapsed">连接 · 理解 · 协同</small>
-        <span
-          v-show="!collapsed"
-          class="sidebar__status"
-        >
-          <span class="pulse-dot" />
-          {{ readyCount }}/{{ totalApps }} 微应用在线
-        </span>
-      </div>
     </aside>
 
     <div class="main-area">
       <header class="topbar">
         <div class="topbar__left">
           <button
-            class="icon-btn"
+            class="fold-btn"
             aria-label="折叠菜单"
             @click="collapsed = !collapsed"
           >
-            <el-icon><Expand v-if="collapsed" /><Fold v-else /></el-icon>
+            <el-icon :size="20">
+              <Expand v-if="collapsed" />
+              <Fold v-else />
+            </el-icon>
           </button>
           <nav
             class="crumb"
             aria-label="面包屑"
           >
-            <span class="crumb__parent">{{ groupName }}</span>
-            <span class="crumb__sep">/</span>
-            <span class="crumb__current">{{ route.meta?.title || '概览' }}</span>
+            <span class="crumb__item">首页</span>
+            <template v-if="!isHome">
+              <span class="crumb__sep">/</span>
+              <span class="crumb__item">{{ groupName }}</span>
+              <span class="crumb__sep">/</span>
+              <span class="crumb__item">{{ route.meta?.title || '概览' }}</span>
+            </template>
           </nav>
         </div>
 
         <div class="topbar__right">
-          <span
-            class="env-pill"
-            :class="isMock ? 'is-mock' : 'is-live'"
+          <el-popover
+            placement="bottom-end"
+            :width="260"
+            trigger="click"
           >
-            {{ isMock ? 'MOCK' : 'LIVE' }}
-          </span>
+            <template #reference>
+              <button
+                class="icon-btn icon-btn--launcher"
+                aria-label="应用切换"
+              >
+                <el-icon :size="18">
+                  <Grid />
+                </el-icon>
+              </button>
+            </template>
+            <div class="launcher">
+              <div
+                v-for="group in visibleGroups"
+                :key="group.key"
+                class="launcher__group"
+              >
+                <p class="launcher__title">
+                  {{ group.name }}
+                </p>
+                <button
+                  v-for="item in group.items"
+                  :key="item.path"
+                  class="launcher__item"
+                  @click="router.push(item.path)"
+                >
+                  {{ item.name }}
+                </button>
+              </div>
+            </div>
+          </el-popover>
 
           <el-popover
             placement="bottom-end"
@@ -153,10 +150,12 @@
           >
             <template #reference>
               <button
-                class="icon-btn badge-btn"
+                class="icon-btn icon-btn--bell"
                 aria-label="系统消息"
               >
-                <el-icon><Bell /></el-icon>
+                <el-icon :size="18">
+                  <Bell />
+                </el-icon>
                 <span
                   v-if="unread"
                   class="badge"
@@ -182,7 +181,7 @@
               >
                 <span
                   class="message-item__dot"
-                  :class="`tone-${m.type}`"
+                  :class="'tone-' + m.type"
                 />
                 <div>
                   <p>{{ m.title }}</p>
@@ -198,10 +197,11 @@
           >
             <button class="user-chip">
               <span class="user-chip__avatar">{{ initials }}</span>
-              <span class="user-chip__meta">
-                <strong>{{ user?.realName || '未登录' }}</strong>
-              </span>
-              <el-icon class="user-chip__caret">
+              <span class="user-chip__name">{{ user?.realName || '未登录' }}</span>
+              <el-icon
+                class="user-chip__caret"
+                :size="14"
+              >
                 <ArrowDown />
               </el-icon>
             </button>
@@ -253,8 +253,9 @@ import {
   Document,
   Expand,
   Fold,
-  HomeFilled,
+  Grid,
   Menu as MenuIcon,
+  Monitor,
   Notebook,
   Setting,
   Tools,
@@ -264,6 +265,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { clearAuth, getUser } from '@web/shared/src/auth'
 import { loadedModules } from '@/registry/micro'
 import { getMessages, getUnreadCount, logout, markMessagesRead } from '@/api/shell'
+import logoUrl from '@web/shared/src/assets/logo.svg'
 
 const route = useRoute()
 const router = useRouter()
@@ -286,9 +288,8 @@ onUnmounted(() => {
 const user = ref(getUser())
 const unread = ref(0)
 const messageList = ref([])
-const isMock = import.meta.env.VITE_USE_MOCK !== 'false'
 
-const icons = { Tools, Notebook, Coin, DataAnalysis, User, Setting, MenuIcon }
+const icons = { Tools, Notebook, Coin, DataAnalysis, User, Setting, MenuIcon, Document, Grid, Monitor }
 
 const groups = [
   {
@@ -300,10 +301,12 @@ const groups = [
     items: [
       { name: '用户管理', path: '/system/user', icon: 'User' },
       { name: '角色管理', path: '/system/role', icon: 'User' },
+      { name: '角色组管理', path: '/system/role-group', icon: 'User' },
       { name: '菜单管理', path: '/system/menu', icon: 'MenuIcon' },
       { name: '权限管理', path: '/system/permission', icon: 'Setting' },
       { name: '组织管理', path: '/system/dept', icon: 'Document' },
       { name: '系统配置', path: '/system/config', icon: 'Setting' },
+      { name: '系统消息', path: '/system/message', icon: 'Bell' },
       { name: '微服务管理', path: '/system/micro-app', icon: 'Tools', badge: 'NEW' }
     ]
   },
@@ -329,18 +332,33 @@ const groups = [
       { name: '数据源', path: '/warehouse/datasource', icon: 'Coin' },
       { name: '数据集', path: '/warehouse/dataset', icon: 'Coin' },
       { name: '数据同步', path: '/warehouse/sync', icon: 'Coin' },
+      { name: 'SeaTunnel 监控', path: '/warehouse/seatunnel', icon: 'Coin' },
       { name: '物化表', path: '/warehouse/materialized', icon: 'Coin' }
     ]
   },
   {
     key: 'bi',
-    name: '数据分析',
+    name: '驾驶舱',
     icon: 'DataAnalysis',
     appCode: 'data-bi',
     prefix: '/bi',
     items: [
       { name: '驾驶舱管理', path: '/bi/dashboard', icon: 'DataAnalysis' },
       { name: '模板管理', path: '/bi/template', icon: 'DataAnalysis' }
+    ]
+  },
+  {
+    key: 'monitor',
+    name: '监控管理',
+    icon: 'Monitor',
+    appCode: 'monitor',
+    prefix: '/monitor',
+    items: [
+      { name: '监控规则', path: '/monitor/rule', icon: 'Monitor' },
+      { name: '通知渠道', path: '/monitor/channel', icon: 'Monitor' },
+      { name: '告警事件', path: '/monitor/alert', icon: 'Bell' },
+      { name: '通知历史', path: '/monitor/history', icon: 'Document' },
+      { name: '监控日志', path: '/monitor/log', icon: 'Notebook' }
     ]
   }
 ]
@@ -349,8 +367,11 @@ const opened = reactive({
   system: route.path.startsWith('/system'),
   log: route.path.startsWith('/log'),
   warehouse: route.path.startsWith('/warehouse'),
-  bi: route.path.startsWith('/bi')
+  bi: route.path.startsWith('/bi'),
+  monitor: route.path.startsWith('/monitor')
 })
+
+const isHome = computed(() => route.path === '/home')
 
 function toggle(key) {
   if (collapsed.value) {
@@ -361,8 +382,8 @@ function toggle(key) {
   opened[key] = !opened[key]
 }
 
-function groupPrefix(group) {
-  return group.prefix
+function isGroupActive(group) {
+  return group.items.some((i) => i.path === route.path)
 }
 
 function itemIcon(item) {
@@ -370,9 +391,6 @@ function itemIcon(item) {
 }
 
 const readyApps = computed(() => new Set(loadedModules.filter((m) => m.state === 'ready').map((m) => m.appCode)))
-const totalApps = computed(() => Math.max(loadedModules.length, 4))
-const readyCount = computed(() => readyApps.value.size)
-
 const visibleGroups = computed(() => {
   if (!loadedModules.length) return groups
   return groups.filter((g) => readyApps.value.has(g.appCode))
@@ -446,7 +464,7 @@ loadUnread()
 </script>
 
 <style scoped>
-/* Figma 47:2：侧栏 248 白底、logo 区 80、菜单项 36/圆角 10、顶栏 64、内容 padding 24/32 */
+/* Figma 47:21 侧栏 / 47:147 顶栏 / 35:6 首页：248 侧栏、logo 区 80、菜单 36/圆角 10、顶栏 64（首页 56） */
 .admin-layout {
   display: flex;
   min-height: 100vh;
@@ -476,54 +494,33 @@ loadUnread()
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   height: 80px;
   flex-shrink: 0;
+  padding: 0 2px;
   cursor: pointer;
 }
 
-.brand__mark {
+.brand__logo {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 28px;
+  width: 134px;
+  overflow: hidden;
+}
+
+.brand__logo img {
+  display: block;
+  width: 134px;
   height: 28px;
-  flex-shrink: 0;
-  color: var(--brand-600);
-  background: var(--brand-50);
-  border: 1px solid var(--brand-100);
-  border-radius: 8px;
 }
 
-.brand__mark svg {
-  width: 20px;
-  height: 20px;
-}
-
-.brand__text {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.3;
-  white-space: nowrap;
-}
-
-.brand__text strong {
-  font-size: 15px;
-  font-weight: 600;
-  color: var(--ink-900);
-  letter-spacing: 0.01em;
-}
-
-.brand__text small {
-  font-size: 10px;
-  color: var(--ink-400);
-  letter-spacing: 0.02em;
+.brand__logo.is-mark {
+  width: 28px;
 }
 
 .nav {
   display: flex;
   flex-direction: column;
-  gap: 2px;
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
@@ -538,50 +535,30 @@ loadUnread()
   border-radius: 4px;
 }
 
-.nav__home,
+.nav__group + .nav__group {
+  margin-top: 2px;
+}
+
 .nav__group-title,
 .nav__item {
   display: flex;
   align-items: center;
-  gap: 8px;
   width: 100%;
+  height: 36px;
   border: 0;
+  border-radius: 10px;
   background: transparent;
   color: inherit;
   font: inherit;
   cursor: pointer;
   text-align: left;
-}
-
-.nav__home {
-  height: 36px;
-  padding: 0 8px;
-  border-radius: 10px;
-  font-size: 14px;
-  color: var(--ink-700);
   transition: background 0.18s ease, color 0.18s ease;
 }
 
-.nav__home:hover {
-  background: var(--neutral-soft);
-}
-
-.nav__home.active {
-  color: var(--brand-600);
-  background: var(--brand-50);
-  font-weight: 500;
-}
-
-.nav__group {
-  margin-top: 2px;
-}
-
 .nav__group-title {
-  height: 36px;
   padding: 0 8px;
-  border-radius: 10px;
   font-size: 14px;
-  color: var(--ink-700);
+  color: var(--ink-900);
 }
 
 .nav__group-title:hover {
@@ -592,9 +569,33 @@ loadUnread()
   color: var(--brand-600);
 }
 
+.nav__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 16px;
+  padding-right: 8px;
+  box-sizing: content-box;
+  flex-shrink: 0;
+  color: var(--ink-500);
+}
+
+.nav__group-title.active .nav__icon,
+.nav__item.active .nav__icon {
+  color: var(--brand-600);
+}
+
+.nav__label {
+  font-size: 14px;
+  line-height: 36px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .nav__chevron {
   margin-left: auto;
-  font-size: 12px;
   color: var(--ink-400);
   transition: transform 0.2s ease;
 }
@@ -606,84 +607,37 @@ loadUnread()
 .nav__items {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 2px 0 6px;
+  padding-top: 2px;
 }
 
 .nav__item {
-  height: 36px;
-  padding: 0 8px;
-  border-radius: 10px;
-  font-size: 14px;
-  color: var(--ink-500);
-  transition: background 0.18s ease, color 0.18s ease;
+  padding: 0 8px 0 24px;
+  color: var(--ink-700);
+}
+
+.nav__item + .nav__item {
+  margin-top: 2px;
 }
 
 .nav__item:hover {
-  color: var(--ink-700);
   background: var(--neutral-soft);
+  color: var(--ink-900);
 }
 
 .nav__item.active {
-  color: var(--brand-600);
   background: var(--brand-50);
-  font-weight: 500;
-}
-
-.nav__icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 16px;
-  flex-shrink: 0;
-  font-size: 16px;
-}
-
-.nav__label {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  color: var(--brand-600);
 }
 
 .nav__badge {
   margin-left: auto;
-  padding: 1px 6px;
+  padding: 0 6px;
   border-radius: 999px;
   font-size: 10px;
-  line-height: 14px;
+  line-height: 16px;
   color: var(--brand-600);
   background: var(--brand-50);
   border: 1px solid var(--brand-100);
-}
-
-.sidebar__footer {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-top: 8px;
-  padding: 14px 8px;
-  border-top: 1px solid var(--border-default);
-}
-
-.sidebar__footer strong {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ink-900);
-}
-
-.sidebar__footer small {
-  font-size: 12px;
-  color: var(--ink-500);
-}
-
-.sidebar__status {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 6px;
-  font-size: 11px;
-  color: var(--ink-400);
 }
 
 .main-area {
@@ -698,6 +652,7 @@ loadUnread()
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  min-width: 0;
   height: 64px;
   padding: 0 20px;
   background: var(--surface-card);
@@ -707,23 +662,68 @@ loadUnread()
   z-index: 20;
 }
 
+.is-home .topbar {
+  height: 56px;
+}
+
 .topbar__left,
 .topbar__right {
   display: flex;
   align-items: center;
-  gap: 12px;
+}
+
+.topbar__left {
+  gap: 16px;
+}
+
+.fold-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--neutral-strong);
+  cursor: pointer;
+  transition: color 0.18s ease;
+}
+
+.fold-btn:hover {
+  color: var(--brand-600);
+}
+
+.crumb {
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  line-height: 14px;
+  color: var(--neutral-strong);
+}
+
+.crumb__item {
+  white-space: nowrap;
+}
+
+.crumb__sep {
+  padding: 0 9px;
+  font-weight: 500;
+  color: var(--ink-400);
 }
 
 .icon-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 30px;
   height: 30px;
-  border: 1px solid transparent;
+  padding: 0;
+  border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--ink-500);
+  color: var(--neutral-strong);
   cursor: pointer;
   transition: background 0.18s ease, color 0.18s ease;
 }
@@ -733,48 +733,18 @@ loadUnread()
   background: var(--brand-50);
 }
 
-.crumb {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 14px;
-  color: var(--ink-500);
+.icon-btn--launcher {
+  margin-right: 16px;
 }
 
-.crumb__sep {
-  color: var(--ink-400);
-}
-
-.crumb__current {
-  color: var(--ink-900);
-}
-
-.env-pill {
-  padding: 2px 8px;
-  border-radius: 999px;
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-}
-
-.env-pill.is-mock {
-  color: var(--ai-strong);
-  background: var(--ai-soft);
-}
-
-.env-pill.is-live {
-  color: var(--success-strong);
-  background: var(--success-soft);
-}
-
-.badge-btn {
-  position: relative;
+.icon-btn--bell {
+  width: 42px;
 }
 
 .badge {
   position: absolute;
   top: 0;
-  right: 0;
+  right: 8px;
   min-width: 15px;
   height: 15px;
   padding: 0 4px;
@@ -788,18 +758,12 @@ loadUnread()
 .user-chip {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   height: 30px;
-  padding: 0 8px 0 2px;
+  padding: 0;
   border: 0;
-  border-radius: 999px;
   background: transparent;
   cursor: pointer;
-  transition: background 0.18s ease;
-}
-
-.user-chip:hover {
-  background: var(--neutral-soft);
 }
 
 .user-chip__avatar {
@@ -809,21 +773,28 @@ loadUnread()
   width: 26px;
   height: 26px;
   border-radius: 50%;
-  font-size: 12px;
-  font-weight: 600;
+  font-size: 13px;
+  line-height: 13px;
   color: #fff;
   background: var(--brand-500);
 }
 
-.user-chip__meta strong {
+.is-home .user-chip__avatar {
+  background: #16a34a;
+}
+
+.user-chip__name {
+  max-width: 120px;
+  overflow: hidden;
   font-size: 14px;
-  font-weight: 400;
-  color: var(--ink-700);
+  line-height: 14px;
+  color: var(--neutral-strong);
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .user-chip__caret {
-  font-size: 12px;
-  color: var(--ink-400);
+  color: var(--neutral-strong);
 }
 
 .content {
@@ -831,6 +802,38 @@ loadUnread()
   min-height: 0;
   padding: 24px 32px 32px;
   background: var(--surface-page);
+}
+
+.is-home .content {
+  padding: 24px;
+}
+
+.launcher {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.launcher__title {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: var(--ink-400);
+}
+
+.launcher__item {
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 13px;
+  color: var(--ink-700);
+  text-align: left;
+  cursor: pointer;
+}
+
+.launcher__item:hover {
+  color: var(--brand-600);
+  background: var(--brand-50);
 }
 
 .message-pop__head {
@@ -888,13 +891,65 @@ loadUnread()
 }
 
 @media (width <= 1100px) {
-  .env-pill {
+  .crumb__item:first-child {
+    display: none;
+  }
+
+  .crumb__sep:first-of-type {
     display: none;
   }
 }
 
 @media (width <= 900px) {
-  .content {
+  .topbar {
+    gap: 8px;
+    padding: 0 12px;
+  }
+
+  .topbar__left {
+    flex: 1 1 auto;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .topbar__right {
+    flex: 0 0 auto;
+    gap: 2px;
+  }
+
+  .crumb {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .crumb__item:not(:last-child),
+  .crumb__sep {
+    display: none;
+  }
+
+  .crumb__item:last-child {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .icon-btn--launcher {
+    display: none;
+    margin-right: 0;
+  }
+
+  .icon-btn--bell {
+    width: 34px;
+  }
+
+  .user-chip__name,
+  .user-chip__caret {
+    display: none;
+  }
+
+  .content,
+  .is-home .content {
     padding: 16px;
   }
 

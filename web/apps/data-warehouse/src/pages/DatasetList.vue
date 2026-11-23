@@ -721,9 +721,21 @@ onMounted(() => {
 </script>
 
 <style scoped>
+/* Figma 64:2：卡片圆角 12；筛选卡边框 #cbd5e1、高 66（ADV-110 自校） */
+.panel-card {
+  border-radius: 12px;
+}
+
+.dw-page :deep(.filter-bar) {
+  min-height: 66px;
+  border-color: var(--border-strong);
+  border-radius: 12px;
+}
+
 .dataset-layout {
   flex-direction: row;
   align-items: stretch;
+  gap: 16px;
 }
 
 .dataset-panel {
@@ -800,11 +812,74 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 16px 20px 8px;
+  padding: 16px 16px 0;
+  flex-wrap: wrap;
 }
 
 .table-body {
-  padding: 0 20px 16px;
+  padding: 12px 16px 16px;
+}
+
+/* Figma 64:2 表头：40 高 / #f5f7fa / 12px Medium #1f2937；单元格 px8 */
+.data-table :deep(th.el-table__cell) {
+  font-weight: 500;
+  color: #1f2937;
+}
+
+.data-table :deep(.el-table__cell .cell) {
+  padding: 0 8px;
+}
+
+.data-table :deep(.el-tag) {
+  height: 20px;
+  padding: 0 7px;
+  border: 1px solid var(--border-default);
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 12px;
+  background: var(--success-soft);
+  color: var(--success-strong);
+}
+
+.data-table :deep(.el-tag.el-tag--warning) {
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.dw-page :deep(.el-pagination) {
+  padding-top: 12px;
+  min-height: 46px;
+  align-items: center;
+}
+
+/* Figma 60:752「共 38 条」14px #475569 */
+.dw-page :deep(.el-pagination__total) {
+  color: #475569;
+}
+
+.dw-page :deep(.filter-bar__search),
+.dw-page :deep(.filter-bar__reset) {
+  min-width: 74px;
+  height: 32px;
+  padding: 0 15px;
+  gap: 0;
+}
+
+.dw-page :deep(.filter-bar__search > span),
+.dw-page :deep(.filter-bar__reset > span) {
+  margin-left: 0;
+}
+
+.dw-page :deep(.filter-bar__search .el-icon + span),
+.dw-page :deep(.filter-bar__reset .el-icon + span) {
+  margin-left: 0;
+}
+
+/* el-icon :size="16" 为内联字号，Figma 60:175 图标为 14px，需内联级覆盖 */
+.dw-page :deep(.filter-bar__search .el-icon),
+.dw-page :deep(.filter-bar__reset .el-icon) {
+  font-size: 14px !important;
 }
 
 .strong {
@@ -957,11 +1032,17 @@ onMounted(() => {
 
 @media (width <= 900px) {
   .table-body {
-    padding: 0 12px 16px;
+    padding: 12px 12px 16px;
   }
 
   .table-toolbar {
-    padding: 16px 12px 8px;
+    padding: 16px 12px 0;
+  }
+
+  /* 窄屏：固定右列随表横向滚动，避免 sticky 覆盖首列 */
+  .data-table :deep(.el-table-fixed-column--right) {
+    /* Element Plus 用 position: sticky !important 实现固定列，需同等优先级覆盖 */
+    position: static !important;
   }
 
   .preview-meta {
