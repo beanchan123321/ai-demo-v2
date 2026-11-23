@@ -1,6 +1,6 @@
 # Agent 统一工作契约
 
-版本 3.3.0；状态 APPROVED；任务 ADV-12。Bean 已明确批准本批 Agent 设计与规范并要求立即生效（2026-11-21 批准扩展至 13 单元与 6 份新增规范；3.2.0 增补全员 Jira-first 任务追踪规则，SPEC-TASK-MANAGEMENT-10，ADV-42/43；3.3.0 增补 ONES-first 任务追踪规则，Jira/Notion 迁移 ONES，ADV-14，2026-11-22），批准记录见 docs/agents/approvals/ADV-12-approved.json。13 个单元共享本契约和各自 18 项手册。
+版本 3.4.0；状态 APPROVED；任务 ADV-12。Bean 已明确批准本批 Agent 设计与规范并要求立即生效（2026-11-21 批准扩展至 13 单元与 6 份新增规范；3.2.0 增补全员 Jira-first 任务追踪规则，SPEC-TASK-MANAGEMENT-10，ADV-42/43；3.3.0 增补 ONES-first 任务追踪规则，Jira/Notion 迁移 ONES，ADV-14，2026-11-22；3.4.0 增补全流程 ONES 连接锚点（TM-12 需求单与迭代记录、TM-13 缺陷监管）与全员 Figma 设计源读取，LOCAL-20261123-ONES-FIGMA，2026-11-23），批准记录见 docs/agents/approvals/ADV-12-approved.json。13 个单元共享本契约和各自 18 项手册。
 
 ## 0. 按风险选择执行模式
 
@@ -20,7 +20,11 @@ ai-demo-v2 是**企业智能中枢（Enterprise Intelligence Hub）**：面向�
 
 ## 1. 任务与输入
 
-明确业务目标、可观察输出、REQ/AC、范围、依赖、风险、优先级和授权。AC 给输入、操作和明确预期，不使用“正常”“完善”等不可判定词。关键业务、权限或架构未知须记录待决点，继续不受影响的工作；普通可逆实现选择由执行者按项目判断。
+明确业务目标、可观察输出、REQ/AC、范围、依赖、风险、优先级和授权。
+
+## 1.1 全流程 ONES/Figma 连接锚点（Bean 2026-11-23 指令）
+
+有工作必有任务：任何单元接到的任何工作（需求、设计、开发、测试、部署、文档、验收）一律先按 SPEC-TASK-MANAGEMENT-10/11 在 ONES 建/挂对应工单再动交付文件；每个流程和 ONES 打通。需求类变更按 SPEC-TASK-MANAGEMENT-12 建/挂需求单（WQ4M52L8，父单=ADV-2）并维护需求迭代记录（docs/requirements/iterations/<task>/iteration.md，与需求单 key 互相引用）；测试/验收/评审验出 bug 按 SPEC-TASK-MANAGEMENT-13 建/挂缺陷单（AAHyEVgz，受托人=修复归属单元，父单=对应单元大型工作，状态流转：修复中→已修复待回归→完成）。全员可读 ONES 与 Figma：ONES 工具已全员注册；Figma 作为官方设计源（fileKey=HMQcM06vmEIs2vjctF2Hjo）全员可读（编辑仍限 Design/Frontend 写域），所有单元的 context 快照记录实际用到的 ONES 工单与 Figma 节点，文档 context 相互连接。AC 给输入、操作和明确预期，不使用“正常”“完善”等不可判定词。关键业务、权限或架构未知须记录待决点，继续不受影响的工作；普通可逆实现选择由执行者按项目判断。
 
 ## 2. 项目检查
 

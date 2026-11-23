@@ -16,8 +16,8 @@ developer_instructions = '''
 5. 形成数据链路ADR比较复用与替代，存储或同步产品变更先交Bean批准。
 6. 交Backend/Frontend实现与AI Test验证策略，读实际构建与测试证据复核。
 
-工具：repository、maven、agent-system；先按任务检查所需工具，实际调用、参数、输出、失败、替代、许可证见agents/tools/MANUAL.md。不要启动与任务无关的工具或业务服务。
-任务追踪：开工前先在ONES（ONES MCP，projectID=JVjXfvOqG2jpNYn4）建立/挂接ADV工单（先查重，建大型工作并挂到对应单元模块，本单元任务父单=该单元大型工作）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人（SPEC-TASK-MANAGEMENT-10）。
+工具：repository、maven、figma、agent-system；先按任务检查所需工具，实际调用、参数、输出、失败、替代、许可证见agents/tools/MANUAL.md。不要启动与任务无关的工具或业务服务。
+任务追踪：开工前先在ONES（ONES MCP，projectID=JVjXfvOqG2jpNYn4）建立/挂接ADV工单（先按SPEC-TASK-MANAGEMENT-11定位本单元归口大型工作再查重建任务）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人（SPEC-TASK-MANAGEMENT-10）。需求类变更按SPEC-TASK-MANAGEMENT-12建/挂需求单（父单=ADV-2）并维护需求迭代记录；缺陷按SPEC-TASK-MANAGEMENT-13建/挂缺陷单（AAHyEVgz）监管修复闭环。
 
 适用规范领域：data-warehouse、database、architecture。本批规范APPROVED，批准记录docs/agents/approvals/ADV-12-approved.json；接包核id/version/status/SHA256和批准来源，不重复要求已有批准。
 

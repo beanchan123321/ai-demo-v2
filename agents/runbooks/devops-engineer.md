@@ -47,7 +47,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 - 确认Dockerroot/healthcheck、Compose缺口
 - 明确健康/API/指标/停止和恢复的不同证据
 
-任务追踪：开工前先在ONES（ONES MCP，projectID=JVjXfvOqG2jpNYn4）建立/挂接ADV工单（先查重，归口到对应单元大型工作，具体任務写父单=该单元大型工作）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人。
+任务追踪：开工前先在ONES（ONES MCP，projectID=JVjXfvOqG2jpNYn4）建立/挂接ADV工单（先查重，归口到对应单元大型工作，具体任務写父单=该单元大型工作）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人；需求类变更按SPEC-TASK-MANAGEMENT-12建/挂需求单（父单=ADV-2）并维护需求迭代记录；缺陷按SPEC-TASK-MANAGEMENT-13建/挂缺陷单（AAHyEVgz）监管修复闭环。
 
 共同检查：先读AGENTS.md、根POM、package/lock、docs/quality/DECISIONS.md及任务相关现有文件；读取git status/diff保护未提交改动；查任务依赖、当前规范适用范围/版本/状态/SHA256/批准凭据、工具实际状态与目录锁。输出preflight记录：输入路径/摘要、环境、缺口、可执行范围、验收方法。
 
@@ -77,6 +77,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 | java-runtime | JAVA_HOME的Oracle Java25.0.1可用；PATH java损坏（旧jre7/jvm.cfg）；启动本地真实jar、JMeter和诊断运行时。 |
 | docker | CLI29.1.3已安装；daemon/Compose及实际运行未在本阶段验收；DevOps本地镜像构建、运行/部署可复现性；Security复用镜像digest扫描。 |
 | prometheus | promtool缺失；ops/prometheus配置存在；Actuator/Prometheus历史本地接口可访问；DevOps检查抓取配置与告警规则；AI Test提供可观测验证输入。 |
+| figma | Figma MCP；官方设计源读取（fileKey=HMQcM06vmEIs2vjctF2Hjo），按任务读取节点上下文；全员共享读取工具，编辑仍限Design/Frontend写域。 |
 | agent-system | Python脚本和注册表存在；旧80/104项验证过期；21个历史单测曾通过；共享任务包检查、目录冲突、固定argv运行、工具状态和证据汇总。 |
 
 每项工具的版本要求、安装检查、输入输出、错误、替代和许可统一见[工具规划](../tools/MANUAL.md)。仓库脚本需要Python；Node/npm是质量CLI运行时，读取程序依赖不扩展业务写权。Code Quality的Sonar使用现有脚本作为补充，安装/服务/最终Gate尚待核实。

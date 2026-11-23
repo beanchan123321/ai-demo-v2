@@ -13,9 +13,9 @@
 ## 执行步骤
 
 1. Main读项目和正式规范，生成最小任务图/共享上下文/写域锁。
-2. Requirements定义状态、权限和AC，Architecture/Design按影响提供合同和节点；关键变更先审。
+2. Requirements定义状态、权限和AC并建/挂需求单（WQ4M52L8，父单=ADV-2）与需求迭代记录docs/requirements/iterations/<task>/iteration.md；Architecture/Design按影响提供合同和节点；关键变更先审。
 3. 后端和前端只在依赖已满足且目录无冲突时实现最小代码与对应测试。
-4. AI Test运行适用正反例/回归；Code Quality、安全和本地部署按风险检查。
+4. AI Test运行适用正反例/回归；验出bug按SPEC-TASK-MANAGEMENT-13建/挂缺陷单（AAHyEVgz）监管修复；Code Quality、安全和本地部署按风险检查。
 5. Acceptance核真实文件与原始报告，Documentation同步有证据的最终变化，Main整合未完成。
 
 每步记录真实输入、输出文件和证据路径；下游开始前核前置输出和摘要。同目录串行，独立目录且当前会话允许委派才可并行。
@@ -34,7 +34,7 @@ Agent设计/配置/文档修改只运行 py -3 .agents/tools/verify_agents.py；
 
 ## 输出文件
 
-docs/requirements/<task>/、docs/architecture/<task>/、docs/design/<task>/、授权源码/测试、docs/agents/acceptance/<task>.md。具体路径先列入scope.write与artifact_write，命令运行副作用另列；不能写入另一个角色的核心文件。
+docs/requirements/<task>/、docs/requirements/iterations/<task>/iteration.md、docs/architecture/<task>/、docs/design/<task>/、授权源码/测试、docs/agents/acceptance/<task>.md。具体路径先列入scope.write与artifact_write，命令运行副作用另列；不能写入另一个角色的核心文件。
 
 ## 验收条件
 

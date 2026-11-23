@@ -62,6 +62,7 @@
 | [agent-tooling-output-traps-20261122.md](notes/agent-tooling-output-traps-20261122.md) | 主控会话工具链卡点 | exec 嵌套输出必须显式转发、PowerShell 变量会被 JSON 层吞、跨轮等待用当轮 cell id、内联转义地狱改走脚本落盘 | 2026-11-22 日终收口会话 | 2026-11-22 |
 | [governance-hash-rotation-runbook.md](notes/governance-hash-rotation-runbook.md) | 治理哈希轮换 runbook | 改已批准资产必须同步轮换批准记录与 catalog 双处哈希（canonical UTF-8/LF，单级 previous），CRLF 行尾会坑换行锚点，收尾以 verify 1741 全过为准 | 2026-11-22 DW/BI 迁移批收口 | 2026-11-22 |
 | [ones-migration-20261122.md](notes/ones-migration-20261122.md) | ONES 迁移（Jira/Notion → ONES） | 项目追踪与 Wiki 迁移 ONES（projectID=JVjXfvOqG2jpNYn4、spaceID=WpG1JNn6），类型口径大型工作+任务，13 单元大型工作 ADV-1~13 作归口父单（不使用模块）；Jira 历史 54 工单已原样迁入；Wiki 产品与需求分区按管理端架构重生成全微服务统一需求/产品 V1.0 各一份（REQ-01~28/US-01~32/ACC 62 条；9 条待确认拍板沿用 v1；旧 10 页待 UI 删）；需求录入 ADV-81~90 的 REQ 编号对应关系已变（旧 REQ-01~10→新 REQ-15~24） | Bean 会话明确指令（ADV-14/ADV-17/ADV-72/分区收敛重生成 2026-11-23） | 2026-11-23 |
+| [ones-figma-full-connection.md](notes/ones-figma-full-connection.md) | ONES/Figma 全连接口径 | 需求单+迭代记录（TM-12）、bug入ONES监管（TM-13）、全员可读ONES与Figma；契约3.4.0+13单元同步 | Bean 会话（LOCAL-20261123-ONES-FIGMA） | 2026-11-23 |
 
 ## archive/v1/（环境类原样保留 3 篇）
 

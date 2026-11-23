@@ -12,7 +12,7 @@
 
 ## 执行步骤
 
-1. 检查真实项目已有能力和相关历史，不重写现有功能。
+1. ONES需求单先行：需求类变更先建/挂需求单（WQ4M52L8，父单=ADV-2，受托人显式）并开始维护需求迭代记录；再检查真实项目已有能力和相关历史，不重写现有功能。
 2. 拆目标、范围、角色动作对象/租户、字段和状态转换。
 3. 覆盖异常、重复、并发、超时、取消、补偿及NFR。
 4. 写独立故事和输入/操作/可判定预期AC，列业务待决。
@@ -34,7 +34,7 @@ Agent设计/配置/文档修改只运行 py -3 .agents/tools/verify_agents.py；
 
 ## 输出文件
 
-docs/requirements/<task>/{requirements,process,stories,acceptance}.md。具体路径先列入scope.write与artifact_write，命令运行副作用另列；不能写入另一个角色的核心文件。
+docs/requirements/<task>/{requirements,process,stories,acceptance}.md、docs/requirements/iterations/<task>/iteration.md（需求迭代记录，与ONES需求单key互相引用）。具体路径先列入scope.write与artifact_write，命令运行副作用另列；不能写入另一个角色的核心文件。
 
 ## 验收条件
 

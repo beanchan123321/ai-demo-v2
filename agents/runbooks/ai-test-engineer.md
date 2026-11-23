@@ -47,7 +47,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 - 校验断言能抓错误并支持复验
 - 识别Failsafe/浏览器/数据库等缺失前提
 
-任务追踪：开工前先在ONES（ONES MCP，projectID=JVjXfvOqG2jpNYn4）建立/挂接ADV工单（先查重，归口到对应单元大型工作，具体任務写父单=该单元大型工作）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人。
+任务追踪：开工前先在ONES（ONES MCP，projectID=JVjXfvOqG2jpNYn4）建立/挂接ADV工单（先查重，归口到对应单元大型工作，具体任務写父单=该单元大型工作）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人；需求类变更按SPEC-TASK-MANAGEMENT-12建/挂需求单（父单=ADV-2）并维护需求迭代记录；缺陷按SPEC-TASK-MANAGEMENT-13建/挂缺陷单（AAHyEVgz）监管修复闭环。
 
 共同检查：先读AGENTS.md、根POM、package/lock、docs/quality/DECISIONS.md及任务相关现有文件；读取git status/diff保护未提交改动；查任务依赖、当前规范适用范围/版本/状态/SHA256/批准凭据、工具实际状态与目录锁。输出preflight记录：输入路径/摘要、环境、缺口、可执行范围、验收方法。
 
@@ -76,6 +76,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 | playwright | 1.65.1 CLI已安装；API request测试可用；浏览器矩阵未验收；健康API、端到端、交互和响应式验证；Design/Frontend/AI Test/Acceptance共享。 |
 | newman | 6.2.3；真实本地历史样本3断言通过；AI Test/Acceptance接口合同及回归；复用现有Postman资产。 |
 | jmeter | 直接JAVA_HOME/java运行D:/data/tools/apache-jmeter-5.6.3/bin/ApacheJMeter.jar -v已确认5.6.3；旧PATH探测误报MISSING；AI Test的授权环境性能验证；DevOps协作观察资源。 |
+| figma | Figma MCP；官方设计源读取（fileKey=HMQcM06vmEIs2vjctF2Hjo），按任务读取节点上下文；全员共享读取工具，编辑仍限Design/Frontend写域。 |
 | agent-system | Python脚本和注册表存在；旧80/104项验证过期；21个历史单测曾通过；共享任务包检查、目录冲突、固定argv运行、工具状态和证据汇总。 |
 
 每项工具的版本要求、安装检查、输入输出、错误、替代和许可统一见[工具规划](../tools/MANUAL.md)。仓库脚本需要Python；Node/npm是质量CLI运行时，读取程序依赖不扩展业务写权。Code Quality的Sonar使用现有脚本作为补充，安装/服务/最终Gate尚待核实。

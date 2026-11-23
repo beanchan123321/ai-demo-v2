@@ -47,7 +47,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 - 核对权限、数据归属、状态和NFR
 - 验收条件能被独立执行者复验
 
-任务追踪：开工前先在ONES（ONES MCP，projectID=JVjXfvOqG2jpNYn4）建立/挂接ADV工单（先查重，归口到对应单元大型工作，具体任務写父单=该单元大型工作）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人。
+任务追踪：开工前先在ONES（ONES MCP，projectID=JVjXfvOqG2jpNYn4）建立/挂接ADV工单（先查重，归口到对应单元大型工作，具体任務写父单=该单元大型工作）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人；需求类变更按SPEC-TASK-MANAGEMENT-12建/挂需求单（父单=ADV-2）并维护需求迭代记录；缺陷按SPEC-TASK-MANAGEMENT-13建/挂缺陷单（AAHyEVgz）监管修复闭环。
 
 共同检查：先读AGENTS.md、根POM、package/lock、docs/quality/DECISIONS.md及任务相关现有文件；读取git status/diff保护未提交改动；查任务依赖、当前规范适用范围/版本/状态/SHA256/批准凭据、工具实际状态与目录锁。输出preflight记录：输入路径/摘要、环境、缺口、可执行范围、验收方法。
 
@@ -73,6 +73,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 | repository | Git 2.54.0.windows.1；rg 15.2.0（本会话版本检查）；目录、实现、配置、差异和历史检查；全部执行单元共享。 |
 | ones | ONES MCP；ADV任务追踪（大型工作/任務/状态流转/受托人，projectID=JVjXfvOqG2jpNYn4）；全员共享工具，执行规则见SPEC-TASK-MANAGEMENT-10。 |
 | ones | 2026-11-22 ONES迁移实测create/ONESQL/workflow流转成功（ADV-1~14）；权限每会话重核；Requirements/Main共享任务追踪，记录需求/依赖/未完成，避免重复单据。 |
+| figma | Figma MCP；官方设计源读取（fileKey=HMQcM06vmEIs2vjctF2Hjo），按任务读取节点上下文；全员共享读取工具，编辑仍限Design/Frontend写域。 |
 | agent-system | Python脚本和注册表存在；旧80/104项验证过期；21个历史单测曾通过；共享任务包检查、目录冲突、固定argv运行、工具状态和证据汇总。 |
 
 每项工具的版本要求、安装检查、输入输出、错误、替代和许可统一见[工具规划](../tools/MANUAL.md)。仓库脚本需要Python；Node/npm是质量CLI运行时，读取程序依赖不扩展业务写权。Code Quality的Sonar使用现有脚本作为补充，安装/服务/最终Gate尚待核实。
@@ -178,6 +179,7 @@ rg命中是实现线索，需读上下文；AC应明确200/UP而非“正常”�
 - docs/requirements/<task>/process.md
 - docs/requirements/<task>/stories.md
 - docs/requirements/<task>/acceptance.md
+- docs/requirements/iterations/<task>/iteration.md（需求迭代记录，与ONES需求单key互相引用）
 
 上述是后续具体任务的交付模式，路径占位必须在派发前替换为实际文件。配置和规范已批准生效；本轮交付设计资产，实际业务文件由以后具体任务生成。本角色写域之外的结果由主控安排唯一写者落盘；原始执行产物走.artifacts/agent-system/<task>/<run>/，不散落仓库根。
 

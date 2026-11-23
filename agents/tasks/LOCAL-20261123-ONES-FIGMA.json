@@ -1,0 +1,128 @@
+{
+  "schema_version": 2,
+  "task_id": "LOCAL-20261123-ONES-FIGMA",
+  "from": "controller",
+  "to": "main_orchestrator",
+  "execution_mode": "STANDARD",
+  "source_quote": "Bean 2026-11-23：主控，你要确认执行顺序，如果我再次给你提工作要求，如果是需求的要增加需求迭代记录、然后产品出迭代记录、，如果测试验出了bug，应该提交到ones监管，每个流程都应该和ones打通的，有工作就应该有任务，让所有agent都能读到ones和figma吧，相互连接大家的文档context；Bean 2026-11-23：还有需求也要改ones上管理好",
+  "goal": "把「有工作必有ONES任务、需求类变更建需求单并维护迭代记录、验出bug建缺陷单监管、全员可读ONES与Figma」固化为全Agent共享治理口径：TM-12/TM-13规则、契约/AGENTS/SHARED-CONTEXT锚点、13单元TOML与runbook同步、三个Workflow注入、校验器与catalog/index/批准记录哈希轮换",
+  "acceptance": [
+    {
+      "id": "AC-ONF-1",
+      "input": "docs/standards/orchestration/task-management.md + docs/standards/catalog.json + docs/standards/index.json",
+      "expected": "SPEC-TASK-MANAGEMENT升1.5.0新增TM-12（需求单WQ4M52L8父单ADV-2+需求迭代记录）与TM-13（缺陷单AAHyEVgz监管闭环），正文/catalog/index三处一致且哈希一致"
+    },
+    {
+      "id": "AC-ONF-2",
+      "input": "agents/CONTRACT.md + AGENTS.md + docs/agents/SHARED-CONTEXT.md",
+      "expected": "三处均含全流程ONES连接锚点（TM-10/11/12/13）与全员Figma读取锚点（fileKey=HMQcM06vmEIs2vjctF2Hjo），口径一致不冲突"
+    },
+    {
+      "id": "AC-ONF-3",
+      "input": ".codex/agents/*.toml（13份）+ agents/runbooks/*.md（13份）",
+      "expected": "每份任务追踪段含TM-12/TM-13口径且清除「挂到对应单元模块」旧表述；figma进入全部13单元工具清单，工具注册表figma.agents=13单元"
+    },
+    {
+      "id": "AC-ONF-4",
+      "input": "docs/workflows/requirement-analysis|bug-fixing|feature-development 的 JSON 与 MD",
+      "expected": "requirement-analysis与feature-development含需求单+迭代记录动作，bug-fixing含缺陷单先行动作与完成流转，版本升至1.1.0，JSON/MD一致"
+    },
+    {
+      "id": "AC-ONF-5",
+      "input": "py -3 .agents/tools/verify_agents.py 全量校验",
+      "expected": "status PASS，不新增失败（规则总数641）"
+    }
+  ],
+  "scope": {
+    "write": [
+      "AGENTS.md",
+      "agents/CONTRACT.md",
+      "agents/registry.json",
+      "docs/agents/SHARED-CONTEXT.md",
+      "docs/agents/approvals/ADV-12-approved.json",
+      ".codex/agents/acceptance.toml",
+      ".codex/agents/ai-test-engineer.toml",
+      ".codex/agents/code-reviewer.toml",
+      ".codex/agents/data-engineer.toml",
+      ".codex/agents/devops-engineer.toml",
+      ".codex/agents/java-developer.toml",
+      ".codex/agents/main-orchestrator.toml",
+      ".codex/agents/product-manager.toml",
+      ".codex/agents/security-engineer.toml",
+      ".codex/agents/solution-architect.toml",
+      ".codex/agents/tech-writer.toml",
+      ".codex/agents/ui-ux-designer.toml",
+      ".codex/agents/vue-developer.toml",
+      "agents/runbooks/acceptance.md",
+      "agents/runbooks/ai-test-engineer.md",
+      "agents/runbooks/code-reviewer.md",
+      "agents/runbooks/data-engineer.md",
+      "agents/runbooks/devops-engineer.md",
+      "agents/runbooks/java-developer.md",
+      "agents/runbooks/main-orchestrator.md",
+      "agents/runbooks/product-manager.md",
+      "agents/runbooks/security-engineer.md",
+      "agents/runbooks/solution-architect.md",
+      "agents/runbooks/tech-writer.md",
+      "agents/runbooks/ui-ux-designer.md",
+      "agents/runbooks/vue-developer.md",
+      "agents/tools/registry.json",
+      "docs/standards/orchestration/task-management.md",
+      "docs/standards/orchestration/STANDARD.md",
+      "docs/standards/catalog.json",
+      "docs/standards/index.json",
+      "docs/workflows/requirement-analysis.json",
+      "docs/workflows/requirement-analysis.md",
+      "docs/workflows/bug-fixing.json",
+      "docs/workflows/bug-fixing.md",
+      "docs/workflows/feature-development.json",
+      "docs/workflows/feature-development.md",
+      ".agents/tools/validate_design.py",
+      "agents/tasks/LOCAL-20261123-ONES-FIGMA.json",
+      "docs/agents/LOCAL-20261123-ONES-FIGMA/context.md",
+      "memory/notes/ones-figma-full-connection.md",
+      "memory/INDEX.md"
+    ],
+    "forbidden": [
+      "src/**",
+      "frontend/**",
+      "api/**",
+      "gateway/**",
+      "common/**",
+      "v1/**",
+      "docs/quality/DECISIONS.md",
+      "pom.xml",
+      "package.json",
+      ".codex/hooks.json"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    "agents/CONTRACT.md",
+    "agents/registry.json",
+    "docs/agents/SHARED-CONTEXT.md",
+    "docs/standards/orchestration/task-management.md",
+    "memory/notes/governance-hash-rotation-runbook.md",
+    "agents/tools/registry.json"
+  ],
+  "verify": [
+    "design-verify"
+  ],
+  "workflow": "documentation-sync",
+  "standards": [
+    {
+      "id": "STD-ORCHESTRATION",
+      "version": "1.2.0",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "agents/tasks/LOCAL-20261123-ONES-FIGMA.json",
+    "docs/agents/LOCAL-20261123-ONES-FIGMA/context.md",
+    "memory/notes/ones-figma-full-connection.md",
+    "memory/INDEX.md"
+  ],
+  "status": "RUNNING",
+  "route_exception": "docs/workflows/**与docs/standards/catalog.json|index.json属治理资产，registry写域无对应归属单元；按既往ADV-12批治理口径由主控统一落盘，交付后交独立复核（ROUTE-03例外记录）",
+  "jira_sync_todo": "已转正（2026-11-23）：ONES需求单ADV-91（WQ4M52L8，父单=ADV-2 product_manager大型工作）+执行任务ADV-92（FHBxTbRR，父单=ADV-1 main_orchestrator大型工作），受托人=BeanChan(3st1jtGm)；ADV-92流转进行中，ADV-91流转方案设计中；本LOCAL号保留作兜底对照"
+}

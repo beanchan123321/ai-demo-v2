@@ -787,9 +787,9 @@
         "approved_by": "Bean",
         "approved_at": "2026-11-21T00:00:00.000Z",
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
-        "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
+        "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新；2026-11-23 全流程ONES监管：任务管理规范升1.5.0（TM-12需求单与迭代记录、TM-13缺陷监管），域总则升1.2.0同步细则",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "cdc285c5071ad41d29112e48309da210a273c2dbe8e303dcb94e3ec1b0503336"
+        "sha256": "08f3115546bbe459a4450d788165b089cd96f422f83d952e967e4765c8ce634e"
       },
       "history": [
         {
@@ -824,11 +824,23 @@
           "note": "建单先检查规则：任务管理规范升1.3.0新增SPEC-TASK-MANAGEMENT-11单元归口路由检查（ADV-124重复归口偏差纠正，Bean 2026-11-22 会话批准）",
           "approval_id": "ADV-12-APPROVAL-20261122-TM11"
         },
-        {"version": "1.4.0", "status": "APPROVED", "date": "2026-11-22", "note": "ONES迁移：SPEC-TASK-MANAGEMENT升1.4.0，任务追踪/受托人/单元归口路由检查改ONES-first，documentation与product等领域规范工具口径同步改ONES（ADV-14，Bean 2026-11-22 会话指令）"}
+        {
+          "version": "1.4.0",
+          "status": "APPROVED",
+          "date": "2026-11-22",
+          "note": "ONES迁移：SPEC-TASK-MANAGEMENT升1.4.0，任务追踪/受托人/单元归口路由检查改ONES-first，documentation与product等领域规范工具口径同步改ONES（ADV-14，Bean 2026-11-22 会话指令）"
+        },
+        {
+          "version": "1.2.0",
+          "status": "APPROVED",
+          "date": "2026-11-23",
+          "note": "全流程ONES监管：SPEC-TASK-MANAGEMENT升1.5.0新增TM-12需求单与迭代记录、TM-13缺陷监管（Bean 2026-11-23 会话指令）",
+          "approval_id": "LOCAL-20261123-ONES-FIGMA"
+        }
       ],
       "status": "APPROVED",
       "content_status": "COMPLETE",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "specifications": [
         "SPEC-AGENT-DISPATCH",
         "SPEC-ROUTING-MATRIX",

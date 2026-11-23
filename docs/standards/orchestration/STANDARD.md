@@ -2,7 +2,7 @@
 id: STD-ORCHESTRATION
 status: APPROVED
 content_status: COMPLETE
-version: 1.1.0
+version: 1.2.0
 owner: main_orchestrator
 ---
 
@@ -32,6 +32,8 @@ owner: main_orchestrator
 | SPEC-TASK-MANAGEMENT-02 | 任务包用schema_version=2，from/to不同，goal是可观察结果。 | task_packet校验通过；未知字段和无效结构应失败。 |
 | SPEC-TASK-MANAGEMENT-09 | 创建/更新ADV工单必须显式设置受托人；未明确指定时默认当前创建者。 | 工单assignee非空且与用户指令或默认规则一致。 |
 | SPEC-TASK-MANAGEMENT-10 | 所有执行单元与主控一致ONES-first：开工前查重并建立/挂接大型工作与任务（写父单），开工「进行中」完成「完成」，工单key入任务包/交付记录。 | 任务包/交付记录含真实ADV工单key；无单开工判违规；离线例外有LOCAL号与同步待办。 |
+| SPEC-TASK-MANAGEMENT-12 | 需求类变更建/挂ONES需求单（父单=ADV-2）并维护需求迭代记录，迭代记录与需求单key互相引用。 | 需求单key可打开且parent=ADV-2；迭代记录存在且含需求单key。 |
+| SPEC-TASK-MANAGEMENT-13 | 验出的bug建/挂ONES缺陷单（AAHyEVgz）监管修复闭环，复验通过才流转完成。 | 缺陷单key可打开、受托人与修复归属一致；状态流转与回归证据对应。 |
 | SPEC-WORKFLOW-MANAGEMENT-01 | 使用docs/workflows的12种类型；先选最贴近目标的一种，跨类型以依赖组合。 | workflow ID存在且任务步骤与触发一致。 |
 | SPEC-WORKFLOW-MANAGEMENT-02 | 每种定义触发/输入/步骤/单元/工具/依赖/输出/AC/失败处理，JSON与可读说明对应。 | verify检查必填和引用；人工对步骤语义复核。 |
 | SPEC-DELIVERY-ACCEPTANCE-01 | 交付逐AC映射实现文件、验证命令、期望/实际和证据；摘要不能代替原始输出。 | 随机AC可追到可读日志和当前文件。 |
@@ -45,7 +47,7 @@ owner: main_orchestrator
 
 - [Agent 调度规范](agent-dispatch.md)：8条规则，main_orchestrator，feature-development
 - [路由矩阵规范](routing-matrix.md)：4条规则，main_orchestrator，feature-development
-- [任务管理规范](task-management.md)：10条规则，main_orchestrator，feature-development
+- [任务管理规范](task-management.md)：12条规则，main_orchestrator，feature-development
 - [工作流规范](workflow-management.md)：8条规则，main_orchestrator，feature-development
 - [交付验收规范](delivery-acceptance.md)：8条规则，main_orchestrator，feature-development
 
@@ -67,6 +69,6 @@ system-verify/system-tests。调用方法、版本探测、许可证和失败语
 
 ## 9. 版本和变更记录
 
-0.1.0 DRAFT为原始总则；1.0.0于2026-11-20完成细则并获Bean明确批准，状态APPROVED。批准记录与SHA256见 docs/agents/approvals/ADV-12-approved.json；后续变更遵循../LIFECYCLE.md。
+0.1.0 DRAFT为原始总则；1.0.0于2026-11-20完成细则并获Bean明确批准，状态APPROVED；1.2.0于2026-11-23随任务管理规范1.5.0同步TM-12/TM-13全流程ONES监管细则。批准记录与SHA256见 docs/agents/approvals/ADV-12-approved.json；后续变更遵循../LIFECYCLE.md。
 
 

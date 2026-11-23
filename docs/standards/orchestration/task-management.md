@@ -2,7 +2,7 @@
 id: SPEC-TASK-MANAGEMENT
 status: APPROVED
 content_status: COMPLETE
-version: 1.4.0
+version: 1.5.0
 owner: main_orchestrator
 ---
 
@@ -12,7 +12,7 @@ owner: main_orchestrator
 
 ## 1. 目的和适用范围
 
-任务标识、范围、AC、状态、变更和跟踪。触发：新任务、需求变化、阻塞或交接。责任单元：main_orchestrator；协作范围见agents/registry.json，规范责任不自动授予业务文件写权。2026-11-21起按SPEC-TASK-MANAGEMENT-10执行全员任务追踪义务，2026-11-22迁移后为ONES-first，13个执行单元与主控一致执行。
+任务标识、范围、AC、状态、变更和跟踪。触发：新任务、需求变化、阻塞或交接。责任单元：main_orchestrator；协作范围见agents/registry.json，规范责任不自动授予业务文件写权。2026-11-21起按SPEC-TASK-MANAGEMENT-10执行全员任务追踪义务，2026-11-22迁移后为ONES-first，13个执行单元与主控一致执行；2026-11-23起按SPEC-TASK-MANAGEMENT-12/13把需求单与缺陷单纳入全流程ONES监管。
 
 输入：用户指令、ONES ADV历史、实际项目文件和规范索引。
 
@@ -41,6 +41,8 @@ owner: main_orchestrator
 | SPEC-TASK-MANAGEMENT-09 | MUST | 创建或更新ADV工单时必须显式设置受托人；用户未明确指定执行人时默认指派给当前创建者（Bean账号），不得留空或依赖系统自动规则。 | 新建/更新工单的追踪记录中assignee为非空具体账号，与用户指令或默认规则一致。 |
 | SPEC-TASK-MANAGEMENT-10 | MUST | 所有执行单元与主控一致执行ONES-first：接包后开工前先搜索ADV查重，建立/挂接大型工作与任务并写明父单；实际开工流转「进行中」，完成流转「完成」；ADV工单key写入任务包或交付记录。ONES不可用时保留LOCAL号与同步待办，不编造工单号。 | 任务包/交付记录含真实ADV工单key与状态流转记录；无单开工视为违规；离线例外有LOCAL号与同步待办。 |
 | SPEC-TASK-MANAGEMENT-11 | MUST | 建单或挂接前必须先做单元路由检查：先定位执行单元的归口大型工作（ONES 项目内与本单元同名的「<unit_id> · 单元大型工作」，如 main_orchestrator→ADV-1、tech_writer→ADV-11），再执行查重、建任务、设显式受托人；不得为已在归口大型工作管辖的工作新建重复大型工作；归口缺失或歧义时报告主控裁决，不自行另建。 | 新任务 parent 为该单元归口大型工作 key；任务包/交付记录含路由检查证据（归口单 key、查重结果、受托人）。 |
+| SPEC-TASK-MANAGEMENT-12 | MUST | 需求类变更（新增/修改需求、验收标准或范围变化）必须建/挂ONES需求单（类型需求WQ4M52L8，父单=ADV-2需求归口，受托人显式，默认创建者本人），并维护需求迭代记录docs/requirements/iterations/<task>/iteration.md；迭代记录与需求单key互相引用，记录变更原因、影响范围、AC变化与批准来源。 | 需求单key可打开且parent=ADV-2；迭代记录文件存在且含需求单key；无需求单开工视为违规。 |
+| SPEC-TASK-MANAGEMENT-13 | MUST | 测试/评审/验收验出的bug必须建/挂ONES缺陷单（类型缺陷AAHyEVgz，受托人=修复归属单元账号，父单=对应单元大型工作）监管修复闭环：开工流转「修复中/进行中」，修复完成待回归说明证据，复验通过流转「完成」；禁止只用口头或文档记录bug。 | 缺陷单key可打开、受托人与修复归属一致；状态流转记录与回归证据对应；复验通过前缺陷单不流转完成。 |
 
 ## 5. 实施步骤与推荐做法
 
@@ -76,7 +78,7 @@ Workflow：docs/workflows/feature-development.md。原始报告保留首次失�
 
 ## 9. 版本、评审及维护
 
-1.4.0 · 2026-11-22 · APPROVED · Bean指令项目管理与Wiki迁移至ONES（ADV-14）：任务追踪/受托人/单元归口路由检查改ONES-first（projectID JVjXfvOqG2jpNYn4，单元归口大型工作ADV-1~13），ONES不可用仍保留LOCAL号与同步待办。1.3.0 · 2026-11-22 · APPROVED · Bean明确指令建单先检查（ADV-12-APPROVAL-20261122-TM11）：「为什么这些jira没有创建在ADV83，自己创建一个ADV124，要遵守规则」「要解决这个问题，以后不要再犯，形成先检查的规则」——新增SPEC-TASK-MANAGEMENT-11单元归口路由检查，重复Epic ADV-124关闭留痕。1.2.0 · 2026-11-21 · APPROVED · Bean明确指令全员Jira-first（ADV-12-TM10）：每一个agent干活都和主控一样先建Jira大型工作与具体任务再开工，不偷偷干。1.1.0 · 2026-11-21 · Bean明确指令新增受托人规则（ADV-12-APPROVAL-20261121-TM09）：创建ADV工单必须显式设置受托人，未指派时默认创建者。1.0.0 · 2026-11-20 首批细则由Bean明确批准。批准记录与SHA256见 docs/agents/approvals/ADV-12-approved.json。后续实质修改进入新的DRAFT版本，不能静默沿用本次批准。
+1.5.0 · 2026-11-23 · APPROVED · Bean明确指令需求与缺陷全流程ONES监管（LOCAL-20261123-ONES-FIGMA）：需求类变更建/挂需求单并维护需求迭代记录（TM-12），验出bug建/挂缺陷单监管修复闭环（TM-13）。1.4.0 · 2026-11-22 · APPROVED · Bean指令项目管理与Wiki迁移至ONES（ADV-14）：任务追踪/受托人/单元归口路由检查改ONES-first（projectID JVjXfvOqG2jpNYn4，单元归口大型工作ADV-1~13），ONES不可用仍保留LOCAL号与同步待办。1.3.0 · 2026-11-22 · APPROVED · Bean明确指令建单先检查（ADV-12-APPROVAL-20261122-TM11）：「为什么这些jira没有创建在ADV83，自己创建一个ADV124，要遵守规则」「要解决这个问题，以后不要再犯，形成先检查的规则」——新增SPEC-TASK-MANAGEMENT-11单元归口路由检查，重复Epic ADV-124关闭留痕。1.2.0 · 2026-11-21 · APPROVED · Bean明确指令全员Jira-first（ADV-12-TM10）：每一个agent干活都和主控一样先建Jira大型工作与具体任务再开工，不偷偷干。1.1.0 · 2026-11-21 · Bean明确指令新增受托人规则（ADV-12-APPROVAL-20261121-TM09）：创建ADV工单必须显式设置受托人，未指派时默认创建者。1.0.0 · 2026-11-20 首批细则由Bean明确批准。批准记录与SHA256见 docs/agents/approvals/ADV-12-approved.json。后续实质修改进入新的DRAFT版本，不能静默沿用本次批准。
 
 关联领域总则：docs/standards/README.md。跨领域重复概念只引用对应责任规范，不能产生相反阈值。
 

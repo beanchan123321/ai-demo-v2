@@ -3,6 +3,8 @@
 状态APPROVED；12单元共享一个事实集，不维护12套互不一致的项目介绍。既有事实源仍是AGENTS、根POM/package/lock、正式质量决策和实际实现。
 
 > 项目定位锚点（2026-11-22）：ai-demo-v2 是**企业智能中枢（Enterprise Intelligence Hub）**，面向企业统一建设数据治理、数据分析、知识管理、AI 决策、智能监控与自动化执行六大能力的综合智能平台。所有任务 context 快照继承此定位；13 个单元共享同一口径，唯一定义在根 AGENTS.md「项目定位」段。
+>
+> 连接锚点（Bean 2026-11-23）：有工作必有 ONES 任务（ONES-first，TM-10/11）；需求类变更建/挂需求单并维护需求迭代记录（TM-12）；验出 bug 建/挂缺陷单监管修复闭环（TM-13）；全员可读 ONES 工单与 Figma 设计源（fileKey=HMQcM06vmEIs2vjctF2Hjo），context 快照记录实际用到的 ONES 工单 key 与 Figma 节点，文档 context 相互连接。
 
 ## 快照内容与保存
 

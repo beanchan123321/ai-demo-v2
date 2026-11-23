@@ -17,7 +17,7 @@
     },
     {
       "order": 2,
-      "action": "Requirements定义状态、权限和AC，Architecture/Design按影响提供合同和节点；关键变更先审。",
+      "action": "Requirements定义状态、权限和AC并建/挂需求单（WQ4M52L8，父单=ADV-2）与需求迭代记录docs/requirements/iterations/<task>/iteration.md；Architecture/Design按影响提供合同和节点；关键变更先审。",
       "depends_on": [
         1
       ],
@@ -33,7 +33,7 @@
     },
     {
       "order": 4,
-      "action": "AI Test运行适用正反例/回归；Code Quality、安全和本地部署按风险检查。",
+      "action": "AI Test运行适用正反例/回归；验出bug按SPEC-TASK-MANAGEMENT-13建/挂缺陷单（AAHyEVgz）监管修复；Code Quality、安全和本地部署按风险检查。",
       "depends_on": [
         3
       ],
@@ -95,10 +95,10 @@
   "outputs": [
     "docs/requirements/<task>/、docs/architecture/<task>/、docs/design/<task>/、授权源码/测试、docs/agents/acceptance/<task>.md"
   ],
-  "acceptance": "所有必需AC有对应实际行为和有效证据；正式变更获真实批准，无隐藏失败/阻塞",
+  "acceptance": "所有必需AC有对应实际行为和有效证据；正式变更获真实批准，无隐藏失败/阻塞；需求单与缺陷单状态以ONES实际流转为准（TM-12/TM-13）",
   "failure": "需求未决阻塞依赖；实现失败交owner复验；无Vue/DB等前提不假称功能完成",
   "independent_review": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "approval": {
     "id": "ADV-12-APPROVAL-20261120",
     "approved_by": "Bean",
