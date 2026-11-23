@@ -94,3 +94,11 @@ Jira（Atlassian）与 Notion MCP 频繁掉线（此前已有 401 中断、OAuth
 - 拍板口径（全部沿用 v1 现状）：管理端角色组保留未启用、遗留冗余用户查询能力保留代码暂不下线；数据仓 P-01 凭据加密沿用 Cipher 系列、P-02 租户模型不启用（单租户）、P-03 沿用 SM4 全加密、P-04 不统一 AFTER 子句、P-05 沿用网关豁免白名单机制、P-06 渲染沿用 ViewPanel+Editor 口径（PanelCanvasRenderer 差异为已知遗留）、P-07 性能预算沿用 v1 实测基线（10MB 网关加密 12-14s、浏览器解密约 5s/MB），分享 token 轮换周期与模板 ZIP 结构加密同批沿用
 - 结构经验：终版需求文档 11 章（文档说明/背景/目标与拍板/相关方/管理端 REQ/数据仓 REQ/追踪矩阵/NFR/模块范围/编写依据/版本记录）、产品文档 16 章（管理端 7 章+数据仓 5 章+文档关系/事实源/变更记录）；跨页锚点统一改写为「需求文档 §N」「产品文档 V1.0 §5」格式，正文零「待确认/待决项/第 X 部分」残留（拍板声明与历史版本记录中的引用性表述除外）
 - 工具坑复现：create_page 大内容一次性成功（20535/31380 字符回读一致），页头 blockquote 仍被压成普通段落（终版改用普通段落元信息规避）
++## 2026-11-23 追加 7：全微服务统一重生成（管理端架构模板）
+
+- Bean 复核指令：合并产物仍不统一，参照「2026-11-21 管理端基础模块 需求文档/产品方案」架构，全面判断所有微服务重新生成
+- 全面盘点：根 POM 7 模块（common、admin-api、admin-auth、admin-log、admin-gateway、data-warehouse、data-bi），35 个 @RestController 全量核对；原 PRD 未覆盖的 AiDataQueryController（AI 统一查询 12 大数据能力+元数据发现）、AiAnalysisController（图表推荐/洞察/异常检测，IDOR 已收口）、FavoriteController/FilterController（收藏/筛选）、ChartDataController（图表取数，双重身份比对+审计全覆盖）、MeetingBoardController（会议看板 setting/month/day/day-detail）已入需求基线
+- 终版落位：需求文档 V1.0=G2kkp9dM（11 章：REQ-01～14 管理端沿用 + REQ-15～28 数据域重编号，旧 REQ-01～10→REQ-15～24、新增 REQ-25～28）、产品文档 V1.0=RS63KUw6（16 章：US-01～18 沿用 + US-29～32 新增 AC-29-1～AC-32-7；数据域 ACC 62 条编号沿用入 §7）
+- 编号体系：REQ 全平台唯一；ACC-<REQ>-<序> 仅数据域（62 条在产品文档 §7）；AC-<US>-<序> 仅管理端；PROD-F-01～10 保留、追溯表 REQ 重编号；需求文档只放需求清单+追踪矩阵+追踪链（与管理端原文档层次一致），ACC 全文统一归产品文档 §7
+- 页面清单（01 分区现 12 页）：终版 2 页（G2kkp9dM/RS63KUw6）+ 第一批 2 页（DR23erBj/43r6PPWW，拼接式弃用）+ 第二批 2 页（SgNZ3WNW/HK1Aeb8K，分域式弃用）+ 旧 6 页，全部待 UI 手动清理；终版两页为唯一当前口径
+- 经验：跨文档重编号必须两位数 REQ-10 一并处理（replace 循环写 REQ-0X 会漏 REQ-10）；正文残留扫描按「待确认/待决项/第 X 部分/旧 REQ 号/旧文档名」五类做，历史版本记录与拍板声明中的引用性表述豁免
