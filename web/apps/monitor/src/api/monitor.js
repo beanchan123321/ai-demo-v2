@@ -1,4 +1,5 @@
 // @AI-GEN:2026-11-24 [NEW] by [Codex] vue_developer - 监控管理 API 封装（路径与请求方式对齐 V1 ai-admin/src/api/monitor/index.js，ADV-118）
+// @AI-GEN:2026-11-24 [MOD] by [Codex] vue_developer - 逐条对齐 monitor-service 契约：toggle 传 Boolean、导出 List<Long> + Content-Disposition、补 read-all/history detail、dataset page 走 /list（ADV-127）
 // 统一使用 @web/shared request；页面不拼域名、不直连 axios。写操作与行内动作传 processing:false，由触发按钮自身 loading 承担反馈。
 import request from '@web/shared/src/request'
 
@@ -25,7 +26,8 @@ export function executeRule(id) {
 }
 
 export function toggleRule(id, enabled) {
-  return request({ url: '/monitor/rule/toggle', method: 'post', data: { id, enabled }, processing: false })
+  // ToggleRequest.enabled 为 Boolean（0/1 依赖 Jackson 强转，按契约直接传布尔）
+  return request({ url: '/monitor/rule/toggle', method: 'post', data: { id, enabled: Boolean(enabled) }, processing: false })
 }
 
 export function resetRuleNotificationCount(id) {
@@ -51,7 +53,7 @@ export function deleteChannel(id) {
 }
 
 export function toggleChannel(id, enabled) {
-  return request({ url: '/monitor/channel/toggle', method: 'post', data: { id, enabled }, processing: false })
+  return request({ url: '/monitor/channel/toggle', method: 'post', data: { id, enabled: Boolean(enabled) }, processing: false })
 }
 
 export function testChannelConnection(id) {
@@ -62,6 +64,10 @@ export function testChannelConnection(id) {
 
 export function getHistoryPage(params, config = {}) {
   return request({ url: '/monitor/history/page', method: 'post', data: params, ...config })
+}
+
+export function getHistoryDetail(id) {
+  return request({ url: '/monitor/history/detail', method: 'post', data: { id }, processing: false })
 }
 
 /* ---------------- 告警事件 ---------------- */
@@ -80,17 +86,50 @@ export function deleteAlertEvent(id) {
 }
 
 export function batchDeleteAlertEvents(ids) {
-  return request({ url: '/monitor/alert-event/batch-delete', method: 'post', data: ids, processing: false })
+  // Controller 入参为 @RequestBody List<Long>，必须传数组而非逗号字符串
+  return request({ url: '/monitor/alert-event/batch-delete', method: 'post', data: ids.map(Number), processing: false })
 }
 
-export function exportAlertEvents(params) {
-  return request({
+/** 从 Content-Disposition 解析文件名（优先 RFC 5987 的 filename*） */
+function filenameFromDisposition(disposition = '') {
+  if (!disposition) return ''
+  const utf8 = /filename\*=UTF-8''([^;]+)/i.exec(disposition)
+  if (utf8) {
+    try {
+      return decodeURIComponent(utf8[1].trim())
+    } catch {
+      return utf8[1].trim()
+    }
+  }
+  const plain = /filename="?([^";]+)"?/i.exec(disposition)
+  return plain ? plain[1].trim() : ''
+}
+
+/**
+ * 导出告警事件：POST body AlertEventExportSo { ids:List<Long>, keyword, alertType, alertLevel, siteRead }。
+ * 共享请求层对 Blob 直接返回 body，这里用 transformResponse 一并带回 Content-Disposition 供下载命名。
+ */
+export async function exportAlertEvents(params) {
+  const [blob, disposition] = await request({
     url: '/monitor/alert-event/export',
     method: 'post',
     data: params,
     processing: false,
-    responseType: 'blob'
+    responseType: 'blob',
+    transformResponse: [(data, headers) => [data, headers?.['content-disposition'] || headers?.get?.('content-disposition') || '']]
   })
+  // 导出接口失败时后端可能回 JSON（HTTP 200 + 业务码），responseType=blob 会把它当文件，这里拦下来
+  if (blob?.type?.includes('application/json')) {
+    const text = await blob.text()
+    let message = '导出失败，请稍后重试'
+    try {
+      message = JSON.parse(text)?.message || message
+    } catch {
+      /* 非 JSON 保持默认文案 */
+    }
+    throw new Error(message)
+  }
+  return { blob, filename: filenameFromDisposition(disposition) }
 }
 
 export function getUnreadAlertEvents(limit = 20) {
@@ -98,7 +137,11 @@ export function getUnreadAlertEvents(limit = 20) {
 }
 
 export function markAlertEventRead(id) {
-  return request({ url: '/monitor/alert-event/read', method: 'post', data: { id }, silent: true, processing: false })
+  return request({ url: '/monitor/alert-event/read', method: 'post', data: { id }, processing: false })
+}
+
+export function markAllAlertEventsRead() {
+  return request({ url: '/monitor/alert-event/read-all', method: 'post', processing: false })
 }
 
 /* ---------------- 执行记录 ---------------- */
@@ -110,7 +153,8 @@ export function getMonitorLogPage(params, config = {}) {
 /* ---------------- 表单选项（数据仓库 / 用户） ---------------- */
 
 export function getDatasetPage(params, config = {}) {
-  return request({ url: '/warehouse/dataset/page', method: 'get', params, silent: true, ...config })
+  // data-warehouse 实际端点：POST /warehouse/dataset/list（DatasetPageQuery），无 /page
+  return request({ url: '/warehouse/dataset/list', method: 'post', data: params, processing: false, silent: true, ...config })
 }
 
 export function getDatasetFields(datasetId) {

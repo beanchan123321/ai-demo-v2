@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.monitor.mapper.DatasetRefMapper">
+
+    <!--
+      数据集引用清单（监控侧）：monitor_rule.dataset_id 精确匹配监控规则。
+      A13（2026-11-13）AI 报告下线后 ai_monitor_task 已在 20261113-drop-ai-monitor-tables.sql
+      删除清单内，此处移除对应 UNION 分支——否则迁移一执行本查询即报表不存在。
+      显式 COLLATE 是为了规避连接默认 collation 与列 collation 不一致时的 1267 错误。
+    -->
+    <!--AI-GEN:2026-10-22 [NEW] by CHB-->
+    <!--AI-GEN:2026-11-15 [FIX] by [GLM] CHB（P1清 A13 尾巴：移除 ai_monitor_task UNION 分支）-->
+    <select id="selectRefsByDataset" resultType="map">
+        SELECT 'MONITOR_RULE' AS `type`,
+               id AS `id`,
+               name AS `name`,
+               CASE WHEN enabled = 1 THEN 'enabled' ELSE 'disabled' END AS `status`
+        FROM monitor_rule
+        WHERE deleted = 0
+          AND dataset_id = #{datasetId}
+    </select>
+
+</mapper>

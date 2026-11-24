@@ -1,0 +1,135 @@
+server:
+  # 与 v2 调用方默认一致（data-warehouse warehouse.monitor.base-url / metric-report.url 默认 8091），
+  # 也与 V1 Nacos monitor-service.yaml 的 8091 对齐；Nacos 配置仍可覆盖
+  port: ${SERVER_PORT:8091}
+  servlet:
+    context-path: /
+
+email:
+  smtp-host: smtp.163.com
+  smtp-port: 465
+  username: beanchan123321@163.com
+  #AI-GEN:2026-10-14 [NEW] by [GLM] ZR（明文授权码外置为环境变量；真实凭据以“发送渠道”数据库配置为准，此处仅兜底）
+  password: "${EMAIL_PASSWORD:}"
+
+spring:
+  application:
+    name: monitor-service
+  #@AI-GEN:2026-11-09 [FIX] by [GLM] CHB（本服务此前缺少 spring.config.import，Nacos 配置从未加载：
+  # 数据源回退到本地 localhost:3306，26 容器内连接被拒 → monitor-service 全接口 500/unhealthy）
+  # 数据库/Redis/RocketMQ/日志级别等运行配置一律由 Nacos 承载（monitor-service.yaml + nacos-common.yaml），
+  # 本地只保留定位配置中心所需的最小引导项
+  config:
+    import:
+      - optional:nacos:monitor-service.yaml
+      - optional:nacos:nacos-common.yaml
+  cloud:
+    nacos:
+      discovery:
+        server-addr: localhost:8848
+      config:
+        server-addr: localhost:8848
+        file-extension: yaml
+        refresh-enabled: true
+  # v2 口径（2026-11-24 主控）：监控表并入 sys_user 库（ops/mysql/init/05-monitor.sql），
+  # 与 admin-api 共用数据源；本地直连兜底，Nacos 上的 monitor-service.yaml 仍可覆盖。
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/sys_user?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:ai_user}
+    # 口令走环境变量，不落仓库
+    password: "${DB_PASSWORD:}"
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 5000
+
+# MyBatis
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.aidemo.api.monitor.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    cache-enabled: true
+    lazy-loading-enabled: false
+    aggressive-lazy-loading: false
+
+# RocketMQ（站内信 sys-message-event 投递 + 系统告警消费必需）
+# 模板/生产者 Bean 由 config/RocketMQConfig 在 rocketmq.enabled=true 时手动创建；
+# 本地联调需有可用 nameserver，否则生产者启动失败（与 V1 口径一致）。
+rocketmq:
+  enabled: true
+  name-server: ${ROCKETMQ_NAME_SERVER:localhost:9876}
+  producer:
+    group: monitor-notification-group
+
+# 监控服务配置
+monitor:
+  scheduler:
+    enabled: true
+    # 全局扫描频率（规则的调度粒度上限）：默认每分钟扫描一次，按规则自身 cron 判断是否命中
+    cron: "0 * * * * ?"  #AI-GEN:2026-10-14 [NEW] by [GLM] ZR（该配置此前未被代码读取；接入后与原运行行为保持一致，避免规则分钟级粒度失效）
+    # AI-GEN:2026-10-22 [NEW] 节点标识：多机部署时用于区分日志来源，缺省为 hostname:pid
+    node: "${MONITOR_NODE:}"
+    # AI-GEN:2026-10-22 [NEW] 多机部署时，非主节点可设 MONITOR_SCHEDULER_ENABLED=false 关闭调度；
+    # 未关闭也不会重复执行：规则执行有 Redis 分钟幂等 + 运行锁
+    thread-pool-size: 10
+    
+  aliyan:
+    sms:
+      access-key-id: ${ALIYUN_SMS_ACCESS_KEY_ID}
+      access-key-secret: ${ALIYUN_SMS_ACCESS_KEY_SECRET}
+      sign-name: ai-demo
+      template-code: SMS_1624779Q5
+      
+    email:
+      smtp-host: smtp.aliyun.com
+      smtp-port: 465
+      username: ${ALIYUN_EMAIL_USERNAME}
+      password: ${ALIYUN_EMAIL_PASSWORD}
+      
+    dingtalk:
+      webhook-url: ${ALIYUN_DINGTALK_WEBHOOK_URL}
+      secret: ${ALIYUN_DINGTALK_SECRET}
+      
+    wechat:
+      webhook-url: ${ALIYUN_WECHAT_WEBHOOK_URL}
+  
+  dataset:
+    api-url: http://localhost:8080/api/warehouse/dataset/preview
+
+  # AI-GEN:2026-10-22 [NEW] by CHB 通知渠道凭据加密（落库加密、发送时解密）
+  channel:
+    # SM4 密钥，16 字节：32 位 hex / 16 字节 Base64 / 16 字符原文
+    # 生产环境必须通过 MONITOR_CHANNEL_SECRET_KEY 固定注入；更换密钥会导致历史密文无法解密
+    # 注意：本地与服务器必须使用同一密钥（本地直连服务器库时，否则互相解不开）
+    # 【等保2.0】不设内置兜底：未配置即启动失败，避免仓库内的默认密钥被直接用于加密落库
+    secret-key: "${MONITOR_CHANNEL_SECRET_KEY:}"
+
+# 日志配置
+logging:
+  level:
+    root: INFO
+    com.aidemo.api.monitor: DEBUG
+    com.aidemo.api.monitor.service: DEBUG
+
+# Swagger
+# 【等保2.0 B3-26】生产关闭 API 文档：springdoc 默认暴露全部接口结构，未认证即可拉取。
+# 本地调试用启动参数 --springdoc.api-docs.enabled=true 临时打开，不要改这里。
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+# Actuator
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      # 【等保2.0 B3-13】只给总体状态，不展示磁盘/数据库等组件细节
+      show-details: never

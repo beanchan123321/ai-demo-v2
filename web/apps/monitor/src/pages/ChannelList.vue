@@ -81,7 +81,7 @@
           >
             <template #default="{ row }">
               <el-tooltip
-                :content="maskConfig(row.config)"
+                :content="configSummary(row)"
                 placement="top"
               >
                 <span class="monitor-cell-muted">{{ hasConfig(row) ? '已配置' : '未配置' }}</span>
@@ -635,6 +635,18 @@ function hasConfig(row) {
   )
 }
 
+/** 契约里 config 是 JSON 字符串；历史行可能把目标字段平铺在行上，合并后统一掩码展示 */
+function configSummary(row) {
+  const config = { ...parseChannelConfig(row.config) }
+  if (!Object.keys(config).length) {
+    if (row.webhookUrl) config.webhookUrl = row.webhookUrl
+    if (row.emails) config.toEmails = row.emails
+    if (row.phoneNumber) config.phoneNumber = row.phoneNumber
+    if (row.targetUserIds?.length) config.targetUserIds = row.targetUserIds
+  }
+  return hasConfig(row) ? maskConfig(config) : '无配置'
+}
+
 function isDirty() {
   return dialogVisible.value && JSON.stringify(form) !== snapshot.value
 }
@@ -795,7 +807,8 @@ async function handleToggleEnabled(row, value) {
   if (toggleLoading.value) return
   toggleLoading.value = row.id
   try {
-    await toggleChannel(row.id, Number(value))
+    // ToggleRequest.enabled 为 Boolean
+    await toggleChannel(row.id, Boolean(value))
     ElMessage.success('状态已更新')
   } catch {
     row.enabled = Number(value) === 1 ? 0 : 1

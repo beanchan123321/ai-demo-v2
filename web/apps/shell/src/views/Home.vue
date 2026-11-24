@@ -214,6 +214,7 @@ onMounted(() => {
 
 .dash-grid {
   display: grid;
+  /* 列数随分辨率收敛：1920 起 7 列对齐 Figma，卡片宽度同比缩放 */
   grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 16px;
 }
@@ -237,7 +238,8 @@ onMounted(() => {
 
 .dash-link__thumb {
   display: block;
-  height: 112px;
+  height: auto;
+  aspect-ratio: 218 / 112;
   overflow: hidden;
   background: #1a1a2e;
 }
@@ -262,7 +264,7 @@ onMounted(() => {
   align-items: center;
   height: 35px;
   padding: 9px 12px;
-  font-size: 13px;
+  font-size: clamp(13px, 0.68vw, 16px);
   font-weight: 500;
   color: #30343b;
   white-space: nowrap;
@@ -300,10 +302,28 @@ onMounted(() => {
   grid-column: 2 / span 3;
 }
 
-@media (width <= 1280px) {
-  .dash-grid {
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  }
+@media (width < 1860px) {
+  .dash-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}
+
+@media (width < 1560px) {
+  .dash-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+
+@media (width < 1340px) {
+  .dash-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (width < 1100px) {
+  .dash-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (width < 760px) {
+  .dash-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (width < 520px) {
+  .dash-grid { grid-template-columns: 1fr; }
 }
 
 @media (width <= 900px) {

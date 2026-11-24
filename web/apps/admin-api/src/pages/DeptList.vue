@@ -44,19 +44,15 @@
         <header class="dept-tree-head">
           <span class="panel-title">组织结构</span>
           <div class="dept-tree-actions">
-            <el-tooltip
-              content="导入接口待接入"
-              placement="top"
+            <el-button
+              class="tb-btn tb-btn--102"
+              :icon="Upload"
+              :loading="importing"
+              :disabled="importing"
+              @click="openImport"
             >
-              <span>
-                <el-button
-                  class="tb-btn tb-btn--102"
-                  disabled
-                >
-                  批量导入
-                </el-button>
-              </span>
-            </el-tooltip>
+              批量导入
+            </el-button>
             <el-button
               type="primary"
               :icon="Plus"
@@ -141,19 +137,14 @@
               >
                 编辑
               </el-button>
-              <el-tooltip
-                content="删除接口待接入"
-                placement="top"
+              <el-button
+                :icon="Delete"
+                :loading="deleting"
+                :disabled="deleting"
+                @click="removeSelected"
               >
-                <span>
-                  <el-button
-                    :icon="Delete"
-                    disabled
-                  >
-                    删除
-                  </el-button>
-                </span>
-              </el-tooltip>
+                删除
+              </el-button>
             </div>
           </header>
 
@@ -265,27 +256,28 @@
       </section>
     </section>
 
-    <!-- 组织表单（Figma 88:2，保存接口待接入） -->
+    <!-- 组织表单（Figma 88:2） -->
     <el-dialog
       v-model="dialogVisible"
       :title="dialogMode === 'edit' ? '编辑组织' : '新增组织'"
       width="560px"
       top="6vh"
       :close-on-click-modal="false"
+      :before-close="handleDialogClose"
+      @closed="resetForm"
     >
-      <el-alert
-        type="info"
-        :closable="false"
-        show-icon
-        title="组织保存接口待接入，本表单用于核对字段与交互，确定按钮暂不可用。"
-      />
       <el-form
+        ref="formRef"
         :model="deptForm"
+        :rules="formRules"
         label-width="88px"
         class="dept-form"
         @submit.prevent
       >
-        <el-form-item label="上级组织">
+        <el-form-item
+          label="上级组织"
+          prop="parentId"
+        >
           <el-tree-select
             v-model="deptForm.parentId"
             :data="tree"
@@ -296,28 +288,41 @@
             style="width: 100%"
           />
         </el-form-item>
-        <el-form-item label="组织名称">
+        <el-form-item
+          label="组织名称"
+          prop="deptName"
+        >
           <el-input
             v-model="deptForm.deptName"
-            maxlength="32"
+            maxlength="100"
+            show-word-limit
             placeholder="请输入组织名称"
           />
         </el-form-item>
-        <el-form-item label="组织编码">
+        <el-form-item
+          label="组织编码"
+          prop="deptCode"
+        >
           <el-input
             v-model="deptForm.deptCode"
-            maxlength="32"
+            maxlength="50"
             placeholder="如 DEPT_RD"
           />
         </el-form-item>
-        <el-form-item label="负责人">
+        <el-form-item
+          label="负责人"
+          prop="leader"
+        >
           <el-input
             v-model="deptForm.leader"
-            maxlength="32"
+            maxlength="50"
             placeholder="请输入负责人姓名"
           />
         </el-form-item>
-        <el-form-item label="联系电话">
+        <el-form-item
+          label="联系电话"
+          prop="phone"
+        >
           <el-input
             v-model="deptForm.phone"
             maxlength="11"
@@ -349,27 +354,112 @@
             :rows="3"
             maxlength="500"
             show-word-limit
-            placeholder="描述该单位的职责范围（≤500 字）"
+            placeholder="描述该单位的职责范围（≤500 字，当前后端未提供该字段，不落库）"
           />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dialogVisible = false">
+        <el-button
+          :disabled="submitting"
+          @click="dialogVisible = false"
+        >
           取消
         </el-button>
-        <el-tooltip
-          content="保存接口待接入"
-          placement="top"
+        <el-button
+          type="primary"
+          :loading="submitting"
+          @click="submitForm"
         >
-          <span>
-            <el-button
-              type="primary"
-              disabled
-            >
-              确定
-            </el-button>
-          </span>
-        </el-tooltip>
+          确定
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 组织批量导入 -->
+    <el-dialog
+      v-model="importVisible"
+      title="批量导入组织"
+      width="600px"
+      top="8vh"
+      :close-on-click-modal="false"
+      :before-close="handleImportClose"
+      @closed="resetImport"
+    >
+      <el-alert
+        type="info"
+        :closable="false"
+        show-icon
+        title="支持 .xlsx / .xls，先下载模板按列填写；导入结果按行反馈，失败行可修正后重新导入。"
+      />
+      <div class="import-toolbar">
+        <el-button
+          :icon="Download"
+          :loading="templateLoading"
+          @click="downloadTemplate"
+        >
+          下载导入模板
+        </el-button>
+        <el-upload
+          v-model:file-list="importFileList"
+          :auto-upload="false"
+          :limit="1"
+          accept=".xlsx,.xls"
+          :on-change="onImportFileChange"
+          :on-remove="onImportFileRemove"
+          :on-exceed="onImportExceed"
+        >
+          <el-button :icon="Upload">
+            选择 Excel 文件
+          </el-button>
+        </el-upload>
+      </div>
+      <div
+        v-if="importResult"
+        class="import-result"
+      >
+        <p class="import-result__summary">
+          共 {{ importResult.total ?? 0 }} 行，成功 {{ importResult.success ?? 0 }} 行，失败 {{ importResult.fail ?? 0 }} 行。
+        </p>
+        <el-table
+          v-if="importResult.errors?.length"
+          :data="importResult.errors"
+          size="small"
+          max-height="240"
+        >
+          <el-table-column
+            prop="row"
+            label="行号"
+            width="70"
+          />
+          <el-table-column
+            prop="deptName"
+            label="组织名称"
+            min-width="140"
+            show-overflow-tooltip
+          />
+          <el-table-column
+            prop="reason"
+            label="失败原因"
+            min-width="200"
+            show-overflow-tooltip
+          />
+        </el-table>
+      </div>
+      <template #footer>
+        <el-button
+          :disabled="importing"
+          @click="importVisible = false"
+        >
+          关闭
+        </el-button>
+        <el-button
+          type="primary"
+          :loading="importing"
+          :disabled="!importFile || importing"
+          @click="submitImport"
+        >
+          开始导入
+        </el-button>
       </template>
     </el-dialog>
   </div>
@@ -377,9 +467,10 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Delete, Edit, MagicStick, OfficeBuilding, Plus, Search } from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Delete, Download, Edit, MagicStick, OfficeBuilding, Plus, Search, Upload } from '@element-plus/icons-vue'
 import { AiAskBar, EmptyState, PageHeader, StatusTag } from '@web/shared/src'
-import { getDeptTree } from '../api/admin'
+import { createDept, deleteDept, downloadDeptTemplate, getDeptTree, importDepts, updateDept } from '../api/admin'
 
 const statusMap = {
   1: { label: '正常', tone: 'success' },
@@ -401,7 +492,7 @@ async function refresh() {
   try {
     const res = await getDeptTree()
     if (current !== seq) return
-    tree.value = res?.data || []
+    tree.value = normalizeTree(res?.data || [])
     if (selected.value) {
       selected.value = findNode(tree.value, selected.value.id) || null
     }
@@ -410,6 +501,15 @@ async function refresh() {
   } finally {
     if (current === seq) loading.value = false
   }
+}
+
+// 后端 /dept/tree 返回 name，mock 与早期页面使用 deptName；统一成页面字段，避免真实环境树空白
+function normalizeTree(nodes) {
+  return nodes.map((node) => ({
+    ...node,
+    deptName: node.deptName ?? node.name ?? '',
+    children: node.children?.length ? normalizeTree(node.children) : []
+  }))
 }
 
 function findNode(nodes, id) {
@@ -465,7 +565,10 @@ onMounted(() => refresh())
 
 const dialogVisible = ref(false)
 const dialogMode = ref('create')
+const submitting = ref(false)
+const formRef = ref(null)
 const deptForm = reactive(emptyDept())
+let formSnapshot = ''
 
 function emptyDept() {
   return {
@@ -487,6 +590,7 @@ function openCreate(parent) {
     parentId: parent ? String(parent.id) : '0'
   })
   dialogVisible.value = true
+  formSnapshot = JSON.stringify(deptForm)
 }
 
 function openEdit(row) {
@@ -503,6 +607,198 @@ function openEdit(row) {
     description: row.description || ''
   })
   dialogVisible.value = true
+  formSnapshot = JSON.stringify(deptForm)
+}
+
+const formRules = {
+  deptName: [
+    { required: true, message: '请输入组织名称', trigger: 'blur' },
+    { max: 100, message: '组织名称不能超过 100 个字符', trigger: 'blur' }
+  ],
+  deptCode: [
+    { pattern: /^[a-zA-Z][a-zA-Z0-9_-]{1,49}$/, message: '2-50 位，字母开头，仅允许字母、数字、下划线、连字符', trigger: 'blur' }
+  ],
+  leader: [{ max: 50, message: '负责人不能超过 50 个字符', trigger: 'blur' }],
+  phone: [{ pattern: /^$|^1[3-9]\d{9}$/, message: '请输入 11 位有效手机号', trigger: 'blur' }]
+}
+
+function handleDialogClose(done) {
+  if (submitting.value) return
+  if (JSON.stringify(deptForm) === formSnapshot) {
+    done()
+    return
+  }
+  ElMessageBox.confirm('表单存在未保存的修改，关闭后将丢失，确认关闭？', '未保存修改', {
+    type: 'warning',
+    confirmButtonText: '放弃修改',
+    cancelButtonText: '继续编辑'
+  }).then(() => done()).catch(() => {})
+}
+
+function resetForm() {
+  Object.assign(deptForm, emptyDept())
+  formSnapshot = ''
+  formRef.value?.clearValidate()
+}
+
+async function submitForm() {
+  if (submitting.value) return
+  const valid = await formRef.value?.validate().catch(() => false)
+  if (!valid) return
+  submitting.value = true
+  try {
+    const payload = {
+      parentId: Number(deptForm.parentId || 0),
+      name: deptForm.deptName.trim(),
+      deptCode: deptForm.deptCode.trim(),
+      leader: deptForm.leader.trim(),
+      phone: deptForm.phone.trim(),
+      sortOrder: deptForm.sortOrder ?? 0,
+      status: deptForm.status
+    }
+    if (dialogMode.value === 'edit') {
+      await updateDept(deptForm.id, payload)
+      ElMessage.success('组织已更新')
+    } else {
+      await createDept(payload)
+      ElMessage.success('组织已创建')
+    }
+    dialogVisible.value = false
+    await refresh()
+  } catch {
+    // 失败提示由请求层统一展示，保留已填内容供修正后重试
+  } finally {
+    submitting.value = false
+  }
+}
+
+const deleting = ref(false)
+
+async function removeSelected() {
+  if (!selected.value || deleting.value) return
+  const row = selected.value
+  const childCount = row.children?.length || 0
+  const extra = childCount ? '该组织下还有 ' + childCount + ' 个下级单位，需先删除下级。' : '删除后不可恢复。'
+  const ok = await ElMessageBox.confirm(
+    '确认删除组织「' + (row.deptName || '') + '」？' + extra,
+    '删除组织',
+    { type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消' }
+  ).then(() => true).catch(() => false)
+  if (!ok) return
+  deleting.value = true
+  try {
+    await deleteDept(row.id)
+    ElMessage.success('组织已删除')
+    selected.value = null
+    await refresh()
+  } catch {
+    // 失败提示由请求层统一展示
+  } finally {
+    deleting.value = false
+  }
+}
+
+/* ---------- 批量导入 ---------- */
+const importVisible = ref(false)
+const importing = ref(false)
+const templateLoading = ref(false)
+const importFile = ref(null)
+const importFileList = ref([])
+const importResult = ref(null)
+
+function openImport() {
+  importResult.value = null
+  importVisible.value = true
+}
+
+function onImportFileChange(uploadFile) {
+  importFile.value = uploadFile?.raw || null
+  importFileList.value = uploadFile ? [uploadFile] : []
+}
+
+function onImportFileRemove() {
+  importFile.value = null
+  importFileList.value = []
+}
+
+function onImportExceed(files) {
+  const file = files?.[0]
+  if (!file) return
+  importFile.value = file
+  importFileList.value = [{ name: file.name, raw: file, uid: Date.now() }]
+  ElMessage.info('已替换为本次选择的文件')
+}
+
+function handleImportClose(done) {
+  if (importing.value) return
+  done()
+}
+
+function resetImport() {
+  importFile.value = null
+  importFileList.value = []
+  importResult.value = null
+}
+
+async function downloadTemplate() {
+  if (templateLoading.value) return
+  templateLoading.value = true
+  try {
+    const blob = await downloadDeptTemplate()
+    const json = await readJsonBlob(blob)
+    if (json) {
+      ElMessage.warning(json.message || '导入模板暂不可下载，请稍后重试')
+      return
+    }
+    saveBlob(blob, '部门导入模板.xlsx')
+    ElMessage.success('导入模板已下载')
+  } catch {
+    // 失败提示由请求层统一展示
+  } finally {
+    templateLoading.value = false
+  }
+}
+
+// 兼容本地 Mock / 网关把 JSON 错误或任务信息当二进制返回的情况，避免下载出伪 xlsx
+async function readJsonBlob(blob) {
+  if (!(blob instanceof Blob) || !/json/i.test(blob.type || '')) return null
+  try {
+    return JSON.parse(await blob.text())
+  } catch {
+    return {}
+  }
+}
+
+function saveBlob(blob, filename) {
+  const url = window.URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.URL.revokeObjectURL(url)
+}
+
+async function submitImport() {
+  if (importing.value || !importFile.value) return
+  importing.value = true
+  try {
+    const formData = new FormData()
+    formData.append('file', importFile.value)
+    const res = await importDepts(formData)
+    importResult.value = res?.data || { total: 0, success: 0, fail: 0, errors: [] }
+    await refresh()
+    if (importResult.value.fail > 0) {
+      ElMessage.warning('导入完成：成功 ' + importResult.value.success + ' 行，失败 ' + importResult.value.fail + ' 行')
+    } else {
+      ElMessage.success('导入完成：成功 ' + importResult.value.success + ' 行')
+    }
+  } catch {
+    // 失败提示由请求层统一展示，保留已选文件供重试
+  } finally {
+    importing.value = false
+  }
 }
 </script>
 
@@ -670,21 +966,6 @@ function openEdit(row) {
   color: #13293d;
 }
 
-.dept-page :deep(.status-tag) {
-  height: 24px;
-  padding: 0 9px;
-  gap: 0;
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 12px;
-  border: 1px solid var(--border-default);
-  border-radius: 4px;
-}
-
-.dept-page :deep(.status-tag .dot) {
-  display: none;
-}
-
 .op-edit {
   color: var(--brand-600);
 }
@@ -703,6 +984,27 @@ function openEdit(row) {
 
 .dept-form {
   margin-top: 12px;
+}
+
+.import-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.import-toolbar :deep(.el-upload) {
+  display: inline-flex;
+}
+
+.import-result {
+  margin-top: 16px;
+}
+
+.import-result__summary {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--ink-700);
 }
 
 @media (width <= 1280px) {

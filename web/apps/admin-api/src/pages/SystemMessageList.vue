@@ -625,21 +625,6 @@ const detail = ref(null)
   cursor: pointer;
 }
 
-.table-card :deep(.status-tag) {
-  height: 24px;
-  padding: 0 9px;
-  gap: 0;
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 12px;
-  border: 1px solid var(--border-default);
-  border-radius: 4px;
-}
-
-.table-card :deep(.status-tag .dot) {
-  display: none;
-}
-
 .table-card :deep(.el-pagination) {
   justify-content: flex-end;
   gap: 8px;

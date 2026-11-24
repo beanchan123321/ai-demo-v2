@@ -32,13 +32,21 @@ const metrics = {
   secure: await box('.secure'),
   visual: await box('.visual'),
   claimTitle: await box('.visual__title'),
-  brain: await box('.brain'),
+  stage: await box('.visual__stage'),
+  core: await box('.layer--core'),
   gridOpacity: await page.evaluate(() => getComputedStyle(document.querySelector('.visual__grid')).opacity),
-  brainAnimation: await page.evaluate(() => getComputedStyle(document.querySelector('.brain')).animationName),
+  coreAnimation: await page.evaluate(() => getComputedStyle(document.querySelector('.layer--core')).animationName),
+  legend: await page.evaluate(() => [...document.querySelectorAll('.legend__item')].map((e) => e.textContent.trim())),
+  secureText: await page.evaluate(() => document.querySelector('.secure')?.textContent.trim()),
   captchaHasImage: await page.evaluate(() => !!document.querySelector('.captcha-box img'))
 }
 console.log('METRICS ' + JSON.stringify(metrics))
 await page.screenshot({ path: '.artifacts/web/figma-audit/login-1920.png', fullPage: true })
+
+// 交互回归走 mock（真实环境验证码不可预知），几何核对走真实环境
+await page.goto('http://localhost:3010/login', { waitUntil: 'domcontentloaded' })
+await page.waitForSelector('.login-brand', { timeout: 20000 })
+await page.waitForTimeout(500)
 
 // 空值校验：三个字段都应行内报错
 await page.locator('.el-input__inner').nth(0).fill('')

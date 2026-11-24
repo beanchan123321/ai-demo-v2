@@ -697,6 +697,56 @@ services:
       start_period: 60s
     networks: [ai-v2-net]
 
+  # 监控告警服务（2026-11-24 从 V1 移植；库表见 ops/mysql/init/05-monitor.sql）
+  monitor-service:
+    profiles: ["data-stack"]
+    image: ai-v2/monitor-service:local
+    build:
+      context: ..
+      dockerfile: ops/docker/Dockerfile.monitor-service
+    container_name: ai-v2-monitor-service
+    restart: unless-stopped
+    environment:
+      JAVA_OPTS: "-Xms256m -Xmx1g -XX:+UseZGC -XX:+UseContainerSupport -XX:+ExitOnOutOfMemoryError -Djava.net.preferIPv4Stack=true -Duser.timezone=Asia/Shanghai"
+      TZ: Asia/Shanghai
+      SERVER_PORT: "8091"
+      MONITOR_CHANNEL_SECRET_KEY: ${MONITOR_CHANNEL_SECRET_KEY:?required in ops/.env}
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_DISCOVERY_USERNAME: nacos
+      SPRING_CLOUD_NACOS_DISCOVERY_PASSWORD: ${NACOS_PASSWORD:?required in ops/.env}
+      SPRING_CLOUD_NACOS_CONFIG_USERNAME: nacos
+      SPRING_CLOUD_NACOS_CONFIG_PASSWORD: ${NACOS_PASSWORD:?required in ops/.env}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: "6379"
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?required in ops/.env}
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/sys_user?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: ai_user
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD:?required in ops/.env}
+      DB_PASSWORD: ${MYSQL_PASSWORD:?required in ops/.env}
+      JWT_SECRET: ${JWT_SECRET:?required in ops/.env}
+      SM4_KEY: ${SM4_KEY:?required in ops/.env}
+      AIDEMO_INTERNAL_TOKEN: ${AIDEMO_INTERNAL_TOKEN:?required in ops/.env}
+      ROCKETMQ_NAME_SERVER: rocketmq-namesrv:9876
+    ports:
+      - "127.0.0.1:${MONITOR_HOST_PORT:-19091}:8091"   # 仅本地调试入口，API 统一经网关
+    depends_on:
+      nacos:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rocketmq-namesrv:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/8091 || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    networks: [ai-v2-net]
+
   # ==========================================================================
   # 可观测性（profiles: optional-observability，按需启动）
   # ==========================================================================

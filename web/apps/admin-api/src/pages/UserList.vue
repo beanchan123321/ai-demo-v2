@@ -98,42 +98,32 @@
         >
           新增用户
         </el-button>
-        <el-tooltip
-          content="导入接口待接入"
-          placement="top"
+        <el-button
+          :icon="Upload"
+          class="tb-btn"
+          :loading="importing"
+          :disabled="importing"
+          @click="openImport"
         >
-          <el-button
-            :icon="Upload"
-            class="tb-btn"
-            disabled
-          >
-            批量导入
-          </el-button>
-        </el-tooltip>
-        <el-tooltip
-          content="模板下载接口待接入"
-          placement="top"
+          批量导入
+        </el-button>
+        <el-button
+          :icon="Download"
+          class="tb-btn"
+          :loading="templateLoading"
+          @click="downloadTemplate"
         >
-          <el-button
-            :icon="Download"
-            class="tb-btn"
-            disabled
-          >
-            下载模板
-          </el-button>
-        </el-tooltip>
-        <el-tooltip
-          content="导出接口待接入"
-          placement="top"
+          下载模板
+        </el-button>
+        <el-button
+          :icon="Download"
+          class="tb-btn"
+          :loading="exporting"
+          :disabled="exporting"
+          @click="exportList"
         >
-          <el-button
-            :icon="Download"
-            class="tb-btn"
-            disabled
-          >
-            导出
-          </el-button>
-        </el-tooltip>
+          导出
+        </el-button>
       </div>
 
       <div
@@ -151,10 +141,12 @@
 
       <template v-else>
         <el-table
+          ref="tableRef"
           v-loading="loading"
           :data="list"
           row-key="id"
           class="table-stagger"
+          @selection-change="onSelectionChange"
         >
           <el-table-column
             type="selection"
@@ -399,7 +391,7 @@
               type="password"
               show-password
               maxlength="32"
-              placeholder="8-32 位，需包含字母和数字"
+              placeholder="8-32 位，需包含大小写字母、数字和特殊字符"
             />
           </el-form-item>
           <el-form-item
@@ -524,47 +516,16 @@
       width="480px"
       top="8vh"
       :close-on-click-modal="false"
-      @closed="resetPwdForm"
     >
       <el-alert
         type="warning"
         :closable="false"
         show-icon
-        :title="'将为用户「' + (pwdTarget.realName || pwdTarget.username || '') + '」设置新密码，旧密码立即失效。'"
+        :title="'将为用户「' + (pwdTarget.realName || pwdTarget.username || '') + '」生成 12 位强随机密码，旧密码立即失效。'"
       />
-      <el-form
-        ref="pwdFormRef"
-        :model="pwdForm"
-        :rules="pwdRules"
-        label-width="88px"
-        class="pwd-form"
-        @submit.prevent
-      >
-        <el-form-item
-          label="新密码"
-          prop="newPassword"
-        >
-          <el-input
-            v-model="pwdForm.newPassword"
-            type="password"
-            show-password
-            maxlength="32"
-            placeholder="8-32 位，需包含字母和数字"
-          />
-        </el-form-item>
-        <el-form-item
-          label="确认密码"
-          prop="confirmPassword"
-        >
-          <el-input
-            v-model="pwdForm.confirmPassword"
-            type="password"
-            show-password
-            maxlength="32"
-            placeholder="请再次输入新密码"
-          />
-        </el-form-item>
-      </el-form>
+      <p class="pwd-hint">
+        新密码由服务端生成并仅返回一次，重置后该用户的全部登录会话立即失效。
+      </p>
       <template #footer>
         <el-button
           :disabled="pwdSubmitting"
@@ -577,7 +538,134 @@
           :loading="pwdSubmitting"
           @click="submitPassword"
         >
-          确定
+          生成并重置
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 重置密码结果（一次性展示） -->
+    <el-dialog
+      v-model="pwdResultVisible"
+      title="密码重置成功"
+      width="480px"
+      top="8vh"
+      :close-on-click-modal="false"
+      @closed="pwdResult = ''"
+    >
+      <el-alert
+        v-if="pwdResult"
+        type="success"
+        :closable="false"
+        show-icon
+        title="请立即复制并通过安全渠道转交用户，关闭后无法再次查看。"
+      />
+      <el-alert
+        v-else
+        type="warning"
+        :closable="false"
+        show-icon
+        title="密码已重置，但服务端未返回明文密码，请按后端契约确认一次性密码的下发方式。"
+      />
+      <div class="pwd-result">
+        <span class="mono">{{ pwdResult || '（未返回）' }}</span>
+      </div>
+      <template #footer>
+        <el-button @click="copyGeneratedPassword">
+          复制密码
+        </el-button>
+        <el-button
+          type="primary"
+          @click="pwdResultVisible = false"
+        >
+          我已保存
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 批量导入用户 -->
+    <el-dialog
+      v-model="importVisible"
+      title="批量导入用户"
+      width="600px"
+      top="8vh"
+      :close-on-click-modal="false"
+      :before-close="handleImportClose"
+      @closed="resetImport"
+    >
+      <el-alert
+        type="info"
+        :closable="false"
+        show-icon
+        title="支持 .xlsx / .xls，先下载模板按列填写；导入结果按行反馈，失败行可修正后重新导入。"
+      />
+      <div class="import-toolbar">
+        <el-button
+          :icon="Download"
+          :loading="templateLoading"
+          @click="downloadTemplate"
+        >
+          下载导入模板
+        </el-button>
+        <el-upload
+          v-model:file-list="importFileList"
+          :auto-upload="false"
+          :limit="1"
+          accept=".xlsx,.xls"
+          :on-change="onImportFileChange"
+          :on-remove="onImportFileRemove"
+          :on-exceed="onImportExceed"
+        >
+          <el-button :icon="Upload">
+            选择 Excel 文件
+          </el-button>
+        </el-upload>
+      </div>
+      <div
+        v-if="importResult"
+        class="import-result"
+      >
+        <p class="import-result__summary">
+          共 {{ importResult.total ?? 0 }} 行，成功 {{ importResult.success ?? 0 }} 行，失败 {{ importResult.fail ?? 0 }} 行。
+        </p>
+        <el-table
+          v-if="importResult.errors?.length"
+          :data="importResult.errors"
+          size="small"
+          max-height="240"
+        >
+          <el-table-column
+            prop="row"
+            label="行号"
+            width="70"
+          />
+          <el-table-column
+            prop="username"
+            label="用户名"
+            min-width="140"
+            show-overflow-tooltip
+          />
+          <el-table-column
+            prop="reason"
+            label="失败原因"
+            min-width="200"
+            show-overflow-tooltip
+          />
+        </el-table>
+      </div>
+      <template #footer>
+        <el-button
+          :disabled="importing"
+          @click="importVisible = false"
+        >
+          关闭
+        </el-button>
+        <el-button
+          type="primary"
+          :loading="importing"
+          :disabled="!importFile || importing"
+          @click="submitImport"
+        >
+          开始导入
         </el-button>
       </template>
     </el-dialog>
@@ -674,10 +762,13 @@ import { AiAskBar, EmptyState, FilterBar, PageHeader, StatusTag, formatDateTime,
 import {
   createUser,
   deleteUser,
+  downloadUserTemplate,
+  exportUsers,
   getDeptTree,
   getRoleList,
   getUserVO,
   getUserPage,
+  importUsers,
   resetUserPassword,
   updateUser,
   updateUserStatus
@@ -707,6 +798,12 @@ const canReset = computed(() => hasPermission('user:reset-password'))
 const loadError = ref('')
 const deptTree = ref([])
 const roleOptions = ref([])
+const tableRef = ref(null)
+const selectedRows = ref([])
+
+function onSelectionChange(rows) {
+  selectedRows.value = rows || []
+}
 
 // 请求序号：快速切换筛选时丢弃过期响应，避免旧数据覆盖新状态
 let seq = 0
@@ -778,6 +875,8 @@ async function toggleStatus(row) {
     await updateUserStatus(row.id, next)
     ElMessage.success('已' + label + '用户「' + (row.realName || row.username) + '」')
     await refresh()
+  } catch {
+    // 失败提示由请求层统一展示，列表状态保持不变
   } finally {
     busy.id = ''
     busy.action = ''
@@ -797,6 +896,8 @@ async function removeUser(row) {
     await deleteUser(row.id)
     ElMessage.success('用户已删除')
     await refresh()
+  } catch {
+    // 失败提示由请求层统一展示
   } finally {
     busy.id = ''
     busy.action = ''
@@ -834,7 +935,7 @@ const formRules = {
   password: [
     { required: true, message: '请输入初始密码', trigger: 'blur' },
     { min: 8, max: 32, message: '密码长度 8-32 位', trigger: 'blur' },
-    { pattern: /^(?=.*[A-Za-z])(?=.*\d).+$/, message: '密码需同时包含字母和数字', trigger: 'blur' }
+    { pattern: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&#^()_+\-=[\]{};':"\\|,.<>/]).{8,}$/, message: '需包含大写字母、小写字母、数字和特殊字符', trigger: 'blur' }
   ],
   realName: [
     { required: true, message: '请输入真实姓名', trigger: 'blur' },
@@ -902,10 +1003,9 @@ async function submitForm() {
       realName: form.realName,
       phone: form.phone,
       email: form.email,
-      departmentId: form.departmentId || '',
-      departmentName: findDeptName(form.departmentId),
-      roleIds: form.roleIds,
-      roleNames: form.roleIds.map(findRoleName).filter(Boolean).join(','),
+      departmentId: form.departmentId ? Number(form.departmentId) : null,
+      // 后端 roleIds 为逗号分隔字符串（SysUserCreateRequest/UpdateRequest）
+      roleIds: form.roleIds.map(String).join(','),
       post: form.post,
       status: form.status
     }
@@ -918,76 +1018,180 @@ async function submitForm() {
     }
     formVisible.value = false
     await refresh()
+  } catch {
+    // 失败提示由请求层统一展示，保留已填内容
   } finally {
     submitting.value = false
   }
 }
 
-function findDeptName(id) {
-  if (!id) return ''
-  let found = ''
-  const walk = (nodes) => {
-    nodes.forEach((node) => {
-      if (String(node.id) === String(id)) found = node.deptName
-      if (node.children?.length) walk(node.children)
-    })
-  }
-  walk(deptTree.value)
-  return found
-}
-
-function findRoleName(id) {
-  return roleOptions.value.find((role) => String(role.id) === String(id))?.roleName || ''
-}
-
 /* ---------- 重置密码 ---------- */
 const pwdVisible = ref(false)
 const pwdSubmitting = ref(false)
-const pwdFormRef = ref(null)
 const pwdTarget = reactive({ id: '', username: '', realName: '' })
-const pwdForm = reactive({ newPassword: '', confirmPassword: '' })
-
-const pwdRules = {
-  newPassword: [
-    { required: true, message: '请输入新密码', trigger: 'blur' },
-    { min: 8, max: 32, message: '密码长度 8-32 位', trigger: 'blur' },
-    { pattern: /^(?=.*[A-Za-z])(?=.*\d).+$/, message: '密码需同时包含字母和数字', trigger: 'blur' }
-  ],
-  confirmPassword: [
-    { required: true, message: '请再次输入新密码', trigger: 'blur' },
-    {
-      validator: (_rule, value, callback) => {
-        if (value !== pwdForm.newPassword) callback(new Error('两次输入的密码不一致'))
-        else callback()
-      },
-      trigger: 'blur'
-    }
-  ]
-}
+const pwdResultVisible = ref(false)
+const pwdResult = ref('')
 
 function openResetPassword(row) {
   Object.assign(pwdTarget, { id: row.id, username: row.username, realName: row.realName })
   pwdVisible.value = true
 }
 
-function resetPwdForm() {
-  pwdForm.newPassword = ''
-  pwdForm.confirmPassword = ''
-  pwdFormRef.value?.clearValidate()
-}
-
 async function submitPassword() {
   if (pwdSubmitting.value) return
-  const valid = await pwdFormRef.value?.validate().catch(() => false)
-  if (!valid) return
   pwdSubmitting.value = true
   try {
-    await resetUserPassword(pwdTarget.id, pwdForm.newPassword)
-    ElMessage.success('密码已重置，请通知用户使用新密码登录')
+    // 后端系统生成密码：请求体只传 id，明文仅在本响应返回一次
+    const res = await resetUserPassword(pwdTarget.id)
+    pwdResult.value = res?.data || ''
     pwdVisible.value = false
+    pwdResultVisible.value = true
+  } catch {
+    // 失败提示由请求层统一展示，保留弹窗供重试
   } finally {
     pwdSubmitting.value = false
   }
+}
+
+async function copyGeneratedPassword() {
+  if (!pwdResult.value) return
+  try {
+    await navigator.clipboard.writeText(pwdResult.value)
+    ElMessage.success('已复制到剪贴板')
+  } catch {
+    ElMessage.warning('复制失败，请手动选择密码复制')
+  }
+}
+
+/* ---------- 批量导入 / 模板 / 导出 ---------- */
+const importing = ref(false)
+const templateLoading = ref(false)
+const exporting = ref(false)
+const importVisible = ref(false)
+const importFile = ref(null)
+const importFileList = ref([])
+const importResult = ref(null)
+
+function openImport() {
+  importResult.value = null
+  importVisible.value = true
+}
+
+function onImportFileChange(uploadFile) {
+  importFile.value = uploadFile?.raw || null
+  importFileList.value = uploadFile ? [uploadFile] : []
+}
+
+function onImportFileRemove() {
+  importFile.value = null
+  importFileList.value = []
+}
+
+function onImportExceed(files) {
+  const file = files?.[0]
+  if (!file) return
+  importFile.value = file
+  importFileList.value = [{ name: file.name, raw: file, uid: Date.now() }]
+  ElMessage.info('已替换为本次选择的文件')
+}
+
+function handleImportClose(done) {
+  if (importing.value) return
+  done()
+}
+
+function resetImport() {
+  importFile.value = null
+  importFileList.value = []
+  importResult.value = null
+}
+
+async function downloadTemplate() {
+  if (templateLoading.value) return
+  templateLoading.value = true
+  try {
+    const blob = await downloadUserTemplate()
+    saveBlob(blob, '用户导入模板.xlsx')
+    ElMessage.success('导入模板已下载')
+  } catch {
+    // 失败提示由请求层统一展示
+  } finally {
+    templateLoading.value = false
+  }
+}
+
+async function submitImport() {
+  if (importing.value || !importFile.value) return
+  importing.value = true
+  try {
+    const formData = new FormData()
+    formData.append('file', importFile.value)
+    const res = await importUsers(formData)
+    importResult.value = res?.data || { total: 0, success: 0, fail: 0, errors: [] }
+    await refresh()
+    if (importResult.value.fail > 0) {
+      ElMessage.warning('导入完成：成功 ' + importResult.value.success + ' 行，失败 ' + importResult.value.fail + ' 行')
+    } else {
+      ElMessage.success('导入完成：成功 ' + importResult.value.success + ' 行')
+    }
+  } catch {
+    // 失败提示由请求层统一展示，保留已选文件供重试
+  } finally {
+    importing.value = false
+  }
+}
+
+async function exportList() {
+  if (exporting.value) return
+  const ids = selectedRows.value.map((row) => row.id)
+  const payload = {
+    ids: ids.length ? ids : null,
+    username: query.keyword || '',
+    keyword: query.keyword || '',
+    status: query.status === '' || query.status === undefined || query.status === null ? null : Number(query.status),
+    departmentId: query.departmentId ? Number(query.departmentId) : null
+  }
+  exporting.value = true
+  try {
+    const blob = await exportUsers(payload)
+    const json = await readJsonBlob(blob)
+    if (json) {
+      const info = json.data || {}
+      ElMessage.info(
+        info.fileName
+          ? '导出任务已生成：' + info.fileName + '（任务 ' + (info.taskId ?? '-') + '）'
+          : json.message || '导出任务已生成，请稍后在下载中心查看'
+      )
+      return
+    }
+    saveBlob(blob, '用户列表_' + formatDateTime(new Date()).replace(/[- :]/g, '') + '.xlsx')
+    ElMessage.success(ids.length ? '已导出勾选的 ' + ids.length + ' 个用户' : '已按当前筛选条件导出用户')
+  } catch {
+    // 失败提示由请求层统一展示
+  } finally {
+    exporting.value = false
+  }
+}
+
+// 兼容本地 Mock / 网关把 JSON 任务信息当二进制返回的情况，避免下载出伪 xlsx
+async function readJsonBlob(blob) {
+  if (!(blob instanceof Blob) || !/json/i.test(blob.type || '')) return null
+  try {
+    return JSON.parse(await blob.text())
+  } catch {
+    return {}
+  }
+}
+
+function saveBlob(blob, filename) {
+  const url = window.URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.URL.revokeObjectURL(url)
 }
 
 /* ---------- 用户详情（只读） ---------- */
@@ -1075,21 +1279,6 @@ function retryDetail() {
 
 .table-card :deep(.el-table td.el-table__cell .cell) {
   color: #13293d;
-}
-
-.table-card :deep(.status-tag) {
-  height: 24px;
-  padding: 0 9px;
-  gap: 0;
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 12px;
-  border: 1px solid var(--border-default);
-  border-radius: 4px;
-}
-
-.table-card :deep(.status-tag .dot) {
-  display: none;
 }
 
 .table-card :deep(.el-pagination) {
@@ -1220,6 +1409,46 @@ function retryDetail() {
 
 .pwd-form {
   margin-top: 16px;
+}
+
+.pwd-hint {
+  margin: 12px 0 0;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--ink-500);
+}
+
+.pwd-result {
+  margin-top: 16px;
+  padding: 12px 16px;
+  font-size: 18px;
+  letter-spacing: 1px;
+  color: var(--ink-900);
+  background: var(--surface-sunken);
+  border: 1px dashed var(--border-strong);
+  border-radius: 6px;
+  user-select: all;
+}
+
+.import-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.import-toolbar :deep(.el-upload) {
+  display: inline-flex;
+}
+
+.import-result {
+  margin-top: 16px;
+}
+
+.import-result__summary {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--ink-700);
 }
 
 @media (width <= 900px) {

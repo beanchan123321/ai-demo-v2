@@ -246,6 +246,7 @@
     >
       <div
         v-if="detailData"
+        v-loading="detailLoading"
         class="history-detail"
       >
         <div class="monitor-detail-meta">
@@ -346,7 +347,7 @@ import { ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { RefreshLeft, Search } from '@element-plus/icons-vue'
 import { EmptyState } from '@web/shared/src'
-import { getHistoryPage } from '../api/monitor'
+import { getHistoryDetail, getHistoryPage } from '../api/monitor'
 import useMonitorTable from '../composables/useMonitorTable'
 import {
   channelTypeLabel,
@@ -395,10 +396,24 @@ function handleSizeChange() {
 
 const detailVisible = ref(false)
 const detailData = ref(null)
+const detailLoading = ref(false)
+let detailSeq = 0
 
-function openDetail(row) {
+async function openDetail(row) {
+  // 先用行数据占位，再按 POST /history/detail {id} 拉取详情（recipient 等服务端已脱敏）
+  const seq = ++detailSeq
   detailData.value = normalizeHistory(row)
   detailVisible.value = true
+  detailLoading.value = true
+  try {
+    const res = await getHistoryDetail(row.id)
+    if (seq !== detailSeq) return
+    if (res?.data) detailData.value = normalizeHistory({ ...row, ...res.data })
+  } catch {
+    /* 请求层已提示，保留行数据展示 */
+  } finally {
+    if (seq === detailSeq) detailLoading.value = false
+  }
 }
 </script>
 

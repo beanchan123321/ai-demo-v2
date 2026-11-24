@@ -2,6 +2,7 @@
 package com.aidemo.api.admin.service;
 
 import com.aidemo.api.admin.entity.SysConfig;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.Map;
@@ -19,4 +20,13 @@ public interface SysConfigService {
 
     /** 批量保存（按 key upsert）；operatorId 为操作人（审计 update_by） */
     void saveAll(Map<String, String> values, Long operatorId);
+
+    /**
+     * 上传系统 Logo：校验 PNG/JPEG/WebP（文件头为准）与 ≤100KB，转 data URL 写入 system.logo。
+     *
+     * @param file       上传文件（multipart 字段 file）
+     * @param operatorId 操作人（审计 update_by）
+     * @return 落库的 data URL（同时回给前端做即时预览）
+     */
+    String uploadLogo(MultipartFile file, Long operatorId);
 }

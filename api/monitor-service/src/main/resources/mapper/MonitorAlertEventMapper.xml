@@ -1,0 +1,185 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--AI-GEN:2026-10-14 [NEW] by [GLM] ZR-->
+<mapper namespace="com.aidemo.api.monitor.mapper.MonitorAlertEventMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.monitor.entity.MonitorAlertEvent">
+        <id column="id" property="id"/>
+        <result column="rule_id" property="ruleId"/>
+        <result column="rule_name" property="ruleName"/>
+        <result column="alert_type" property="alertType"/>
+        <result column="metric_name" property="metricName"/>
+        <result column="metric_field" property="metricField"/>
+        <result column="operator" property="operator"/>
+        <result column="trigger_value" property="triggerValue"/>
+        <result column="expected_value" property="expectedValue"/>
+        <result column="alert_methods" property="alertMethods"/>
+        <result column="alert_position" property="alertPosition"/>
+        <result column="alert_level" property="alertLevel"/>
+        <result column="notification_content" property="notificationContent"/>
+        <result column="site_read" property="siteRead"/>
+        <result column="site_read_time" property="siteReadTime"/>
+        <result column="trigger_time" property="triggerTime"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="deleted" property="deleted"/>
+    </resultMap>
+
+    <sql id="baseColumn">
+        id, rule_id, rule_name, alert_type, metric_name, metric_field, operator,
+        trigger_value, expected_value, alert_methods, alert_position, alert_level, notification_content,
+        site_read, site_read_time, trigger_time, create_time, update_time, deleted
+    </sql>
+
+    <!--
+      //@AI-GEN:2026-11-07 [NEW] by [GLM] CHB
+      列表列：不含 notification_content（TEXT，仅详情弹窗使用），避免分页响应被大字段放大。
+    -->
+    <sql id="listColumn">
+        id, rule_id, rule_name, alert_type, metric_name, metric_field, operator,
+        trigger_value, expected_value, alert_methods, alert_position, alert_level,
+        site_read, site_read_time, trigger_time, create_time, update_time, deleted
+    </sql>
+
+    <insert id="insert" parameterType="com.aidemo.api.monitor.entity.MonitorAlertEvent">
+        INSERT INTO monitor_alert_event (
+            id, rule_id, rule_name, alert_type, metric_name, metric_field, operator,
+            trigger_value, expected_value, alert_methods, alert_position, alert_level, notification_content,
+            site_read, site_read_time, trigger_time, create_time, update_time, deleted
+        ) VALUES (
+            #{id}, #{ruleId}, #{ruleName}, #{alertType}, #{metricName}, #{metricField}, #{operator},
+            #{triggerValue}, #{expectedValue}, #{alertMethods}, #{alertPosition}, #{alertLevel}, #{notificationContent},
+            #{siteRead}, #{siteReadTime}, #{triggerTime}, NOW(), NOW(), 0
+        )
+    </insert>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="baseColumn"/>
+        FROM monitor_alert_event
+        WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <!-- //@AI-GEN:2026-11-07 [MOD] by [GLM] CHB 列表去 TEXT；trigger_time,id 稳定排序 -->
+    <select id="selectPage" resultMap="BaseResultMap">
+        SELECT <include refid="listColumn"/>
+        FROM monitor_alert_event
+        WHERE deleted = 0
+        <if test="keyword != null and keyword != ''">
+            AND (rule_name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\'
+                 OR metric_name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\')
+        </if>
+        <if test="alertType != null and alertType != ''">
+            AND alert_type = #{alertType}
+        </if>
+        <!--AI-GEN:2026-10-27 [NEW] by [GLM] CHB（SYSTEM 事件仅管理员可见）-->
+        <if test="excludeSystem">
+            AND alert_type != 'SYSTEM'
+        </if>
+        <if test="alertLevel != null and alertLevel != ''">
+            AND alert_level = #{alertLevel}
+        </if>
+        <if test="siteRead != null">
+            AND site_read = #{siteRead}
+        </if>
+        ORDER BY trigger_time DESC, id DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <!-- 有界 COUNT：最多数 countLimit 行，避免告警表全量 COUNT -->
+    <select id="selectCount" resultType="java.lang.Integer">
+        SELECT COUNT(*) FROM (
+            SELECT 1
+            FROM monitor_alert_event
+            WHERE deleted = 0
+            <if test="keyword != null and keyword != ''">
+                AND (rule_name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\'
+                     OR metric_name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\')
+            </if>
+            <if test="alertType != null and alertType != ''">
+                AND alert_type = #{alertType}
+            </if>
+            <if test="excludeSystem">
+                AND alert_type != 'SYSTEM'
+            </if>
+            <if test="alertLevel != null and alertLevel != ''">
+                AND alert_level = #{alertLevel}
+            </if>
+            <if test="siteRead != null">
+                AND site_read = #{siteRead}
+            </if>
+            LIMIT #{countLimit}
+        ) t
+    </select>
+
+    <!--
+      //@AI-GEN:2026-11-07 [MOD] by [GLM] CHB 轮询接口瘦身：
+      仅回弹窗/横幅必需字段，notification_content 截断 200 字符（前端也只展示 120 字符摘要），
+      trigger_time,id 稳定排序确保新增告警不会把旧未读挤出分页。
+    -->
+    <select id="selectUnread" resultMap="BaseResultMap">
+        SELECT id, rule_id, rule_name, alert_type, metric_name, metric_field, operator,
+               trigger_value, expected_value, alert_methods, alert_position, alert_level,
+               LEFT(notification_content, 200) AS notification_content,
+               site_read, trigger_time
+        FROM monitor_alert_event
+        WHERE deleted = 0 AND site_read = 0
+        <if test="excludeSystem">
+            AND alert_type != 'SYSTEM'
+        </if>
+        ORDER BY trigger_time DESC, id DESC
+        LIMIT #{limit}
+    </select>
+
+    <!-- 导出勾选 ids：一次 IN 查询替代循环 selectById -->
+    <!-- //@AI-GEN:2026-11-07 [NEW] by [GLM] CHB -->
+    <select id="selectByIds" resultMap="BaseResultMap">
+        SELECT <include refid="baseColumn"/>
+        FROM monitor_alert_event
+        WHERE deleted = 0
+          AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        ORDER BY trigger_time DESC, id DESC
+    </select>
+
+    <update id="markSiteRead">
+        UPDATE monitor_alert_event
+        SET site_read = 1, site_read_time = NOW(), update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!--AI-GEN:2026-10-22 [NEW] by CHB（通知分发备注：失败/抑制原因回写告警事件）-->
+    <update id="appendNotificationNote">
+        UPDATE monitor_alert_event
+        SET notification_content = CONCAT(IFNULL(notification_content, ''), '\n', #{note}),
+            update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="markAllSiteRead">
+        UPDATE monitor_alert_event
+        SET site_read = 1, site_read_time = NOW(), update_time = NOW()
+        WHERE deleted = 0 AND site_read = 0
+        <!--AI-GEN:2026-10-27 [NEW] by [GLM] CHB（非管理员的全部已读不碰 SYSTEM 事件）-->
+        <if test="excludeSystem">
+            AND alert_type != 'SYSTEM'
+        </if>
+    </update>
+
+    <update id="delete">
+        UPDATE monitor_alert_event
+        SET deleted = 1, update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="batchDelete">
+        UPDATE monitor_alert_event
+        SET deleted = 1, update_time = NOW()
+        WHERE deleted = 0 AND id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+</mapper>

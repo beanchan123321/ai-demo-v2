@@ -216,45 +216,30 @@
                 >
                   删除
                 </el-button>
-                <el-tooltip
-                  content="接口待接入"
-                  placement="top"
+                <el-button
+                  v-if="canAssignMenu"
+                  link
+                  :disabled="isBusy(row.id)"
+                  @click="openAssignMenu(row)"
                 >
-                  <span class="op-disabled">
-                    <el-button
-                      link
-                      disabled
-                    >
-                      分配菜单
-                    </el-button>
-                  </span>
-                </el-tooltip>
-                <el-tooltip
-                  content="接口待接入"
-                  placement="top"
+                  分配菜单
+                </el-button>
+                <el-button
+                  v-if="canAssignPermission"
+                  link
+                  :disabled="isBusy(row.id)"
+                  @click="openAssignPermission(row)"
                 >
-                  <span class="op-disabled">
-                    <el-button
-                      link
-                      disabled
-                    >
-                      分配权限
-                    </el-button>
-                  </span>
-                </el-tooltip>
-                <el-tooltip
-                  content="接口待接入"
-                  placement="top"
+                  分配权限
+                </el-button>
+                <el-button
+                  v-if="canAssignUser"
+                  link
+                  :disabled="isBusy(row.id)"
+                  @click="openAssignUser(row)"
                 >
-                  <span class="op-disabled">
-                    <el-button
-                      link
-                      disabled
-                    >
-                      分配用户
-                    </el-button>
-                  </span>
-                </el-tooltip>
+                  分配用户
+                </el-button>
               </div>
             </template>
           </el-table-column>
@@ -439,15 +424,158 @@
         </el-descriptions-item>
       </el-descriptions>
     </el-dialog>
+
+    <!-- 分配菜单 -->
+    <el-dialog
+      v-model="menuDialogVisible"
+      title="分配菜单"
+      width="560px"
+      top="6vh"
+      :close-on-click-modal="false"
+      :before-close="closeAssignDialog('menu')"
+    >
+      <p class="assign-hint">
+        为角色「{{ assignTarget?.roleName || '-' }}」勾选可访问的菜单，保存后立即生效。
+      </p>
+      <div
+        v-loading="menuLoading"
+        class="assign-tree"
+      >
+        <el-tree
+          ref="menuTreeRef"
+          :data="menuTree"
+          node-key="key"
+          show-checkbox
+          default-expand-all
+          check-strictly
+          :props="{ label: 'menuName', children: 'children' }"
+          empty-text="暂无可分配菜单"
+        />
+      </div>
+      <template #footer>
+        <el-button
+          :disabled="menuSubmitting"
+          @click="menuDialogVisible = false"
+        >
+          取消
+        </el-button>
+        <el-button
+          type="primary"
+          :loading="menuSubmitting"
+          @click="submitAssignMenu"
+        >
+          确定
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 分配权限 -->
+    <el-dialog
+      v-model="permDialogVisible"
+      title="分配权限"
+      width="720px"
+      top="6vh"
+      :close-on-click-modal="false"
+      :before-close="closeAssignDialog('permission')"
+    >
+      <p class="assign-hint">
+        为角色「{{ assignTarget?.roleName || '-' }}」勾选权限点，保存后立即生效。
+      </p>
+      <div
+        v-loading="permLoading"
+        class="assign-transfer"
+      >
+        <el-transfer
+          v-model="permSelected"
+          :data="permOptions"
+          filterable
+          filter-placeholder="搜索权限名称或标识"
+          :titles="['未分配', '已分配']"
+          :props="{ key: 'key', label: 'label' }"
+        />
+      </div>
+      <template #footer>
+        <el-button
+          :disabled="permSubmitting"
+          @click="permDialogVisible = false"
+        >
+          取消
+        </el-button>
+        <el-button
+          type="primary"
+          :loading="permSubmitting"
+          @click="submitAssignPermission"
+        >
+          确定
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <!-- 分配用户 -->
+    <el-dialog
+      v-model="userDialogVisible"
+      title="分配用户"
+      width="720px"
+      top="6vh"
+      :close-on-click-modal="false"
+      :before-close="closeAssignDialog('user')"
+    >
+      <p class="assign-hint">
+        为角色「{{ assignTarget?.roleName || '-' }}」分配用户，保存后用户立即获得该角色权限。
+      </p>
+      <div
+        v-loading="userLoading"
+        class="assign-transfer"
+      >
+        <el-transfer
+          v-model="userSelected"
+          :data="userOptions"
+          filterable
+          filter-placeholder="搜索用户名或姓名"
+          :titles="['未分配', '已分配']"
+          :props="{ key: 'key', label: 'label' }"
+        />
+      </div>
+      <template #footer>
+        <el-button
+          :disabled="userSubmitting"
+          @click="userDialogVisible = false"
+        >
+          取消
+        </el-button>
+        <el-button
+          type="primary"
+          :loading="userSubmitting"
+          @click="submitAssignUser"
+        >
+          确定
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { MagicStick, Plus } from '@element-plus/icons-vue'
 import { AiAskBar, EmptyState, FilterBar, PageHeader, StatusTag, formatDateTime, hasPermission, useTablePage } from '@web/shared/src'
-import { deleteRole, getDeptTree, getRolePage, saveRole, updateRole } from '../api/admin'
+import {
+  assignRoleMenus,
+  assignRolePermissions,
+  assignRoleUsers,
+  deleteRole,
+  getDeptTree,
+  getMenuTree,
+  getPermissionList,
+  getRoleMenus,
+  getRolePage,
+  getRolePermissions,
+  getRoleUsers,
+  getUserPage,
+  saveRole,
+  updateRole
+} from '../api/admin'
 
 const deptTreeProps = { label: 'deptName', value: 'id', children: 'children' }
 const statusMap = {
@@ -458,6 +586,9 @@ const statusMap = {
 const canAdd = computed(() => hasPermission('role:add') || hasPermission('role:edit'))
 const canEdit = computed(() => hasPermission('role:edit'))
 const canDelete = computed(() => hasPermission('role:delete'))
+const canAssignMenu = computed(() => hasPermission('role:assign-menu'))
+const canAssignPermission = computed(() => hasPermission('role:assign-permission'))
+const canAssignUser = computed(() => hasPermission('role:assign-user'))
 
 const loadError = ref('')
 const deptTree = ref([])
@@ -556,6 +687,8 @@ async function toggleStatus(row) {
     })
     ElMessage.success('角色已' + label)
     await refresh()
+  } catch {
+    // 失败提示由请求层统一展示，行状态保持不变
   } finally {
     busy.id = ''
     busy.action = ''
@@ -575,6 +708,8 @@ async function removeRole(row) {
     await deleteRole(row.id)
     ElMessage.success('角色已删除')
     await refresh()
+  } catch {
+    // 失败提示由请求层统一展示
   } finally {
     busy.id = ''
     busy.action = ''
@@ -668,6 +803,8 @@ async function submitForm() {
     }
     formVisible.value = false
     await refresh()
+  } catch {
+    // 失败提示由请求层统一展示，保留已填内容
   } finally {
     submitting.value = false
   }
@@ -679,6 +816,156 @@ const detail = ref(null)
 function openDetail(row) {
   detail.value = row
   detailVisible.value = true
+}
+
+/* ---------- 分配菜单 / 权限 / 用户 ---------- */
+const assignTarget = ref(null)
+
+const menuDialogVisible = ref(false)
+const menuLoading = ref(false)
+const menuSubmitting = ref(false)
+const menuTree = ref([])
+const menuTreeRef = ref(null)
+
+const permDialogVisible = ref(false)
+const permLoading = ref(false)
+const permSubmitting = ref(false)
+const permOptions = ref([])
+const permSelected = ref([])
+
+const userDialogVisible = ref(false)
+const userLoading = ref(false)
+const userSubmitting = ref(false)
+const userOptions = ref([])
+const userSelected = ref([])
+
+function normalizeMenuTree(nodes) {
+  return nodes.map((node) => ({
+    ...node,
+    key: String(node.id),
+    children: node.children?.length ? normalizeMenuTree(node.children) : []
+  }))
+}
+
+function closeAssignDialog(kind) {
+  return (done) => {
+    const submitting = kind === 'menu'
+      ? menuSubmitting.value
+      : kind === 'permission'
+        ? permSubmitting.value
+        : userSubmitting.value
+    if (submitting) return
+    done()
+  }
+}
+
+async function openAssignMenu(row) {
+  assignTarget.value = row
+  menuTree.value = []
+  menuDialogVisible.value = true
+  menuLoading.value = true
+  try {
+    const [treeRes, idsRes] = await Promise.all([getMenuTree(), getRoleMenus(row.id)])
+    menuTree.value = normalizeMenuTree(treeRes?.data || [])
+    await nextTick()
+    const checked = (idsRes?.data || []).map((id) => String(id))
+    menuTreeRef.value?.setCheckedKeys(checked)
+  } catch {
+    menuTree.value = []
+  } finally {
+    menuLoading.value = false
+  }
+}
+
+async function submitAssignMenu() {
+  if (menuSubmitting.value || !assignTarget.value) return
+  menuSubmitting.value = true
+  try {
+    const menuIds = menuTreeRef.value?.getCheckedKeys() || []
+    await assignRoleMenus(assignTarget.value.id, menuIds)
+    ElMessage.success('角色菜单已更新')
+    menuDialogVisible.value = false
+  } catch {
+    // 失败提示由请求层统一展示，保留当前勾选
+  } finally {
+    menuSubmitting.value = false
+  }
+}
+
+async function openAssignPermission(row) {
+  assignTarget.value = row
+  permOptions.value = []
+  permSelected.value = []
+  permDialogVisible.value = true
+  permLoading.value = true
+  try {
+    const [listRes, idsRes] = await Promise.all([getPermissionList(), getRolePermissions(row.id)])
+    const options = (listRes?.data || []).map((item) => ({
+      key: String(item.id),
+      label: (item.permName || '') + '（' + (item.permCode || '') + '）'
+    }))
+    permOptions.value = options
+    const owned = new Set((idsRes?.data || []).map((id) => String(id)))
+    permSelected.value = options.filter((option) => owned.has(option.key)).map((option) => option.key)
+  } catch (error) {
+    ElMessage.error(error?.message || '权限列表加载失败，请重试')
+  } finally {
+    permLoading.value = false
+  }
+}
+
+async function submitAssignPermission() {
+  if (permSubmitting.value || !assignTarget.value) return
+  permSubmitting.value = true
+  try {
+    await assignRolePermissions(assignTarget.value.id, permSelected.value)
+    ElMessage.success('角色权限已更新')
+    permDialogVisible.value = false
+  } catch {
+    // 失败提示由请求层统一展示，保留当前勾选
+  } finally {
+    permSubmitting.value = false
+  }
+}
+
+async function openAssignUser(row) {
+  assignTarget.value = row
+  userOptions.value = []
+  userSelected.value = []
+  userDialogVisible.value = true
+  userLoading.value = true
+  try {
+    const [pageRes, idsRes] = await Promise.all([
+      getUserPage({ pageNum: 1, pageSize: 500 }),
+      getRoleUsers(row.id)
+    ])
+    const records = pageRes?.data?.records || []
+    const options = records.map((user) => ({
+      key: String(user.id),
+      label: (user.realName || user.username || '-') + (user.username ? '（' + user.username + '）' : '')
+    }))
+    userOptions.value = options
+    const owned = new Set((idsRes?.data || []).map((id) => String(id)))
+    userSelected.value = options.filter((option) => owned.has(option.key)).map((option) => option.key)
+  } catch (error) {
+    ElMessage.error(error?.message || '用户列表加载失败，请重试')
+  } finally {
+    userLoading.value = false
+  }
+}
+
+async function submitAssignUser() {
+  if (userSubmitting.value || !assignTarget.value) return
+  userSubmitting.value = true
+  try {
+    await assignRoleUsers(assignTarget.value.id, userSelected.value)
+    ElMessage.success('角色用户已更新')
+    userDialogVisible.value = false
+  } catch {
+    // 失败提示由请求层统一展示，保留当前勾选
+  } finally {
+    userSubmitting.value = false
+  }
 }
 </script>
 
@@ -733,21 +1020,6 @@ function openDetail(row) {
 
 .table-card :deep(.el-table td.el-table__cell .cell) {
   color: #13293d;
-}
-
-.table-card :deep(.status-tag) {
-  height: 24px;
-  padding: 0 9px;
-  gap: 0;
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 12px;
-  border: 1px solid var(--border-default);
-  border-radius: 4px;
-}
-
-.table-card :deep(.status-tag .dot) {
-  display: none;
 }
 
 .table-card :deep(.el-pagination) {
@@ -883,6 +1155,28 @@ function openDetail(row) {
   max-height: 62vh;
   overflow-y: auto;
   padding-right: 6px;
+}
+
+.assign-hint {
+  margin: 0 0 12px;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--ink-500);
+}
+
+.assign-tree {
+  max-height: 52vh;
+  min-height: 200px;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--border-default);
+  border-radius: 6px;
+}
+
+.assign-transfer {
+  display: flex;
+  justify-content: center;
+  min-height: 240px;
 }
 
 @media (width <= 900px) {

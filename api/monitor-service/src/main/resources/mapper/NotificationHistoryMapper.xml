@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.monitor.mapper.NotificationHistoryMapper">
+    
+    <resultMap id="BaseResultMap" type="com.aidemo.api.monitor.entity.MonitorNotificationHistory">
+        <id column="id" property="id"/>
+        <result column="rule_id" property="ruleId"/>
+        <result column="rule_name" property="ruleName"/>
+        <result column="event_id" property="eventId"/>
+        <result column="channel_type" property="channelType"/>
+        <result column="channel_name" property="channelName"/>
+        <result column="recipient" property="recipient"/>
+        <result column="trigger_value" property="triggerValue"/>
+        <result column="expected_value" property="expectedValue"/>
+        <result column="metric_field" property="metricField"/>
+        <result column="operator" property="operator"/>
+        <result column="notification_content" property="notificationContent"/>
+        <result column="ai_analysis" property="aiAnalysis"/>
+        <result column="send_status" property="sendStatus"/>
+        <result column="error_message" property="errorMessage"/>
+        <result column="retry_count" property="retryCount"/>
+        <result column="sent_time" property="sentTime"/>
+        <result column="trigger_time" property="triggerTime"/>
+        <result column="create_time" property="createTime"/>
+    </resultMap>
+
+    <!--AI-GEN:2026-10-14 [NEW] by [GLM] ZR（补 event_id/metric_field/operator 列映射，列远程已存在）-->
+    <sql id="baseColumn">
+        id, rule_id, rule_name, event_id, channel_type, channel_name, recipient,
+        trigger_value, expected_value, metric_field, operator,
+        notification_content, ai_analysis,
+        send_status, error_message, retry_count, sent_time, trigger_time, create_time
+    </sql>
+
+    <!--
+      //@AI-GEN:2026-11-07 [NEW] by [GLM] CHB
+      列表列：不返回 ai_analysis（TEXT，列表/详情均未展示），error_message 截断 500 字符；
+      notification_content 保留（列表预览+详情同源，完整内容为业务需要）。
+    -->
+    <sql id="listColumn">
+        id, rule_id, rule_name, event_id, channel_type, channel_name, recipient,
+        trigger_value, expected_value, metric_field, operator,
+        notification_content,
+        send_status, LEFT(error_message, 500) AS error_message, retry_count, sent_time, trigger_time, create_time
+    </sql>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO monitor_notification_history (
+            id, rule_id, rule_name, event_id, channel_type, channel_name, recipient,
+            trigger_value, expected_value, metric_field, operator,
+            notification_content, ai_analysis,
+            send_status, error_message, retry_count, sent_time, trigger_time, create_time
+        ) VALUES (
+            #{id}, #{ruleId}, #{ruleName}, #{eventId}, #{channelType}, #{channelName}, #{recipient},
+            #{triggerValue}, #{expectedValue}, #{metricField}, #{operator},
+            #{notificationContent}, #{aiAnalysis},
+            #{sendStatus}, #{errorMessage}, #{retryCount}, #{sentTime}, #{triggerTime}, #{createTime}
+        )
+    </insert>
+    
+    <select id="countByRuleId" resultType="java.lang.Integer">
+        SELECT COUNT(*) FROM monitor_notification_history WHERE rule_id = #{ruleId}
+    </select>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="baseColumn"/>
+        FROM monitor_notification_history
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectPage" resultMap="BaseResultMap">
+        SELECT <include refid="listColumn"/>
+        FROM monitor_notification_history
+        WHERE 1=1
+        <if test="ruleId != null">
+            AND rule_id = #{ruleId}
+        </if>
+        <!--AI-GEN:2026-10-14 [NEW] by [GLM] ZR（规则名称模糊筛选）-->
+        <if test="ruleName != null and ruleName != ''">
+            AND rule_name LIKE CONCAT('%', #{ruleName}, '%') ESCAPE '\'
+        </if>
+        <if test="channelType != null and channelType != ''">
+            AND channel_type = #{channelType}
+        </if>
+        <if test="sendStatus != null and sendStatus != ''">
+            AND send_status = #{sendStatus}
+        </if>
+        ORDER BY create_time DESC, id DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <!-- 有界 COUNT：最多数 countLimit 行 -->
+    <select id="selectCount" resultType="java.lang.Integer">
+        SELECT COUNT(*) FROM (
+            SELECT 1
+            FROM monitor_notification_history
+            WHERE 1=1
+            <if test="ruleId != null">
+                AND rule_id = #{ruleId}
+            </if>
+            <if test="ruleName != null and ruleName != ''">
+                AND rule_name LIKE CONCAT('%', #{ruleName}, '%') ESCAPE '\'
+            </if>
+            <if test="channelType != null and channelType != ''">
+                AND channel_type = #{channelType}
+            </if>
+            <if test="sendStatus != null and sendStatus != ''">
+                AND send_status = #{sendStatus}
+            </if>
+            LIMIT #{countLimit}
+        ) t
+    </select>
+
+    <!--AI-GEN:2026-10-14 [NEW] by [GLM] ZR（告警事件关联通知记录）-->
+    <!-- //@AI-GEN:2026-11-07 [MOD] by [GLM] CHB 详情内通知列表不取 notification_content/ai_analysis（前端仅展示渠道/接收者/状态/时间/错误），error_message 截断 500 -->
+    <select id="selectByEventId" resultMap="BaseResultMap">
+        SELECT id, rule_id, rule_name, event_id, channel_type, channel_name, recipient,
+               send_status, LEFT(error_message, 500) AS error_message, retry_count,
+               sent_time, trigger_time, create_time
+        FROM monitor_notification_history
+        WHERE event_id = #{eventId}
+        ORDER BY create_time DESC, id DESC
+    </select>
+
+    <!--AI-GEN:2026-10-14 [NEW] by [GLM] ZR（失败通知重试候选）-->
+    <select id="selectRetryCandidates" resultMap="BaseResultMap">
+        SELECT <include refid="baseColumn"/>
+        FROM monitor_notification_history
+        WHERE send_status IN ('FAILED', 'RETRY')
+          AND retry_count &lt; #{maxRetry}
+          AND channel_type = 'EMAIL'
+          AND recipient IS NOT NULL AND recipient != ''
+        ORDER BY create_time ASC
+        LIMIT #{limit}
+    </select>
+
+    <!--AI-GEN:2026-10-14 [NEW] by [GLM] ZR（重试结果更新）-->
+    <update id="updateRetryResult">
+        UPDATE monitor_notification_history
+        SET send_status = #{sendStatus},
+            error_message = #{errorMessage},
+            retry_count = #{retryCount},
+            sent_time = <if test='sendStatus == "SENT"'>NOW()</if><if test='sendStatus != "SENT"'>sent_time</if>
+        WHERE id = #{id}
+    </update>
+    
+</mapper>

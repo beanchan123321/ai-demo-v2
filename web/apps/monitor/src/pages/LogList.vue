@@ -201,8 +201,10 @@ const ruleId = computed(() => String(route.query.ruleId || ''))
 const ruleName = computed(() => String(route.query.ruleName || ''))
 
 async function loadLogs(params, config) {
+  // MonitorLogPageQuery.ruleId 为 @NotNull：无规则上下文时不发必然 400 的请求
+  if (!ruleId.value) return { data: { records: [], total: 0 } }
   const payload = { ...params }
-  if (ruleId.value) payload.ruleId = ruleId.value
+  payload.ruleId = ruleId.value
   const res = await getMonitorLogPage(payload, config)
   const page = res?.data
   if (page && Array.isArray(page.records)) page.records = page.records.map(normalizeLog)
@@ -223,7 +225,7 @@ const emptyTitle = computed(() => {
 
 const emptyDescription = computed(() => {
   if (error.value) return error.value
-  if (!ruleId.value) return '当前还没有任何规则产生执行结果；可先在监控规则页启用规则并手动执行一次。'
+  if (!ruleId.value) return '执行记录按规则查询：请从「监控规则」列表点击「执行记录」进入。'
   return '该规则尚未产生执行结果；可返回规则列表手动触发一次。'
 })
 

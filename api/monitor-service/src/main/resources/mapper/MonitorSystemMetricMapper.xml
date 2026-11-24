@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!--AI-GEN:2026-10-14 [NEW] by [GLM] ZR-->
+<mapper namespace="com.aidemo.api.monitor.mapper.MonitorSystemMetricMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.monitor.entity.MonitorSystemMetric">
+        <id column="id" property="id"/>
+        <result column="metric_key" property="metricKey"/>
+        <result column="datasource_id" property="datasourceId"/>
+        <result column="metric_value" property="metricValue"/>
+        <result column="unit" property="unit"/>
+        <result column="context" property="context"/>
+        <result column="event_time" property="eventTime"/>
+        <result column="create_time" property="createTime"/>
+    </resultMap>
+
+    <insert id="insert" parameterType="com.aidemo.api.monitor.entity.MonitorSystemMetric">
+        INSERT INTO monitor_system_metric (
+            id, metric_key, datasource_id, metric_value, unit, context, event_time, create_time
+        ) VALUES (
+            #{id}, #{metricKey}, #{datasourceId}, #{metricValue}, #{unit}, #{context}, #{eventTime}, NOW()
+        )
+    </insert>
+
+    <insert id="insertBatch">
+        INSERT INTO monitor_system_metric (
+            id, metric_key, datasource_id, metric_value, unit, context, event_time, create_time
+        ) VALUES
+        <foreach collection="list" item="m" separator=",">
+            (#{m.id}, #{m.metricKey}, #{m.datasourceId}, #{m.metricValue}, #{m.unit}, #{m.context}, #{m.eventTime}, NOW())
+        </foreach>
+    </insert>
+
+    <!-- 聚合函数白名单校验由 Java 层保证，仅允许 SUM/AVG/MAX/COUNT -->
+    <select id="aggregate" resultType="java.util.HashMap">
+        SELECT
+        <choose>
+            <when test="aggFunc == 'AVG'">COALESCE(AVG(metric_value), 0)</when>
+            <when test="aggFunc == 'MAX'">COALESCE(MAX(metric_value), 0)</when>
+            <when test="aggFunc == 'COUNT'">COUNT(*)</when>
+            <otherwise>COALESCE(SUM(metric_value), 0)</otherwise>
+        </choose>
+        AS metricValue,
+        COUNT(*) AS cnt
+        FROM monitor_system_metric
+        WHERE metric_key = #{metricKey}
+          AND event_time &gt;= #{startTime}
+          AND event_time &lt; #{endTime}
+        <if test="datasourceId != null">
+            AND datasource_id = #{datasourceId}
+        </if>
+    </select>
+
+    <delete id="purgeBefore">
+        DELETE FROM monitor_system_metric
+        WHERE event_time &lt; #{before}
+    </delete>
+
+</mapper>

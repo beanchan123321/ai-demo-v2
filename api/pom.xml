@@ -23,5 +23,7 @@
         <!-- data-warehouse / data-bi 自 v1 迁移（ADV-78） -->
         <module>data-warehouse</module>
         <module>data-bi</module>
+        <!-- monitor-service 自 v1 移植（ADV-121）：智能监控告警平台 -->
+        <module>monitor-service</module>
     </modules>
 </project>

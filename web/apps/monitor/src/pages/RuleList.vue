@@ -1467,7 +1467,8 @@ async function handleToggleEnabled(row, value) {
   if (toggleLoading.value) return
   toggleLoading.value = row.id
   try {
-    await toggleRule(row.id, Number(value))
+    // ToggleRequest.enabled 为 Boolean
+    await toggleRule(row.id, Boolean(value))
     ElMessage.success('状态已更新')
   } catch {
     row.enabled = Number(value) === 1 ? 0 : 1

@@ -265,12 +265,25 @@ function statusTone(value) {
   return 'st-chip--' + (STATUS_MAP[value]?.tone || 'neutral')
 }
 
+// 后端 DwSeaTunnelJob.jobType 实际取值：cdc_sync / etl_transform / BATCH
+// 兼容历史大写 CDC 与旧 mock，统一按小写归一后映射
+const JOB_TYPE_MAP = {
+  cdc_sync: { label: 'CDC 同步', tone: 'success' },
+  cdc: { label: 'CDC 同步', tone: 'success' },
+  etl_transform: { label: 'ETL 转换', tone: 'info' },
+  batch: { label: '批量同步', tone: 'info' }
+}
+
+function normalizeJobType(value) {
+  return String(value ?? '').trim().toLowerCase()
+}
+
 function jobTypeLabel(value) {
-  return value === 'CDC' ? 'CDC 同步' : value || '-'
+  return JOB_TYPE_MAP[normalizeJobType(value)]?.label || value || '-'
 }
 
 function jobTypeTone(value) {
-  return value === 'CDC' ? 'st-chip--success' : 'st-chip--neutral'
+  return 'st-chip--' + (JOB_TYPE_MAP[normalizeJobType(value)]?.tone || 'neutral')
 }
 
 function num(value) {

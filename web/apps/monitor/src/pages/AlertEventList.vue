@@ -86,6 +86,14 @@
     <section class="monitor-card monitor-table-card">
       <div class="monitor-toolbar">
         <el-button
+          :loading="readingAll"
+          :disabled="readingAll || Boolean(rowAction) || batchDeleting"
+          @click="handleMarkAllRead"
+        >
+          <el-icon><Check /></el-icon>
+          <span>全部已读</span>
+        </el-button>
+        <el-button
           v-if="canDelete"
           :disabled="!selectedIds.length || batchDeleting"
           :loading="batchDeleting"
@@ -462,7 +470,7 @@
 import '../styles/monitor.css'
 import { computed, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Delete, Download, RefreshLeft, Search } from '@element-plus/icons-vue'
+import { Check, Delete, Download, RefreshLeft, Search } from '@element-plus/icons-vue'
 import { EmptyState, hasPermission } from '@web/shared/src'
 import {
   batchDeleteAlertEvents,
@@ -470,6 +478,7 @@ import {
   exportAlertEvents,
   getAlertEventDetail,
   getAlertEventPage,
+  markAllAlertEventsRead,
   markAlertEventRead
 } from '../api/monitor'
 import useMonitorTable from '../composables/useMonitorTable'
@@ -490,7 +499,19 @@ const canExport = computed(() => hasPermission('monitor:alert-event:export'))
 
 const { loading, list, total, query, error, load, reset } = useMonitorTable(
   'monitor:alert:query',
-  (params, config) => getAlertEventPage(params, config),
+  async (params, config) => {
+    const res = await getAlertEventPage(params, config)
+    const page = res?.data
+    if (page && Array.isArray(page.records)) {
+      page.records = page.records.map((row) => ({
+        ...row,
+        // 契约字段 siteRead；mock 用 read，按状态兜底，保证未读行可见「标记已读」
+        siteRead: Number(row.siteRead ?? row.read ?? (String(row.status || '').toUpperCase() === 'FAILED' ? 0 : 1)),
+        triggerTime: row.triggerTime || row.createTime || ''
+      }))
+    }
+    return res
+  },
   { keyword: '', alertType: null, alertLevel: null, siteRead: null },
   { pageSize: 10 }
 )
@@ -514,6 +535,7 @@ function handleSizeChange() {
 const selectedIds = ref([])
 const rowAction = ref('')
 const readingId = ref('')
+const readingAll = ref(false)
 const batchDeleting = ref(false)
 const exporting = ref(false)
 const detailVisible = ref(false)
@@ -554,6 +576,29 @@ async function handleMarkRead(row) {
     /* 请求层静默，行状态保持未读 */
   } finally {
     readingId.value = ''
+  }
+}
+
+async function handleMarkAllRead() {
+  if (readingAll.value) return
+  try {
+    await ElMessageBox.confirm(
+      '将当前账号可见的全部告警标记为已读，未读提醒会立即消失；该操作不可撤销。',
+      '全部标记已读？',
+      { type: 'info', confirmButtonText: '全部已读', cancelButtonText: '取消' }
+    )
+  } catch {
+    return
+  }
+  readingAll.value = true
+  try {
+    await markAllAlertEventsRead()
+    ElMessage.success('已全部标记为已读')
+    await load()
+  } catch {
+    /* 请求层已提示，列表保持原状 */
+  } finally {
+    readingAll.value = false
   }
 }
 
@@ -608,26 +653,31 @@ async function handleExport() {
   if (exporting.value) return
   exporting.value = true
   try {
-    const params = selectedIds.value.length
-      ? { ids: selectedIds.value.join(',') }
-      : {
-          keyword: query.keyword || undefined,
-          alertType: query.alertType || undefined,
-          alertLevel: query.alertLevel || undefined,
-          siteRead: query.siteRead
-        }
-    const blob = await exportAlertEvents(params)
-    const url = window.URL.createObjectURL(
-      new Blob([blob], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
-    )
+    const params = selectedIds.value.length ? { ids: selectedIds.value.map(Number) } : {}
+    if (!selectedIds.value.length) {
+      // AlertEventExportSo：空值不传，避免后端收到 null 覆盖筛选语义
+      if (query.keyword) params.keyword = query.keyword
+      if (query.alertType) params.alertType = query.alertType
+      if (query.alertLevel) params.alertLevel = query.alertLevel
+      if (query.siteRead === 0 || query.siteRead === 1) params.siteRead = query.siteRead
+    }
+    const { blob, filename } = await exportAlertEvents(params)
+    if (!blob || !blob.size) {
+      ElMessage.warning('当前筛选条件下没有可导出的告警记录')
+      return
+    }
+    const url = window.URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
-    link.download = `告警管理_${new Date().toISOString().slice(0, 10)}.xlsx`
+    link.download = filename || `告警管理_${new Date().toISOString().slice(0, 10)}.xlsx`
+    document.body.appendChild(link)
     link.click()
+    link.remove()
     window.URL.revokeObjectURL(url)
     ElMessage.success('导出成功')
-  } catch {
-    /* 请求层已提示 */
+  } catch (err) {
+    // 请求层已提示的失败不再重复 toast；导出体为 JSON 错误时由 api 抛出业务文案
+    if (!err?.isApiError) ElMessage.error(err?.message || '导出失败，请稍后重试')
   } finally {
     exporting.value = false
   }

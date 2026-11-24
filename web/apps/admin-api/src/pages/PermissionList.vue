@@ -208,20 +208,15 @@
                 >
                   编辑
                 </el-button>
-                <el-tooltip
-                  content="删除接口待接入"
-                  placement="top"
+                <el-button
+                  link
+                  class="op-danger"
+                  :loading="deletingId === row.id"
+                  :disabled="Boolean(deletingId)"
+                  @click="removePermission(row)"
                 >
-                  <span class="op-disabled">
-                    <el-button
-                      link
-                      class="op-danger"
-                      disabled
-                    >
-                      删除
-                    </el-button>
-                  </span>
-                </el-tooltip>
+                  删除
+                </el-button>
               </div>
             </template>
           </el-table-column>
@@ -254,37 +249,42 @@
       </template>
     </section>
 
-    <!-- 权限表单（Figma 76:2，保存接口待接入） -->
+    <!-- 权限表单（Figma 76:2） -->
     <el-dialog
       v-model="dialogVisible"
       :title="dialogMode === 'edit' ? '编辑权限' : '新增权限'"
       width="560px"
       top="6vh"
       :close-on-click-modal="false"
+      :before-close="handleDialogClose"
+      @closed="resetForm"
     >
-      <el-alert
-        type="info"
-        :closable="false"
-        show-icon
-        title="权限保存接口待接入，本表单用于核对字段与交互，确定按钮暂不可用。"
-      />
       <el-form
+        ref="formRef"
         :model="permForm"
+        :rules="formRules"
         label-width="88px"
         class="perm-form"
         @submit.prevent
       >
-        <el-form-item label="权限名称">
+        <el-form-item
+          label="权限名称"
+          prop="permName"
+        >
           <el-input
             v-model="permForm.permName"
-            maxlength="32"
+            maxlength="50"
+            show-word-limit
             placeholder="如：查看用户"
           />
         </el-form-item>
-        <el-form-item label="权限标识">
+        <el-form-item
+          label="权限标识"
+          prop="permCode"
+        >
           <el-input
             v-model="permForm.permCode"
-            maxlength="64"
+            maxlength="100"
             placeholder="如 user:view"
           />
         </el-form-item>
@@ -298,7 +298,10 @@
             </el-radio>
           </el-radio-group>
         </el-form-item>
-        <el-form-item label="所属菜单">
+        <el-form-item
+          label="所属菜单"
+          prop="menuId"
+        >
           <el-select
             v-model="permForm.menuId"
             placeholder="请选择所属菜单"
@@ -313,7 +316,10 @@
             />
           </el-select>
         </el-form-item>
-        <el-form-item label="API路径">
+        <el-form-item
+          label="API路径"
+          prop="apiPath"
+        >
           <el-input
             v-model="permForm.apiPath"
             maxlength="128"
@@ -342,22 +348,19 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dialogVisible = false">
+        <el-button
+          :disabled="submitting"
+          @click="dialogVisible = false"
+        >
           取消
         </el-button>
-        <el-tooltip
-          content="保存接口待接入"
-          placement="top"
+        <el-button
+          type="primary"
+          :loading="submitting"
+          @click="submitForm"
         >
-          <span>
-            <el-button
-              type="primary"
-              disabled
-            >
-              确定
-            </el-button>
-          </span>
-        </el-tooltip>
+          确定
+        </el-button>
       </template>
     </el-dialog>
   </div>
@@ -365,9 +368,10 @@
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { MagicStick, Plus } from '@element-plus/icons-vue'
 import { AiAskBar, EmptyState, FilterBar, PageHeader, StatusTag, useTablePage } from '@web/shared/src'
-import { getMenuTree, getPermissionPage } from '../api/admin'
+import { createPermission, deletePermission, getMenuTree, getPermissionPage, updatePermission } from '../api/admin'
 
 const permTypeMap = {
   0: { label: '菜单', tone: 'info' },
@@ -449,7 +453,10 @@ onMounted(() => {
 
 const dialogVisible = ref(false)
 const dialogMode = ref('create')
+const submitting = ref(false)
+const formRef = ref(null)
 const permForm = reactive(emptyPerm())
+let formSnapshot = ''
 
 function emptyPerm() {
   return {
@@ -468,6 +475,7 @@ function openCreate() {
   dialogMode.value = 'create'
   Object.assign(permForm, emptyPerm())
   dialogVisible.value = true
+  formSnapshot = JSON.stringify(permForm)
 }
 
 function openEdit(row) {
@@ -483,6 +491,92 @@ function openEdit(row) {
     status: Number(row.status ?? 1)
   })
   dialogVisible.value = true
+  formSnapshot = JSON.stringify(permForm)
+}
+
+const formRules = {
+  permName: [
+    { required: true, message: '请输入权限名称', trigger: 'blur' },
+    { max: 50, message: '权限名称不能超过 50 个字符', trigger: 'blur' }
+  ],
+  permCode: [
+    { required: true, message: '请输入权限标识', trigger: 'blur' },
+    { pattern: /^[a-zA-Z][a-zA-Z0-9:_-]{1,99}$/, message: '2-100 位，字母开头，仅允许字母、数字、冒号、下划线、连字符', trigger: 'blur' }
+  ],
+  menuId: [{ required: true, message: '请选择所属菜单', trigger: 'change' }],
+  apiPath: [{ max: 128, message: 'API 路径不能超过 128 个字符', trigger: 'blur' }]
+}
+
+function handleDialogClose(done) {
+  if (submitting.value) return
+  if (JSON.stringify(permForm) === formSnapshot) {
+    done()
+    return
+  }
+  ElMessageBox.confirm('表单存在未保存的修改，关闭后将丢失，确认关闭？', '未保存修改', {
+    type: 'warning',
+    confirmButtonText: '放弃修改',
+    cancelButtonText: '继续编辑'
+  }).then(() => done()).catch(() => {})
+}
+
+function resetForm() {
+  Object.assign(permForm, emptyPerm())
+  formSnapshot = ''
+  formRef.value?.clearValidate()
+}
+
+async function submitForm() {
+  if (submitting.value) return
+  const valid = await formRef.value?.validate().catch(() => false)
+  if (!valid) return
+  submitting.value = true
+  try {
+    const payload = {
+      permName: permForm.permName.trim(),
+      permCode: permForm.permCode.trim(),
+      permType: permForm.permType,
+      menuId: Number(permForm.menuId),
+      apiPath: permForm.apiPath.trim(),
+      description: permForm.description,
+      status: permForm.status
+    }
+    if (dialogMode.value === 'edit') {
+      await updatePermission(permForm.id, payload)
+      ElMessage.success('权限已更新')
+    } else {
+      await createPermission(payload)
+      ElMessage.success('权限已创建')
+    }
+    dialogVisible.value = false
+    await refresh()
+  } catch {
+    // 失败提示由请求层统一展示，保留已填内容
+  } finally {
+    submitting.value = false
+  }
+}
+
+const deletingId = ref('')
+
+async function removePermission(row) {
+  if (deletingId.value) return
+  const ok = await ElMessageBox.confirm(
+    '确认删除权限「' + (row.permName || '') + '」？删除后已授权角色将失去该权限，操作不可撤销。',
+    '删除权限',
+    { type: 'warning', confirmButtonText: '确认删除', cancelButtonText: '取消' }
+  ).then(() => true).catch(() => false)
+  if (!ok) return
+  deletingId.value = row.id
+  try {
+    await deletePermission(row.id)
+    ElMessage.success('权限已删除')
+    await refresh()
+  } catch {
+    // 失败提示由请求层统一展示
+  } finally {
+    deletingId.value = ''
+  }
 }
 </script>
 
@@ -545,21 +639,6 @@ function openEdit(row) {
 
 .table-card :deep(.el-table td.el-table__cell .cell) {
   color: #13293d;
-}
-
-.table-card :deep(.status-tag) {
-  height: 24px;
-  padding: 0 9px;
-  gap: 0;
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 12px;
-  border: 1px solid var(--border-default);
-  border-radius: 4px;
-}
-
-.table-card :deep(.status-tag .dot) {
-  display: none;
 }
 
 .table-card :deep(.el-pagination) {

@@ -1,0 +1,38 @@
+spring:
+  application:
+    name: monitor-service
+    
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
+        register-enabled: true
+        enable-host-resolution: true
+        
+      config:
+        server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
+        file-extension: yaml
+        group: DEFAULT_GROUP
+        enabled: true
+        refresh-enabled: true
+    
+# MyBatis 配置 (本地优先于 Nacos)
+mybatis:
+  mapper-locations: classpath:mapper/*.xml
+  type-aliases-package: com.aidemo.api.monitor.entity
+  configuration:
+    map-underscore-to-camel-case: true
+    #@AI-GEN:2026-10-22 [MOD] by [GLM] CHB - 保留 DEBUG 日志能力，改用脱敏 Log 实现，避免渠道凭据（授权码/AccessKey/token）明文进日志
+    log-impl: com.aidemo.common.logging.DesensitizedSqlLogImpl
+        
+# 外部化配置加载优先级：JVM params > Environment > Nacos Config > Local application.yaml
+management:
+  config:
+    import: optional:nacos:${spring.application.name}-monitor.yaml
+
+server:
+  port: 8091
+  
+# JVM 参数配置（通过 Docker 或启动脚本设置）
+# -Dspring.profiles.active=prod
+# -DNACOS_SERVER_ADDR=your-nacos-server:8848

@@ -945,17 +945,9 @@ onBeforeUnmount(() => {
 }
 
 .log-table :deep(.status-tag) {
+  /* Figma 57:367 紧凑变体：h20 / px7，颜色由下方 tone 覆盖 */
   height: 20px;
   padding: 0 7px;
-  gap: 4px;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  font-size: 12px;
-  font-weight: 400;
-}
-
-.log-table :deep(.status-tag .dot) {
-  display: none;
 }
 
 .log-table :deep(.status-col .cell) {
@@ -1105,10 +1097,6 @@ onBeforeUnmount(() => {
 .dlg-status :deep(.status-tag.tone-danger) {
   color: #dc2626;
   background: #fef2f2;
-}
-
-.dlg-status :deep(.status-tag .dot) {
-  display: none;
 }
 
 .dlg-close {

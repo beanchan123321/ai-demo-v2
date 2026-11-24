@@ -1,0 +1,24 @@
+# ai-demo-v2 monitor-service 运行镜像（构建上下文 = 仓库根目录）
+FROM eclipse-temurin:25-jre
+
+LABEL org.opencontainers.image.title="ai-demo-v2 monitor-service" \
+      org.opencontainers.image.description="ai-demo-v2 监控告警服务（模块 monitor-service）"
+
+WORKDIR /app
+
+# 非 root 运行（SPEC-DOCKER-03）：appuser uid=100
+RUN if command -v useradd >/dev/null 2>&1; then \
+      (getent group appgroup >/dev/null 2>&1 || groupadd appgroup) && \
+      (id -u appuser >/dev/null 2>&1 || useradd -u 100 -G appgroup appuser); \
+    else \
+      (grep -q '^appgroup:' /etc/group || addgroup -S appgroup) && \
+      (id -u appuser >/dev/null 2>&1 || adduser -S -D -u 100 -G appgroup appuser); \
+    fi
+
+COPY api/monitor-service/target/monitor-service-*.jar /app/app.jar
+RUN chown -R appuser:appgroup /app
+
+USER appuser
+EXPOSE 8091
+
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar"]

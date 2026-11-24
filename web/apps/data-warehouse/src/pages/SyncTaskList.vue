@@ -1,4 +1,4 @@
-<!-- @AI-GEN:2026-11-23 [UPDATE] by [Codex] vue_developer - 数据同步列表页：Figma 60:2 骨架（无统计卡/AI栏），工具栏+表格+启用开关+新建弹窗 78:804（ADV-110） -->
+<!-- @AI-GEN:2026-11-24 [UPDATE] by [Codex] vue_developer - 数据同步列表页：对齐 data-warehouse 后端真实契约（无状态筛选、cdc/batch、批次轮询）；Figma 60:2 骨架保留（ADV-124） -->
 <template>
   <div class="page-shell dw-page">
     <FilterBar
@@ -15,21 +15,6 @@
           @keyup.enter="handleSearch"
         />
       </el-form-item>
-      <el-form-item label="状态">
-        <el-select
-          v-model="query.status"
-          placeholder="全部状态"
-          clearable
-          style="width: 120px"
-        >
-          <el-option
-            v-for="item in statusOptions"
-            :key="item.value"
-            :label="item.label"
-            :value="item.value"
-          />
-        </el-select>
-      </el-form-item>
     </FilterBar>
 
     <section class="panel-card table-card">
@@ -45,7 +30,7 @@
         </el-button>
         <el-button
           :loading="restartingAll"
-          :disabled="restartingAll || !list.length"
+          :disabled="restartingAll || batchPolling"
           @click="handleRestartAll"
         >
           <el-icon v-if="!restartingAll">
@@ -55,6 +40,62 @@
         </el-button>
       </div>
       <div class="panel-card__body table-body">
+        <div
+          v-if="batch"
+          class="cdc-batch"
+          role="status"
+        >
+          <div class="cdc-batch__head">
+            <span class="strong">CDC 批量重启</span>
+            <StatusTag
+              :value="batchStatusKey"
+              :map="batchStatusMap"
+              size="sm"
+            />
+            <span class="muted">批次 {{ batch.batchId || '-' }}</span>
+            <el-button
+              v-if="!batchPolling"
+              link
+              type="primary"
+              @click="dismissBatch"
+            >
+              关闭
+            </el-button>
+          </div>
+          <el-progress
+            :percentage="batchPercent"
+            :status="batchProgressStatus"
+            :stroke-width="8"
+          />
+          <div class="cdc-batch__meta">
+            <span>进度 {{ batch.processed }}/{{ batch.total }}</span>
+            <span>成功 {{ batch.started }}</span>
+            <span>失败 {{ batch.failed }}</span>
+            <span v-if="batch.activeTable">当前表 {{ batch.activeTable }}</span>
+            <span v-if="batch.submittedAt">提交 {{ formatDateTime(batch.submittedAt) }}</span>
+            <span v-if="batch.finishedAt">完成 {{ formatDateTime(batch.finishedAt) }}</span>
+          </div>
+          <div
+            v-if="batch.errors.length"
+            class="cdc-batch__errors"
+          >
+            <el-collapse>
+              <el-collapse-item
+                :title="'错误明细（' + batch.errors.length + '）'"
+                name="errors"
+              >
+                <ul class="cdc-error-list">
+                  <li
+                    v-for="(item, index) in batch.errors"
+                    :key="index"
+                  >
+                    {{ errorText(item) }}
+                  </li>
+                </ul>
+              </el-collapse-item>
+            </el-collapse>
+          </div>
+        </div>
         <div
           v-if="loading && !list.length"
           class="skeleton-list"
@@ -84,12 +125,12 @@
             </template>
           </el-table-column>
           <el-table-column
-            prop="sourceName"
+            prop="sourceDatasourceName"
             label="数据源"
             min-width="145"
           >
             <template #default="{ row }">
-              <span class="cell-ellipsis">{{ row.sourceName || '-' }}</span>
+              <span class="cell-ellipsis">{{ row.sourceDatasourceName || '-' }}</span>
             </template>
           </el-table-column>
           <el-table-column
@@ -112,13 +153,13 @@
           </el-table-column>
           <el-table-column
             label="同步模式"
-            width="100"
+            width="110"
           >
             <template #default="{ row }">
               <el-tag
                 effect="plain"
                 size="small"
-                :type="row.syncMode === 'CDC' ? 'success' : 'warning'"
+                :type="modeTone(row.syncMode)"
               >
                 {{ modeLabel(row.syncMode) }}
               </el-tag>
@@ -130,22 +171,20 @@
           >
             <template #default="{ row }">
               <StatusTag
-                :value="row.status"
+                :value="statusKey(row.status)"
                 :map="statusMap"
               />
             </template>
           </el-table-column>
           <el-table-column
-            label="启用"
-            width="120"
+            label="错误信息"
+            min-width="160"
           >
             <template #default="{ row }">
-              <el-switch
-                :model-value="isEnabled(row)"
-                :loading="acting === `${row.id}:toggle`"
-                :disabled="acting !== '' && acting !== `${row.id}:toggle`"
-                @change="handleToggle(row, $event)"
-              />
+              <span
+                class="cell-ellipsis"
+                :title="row.errorMessage || ''"
+              >{{ row.errorMessage || '-' }}</span>
             </template>
           </el-table-column>
           <el-table-column
@@ -154,17 +193,17 @@
             align="right"
           >
             <template #default="{ row }">
-              <span class="mono">{{ num(row.syncedRows ?? row.lastRows) }}</span>
+              <span class="mono">{{ num(row.syncCount) }}</span>
             </template>
           </el-table-column>
           <el-table-column
-            prop="lastRunTime"
+            prop="lastSyncTime"
             label="最近同步"
             width="170"
             sortable
           >
             <template #default="{ row }">
-              <span class="muted">{{ formatDateTime(row.lastRunTime) }}</span>
+              <span class="muted">{{ formatDateTime(row.lastSyncTime) }}</span>
             </template>
           </el-table-column>
           <el-table-column
@@ -175,8 +214,29 @@
             <template #default="{ row }">
               <div class="row-actions">
                 <el-button
+                  v-if="canStop(row)"
+                  link
+                  type="warning"
+                  :loading="isActing(row.id, 'stop')"
+                  :disabled="isRowBusy(row.id)"
+                  @click="handleStop(row)"
+                >
+                  停止
+                </el-button>
+                <el-button
+                  v-else-if="canStart(row)"
                   link
                   type="primary"
+                  :loading="isActing(row.id, 'start')"
+                  :disabled="isRowBusy(row.id)"
+                  @click="handleStart(row)"
+                >
+                  启动
+                </el-button>
+                <el-button
+                  link
+                  type="primary"
+                  :disabled="isRowBusy(row.id)"
                   @click="openEdit(row)"
                 >
                   编辑
@@ -184,8 +244,8 @@
                 <el-button
                   link
                   type="danger"
-                  :loading="deletingId === row.id"
-                  :disabled="deletingId !== '' && deletingId !== row.id"
+                  :loading="isActing(row.id, 'delete')"
+                  :disabled="isRowBusy(row.id)"
                   @click="handleDelete(row)"
                 >
                   删除
@@ -259,20 +319,34 @@
         </el-form-item>
         <el-form-item
           label="源数据源"
-          prop="sourceName"
+          prop="sourceDatasourceId"
         >
           <el-select
-            v-model="form.sourceName"
+            v-model="form.sourceDatasourceId"
             placeholder="选择数据源"
             filterable
+            @change="handleDatasourceChange"
           >
             <el-option
               v-for="item in sourceOptions"
-              :key="item"
-              :label="item"
-              :value="item"
+              :key="item.id"
+              :label="item.name"
+              :value="item.id"
             />
           </el-select>
+          <div
+            v-if="sourcesError"
+            class="form-help form-help--error"
+          >
+            数据源加载失败，请稍后重试
+            <el-button
+              link
+              type="primary"
+              @click="loadSources"
+            >
+              重试
+            </el-button>
+          </div>
         </el-form-item>
         <el-form-item
           label="源数据表"
@@ -280,18 +354,40 @@
         >
           <el-select
             v-model="form.sourceTable"
+            :disabled="!form.sourceDatasourceId"
+            :loading="tablesLoading"
             placeholder="选择源表"
             filterable
             allow-create
             default-first-option
+            no-data-text="暂无可选源表"
           >
             <el-option
               v-for="item in tableOptions"
-              :key="item"
-              :label="item"
-              :value="item"
-            />
+              :key="item.name"
+              :label="item.name"
+              :value="item.name"
+            >
+              <span>{{ item.name }}</span>
+              <span
+                v-if="item.comment"
+                class="option-comment"
+              >{{ item.comment }}</span>
+            </el-option>
           </el-select>
+          <div
+            v-if="tablesError"
+            class="form-help form-help--error"
+          >
+            源表加载失败，可直接输入表名或
+            <el-button
+              link
+              type="primary"
+              @click="loadTables(form.sourceDatasourceId, form.sourceTable)"
+            >
+              重试
+            </el-button>
+          </div>
         </el-form-item>
         <el-form-item
           label="目标表(Doris)"
@@ -310,13 +406,26 @@
           prop="syncMode"
         >
           <el-radio-group v-model="form.syncMode">
-            <el-radio-button label="CDC">
-              CDC 实时同步
+            <el-radio-button value="cdc">
+              CDC 实时
             </el-radio-button>
-            <el-radio-button label="BATCH">
-              定时批量同步
+            <el-radio-button value="batch">
+              批量
             </el-radio-button>
           </el-radio-group>
+        </el-form-item>
+        <el-form-item
+          v-if="form.syncMode === 'batch'"
+          label="Cron 表达式"
+          prop="cronExpression"
+        >
+          <el-input
+            v-model="form.cronExpression"
+            placeholder="0 */10 * * * ?"
+          />
+          <div class="form-help">
+            批量模式按 Cron 调度，可留空由后端默认策略决定
+          </div>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -339,7 +448,7 @@
 </template>
 
 <script setup>
-import { nextTick, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, RefreshRight } from '@element-plus/icons-vue'
 import {
@@ -352,44 +461,115 @@ import {
 } from '@web/shared/src'
 import {
   createSyncTask,
+  deleteSyncTask,
+  getCdcRestartBatch,
   getDatasourcePage,
+  getDatasourceTables,
   getSyncPage,
-  restartSyncTask,
+  restartAllCdcTasks,
   startSyncTask,
   stopSyncTask,
   updateSyncTask
 } from '../api/warehouse'
 
-const statusOptions = [
-  { label: '运行中', value: 'RUNNING' },
-  { label: '成功', value: 'SUCCESS' },
-  { label: '失败', value: 'FAILED' },
-  { label: '待执行', value: 'PENDING' }
-]
-
 const statusMap = {
-  RUNNING: { label: '同步中', tone: 'neutral' },
-  SUCCESS: { label: '成功', tone: 'success' },
-  FAILED: { label: '失败', tone: 'danger' },
-  PENDING: { label: '待执行', tone: 'warning' }
+  created: { label: '已创建', tone: 'warning' },
+  running: { label: '运行中', tone: 'info' },
+  syncing: { label: '同步中', tone: 'info' },
+  success: { label: '成功', tone: 'success' },
+  failed: { label: '失败', tone: 'danger' },
+  stopped: { label: '已停止', tone: 'neutral' },
+  pending: { label: '待执行', tone: 'warning' },
+  unknown: { label: '-', tone: 'neutral' }
 }
 
+const batchStatusMap = {
+  PENDING: { label: '等待中', tone: 'warning' },
+  QUEUED: { label: '等待中', tone: 'warning' },
+  WAITING: { label: '等待中', tone: 'warning' },
+  RUNNING: { label: '执行中', tone: 'info' },
+  PROCESSING: { label: '执行中', tone: 'info' },
+  IN_PROGRESS: { label: '执行中', tone: 'info' },
+  STARTED: { label: '执行中', tone: 'info' },
+  SUCCESS: { label: '已完成', tone: 'success' },
+  COMPLETED: { label: '已完成', tone: 'success' },
+  FINISHED: { label: '已完成', tone: 'success' },
+  FAILED: { label: '失败', tone: 'danger' },
+  PARTIAL: { label: '部分失败', tone: 'warning' },
+  UNKNOWN: { label: '-', tone: 'neutral' }
+}
+
+const RUNNING_BATCH_STATES = ['', 'RUNNING', 'PENDING', 'PROCESSING', 'IN_PROGRESS', 'QUEUED', 'SUBMITTED', 'STARTED', 'WAITING']
+
 const loadError = ref(false)
-const acting = ref('')
 const restartingAll = ref(false)
+const batchPolling = ref(false)
+const batch = ref(null)
 const sourceOptions = ref([])
+const sourcesError = ref(false)
 const tableOptions = ref([])
+const tablesLoading = ref(false)
+const tablesError = ref(false)
+const acting = reactive({})
+
+let tableSeq = 0
+let batchTimer = null
+let batchSeq = 0
+let batchInFlight = false
+
+function toNum(value, fallback = 0) {
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : fallback
+}
 
 function num(value) {
   return value === null || value === undefined || value === '' ? '-' : formatNumber(value)
 }
 
+function statusKey(value) {
+  const key = String(value ?? '').trim().toLowerCase()
+  return key || 'unknown'
+}
+
+function modeKey(value) {
+  return String(value ?? '').trim().toLowerCase()
+}
+
 function modeLabel(value) {
-  if (value === 'CDC') return 'CDC实时'
-  if (value === 'BATCH') return '定时批量'
-  if (value === 'INCREMENTAL') return '增量'
-  if (value === 'FULL') return '全量'
-  return value || '-'
+  const key = modeKey(value)
+  // 真实契约仅 cdc/batch；INCREMENTAL/FULL 为历史 mock/存量数据兼容映射
+  if (key === 'cdc' || key === 'incremental') return 'CDC 实时'
+  if (key === 'batch' || key === 'full') return '批量'
+  return value ? String(value) : '-'
+}
+
+function modeTone(value) {
+  const key = modeKey(value)
+  if (key === 'cdc' || key === 'incremental') return 'success'
+  if (key === 'batch' || key === 'full') return 'warning'
+  return 'info'
+}
+
+function canStop(row) {
+  const key = statusKey(row?.status)
+  return key === 'running' || key === 'syncing'
+}
+
+function canStart(row) {
+  return ['created', 'stopped', 'failed', 'pending', 'unknown'].includes(statusKey(row?.status))
+}
+
+function actionKey(id, action) {
+  return `${id}:${action}`
+}
+
+function isActing(id, action) {
+  return !!acting[actionKey(id, action)]
+}
+
+function isRowBusy(id) {
+  const prefix = `${id}:`
+  return Object.keys(acting).some((key) => key.startsWith(prefix))
 }
 
 async function loader(params) {
@@ -403,16 +583,7 @@ async function loader(params) {
   }
 }
 
-const { loading, list, total, query, load, reset } = useTablePage(loader, { keyword: '', status: '' })
-
-async function loadSources() {
-  try {
-    const res = await getDatasourcePage({ pageNum: 1, pageSize: 200 }, { silent: true })
-    sourceOptions.value = [...new Set((res?.data?.records ?? []).map((item) => item.name).filter(Boolean))]
-  } catch {
-    /* 数据源选项加载失败不阻塞主流程 */
-  }
-}
+const { loading, list, total, query, load, reset } = useTablePage(loader, { keyword: '' })
 
 function handleSearch() {
   load(true)
@@ -430,48 +601,218 @@ function handleSizeChange() {
   load(true)
 }
 
-function isEnabled(row) {
-  if (row.enabled !== undefined && row.enabled !== null) return !!row.enabled
-  return row.status === 'RUNNING'
+async function loadSources() {
+  sourcesError.value = false
+  try {
+    const res = await getDatasourcePage({ pageNum: 1, pageSize: 200 }, { silent: true })
+    const data = res?.data ?? res
+    const rows = Array.isArray(data) ? data : data?.records ?? []
+    sourceOptions.value = rows
+      .filter((item) => item && item.id !== undefined && item.id !== null && item.name)
+      .map((item) => ({
+        id: String(item.id),
+        name: String(item.name),
+        type: item.type ? String(item.type) : ''
+      }))
+  } catch {
+    sourcesError.value = true
+    sourceOptions.value = []
+  }
 }
 
-async function handleToggle(row, next) {
-  if (acting.value) return
-  const meta = next
-    ? { api: startSyncTask, title: '启用同步任务？', impact: '启用后将按调度持续同步数据，可能占用源库与目标库资源。' }
-    : { api: stopSyncTask, title: '停用同步任务？', impact: '停用后该任务不再写入目标表，未完成的增量可能延迟。' }
+async function loadTables(datasourceId, keepTable = '') {
+  const seq = ++tableSeq
+  if (!datasourceId) {
+    tableOptions.value = []
+    tablesError.value = false
+    tablesLoading.value = false
+    return
+  }
+  tablesLoading.value = true
+  tablesError.value = false
   try {
-    await ElMessageBox.confirm(`${meta.impact} 任务：${row.name || row.id}`, meta.title, {
-      type: 'warning',
-      confirmButtonText: next ? '启用' : '停用',
-      cancelButtonText: '取消'
-    })
+    const res = await getDatasourceTables(datasourceId)
+    if (seq !== tableSeq) return
+    const data = res?.data ?? res
+    const rows = Array.isArray(data) ? data : []
+    tableOptions.value = rows
+      .map((item) => ({
+        name: String(item?.name ?? ''),
+        comment: item?.comment ? String(item.comment) : ''
+      }))
+      .filter((item) => item.name)
+  } catch {
+    if (seq !== tableSeq) return
+    tablesError.value = true
+    tableOptions.value = []
+  } finally {
+    if (seq === tableSeq) {
+      tablesLoading.value = false
+      if (keepTable && !tableOptions.value.some((item) => item.name === keepTable)) {
+        tableOptions.value = [{ name: keepTable, comment: '当前值' }, ...tableOptions.value]
+      }
+    }
+  }
+}
+
+function handleDatasourceChange(value) {
+  form.sourceTable = ''
+  loadTables(value)
+}
+
+async function handleStart(row) {
+  if (isRowBusy(row.id)) return
+  const key = actionKey(row.id, 'start')
+  acting[key] = true
+  try {
+    const res = await startSyncTask(row.id)
+    ElMessage.success(res?.message || '启动指令已提交')
+    await load()
+  } catch {
+    /* 请求层已提示，保留列表现状 */
+  } finally {
+    delete acting[key]
+  }
+}
+
+async function handleStop(row) {
+  if (isRowBusy(row.id)) return
+  const key = actionKey(row.id, 'stop')
+  acting[key] = true
+  try {
+    const res = await stopSyncTask(row.id)
+    ElMessage.success(res?.message || '停止指令已提交')
+    await load()
+  } catch {
+    /* 请求层已提示，保留列表现状 */
+  } finally {
+    delete acting[key]
+  }
+}
+
+async function handleDelete(row) {
+  if (isRowBusy(row.id)) return
+  try {
+    await ElMessageBox.confirm(
+      `删除后「${row.name || '该任务'}」的同步链路将停止且不可恢复。`,
+      '删除同步任务？',
+      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消', confirmButtonClass: 'el-button--danger' }
+    )
   } catch {
     return
   }
-  acting.value = `${row.id}:toggle`
+  const key = actionKey(row.id, 'delete')
+  acting[key] = true
   try {
-    await meta.api(row.id)
-    row.enabled = next
-    ElMessage.info('指令已提交，状态刷新中')
+    const res = await deleteSyncTask(row.id)
+    ElMessage.success(res?.message || '同步任务已删除')
     await load()
   } catch {
-    /* 请求层已提示，保持当前开关状态 */
+    /* 请求层已提示 */
   } finally {
-    acting.value = ''
+    delete acting[key]
   }
+}
+
+function isBatchRunning(status) {
+  return RUNNING_BATCH_STATES.includes(String(status ?? '').toUpperCase())
+}
+
+const batchStatusKey = computed(() => String(batch.value?.status || 'UNKNOWN').toUpperCase())
+
+const batchPercent = computed(() => {
+  const current = batch.value
+  if (!current) return 0
+  if (!current.total) return isBatchRunning(current.status) ? 0 : 100
+  return Math.min(100, Math.max(0, Math.round((current.processed / current.total) * 100)))
+})
+
+const batchProgressStatus = computed(() => {
+  const current = batch.value
+  if (!current) return ''
+  if (current.failed > 0) return 'exception'
+  return isBatchRunning(current.status) ? '' : 'success'
+})
+
+function normalizeBatch(data) {
+  const started = toNum(data?.started ?? data?.success)
+  const failed = toNum(data?.failed ?? data?.fail)
+  const processed = data?.processed === undefined || data?.processed === null
+    ? started + failed
+    : toNum(data.processed)
+  const errors = Array.isArray(data?.errors) ? data.errors : data?.errors ? [data.errors] : []
+  return {
+    batchId: data?.batchId ?? '',
+    status: String(data?.status ?? ''),
+    total: toNum(data?.total),
+    processed,
+    started,
+    failed,
+    activeTaskId: data?.activeTaskId ?? '',
+    activeTable: data?.activeTable ?? '',
+    errors,
+    submittedAt: data?.submittedAt || data?.startTime || '',
+    finishedAt: data?.finishedAt || data?.endTime || ''
+  }
+}
+
+function errorText(item) {
+  if (item === null || item === undefined) return '-'
+  if (typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean') return String(item)
+  return item.message || item.error || item.tableName || JSON.stringify(item)
+}
+
+function stopBatchPolling() {
+  if (batchTimer) {
+    clearInterval(batchTimer)
+    batchTimer = null
+  }
+  batchPolling.value = false
+}
+
+async function pollBatch(batchId) {
+  if (!batchId || batchInFlight) return
+  const seq = batchSeq
+  batchInFlight = true
+  try {
+    const res = await getCdcRestartBatch(batchId)
+    if (seq !== batchSeq) return
+    const data = res?.data ?? res
+    if (!data) return
+    batch.value = normalizeBatch(data)
+    if (!isBatchRunning(batch.value.status)) {
+      stopBatchPolling()
+      await load()
+      ElMessage.success('CDC 批量重启已完成')
+    }
+  } catch {
+    if (seq !== batchSeq) return
+    stopBatchPolling()
+    ElMessage.warning('批次状态查询失败，已停止轮询，请刷新列表查看结果')
+    await load()
+  } finally {
+    batchInFlight = false
+  }
+}
+
+function startBatchPolling(batchId) {
+  stopBatchPolling()
+  batchSeq += 1
+  batchPolling.value = true
+  pollBatch(batchId)
+  batchTimer = setInterval(() => pollBatch(batchId), 3000)
+}
+
+function dismissBatch() {
+  if (batchPolling.value) return
+  batch.value = null
 }
 
 async function handleRestartAll() {
-  if (restartingAll.value) return
-  const enabledRows = list.value.filter((row) => isEnabled(row))
-  if (!enabledRows.length) {
-    ElMessage.warning('当前页没有启用中的 CDC 任务')
-    return
-  }
+  if (restartingAll.value || batchPolling.value) return
   try {
     await ElMessageBox.confirm(
-      `将重启当前页 ${enabledRows.length} 个启用中的 CDC 任务，会中断当前运行并重新拉起任务，可能触发全量快照与额外资源消耗。是否继续？`,
+      '将一次性提交全部 CDC 任务重启，会中断当前运行并重新拉起任务，可能触发全量快照与额外资源消耗。是否继续？',
       '重启全部 CDC？',
       { type: 'warning', confirmButtonText: '重启', cancelButtonText: '取消' }
     )
@@ -479,16 +820,19 @@ async function handleRestartAll() {
     return
   }
   restartingAll.value = true
-  let submitted = 0
   try {
-    for (const row of enabledRows) {
-      await restartSyncTask(row.id)
-      submitted += 1
+    const res = await restartAllCdcTasks()
+    const data = res?.data ?? res
+    if (!data?.batchId) {
+      ElMessage.warning('未获取到批次编号，请稍后刷新列表查看结果')
+      await load()
+      return
     }
-    ElMessage.info(`${submitted} 个 CDC 任务重启指令已提交，状态刷新中`)
-    await load()
+    batch.value = normalizeBatch(data)
+    startBatchPolling(data.batchId)
+    ElMessage.info('重启批次已提交，正在跟踪进度')
   } catch {
-    /* 请求层已提示，已提交部分保持指令生效 */
+    /* 请求层已提示，列表保持现状 */
   } finally {
     restartingAll.value = false
   }
@@ -499,10 +843,16 @@ const submitting = ref(false)
 const formRef = ref(null)
 const editingId = ref('')
 const snapshot = ref('')
-const deletingId = ref('')
 
 function defaultForm() {
-  return { name: '', sourceName: '', sourceTable: '', targetTable: '', syncMode: 'CDC' }
+  return {
+    name: '',
+    sourceDatasourceId: '',
+    sourceTable: '',
+    targetTable: '',
+    syncMode: 'cdc',
+    cronExpression: ''
+  }
 }
 
 const form = reactive(defaultForm())
@@ -517,8 +867,8 @@ function validateTargetTable(rule, value, callback) {
 
 const rules = {
   name: [{ required: true, message: '请输入任务名称', trigger: 'blur' }],
-  sourceName: [{ required: true, message: '请选择源数据源', trigger: 'change' }],
-  sourceTable: [{ required: true, message: '请输入或选择源表', trigger: 'change' }],
+  sourceDatasourceId: [{ required: true, message: '请选择源数据源', trigger: 'change' }],
+  sourceTable: [{ required: true, message: '请选择或输入源表', trigger: 'change' }],
   targetTable: [
     { required: true, message: '请输入 Doris 目标表名', trigger: 'blur' },
     { validator: validateTargetTable, trigger: 'blur' }
@@ -561,6 +911,7 @@ function handleDialogClosed() {
   editingId.value = ''
   Object.assign(form, defaultForm())
   snapshot.value = ''
+  tableOptions.value = []
   formRef.value?.clearValidate()
 }
 
@@ -568,22 +919,35 @@ function openCreate() {
   editingId.value = ''
   Object.assign(form, defaultForm())
   snapshot.value = JSON.stringify(form)
+  tableOptions.value = []
   dialogVisible.value = true
   nextTick(() => formRef.value?.clearValidate())
+  if (!sourceOptions.value.length) loadSources()
 }
 
-function openEdit(row) {
+async function openEdit(row) {
   editingId.value = row.id
+  const datasourceId = row.sourceDatasourceId === undefined || row.sourceDatasourceId === null
+    ? ''
+    : String(row.sourceDatasourceId)
   Object.assign(form, {
     name: row.name ?? '',
-    sourceName: row.sourceName ?? '',
+    sourceDatasourceId: datasourceId,
     sourceTable: row.sourceTable ?? '',
     targetTable: row.targetTable ?? '',
-    syncMode: row.syncMode === 'CDC' ? 'CDC' : 'BATCH'
+    syncMode: ['batch', 'full'].includes(modeKey(row.syncMode)) ? 'batch' : 'cdc',
+    cronExpression: row.cronExpression ?? ''
   })
+  if (datasourceId && !sourceOptions.value.some((item) => item.id === datasourceId)) {
+    sourceOptions.value = [
+      { id: datasourceId, name: row.sourceDatasourceName || datasourceId, type: '' },
+      ...sourceOptions.value
+    ]
+  }
   snapshot.value = JSON.stringify(form)
   dialogVisible.value = true
   nextTick(() => formRef.value?.clearValidate())
+  await loadTables(datasourceId, form.sourceTable)
 }
 
 async function submitForm() {
@@ -594,20 +958,22 @@ async function submitForm() {
     return
   }
   submitting.value = true
+  const isEdit = !!editingId.value
   try {
     const payload = {
-      ...form,
       name: form.name.trim(),
-      sourceName: form.sourceName,
-      sourceTable: String(form.sourceTable).trim(),
-      targetTable: form.targetTable.trim()
+      sourceDatasourceId: form.sourceDatasourceId,
+      sourceTable: String(form.sourceTable || '').trim(),
+      targetTable: form.targetTable.trim(),
+      syncMode: form.syncMode,
+      cronExpression: form.syncMode === 'batch' ? String(form.cronExpression || '').trim() : ''
     }
-    const res = editingId.value
+    const res = isEdit
       ? await updateSyncTask(editingId.value, payload)
       : await createSyncTask(payload)
     snapshot.value = JSON.stringify(form)
     dialogVisible.value = false
-    ElMessage.success(res?.message || (editingId.value ? '同步任务已更新' : '同步任务已创建'))
+    ElMessage.success(res?.message || (isEdit ? '同步任务已更新' : '同步任务已创建'))
     await load()
   } catch {
     /* 请求层已提示，保留弹窗内容供修改后重试 */
@@ -616,31 +982,13 @@ async function submitForm() {
   }
 }
 
-async function handleDelete(row) {
-  if (deletingId.value) return
-  try {
-    await ElMessageBox.confirm(
-      `删除后「${row.name || '该任务'}」的同步链路将停止且不可恢复。`,
-      '删除同步任务？',
-      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消', confirmButtonClass: 'el-button--danger' }
-    )
-  } catch {
-    return
-  }
-  deletingId.value = row.id
-  try {
-    const res = await updateSyncTask(row.id, { deleted: true })
-    ElMessage.success(res?.message || '同步任务已删除')
-    await load()
-  } catch {
-    /* 请求层已提示 */
-  } finally {
-    deletingId.value = ''
-  }
-}
-
 onMounted(() => {
   loadSources()
+})
+
+onBeforeUnmount(() => {
+  batchSeq += 1
+  stopBatchPolling()
 })
 </script>
 
@@ -698,6 +1046,11 @@ onMounted(() => {
 .data-table :deep(.el-tag.el-tag--warning) {
   background: #fffbeb;
   color: #b45309;
+}
+
+.data-table :deep(.el-tag.el-tag--info) {
+  background: var(--info-soft);
+  color: var(--info-strong);
 }
 
 /* Figma 60:328 状态胶囊：h20 / r4 / px7 / 12px #64748b on #f1f5f9，无圆点 */
@@ -798,6 +1151,53 @@ onMounted(() => {
   font-size: 12px;
   line-height: 1.5;
   color: var(--ink-500);
+}
+
+.form-help--error {
+  color: var(--danger-strong);
+}
+
+.option-comment {
+  margin-left: 8px;
+  font-size: 12px;
+  color: var(--ink-400);
+}
+
+.cdc-batch {
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-default);
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.cdc-batch__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+
+.cdc-batch__meta {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--ink-500);
+}
+
+.cdc-batch__errors {
+  margin-top: 8px;
+}
+
+.cdc-error-list {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--danger-strong);
 }
 
 .dialog-footer {

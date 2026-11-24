@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.monitor.mapper.MonitorLogMapper">
+    
+    <resultMap id="BaseResultMap" type="com.aidemo.api.monitor.entity.MonitorLog">
+        <id column="id" property="id"/>
+        <result column="rule_id" property="ruleId"/>
+        <result column="rule_name" property="ruleName"/>
+        <result column="run_time" property="runTime"/>
+        <result column="status" property="status"/>
+        <result column="duration_ms" property="durationMs"/>
+        <result column="metrics_snapshot" property="metricsSnapshot"/>
+        <result column="alert_triggered" property="alertTriggered"/>
+        <result column="error_message" property="errorMessage"/>
+        <result column="create_time" property="createTime"/>
+    </resultMap>
+    
+    <sql id="baseColumn">
+        id, rule_id, rule_name, run_time, status, duration_ms,
+        collected_value, error_message, create_time
+    </sql>
+
+    <!--
+      //@AI-GEN:2026-11-07 [NEW] by [GLM] CHB
+      分页列：error_message 为 TEXT，列表仅作告警说明展示，截断 500 字符防止深分页响应放大。
+    -->
+    <sql id="pageColumn">
+        id, rule_id, rule_name, run_time, status, duration_ms,
+        collected_value, LEFT(error_message, 500) AS error_message, create_time
+    </sql>
+    
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id" parameterType="com.aidemo.api.monitor.entity.MonitorLog">
+        INSERT INTO monitor_log (
+            id, rule_id, rule_name, run_time, status, duration_ms,
+            collected_value, error_message, create_time
+        ) VALUES (
+            #{id}, #{ruleId}, #{ruleName}, #{runTime}, #{status}, #{durationMs},
+            #{collectedValue}, #{errorMessage}, NOW()
+        )
+    </insert>
+    
+    <select id="selectByRuleId" resultMap="BaseResultMap">
+        SELECT <include refid="baseColumn"/>
+        FROM monitor_log
+        WHERE rule_id = #{ruleId}
+        <if test="startTime != null">
+            AND run_time &gt;= #{startTime}
+        </if>
+        <if test="endTime != null">
+            AND run_time &lt;= #{endTime}
+        </if>
+        ORDER BY run_time DESC
+    </select>
+
+    <!--AI-GEN:2026-10-14 [NEW] by [GLM] ZR（分页化：执行记录已达数千条，无界查询有性能风险）-->
+    <!-- //@AI-GEN:2026-11-07 [MOD] by [GLM] CHB run_time,id 稳定排序 + TEXT 截断 -->
+    <select id="selectByRuleIdPage" resultMap="BaseResultMap">
+        SELECT <include refid="pageColumn"/>
+        FROM monitor_log
+        WHERE rule_id = #{ruleId}
+        <if test="startTime != null">
+            AND run_time &gt;= #{startTime}
+        </if>
+        <if test="endTime != null">
+            AND run_time &lt;= #{endTime}
+        </if>
+        ORDER BY run_time DESC, id DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <!-- 有界 COUNT：最多数 countLimit 行 -->
+    <select id="countByRuleId" resultType="java.lang.Long">
+        SELECT COUNT(*) FROM (
+            SELECT 1
+            FROM monitor_log
+            WHERE rule_id = #{ruleId}
+            <if test="startTime != null">
+                AND run_time &gt;= #{startTime}
+            </if>
+            <if test="endTime != null">
+                AND run_time &lt;= #{endTime}
+            </if>
+            LIMIT #{countLimit}
+        ) t
+    </select>
+
+</mapper>

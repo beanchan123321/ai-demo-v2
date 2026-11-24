@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.monitor.mapper.NotificationChannelMapper">
+    
+    <resultMap id="BaseResultMap" type="com.aidemo.api.monitor.entity.NotificationChannel">
+        <id column="id" property="id"/>
+        <result column="name" property="name"/>
+        <result column="type" property="type"/>
+        <result column="config" property="config"/>
+        <result column="test_status" property="testStatus"/>
+        <result column="test_error_message" property="testErrorMessage"/>
+        <result column="last_test_time" property="lastTestTime"/>
+        <result column="enabled" property="enabled"/>
+        <result column="priority" property="priority"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_by" property="updateBy"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+    </resultMap>
+    
+    <sql id="baseColumn">
+        id, name, type, config, test_status, test_error_message, last_test_time,
+        enabled, priority, create_by, update_by, create_time, update_time
+    </sql>
+    
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="baseColumn"/>
+        FROM monitor_alert_channel
+        WHERE id = #{id}
+    </select>
+
+    <select id="selectEnabledEmailChannel" resultMap="BaseResultMap">
+        SELECT <include refid="baseColumn"/>
+        FROM monitor_alert_channel
+        WHERE type = 'EMAIL' AND enabled = 1
+        ORDER BY priority ASC, create_time DESC
+        LIMIT 1
+    </select>
+    
+    <select id="selectEnabledEmailSendChannel" resultMap="BaseResultMap">
+        SELECT <include refid="baseColumn"/>
+        FROM monitor_alert_channel
+        WHERE type = 'EMAIL' AND enabled = 1
+          AND (JSON_UNQUOTE(JSON_EXTRACT(config, '$.channelRole')) = 'SEND'
+               OR (JSON_EXTRACT(config, '$.channelRole') IS NULL
+                   AND JSON_EXTRACT(config, '$.smtpHost') IS NOT NULL))
+        ORDER BY priority ASC, create_time DESC
+        LIMIT 1
+    </select>
+
+    <select id="selectPage" resultMap="BaseResultMap">
+        SELECT <include refid="baseColumn"/>
+        FROM monitor_alert_channel
+        <where>
+        <if test="name != null and name != ''">
+            AND name LIKE CONCAT('%', #{name}, '%') ESCAPE '\'
+        </if>
+        <if test="type != null and type != ''">
+            AND type = #{type}
+        </if>
+        <if test="channelRole != null and channelRole != ''">
+            <choose>
+                <when test="channelRole == 'SEND'.toString()">
+                    AND type != 'SYSTEM_MESSAGE'
+                    AND (JSON_UNQUOTE(JSON_EXTRACT(config, '$.channelRole')) = 'SEND'
+                         OR (JSON_EXTRACT(config, '$.channelRole') IS NULL
+                             AND (type != 'EMAIL'
+                                  OR JSON_EXTRACT(config, '$.smtpHost') IS NOT NULL
+                                  OR JSON_EXTRACT(config, '$.host') IS NOT NULL
+                                  OR JSON_EXTRACT(config, '$.username') IS NOT NULL)))
+                </when>
+                <otherwise>
+                    AND (type = 'SYSTEM_MESSAGE'
+                         OR JSON_UNQUOTE(JSON_EXTRACT(config, '$.channelRole')) = 'RECEIVE'
+                         OR (JSON_EXTRACT(config, '$.channelRole') IS NULL
+                             AND type = 'EMAIL'
+                             AND JSON_EXTRACT(config, '$.smtpHost') IS NULL
+                             AND JSON_EXTRACT(config, '$.host') IS NULL
+                             AND JSON_EXTRACT(config, '$.username') IS NULL))
+                </otherwise>
+            </choose>
+        </if>
+        </where>
+        ORDER BY priority ASC, create_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+    
+    <select id="selectCount" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM monitor_alert_channel
+        <where>
+        <if test="name != null and name != ''">
+            AND name LIKE CONCAT('%', #{name}, '%') ESCAPE '\'
+        </if>
+        <if test="type != null and type != ''">
+            AND type = #{type}
+        </if>
+        <if test="channelRole != null and channelRole != ''">
+            <choose>
+                <when test="channelRole == 'SEND'.toString()">
+                    AND type != 'SYSTEM_MESSAGE'
+                    AND (JSON_UNQUOTE(JSON_EXTRACT(config, '$.channelRole')) = 'SEND'
+                         OR (JSON_EXTRACT(config, '$.channelRole') IS NULL
+                             AND (type != 'EMAIL'
+                                  OR JSON_EXTRACT(config, '$.smtpHost') IS NOT NULL
+                                  OR JSON_EXTRACT(config, '$.host') IS NOT NULL
+                                  OR JSON_EXTRACT(config, '$.username') IS NOT NULL)))
+                </when>
+                <otherwise>
+                    AND (type = 'SYSTEM_MESSAGE'
+                         OR JSON_UNQUOTE(JSON_EXTRACT(config, '$.channelRole')) = 'RECEIVE'
+                         OR (JSON_EXTRACT(config, '$.channelRole') IS NULL
+                             AND type = 'EMAIL'
+                             AND JSON_EXTRACT(config, '$.smtpHost') IS NULL
+                             AND JSON_EXTRACT(config, '$.host') IS NULL
+                             AND JSON_EXTRACT(config, '$.username') IS NULL))
+                </otherwise>
+            </choose>
+        </if>
+        </where>
+    </select>
+    
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id" parameterType="com.aidemo.api.monitor.entity.NotificationChannel">
+        INSERT INTO monitor_alert_channel (
+            name, type, config, enabled, priority, create_by, update_by, create_time, update_time
+        ) VALUES (
+            #{name}, #{type}, #{config}, #{enabled}, #{priority},
+            #{createBy}, #{updateBy}, NOW(), NOW()
+        )
+    </insert>
+    
+    <update id="update" parameterType="com.aidemo.api.monitor.entity.NotificationChannel">
+        UPDATE monitor_alert_channel
+        SET name = #{name},
+            type = #{type},
+            config = #{config},
+            test_status = #{testStatus},
+            test_error_message = #{testErrorMessage},
+            last_test_time = #{lastTestTime},
+            enabled = #{enabled},
+            priority = #{priority},
+            update_by = #{updateBy},
+            update_time = NOW()
+        WHERE id = #{id}
+    </update>
+    
+    <update id="delete" parameterType="java.lang.Long">
+        DELETE FROM monitor_alert_channel
+        WHERE id = #{id}
+    </update>
+
+    <!--AI-GEN:2026-10-14 [NEW] by [GLM] ZR（渠道启停）-->
+    <update id="toggleEnabled">
+        UPDATE monitor_alert_channel SET enabled = #{enabled}, update_time = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <!--AI-GEN:2026-10-22 [NEW] by CHB（明文凭据加密迁移：旧值未变才更新，保证多实例幂等）
+        config 列是 JSON 类型，直接 config = #{oldConfig} 会走 MySQL 的 JSON 语义比较（字符串 vs 对象，
+        永远不相等），必须 CAST 成字符再比，否则迁移静默跳过。-->
+    <update id="updateConfigIfUnchanged">
+        UPDATE monitor_alert_channel
+        SET config = #{config}, update_time = NOW()
+        WHERE id = #{id}
+        <choose>
+            <when test="oldConfig == null">AND config IS NULL</when>
+            <otherwise>AND CAST(config AS CHAR) = #{oldConfig}</otherwise>
+        </choose>
+    </update>
+
+</mapper>

@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.multipart.MultipartHttpServletRequest;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -66,6 +68,21 @@ public class SysConfigController {
         Long operatorId = buttonPermissionChecker.require(request, "sys-config:edit");
         sysConfigService.saveAll(values, operatorId);
         return Result.success();
+    }
+
+    /**
+     * 上传系统 Logo（multipart/form-data，字段 file）：校验后转 data URL 写入 system.logo，返回 {url}。
+     *
+     * <p>入参取 MultipartHttpServletRequest 而非 MultipartFile：{@code @OperationLog} 切面会把方法入参
+     * 整体 JSON 化，MultipartFile#getBytes() 会把图片内容以 base64 写进操作日志；Servlet 请求对象在切面中
+     * 被排除，这样既保留操作审计，又不把文件内容落到日志。文件缺失/为空由 Service 统一按 400 拒绝。</p>
+     */
+    @OperationLog(module = "系统配置", operation = "编辑", description = "上传系统 Logo")
+    @PostMapping("/logo")
+    public Result<Map<String, String>> uploadLogo(MultipartHttpServletRequest request) {
+        Long operatorId = buttonPermissionChecker.require(request, "sys-config:edit");
+        MultipartFile file = request.getFile("file");
+        return Result.success(Map.of("url", sysConfigService.uploadLogo(file, operatorId)));
     }
 
     /** 构建信息：版本取 pom（build-info 注入），构建时间为产物生成时刻 */

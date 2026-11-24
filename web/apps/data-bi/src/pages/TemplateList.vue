@@ -1,4 +1,7 @@
-<!-- @AI-GEN:2026-11-23 [REWORK] by [Codex] vue_developer - 模板管理对齐 Figma 44:2：标题行 + 6分类Tab + 5列卡片网格（312x265），移除 PageHeader/StatCard/AiAskBar -->
+<!-- @AI-GEN:2026-11-24 [FIX] by [Codex] vue_developer - 模板管理对接 data-bi 真实契约（ADV-124）：
+     数组列表 + 关键词/分类本地筛选与分页、从大屏创建模板、zip 真实导入、使用模板（panelName/realName）、
+     使用记录 403 静默、应用到大屏需选目标并确认覆盖；移除 sessionStorage 覆盖与 mock 兜底分支。
+     视觉骨架沿用 Figma 44:2（标题行 + 6 分类 Tab + 5 列卡片网格 312x265）。 -->
 <template>
   <div class="page-shell bi-page">
     <div class="bi-toolbar">
@@ -9,14 +12,11 @@
         <el-select
           v-model="draftSort"
           class="bi-sort-field"
+          aria-label="排序字段"
         >
           <el-option
             label="创建时间"
             value="createTime"
-          />
-          <el-option
-            label="更新时间"
-            value="updateTime"
           />
           <el-option
             label="名称"
@@ -26,6 +26,7 @@
         <el-select
           v-model="draftOrder"
           class="bi-sort-order"
+          aria-label="排序方向"
         >
           <el-option
             label="降序"
@@ -51,6 +52,10 @@
           <el-icon><Search /></el-icon>
           <span>搜索</span>
         </el-button>
+        <el-button @click="resetFilters">
+          <el-icon><Refresh /></el-icon>
+          <span>重置</span>
+        </el-button>
         <el-button
           type="primary"
           @click="openCreate"
@@ -60,7 +65,7 @@
         </el-button>
         <el-button
           type="primary"
-          @click="handleImport"
+          @click="openImport"
         >
           <el-icon><Upload /></el-icon>
           <span>导入模板</span>
@@ -107,7 +112,7 @@
 
     <section class="content-card">
       <div
-        v-if="loading"
+        v-if="loading && !list.length"
         class="t-grid"
         aria-busy="true"
       >
@@ -123,10 +128,11 @@
       </div>
       <div
         v-else
+        v-loading="loading"
         class="t-grid"
       >
         <article
-          v-for="item in filteredList"
+          v-for="item in list"
           :key="item.id"
           class="t-card hover-lift"
         >
@@ -141,22 +147,22 @@
           <div class="t-card__body">
             <h3
               class="t-card__name"
-              :title="item.name"
+              :title="textOrDash(item.name)"
             >
               {{ textOrDash(item.name) }}
             </h3>
             <div class="t-card__tags">
               <span
                 class="t-badge"
-                :class="isCustom(item) ? 't-badge--custom' : 't-badge--system'"
+                :class="isSelfTemplate(item) ? 't-badge--custom' : 't-badge--system'"
               >
-                {{ isCustom(item) ? '自建' : '系统' }}
+                {{ isSelfTemplate(item) ? '自建' : '系统' }}
               </span>
               <span class="t-badge t-badge--cat">
-                {{ textOrDash(item.category) }}
+                {{ categoryLabel(item) }}
               </span>
               <span class="t-card__time">
-                {{ formatDateTime(item.updateTime) }}
+                {{ formatDateTime(item.createTime) }}
               </span>
             </div>
             <div class="t-card__actions">
@@ -165,28 +171,48 @@
                 size="small"
                 :loading="isBusy(item, 'use')"
                 :disabled="isItemBusy(item)"
-                @click="openUseDialog(item)"
+                @click="openUse(item)"
               >
                 使用
               </el-button>
-              <el-button
-                v-if="isCustom(item)"
-                class="t-del-btn"
-                size="small"
-                :loading="isBusy(item, 'delete')"
-                :disabled="isItemBusy(item)"
-                @click="confirmDelete(item)"
+              <el-dropdown
+                trigger="click"
+                @command="(cmd) => handleCardCommand(cmd, item)"
               >
-                删除
-              </el-button>
+                <el-button
+                  size="small"
+                  :disabled="isItemBusy(item)"
+                  aria-label="更多模板操作"
+                >
+                  更多
+                </el-button>
+                <template #dropdown>
+                  <el-dropdown-menu>
+                    <el-dropdown-item command="usages">
+                      使用记录
+                    </el-dropdown-item>
+                    <el-dropdown-item command="apply">
+                      应用到大屏
+                    </el-dropdown-item>
+                    <el-dropdown-item
+                      v-if="canDelete(item)"
+                      command="delete"
+                      :disabled="isItemBusy(item)"
+                      divided
+                    >
+                      {{ isBusy(item, 'delete') ? '删除中...' : '删除' }}
+                    </el-dropdown-item>
+                  </el-dropdown-menu>
+                </template>
+              </el-dropdown>
             </div>
           </div>
         </article>
         <EmptyState
-          v-if="!filteredList.length"
+          v-if="!list.length && !loadError"
           class="grid-empty"
           title="暂无模板"
-          description="该分类下暂无模板，可切换分类或调整搜索条件。"
+          :description="emptyDescription"
         >
           <el-button
             size="small"
@@ -207,6 +233,7 @@
         background
         layout="total, prev, pager, next"
         :total="total"
+        :page-size="query.pageSize"
         @current-change="load()"
       />
     </div>
@@ -229,32 +256,23 @@
       >
         <el-form-item label="模板">
           <el-input
-            :model-value="usingTemplate?.name || ''"
+            :model-value="useTemplateItem?.name || '-'"
             disabled
           />
         </el-form-item>
         <el-form-item
-          label="目标驾驶舱"
-          prop="targetName"
+          label="驾驶舱名称"
+          prop="panelName"
         >
-          <el-select
-            v-model="useForm.targetName"
-            filterable
-            allow-create
-            default-first-option
-            :loading="panelLoading"
-            placeholder="选择已有驾驶舱或输入新名称"
-            style="width: 100%"
-          >
-            <el-option
-              v-for="name in panelOptions"
-              :key="name"
-              :label="name"
-              :value="name"
-            />
-          </el-select>
+          <el-input
+            v-model="useForm.panelName"
+            maxlength="50"
+            show-word-limit
+            placeholder="新驾驶舱名称"
+            @keyup.enter="submitUse"
+          />
           <div class="form-tip">
-            选择已有驾驶舱将追加模板图表；输入新名称将创建新驾驶舱。
+            将基于模板内容新建一个草稿驾驶舱，可在编辑器中继续调整。
           </div>
         </el-form-item>
       </el-form>
@@ -271,6 +289,76 @@
           @click="submitUse"
         >
           创建驾驶舱
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog
+      v-model="importVisible"
+      title="导入模板"
+      width="480px"
+      append-to-body
+      :close-on-click-modal="false"
+      :before-close="handleImportClose"
+      class="bi-dialog"
+    >
+      <el-form
+        ref="importFormRef"
+        :model="importForm"
+        :rules="importRules"
+        label-width="96px"
+        @submit.prevent
+      >
+        <el-form-item
+          label="模板文件"
+          prop="fileName"
+        >
+          <el-upload
+            v-model:file-list="importFileList"
+            :auto-upload="false"
+            :limit="1"
+            accept=".zip"
+            :on-change="handleFileChange"
+            :on-remove="handleFileRemove"
+            :on-exceed="handleFileExceed"
+          >
+            <el-button>
+              选择 zip 文件
+            </el-button>
+          </el-upload>
+          <div class="form-tip">
+            仅支持由「导出模板」生成的 zip 压缩包。
+          </div>
+        </el-form-item>
+        <el-form-item label="模板分类">
+          <el-select
+            v-model="importForm.category"
+            clearable
+            placeholder="未分类（可选）"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="choice in categoryChoices"
+              :key="choice.value"
+              :label="choice.label"
+              :value="choice.value"
+            />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button
+          :disabled="importing"
+          @click="importVisible = false"
+        >
+          取消
+        </el-button>
+        <el-button
+          type="primary"
+          :loading="importing"
+          @click="submitImport"
+        >
+          导入
         </el-button>
       </template>
     </el-dialog>
@@ -305,41 +393,55 @@
         </el-form-item>
         <el-form-item
           label="来源大屏"
-          prop="sourcePanel"
+          prop="sourcePanelId"
         >
           <el-select
-            v-model="form.sourcePanel"
+            v-model="form.sourcePanelId"
             filterable
-            :loading="panelLoading"
-            placeholder="选择大屏"
+            :loading="panelOptionsLoading"
+            placeholder="选择源大屏"
             style="width: 100%"
           >
             <el-option
               v-for="panel in panelOptions"
-              :key="panel"
-              :label="panel"
-              :value="panel"
+              :key="panel.id"
+              :label="textOrDash(panel.name)"
+              :value="String(panel.id)"
             />
           </el-select>
+          <div
+            v-if="panelOptionsError"
+            class="form-tip form-tip--error"
+          >
+            {{ panelOptionsError }}
+            <el-button
+              link
+              type="primary"
+              size="small"
+              @click="loadPanelOptions"
+            >
+              重试
+            </el-button>
+          </div>
+          <div
+            v-else
+            class="form-tip"
+          >
+            模板将复制所选大屏的画布样式、布局与图表配置。
+          </div>
         </el-form-item>
-        <el-form-item
-          label="模板分类"
-          prop="category"
-        >
+        <el-form-item label="模板分类">
           <el-select
             v-model="form.category"
-            filterable
-            allow-create
-            default-first-option
             clearable
             placeholder="未分类（可选）"
             style="width: 100%"
           >
             <el-option
-              v-for="category in categoryOptions"
-              :key="category"
-              :label="category"
-              :value="category"
+              v-for="choice in categoryChoices"
+              :key="choice.value"
+              :label="choice.label"
+              :value="choice.value"
             />
           </el-select>
         </el-form-item>
@@ -360,49 +462,230 @@
         </el-button>
       </template>
     </el-dialog>
+
+    <el-dialog
+      v-model="applyVisible"
+      title="应用模板到大屏"
+      width="480px"
+      append-to-body
+      :close-on-click-modal="false"
+      :before-close="handleApplyClose"
+      class="bi-dialog"
+    >
+      <el-form
+        ref="applyFormRef"
+        :model="applyForm"
+        :rules="applyRules"
+        label-width="96px"
+        @submit.prevent
+      >
+        <el-form-item label="模板">
+          <el-input
+            :model-value="applyTemplateItem?.name || '-'"
+            disabled
+          />
+        </el-form-item>
+        <el-form-item
+          label="目标大屏"
+          prop="panelId"
+        >
+          <el-select
+            v-model="applyForm.panelId"
+            filterable
+            :loading="panelOptionsLoading"
+            placeholder="选择目标大屏"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="panel in panelOptions"
+              :key="panel.id"
+              :label="textOrDash(panel.name)"
+              :value="String(panel.id)"
+            />
+          </el-select>
+          <div
+            v-if="panelOptionsError"
+            class="form-tip form-tip--error"
+          >
+            {{ panelOptionsError }}
+            <el-button
+              link
+              type="primary"
+              size="small"
+              @click="loadPanelOptions"
+            >
+              重试
+            </el-button>
+          </div>
+          <div
+            v-else
+            class="form-tip form-tip--warn"
+          >
+            应用将覆盖目标大屏的画布样式与布局，目标大屏现有图表配置保持不变。
+          </div>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button
+          :disabled="applying"
+          @click="applyVisible = false"
+        >
+          取消
+        </el-button>
+        <el-button
+          type="primary"
+          :loading="applying"
+          @click="submitApply"
+        >
+          应用
+        </el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog
+      v-model="usageVisible"
+      :title="usageTemplateItem ? '使用记录 · ' + usageTemplateItem.name : '模板使用记录'"
+      width="640px"
+      append-to-body
+      class="bi-dialog"
+    >
+      <div
+        v-if="usageLoading"
+        class="usage-skeleton"
+        aria-busy="true"
+      >
+        <div
+          v-for="n in 3"
+          :key="n"
+          class="usage-skeleton__row shimmer"
+        />
+      </div>
+      <el-alert
+        v-else-if="usageError"
+        :title="usageError"
+        type="warning"
+        :closable="false"
+        show-icon
+      />
+      <el-table
+        v-else-if="usageList.length"
+        :data="usageList"
+        size="small"
+        max-height="360"
+      >
+        <el-table-column
+          label="使用人"
+          min-width="120"
+        >
+          <template #default="{ row }">
+            {{ textOrDash(row.realName || row.username) }}
+          </template>
+        </el-table-column>
+        <el-table-column
+          label="生成的大屏"
+          min-width="180"
+          show-overflow-tooltip
+        >
+          <template #default="{ row }">
+            {{ textOrDash(row.panelName) }}
+          </template>
+        </el-table-column>
+        <el-table-column
+          label="使用时间"
+          width="170"
+        >
+          <template #default="{ row }">
+            {{ formatDateTime(row.usedAt || row.createTime) }}
+          </template>
+        </el-table-column>
+      </el-table>
+      <EmptyState
+        v-else
+        title="暂无使用记录"
+        description="该模板还没有被用于创建驾驶舱。"
+      />
+      <template #footer>
+        <el-button @click="usageVisible = false">
+          关闭
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup>
 import { computed, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Monitor, Plus, Search, Upload } from '@element-plus/icons-vue'
-import { EmptyState, formatDateTime, useTablePage } from '@web/shared/src'
+import { Monitor, Plus, Refresh, Search, Upload } from '@element-plus/icons-vue'
+import { EmptyState, formatDateTime, getPermCodes, getUser, useTablePage } from '@web/shared/src'
 import {
+  applyTemplate,
   deleteTemplate,
-  getPanelPage,
-  getTemplatePage,
+  getPanelTree,
+  getTemplateList,
+  getTemplateUsages,
+  importTemplate,
   saveTemplate,
   useTemplate
 } from '../api/bi'
 
-const loadError = ref('')
-const categoryOptions = ref([])
-const actionLoading = reactive({})
+const currentUser = getUser()
+const isAdmin = getPermCodes().includes('*')
+
+const categoryChoices = [
+  { value: 'ops', label: '运营看板' },
+  { value: 'overview', label: '数据概览' },
+  { value: 'monitor', label: '监控大屏' }
+]
+const categoryLabels = {
+  ops: '运营看板',
+  overview: '数据概览',
+  monitor: '监控大屏'
+}
+
+const tabs = [
+  { key: 'all', label: '全部' },
+  { key: 'type:system', label: '系统模板' },
+  { key: 'type:self', label: '自建模板' },
+  { key: 'cat:ops', label: '运营看板' },
+  { key: 'cat:overview', label: '数据概览' },
+  { key: 'cat:monitor', label: '监控大屏' }
+]
+const activeTab = ref('all')
+
 const draftSort = ref('createTime')
 const draftOrder = ref('desc')
 const appliedSort = ref('createTime')
 const appliedOrder = ref('desc')
 
-const tabs = [
-  { key: 'all', label: '全部' },
-  { key: 'system', label: '系统模板' },
-  { key: 'custom', label: '自建模板' },
-  { key: 'category:运营', label: '运营看板' },
-  { key: 'category:数据', label: '数据概览' },
-  { key: 'category:安全', label: '监控大屏' }
-]
-const activeTab = ref('all')
+const loadError = ref('')
+const actionLoading = reactive({})
+const panelOptions = ref([])
+const panelOptionsLoading = ref(false)
+const panelOptionsError = ref('')
 
 function textOrDash(value) {
   if (value === null || value === undefined) return '-'
   return String(value).trim() ? value : '-'
 }
 
-// 系统/自建区分：mock 预置模板视为系统模板，页面本地创建（id 以 local- 开头）视为自建；
-// 后端接入后应改用 templateType 字段（system/custom）。
-function isCustom(item) {
-  return item.templateType === 'custom' || String(item.id).startsWith('local-')
+function isSelfTemplate(item) {
+  // 后端新增模板默认 templateType=self；历史无该字段的行按自建模板处理
+  return String(item?.templateType || 'self').toLowerCase() === 'self'
+}
+
+function categoryLabel(item) {
+  const code = String(item?.category || '').trim()
+  if (!code) return '未分类'
+  return categoryLabels[code] || code
+}
+
+function canDelete(item) {
+  if (!isSelfTemplate(item)) return false
+  if (isAdmin) return true
+  const owner = String(item?.createBy || '').trim()
+  if (!owner) return true
+  return owner === currentUser?.username || owner === currentUser?.realName
 }
 
 function isBusy(item, action) {
@@ -410,57 +693,58 @@ function isBusy(item, action) {
 }
 
 function isItemBusy(item) {
-  return Boolean(actionLoading[item.id + ':use'] || actionLoading[item.id + ':delete'])
+  return ['use', 'delete'].some((action) => isBusy(item, action))
 }
 
 function setBusy(item, action, value) {
   actionLoading[item.id + ':' + action] = value
 }
 
-function isMockMissing(err) {
-  return err?.code === 404 && /mock 未实现/.test(String(err?.message || ''))
-}
-
-// mock 写接口缺失时的会话级演示覆盖，保证删除/使用次数在刷新后仍可验证。
-const OVERRIDE_KEY = 'data-bi:template-overrides'
-
-function readOverrides() {
-  try {
-    return JSON.parse(sessionStorage.getItem(OVERRIDE_KEY) || '{}') || {}
-  } catch {
-    return {}
-  }
-}
-
-function writeOverride(id, patch) {
-  const all = readOverrides()
-  all[String(id)] = { ...(all[String(id)] || {}), ...patch }
-  sessionStorage.setItem(OVERRIDE_KEY, JSON.stringify(all))
-}
-
-function applyOverrides(records) {
-  const all = readOverrides()
-  let removed = 0
-  const result = []
-  records.forEach((record) => {
-    const override = all[String(record.id)]
-    if (override?.deleted) {
-      removed += 1
-      return
+function flattenNodes(nodes, out = []) {
+  if (!Array.isArray(nodes)) return out
+  nodes.forEach((node) => {
+    if (!node) return
+    out.push(node)
+    if (Array.isArray(node.children) && node.children.length) {
+      flattenNodes(node.children, out)
     }
-    result.push(override ? { ...record, ...override } : record)
   })
-  return { records: result, removed }
+  return out
 }
 
-function rememberCategories(records) {
-  const merged = new Set(categoryOptions.value)
-  records.forEach((record) => {
-    if (record.category) merged.add(record.category)
-  })
-  categoryOptions.value = [...merged]
+function matchTab(item) {
+  const key = activeTab.value
+  if (key === 'all') return true
+  if (key.startsWith('type:')) {
+    const wantSelf = key.slice(5) === 'self'
+    return isSelfTemplate(item) === wantSelf
+  }
+  if (key.startsWith('cat:')) {
+    return String(item?.category || '') === key.slice(4)
+  }
+  return true
 }
 
+function matchKeyword(item, keyword) {
+  if (!keyword) return true
+  const haystack = [item?.name, categoryLabel(item), item?.createBy].join(' ').toLowerCase()
+  return haystack.includes(keyword)
+}
+
+function sortRecords(records) {
+  const dir = appliedOrder.value === 'asc' ? 1 : -1
+  return [...records].sort((a, b) => {
+    if (appliedSort.value === 'name') {
+      return String(a.name || '').localeCompare(String(b.name || ''), 'zh-CN') * dir
+    }
+    const av = new Date(a.createTime || 0).getTime() || 0
+    const bv = new Date(b.createTime || 0).getTime() || 0
+    return (av - bv) * dir
+  })
+}
+
+let cache = null
+let needFetch = true
 let loadSeq = 0
 let lastResult = { data: { records: [], total: 0 } }
 
@@ -468,59 +752,51 @@ async function loadTemplates(params) {
   const seq = ++loadSeq
   loadError.value = ''
   try {
-    const res = await getTemplatePage(params)
-    if (seq !== loadSeq) return lastResult
-    const data = res?.data ?? {}
-    const rawRecords = Array.isArray(data.records) ? data.records : []
-    rememberCategories(rawRecords)
-    const { records, removed } = applyOverrides(rawRecords)
+    if (needFetch || cache === null) {
+      const res = await getTemplateList()
+      if (seq !== loadSeq) return lastResult
+      cache = Array.isArray(res?.data) ? res.data : []
+      needFetch = false
+    }
+    const keyword = String(params.keyword || '').trim().toLowerCase()
+    const filtered = cache.filter((item) => matchTab(item) && matchKeyword(item, keyword))
+    const sorted = sortRecords(filtered)
+    const size = Math.max(1, Number(params.pageSize) || 20)
+    const pageCount = Math.max(1, Math.ceil(sorted.length / size))
+    const page = Math.min(Math.max(1, Number(params.pageNum) || 1), pageCount)
+    if (page !== query.pageNum) query.pageNum = page
     lastResult = {
       data: {
-        ...data,
-        records,
-        total: Math.max(0, Number(data.total ?? rawRecords.length) - removed)
+        records: sorted.slice((page - 1) * size, page * size),
+        total: sorted.length
       }
     }
     return lastResult
   } catch (err) {
     if (seq === loadSeq) loadError.value = err?.message || '模板列表加载失败，请重试'
-    return { data: { records: [], total: 0 } }
+    return lastResult
   }
 }
 
 const { loading, list, total, query, load, reset } = useTablePage(
   loadTemplates,
   { keyword: '' },
-  { pageSize: 50 }
+  { pageSize: 20 }
 )
 
-const filteredList = computed(() => {
-  const dir = appliedOrder.value === 'asc' ? 1 : -1
-  const sorted = [...list.value].sort((a, b) => {
-    if (appliedSort.value === 'name') {
-      return String(a.name || '').localeCompare(String(b.name || ''), 'zh-CN') * dir
-    }
-    const av = new Date(a[appliedSort.value] || 0).getTime()
-    const bv = new Date(b[appliedSort.value] || 0).getTime()
-    return (av - bv) * dir
-  })
-  if (activeTab.value === 'all') return sorted
-  if (activeTab.value === 'system') return sorted.filter((item) => !isCustom(item))
-  if (activeTab.value === 'custom') return sorted.filter((item) => isCustom(item))
-  const category = String(activeTab.value).replace('category:', '')
-  return sorted.filter((item) => item.category === category)
+const emptyDescription = computed(() => {
+  if (activeTab.value === 'all') return '还没有模板，可从已有大屏创建或导入模板压缩包。'
+  return '该分类下暂无模板，可切换分类或调整搜索条件。'
 })
 
-function switchTab(key) {
-  activeTab.value = key
+function handleSearch() {
   appliedSort.value = draftSort.value
   appliedOrder.value = draftOrder.value
   load(true)
 }
 
-function handleSearch() {
-  appliedSort.value = draftSort.value
-  appliedOrder.value = draftOrder.value
+function switchTab(key) {
+  activeTab.value = key
   load(true)
 }
 
@@ -533,52 +809,58 @@ function resetFilters() {
   reset()
 }
 
-function handleImport() {
-  // Figma 有「导入模板」入口；当前 API/mock 均无导入契约，明确提示待接入，不冒充成功。
-  ElMessage.info('导入模板接口待接入')
+function refreshList() {
+  needFetch = true
+  return load(true)
 }
 
+async function loadPanelOptions() {
+  panelOptionsLoading.value = true
+  panelOptionsError.value = ''
+  try {
+    const res = await getPanelTree()
+    const nodes = flattenNodes(Array.isArray(res?.data) ? res.data : [])
+    panelOptions.value = nodes.filter((node) => node.nodeType === 'panel')
+  } catch (err) {
+    panelOptions.value = []
+    panelOptionsError.value = err?.message || '大屏列表加载失败'
+  } finally {
+    panelOptionsLoading.value = false
+  }
+}
+
+function panelNameOf(panelId) {
+  const target = panelOptions.value.find((panel) => String(panel.id) === String(panelId))
+  return target?.name || ''
+}
+
+/* ── 使用模板 ── */
 const useVisible = ref(false)
 const using = ref(false)
-const usingTemplate = ref(null)
-const panelLoading = ref(false)
-const panelOptions = ref([])
+const useTemplateItem = ref(null)
 const useFormRef = ref(null)
 const useFormSnapshot = ref('')
-const useForm = reactive({ targetName: '' })
+const useForm = reactive({ panelName: '' })
 const useRules = {
-  targetName: [
-    { required: true, message: '请选择或输入目标驾驶舱名称（不超过 50 个字符）', trigger: 'change' },
-    { max: 50, message: '驾驶舱名称不能超过 50 个字符', trigger: 'change' }
+  panelName: [
+    { required: true, message: '请输入新驾驶舱名称（不超过 50 个字符）', trigger: 'blur' },
+    { max: 50, message: '驾驶舱名称不能超过 50 个字符', trigger: 'blur' }
   ]
 }
 
 function snapshotUseForm() {
-  useFormSnapshot.value = JSON.stringify({ targetName: useForm.targetName })
+  useFormSnapshot.value = JSON.stringify({ panelName: useForm.panelName })
 }
 
-async function openUseDialog(item) {
-  usingTemplate.value = item
-  useForm.targetName = String(item.name || '').replace(/模板$/, '') + '驾驶舱'
+function openUse(item) {
+  useTemplateItem.value = item
+  useForm.panelName = (item?.name || '模板') + '-副本'
   snapshotUseForm()
   useVisible.value = true
-  await loadPanelOptions()
-}
-
-async function loadPanelOptions() {
-  panelLoading.value = true
-  try {
-    const res = await getPanelPage({ pageNum: 1, pageSize: 50 })
-    panelOptions.value = (res?.data?.records ?? []).map((panel) => panel.name).filter(Boolean)
-  } catch {
-    panelOptions.value = []
-  } finally {
-    panelLoading.value = false
-  }
 }
 
 async function handleUseClose(done) {
-  if (JSON.stringify({ targetName: useForm.targetName }) === useFormSnapshot.value) {
+  if (JSON.stringify({ panelName: useForm.panelName }) === useFormSnapshot.value) {
     done()
     return
   }
@@ -594,56 +876,127 @@ async function submitUse() {
   if (!useFormRef.value || using.value) return
   const valid = await useFormRef.value.validate().catch(() => false)
   if (!valid) return
-  const name = useForm.targetName.trim()
-  const template = usingTemplate.value
+  const template = useTemplateItem.value
   if (!template) return
+  const panelName = useForm.panelName.trim()
   using.value = true
   setBusy(template, 'use', true)
   try {
-    let demo = false
-    try {
-      await useTemplate(template.id, name)
-    } catch (err) {
-      if (!isMockMissing(err)) throw err
-      demo = true
-    }
-    template.usageCount = Number(template.usageCount || 0) + 1
-    writeOverride(template.id, { usageCount: template.usageCount })
-    ElMessage.success(demo ? '驾驶舱「' + name + '」创建成功（演示模式）' : '驾驶舱「' + name + '」创建成功')
+    await useTemplate(template.id, {
+      panelName,
+      realName: currentUser?.realName || currentUser?.username || ''
+    })
+    ElMessage.success('驾驶舱「' + panelName + '」已创建')
     snapshotUseForm()
     useVisible.value = false
-  } catch (err) {
-    ElMessage.error(err?.message || '创建驾驶舱失败，请重试')
+    await refreshList()
+  } catch {
+    /* 请求层已提示，保留已填名称 */
   } finally {
     using.value = false
     setBusy(template, 'use', false)
   }
 }
 
+/* ── 导入模板 ── */
+const importVisible = ref(false)
+const importing = ref(false)
+const importFormRef = ref(null)
+const importFile = ref(null)
+const importFileList = ref([])
+const importFormSnapshot = ref('')
+const importForm = reactive({ category: '', fileName: '' })
+const importRules = {
+  fileName: [{ required: true, message: '请选择要导入的 zip 模板压缩包', trigger: 'change' }]
+}
+
+function importSnapshotOf() {
+  return { category: importForm.category, fileName: importForm.fileName }
+}
+
+function openImport() {
+  importFile.value = null
+  importFileList.value = []
+  Object.assign(importForm, { category: '', fileName: '' })
+  importFormSnapshot.value = JSON.stringify(importSnapshotOf())
+  importVisible.value = true
+}
+
+function handleFileChange(uploadFile) {
+  importFile.value = uploadFile?.raw || null
+  importForm.fileName = uploadFile?.name || ''
+  importFormRef.value?.validateField('fileName').catch(() => {})
+}
+
+function handleFileRemove() {
+  importFile.value = null
+  importForm.fileName = ''
+  importFileList.value = []
+}
+
+function handleFileExceed() {
+  ElMessage.warning('一次只能导入一个模板压缩包，请先移除已选文件')
+}
+
+async function handleImportClose(done) {
+  if (JSON.stringify(importSnapshotOf()) === importFormSnapshot.value) {
+    done()
+    return
+  }
+  const confirmed = await ElMessageBox.confirm('导入内容尚未提交，关闭后将丢失，确认关闭？', '放弃导入', {
+    confirmButtonText: '放弃导入',
+    cancelButtonText: '继续编辑',
+    type: 'warning'
+  }).catch(() => false)
+  if (confirmed) done()
+}
+
+async function submitImport() {
+  if (!importFormRef.value || importing.value) return
+  const valid = await importFormRef.value.validate().catch(() => false)
+  if (!valid) return
+  if (!importFile.value) {
+    ElMessage.warning('请选择要导入的 zip 模板压缩包')
+    return
+  }
+  importing.value = true
+  try {
+    const formData = new FormData()
+    formData.append('file', importFile.value)
+    if (importForm.category) formData.append('category', importForm.category)
+    await importTemplate(formData)
+    ElMessage.success('模板导入成功')
+    importFormSnapshot.value = JSON.stringify(importSnapshotOf())
+    importVisible.value = false
+    await refreshList()
+  } catch {
+    /* 请求层已提示，保留已选文件 */
+  } finally {
+    importing.value = false
+  }
+}
+
+/* ── 从大屏创建模板 ── */
 const formVisible = ref(false)
 const formRef = ref(null)
 const saving = ref(false)
 const formSnapshot = ref('')
-const form = reactive({ id: '', name: '', sourcePanel: '', category: '' })
+const form = reactive({ name: '', sourcePanelId: '', category: '' })
 const formRules = {
   name: [
     { required: true, message: '请输入模板名称（不超过 128 个字符）', trigger: 'blur' },
     { max: 128, message: '模板名称不能超过 128 个字符', trigger: 'blur' }
   ],
-  sourcePanel: [{ required: true, message: '请选择来源大屏', trigger: 'change' }]
+  sourcePanelId: [{ required: true, message: '请选择来源大屏', trigger: 'change' }]
 }
 
 function formSnapshotOf() {
-  return { name: form.name, sourcePanel: form.sourcePanel, category: form.category }
-}
-
-function snapshotForm() {
-  formSnapshot.value = JSON.stringify(formSnapshotOf())
+  return { name: form.name, sourcePanelId: form.sourcePanelId, category: form.category }
 }
 
 function openCreate() {
-  Object.assign(form, { id: '', name: '', sourcePanel: '', category: '' })
-  snapshotForm()
+  Object.assign(form, { name: '', sourcePanelId: '', category: '' })
+  formSnapshot.value = JSON.stringify(formSnapshotOf())
   formVisible.value = true
   loadPanelOptions()
 }
@@ -666,64 +1019,132 @@ async function submitForm() {
   const valid = await formRef.value.validate().catch(() => false)
   if (!valid) return
   saving.value = true
-  const payload = {
-    name: form.name.trim(),
-    sourcePanel: form.sourcePanel,
-    category: form.category.trim()
-  }
   try {
-    try {
-      await saveTemplate({ ...payload, chartCount: 0 })
-      ElMessage.success('模板创建成功')
-      await load(true)
-    } catch (err) {
-      if (!isMockMissing(err)) throw err
-      list.value.unshift({
-        id: 'local-' + Date.now(),
-        ...payload,
-        chartCount: 0,
-        usageCount: 0,
-        status: 1,
-        owner: '我',
-        createTime: new Date().toISOString(),
-        updateTime: new Date().toISOString()
-      })
-      total.value += 1
-      ElMessage.warning('后端保存接口未接入，已按本地演示创建')
-    }
-    snapshotForm()
+    await saveTemplate({
+      name: form.name.trim(),
+      sourcePanelId: form.sourcePanelId,
+      category: form.category || '',
+      templateType: 'self'
+    })
+    ElMessage.success('模板创建成功')
+    formSnapshot.value = JSON.stringify(formSnapshotOf())
     formVisible.value = false
-  } catch (err) {
-    ElMessage.error(err?.message || '保存失败，请重试')
+    await refreshList()
+  } catch {
+    /* 请求层已提示，保留已填内容 */
   } finally {
     saving.value = false
   }
 }
 
-async function confirmDelete(item) {
+/* ── 应用模板到大屏 ── */
+const applyVisible = ref(false)
+const applying = ref(false)
+const applyTemplateItem = ref(null)
+const applyFormRef = ref(null)
+const applyForm = reactive({ panelId: '' })
+const applyRules = {
+  panelId: [{ required: true, message: '请选择目标大屏', trigger: 'change' }]
+}
+
+function openApply(item) {
+  applyTemplateItem.value = item
+  applyForm.panelId = ''
+  applyVisible.value = true
+  loadPanelOptions()
+}
+
+async function handleApplyClose(done) {
+  if (!applyForm.panelId) {
+    done()
+    return
+  }
+  const confirmed = await ElMessageBox.confirm('表单有未保存的修改，关闭后将丢失，确认关闭？', '放弃修改', {
+    confirmButtonText: '放弃修改',
+    cancelButtonText: '继续编辑',
+    type: 'warning'
+  }).catch(() => false)
+  if (confirmed) done()
+}
+
+async function submitApply() {
+  if (!applyFormRef.value || applying.value) return
+  const valid = await applyFormRef.value.validate().catch(() => false)
+  if (!valid) return
+  const template = applyTemplateItem.value
+  if (!template) return
+  const targetName = panelNameOf(applyForm.panelId) || '目标大屏'
   const confirmed = await ElMessageBox.confirm(
-    '删除后「' + item.name + '」将不可再被使用，已用它创建的驾驶舱不受影响。确认删除？',
+    '应用后「' + targetName + '」的画布样式与布局将被模板覆盖，且不可撤销。确认应用？',
+    '确认覆盖画布',
+    { confirmButtonText: '确认覆盖', cancelButtonText: '取消', type: 'warning' }
+  ).catch(() => false)
+  if (!confirmed) return
+  applying.value = true
+  try {
+    await applyTemplate(template.id, applyForm.panelId)
+    ElMessage.success('模板已应用到「' + targetName + '」')
+    applyVisible.value = false
+  } catch {
+    /* 请求层已提示，保留已选目标 */
+  } finally {
+    applying.value = false
+  }
+}
+
+/* ── 使用记录 ── */
+const usageVisible = ref(false)
+const usageLoading = ref(false)
+const usageError = ref('')
+const usageList = ref([])
+const usageTemplateItem = ref(null)
+let usageSeq = 0
+
+async function openUsages(item) {
+  usageTemplateItem.value = item
+  usageList.value = []
+  usageError.value = ''
+  usageVisible.value = true
+  const seq = ++usageSeq
+  usageLoading.value = true
+  try {
+    const res = await getTemplateUsages(item.id)
+    if (seq !== usageSeq) return
+    usageList.value = Array.isArray(res?.data) ? res.data : []
+  } catch (err) {
+    if (seq !== usageSeq) return
+    const status = err?.response?.status ?? err?.code
+    usageError.value = status === 403 ? '仅模板创建者可查看使用记录' : err?.message || '使用记录加载失败，请重试'
+  } finally {
+    if (seq === usageSeq) usageLoading.value = false
+  }
+}
+
+/* ── 删除模板 ── */
+async function confirmDelete(item) {
+  if (isBusy(item, 'delete')) return
+  const confirmed = await ElMessageBox.confirm(
+    '删除后「' + textOrDash(item.name) + '」将不可再被使用，已用它创建的驾驶舱不受影响。确认删除？',
     '确认删除模板',
     { confirmButtonText: '确认删除', cancelButtonText: '取消', type: 'warning' }
   ).catch(() => false)
   if (!confirmed) return
   setBusy(item, 'delete', true)
   try {
-    try {
-      await deleteTemplate(item.id)
-      ElMessage.success('删除成功')
-    } catch (err) {
-      if (!isMockMissing(err)) throw err
-      writeOverride(item.id, { deleted: true })
-      ElMessage.warning('后端删除接口未接入，已按本地演示移除')
-    }
-    list.value = list.value.filter((record) => String(record.id) !== String(item.id))
-    total.value = Math.max(0, total.value - 1)
-  } catch (err) {
-    ElMessage.error(err?.message || '删除失败，请重试')
+    await deleteTemplate(item.id)
+    ElMessage.success('模板已删除')
+    await refreshList()
+  } catch {
+    /* 请求层已提示 */
   } finally {
     setBusy(item, 'delete', false)
   }
+}
+
+function handleCardCommand(command, item) {
+  if (command === 'usages') openUsages(item)
+  else if (command === 'apply') openApply(item)
+  else if (command === 'delete') confirmDelete(item)
 }
 </script>
 
@@ -759,11 +1180,8 @@ async function confirmDelete(item) {
   margin-left: 4px;
 }
 
-.bi-toolbar__filters :deep(.el-button + .el-button) {
-  margin-left: 4px;
-}
-
 .bi-search {
+  width: 200px;
   margin-left: 4px;
 }
 
@@ -773,10 +1191,6 @@ async function confirmDelete(item) {
 
 .bi-sort-order {
   width: 78px;
-}
-
-.bi-search {
-  width: 200px;
 }
 
 .bi-tabs {
@@ -832,6 +1246,7 @@ async function confirmDelete(item) {
 }
 
 .t-grid {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 16px;
@@ -931,6 +1346,10 @@ async function confirmDelete(item) {
   padding-top: 10px;
 }
 
+.t-card__actions :deep(.el-button + .el-button) {
+  margin-left: 0;
+}
+
 .t-use-btn {
   height: 24px;
   padding: 0 11px;
@@ -938,22 +1357,6 @@ async function confirmDelete(item) {
   color: var(--brand-600);
   background: var(--brand-50);
   font-size: 12px;
-}
-
-.t-del-btn {
-  height: 24px;
-  padding: 0 11px;
-  border-color: #fab6b6;
-  color: var(--danger-strong);
-  background: #fef0f0;
-  font-size: 12px;
-}
-
-.t-del-btn:hover,
-.t-del-btn:focus {
-  border-color: #f56c6c;
-  color: var(--danger-strong);
-  background: #fef0f0;
 }
 
 .t-use-btn:hover,
@@ -1008,6 +1411,26 @@ async function confirmDelete(item) {
   font-size: 12px;
   line-height: 18px;
   color: var(--ink-500);
+}
+
+.form-tip--error {
+  color: var(--danger-strong);
+}
+
+.form-tip--warn {
+  color: var(--warning-strong);
+}
+
+.usage-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 8px 0;
+}
+
+.usage-skeleton__row {
+  height: 32px;
+  border-radius: 6px;
 }
 
 /* Figma 71:2 从大屏创建模板弹窗：w480 / label 80 宽 12px / 名称 0-128 计数 */
@@ -1082,3 +1505,4 @@ async function confirmDelete(item) {
   }
 }
 </style>
+

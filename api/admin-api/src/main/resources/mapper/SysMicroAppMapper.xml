@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- 微应用注册中心 + 首页 Overview 聚合（跨库全限定表名，ai_user 已授权） -->
+<mapper namespace="com.aidemo.api.admin.mapper.SysMicroAppMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.admin.entity.SysMicroApp">
+        <id column="id" property="id"/>
+        <result column="app_code" property="appCode"/>
+        <result column="app_name" property="appName"/>
+        <result column="entry_url" property="entryUrl"/>
+        <result column="route_prefix" property="routePrefix"/>
+        <result column="version" property="version"/>
+        <result column="description" property="description"/>
+        <result column="sort_order" property="sortOrder"/>
+        <result column="status" property="status"/>
+        <result column="deleted" property="deleted"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_by" property="updateBy"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, app_code, app_name, entry_url, route_prefix, version, description,
+        sort_order, status, deleted, create_time, update_time, create_by, update_by
+    </sql>
+
+    <sql id="Page_Condition">
+        WHERE deleted = 0
+        <if test="keyword != null and keyword != ''">
+            AND (app_code LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
+              OR app_name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\')
+        </if>
+        <if test="status != null">
+            AND status = #{status}
+        </if>
+    </sql>
+
+    <select id="selectPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_micro_app
+        <include refid="Page_Condition"/>
+        ORDER BY sort_order ASC, id ASC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="countPage" resultType="long">
+        SELECT COUNT(*)
+        FROM sys_micro_app
+        <include refid="Page_Condition"/>
+    </select>
+
+    <select id="selectEnabled" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_micro_app
+        WHERE status = 1 AND deleted = 0
+        ORDER BY sort_order ASC, id ASC
+    </select>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_micro_app
+        WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <select id="selectByAppCode" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sys_micro_app
+        WHERE app_code = #{appCode}
+    </select>
+
+    <insert id="insert" parameterType="com.aidemo.api.admin.entity.SysMicroApp">
+        INSERT INTO sys_micro_app (id, app_code, app_name, entry_url, route_prefix, version, description,
+                                   sort_order, status, deleted, create_time, update_time, create_by, update_by)
+        VALUES (#{id}, #{appCode}, #{appName}, #{entryUrl}, #{routePrefix}, #{version}, #{description},
+                #{sortOrder}, #{status}, #{deleted}, #{createTime}, #{updateTime}, #{createBy}, #{updateBy})
+    </insert>
+
+    <update id="updateById" parameterType="com.aidemo.api.admin.entity.SysMicroApp">
+        UPDATE sys_micro_app
+        SET app_name = #{appName},
+            entry_url = #{entryUrl},
+            route_prefix = #{routePrefix},
+            version = #{version},
+            description = #{description},
+            sort_order = #{sortOrder},
+            status = #{status},
+            update_time = #{updateTime},
+            update_by = #{updateBy}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="updateStatus">
+        UPDATE sys_micro_app
+        SET status = #{status}, update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="logicalDelete">
+        UPDATE sys_micro_app
+        SET deleted = 1, update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!-- ===== 首页 Overview 聚合：跨库全限定表名 ===== -->
+
+    <select id="countOverviewUsers" resultType="long">
+        SELECT COUNT(*) FROM sys_user.sys_user WHERE deleted = 0
+    </select>
+
+    <select id="countOverviewPanels" resultType="long">
+        SELECT COUNT(*) FROM data_bi.bi_panel_group WHERE deleted = 0 AND node_type = 'panel'
+    </select>
+
+    <select id="countOverviewDatasets" resultType="long">
+        SELECT COUNT(*) FROM data_warehouse.dw_dataset_table WHERE deleted = 0
+    </select>
+
+    <select id="countOverviewAlerts" resultType="long">
+        SELECT COUNT(*) FROM sys_user.monitor_alert_event
+        WHERE deleted = 0 AND DATE(trigger_time) = CURDATE()
+    </select>
+
+    <select id="selectOverviewDashboards" resultType="com.aidemo.api.admin.vo.OverviewVO$DashboardVO">
+        SELECT id, name
+        FROM data_bi.bi_panel_group
+        WHERE deleted = 0 AND node_type = 'panel' AND status = 'published'
+        ORDER BY update_time DESC
+        LIMIT 6
+    </select>
+
+</mapper>

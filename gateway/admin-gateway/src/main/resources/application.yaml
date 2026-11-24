@@ -34,6 +34,11 @@ spring:
               uri: lb://admin-auth
               predicates:
                 - Path=/api/auth/**
+            # 首页概览聚合（shell 首页 KPI/驾驶舱）：由 admin-api 提供，非 /api/admin 前缀需单列路由
+            - id: admin-overview
+              uri: lb://admin-api
+              predicates:
+                - Path=/api/overview
             - id: admin-log
               uri: lb://admin-log
               predicates:

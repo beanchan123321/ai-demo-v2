@@ -268,12 +268,12 @@ export const overview = {
 /* ---------------- 角色组 ---------------- */
 
 export const seatunnelJobs = [
-  { jobId: 'st-1001', jobName: '用户主数据入湖', engine: 'SeaTunnel Zeta', status: 'RUNNING', parallelism: 4, checkpointInterval: 30, readCount: 1286034, writeCount: 1286011, startTime: iso(1, 2), updateTime: iso(0, 9) },
-  { jobId: 'st-1002', jobName: '订单明细增量同步', engine: 'SeaTunnel Zeta', status: 'RUNNING', parallelism: 8, checkpointInterval: 60, readCount: 8654321, writeCount: 8654300, startTime: iso(2, 4), updateTime: iso(0, 9) },
-  { jobId: 'st-1003', jobName: '商品维表全量', engine: 'SeaTunnel Engine', status: 'FINISHED', parallelism: 2, checkpointInterval: 30, readCount: 48211, writeCount: 48211, startTime: iso(3, 1), updateTime: iso(3, 3) },
-  { jobId: 'st-1004', jobName: '库存快照同步', engine: 'SeaTunnel Zeta', status: 'FAILED', parallelism: 4, checkpointInterval: 30, readCount: 90211, writeCount: 0, startTime: iso(1, 6), updateTime: iso(1, 7) },
-  { jobId: 'st-1005', jobName: '会员标签回写', engine: 'SeaTunnel Engine', status: 'STOPPED', parallelism: 2, checkpointInterval: 30, readCount: 312004, writeCount: 312000, startTime: iso(5, 2), updateTime: iso(4, 8) },
-  { jobId: 'st-1006', jobName: '渠道日报聚合', engine: 'SeaTunnel Zeta', status: 'RUNNING', parallelism: 4, checkpointInterval: 60, readCount: 77410, writeCount: 77408, startTime: iso(0, 1), updateTime: iso(0, 10) }
+  { jobId: 'st-1001', jobName: '用户主数据入湖', jobType: 'cdc_sync', engine: 'SeaTunnel Zeta', status: 'RUNNING', parallelism: 4, checkpointInterval: 30, readRowCount: 1286034, writeRowCount: 1286011, startTime: iso(1, 2), endTime: null, createTime: iso(1, 2), updateTime: iso(0, 9) },
+  { jobId: 'st-1002', jobName: '订单明细增量同步', jobType: 'cdc_sync', engine: 'SeaTunnel Zeta', status: 'RUNNING', parallelism: 8, checkpointInterval: 60, readRowCount: 8654321, writeRowCount: 8654300, startTime: iso(2, 4), endTime: null, createTime: iso(2, 4), updateTime: iso(0, 9) },
+  { jobId: 'st-1003', jobName: '商品维表全量', jobType: 'BATCH', engine: 'SeaTunnel Engine', status: 'FINISHED', parallelism: 2, checkpointInterval: 30, readRowCount: 48211, writeRowCount: 48211, startTime: iso(3, 1), endTime: iso(3, 3), createTime: iso(3, 1), updateTime: iso(3, 3) },
+  { jobId: 'st-1004', jobName: '库存快照同步', jobType: 'BATCH', engine: 'SeaTunnel Zeta', status: 'FAILED', parallelism: 4, checkpointInterval: 30, readRowCount: 90211, writeRowCount: 0, startTime: iso(1, 6), endTime: iso(1, 7), createTime: iso(1, 6), updateTime: iso(1, 7) },
+  { jobId: 'st-1005', jobName: '会员标签回写', jobType: 'BATCH', engine: 'SeaTunnel Engine', status: 'CANCELED', parallelism: 2, checkpointInterval: 30, readRowCount: 312004, writeRowCount: 312000, startTime: iso(5, 2), endTime: iso(4, 8), createTime: iso(5, 2), updateTime: iso(4, 8) },
+  { jobId: 'st-1006', jobName: '渠道日报聚合', jobType: 'BATCH', engine: 'SeaTunnel Zeta', status: 'RUNNING', parallelism: 4, checkpointInterval: 60, readRowCount: 77410, writeRowCount: 77408, startTime: iso(0, 1), endTime: null, createTime: iso(0, 1), updateTime: iso(0, 10) }
 ]
 
 export const roleGroups = [
@@ -334,12 +334,23 @@ export const monitorChannels = Array.from({ length: 6 }, (_, i) => ({
 
 export const alertEvents = Array.from({ length: 14 }, (_, i) => ({
   id: String(801 + i),
+  ruleId: monitorRules[i % monitorRules.length].id,
   ruleName: monitorRuleNames[i % monitorRuleNames.length],
+  channelId: monitorChannels[i % monitorChannels.length].id,
   channelName: monitorChannels[i % monitorChannels.length].name,
   recipient: users[(i + 2) % 8].realName,
+  content: `【${['紧急', '重要', '次要', '提示'][i % 4]}】${monitorRuleNames[i % monitorRuleNames.length]} 已触发，请及时处理`,
   alertLevel: ['CRITICAL', 'MAJOR', 'MINOR', 'WARNING'][i % 4],
   status: ['SENT', 'FAILED', 'PENDING'][i % 3],
   errorMessage: i % 3 === 1 ? 'SMTP 550 收件人不可达' : null,
+  // 与后端 MonitorAlertEvent 字段对齐：siteRead=站内已读，triggerTime=触发时间，notificationContent=告警内容
+  siteRead: i % 4 === 0 ? 0 : 1,
+  siteReadTime: i % 4 === 0 ? null : iso(i % 5, 7 + (i % 10)),
+  read: i % 4 === 0 ? 0 : 1,
+  alertType: i % 3 === 0 ? 'SYSTEM' : 'DATASET',
+  notificationContent: `【${['紧急', '重要', '一般'][i % 3]}】${monitorRuleNames[i % monitorRuleNames.length]} 已触发，请及时处理`,
+  traceId: `tr-${(700000 + i * 41).toString(16)}`,
+  triggerTime: iso(i % 5, 6 + (i % 10)),
   createTime: iso(i % 5, 6 + (i % 10))
 }))
 
@@ -365,4 +376,89 @@ export const monitorLogs = Array.from({ length: 22 }, (_, i) => ({
   ][i % 4],
   traceId: `tr-${(900000 + i * 37).toString(16)}`,
   createTime: iso(i % 4, 5 + (i % 12))
+}))
+
+/* ---------------- 数据仓库扩展：分组 / 字段 / 物化配置 ---------------- */
+
+export const datasetGroups = [
+  { id: '11', parentId: '0', groupName: '运营分析', sortOrder: 1 },
+  { id: '12', parentId: '0', groupName: '安全审计', sortOrder: 2 },
+  { id: '13', parentId: '0', groupName: '平台运营', sortOrder: 3 }
+]
+
+const datasetFieldNames = ['dt', 'cnt', 'dimension', 'metric', 'ratio', 'updated_at']
+const datasetFieldLabels = ['统计日期', '记录数', '维度值', '指标值', '占比', '更新时间']
+
+export const datasetFields = datasets.flatMap((dataset) =>
+  datasetFieldNames.map((name, fi) => ({
+    id: String(Number(dataset.id) * 100 + fi + 1),
+    tableId: dataset.id,
+    originName: name,
+    name,
+    displayName: datasetFieldLabels[fi],
+    groupType: fi < 2 ? 'dimension' : 'metric',
+    type: ['string', 'bigint', 'string', 'decimal', 'double', 'datetime'][fi],
+    deType: fi % 2,
+    checked: 1,
+    columnIndex: fi,
+    extField: 0,
+    fieldLength: null,
+    isPrimary: fi === 0 ? 1 : 0,
+    expression: null,
+    createTime: dataset.createTime
+  }))
+)
+
+export const materializedConfigs = materializedTables.map((table, i) => ({
+  id: table.id,
+  tableName: table.name,
+  description: `${table.datasetName} 物化配置`,
+  refreshSql: `REFRESH MATERIALIZED VIEW ${table.name}`,
+  sortOrder: i + 1,
+  enabled: i === 5 ? 0 : 1,
+  refreshInterval: 300,
+  createTime: table.createTime,
+  updateTime: table.lastRefreshTime
+}))
+
+/* ---------------- 数据分析扩展：图表 / 分享 / 外链 / 首页范围 ---------------- */
+
+export const panelCharts = panels.flatMap((panel, pi) =>
+  Array.from({ length: 4 }, (_, ci) => ({
+    id: String(Number(panel.id) * 10 + ci + 1),
+    panelId: panel.id,
+    name: ['趋势图', '分布图', '排行图', '指标卡'][ci],
+    chartType: ['line', 'pie', 'bar', 'card'][ci],
+    tableId: datasets[(pi + ci) % datasets.length].id,
+    datasetName: datasets[(pi + ci) % datasets.length].name,
+    config: JSON.stringify({ xAxis: 'dt', yAxis: 'cnt', legend: true }),
+    sortOrder: ci + 1,
+    createTime: panel.createTime
+  }))
+)
+
+export const panelShares = [
+  { id: '1', panelId: '7101', shareType: 'USER', targetId: '10002', targetName: '陈子墨', permission: 'VIEW', createBy: 'Bean', createTime: iso(12) },
+  { id: '2', panelId: '7101', shareType: 'ROLE', targetId: '3', targetName: '业务运营', permission: 'VIEW', createBy: 'Bean', createTime: iso(11) },
+  { id: '3', panelId: '7102', shareType: 'ROLE_GROUP', targetId: '2', targetName: '数据资产组', permission: 'EDIT', createBy: 'Bean', createTime: iso(9) }
+]
+
+export const panelLinks = [
+  { id: '1', panelId: '7101', linkType: 'EXTERNAL', url: 'https://bi.example.com/panel/7101', token: 'mock-link-token-7101', expireTime: iso(-30), createBy: 'Bean', createTime: iso(10) },
+  { id: '2', panelId: '7102', linkType: 'INTERNAL', url: '/bi/view/7102', token: 'mock-link-token-7102', expireTime: iso(-15), createBy: 'Bean', createTime: iso(8) }
+]
+
+export const homeScopes = [
+  { id: '1', scopeType: 'ROLE_GROUP', scopeId: '2', scopeName: '数据资产组', panelId: '7101', panelName: '企业运营总览', createTime: iso(30) },
+  { id: '2', scopeType: 'ROLE', scopeId: '3', scopeName: '业务运营', panelId: '7106', panelName: '用户增长分析', createTime: iso(20) }
+]
+
+export const templateUsages = panels.slice(0, 4).map((panel, i) => ({
+  id: String(i + 1),
+  templateId: templates[i % templates.length].id,
+  templateName: templates[i % templates.length].name,
+  panelId: panel.id,
+  panelName: panel.name,
+  createBy: panel.owner,
+  createTime: panel.createTime
 }))

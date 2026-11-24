@@ -66,6 +66,8 @@
 | [b5-cdc-materialized-exec-env-20261123.md](notes/b5-cdc-materialized-exec-env-20261123.md) | B5 CDC/物化执行环境与 harness 陷阱 | Doris root@localhost 带密码而 root@% 空密码的双账号陷阱；V2 物化链硬编码 V1 种子数据源 ID 需补种+DatasourceSecretMigration 自动加密；DESCRIBE 多行解析与批次终态 precheck 两大脚本范式 | B5 执行批次（LOCAL-20261122-TEST-EXEC-B5） | 2026-11-23 |
 | [figma-system-ui-fix-20261123.md](notes/figma-system-ui-fix-20261123.md) | Figma 系统管理/日志/数据仓库/告警管理视觉升级批次 | 批量视觉治理先小样本验证再全量；旧主题色按语义与节点类型分流，弹窗加宽需先修 FILL 与 overflow，标签/分页/占位符统一 token | Bean 会话（ADV-103/104） | 2026-11-23 |
 | [dw-figma-selfcheck-element-plus-traps.md](notes/dw-figma-selfcheck-element-plus-traps.md) | 数据仓库 Figma 自校与 Element Plus 陷阱 | 固定列 sticky!important 需同等优先级覆盖，列宽>容器时被钳制盖首列；自校度量/截图工作流与端口归属核对要点；shell padding 32→24 属跨域依赖 | ADV-110 会话 | 2026-11-24 |
+| [ui-polish-adv122-20261124.md](notes/ui-polish-adv122-20261124.md) | UI 收口批次（StatusTag/首页缩略图/内容区 padding） | 胶囊口径 h24/r4/px9 无圆点、紧凑 h20/px7；shell 默认 32、/warehouse 路由类覆盖 24；首页缩略图用 /overview.kpis 驱动 SVG 迷你柱，柱高 log 归一化可对拍 | ADV-122 会话（ui_polish） | 2026-11-24 |
+| [monitor-api-contract-alignment-20261124.md](notes/monitor-api-contract-alignment-20261124.md) | monitor-service 前端契约对齐 | URL 去 ID 后方法不统一要按 Controller 核（alert-event page/unread 是 GET）；toggle 传 Boolean、batch-delete/export 传 List<Long>；导出文件名用 transformResponse 回带 Content-Disposition；log/page ruleId 必填无规则时不发请求 | ADV-127 会话（vue_developer） | 2026-11-24 |
 
 ## archive/v1/（环境类原样保留 3 篇）
 

@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.monitor.mapper.MonitorRuleMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.monitor.entity.MonitorRule">
+        <id column="id" property="id"/>
+        <result column="name" property="name"/>
+        <!--AI-GEN:2026-10-27 [NEW] by [GLM] CHB（系统预置规则编码/标志）-->
+        <result column="rule_code" property="ruleCode"/>
+        <result column="system_preset" property="systemPreset"/>
+        <result column="description" property="description"/>
+        <result column="datasource_id" property="datasourceId"/>
+        <!--AI-GEN:2026-10-22 [NEW] by [GLM] CHB（数据集 ID / 执行用户 ID）-->
+        <result column="dataset_id" property="datasetId"/>
+        <result column="exec_user_id" property="execUserId"/>
+        <result column="dataset_table_name" property="datasetTableName"/>
+        <result column="metric_fields" property="metricFields"/>
+        <result column="alert_type" property="alertType"/>
+        <result column="alert_methods" property="alertMethods"/>
+        <result column="alert_position" property="alertPosition"/>
+        <result column="alert_level" property="alertLevel"/>
+        <result column="cron_expression" property="cronExpression"/>
+        <result column="enabled" property="enabled"/>
+        <result column="status" property="status"/>
+        <result column="last_run_time" property="lastRunTime"/>
+        <result column="next_run_time" property="nextRunTime"/>
+        <result column="error_count" property="errorCount"/>
+        <result column="channel_ids" property="channelIds"/>
+        <result column="notification_limit" property="notificationLimit"/>
+        <result column="notification_count" property="notificationCount"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_by" property="updateBy"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="deleted" property="deleted"/>
+    </resultMap>
+
+    <!--AI-GEN:2026-10-14 [NEW] by [GLM] ZR（新增 description/alert_type/alert_methods/alert_position 映射）-->
+    <sql id="Base_Column_List">
+        id, name, rule_code, system_preset, description, datasource_id, dataset_id, exec_user_id, dataset_table_name, metric_fields,
+        alert_type, alert_methods, alert_position, alert_level, cron_expression,
+        enabled, status, last_run_time, next_run_time,
+        error_count, channel_ids, notification_limit, notification_count,
+        create_by, update_by, create_time, update_time, deleted
+    </sql>
+
+    <!--AI-GEN:2026-10-27 [NEW] by [GLM] CHB（系统级告警按编码路由到预置规则）-->
+    <select id="selectByRuleCode" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM monitor_rule
+        WHERE rule_code = #{ruleCode} AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <!--AI-GEN:2026-11-11 [FIX] by [GLM] ZR（问题56：名称唯一性校验改精确匹配——
+         原 findByName 复用 selectPage 的 LIKE '%name%'，"测试"会被"测试123"误挡成重名）-->
+    <select id="selectByName" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM monitor_rule
+        WHERE deleted = 0 AND name = #{name}
+        LIMIT 1
+    </select>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM monitor_rule WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <!--AI-GEN:2026-10-14 [NEW] by [GLM] ZR（keyword 匹配名称/描述，alertType 类型过滤）-->
+    <select id="selectPage" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM monitor_rule
+        WHERE deleted = 0
+        <if test="name != null and name != ''">
+            AND name LIKE CONCAT('%', #{name}, '%') ESCAPE '\'
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\'
+                 OR description LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\')
+        </if>
+        <if test="alertType != null and alertType != ''">
+            AND alert_type = #{alertType}
+        </if>
+        <if test="enabled != null">
+            AND enabled = #{enabled}
+        </if>
+        ORDER BY create_time DESC
+        LIMIT #{offset}, #{limit}
+    </select>
+
+    <select id="selectEnabledRules" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM monitor_rule
+        WHERE deleted = 0 AND enabled = 1
+        ORDER BY create_time ASC
+    </select>
+
+    <select id="selectCount" resultType="java.lang.Integer">
+        SELECT COUNT(*)
+        FROM monitor_rule
+        WHERE deleted = 0
+        <if test="name != null and name != ''">
+            AND name LIKE CONCAT('%', #{name}, '%') ESCAPE '\'
+        </if>
+        <!--AI-GEN:2026-10-14 [NEW] by [GLM] ZR（keyword 匹配名称/描述，alertType 类型过滤）-->
+        <if test="keyword != null and keyword != ''">
+            AND (name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\'
+                 OR description LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\')
+        </if>
+        <if test="alertType != null and alertType != ''">
+            AND alert_type = #{alertType}
+        </if>
+        <if test="enabled != null">
+            AND enabled = #{enabled}
+        </if>
+    </select>
+
+    <!--AI-GEN:2026-10-14 [NEW] by [GLM] ZR（新增 description/alert_type/alert_methods/alert_position 列）-->
+    <!-- SYSTEM 预置规则不绑数据集（datasource_id/dataset_table_name 为 NULL），
+         两列已在 DDL 与迁移脚本放宽为可空；insert 随实体条件写入 //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB（P1修 SYSTEM 规则插入撞 NOT NULL） -->
+    <insert id="insert" parameterType="com.aidemo.api.monitor.entity.MonitorRule" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO monitor_rule (id, name, rule_code, system_preset, description,
+                                  <if test="datasourceId != null">datasource_id,</if>
+                                  dataset_id, exec_user_id,
+                                  <if test="datasetTableName != null">dataset_table_name,</if>
+                                  metric_fields,
+                                  alert_type, alert_methods, alert_position, alert_level,
+                                  cron_expression, enabled, status,
+                                  error_count, channel_ids, notification_limit, notification_count,
+                                  create_by, update_by, create_time, update_time, deleted)
+        VALUES (#{id}, #{name}, #{ruleCode}, #{systemPreset}, #{description},
+                <if test="datasourceId != null">#{datasourceId},</if>
+                #{datasetId}, #{execUserId},
+                <if test="datasetTableName != null">#{datasetTableName},</if>
+                #{metricFields},
+                #{alertType}, #{alertMethods}, #{alertPosition}, #{alertLevel},
+                #{cronExpression}, #{enabled}, #{status},
+                #{errorCount}, #{channelIds}, #{notificationLimit}, #{notificationCount},
+                #{createBy}, #{updateBy}, NOW(), NOW(), 0)
+    </insert>
+
+    <update id="update" parameterType="com.aidemo.api.monitor.entity.MonitorRule">
+        UPDATE monitor_rule
+        <set>
+            <if test="name != null">name = #{name},</if>
+            <if test="description != null">description = #{description},</if>
+            <!--//@AI-GEN:2026-11-16 [FIX] by [GLM] CHB datasource_id/alert_position 支持清空：切系统预置告警时
+                Service 显式置 null 解绑数据源、取消站内通知时前端提交 null 弹窗位置，守卫跳过会残留旧值；
+                与 dataset_id 同口径。本语句仅规则编辑流程调用（调度回写走 updateExecutionState/reset* 专用语句）-->
+            datasource_id = #{datasourceId},
+            <!--AI-GEN:2026-10-22 [NEW] by [GLM] CHB（数据集 ID / 执行用户 ID）-->
+            <!--AI-GEN:2026-10-22 [FIX] by [Bolt]（dataset_id / dataset_table_name 无条件覆盖：
+                 解绑数据集或切换为系统预置告警时必须真正清空，否则残留幽灵引用，误挡数据集删除）-->
+            dataset_id = #{datasetId},
+            <if test="execUserId != null">exec_user_id = #{execUserId},</if>
+            dataset_table_name = #{datasetTableName},
+            <if test="metricFields != null">metric_fields = #{metricFields},</if>
+            <if test="alertType != null">alert_type = #{alertType},</if>
+            <if test="alertMethods != null">alert_methods = #{alertMethods},</if>
+            alert_position = #{alertPosition},
+            <if test="alertLevel != null">alert_level = #{alertLevel},</if>
+            <if test="channelIds != null">channel_ids = #{channelIds},</if>
+            <if test="notificationLimit != null">notification_limit = #{notificationLimit},</if>
+            <if test="notificationCount != null">notification_count = #{notificationCount},</if>
+            <if test="cronExpression != null">cron_expression = #{cronExpression},</if>
+            <if test="enabled != null">enabled = #{enabled},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="lastRunTime != null">last_run_time = #{lastRunTime},</if>
+            <if test="nextRunTime != null">next_run_time = #{nextRunTime},</if>
+            <if test="errorCount != null">error_count = #{errorCount},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateTime != null">update_time = NOW()</if>
+        </set>
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!--AI-GEN:2026-10-14 [NEW] by [GLM] ZR（回写 next_run_time）-->
+    <update id="updateExecutionState">
+        UPDATE monitor_rule SET last_run_time = #{lastRunTime}, status = #{status},
+        <choose>
+            <when test="nextRunTime != null">next_run_time = #{nextRunTime},</when>
+            <otherwise>next_run_time = NULL,</otherwise>
+        </choose>
+        update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!--AI-GEN:2026-10-14 [NEW] by [GLM] ZR（error_count 维护）-->
+    <update id="incrementErrorCount">
+        UPDATE monitor_rule SET error_count = error_count + 1, update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="resetErrorCount">
+        UPDATE monitor_rule SET error_count = 0, update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!--AI-GEN:2026-11-11 [FIX] by [GLM] ZR（问题56）软删同时改名腾出 uk_name 唯一键位：
+         软删行 name 追加 _del_{id} 后缀（LEFT 截断防 VARCHAR(100) 溢出），
+         同名规则可反复建删，不再撞 uk_name；沿用 data-warehouse DwDatasourceMapper 同款模式 -->
+    <update id="delete" parameterType="java.lang.Long">
+        UPDATE monitor_rule SET deleted = 1, name = LEFT(CONCAT(name, '_del_', id), 100), update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="toggleEnabled">
+        UPDATE monitor_rule SET enabled = #{enabled}, update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="incrementNotificationCount">
+        UPDATE monitor_rule SET notification_count = notification_count + 1, update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="resetNotificationCount">
+        UPDATE monitor_rule SET notification_count = 0, update_time = NOW()
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <!--AI-GEN:2026-10-22 [NEW] by CHB（每日清零通知次数，避免发满上限后永久静默）-->
+    <update id="resetAllNotificationCounts">
+        UPDATE monitor_rule SET notification_count = 0, update_time = NOW()
+        WHERE deleted = 0 AND notification_count > 0
+    </update>
+
+</mapper>

@@ -71,39 +71,45 @@
               <span class="logo-label">系统 Logo</span>
               <div class="logo-main">
                 <div class="logo-box">
-                  <el-icon :size="28">
+                  <img
+                    v-if="form['system.logo']"
+                    :src="form['system.logo']"
+                    alt="系统 Logo"
+                    class="logo-img"
+                  >
+                  <el-icon
+                    v-else
+                    :size="28"
+                  >
                     <Monitor />
                   </el-icon>
                 </div>
                 <div class="logo-actions">
-                  <el-tooltip
-                    content="接口待接入"
-                    placement="top"
+                  <el-button
+                    :icon="Picture"
+                    class="logo-btn logo-btn--104"
+                    :loading="logoUploading"
+                    :disabled="logoUploading"
+                    @click="pickLogo"
                   >
-                    <span class="op-disabled">
-                      <el-button
-                        :icon="Picture"
-                        class="logo-btn logo-btn--104"
-                        disabled
-                      >
-                        选择图片
-                      </el-button>
-                    </span>
-                  </el-tooltip>
-                  <el-tooltip
-                    content="接口待接入"
-                    placement="top"
+                    选择图片
+                  </el-button>
+                  <el-button
+                    :icon="RefreshLeft"
+                    class="logo-btn logo-btn--118"
+                    :loading="logoResetting"
+                    :disabled="logoResetting"
+                    @click="resetLogo"
                   >
-                    <span class="op-disabled">
-                      <el-button
-                        :icon="RefreshLeft"
-                        class="logo-btn logo-btn--118"
-                        disabled
-                      >
-                        重置为默认
-                      </el-button>
-                    </span>
-                  </el-tooltip>
+                    重置为默认
+                  </el-button>
+                  <input
+                    ref="logoInput"
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    class="logo-input"
+                    @change="onLogoChange"
+                  >
                 </div>
                 <p class="logo-hint">
                   建议为正方形 PNG/JPEG/WebP，不超过 100KB；不配置或重置时使用内置默认 Logo（浏览器标签同步展示 Logo）。
@@ -172,7 +178,7 @@
           <h2 class="config-card__title">
             扩展配置
           </h2>
-          <span class="config-card__derive">Figma 无此区，保留 V1 能力的派生区块</span>
+          <span class="config-card__derive">Figma 无此区；扩展开关暂由配置中心管理，本页保存仅提交基础信息</span>
         </header>
         <el-form
           ref="extraRef"
@@ -312,10 +318,10 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { DocumentChecked, MagicStick, Monitor, Picture, Refresh, RefreshLeft } from '@element-plus/icons-vue'
 import { AiAskBar, PageHeader, formatDateTime, hasPermission } from '@web/shared/src'
-import { getSystemConfig, saveSystemConfig } from '../api/admin'
+import { getSystemConfig, saveSystemConfig, uploadConfigLogo } from '../api/admin'
 
 const canSave = computed(() => hasPermission('sys-config:edit') || hasPermission('system:config'))
 
@@ -330,6 +336,7 @@ const form = reactive({
   'system.name': '',
   'system.version': '',
   'system.copyright': '',
+  'system.logo': '',
   'system.icp': '',
   'ai.assistant.enabled': 'false',
   'login.captcha.enabled': 'false',
@@ -393,7 +400,9 @@ async function submit() {
   if (results.some((result) => !result)) return
   saving.value = true
   try {
-    const configs = Object.keys(form).reduce((acc, key) => {
+    // 后端 ALLOWED_KEYS 白名单：仅提交可维护键，其余派生开关由配置中心管理
+    const SAVE_KEYS = ['system.name', 'system.version', 'system.copyright', 'system.logo']
+    const configs = SAVE_KEYS.reduce((acc, key) => {
       acc[key] = String(form[key])
       return acc
     }, {})
@@ -401,8 +410,71 @@ async function submit() {
     ElMessage.success('系统配置已保存')
     // 重新拉取，确认服务端已持久化后再呈现
     await loadConfig()
+  } catch {
+    // 失败提示由请求层统一展示（后端中文错误），保留已填内容
   } finally {
     saving.value = false
+  }
+}
+
+/* ---------- Logo 上传 / 重置 ---------- */
+const logoInput = ref(null)
+const logoUploading = ref(false)
+const logoResetting = ref(false)
+
+function pickLogo() {
+  if (logoUploading.value) return
+  logoInput.value?.click()
+}
+
+function onLogoChange(event) {
+  const file = event.target?.files?.[0]
+  if (event.target) event.target.value = ''
+  if (!file) return
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) {
+    ElMessage.error('Logo 仅支持 PNG/JPEG/WebP 图片')
+    return
+  }
+  if (file.size > 100 * 1024) {
+    ElMessage.error('Logo 图片大小不能超过 100KB')
+    return
+  }
+  uploadLogo(file)
+}
+
+async function uploadLogo(file) {
+  logoUploading.value = true
+  try {
+    const res = await uploadConfigLogo(file)
+    const url = res?.data?.url
+    if (url) form['system.logo'] = url
+    ElMessage.success('Logo 已更新')
+    // 以服务端为准刷新展示
+    await loadConfig()
+  } catch {
+    // 失败提示由请求层统一展示（含接口未就绪时的后端中文错误）
+  } finally {
+    logoUploading.value = false
+  }
+}
+
+async function resetLogo() {
+  if (logoResetting.value) return
+  const ok = await ElMessageBox.confirm('重置后将使用内置默认 Logo，确认继续？', '重置 Logo', {
+    type: 'warning',
+    confirmButtonText: '确认重置',
+    cancelButtonText: '取消'
+  }).then(() => true).catch(() => false)
+  if (!ok) return
+  logoResetting.value = true
+  try {
+    await saveSystemConfig({ 'system.logo': '' })
+    ElMessage.success('Logo 已重置为默认')
+    await loadConfig()
+  } catch {
+    // 失败提示由请求层统一展示
+  } finally {
+    logoResetting.value = false
   }
 }
 
@@ -517,6 +589,17 @@ onMounted(loadConfig)
   color: var(--brand-600);
   background: var(--brand-50);
   border: 1px solid var(--brand-100);
+}
+
+.logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 12px;
+}
+
+.logo-input {
+  display: none;
 }
 
 .logo-actions {

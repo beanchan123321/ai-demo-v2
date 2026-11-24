@@ -1,4 +1,4 @@
-<!-- @AI-GEN:2026-11-23 [UPDATE] by [Codex] vue_developer - 物化表列表页：Figma 62:2 无筛选骨架，工具栏+表格+启用开关+新增弹窗 79:443（ADV-110） -->
+<!-- @AI-GEN:2026-11-24 [UPDATE] by [Codex] vue_developer - 物化表列表页：对齐 data-warehouse 后端真实契约（全量列表+前端筛选分页、tableName/sortOrder/refreshInterval/enabled）；Figma 62:2 骨架保留（ADV-124） -->
 <template>
   <div class="page-shell dw-page dw-page--flush">
     <section class="panel-card table-card">
@@ -22,6 +22,12 @@
           </el-icon>
           <span>刷新全部</span>
         </el-button>
+        <el-input
+          v-model="keyword"
+          class="toolbar-search"
+          placeholder="搜索表名或说明"
+          clearable
+        />
       </div>
       <div class="panel-card__body table-body">
         <div
@@ -38,7 +44,7 @@
         <el-table
           v-else
           v-loading="loading"
-          :data="list"
+          :data="pagedList"
           row-key="id"
           class="data-table"
           element-loading-text="加载中..."
@@ -53,21 +59,21 @@
             </template>
           </el-table-column>
           <el-table-column
-            label="刷新顺序"
+            label="排序"
             width="90"
             align="center"
           >
             <template #default="{ row }">
-              {{ row.refreshOrder ?? '-' }}
+              {{ row.sortOrder ?? '-' }}
             </template>
           </el-table-column>
           <el-table-column
-            prop="name"
+            prop="tableName"
             label="表名"
             min-width="304"
           >
             <template #default="{ row }">
-              <span class="strong mono">{{ row.name || '-' }}</span>
+              <span class="strong mono">{{ row.tableName || '-' }}</span>
             </template>
           </el-table-column>
           <el-table-column
@@ -89,9 +95,9 @@
           >
             <template #default="{ row }">
               <el-switch
-                :model-value="row.enabled ?? true"
-                :loading="acting === row.id + ':toggle'"
-                :disabled="acting !== '' && acting !== row.id + ':toggle'"
+                :model-value="Number(row.enabled) === 1"
+                :loading="acting === row.id"
+                :disabled="acting !== '' && acting !== row.id"
                 @change="handleToggle(row, $event)"
               />
             </template>
@@ -102,7 +108,7 @@
             align="right"
           >
             <template #default="{ row }">
-              {{ row.intervalSeconds ?? '-' }}
+              {{ row.refreshInterval ?? '-' }}
             </template>
           </el-table-column>
           <el-table-column
@@ -153,28 +159,35 @@
           </el-table-column>
           <template #empty>
             <EmptyState
-              :title="loadError ? '物化表加载失败' : '暂无物化表'"
-              :description="loadError ? '请检查网络或稍后重试。' : '点击“新增物化表”配置第一张预计算表。'"
+              :title="emptyTitle"
+              :description="emptyDescription"
             >
               <el-button
                 v-if="loadError"
                 type="primary"
                 plain
-                @click="handleReload"
+                @click="load"
               >
                 重新加载
+              </el-button>
+              <el-button
+                v-else-if="keyword"
+                link
+                type="primary"
+                @click="keyword = ''"
+              >
+                清空搜索
               </el-button>
             </EmptyState>
           </template>
         </el-table>
         <el-pagination
-          v-if="total > query.pageSize"
+          v-if="filteredTotal > 0"
           v-model:current-page="query.pageNum"
           v-model:page-size="query.pageSize"
-          :total="total"
+          :total="filteredTotal"
           :page-sizes="[10, 20, 50]"
           layout="total, sizes, prev, pager, next, jumper"
-          @current-change="handlePageChange"
           @size-change="handleSizeChange"
         />
       </div>
@@ -199,10 +212,10 @@
       >
         <el-form-item
           label="表名"
-          prop="name"
+          prop="tableName"
         >
           <el-input
-            v-model="form.name"
+            v-model="form.tableName"
             maxlength="100"
             show-word-limit
             placeholder="Doris 中的物化表名（字母/数字/下划线，非数字开头）"
@@ -219,11 +232,12 @@
         <div class="num-row">
           <el-form-item
             class="num-row__item"
-            label="刷新顺序"
+            label="排序"
+            prop="sortOrder"
           >
             <el-input-number
-              v-model="form.refreshOrder"
-              :min="1"
+              v-model="form.sortOrder"
+              :min="0"
               :max="9999"
               :precision="0"
               controls-position="right"
@@ -233,10 +247,10 @@
           <el-form-item
             class="num-row__item"
             label="刷新间隔(秒)"
-            prop="intervalSeconds"
+            prop="refreshInterval"
           >
             <el-input-number
-              v-model="form.intervalSeconds"
+              v-model="form.refreshInterval"
               :min="1"
               :max="604800"
               :precision="0"
@@ -287,58 +301,120 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Plus, Refresh } from '@element-plus/icons-vue'
-import { EmptyState, useTablePage } from '@web/shared/src'
+import { EmptyState } from '@web/shared/src'
 import {
-  createMaterialized,
-  getMaterializedPage,
+  createMaterializedConfig,
+  deleteMaterializedConfig,
+  getMaterializedConfigList,
+  refreshAllMaterialized,
   refreshMaterialized,
-  updateMaterialized
+  updateMaterializedConfig
 } from '../api/warehouse'
 
+const list = ref([])
+const loading = ref(false)
 const loadError = ref(false)
+const keyword = ref('')
 const acting = ref('')
 const refreshingAll = ref(false)
 const refreshingId = ref('')
 const deletingId = ref('')
+const query = reactive({ pageNum: 1, pageSize: 10 })
 
-async function loader(params) {
-  try {
-    const res = await getMaterializedPage(params)
-    loadError.value = false
-    return res
-  } catch {
-    loadError.value = true
-    return { data: { records: [], total: 0 } }
+let loadSeq = 0
+
+function toNum(value, fallback = 0) {
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? parsed : fallback
+}
+
+function normalizeRow(row) {
+  return {
+    ...row,
+    enabled: Number(row?.enabled) === 1 ? 1 : 0
   }
 }
 
-const { loading, list, total, query, load } = useTablePage(loader, {})
+const sortedList = computed(() => [...list.value].sort((a, b) => toNum(a.sortOrder) - toNum(b.sortOrder)))
 
-function handleReload() {
-  load()
-}
+const filteredList = computed(() => {
+  const text = keyword.value.trim().toLowerCase()
+  if (!text) return sortedList.value
+  return sortedList.value.filter((row) => {
+    const haystack = `${row.tableName ?? ''} ${row.description ?? ''}`.toLowerCase()
+    return haystack.includes(text)
+  })
+})
 
-function handlePageChange() {
-  load()
+const filteredTotal = computed(() => filteredList.value.length)
+
+const pagedList = computed(() => {
+  const start = (query.pageNum - 1) * query.pageSize
+  return filteredList.value.slice(start, start + query.pageSize)
+})
+
+const emptyTitle = computed(() => {
+  if (loadError.value) return '物化表加载失败'
+  return keyword.value.trim() ? '没有匹配的物化表' : '暂无物化表'
+})
+
+const emptyDescription = computed(() => {
+  if (loadError.value) return '请检查网络或稍后重试。'
+  return keyword.value.trim() ? '尝试更换关键词或清空搜索。' : '点击“新增物化表”配置第一张预计算表。'
+})
+
+watch(keyword, () => {
+  query.pageNum = 1
+})
+
+watch(() => query.pageSize, () => {
+  query.pageNum = 1
+})
+
+watch(filteredTotal, (count) => {
+  const maxPage = Math.max(1, Math.ceil(count / query.pageSize))
+  if (query.pageNum > maxPage) query.pageNum = maxPage
+})
+
+async function load() {
+  const seq = ++loadSeq
+  loading.value = true
+  try {
+    const res = await getMaterializedConfigList()
+    if (seq !== loadSeq) return
+    const data = res?.data ?? res
+    const rows = Array.isArray(data) ? data : Array.isArray(data?.records) ? data.records : []
+    list.value = rows.map(normalizeRow)
+    loadError.value = false
+  } catch {
+    if (seq !== loadSeq) return
+    loadError.value = true
+    list.value = []
+  } finally {
+    if (seq === loadSeq) loading.value = false
+  }
 }
 
 function handleSizeChange() {
-  load(true)
+  query.pageNum = 1
 }
 
 async function handleToggle(row, next) {
   if (acting.value) return
-  acting.value = row.id + ':toggle'
+  const target = next ? 1 : 0
+  const previous = Number(row.enabled) === 1 ? 1 : 0
+  if (previous === target) return
+  acting.value = row.id
+  row.enabled = target
   try {
-    await updateMaterialized(row.id, { enabled: next })
-    row.enabled = next
-    ElMessage.info(next ? '物化表已启用，调度刷新中' : '物化表已停用')
-    await load()
+    await updateMaterializedConfig({ id: row.id, enabled: target })
+    ElMessage.success(target === 1 ? '物化表已启用' : '物化表已停用')
   } catch {
-    /* 请求层已提示，开关保持当前状态 */
+    row.enabled = previous
+    await load()
   } finally {
     acting.value = ''
   }
@@ -348,25 +424,17 @@ async function handleRefresh(row) {
   if (refreshingId.value) return
   try {
     await ElMessageBox.confirm(
-      '刷新将重新计算「' + (row.name || row.id) + '」并写入物化结果，期间可能占用较多计算资源，耗时可能较长。',
-      '立即刷新物化表？',
+      '将提交「' + (row.tableName || row.id) + '」的刷新任务，刷新在后台异步执行，提交成功不代表数据已刷新完成。',
+      '刷新物化表？',
       { type: 'warning', confirmButtonText: '立即刷新', cancelButtonText: '取消' }
     )
   } catch {
     return
   }
-
   refreshingId.value = row.id
-  const beforeRefreshTime = row.lastRefreshTime
   try {
-    await refreshMaterialized(row.id)
-    await load()
-    const current = list.value.find((item) => item.id === row.id)
-    if (current && current.lastRefreshTime !== beforeRefreshTime) {
-      ElMessage.success('刷新完成')
-    } else {
-      ElMessage.info('刷新指令已提交，结果刷新中')
-    }
+    await refreshMaterialized(row.tableName)
+    ElMessage.success('刷新任务已提交')
   } catch {
     /* 请求层已提示，保持当前列表状态 */
   } finally {
@@ -378,7 +446,7 @@ async function handleRefreshAll() {
   if (refreshingAll.value) return
   try {
     await ElMessageBox.confirm(
-      '将按顺序刷新当前页 ' + list.value.length + ' 张物化表，期间会占用计算资源且耗时可能较长。是否继续？',
+      '将一次性提交全部物化表的刷新任务，刷新在后台异步执行，提交成功不代表数据已刷新完成。',
       '刷新全部物化表？',
       { type: 'warning', confirmButtonText: '刷新全部', cancelButtonText: '取消' }
     )
@@ -386,16 +454,11 @@ async function handleRefreshAll() {
     return
   }
   refreshingAll.value = true
-  let submitted = 0
   try {
-    for (const row of list.value) {
-      await refreshMaterialized(row.id)
-      submitted += 1
-    }
-    ElMessage.info(submitted + ' 个刷新指令已提交，结果刷新中')
-    await load()
+    await refreshAllMaterialized()
+    ElMessage.success('刷新任务已提交')
   } catch {
-    /* 请求层已提示，已提交部分保持指令生效 */
+    /* 请求层已提示，保持当前列表状态 */
   } finally {
     refreshingAll.value = false
   }
@@ -407,13 +470,18 @@ const formRef = ref(null)
 const editingId = ref('')
 const snapshot = ref('')
 
+function nextSortOrder() {
+  const max = list.value.reduce((acc, row) => Math.max(acc, toNum(row.sortOrder)), 0)
+  return max + 1
+}
+
 function defaultForm() {
   return {
-    name: '',
+    tableName: '',
     description: '',
-    refreshOrder: 99,
-    intervalSeconds: 300,
+    sortOrder: nextSortOrder(),
     enabled: true,
+    refreshInterval: 300,
     refreshSql: ''
   }
 }
@@ -422,7 +490,7 @@ const form = reactive(defaultForm())
 
 const sqlBytes = computed(() => new TextEncoder().encode(form.refreshSql || '').length)
 
-function validateName(rule, value, callback) {
+function validateTableName(rule, value, callback) {
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(String(value || '').trim())) {
     callback(new Error('表名仅支持字母、数字、下划线，且不能以数字开头'))
     return
@@ -443,9 +511,18 @@ function validateSql(rule, value, callback) {
   callback()
 }
 
+function validateSortOrder(rule, value, callback) {
+  const parsed = Number(value)
+  if (!Number.isInteger(parsed)) {
+    callback(new Error('排序需为整数'))
+    return
+  }
+  callback()
+}
+
 function validateInterval(rule, value, callback) {
-  const value2 = Number(value)
-  if (!Number.isInteger(value2) || value2 < 1 || value2 > 604800) {
+  const parsed = Number(value)
+  if (!Number.isInteger(parsed) || parsed < 1 || parsed > 604800) {
     callback(new Error('刷新间隔需为 1-604800 秒的整数'))
     return
   }
@@ -453,11 +530,15 @@ function validateInterval(rule, value, callback) {
 }
 
 const rules = {
-  name: [
+  tableName: [
     { required: true, message: '请输入表名', trigger: 'blur' },
-    { validator: validateName, trigger: 'blur' }
+    { validator: validateTableName, trigger: 'blur' }
   ],
-  intervalSeconds: [
+  sortOrder: [
+    { required: true, message: '请输入排序值', trigger: 'change' },
+    { validator: validateSortOrder, trigger: 'change' }
+  ],
+  refreshInterval: [
     { required: true, message: '请输入刷新间隔', trigger: 'change' },
     { validator: validateInterval, trigger: 'change' }
   ],
@@ -513,11 +594,11 @@ function openCreate() {
 function openEdit(row) {
   editingId.value = row.id
   Object.assign(form, {
-    name: row.name ?? '',
+    tableName: row.tableName ?? '',
     description: row.description ?? '',
-    refreshOrder: Number(row.refreshOrder) || 99,
-    intervalSeconds: Number(row.intervalSeconds) || 300,
-    enabled: row.enabled ?? true,
+    sortOrder: toNum(row.sortOrder, 1),
+    enabled: Number(row.enabled) === 1,
+    refreshInterval: toNum(row.refreshInterval, 300),
     refreshSql: row.refreshSql ?? ''
   })
   snapshot.value = JSON.stringify(form)
@@ -533,21 +614,22 @@ async function submitForm() {
     return
   }
   submitting.value = true
+  const isEdit = !!editingId.value
   try {
     const payload = {
-      ...form,
-      name: form.name.trim(),
+      tableName: form.tableName.trim(),
       description: form.description.trim(),
-      refreshOrder: Number(form.refreshOrder),
-      intervalSeconds: Number(form.intervalSeconds),
+      sortOrder: Number(form.sortOrder),
+      enabled: form.enabled ? 1 : 0,
+      refreshInterval: Number(form.refreshInterval),
       refreshSql: form.refreshSql.trim()
     }
-    const res = editingId.value
-      ? await updateMaterialized(editingId.value, payload)
-      : await createMaterialized(payload)
+    const res = isEdit
+      ? await updateMaterializedConfig({ id: editingId.value, ...payload })
+      : await createMaterializedConfig(payload)
     snapshot.value = JSON.stringify(form)
     dialogVisible.value = false
-    ElMessage.success(res?.message || (editingId.value ? '物化表已更新' : '物化表已创建'))
+    ElMessage.success(res?.message || (isEdit ? '物化表已更新' : '物化表已创建'))
     await load()
   } catch {
     /* 请求层已提示，保留弹窗内容供修改后重试 */
@@ -560,7 +642,7 @@ async function handleDelete(row) {
   if (deletingId.value) return
   try {
     await ElMessageBox.confirm(
-      '删除后「' + (row.name || '该物化表') + '」的预计算结果将不再更新，且不可恢复。',
+      '删除后「' + (row.tableName || '该物化表') + '」的配置与预计算结果将不再维护，且不可恢复。',
       '删除物化表？',
       { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消', confirmButtonClass: 'el-button--danger' }
     )
@@ -569,7 +651,7 @@ async function handleDelete(row) {
   }
   deletingId.value = row.id
   try {
-    const res = await updateMaterialized(row.id, { deleted: true })
+    const res = await deleteMaterializedConfig(row.id)
     ElMessage.success(res?.message || '物化表已删除')
     await load()
   } catch {
@@ -600,6 +682,11 @@ onMounted(() => {
   gap: 12px;
   padding: 16px 16px 0;
   flex-wrap: wrap;
+}
+
+.toolbar-search {
+  width: 240px;
+  margin-left: auto;
 }
 
 .table-body {
@@ -736,6 +823,11 @@ onMounted(() => {
 
   .table-toolbar {
     padding: 16px 12px 0;
+  }
+
+  .toolbar-search {
+    width: 100%;
+    margin-left: 0;
   }
 
   /* 窄屏：固定右列随表横向滚动，避免 sticky 覆盖首列 */
