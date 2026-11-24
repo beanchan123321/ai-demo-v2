@@ -46,6 +46,7 @@
 | [vqa-module-gap-audit-20261105.md](notes/vqa-module-gap-audit-20261105.md) | video-detection 建线与新模块接线审查 | 模块接线六项清单+并发模式+-am 打包纪律；新模块接线全缺是系统性缺口；状态 CAS、到期收敛、push 鉴权三类缺陷高频复现 | video-detection-service-module.md + vqa-module-gap-audit-20261105.md | 2026-11-05 |
 | [jira-first-workflow.md](notes/jira-first-workflow.md) | Jira-first 工作流与 ADV MCP 参数 | 全员规则（TM10）+ 执行单元分类体系（13单元归口Epic+unit标签，2026-11-22）；v2 MCP 端点参数格式变更清单 | ADV-35/ADV-42/ADV-72 会话 | 2026-11-22 |
 | [tech-debt-cleanup-batch-20261122.md](notes/tech-debt-cleanup-batch-20261122.md) | 技术债务清理批次方法论（ADV-116~119） | 文档标注→引用面核查→单点清理→状态标注闭环可复刻；并行收口线程会扫走工作区改动，主控补提交增量即可 | Bean 会话（ADV-116 统筹） | 2026-11-22 |
+| [adv129-v1-fe-switch-permcodes.md](notes/adv129-v1-fe-switch-permcodes.md) | ADV-129 V1 前端切换与 permCodes 形状坑 | V2 登录响应 permCodes 在 LoginVO.user 里不在顶层（/auth/* 才在顶层）；MySQL 容器中文 SQL 必须走文件；Vite 改动后验证异常先重启 dev server | Bean 会话（ADV-129 五轮收口） | 2026-11-24 |
 | [jira-backfill-and-git-commit-syntax.md](notes/jira-backfill-and-git-commit-syntax.md) | Jira 401 中断批量回补与 git 授权提交口径 | 401 恢复后先查产物再批量回写；add/commit/push/merge 常态授权、收尾必推 GitHub，-- 分隔加显式清单保留为习惯 | 2026-11-21~22 日终收口会话 | 2026-11-22 |
 | [notion-fullbody-exception.md](notes/notion-fullbody-exception.md) | Notion 全文发布例外 | Bean 指定模块文档全文进 Notion 属用户指示例外，台账见 notion-sync | ADV-35 会话 | 2026-11-21 |
 | [doc-three-way-split.md](notes/doc-three-way-split.md) | 文档三分法 | 需求/产品方案/技术方案三分离，三类职责与引用链规则 | ADV-41 会话 | 2026-11-21 |

@@ -440,6 +440,9 @@ services:
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?required in ops/.env}
       JWT_SECRET: ${JWT_SECRET:?required in ops/.env}
       SM4_KEY: ${SM4_KEY:?required in ops/.env}
+      AIDEMO_SECURITY_REQUIRE_SM4_ENCRYPTION: "true"
+      AIDEMO_SECURITY_REQUIRE_SM4_MAC: "true"
+      AIDEMO_SECURITY_SM4_RESPONSE_ENCRYPTION: "true"
       AIDEMO_INTERNAL_TOKEN: ${AIDEMO_INTERNAL_TOKEN:?required in ops/.env}
       ROCKETMQ_NAME_SERVER: rocketmq-namesrv:9876
     ports:

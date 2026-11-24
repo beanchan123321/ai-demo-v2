@@ -29,6 +29,8 @@ public class AuthProperties {
             "/api/admin/user/login",
             "/api/admin/user/logout",
             "/api/admin/user/captcha",
+            // @AI-GEN:2026-11-24 [FIX] by [Codex] ADV-129 登录页页脚需读公开系统配置，匿名可访问
+            "/api/admin/config/public",
             "/api/auth/health",
             "/api/auth/refresh",
             "/favicon.ico"

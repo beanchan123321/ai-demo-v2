@@ -1,0 +1,7 @@
+# VUE-06（2026-11-19 用户拍板）：.vue 模板「闭合标签禁止拆两行（>文案</el-button> 单行收尾）」
+# 与 Prettier 内联元素折行的规范输出（</el-button 与 > 分居两行）互斥，bracketSameLine 只能
+# 粘合开标签/self-closing 的 >，管不到闭标签——故 .vue（模板+script）整体移出 Prettier 范围，
+# .vue 质量门禁由 ESLint（eslint-plugin-vue，lint --max-warnings 0）承担。
+# 另注：本机 core.autocrlf=true 工作区为 CRLF，endOfLine:lf 口径下 format:check 本机全红，
+# 仅在 CI/LF 检出环境可比（基线证据：未改动文件 App.vue 同样 FAIL）。
+*.vue

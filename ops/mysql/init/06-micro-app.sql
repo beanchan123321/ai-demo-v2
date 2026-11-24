@@ -26,7 +26,7 @@ INSERT INTO `sys_micro_app` (`id`, `app_code`, `app_name`, `entry_url`, `route_p
   (2026112400000000001, 'admin-api', '系统管理', '/micro/admin-api/remoteEntry.js', '/system', '1.0.0', '用户、角色、菜单、权限、组织、系统配置与微服务管理', 1, 1, 0),
   (2026112400000000002, 'admin-log', '日志管理', '/micro/admin-log/remoteEntry.js', '/log', '1.0.0', '操作日志、异常日志与访问审计', 2, 1, 0),
   (2026112400000000003, 'data-warehouse', '数据仓库', '/micro/data-warehouse/remoteEntry.js', '/warehouse', '1.0.0', '数据源、数据集、同步任务与物化表', 3, 1, 0),
-  (2026112400000000004, 'data-bi', '数据分析', '/micro/data-bi/remoteEntry.js', '/bi', '1.0.0', '驾驶舱与模板管理', 4, 1, 0),
+  (2026112400000000004, 'data-bi', 'BI看板', '/micro/data-bi/remoteEntry.js', '/bi', '1.0.0', 'BI 看板与模板管理', 4, 1, 0),
   (2026112400000000005, 'monitor', '监控管理', '/micro/monitor/remoteEntry.js', '/monitor', '1.0.0', '监控规则、通知渠道、告警事件、通知历史与监控日志', 5, 1, 0)
 ON DUPLICATE KEY UPDATE `app_name` = VALUES(`app_name`), `entry_url` = VALUES(`entry_url`), `route_prefix` = VALUES(`route_prefix`), `version` = VALUES(`version`), `description` = VALUES(`description`), `sort_order` = VALUES(`sort_order`);
 
@@ -55,3 +55,24 @@ SELECT (SELECT COALESCE(MAX(`id`), 0) FROM `sys_role_permission`) + ROW_NUMBER()
 FROM `sys_permission` p
 WHERE p.`perm_code` IN ('micro:view', 'micro:edit', 'overview:view')
   AND NOT EXISTS (SELECT 1 FROM `sys_role_permission` rp WHERE rp.`role_id` = 1 AND rp.`permission_id` = p.`id`);
+
+-- 同步授予系统管理员角色 SYS_ADMIN（role_id=202，sysadmin 账号所属角色），否则前端路由 meta.perm=micro:view 拦截回首页
+INSERT INTO `sys_role_permission` (`id`, `role_id`, `permission_id`)
+SELECT (SELECT COALESCE(MAX(`id`), 0) FROM `sys_role_permission`) + ROW_NUMBER() OVER (ORDER BY p.`id`), 202, p.`id`
+FROM `sys_permission` p
+WHERE p.`perm_code` IN ('micro:view', 'micro:edit')
+  AND NOT EXISTS (SELECT 1 FROM `sys_role_permission` rp WHERE rp.`role_id` = 202 AND rp.`permission_id` = p.`id`);
+
+-- 授予超级管理员角色（role_id=1）微服务管理菜单可见性；id 用当前 MAX(id) 递增派生，保证可重复执行
+INSERT INTO `sys_role_menu` (`id`, `role_id`, `menu_id`)
+SELECT (SELECT COALESCE(MAX(`id`), 0) FROM `sys_role_menu`) + ROW_NUMBER() OVER (ORDER BY m.`id`), 1, m.`id`
+FROM `sys_menu` m
+WHERE m.`id` = 2026112400000000201
+  AND NOT EXISTS (SELECT 1 FROM `sys_role_menu` rm WHERE rm.`role_id` = 1 AND rm.`menu_id` = m.`id`);
+
+-- SYS_ADMIN 同步绑定微服务管理菜单可见性
+INSERT INTO `sys_role_menu` (`id`, `role_id`, `menu_id`)
+SELECT (SELECT COALESCE(MAX(`id`), 0) FROM `sys_role_menu`) + ROW_NUMBER() OVER (ORDER BY m.`id`), 202, m.`id`
+FROM `sys_menu` m
+WHERE m.`id` = 2026112400000000201
+  AND NOT EXISTS (SELECT 1 FROM `sys_role_menu` rm WHERE rm.`role_id` = 202 AND rm.`menu_id` = m.`id`);

@@ -54,6 +54,7 @@ ops/prometheus/my.cnf
 
 ### Node / 前端工具链 ###
 node_modules/
+web/
 package-lock.json.tmp
 playwright-report/
 test-results/
