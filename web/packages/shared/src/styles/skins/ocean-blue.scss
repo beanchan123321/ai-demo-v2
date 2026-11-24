@@ -1,0 +1,34 @@
+/**
+ * 皮肤 ocean-blue（海洋蓝）— 多皮肤规范 docs/frontend/多皮肤切换规范.md §4。
+ *
+ * 只允许覆盖 --ai-palette-* 与 --ai-* 令牌、--ai-img-* 皮肤资产（FS-01/FS-02），
+ * 禁止写组件选择器；L3 --el-* 映射由 tokens.css 承载，自动跟随本皮肤的 L2 覆盖。
+ * 切换后由 store/skin.js 写入 html[data-skin='ocean-blue']。
+ */
+
+html[data-skin='ocean-blue'] {
+  /* ── L1 基础色板 ── */
+  --ai-palette-blue-300: #60a5fa;
+  --ai-palette-blue-500: #2563eb;
+  --ai-palette-blue-600: #1d4ed8;
+
+  /* ── L2 语义令牌 ── */
+  --ai-color-primary: var(--ai-palette-blue-500);
+  --ai-color-primary-strong: var(--ai-palette-blue-600);
+  --ai-color-primary-soft: var(--ai-palette-blue-300);
+  --ai-color-primary-bg: #eff6ff;
+  --ai-color-primary-bg-light: #dbeafe;
+  --ai-color-primary-bg-lighter: #bfdbfe;
+
+  --ai-bg-page: #f5f8fd;
+  --ai-bg-table-hover: #f5f9ff;
+  --ai-bg-login: #eef4fd;
+  --ai-border-card: #d8e2f0;
+  --ai-shadow-card: 0 2px 12px rgba(148, 163, 184, 0.28);
+
+  /* 派生梯度中未令牌化的两档（与 tokens.css 的 light-5/7/8/9 对应位） */
+  --el-color-primary-light-5: #93c5fd;
+  --el-color-primary-light-7: var(--ai-color-primary-bg-lighter);
+  --el-color-primary-light-8: var(--ai-color-primary-bg-light);
+  --el-color-primary-light-9: var(--ai-color-primary-bg);
+}

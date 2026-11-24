@@ -1,0 +1,32 @@
+{
+  "name": "ai-demo-web",
+  "private": true,
+  "version": "1.0.0-SNAPSHOT",
+  "type": "module",
+  "description": "ai-demo-v2 微应用前端：shell 主框架 + 按微服务拆分的业务微应用（Module Federation）",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n shell,admin-api,admin-log,dw,bi,monitor -c cyan,green,yellow,magenta,blue,red \"npm:dev:shell\" \"npm:dev:admin-api\" \"npm:dev:admin-log\" \"npm:dev:dw\" \"npm:dev:bi\" \"npm:dev:monitor\"",
+    "dev:shell": "npm run dev -w @web/shell",
+    "dev:admin-api": "npm run dev -w @web/admin-api",
+    "dev:admin-log": "npm run dev -w @web/admin-log",
+    "dev:dw": "npm run dev -w @web/data-warehouse",
+    "dev:bi": "npm run dev -w @web/data-bi",
+    "dev:monitor": "npm run dev -w @web/monitor",
+    "build": "npm run build --workspaces --if-present",
+    "lint": "eslint . --max-warnings 0",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "concurrently": "^9.2.1",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.15.0",
+    "eslint-plugin-vue": "^10.12.1",
+    "globals": "^17.14.0",
+    "sass-embedded": "^1.100.0"
+  }
+}

@@ -1,0 +1,11 @@
+node_modules/
+.env.local
+.env.*.local
+**/dist/
+**/.mf/
+.logs/
+*.log
+figma-audit-summary.json
+figma-audit-err.txt
+audit2.json
+audit2.err

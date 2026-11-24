@@ -76,3 +76,18 @@ SELECT (SELECT COALESCE(MAX(`id`), 0) FROM `sys_role_menu`) + ROW_NUMBER() OVER 
 FROM `sys_menu` m
 WHERE m.`id` = 2026112400000000201
   AND NOT EXISTS (SELECT 1 FROM `sys_role_menu` rm WHERE rm.`role_id` = 202 AND rm.`menu_id` = m.`id`);
+
+-- COCKPIT_USER（role_id=362805734833913857，冒烟账号 bean2 所属）同步授予
+-- micro:view/micro:edit/overview:view 与微服务管理菜单可见性；
+-- 该角色持有系统管理其余全部权限，缺这三项会导致冒烟时被前端路由守卫拦截
+INSERT INTO `sys_role_permission` (`id`, `role_id`, `permission_id`)
+SELECT (SELECT COALESCE(MAX(`id`), 0) FROM `sys_role_permission`) + ROW_NUMBER() OVER (ORDER BY p.`id`), 362805734833913857, p.`id`
+FROM `sys_permission` p
+WHERE p.`perm_code` IN ('micro:view', 'micro:edit', 'overview:view')
+  AND NOT EXISTS (SELECT 1 FROM `sys_role_permission` rp WHERE rp.`role_id` = 362805734833913857 AND rp.`permission_id` = p.`id`);
+
+INSERT INTO `sys_role_menu` (`id`, `role_id`, `menu_id`)
+SELECT (SELECT COALESCE(MAX(`id`), 0) FROM `sys_role_menu`) + ROW_NUMBER() OVER (ORDER BY m.`id`), 362805734833913857, m.`id`
+FROM `sys_menu` m
+WHERE m.`id` = 2026112400000000201
+  AND NOT EXISTS (SELECT 1 FROM `sys_role_menu` rm WHERE rm.`role_id` = 362805734833913857 AND rm.`menu_id` = m.`id`);

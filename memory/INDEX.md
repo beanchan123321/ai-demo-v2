@@ -34,7 +34,7 @@
 | [log-mq-architecture.md](notes/log-mq-architecture.md) | 日志链路架构（MQ 生产/消费） | MQ 开关位置三处都查（nacos/compose env/静默降级）；哈希链审计写入必须全局串行 | log-mq-architecture.md | 2026-10-23 |
 | [log-mq-format-mismatch.md](notes/log-mq-format-mismatch.md) | MQ 死信风暴复盘与告警节流 | MQ 契约改动两端同步；框架层转换失败绕过业务兜底直进死信；告警同源节流 | log-mq-format-mismatch.md | 2026-10-24 |
 | [login-double-submit-and-timeout.md](notes/login-double-submit-and-timeout.md) | 登录排障（双重提交/超时假象） | 弹两次=回车双重提交+双 toast 叠加；服务端成功日志+客户端超时=慢 SQL 在成功日志之前 | login-enter-double-submit.md + login-timeout-26-cdc-window.md | 2026-11-05 |
-| [micro-frontend-architecture.md](notes/micro-frontend-architecture.md) | 微前端体系（MF + Vite）落地模式 | MF 动态注册+路由契约+种子ID纪律；@module-federation/vite 四坑与 dev 模式 type:'esm' 修复 | micro-frontend-architecture.md | 2026-10-25 |
+| [micro-frontend-architecture.md](notes/micro-frontend-architecture.md) | 微前端体系（MF + Vite）落地模式 | MF 动态注册+路由契约+种子ID纪律；四坑与 dev type:'esm'；v2 增补 envDir 指向 web/ 保 SM4、守卫吐司风暴双保险、CDP 抓忙死循环 | micro-frontend-architecture.md + ADV-130 会话 | 2026-11-24 |
 | [middleware-kylin-feasibility.md](notes/middleware-kylin-feasibility.md) | 中间件麒麟化（glibc 2.28）评估方法 | 麒麟V10=glibc2.28 同代可直接复用；Milvus rockylinux8 变体 COPY 方案；MySQL 升级不解决 glibc 问题 | middleware-kylin-feasibility.md | 2026-10-24 |
 | [mlps-three-roles.md](notes/mlps-three-roles.md) | 等保三权分立角色模型 | 业务员/系统管理员/审计员职责定版与 Redis 权限缓存鉴权链路；关联一律按 code 不硬编码 ID | mlps-three-roles.md | 2026-10-23 |
 | [opengauss-cdc-sync-29.md](notes/opengauss-cdc-sync-29.md) | OpenGauss CDC 同步修复全记录 | SeaTunnel 硬编码 MySQL-CDC 是根因；方言分发+slot 命名修复全通；pgjdbc 假阳性验证法是关键教训 | opengauss-cdc-sync-29.md | 2026-10-30 |
