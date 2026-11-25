@@ -324,30 +324,6 @@ CREATE TABLE `bi_field_permission` (
   KEY `idx_target` (`target_type`,`target_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='字段级权限';
 
--- Table structure for table `bi_meeting_board_setting`
-
-DROP TABLE IF EXISTS `bi_meeting_board_setting`;
-CREATE TABLE `bi_meeting_board_setting` (
-  `id` bigint NOT NULL,
-  `setting_key` varchar(64) NOT NULL,
-  `month_dataset_id` bigint DEFAULT NULL,
-  `day_dataset_id` bigint DEFAULT NULL,
-  `display_mode` varchar(16) NOT NULL DEFAULT 'basic',
-  `resolution_width` int NOT NULL DEFAULT '1920',
-  `resolution_height` int NOT NULL DEFAULT '1080',
-  `month_fields_json` text NOT NULL,
-  `day_fields_json` text NOT NULL,
-  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  `basic_month_fields_json` text,
-  `basic_day_fields_json` text,
-  `large_month_fields_json` text,
-  `large_day_fields_json` text,
-  `auto_height` tinyint(1) NOT NULL DEFAULT '1',
-  PRIMARY KEY (`id`),
-  UNIQUE KEY `uk_meeting_board_setting_key` (`setting_key`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
-
 -- Table structure for table `bi_panel_design`
 
 DROP TABLE IF EXISTS `bi_panel_design`;

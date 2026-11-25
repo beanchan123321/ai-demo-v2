@@ -1,11 +1,11 @@
 <template>
   <el-container
     class="layout-container"
-    :class="{ 'pure-board-layout': isPureBoard, 'flush-main-layout': isFlushMain }"
+    :class="{ 'flush-main-layout': isFlushMain }"
   >
     <!-- 侧边栏 -->
     
-    <el-aside v-if="!isPureBoard && !isMobile" :width="isCollapse ? '64px' : sidebarExpandedWidth" class="layout-aside">
+    <el-aside v-if="!isMobile" :width="isCollapse ? '64px' : sidebarExpandedWidth" class="layout-aside">
       
       <div
         class="logo-area logo-clickable"
@@ -34,7 +34,7 @@
 
     
     <el-drawer
-      v-if="!isPureBoard && isMobile"
+      v-if="isMobile"
       v-model="mobileMenuVisible"
       direction="ltr"
       :size="mobileDrawerWidth"
@@ -64,10 +64,10 @@
     <!-- 右侧内容 -->
     <el-container>
       
-      <SiteAlertNotification v-if="!isPureBoard" />
+      <SiteAlertNotification />
       
       <!-- 顶部栏 -->
-      <el-header v-if="!isPureBoard" class="layout-header">
+      <el-header class="layout-header">
         <div class="header-left">
           <el-icon class="collapse-btn" @click="toggleCollapse">
             <Fold v-if="!isCollapse && !isMobile" />
@@ -101,7 +101,7 @@
             </template>
           </el-dropdown>
           
-          <SysMessageBell v-if="!isPureBoard" />
+          <SysMessageBell />
           
           <el-dropdown @command="handleCommand">
             <span class="user-info">
@@ -274,13 +274,8 @@ const aboutVisible = ref(false);
 // 多皮肤规范 §5（Phase 1）：外观弹窗与皮肤 store
 const skinDialogVisible = ref(false);
 const skinStore = useSkinStore();
-const isMeetingBoardPath = () => window.location.pathname.replace(/\/$/, '') === '/bi/meeting-board';
-const isPureBoard = ref(isMeetingBoardPath() && new URLSearchParams(window.location.search).get('fullscreen') === '1');
 // 画布自身已配置留白，避免双份留空；侧边栏/顶栏保留。页面经 mainFlush 动态控制）
 const isFlushMain = computed(() => route.meta?.flushMain === true || mainFlush.value);
-function syncPureBoard() {
-  isPureBoard.value = isMeetingBoardPath() && new URLSearchParams(window.location.search).get('fullscreen') === '1';
-}
 const isCollapse = ref(false);
 const screenWidth = ref(typeof window !== 'undefined' ? window.innerWidth : 1280);
 const sidebarExpandedWidthValue = computed(() => Math.min(248, Math.max(208, screenWidth.value * 0.194)));
@@ -326,13 +321,12 @@ async function fetchMenu() {
 }
 
 onMounted(() => {
-  window.addEventListener('popstate', syncPureBoard);
   window.addEventListener('resize', checkScreenWidth);
   fetchMenu();
   // 新人引导：未完成且非纯看板全屏模式时弹出
   // 仅放行本人改密/登出/本人菜单，此接口必 403 弹"没有操作权限"，改密页无引导展示需求；
   // 无 /api/admin/user 路径权限的角色同样跳过，避免必然 403 的请求）
-  if (!isPureBoard.value && !getMustChangePwd() && hasApiAccess('/api/admin/user/guide/status')) {
+  if (!getMustChangePwd() && hasApiAccess('/api/admin/user/guide/status')) {
     getGuideStatus()
       .then(res => {
         if (res.data === false) showGuide.value = true;
@@ -342,7 +336,6 @@ onMounted(() => {
 });
 
 onUnmounted(() => {
-  window.removeEventListener('popstate', syncPureBoard);
   window.removeEventListener('resize', checkScreenWidth);
 });
 
@@ -631,14 +624,6 @@ function handleCommand(cmd) {
   width: 84px;
   color: var(--ai-text-secondary);
   flex-shrink: 0;
-}
-.pure-board-layout {
-  width: 100vw;
-  min-height: 100vh;
-}
-.pure-board-layout .layout-main {
-  padding: 0;
-  overflow: auto;
 }
 /* 通栏页面（route.meta.flushMain）：仅去主内容区内边距，保留侧边栏/顶栏 */
 .flush-main-layout .layout-main {

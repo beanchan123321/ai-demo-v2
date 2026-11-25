@@ -156,44 +156,6 @@ export async function getChartDataPaged(base, { pageSize = 500, maxRows = 25000,
   return { data: { ...(fields ? { fields } : {}), rows } };
 }
 
-// 会议看板数据（独立会议看板页面使用）
-export function getMeetingBoardMonth(year, month, orgId, supportStaffs) {
-  return request({
-    url: '/bi/meeting-board/month',
-    method: 'post',
-    data: { year, month, orgId, supportStaffs: supportStaffs?.join(',') },
-    timeout: 120000
-  });
-}
-
-export function getMeetingBoardDay(date, orgId, supportStaffs) {
-  return request({
-    url: '/bi/meeting-board/day',
-    method: 'post',
-    data: { date, orgId, supportStaffs: supportStaffs?.join(',') },
-    timeout: 120000
-  });
-}
-
-// 月看板详情弹窗：按天取会议全量明细（含会场/保障员/终端），月看板列表响应已瘦身为不含会场明细
-export function getMeetingBoardDayDetail(date, orgId, supportStaffs) {
-  return request({
-    url: '/bi/meeting-board/day-detail',
-    method: 'post',
-    data: { date, orgId, supportStaffs: supportStaffs?.join(',') },
-    timeout: 30000
-  });
-}
-
-export function getMeetingBoardSetting() {
-  return request({ url: '/bi/meeting-board/setting', method: 'get' });
-}
-
-// PRG-08 会议看板设置弹窗「保存」按钮自带转圈（settingSaving），豁免全局遮罩
-export function saveMeetingBoardSetting(data) {
-  return request({ url: '/bi/meeting-board/setting', method: 'post', data, processing: false });
-}
-
 // ── 公开链接 ─────────────────────────────────────
 
 // PRG-08 分享弹窗链接开关/密码开关/「保存」按钮自带转圈（linkSaving），弹窗打开自动迁移重建路径挂在链接区 loading 下，

@@ -47,10 +47,7 @@ const PROCESSING_SKIP_URLS = [
   '/terminal-monitoring/qualityScoreRecord/device/detail',
   '/terminal-monitoring/qualityScoreRecord/abnormalPage',
   '/terminal-monitoring/alarmAnalysis/overview',
-  // BI：会议看板容器/详情弹窗/模板引用表自带 loading
-  '/bi/meeting-board/month',
-  '/bi/meeting-board/day',
-  '/bi/meeting-board/day-detail',
+  // BI：模板引用表自带 loading
   '/bi/template/usages',
   // 日志：详情描述块自带 loading
   '/log/operation/detail',

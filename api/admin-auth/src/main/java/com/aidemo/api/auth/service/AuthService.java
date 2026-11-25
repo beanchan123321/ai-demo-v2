@@ -486,7 +486,7 @@ return 1
 
     /**
      * 1. API 路径权限匹配（主要鉴权方式）：apiPaths 来自角色关联的权限表 api_path 字段，
-     * 如：/api/user、/api/role、POST:/api/meeting、/api/bi/meeting-board/** 等。
+     * 如：/api/user、/api/role、POST:/api/monitor、/api/bi/panel/** 等。
      */
     private boolean matchesAnyApiPath(TokenInfo tokenInfo, List<String> apiPaths, String path, String method) {
         if (apiPaths == null || apiPaths.isEmpty()) {

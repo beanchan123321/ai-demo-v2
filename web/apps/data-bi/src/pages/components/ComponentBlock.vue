@@ -34,36 +34,6 @@
     <span>在右侧配置图片</span>
   </div>
 
-  
-  <TerminalOverviewBlock
-    v-else-if="comp.type === 'terminal-overview'"
-    :comp="comp"
-    :panel-id="panelId"
-    :panel-filters="comp._panelFilters || []"
-  />
-
-  <McuOverviewBlock
-    v-else-if="comp.type === 'mcu-overview'"
-    :comp="comp"
-    :panel-id="panelId"
-    :panel-filters="comp._panelFilters || []"
-  />
-
-  <MeetingOverviewBlock
-    v-else-if="comp.type === 'meeting-overview'"
-    :comp="comp"
-    :panel-id="panelId"
-    :panel-filters="comp._panelFilters || []"
-  />
-
-  <MeetingRoomOverviewBlock
-    v-else-if="comp.type === 'room-overview'"
-    :comp="comp"
-    :panel-id="panelId"
-    :panel-filters="comp._panelFilters || []"
-  />
-
-  
   <div
     v-else-if="comp.type === 'video'"
     class="cb-video"
@@ -139,10 +109,6 @@
  * 供编辑器画布、预览弹窗、发布查看页、快照渲染器复用。
  */
 import { computed } from 'vue';
-import TerminalOverviewBlock from './TerminalOverviewBlock.vue';
-import McuOverviewBlock from './McuOverviewBlock.vue';
-import MeetingOverviewBlock from './MeetingOverviewBlock.vue';
-import MeetingRoomOverviewBlock from './MeetingRoomOverviewBlock.vue';
 import FilterFormBlocks from './FilterFormBlocks.vue';
 import DecorationPreset from './DecorationPreset.vue';
 import TabContainer from './TabContainer.vue';

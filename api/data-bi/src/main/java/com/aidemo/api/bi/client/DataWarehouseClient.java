@@ -43,7 +43,6 @@ public class DataWarehouseClient {
             @Value("${aidemo.internal-token:}") String internalToken) {
         this.jwtService = jwtService;
         this.internalToken = internalToken;
-        // // by [GLM] CHB 超时对齐 meeting-management 样板（SimpleClientHttpRequestFactory）
         // // by [GLM] CHB A6：统一走 RestClients；warehouse 侧 Doris queryTimeout=30s，读超时留一倍余量
         // // by [GLM] CHB A10：lb:// 经 @LoadBalanced Builder（clone 后追加本客户端配置，避免污染共享 Bean）
         this.restClient = lbBuilder.clone()
@@ -155,44 +154,6 @@ public class DataWarehouseClient {
         } catch (Exception e) {
             log.error("调用 data-warehouse 统一查询失败", e);
             throw new BusinessException("统一查询服务不可用，请稍后重试");
-        }
-    }
-    /**
-     * 查询会议看板物化数据集，并将日期范围下推到 Doris。
-     * datasetId 必须来自会议看板设置，生产配置指向 mat_meeting_board_detail 的 db 类型数据集。
-     */
-    @SuppressWarnings("unchecked")
-    public List<Map<String, Object>> getMeetingDetail(Long datasetId, java.time.LocalDate startInclusive,
-                                                       java.time.LocalDate endExclusive) {
-        if (datasetId == null) {
-            throw new BusinessException("会议看板物化数据集未配置");
-        }
-        if (startInclusive == null || endExclusive == null || !startInclusive.isBefore(endExclusive)) {
-            throw new BusinessException("会议查询时间范围无效");
-        }
-        try {
-            Map<String, Object> request = new java.util.HashMap<>();
-            request.put(KEY_TABLE_ID, datasetId);
-            request.put("resultCount", 100000);
-            request.put("customFilter", "[{\"originName\":\"start_time\",\"operator\":\">=\",\"value\":\""
-                    + startInclusive + "\"},{\"originName\":\"start_time\",\"operator\":\"<\",\"value\":\""
-                    + endExclusive + "\"}]");
-            Result<?> result = restClient.post()
-                    .uri("/api/warehouse/chart/data")
-                    .body(request)
-                    .retrieve()
-                    .body(Result.class);
-            if (result != null && result.getCode() == 200) {
-                Map<String, Object> data = (Map<String, Object>) result.getData();
-                Object rows = data.get("rows");
-                return rows instanceof List ? (List<Map<String, Object>>) rows : java.util.List.of();
-            }
-            throw new BusinessException("会议明细物化数据查询失败: " + (result != null ? result.getMessage() : "无响应"));
-        } catch (BusinessException e) {
-            throw e;
-        } catch (Exception e) {
-            log.error("调用 data-warehouse 会议物化数据查询失败, datasetId={}", datasetId, e);
-            throw new BusinessException("会议物化数据服务不可用，请稍后重试");
         }
     }
     /**

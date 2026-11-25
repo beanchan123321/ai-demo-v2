@@ -115,18 +115,8 @@ const resolveLabelDim = (chart, fields) => {
 const resolveLabelDisplayDim = labelDim => {
   if (labelDim && !/[\u4e00-\u9fa5]/.test(labelDim)) {
     const FIELD_CN = {
-      meeting_status_name: '会议状态',
-      meeting_type_name: '会议类型',
-      meeting_subject: '会议主题',
-      attendee_count: '参会人数',
-      room_location: '会议室位置',
-      room_name: '会议室名称',
-      room_ref_id: '会议室关联ID',
       device_status_name: '设备状态',
       fault_count: '故障数',
-      ongoing_meeting_count: '进行中会议数',
-      has_online_meeting: '是否有进行中会议',
-      terminal_count: '绑定终端数',
       inspection_fault_unresolved_total: '未处理故障数'
     };
     if (FIELD_CN[labelDim]) return FIELD_CN[labelDim];

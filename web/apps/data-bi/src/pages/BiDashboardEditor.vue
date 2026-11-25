@@ -477,10 +477,6 @@
               text: '文字',
               image: '图片',
               button: '按钮',
-              'terminal-overview': '终端组件',
-              'mcu-overview': 'MCU组件',
-              'meeting-overview': '会议组件',
-              'room-overview': '会议室组件',
               'filter-select': '下拉查询',
               'filter-daterange': '日期范围',
               'filter-drill': '数据钻取'
@@ -987,86 +983,6 @@
               </el-form-item>
             </template>
 
-            <template v-if="activeComponent.type === 'terminal-overview'">
-              <el-form-item label="数据集">
-                <el-button
-                  style="width: 100%; justify-content: space-between"
-                  @click="openDatasetPicker({ type: 'component', component: activeComponent })"
-                >
-                  <span>{{ getDatasetName(activeComponent.props.datasetId) || '选择数据集' }}</span><el-icon
-                    ><ArrowDown
-                  /></el-icon>
-                </el-button>
-              </el-form-item>
-              <el-form-item label="标题"><el-input v-model="activeComponent.props.title" /></el-form-item>
-              <div class="component-form-hint">
-                组件按所选数据集读取清单，字段按名称自动识别；数据集字段不匹配时显示占位，不报错。
-              </div>
-            </template>
-
-            <template v-if="activeComponent.type === 'mcu-overview'">
-              <el-form-item label="数据集">
-                <el-button
-                  style="width: 100%; justify-content: space-between"
-                  @click="openDatasetPicker({ type: 'component', component: activeComponent })"
-                >
-                  <span>{{ getDatasetName(activeComponent.props.datasetId) || '选择数据集' }}</span><el-icon
-                    ><ArrowDown
-                  /></el-icon>
-                </el-button>
-              </el-form-item>
-              <el-form-item label="标题"><el-input v-model="activeComponent.props.title" /></el-form-item>
-              <div class="component-form-hint">
-                组件按所选数据集读取清单，字段按名称自动识别；数据集字段不匹配时显示占位，不报错。
-              </div>
-            </template>
-
-            <template v-if="activeComponent.type === 'meeting-overview'">
-              <el-form-item label="数据集">
-                <el-button
-                  style="width: 100%; justify-content: space-between"
-                  @click="openDatasetPicker({ type: 'component', component: activeComponent })"
-                >
-                  <span>{{ getDatasetName(activeComponent.props.datasetId) || '选择数据集' }}</span><el-icon
-                    ><ArrowDown
-                  /></el-icon>
-                </el-button>
-              </el-form-item>
-              <el-form-item label="标题"><el-input v-model="activeComponent.props.title" /></el-form-item>
-              <el-form-item label="数据条数">
-                <el-input-number
-                  v-model="activeComponent.props.limit"
-                  :min="1"
-                  :max="999999"
-                  :step="1000"
-                  :precision="0"
-                  controls-position="right"
-                  style="width: 100%"
-                />
-              </el-form-item>
-              <div class="component-form-hint">
-                组件按所选数据集读取会议清单，字段按名称自动识别；数据集字段不匹配时显示占位，不报错。
-              </div>
-            </template>
-
-            <template v-if="activeComponent.type === 'room-overview'">
-              <el-form-item label="数据集">
-                <el-button
-                  style="width: 100%; justify-content: space-between"
-                  @click="openDatasetPicker({ type: 'component', component: activeComponent })"
-                >
-                  <span>{{ getDatasetName(activeComponent.props.datasetId) || '选择数据集' }}</span><el-icon
-                    ><ArrowDown
-                  /></el-icon>
-                </el-button>
-              </el-form-item>
-              <el-form-item label="标题"><el-input v-model="activeComponent.props.title" /></el-form-item>
-              <div class="component-form-hint">
-                组件按所选数据集读取会议室清单，字段按名称自动识别；数据集字段不匹配时显示占位，不报错。
-              </div>
-            </template>
-
-            
             <template v-if="activeComponent.type === 'filter-select'">
               <el-form-item label="标签"><el-input v-model="activeComponent.props.label" /></el-form-item>
               <el-form-item label="绑定数据集">
@@ -2890,10 +2806,6 @@ const paletteCategories = [
         title: '',
         items: [
           { type: 'button', label: '按钮', icon: 'Pointer', channel: 'component' },
-          { type: 'terminal-overview', label: '终端组件', icon: 'Monitor', channel: 'component' },
-          { type: 'mcu-overview', label: 'MCU组件', icon: 'Cpu', channel: 'component' },
-          { type: 'meeting-overview', label: '会议组件', icon: 'VideoCamera', channel: 'component' },
-          { type: 'room-overview', label: '会议室组件', icon: 'OfficeBuilding', channel: 'component' }
         ]
       },
       {
@@ -3023,39 +2935,6 @@ const COMPONENT_DEFAULTS = {
       event: 'link',
       linkUrl: '',
       linkTarget: '_blank'
-    }
-  }),
-  'terminal-overview': () => ({
-    type: 'terminal-overview',
-    name: '终端组件',
-    props: {
-      title: '终端概览',
-      datasetId: String(datasets.value.find(ds => String(ds.name || '').trim() === '终端信息')?.id || '')
-    }
-  }),
-  'mcu-overview': () => ({
-    type: 'mcu-overview',
-    name: 'MCU组件',
-    props: {
-      title: 'MCU概览',
-      datasetId: String(datasets.value.find(ds => String(ds.name || '').trim() === 'MCU信息')?.id || '')
-    }
-  }),
-  'meeting-overview': () => ({
-    type: 'meeting-overview',
-    name: '会议组件',
-    props: {
-      title: '会议概览',
-      limit: 100000,
-      datasetId: String(datasets.value.find(ds => String(ds.name || '').trim() === '会议概览')?.id || '')
-    }
-  }),
-  'room-overview': () => ({
-    type: 'room-overview',
-    name: '会议室组件',
-    props: {
-      title: '会议室概览',
-      datasetId: String(datasets.value.find(ds => String(ds.name || '').trim() === '会议室信息')?.id || '')
     }
   }),
   video: () => ({
@@ -3201,9 +3080,7 @@ const addComponent = (type, dropEvent = null) => {
     ...panelComponents.value.map((item, index) => [`component:${item.componentId || index}`, { ...item.layout }])
   ]);
   const defaultSize =
-    type === 'terminal-overview' || type === 'mcu-overview' || type === 'meeting-overview' || type === 'room-overview'
-      ? { width: 760, height: 480 }
-      : { width: 300, height: 100 };
+    { width: 300, height: 100 };
   comp.layout = placeComponentWithoutOverlap(
     getComponentDropLayout(dropEvent, defaultSize.width, defaultSize.height),
     getOccupiedCanvasLayouts(comp)

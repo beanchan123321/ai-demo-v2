@@ -1,14 +1,11 @@
-// by [GLM] CHB - 构造器适配：MeetingBoardController 移除未用 objectMapper 依赖
 // by [GLM] CHB COD-AUTH 读路径收口适配：FilterController 构造注入 PanelService；
 // /share/list、/filter/list 断言 assureWriteAccess 前置；permission list 与 template/usages 签名加 operator
 package com.aidemo.api.bi.controller;
 import com.aidemo.api.bi.client.DataWarehouseClient;
-import com.aidemo.api.bi.mapper.BiMeetingBoardSettingMapper;
 import com.aidemo.api.bi.service.ChartService;
 import com.aidemo.api.bi.service.FavoriteService;
 import com.aidemo.api.bi.service.FilterService;
 import com.aidemo.api.bi.service.LinkService;
-import com.aidemo.api.bi.service.MeetingBoardService;
 import com.aidemo.api.bi.service.PanelService;
 import com.aidemo.api.bi.service.PermissionService;
 import com.aidemo.api.bi.service.ShareService;
@@ -51,13 +48,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  *   <li>全部 19 个含 ID 类参数的 GET 端点已翻转为 POST + JSON body——旧 GET 一律不再映射（404）；</li>
  *   <li>旧 GET /panel/link、/panel/share 与既有 POST（铸造/分享）冲突，读端点分别改子路径
  *       /link/query、/share/list（裸路径 api_path /api/bi/panel 前缀匹配覆盖，零种子改动）；</li>
- *   <li>favorite/check 复用 FavoriteToggleRequest（targetType+targetId）；meeting-board 族 orgId 可空
- *       （body 不传该字段即查全部组织，语义与原可空参数一致）；</li>
+ *   <li>favorite/check 复用 FavoriteToggleRequest（targetType+targetId）。</li>
  *   <li>豁免端点（tree/my-published/home/home-scope/list、template/list、favorite/list）保持 GET。</li>
  * </ul>
  * 覆盖的被翻转端点（api_path 均为裸路径条目，方法无关，零种子改动）：
  * chart/detail|list、panel/detail|published|published/chart-data|export-template|publish-info|link(query)|share(list)|refs/by-dataset、
- * favorite/check、filter/list、permission/row/list|field/list、template/detail|usages、meeting-board/month|day|day-detail。
+ * favorite/check、filter/list、permission/row/list|field/list、template/detail|usages。
  */
 @ExtendWith(MockitoExtension.class)
 @DisplayName("data-bi URL去ID 契约：GET→POST 翻转与旧 GET 删除")
@@ -69,7 +65,6 @@ class UrlDeIdContractTest {
     @Mock private FavoriteService favoriteService;
     @Mock private PermissionService permissionService;
     @Mock private TemplateService templateService;
-    @Mock private MeetingBoardService meetingBoardService;
     @Mock private LinkService linkService;
     @Mock private ShareService shareService;
     private MockMvc mockMvc;
@@ -84,16 +79,11 @@ class UrlDeIdContractTest {
         FavoriteController favoriteController = new FavoriteController(favoriteService);
         PermissionController permissionController = new PermissionController(permissionService);
         TemplateController templateController = new TemplateController(templateService);
-        MeetingBoardController meetingBoardController =
-                new MeetingBoardController(meetingBoardService, settingMapper());
         mockMvc = MockMvcBuilders.standaloneSetup(
                         chartController, panelController, filterController, favoriteController,
-                        permissionController, templateController, meetingBoardController)
+                        permissionController, templateController)
                 .setControllerAdvice(new GlobalExceptionHandler(null, JsonMapperFactory.create()))
                 .build();
-    }
-    private BiMeetingBoardSettingMapper settingMapper() {
-        return org.mockito.Mockito.mock(BiMeetingBoardSettingMapper.class);
     }
     /** 全部被翻转端点的旧 GET 形态：一律应 404（方法不支持/无映射），ID 不再出现在 URL */
     static Stream<String> flippedLegacyGetUrls() {
@@ -113,10 +103,7 @@ class UrlDeIdContractTest {
                 "/api/bi/permission/row/list?datasetId=1",
                 "/api/bi/permission/field/list?datasetId=1",
                 "/api/bi/template/detail?id=1",
-                "/api/bi/template/usages?id=1",
-                "/api/bi/meeting-board/month?year=2026&month=11",
-                "/api/bi/meeting-board/day?date=2026-11-11",
-                "/api/bi/meeting-board/day-detail?date=2026-11-11");
+                "/api/bi/template/usages?id=1");
     }
     @ParameterizedTest(name = "[{index}] 旧 GET 已删除：{0}")
     @DisplayName("全部被翻转端点：旧 GET 一律 404（方法不支持），ID 不再出现在 URL")
@@ -297,35 +284,6 @@ class UrlDeIdContractTest {
                 .andExpect(jsonPath("$.code").value(200));
         verify(templateService).getById(4L);
         verify(templateService).listUsages(4L, "op");
-    }
-    @Test
-    @DisplayName("POST /meeting-board/month：body {year,month}（orgId 不传=查全部组织，可空语义保留）")
-    void meetingBoardMonthByPostBody() throws Exception {
-        when(meetingBoardService.monthBoard(2026, 11, null, null)).thenReturn(Map.of());
-        mockMvc.perform(post("/api/bi/meeting-board/month")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"year\":2026,\"month\":11}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(200));
-        verify(meetingBoardService).monthBoard(2026, 11, null, null);
-    }
-    @Test
-    @DisplayName("POST /meeting-board/day 与 /day-detail：body {date,orgId,supportStaffs}（orgId 可空）")
-    void meetingBoardDayByPostBody() throws Exception {
-        when(meetingBoardService.dayBoard("2026-11-11", 5L, "张三")).thenReturn(Map.of());
-        when(meetingBoardService.dayBoardDetail("2026-11-11", null, null)).thenReturn(Map.of());
-        mockMvc.perform(post("/api/bi/meeting-board/day")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"date\":\"2026-11-11\",\"orgId\":5,\"supportStaffs\":\"张三\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(200));
-        mockMvc.perform(post("/api/bi/meeting-board/day-detail")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"date\":\"2026-11-11\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(200));
-        verify(meetingBoardService).dayBoard("2026-11-11", 5L, "张三");
-        verify(meetingBoardService).dayBoardDetail("2026-11-11", null, null);
     }
     @Test
     @DisplayName("豁免端点保持 GET：panel/tree?keyword=（keyword 非 ID 类参数，契约豁免清单抽查）")
