@@ -5,8 +5,8 @@ import defaultLogo from '../assets/brand/state-grid-logo.png';
 
 /** 硬编码兜底值：公开配置接口不可用时系统仍可展示（降级策略） */
 export const SYSTEM_DEFAULTS = {
-  name: 'AI Admin',
-  fullName: 'AI Admin管理系统',
+  name: '企业智能中枢',
+  fullName: '企业智能中枢',
   version: '',
   copyright: '',
   logo: '',

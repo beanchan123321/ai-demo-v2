@@ -124,7 +124,7 @@
                 
                 <el-dropdown-item command="about">关于系统</el-dropdown-item>
                 <!-- 多皮肤规范 §5：外观切换入口（Phase 1） -->
-                <el-dropdown-item command="appearance">外观</el-dropdown-item>
+                <el-dropdown-item command="appearance">外观设置</el-dropdown-item>
                 <el-dropdown-item command="logout" divided>退出登录</el-dropdown-item>
               </el-dropdown-menu>
             </template>
@@ -199,7 +199,7 @@
     <TotpDialog v-model="totpDialogVisible" />
 
     <!-- 多皮肤规范 §5：外观切换（即时生效；持久化在 store/skin.js，FS-11） -->
-    <el-dialog v-model="skinDialogVisible" title="外观" width="360px">
+    <el-dialog v-model="skinDialogVisible" title="外观设置" width="360px">
       <el-radio-group :model-value="skinStore.skinId" @change="id => skinStore.setSkin(id)" class="skin-radio-list">
         
         <el-radio v-for="s in skinStore.SKINS" :key="s.id" :value="s.id" class="skin-radio-item">

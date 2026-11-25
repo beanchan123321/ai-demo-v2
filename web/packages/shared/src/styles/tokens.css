@@ -6,7 +6,7 @@
  *   L2 语义令牌（--ai-xxx = var(L1)，组件唯一允许消费的层，FS-01）
  *   L3 组件映射（--el-xxx = var(L2)；全站唯一允许写 --el-xxx 的位置，FS-02）
  *
- * 本文件的 :root 取值 = 默认皮肤 national-green（国网绿），Phase 0 要求视觉零变化。
+ * 本文件的 :root 取值 = 基线皮肤 national-green（企业绿）；默认皮肤为 ocean-blue（见 styles/skins/ocean-blue.scss）。
  * 其他皮肤在 styles/skins/<id>.scss 里覆盖 L1/L2（深色皮肤用 html.dark），L3 自动跟随。
  * 迁移映射速查见规范附录 A。
  *

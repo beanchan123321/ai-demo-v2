@@ -52,8 +52,8 @@ router.beforeEach(async (to) => {
   const sysConfigStore = useSystemConfigStore();
   const pageTitle = typeof to.meta.title === 'string' ? to.meta.title : '';
   document.title = pageTitle
-    ? `${pageTitle}${sysConfigStore.titleSuffix || ' - AI Admin管理系统'}`
-    : sysConfigStore.fullName || 'AI Admin管理系统';
+    ? `${pageTitle}${sysConfigStore.titleSuffix || ' - 企业智能中枢'}`
+    : sysConfigStore.fullName || '企业智能中枢';
 
   const token = getToken();
   const tokenExpired = isTokenExpired(token);

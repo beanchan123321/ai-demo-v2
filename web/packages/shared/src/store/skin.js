@@ -9,14 +9,14 @@
  * 皮肤文件本身只含令牌覆盖（FS-01/FS-02），见 styles/skins/*.scss。
  */
 
-/** 皮肤注册表：用户菜单「外观」与主题注册都以此为准（新增皮肤只需在此登记 + 建皮肤文件） */
+/** 皮肤注册表：用户菜单「外观设置」与主题注册都以此为准（新增皮肤只需在此登记 + 建皮肤文件） */
 // 深色皮肤已于 2026-11-15 按用户要求下线：历史 skin_id='dark'（localStorage/DB）由 resolveSkin 自动回落默认皮肤
 export const SKINS = [
-  { id: 'national-green', label: '国网绿', dark: false },
-  { id: 'ocean-blue', label: '海洋蓝', dark: false }
+  { id: 'ocean-blue', label: '海洋蓝', dark: false },
+  { id: 'national-green', label: '企业绿', dark: false }
 ];
 
-export const DEFAULT_SKIN_ID = 'national-green';
+export const DEFAULT_SKIN_ID = 'ocean-blue';
 export const STORAGE_KEY = 'ai-skin';
 
 /** 纯函数：非法/缺省皮肤 ID 归一到默认皮肤 */

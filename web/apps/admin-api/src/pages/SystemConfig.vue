@@ -38,7 +38,7 @@
             v-model="form['system.name']"
             maxlength="50"
             show-word-limit
-            placeholder="如：AI Admin（登录页/侧栏/浏览器标题展示）"
+            placeholder="如：企业智能中枢（登录页/侧栏/浏览器标题展示）"
           />
         </el-form-item>
         <el-form-item label="版本" prop="system.version">
