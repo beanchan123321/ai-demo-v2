@@ -1,5 +1,5 @@
 // by [GLM] CHB COD-AUTH 读路径收口适配：FilterController 构造注入 PanelService；
-// /share/list、/filter/list 断言 assureWriteAccess 前置；permission list 与 template/usages 签名加 operator
+// /share/list、/filter/list 断言 assureWriteAccess 前置；template/usages 签名加 operator
 package com.aidemo.api.bi.controller;
 import com.aidemo.api.bi.client.DataWarehouseClient;
 import com.aidemo.api.bi.service.ChartService;
@@ -7,7 +7,6 @@ import com.aidemo.api.bi.service.FavoriteService;
 import com.aidemo.api.bi.service.FilterService;
 import com.aidemo.api.bi.service.LinkService;
 import com.aidemo.api.bi.service.PanelService;
-import com.aidemo.api.bi.service.PermissionService;
 import com.aidemo.api.bi.service.ShareService;
 import com.aidemo.api.bi.service.TemplateService;
 import com.aidemo.api.bi.vo.ChartVO;
@@ -53,7 +52,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * </ul>
  * 覆盖的被翻转端点（api_path 均为裸路径条目，方法无关，零种子改动）：
  * chart/detail|list、panel/detail|published|published/chart-data|export-template|publish-info|link(query)|share(list)|refs/by-dataset、
- * favorite/check、filter/list、permission/row/list|field/list、template/detail|usages。
+ * favorite/check、filter/list、template/detail|usages。
  */
 @ExtendWith(MockitoExtension.class)
 @DisplayName("data-bi URL去ID 契约：GET→POST 翻转与旧 GET 删除")
@@ -63,7 +62,6 @@ class UrlDeIdContractTest {
     @Mock private DataWarehouseClient dataWarehouseClient;
     @Mock private FilterService filterService;
     @Mock private FavoriteService favoriteService;
-    @Mock private PermissionService permissionService;
     @Mock private TemplateService templateService;
     @Mock private LinkService linkService;
     @Mock private ShareService shareService;
@@ -77,11 +75,10 @@ class UrlDeIdContractTest {
         // by [GLM] CHB COD-AUTH：FilterController 构造注入 PanelService（/list 写权限前置）
         FilterController filterController = new FilterController(filterService, panelService);
         FavoriteController favoriteController = new FavoriteController(favoriteService);
-        PermissionController permissionController = new PermissionController(permissionService);
         TemplateController templateController = new TemplateController(templateService);
         mockMvc = MockMvcBuilders.standaloneSetup(
                         chartController, panelController, filterController, favoriteController,
-                        permissionController, templateController)
+                        templateController)
                 .setControllerAdvice(new GlobalExceptionHandler(null, JsonMapperFactory.create()))
                 .build();
     }
@@ -100,8 +97,6 @@ class UrlDeIdContractTest {
                 "/api/bi/panel/refs/by-dataset?datasetId=1",
                 "/api/bi/favorite/check?targetType=panel&targetId=1",
                 "/api/bi/filter/list?panelId=1",
-                "/api/bi/permission/row/list?datasetId=1",
-                "/api/bi/permission/field/list?datasetId=1",
                 "/api/bi/template/detail?id=1",
                 "/api/bi/template/usages?id=1");
     }
@@ -243,27 +238,6 @@ class UrlDeIdContractTest {
                 .andExpect(jsonPath("$.code").value(200));
         verify(panelService).assureWriteAccess(3L, "op");
         verify(filterService).listByPanelId(3L);
-    }
-    @Test
-    @DisplayName("POST /permission/row/list 与 /field/list：body {datasetId}，operator 下传按创建者隔离")
-    // by [GLM] CHB COD-AUTH：list 读路径按 create_by=operator 隔离
-    void permissionListsByPostBody() throws Exception {
-        when(permissionService.listRowPermissions(6L, "op")).thenReturn(List.of());
-        when(permissionService.listFieldPermissions(6L, "op")).thenReturn(List.of());
-        mockMvc.perform(post("/api/bi/permission/row/list")
-                        .header("X-Operator-Name", "op")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"datasetId\":6}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(200));
-        mockMvc.perform(post("/api/bi/permission/field/list")
-                        .header("X-Operator-Name", "op")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"datasetId\":6}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.code").value(200));
-        verify(permissionService).listRowPermissions(6L, "op");
-        verify(permissionService).listFieldPermissions(6L, "op");
     }
     @Test
     @DisplayName("POST /template/detail 与 /usages：body {id}，usages 下传 operator 做模板归属校验")

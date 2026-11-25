@@ -19,12 +19,6 @@ export default {
       component: './BiTemplate',
       meta: { title: '模板管理', perm: 'bi:template:view' }
     },
-    {
-      path: 'bi/permission',
-      name: 'data-bi-BiPermission',
-      component: './BiPermission',
-      meta: { title: '数据权限配置', perm: ['bi:permission:row', 'bi:permission:field'] }
-    },
     { path: '/bi', redirect: 'bi/dashboard' },
     { path: '/bi/view/:linkId', name: 'BiPublicView', component: './BiViewPanel', meta: { title: 'BI看板查看' } },
     { path: '/bi/published/:panelId', name: 'BiAuthorizedView', component: './BiViewPanel', meta: { title: 'BI看板查看', requiresAuth: true } },

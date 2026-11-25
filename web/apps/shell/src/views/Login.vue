@@ -1,8 +1,6 @@
 <!-- 登录页 · 严格对照 Figma 42:2（登录 · 智慧大脑 · 1920）
      右侧为 Figma 导出的分层 SVG 资产（轨道环 / 大脑核心 / 左右褶皱 / 神经网格 / 节点辉光 / 粒子）
-     交互规则同步 V1：等保2.0 一次性验证码、防重入、行内校验、TOTP 第二步
-     2026-11-24 迁移：自 V2 web/apps/shell/src/views/Login.vue 移植，登录态改走 V1 authStorage（token/userInfo）
-     且 permCodes 并入 userInfo，保证全站按钮/路由权限读取不变 -->
+     等保2.0 一次性验证码、防重入、行内校验、TOTP 第二步；permCodes 并入 userInfo，保证全站按钮/路由权限读取不变 -->
 <template>
   <div
     class="login-page"
@@ -476,8 +474,8 @@ async function submitTotp() {
 }
 
 /**
- * 登录落地（V1 口径）：token / userInfo 走 authStorage 唯一入口；
- * V2 LoginVO 的 permCodes 单独下发，并入 userInfo 保证 hasPermission 可读。
+ * 登录落地：token / userInfo 走 authStorage 唯一入口；
+ * LoginVO 的 permCodes 单独下发，并入 userInfo 保证 hasPermission 可读。
  */
 function applyLogin(data) {
   setToken(data.token)
@@ -494,7 +492,7 @@ function applyLogin(data) {
   setUserInfo(user)
   localStorage.setItem('ai-demo-last-user', form.username.trim())
   ElMessage.success(`欢迎回来，${user.realName || form.username}`)
-  // V1 无 /home 路由，回首页落在 dashboard
+  // 回首页落在 dashboard
   router.replace(route.query.redirect || '/dashboard')
 }
 

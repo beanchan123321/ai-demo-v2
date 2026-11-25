@@ -305,25 +305,6 @@ CREATE TABLE `bi_chart_view` (
   KEY `idx_table` (`table_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='图表视图';
 
--- Table structure for table `bi_field_permission`
-
-DROP TABLE IF EXISTS `bi_field_permission`;
-CREATE TABLE `bi_field_permission` (
-  `id` bigint NOT NULL COMMENT '雪花ID',
-  `dataset_id` bigint NOT NULL COMMENT '数据集ID',
-  `field_name` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '字段名',
-  `target_type` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '目标类型: user/role',
-  `target_id` bigint NOT NULL COMMENT '目标ID',
-  `permission` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'hidden' COMMENT '权限: hidden(隐藏)/masked(脱敏)/visible(可见)',
-  `mask_rule` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '脱敏规则: phone/email/idcard/custom',
-  `create_by` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '创建人',
-  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  KEY `idx_dataset` (`dataset_id`),
-  KEY `idx_target` (`target_type`,`target_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='字段级权限';
-
 -- Table structure for table `bi_panel_design`
 
 DROP TABLE IF EXISTS `bi_panel_design`;
@@ -485,26 +466,6 @@ CREATE TABLE `bi_panel_template` (
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='大屏模板';
-
--- Table structure for table `bi_row_permission`
-
-DROP TABLE IF EXISTS `bi_row_permission`;
-CREATE TABLE `bi_row_permission` (
-  `id` bigint NOT NULL COMMENT '雪花ID',
-  `dataset_id` bigint NOT NULL COMMENT '数据集ID',
-  `target_type` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '目标类型: user/role',
-  `target_id` bigint NOT NULL COMMENT '目标ID(用户ID或角色ID)',
-  `field_name` varchar(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '过滤字段名',
-  `operator` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT '=' COMMENT '操作符: =/!=/IN/LIKE/>/<',
-  `filter_value` varchar(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '过滤值',
-  `enabled` tinyint NOT NULL DEFAULT '1' COMMENT '是否启用',
-  `create_by` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '创建人',
-  `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `update_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  PRIMARY KEY (`id`),
-  KEY `idx_dataset` (`dataset_id`),
-  KEY `idx_target` (`target_type`,`target_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='行级权限规则';
 
 -- Table structure for table `bi_template_usage`
 

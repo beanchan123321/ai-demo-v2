@@ -5471,7 +5471,7 @@ const cloneChart = async sourceChart => {
       advancedConfig: sourceChart.advancedConfig
     });
     // sourceChart 来自 charts 响应式数组，structuredClone(Proxy) 抛 DataCloneError：
-    // 先 toRaw 解包再深拷贝（V1 Editor.vue 同位对齐）。
+    // 先 toRaw 解包再深拷贝。
     const cloned = {
       ...structuredClone(toRaw(sourceChart)),
       id: res.data,

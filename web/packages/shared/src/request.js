@@ -3,7 +3,7 @@ import { ElMessage } from 'element-plus'
 import { getToken, clearAuth } from './utils/authStorage'
 import { beginProcessing, endProcessing, resolveProcessingText, shouldShowProcessing } from './utils/processing'
 
-// 超时口径对齐 V1：普通 15s，上传/导出 120s，AI 生成 600s
+// 超时口径：普通 15s，上传/导出 120s，AI 生成 600s
 export const TIMEOUT_CONFIG = {
   DEFAULT: 15000,
   UPLOAD: 120000,

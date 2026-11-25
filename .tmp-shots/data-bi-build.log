@@ -1,0 +1,197 @@
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::load has been called by org.fusesource.jansi.internal.JansiLoader in an unnamed module (file:/C:/Program%20Files/apache-maven-3.9.9/lib/jansi-2.4.1.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+WARNING: A terminally deprecated method in sun.misc.Unsafe has been called
+WARNING: sun.misc.Unsafe::objectFieldOffset has been called by com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper (file:/C:/Program%20Files/apache-maven-3.9.9/lib/guava-33.2.1-jre.jar)
+WARNING: Please consider reporting this to the maintainers of class com.google.common.util.concurrent.AbstractFuture$UnsafeAtomicHelper
+WARNING: sun.misc.Unsafe::objectFieldOffset will be removed in a future release
+[INFO] Scanning for projects...
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Build Order:
+[INFO] 
+[INFO] ai-demo                                                            [pom]
+[INFO] common                                                             [jar]
+[INFO] api                                                                [pom]
+[INFO] data-bi                                                            [jar]
+[INFO] 
+[INFO] --------------------------< ai.demo:ai-demo >---------------------------
+[INFO] Building ai-demo 1.0-SNAPSHOT                                      [1/4]
+[INFO]   from pom.xml
+[INFO] --------------------------------[ pom ]---------------------------------
+[INFO] 
+[INFO] --- clean:3.5.0:clean (default-clean) @ ai-demo ---
+[INFO] Deleting C:\Users\Administrator\IdeaProjects\ai-demo\target
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (jacoco-prepare-agent) @ ai-demo ---
+[INFO] argLine set to -javaagent:C:\\Users\\Administrator\\.m2\\repository\\org\\jacoco\\org.jacoco.agent\\0.8.16\\org.jacoco.agent-0.8.16-runtime.jar=destfile=C:\\Users\\Administrator\\IdeaProjects\\ai-demo\\target\\jacoco.exec
+[INFO] 
+[INFO] --- cyclonedx:2.9.3:makeAggregateBom (default) @ ai-demo ---
+[INFO] CycloneDX: Resolving Aggregated Dependencies
+[WARNING] 1 problem was encountered while building the effective model for org.javassist:javassist:jar:3.21.0-GA during dependency collection step for  (use -X to see details)
+[INFO] CycloneDX: Creating BOM version 1.5 with 258 component(s)
+[INFO] CycloneDX: Writing and validating BOM (JSON): C:\Users\Administrator\IdeaProjects\ai-demo\target\classes\META-INF\sbom\application.cdx.json
+[INFO]            attaching as ai-demo-1.0-SNAPSHOT-cyclonedx.json
+[INFO] 
+[INFO] --- jacoco:0.8.16:report (jacoco-report) @ ai-demo ---
+[INFO] Skipping JaCoCo execution due to missing execution data file.
+[INFO] 
+[INFO] --- spring-boot:4.2.0:repackage (repackage) @ ai-demo ---
+[INFO] 
+[INFO] --- cyclonedx:2.9.3:makeAggregateBom (cyclonedx-bom) @ ai-demo ---
+[INFO] CycloneDX: Resolving Aggregated Dependencies
+[INFO] CycloneDX: Creating BOM version 1.5 with 258 component(s)
+[INFO] CycloneDX: Writing and validating BOM (JSON): C:\Users\Administrator\IdeaProjects\ai-demo\target\bom.json
+[INFO]            attaching as ai-demo-1.0-SNAPSHOT-cyclonedx.json
+[WARNING] artifact ai.demo:ai-demo:json:cyclonedx:1.0-SNAPSHOT already attached, replace previous instance
+[INFO] 
+[INFO] ---------------------------< ai.demo:common >---------------------------
+[INFO] Building common 1.0-SNAPSHOT                                       [2/4]
+[INFO]   from common\pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- clean:3.5.0:clean (default-clean) @ common ---
+[INFO] Deleting C:\Users\Administrator\IdeaProjects\ai-demo\common\target
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (jacoco-prepare-agent) @ common ---
+[INFO] argLine set to -javaagent:C:\\Users\\Administrator\\.m2\\repository\\org\\jacoco\\org.jacoco.agent\\0.8.16\\org.jacoco.agent-0.8.16-runtime.jar=destfile=C:\\Users\\Administrator\\IdeaProjects\\ai-demo\\common\\target\\jacoco.exec
+[INFO] 
+[INFO] --- cyclonedx:2.9.3:makeAggregateBom (default) @ common ---
+[INFO] CycloneDX: Resolving Dependencies
+[INFO] CycloneDX: Creating BOM version 1.5 with 222 component(s)
+[INFO] CycloneDX: Writing and validating BOM (JSON): C:\Users\Administrator\IdeaProjects\ai-demo\common\target\classes\META-INF\sbom\application.cdx.json
+[INFO]            attaching as common-1.0-SNAPSHOT-cyclonedx.json
+[INFO] 
+[INFO] --- resources:3.5.0:resources (default-resources) @ common ---
+[INFO] skip non existing resourceDirectory C:\Users\Administrator\IdeaProjects\ai-demo\common\src\main\resources
+[INFO] skip non existing resourceDirectory C:\Users\Administrator\IdeaProjects\ai-demo\common\src\main\resources
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ common ---
+[INFO] Recompiling the module because of changed source code.
+[INFO] Compiling 39 source files with javac [debug parameters release 25] to target\classes
+[INFO] /C:/Users/Administrator/IdeaProjects/ai-demo/common/src/main/java/com/aidemo/common/handler/GlobalExceptionHandler.java: C:\Users\Administrator\IdeaProjects\ai-demo\common\src\main\java\com\aidemo\common\handler\GlobalExceptionHandler.java uses or overrides a deprecated API.
+[INFO] /C:/Users/Administrator/IdeaProjects/ai-demo/common/src/main/java/com/aidemo/common/handler/GlobalExceptionHandler.java: Recompile with -Xlint:deprecation for details.
+[INFO] 
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ common ---
+[INFO] skip non existing resourceDirectory C:\Users\Administrator\IdeaProjects\ai-demo\common\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ common ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 10 source files with javac [debug parameters release 25] to target\test-classes
+[INFO] 
+[INFO] --- surefire:3.6.1:test (default-test) @ common ---
+[INFO] Tests are skipped.
+[INFO] 
+[INFO] --- jacoco:0.8.16:report (jacoco-report) @ common ---
+[INFO] Skipping JaCoCo execution due to missing execution data file.
+[INFO] 
+[INFO] --- jar:3.5.1:jar (default-jar) @ common ---
+[INFO] Building jar: C:\Users\Administrator\IdeaProjects\ai-demo\common\target\common-1.0-SNAPSHOT.jar
+[INFO] 
+[INFO] --- spring-boot:4.2.0:repackage (repackage) @ common ---
+[INFO] 
+[INFO] --- cyclonedx:2.9.3:makeAggregateBom (cyclonedx-bom) @ common ---
+[INFO] CycloneDX: Resolving Dependencies
+[INFO] CycloneDX: Creating BOM version 1.5 with 222 component(s)
+[INFO] CycloneDX: Writing and validating BOM (JSON): C:\Users\Administrator\IdeaProjects\ai-demo\common\target\bom.json
+[INFO]            attaching as common-1.0-SNAPSHOT-cyclonedx.json
+[WARNING] artifact ai.demo:common:json:cyclonedx:1.0-SNAPSHOT already attached, replace previous instance
+[INFO] 
+[INFO] ----------------------------< ai.demo:api >-----------------------------
+[INFO] Building api 1.0-SNAPSHOT                                          [3/4]
+[INFO]   from api\pom.xml
+[INFO] --------------------------------[ pom ]---------------------------------
+[INFO] 
+[INFO] --- clean:3.5.0:clean (default-clean) @ api ---
+[INFO] Deleting C:\Users\Administrator\IdeaProjects\ai-demo\api\target
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (jacoco-prepare-agent) @ api ---
+[INFO] argLine set to -javaagent:C:\\Users\\Administrator\\.m2\\repository\\org\\jacoco\\org.jacoco.agent\\0.8.16\\org.jacoco.agent-0.8.16-runtime.jar=destfile=C:\\Users\\Administrator\\IdeaProjects\\ai-demo\\api\\target\\jacoco.exec
+[INFO] 
+[INFO] --- cyclonedx:2.9.3:makeAggregateBom (default) @ api ---
+[INFO] CycloneDX: Resolving Dependencies
+[INFO] CycloneDX: Creating BOM version 1.5 with 50 component(s)
+[INFO] CycloneDX: Writing and validating BOM (JSON): C:\Users\Administrator\IdeaProjects\ai-demo\api\target\classes\META-INF\sbom\application.cdx.json
+[INFO]            attaching as api-1.0-SNAPSHOT-cyclonedx.json
+[INFO] 
+[INFO] --- jacoco:0.8.16:report (jacoco-report) @ api ---
+[INFO] Skipping JaCoCo execution due to missing execution data file.
+[INFO] 
+[INFO] --- spring-boot:4.2.0:repackage (repackage) @ api ---
+[INFO] 
+[INFO] --- cyclonedx:2.9.3:makeAggregateBom (cyclonedx-bom) @ api ---
+[INFO] CycloneDX: Resolving Dependencies
+[INFO] CycloneDX: Creating BOM version 1.5 with 50 component(s)
+[INFO] CycloneDX: Writing and validating BOM (JSON): C:\Users\Administrator\IdeaProjects\ai-demo\api\target\bom.json
+[INFO]            attaching as api-1.0-SNAPSHOT-cyclonedx.json
+[WARNING] artifact ai.demo:api:json:cyclonedx:1.0-SNAPSHOT already attached, replace previous instance
+[INFO] 
+[INFO] --------------------------< ai.demo:data-bi >---------------------------
+[INFO] Building data-bi 1.0-SNAPSHOT                                      [4/4]
+[INFO]   from api\data-bi\pom.xml
+[INFO] --------------------------------[ jar ]---------------------------------
+[INFO] 
+[INFO] --- clean:3.5.0:clean (default-clean) @ data-bi ---
+[INFO] Deleting C:\Users\Administrator\IdeaProjects\ai-demo\api\data-bi\target
+[INFO] 
+[INFO] --- jacoco:0.8.16:prepare-agent (jacoco-prepare-agent) @ data-bi ---
+[INFO] argLine set to -javaagent:C:\\Users\\Administrator\\.m2\\repository\\org\\jacoco\\org.jacoco.agent\\0.8.16\\org.jacoco.agent-0.8.16-runtime.jar=destfile=C:\\Users\\Administrator\\IdeaProjects\\ai-demo\\api\\data-bi\\target\\jacoco.exec
+[INFO] 
+[INFO] --- cyclonedx:2.9.3:makeAggregateBom (default) @ data-bi ---
+[INFO] CycloneDX: Resolving Dependencies
+[INFO] CycloneDX: Creating BOM version 1.5 with 256 component(s)
+[INFO] CycloneDX: Writing and validating BOM (JSON): C:\Users\Administrator\IdeaProjects\ai-demo\api\data-bi\target\classes\META-INF\sbom\application.cdx.json
+[INFO]            attaching as data-bi-1.0-SNAPSHOT-cyclonedx.json
+[INFO] 
+[INFO] --- resources:3.5.0:resources (default-resources) @ data-bi ---
+[INFO] Copying 1 resource from src\main\resources to target\classes
+[INFO] Copying 16 resources from src\main\resources to target\classes
+[INFO] 
+[INFO] --- compiler:3.16.0:compile (default-compile) @ data-bi ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 86 source files with javac [debug parameters release 25] to target\classes
+[WARNING] /C:/Users/Administrator/IdeaProjects/ai-demo/api/data-bi/src/main/java/com/aidemo/api/bi/config/BiCacheConfig.java:[31,88] org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer in org.springframework.data.redis.serializer has been deprecated and marked for removal
+[WARNING] /C:/Users/Administrator/IdeaProjects/ai-demo/api/data-bi/src/main/java/com/aidemo/api/bi/config/BiCacheConfig.java:[36,88] org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer in org.springframework.data.redis.serializer has been deprecated and marked for removal
+[INFO] 
+[INFO] --- resources:3.5.0:testResources (default-testResources) @ data-bi ---
+[INFO] skip non existing resourceDirectory C:\Users\Administrator\IdeaProjects\ai-demo\api\data-bi\src\test\resources
+[INFO] 
+[INFO] --- compiler:3.16.0:testCompile (default-testCompile) @ data-bi ---
+[INFO] Recompiling the module because of changed dependency.
+[INFO] Compiling 13 source files with javac [debug parameters release 25] to target\test-classes
+[INFO] /C:/Users/Administrator/IdeaProjects/ai-demo/api/data-bi/src/test/java/com/aidemo/api/bi/service/impl/LinkServiceImplSecurityTest.java: C:\Users\Administrator\IdeaProjects\ai-demo\api\data-bi\src\test\java\com\aidemo\api\bi\service\impl\LinkServiceImplSecurityTest.java uses unchecked or unsafe operations.
+[INFO] /C:/Users/Administrator/IdeaProjects/ai-demo/api/data-bi/src/test/java/com/aidemo/api/bi/service/impl/LinkServiceImplSecurityTest.java: Recompile with -Xlint:unchecked for details.
+[INFO] 
+[INFO] --- surefire:3.6.1:test (default-test) @ data-bi ---
+[INFO] Tests are skipped.
+[INFO] 
+[INFO] --- jacoco:0.8.16:report (jacoco-report) @ data-bi ---
+[INFO] Skipping JaCoCo execution due to missing execution data file.
+[INFO] 
+[INFO] --- jar:3.5.1:jar (default-jar) @ data-bi ---
+[INFO] Building jar: C:\Users\Administrator\IdeaProjects\ai-demo\api\data-bi\target\data-bi-1.0-SNAPSHOT.jar
+[INFO] 
+[INFO] --- spring-boot:4.2.0:repackage (repackage) @ data-bi ---
+[INFO] Replacing main artifact C:\Users\Administrator\IdeaProjects\ai-demo\api\data-bi\target\data-bi-1.0-SNAPSHOT.jar with repackaged archive, adding nested dependencies in BOOT-INF/.
+[INFO] The original artifact has been renamed to C:\Users\Administrator\IdeaProjects\ai-demo\api\data-bi\target\data-bi-1.0-SNAPSHOT.jar.original
+[INFO] 
+[INFO] --- cyclonedx:2.9.3:makeAggregateBom (cyclonedx-bom) @ data-bi ---
+[INFO] CycloneDX: Resolving Dependencies
+[INFO] CycloneDX: Creating BOM version 1.5 with 256 component(s)
+[INFO] CycloneDX: Writing and validating BOM (JSON): C:\Users\Administrator\IdeaProjects\ai-demo\api\data-bi\target\bom.json
+[INFO]            attaching as data-bi-1.0-SNAPSHOT-cyclonedx.json
+[WARNING] artifact ai.demo:data-bi:json:cyclonedx:1.0-SNAPSHOT already attached, replace previous instance
+[INFO] ------------------------------------------------------------------------
+[INFO] Reactor Summary for ai-demo 1.0-SNAPSHOT:
+[INFO] 
+[INFO] ai-demo ............................................ SUCCESS [ 37.676 s]
+[INFO] common ............................................. SUCCESS [ 39.652 s]
+[INFO] api ................................................ SUCCESS [  4.648 s]
+[INFO] data-bi ............................................ SUCCESS [ 34.980 s]
+[INFO] ------------------------------------------------------------------------
+[INFO] BUILD SUCCESS
+[INFO] ------------------------------------------------------------------------
+[INFO] Total time:  02:00 min
+[INFO] Finished at: 2026-11-25T12:12:06+08:00
+[INFO] ------------------------------------------------------------------------

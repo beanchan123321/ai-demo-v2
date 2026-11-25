@@ -285,36 +285,6 @@ export function exportChartExcel(chartId, queryRequest) {
   });
 }
 
-// ── 数据权限 ─────────────────────────────────────
-
-export function listRowPermissions(datasetId) {
-  return request({ url: '/bi/permission/row/list', method: 'post', data: { datasetId }, processing: false });
-}
-
-// PRG-08 行权限表格行「保存」按钮自带转圈（row._saving），豁免全局遮罩
-export function saveRowPermission(data) {
-  return request({ url: '/bi/permission/row/save', method: 'post', data, processing: false });
-}
-
-// PRG-08 行权限表格行「删除」按钮自带转圈（row._deleting），豁免全局遮罩
-export function deleteRowPermission(id) {
-  return request({ url: '/bi/permission/row/delete', method: 'post', data: { id }, processing: false });
-}
-
-export function listFieldPermissions(datasetId) {
-  return request({ url: '/bi/permission/field/list', method: 'post', data: { datasetId }, processing: false });
-}
-
-// PRG-08 字段权限表格行「保存」按钮自带转圈（row._saving），豁免全局遮罩
-export function saveFieldPermission(data) {
-  return request({ url: '/bi/permission/field/save', method: 'post', data, processing: false });
-}
-
-// PRG-08 字段权限表格行「删除」按钮自带转圈（row._deleting），豁免全局遮罩
-export function deleteFieldPermission(id) {
-  return request({ url: '/bi/permission/field/delete', method: 'post', data: { id }, processing: false });
-}
-
 // ── 会议看板 ─────────────────────────────────────
 
 // ── AI 智能分析 ─────────────────────────────────────

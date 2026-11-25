@@ -785,7 +785,7 @@ function handleCreate() {
 function handleEdit(row) {
   if (!ensurePermission('monitor:rule:edit')) return;
   dialogTitle.value = '编辑监控规则';
-  // row 是表格行响应式 Proxy，structuredClone(Proxy) 抛 DataCloneError（V1 TerminalInfoForm 同类修复口径）：
+  // row 是表格行响应式 Proxy，structuredClone(Proxy) 抛 DataCloneError：
   // 先 toRaw 解包再深拷贝，得到纯 JSON 副本。
   Object.assign(form, structuredClone(toRaw(row)));
   // 原实现用 datasourceId / datasetTableName 兜底，find 会命中同数据源下排在前面的数据集，
