@@ -69,6 +69,7 @@
 | [dw-figma-selfcheck-element-plus-traps.md](notes/dw-figma-selfcheck-element-plus-traps.md) | 数据仓库 Figma 自校与 Element Plus 陷阱 | 固定列 sticky!important 需同等优先级覆盖，列宽>容器时被钳制盖首列；自校度量/截图工作流与端口归属核对要点；shell padding 32→24 属跨域依赖 | ADV-110 会话 | 2026-11-24 |
 | [ui-polish-adv122-20261124.md](notes/ui-polish-adv122-20261124.md) | UI 收口批次（StatusTag/首页缩略图/内容区 padding） | 胶囊口径 h24/r4/px9 无圆点、紧凑 h20/px7；shell 默认 32、/warehouse 路由类覆盖 24；首页缩略图用 /overview.kpis 驱动 SVG 迷你柱，柱高 log 归一化可对拍 | ADV-122 会话（ui_polish） | 2026-11-24 |
 | [monitor-api-contract-alignment-20261124.md](notes/monitor-api-contract-alignment-20261124.md) | monitor-service 前端契约对齐 | URL 去 ID 后方法不统一要按 Controller 核（alert-event page/unread 是 GET）；toggle 传 Boolean、batch-delete/export 传 List<Long>；导出文件名用 transformResponse 回带 Content-Disposition；log/page ruleId 必填无规则时不发请求 | ADV-127 会话（vue_developer） | 2026-11-24 |
+| [adv131-132-remove-meeting-components-20261125.md](notes/adv131-132-remove-meeting-components-20261125.md) | BI看板移除会议/终端/会议室/MCU组件与会议看板 | 组件链三处同删（编辑器/ComponentBlock/组件文件）；会议看板整链=前端整页+路由+API+后端7类+两份SQL种子3记录+绑定14条；本地库已初始化的菜单需 mysqldump 备份后手工 DELETE 同口径清理 | ADV-131/132 会话（主控+vue_dev+java_dev） | 2026-11-25 |
 
 ## archive/v1/（环境类原样保留 3 篇）
 
