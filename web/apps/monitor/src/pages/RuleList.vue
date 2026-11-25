@@ -573,7 +573,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue';
+import { ref, reactive, computed, onMounted, toRaw } from 'vue';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import { useRouter } from 'vue-router';
 import { ElMessage, ElMessageBox } from 'element-plus';
@@ -785,7 +785,9 @@ function handleCreate() {
 function handleEdit(row) {
   if (!ensurePermission('monitor:rule:edit')) return;
   dialogTitle.value = '编辑监控规则';
-  Object.assign(form, structuredClone(row));
+  // row 是表格行响应式 Proxy，structuredClone(Proxy) 抛 DataCloneError（V1 TerminalInfoForm 同类修复口径）：
+  // 先 toRaw 解包再深拷贝，得到纯 JSON 副本。
+  Object.assign(form, structuredClone(toRaw(row)));
   // 原实现用 datasourceId / datasetTableName 兜底，find 会命中同数据源下排在前面的数据集，
   // 把 form.datasetId 改写成另一个数据集，保存后引用关系跑偏。
   const selectedDataset = datasetList.value.find(item => String(item.id) === String(row.datasetId));
