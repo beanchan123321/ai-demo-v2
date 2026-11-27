@@ -41,6 +41,16 @@
             <artifactId>openai-java-client-okhttp</artifactId>
             <version>4.101.0</version>
         </dependency>
+        <dependency>
+            <groupId>com.squareup.okio</groupId>
+            <artifactId>okio</artifactId>
+            <version>3.18.1</version>
+        </dependency>
+        <dependency>
+            <groupId>com.squareup.okio</groupId>
+            <artifactId>okio-jvm</artifactId>
+            <version>3.18.1</version>
+        </dependency>
 
         <!-- Nacos 注册与配置 -->
         <dependency>
