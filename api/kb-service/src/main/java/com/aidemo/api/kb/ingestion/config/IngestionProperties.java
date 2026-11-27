@@ -4,6 +4,7 @@ import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableAsync;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 /**
  * kb-service Phase 1 异步摄取与四库配置。
@@ -11,6 +12,7 @@ import org.springframework.scheduling.annotation.EnableAsync;
 @Data
 @Configuration
 @EnableAsync
+@EnableScheduling
 @ConfigurationProperties(prefix = "kb")
 public class IngestionProperties {
 

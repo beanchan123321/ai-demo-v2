@@ -9,7 +9,7 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 /**
- * AI 调用审计日志异步落盘服务。
+ * AI 调用审计日志异步落盘服务（支持 trace_id 与 BLOCKED 状态）。
  */
 @Slf4j
 @Service
@@ -30,10 +30,27 @@ public class UsageLogService {
                             long latencyMs,
                             String status,
                             String errorMsg) {
+        recordAsync(tenantId, null, callerService, bizScene, logicCode,
+                actualModelName, inputTokens, outputTokens, latencyMs, status, errorMsg);
+    }
+
+    @Async
+    public void recordAsync(Long tenantId,
+                            String traceId,
+                            String callerService,
+                            String bizScene,
+                            String logicCode,
+                            String actualModelName,
+                            int inputTokens,
+                            int outputTokens,
+                            long latencyMs,
+                            String status,
+                            String errorMsg) {
         try {
             AiUsageLog entry = new AiUsageLog();
             entry.setId(idGenerator.nextId());
             entry.setTenantId(tenantId);
+            entry.setTraceId(traceId);
             entry.setCallerService(callerService);
             entry.setBizScene(bizScene);
             entry.setLogicCode(logicCode);

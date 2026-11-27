@@ -8,7 +8,6 @@ import com.aidemo.api.aigateway.dto.RerankRequest;
 import com.aidemo.api.aigateway.dto.RerankResponse;
 import com.aidemo.api.aigateway.entity.AiModelConfig;
 import com.aidemo.common.exception.BusinessException;
-import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
@@ -18,6 +17,7 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.embedding.Embedding;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.openai.OpenAiEmbeddingOptions;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.http.codec.ServerSentEvent;
@@ -34,91 +34,139 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * 内部 AI 统一调用服务：向量化、对话补全、SSE 流式对话。
+ * 内部 AI 统一调用服务：集成护栏拦截、租户配额熔断、TraceId 透传与用量审计。
  */
 @Service
-@RequiredArgsConstructor
 public class AiInvokeService {
 
     private final DynamicModelFactory dynamicModelFactory;
     private final UsageLogService usageLogService;
+    private final GuardrailService guardrailService;
+    private final TenantQuotaService tenantQuotaService;
+
+    public AiInvokeService(DynamicModelFactory dynamicModelFactory, UsageLogService usageLogService) {
+        this(dynamicModelFactory, usageLogService, new GuardrailService(List.of()), null);
+    }
+
+    @Autowired
+    public AiInvokeService(DynamicModelFactory dynamicModelFactory,
+                           UsageLogService usageLogService,
+                           GuardrailService guardrailService,
+                           TenantQuotaService tenantQuotaService) {
+        this.dynamicModelFactory = dynamicModelFactory;
+        this.usageLogService = usageLogService;
+        this.guardrailService = guardrailService;
+        this.tenantQuotaService = tenantQuotaService;
+    }
 
     public EmbeddingResponse embed(Long tenantId,
+                                   String traceId,
                                    String callerService,
                                    String bizScene,
                                    EmbeddingRequest req) {
         long start = System.currentTimeMillis();
         String actualModel = null;
         try {
+            if (tenantQuotaService != null) {
+                tenantQuotaService.checkQuotaBeforeCall(tenantId);
+            }
             DynamicModelFactory.CachedEmbeddingEntry entry =
                     dynamicModelFactory.getEmbeddingModel(tenantId, req.getLogicCode());
             AiModelConfig config = entry.config();
             actualModel = config.getActualModelName();
 
-            OpenAiEmbeddingOptions.Builder optBuilder = OpenAiEmbeddingOptions.builder()
-                    .model(actualModel);
+            OpenAiEmbeddingOptions.Builder optBuilder = OpenAiEmbeddingOptions.builder().model(actualModel);
             if (req.getDimensions() != null && req.getDimensions() > 0) {
                 optBuilder.dimensions(req.getDimensions());
             }
             org.springframework.ai.embedding.EmbeddingResponse response = entry.model().call(
-                    new org.springframework.ai.embedding.EmbeddingRequest(req.getTexts(), optBuilder.build())
-            );
-            List<float[]> vectors = response.getResults().stream()
-                    .map(Embedding::getOutput)
-                    .toList();
+                    new org.springframework.ai.embedding.EmbeddingRequest(req.getTexts(), optBuilder.build()));
+            List<float[]> vectors = response.getResults().stream().map(Embedding::getOutput).toList();
             int totalTokens = response.getMetadata() != null && response.getMetadata().getUsage() != null
-                    ? response.getMetadata().getUsage().getTotalTokens()
-                    : 0;
-            long latency = System.currentTimeMillis() - start;
-            usageLogService.recordAsync(tenantId, callerService, bizScene, req.getLogicCode(),
-                    actualModel, totalTokens, 0, latency, "SUCCESS", null);
+                    ? response.getMetadata().getUsage().getTotalTokens() : 0;
+            if (tenantQuotaService != null) {
+                tenantQuotaService.recordTokenUsage(tenantId, totalTokens);
+            }
+            usageLogService.recordAsync(tenantId, traceId, callerService, bizScene, req.getLogicCode(),
+                    actualModel, totalTokens, 0, System.currentTimeMillis() - start, "SUCCESS", null);
             return new EmbeddingResponse(actualModel, vectors, totalTokens);
         } catch (RuntimeException ex) {
-            long latency = System.currentTimeMillis() - start;
-            usageLogService.recordAsync(tenantId, callerService, bizScene, req.getLogicCode(),
-                    actualModel, 0, 0, latency, "FAILED", ex.getMessage());
+            usageLogService.recordAsync(tenantId, traceId, callerService, bizScene, req.getLogicCode(),
+                    actualModel, 0, 0, System.currentTimeMillis() - start, "FAILED", ex.getMessage());
             throw ex;
         }
     }
 
     public ChatCompletionResponse chat(Long tenantId,
+                                       String traceId,
                                        String callerService,
                                        String bizScene,
                                        ChatCompletionRequest req) {
         long start = System.currentTimeMillis();
         String actualModel = null;
         try {
+            if (tenantQuotaService != null) {
+                tenantQuotaService.checkQuotaBeforeCall(tenantId);
+            }
+            if (guardrailService != null) {
+                try {
+                    guardrailService.checkInput(req.getUserPrompt());
+                } catch (BusinessException blocked) {
+                    usageLogService.recordAsync(tenantId, traceId, callerService, bizScene, req.getLogicCode(),
+                            null, 0, 0, System.currentTimeMillis() - start, "BLOCKED", blocked.getMessage());
+                    throw blocked;
+                }
+            }
             DynamicModelFactory.CachedChatEntry entry =
                     dynamicModelFactory.getChatModel(tenantId, req.getLogicCode());
-            AiModelConfig config = entry.config();
-            actualModel = config.getActualModelName();
+            actualModel = entry.config().getActualModelName();
 
             Prompt prompt = buildPrompt(actualModel, req);
             ChatResponse response = entry.model().call(prompt);
-            String content = response.getResult() != null && response.getResult().getOutput() != null
-                    ? response.getResult().getOutput().getText()
-                    : "";
+            String rawContent = response.getResult() != null && response.getResult().getOutput() != null
+                    ? response.getResult().getOutput().getText() : "";
+            String safeContent = guardrailService != null ? guardrailService.sanitizeOutput(rawContent) : rawContent;
+
             Usage usage = response.getMetadata() != null ? response.getMetadata().getUsage() : null;
             int inputTokens = usage != null && usage.getPromptTokens() != null ? usage.getPromptTokens() : 0;
             int outputTokens = usage != null && usage.getCompletionTokens() != null ? usage.getCompletionTokens() : 0;
-
-            long latency = System.currentTimeMillis() - start;
-            usageLogService.recordAsync(tenantId, callerService, bizScene, req.getLogicCode(),
-                    actualModel, inputTokens, outputTokens, latency, "SUCCESS", null);
-            return new ChatCompletionResponse(actualModel, content, inputTokens, outputTokens);
+            if (tenantQuotaService != null) {
+                tenantQuotaService.recordTokenUsage(tenantId, (long) inputTokens + outputTokens);
+            }
+            usageLogService.recordAsync(tenantId, traceId, callerService, bizScene, req.getLogicCode(),
+                    actualModel, inputTokens, outputTokens, System.currentTimeMillis() - start, "SUCCESS", null);
+            return new ChatCompletionResponse(actualModel, safeContent, inputTokens, outputTokens);
+        } catch (BusinessException ex) {
+            if (!ex.getMessage().contains("护栏")) {
+                usageLogService.recordAsync(tenantId, traceId, callerService, bizScene, req.getLogicCode(),
+                        actualModel, 0, 0, System.currentTimeMillis() - start, "FAILED", ex.getMessage());
+            }
+            throw ex;
         } catch (RuntimeException ex) {
-            long latency = System.currentTimeMillis() - start;
-            usageLogService.recordAsync(tenantId, callerService, bizScene, req.getLogicCode(),
-                    actualModel, 0, 0, latency, "FAILED", ex.getMessage());
+            usageLogService.recordAsync(tenantId, traceId, callerService, bizScene, req.getLogicCode(),
+                    actualModel, 0, 0, System.currentTimeMillis() - start, "FAILED", ex.getMessage());
             throw ex;
         }
     }
 
     public Flux<ServerSentEvent<String>> stream(Long tenantId,
+                                                String traceId,
                                                 String callerService,
                                                 String bizScene,
                                                 ChatCompletionRequest req) {
         long start = System.currentTimeMillis();
+        if (tenantQuotaService != null) {
+            tenantQuotaService.checkQuotaBeforeCall(tenantId);
+        }
+        if (guardrailService != null) {
+            try {
+                guardrailService.checkInput(req.getUserPrompt());
+            } catch (BusinessException blocked) {
+                usageLogService.recordAsync(tenantId, traceId, callerService, bizScene, req.getLogicCode(),
+                        null, 0, 0, System.currentTimeMillis() - start, "BLOCKED", blocked.getMessage());
+                throw blocked;
+            }
+        }
         DynamicModelFactory.CachedChatEntry entry =
                 dynamicModelFactory.getChatModel(tenantId, req.getLogicCode());
         String actualModel = entry.config().getActualModelName();
@@ -138,55 +186,48 @@ public class AiInvokeService {
                         }
                     }
                     String text = resp.getResult() != null && resp.getResult().getOutput() != null
-                            ? resp.getResult().getOutput().getText()
-                            : "";
+                            ? resp.getResult().getOutput().getText() : "";
+                    String safeText = guardrailService != null && text != null
+                            ? guardrailService.sanitizeOutput(text) : (text != null ? text : "");
                     return ServerSentEvent.<String>builder()
                             .event("delta")
-                            .data(text != null ? text : "")
+                            .data(safeText)
                             .build();
                 })
-                .doOnComplete(() -> usageLogService.recordAsync(
-                        tenantId, callerService, bizScene, req.getLogicCode(),
-                        actualModel, inputTokens.get(), outputTokens.get(),
-                        System.currentTimeMillis() - start, "SUCCESS", null))
+                .doOnComplete(() -> {
+                    if (tenantQuotaService != null) {
+                        tenantQuotaService.recordTokenUsage(tenantId, (long) inputTokens.get() + outputTokens.get());
+                    }
+                    usageLogService.recordAsync(
+                            tenantId, traceId, callerService, bizScene, req.getLogicCode(),
+                            actualModel, inputTokens.get(), outputTokens.get(),
+                            System.currentTimeMillis() - start, "SUCCESS", null);
+                })
                 .doOnError(err -> usageLogService.recordAsync(
-                        tenantId, callerService, bizScene, req.getLogicCode(),
+                        tenantId, traceId, callerService, bizScene, req.getLogicCode(),
                         actualModel, 0, 0,
                         System.currentTimeMillis() - start, "FAILED", err.getMessage()));
     }
 
-    private Prompt buildPrompt(String actualModel, ChatCompletionRequest req) {
-        List<Message> messages = new ArrayList<>();
-        String sysPrompt = req.getSystemPrompt();
-        if (StringUtils.hasText(req.getJsonSchema())) {
-            String schemaHint = "\n请严格只输出符合以下 JSON Schema 的纯 JSON 对象，禁止输出 ```json 代码块或任何额外解释：\n"
-                    + req.getJsonSchema();
-            sysPrompt = StringUtils.hasText(sysPrompt) ? sysPrompt + schemaHint : schemaHint.trim();
-        }
-        if (StringUtils.hasText(sysPrompt)) {
-            messages.add(new SystemMessage(sysPrompt));
-        }
-        messages.add(new UserMessage(req.getUserPrompt()));
-
-        OpenAiChatOptions.Builder optBuilder = OpenAiChatOptions.builder()
-                .model(actualModel);
-        if (req.getTemperature() != null) {
-            optBuilder.temperature(req.getTemperature());
-        }
-        if (StringUtils.hasText(req.getJsonSchema())) {
-            optBuilder.outputSchema(req.getJsonSchema());
-        }
-        return new Prompt(messages, optBuilder.build());
+    public RerankResponse rerank(Long tenantId,
+                                 String callerService,
+                                 String bizScene,
+                                 RerankRequest req) {
+        return rerank(tenantId, null, callerService, bizScene, req);
     }
 
     @SuppressWarnings("unchecked")
     public RerankResponse rerank(Long tenantId,
+                                 String traceId,
                                  String callerService,
                                  String bizScene,
                                  RerankRequest req) {
         long start = System.currentTimeMillis();
         String actualModel = null;
         try {
+            if (tenantQuotaService != null) {
+                tenantQuotaService.checkQuotaBeforeCall(tenantId);
+            }
             DynamicModelFactory.RerankTarget target =
                     dynamicModelFactory.getRerankTarget(tenantId, req.getLogicCode());
             actualModel = target.config().getActualModelName();
@@ -212,16 +253,37 @@ public class AiInvokeService {
                     .limit(topN)
                     .toList();
 
-            long latency = System.currentTimeMillis() - start;
-            usageLogService.recordAsync(tenantId, callerService, bizScene, req.getLogicCode(),
-                    actualModel, 0, 0, latency, "SUCCESS", null);
+            usageLogService.recordAsync(tenantId, traceId, callerService, bizScene, req.getLogicCode(),
+                    actualModel, 0, 0, System.currentTimeMillis() - start, "SUCCESS", null);
             return new RerankResponse(actualModel, items);
         } catch (RuntimeException ex) {
-            long latency = System.currentTimeMillis() - start;
-            usageLogService.recordAsync(tenantId, callerService, bizScene, req.getLogicCode(),
-                    actualModel, 0, 0, latency, "FAILED", ex.getMessage());
+            usageLogService.recordAsync(tenantId, traceId, callerService, bizScene, req.getLogicCode(),
+                    actualModel, 0, 0, System.currentTimeMillis() - start, "FAILED", ex.getMessage());
             throw ex;
         }
+    }
+
+    private Prompt buildPrompt(String actualModel, ChatCompletionRequest req) {
+        List<Message> messages = new ArrayList<>();
+        String sysPrompt = req.getSystemPrompt();
+        if (StringUtils.hasText(req.getJsonSchema())) {
+            String schemaHint = "\n请严格只输出符合以下 JSON Schema 的纯 JSON 对象，禁止输出 ```json 代码块或任何额外解释：\n"
+                    + req.getJsonSchema();
+            sysPrompt = StringUtils.hasText(sysPrompt) ? sysPrompt + schemaHint : schemaHint.trim();
+        }
+        if (StringUtils.hasText(sysPrompt)) {
+            messages.add(new SystemMessage(sysPrompt));
+        }
+        messages.add(new UserMessage(req.getUserPrompt()));
+
+        OpenAiChatOptions.Builder optBuilder = OpenAiChatOptions.builder().model(actualModel);
+        if (req.getTemperature() != null) {
+            optBuilder.temperature(req.getTemperature());
+        }
+        if (StringUtils.hasText(req.getJsonSchema())) {
+            optBuilder.outputSchema(req.getJsonSchema());
+        }
+        return new Prompt(messages, optBuilder.build());
     }
 
     protected Map<String, Object> invokeRerankEndpoint(DynamicModelFactory.RerankTarget target,

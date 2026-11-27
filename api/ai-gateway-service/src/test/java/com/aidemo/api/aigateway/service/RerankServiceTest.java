@@ -56,7 +56,7 @@ class RerankServiceTest {
         assertEquals(0.92, resp.getResults().get(0).getScore());
         assertEquals(1, resp.getResults().get(1).getIndex());
         verify(usageLogService).recordAsync(
-                eq(1L), eq("kb-service"), eq("kb-rerank"), eq("rerank-default"),
+                eq(1L), isNull(), eq("kb-service"), eq("kb-rerank"), eq("rerank-default"),
                 eq("bge-reranker-v2-m3"), eq(0), eq(0), anyLong(), eq("SUCCESS"), isNull());
     }
 }

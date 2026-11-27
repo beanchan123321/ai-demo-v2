@@ -8,6 +8,7 @@ import com.aidemo.api.kb.base.mapper.KbChunkMapper;
 import com.aidemo.api.kb.base.mapper.KbDocumentMapper;
 import com.aidemo.api.kb.common.event.KbIngestionCompletedEvent;
 import com.aidemo.api.kb.ingestion.chunk.WindowTextChunker;
+import com.aidemo.api.kb.ingestion.clean.DocumentCleaningChain;
 import com.aidemo.api.kb.ingestion.client.AiGatewayClient;
 import com.aidemo.api.kb.ingestion.config.IngestionProperties;
 import com.aidemo.api.kb.ingestion.graph.GraphExtractResult;
@@ -58,6 +59,8 @@ public class KbIngestionOrchestrator {
     private final ObjectMapper objectMapper;
     @Autowired(required = false)
     private ApplicationEventPublisher eventPublisher;
+    @Autowired(required = false)
+    private DocumentCleaningChain cleaningChain = new DocumentCleaningChain();
 
     public void ingestApprovedDocument(long tenantId, long docId, long operatorId) {
         KbDocument doc = documentMapper.selectById(tenantId, docId);
@@ -81,15 +84,34 @@ public class KbIngestionOrchestrator {
 
             if (!StringUtils.hasText(rawText)) {
                 documentMapper.updateSyncStatus(tenantId, docId, "SYNCED");
+            if ((doc.getRetryCount() != null && doc.getRetryCount() > 0) || doc.getErrorMsg() != null) {
+                documentMapper.updateSyncError(tenantId, docId, "SYNCED", 0, null);
+            }
                 return;
             }
-            String normalizedText = rawText.trim();
+            DocumentCleaningChain chain = cleaningChain != null ? cleaningChain : new DocumentCleaningChain();
+            String normalizedText = chain.cleanText(rawText);
+            if (!StringUtils.hasText(normalizedText)) {
+                documentMapper.updateSyncStatus(tenantId, docId, "SYNCED");
+            if ((doc.getRetryCount() != null && doc.getRetryCount() > 0) || doc.getErrorMsg() != null) {
+                documentMapper.updateSyncError(tenantId, docId, "SYNCED", 0, null);
+            }
+                return;
+            }
 
-            // 2. Small-to-Big 自动切片并落盘 kb_chunk（含 window_start / window_end）
+            // 2. Small-to-Big 自动切片并过滤低质/重复切片，落盘 kb_chunk（含 window_start / window_end）
             IngestionProperties.Ingestion cfg = properties.getIngestion();
-            List<WindowTextChunker.ChunkSlice> slices = chunker.split(
+            List<WindowTextChunker.ChunkSlice> rawSlices = chunker.split(
                     normalizedText, cfg.getChunkSize(), cfg.getChunkOverlap(), cfg.getWindowExpandSize());
+            List<WindowTextChunker.ChunkSlice> slices = chain.filterChunks(rawSlices);
             chunkMapper.softDeleteByDoc(tenantId, docId, operatorId);
+            if (slices.isEmpty()) {
+                documentMapper.updateSyncStatus(tenantId, docId, "SYNCED");
+            if ((doc.getRetryCount() != null && doc.getRetryCount() > 0) || doc.getErrorMsg() != null) {
+                documentMapper.updateSyncError(tenantId, docId, "SYNCED", 0, null);
+            }
+                return;
+            }
 
             List<KbChunk> savedChunks = new ArrayList<>(slices.size());
             for (int i = 0; i < slices.size(); i++) {
@@ -144,13 +166,19 @@ public class KbIngestionOrchestrator {
                     tenantId, docId, normalizedText, slices, savedChunks, cfg.getKgMergeChunks());
 
             documentMapper.updateSyncStatus(tenantId, docId, "SYNCED");
+            if ((doc.getRetryCount() != null && doc.getRetryCount() > 0) || doc.getErrorMsg() != null) {
+                documentMapper.updateSyncError(tenantId, docId, "SYNCED", 0, null);
+            }
             if (eventPublisher != null) {
                 eventPublisher.publishEvent(new KbIngestionCompletedEvent(
                         tenantId, doc.getKbId(), docId, doc.getTitle(), entityIds, operatorId, Instant.now()));
             }
         } catch (RuntimeException ex) {
             log.error("文档四库摄取失败: tenantId={}, docId={}, err={}", tenantId, docId, ex.getMessage(), ex);
-            documentMapper.updateSyncStatus(tenantId, docId, "FAILED");
+            String errMsg = ex.getMessage() != null && ex.getMessage().length() > 900
+                    ? ex.getMessage().substring(0, 900) : ex.getMessage();
+            int retries = doc.getRetryCount() != null ? doc.getRetryCount() : 0;
+            documentMapper.updateSyncError(tenantId, docId, "FAILED", retries, errMsg);
             throw ex;
         }
     }

@@ -12,10 +12,10 @@ public interface AiUsageLogMapper {
 
     @Insert("""
             INSERT INTO ai_usage_log (
-                id, tenant_id, caller_service, biz_scene, logic_code,
+                id, tenant_id, trace_id, caller_service, biz_scene, logic_code,
                 actual_model_name, input_tokens, output_tokens, latency_ms, status, error_msg
             ) VALUES (
-                #{id}, #{tenantId}, #{callerService}, #{bizScene}, #{logicCode},
+                #{id}, #{tenantId}, #{traceId}, #{callerService}, #{bizScene}, #{logicCode},
                 #{actualModelName}, #{inputTokens}, #{outputTokens}, #{latencyMs}, #{status}, #{errorMsg}
             )
             """)

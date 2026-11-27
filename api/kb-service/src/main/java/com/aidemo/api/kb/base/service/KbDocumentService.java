@@ -10,6 +10,7 @@ import com.aidemo.api.kb.base.mapper.KbWikiPageMapper;
 import com.aidemo.api.kb.common.Checks;
 import com.aidemo.api.kb.common.approval.ApprovalStatus;
 import com.aidemo.api.kb.common.tenant.TenantContext;
+import com.aidemo.api.kb.ingestion.clean.FileSecurityValidator;
 import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.id.SnowflakeIdGenerator;
 import com.aidemo.common.result.PageResult;
@@ -26,6 +27,7 @@ public class KbDocumentService {
     private final KbCategoryService categoryService;
     private final SnowflakeIdGenerator idGenerator;
     private KbWikiPageMapper wikiPageMapper;
+    private FileSecurityValidator fileSecurityValidator = new FileSecurityValidator();
 
     public KbDocumentService(KbDocumentMapper documentMapper, KbChunkMapper chunkMapper,
                              KbBaseService baseService, KbCategoryService categoryService,
@@ -40,6 +42,72 @@ public class KbDocumentService {
     @Autowired(required = false)
     public void setWikiPageMapper(KbWikiPageMapper wikiPageMapper) {
         this.wikiPageMapper = wikiPageMapper;
+    }
+
+    @Autowired(required = false)
+    public void setFileSecurityValidator(FileSecurityValidator fileSecurityValidator) {
+        if (fileSecurityValidator != null) {
+            this.fileSecurityValidator = fileSecurityValidator;
+        }
+    }
+
+    /**
+     * 安全上传入口：校验魔数与大小限制，计算 SHA-256 并在同知识库内做文件级防重（overwrite=false 时返回 409）。
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public KbDocument upload(long kbId, Long categoryId, String title, String filename,
+                             byte[] bytes, boolean overwrite) {
+        long tenantId = TenantContext.tenantId();
+        long userId = TenantContext.userId();
+        baseService.get(kbId);
+        assertCategory(categoryId, kbId);
+
+        String hash = fileSecurityValidator.validateAndHash(filename, bytes);
+        KbDocument existing = documentMapper.selectByFileHash(tenantId, kbId, hash);
+        if (existing != null) {
+            if (!overwrite) {
+                throw new BusinessException(409, "同知识库已存在相同文件（docId=" + existing.getId() + "），如需覆盖请传 overwrite=true");
+            }
+            ApprovalStatus.of(existing.getApprovalStatus()).assertDocMutable();
+            existing.setCategoryId(categoryId);
+            if (title != null && !title.isBlank()) {
+                existing.setTitle(title.trim());
+            }
+            existing.setFileType(extractExt(filename));
+            existing.setFileHash(hash);
+            existing.setUpdatedBy(userId);
+            if (ApprovalStatus.APPROVED.name().equals(existing.getApprovalStatus())) {
+                existing.setApprovalStatus(ApprovalStatus.DRAFT.name());
+                markRelatedWikiNeedReview(tenantId, existing.getId(), userId);
+            }
+            documentMapper.update(existing);
+            return existing;
+        }
+
+        KbDocument e = new KbDocument();
+        e.setId(idGenerator.nextId());
+        e.setTenantId(tenantId);
+        e.setKbId(kbId);
+        e.setCategoryId(categoryId);
+        e.setTitle(title != null && !title.isBlank() ? title.trim() : filename);
+        e.setFileUrl("upload://" + hash);
+        e.setFileType(extractExt(filename));
+        e.setFileHash(hash);
+        e.setApprovalStatus(ApprovalStatus.DRAFT.name());
+        e.setSyncStatus("NONE");
+        e.setRetryCount(0);
+        e.setCreatedBy(userId);
+        e.setUpdatedBy(userId);
+        documentMapper.insert(e);
+        return e;
+    }
+
+    private static String extractExt(String filename) {
+        if (filename == null) {
+            return "txt";
+        }
+        int dot = filename.lastIndexOf('.');
+        return (dot >= 0 && dot < filename.length() - 1) ? filename.substring(dot + 1).toLowerCase() : "txt";
     }
 
     @Transactional(rollbackFor = Exception.class)

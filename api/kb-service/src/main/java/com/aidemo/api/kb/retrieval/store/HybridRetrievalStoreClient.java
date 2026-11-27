@@ -7,6 +7,8 @@ import co.elastic.clients.elasticsearch.core.SearchResponse;
 import co.elastic.clients.elasticsearch.core.search.Hit;
 import com.aidemo.api.kb.ingestion.config.IngestionProperties;
 import com.aidemo.api.kb.retrieval.dto.RetrievalDtos;
+import com.aidemo.api.kb.retrieval.security.CypherSecurityValidator;
+import com.aidemo.common.exception.BusinessException;
 import io.milvus.v2.client.ConnectConfig;
 import io.milvus.v2.client.MilvusClientV2;
 import io.milvus.v2.service.collection.request.HasCollectionReq;
@@ -52,6 +54,7 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
                                                   List<Long> categoryIds,
                                                   String query,
                                                   int topK) {
+        requireTenant(tenantId);
         if (!properties.getEs().isEnabled() || !StringUtils.hasText(query)) {
             return List.of();
         }
@@ -105,11 +108,12 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
 
     @Override
     public List<String> queryGraphPaths(long tenantId, List<String> entities, int maxHops) {
+        requireTenant(tenantId);
         if (!properties.getNeo4j().isEnabled() || entities == null || entities.isEmpty()) {
             return List.of();
         }
         try (Session session = getNeo4jDriver().session()) {
-            int hops = Math.max(1, Math.min(maxHops, 2));
+            int hops = Math.max(1, Math.min(maxHops, CypherSecurityValidator.MAX_HOPS));
             String cypher = hops == 1
                     ? """
                       MATCH (s:KbEntity {tenant_id: $tenantId})-[r:KB_REL {tenant_id: $tenantId}]->(t:KbEntity)
@@ -127,6 +131,7 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
                       END AS path
                       LIMIT 20
                       """;
+            CypherSecurityValidator.validateReadOnly(cypher);
             return session.executeRead(tx -> tx.run(cypher, Map.of("tenantId", tenantId, "entities", entities))
                     .list(rec -> rec.get("path").asString()));
         } catch (Exception ex) {
@@ -143,6 +148,7 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
                                                          List<Long> categoryIds,
                                                          String query,
                                                          int topK) {
+        requireTenant(tenantId);
         if (!properties.getEs().isEnabled() || !StringUtils.hasText(query)) {
             return List.of();
         }
@@ -208,6 +214,7 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
                                                            List<Long> categoryIds,
                                                            float[] queryVector,
                                                            int topK) {
+        requireTenant(tenantId);
         if (!properties.getMilvus().isEnabled() || queryVector == null || queryVector.length == 0) {
             return List.of();
         }
@@ -223,6 +230,16 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
             }
             if (categoryIds != null && !categoryIds.isEmpty()) {
                 filter.append(" && category_id in ").append(categoryIds);
+            }
+            if (aclRoles != null && !aclRoles.isEmpty()) {
+                StringBuilder roleExpr = new StringBuilder(" && (acl_roles == \"\"");
+                for (String role : aclRoles) {
+                    if (StringUtils.hasText(role)) {
+                        roleExpr.append(" || acl_roles like \"%").append(role.replace("\"", "")).append("%\"");
+                    }
+                }
+                roleExpr.append(")");
+                filter.append(roleExpr);
             }
 
             SearchResp resp = milvus.search(SearchReq.builder()
@@ -253,6 +270,12 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
         } catch (Exception ex) {
             log.warn("检索 Milvus kb_chunk_vec 失败: {}", ex.getMessage());
             return List.of();
+        }
+    }
+
+    private static void requireTenant(long tenantId) {
+        if (tenantId <= 0) {
+            throw new BusinessException(401, "缺少有效租户上下文，拒绝访问知识库");
         }
     }
 

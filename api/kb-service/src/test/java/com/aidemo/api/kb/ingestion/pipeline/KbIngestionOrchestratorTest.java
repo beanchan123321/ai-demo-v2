@@ -193,7 +193,7 @@ class KbIngestionOrchestratorTest {
 
         KbChunk oldChunk = new KbChunk();
         oldChunk.setDocId(docId);
-        oldChunk.setContent("测试异常回滚状态。");
+        oldChunk.setContent("测试异常回滚状态的完整文档切片内容，确保长度满足质量过滤阈值。");
 
         when(documentMapper.selectById(tenantId, docId)).thenReturn(doc);
         when(chunkMapper.selectByDoc(tenantId, docId)).thenReturn(List.of(oldChunk));
@@ -202,6 +202,6 @@ class KbIngestionOrchestratorTest {
 
         assertThrows(RuntimeException.class, () -> orchestrator.ingestApprovedDocument(tenantId, docId, 99L));
         verify(documentMapper).updateSyncStatus(tenantId, docId, "SYNCING");
-        verify(documentMapper).updateSyncStatus(tenantId, docId, "FAILED");
+        verify(documentMapper).updateSyncError(tenantId, docId, "FAILED", 0, "gateway timeout");
     }
 }

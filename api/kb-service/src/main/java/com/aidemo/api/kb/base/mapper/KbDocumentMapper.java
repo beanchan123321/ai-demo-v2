@@ -11,10 +11,10 @@ import java.util.List;
 public interface KbDocumentMapper {
 
     @Insert("""
-            INSERT INTO kb_document (id, tenant_id, kb_id, category_id, title, file_url, file_type,
-                   approval_status, sync_status, created_by, updated_by)
-            VALUES (#{id}, #{tenantId}, #{kbId}, #{categoryId}, #{title}, #{fileUrl}, #{fileType},
-                   #{approvalStatus}, #{syncStatus}, #{createdBy}, #{updatedBy})
+            INSERT INTO kb_document (id, tenant_id, kb_id, category_id, title, file_url, file_type, file_hash,
+                   approval_status, sync_status, retry_count, error_msg, created_by, updated_by)
+            VALUES (#{id}, #{tenantId}, #{kbId}, #{categoryId}, #{title}, #{fileUrl}, #{fileType}, #{fileHash},
+                   #{approvalStatus}, #{syncStatus}, COALESCE(#{retryCount}, 0), #{errorMsg}, #{createdBy}, #{updatedBy})
             """)
     int insert(KbDocument e);
 
@@ -59,6 +59,38 @@ public interface KbDocumentMapper {
     int updateSyncStatus(@Param("tenantId") long tenantId,
                          @Param("id") long id,
                          @Param("syncStatus") String syncStatus);
+
+    @Update("""
+            UPDATE kb_document SET sync_status = #{syncStatus}, retry_count = #{retryCount}, error_msg = #{errorMsg}
+            WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
+            """)
+    int updateSyncError(@Param("tenantId") long tenantId,
+                        @Param("id") long id,
+                        @Param("syncStatus") String syncStatus,
+                        @Param("retryCount") int retryCount,
+                        @Param("errorMsg") String errorMsg);
+
+    @Select("""
+            SELECT * FROM kb_document
+            WHERE tenant_id = #{tenantId} AND kb_id = #{kbId} AND file_hash = #{fileHash} AND deleted = 0
+            ORDER BY id DESC LIMIT 1
+            """)
+    KbDocument selectByFileHash(@Param("tenantId") long tenantId,
+                                @Param("kbId") long kbId,
+                                @Param("fileHash") String fileHash);
+
+    @Select("""
+            SELECT * FROM kb_document
+            WHERE deleted = 0 AND retry_count < #{maxRetries}
+              AND (sync_status = 'FAILED' OR (sync_status = 'SYNCING' AND updated_at < DATE_SUB(NOW(), INTERVAL #{staleMinutes} MINUTE)))
+            ORDER BY updated_at ASC LIMIT #{limit}
+            """)
+    List<KbDocument> selectPendingCompensation(@Param("maxRetries") int maxRetries,
+                                               @Param("staleMinutes") int staleMinutes,
+                                               @Param("limit") int limit);
+
+    @Select("SELECT * FROM kb_document WHERE tenant_id = #{tenantId} AND kb_id = #{kbId} AND deleted = 0 ORDER BY id ASC")
+    List<KbDocument> selectByKb(@Param("tenantId") long tenantId, @Param("kbId") long kbId);
 
     @Select("SELECT COUNT(*) FROM kb_document WHERE tenant_id = #{tenantId} AND kb_id = #{kbId} AND deleted = 0")
     long countByKb(@Param("tenantId") long tenantId, @Param("kbId") long kbId);

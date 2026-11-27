@@ -107,6 +107,59 @@ public class Neo4jGraphWriter implements GraphStoreWriter {
         }
     }
 
+    @Override
+    public void mergeEntities(long tenantId, String sourceCanonicalName, String targetCanonicalName) {
+        if (!properties.getNeo4j().isEnabled()) {
+            return;
+        }
+        try (Session session = getDriver().session()) {
+            session.executeWrite(tx -> {
+                tx.run("""
+                        MATCH (s:KbEntity {tenant_id: $tenantId, canonical_name: $source})-[r:KB_REL]->(other:KbEntity {tenant_id: $tenantId})
+                        MATCH (t:KbEntity {tenant_id: $tenantId, canonical_name: $target})
+                        MERGE (t)-[nr:KB_REL {tenant_id: $tenantId, doc_id: r.doc_id, chunk_id: r.chunk_id, relation_code: r.relation_code}]->(other)
+                        SET nr.chunk_ids = r.chunk_ids
+                        DELETE r
+                        """, Map.of("tenantId", tenantId, "source", sourceCanonicalName, "target", targetCanonicalName));
+                tx.run("""
+                        MATCH (other:KbEntity {tenant_id: $tenantId})-[r:KB_REL]->(s:KbEntity {tenant_id: $tenantId, canonical_name: $source})
+                        MATCH (t:KbEntity {tenant_id: $tenantId, canonical_name: $target})
+                        MERGE (other)-[nr:KB_REL {tenant_id: $tenantId, doc_id: r.doc_id, chunk_id: r.chunk_id, relation_code: r.relation_code}]->(t)
+                        SET nr.chunk_ids = r.chunk_ids
+                        DELETE r
+                        """, Map.of("tenantId", tenantId, "source", sourceCanonicalName, "target", targetCanonicalName));
+                tx.run("""
+                        MATCH (s:KbEntity {tenant_id: $tenantId, canonical_name: $source})
+                        DELETE s
+                        """, Map.of("tenantId", tenantId, "source", sourceCanonicalName));
+                return null;
+            });
+        }
+    }
+
+    @Override
+    public void deleteRelation(long tenantId, String sourceCanonicalName, String relationCode, String targetCanonicalName) {
+        if (!properties.getNeo4j().isEnabled()) {
+            return;
+        }
+        try (Session session = getDriver().session()) {
+            session.executeWrite(tx -> {
+                tx.run("""
+                        MATCH (s:KbEntity {tenant_id: $tenantId, canonical_name: $source})
+                              -[r:KB_REL {tenant_id: $tenantId, relation_code: $relCode}]->
+                              (t:KbEntity {tenant_id: $tenantId, canonical_name: $target})
+                        DELETE r
+                        """, Map.of(
+                        "tenantId", tenantId,
+                        "source", sourceCanonicalName,
+                        "relCode", relationCode,
+                        "target", targetCanonicalName
+                ));
+                return null;
+            });
+        }
+    }
+
     private Driver getDriver() {
         if (driver == null) {
             synchronized (this) {

@@ -1,5 +1,6 @@
 package com.aidemo.api.kb.ingestion.client;
 
+import com.aidemo.api.kb.common.trace.TraceContext;
 import com.aidemo.api.kb.ingestion.config.IngestionProperties;
 import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.result.Result;
@@ -76,6 +77,9 @@ public class AiGatewayClient {
         if (StringUtils.hasText(internalToken)) {
             spec.header("X-Internal-Token", internalToken);
         }
+        if (StringUtils.hasText(TraceContext.get())) {
+            spec.header(TraceContext.TRACE_HEADER, TraceContext.get());
+        }
         Result<EmbeddingResult> resp = spec.body(payload)
                 .retrieve()
                 .body(new ParameterizedTypeReference<>() {});
@@ -114,6 +118,9 @@ public class AiGatewayClient {
         if (StringUtils.hasText(internalToken)) {
             spec.header("X-Internal-Token", internalToken);
         }
+        if (StringUtils.hasText(TraceContext.get())) {
+            spec.header(TraceContext.TRACE_HEADER, TraceContext.get());
+        }
         Result<ChatResult> resp = spec.body(payload)
                 .retrieve()
                 .body(new ParameterizedTypeReference<>() {});
@@ -144,6 +151,9 @@ public class AiGatewayClient {
         if (StringUtils.hasText(internalToken)) {
             spec.header("X-Internal-Token", internalToken);
         }
+        if (StringUtils.hasText(TraceContext.get())) {
+            spec.header(TraceContext.TRACE_HEADER, TraceContext.get());
+        }
         Result<RerankResult> resp = spec.body(payload)
                 .retrieve()
                 .body(new ParameterizedTypeReference<>() {});
@@ -173,6 +183,9 @@ public class AiGatewayClient {
                     .header("X-Biz-Scene", bizScene);
             if (StringUtils.hasText(internalToken)) {
                 reqBuilder.header("X-Internal-Token", internalToken);
+            }
+            if (StringUtils.hasText(TraceContext.get())) {
+                reqBuilder.header(TraceContext.TRACE_HEADER, TraceContext.get());
             }
             java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient();
             java.net.http.HttpResponse<java.util.stream.Stream<String>> response = client.send(

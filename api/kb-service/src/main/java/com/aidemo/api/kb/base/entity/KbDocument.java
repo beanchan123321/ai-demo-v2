@@ -12,6 +12,9 @@ public class KbDocument extends BaseEntity {
     private String title;
     private String fileUrl;
     private String fileType;
+    private String fileHash;
     private String approvalStatus;
     private String syncStatus;
+    private Integer retryCount;
+    private String errorMsg;
 }

@@ -12,6 +12,7 @@ public class AiUsageLog {
 
     private Long id;
     private Long tenantId;
+    private String traceId;
     private String callerService;
     private String bizScene;
     private String logicCode;

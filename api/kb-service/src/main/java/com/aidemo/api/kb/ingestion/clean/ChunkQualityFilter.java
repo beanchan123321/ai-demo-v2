@@ -1,0 +1,89 @@
+package com.aidemo.api.kb.ingestion.clean;
+
+import com.aidemo.api.kb.ingestion.chunk.WindowTextChunker;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Component;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * 切片后质量与去重过滤器：
+ * 1. SHA-256 精确去重；
+ * 2. 拦截长度 < 20 字的无实质内容碎片；
+ * 3. 拦截乱码字符占比过高的低质块。
+ */
+@Slf4j
+@Component
+public class ChunkQualityFilter {
+
+    private static final int MIN_EFFECTIVE_CHARS = 20;
+    private static final double MAX_GARBLED_RATIO = 0.30;
+
+    public List<WindowTextChunker.ChunkSlice> filter(List<WindowTextChunker.ChunkSlice> slices) {
+        if (slices == null || slices.isEmpty()) {
+            return List.of();
+        }
+        Set<String> seenHashes = new HashSet<>();
+        List<WindowTextChunker.ChunkSlice> kept = new ArrayList<>(slices.size());
+        for (WindowTextChunker.ChunkSlice slice : slices) {
+            String content = slice.content() == null ? "" : slice.content().trim();
+            if (effectiveLength(content) < MIN_EFFECTIVE_CHARS) {
+                log.debug("丢弃过短切片: len={}", content.length());
+                continue;
+            }
+            if (isHighGarbled(content)) {
+                log.warn("丢弃高乱码率切片: len={}", content.length());
+                continue;
+            }
+            String hash = FileSecurityValidator.sha256Hex(content);
+            if (!seenHashes.add(hash)) {
+                log.debug("丢弃重复切片: hash={}", hash);
+                continue;
+            }
+            kept.add(slice);
+        }
+        return kept;
+    }
+
+    private static int effectiveLength(String text) {
+        int count = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (!Character.isWhitespace(c) && !isPunctuation(c)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static boolean isHighGarbled(String text) {
+        if (text.isEmpty()) {
+            return true;
+        }
+        int garbled = 0;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c == '\uFFFD' || (!Character.isLetterOrDigit(c)
+                    && !Character.isWhitespace(c)
+                    && !isPunctuation(c)
+                    && c != '-' && c != '_' && c != '/' && c != ':' && c != '.' && c != '#' && c != '*' && c != '`')) {
+                garbled++;
+            }
+        }
+        return ((double) garbled / text.length()) > MAX_GARBLED_RATIO;
+    }
+
+    private static boolean isPunctuation(char c) {
+        int type = Character.getType(c);
+        return type == Character.CONNECTOR_PUNCTUATION
+                || type == Character.DASH_PUNCTUATION
+                || type == Character.START_PUNCTUATION
+                || type == Character.END_PUNCTUATION
+                || type == Character.INITIAL_QUOTE_PUNCTUATION
+                || type == Character.FINAL_QUOTE_PUNCTUATION
+                || type == Character.OTHER_PUNCTUATION;
+    }
+}

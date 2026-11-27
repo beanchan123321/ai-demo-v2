@@ -31,4 +31,10 @@ public interface GraphStoreWriter {
     void deleteByDoc(long tenantId, long docId);
 
     void writeGraph(List<GraphEntityNode> nodes, List<GraphRelationEdge> edges);
+
+    default void mergeEntities(long tenantId, String sourceCanonicalName, String targetCanonicalName) {
+    }
+
+    default void deleteRelation(long tenantId, String sourceCanonicalName, String relationCode, String targetCanonicalName) {
+    }
 }
