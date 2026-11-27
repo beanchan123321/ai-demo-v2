@@ -160,15 +160,37 @@ class OrgScopeAndAclTest {
         KbDocument created = docService.create(new DocumentReq(1001L, null, "技术规范", "a.md", "md"));
         assertEquals(10L, created.getDeptId());
 
-        // 2. 查看下级组织 (11L) 文档允许
+        // 2. 查看下级组织 (11L) 文档允许，但修改/删除下级组织文档被拒绝 (403)
         KbDocument childDeptDoc = new KbDocument();
         childDeptDoc.setId(3001L);
         childDeptDoc.setKbId(1001L);
         childDeptDoc.setDeptId(11L);
+        childDeptDoc.setApprovalStatus("DRAFT");
         childDeptDoc.setCreatedBy(888L);
         when(docMapper.selectById(1L, 3001L)).thenReturn(childDeptDoc);
         KbDocument loaded = docService.get(3001L);
         assertEquals("AI平台组", loaded.getDeptName());
+        assertFalse(Boolean.TRUE.equals(loaded.getWritable()));
+
+        BusinessException updateChildEx = assertThrows(BusinessException.class, () ->
+                docService.update(3001L, new DocumentReq(1001L, null, "越权修改", "a.md", "md")));
+        assertEquals(403, updateChildEx.getCode());
+        BusinessException deleteChildEx = assertThrows(BusinessException.class, () ->
+                docService.delete(3001L));
+        assertEquals(403, deleteChildEx.getCode());
+
+        // 2b. 同单位 (10L) 文档允许修改和删除
+        KbDocument sameDeptDoc = new KbDocument();
+        sameDeptDoc.setId(3003L);
+        sameDeptDoc.setKbId(1001L);
+        sameDeptDoc.setDeptId(10L);
+        sameDeptDoc.setApprovalStatus("DRAFT");
+        sameDeptDoc.setCreatedBy(888L);
+        when(docMapper.selectById(1L, 3003L)).thenReturn(sameDeptDoc);
+        KbDocument updatedSameDept = docService.update(3003L, new DocumentReq(1001L, null, "同单位修改", "a.md", "md"));
+        assertEquals("同单位修改", updatedSameDept.getTitle());
+        docService.delete(3003L);
+        verify(docMapper).softDelete(1L, 3003L, 200L);
 
         // 3. 查看同级其他组织 (20L 销售部) 文档被拒绝 (403)
         KbDocument salesDoc = new KbDocument();

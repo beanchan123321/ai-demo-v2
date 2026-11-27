@@ -92,6 +92,7 @@ public class KbDocumentService {
             if (!overwrite) {
                 throw new BusinessException(409, "同知识库已存在相同文件（docId=" + existing.getId() + "），如需覆盖请传 overwrite=true");
             }
+            assertWritable(existing);
             ApprovalStatus.of(existing.getApprovalStatus()).assertDocMutable();
             existing.setCategoryId(categoryId);
             existing.setDeptId(resolvedDeptId != null ? resolvedDeptId : existing.getDeptId());
@@ -161,7 +162,7 @@ public class KbDocumentService {
 
     @Transactional(rollbackFor = Exception.class)
     public KbDocument update(long id, DocumentReq req) {
-        KbDocument e = get(id);
+        KbDocument e = getForWrite(id);
         ApprovalStatus status = ApprovalStatus.of(e.getApprovalStatus());
         status.assertDocMutable();
         assertCategory(req.categoryId(), e.getKbId());
@@ -180,7 +181,7 @@ public class KbDocumentService {
 
     @Transactional(rollbackFor = Exception.class)
     public void delete(long id) {
-        KbDocument e = get(id);
+        KbDocument e = getForWrite(id);
         ApprovalStatus.of(e.getApprovalStatus()).assertDocMutable();
         long tenantId = TenantContext.tenantId();
         long userId = TenantContext.userId();
@@ -205,6 +206,22 @@ public class KbDocumentService {
         }
     }
 
+    public KbDocument getForWrite(long id) {
+        KbDocument doc = get(id);
+        assertWritable(doc);
+        return doc;
+    }
+
+    private void assertWritable(KbDocument doc) {
+        if (orgScopeService != null) {
+            OrgScopeService.UserOrgScope scope = orgScopeService.resolveScope(
+                    TenantContext.userId(), TenantContext.aclRoles());
+            if (!orgScopeService.isDocWritable(doc, scope)) {
+                throw new BusinessException(403, "无权修改或删除该文档（仅限本人或同单位文档）");
+            }
+        }
+    }
+
     public KbDocument get(long id) {
         KbDocument doc = Checks.found(documentMapper.selectById(TenantContext.tenantId(), id), "文档");
         if (orgScopeService != null) {
@@ -214,7 +231,7 @@ public class KbDocumentService {
             if (!orgScopeService.isDocReadable(doc, scope)) {
                 throw new BusinessException(403, "无权访问该文档（仅限本人或本组织及下级组织文档）");
             }
-            enrichDeptName(doc, scope);
+            enrichOrgMeta(doc, scope);
         }
         return doc;
     }
@@ -249,7 +266,7 @@ public class KbDocumentService {
         List<KbDocument> records = documentMapper.selectScopedPage(
                 tenantId, kbIds, categoryIds, q.getApprovalStatus(), q.getKeyword(),
                 scope.userId(), deptIds, offset, q.getPageSize());
-        records.forEach(d -> enrichDeptName(d, scope));
+        records.forEach(d -> enrichOrgMeta(d, scope));
         long total = documentMapper.countScoped(
                 tenantId, kbIds, categoryIds, q.getApprovalStatus(), q.getKeyword(),
                 scope.userId(), deptIds);
@@ -297,10 +314,14 @@ public class KbDocumentService {
         return ids;
     }
 
-    private static void enrichDeptName(KbDocument doc, OrgScopeService.UserOrgScope scope) {
-        if (doc != null && doc.getDeptId() != null && scope.deptNameMap() != null) {
+    private void enrichOrgMeta(KbDocument doc, OrgScopeService.UserOrgScope scope) {
+        if (doc == null) {
+            return;
+        }
+        if (doc.getDeptId() != null && scope.deptNameMap() != null) {
             doc.setDeptName(scope.deptNameMap().get(doc.getDeptId()));
         }
+        doc.setWritable(orgScopeService.isDocWritable(doc, scope));
     }
 
     private void assertCategory(Long categoryId, long kbId) {

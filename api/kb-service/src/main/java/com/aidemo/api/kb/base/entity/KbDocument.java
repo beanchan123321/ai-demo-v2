@@ -21,4 +21,6 @@ public class KbDocument extends BaseEntity {
 
     /** 展示用所属组织名称（非数据库列）。 */
     private transient String deptName;
+    /** 当前用户是否可修改/删除（本人或同单位，非数据库列）。 */
+    private transient Boolean writable;
 }

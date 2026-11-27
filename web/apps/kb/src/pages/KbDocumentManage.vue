@@ -222,7 +222,7 @@
                   提交
                 </el-button>
                 <el-button
-                  v-if="hasPermission('kb:doc:edit') && isDocMutableStatus(row.approvalStatus)"
+                  v-if="hasPermission('kb:doc:edit') && row.writable !== false && isDocMutableStatus(row.approvalStatus)"
                   link
                   type="primary"
                   @click="openDocDialog(row)"
@@ -230,7 +230,7 @@
                   编辑
                 </el-button>
                 <el-button
-                  v-if="hasPermission('kb:doc:edit') && isDocMutableStatus(row.approvalStatus)"
+                  v-if="hasPermission('kb:doc:edit') && row.writable !== false && isDocMutableStatus(row.approvalStatus)"
                   link
                   type="danger"
                   @click="removeDoc(row)"

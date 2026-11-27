@@ -151,6 +151,19 @@ public class OrgScopeService {
         return doc.getDeptId() != null && scope.subtreeDeptIds().contains(doc.getDeptId());
     }
 
+    /**
+     * 文章修改/删除权限判定：仅限本人创建，或同单位（直属部门相同）的文章可修改或删除。
+     */
+    public boolean isDocWritable(KbDocument doc, UserOrgScope scope) {
+        if (doc == null || scope == null) {
+            return false;
+        }
+        if (doc.getCreatedBy() != null && doc.getCreatedBy() == scope.userId()) {
+            return true;
+        }
+        return doc.getDeptId() != null && scope.deptId() != null && doc.getDeptId().equals(scope.deptId());
+    }
+
     public static Set<Long> parseIdSet(String csv) {
         if (!StringUtils.hasText(csv)) {
             return Set.of();

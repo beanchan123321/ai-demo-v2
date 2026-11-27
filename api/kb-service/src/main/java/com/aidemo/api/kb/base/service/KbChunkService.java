@@ -97,7 +97,7 @@ public class KbChunkService {
     }
 
     private KbDocument requireDocMutable(long docId) {
-        KbDocument doc = documentService.get(docId);
+        KbDocument doc = documentService.getForWrite(docId);
         ApprovalStatus.of(doc.getApprovalStatus()).assertDocMutable();
         return doc;
     }
