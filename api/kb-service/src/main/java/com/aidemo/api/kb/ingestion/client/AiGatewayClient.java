@@ -25,12 +25,11 @@ public class AiGatewayClient {
     private final IngestionProperties properties;
     private final String internalToken;
 
-    public AiGatewayClient(RestClient.Builder restClientBuilder,
-                           IngestionProperties properties,
+    public AiGatewayClient(IngestionProperties properties,
                            @Value("${aidemo.internal-token:}") String internalToken) {
         this.properties = properties;
         this.internalToken = internalToken;
-        this.restClient = restClientBuilder
+        this.restClient = RestClient.builder()
                 .baseUrl(properties.getAiGateway().getBaseUrl())
                 .build();
     }
