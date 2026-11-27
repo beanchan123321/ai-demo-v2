@@ -1,6 +1,6 @@
 -- =====================================================================
 -- 09-kb-menu-seed.sql
--- 注册 kb 微应用、知识库菜单与权限，并分配给超级管理员(1)、SYS_ADMIN(202) 与冒烟账号 bean2 所属角色 COCKPIT_USER(362805734833913857)
+-- 注册 kb 微应用、知识库菜单（文档管理与审批中心拆分为独立菜单与权限），并分配给超级管理员(1)、SYS_ADMIN(202) 与 COCKPIT_USER(362805734833913857)
 -- 幂等：可重复执行
 -- =====================================================================
 SET NAMES utf8mb4;
@@ -18,7 +18,7 @@ ON DUPLICATE KEY UPDATE
   `status` = 1,
   `deleted` = 0;
 
--- 2. 顶级目录菜单 + 3 个子页面菜单
+-- 2. 顶级目录菜单 + 4 个子页面菜单（文档管理与审批中心拆分）
 INSERT INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `component`, `icon`, `sort_order`, `status`, `visible`, `deleted`)
 SELECT 2026112700000000200, 0, '知识库', 0, '/kb', NULL, 'Reading', 6, 1, 1, 0
 WHERE NOT EXISTS (SELECT 1 FROM `sys_menu` WHERE `id` = 2026112700000000200);
@@ -28,12 +28,16 @@ SELECT 2026112700000000201, 2026112700000000200, '知识库空间', 1, '/kb/base
 WHERE NOT EXISTS (SELECT 1 FROM `sys_menu` WHERE `id` = 2026112700000000201);
 
 INSERT INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `component`, `icon`, `sort_order`, `status`, `visible`, `deleted`)
-SELECT 2026112700000000202, 2026112700000000200, '文档与审批', 1, '/kb/documents', 'kb/KbDocumentManage', 'Document', 2, 1, 1, 0
+SELECT 2026112700000000202, 2026112700000000200, '文档管理', 1, '/kb/documents', 'kb/KbDocumentManage', 'Document', 2, 1, 1, 0
 WHERE NOT EXISTS (SELECT 1 FROM `sys_menu` WHERE `id` = 2026112700000000202);
 
 INSERT INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `component`, `icon`, `sort_order`, `status`, `visible`, `deleted`)
 SELECT 2026112700000000203, 2026112700000000200, '本体建模', 1, '/kb/ontology', 'kb/OntClassManage', 'Share', 3, 1, 1, 0
 WHERE NOT EXISTS (SELECT 1 FROM `sys_menu` WHERE `id` = 2026112700000000203);
+
+INSERT INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `component`, `icon`, `sort_order`, `status`, `visible`, `deleted`)
+SELECT 2026112700000000204, 2026112700000000200, '审批中心', 1, '/kb/approvals', 'kb/KbApprovalManage', 'Stamp', 4, 1, 1, 0
+WHERE NOT EXISTS (SELECT 1 FROM `sys_menu` WHERE `id` = 2026112700000000204);
 
 -- 3. 权限点（页面查看权限 perm_type=0，按钮/审批操作权限 perm_type=2；api_path 必须为单条 AntPath，不能带逗号）
 INSERT INTO `sys_permission` (`id`, `menu_id`, `perm_name`, `perm_code`, `perm_type`, `api_path`, `description`, `status`, `deleted`)
@@ -53,7 +57,7 @@ SELECT 2026112700000000304, 2026112700000000202, '文档编辑', 'kb:doc:edit', 
 WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `perm_code` = 'kb:doc:edit');
 
 INSERT INTO `sys_permission` (`id`, `menu_id`, `perm_name`, `perm_code`, `perm_type`, `api_path`, `description`, `status`, `deleted`)
-SELECT 2026112700000000305, 2026112700000000202, '文档审批', 'kb:doc:approve', 2, '/api/kb/approvals/**', '文档审批通过/驳回', 1, 0
+SELECT 2026112700000000305, 2026112700000000204, '文档审批', 'kb:doc:approve', 2, '/api/kb/approvals/**', '文档审批通过/驳回', 1, 0
 WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `perm_code` = 'kb:doc:approve');
 
 INSERT INTO `sys_permission` (`id`, `menu_id`, `perm_name`, `perm_code`, `perm_type`, `api_path`, `description`, `status`, `deleted`)
@@ -65,8 +69,12 @@ SELECT 2026112700000000307, 2026112700000000203, '本体编辑', 'kb:ontology:ed
 WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `perm_code` = 'kb:ontology:edit');
 
 INSERT INTO `sys_permission` (`id`, `menu_id`, `perm_name`, `perm_code`, `perm_type`, `api_path`, `description`, `status`, `deleted`)
-SELECT 2026112700000000308, 2026112700000000203, '本体审批', 'kb:ontology:approve', 2, '/api/kb/approvals/**', '本体审批通过/驳回', 1, 0
+SELECT 2026112700000000308, 2026112700000000204, '本体审批', 'kb:ontology:approve', 2, '/api/kb/approvals/**', '本体审批通过/驳回', 1, 0
 WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `perm_code` = 'kb:ontology:approve');
+
+INSERT INTO `sys_permission` (`id`, `menu_id`, `perm_name`, `perm_code`, `perm_type`, `api_path`, `description`, `status`, `deleted`)
+SELECT 2026112700000000309, 2026112700000000204, '审批中心查看', 'kb:approval:view', 0, '/api/kb/approvals/**', '查看待审批文档与本体列表', 1, 0
+WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `perm_code` = 'kb:approval:view');
 
 -- 4. 授予 超级管理员(1)、SYS_ADMIN(202)、bean2 所属 COCKPIT_USER(362805734833913857)
 INSERT INTO `sys_role_permission` (`id`, `role_id`, `permission_id`)
@@ -77,7 +85,8 @@ CROSS JOIN `sys_permission` p
 WHERE p.`perm_code` IN (
   'kb:base:view','kb:base:edit',
   'kb:doc:view','kb:doc:edit','kb:doc:approve',
-  'kb:ontology:view','kb:ontology:edit','kb:ontology:approve'
+  'kb:ontology:view','kb:ontology:edit','kb:ontology:approve',
+  'kb:approval:view'
 )
   AND NOT EXISTS (
     SELECT 1 FROM `sys_role_permission` rp WHERE rp.`role_id` = r.role_id AND rp.`permission_id` = p.`id`
@@ -88,7 +97,9 @@ SELECT (SELECT COALESCE(MAX(`id`), 0) FROM `sys_role_menu`) + ROW_NUMBER() OVER 
        r.role_id, m.`id`
 FROM (SELECT 1 AS role_id UNION ALL SELECT 202 UNION ALL SELECT 362805734833913857) r
 CROSS JOIN `sys_menu` m
-WHERE m.`id` IN (2026112700000000200, 2026112700000000201, 2026112700000000202, 2026112700000000203)
+WHERE m.`id` IN (
+  2026112700000000200, 2026112700000000201, 2026112700000000202, 2026112700000000203, 2026112700000000204
+)
   AND NOT EXISTS (
     SELECT 1 FROM `sys_role_menu` rm WHERE rm.`role_id` = r.role_id AND rm.`menu_id` = m.`id`
   );

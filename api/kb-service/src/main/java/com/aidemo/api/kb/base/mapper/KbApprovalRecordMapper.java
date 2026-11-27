@@ -12,9 +12,9 @@ public interface KbApprovalRecordMapper {
 
     @Insert("""
             INSERT INTO kb_approval_record (id, tenant_id, biz_type, biz_id, action, from_status, to_status,
-                   operator_id, comment, created_by, updated_by)
+                   operator_id, operator_name, comment, created_by, updated_by)
             VALUES (#{id}, #{tenantId}, #{bizType}, #{bizId}, #{action}, #{fromStatus}, #{toStatus},
-                   #{operatorId}, #{comment}, #{createdBy}, #{updatedBy})
+                   #{operatorId}, #{operatorName}, #{comment}, #{createdBy}, #{updatedBy})
             """)
     int insert(KbApprovalRecord e);
 

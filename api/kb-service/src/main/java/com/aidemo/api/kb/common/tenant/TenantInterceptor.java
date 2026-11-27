@@ -36,9 +36,11 @@ public class TenantInterceptor implements HandlerInterceptor {
         if (userId == null) {
             throw new BusinessException(401, "未登录或身份签名无效");
         }
+        String operatorName = ServletRequestUtil.getOperatorName(request);
         TenantContext.set(new TenantContext.Ctx(
                 parseTenant(request.getHeader(TENANT_HEADER)),
                 userId,
+                operatorName == null || operatorName.isBlank() ? "user-" + userId : operatorName,
                 parseRoles(request.getHeader(ACL_ROLES_HEADER))));
         return true;
     }

@@ -85,6 +85,7 @@ public class ApprovalService {
         r.setFromStatus(from.name());
         r.setToStatus(to.name());
         r.setOperatorId(userId);
+        r.setOperatorName(TenantContext.operatorName());
         r.setComment(comment);
         r.setCreatedBy(userId);
         r.setUpdatedBy(userId);

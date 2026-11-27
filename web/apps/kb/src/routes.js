@@ -1,4 +1,4 @@
-/** kb 微应用路由表（菜单与权限码对齐 09-kb-menu-seed.sql）。 */
+/** kb 微应用路由表（文档管理与审批中心独立菜单与权限，对齐 09-kb-menu-seed.sql）。 */
 export default {
   routes: [
     {
@@ -11,13 +11,19 @@ export default {
       path: 'kb/documents',
       name: 'kb-DocumentManage',
       component: './KbDocumentManage',
-      meta: { title: '文档与审批', perm: 'kb:doc:view' }
+      meta: { title: '文档管理', perm: 'kb:doc:view' }
     },
     {
       path: 'kb/ontology',
       name: 'kb-OntologyManage',
       component: './OntClassManage',
       meta: { title: '本体建模', perm: 'kb:ontology:view' }
+    },
+    {
+      path: 'kb/approvals',
+      name: 'kb-ApprovalManage',
+      component: './KbApprovalManage',
+      meta: { title: '审批中心', perm: 'kb:approval:view' }
     },
     { path: '/kb', redirect: 'kb/bases' }
   ]

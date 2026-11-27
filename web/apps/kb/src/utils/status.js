@@ -5,7 +5,17 @@ export const APPROVAL_STATUS_MAP = {
   REJECTED: { label: '已驳回', tag: 'danger' }
 };
 
+export const APPROVAL_ACTION_MAP = {
+  SUBMIT: { label: '提交审批', tag: 'primary' },
+  APPROVE: { label: '审批通过', tag: 'success' },
+  REJECT: { label: '审批驳回', tag: 'danger' }
+};
+
 export const statusMeta = (status) => APPROVAL_STATUS_MAP[status] || { label: status || '-', tag: 'info' };
+
+export const statusLabel = (status) => statusMeta(status).label;
+
+export const actionMeta = (action) => APPROVAL_ACTION_MAP[action] || { label: action || '-', tag: 'info' };
 
 export const isEditableStatus = (status) => status === 'DRAFT' || status === 'REJECTED';
 

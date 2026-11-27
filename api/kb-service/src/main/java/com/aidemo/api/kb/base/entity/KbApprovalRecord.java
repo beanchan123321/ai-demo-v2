@@ -13,5 +13,6 @@ public class KbApprovalRecord extends BaseEntity {
     private String fromStatus;
     private String toStatus;
     private Long operatorId;
+    private String operatorName;
     private String comment;
 }

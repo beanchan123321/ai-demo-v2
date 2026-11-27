@@ -9,8 +9,11 @@ import java.util.Set;
  */
 public final class TenantContext {
 
-    /** 当前请求的租户、用户与访问角色。 */
-    public record Ctx(Long tenantId, Long userId, Set<String> aclRoles) {
+    /** 当前请求的租户、用户、名称与访问角色。 */
+    public record Ctx(Long tenantId, Long userId, String operatorName, Set<String> aclRoles) {
+        public Ctx(Long tenantId, Long userId, Set<String> aclRoles) {
+            this(tenantId, userId, "user-" + userId, aclRoles);
+        }
     }
 
     private static final ThreadLocal<Ctx> HOLDER = new ThreadLocal<>();
@@ -36,6 +39,11 @@ public final class TenantContext {
 
     public static long userId() {
         return require().userId();
+    }
+
+    public static String operatorName() {
+        String name = require().operatorName();
+        return (name == null || name.isBlank()) ? "user-" + require().userId() : name;
     }
 
     public static Set<String> aclRoles() {

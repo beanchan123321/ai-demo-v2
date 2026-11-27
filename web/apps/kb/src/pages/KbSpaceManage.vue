@@ -100,7 +100,6 @@
           <template #default="{ row }">
             <el-button
               link
-              type="primary"
               @click="openCategories(row)"
             >
               分类树

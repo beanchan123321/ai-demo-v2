@@ -144,14 +144,12 @@
           <template #default="{ row }">
             <el-button
               link
-              type="primary"
               @click="openChunks(row)"
             >
               切片
             </el-button>
             <el-button
               link
-              type="primary"
               @click="openHistory(row)"
             >
               审批记录
@@ -163,22 +161,6 @@
               @click="submitDoc(row)"
             >
               提交
-            </el-button>
-            <el-button
-              v-if="hasPermission('kb:doc:approve') && row.approvalStatus === 'PENDING'"
-              link
-              type="success"
-              @click="approveDoc(row)"
-            >
-              通过
-            </el-button>
-            <el-button
-              v-if="hasPermission('kb:doc:approve') && row.approvalStatus === 'PENDING'"
-              link
-              type="warning"
-              @click="rejectDoc(row)"
-            >
-              驳回
             </el-button>
             <el-button
               v-if="hasPermission('kb:doc:edit') && isEditableStatus(row.approvalStatus)"
@@ -408,48 +390,10 @@
       </template>
     </el-dialog>
 
-    <el-dialog
+    <ApprovalHistoryDialog
       v-model="historyDialog.visible"
-      title="审批历史"
-      width="580px"
-    >
-      <el-table
-        :data="historyDialog.list"
-        empty-text="暂无审批记录"
-      >
-        <el-table-column
-          prop="action"
-          label="动作"
-          width="100"
-        />
-        <el-table-column
-          label="状态变更"
-          width="170"
-        >
-          <template #default="{ row }">
-            {{ row.fromStatus }} → {{ row.toStatus }}
-          </template>
-        </el-table-column>
-        <el-table-column
-          prop="comment"
-          label="意见"
-          min-width="150"
-        >
-          <template #default="{ row }">
-            {{ row.comment || '-' }}
-          </template>
-        </el-table-column>
-        <el-table-column
-          prop="createdAt"
-          label="时间"
-          width="160"
-        >
-          <template #default="{ row }">
-            {{ formatDateTime(row.createdAt) }}
-          </template>
-        </el-table-column>
-      </el-table>
-    </el-dialog>
+      :records="historyDialog.list"
+    />
   </div>
 </template>
 
@@ -459,7 +403,6 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { Plus, RefreshLeft, Search } from '@element-plus/icons-vue';
 import {
   addChunk,
-  approveBiz,
   createDocument,
   deleteChunk,
   deleteDocument,
@@ -468,13 +411,13 @@ import {
   getChunkList,
   getDocumentPage,
   getKbBasePage,
-  rejectBiz,
   submitApproval,
   updateChunk,
   updateDocument
 } from '@web/shared/src/api/kb/index.js';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import { hasPermission } from '@web/shared/src/utils/permission';
+import ApprovalHistoryDialog from '../components/ApprovalHistoryDialog.vue';
 import { isEditableStatus, statusMeta } from '../utils/status';
 
 const loading = ref(false);
@@ -580,21 +523,6 @@ async function removeDoc(row) {
 async function submitDoc(row) {
   await submitApproval('DOC', row.id, '提交审批');
   ElMessage.success('已提交审批');
-  loadDocs();
-}
-
-async function approveDoc(row) {
-  await approveBiz('DOC', row.id, '审批通过');
-  ElMessage.success('已通过');
-  loadDocs();
-}
-
-async function rejectDoc(row) {
-  const { value } = await ElMessageBox.prompt('请输入驳回原因', '驳回文档', {
-    inputValidator: (v) => (v && v.trim() ? true : '驳回意见不能为空')
-  });
-  await rejectBiz('DOC', row.id, value);
-  ElMessage.success('已驳回');
   loadDocs();
 }
 
