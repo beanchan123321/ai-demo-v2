@@ -94,7 +94,7 @@ public class IntentFunnelService {
                     "你是企业知识库意图初筛分类器。判断用户输入属于 CHITCHAT(闲聊/寒暄)、WIKI_LOOKUP(概念/百科查询) 还是 COMPLEX_QA(复杂业务/规则/多跳推理问答)。",
                     query, 0.0, L1_SCHEMA);
             if (res != null && StringUtils.hasText(res.getContent())) {
-                L1Output out = objectMapper.readValue(res.getContent(), L1Output.class);
+                L1Output out = objectMapper.readValue(stripJsonFence(res.getContent()), L1Output.class);
                 if (out.getIntent() != null) {
                     return IntentResult.L1Intent.valueOf(out.getIntent());
                 }
@@ -115,7 +115,7 @@ public class IntentFunnelService {
                     properties.getAiGateway().getIntentRouterLogicCode(),
                     sysPrompt, query, 0.0, L2_SCHEMA);
             if (res != null && StringUtils.hasText(res.getContent())) {
-                L2Output out = objectMapper.readValue(res.getContent(), L2Output.class);
+                L2Output out = objectMapper.readValue(stripJsonFence(res.getContent()), L2Output.class);
                 IntentResult intent = new IntentResult();
                 intent.setL1Intent(l1);
                 intent.setRewrittenQuery(StringUtils.hasText(out.getRewrittenQuery()) ? out.getRewrittenQuery() : query);
@@ -133,6 +133,20 @@ public class IntentFunnelService {
         fallback.setRewrittenQuery(query);
         fallback.setNeedDetail(l1 == IntentResult.L1Intent.COMPLEX_QA);
         return fallback;
+    }
+
+    private String stripJsonFence(String raw) {
+        String s = raw.trim();
+        if (s.startsWith("```")) {
+            int firstNl = s.indexOf('\n');
+            if (firstNl > 0) {
+                s = s.substring(firstNl + 1);
+            }
+            if (s.endsWith("```")) {
+                s = s.substring(0, s.length() - 3);
+            }
+        }
+        return s.trim();
     }
 
     @Data

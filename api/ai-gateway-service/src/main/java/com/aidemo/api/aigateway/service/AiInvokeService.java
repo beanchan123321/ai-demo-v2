@@ -157,8 +157,14 @@ public class AiInvokeService {
 
     private Prompt buildPrompt(String actualModel, ChatCompletionRequest req) {
         List<Message> messages = new ArrayList<>();
-        if (StringUtils.hasText(req.getSystemPrompt())) {
-            messages.add(new SystemMessage(req.getSystemPrompt()));
+        String sysPrompt = req.getSystemPrompt();
+        if (StringUtils.hasText(req.getJsonSchema())) {
+            String schemaHint = "\n请严格只输出符合以下 JSON Schema 的纯 JSON 对象，禁止输出 ```json 代码块或任何额外解释：\n"
+                    + req.getJsonSchema();
+            sysPrompt = StringUtils.hasText(sysPrompt) ? sysPrompt + schemaHint : schemaHint.trim();
+        }
+        if (StringUtils.hasText(sysPrompt)) {
+            messages.add(new SystemMessage(sysPrompt));
         }
         messages.add(new UserMessage(req.getUserPrompt()));
 

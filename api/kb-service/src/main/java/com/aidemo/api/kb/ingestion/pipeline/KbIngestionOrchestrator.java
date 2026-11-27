@@ -189,7 +189,8 @@ public class KbIngestionOrchestrator {
             if (!StringUtils.hasText(chatRes.getContent())) {
                 continue;
             }
-            GraphExtractResult extracted = objectMapper.readValue(chatRes.getContent(), GraphExtractResult.class);
+            GraphExtractResult extracted = objectMapper.readValue(
+                    stripJsonFence(chatRes.getContent()), GraphExtractResult.class);
             Map<String, String> nameMapping = new HashMap<>();
             if (extracted.getEntities() != null) {
                 for (GraphExtractResult.EntityItem item : extracted.getEntities()) {
@@ -240,5 +241,19 @@ public class KbIngestionOrchestrator {
             sb.append(part.substring(overlap));
         }
         return sb.toString();
+    }
+
+    private String stripJsonFence(String raw) {
+        String s = raw.trim();
+        if (s.startsWith("```")) {
+            int firstNl = s.indexOf('\n');
+            if (firstNl > 0) {
+                s = s.substring(firstNl + 1);
+            }
+            if (s.endsWith("```")) {
+                s = s.substring(0, s.length() - 3);
+            }
+        }
+        return s.trim();
     }
 }

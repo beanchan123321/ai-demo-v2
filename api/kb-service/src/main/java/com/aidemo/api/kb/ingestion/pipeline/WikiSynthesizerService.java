@@ -205,7 +205,21 @@ public class WikiSynthesizerService {
         if (!StringUtils.hasText(res.getContent())) {
             throw new BusinessException(502, "wiki-synthesizer 返回内容为空");
         }
-        return objectMapper.readValue(res.getContent(), WikiSynthesizeOutput.class);
+        return objectMapper.readValue(stripJsonFence(res.getContent()), WikiSynthesizeOutput.class);
+    }
+
+    private String stripJsonFence(String raw) {
+        String s = raw.trim();
+        if (s.startsWith("```")) {
+            int firstNl = s.indexOf('\n');
+            if (firstNl > 0) {
+                s = s.substring(firstNl + 1);
+            }
+            if (s.endsWith("```")) {
+                s = s.substring(0, s.length() - 3);
+            }
+        }
+        return s.trim();
     }
 
     private void writePendingApprovalRecord(long tenantId, long wikiId, long operatorId) {
