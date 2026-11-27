@@ -10,6 +10,7 @@
 | 笔记 | 主题 | 一句话结论 | 来源 | 最后验证 |
 | --- | --- | --- | --- | --- |
 | [air-gap-audit.md](notes/air-gap-audit.md) | 断网外网依赖审计方法与结论 | 断网审计要区分应用外呼与浏览器自身流量；断网后唯一隐性依赖是时钟（TOTP ±30s） | air-gap-audit.md | 2026-10-24 |
+| [browser-smoke-session-rebuild.md](notes/browser-smoke-session-rebuild.md) | 浏览器冒烟：storageState 凭据与会话重建 | 雪花 ID 超安全整数会静默舍入；改密冒烟必须防真实提交（副作用=改库+删快照+拉黑）；会话重建走真实登录（captcha→SM4 加密 POST→解密响应） | ADV 顶栏「未知」修复复测 | 2026-11-25 |
 | [b2a3-identity-header-signing-trap.md](notes/b2a3-identity-header-signing-trap.md) | 等保身份头签名守卫 | 服务间转发身份头必须同步补签 X-User-Ts/X-User-Sig，否则下游 fail-closed 守卫一律 401 | b2a3-identity-header-signing-trap.md | 2026-11-04 |
 | [bi-dataset-conventions.md](notes/bi-dataset-conventions.md) | BI 数据集约定与创建机制 | 参数化 SQL 数据集字段回退读取+系统注入参数；Doris 丢子查询内无 LIMIT 的 ORDER BY；空窗口除零返回 NULL | home-stat-datasets.md | 2026-10-22 |
 | [bi-materialized-doris-traps.md](notes/bi-materialized-doris-traps.md) | BI 大屏与 Doris 物化表陷阱总集 | 坑集中在 schema 位置对齐、连接池配置、公开页身份上下文、SM4 时代响应瘦身四处 | bi-materialized-doris-traps.md | 2026-10-26 |
@@ -62,8 +63,8 @@
 | [v1-toolchain-integration-adv127.md](notes/v1-toolchain-integration-adv127.md) | V1 工具链整合（ADV-127） | 安全门禁三件套与 GitNexus 图谱已注册生效（23 工具/16 命令），AI 评审工具落 quality/ai/；Kodus/GitLab CI/EvoSuite/OCR 不移植；GitNexus 须便携 Node22+全局 dist 入口 | ADV-127 会话 | 2026-11-22 |
 | [agent-tooling-output-traps-20261122.md](notes/agent-tooling-output-traps-20261122.md) | 主控会话工具链卡点 | exec 嵌套输出必须显式转发、PowerShell 变量会被 JSON 层吞、跨轮等待用当轮 cell id、内联转义地狱改走脚本落盘 | 2026-11-22 日终收口会话 | 2026-11-22 |
 | [governance-hash-rotation-runbook.md](notes/governance-hash-rotation-runbook.md) | 治理哈希轮换 runbook | 改已批准资产必须同步轮换批准记录与 catalog 双处哈希（canonical UTF-8/LF，单级 previous），CRLF 行尾会坑换行锚点，收尾以 verify 1741 全过为准 | 2026-11-22 DW/BI 迁移批收口 | 2026-11-22 |
-| [ones-migration-20261122.md](notes/ones-migration-20261122.md) | ONES 迁移（Jira/Notion → ONES） | 项目追踪与 Wiki 迁移 ONES（projectID=JVjXfvOqG2jpNYn4、spaceID=WpG1JNn6），类型口径大型工作+任务，13 单元大型工作 ADV-1~13 作归口父单（不使用模块）；Jira 历史 54 工单已原样迁入；Wiki 终版=需求/产品文档 V1.0.1（终版）各一份（3FMZaWGz/XkodhuiD，REQ-01~28/US-01~32/ACC 62 条，9 条拍板沿用 v1），V1.0 及坏页 12+ 张待 UI 清理；ADV-81~90+ADV-72 锚点已全部换新编号（复检 11/11 PASS）；ONES Wiki 渲染规则：create_page 表格必须带 |---| 分隔行、回读会省略分隔行、相邻文本行需空行分隔 | Bean 会话明确指令（ADV-14/ADV-17/ADV-72/分区收敛/地图修正 2026-11-23） | 2026-11-23 |
-| [ones-figma-full-connection.md](notes/ones-figma-full-connection.md) | ONES/Figma 全连接口径 | 需求单+迭代记录（TM-12）、bug入ONES监管（TM-13）、全员可读ONES与Figma；契约3.4.0+13单元同步 | Bean 会话（LOCAL-20261123-ONES-FIGMA） | 2026-11-23 |
+| [ones-migration-20261122.md（DEPRECATED，已改回 Jira + Notion）](notes/ones-migration-20261122.md（DEPRECATED，已改回 Jira + Notion）) | ONES 迁移（Jira/Notion → ONES） | 项目追踪与 Wiki 迁移 ONES（projectID=JVjXfvOqG2jpNYn4、spaceID=WpG1JNn6），类型口径大型工作+任务，13 单元大型工作 ADV-1~13 作归口父单（不使用模块）；Jira 历史 54 工单已原样迁入；Wiki 终版=需求/产品文档 V1.0.1（终版）各一份（3FMZaWGz/XkodhuiD，REQ-01~28/US-01~32/ACC 62 条，9 条拍板沿用 v1），V1.0 及坏页 12+ 张待 UI 清理；ADV-81~90+ADV-72 锚点已全部换新编号（复检 11/11 PASS）；ONES Wiki 渲染规则：create_page 表格必须带 |---| 分隔行、回读会省略分隔行、相邻文本行需空行分隔 | Bean 会话明确指令（ADV-14/ADV-17/ADV-72/分区收敛/地图修正 2026-11-23） | 2026-11-23 |
+| [ones-figma-full-connection.md（ONES 部分 DEPRECATED，Figma 仍有效）](notes/ones-figma-full-connection.md（ONES 部分 DEPRECATED，Figma 仍有效）) | ONES/Figma 全连接口径 | 需求单+迭代记录（TM-12）、bug入ONES监管（TM-13）、全员可读ONES与Figma；契约3.4.0+13单元同步 | Bean 会话（LOCAL-20261123-ONES-FIGMA） | 2026-11-23 |
 | [b5-cdc-materialized-exec-env-20261123.md](notes/b5-cdc-materialized-exec-env-20261123.md) | B5 CDC/物化执行环境与 harness 陷阱 | Doris root@localhost 带密码而 root@% 空密码的双账号陷阱；V2 物化链硬编码 V1 种子数据源 ID 需补种+DatasourceSecretMigration 自动加密；DESCRIBE 多行解析与批次终态 precheck 两大脚本范式 | B5 执行批次（LOCAL-20261122-TEST-EXEC-B5） | 2026-11-23 |
 | [figma-system-ui-fix-20261123.md](notes/figma-system-ui-fix-20261123.md) | Figma 系统管理/日志/数据仓库/告警管理视觉升级批次 | 批量视觉治理先小样本验证再全量；旧主题色按语义与节点类型分流，弹窗加宽需先修 FILL 与 overflow，标签/分页/占位符统一 token | Bean 会话（ADV-103/104） | 2026-11-23 |
 | [dw-figma-selfcheck-element-plus-traps.md](notes/dw-figma-selfcheck-element-plus-traps.md) | 数据仓库 Figma 自校与 Element Plus 陷阱 | 固定列 sticky!important 需同等优先级覆盖，列宽>容器时被钳制盖首列；自校度量/截图工作流与端口归属核对要点；shell padding 32→24 属跨域依赖 | ADV-110 会话 | 2026-11-24 |
@@ -71,6 +72,7 @@
 | [monitor-api-contract-alignment-20261124.md](notes/monitor-api-contract-alignment-20261124.md) | monitor-service 前端契约对齐 | URL 去 ID 后方法不统一要按 Controller 核（alert-event page/unread 是 GET）；toggle 传 Boolean、batch-delete/export 传 List<Long>；导出文件名用 transformResponse 回带 Content-Disposition；log/page ruleId 必填无规则时不发请求 | ADV-127 会话（vue_developer） | 2026-11-24 |
 | [adv131-132-remove-meeting-components-20261125.md](notes/adv131-132-remove-meeting-components-20261125.md) | BI看板移除会议/终端/会议室/MCU组件与会议看板 | 组件链三处同删（编辑器/ComponentBlock/组件文件）；会议看板整链=前端整页+路由+API+后端7类+两份SQL种子3记录+绑定14条；本地库已初始化的菜单需 mysqldump 备份后手工 DELETE 同口径清理 | ADV-131/132 会话（主控+vue_dev+java_dev） | 2026-11-25 |
 | [adv136-v1-sync-and-project-rebrand-20261125.md](notes/adv136-v1-sync-and-project-rebrand-20261125.md) | V1数据迁移与系统配置项目化 | 数据仓清空流程（停服务→备份→TRUNCATE 14表→重启）；V1→V2 迁移 --ignore-table 与 monitor --complete-insert 口径；perm_type=0 才是页面菜单根因；mysqldump 超长行用 PowerShell IO.File 替换；摘要声称的落盘必须 rg 复核 | ADV-136 会话（主控） | 2026-11-25 |
+| [kb-service-phase0.md](notes/kb-service-phase0.md) | kb-service Phase 0 微服务落地 | api/kb-service(8092) 接入网关(/api/kb/**)与 Nacos；Flyway 共库必须设独立 table 与 baseline-version=0；deleted=id 唯一键；网关剥离 X-Tenant-Id/X-Acl-Roles | ADV-128~132 会话 | 2026-11-27 |
 
 ## archive/v1/（环境类原样保留 3 篇）
 

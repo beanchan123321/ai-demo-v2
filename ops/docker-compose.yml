@@ -750,6 +750,43 @@ services:
       start_period: 60s
     networks: [ai-v2-net]
 
+  # 知识库与企业智能体服务（ADV-130；Flyway 独立历史表 flyway_schema_history_kb）
+  kb-service:
+    profiles: ["data-stack"]
+    image: ai-v2/kb-service:local
+    build:
+      context: ..
+      dockerfile: ops/docker/Dockerfile.kb-service
+    container_name: ai-v2-kb-service
+    restart: unless-stopped
+    environment:
+      JAVA_OPTS: "-Xms256m -Xmx1g -XX:+UseZGC -XX:+UseContainerSupport -XX:+ExitOnOutOfMemoryError -Djava.net.preferIPv4Stack=true -Duser.timezone=Asia/Shanghai"
+      TZ: Asia/Shanghai
+      SERVER_PORT: "8092"
+      NACOS_SERVER_ADDR: nacos:8848
+      NACOS_USERNAME: nacos
+      NACOS_PASSWORD: ${NACOS_PASSWORD:?required in ops/.env}
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      KB_DB_NAME: ${KB_DB_NAME:-sys_user}
+      MYSQL_USER: ai_user
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?required in ops/.env}
+      AIDEMO_INTERNAL_TOKEN: ${AIDEMO_INTERNAL_TOKEN:?required in ops/.env}
+    ports:
+      - "127.0.0.1:${KB_HOST_PORT:-19092}:8092"   # 仅本地调试入口，API 统一经网关
+    depends_on:
+      nacos:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/8092 || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    networks: [ai-v2-net]
+
   # ==========================================================================
   # 可观测性（profiles: optional-observability，按需启动）
   # ==========================================================================
