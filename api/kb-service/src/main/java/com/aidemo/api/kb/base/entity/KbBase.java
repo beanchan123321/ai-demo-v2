@@ -10,4 +10,5 @@ public class KbBase extends BaseEntity {
     private String name;
     private String description;
     private String aclRoles;
+    private Boolean autoPublishWiki;
 }

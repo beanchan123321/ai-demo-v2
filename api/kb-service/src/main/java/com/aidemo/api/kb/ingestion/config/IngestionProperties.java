@@ -25,6 +25,7 @@ public class IngestionProperties {
         private String baseUrl = "http://ai-gateway-service:8093";
         private String embedLogicCode = "embed-default";
         private String extractLogicCode = "extract-json";
+        private String wikiLogicCode = "wiki-synthesizer";
     }
 
     @Data
@@ -52,6 +53,7 @@ public class IngestionProperties {
         private String password = "";
         private String chunkIndex = "kb_chunk_idx";
         private String aliasIndex = "kg_entity_alias_idx";
+        private String wikiIndex = "kb_wiki_idx";
     }
 
     @Data

@@ -6,12 +6,14 @@ import com.aidemo.api.kb.base.entity.KbCategory;
 import com.aidemo.api.kb.base.entity.KbDocument;
 import com.aidemo.api.kb.base.mapper.KbChunkMapper;
 import com.aidemo.api.kb.base.mapper.KbDocumentMapper;
+import com.aidemo.api.kb.base.mapper.KbWikiPageMapper;
 import com.aidemo.api.kb.common.Checks;
 import com.aidemo.api.kb.common.approval.ApprovalStatus;
 import com.aidemo.api.kb.common.tenant.TenantContext;
 import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.id.SnowflakeIdGenerator;
 import com.aidemo.common.result.PageResult;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,6 +25,7 @@ public class KbDocumentService {
     private final KbBaseService baseService;
     private final KbCategoryService categoryService;
     private final SnowflakeIdGenerator idGenerator;
+    private KbWikiPageMapper wikiPageMapper;
 
     public KbDocumentService(KbDocumentMapper documentMapper, KbChunkMapper chunkMapper,
                              KbBaseService baseService, KbCategoryService categoryService,
@@ -32,6 +35,11 @@ public class KbDocumentService {
         this.baseService = baseService;
         this.categoryService = categoryService;
         this.idGenerator = idGenerator;
+    }
+
+    @Autowired(required = false)
+    public void setWikiPageMapper(KbWikiPageMapper wikiPageMapper) {
+        this.wikiPageMapper = wikiPageMapper;
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -65,6 +73,7 @@ public class KbDocumentService {
         fill(e, req);
         if (status == ApprovalStatus.APPROVED) {
             e.setApprovalStatus(ApprovalStatus.DRAFT.name());
+            markRelatedWikiNeedReview(TenantContext.tenantId(), id, TenantContext.userId());
         }
         e.setUpdatedBy(TenantContext.userId());
         documentMapper.update(e);
@@ -79,12 +88,22 @@ public class KbDocumentService {
         long userId = TenantContext.userId();
         chunkMapper.softDeleteByDoc(tenantId, id, userId);
         documentMapper.softDelete(tenantId, id, userId);
+        markRelatedWikiNeedReview(tenantId, id, userId);
     }
 
     /** 已通过文档在切片变更时同步退回草稿。 */
     public void markDraftIfApproved(KbDocument doc) {
         if (ApprovalStatus.APPROVED.name().equals(doc.getApprovalStatus())) {
-            documentMapper.resetApprovedToDraft(TenantContext.tenantId(), doc.getId(), TenantContext.userId());
+            long tenantId = TenantContext.tenantId();
+            long userId = TenantContext.userId();
+            documentMapper.resetApprovedToDraft(tenantId, doc.getId(), userId);
+            markRelatedWikiNeedReview(tenantId, doc.getId(), userId);
+        }
+    }
+
+    private void markRelatedWikiNeedReview(long tenantId, long docId, long userId) {
+        if (wikiPageMapper != null) {
+            wikiPageMapper.markNeedReviewByDocId(tenantId, String.valueOf(docId), userId);
         }
     }
 

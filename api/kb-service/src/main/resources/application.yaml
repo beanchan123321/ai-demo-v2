@@ -50,6 +50,7 @@ kb:
     base-url: ${AI_GATEWAY_URL:http://ai-gateway-service:8093}
     embed-logic-code: ${KB_EMBED_LOGIC_CODE:embed-default}
     extract-logic-code: ${KB_EXTRACT_LOGIC_CODE:extract-json}
+    wiki-logic-code: ${KB_WIKI_LOGIC_CODE:wiki-synthesizer}
   ingestion:
     chunk-size: ${KB_CHUNK_SIZE:300}
     chunk-overlap: ${KB_CHUNK_OVERLAP:40}
@@ -68,6 +69,7 @@ kb:
     password: "${ELASTIC_PASSWORD:}"
     chunk-index: ${KB_ES_CHUNK_INDEX:kb_chunk_idx}
     alias-index: ${KB_ES_ALIAS_INDEX:kg_entity_alias_idx}
+    wiki-index: ${KB_ES_WIKI_INDEX:kb_wiki_idx}
   neo4j:
     enabled: ${KB_NEO4J_ENABLED:true}
     uri: ${NEO4J_URI:bolt://localhost:7687}

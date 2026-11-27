@@ -3,7 +3,7 @@ package com.aidemo.api.kb.common.approval;
 import com.aidemo.common.exception.BusinessException;
 
 public enum BizType {
-    DOC, ONTOLOGY;
+    DOC, ONTOLOGY, WIKI;
 
     public static BizType of(String value) {
         try {

@@ -6,6 +6,7 @@ import com.aidemo.api.kb.base.entity.KbDocument;
 import com.aidemo.api.kb.base.mapper.KbBaseMapper;
 import com.aidemo.api.kb.base.mapper.KbChunkMapper;
 import com.aidemo.api.kb.base.mapper.KbDocumentMapper;
+import com.aidemo.api.kb.common.event.KbIngestionCompletedEvent;
 import com.aidemo.api.kb.ingestion.chunk.WindowTextChunker;
 import com.aidemo.api.kb.ingestion.client.AiGatewayClient;
 import com.aidemo.api.kb.ingestion.config.IngestionProperties;
@@ -17,14 +18,19 @@ import com.aidemo.api.kb.ingestion.store.VectorStoreWriter;
 import com.aidemo.common.id.SnowflakeIdGenerator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import tools.jackson.databind.ObjectMapper;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * kb-service Phase 1 四库写入编排器（Small-to-Big + 3块合并抽图谱省Token）：
@@ -50,6 +56,8 @@ public class KbIngestionOrchestrator {
     private final IngestionProperties properties;
     private final SnowflakeIdGenerator idGenerator;
     private final ObjectMapper objectMapper;
+    @Autowired(required = false)
+    private ApplicationEventPublisher eventPublisher;
 
     public void ingestApprovedDocument(long tenantId, long docId, long operatorId) {
         KbDocument doc = documentMapper.selectById(tenantId, docId);
@@ -132,9 +140,14 @@ public class KbIngestionOrchestrator {
             esStoreWriter.indexChunks(esDocs);
 
             // 4. 知识图谱防重复抽取：相邻 N 个核心块拼装为不重叠的约 900 字大块再抽三元组
-            extractAndWriteGraph(tenantId, docId, normalizedText, slices, savedChunks, cfg.getKgMergeChunks());
+            List<String> entityIds = extractAndWriteGraph(
+                    tenantId, docId, normalizedText, slices, savedChunks, cfg.getKgMergeChunks());
 
             documentMapper.updateSyncStatus(tenantId, docId, "SYNCED");
+            if (eventPublisher != null) {
+                eventPublisher.publishEvent(new KbIngestionCompletedEvent(
+                        tenantId, doc.getKbId(), docId, doc.getTitle(), entityIds, operatorId, Instant.now()));
+            }
         } catch (RuntimeException ex) {
             log.error("文档四库摄取失败: tenantId={}, docId={}, err={}", tenantId, docId, ex.getMessage(), ex);
             documentMapper.updateSyncStatus(tenantId, docId, "FAILED");
@@ -142,15 +155,15 @@ public class KbIngestionOrchestrator {
         }
     }
 
-    private void extractAndWriteGraph(long tenantId,
-                                      long docId,
-                                      String normalizedText,
-                                      List<WindowTextChunker.ChunkSlice> slices,
-                                      List<KbChunk> chunks,
-                                      int mergeCount) {
+    private List<String> extractAndWriteGraph(long tenantId,
+                                              long docId,
+                                              String normalizedText,
+                                              List<WindowTextChunker.ChunkSlice> slices,
+                                              List<KbChunk> chunks,
+                                              int mergeCount) {
         OntologySchemaBuilder.OntologySnapshot ontology = ontologySchemaBuilder.buildForTenant(tenantId);
         if (ontology.empty() || chunks.isEmpty()) {
-            return;
+            return List.of();
         }
         int step = Math.max(1, mergeCount);
         String systemPrompt = "你是企业知识图谱抽取专家。请严格按以下本体定义和 JSON Schema 从文本中抽取实体和关系：\n"
@@ -158,6 +171,7 @@ public class KbIngestionOrchestrator {
 
         List<GraphStoreWriter.GraphEntityNode> allNodes = new ArrayList<>();
         List<GraphStoreWriter.GraphRelationEdge> allEdges = new ArrayList<>();
+        Set<String> canonicalEntities = new LinkedHashSet<>();
 
         for (int i = 0; i < chunks.size(); i += step) {
             int endIdx = Math.min(chunks.size(), i + step);
@@ -182,6 +196,7 @@ public class KbIngestionOrchestrator {
                     String canonical = esStoreWriter.resolveCanonicalEntityName(
                             tenantId, item.getClassCode(), item.getName(), item.getAliases());
                     nameMapping.put(item.getName(), canonical);
+                    canonicalEntities.add(canonical);
                     allNodes.add(new GraphStoreWriter.GraphEntityNode(
                             tenantId, docId, primaryChunkId, groupChunkIds,
                             item.getClassCode(), canonical, item.getProperties()));
@@ -197,6 +212,7 @@ public class KbIngestionOrchestrator {
             }
         }
         graphStoreWriter.writeGraph(allNodes, allEdges);
+        return new ArrayList<>(canonicalEntities);
     }
 
     private String reconstructTextWithoutOverlap(List<KbChunk> chunks) {
