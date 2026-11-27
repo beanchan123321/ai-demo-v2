@@ -16,6 +16,7 @@ public class IngestionProperties {
 
     private AiGateway aiGateway = new AiGateway();
     private Ingestion ingestion = new Ingestion();
+    private Retrieval retrieval = new Retrieval();
     private Milvus milvus = new Milvus();
     private Es es = new Es();
     private Neo4j neo4j = new Neo4j();
@@ -26,6 +27,22 @@ public class IngestionProperties {
         private String embedLogicCode = "embed-default";
         private String extractLogicCode = "extract-json";
         private String wikiLogicCode = "wiki-synthesizer";
+        private String intentFastLogicCode = "intent-fast";
+        private String intentRouterLogicCode = "intent-router";
+        private String rerankLogicCode = "rerank-default";
+        private String chatFastLogicCode = "chat-fast";
+        private String chatStrongLogicCode = "chat-strong";
+    }
+
+    @Data
+    public static class Retrieval {
+        private double wikiHitThreshold = 0.78;
+        private int rerankMinCandidates = 5;
+        private double rerankAmbiguityGap = 0.03;
+        private int rrfK = 60;
+        private int vectorTopK = 10;
+        private int bm25TopK = 10;
+        private int finalTopK = 5;
     }
 
     @Data

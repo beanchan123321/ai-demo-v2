@@ -4,7 +4,10 @@ import com.aidemo.api.aigateway.dto.ChatCompletionRequest;
 import com.aidemo.api.aigateway.dto.ChatCompletionResponse;
 import com.aidemo.api.aigateway.dto.EmbeddingRequest;
 import com.aidemo.api.aigateway.dto.EmbeddingResponse;
+import com.aidemo.api.aigateway.dto.RerankRequest;
+import com.aidemo.api.aigateway.dto.RerankResponse;
 import com.aidemo.api.aigateway.entity.AiModelConfig;
+import com.aidemo.common.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
@@ -15,13 +18,19 @@ import org.springframework.ai.chat.prompt.Prompt;
 import org.springframework.ai.embedding.Embedding;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.openai.OpenAiEmbeddingOptions;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.MediaType;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
+import org.springframework.web.client.RestClient;
 import reactor.core.publisher.Flux;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -162,5 +171,69 @@ public class AiInvokeService {
             optBuilder.outputSchema(req.getJsonSchema());
         }
         return new Prompt(messages, optBuilder.build());
+    }
+
+    @SuppressWarnings("unchecked")
+    public RerankResponse rerank(Long tenantId,
+                                 String callerService,
+                                 String bizScene,
+                                 RerankRequest req) {
+        long start = System.currentTimeMillis();
+        String actualModel = null;
+        try {
+            DynamicModelFactory.RerankTarget target =
+                    dynamicModelFactory.getRerankTarget(tenantId, req.getLogicCode());
+            actualModel = target.config().getActualModelName();
+            int topN = req.getTopN() != null && req.getTopN() > 0
+                    ? Math.min(req.getTopN(), req.getDocuments().size())
+                    : req.getDocuments().size();
+
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("model", actualModel);
+            body.put("query", req.getQuery());
+            body.put("documents", req.getDocuments());
+            body.put("top_n", topN);
+
+            Map<String, Object> raw = invokeRerankEndpoint(target, body);
+            List<Map<String, Object>> rawResults = raw != null
+                    ? (List<Map<String, Object>>) raw.getOrDefault("results", List.of())
+                    : List.of();
+            List<RerankResponse.RerankItem> items = rawResults.stream()
+                    .map(r -> new RerankResponse.RerankItem(
+                            ((Number) r.get("index")).intValue(),
+                            ((Number) r.getOrDefault("relevance_score", r.getOrDefault("score", 0.0))).doubleValue()))
+                    .sorted(Comparator.comparingDouble(RerankResponse.RerankItem::getScore).reversed())
+                    .limit(topN)
+                    .toList();
+
+            long latency = System.currentTimeMillis() - start;
+            usageLogService.recordAsync(tenantId, callerService, bizScene, req.getLogicCode(),
+                    actualModel, 0, 0, latency, "SUCCESS", null);
+            return new RerankResponse(actualModel, items);
+        } catch (RuntimeException ex) {
+            long latency = System.currentTimeMillis() - start;
+            usageLogService.recordAsync(tenantId, callerService, bizScene, req.getLogicCode(),
+                    actualModel, 0, 0, latency, "FAILED", ex.getMessage());
+            throw ex;
+        }
+    }
+
+    protected Map<String, Object> invokeRerankEndpoint(DynamicModelFactory.RerankTarget target,
+                                                       Map<String, Object> body) {
+        String url = target.baseUrl().endsWith("/rerank") ? target.baseUrl() : target.baseUrl() + "/rerank";
+        RestClient.RequestBodySpec spec = RestClient.create()
+                .post()
+                .uri(url)
+                .contentType(MediaType.APPLICATION_JSON);
+        if (StringUtils.hasText(target.apiKey())) {
+            spec.header("Authorization", "Bearer " + target.apiKey());
+        }
+        Map<String, Object> resp = spec.body(body)
+                .retrieve()
+                .body(new ParameterizedTypeReference<>() {});
+        if (resp == null) {
+            throw new BusinessException(502, "精排模型返回为空");
+        }
+        return resp;
     }
 }

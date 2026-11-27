@@ -11,6 +11,7 @@ import lombok.Setter;
 @Setter
 public class KbWikiPage extends BaseEntity {
     private Long kbId;
+    private Long categoryId;
     private String title;
     private String aliases;
     private String summary;

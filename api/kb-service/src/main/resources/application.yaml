@@ -51,6 +51,19 @@ kb:
     embed-logic-code: ${KB_EMBED_LOGIC_CODE:embed-default}
     extract-logic-code: ${KB_EXTRACT_LOGIC_CODE:extract-json}
     wiki-logic-code: ${KB_WIKI_LOGIC_CODE:wiki-synthesizer}
+    intent-fast-logic-code: ${KB_INTENT_FAST_LOGIC_CODE:intent-fast}
+    intent-router-logic-code: ${KB_INTENT_ROUTER_LOGIC_CODE:intent-router}
+    rerank-logic-code: ${KB_RERANK_LOGIC_CODE:rerank-default}
+    chat-fast-logic-code: ${KB_CHAT_FAST_LOGIC_CODE:chat-fast}
+    chat-strong-logic-code: ${KB_CHAT_STRONG_LOGIC_CODE:chat-strong}
+  retrieval:
+    wiki-hit-threshold: ${KB_WIKI_HIT_THRESHOLD:0.78}
+    rerank-min-candidates: ${KB_RERANK_MIN_CANDIDATES:5}
+    rerank-ambiguity-gap: ${KB_RERANK_AMBIGUITY_GAP:0.03}
+    rrf-k: ${KB_RRF_K:60}
+    vector-top-k: ${KB_VECTOR_TOP_K:10}
+    bm25-top-k: ${KB_BM25_TOP_K:10}
+    final-top-k: ${KB_FINAL_TOP_K:5}
   ingestion:
     chunk-size: ${KB_CHUNK_SIZE:300}
     chunk-overlap: ${KB_CHUNK_OVERLAP:40}

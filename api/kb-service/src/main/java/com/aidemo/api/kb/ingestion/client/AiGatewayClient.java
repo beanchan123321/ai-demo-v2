@@ -124,10 +124,101 @@ public class AiGatewayClient {
         return resp.getData();
     }
 
+    public RerankResult rerank(long tenantId, String bizScene, String query, List<String> documents, int topN) {
+        return rerank(tenantId, bizScene, properties.getAiGateway().getRerankLogicCode(), query, documents, topN);
+    }
+
+    public RerankResult rerank(long tenantId,
+                               String bizScene,
+                               String logicCode,
+                               String query,
+                               List<String> documents,
+                               int topN) {
+        RerankPayload payload = new RerankPayload(logicCode, query, documents, topN);
+        RestClient.RequestBodySpec spec = restClient.post()
+                .uri("/internal/ai/v1/rerank")
+                .contentType(MediaType.APPLICATION_JSON)
+                .header("X-Tenant-Id", String.valueOf(tenantId))
+                .header("X-Caller-Service", "kb-service")
+                .header("X-Biz-Scene", bizScene);
+        if (StringUtils.hasText(internalToken)) {
+            spec.header("X-Internal-Token", internalToken);
+        }
+        Result<RerankResult> resp = spec.body(payload)
+                .retrieve()
+                .body(new ParameterizedTypeReference<>() {});
+        if (resp == null || resp.getCode() != 200 || resp.getData() == null) {
+            String msg = resp != null ? resp.getMessage() : "网关响应为空";
+            throw new BusinessException(502, "调用 ai-gateway rerank 失败: " + msg);
+        }
+        return resp.getData();
+    }
+
+    public void streamChat(long tenantId,
+                           String bizScene,
+                           String logicCode,
+                           String systemPrompt,
+                           String userPrompt,
+                           Double temperature,
+                           java.util.function.Consumer<String> onDelta) {
+        try {
+            ChatPayload payload = new ChatPayload(logicCode, systemPrompt, userPrompt, temperature, null);
+            String json = new tools.jackson.databind.ObjectMapper().writeValueAsString(payload);
+            java.net.http.HttpRequest.Builder reqBuilder = java.net.http.HttpRequest.newBuilder()
+                    .uri(java.net.URI.create(properties.getAiGateway().getBaseUrl() + "/internal/ai/v1/chat/stream"))
+                    .header("Content-Type", "application/json")
+                    .header("Accept", "text/event-stream")
+                    .header("X-Tenant-Id", String.valueOf(tenantId))
+                    .header("X-Caller-Service", "kb-service")
+                    .header("X-Biz-Scene", bizScene);
+            if (StringUtils.hasText(internalToken)) {
+                reqBuilder.header("X-Internal-Token", internalToken);
+            }
+            java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient();
+            java.net.http.HttpResponse<java.util.stream.Stream<String>> response = client.send(
+                    reqBuilder.POST(java.net.http.HttpRequest.BodyPublishers.ofString(json)).build(),
+                    java.net.http.HttpResponse.BodyHandlers.ofLines());
+            if (response.statusCode() >= 400) {
+                throw new BusinessException(502, "调用 ai-gateway chat/stream 失败: HTTP " + response.statusCode());
+            }
+            response.body().forEach(line -> {
+                if (line != null && line.startsWith("data:")) {
+                    String data = line.substring(5);
+                    if (!data.isEmpty() && data.charAt(0) == ' ') {
+                        data = data.substring(1);
+                    }
+                    if (!data.isEmpty()) {
+                        onDelta.accept(data);
+                    }
+                }
+            });
+        } catch (BusinessException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new BusinessException(502, "流式调用 ai-gateway 失败: " + ex.getMessage());
+        }
+    }
+
     public record EmbeddingPayload(String logicCode, List<String> texts, Integer dimensions) {}
 
     public record ChatPayload(String logicCode, String systemPrompt, String userPrompt,
                               Double temperature, String jsonSchema) {}
+
+    public record RerankPayload(String logicCode, String query, List<String> documents, Integer topN) {}
+
+    @Data
+    public static class RerankResult {
+        private String model;
+        private List<RerankItem> results;
+    }
+
+    @Data
+    @lombok.NoArgsConstructor
+    @lombok.AllArgsConstructor
+    public static class RerankItem {
+        private Integer index;
+        private Double score;
+    }
 
     @Data
     public static class EmbeddingResult {

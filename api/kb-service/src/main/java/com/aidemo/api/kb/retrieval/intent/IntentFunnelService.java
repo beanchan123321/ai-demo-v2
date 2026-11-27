@@ -1,0 +1,151 @@
+package com.aidemo.api.kb.retrieval.intent;
+
+import com.aidemo.api.kb.ingestion.client.AiGatewayClient;
+import com.aidemo.api.kb.ingestion.config.IngestionProperties;
+import com.aidemo.api.kb.ingestion.graph.OntologySchemaBuilder;
+import com.aidemo.api.kb.retrieval.dto.IntentResult;
+import lombok.Data;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+import tools.jackson.databind.ObjectMapper;
+
+import java.util.List;
+import java.util.Set;
+
+/**
+ * 两级意图分析漏斗：
+ * L1 (规则 + intent-fast) -> 拦截闲聊；
+ * L2 (intent-router + 本体 Schema 注入) -> 输出 Query 改写、核心实体与多跳判定。
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class IntentFunnelService {
+
+    private static final String BIZ_SCENE_L1 = "kb-intent-l1";
+    private static final String BIZ_SCENE_L2 = "kb-intent-l2";
+    private static final Set<String> CHITCHAT_KEYWORDS = Set.of(
+            "你好", "您好", "嗨", "hi", "hello", "谢谢", "感谢", "再见", "拜拜", "你是谁"
+    );
+
+    private static final String L1_SCHEMA = """
+            {
+              "type": "object",
+              "properties": {
+                "intent": { "type": "string", "enum": ["CHITCHAT", "WIKI_LOOKUP", "COMPLEX_QA"] }
+              },
+              "required": ["intent"],
+              "additionalProperties": false
+            }
+            """;
+
+    private static final String L2_SCHEMA = """
+            {
+              "type": "object",
+              "properties": {
+                "rewrittenQuery": { "type": "string" },
+                "entities": { "type": "array", "items": { "type": "string" } },
+                "categoryIds": { "type": "array", "items": { "type": "integer" } },
+                "needGraph": { "type": "boolean" },
+                "needDetail": { "type": "boolean" }
+              },
+              "required": ["rewrittenQuery", "entities", "categoryIds", "needGraph", "needDetail"],
+              "additionalProperties": false
+            }
+            """;
+
+    private final AiGatewayClient aiGatewayClient;
+    private final OntologySchemaBuilder ontologySchemaBuilder;
+    private final IngestionProperties properties;
+    private final ObjectMapper objectMapper;
+
+    public IntentResult analyze(long tenantId, String query) {
+        String trimmed = query != null ? query.trim() : "";
+        if (!StringUtils.hasText(trimmed) || isRuleChitchat(trimmed)) {
+            IntentResult res = new IntentResult();
+            res.setL1Intent(IntentResult.L1Intent.CHITCHAT);
+            res.setRewrittenQuery(trimmed);
+            return res;
+        }
+
+        IntentResult.L1Intent l1 = classifyL1(tenantId, trimmed);
+        if (l1 == IntentResult.L1Intent.CHITCHAT) {
+            IntentResult res = new IntentResult();
+            res.setL1Intent(IntentResult.L1Intent.CHITCHAT);
+            res.setRewrittenQuery(trimmed);
+            return res;
+        }
+
+        return routeL2(tenantId, trimmed, l1);
+    }
+
+    private boolean isRuleChitchat(String q) {
+        String lower = q.toLowerCase();
+        return CHITCHAT_KEYWORDS.contains(lower);
+    }
+
+    private IntentResult.L1Intent classifyL1(long tenantId, String query) {
+        try {
+            AiGatewayClient.ChatResult res = aiGatewayClient.chatCompletion(
+                    tenantId, BIZ_SCENE_L1,
+                    properties.getAiGateway().getIntentFastLogicCode(),
+                    "你是企业知识库意图初筛分类器。判断用户输入属于 CHITCHAT(闲聊/寒暄)、WIKI_LOOKUP(概念/百科查询) 还是 COMPLEX_QA(复杂业务/规则/多跳推理问答)。",
+                    query, 0.0, L1_SCHEMA);
+            if (res != null && StringUtils.hasText(res.getContent())) {
+                L1Output out = objectMapper.readValue(res.getContent(), L1Output.class);
+                if (out.getIntent() != null) {
+                    return IntentResult.L1Intent.valueOf(out.getIntent());
+                }
+            }
+        } catch (Exception ex) {
+            log.warn("L1 意图分类降级为 COMPLEX_QA: {}", ex.getMessage());
+        }
+        return IntentResult.L1Intent.COMPLEX_QA;
+    }
+
+    private IntentResult routeL2(long tenantId, String query, IntentResult.L1Intent l1) {
+        OntologySchemaBuilder.OntologySnapshot ontology = ontologySchemaBuilder.buildForTenant(tenantId);
+        String sysPrompt = "你是企业知识库语义路由专家。结合以下本体定义，改写用户查询(rewrittenQuery)，提取核心实体(entities)，判断是否需要图谱多跳(needGraph)以及是否需要原文细节(needDetail)。\n"
+                + (ontology.empty() ? "" : ontology.promptDescription());
+        try {
+            AiGatewayClient.ChatResult res = aiGatewayClient.chatCompletion(
+                    tenantId, BIZ_SCENE_L2,
+                    properties.getAiGateway().getIntentRouterLogicCode(),
+                    sysPrompt, query, 0.0, L2_SCHEMA);
+            if (res != null && StringUtils.hasText(res.getContent())) {
+                L2Output out = objectMapper.readValue(res.getContent(), L2Output.class);
+                IntentResult intent = new IntentResult();
+                intent.setL1Intent(l1);
+                intent.setRewrittenQuery(StringUtils.hasText(out.getRewrittenQuery()) ? out.getRewrittenQuery() : query);
+                intent.setEntities(out.getEntities() != null ? out.getEntities() : List.of());
+                intent.setCategoryIds(out.getCategoryIds() != null ? out.getCategoryIds() : List.of());
+                intent.setNeedGraph(out.isNeedGraph());
+                intent.setNeedDetail(out.isNeedDetail());
+                return intent;
+            }
+        } catch (Exception ex) {
+            log.warn("L2 语义路由降级为原始查询: {}", ex.getMessage());
+        }
+        IntentResult fallback = new IntentResult();
+        fallback.setL1Intent(l1);
+        fallback.setRewrittenQuery(query);
+        fallback.setNeedDetail(l1 == IntentResult.L1Intent.COMPLEX_QA);
+        return fallback;
+    }
+
+    @Data
+    public static class L1Output {
+        private String intent;
+    }
+
+    @Data
+    public static class L2Output {
+        private String rewrittenQuery;
+        private List<String> entities;
+        private List<Long> categoryIds;
+        private boolean needGraph;
+        private boolean needDetail;
+    }
+}

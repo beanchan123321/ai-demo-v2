@@ -13,10 +13,10 @@ public interface KbWikiPageMapper {
 
     @Insert("""
             INSERT INTO kb_wiki_page (
-                id, tenant_id, kb_id, title, aliases, summary, source_doc_ids, entity_ids,
+                id, tenant_id, kb_id, category_id, title, aliases, summary, source_doc_ids, entity_ids,
                 approval_status, version, last_change_log, need_review, created_by, updated_by
             ) VALUES (
-                #{id}, #{tenantId}, #{kbId}, #{title}, #{aliases}, #{summary}, #{sourceDocIds}, #{entityIds},
+                #{id}, #{tenantId}, #{kbId}, #{categoryId}, #{title}, #{aliases}, #{summary}, #{sourceDocIds}, #{entityIds},
                 #{approvalStatus}, #{version}, #{lastChangeLog}, #{needReview}, #{createdBy}, #{updatedBy}
             )
             """)

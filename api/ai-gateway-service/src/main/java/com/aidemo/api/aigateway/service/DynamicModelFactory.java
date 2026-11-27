@@ -34,10 +34,13 @@ public class DynamicModelFactory {
 
     private final Map<String, CachedChatEntry> chatCache = new ConcurrentHashMap<>();
     private final Map<String, CachedEmbeddingEntry> embeddingCache = new ConcurrentHashMap<>();
+    private final Map<String, RerankTarget> rerankCache = new ConcurrentHashMap<>();
 
     public record CachedChatEntry(AiModelConfig config, OpenAiChatModel model) {}
 
     public record CachedEmbeddingEntry(AiModelConfig config, OpenAiEmbeddingModel model) {}
+
+    public record RerankTarget(AiModelConfig config, String baseUrl, String apiKey) {}
 
     public CachedChatEntry getChatModel(Long tenantId, String logicCode) {
         String key = cacheKey(tenantId, logicCode);
@@ -49,10 +52,23 @@ public class DynamicModelFactory {
         return embeddingCache.computeIfAbsent(key, k -> buildEmbeddingEntry(tenantId, logicCode));
     }
 
+    public RerankTarget getRerankTarget(Long tenantId, String logicCode) {
+        String key = cacheKey(tenantId, logicCode);
+        return rerankCache.computeIfAbsent(key, k -> {
+            AiModelConfig config = loadEnabledConfig(tenantId, logicCode, "RERANK");
+            String trimmed = config.getBaseUrl().trim();
+            while (trimmed.endsWith("/")) {
+                trimmed = trimmed.substring(0, trimmed.length() - 1);
+            }
+            return new RerankTarget(config, trimmed, resolveApiKey(config));
+        });
+    }
+
     public void evict(Long tenantId, String logicCode) {
         String key = cacheKey(tenantId, logicCode);
         chatCache.remove(key);
         embeddingCache.remove(key);
+        rerankCache.remove(key);
         log.info("已失效动态模型缓存: {}", key);
     }
 

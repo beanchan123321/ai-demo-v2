@@ -5,6 +5,8 @@ import com.aidemo.api.aigateway.dto.ChatCompletionRequest;
 import com.aidemo.api.aigateway.dto.ChatCompletionResponse;
 import com.aidemo.api.aigateway.dto.EmbeddingRequest;
 import com.aidemo.api.aigateway.dto.EmbeddingResponse;
+import com.aidemo.api.aigateway.dto.RerankRequest;
+import com.aidemo.api.aigateway.dto.RerankResponse;
 import com.aidemo.api.aigateway.service.AiInvokeService;
 import com.aidemo.common.result.Result;
 import jakarta.validation.Valid;
@@ -53,5 +55,14 @@ public class InternalAiController {
             @RequestHeader(InternalAiHeaderInterceptor.HEADER_BIZ_SCENE) String bizScene,
             @Valid @RequestBody ChatCompletionRequest request) {
         return aiInvokeService.stream(tenantId, callerService, bizScene, request);
+    }
+
+    @PostMapping("/rerank")
+    public Result<RerankResponse> rerank(
+            @RequestHeader(InternalAiHeaderInterceptor.HEADER_TENANT_ID) Long tenantId,
+            @RequestHeader(InternalAiHeaderInterceptor.HEADER_CALLER_SERVICE) String callerService,
+            @RequestHeader(InternalAiHeaderInterceptor.HEADER_BIZ_SCENE) String bizScene,
+            @Valid @RequestBody RerankRequest request) {
+        return Result.success(aiInvokeService.rerank(tenantId, callerService, bizScene, request));
     }
 }
