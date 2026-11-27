@@ -25,5 +25,7 @@
         <module>data-bi</module>
         <!-- monitor-service 自 v1 移植（ADV-121）：智能监控告警平台 -->
         <module>monitor-service</module>
+        <!-- kb-service：知识库 Phase 0（知识库/分类/文档/切片/审批/本体基础 CRUD） -->
+        <module>kb-service</module>
     </modules>
 </project>

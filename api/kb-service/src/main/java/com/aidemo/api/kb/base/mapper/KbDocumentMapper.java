@@ -1,0 +1,79 @@
+package com.aidemo.api.kb.base.mapper;
+
+import com.aidemo.api.kb.base.entity.KbDocument;
+import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
+
+import java.util.List;
+
+public interface KbDocumentMapper {
+
+    @Insert("""
+            INSERT INTO kb_document (id, tenant_id, kb_id, category_id, title, file_url, file_type,
+                   approval_status, sync_status, created_by, updated_by)
+            VALUES (#{id}, #{tenantId}, #{kbId}, #{categoryId}, #{title}, #{fileUrl}, #{fileType},
+                   #{approvalStatus}, #{syncStatus}, #{createdBy}, #{updatedBy})
+            """)
+    int insert(KbDocument e);
+
+    @Select("SELECT * FROM kb_document WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0")
+    KbDocument selectById(@Param("tenantId") long tenantId, @Param("id") long id);
+
+    /** 基础信息更新；不改审批状态（状态只经 casApprovalStatus 流转）。 */
+    @Update("""
+            UPDATE kb_document SET kb_id = #{kbId}, category_id = #{categoryId}, title = #{title},
+                   file_url = #{fileUrl}, file_type = #{fileType}, updated_by = #{updatedBy}
+            WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
+            """)
+    int update(KbDocument e);
+
+    @Update("""
+            UPDATE kb_document SET deleted = id, updated_by = #{userId}
+            WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
+            """)
+    int softDelete(@Param("tenantId") long tenantId, @Param("id") long id, @Param("userId") long userId);
+
+    @Select("SELECT approval_status FROM kb_document WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0")
+    String selectApprovalStatus(@Param("tenantId") long tenantId, @Param("id") long id);
+
+    @Update("""
+            UPDATE kb_document SET approval_status = #{to}, updated_by = #{userId}
+            WHERE id = #{id} AND tenant_id = #{tenantId} AND approval_status = #{from} AND deleted = 0
+            """)
+    int casApprovalStatus(@Param("tenantId") long tenantId, @Param("id") long id,
+                          @Param("from") String from, @Param("to") String to, @Param("userId") long userId);
+
+    @Select("SELECT COUNT(*) FROM kb_document WHERE tenant_id = #{tenantId} AND kb_id = #{kbId} AND deleted = 0")
+    long countByKb(@Param("tenantId") long tenantId, @Param("kbId") long kbId);
+
+    @Select("SELECT COUNT(*) FROM kb_document WHERE tenant_id = #{tenantId} AND category_id = #{categoryId} AND deleted = 0")
+    long countByCategory(@Param("tenantId") long tenantId, @Param("categoryId") long categoryId);
+
+    @Select("""
+            <script>
+            SELECT * FROM kb_document WHERE tenant_id = #{tenantId} AND deleted = 0
+            <if test="kbId != null"> AND kb_id = #{kbId}</if>
+            <if test="categoryId != null"> AND category_id = #{categoryId}</if>
+            <if test="approvalStatus != null and approvalStatus != ''"> AND approval_status = #{approvalStatus}</if>
+            <if test="keyword != null and keyword != ''"> AND title LIKE CONCAT('%', #{keyword}, '%')</if>
+            ORDER BY id DESC LIMIT #{offset}, #{size}
+            </script>
+            """)
+    List<KbDocument> selectPage(@Param("tenantId") long tenantId, @Param("kbId") Long kbId,
+                                @Param("categoryId") Long categoryId, @Param("approvalStatus") String approvalStatus,
+                                @Param("keyword") String keyword, @Param("offset") int offset, @Param("size") int size);
+
+    @Select("""
+            <script>
+            SELECT COUNT(*) FROM kb_document WHERE tenant_id = #{tenantId} AND deleted = 0
+            <if test="kbId != null"> AND kb_id = #{kbId}</if>
+            <if test="categoryId != null"> AND category_id = #{categoryId}</if>
+            <if test="approvalStatus != null and approvalStatus != ''"> AND approval_status = #{approvalStatus}</if>
+            <if test="keyword != null and keyword != ''"> AND title LIKE CONCAT('%', #{keyword}, '%')</if>
+            </script>
+            """)
+    long count(@Param("tenantId") long tenantId, @Param("kbId") Long kbId, @Param("categoryId") Long categoryId,
+               @Param("approvalStatus") String approvalStatus, @Param("keyword") String keyword);
+}

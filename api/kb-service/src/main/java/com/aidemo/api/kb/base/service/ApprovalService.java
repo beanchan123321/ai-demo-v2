@@ -1,0 +1,102 @@
+package com.aidemo.api.kb.base.service;
+
+import com.aidemo.api.kb.base.entity.KbApprovalRecord;
+import com.aidemo.api.kb.base.mapper.KbApprovalRecordMapper;
+import com.aidemo.api.kb.common.approval.ApprovalAction;
+import com.aidemo.api.kb.common.approval.ApprovalStateMachine;
+import com.aidemo.api.kb.common.approval.ApprovalStatus;
+import com.aidemo.api.kb.common.approval.ApprovalTarget;
+import com.aidemo.api.kb.common.approval.BizType;
+import com.aidemo.api.kb.common.event.KbApprovedEvent;
+import com.aidemo.api.kb.common.tenant.TenantContext;
+import com.aidemo.common.exception.BusinessException;
+import com.aidemo.common.id.SnowflakeIdGenerator;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+
+/** 通用轻量级审批：DOC / ONTOLOGY 共用一套状态机与审批记录。 */
+@Service
+public class ApprovalService {
+
+    private final Map<BizType, ApprovalTarget> targets = new EnumMap<>(BizType.class);
+    private final KbApprovalRecordMapper recordMapper;
+    private final SnowflakeIdGenerator idGenerator;
+    private final ApplicationEventPublisher publisher;
+
+    public ApprovalService(List<ApprovalTarget> targetList, KbApprovalRecordMapper recordMapper,
+                           SnowflakeIdGenerator idGenerator, ApplicationEventPublisher publisher) {
+        targetList.forEach(t -> targets.put(t.bizType(), t));
+        this.recordMapper = recordMapper;
+        this.idGenerator = idGenerator;
+        this.publisher = publisher;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public KbApprovalRecord submit(BizType bizType, long bizId, String comment) {
+        return transit(bizType, bizId, ApprovalAction.SUBMIT, comment);
+    }
+
+    /** 唯一的领域事件发布点：仅审批通过成功后发布 {@link KbApprovedEvent}。 */
+    @Transactional(rollbackFor = Exception.class)
+    public KbApprovalRecord approve(BizType bizType, long bizId, String comment) {
+        KbApprovalRecord record = transit(bizType, bizId, ApprovalAction.APPROVE, comment);
+        publisher.publishEvent(new KbApprovedEvent(record.getTenantId(), bizType, bizId,
+                record.getOperatorId(), Instant.now()));
+        return record;
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public KbApprovalRecord reject(BizType bizType, long bizId, String comment) {
+        if (comment == null || comment.isBlank()) {
+            throw new BusinessException(400, "驳回必须填写意见");
+        }
+        return transit(bizType, bizId, ApprovalAction.REJECT, comment);
+    }
+
+    public List<KbApprovalRecord> history(BizType bizType, long bizId) {
+        long tenantId = TenantContext.tenantId();
+        target(bizType).currentStatus(tenantId, bizId);
+        return recordMapper.selectByBiz(tenantId, bizType.name(), bizId);
+    }
+
+    private KbApprovalRecord transit(BizType bizType, long bizId, ApprovalAction action, String comment) {
+        long tenantId = TenantContext.tenantId();
+        long userId = TenantContext.userId();
+        ApprovalTarget target = target(bizType);
+
+        ApprovalStatus from = target.currentStatus(tenantId, bizId);
+        ApprovalStatus to = ApprovalStateMachine.next(from, action);
+        if (!target.casStatus(tenantId, bizId, from, to, userId)) {
+            throw new BusinessException(409, "状态已被其他操作变更，请刷新后重试");
+        }
+
+        KbApprovalRecord r = new KbApprovalRecord();
+        r.setId(idGenerator.nextId());
+        r.setTenantId(tenantId);
+        r.setBizType(bizType.name());
+        r.setBizId(bizId);
+        r.setAction(action.name());
+        r.setFromStatus(from.name());
+        r.setToStatus(to.name());
+        r.setOperatorId(userId);
+        r.setComment(comment);
+        r.setCreatedBy(userId);
+        r.setUpdatedBy(userId);
+        recordMapper.insert(r);
+        return r;
+    }
+
+    private ApprovalTarget target(BizType bizType) {
+        ApprovalTarget t = targets.get(bizType);
+        if (t == null) {
+            throw new BusinessException(400, "不支持的业务类型: " + bizType);
+        }
+        return t;
+    }
+}

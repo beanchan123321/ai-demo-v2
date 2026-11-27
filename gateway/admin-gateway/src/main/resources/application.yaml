@@ -48,6 +48,11 @@ spring:
               uri: lb://monitor-service
               predicates:
                 - Path=/api/monitor/**
+            # 知识库服务 kb-service（Phase 0）
+            - id: kb-service
+              uri: lb://kb-service
+              predicates:
+                - Path=/api/kb/**
             # 数据分析 BI 服务（Phase 3）
             - id: data-bi
               uri: lb://data-bi

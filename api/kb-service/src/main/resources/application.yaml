@@ -1,0 +1,57 @@
+server:
+  port: ${SERVER_PORT:8092}
+
+spring:
+  application:
+    name: kb-service
+  # 与 data-bi 同口径：Boot 4 + SCA config-data 模式，config 侧前缀 spring.nacos.*
+  nacos:
+    server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
+    username: ${NACOS_USERNAME:}
+    password: ${NACOS_PASSWORD:}
+  config:
+    import:
+      - optional:nacos:kb-service.yaml
+      - optional:nacos:nacos-common.yaml
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
+        username: ${NACOS_USERNAME:}
+        password: ${NACOS_PASSWORD:}
+  # 本地直连兜底；运行配置以 Nacos 的 kb-service.yaml / nacos-common.yaml 为准。口令走环境变量，不落仓库。
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${KB_DB_NAME:sys_user}?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:ai_user}
+    password: "${MYSQL_PASSWORD:}"
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    # 与其他服务共库时使用独立历史表；库非空时 baseline 版本必须为 0，否则 V1 会被跳过
+    table: flyway_schema_history_kb
+    baseline-on-migrate: true
+    baseline-version: 0
+
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: com.aidemo.common.logging.DesensitizedSqlLogImpl
+
+# 服务间鉴权令牌（与网关一致），由环境变量注入
+aidemo:
+  internal-token: ${AIDEMO_INTERNAL_TOKEN:}
+
+kb:
+  tenant:
+    # 网关目前不签发租户头（且会剥离入站 X-Tenant-Id），缺省使用该默认租户
+    default-id: ${KB_DEFAULT_TENANT_ID:1}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      show-details: never

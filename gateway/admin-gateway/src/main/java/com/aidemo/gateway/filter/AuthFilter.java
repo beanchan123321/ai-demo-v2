@@ -138,6 +138,9 @@ public class AuthFilter implements GlobalFilter, Ordered {
                     headers.remove("X-User-Ts");
                     headers.remove("X-Operator-Name");
                     headers.remove("X-Username");
+                    // 租户/角色头由服务端决定，客户端伪造一律剥离（kb-service 取默认租户）
+                    headers.remove("X-Tenant-Id");
+                    headers.remove("X-Acl-Roles");
                 }))
                 .build();
     }
