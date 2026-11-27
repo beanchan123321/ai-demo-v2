@@ -17,4 +17,9 @@ public class EmbeddingRequest {
 
     @NotEmpty(message = "texts 不能为空")
     private List<String> texts;
+
+    /**
+     * 可选输出向量维度（如智谱 embedding-3 支持 256/512/1024/2048）。
+     */
+    private Integer dimensions;
 }

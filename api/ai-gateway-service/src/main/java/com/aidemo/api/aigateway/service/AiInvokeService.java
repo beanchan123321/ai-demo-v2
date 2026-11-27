@@ -46,11 +46,13 @@ public class AiInvokeService {
             AiModelConfig config = entry.config();
             actualModel = config.getActualModelName();
 
-            OpenAiEmbeddingOptions options = OpenAiEmbeddingOptions.builder()
-                    .model(actualModel)
-                    .build();
+            OpenAiEmbeddingOptions.Builder optBuilder = OpenAiEmbeddingOptions.builder()
+                    .model(actualModel);
+            if (req.getDimensions() != null && req.getDimensions() > 0) {
+                optBuilder.dimensions(req.getDimensions());
+            }
             org.springframework.ai.embedding.EmbeddingResponse response = entry.model().call(
-                    new org.springframework.ai.embedding.EmbeddingRequest(req.getTexts(), options)
+                    new org.springframework.ai.embedding.EmbeddingRequest(req.getTexts(), optBuilder.build())
             );
             List<float[]> vectors = response.getResults().stream()
                     .map(Embedding::getOutput)

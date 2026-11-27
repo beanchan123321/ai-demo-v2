@@ -140,7 +140,11 @@ public class DynamicModelFactory {
         while (trimmed.endsWith("/")) {
             trimmed = trimmed.substring(0, trimmed.length() - 1);
         }
-        return trimmed.endsWith("/v1") ? trimmed : trimmed + "/v1";
+        // 已带版本后缀（如 /v1、智谱 /api/paas/v4）直接保留，否则补 /v1
+        if (trimmed.matches(".*/v\\d+$")) {
+            return trimmed;
+        }
+        return trimmed + "/v1";
     }
 
     private String cacheKey(Long tenantId, String logicCode) {

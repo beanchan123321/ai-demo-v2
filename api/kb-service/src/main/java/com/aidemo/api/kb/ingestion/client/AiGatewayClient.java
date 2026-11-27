@@ -34,12 +34,39 @@ public class AiGatewayClient {
                 .build();
     }
 
+    private static final int EMBED_BATCH_SIZE = 64;
+
     public EmbeddingResult embed(long tenantId, String bizScene, List<String> texts) {
         return embed(tenantId, bizScene, properties.getAiGateway().getEmbedLogicCode(), texts);
     }
 
     public EmbeddingResult embed(long tenantId, String bizScene, String logicCode, List<String> texts) {
-        EmbeddingPayload payload = new EmbeddingPayload(logicCode, texts);
+        Integer dim = properties.getMilvus().getDimension() > 0 ? properties.getMilvus().getDimension() : null;
+        if (texts.size() <= EMBED_BATCH_SIZE) {
+            return invokeEmbedBatch(tenantId, bizScene, logicCode, texts, dim);
+        }
+        EmbeddingResult merged = new EmbeddingResult();
+        List<float[]> allVectors = new java.util.ArrayList<>(texts.size());
+        int totalTokens = 0;
+        for (int i = 0; i < texts.size(); i += EMBED_BATCH_SIZE) {
+            List<String> batch = texts.subList(i, Math.min(i + EMBED_BATCH_SIZE, texts.size()));
+            EmbeddingResult part = invokeEmbedBatch(tenantId, bizScene, logicCode, batch, dim);
+            merged.setModel(part.getModel());
+            if (part.getVectors() != null) {
+                allVectors.addAll(part.getVectors());
+            }
+            if (part.getTotalTokens() != null) {
+                totalTokens += part.getTotalTokens();
+            }
+        }
+        merged.setVectors(allVectors);
+        merged.setTotalTokens(totalTokens);
+        return merged;
+    }
+
+    private EmbeddingResult invokeEmbedBatch(long tenantId, String bizScene, String logicCode,
+                                             List<String> texts, Integer dimensions) {
+        EmbeddingPayload payload = new EmbeddingPayload(logicCode, texts, dimensions);
         RestClient.RequestBodySpec spec = restClient.post()
                 .uri("/internal/ai/v1/embeddings")
                 .contentType(MediaType.APPLICATION_JSON)
@@ -97,7 +124,7 @@ public class AiGatewayClient {
         return resp.getData();
     }
 
-    public record EmbeddingPayload(String logicCode, List<String> texts) {}
+    public record EmbeddingPayload(String logicCode, List<String> texts, Integer dimensions) {}
 
     public record ChatPayload(String logicCode, String systemPrompt, String userPrompt,
                               Double temperature, String jsonSchema) {}
