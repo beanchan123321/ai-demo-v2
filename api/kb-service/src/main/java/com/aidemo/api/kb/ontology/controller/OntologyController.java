@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -55,12 +56,12 @@ public class OntologyController {
         return Result.success(classService.create(req));
     }
 
-    @PutMapping("/classes/{id}")
+    @RequestMapping(value = {"/classes/{id}", "/classes/{id}/update"}, method = {RequestMethod.PUT, RequestMethod.POST})
     public Result<OntClass> updateClass(@PathVariable long id, @Valid @RequestBody ClassReq req) {
         return Result.success(classService.update(id, req));
     }
 
-    @DeleteMapping("/classes/{id}")
+    @RequestMapping(value = {"/classes/{id}", "/classes/{id}/delete"}, method = {RequestMethod.DELETE, RequestMethod.POST})
     public Result<Void> deleteClass(@PathVariable long id) {
         classService.delete(id);
         return Result.success();
@@ -77,12 +78,12 @@ public class OntologyController {
         return Result.success(propertyService.create(classId, req));
     }
 
-    @PutMapping("/properties/{id}")
+    @RequestMapping(value = {"/properties/{id}", "/properties/{id}/update"}, method = {RequestMethod.PUT, RequestMethod.POST})
     public Result<OntProperty> updateProperty(@PathVariable long id, @Valid @RequestBody PropertyReq req) {
         return Result.success(propertyService.update(id, req));
     }
 
-    @DeleteMapping("/properties/{id}")
+    @RequestMapping(value = {"/properties/{id}", "/properties/{id}/delete"}, method = {RequestMethod.DELETE, RequestMethod.POST})
     public Result<Void> deleteProperty(@PathVariable long id) {
         propertyService.delete(id);
         return Result.success();
@@ -99,12 +100,12 @@ public class OntologyController {
         return Result.success(relationService.create(req));
     }
 
-    @PutMapping("/relations/{id}")
+    @RequestMapping(value = {"/relations/{id}", "/relations/{id}/update"}, method = {RequestMethod.PUT, RequestMethod.POST})
     public Result<OntRelation> updateRelation(@PathVariable long id, @Valid @RequestBody RelationReq req) {
         return Result.success(relationService.update(id, req));
     }
 
-    @DeleteMapping("/relations/{id}")
+    @RequestMapping(value = {"/relations/{id}", "/relations/{id}/delete"}, method = {RequestMethod.DELETE, RequestMethod.POST})
     public Result<Void> deleteRelation(@PathVariable long id) {
         relationService.delete(id);
         return Result.success();

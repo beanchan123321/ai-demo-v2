@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -31,12 +32,12 @@ public class KbBaseController {
         return Result.success(service.create(req));
     }
 
-    @PutMapping("/{id}")
+    @RequestMapping(value = {"/{id}", "/{id}/update"}, method = {RequestMethod.PUT, RequestMethod.POST})
     public Result<KbBase> update(@PathVariable long id, @Valid @RequestBody KbBaseReq req) {
         return Result.success(service.update(id, req));
     }
 
-    @DeleteMapping("/{id}")
+    @RequestMapping(value = {"/{id}", "/{id}/delete"}, method = {RequestMethod.DELETE, RequestMethod.POST})
     public Result<Void> delete(@PathVariable long id) {
         service.delete(id);
         return Result.success();

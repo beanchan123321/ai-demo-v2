@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -38,12 +39,12 @@ public class KbDocumentController {
         return Result.success(documentService.create(req));
     }
 
-    @PutMapping("/documents/{id}")
+    @RequestMapping(value = {"/documents/{id}", "/documents/{id}/update"}, method = {RequestMethod.PUT, RequestMethod.POST})
     public Result<KbDocument> update(@PathVariable long id, @Valid @RequestBody DocumentReq req) {
         return Result.success(documentService.update(id, req));
     }
 
-    @DeleteMapping("/documents/{id}")
+    @RequestMapping(value = {"/documents/{id}", "/documents/{id}/delete"}, method = {RequestMethod.DELETE, RequestMethod.POST})
     public Result<Void> delete(@PathVariable long id) {
         documentService.delete(id);
         return Result.success();
@@ -69,12 +70,12 @@ public class KbDocumentController {
         return Result.success(chunkService.list(docId));
     }
 
-    @PutMapping("/chunks/{id}")
+    @RequestMapping(value = {"/chunks/{id}", "/chunks/{id}/update"}, method = {RequestMethod.PUT, RequestMethod.POST})
     public Result<KbChunk> updateChunk(@PathVariable long id, @Valid @RequestBody ChunkReq req) {
         return Result.success(chunkService.update(id, req));
     }
 
-    @DeleteMapping("/chunks/{id}")
+    @RequestMapping(value = {"/chunks/{id}", "/chunks/{id}/delete"}, method = {RequestMethod.DELETE, RequestMethod.POST})
     public Result<Void> deleteChunk(@PathVariable long id) {
         chunkService.delete(id);
         return Result.success();

@@ -53,6 +53,16 @@ export const DEFAULT_MICRO_APPS = [
     description: '监控规则、通知渠道、告警事件、通知历史与监控日志',
     sortOrder: 5,
     status: 1
+  },
+  {
+    appCode: 'kb',
+    appName: '知识库',
+    entryUrl: '/micro/kb/remoteEntry.js',
+    routePrefix: '/kb',
+    version: '1.0.0',
+    description: '知识库空间、树形分类、文档切片、审批与本体建模',
+    sortOrder: 6,
+    status: 1
   }
 ]
 

@@ -35,37 +35,37 @@ INSERT INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `co
 SELECT 2026112700000000203, 2026112700000000200, '本体建模', 1, '/kb/ontology', 'kb/OntClassManage', 'Share', 3, 1, 1, 0
 WHERE NOT EXISTS (SELECT 1 FROM `sys_menu` WHERE `id` = 2026112700000000203);
 
--- 3. 权限点
+-- 3. 权限点（页面查看权限 perm_type=0，按钮/审批操作权限 perm_type=2；api_path 必须为单条 AntPath，不能带逗号）
 INSERT INTO `sys_permission` (`id`, `menu_id`, `perm_name`, `perm_code`, `perm_type`, `api_path`, `description`, `status`, `deleted`)
-SELECT 2026112700000000301, 2026112700000000201, '知识库查看', 'kb:base:view', 2, '/api/kb/bases/**,/api/kb/categories/**', '查看知识库与分类树', 1, 0
+SELECT 2026112700000000301, 2026112700000000201, '知识库查看', 'kb:base:view', 0, '/api/kb/bases/**', '查看知识库与分类树', 1, 0
 WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `perm_code` = 'kb:base:view');
 
 INSERT INTO `sys_permission` (`id`, `menu_id`, `perm_name`, `perm_code`, `perm_type`, `api_path`, `description`, `status`, `deleted`)
-SELECT 2026112700000000302, 2026112700000000201, '知识库编辑', 'kb:base:edit', 2, '/api/kb/bases/**,/api/kb/categories/**', '维护知识库与分类树', 1, 0
+SELECT 2026112700000000302, 2026112700000000201, '知识库编辑', 'kb:base:edit', 2, '/api/kb/categories/**', '维护知识库与分类树', 1, 0
 WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `perm_code` = 'kb:base:edit');
 
 INSERT INTO `sys_permission` (`id`, `menu_id`, `perm_name`, `perm_code`, `perm_type`, `api_path`, `description`, `status`, `deleted`)
-SELECT 2026112700000000303, 2026112700000000202, '文档查看', 'kb:doc:view', 2, '/api/kb/documents/**,/api/kb/approvals/**', '查看文档、切片与审批历史', 1, 0
+SELECT 2026112700000000303, 2026112700000000202, '文档查看', 'kb:doc:view', 0, '/api/kb/documents/**', '查看文档、切片与审批历史', 1, 0
 WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `perm_code` = 'kb:doc:view');
 
 INSERT INTO `sys_permission` (`id`, `menu_id`, `perm_name`, `perm_code`, `perm_type`, `api_path`, `description`, `status`, `deleted`)
-SELECT 2026112700000000304, 2026112700000000202, '文档编辑', 'kb:doc:edit', 2, '/api/kb/documents/**,/api/kb/chunks/**,/api/kb/approvals/**', '维护文档、切片与提交审批', 1, 0
+SELECT 2026112700000000304, 2026112700000000202, '文档编辑', 'kb:doc:edit', 2, '/api/kb/chunks/**', '维护文档、切片与提交审批', 1, 0
 WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `perm_code` = 'kb:doc:edit');
 
 INSERT INTO `sys_permission` (`id`, `menu_id`, `perm_name`, `perm_code`, `perm_type`, `api_path`, `description`, `status`, `deleted`)
-SELECT 2026112700000000305, 2026112700000000202, '文档审批', 'kb:doc:approve', 2, '/api/kb/approvals/DOC/**', '文档审批通过/驳回', 1, 0
+SELECT 2026112700000000305, 2026112700000000202, '文档审批', 'kb:doc:approve', 2, '/api/kb/approvals/**', '文档审批通过/驳回', 1, 0
 WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `perm_code` = 'kb:doc:approve');
 
 INSERT INTO `sys_permission` (`id`, `menu_id`, `perm_name`, `perm_code`, `perm_type`, `api_path`, `description`, `status`, `deleted`)
-SELECT 2026112700000000306, 2026112700000000203, '本体查看', 'kb:ontology:view', 2, '/api/kb/ontology/**,/api/kb/approvals/**', '查看本体类、属性、关系与审批历史', 1, 0
+SELECT 2026112700000000306, 2026112700000000203, '本体查看', 'kb:ontology:view', 0, '/api/kb/ontology/**', '查看本体类、属性、关系与审批历史', 1, 0
 WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `perm_code` = 'kb:ontology:view');
 
 INSERT INTO `sys_permission` (`id`, `menu_id`, `perm_name`, `perm_code`, `perm_type`, `api_path`, `description`, `status`, `deleted`)
-SELECT 2026112700000000307, 2026112700000000203, '本体编辑', 'kb:ontology:edit', 2, '/api/kb/ontology/**,/api/kb/approvals/**', '维护本体类、属性、关系与提交审批', 1, 0
+SELECT 2026112700000000307, 2026112700000000203, '本体编辑', 'kb:ontology:edit', 2, '/api/kb/ontology/**', '维护本体类、属性、关系与提交审批', 1, 0
 WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `perm_code` = 'kb:ontology:edit');
 
 INSERT INTO `sys_permission` (`id`, `menu_id`, `perm_name`, `perm_code`, `perm_type`, `api_path`, `description`, `status`, `deleted`)
-SELECT 2026112700000000308, 2026112700000000203, '本体审批', 'kb:ontology:approve', 2, '/api/kb/approvals/ONTOLOGY/**', '本体审批通过/驳回', 1, 0
+SELECT 2026112700000000308, 2026112700000000203, '本体审批', 'kb:ontology:approve', 2, '/api/kb/approvals/**', '本体审批通过/驳回', 1, 0
 WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `perm_code` = 'kb:ontology:approve');
 
 -- 4. 授予 超级管理员(1)、SYS_ADMIN(202)、bean2 所属 COCKPIT_USER(362805734833913857)
