@@ -177,7 +177,13 @@ public class EsIndexWriter implements EsStoreWriter {
                             .filter(StringUtils::hasText)
                             .map(URI::create)
                             .toList();
-                    esClient = ElasticsearchClient.of(b -> b.hosts(uris));
+                    esClient = ElasticsearchClient.of(b -> {
+                        b.hosts(uris);
+                        if (StringUtils.hasText(properties.getEs().getPassword())) {
+                            b.usernameAndPassword(properties.getEs().getUsername(), properties.getEs().getPassword());
+                        }
+                        return b;
+                    });
                 }
             }
         }

@@ -61,6 +61,8 @@ kb:
   es:
     enabled: ${KB_ES_ENABLED:true}
     uris: ${ES_URIS:http://localhost:9200}
+    username: ${ES_USER:elastic}
+    password: "${ELASTIC_PASSWORD:}"
     chunk-index: ${KB_ES_CHUNK_INDEX:kb_chunk_idx}
     alias-index: ${KB_ES_ALIAS_INDEX:kg_entity_alias_idx}
   neo4j:

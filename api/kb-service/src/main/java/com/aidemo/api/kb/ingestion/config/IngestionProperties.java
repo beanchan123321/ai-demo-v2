@@ -45,6 +45,8 @@ public class IngestionProperties {
     public static class Es {
         private boolean enabled = true;
         private String uris = "http://localhost:9200";
+        private String username = "elastic";
+        private String password = "";
         private String chunkIndex = "kb_chunk_idx";
         private String aliasIndex = "kg_entity_alias_idx";
     }
