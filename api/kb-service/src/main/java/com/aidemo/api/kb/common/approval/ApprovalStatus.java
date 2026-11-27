@@ -16,6 +16,13 @@ public enum ApprovalStatus {
         }
     }
 
+    /** 文档（及切片）允许在 DRAFT/REJECTED/APPROVED 下修改或删除，仅 PENDING 审批中锁定。 */
+    public void assertDocMutable() {
+        if (this == PENDING) {
+            throw new BusinessException(409, "当前状态 PENDING 审批中不允许修改或删除");
+        }
+    }
+
     public static ApprovalStatus of(String value) {
         try {
             return valueOf(value);

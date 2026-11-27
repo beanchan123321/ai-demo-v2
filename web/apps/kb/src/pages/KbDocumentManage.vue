@@ -163,7 +163,7 @@
               提交
             </el-button>
             <el-button
-              v-if="hasPermission('kb:doc:edit') && isEditableStatus(row.approvalStatus)"
+              v-if="hasPermission('kb:doc:edit') && isDocMutableStatus(row.approvalStatus)"
               link
               type="primary"
               @click="openDocDialog(row)"
@@ -171,7 +171,7 @@
               编辑
             </el-button>
             <el-button
-              v-if="hasPermission('kb:doc:edit') && isEditableStatus(row.approvalStatus)"
+              v-if="hasPermission('kb:doc:edit') && isDocMutableStatus(row.approvalStatus)"
               link
               type="danger"
               @click="removeDoc(row)"
@@ -287,7 +287,7 @@
       size="600px"
     >
       <div
-        v-if="hasPermission('kb:doc:edit') && isEditableStatus(chunkDrawer.status)"
+        v-if="hasPermission('kb:doc:edit') && isDocMutableStatus(chunkDrawer.status)"
         class="drawer-toolbar"
       >
         <el-button
@@ -320,7 +320,7 @@
           show-overflow-tooltip
         />
         <el-table-column
-          v-if="hasPermission('kb:doc:edit') && isEditableStatus(chunkDrawer.status)"
+          v-if="hasPermission('kb:doc:edit') && isDocMutableStatus(chunkDrawer.status)"
           label="操作"
           width="120"
         >
@@ -418,7 +418,7 @@ import {
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import { hasPermission } from '@web/shared/src/utils/permission';
 import ApprovalHistoryDialog from '../components/ApprovalHistoryDialog.vue';
-import { isEditableStatus, statusMeta } from '../utils/status';
+import { isDocMutableStatus, isEditableStatus, statusMeta } from '../utils/status';
 
 const loading = ref(false);
 const bases = ref([]);

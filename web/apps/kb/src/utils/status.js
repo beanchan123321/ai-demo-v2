@@ -19,4 +19,6 @@ export const actionMeta = (action) => APPROVAL_ACTION_MAP[action] || { label: ac
 
 export const isEditableStatus = (status) => status === 'DRAFT' || status === 'REJECTED';
 
+export const isDocMutableStatus = (status) => status !== 'PENDING';
+
 export const DATA_TYPES = ['STRING', 'INT', 'DECIMAL', 'BOOLEAN', 'DATE', 'DATETIME', 'ENUM'];

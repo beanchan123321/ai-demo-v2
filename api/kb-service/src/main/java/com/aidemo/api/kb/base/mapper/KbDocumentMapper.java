@@ -21,13 +21,20 @@ public interface KbDocumentMapper {
     @Select("SELECT * FROM kb_document WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0")
     KbDocument selectById(@Param("tenantId") long tenantId, @Param("id") long id);
 
-    /** 基础信息更新；不改审批状态（状态只经 casApprovalStatus 流转）。 */
+    /** 基础信息更新；当文档由 APPROVED 修改退回 DRAFT 时同步更新 approval_status。 */
     @Update("""
             UPDATE kb_document SET kb_id = #{kbId}, category_id = #{categoryId}, title = #{title},
-                   file_url = #{fileUrl}, file_type = #{fileType}, updated_by = #{updatedBy}
+                   file_url = #{fileUrl}, file_type = #{fileType}, approval_status = #{approvalStatus},
+                   updated_by = #{updatedBy}
             WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
             """)
     int update(KbDocument e);
+
+    @Update("""
+            UPDATE kb_document SET approval_status = 'DRAFT', updated_by = #{userId}
+            WHERE id = #{id} AND tenant_id = #{tenantId} AND approval_status = 'APPROVED' AND deleted = 0
+            """)
+    int resetApprovedToDraft(@Param("tenantId") long tenantId, @Param("id") long id, @Param("userId") long userId);
 
     @Update("""
             UPDATE kb_document SET deleted = id, updated_by = #{userId}

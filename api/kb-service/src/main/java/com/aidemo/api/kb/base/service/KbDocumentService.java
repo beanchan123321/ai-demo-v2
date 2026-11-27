@@ -59,9 +59,13 @@ public class KbDocumentService {
     @Transactional(rollbackFor = Exception.class)
     public KbDocument update(long id, DocumentReq req) {
         KbDocument e = get(id);
-        ApprovalStatus.of(e.getApprovalStatus()).assertEditable();
+        ApprovalStatus status = ApprovalStatus.of(e.getApprovalStatus());
+        status.assertDocMutable();
         assertCategory(req.categoryId(), e.getKbId());
         fill(e, req);
+        if (status == ApprovalStatus.APPROVED) {
+            e.setApprovalStatus(ApprovalStatus.DRAFT.name());
+        }
         e.setUpdatedBy(TenantContext.userId());
         documentMapper.update(e);
         return e;
@@ -70,11 +74,18 @@ public class KbDocumentService {
     @Transactional(rollbackFor = Exception.class)
     public void delete(long id) {
         KbDocument e = get(id);
-        ApprovalStatus.of(e.getApprovalStatus()).assertEditable();
+        ApprovalStatus.of(e.getApprovalStatus()).assertDocMutable();
         long tenantId = TenantContext.tenantId();
         long userId = TenantContext.userId();
         chunkMapper.softDeleteByDoc(tenantId, id, userId);
         documentMapper.softDelete(tenantId, id, userId);
+    }
+
+    /** 已通过文档在切片变更时同步退回草稿。 */
+    public void markDraftIfApproved(KbDocument doc) {
+        if (ApprovalStatus.APPROVED.name().equals(doc.getApprovalStatus())) {
+            documentMapper.resetApprovedToDraft(TenantContext.tenantId(), doc.getId(), TenantContext.userId());
+        }
     }
 
     public KbDocument get(long id) {

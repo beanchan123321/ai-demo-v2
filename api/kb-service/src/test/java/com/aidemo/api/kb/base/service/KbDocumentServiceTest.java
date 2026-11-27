@@ -90,25 +90,31 @@ class KbDocumentServiceTest {
     }
 
     @Test
-    void updateAllowedForDraftAndRejected() {
+    void updateAllowedForDraftRejectedAndApprovedResetsToDraft() {
         when(documentMapper.selectById(T, 1)).thenReturn(doc(1, "REJECTED"));
-
         KbDocument updated = service.update(1, new DocumentReq(null, null, "新标题", null, null));
-
         assertEquals("新标题", updated.getTitle());
-        verify(documentMapper).update(any());
+        assertEquals("REJECTED", updated.getApprovalStatus());
+
+        when(documentMapper.selectById(T, 2)).thenReturn(doc(2, "APPROVED"));
+        KbDocument reset = service.update(2, new DocumentReq(null, null, "再编辑", null, null));
+        assertEquals("DRAFT", reset.getApprovalStatus());
+        verify(documentMapper, org.mockito.Mockito.times(2)).update(any());
     }
 
     @Test
-    void updateAndDeleteBlockedWhenPendingOrApproved() {
+    void updateAndDeleteBlockedOnlyWhenPendingAndApprovedCanDelete() {
         when(documentMapper.selectById(T, 1)).thenReturn(doc(1, "PENDING"));
         when(documentMapper.selectById(T, 2)).thenReturn(doc(2, "APPROVED"));
 
         assertEquals(409, assertThrows(BusinessException.class,
                 () -> service.update(1, new DocumentReq(null, null, "x", null, null))).getCode());
-        assertEquals(409, assertThrows(BusinessException.class, () -> service.delete(2)).getCode());
+        assertEquals(409, assertThrows(BusinessException.class, () -> service.delete(1)).getCode());
         verify(documentMapper, never()).update(any());
-        verify(documentMapper, never()).softDelete(anyLong(), anyLong(), anyLong());
+
+        service.delete(2);
+        verify(chunkMapper).softDeleteByDoc(T, 2, U);
+        verify(documentMapper).softDelete(T, 2, U);
     }
 
     @Test
