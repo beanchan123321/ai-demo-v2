@@ -4,11 +4,13 @@ import com.aidemo.api.kb.base.dto.DocumentQuery;
 import com.aidemo.api.kb.base.dto.DocumentReq;
 import com.aidemo.api.kb.base.entity.KbCategory;
 import com.aidemo.api.kb.base.entity.KbDocument;
+import com.aidemo.api.kb.base.mapper.KbCategoryMapper;
 import com.aidemo.api.kb.base.mapper.KbChunkMapper;
 import com.aidemo.api.kb.base.mapper.KbDocumentMapper;
 import com.aidemo.api.kb.base.mapper.KbWikiPageMapper;
 import com.aidemo.api.kb.common.Checks;
 import com.aidemo.api.kb.common.approval.ApprovalStatus;
+import com.aidemo.api.kb.common.org.OrgScopeService;
 import com.aidemo.api.kb.common.tenant.TenantContext;
 import com.aidemo.api.kb.ingestion.clean.FileSecurityValidator;
 import com.aidemo.common.exception.BusinessException;
@@ -17,6 +19,9 @@ import com.aidemo.common.result.PageResult;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.List;
 
 @Service
 public class KbDocumentService {
@@ -28,6 +33,8 @@ public class KbDocumentService {
     private final SnowflakeIdGenerator idGenerator;
     private KbWikiPageMapper wikiPageMapper;
     private FileSecurityValidator fileSecurityValidator = new FileSecurityValidator();
+    private OrgScopeService orgScopeService;
+    private KbCategoryMapper categoryMapper;
 
     public KbDocumentService(KbDocumentMapper documentMapper, KbChunkMapper chunkMapper,
                              KbBaseService baseService, KbCategoryService categoryService,
@@ -51,16 +58,33 @@ public class KbDocumentService {
         }
     }
 
+    @Autowired(required = false)
+    public void setOrgScopeService(OrgScopeService orgScopeService) {
+        this.orgScopeService = orgScopeService;
+    }
+
+    @Autowired(required = false)
+    public void setCategoryMapper(KbCategoryMapper categoryMapper) {
+        this.categoryMapper = categoryMapper;
+    }
+
     /**
      * 安全上传入口：校验魔数与大小限制，计算 SHA-256 并在同知识库内做文件级防重（overwrite=false 时返回 409）。
      */
     @Transactional(rollbackFor = Exception.class)
     public KbDocument upload(long kbId, Long categoryId, String title, String filename,
                              byte[] bytes, boolean overwrite) {
+        return upload(kbId, categoryId, null, title, filename, bytes, overwrite);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public KbDocument upload(long kbId, Long categoryId, Long deptId, String title, String filename,
+                             byte[] bytes, boolean overwrite) {
         long tenantId = TenantContext.tenantId();
         long userId = TenantContext.userId();
         baseService.get(kbId);
         assertCategory(categoryId, kbId);
+        Long resolvedDeptId = resolveWritableDeptId(deptId);
 
         String hash = fileSecurityValidator.validateAndHash(filename, bytes);
         KbDocument existing = documentMapper.selectByFileHash(tenantId, kbId, hash);
@@ -70,6 +94,7 @@ public class KbDocumentService {
             }
             ApprovalStatus.of(existing.getApprovalStatus()).assertDocMutable();
             existing.setCategoryId(categoryId);
+            existing.setDeptId(resolvedDeptId != null ? resolvedDeptId : existing.getDeptId());
             if (title != null && !title.isBlank()) {
                 existing.setTitle(title.trim());
             }
@@ -89,6 +114,7 @@ public class KbDocumentService {
         e.setTenantId(tenantId);
         e.setKbId(kbId);
         e.setCategoryId(categoryId);
+        e.setDeptId(resolvedDeptId);
         e.setTitle(title != null && !title.isBlank() ? title.trim() : filename);
         e.setFileUrl("upload://" + hash);
         e.setFileType(extractExt(filename));
@@ -124,6 +150,7 @@ public class KbDocumentService {
         e.setTenantId(TenantContext.tenantId());
         e.setKbId(req.kbId());
         fill(e, req);
+        e.setDeptId(resolveWritableDeptId(req.deptId()));
         e.setApprovalStatus(ApprovalStatus.DRAFT.name());
         e.setSyncStatus("NONE");
         e.setCreatedBy(userId);
@@ -139,6 +166,9 @@ public class KbDocumentService {
         status.assertDocMutable();
         assertCategory(req.categoryId(), e.getKbId());
         fill(e, req);
+        if (req.deptId() != null) {
+            e.setDeptId(resolveWritableDeptId(req.deptId()));
+        }
         if (status == ApprovalStatus.APPROVED) {
             e.setApprovalStatus(ApprovalStatus.DRAFT.name());
             markRelatedWikiNeedReview(TenantContext.tenantId(), id, TenantContext.userId());
@@ -176,17 +206,101 @@ public class KbDocumentService {
     }
 
     public KbDocument get(long id) {
-        return Checks.found(documentMapper.selectById(TenantContext.tenantId(), id), "文档");
+        KbDocument doc = Checks.found(documentMapper.selectById(TenantContext.tenantId(), id), "文档");
+        if (orgScopeService != null) {
+            baseService.get(doc.getKbId());
+            OrgScopeService.UserOrgScope scope = orgScopeService.resolveScope(
+                    TenantContext.userId(), TenantContext.aclRoles());
+            if (!orgScopeService.isDocReadable(doc, scope)) {
+                throw new BusinessException(403, "无权访问该文档（仅限本人或本组织及下级组织文档）");
+            }
+            enrichDeptName(doc, scope);
+        }
+        return doc;
     }
 
     public PageResult<KbDocument> page(DocumentQuery q) {
         long tenantId = TenantContext.tenantId();
         int offset = Checks.offset(q.getPageNum(), q.getPageSize());
-        return PageResult.of(
-                documentMapper.selectPage(tenantId, q.getKbId(), q.getCategoryId(), q.getApprovalStatus(),
-                        q.getKeyword(), offset, q.getPageSize()),
-                documentMapper.count(tenantId, q.getKbId(), q.getCategoryId(), q.getApprovalStatus(), q.getKeyword()),
-                q.getPageNum(), q.getPageSize());
+        if (orgScopeService == null) {
+            return PageResult.of(
+                    documentMapper.selectPage(tenantId, q.getKbId(), q.getCategoryId(), q.getApprovalStatus(),
+                            q.getKeyword(), offset, q.getPageSize()),
+                    documentMapper.count(tenantId, q.getKbId(), q.getCategoryId(), q.getApprovalStatus(), q.getKeyword()),
+                    q.getPageNum(), q.getPageSize());
+        }
+
+        List<Long> kbIds;
+        if (q.getKbId() != null) {
+            baseService.get(q.getKbId());
+            kbIds = List.of(q.getKbId());
+        } else {
+            kbIds = baseService.visibleBaseIds(tenantId);
+            if (kbIds.isEmpty()) {
+                return PageResult.of(List.of(), 0L, q.getPageNum(), q.getPageSize());
+            }
+        }
+
+        List<Long> categoryIds = resolveCategorySubtree(tenantId, q.getKbId(), q.getCategoryId());
+        OrgScopeService.UserOrgScope scope = orgScopeService.resolveScope(
+                TenantContext.userId(), TenantContext.aclRoles());
+        List<Long> deptIds = new ArrayList<>(scope.subtreeDeptIds());
+
+        List<KbDocument> records = documentMapper.selectScopedPage(
+                tenantId, kbIds, categoryIds, q.getApprovalStatus(), q.getKeyword(),
+                scope.userId(), deptIds, offset, q.getPageSize());
+        records.forEach(d -> enrichDeptName(d, scope));
+        long total = documentMapper.countScoped(
+                tenantId, kbIds, categoryIds, q.getApprovalStatus(), q.getKeyword(),
+                scope.userId(), deptIds);
+        return PageResult.of(records, total, q.getPageNum(), q.getPageSize());
+    }
+
+    private Long resolveWritableDeptId(Long requestedDeptId) {
+        if (orgScopeService == null) {
+            return requestedDeptId;
+        }
+        OrgScopeService.UserOrgScope scope = orgScopeService.resolveScope(
+                TenantContext.userId(), TenantContext.aclRoles());
+        if (requestedDeptId == null) {
+            return scope.deptId();
+        }
+        if (!scope.subtreeDeptIds().contains(requestedDeptId)) {
+            throw new BusinessException(403, "只能将文档归属到本组织或下级组织");
+        }
+        return requestedDeptId;
+    }
+
+    private List<Long> resolveCategorySubtree(long tenantId, Long kbId, Long categoryId) {
+        if (categoryId == null) {
+            return List.of();
+        }
+        if (categoryMapper == null || kbId == null) {
+            return List.of(categoryId);
+        }
+        List<KbCategory> all = categoryMapper.selectByKb(tenantId, kbId);
+        if (all == null || all.isEmpty()) {
+            return List.of(categoryId);
+        }
+        String prefix = "," + categoryId + ",";
+        List<Long> ids = new ArrayList<>();
+        ids.add(categoryId);
+        for (KbCategory c : all) {
+            if (c.getId().equals(categoryId)) {
+                continue;
+            }
+            String anc = c.getAncestors();
+            if (anc != null && (("," + anc + ",").contains(prefix))) {
+                ids.add(c.getId());
+            }
+        }
+        return ids;
+    }
+
+    private static void enrichDeptName(KbDocument doc, OrgScopeService.UserOrgScope scope) {
+        if (doc != null && doc.getDeptId() != null && scope.deptNameMap() != null) {
+            doc.setDeptName(scope.deptNameMap().get(doc.getDeptId()));
+        }
     }
 
     private void assertCategory(Long categoryId, long kbId) {

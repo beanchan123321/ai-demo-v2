@@ -11,9 +11,9 @@ import java.util.List;
 public interface KbDocumentMapper {
 
     @Insert("""
-            INSERT INTO kb_document (id, tenant_id, kb_id, category_id, title, file_url, file_type, file_hash,
+            INSERT INTO kb_document (id, tenant_id, kb_id, category_id, dept_id, title, file_url, file_type, file_hash,
                    approval_status, sync_status, retry_count, error_msg, created_by, updated_by)
-            VALUES (#{id}, #{tenantId}, #{kbId}, #{categoryId}, #{title}, #{fileUrl}, #{fileType}, #{fileHash},
+            VALUES (#{id}, #{tenantId}, #{kbId}, #{categoryId}, #{deptId}, #{title}, #{fileUrl}, #{fileType}, #{fileHash},
                    #{approvalStatus}, #{syncStatus}, COALESCE(#{retryCount}, 0), #{errorMsg}, #{createdBy}, #{updatedBy})
             """)
     int insert(KbDocument e);
@@ -23,7 +23,7 @@ public interface KbDocumentMapper {
 
     /** 基础信息更新；当文档由 APPROVED 修改退回 DRAFT 时同步更新 approval_status。 */
     @Update("""
-            UPDATE kb_document SET kb_id = #{kbId}, category_id = #{categoryId}, title = #{title},
+            UPDATE kb_document SET kb_id = #{kbId}, category_id = #{categoryId}, dept_id = #{deptId}, title = #{title},
                    file_url = #{fileUrl}, file_type = #{fileType}, approval_status = #{approvalStatus},
                    updated_by = #{updatedBy}
             WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
@@ -123,4 +123,59 @@ public interface KbDocumentMapper {
             """)
     long count(@Param("tenantId") long tenantId, @Param("kbId") Long kbId, @Param("categoryId") Long categoryId,
                @Param("approvalStatus") String approvalStatus, @Param("keyword") String keyword);
+
+    @Select("""
+            <script>
+            SELECT * FROM kb_document WHERE tenant_id = #{tenantId} AND deleted = 0
+            <if test="kbIds != null and kbIds.size() > 0">
+              AND kb_id IN <foreach collection="kbIds" item="kid" open="(" separator="," close=")">#{kid}</foreach>
+            </if>
+            <if test="categoryIds != null and categoryIds.size() > 0">
+              AND category_id IN <foreach collection="categoryIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+            </if>
+            <if test="approvalStatus != null and approvalStatus != ''"> AND approval_status = #{approvalStatus}</if>
+            <if test="keyword != null and keyword != ''"> AND title LIKE CONCAT('%', #{keyword}, '%')</if>
+            AND (created_by = #{currentUserId}
+              <if test="deptIds != null and deptIds.size() > 0">
+                OR dept_id IN <foreach collection="deptIds" item="did" open="(" separator="," close=")">#{did}</foreach>
+              </if>
+            )
+            ORDER BY id DESC LIMIT #{offset}, #{size}
+            </script>
+            """)
+    List<KbDocument> selectScopedPage(@Param("tenantId") long tenantId,
+                                      @Param("kbIds") List<Long> kbIds,
+                                      @Param("categoryIds") List<Long> categoryIds,
+                                      @Param("approvalStatus") String approvalStatus,
+                                      @Param("keyword") String keyword,
+                                      @Param("currentUserId") long currentUserId,
+                                      @Param("deptIds") List<Long> deptIds,
+                                      @Param("offset") int offset,
+                                      @Param("size") int size);
+
+    @Select("""
+            <script>
+            SELECT COUNT(*) FROM kb_document WHERE tenant_id = #{tenantId} AND deleted = 0
+            <if test="kbIds != null and kbIds.size() > 0">
+              AND kb_id IN <foreach collection="kbIds" item="kid" open="(" separator="," close=")">#{kid}</foreach>
+            </if>
+            <if test="categoryIds != null and categoryIds.size() > 0">
+              AND category_id IN <foreach collection="categoryIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+            </if>
+            <if test="approvalStatus != null and approvalStatus != ''"> AND approval_status = #{approvalStatus}</if>
+            <if test="keyword != null and keyword != ''"> AND title LIKE CONCAT('%', #{keyword}, '%')</if>
+            AND (created_by = #{currentUserId}
+              <if test="deptIds != null and deptIds.size() > 0">
+                OR dept_id IN <foreach collection="deptIds" item="did" open="(" separator="," close=")">#{did}</foreach>
+              </if>
+            )
+            </script>
+            """)
+    long countScoped(@Param("tenantId") long tenantId,
+                     @Param("kbIds") List<Long> kbIds,
+                     @Param("categoryIds") List<Long> categoryIds,
+                     @Param("approvalStatus") String approvalStatus,
+                     @Param("keyword") String keyword,
+                     @Param("currentUserId") long currentUserId,
+                     @Param("deptIds") List<Long> deptIds);
 }

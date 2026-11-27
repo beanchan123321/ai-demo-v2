@@ -40,11 +40,12 @@ public class KbDocumentController {
     @PostMapping(value = "/documents/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Result<KbDocument> upload(@RequestParam long kbId,
                                      @RequestParam(required = false) Long categoryId,
+                                     @RequestParam(required = false) Long deptId,
                                      @RequestParam(required = false) String title,
                                      @RequestParam(defaultValue = "false") boolean overwrite,
                                      @RequestPart("file") MultipartFile file) throws IOException {
         return Result.success(documentService.upload(
-                kbId, categoryId, title, file.getOriginalFilename(), file.getBytes(), overwrite));
+                kbId, categoryId, deptId, title, file.getOriginalFilename(), file.getBytes(), overwrite));
     }
 
     @PostMapping("/documents")

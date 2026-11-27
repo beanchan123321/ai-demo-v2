@@ -108,10 +108,8 @@ class ChatMemoryAndTraceTest {
         SseEmitter emitter = service.streamChat(new KbChatRequest(100L, null, "什么是 Milvus？", null));
         assertNotNull(emitter);
 
-        TimeUnit.MILLISECONDS.sleep(300);
-
         ArgumentCaptor<KbChatMessage> msgCaptor = ArgumentCaptor.forClass(KbChatMessage.class);
-        verify(messageMapper, times(2)).insert(msgCaptor.capture());
+        verify(messageMapper, timeout(3000).times(2)).insert(msgCaptor.capture());
         List<KbChatMessage> saved = msgCaptor.getAllValues();
         assertEquals("USER", saved.get(0).getRole());
         assertEquals("trace-abc-123", saved.get(0).getTraceId());

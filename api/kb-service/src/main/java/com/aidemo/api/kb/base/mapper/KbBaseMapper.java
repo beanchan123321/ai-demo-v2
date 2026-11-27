@@ -12,8 +12,8 @@ import java.util.List;
 public interface KbBaseMapper {
 
     @Insert("""
-            INSERT INTO kb_base (id, tenant_id, name, description, acl_roles, created_by, updated_by)
-            VALUES (#{id}, #{tenantId}, #{name}, #{description}, #{aclRoles}, #{createdBy}, #{updatedBy})
+            INSERT INTO kb_base (id, tenant_id, name, description, acl_roles, acl_dept_ids, acl_user_ids, created_by, updated_by)
+            VALUES (#{id}, #{tenantId}, #{name}, #{description}, #{aclRoles}, #{aclDeptIds}, #{aclUserIds}, #{createdBy}, #{updatedBy})
             """)
     int insert(KbBase e);
 
@@ -22,7 +22,7 @@ public interface KbBaseMapper {
 
     @Update("""
             UPDATE kb_base SET name = #{name}, description = #{description}, acl_roles = #{aclRoles},
-                   updated_by = #{updatedBy}
+                   acl_dept_ids = #{aclDeptIds}, acl_user_ids = #{aclUserIds}, updated_by = #{updatedBy}
             WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
             """)
     int update(KbBase e);
@@ -42,6 +42,15 @@ public interface KbBaseMapper {
             """)
     List<KbBase> selectPage(@Param("tenantId") long tenantId, @Param("keyword") String keyword,
                             @Param("offset") int offset, @Param("size") int size);
+
+    @Select("""
+            <script>
+            SELECT * FROM kb_base WHERE tenant_id = #{tenantId} AND deleted = 0
+            <if test="keyword != null and keyword != ''"> AND name LIKE CONCAT('%', #{keyword}, '%')</if>
+            ORDER BY id DESC
+            </script>
+            """)
+    List<KbBase> selectAllByTenant(@Param("tenantId") long tenantId, @Param("keyword") String keyword);
 
     @Select("""
             <script>

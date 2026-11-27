@@ -9,6 +9,7 @@ import lombok.Setter;
 public class KbDocument extends BaseEntity {
     private Long kbId;
     private Long categoryId;
+    private Long deptId;
     private String title;
     private String fileUrl;
     private String fileType;
@@ -17,4 +18,7 @@ public class KbDocument extends BaseEntity {
     private String syncStatus;
     private Integer retryCount;
     private String errorMsg;
+
+    /** 展示用所属组织名称（非数据库列）。 */
+    private transient String deptName;
 }

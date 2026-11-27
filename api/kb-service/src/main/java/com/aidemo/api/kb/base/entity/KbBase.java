@@ -4,11 +4,20 @@ import com.aidemo.api.kb.common.BaseEntity;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.util.List;
+
 @Getter
 @Setter
 public class KbBase extends BaseEntity {
     private String name;
     private String description;
     private String aclRoles;
+    private String aclDeptIds;
+    private String aclUserIds;
     private Boolean autoPublishWiki;
+
+    /** 前端回显/编辑用的组织 ID 列表（非数据库列）。 */
+    private transient List<Long> aclDeptIdList;
+    /** 前端回显/编辑用的用户 ID 列表（非数据库列）。 */
+    private transient List<Long> aclUserIdList;
 }

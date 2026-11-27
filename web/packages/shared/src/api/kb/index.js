@@ -7,6 +7,7 @@ import request from '../../utils/request';
 
 // ---- 知识库空间 ----
 export const getKbBasePage = (params) => request({ url: 'kb/bases', method: 'get', params });
+export const getVisibleSpaceTree = () => request({ url: 'kb/bases/visible-tree', method: 'get' });
 export const getKbBase = (id) => request({ url: `kb/bases/${id}`, method: 'get' });
 export const createKbBase = (data) => request({ url: 'kb/bases', method: 'post', data, processing: false });
 export const updateKbBase = (id, data) => request({ url: `kb/bases/${id}/update`, method: 'post', data, processing: false });

@@ -4,18 +4,13 @@ import com.aidemo.api.kb.base.dto.KbBaseQuery;
 import com.aidemo.api.kb.base.dto.KbBaseReq;
 import com.aidemo.api.kb.base.entity.KbBase;
 import com.aidemo.api.kb.base.service.KbBaseService;
+import com.aidemo.api.kb.base.vo.VisibleSpaceTreeNode;
 import com.aidemo.common.result.PageResult;
 import com.aidemo.common.result.Result;
 import jakarta.validation.Valid;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestMethod;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/kb/bases")
@@ -51,5 +46,10 @@ public class KbBaseController {
     @GetMapping
     public Result<PageResult<KbBase>> page(KbBaseQuery query) {
         return Result.success(service.page(query));
+    }
+
+    @GetMapping("/visible-tree")
+    public Result<List<VisibleSpaceTreeNode>> visibleTree() {
+        return Result.success(service.visibleTree());
     }
 }

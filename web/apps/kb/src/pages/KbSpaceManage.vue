@@ -74,13 +74,12 @@
           </template>
         </el-table-column>
         <el-table-column
-          prop="aclRoles"
-          label="访问角色"
-          min-width="140"
+          label="可见范围"
+          min-width="200"
           show-overflow-tooltip
         >
           <template #default="{ row }">
-            {{ row.aclRoles || '租户内公开' }}
+            {{ formatVisibility(row) }}
           </template>
         </el-table-column>
         <el-table-column
@@ -168,12 +167,49 @@
           />
         </el-form-item>
         <el-form-item
+          label="可见组织"
+          prop="aclDeptIds"
+        >
+          <el-tree-select
+            v-model="baseDialog.form.aclDeptIds"
+            :data="deptTree"
+            :props="{ label: 'name', value: 'id', children: 'children' }"
+            multiple
+            check-strictly
+            show-checkbox
+            clearable
+            filterable
+            placeholder="留空不按组织限制"
+            style="width: 100%"
+          />
+        </el-form-item>
+        <el-form-item
+          label="可见人员"
+          prop="aclUserIds"
+        >
+          <el-select
+            v-model="baseDialog.form.aclUserIds"
+            multiple
+            clearable
+            filterable
+            placeholder="留空不按人员限制（组织与人员均留空则租户内公开）"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="u in userOptions"
+              :key="u.id"
+              :label="u.realName ? `${u.realName} (${u.username})` : u.username"
+              :value="u.id"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item
           label="访问角色"
           prop="aclRoles"
         >
           <el-input
             v-model="baseDialog.form.aclRoles"
-            placeholder="逗号分隔，留空表示租户内公开"
+            placeholder="可选，逗号分隔角色码"
             maxlength="512"
           />
         </el-form-item>
@@ -308,12 +344,18 @@ import {
   updateCategory,
   updateKbBase
 } from '@web/shared/src/api/kb/index.js';
+import { getDeptTree } from '@web/shared/src/api/department.js';
+import { getUserPage } from '@web/shared/src/api/user-manage.js';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import { hasPermission } from '@web/shared/src/utils/permission';
 
 const loading = ref(false);
 const bases = ref([]);
 const total = ref(0);
+const deptTree = ref([]);
+const deptNameMap = ref({});
+const userOptions = ref([]);
+const userNameMap = ref({});
 const query = reactive({ keyword: '', pageNum: 1, pageSize: 10 });
 
 const baseFormRef = ref();
@@ -321,7 +363,7 @@ const baseDialog = reactive({
   visible: false,
   saving: false,
   id: null,
-  form: { name: '', description: '', aclRoles: '' }
+  form: { name: '', description: '', aclRoles: '', aclDeptIds: [], aclUserIds: [] }
 });
 const baseRules = { name: [{ required: true, message: '请输入知识库名称', trigger: 'blur' }] };
 
@@ -357,9 +399,57 @@ function openBaseDialog(row) {
   baseDialog.form = {
     name: row?.name || '',
     description: row?.description || '',
-    aclRoles: row?.aclRoles || ''
+    aclRoles: row?.aclRoles || '',
+    aclDeptIds: row?.aclDeptIdList ? [...row.aclDeptIdList] : [],
+    aclUserIds: row?.aclUserIdList ? [...row.aclUserIdList] : []
   };
   baseDialog.visible = true;
+}
+
+function formatVisibility(row) {
+  const parts = [];
+  if (row.aclDeptIdList?.length) {
+    const names = row.aclDeptIdList.map((id) => deptNameMap.value[id] || `#${id}`);
+    parts.push(`组织: ${names.join('、')}`);
+  }
+  if (row.aclUserIdList?.length) {
+    const names = row.aclUserIdList.map((id) => userNameMap.value[id] || `#${id}`);
+    parts.push(`人员: ${names.join('、')}`);
+  }
+  if (row.aclRoles) {
+    parts.push(`角色: ${row.aclRoles}`);
+  }
+  return parts.length ? parts.join(' | ') : '租户内公开';
+}
+
+function indexDeptNames(nodes, map) {
+  for (const n of nodes || []) {
+    if (n.id != null) map[n.id] = n.name;
+    if (n.children?.length) indexDeptNames(n.children, map);
+  }
+}
+
+async function loadOrgAndUserOptions() {
+  try {
+    const deptRes = await getDeptTree();
+    deptTree.value = deptRes.data || [];
+    const map = {};
+    indexDeptNames(deptTree.value, map);
+    deptNameMap.value = map;
+  } catch {
+    deptTree.value = [];
+  }
+  try {
+    const userRes = await getUserPage({ pageNum: 1, pageSize: 200 });
+    userOptions.value = userRes.data?.records || [];
+    const uMap = {};
+    for (const u of userOptions.value) {
+      uMap[u.id] = u.realName || u.username;
+    }
+    userNameMap.value = uMap;
+  } catch {
+    userOptions.value = [];
+  }
 }
 
 async function saveBase() {
@@ -437,7 +527,9 @@ async function removeCat(node) {
   await refreshCategories();
 }
 
-onMounted(loadBases);
+onMounted(async () => {
+  await Promise.all([loadOrgAndUserOptions(), loadBases()]);
+});
 </script>
 
 <style scoped>
