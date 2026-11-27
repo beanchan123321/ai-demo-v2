@@ -1,8 +1,8 @@
-# 本地 SonarQube 扫描入口：先构建（含单测覆盖率），再由 Sonar Scanner CLI 上传结果
-# 用法：powershell -File scripts/sonar-scan.ps1 [-SonarHostUrl http://localhost:9000] [-ProjectKey ai-demo-v2] [-SkipTests]
+﻿# SonarQube Cloud 扫描入口：先构建（含单测覆盖率），再由 Sonar Scanner CLI 上传结果
+# 用法：powershell -File scripts/sonar-scan.ps1 [-SonarHostUrl https://sonarcloud.io] [-ProjectKey beanchan123321_ai-demo-v2] [-SkipTests]
 param(
     [string]$SonarHostUrl,
-    [string]$ProjectKey = "ai-demo-v2",
+    [string]$ProjectKey = "beanchan123321_ai-demo-v2",
     [string]$ScannerHome,
     [switch]$SkipTests
 )
@@ -39,7 +39,7 @@ if (Test-Path $envFile) {
         if ($key -eq 'SONAR_TOKEN' -and -not $env:SONAR_TOKEN) { $env:SONAR_TOKEN = $value }
     }
 }
-if (-not $SonarHostUrl) { $SonarHostUrl = "http://localhost:9000" }
+if (-not $SonarHostUrl) { $SonarHostUrl = "https://sonarcloud.io" }
 if (-not $env:SONAR_TOKEN) { throw "缺少 SONAR_TOKEN：请写入 .env.quality.local 或设置同名环境变量" }
 $env:SONAR_SCANNER_SKIP_JRE_PROVISIONING = "true"
 if (-not $env:SONAR_USER_HOME) {
