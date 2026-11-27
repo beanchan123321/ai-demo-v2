@@ -293,10 +293,16 @@
         <el-button
           type="primary"
           size="small"
+          @click="openAutoChunkDialog()"
+        >
+          自动切片
+        </el-button>
+        <el-button
+          size="small"
           :icon="Plus"
           @click="openChunkDialog()"
         >
-          新增切片
+          手工新增
         </el-button>
       </div>
       <el-table
@@ -343,6 +349,63 @@
         </el-table-column>
       </el-table>
     </el-drawer>
+
+    <el-dialog
+      v-model="autoChunkDialog.visible"
+      title="自动窗口切片"
+      width="620px"
+    >
+      <el-form
+        ref="autoChunkFormRef"
+        :model="autoChunkDialog.form"
+        label-width="110px"
+      >
+        <el-form-item label="导入文本文件">
+          <input
+            type="file"
+            accept=".txt,.md,.csv,.json,.log"
+            @change="onAutoChunkFileChange"
+          >
+        </el-form-item>
+        <el-form-item label="文档正文">
+          <el-input
+            v-model="autoChunkDialog.form.rawText"
+            type="textarea"
+            :rows="7"
+            placeholder="粘贴文档正文或选择上方文本文件；若留空则对当前已有切片合并重切"
+          />
+        </el-form-item>
+        <el-form-item label="切片大小(字符)">
+          <el-input-number
+            v-model="autoChunkDialog.form.chunkSize"
+            :min="50"
+            :max="4000"
+            :step="50"
+          />
+        </el-form-item>
+        <el-form-item label="上下文比例">
+          <el-input-number
+            v-model="autoChunkDialog.form.contextRatio"
+            :min="0"
+            :max="1"
+            :step="0.05"
+            :precision="2"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="autoChunkDialog.visible = false">
+          取消
+        </el-button>
+        <el-button
+          type="primary"
+          :loading="autoChunkDialog.saving"
+          @click="runAutoChunk"
+        >
+          开始自动切片
+        </el-button>
+      </template>
+    </el-dialog>
 
     <el-dialog
       v-model="chunkDialog.visible"
@@ -403,6 +466,7 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { Plus, RefreshLeft, Search } from '@element-plus/icons-vue';
 import {
   addChunk,
+  autoChunkDocument,
   createDocument,
   deleteChunk,
   deleteDocument,
@@ -443,6 +507,12 @@ const chunkDrawer = reactive({ visible: false, loading: false, docId: null, docT
 const chunkFormRef = ref();
 const chunkDialog = reactive({ visible: false, saving: false, id: null, form: { pageNo: 1, content: '' } });
 const chunkRules = { content: [{ required: true, message: '请输入切片内容', trigger: 'blur' }] };
+const autoChunkFormRef = ref();
+const autoChunkDialog = reactive({
+  visible: false,
+  saving: false,
+  form: { rawText: '', chunkSize: 500, contextRatio: 0.2 }
+});
 const historyDialog = reactive({ visible: false, list: [] });
 
 async function loadBases() {
@@ -547,6 +617,35 @@ async function refreshChunks() {
     chunkDrawer.list = res.data || [];
   } finally {
     chunkDrawer.loading = false;
+  }
+}
+
+function openAutoChunkDialog() {
+  autoChunkDialog.form = { rawText: '', chunkSize: 500, contextRatio: 0.2 };
+  autoChunkDialog.visible = true;
+}
+
+function onAutoChunkFileChange(event) {
+  const file = event.target?.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    autoChunkDialog.form.rawText = String(reader.result || '');
+  };
+  reader.readAsText(file, 'utf-8');
+}
+
+async function runAutoChunk() {
+  autoChunkDialog.saving = true;
+  try {
+    const res = await autoChunkDocument(chunkDrawer.docId, autoChunkDialog.form);
+    const count = res.data?.length ?? 0;
+    ElMessage.success(`自动切片完成，共生成 ${count} 个切片`);
+    autoChunkDialog.visible = false;
+    await refreshChunks();
+    await loadDocs();
+  } finally {
+    autoChunkDialog.saving = false;
   }
 }
 

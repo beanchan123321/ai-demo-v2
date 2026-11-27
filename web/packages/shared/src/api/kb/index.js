@@ -58,3 +58,5 @@ export const createOntRelation = (data) => request({ url: 'kb/ontology/relations
 export const updateOntRelation = (id, data) =>
   request({ url: `kb/ontology/relations/${id}/update`, method: 'post', data, processing: false });
 export const deleteOntRelation = (id) => request({ url: `kb/ontology/relations/${id}/delete`, method: 'post' });
+export const autoChunkDocument = (docId, data) =>
+  request({ url: `kb/documents/${docId}/auto-chunk`, method: 'post', data, processing: false });

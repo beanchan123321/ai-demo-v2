@@ -1,5 +1,6 @@
 package com.aidemo.api.kb.base.controller;
 
+import com.aidemo.api.kb.base.dto.AutoChunkReq;
 import com.aidemo.api.kb.base.dto.ChunkReq;
 import com.aidemo.api.kb.base.dto.DocumentQuery;
 import com.aidemo.api.kb.base.dto.DocumentReq;
@@ -63,6 +64,12 @@ public class KbDocumentController {
     @PostMapping("/documents/{docId}/chunks")
     public Result<KbChunk> addChunk(@PathVariable long docId, @Valid @RequestBody ChunkReq req) {
         return Result.success(chunkService.add(docId, req));
+    }
+
+    @PostMapping("/documents/{docId}/auto-chunk")
+    public Result<List<KbChunk>> autoChunk(@PathVariable long docId,
+                                           @Valid @RequestBody(required = false) AutoChunkReq req) {
+        return Result.success(chunkService.autoChunk(docId, req));
     }
 
     @GetMapping("/documents/{docId}/chunks")
