@@ -46,6 +46,28 @@ kb:
   tenant:
     # 网关目前不签发租户头（且会剥离入站 X-Tenant-Id），缺省使用该默认租户
     default-id: ${KB_DEFAULT_TENANT_ID:1}
+  ai-gateway:
+    base-url: ${AI_GATEWAY_URL:http://ai-gateway-service:8093}
+    embed-logic-code: ${KB_EMBED_LOGIC_CODE:embed-default}
+    extract-logic-code: ${KB_EXTRACT_LOGIC_CODE:extract-json}
+  ingestion:
+    chunk-size: ${KB_CHUNK_SIZE:500}
+    context-ratio: ${KB_CONTEXT_RATIO:0.2}
+  milvus:
+    enabled: ${KB_MILVUS_ENABLED:true}
+    uri: ${MILVUS_URI:http://localhost:19530}
+    collection: ${KB_MILVUS_COLLECTION:kb_chunk_vec}
+    dimension: ${KB_EMBED_DIM:1024}
+  es:
+    enabled: ${KB_ES_ENABLED:true}
+    uris: ${ES_URIS:http://localhost:9200}
+    chunk-index: ${KB_ES_CHUNK_INDEX:kb_chunk_idx}
+    alias-index: ${KB_ES_ALIAS_INDEX:kg_entity_alias_idx}
+  neo4j:
+    enabled: ${KB_NEO4J_ENABLED:true}
+    uri: ${NEO4J_URI:bolt://localhost:7687}
+    username: ${NEO4J_USER:neo4j}
+    password: "${NEO4J_PASSWORD:}"
 
 management:
   endpoints:

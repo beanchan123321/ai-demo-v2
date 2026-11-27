@@ -9,6 +9,7 @@ import lombok.Setter;
 public class KbChunk extends BaseEntity {
     private Long docId;
     private String content;
+    private String windowContent;
     private Integer pageNo;
     private String syncStatus;
 }

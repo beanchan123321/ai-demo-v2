@@ -25,6 +25,12 @@ export default {
       component: './KbApprovalManage',
       meta: { title: '审批中心', perm: 'kb:approval:view' }
     },
+    {
+      path: 'kb/ai-models',
+      name: 'kb-AiModelManage',
+      component: './AiModelManage',
+      meta: { title: 'AI 模型配置', perm: 'kb:ai-model:view' }
+    },
     { path: '/kb', redirect: 'kb/bases' }
   ]
 };

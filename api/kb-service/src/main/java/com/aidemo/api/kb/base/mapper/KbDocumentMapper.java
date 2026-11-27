@@ -52,6 +52,14 @@ public interface KbDocumentMapper {
     int casApprovalStatus(@Param("tenantId") long tenantId, @Param("id") long id,
                           @Param("from") String from, @Param("to") String to, @Param("userId") long userId);
 
+    @Update("""
+            UPDATE kb_document SET sync_status = #{syncStatus}
+            WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
+            """)
+    int updateSyncStatus(@Param("tenantId") long tenantId,
+                         @Param("id") long id,
+                         @Param("syncStatus") String syncStatus);
+
     @Select("SELECT COUNT(*) FROM kb_document WHERE tenant_id = #{tenantId} AND kb_id = #{kbId} AND deleted = 0")
     long countByKb(@Param("tenantId") long tenantId, @Param("kbId") long kbId);
 

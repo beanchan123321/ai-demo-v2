@@ -43,6 +43,7 @@ volumes:
   seatunnel-logs:
   prometheus_data:
   grafana_data:
+  neo4j_data:
 
 services:
   # ==========================================================================
@@ -778,6 +779,12 @@ services:
       MYSQL_USER: ai_user
       MYSQL_PASSWORD: ${MYSQL_PASSWORD:?required in ops/.env}
       AIDEMO_INTERNAL_TOKEN: ${AIDEMO_INTERNAL_TOKEN:?required in ops/.env}
+      AI_GATEWAY_URL: http://ai-gateway-service:8093
+      MILVUS_URI: http://milvus:19530
+      ES_URIS: http://elasticsearch:9200
+      NEO4J_URI: bolt://neo4j:7687
+      NEO4J_USER: neo4j
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD:-}
     ports:
       - "127.0.0.1:${KB_HOST_PORT:-19092}:8092"   # 仅本地调试入口，API 统一经网关
     depends_on:
@@ -791,6 +798,72 @@ services:
       timeout: 10s
       retries: 5
       start_period: 60s
+    networks: [ai-v2-net]
+
+  # AI 调用网关微服务（动态模型配置 + Spring AI 2.1）
+  ai-gateway-service:
+    profiles: ["data-stack"]
+    image: ai-v2/ai-gateway-service:local
+    build:
+      context: ..
+      dockerfile: ops/docker/Dockerfile.ai-gateway-service
+    container_name: ai-v2-ai-gateway-service
+    restart: unless-stopped
+    environment:
+      JAVA_OPTS: "-Xms256m -Xmx512m -XX:+UseZGC -XX:+UseContainerSupport -XX:+ExitOnOutOfMemoryError -Djava.net.preferIPv4Stack=true -Duser.timezone=Asia/Shanghai"
+      TZ: Asia/Shanghai
+      SERVER_PORT: "8093"
+      NACOS_SERVER_ADDR: nacos:8848
+      NACOS_USERNAME: nacos
+      NACOS_PASSWORD: ${NACOS_PASSWORD:?required in ops/.env}
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_DISCOVERY_USERNAME: nacos
+      SPRING_CLOUD_NACOS_DISCOVERY_PASSWORD: ${NACOS_PASSWORD:?required in ops/.env}
+      SPRING_CLOUD_NACOS_CONFIG_USERNAME: nacos
+      SPRING_CLOUD_NACOS_CONFIG_PASSWORD: ${NACOS_PASSWORD:?required in ops/.env}
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      AI_GW_DB_NAME: ${AI_GW_DB_NAME:-sys_user}
+      MYSQL_USER: ai_user
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?required in ops/.env}
+      AIDEMO_INTERNAL_TOKEN: ${AIDEMO_INTERNAL_TOKEN:?required in ops/.env}
+      AI_GATEWAY_AES_KEY: ${AI_GATEWAY_AES_KEY:-}
+    ports:
+      - "127.0.0.1:${AI_GATEWAY_HOST_PORT:-19093}:8093"
+    depends_on:
+      nacos:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/8093 || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    networks: [ai-v2-net]
+
+  # 知识图谱 Neo4j（kb-service Phase 1）
+  neo4j:
+    profiles: ["data-stack"]
+    image: neo4j:5-community
+    container_name: ai-v2-neo4j
+    restart: unless-stopped
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-neo4j_dev_pass}
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:${NEO4J_HTTP_PORT:-17474}:7474"
+      - "127.0.0.1:${NEO4J_BOLT_PORT:-17687}:7687"
+    volumes:
+      - neo4j_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://localhost:7474 || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
     networks: [ai-v2-net]
 
   # 前端主框架（shell）+ 全量微应用静态托管与网关反代

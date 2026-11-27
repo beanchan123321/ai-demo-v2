@@ -53,6 +53,11 @@ spring:
               uri: lb://kb-service
               predicates:
                 - Path=/api/kb/**
+            # AI 调用网关服务 ai-gateway-service（仅开放配置管理接口，/internal/** 不对外暴露）
+            - id: ai-gateway-service
+              uri: lb://ai-gateway-service
+              predicates:
+                - Path=/api/ai-gateway/**
             # 数据分析 BI 服务（Phase 3）
             - id: data-bi
               uri: lb://data-bi

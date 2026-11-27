@@ -1,0 +1,164 @@
+package com.aidemo.api.aigateway.service;
+
+import com.aidemo.api.aigateway.dto.ChatCompletionRequest;
+import com.aidemo.api.aigateway.dto.ChatCompletionResponse;
+import com.aidemo.api.aigateway.dto.EmbeddingRequest;
+import com.aidemo.api.aigateway.dto.EmbeddingResponse;
+import com.aidemo.api.aigateway.entity.AiModelConfig;
+import lombok.RequiredArgsConstructor;
+import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.SystemMessage;
+import org.springframework.ai.chat.messages.UserMessage;
+import org.springframework.ai.chat.metadata.Usage;
+import org.springframework.ai.chat.model.ChatResponse;
+import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.embedding.Embedding;
+import org.springframework.ai.openai.OpenAiChatOptions;
+import org.springframework.ai.openai.OpenAiEmbeddingOptions;
+import org.springframework.http.codec.ServerSentEvent;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+import reactor.core.publisher.Flux;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * 内部 AI 统一调用服务：向量化、对话补全、SSE 流式对话。
+ */
+@Service
+@RequiredArgsConstructor
+public class AiInvokeService {
+
+    private final DynamicModelFactory dynamicModelFactory;
+    private final UsageLogService usageLogService;
+
+    public EmbeddingResponse embed(Long tenantId,
+                                   String callerService,
+                                   String bizScene,
+                                   EmbeddingRequest req) {
+        long start = System.currentTimeMillis();
+        String actualModel = null;
+        try {
+            DynamicModelFactory.CachedEmbeddingEntry entry =
+                    dynamicModelFactory.getEmbeddingModel(tenantId, req.getLogicCode());
+            AiModelConfig config = entry.config();
+            actualModel = config.getActualModelName();
+
+            OpenAiEmbeddingOptions options = OpenAiEmbeddingOptions.builder()
+                    .model(actualModel)
+                    .build();
+            org.springframework.ai.embedding.EmbeddingResponse response = entry.model().call(
+                    new org.springframework.ai.embedding.EmbeddingRequest(req.getTexts(), options)
+            );
+            List<float[]> vectors = response.getResults().stream()
+                    .map(Embedding::getOutput)
+                    .toList();
+            int totalTokens = response.getMetadata() != null && response.getMetadata().getUsage() != null
+                    ? response.getMetadata().getUsage().getTotalTokens()
+                    : 0;
+            long latency = System.currentTimeMillis() - start;
+            usageLogService.recordAsync(tenantId, callerService, bizScene, req.getLogicCode(),
+                    actualModel, totalTokens, 0, latency, "SUCCESS", null);
+            return new EmbeddingResponse(actualModel, vectors, totalTokens);
+        } catch (RuntimeException ex) {
+            long latency = System.currentTimeMillis() - start;
+            usageLogService.recordAsync(tenantId, callerService, bizScene, req.getLogicCode(),
+                    actualModel, 0, 0, latency, "FAILED", ex.getMessage());
+            throw ex;
+        }
+    }
+
+    public ChatCompletionResponse chat(Long tenantId,
+                                       String callerService,
+                                       String bizScene,
+                                       ChatCompletionRequest req) {
+        long start = System.currentTimeMillis();
+        String actualModel = null;
+        try {
+            DynamicModelFactory.CachedChatEntry entry =
+                    dynamicModelFactory.getChatModel(tenantId, req.getLogicCode());
+            AiModelConfig config = entry.config();
+            actualModel = config.getActualModelName();
+
+            Prompt prompt = buildPrompt(actualModel, req);
+            ChatResponse response = entry.model().call(prompt);
+            String content = response.getResult() != null && response.getResult().getOutput() != null
+                    ? response.getResult().getOutput().getText()
+                    : "";
+            Usage usage = response.getMetadata() != null ? response.getMetadata().getUsage() : null;
+            int inputTokens = usage != null && usage.getPromptTokens() != null ? usage.getPromptTokens() : 0;
+            int outputTokens = usage != null && usage.getCompletionTokens() != null ? usage.getCompletionTokens() : 0;
+
+            long latency = System.currentTimeMillis() - start;
+            usageLogService.recordAsync(tenantId, callerService, bizScene, req.getLogicCode(),
+                    actualModel, inputTokens, outputTokens, latency, "SUCCESS", null);
+            return new ChatCompletionResponse(actualModel, content, inputTokens, outputTokens);
+        } catch (RuntimeException ex) {
+            long latency = System.currentTimeMillis() - start;
+            usageLogService.recordAsync(tenantId, callerService, bizScene, req.getLogicCode(),
+                    actualModel, 0, 0, latency, "FAILED", ex.getMessage());
+            throw ex;
+        }
+    }
+
+    public Flux<ServerSentEvent<String>> stream(Long tenantId,
+                                                String callerService,
+                                                String bizScene,
+                                                ChatCompletionRequest req) {
+        long start = System.currentTimeMillis();
+        DynamicModelFactory.CachedChatEntry entry =
+                dynamicModelFactory.getChatModel(tenantId, req.getLogicCode());
+        String actualModel = entry.config().getActualModelName();
+        Prompt prompt = buildPrompt(actualModel, req);
+        AtomicInteger inputTokens = new AtomicInteger(0);
+        AtomicInteger outputTokens = new AtomicInteger(0);
+
+        return entry.model().stream(prompt)
+                .map(resp -> {
+                    Usage usage = resp.getMetadata() != null ? resp.getMetadata().getUsage() : null;
+                    if (usage != null) {
+                        if (usage.getPromptTokens() != null && usage.getPromptTokens() > 0) {
+                            inputTokens.set(usage.getPromptTokens());
+                        }
+                        if (usage.getCompletionTokens() != null && usage.getCompletionTokens() > 0) {
+                            outputTokens.set(usage.getCompletionTokens());
+                        }
+                    }
+                    String text = resp.getResult() != null && resp.getResult().getOutput() != null
+                            ? resp.getResult().getOutput().getText()
+                            : "";
+                    return ServerSentEvent.<String>builder()
+                            .event("delta")
+                            .data(text != null ? text : "")
+                            .build();
+                })
+                .doOnComplete(() -> usageLogService.recordAsync(
+                        tenantId, callerService, bizScene, req.getLogicCode(),
+                        actualModel, inputTokens.get(), outputTokens.get(),
+                        System.currentTimeMillis() - start, "SUCCESS", null))
+                .doOnError(err -> usageLogService.recordAsync(
+                        tenantId, callerService, bizScene, req.getLogicCode(),
+                        actualModel, 0, 0,
+                        System.currentTimeMillis() - start, "FAILED", err.getMessage()));
+    }
+
+    private Prompt buildPrompt(String actualModel, ChatCompletionRequest req) {
+        List<Message> messages = new ArrayList<>();
+        if (StringUtils.hasText(req.getSystemPrompt())) {
+            messages.add(new SystemMessage(req.getSystemPrompt()));
+        }
+        messages.add(new UserMessage(req.getUserPrompt()));
+
+        OpenAiChatOptions.Builder optBuilder = OpenAiChatOptions.builder()
+                .model(actualModel);
+        if (req.getTemperature() != null) {
+            optBuilder.temperature(req.getTemperature());
+        }
+        if (StringUtils.hasText(req.getJsonSchema())) {
+            optBuilder.outputSchema(req.getJsonSchema());
+        }
+        return new Prompt(messages, optBuilder.build());
+    }
+}

@@ -1,0 +1,88 @@
+package com.aidemo.api.aigateway.controller;
+
+import com.aidemo.api.aigateway.dto.ModelConfigReq;
+import com.aidemo.api.aigateway.dto.ModelConfigVO;
+import com.aidemo.api.aigateway.service.ModelConfigService;
+import com.aidemo.common.result.Result;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.util.StringUtils;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * 动态模型配置管理接口（兼容网关白名单 POST 别名）。
+ */
+@RestController
+@RequestMapping("/api/ai-gateway/models")
+@RequiredArgsConstructor
+public class ModelConfigController {
+
+    private final ModelConfigService modelConfigService;
+
+    @Value("${ai-gateway.default-tenant-id:1}")
+    private Long defaultTenantId;
+
+    @GetMapping
+    public Result<List<ModelConfigVO>> list(
+            HttpServletRequest request,
+            @RequestParam(required = false) String modelType,
+            @RequestParam(required = false) String keyword) {
+        return Result.success(modelConfigService.list(resolveTenantId(request), modelType, keyword));
+    }
+
+    @GetMapping("/{id}")
+    public Result<ModelConfigVO> getById(HttpServletRequest request, @PathVariable Long id) {
+        return Result.success(modelConfigService.getById(resolveTenantId(request), id));
+    }
+
+    @PostMapping
+    public Result<ModelConfigVO> create(HttpServletRequest request, @Valid @RequestBody ModelConfigReq req) {
+        return Result.success(modelConfigService.create(resolveTenantId(request), req));
+    }
+
+    @RequestMapping(value = {"/{id}", "/{id}/update"}, method = {RequestMethod.PUT, RequestMethod.POST})
+    public Result<ModelConfigVO> update(HttpServletRequest request,
+                                        @PathVariable Long id,
+                                        @Valid @RequestBody ModelConfigReq req) {
+        return Result.success(modelConfigService.update(resolveTenantId(request), id, req));
+    }
+
+    @RequestMapping(value = {"/{id}/status"}, method = {RequestMethod.PUT, RequestMethod.POST})
+    public Result<Void> updateStatus(HttpServletRequest request,
+                                     @PathVariable Long id,
+                                     @RequestBody Map<String, Integer> body) {
+        Integer isEnabled = body.get("isEnabled");
+        modelConfigService.updateStatus(resolveTenantId(request), id, isEnabled);
+        return Result.success(null);
+    }
+
+    @RequestMapping(value = {"/{id}", "/{id}/delete"}, method = {RequestMethod.DELETE, RequestMethod.POST})
+    public Result<Void> delete(HttpServletRequest request, @PathVariable Long id) {
+        modelConfigService.delete(resolveTenantId(request), id);
+        return Result.success(null);
+    }
+
+    private Long resolveTenantId(HttpServletRequest request) {
+        String header = request.getHeader("X-Tenant-Id");
+        if (StringUtils.hasText(header)) {
+            try {
+                return Long.parseLong(header.trim());
+            } catch (NumberFormatException ignored) {
+                return defaultTenantId;
+            }
+        }
+        return defaultTenantId;
+    }
+}

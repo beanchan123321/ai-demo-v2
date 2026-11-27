@@ -1,0 +1,53 @@
+server:
+  port: ${SERVER_PORT:8093}
+
+spring:
+  application:
+    name: ai-gateway-service
+  nacos:
+    server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
+    username: ${NACOS_USERNAME:}
+    password: ${NACOS_PASSWORD:}
+  config:
+    import:
+      - optional:nacos:ai-gateway-service.yaml
+      - optional:nacos:nacos-common.yaml
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
+        username: ${NACOS_USERNAME:}
+        password: ${NACOS_PASSWORD:}
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${AI_GW_DB_NAME:sys_user}?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:ai_user}
+    password: "${MYSQL_PASSWORD:}"
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    table: flyway_schema_history_ai_gw
+    baseline-on-migrate: true
+    baseline-version: 0
+
+mybatis:
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: com.aidemo.common.logging.DesensitizedSqlLogImpl
+
+aidemo:
+  internal-token: ${AIDEMO_INTERNAL_TOKEN:}
+
+ai-gateway:
+  # AES-256-GCM 密钥（32 字符或 Base64 编码 32 字节），严禁硬编码；未注入时由启动阶段检查或报错
+  aes-key: ${AI_GATEWAY_AES_KEY:}
+  default-tenant-id: ${AI_GATEWAY_DEFAULT_TENANT_ID:1}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      show-details: never

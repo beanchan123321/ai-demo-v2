@@ -1,0 +1,124 @@
+package com.aidemo.api.kb.ingestion.store;
+
+import com.aidemo.api.kb.ingestion.config.IngestionProperties;
+import jakarta.annotation.PreDestroy;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.neo4j.driver.AuthTokens;
+import org.neo4j.driver.Driver;
+import org.neo4j.driver.GraphDatabase;
+import org.neo4j.driver.Session;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Neo4j 知识图谱写入实现：所有节点和边均挂载 tenant_id、doc_id、chunk_id。
+ */
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class Neo4jGraphWriter implements GraphStoreWriter {
+
+    private final IngestionProperties properties;
+    private volatile Driver driver;
+
+    @Override
+    public void deleteByDoc(long tenantId, long docId) {
+        if (!properties.getNeo4j().isEnabled()) {
+            return;
+        }
+        try (Session session = getDriver().session()) {
+            session.executeWrite(tx -> {
+                tx.run("""
+                        MATCH ()-[r {tenant_id: $tenantId, doc_id: $docId}]-()
+                        DELETE r
+                        """, Map.of("tenantId", tenantId, "docId", docId));
+                tx.run("""
+                        MATCH (n:KbEntity {tenant_id: $tenantId, doc_id: $docId})
+                        WHERE NOT (n)--()
+                        DELETE n
+                        """, Map.of("tenantId", tenantId, "docId", docId));
+                return null;
+            });
+        }
+    }
+
+    @Override
+    public void writeGraph(List<GraphEntityNode> nodes, List<GraphRelationEdge> edges) {
+        if (!properties.getNeo4j().isEnabled()) {
+            return;
+        }
+        if ((nodes == null || nodes.isEmpty()) && (edges == null || edges.isEmpty())) {
+            return;
+        }
+        try (Session session = getDriver().session()) {
+            session.executeWrite(tx -> {
+                if (nodes != null) {
+                    for (GraphEntityNode node : nodes) {
+                        tx.run("""
+                                MERGE (n:KbEntity {tenant_id: $tenantId, canonical_name: $name})
+                                ON CREATE SET n.class_code = $classCode,
+                                              n.doc_id = $docId,
+                                              n.chunk_id = $chunkId,
+                                              n.props = $props
+                                ON MATCH SET n.class_code = $classCode,
+                                             n.doc_id = $docId,
+                                             n.chunk_id = $chunkId
+                                """, Map.of(
+                                "tenantId", node.tenantId(),
+                                "name", node.canonicalName(),
+                                "classCode", node.classCode(),
+                                "docId", node.docId(),
+                                "chunkId", node.chunkId(),
+                                "props", node.properties() != null ? node.properties().toString() : "{}"
+                        ));
+                    }
+                }
+                if (edges != null) {
+                    for (GraphRelationEdge edge : edges) {
+                        tx.run("""
+                                MATCH (s:KbEntity {tenant_id: $tenantId, canonical_name: $source})
+                                MATCH (t:KbEntity {tenant_id: $tenantId, canonical_name: $target})
+                                MERGE (s)-[r:KB_REL {
+                                    tenant_id: $tenantId,
+                                    doc_id: $docId,
+                                    chunk_id: $chunkId,
+                                    relation_code: $relCode
+                                }]->(t)
+                                """, Map.of(
+                                "tenantId", edge.tenantId(),
+                                "source", edge.sourceCanonicalName(),
+                                "target", edge.targetCanonicalName(),
+                                "docId", edge.docId(),
+                                "chunkId", edge.chunkId(),
+                                "relCode", edge.relationCode()
+                        ));
+                    }
+                }
+                return null;
+            });
+        }
+    }
+
+    private Driver getDriver() {
+        if (driver == null) {
+            synchronized (this) {
+                if (driver == null) {
+                    IngestionProperties.Neo4j cfg = properties.getNeo4j();
+                    driver = GraphDatabase.driver(cfg.getUri(),
+                            AuthTokens.basic(cfg.getUsername(), cfg.getPassword() != null ? cfg.getPassword() : ""));
+                }
+            }
+        }
+        return driver;
+    }
+
+    @PreDestroy
+    public void close() {
+        if (driver != null) {
+            driver.close();
+        }
+    }
+}

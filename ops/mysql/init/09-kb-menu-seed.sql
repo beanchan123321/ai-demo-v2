@@ -39,6 +39,10 @@ INSERT INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `co
 SELECT 2026112700000000204, 2026112700000000200, '审批中心', 1, '/kb/approvals', 'kb/KbApprovalManage', 'Stamp', 4, 1, 1, 0
 WHERE NOT EXISTS (SELECT 1 FROM `sys_menu` WHERE `id` = 2026112700000000204);
 
+INSERT INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `component`, `icon`, `sort_order`, `status`, `visible`, `deleted`)
+SELECT 2026112700000000205, 2026112700000000200, 'AI 模型配置', 1, '/kb/ai-models', 'kb/AiModelManage', 'Cpu', 5, 1, 1, 0
+WHERE NOT EXISTS (SELECT 1 FROM `sys_menu` WHERE `id` = 2026112700000000205);
+
 -- 3. 权限点（页面查看权限 perm_type=0，按钮/审批操作权限 perm_type=1；api_path 必须为单条 AntPath，不能带逗号）
 INSERT INTO `sys_permission` (`id`, `menu_id`, `perm_name`, `perm_code`, `perm_type`, `api_path`, `description`, `status`, `deleted`)
 SELECT 2026112700000000301, 2026112700000000201, '知识库查看', 'kb:base:view', 0, '/api/kb/bases/**', '查看知识库与分类树', 1, 0
@@ -76,6 +80,14 @@ INSERT INTO `sys_permission` (`id`, `menu_id`, `perm_name`, `perm_code`, `perm_t
 SELECT 2026112700000000309, 2026112700000000204, '审批中心查看', 'kb:approval:view', 0, '/api/kb/approvals/**', '查看待审批文档与本体列表', 1, 0
 WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `perm_code` = 'kb:approval:view');
 
+INSERT INTO `sys_permission` (`id`, `menu_id`, `perm_name`, `perm_code`, `perm_type`, `api_path`, `description`, `status`, `deleted`)
+SELECT 2026112700000000310, 2026112700000000205, 'AI 模型配置查看', 'kb:ai-model:view', 0, '/api/ai-gateway/models/**', '查看动态 AI 模型配置列表', 1, 0
+WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `perm_code` = 'kb:ai-model:view');
+
+INSERT INTO `sys_permission` (`id`, `menu_id`, `perm_name`, `perm_code`, `perm_type`, `api_path`, `description`, `status`, `deleted`)
+SELECT 2026112700000000311, 2026112700000000205, 'AI 模型配置编辑', 'kb:ai-model:edit', 1, '/api/ai-gateway/models/**', '新增、编辑、启停和删除 AI 模型配置', 1, 0
+WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `perm_code` = 'kb:ai-model:edit');
+
 -- 4. 授予 超级管理员(1)、SYS_ADMIN(202)、bean2 所属 COCKPIT_USER(362805734833913857)
 INSERT INTO `sys_role_permission` (`id`, `role_id`, `permission_id`)
 SELECT (SELECT COALESCE(MAX(`id`), 0) FROM `sys_role_permission`) + ROW_NUMBER() OVER (ORDER BY r.role_id, p.`id`),
@@ -86,7 +98,8 @@ WHERE p.`perm_code` IN (
   'kb:base:view','kb:base:edit',
   'kb:doc:view','kb:doc:edit','kb:doc:approve',
   'kb:ontology:view','kb:ontology:edit','kb:ontology:approve',
-  'kb:approval:view'
+  'kb:approval:view',
+  'kb:ai-model:view','kb:ai-model:edit'
 )
   AND NOT EXISTS (
     SELECT 1 FROM `sys_role_permission` rp WHERE rp.`role_id` = r.role_id AND rp.`permission_id` = p.`id`
