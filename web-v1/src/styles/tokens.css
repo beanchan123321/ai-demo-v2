@@ -1,0 +1,133 @@
+/**
+ * 全站设计令牌（多皮肤规范 docs/frontend/多皮肤切换规范.md §3）。
+ *
+ * 三层结构（**方向不可反转**，tests/unit/tokens.spec.js 有循环引用守卫）：
+ *   L1 基础色板（--ai-palette-xxx，字面色值，组件禁止直接使用）
+ *   L2 语义令牌（--ai-xxx = var(L1)，组件唯一允许消费的层，FS-01）
+ *   L3 组件映射（--el-xxx = var(L2)；全站唯一允许写 --el-xxx 的位置，FS-02）
+ *
+ * 本文件的 :root 取值 = 默认皮肤 national-green（国网绿），Phase 0 要求视觉零变化。
+ * 其他皮肤在 styles/skins/<id>.scss 里覆盖 L1/L2（深色皮肤用 html.dark），L3 自动跟随。
+ * 迁移映射速查见规范附录 A。
+ *
+ * ⚠ 两个实测陷阱（2026-11-15）：
+ *   1. 注释里禁止出现"星号+斜杠"序列，否则块注释提前闭合、:root 损坏、令牌静默失效；
+ *   2. L1 必须是字面色——若把 L1 写成 var(L2) 会形成循环引用，整份令牌静默失效
+ *      （单元测试 tokens.spec.js 会拦截）。
+ */
+
+:root {
+  /* ── L1 基础色板（national-green，字面色）────────────────── */
+  --ai-palette-green-300: #4ade80;
+  --ai-palette-green-500: #16a34a;
+  --ai-palette-green-600: #15803d;
+  --ai-palette-gray-100: #f9fafb;
+  --ai-palette-gray-200: #f5f7fa;
+  --ai-palette-gray-300: #eef2f6;
+  --ai-palette-border-card: #dce6f2;
+  --ai-palette-border-control: #d9dee5;
+  --ai-palette-border-light: #ebeef5;
+  --ai-palette-page: #f4f8fc;
+  --ai-palette-text-strong: #30343b;
+  --ai-palette-text-sidebar: #0f1115;
+  /* 设备分析页方言灰阶（2026-11-15 Phase 2 吸收进令牌） */
+  --ai-palette-soft: #edf1f5;
+  --ai-palette-faint: #f8fafd;
+  --ai-palette-subtle-2: #f2f3f5;
+  --ai-palette-divider: #e5e6eb;
+  --ai-palette-border-strong: #c9cdd4;
+  --ai-palette-text-body: #4e5969;
+  --ai-palette-text-muted: #667085;
+  --ai-palette-text-faint: #98a2b3;
+  --ai-palette-text-deep: #1d2129;
+  --ai-palette-success: #22c55e;
+
+  /* ── L2 语义令牌 ─────────────────────────────────────────── */
+  /* 品牌/功能色（功能色跨皮肤不变，FS-03） */
+  --ai-color-primary: var(--ai-palette-green-500);
+  --ai-color-primary-strong: var(--ai-palette-green-600);
+  --ai-color-primary-soft: var(--ai-palette-green-300);
+  --ai-color-primary-bg: #f0fdf4;
+  --ai-color-primary-bg-light: #dcfce7;
+  --ai-color-primary-bg-lighter: #bbf7d0;
+  --ai-text-on-primary: #fafafa;
+  --ai-color-danger: #ef4444;
+  --ai-color-success: var(--ai-palette-success);
+  --ai-color-warning-strong: #f5a623;
+  --ai-color-danger-strong: #d9363e;
+  --ai-color-info: #1677c8;
+
+  /* 背景 */
+  --ai-bg-page: var(--ai-palette-page);
+  --ai-bg-main: #f5f7fa;
+  --ai-bg-subtle: #f5f7fa;
+  --ai-bg-soft: var(--ai-palette-soft);
+  --ai-bg-faint: var(--ai-palette-faint);
+  --ai-bg-subtle-2: var(--ai-palette-subtle-2);
+  --ai-bg-card: #ffffff;
+  --ai-bg-hover: #f7fbf8;
+  --ai-bg-sidebar: var(--ai-palette-gray-100);
+  --ai-bg-sidebar-hover: var(--ai-palette-gray-300);
+  --ai-bg-table-header: var(--ai-palette-gray-200);
+  --ai-bg-table-hover: #f7fbf8;
+  --ai-bg-login: #e8f3f4;
+
+  /* 文字 */
+  --ai-text-primary: var(--ai-palette-text-strong);
+  --ai-text-regular: #606266;
+  --ai-text-secondary: #909399;
+  --ai-text-table: #1f2937;
+  --ai-text-sidebar: var(--ai-palette-text-sidebar);
+  --ai-text-sidebar-active: #ffffff;
+  --ai-text-body: var(--ai-palette-text-body);
+  --ai-text-muted: var(--ai-palette-text-muted);
+  --ai-text-faint: var(--ai-palette-text-faint);
+  --ai-text-strong: var(--ai-palette-text-deep);
+  --ai-text-ink: var(--ai-palette-text-sidebar);
+
+  /* 描边/阴影 */
+  --ai-border-card: var(--ai-palette-border-card);
+  --ai-border-control: var(--ai-palette-border-control);
+  --ai-border-light: var(--ai-palette-border-light);
+  --ai-border-divider: var(--ai-palette-divider);
+  --ai-border-strong: var(--ai-palette-border-strong);
+  --ai-shadow-card: 0 2px 12px rgba(177, 192, 204, 0.25);
+
+  /* ── 皮肤图片资产（FS-07；各皮肤可覆盖）──────────────────── */
+  --ai-img-logo: url('../assets/brand/state-grid-logo.png');
+  --ai-img-login-bg: url('../assets/login/login-background.jpg');
+  --ai-img-logo-pad: #ffffff;
+
+  /* ── L3 Element Plus 组件映射（全站唯一 --el-xxx 书写点，FS-02）── */
+  --el-color-primary: var(--ai-color-primary);
+  --el-color-primary-dark-2: var(--ai-color-primary-strong);
+  --el-color-primary-light-3: var(--ai-color-primary-soft);
+  --el-color-primary-light-5: #86efac;
+  --el-color-primary-light-7: var(--ai-color-primary-bg-lighter);
+  --el-color-primary-light-8: var(--ai-color-primary-bg-light);
+  --el-color-primary-light-9: var(--ai-color-primary-bg);
+  --el-bg-color-page: var(--ai-bg-page);
+  --el-fill-color-light: var(--ai-bg-hover);
+  --el-border-color: var(--ai-border-control);
+  --el-border-color-light: var(--ai-border-card);
+  --el-border-color-lighter: var(--ai-border-light);
+  --el-text-color-primary: var(--ai-text-primary);
+  --el-text-color-regular: var(--ai-text-regular);
+  --el-text-color-secondary: var(--ai-text-secondary);
+  --el-box-shadow-light: var(--ai-shadow-card);
+  --el-table-border-color: var(--ai-border-card);
+  --el-table-header-bg-color: var(--ai-bg-table-header);
+  --el-table-row-hover-bg-color: var(--ai-bg-table-hover);
+  /* el-menu 的文字/选中色走令牌（原 el-menu text-color 属性已移除，深色皮肤依赖此处） */
+  --el-menu-bg-color: var(--ai-bg-sidebar);
+  --el-menu-text-color: var(--ai-text-sidebar);
+  --el-menu-active-color: var(--ai-text-sidebar-active);
+  --el-menu-hover-bg-color: var(--ai-bg-sidebar-hover);
+
+  /* ── 旧 --tm-xxx 别名（terminal-monitoring 遗留消费点，Phase 2 清偿后删除）── */
+  --tm-green: var(--ai-color-primary);
+  --tm-page-bg: var(--ai-bg-page);
+  --tm-card-border: var(--ai-border-card);
+  --tm-control-border: var(--ai-border-control);
+  --tm-card-shadow: var(--ai-shadow-card);
+}

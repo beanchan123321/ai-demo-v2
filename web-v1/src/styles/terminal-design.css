@@ -1,0 +1,295 @@
+/* @AI-GEN:2026-11-13 [MOD] by [GLM] CHB 主色变量提升到 :root：弹层（确认框/抽屉/下拉）与布局外公开页面的主按钮不再是蓝色 */
+/**
+ * 全站数据列表页设计基线（原终端监控模块设计基线，2026-11-12 起推广到全站列表页）。
+ *
+ * 取值对齐 Figma「设备管理-终端信息管理」「设备指标分析-告警分析」：
+ * 主色 var(--ai-color-primary)、页面底色 var(--ai-bg-page)、卡片圆角 12 + 边框 var(--ai-border-card)、控件圆角 4、表格行高 42。
+ *
+ * 两个入口类，规则完全一致，区别只在是否提供「页面外壳」：
+ * - `.tm-page`：页面外壳（主布局负责自适应外边距 + var(--ai-bg-page) 底色 + 16px 卡片间距）+ 列表件样式；
+ * - `.tm-list`：仅列表件样式（配色变量、卡片、表格、按钮、分页、操作列），不干预页面布局，
+ *   供保留自有布局的页面（如数据仓库数据集页的左右分栏）复用。
+ *
+ * 约束：列表件规则都挂在这两个作用域内，只对显式加上该 class 的页面生效，不干预页面布局；
+ * 主题色变量例外——已提升到 :root（见下方「全站主题色」），全站按钮/开关/分页等统一取绿色主色。
+ */
+
+/**
+ * 全站主题色（2026-11-15 多皮肤规范 Phase 0）：主色令牌收敛到 styles/tokens.css 的 :root。
+ * 此前曾有三处重复定义（本文件 :root、本文件 .tm-page/.tm-list 作用域、AdminLayout .layout-container），
+ * 换肤漏改任意一处就会"半绿半蓝"；且作用域级变量会让 append-to-body 弹层取不到主色（2026-11-13 坑）。
+ * 现在唯一事实源 = tokens.css（L2 语义令牌 + L3 --el-* 映射），本文件只消费令牌（FS-01/FS-02）。
+ */
+
+/* 页面外壳由 AdminLayout 提供响应式外边距，页面内用 16px 间距组织区块 */
+.tm-page {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 0;
+  min-height: 100%;
+  background: var(--tm-page-bg);
+}
+
+/* 分析看板类页面：卡片间距 24 */
+.tm-page--analysis {
+  gap: 24px;
+}
+
+/* 卡片：白底 + 12px 圆角 + 卡片描边；列表卡默认去阴影 */
+.tm-page .tm-card,
+.tm-list .tm-card {
+  border: 1px solid var(--ai-border-card);
+  border-radius: 12px;
+  background: var(--ai-bg-card);
+  box-shadow: none;
+}
+
+/* 分析类卡片保留轻阴影（Figma 统计卡/图表卡） */
+.tm-page .tm-card--shadow,
+.tm-list .tm-card--shadow {
+  box-shadow: var(--tm-card-shadow);
+}
+
+.tm-page .tm-card .el-card__body,
+.tm-list .tm-card .el-card__body {
+  padding: 16px;
+}
+
+.tm-page .tm-card .el-card__header,
+.tm-list .tm-card .el-card__header {
+  padding: 16px 16px 0;
+  border-bottom: none;
+}
+
+/* 表格：行高 40、表头 12px 中粗、卡片描边；表头不做圆角（表格容器保持直角） */
+.tm-page .tm-table.el-table,
+.tm-list .tm-table.el-table {
+  font-size: 14px;
+}
+
+.tm-page .tm-table.el-table th.el-table__cell,
+.tm-list .tm-table.el-table th.el-table__cell {
+  height: 40px;
+  padding: 0;
+  background: var(--ai-bg-table-header);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ai-text-table);
+}
+
+.tm-page .tm-table.el-table td.el-table__cell,
+.tm-list .tm-table.el-table td.el-table__cell {
+  height: 40px;
+  padding: 0;
+  color: var(--ai-text-table);
+}
+
+/* 单元格左右留白收紧：默认 12px → 8px */
+.tm-page .tm-table.el-table .cell,
+.tm-list .tm-table.el-table .cell {
+  padding: 0 8px;
+}
+
+/* 筛选控件：高 32、圆角 4、边框 var(--ai-border-control) */
+.tm-page .el-input__wrapper,
+.tm-page .el-select__wrapper,
+.tm-page .el-tree-select .el-select__wrapper,
+.tm-list .el-input__wrapper,
+.tm-list .el-select__wrapper,
+.tm-list .el-tree-select .el-select__wrapper {
+  min-height: 32px;
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--tm-control-border) inset;
+}
+
+.tm-page .el-input__wrapper.is-focus,
+.tm-page .el-select__wrapper.is-focused,
+.tm-list .el-input__wrapper.is-focus,
+.tm-list .el-select__wrapper.is-focused {
+  box-shadow: 0 0 0 1px var(--tm-green) inset;
+}
+
+/* 按钮：高 32、圆角 4、字号 14 */
+.tm-page .el-button,
+.tm-list .el-button {
+  height: 32px;
+  border-radius: 4px;
+  font-size: 14px;
+}
+
+/* 只给「实心主按钮」上主色底；link 型主按钮（表格操作列）保持文字按钮，不能被填充 */
+.tm-page .el-button--primary:not(.is-link),
+.tm-list .el-button--primary:not(.is-link) {
+  background: var(--tm-green);
+  border-color: var(--tm-green);
+  color: var(--ai-text-on-primary);
+}
+
+.tm-page .el-button--primary:not(.is-link):hover,
+.tm-list .el-button--primary:not(.is-link):hover {
+  background: var(--ai-color-primary-strong);
+  border-color: var(--ai-color-primary-strong);
+}
+
+/* 兜底：link 型按钮强制透明背景、无边框 */
+.tm-page .el-button.is-link,
+.tm-list .el-button.is-link {
+  background: transparent;
+  border-color: transparent;
+  height: auto;
+}
+
+/* 分页：右对齐、上间距 12、元素间距 16 */
+.tm-page .tm-pagination,
+.tm-list .tm-pagination {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0 0;
+}
+
+.tm-page .tm-pagination .el-pagination,
+.tm-list .tm-pagination .el-pagination {
+  gap: 8px;
+}
+
+/* 表格内文字按钮保持紧凑，不套用 32 高 */
+.tm-page .el-table .el-button,
+.tm-list .el-table .el-button {
+  height: auto;
+  padding: 0 4px;
+}
+
+/* 操作列按钮统一：查看/编辑为主色文字按钮、删除为红色文字按钮，间距一致 */
+.tm-page .el-table .el-button.is-link,
+.tm-list .el-table .el-button.is-link {
+  color: var(--tm-green);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.tm-page .el-table .el-button.is-link.el-button--danger,
+.tm-list .el-table .el-button.is-link.el-button--danger {
+  color: var(--ai-color-danger);
+}
+
+.tm-page .el-table .el-button.is-link:hover,
+.tm-list .el-table .el-button.is-link:hover {
+  color: var(--ai-color-primary-strong);
+}
+
+.tm-page .el-table .el-button.is-link + .el-button.is-link,
+.tm-list .el-table .el-button.is-link + .el-button.is-link {
+  margin-left: 12px;
+}
+
+/* 操作列：按钮横向排列、不换行（列宽不足时只挤压列，不折行） */
+.tm-page .el-table .tm-op-cell .cell,
+.tm-list .el-table .tm-op-cell .cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  white-space: nowrap;
+  padding: 0 8px;
+}
+
+/* 操作列按钮间距只由 flex gap 提供（12px）。原选择器权重(0,5,0)低于上方
+   `.el-button.is-link + .el-button.is-link`(0,6,0)，margin-left:12px 实际未覆盖，
+   导致相邻按钮 12px gap + 12px margin = 24px 双倍间距、列内容超宽后首尾文字贴边。
+   //@AI-GEN:2026-11-13 [FIX] by [GLM] CHB 提高选择器权重至(0,6,0)并靠后声明，恢复设计间距 */
+.tm-page .el-table .tm-op-cell .cell .el-button.is-link,
+.tm-list .el-table .tm-op-cell .cell .el-button.is-link {
+  margin-left: 0;
+  padding: 0;
+}
+
+/**
+ * 筛选栏：横向弹性换行，每个控件保持自身宽度（对齐「指标告警记录」的排布）。
+ * 兼容两种写法：el-form.filter-bar--form（设备/后台管理）与 div.filter-bar（视频检测）。
+ * 背景：App.vue 全局在 ≤1024px 把 .el-form--inline .el-form-item 拉成 width:100%，
+ * 窄屏时筛选栏会被压成一列、控件挤在左侧且右侧大片留白；这里用更具体的类名还原为自动换行。
+ */
+.tm-page .filter-bar,
+.tm-list .filter-bar,
+.tm-page .filter-bar--form,
+.tm-list .filter-bar--form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.tm-page .filter-bar--form .el-form-item,
+.tm-list .filter-bar--form .el-form-item {
+  width: auto;
+  margin: 0;
+  flex: 0 0 auto;
+}
+
+/**
+ * 组内间距（PGP-03 筛选栏间距统一，2026-11-19）：同一 el-form-item 内的紧耦控件组
+ * （如 排序字段下拉+方向按钮）也要有间隔——EP 默认只给「按钮↔按钮」12px margin，
+ * 「select↔按钮」为 0（bi/dashboard「创建时间|降序」贴住即此因）。
+ * 这里统一供给组内 gap 12px，并把 EP 兄弟按钮 margin 归零避免叠加成 24px。
+ */
+.tm-page .filter-bar--form .el-form-item__content,
+.tm-list .filter-bar--form .el-form-item__content {
+  gap: 12px;
+}
+.tm-page .filter-bar--form .el-form-item__content .el-button + .el-button,
+.tm-list .filter-bar--form .el-form-item__content .el-button + .el-button {
+  margin-left: 0;
+}
+/**
+ * filter-bar 内 EP 兄弟按钮 margin 全局归零（PGP-03，2026-11-19）：体系 gap 16px 已供给
+ * 按钮间距，EP 默认 `.el-button+.el-button{margin-left:12px}` 会双重叠加成 28px，
+ * 挤占工具栏单行宽度预算（monitor/HistoryList 重置按钮实测 ml=12px）。
+ */
+.tm-page .filter-bar .el-button + .el-button,
+.tm-list .filter-bar .el-button + .el-button {
+  margin-left: 0;
+}
+
+/**
+ * 筛选栏下拉防塌缩兜底（CTL-08，2026-11-19）：el-select 无宽度在 flex 筛选栏里
+ * 塌缩成只够放箭头的小空框，「全部」placeholder 被裁剪不可见（monitor/history 实例）。
+ * min-width 只兜底防塌缩——**最终宽度由页面按内容显式设置**（CTL-08 内容适配公式），
+ * 不设一刀切定宽（2 字选项配 160px 是浪费，用户点名）。
+ */
+.tm-page .filter-bar .el-select,
+.tm-list .filter-bar .el-select,
+.tm-page .filter-bar--form .el-select,
+.tm-list .filter-bar--form .el-select {
+  min-width: 96px;
+}
+
+/* 手机等极窄视口：控件独占一行并按容器宽度铺满，避免横向溢出 */
+@media (max-width: 480px) {
+  .tm-page .filter-bar--form .el-form-item,
+  .tm-list .filter-bar--form .el-form-item {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+}
+
+/* 工具栏：主按钮在前、次按钮白底描边，图标 14；action-bar 为历史命名，与 toolbar 同款 */
+.tm-page .toolbar,
+.tm-page .action-bar,
+.tm-list .toolbar,
+.tm-list .action-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.tm-page .toolbar .el-button .el-icon,
+.tm-page .action-bar .el-button .el-icon,
+.tm-list .toolbar .el-button .el-icon,
+.tm-list .action-bar .el-button .el-icon {
+  font-size: 14px;
+}

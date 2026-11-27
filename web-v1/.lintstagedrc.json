@@ -1,0 +1,3 @@
+{
+  "*.{js,vue}": ["npx eslint --max-warnings 0"]
+}
