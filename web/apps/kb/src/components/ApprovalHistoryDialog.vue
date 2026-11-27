@@ -2,16 +2,18 @@
   <el-dialog
     :model-value="modelValue"
     title="审批记录"
-    width="680px"
+    width="800px"
     @update:model-value="emit('update:modelValue', $event)"
   >
     <el-table
       :data="records"
+      border
+      style="width: 100%"
       empty-text="暂无审批记录"
     >
       <el-table-column
-        label="操作人"
-        width="130"
+        label="审批人"
+        width="110"
         show-overflow-tooltip
       >
         <template #default="{ row }">
@@ -20,7 +22,7 @@
       </el-table-column>
       <el-table-column
         label="操作动作"
-        width="110"
+        width="100"
         align="center"
       >
         <template #default="{ row }">
@@ -34,7 +36,8 @@
       </el-table-column>
       <el-table-column
         label="状态流转"
-        width="160"
+        width="150"
+        align="center"
       >
         <template #default="{ row }">
           {{ statusLabel(row.fromStatus) }} → {{ statusLabel(row.toStatus) }}
@@ -42,9 +45,8 @@
       </el-table-column>
       <el-table-column
         prop="comment"
-        label="审批意见"
-        min-width="140"
-        show-overflow-tooltip
+        label="审批记录/意见"
+        min-width="180"
       >
         <template #default="{ row }">
           {{ row.comment || '-' }}
@@ -52,7 +54,8 @@
       </el-table-column>
       <el-table-column
         label="操作时间"
-        width="170"
+        width="165"
+        align="center"
       >
         <template #default="{ row }">
           {{ formatDateTime(row.createdAt) }}

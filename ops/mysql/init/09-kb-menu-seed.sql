@@ -39,13 +39,13 @@ INSERT INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `co
 SELECT 2026112700000000204, 2026112700000000200, '审批中心', 1, '/kb/approvals', 'kb/KbApprovalManage', 'Stamp', 4, 1, 1, 0
 WHERE NOT EXISTS (SELECT 1 FROM `sys_menu` WHERE `id` = 2026112700000000204);
 
--- 3. 权限点（页面查看权限 perm_type=0，按钮/审批操作权限 perm_type=2；api_path 必须为单条 AntPath，不能带逗号）
+-- 3. 权限点（页面查看权限 perm_type=0，按钮/审批操作权限 perm_type=1；api_path 必须为单条 AntPath，不能带逗号）
 INSERT INTO `sys_permission` (`id`, `menu_id`, `perm_name`, `perm_code`, `perm_type`, `api_path`, `description`, `status`, `deleted`)
 SELECT 2026112700000000301, 2026112700000000201, '知识库查看', 'kb:base:view', 0, '/api/kb/bases/**', '查看知识库与分类树', 1, 0
 WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `perm_code` = 'kb:base:view');
 
 INSERT INTO `sys_permission` (`id`, `menu_id`, `perm_name`, `perm_code`, `perm_type`, `api_path`, `description`, `status`, `deleted`)
-SELECT 2026112700000000302, 2026112700000000201, '知识库编辑', 'kb:base:edit', 2, '/api/kb/categories/**', '维护知识库与分类树', 1, 0
+SELECT 2026112700000000302, 2026112700000000201, '知识库编辑', 'kb:base:edit', 1, '/api/kb/categories/**', '维护知识库与分类树', 1, 0
 WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `perm_code` = 'kb:base:edit');
 
 INSERT INTO `sys_permission` (`id`, `menu_id`, `perm_name`, `perm_code`, `perm_type`, `api_path`, `description`, `status`, `deleted`)
@@ -53,11 +53,11 @@ SELECT 2026112700000000303, 2026112700000000202, '文档查看', 'kb:doc:view', 
 WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `perm_code` = 'kb:doc:view');
 
 INSERT INTO `sys_permission` (`id`, `menu_id`, `perm_name`, `perm_code`, `perm_type`, `api_path`, `description`, `status`, `deleted`)
-SELECT 2026112700000000304, 2026112700000000202, '文档编辑', 'kb:doc:edit', 2, '/api/kb/chunks/**', '维护文档、切片与提交审批', 1, 0
+SELECT 2026112700000000304, 2026112700000000202, '文档编辑', 'kb:doc:edit', 1, '/api/kb/chunks/**', '维护文档、切片与提交审批', 1, 0
 WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `perm_code` = 'kb:doc:edit');
 
 INSERT INTO `sys_permission` (`id`, `menu_id`, `perm_name`, `perm_code`, `perm_type`, `api_path`, `description`, `status`, `deleted`)
-SELECT 2026112700000000305, 2026112700000000204, '文档审批', 'kb:doc:approve', 2, '/api/kb/approvals/**', '文档审批通过/驳回', 1, 0
+SELECT 2026112700000000305, 2026112700000000204, '文档审批', 'kb:doc:approve', 1, '/api/kb/approvals/**', '文档审批通过/驳回', 1, 0
 WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `perm_code` = 'kb:doc:approve');
 
 INSERT INTO `sys_permission` (`id`, `menu_id`, `perm_name`, `perm_code`, `perm_type`, `api_path`, `description`, `status`, `deleted`)
@@ -65,11 +65,11 @@ SELECT 2026112700000000306, 2026112700000000203, '本体查看', 'kb:ontology:vi
 WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `perm_code` = 'kb:ontology:view');
 
 INSERT INTO `sys_permission` (`id`, `menu_id`, `perm_name`, `perm_code`, `perm_type`, `api_path`, `description`, `status`, `deleted`)
-SELECT 2026112700000000307, 2026112700000000203, '本体编辑', 'kb:ontology:edit', 2, '/api/kb/ontology/**', '维护本体类、属性、关系与提交审批', 1, 0
+SELECT 2026112700000000307, 2026112700000000203, '本体编辑', 'kb:ontology:edit', 1, '/api/kb/ontology/**', '维护本体类、属性、关系与提交审批', 1, 0
 WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `perm_code` = 'kb:ontology:edit');
 
 INSERT INTO `sys_permission` (`id`, `menu_id`, `perm_name`, `perm_code`, `perm_type`, `api_path`, `description`, `status`, `deleted`)
-SELECT 2026112700000000308, 2026112700000000204, '本体审批', 'kb:ontology:approve', 2, '/api/kb/approvals/**', '本体审批通过/驳回', 1, 0
+SELECT 2026112700000000308, 2026112700000000204, '本体审批', 'kb:ontology:approve', 1, '/api/kb/approvals/**', '本体审批通过/驳回', 1, 0
 WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `perm_code` = 'kb:ontology:approve');
 
 INSERT INTO `sys_permission` (`id`, `menu_id`, `perm_name`, `perm_code`, `perm_type`, `api_path`, `description`, `status`, `deleted`)
