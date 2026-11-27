@@ -9,13 +9,14 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "concurrently -k -n shell,admin-api,admin-log,dw,bi,monitor -c cyan,green,yellow,magenta,blue,red \"npm:dev:shell\" \"npm:dev:admin-api\" \"npm:dev:admin-log\" \"npm:dev:dw\" \"npm:dev:bi\" \"npm:dev:monitor\"",
+    "dev": "concurrently -k -n shell,admin-api,admin-log,dw,bi,monitor,kb -c cyan,green,yellow,magenta,blue,red,white \"npm:dev:shell\" \"npm:dev:admin-api\" \"npm:dev:admin-log\" \"npm:dev:dw\" \"npm:dev:bi\" \"npm:dev:monitor\" \"npm:dev:kb\"",
     "dev:shell": "npm run dev -w @web/shell",
     "dev:admin-api": "npm run dev -w @web/admin-api",
     "dev:admin-log": "npm run dev -w @web/admin-log",
     "dev:dw": "npm run dev -w @web/data-warehouse",
     "dev:bi": "npm run dev -w @web/data-bi",
     "dev:monitor": "npm run dev -w @web/monitor",
+    "dev:kb": "npm run dev -w @web/kb",
     "build": "npm run build --workspaces --if-present",
     "lint": "eslint . --max-warnings 0",
     "test:e2e": "playwright test"

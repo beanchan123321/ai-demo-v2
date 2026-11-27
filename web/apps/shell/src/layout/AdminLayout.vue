@@ -414,6 +414,7 @@ const breadcrumbs = computed(() => {
     '/warehouse': '数据仓库',
     // 2026-11-13 顶级目录「智能监控平台」更名「监控管理」；原键 /bi/report 已无对应路由，改用监控域实际前缀
     '/monitor': '监控管理',
+    '/kb': '知识库',
     '/device': '设备管理',
     '/failover': '故障倒换',
     // '/system-management' 比 '/system' 更长，按前缀长度优先匹配，不影响系统管理分组）
@@ -497,9 +498,15 @@ async function submitPassword() {
   // 校验失败时 validate() 会 reject 字段错误对象，须在此消化，避免冒泡到全局错误页
   const valid = await pwdFormRef.value.validate().catch(() => false);
   if (!valid) return;
+  const uid = userStore.userInfo?.id;
+  if (!uid) {
+    ElMessage.warning('登录信息缺失，请重新登录后再修改密码');
+    userStore.logout();
+    return;
+  }
   pwdLoading.value = true;
   try {
-    await changePassword(userStore.userInfo.id, {
+    await changePassword(uid, {
       oldPassword: pwdForm.oldPassword,
       newPassword: pwdForm.newPassword
     });
