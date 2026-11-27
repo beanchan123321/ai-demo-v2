@@ -148,10 +148,10 @@ class KbPhase0SmokeTest {
         doc.setKbId(5L);
         doc.setApprovalStatus("DRAFT");
         when(documentMapper.selectById(TENANT, 20L)).thenReturn(doc);
-        mvc.perform(post("/api/kb/documents/20/chunks")
+        mvc.perform(post("/api/kb/documents/20/auto-chunk")
                         .header("X-User-Id", BEAN2_ID)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"content\":\"第一章 概览\",\"pageNo\":1}"))
+                        .content("{\"rawText\":\"第一章 概览\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200));
 

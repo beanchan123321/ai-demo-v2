@@ -297,13 +297,6 @@
         >
           自动切片
         </el-button>
-        <el-button
-          size="small"
-          :icon="Plus"
-          @click="openChunkDialog()"
-        >
-          手工新增
-        </el-button>
       </div>
       <el-table
         v-loading="chunkDrawer.loading"
@@ -312,8 +305,8 @@
       >
         <el-table-column
           prop="pageNo"
-          label="页码"
-          width="76"
+          label="切片序号"
+          width="88"
         >
           <template #default="{ row }">
             {{ row.pageNo ?? '-' }}
@@ -321,30 +314,16 @@
         </el-table-column>
         <el-table-column
           prop="content"
-          label="切片内容"
-          min-width="260"
+          label="核心切片内容"
+          min-width="240"
           show-overflow-tooltip
         />
         <el-table-column
-          v-if="hasPermission('kb:doc:edit') && isDocMutableStatus(chunkDrawer.status)"
-          label="操作"
+          label="窗口区间"
           width="120"
         >
           <template #default="{ row }">
-            <el-button
-              link
-              type="primary"
-              @click="openChunkDialog(row)"
-            >
-              编辑
-            </el-button>
-            <el-button
-              link
-              type="danger"
-              @click="removeChunk(row)"
-            >
-              删除
-            </el-button>
+            {{ row.windowStart != null && row.windowEnd != null ? `${row.windowStart} ~ ${row.windowEnd}` : '-' }}
           </template>
         </el-table-column>
       </el-table>
@@ -358,7 +337,7 @@
       <el-form
         ref="autoChunkFormRef"
         :model="autoChunkDialog.form"
-        label-width="110px"
+        label-width="100px"
       >
         <el-form-item label="导入文本文件">
           <input
@@ -371,25 +350,8 @@
           <el-input
             v-model="autoChunkDialog.form.rawText"
             type="textarea"
-            :rows="7"
-            placeholder="粘贴文档正文或选择上方文本文件；若留空则对当前已有切片合并重切"
-          />
-        </el-form-item>
-        <el-form-item label="切片大小(字符)">
-          <el-input-number
-            v-model="autoChunkDialog.form.chunkSize"
-            :min="50"
-            :max="4000"
-            :step="50"
-          />
-        </el-form-item>
-        <el-form-item label="上下文比例">
-          <el-input-number
-            v-model="autoChunkDialog.form.contextRatio"
-            :min="0"
-            :max="1"
-            :step="0.05"
-            :precision="2"
+            :rows="8"
+            placeholder="粘贴文档正文或选择上方文本文件，系统将按 Small-to-Big 策略全自动切片"
           />
         </el-form-item>
       </el-form>
@@ -407,52 +369,6 @@
       </template>
     </el-dialog>
 
-    <el-dialog
-      v-model="chunkDialog.visible"
-      :title="chunkDialog.id ? '编辑切片' : '新增切片'"
-      width="500px"
-    >
-      <el-form
-        ref="chunkFormRef"
-        :model="chunkDialog.form"
-        :rules="chunkRules"
-        label-width="72px"
-      >
-        <el-form-item
-          label="页码"
-          prop="pageNo"
-        >
-          <el-input-number
-            v-model="chunkDialog.form.pageNo"
-            :min="1"
-            :max="99999"
-          />
-        </el-form-item>
-        <el-form-item
-          label="内容"
-          prop="content"
-        >
-          <el-input
-            v-model="chunkDialog.form.content"
-            type="textarea"
-            :rows="5"
-          />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="chunkDialog.visible = false">
-          取消
-        </el-button>
-        <el-button
-          type="primary"
-          :loading="chunkDialog.saving"
-          @click="saveChunk"
-        >
-          保存
-        </el-button>
-      </template>
-    </el-dialog>
-
     <ApprovalHistoryDialog
       v-model="historyDialog.visible"
       :records="historyDialog.list"
@@ -465,10 +381,8 @@ import { onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { Plus, RefreshLeft, Search } from '@element-plus/icons-vue';
 import {
-  addChunk,
   autoChunkDocument,
   createDocument,
-  deleteChunk,
   deleteDocument,
   getApprovalHistory,
   getCategoryTree,
@@ -476,7 +390,6 @@ import {
   getDocumentPage,
   getKbBasePage,
   submitApproval,
-  updateChunk,
   updateDocument
 } from '@web/shared/src/api/kb/index.js';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
@@ -504,14 +417,11 @@ const docRules = {
 };
 
 const chunkDrawer = reactive({ visible: false, loading: false, docId: null, docTitle: '', status: 'DRAFT', list: [] });
-const chunkFormRef = ref();
-const chunkDialog = reactive({ visible: false, saving: false, id: null, form: { pageNo: 1, content: '' } });
-const chunkRules = { content: [{ required: true, message: '请输入切片内容', trigger: 'blur' }] };
 const autoChunkFormRef = ref();
 const autoChunkDialog = reactive({
   visible: false,
   saving: false,
-  form: { rawText: '', chunkSize: 500, contextRatio: 0.2 }
+  form: { rawText: '' }
 });
 const historyDialog = reactive({ visible: false, list: [] });
 
@@ -621,7 +531,7 @@ async function refreshChunks() {
 }
 
 function openAutoChunkDialog() {
-  autoChunkDialog.form = { rawText: '', chunkSize: 500, contextRatio: 0.2 };
+  autoChunkDialog.form = { rawText: '' };
   autoChunkDialog.visible = true;
 }
 
@@ -647,36 +557,6 @@ async function runAutoChunk() {
   } finally {
     autoChunkDialog.saving = false;
   }
-}
-
-function openChunkDialog(row) {
-  chunkDialog.id = row?.id || null;
-  chunkDialog.form = { pageNo: row?.pageNo ?? 1, content: row?.content || '' };
-  chunkDialog.visible = true;
-}
-
-async function saveChunk() {
-  await chunkFormRef.value.validate();
-  chunkDialog.saving = true;
-  try {
-    if (chunkDialog.id) {
-      await updateChunk(chunkDialog.id, chunkDialog.form);
-    } else {
-      await addChunk(chunkDrawer.docId, chunkDialog.form);
-    }
-    ElMessage.success('保存成功');
-    chunkDialog.visible = false;
-    await refreshChunks();
-  } finally {
-    chunkDialog.saving = false;
-  }
-}
-
-async function removeChunk(row) {
-  await ElMessageBox.confirm('确认删除该切片？', '提示', { type: 'warning' });
-  await deleteChunk(row.id);
-  ElMessage.success('已删除');
-  await refreshChunks();
 }
 
 onMounted(async () => {

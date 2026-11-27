@@ -29,8 +29,10 @@ public class IngestionProperties {
 
     @Data
     public static class Ingestion {
-        private int chunkSize = 500;
-        private double contextRatio = 0.2;
+        private int chunkSize = 300;
+        private int chunkOverlap = 40;
+        private int windowExpandSize = 300;
+        private int kgMergeChunks = 3;
     }
 
     @Data

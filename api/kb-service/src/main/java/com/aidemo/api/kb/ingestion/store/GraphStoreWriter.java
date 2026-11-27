@@ -12,6 +12,7 @@ public interface GraphStoreWriter {
             long tenantId,
             long docId,
             long chunkId,
+            List<Long> chunkIds,
             String classCode,
             String canonicalName,
             Map<String, Object> properties
@@ -21,6 +22,7 @@ public interface GraphStoreWriter {
             long tenantId,
             long docId,
             long chunkId,
+            List<Long> chunkIds,
             String sourceCanonicalName,
             String relationCode,
             String targetCanonicalName

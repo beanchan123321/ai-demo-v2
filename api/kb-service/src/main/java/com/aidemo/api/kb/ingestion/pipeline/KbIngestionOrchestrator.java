@@ -25,10 +25,9 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 /**
- * kb-service Phase 1 四库写入编排器：
+ * kb-service Phase 1 四库写入编排器（Small-to-Big + 3块合并抽图谱省Token）：
  * MySQL (SYNCING->SYNCED/FAILED) + Milvus + Elasticsearch + Neo4j。
  */
 @Slf4j
@@ -59,10 +58,7 @@ public class KbIngestionOrchestrator {
             return;
         }
         List<KbChunk> existingChunks = chunkMapper.selectByDoc(tenantId, docId);
-        String rawText = existingChunks.stream()
-                .map(KbChunk::getContent)
-                .filter(StringUtils::hasText)
-                .collect(Collectors.joining("\n"));
+        String rawText = reconstructTextWithoutOverlap(existingChunks);
         ingestText(tenantId, doc, rawText, operatorId);
     }
 
@@ -79,13 +75,12 @@ public class KbIngestionOrchestrator {
                 documentMapper.updateSyncStatus(tenantId, docId, "SYNCED");
                 return;
             }
+            String normalizedText = rawText.trim();
 
-            // 2. 前后比例上下文切片并落盘 kb_chunk
+            // 2. Small-to-Big 自动切片并落盘 kb_chunk（含 window_start / window_end）
+            IngestionProperties.Ingestion cfg = properties.getIngestion();
             List<WindowTextChunker.ChunkSlice> slices = chunker.split(
-                    rawText,
-                    properties.getIngestion().getChunkSize(),
-                    properties.getIngestion().getContextRatio()
-            );
+                    normalizedText, cfg.getChunkSize(), cfg.getChunkOverlap(), cfg.getWindowExpandSize());
             chunkMapper.softDeleteByDoc(tenantId, docId, operatorId);
 
             List<KbChunk> savedChunks = new ArrayList<>(slices.size());
@@ -97,6 +92,8 @@ public class KbIngestionOrchestrator {
                 chunk.setDocId(docId);
                 chunk.setContent(slice.content());
                 chunk.setWindowContent(slice.windowContent());
+                chunk.setWindowStart(slice.windowStart());
+                chunk.setWindowEnd(slice.windowEnd());
                 chunk.setPageNo(i + 1);
                 chunk.setSyncStatus("SYNCED");
                 chunk.setCreatedBy(operatorId);
@@ -109,7 +106,7 @@ public class KbIngestionOrchestrator {
             String aclRoles = kbBase != null && kbBase.getAclRoles() != null ? kbBase.getAclRoles() : "";
             long categoryId = doc.getCategoryId() != null ? doc.getCategoryId() : 0L;
 
-            // 3. 调用 ai-gateway 对 content 向量化并写入 Milvus
+            // 3. 调用 ai-gateway 对核心块 content 向量化并写入 Milvus（Metadata 含 window_start/end）& ES
             List<String> contents = savedChunks.stream().map(KbChunk::getContent).toList();
             AiGatewayClient.EmbeddingResult embedRes = aiGatewayClient.embed(tenantId, BIZ_SCENE_EMBED, contents);
             List<float[]> vectors = embedRes.getVectors();
@@ -123,7 +120,10 @@ public class KbIngestionOrchestrator {
                 KbChunk chunk = savedChunks.get(i);
                 milvusRecords.add(new VectorStoreWriter.VectorChunkRecord(
                         chunk.getId(), docId, doc.getKbId(), categoryId,
-                        tenantId, aclRoles, chunk.getWindowContent(), vectors.get(i)));
+                        tenantId, aclRoles, chunk.getWindowContent(),
+                        chunk.getWindowStart() != null ? chunk.getWindowStart() : 0,
+                        chunk.getWindowEnd() != null ? chunk.getWindowEnd() : 0,
+                        vectors.get(i)));
                 esDocs.add(new EsStoreWriter.EsChunkDoc(
                         chunk.getId(), docId, doc.getKbId(), categoryId,
                         tenantId, aclRoles, chunk.getContent(), chunk.getWindowContent()));
@@ -131,8 +131,8 @@ public class KbIngestionOrchestrator {
             vectorStoreWriter.upsertChunks(milvusRecords);
             esStoreWriter.indexChunks(esDocs);
 
-            // 4. 基于已审批本体 + JSON Schema 抽取图谱并消歧写入 Neo4j
-            extractAndWriteGraph(tenantId, docId, savedChunks);
+            // 4. 知识图谱防重复抽取：相邻 N 个核心块拼装为不重叠的约 900 字大块再抽三元组
+            extractAndWriteGraph(tenantId, docId, normalizedText, slices, savedChunks, cfg.getKgMergeChunks());
 
             documentMapper.updateSyncStatus(tenantId, docId, "SYNCED");
         } catch (RuntimeException ex) {
@@ -142,20 +142,36 @@ public class KbIngestionOrchestrator {
         }
     }
 
-    private void extractAndWriteGraph(long tenantId, long docId, List<KbChunk> chunks) {
+    private void extractAndWriteGraph(long tenantId,
+                                      long docId,
+                                      String normalizedText,
+                                      List<WindowTextChunker.ChunkSlice> slices,
+                                      List<KbChunk> chunks,
+                                      int mergeCount) {
         OntologySchemaBuilder.OntologySnapshot ontology = ontologySchemaBuilder.buildForTenant(tenantId);
-        if (ontology.empty()) {
+        if (ontology.empty() || chunks.isEmpty()) {
             return;
         }
+        int step = Math.max(1, mergeCount);
         String systemPrompt = "你是企业知识图谱抽取专家。请严格按以下本体定义和 JSON Schema 从文本中抽取实体和关系：\n"
                 + ontology.promptDescription();
 
         List<GraphStoreWriter.GraphEntityNode> allNodes = new ArrayList<>();
         List<GraphStoreWriter.GraphRelationEdge> allEdges = new ArrayList<>();
 
-        for (KbChunk chunk : chunks) {
+        for (int i = 0; i < chunks.size(); i += step) {
+            int endIdx = Math.min(chunks.size(), i + step);
+            int spanStart = slices.get(i).startOffset();
+            int spanEnd = slices.get(endIdx - 1).endOffset();
+            String mergedBlock = normalizedText.substring(spanStart, spanEnd);
+
+            List<Long> groupChunkIds = chunks.subList(i, endIdx).stream()
+                    .map(KbChunk::getId)
+                    .toList();
+            long primaryChunkId = groupChunkIds.getFirst();
+
             AiGatewayClient.ChatResult chatRes = aiGatewayClient.chatCompletion(
-                    tenantId, BIZ_SCENE_KG, systemPrompt, chunk.getWindowContent(), 0.0, ontology.jsonSchema());
+                    tenantId, BIZ_SCENE_KG, systemPrompt, mergedBlock, 0.0, ontology.jsonSchema());
             if (!StringUtils.hasText(chatRes.getContent())) {
                 continue;
             }
@@ -167,7 +183,7 @@ public class KbIngestionOrchestrator {
                             tenantId, item.getClassCode(), item.getName(), item.getAliases());
                     nameMapping.put(item.getName(), canonical);
                     allNodes.add(new GraphStoreWriter.GraphEntityNode(
-                            tenantId, docId, chunk.getId(),
+                            tenantId, docId, primaryChunkId, groupChunkIds,
                             item.getClassCode(), canonical, item.getProperties()));
                 }
             }
@@ -176,10 +192,37 @@ public class KbIngestionOrchestrator {
                     String src = nameMapping.getOrDefault(rel.getSourceName(), rel.getSourceName());
                     String tgt = nameMapping.getOrDefault(rel.getTargetName(), rel.getTargetName());
                     allEdges.add(new GraphStoreWriter.GraphRelationEdge(
-                            tenantId, docId, chunk.getId(), src, rel.getRelationCode(), tgt));
+                            tenantId, docId, primaryChunkId, groupChunkIds, src, rel.getRelationCode(), tgt));
                 }
             }
         }
         graphStoreWriter.writeGraph(allNodes, allEdges);
+    }
+
+    private String reconstructTextWithoutOverlap(List<KbChunk> chunks) {
+        if (chunks == null || chunks.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        for (KbChunk chunk : chunks) {
+            if (!StringUtils.hasText(chunk.getContent())) {
+                continue;
+            }
+            String part = chunk.getContent();
+            if (sb.isEmpty()) {
+                sb.append(part);
+                continue;
+            }
+            int maxOverlap = Math.min(80, Math.min(sb.length(), part.length()));
+            int overlap = 0;
+            for (int k = maxOverlap; k >= 5; k--) {
+                if (sb.substring(sb.length() - k).equals(part.substring(0, k))) {
+                    overlap = k;
+                    break;
+                }
+            }
+            sb.append(part.substring(overlap));
+        }
+        return sb.toString();
     }
 }

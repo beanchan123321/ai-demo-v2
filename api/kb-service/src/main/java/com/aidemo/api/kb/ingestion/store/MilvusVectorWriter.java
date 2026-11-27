@@ -71,6 +71,8 @@ public class MilvusVectorWriter implements VectorStoreWriter {
             row.addProperty("tenant_id", rec.tenantId());
             row.addProperty("acl_roles", rec.aclRoles() != null ? rec.aclRoles() : "");
             row.addProperty("window_content", truncate(rec.windowContent(), 65000));
+            row.addProperty("window_start", rec.windowStart());
+            row.addProperty("window_end", rec.windowEnd());
             JsonArray vec = new JsonArray();
             if (rec.vector() != null) {
                 for (float v : rec.vector()) {
@@ -104,6 +106,8 @@ public class MilvusVectorWriter implements VectorStoreWriter {
         schema.addField(AddFieldReq.builder().fieldName("tenant_id").dataType(DataType.Int64).build());
         schema.addField(AddFieldReq.builder().fieldName("acl_roles").dataType(DataType.VarChar).maxLength(1024).build());
         schema.addField(AddFieldReq.builder().fieldName("window_content").dataType(DataType.VarChar).maxLength(65535).build());
+        schema.addField(AddFieldReq.builder().fieldName("window_start").dataType(DataType.Int32).build());
+        schema.addField(AddFieldReq.builder().fieldName("window_end").dataType(DataType.Int32).build());
         schema.addField(AddFieldReq.builder().fieldName("vector").dataType(DataType.FloatVector).dimension(dim).build());
 
         IndexParam vecIndex = IndexParam.builder()

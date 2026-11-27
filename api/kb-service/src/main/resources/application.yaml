@@ -51,8 +51,10 @@ kb:
     embed-logic-code: ${KB_EMBED_LOGIC_CODE:embed-default}
     extract-logic-code: ${KB_EXTRACT_LOGIC_CODE:extract-json}
   ingestion:
-    chunk-size: ${KB_CHUNK_SIZE:500}
-    context-ratio: ${KB_CONTEXT_RATIO:0.2}
+    chunk-size: ${KB_CHUNK_SIZE:300}
+    chunk-overlap: ${KB_CHUNK_OVERLAP:40}
+    window-expand-size: ${KB_WINDOW_EXPAND_SIZE:300}
+    kg-merge-chunks: ${KB_KG_MERGE_CHUNKS:3}
   milvus:
     enabled: ${KB_MILVUS_ENABLED:true}
     uri: ${MILVUS_URI:http://localhost:19530}

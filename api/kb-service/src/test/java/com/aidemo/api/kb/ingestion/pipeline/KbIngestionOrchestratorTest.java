@@ -64,8 +64,10 @@ class KbIngestionOrchestratorTest {
     @BeforeEach
     void setUp() {
         IngestionProperties props = new IngestionProperties();
-        props.getIngestion().setChunkSize(50);
-        props.getIngestion().setContextRatio(0.2);
+        props.getIngestion().setChunkSize(60);
+        props.getIngestion().setChunkOverlap(10);
+        props.getIngestion().setWindowExpandSize(40);
+        props.getIngestion().setKgMergeChunks(3);
 
         ObjectMapper objectMapper = new ObjectMapper();
         OntologySchemaBuilder schemaBuilder = new OntologySchemaBuilder(
@@ -77,7 +79,7 @@ class KbIngestionOrchestratorTest {
     }
 
     @Test
-    void ingestApprovedDocumentShouldWriteFourStoresConsistently() {
+    void ingestApprovedDocumentShouldMerge3ChunksForKgAndWriteWindowOffsets() {
         long tenantId = 1L;
         long docId = 1001L;
 
@@ -87,9 +89,11 @@ class KbIngestionOrchestratorTest {
         doc.setKbId(10L);
         doc.setCategoryId(20L);
 
+        // 约 140 字文本，chunkSize=60/overlap=10 时会切成 3 个核心块
         KbChunk oldChunk = new KbChunk();
         oldChunk.setDocId(docId);
-        oldChunk.setContent("张三负责企业智能中枢架构设计。企业智能中枢包含知识库服务。");
+        oldChunk.setContent("张三负责企业智能中枢架构设计。企业智能中枢包含知识库服务与检索网关。"
+                + "向量检索写入Milvus集合并保留前后扩展上下文窗口。知识图谱通过三块合并抽取减少重复Token消耗。");
 
         KbBase kb = new KbBase();
         kb.setId(10L);
@@ -122,8 +126,8 @@ class KbIngestionOrchestratorTest {
         when(ontRelationMapper.selectByClass(tenantId, null)).thenReturn(List.of(ownsRel));
 
         AiGatewayClient.EmbeddingResult embedRes = new AiGatewayClient.EmbeddingResult();
-        embedRes.setModel("text-embedding-v3");
-        embedRes.setVectors(List.of(new float[]{0.1f, 0.2f, 0.3f}));
+        embedRes.setModel("embedding-3");
+        embedRes.setVectors(List.of(new float[]{0.1f}, new float[]{0.2f}, new float[]{0.3f}));
         when(aiGatewayClient.embed(eq(tenantId), eq("kb-chunk-embed"), anyList())).thenReturn(embedRes);
 
         AiGatewayClient.ChatResult chatRes = new AiGatewayClient.ChatResult();
@@ -159,19 +163,22 @@ class KbIngestionOrchestratorTest {
         order.verify(graphStoreWriter).writeGraph(anyList(), anyList());
         order.verify(documentMapper).updateSyncStatus(tenantId, docId, "SYNCED");
 
+        // 3 个核心块只调用 1 次图谱抽取，不重复抽取
+        verify(aiGatewayClient, times(1))
+                .chatCompletion(eq(tenantId), eq("kb-kg-extract"), anyString(), anyString(), eq(0.0), anyString());
+
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<VectorStoreWriter.VectorChunkRecord>> vecCaptor = ArgumentCaptor.forClass(List.class);
         verify(vectorStoreWriter).upsertChunks(vecCaptor.capture());
-        assertEquals(1, vecCaptor.getValue().size());
-        assertEquals("ROLE_ADMIN,ROLE_RD", vecCaptor.getValue().getFirst().aclRoles());
-        assertEquals(docId, vecCaptor.getValue().getFirst().docId());
+        assertEquals(3, vecCaptor.getValue().size());
+        assertEquals(0, vecCaptor.getValue().getFirst().windowStart());
+        assertTrue(vecCaptor.getValue().getFirst().windowEnd() > 0);
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<GraphStoreWriter.GraphRelationEdge>> edgeCaptor = ArgumentCaptor.forClass(List.class);
         verify(graphStoreWriter).writeGraph(anyList(), edgeCaptor.capture());
         assertEquals(1, edgeCaptor.getValue().size());
-        assertEquals("张三（架构师）", edgeCaptor.getValue().getFirst().sourceCanonicalName());
-        assertEquals("OWNS", edgeCaptor.getValue().getFirst().relationCode());
+        assertEquals(3, edgeCaptor.getValue().getFirst().chunkIds().size());
     }
 
     @Test

@@ -11,43 +11,49 @@ class WindowTextChunkerTest {
     private final WindowTextChunker chunker = new WindowTextChunker();
 
     @Test
-    void shortTextShouldReturnSingleChunkWithIdenticalWindow() {
+    void shortTextShouldReturnSingleChunkWithFullWindowOffsets() {
         String text = "企业智能中枢是统一平台。";
-        List<WindowTextChunker.ChunkSlice> slices = chunker.split(text, 500, 0.2);
+        List<WindowTextChunker.ChunkSlice> slices = chunker.split(text, 300, 40, 300);
 
         assertEquals(1, slices.size());
         assertEquals(text, slices.getFirst().content());
         assertEquals(text, slices.getFirst().windowContent());
+        assertEquals(0, slices.getFirst().windowStart());
+        assertEquals(text.length(), slices.getFirst().windowEnd());
     }
 
     @Test
     void emptyOrBlankTextShouldReturnEmptyList() {
-        assertTrue(chunker.split("", 500, 0.2).isEmpty());
-        assertTrue(chunker.split("   \n ", 500, 0.2).isEmpty());
-        assertTrue(chunker.split(null, 500, 0.2).isEmpty());
+        assertTrue(chunker.split("", 300, 40, 300).isEmpty());
+        assertTrue(chunker.split("   \n ", 300, 40, 300).isEmpty());
+        assertTrue(chunker.split(null, 300, 40, 300).isEmpty());
     }
 
     @Test
-    void multiChunkShouldAlignToSentenceEndAndBuildWindowContext() {
-        String s1 = "第一句介绍企业知识库架构。";
-        String s2 = "第二句说明向量检索流程。";
-        String s3 = "第三句说明图谱抽取规则。";
-        String text = s1 + s2 + s3; // length ~ 39
+    void smallToBigShouldPreserveOverlapAndExpandWindowWithOffsets() {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 1; i <= 30; i++) {
+            sb.append("第").append(i).append("句介绍企业智能中枢的向量检索与知识图谱能力。");
+        }
+        String text = sb.toString();
 
-        List<WindowTextChunker.ChunkSlice> slices = chunker.split(text, 16, 0.25);
+        List<WindowTextChunker.ChunkSlice> slices = chunker.split(text, 300, 40, 300);
 
-        assertTrue(slices.size() >= 2);
-        // 首块：无前文窗口，仅有后文窗口
+        assertTrue(slices.size() >= 3);
         WindowTextChunker.ChunkSlice first = slices.getFirst();
         assertTrue(first.content().endsWith("。"));
-        assertEquals(0, first.startOffset());
-        assertTrue(first.windowContent().startsWith(first.content()));
+        assertEquals(0, first.windowStart());
+        assertTrue(first.windowEnd() > first.endOffset());
         assertTrue(first.windowContent().length() > first.content().length());
 
-        // 尾块：有前文窗口，无后文超出
+        // 验证相邻块存在重叠
+        WindowTextChunker.ChunkSlice second = slices.get(1);
+        assertTrue(second.startOffset() < first.endOffset());
+        assertTrue(second.windowStart() <= Math.max(0, second.startOffset() - 300));
+
+        // 尾块窗口截止到文本末尾
         WindowTextChunker.ChunkSlice last = slices.getLast();
         assertEquals(text.length(), last.endOffset());
-        assertTrue(last.windowContent().endsWith(last.content()));
-        assertTrue(last.windowContent().length() > last.content().length());
+        assertEquals(text.length(), last.windowEnd());
     }
 }

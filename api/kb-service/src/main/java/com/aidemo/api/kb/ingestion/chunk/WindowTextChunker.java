@@ -8,8 +8,10 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 前后比例上下文切片器：
- * 按 chunkSize 尽量在句末标点处切分出核心 content，再按 contextRatio 向前后截取相邻原文拼装 window_content。
+ * Small-to-Big 窗口切片器：
+ * 1. 核心块 (content)：目标 chunkSize（默认 300 字），优先在句末标点（。！？\n）软截断，相邻块保留 chunkOverlap（30~50 字）重叠。
+ * 2. 推理上下文窗口 (window_content)：以核心块为中心向原文前后各扩展 windowExpandSize（默认 300 字，总计约 900 字），
+ *    并记录 windowStart / windowEnd 字符偏移量供后续检索区间合并去重。
  */
 @Component
 public class WindowTextChunker {
@@ -18,19 +20,27 @@ public class WindowTextChunker {
             '。', '！', '？', '；', '.', '!', '?', ';', '\n'
     );
 
-    public record ChunkSlice(String content, String windowContent, int startOffset, int endOffset) {}
+    public record ChunkSlice(
+            String content,
+            String windowContent,
+            int startOffset,
+            int endOffset,
+            int windowStart,
+            int windowEnd
+    ) {}
 
-    public List<ChunkSlice> split(String text, int chunkSize, double contextRatio) {
+    public List<ChunkSlice> split(String text, int chunkSize, int chunkOverlap, int windowExpandSize) {
         if (!StringUtils.hasText(text)) {
             return List.of();
         }
         String normalized = text.trim();
-        int effectiveSize = Math.max(1, chunkSize);
-        double ratio = Math.max(0.0, contextRatio);
+        int effectiveSize = Math.max(50, chunkSize);
+        int effectiveOverlap = Math.max(0, Math.min(chunkOverlap, effectiveSize / 2));
+        int expand = Math.max(0, windowExpandSize);
         int len = normalized.length();
 
         if (len <= effectiveSize) {
-            return List.of(new ChunkSlice(normalized, normalized, 0, len));
+            return List.of(new ChunkSlice(normalized, normalized, 0, len, 0, len));
         }
 
         List<int[]> spans = new ArrayList<>();
@@ -49,21 +59,26 @@ public class WindowTextChunker {
                 end = rawEnd;
             }
             spans.add(new int[]{start, end});
-            start = end;
+            if (end >= len) {
+                break;
+            }
+            int nextStart = end - effectiveOverlap;
+            start = nextStart > start ? nextStart : end;
         }
 
-        int contextPad = (int) Math.round(effectiveSize * ratio);
         List<ChunkSlice> result = new ArrayList<>(spans.size());
         for (int[] span : spans) {
             int s = span[0];
             int e = span[1];
-            int winStart = Math.max(0, s - contextPad);
-            int winEnd = Math.min(len, e + contextPad);
+            int winStart = Math.max(0, s - expand);
+            int winEnd = Math.min(len, e + expand);
             result.add(new ChunkSlice(
                     normalized.substring(s, e),
                     normalized.substring(winStart, winEnd),
                     s,
-                    e
+                    e,
+                    winStart,
+                    winEnd
             ));
         }
         return result;

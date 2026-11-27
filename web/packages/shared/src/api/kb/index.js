@@ -25,9 +25,8 @@ export const updateDocument = (id, data) => request({ url: `kb/documents/${id}/u
 export const deleteDocument = (id) => request({ url: `kb/documents/${id}/delete`, method: 'post' });
 
 export const getChunkList = (docId) => request({ url: `kb/documents/${docId}/chunks`, method: 'get' });
-export const addChunk = (docId, data) => request({ url: `kb/documents/${docId}/chunks`, method: 'post', data, processing: false });
-export const updateChunk = (id, data) => request({ url: `kb/chunks/${id}/update`, method: 'post', data, processing: false });
-export const deleteChunk = (id) => request({ url: `kb/chunks/${id}/delete`, method: 'post' });
+export const autoChunkDocument = (docId, data) =>
+  request({ url: `kb/documents/${docId}/auto-chunk`, method: 'post', data, processing: false });
 
 // ---- 通用审批 ----
 export const submitApproval = (bizType, bizId, comment) =>
@@ -58,5 +57,3 @@ export const createOntRelation = (data) => request({ url: 'kb/ontology/relations
 export const updateOntRelation = (id, data) =>
   request({ url: `kb/ontology/relations/${id}/update`, method: 'post', data, processing: false });
 export const deleteOntRelation = (id) => request({ url: `kb/ontology/relations/${id}/delete`, method: 'post' });
-export const autoChunkDocument = (docId, data) =>
-  request({ url: `kb/documents/${docId}/auto-chunk`, method: 'post', data, processing: false });

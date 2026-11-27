@@ -11,8 +11,8 @@ import java.util.List;
 public interface KbChunkMapper {
 
     @Insert("""
-            INSERT INTO kb_chunk (id, tenant_id, doc_id, content, window_content, page_no, sync_status, created_by, updated_by)
-            VALUES (#{id}, #{tenantId}, #{docId}, #{content}, #{windowContent}, #{pageNo}, #{syncStatus}, #{createdBy}, #{updatedBy})
+            INSERT INTO kb_chunk (id, tenant_id, doc_id, content, window_content, window_start, window_end, page_no, sync_status, created_by, updated_by)
+            VALUES (#{id}, #{tenantId}, #{docId}, #{content}, #{windowContent}, #{windowStart}, #{windowEnd}, #{pageNo}, #{syncStatus}, #{createdBy}, #{updatedBy})
             """)
     int insert(KbChunk e);
 

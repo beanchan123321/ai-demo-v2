@@ -62,16 +62,19 @@ public class Neo4jGraphWriter implements GraphStoreWriter {
                                 ON CREATE SET n.class_code = $classCode,
                                               n.doc_id = $docId,
                                               n.chunk_id = $chunkId,
+                                              n.chunk_ids = $chunkIds,
                                               n.props = $props
                                 ON MATCH SET n.class_code = $classCode,
                                              n.doc_id = $docId,
-                                             n.chunk_id = $chunkId
+                                             n.chunk_id = $chunkId,
+                                             n.chunk_ids = $chunkIds
                                 """, Map.of(
                                 "tenantId", node.tenantId(),
                                 "name", node.canonicalName(),
                                 "classCode", node.classCode(),
                                 "docId", node.docId(),
                                 "chunkId", node.chunkId(),
+                                "chunkIds", node.chunkIds() != null ? node.chunkIds() : List.of(node.chunkId()),
                                 "props", node.properties() != null ? node.properties().toString() : "{}"
                         ));
                     }
@@ -87,12 +90,14 @@ public class Neo4jGraphWriter implements GraphStoreWriter {
                                     chunk_id: $chunkId,
                                     relation_code: $relCode
                                 }]->(t)
+                                SET r.chunk_ids = $chunkIds
                                 """, Map.of(
                                 "tenantId", edge.tenantId(),
                                 "source", edge.sourceCanonicalName(),
                                 "target", edge.targetCanonicalName(),
                                 "docId", edge.docId(),
                                 "chunkId", edge.chunkId(),
+                                "chunkIds", edge.chunkIds() != null ? edge.chunkIds() : List.of(edge.chunkId()),
                                 "relCode", edge.relationCode()
                         ));
                     }

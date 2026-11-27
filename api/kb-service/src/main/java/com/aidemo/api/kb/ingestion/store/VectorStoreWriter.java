@@ -15,6 +15,8 @@ public interface VectorStoreWriter {
             long tenantId,
             String aclRoles,
             String windowContent,
+            int windowStart,
+            int windowEnd,
             float[] vector
     ) {}
 
