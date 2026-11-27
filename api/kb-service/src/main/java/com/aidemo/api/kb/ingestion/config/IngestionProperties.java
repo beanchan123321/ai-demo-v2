@@ -37,6 +37,7 @@ public class IngestionProperties {
     public static class Milvus {
         private boolean enabled = true;
         private String uri = "http://localhost:19530";
+        private String token = "";
         private String collection = "kb_chunk_vec";
         private int dimension = 1024;
     }

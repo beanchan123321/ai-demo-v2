@@ -16,6 +16,7 @@ import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -123,9 +124,12 @@ public class MilvusVectorWriter implements VectorStoreWriter {
         if (client == null) {
             synchronized (this) {
                 if (client == null) {
-                    client = new MilvusClientV2(ConnectConfig.builder()
-                            .uri(properties.getMilvus().getUri())
-                            .build());
+                    ConnectConfig.ConnectConfigBuilder builder = ConnectConfig.builder()
+                            .uri(properties.getMilvus().getUri());
+                    if (StringUtils.hasText(properties.getMilvus().getToken())) {
+                        builder.token(properties.getMilvus().getToken());
+                    }
+                    client = new MilvusClientV2(builder.build());
                 }
             }
         }

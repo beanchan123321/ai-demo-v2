@@ -56,6 +56,7 @@ kb:
   milvus:
     enabled: ${KB_MILVUS_ENABLED:true}
     uri: ${MILVUS_URI:http://localhost:19530}
+    token: "${MILVUS_TOKEN:}"
     collection: ${KB_MILVUS_COLLECTION:kb_chunk_vec}
     dimension: ${KB_EMBED_DIM:1024}
   es:

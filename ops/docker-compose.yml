@@ -781,6 +781,7 @@ services:
       AIDEMO_INTERNAL_TOKEN: ${AIDEMO_INTERNAL_TOKEN:?required in ops/.env}
       AI_GATEWAY_URL: http://ai-gateway-service:8093
       MILVUS_URI: http://milvus:19530
+      MILVUS_TOKEN: ${MILVUS_TOKEN:-}
       ES_URIS: http://elasticsearch:9200
       ES_USER: elastic
       ELASTIC_PASSWORD: ${ELASTIC_PASSWORD:?required in ops/.env}
