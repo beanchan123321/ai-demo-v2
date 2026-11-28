@@ -5,7 +5,7 @@
 > 含环境细节的笔记与 archive/v1/ 使用前必须重新核实当前环境；过期内容标 DEPRECATED 并注明替代条目，不静默删除。
 > 导入来源：Codex 本地记忆 imported/zcode/ai-demo（2026-11-21，ADV-25 全量导入，38 篇源笔记合并为 36 个文件）。
 
-## notes/（主题笔记 53 篇）
+## notes/（主题笔记 55 篇）
 
 | 笔记 | 主题 | 一句话结论 | 来源 | 最后验证 |
 | --- | --- | --- | --- | --- |
@@ -73,6 +73,8 @@
 | [adv131-132-remove-meeting-components-20261125.md](notes/adv131-132-remove-meeting-components-20261125.md) | BI看板移除会议/终端/会议室/MCU组件与会议看板 | 组件链三处同删（编辑器/ComponentBlock/组件文件）；会议看板整链=前端整页+路由+API+后端7类+两份SQL种子3记录+绑定14条；本地库已初始化的菜单需 mysqldump 备份后手工 DELETE 同口径清理 | ADV-131/132 会话（主控+vue_dev+java_dev） | 2026-11-25 |
 | [adv136-v1-sync-and-project-rebrand-20261125.md](notes/adv136-v1-sync-and-project-rebrand-20261125.md) | V1数据迁移与系统配置项目化 | 数据仓清空流程（停服务→备份→TRUNCATE 14表→重启）；V1→V2 迁移 --ignore-table 与 monitor --complete-insert 口径；perm_type=0 才是页面菜单根因；mysqldump 超长行用 PowerShell IO.File 替换；摘要声称的落盘必须 rg 复核 | ADV-136 会话（主控） | 2026-11-25 |
 | [kb-service-phase0.md](notes/kb-service-phase0.md) | kb-service Phase 0 微服务落地 | api/kb-service(8092) 接入网关(/api/kb/**)与 Nacos；Flyway 共库必须设独立 table 与 baseline-version=0；deleted=id 唯一键；网关剥离 X-Tenant-Id/X-Acl-Roles | ADV-128~132 会话 | 2026-11-27 |
+| [daily-dev-graph-and-tiered-quality.md](notes/daily-dev-graph-and-tiered-quality.md) | 日常开发代码图谱定位与分级质量检查 | 日常优先用 GitNexus 图谱定位符号/影响面，配合 `quality:quick`（增量 ~5-43s）/ `quality:standard` / `quality:all` 分级检查；`post-commit` 自动同步图谱，SBOM 迁至 GitHub Actions | Bean 会话 | 2026-11-27 |
+| [antigravity-codex-sync-20261128.md](notes/antigravity-codex-sync-20261128.md) | Codex-Antigravity 双工具软链与共享记忆 | 双工具通过 Junction/SymbolicLink 共享 skills/MCP/全局记忆，单一事实源分别是 .gemini skills、.agents/AGENTS.md、仓库 .agent/skills；软链创建唯一可行路径是 WMI 服务进程 mklink | Bean 会话（LOCAL-ADV-140 20261128） | 2026-11-28 |
 
 ## archive/v1/（环境类原样保留 3 篇）
 
