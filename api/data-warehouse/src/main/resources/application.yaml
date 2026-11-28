@@ -42,8 +42,10 @@ spring:
     out-of-order: false
   servlet:
     multipart:
-      max-file-size: 50MB
-      max-request-size: 100MB
+      # ADV-152 S5693 收紧：Excel 导入业务上限 ExcelImportService.MAX_IMPORT_BYTES=20MB（20MB 超限在服务层先拒绝），
+      # 50MB 文件层上限无业务需求；request 上限含 multipart 表单开销取 25MB
+      max-file-size: 20MB
+      max-request-size: 25MB
   jackson:
     property-naming-strategy: LOWER_CAMEL_CASE
 

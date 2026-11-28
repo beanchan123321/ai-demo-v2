@@ -80,6 +80,11 @@ public final class TotpUtil {
     /** RFC 4226 HMAC-SHA1 动态截断生成 6 位数字 */
     private static int generateCode(byte[] key, long counter) {
         try {
+            // 【Sonar S5542 NEEDS-ACCEPT】RFC 4226 第 5.1 节强制规定 HOTP 计算函数为 HMAC-SHA-1：
+            // 这是 RFC 规范要求，并非弱哈希误用。TOTP（RFC 6238）与 Google Authenticator、
+            // 阿里云验证器等标准 App 互通必须使用 SHA1，替换为 SHA-256/SHA-512 将导致全部
+            // 已绑定验证器失效（RFC 6238 第 5 节允许的 SHA256/512 变体不被主流验证器默认支持）。
+            // 密钥为 160bit 随机值、6 位截断码单步 30 秒过期，不依赖 SHA1 抗碰撞性。
             Mac mac = Mac.getInstance("HmacSHA1");
             mac.init(new SecretKeySpec(key, "HmacSHA1"));
             byte[] hash = mac.doFinal(new byte[]{

@@ -91,6 +91,11 @@ public class Sm4Util {
             SecretKeySpec keySpec = new SecretKeySpec(keyBytes, ALGORITHM_NAME);
             IvParameterSpec ivSpec = new IvParameterSpec(ivBytes);
 
+            // 【Sonar S5542 NEEDS-ACCEPT】SM4/CBC/PKCS5Padding（非 ECB）：Sonar 对 BouncyCastle
+            // Provider 下的 SM4 按"块密码+无认证填充"告警。本方法为 3 参存量兼容入口，随机 IV 每次调用
+            // 由调用方生成（generateIv()），互操作格式锁定 CBC（memory/notes/sm4-etm-interop.md：
+            // 前端 sm-crypto 0.4.0 仅支持 ECB/CBC，GCM 不可行；线上互通链路为 CBC+HMAC-SM3
+            // Encrypt-then-MAC）。迁移计划挂 ADV-153，新增链路一律走 encryptToIvPrefixedHex(key, true)。
             Cipher cipher = Cipher.getInstance(ALGORITHM_MODE);
             cipher.init(Cipher.ENCRYPT_MODE, keySpec, ivSpec);
 
@@ -120,6 +125,10 @@ public class Sm4Util {
             SecretKeySpec keySpec = new SecretKeySpec(keyBytes, ALGORITHM_NAME);
             IvParameterSpec ivSpec = new IvParameterSpec(ivBytes);
 
+            // 【Sonar S5542 NEEDS-ACCEPT】SM4/CBC/PKCS5Padding（非 ECB）：随机 IV 内部生成，
+            // 网关互通链路（requireMac=true）额外叠加 HMAC-SM3 认证码（Encrypt-then-MAC），
+            // 篡改密文会在解密前被拒。CBC 锁定依据：前端 sm-crypto 0.4.0 不支持 GCM
+            // （memory/notes/sm4-etm-interop.md），切 GCM 破坏前后端互通；迁移计划挂 ADV-153。
             Cipher cipher = Cipher.getInstance(ALGORITHM_MODE);
             cipher.init(Cipher.ENCRYPT_MODE, keySpec, ivSpec);
 
@@ -210,6 +219,12 @@ public class Sm4Util {
             SecretKeySpec keySpec = new SecretKeySpec(keyBytes, ALGORITHM_NAME);
             IvParameterSpec ivSpec = new IvParameterSpec(ivBytes);
 
+            // 【Sonar S5542 NEEDS-ACCEPT】SM4/CBC/PKCS5Padding（非 ECB）：解密侧与加密侧同格式锁定；
+            // requireMac=true 时先验 HMAC-SM3 再解密（防 bit-flipping）。requireMac=false 的实际场景：
+            // ① 服务端内部存量数据（如 TOTP 密钥落库）；② 网关 aidemo.security.require-sm4-mac
+            // 开关关闭时（SecurityProperties.requireSm4Mac 默认 false），外部前后端互通报文经
+            // Sm4DecryptFilter.decryptBody 以 requireMac=false 解密（尾部 MAC 识别兼容块即服务此链路）。
+            // 迁移计划挂 ADV-153。
             Cipher cipher = Cipher.getInstance(ALGORITHM_MODE);
             cipher.init(Cipher.DECRYPT_MODE, keySpec, ivSpec);
 
@@ -309,6 +324,10 @@ public class Sm4Util {
             SecretKeySpec keySpec = new SecretKeySpec(keyBytes, ALGORITHM_NAME);
             IvParameterSpec ivSpec = new IvParameterSpec(ivBytes);
 
+            // 【Sonar S5542 NEEDS-ACCEPT】SM4/CBC/PKCS5Padding（非 ECB）：3 参存量兼容解密入口，
+            // 仅回读 encrypt()（随机 IV）产出的存量密文，新增链路禁用。CBC 锁定依据见
+            // encrypt() 注释（sm-crypto 前端不支持 GCM，memory/notes/sm4-etm-interop.md），
+            // 迁移计划挂 ADV-153。
             Cipher cipher = Cipher.getInstance(ALGORITHM_MODE);
             cipher.init(Cipher.DECRYPT_MODE, keySpec, ivSpec);
 

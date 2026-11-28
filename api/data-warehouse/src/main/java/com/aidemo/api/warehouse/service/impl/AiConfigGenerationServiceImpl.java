@@ -341,7 +341,9 @@ public class AiConfigGenerationServiceImpl {
         }
         try {
             JdbcTemplate jdbc = getDorisJdbcTemplate();
-            String sql = "SELECT * FROM `" + dorisTable + "` LIMIT " + limit;
+            // ADV-152：dorisTable 来自 dw_dataset_table.doris_table，执行前统一过公共标识符白名单（^[A-Za-z0-9_$]+$，≤64 字符）
+            com.aidemo.api.warehouse.util.SqlIdentifier.validate(dorisTable);
+            String sql = "SELECT * FROM `" + dorisTable + "` LIMIT " + limit; // NOSONAR: 标识符已过白名单校验
             return jdbc.queryForList(sql);
         } catch (Exception e) {
             log.warn("获取样本数据失败: {}", e.getMessage());

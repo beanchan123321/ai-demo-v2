@@ -97,6 +97,15 @@ public final class TlsSupport {
     }
 
     /** 已废弃的「信任所有」实现，仅供逃生开关内部使用 */
+    // 【Sonar S4830 NEEDS-ACCEPT】本内部类仅在环境变量 TERMINAL_TLS_INSECURE=true 的显式逃生开关
+    // 打开时才会被实例化（见 INSECURE 常量与 trustManagers()/x509TrustManager()/hostnameVerifier()
+    // 三个出口的分支守卫），默认路径严格走 JVM 系统信任库校验。保留此类的目的：
+    // MCU/交换机/摄像头等内网自签设备在无法立即导入信任库时提供人工审计可见的过渡通道，
+    // 仅 trustManagers() / sslContext() 链路在触发时打 WARNING 日志（见 trustManagers() 开头）；
+    // x509TrustManager() 与 hostnameVerifier() 的逃生分支为静默返回，审计可见性以其开关状态
+    // 配合 trustManagers() 路径日志为准。删除该类会把逃生能力
+    // 推回散落调用点的内联 TrustManager（比集中一处更不可控），故按「默认启用校验 + 显式逃生口
+    // + 运行时告警」保留。
     private static final class TrustAllManager implements X509TrustManager {
         @Override
         public void checkClientTrusted(X509Certificate[] chain, String authType) {

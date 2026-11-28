@@ -196,6 +196,11 @@ public final class SecretReencryptTool {
             int batch;
         }
         void run() throws Exception {
+            // ADV-152：入口统一二次校验（白名单正则已在 Args.parse 做过，此处防御其回归），
+            // SELECT 与 UPDATE 两处拼接共用同一防线；值参数保持 PreparedStatement 占位
+            com.aidemo.api.warehouse.util.SqlIdentifier.validate(args.table());
+            com.aidemo.api.warehouse.util.SqlIdentifier.validate(args.column());
+            com.aidemo.api.warehouse.util.SqlIdentifier.validate(args.pk());
             String sql = "SELECT `" + args.pk() + "`, `" + args.column() + "` FROM `" + args.table() + "`"
                     + (args.where() == null || args.where().isBlank() ? "" : " WHERE " + args.where());
             RotateStats stats = new RotateStats();
@@ -222,8 +227,12 @@ public final class SecretReencryptTool {
                  // S2077：表/主键/列名已在 Args.parse 经 IDENTIFIER（^\w{1,64}$）白名单校验；--where 为运维人员手工输入，值部分用 PreparedStatement 占位
                  ResultSet rs = st.executeQuery(sql)) {
                 try (PreparedStatement ps = conn.prepareStatement(
-                        // S2077：同上，表/列/主键名均经 Args.parse 的 IDENTIFIER 白名单校验后方可到达
-                        "UPDATE `" + args.table() + "` SET `" + args.column() + "` = ? WHERE `" + args.pk() + "` = ?")) {
+                        // ADV-152：标识符已在 Args.parse 经 IDENTIFIER（^\w{1,64}$）白名单校验；
+                        // 拼接前由 run() 入口统一补公共校验器防线（防御 Args.parse 回归），值参数保持 PreparedStatement 占位
+                        "UPDATE `" + com.aidemo.api.warehouse.util.SqlIdentifier.validate(args.table())
+                                + "` SET `" + com.aidemo.api.warehouse.util.SqlIdentifier.validate(args.column())
+                                + "` = ? WHERE `" + com.aidemo.api.warehouse.util.SqlIdentifier.validate(args.pk())
+                                + "` = ?")) { // NOSONAR: 标识符已过白名单校验
                     while (rs.next()) {
                         stats.scanned++;
                         Object pk = rs.getObject(1);

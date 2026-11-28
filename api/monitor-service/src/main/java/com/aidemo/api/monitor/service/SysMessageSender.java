@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 import javax.sql.DataSource;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 import java.util.UUID;
 
 /**
@@ -50,6 +51,12 @@ public class SysMessageSender {
 
     /** 关联类型：监控告警事件通知 */
     private static final String REF_TYPE = "ALERT_EVENT";
+
+    /**
+     * 长整型 ID 白名单（Sonar S2077）：targetUserIds 元素必须为纯数字长整型，
+     * 解析成功才进入 IN 占位符（值本身走 ? 参数化），拼接源不含外部输入。
+     */
+    private static final Pattern USER_ID_PATTERN = Pattern.compile("\\d{1,19}");
 
     private final JdbcTemplate jdbcTemplate;
     private final RocketMQTemplate rocketMQTemplate;
@@ -140,6 +147,10 @@ public class SysMessageSender {
         } catch (Exception e) {
             throw new IllegalArgumentException("系统消息渠道配置解析失败：" + e.getMessage());
         }
+        // ADV-152：白名单校验真实生效（原恒真断言已被负数 ID 反证：Long.parseLong("-5") 可解析
+        // 但 String.valueOf 带 "-" 不匹配 \d{1,19}）。与上方 NumberFormatException 的既有策略
+        // 保持一致：非法 ID（负数等）直接剔除该条，不中断整体发送流程
+        configuredIds.removeIf(id -> !USER_ID_PATTERN.matcher(String.valueOf(id)).matches());
         if (configuredIds.isEmpty()) {
             return new TargetUsers(List.of(), List.of());
         }

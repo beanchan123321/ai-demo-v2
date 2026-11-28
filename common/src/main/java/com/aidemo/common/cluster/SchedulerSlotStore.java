@@ -36,15 +36,34 @@ public class SchedulerSlotStore {
     private final JdbcTemplate jdbcTemplate;
     private final String table;
 
+    /**
+     * 物理表名白名单：分库部署只允许标识符形态的表名（字母/数字/下划线），
+     * 由构造器校验后拼入 SQL 模板。表名不是运行时用户输入（Spring 装配传入），此处校验
+     * 是 Sonar S2077 合规收口：确保拼接源不可注入。
+     */
+    private static final String TABLE_NAME_PATTERN = "^[A-Za-z0-9_]{1,64}$";
+
     private volatile boolean enabled = true;
     private volatile long nextRetryAt = 0L;
+
+    /**
+     * 表名归一化 + 白名单校验：构造器与 {@link #createTableDdl(String)} 共用同一防线，
+     * 确保任何拼接点（DDL 或运行时 SQL 模板）的表名都不可注入（Sonar S2077 收口）。
+     */
+    private static String normalizeTableName(String table) {
+        String name = (table == null || table.isBlank()) ? "sys_scheduler_job_slot" : table.trim();
+        if (!name.matches(TABLE_NAME_PATTERN)) {
+            throw new IllegalArgumentException("SchedulerSlotStore 表名只允许字母/数字/下划线（<=64字符）: " + name);
+        }
+        return name;
+    }
 
     /**
      * @param table 物理表名，默认 {@code sys_scheduler_job_slot}；分库部署时各库各建一份
      */
     public SchedulerSlotStore(JdbcTemplate jdbcTemplate, String table) {
         this.jdbcTemplate = jdbcTemplate;
-        this.table = (table == null || table.isBlank()) ? "sys_scheduler_job_slot" : table.trim();
+        this.table = normalizeTableName(table);
     }
 
     public boolean isEnabled() {
@@ -55,7 +74,7 @@ public class SchedulerSlotStore {
      * 建表语句（幂等）。各服务分库部署，启动时按需自建，避免到每个库手工执行。
      */
     public static String createTableDdl(String table) {
-        String name = (table == null || table.isBlank()) ? "sys_scheduler_job_slot" : table.trim();
+        String name = normalizeTableName(table);
         return "CREATE TABLE IF NOT EXISTS " + name + " ("
                 + " id BIGINT NOT NULL AUTO_INCREMENT COMMENT '主键',"
                 + " job_name VARCHAR(128) NOT NULL COMMENT '任务标识',"

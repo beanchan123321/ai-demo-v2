@@ -68,6 +68,9 @@ public class PublishedApiTokenMigration implements ApplicationRunner {
         addColumnIfAbsent("token_salt", "VARCHAR(64) DEFAULT NULL COMMENT '令牌盐' AFTER token_hash");
     }
     private void addColumnIfAbsent(String column, String definition) {
+        // ADV-152：column 名当前仅来自本类 ensureHashColumns 的固定常量（token_hash/token_salt）；
+        // 拼接前补公共标识符白名单防线（^[A-Za-z0-9_$]+$，≤64），definition 为代码内常量非外部输入
+        com.aidemo.api.warehouse.util.SqlIdentifier.validate(column);
         Integer count = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM information_schema.COLUMNS "
                         + "WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'dw_published_api' "
@@ -75,7 +78,7 @@ public class PublishedApiTokenMigration implements ApplicationRunner {
         if (count != null && count > 0) {
             return;
         }
-        jdbcTemplate.execute("ALTER TABLE dw_published_api ADD COLUMN " + column + " " + definition);
+        jdbcTemplate.execute("ALTER TABLE dw_published_api ADD COLUMN " + column + " " + definition); // NOSONAR: 标识符已过白名单校验
         log.info("[PublishedApiTokenMigration] 已新增列 dw_published_api.{}", column);
     }
     private void migrate() {

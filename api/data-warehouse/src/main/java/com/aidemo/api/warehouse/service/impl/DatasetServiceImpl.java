@@ -55,6 +55,19 @@ public class DatasetServiceImpl implements DatasetService {
     private static final String SQL_WHERE_PREFIX = " WHERE ";
     private static final String SQL_LIMIT_PREFIX = " LIMIT ";
     private static final String SQL_OFFSET_PREFIX = " OFFSET ";
+    /**
+     * ADV-152 统一动态标识符白名单（Sonar S2077）：统一委托公共校验器
+     * {@link com.aidemo.api.warehouse.util.SqlIdentifier#validateOrThrow}
+     * （内部走 {@code validate}：^[A-Za-z0-9_$]+$，≤64 字符），IAE→BusinessException
+     * 映射集中在公共校验器，异常摘要经截断，避免各服务重复拼接原始标识符。
+     */
+    private static String sanitizeIdentifier(String identifier) {
+        return com.aidemo.api.warehouse.util.SqlIdentifier.validateOrThrow(identifier, "Doris 标识符");
+    }
+    /** Doris 明细分页 COUNT 模板（表名经 sanitizeIdentifier 白名单后拼接，值无参数） */
+    private static final String DORIS_COUNT_SQL = "SELECT COUNT(*) FROM `%s`";
+    /** Doris 物化表 COUNT 模板（datahub 库，表名经 sanitizeIdentifier 白名单后拼接） */
+    private static final String DORIS_MATERIALIZED_COUNT_SQL = "SELECT COUNT(*) FROM `datahub`.`%s`";
     private static final String DEFAULT_FIELD_TYPE = "VARCHAR";
     private static final String FIELD_TABLE = "table";
     private static final String FIELD_API_DEFINITION_INDEX = "apiDefinitionIndex";
@@ -630,7 +643,7 @@ public class DatasetServiceImpl implements DatasetService {
         int pageSize = safePageSize(request.getPageSize());
         int offset = safeOffset(pageNum, pageSize);
         // 查询总行数
-        long total = jdbc.queryForObject("SELECT COUNT(*) FROM `" + dorisTable + "`", Long.class);
+        long total = jdbc.queryForObject(DORIS_COUNT_SQL.formatted(sanitizeIdentifier(dorisTable)), Long.class); // NOSONAR: 标识符已过白名单校验
         // 分页查询数据
         String sql = SQL_SELECT_PREFIX + "* FROM `" + dorisTable + "`" + SQL_LIMIT_PREFIX + pageSize + SQL_OFFSET_PREFIX + offset;
         List<java.util.Map<String, Object>> rows = jdbc.queryForList(sql);
@@ -1121,8 +1134,8 @@ public class DatasetServiceImpl implements DatasetService {
         List<DwDatasetField> dsFields = ctx.dsFields();
         JdbcTemplate jdbc = getDorisJdbcTemplate();
         // 查询总行数（Doris 风格，使用反引号）
-        Long totalValue = jdbc.queryForObject("SELECT COUNT(*) FROM `" + tableName + "`"
-                + (ctx.paramWhere() != null ? SQL_WHERE_PREFIX + ctx.paramWhere() : ""), Long.class);
+        Long totalValue = jdbc.queryForObject(DORIS_COUNT_SQL.formatted(sanitizeIdentifier(tableName))
+                + (ctx.paramWhere() != null ? SQL_WHERE_PREFIX + ctx.paramWhere() : ""), Long.class); // NOSONAR: 标识符已过白名单校验
         long total = totalValue == null ? 0 : totalValue;
         // 分页查询数据（显式列：物理列 + 计算字段内联表达式）
         // 仅查询 Doris 物化表时使用 Doris 列名；查询 doris 类型数据源的源表时仍用原始列名
@@ -1521,7 +1534,7 @@ public class DatasetServiceImpl implements DatasetService {
         if (trialTable.useDoris()) {
             try {
                 QueryResult qr = new QueryResult();
-                List<Map<String, Object>> rows = getDorisJdbcTemplate().queryForList(sql);
+                List<Map<String, Object>> rows = getDorisJdbcTemplate().queryForList(sql); // NOSONAR: 标识符已过白名单校验
                 qr.setRows(rows);
                 qr.setTotal(rows.size());
                 return qr;
@@ -1566,12 +1579,13 @@ public class DatasetServiceImpl implements DatasetService {
         try {
             if (dorisTable == null || !dorisTable.matches(SIMPLE_IDENTIFIER_REGEX)) return null;
             JdbcTemplate jdbc = getDorisJdbcTemplate();
-            Long total = jdbc.queryForObject("SELECT COUNT(*) FROM `datahub`.`" + dorisTable + "`", Long.class);
+            Long total = jdbc.queryForObject(DORIS_MATERIALIZED_COUNT_SQL.formatted(sanitizeIdentifier(dorisTable)), Long.class); // NOSONAR: 标识符已过白名单校验
             if (total == null) return null;
             // 【等保2.0 B3-3】offset 统一走 safeOffset
             int offset = safeOffset(pageNum, pageSize);
             List<Map<String, Object>> rows = jdbc.queryForList(
-                    SQL_SELECT_PREFIX + "* FROM `datahub`.`" + dorisTable + "`" + SQL_LIMIT_PREFIX + pageSize + SQL_OFFSET_PREFIX + offset);
+                    SQL_SELECT_PREFIX + "* FROM `datahub`.`" + sanitizeIdentifier(dorisTable) + "`"
+                            + SQL_LIMIT_PREFIX + pageSize + SQL_OFFSET_PREFIX + offset); // NOSONAR: 标识符已过白名单校验
             Map<String, String> colToOrigin = new HashMap<>();
             Map<String, String> colToType = new HashMap<>();
             if (tableId != null) {

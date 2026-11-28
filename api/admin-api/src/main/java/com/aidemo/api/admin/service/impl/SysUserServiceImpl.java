@@ -114,6 +114,10 @@ public class SysUserServiceImpl implements SysUserService {
     }
 
     @Override
+    // Sonar S2229：register 自身标注 @Transactional，外部调用经 Spring 代理进入，事务在此生效；
+    // 方法内部对 save(user, roleIds) 的调用是同类自调用（字节码等价 this.save），save 自身的
+    // @Transactional 不生效，事务由 register 边界 + REQUIRED 传播保证回滚
+    @Transactional(rollbackFor = Exception.class)
     public boolean register(SysUser user, String roleIds) {
         log.info("操作: 注册用户, username: {}", user.getUsername());
 
@@ -141,7 +145,10 @@ public class SysUserServiceImpl implements SysUserService {
             user.setStatus(1);
         }
 
-        boolean result = this.save(user, roleIds);
+        // Sonar S2229：事务边界已上移到 register 的 @Transactional（外部调用经代理进入），
+        // save 以 REQUIRED 传播加入同一事务；注意此处 save(user, roleIds) 是未加 this 的同类自调用，
+        // 字节码与 this.save 等价，save 自身上的 @Transactional 并未生效
+        boolean result = save(user, roleIds);
         log.info("注册用户结果: {}, username: {}", result ? "成功" : "失败", user.getUsername());
         return result;
     }
@@ -845,6 +852,10 @@ public class SysUserServiceImpl implements SysUserService {
     }
 
     @Override
+    // Sonar S2229：completeGuide 自身标注 @Transactional，外部调用经 Spring 代理进入，事务在此生效；
+    // 方法内部对 updateById(user, null) 的调用是同类自调用（字节码等价 this.updateById），
+    // updateById 自身的 @Transactional 不生效，事务由 completeGuide 边界 + REQUIRED 传播保证回滚
+    @Transactional(rollbackFor = Exception.class)
     public void completeGuide(Long userId) {
         SysUser user = this.getById(userId);
         if (user == null) {
@@ -853,7 +864,10 @@ public class SysUserServiceImpl implements SysUserService {
         if (user.getGuideCompletedTime() == null) {
             user.setGuideCompletedTime(java.time.LocalDateTime.now(TimeZones.CN));
             // roleIds 传 null：引导标记不触碰角色关联
-            this.updateById(user, null);
+            // Sonar S2229：事务边界由 completeGuide 的 @Transactional 提供（外部调用经代理进入），
+            // updateById 以 REQUIRED 传播加入同一事务；此处 updateById(user, null) 是未加 this 的
+            // 同类自调用，字节码与 this.updateById 等价，updateById 自身上的 @Transactional 并未生效
+            updateById(user, null);
             log.info("新人引导完成标记已写入, userId: {}", userId);
         }
     }

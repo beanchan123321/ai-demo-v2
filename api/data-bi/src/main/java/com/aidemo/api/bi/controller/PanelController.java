@@ -166,8 +166,11 @@ public class PanelController {
             @RequestBody Map<String, Object> drillRequest,
             @RequestHeader(value = "X-User-Id", required = false) String userId,
             @RequestHeader(value = "X-Operator-Name", required = false) String operatorName) {
-        Long panelId = parseRequiredId(drillRequest.remove("panelId"), "看板ID");
-        Long chartId = parseRequiredId(drillRequest.remove("chartId"), "图表ID");
+        // Sonar S2259：drillRequest 可能为 null（@RequestBody 反序列化空体时），空 Map 兜底；
+        // 与 linkedChartDrill 同款防线，后续 remove/get 不再逐点判空
+        Map<String, Object> body = drillRequest == null ? new HashMap<>() : drillRequest;
+        Long panelId = parseRequiredId(body.remove("panelId"), "看板ID");
+        Long chartId = parseRequiredId(body.remove("chartId"), "图表ID");
         panelService.ensurePublishedAccess(panelId, requireAuthenticatedUserId(userId));
         // 草稿/发布分离：读发布冻结的图表配置（历史发布无冻结内容时回退实时行） // by [GLM] ZR
         ChartVO chart = panelService.getPublishedChartVO(panelId, chartId);
@@ -175,9 +178,9 @@ public class PanelController {
             throw new BusinessException(403, "图表不属于该看板或未发布");
         }
         Map<String, Object> query = buildChartDataQuery(chart);
-        if (drillRequest.get(KEY_X_AXIS) != null) query.put(KEY_X_AXIS, drillRequest.get(KEY_X_AXIS));
-        if (drillRequest.get(KEY_CUSTOM_FILTER) != null) query.put(KEY_CUSTOM_FILTER, drillRequest.get(KEY_CUSTOM_FILTER));
-        if (drillRequest.get(KEY_RESULT_COUNT) != null) query.put(KEY_RESULT_COUNT, drillRequest.get(KEY_RESULT_COUNT));
+        if (body.get(KEY_X_AXIS) != null) query.put(KEY_X_AXIS, body.get(KEY_X_AXIS));
+        if (body.get(KEY_CUSTOM_FILTER) != null) query.put(KEY_CUSTOM_FILTER, body.get(KEY_CUSTOM_FILTER));
+        if (body.get(KEY_RESULT_COUNT) != null) query.put(KEY_RESULT_COUNT, body.get(KEY_RESULT_COUNT));
         // 带用户身份取数：SQL 数据集系统参数注入需要用户上下文 // by [GLM] ZR（问题31：原 userId 传 null）
         return Result.success(dataWarehouseClient.getChartData(query, userId, operatorName));
     }
@@ -593,10 +596,13 @@ public class PanelController {
     @OperationLog(module = "数据分析", operation = "下钻", description = "联动图表数据下钻")
     @PostMapping("/view/chart-data/drill")
     public Result<Map<String, Object>> linkedChartDrill(@RequestBody Map<String, Object> drillRequest) {
-        Object pwdValue = drillRequest == null ? null : drillRequest.remove("pwd");
+        // Sonar S2259：drillRequest 可能为 null（@RequestBody 反序列化空体时），统一空 Map 兜底，
+        // 后续 remove/requireBodyString/parseRequiredId 不再需要逐点判空
+        Map<String, Object> body = drillRequest == null ? new HashMap<>() : drillRequest;
+        Object pwdValue = body.remove("pwd");
         String pwd = pwdValue == null ? null : String.valueOf(pwdValue);
-        String linkId = requireBodyString(drillRequest.remove("linkId"), "链接ID");
-        Long chartId = parseRequiredId(drillRequest.remove("chartId"), "图表ID");
+        String linkId = requireBodyString(body.remove("linkId"), "链接ID");
+        Long chartId = parseRequiredId(body.remove("chartId"), "图表ID");
         PanelVO linkedPanel = linkService.viewByLinkId(linkId, pwd);
         ChartVO chart = linkedPanel.getCharts() == null ? null : linkedPanel.getCharts().stream()
                 .filter(item -> Objects.equals(chartId, item.getId()))
@@ -606,9 +612,9 @@ public class PanelController {
         }
         Map<String, Object> query = buildChartDataQuery(chart);
         Map<String, Object> userContext = linkService.getContextSnapshot(linkId);
-        if (drillRequest.get(KEY_X_AXIS) != null) query.put(KEY_X_AXIS, drillRequest.get(KEY_X_AXIS));
-        if (drillRequest.get(KEY_CUSTOM_FILTER) != null) query.put(KEY_CUSTOM_FILTER, drillRequest.get(KEY_CUSTOM_FILTER));
-        if (drillRequest.get(KEY_RESULT_COUNT) != null) query.put(KEY_RESULT_COUNT, drillRequest.get(KEY_RESULT_COUNT));
+        if (body.get(KEY_X_AXIS) != null) query.put(KEY_X_AXIS, body.get(KEY_X_AXIS));
+        if (body.get(KEY_CUSTOM_FILTER) != null) query.put(KEY_CUSTOM_FILTER, body.get(KEY_CUSTOM_FILTER));
+        if (body.get(KEY_RESULT_COUNT) != null) query.put(KEY_RESULT_COUNT, body.get(KEY_RESULT_COUNT));
         return Result.success(dataWarehouseClient.getChartDataWithUserContext(query, userContext));
     }
     // ── 分享 ──

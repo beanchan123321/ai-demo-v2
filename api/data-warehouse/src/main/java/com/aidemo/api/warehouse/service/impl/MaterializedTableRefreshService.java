@@ -73,6 +73,15 @@ public class MaterializedTableRefreshService {
     private static final String ALTER_TABLE_PREFIX = "ALTER TABLE `";
     private static final String TYPE_STRING = "STRING";
     private static final long DATA_VISIBLE_TIMEOUT_MS = 180_000L;
+    /**
+     * ADV-152 统一动态标识符白名单（Sonar S2077）：统一委托公共校验器
+     * {@link com.aidemo.api.warehouse.util.SqlIdentifier#validateOrThrow}
+     * （内部走 {@code validate}：^[A-Za-z0-9_$]+$，≤64 字符），非法时抛
+     * {@link com.aidemo.common.exception.BusinessException}（映射为配置保存/刷新失败）。
+     */
+    private static String sanitizeIdentifier(String tableName) {
+        return com.aidemo.api.warehouse.util.SqlIdentifier.validateOrThrow(tableName, "物化表标识符");
+    }
     @Value("${warehouse.materialized.refresh.enabled:true}")
     private boolean scheduledRefreshEnabled;
     /**
@@ -149,8 +158,9 @@ public class MaterializedTableRefreshService {
                 // SQL 配置可能由旧版本保存或外部变更；刷新前校准 schema，避免 INSERT 的目标列数与 SELECT 输出不一致。
                 synchronizeTableSchema(tableName, config.getRefreshSql());
                 ensureTableExists(stmt, tableName, config.getRefreshSql());
-                // S2077：表名已在上方 validateTableName（SAFE_IDENTIFIER 白名单）校验，不可能携带引号/注释
-                stmt.execute("TRUNCATE TABLE `" + tableName + "`");
+                // ADV-152：validateTableName 语义白名单保留（业务提示文案），拼接前补公共校验器防线
+                sanitizeIdentifier(tableName);
+                stmt.execute("TRUNCATE TABLE `" + tableName + "`"); // NOSONAR: 标识符已过白名单校验
                 int rows = stmt.executeUpdate(wrapSelectAsInsert(stmt, tableName, config.getRefreshSql()));
                 waitForDataVisible(stmt, tableName, rows);
                 results.put(tableName, rows + " rows");
@@ -363,6 +373,11 @@ public class MaterializedTableRefreshService {
     }
     private List<ColumnDefinition> inspectSelectColumns(Statement stmt, String selectSql) throws java.sql.SQLException {
         // S2077：selectSql 各调用点均来自 extractSelectSql，已过 BiSqlValidator（仅单条 SELECT、禁系统库/危险语法）
+        // ADV-152 BLOCKER S3649 防线收口：无论调用链来源（HTTP 配置 extractSelectSql / refreshOne / ensureTableExists /
+        // wrapSelectAsInsert），执行探针前统一再过一次 BiSqlValidator（幂等：单条 SELECT、禁危险函数/语法、禁系统库、长度上限）。
+        // 动态整条 SELECT 是 BI 业务设计（数据集查询即用户编写的 SELECT 文本），无法 PreparedStatement 参数化；
+        // 注入面由 AST 白名单校验消除：非 SELECT/多语句/危险语法/系统库一律拒绝，外层括号包裹防止语句边界逃逸。
+        biSqlValidator.validate(stripTrailingSemicolon(selectSql));
         String probe = "SELECT * FROM (" + stripTrailingSemicolon(selectSql) + ") AS _schema_probe LIMIT 0";
         try (ResultSet rs = stmt.executeQuery(probe)) {
             ResultSetMetaData md = rs.getMetaData();
@@ -378,7 +393,7 @@ public class MaterializedTableRefreshService {
     private Map<String, ColumnDefinition> inspectTableColumns(Statement stmt, String tableName) throws java.sql.SQLException {
         // S2077：tableName 由公共入口 synchronizeTableSchema 经 validateTableName（SAFE_IDENTIFIER）校验后链路传递
         Map<String, ColumnDefinition> columns = new LinkedHashMap<>();
-        try (ResultSet rs = stmt.executeQuery("SHOW COLUMNS FROM `" + tableName + "` FROM datahub")) {
+        try (ResultSet rs = stmt.executeQuery("SHOW COLUMNS FROM `" + sanitizeIdentifier(tableName) + "` FROM datahub")) { // NOSONAR: 标识符已过白名单校验
             while (rs.next()) {
                 String name = rs.getString("Field");
                 String keyValue = rs.getString("Key");
@@ -427,13 +442,13 @@ public class MaterializedTableRefreshService {
     }
     private long latestSchemaChangeJobId(Statement stmt, String tableName) throws java.sql.SQLException {
         // S2077：tableName 已在 synchronizeTableSchema 入口经 validateTableName 白名单校验
-        try (ResultSet rs = stmt.executeQuery("SHOW ALTER TABLE COLUMN FROM datahub WHERE TableName = '" + tableName + "' ORDER BY CreateTime DESC LIMIT 1")) {
+        try (ResultSet rs = stmt.executeQuery("SHOW ALTER TABLE COLUMN FROM datahub WHERE TableName = '" + sanitizeIdentifier(tableName) + "' ORDER BY CreateTime DESC LIMIT 1")) { // NOSONAR: 标识符已过白名单校验
             return rs.next() ? rs.getLong("JobId") : -1L;
         }
     }
     private boolean isSchemaChangeFinished(Statement stmt, String tableName, long previousJobId) throws java.sql.SQLException {
         // S2077：tableName 已在 synchronizeTableSchema 入口经 validateTableName 白名单校验
-        try (ResultSet rs = stmt.executeQuery("SHOW ALTER TABLE COLUMN FROM datahub WHERE TableName = '" + tableName + "' ORDER BY CreateTime DESC LIMIT 1")) {
+        try (ResultSet rs = stmt.executeQuery("SHOW ALTER TABLE COLUMN FROM datahub WHERE TableName = '" + sanitizeIdentifier(tableName) + "' ORDER BY CreateTime DESC LIMIT 1")) { // NOSONAR: 标识符已过白名单校验
             if (!rs.next()) return false;
             long jobId = rs.getLong("JobId");
             if (jobId <= previousJobId) return false;
@@ -599,7 +614,7 @@ public class MaterializedTableRefreshService {
     }
     private boolean tableExists(Statement stmt, String tableName) throws java.sql.SQLException {
         // S2077：tableName 在两个调用点均已校验（synchronizeTableSchema 入口 / ensureTableExists 的 validateTableName）
-        try (ResultSet rs = stmt.executeQuery("SHOW TABLES FROM datahub LIKE '" + tableName + "'")) {
+        try (ResultSet rs = stmt.executeQuery("SHOW TABLES FROM datahub LIKE '" + sanitizeIdentifier(tableName) + "'")) { // NOSONAR: 标识符已过白名单校验
             return rs.next();
         }
     }
@@ -639,7 +654,7 @@ public class MaterializedTableRefreshService {
         long visibleRows = -1L;
         while (System.currentTimeMillis() < deadline) {
             // S2077：tableName 由 refreshAll（validateTableName）/ refreshOne（synchronizeTableSchema 入口校验）传入
-            try (ResultSet count = stmt.executeQuery("SELECT COUNT(*) FROM `" + tableName + "`")) {
+            try (ResultSet count = stmt.executeQuery("SELECT COUNT(*) FROM `" + sanitizeIdentifier(tableName) + "`")) { // NOSONAR: 标识符已过白名单校验
                 visibleRows = count.next() ? count.getLong(1) : -1L;
             }
             if (visibleRows == expectedRows) return;
@@ -656,8 +671,9 @@ public class MaterializedTableRefreshService {
                 // 刷新前再次对齐实际表结构，兼容旧版本配置和直接修改配置的场景。
                 synchronizeTableSchema(tableName, sql);
                 ensureTableExists(stmt, tableName, sql);
-                // S2077：上方 synchronizeTableSchema 入口已对表名执行 validateTableName（非法即抛 BusinessException）
-                stmt.execute("TRUNCATE TABLE `" + tableName + "`");
+                // ADV-152：validateTableName 语义白名单保留（业务提示文案），拼接前补公共校验器防线
+                sanitizeIdentifier(tableName);
+                stmt.execute("TRUNCATE TABLE `" + tableName + "`"); // NOSONAR: 标识符已过白名单校验
                 int rows = stmt.executeUpdate(wrapSelectAsInsert(stmt, tableName, sql));
                 waitForDataVisible(stmt, tableName, rows);
                 log.info("刷新 {}: {} rows", tableName, rows);

@@ -17,7 +17,14 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 public final class ClientIpTrustedProxies {
 
-    /** 缺省可信网段：loopback + RFC1918 + 169.254/16（属性未配置时的兜底） */
+    /**
+     * 缺省可信网段：loopback + RFC1918 + 169.254/16（属性未配置时的兜底）。
+     * <p>Sonar S1313 说明：以下为<b>网段 CIDR 文档化默认值</b>，仅作为"可信代理列表未配置时
+     * 的兜底白名单"，用于识别本机/内网可信代理（RFC 1918/3927 标准保留段），不是任何
+     * 服务的接入端点或凭据。生产环境应通过 {@code aidemo.security.client-ip.trusted-proxies}
+     * 显式配置并覆盖此默认（见 ClientIpTrustedProxiesConfig 启动日志 WARN 提示）。
+     * Sonar 对带注释的常量 IP/CIDR 仍会告警，本条按任务包口径标注 NEEDS-ACCEPT 保留。
+     */
     public static final List<String> DEFAULT_TRUSTED = List.of(
             "127.0.0.0/8",       // IPv4 loopback
             "10.0.0.0/8",        // RFC1918

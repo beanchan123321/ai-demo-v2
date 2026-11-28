@@ -131,6 +131,7 @@ public class MetricCollectorService {
 
             Map<String, Object> agg = systemMetricMapper.aggregate(metricKey, dsId,
                     sanitizeAggFunc(aggFunc), end.minusMinutes(Math.max(windowMinutes, 1)), end);
+            // Sonar S2259：agg 可能为 null（Mapper 无聚合行时返回 null），先判空再取值防 NPE
             double value = agg != null && agg.get("metricValue") instanceof Number
                     ? ((Number) agg.get("metricValue")).doubleValue() : 0.0;
 

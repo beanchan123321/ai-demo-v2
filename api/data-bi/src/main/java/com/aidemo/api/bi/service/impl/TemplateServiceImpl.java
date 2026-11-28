@@ -177,10 +177,11 @@ public class TemplateServiceImpl implements TemplateService {
     // by [GLM] ZR
     // by [GLM] CHB 导入支持指定分类（校验后落库，空=未分类）
     public TemplateVO importFromZip(MultipartFile file, String createBy, String category) {
-        log.info("[importFromZip] 导入模板, fileName={}, size={}", file.getOriginalFilename(), file.getSize());
         if (file == null || file.isEmpty()) {
             throw new BusinessException(400, "请选择要导入的模板压缩包");
         }
+        // Sonar S2259：file 判空后再取元数据，防止空 multipart 入口 NPE
+        log.info("[importFromZip] 导入模板, fileName={}, size={}", file.getOriginalFilename(), file.getSize());
         PanelTemplateZipUtil.TemplatePackage pkg;
         try {
             pkg = PanelTemplateZipUtil.parse(file.getInputStream(), objectMapper);

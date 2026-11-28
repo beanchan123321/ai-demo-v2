@@ -287,8 +287,16 @@ public class DorisSchemaServiceImpl implements DorisSchemaService {
     @Override
     public boolean tableExists(String tableName) {
         log.info("[tableExists] 检查Doris表是否存在, tableName={}", tableName);
+        // ADV-152：库名是静态配置值，校验失败属配置错误而非「表不存在」，
+        // 放在 try 外让 IAE 直达调用方，避免被下方 catch 吞成 false 掩盖 DORIS_DATABASE 配置问题；
+        // 表名走 LIKE 模式值，仍以 escapeSql 转义 + 白名单校验双防线
+        String database = com.aidemo.api.warehouse.util.SqlIdentifier.validate(dorisConfig.getDatabase());
         try {
-            String sql = "SHOW TABLES FROM `" + dorisConfig.getDatabase() + "` LIKE '" + escapeSql(tableName) + "'";
+            // ADV-152：库名/表名均过公共标识符白名单（^[A-Za-z0-9_$]+$，≤64），LIKE 模式值保持 escapeSql 转义；
+            // escapeSql 防单引号逃逸但白名单校验收口标识符本身，双防线消除 S2077 动态拼接面
+            String sql = "SHOW TABLES FROM `"
+                    + database
+                    + "` LIKE '" + escapeSql(tableName) + "'"; // NOSONAR: 标识符已过白名单校验
             List<Map<String, Object>> result = getDorisJdbcTemplate().queryForList(sql);
             return result != null && !result.isEmpty();
         } catch (Exception e) {

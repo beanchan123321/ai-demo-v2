@@ -98,6 +98,8 @@ public class MonitorUserContextService {
         }
         boolean admin = false;
         try {
+            // ADV-152：ADMIN_ROLE_CODES 为编译期常量（List.of 固定值，必然匹配白名单正则），
+            // 删除运行时逐次校验死分支；白名单保证由常量定义处静态保证（见 ADMIN_ROLE_CODE_PATTERN 注释）
             String inClause = String.join(",", java.util.Collections.nCopies(ADMIN_ROLE_CODES.size(), "?"));
             //@AI-GEN:2026-10-27 [FIX] by [GLM] CHB（占位符逐个传参：userId + 每个角色编码，此前漏传角色参数导致判定恒失败）
             Object[] params = new Object[1 + ADMIN_ROLE_CODES.size()];

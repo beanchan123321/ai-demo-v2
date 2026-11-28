@@ -207,8 +207,9 @@ public class ApiSourceRefreshScheduler {
             return 0;
         }
         try (Connection conn = getConnection(getDorisConfig()); Statement stmt = conn.createStatement()) {
-            // S2077：tableName 由 apiTableName() 生成（api_{dsId}_{idx}，dsId/idx 为内部数值）且经 SAFE_IDENTIFIER 白名单校验
-            stmt.execute("DROP TABLE IF EXISTS `datahub`.`" + tableName + "`");
+            // ADV-152：apiTableName 生成源已过 SAFE_IDENTIFIER 白名单；拼接前补公共校验器统一防线（防御生成逻辑回归）
+            com.aidemo.api.warehouse.util.SqlIdentifier.validate(tableName);
+            stmt.execute("DROP TABLE IF EXISTS `datahub`.`" + tableName + "`"); // NOSONAR: 标识符已过白名单校验
             stmt.execute(buildCreateSql(tableName, columns));
             if (!rows.isEmpty()) {
                 String insertSql = buildInsertSql(tableName, columns);

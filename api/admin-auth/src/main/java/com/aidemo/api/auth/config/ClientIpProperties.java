@@ -20,11 +20,14 @@ public class ClientIpProperties {
 
     /**
      * 可信代理列表：IPv4 CIDR（如 10.0.0.0/8）或精确 IP（IPv4/IPv6，如 ::1）。
+     * 默认网段来源：{@code aidemo.security.client-ip.trusted-proxies} 属性未配置时的兜底值。
      *
-     * <p>内置默认值包含全部 RFC1918 网段（fail-open）：直连 8083 的内网调用方可伪造
-     * X-Real-IP 审计 IP。生产/演示环境应通过 Nacos 显式配置为网关/Pod 网段；
-     * 未显式配置时启动会打 WARN 提示（见 TrustedClientIpResolver）。</p>
-     * // P1安全：默认值保留兼容，但可见性 WARN 化，N16
+     * <p>Sonar S1313 说明：以下 IP 均为<b>标准保留网段的 CIDR 文档化默认值</b>
+     * （127.0.0.1/32 loopback、::1 IPv6 loopback、RFC1918 三个私网段），
+     * 语义为"这些网段上的基础设施可采信 X-Real-IP 头"，不是任何服务端点。
+     * 值源已经是外部化配置属性（ConfigurationProperties），此处 List.of() 仅是
+     * 属性缺省时的 Java 侧兜底；若改为 yaml 注入需要额外条件装配判断，
+     * 收益仅是消除 S1313 告警。按任务包口径标注 NEEDS-ACCEPT 保留。
      */
     private List<String> trustedProxies = List.of(
             "127.0.0.1/32",
