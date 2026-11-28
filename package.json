@@ -10,7 +10,13 @@
     "lint:js": "eslint . --max-warnings 0",
     "lint": "npm run lint:js && npm run lint:css",
     "test:e2e": "playwright test -c quality/playwright/playwright.config.js",
-    "test:api": "newman run quality/postman/ai-demo-v2.postman_collection.json -e quality/postman/local.postman_environment.json"
+    "test:api": "newman run quality/postman/ai-demo-v2.postman_collection.json -e quality/postman/local.postman_environment.json",
+    "graph:analyze": "powershell -NoProfile -File scripts/gitnexus.ps1 analyze",
+    "graph:status": "powershell -NoProfile -File scripts/gitnexus.ps1 status",
+    "graph:diff": "powershell -NoProfile -File scripts/gitnexus.ps1 detect-changes -Scope all",
+    "quality:quick": "powershell -NoProfile -File scripts/quality-run-all.ps1 -Mode Quick",
+    "quality:standard": "powershell -NoProfile -File scripts/quality-run-all.ps1 -Mode Standard",
+    "quality:all": "powershell -NoProfile -File scripts/quality-run-all.ps1 -Mode Full"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

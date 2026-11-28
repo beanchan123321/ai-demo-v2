@@ -54,6 +54,7 @@
               >刷新</el-button>
             <el-button
               link
+              type="primary"
               @click="handleEdit(row)"
               :disabled="deletingId === row.id"
               v-if="hasPermission('warehouse:materialized:config')"

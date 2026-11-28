@@ -288,3 +288,45 @@
 .tm-list .action-bar .el-button .el-icon {
   font-size: 14px;
 }
+
+/**
+ * 数据表格单元格统一口径（Bean 2026-11-25 指示，同步进数据表格规范）：
+ * 1) 空值显示「-」：纯空单元格（无任何子节点）用 :empty::before 兜底，
+ *    覆盖所有列表页，页面无需逐列加 formatter；含标签/组件的单元格不受影响。
+ * 2) 不够显示统一截断为省略号：单行 nowrap + ellipsis，禁止部分列换行、
+ *    部分列截断的混排观感。
+ */
+.tm-page .el-table .cell,
+.tm-list .el-table .cell {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tm-page .el-table .cell:empty::before,
+.tm-list .el-table .cell:empty::before {
+  content: '-';
+  color: #94a3b8;
+}
+
+/**
+ * 列表行内文字动作三色语义（SPEC-UI-VISUAL-15 同款口径，2026-11-25 收口）：
+ * 详情=灰 #64748B、编辑=蓝 #1D4ED8、删除=红 #B91C1C；其余行内动作（如重置密码/
+ * 启用禁用）默认灰，删除类用 type=danger 呈红。不加底色、不放大字号。
+ */
+.tm-page .el-table .el-button.is-link,
+.tm-list .el-table .el-button.is-link {
+  padding: 0 4px;
+}
+.tm-page .el-table .el-button.is-link:not([class*=danger]),
+.tm-list .el-table .el-button.is-link:not([class*=danger]) {
+  color: #64748b;
+}
+.tm-page .el-table .el-button.is-link.el-button--primary,
+.tm-list .el-table .el-button.is-link.el-button--primary {
+  color: #1d4ed8;
+}
+.tm-page .el-table .el-button.is-link.el-button--danger,
+.tm-list .el-table .el-button.is-link.el-button--danger {
+  color: #b91c1c;
+}

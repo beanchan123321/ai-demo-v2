@@ -63,7 +63,7 @@ java-verify通过且1个测试，CSS空输入命令通过，ESLint全量失败�
 
 ## 8. 验证、工具和交付验收
 
-适用工具：repository、eslint、stylelint、maven、agent-system。版本/安装/调用/参数/输出/错误与许可证见agents/tools/registry.json和references/commands.md。先probe，工具缺失标BLOCKED；命令ID：java-verify、lint-js、lint-css、system-tests、system-verify。没有注册命令或相应脚本的人工检查要记录检查步骤和原始证据，不虚构自动化。
+适用工具：repository、eslint、stylelint、maven、agent-system。版本/安装/调用/参数/输出/错误与许可证见agents/tools/registry.json和docs/references/commands.md。先probe，工具缺失标BLOCKED；命令ID：java-verify、lint-js、lint-css、system-tests、system-verify。没有注册命令或相应脚本的人工检查要记录检查步骤和原始证据，不虚构自动化。
 
 可判定验收：每个必需门禁均有有效证据，状态聚合无漏项，阈值和正式口径未被暗改。
 

@@ -8,12 +8,7 @@
             <div class="tree-header">
               <span>组织结构</span>
               <div style="display: flex; gap: 6px">
-                <el-button
-                  v-if="hasPermission('dept:add')"
-                  type="success"
-                  size="small"
-                  @click="importDialogVisible = true"
-                >
+                <el-button v-if="hasPermission('dept:add')" size="small" @click="importDialogVisible = true">
                   <el-icon><Upload /></el-icon> 批量导入
                 </el-button>
                 <el-button v-if="hasPermission('dept:add')" type="primary" size="small" @click="handleAddRoot">

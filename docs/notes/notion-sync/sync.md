@@ -185,3 +185,36 @@ NOT_RUN / 遗留：
 | 3 | [04 · 工程与质量](https://app.notion.com/p/41ec164a7ba081e4896ae3967f83d147)（索引行） | 索引表追加迁移方案行（状态/负责人/关联 ADV-115） | 成功（2026-11-22T20:07+08:00） |
 
 回读抽验：两页标题、文档码（REQ-DATA-PLATFORM / PROD-DATA-PLATFORM）、版本头 v1.0（2026-11-22）、首节（需求页 §1 业务目标与范围 + REQ-01；产品页三分离中间层性质行）全部命中；需求页尾部抽验 P-01~P-07 待决项、§7 变更记录、关联文档清单完整，追踪矩阵 NOT_IMPLEMENTED 状态以 Notion 转义形态（NOT\_IMPLEMENTED）命中。无 warnings、无内容丢失。
+
+## 2026-11-27 批次：清除 ONES 切回 Jira + Notion 并补齐基线索引
+
+背景：彻底清除 ONES，项目与需求追踪切回 Jira（`ADV`），文档中心切回 Notion（`ai-demo-v2`）；同步补齐 11-22～11-27 的 Boot 4.2 升级、微前端/数仓/BI/监控服务化及架构图索引。
+
+| # | Notion 页面 | 更新内容 | 结果 |
+| --- | --- | --- | --- |
+| 1 | [ai-demo-v2 主页](https://app.notion.com/p/41ec164a7ba081ebb830f120b2292ea5) | 更新定位为企业智能中枢、技术栈升级为 Boot 4.2.0 + 微前端 + Doris/SeaTunnel、补齐 11-22 / 11-27 决策行 | 成功 |
+| 2 | [02 · 架构与决策](https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798) | 关键资产索引新增 `docs/diagrams/system-architecture.drawio`、`boot42-upgrade/CURRENT.md`、`data-warehouse-and-bi.md` | 成功 |
+| 3 | [08 · 会议与决策](https://app.notion.com/p/41ec164a7ba081609adde46d15b908d1) | 决策索引新增 2026-11-22（Boot 4.2/去 Hook/常态 Git）与 2026-11-27（清除 ONES 切回 Jira + Notion） | 成功 |
+
+说明：ONES MCP 已移除，无法直接读取远端 ONES Wiki；本次依据仓库单一事实源（`GEMINI.md`、`docs/`、`ops/docker-compose.yml`）完成 Notion 导航与决策同步。
+
+
+## 2026-11-27 批次：ONES Wiki V1.0.1（终版）需求与产品文档同步进 Notion
+
+背景：通过 Chrome DevTools MCP 读取 ONES Wiki（`3FMZaWGz` 需求文档 V1.0.1（终版）与 `XkodhuiD` 产品文档 V1.0.1（终版）），同步发布至 Notion `01 · 产品与需求` 分区并更新分区索引。
+
+| # | Notion 页面 | 更新内容 | 结果 |
+| --- | --- | --- | --- |
+| 1 | [需求文档 V1.0.1（终版）](https://app.notion.com/p/425c164a7ba08155946dfc8979407228) | `01 · 产品与需求` 下新建全文子页（REQ-01～REQ-28，7 模块，9 项拍板沿用 v1） | 成功（2026-11-27，page_id `425c164a-7ba0-8155-946d-fc8979407228`） |
+| 2 | [产品文档 V1.0.1（终版）](https://app.notion.com/p/425c164a7ba0816d8232da6ae36976df) | `01 · 产品与需求` 下新建全文子页（US-01～US-32 / PROD-F-01～10 / ACC 62 条） | 成功（2026-11-27，page_id `425c164a-7ba0-816d-8232-da6ae36976df`） |
+| 3 | [01 · 产品与需求](https://app.notion.com/p/41ec164a7ba0816ab93fe2d852865e99) | 索引表置顶新增 V1.0.1（终版）两行，旧 2026-11-21 行标注已合并 | 成功（2026-11-27） |
+
+## 2026-11-27 批次（续）：data-bi 与 data-warehouse 技术开发文档同步进 Notion
+
+背景：依据仓库唯一事实源（`docs/architecture/data-bi.md`、`docs/architecture/data-warehouse.md`），将 `2026-11-22 data-bi 技术开发文档` 与 `2026-11-22 data-warehouse 技术开发文档` 同步发布至 Notion `02 · 架构与决策` 分区并更新模块技术文档索引表。
+
+| # | Notion 页面 | 更新内容 | 结果 |
+| --- | --- | --- | --- |
+| 1 | [2026-11-22 data-bi 技术开发文档](https://app.notion.com/p/425c164a7ba081759cb4fe1c86355ac0) | `02 · 架构与决策` 下新建全文子页（v1.0，8 Controller / 67 端点） | 成功（2026-11-27，page_id `425c164a-7ba0-8175-9cb4-fe1c86355ac0`） |
+| 2 | [2026-11-22 data-warehouse 技术开发文档](https://app.notion.com/p/425c164a7ba081129227c8bf5ef3f88e) | `02 · 架构与决策` 下新建全文子页（v1.0，10 Controller / 78 端点） | 成功（2026-11-27，page_id `425c164a-7ba0-8112-9227-c8bf5ef3f88e`） |
+| 3 | [02 · 架构与决策](https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798) | 模块技术开发文档索引表新增 `data-bi` 与 `data-warehouse` 两行 | 成功（2026-11-27） |

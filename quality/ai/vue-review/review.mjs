@@ -17,7 +17,7 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '../../..');
-const FRONTEND_ROOT = (process.env.FRONTEND_ROOT || 'frontend').replace(/\\/g, '/').replace(/\/$/, '');
+const FRONTEND_ROOT = (process.env.FRONTEND_ROOT || (fs.existsSync(path.join(ROOT, 'frontend')) ? 'frontend' : (fs.existsSync(path.join(ROOT, 'web')) ? 'web' : 'frontend'))).replace(/\\/g, '/').replace(/\/$/, '');
 
 const RULES = [
   '## 2. L01-L10 审查维度定义与条款映射（权威表）',
@@ -81,11 +81,11 @@ async function call(model, sys, user, temperature) {
   } finally { clearTimeout(t); }
 }
 async function callRetry(sys, user, temperature, meta) {
-  let out = null, used = MODEL; const attempts = [];
+  let out = null; const attempts = [];
   for (let i = 0; i < 3 && !out; i++) {
     const m = i < 2 ? MODEL : FALLBACK;
     if (!m) break;
-    try { out = await call(m, sys, user, temperature); used = m; attempts.push(m + ':ok'); }
+    try { out = await call(m, sys, user, temperature); attempts.push(m + ':ok'); }
     catch (e) { attempts.push(m + ':' + String(e).slice(0, 80)); }
   }
   if (!out) { meta.failures.push(attempts.join(' | ')); return null; }
@@ -141,7 +141,7 @@ function resolveDeps(absFile) {
 function groupFiles(files) {
   const groups = []; let cur = [], curBytes = 0;
   for (const f of files) {
-    let size = 0;
+    let size;
     try { size = fs.statSync(path.join(ROOT, f)).size; } catch { continue; }
     if (cur.length && (cur.length >= 3 || curBytes + size > 36 * 1024)) { groups.push(cur); cur = []; curBytes = 0; }
     cur.push(f); curBytes += size;

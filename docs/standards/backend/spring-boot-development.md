@@ -63,7 +63,7 @@ PATH java损坏仍声称应用已运行，或把management.endpoints.web.exposur
 
 ## 8. 验证、工具和交付验收
 
-适用工具：repository、maven、java-runtime、agent-system。版本/安装/调用/参数/输出/错误与许可证见agents/tools/registry.json和references/commands.md。先probe，工具缺失标BLOCKED；命令ID：java-compile、java-verify。没有注册命令或相应脚本的人工检查要记录检查步骤和原始证据，不虚构自动化。
+适用工具：repository、maven、java-runtime、agent-system。版本/安装/调用/参数/输出/错误与许可证见agents/tools/registry.json和docs/references/commands.md。先probe，工具缺失标BLOCKED；命令ID：java-compile、java-verify。没有注册命令或相应脚本的人工检查要记录检查步骤和原始证据，不虚构自动化。
 
 可判定验收：配置、依赖注入、缺失配置和端点行为有证据，实际启动和退出可复验。
 

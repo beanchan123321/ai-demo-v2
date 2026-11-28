@@ -563,7 +563,6 @@ UI；后端调度器保留但无 UI 入口后不再有新增 schedule
 
         <el-button
           v-if="isEdit"
-          type="success"
           plain
           @click="handleTestAllLink"
           :loading="testAllLoading"
@@ -606,7 +605,7 @@ UI；后端调度器保留但无 UI 入口后不再有新增 schedule
 
     <template #footer>
       <div class="dialog-footer">
-        <el-button @click="handleTestConnection" :loading="testLoading" type="success" plain>
+        <el-button @click="handleTestConnection" :loading="testLoading" plain>
           <el-icon><Connection /></el-icon> 测试连接
         </el-button>
         <div class="dialog-footer-right">

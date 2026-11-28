@@ -29,10 +29,10 @@
 ## 3. 同步流程（每批执行）
 
 1. 盘点本批新增/修改的文档与字典，对照第 2 节划分表标记 Notion 影响分区。
-2. 维护同步清单 docs/notes/notion-sync/files.json（repo 路径、目标分区、status、synced_at）；运行 `py -3 .agents/tools/sync_notion_manifest.py` 输出待同步项。清单放 docs/notes 是因 Hook 写路径白名单不含 .artifacts/，且清单本身需要入库追踪。
+2. 维护同步清单 docs/notes/notion-sync/files.json（repo 路径、目标分区、status、synced_at）；运行 `py -3 .agent/tools/sync_notion_manifest.py` 输出待同步项。清单放 docs/notes 是因 Hook 写路径白名单不含 .artifacts/，且清单本身需要入库追踪。
 3. 用 Notion MCP 对既有页面做最小定点更新（update-page 的 update_content，精确 old_str）；新子页用 create-pages 挂在对应分区下。
 4. 在 docs/notes/notion-sync/sync.md 追加本批记录：更新了哪些页面（含 URL）、NOT_RUN 项、失败与重试；同步完成后把 files.json 对应条目标记 synced 并写 synced_at。
-5. 运行 `py -3 .agents/tools/verify_agents.py` 确认 Agent 资产校验通过。
+5. 运行 `py -3 .agent/tools/verify_agents.py` 确认 Agent 资产校验通过。
 
 ## 4. 失败与阻塞处理
 

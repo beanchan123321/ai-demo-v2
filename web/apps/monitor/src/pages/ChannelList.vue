@@ -61,7 +61,7 @@
               @click="handleTest(row)"
               v-if="hasPermission('monitor:channel:test')"
               >测试连接</el-button>
-            <el-button link :disabled="!!rowAction" @click="handleEdit(row)" v-if="hasPermission('monitor:channel:edit')"
+            <el-button link type="primary" :disabled="!!rowAction" @click="handleEdit(row)" v-if="hasPermission('monitor:channel:edit')"
               >编辑</el-button>
             <el-button
               link

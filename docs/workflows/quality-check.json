@@ -68,7 +68,9 @@
     "semgrep",
     "snyk",
     "trivy",
-    "sonar"
+    "sonar",
+    "gitnexus",
+    "security-gates"
   ],
   "standards": [
     "testing",
@@ -80,7 +82,11 @@
     "lint-css",
     "java-verify",
     "system-verify",
-    "design-verify"
+    "design-verify",
+    "gitnexus-status",
+    "gitnexus-detect-changes",
+    "security-gates-gwsec",
+    "quality-run-all"
   ],
   "dependencies": "范围/正式门禁→工具/环境→实际结果→修复→独立核验",
   "outputs": [

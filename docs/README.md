@@ -35,4 +35,4 @@
 - **规范类**（怎么想、为什么这么定）进 `docs/`，随代码走，改了就提 PR。
 - **资产类**（配置、用例、计划）进 `quality/` / `ops/` / `scripts/`。
 - **对外文档站**（Docusaurus）本期不建设（原 ADV-2 范围决议沿用；如需启动另立任务）。
-- **项目主页与阶段目标**在 ONES Wiki（ai-demo-v2，spaceID=WpG1JNn6，https://ones.cn/wiki/#/team/ZsznQusn/space/WpG1JNn6 ），仓库 docs 只留自洽技术文档。
+- **项目主页与阶段目标**在 Notion（ai-demo-v2，pageId=41ec164a-7ba0-81eb-b830-f120b2292ea5，https://app.notion.com/p/41ec164a7ba081ebb830f120b2292ea5?pvs=204 ），仓库 docs 只留自洽技术文档。

@@ -65,7 +65,7 @@
 | node .gitnexus/run.cjs detect-changes --scope all（full-check.sh 段0） | scripts/gitnexus.ps1 detect-changes -Scope all |
 | gitnexus status + grep up-to-date（run-all.sh stage_graph） | scripts/gitnexus.ps1 status（内置 PASS/WARN 判定） |
 | impact/context 裸 CLI 调用 | scripts/gitnexus.ps1 impact/context（参数透传） |
-| post-commit 钩子静默重建索引 | 未移植：索引同步为显式 analyze 命令（对齐 v2 移除 Hook 强制拦截决策） |
+| post-commit 钩子静默重建索引 | `.git/hooks/post-commit` 已补齐：每次提交后台触发 `scripts/gitnexus.ps1 analyze`（`--index-only`），同时支持显式 `analyze` 命令 |
 
 ## 遗留项
 

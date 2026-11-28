@@ -108,8 +108,8 @@ who_am_i({}) 返回 BeanChan/3st1jtGm 即连通；建单前用ONESQL查重；工
 版本要求：设计检查覆盖12角色/17领域/59份细则；不宣称脚本具有系统级隔离能力。
 
 ~~~text
-Test-Path -LiteralPath .agents/tools/task_packet.py
-Test-Path -LiteralPath .agents/tools/run_task.py
+Test-Path -LiteralPath .agent/tools/task_packet.py
+Test-Path -LiteralPath .agent/tools/run_task.py
 Test-Path -LiteralPath agents/tools/registry.json
 py -3 --version
 ~~~
@@ -124,7 +124,7 @@ py -3 --version
 
 ~~~text
 rg -n "actuator|health|status" src quality
-py -3 .agents/tools/task_packet.py agents/tasks/ADV-12-HEALTH.json
+py -3 .agent/tools/task_packet.py agents/tasks/ADV-12-HEALTH.json
 ~~~
 
 参数完整性与报告格式见工具手册；MCP示例是工具对象参数，不是shell命令。所有目标/路径使用任务实际值；不把占位值、带中文备注的行直接执行。通过固定argv运行器仅使用任务包已列命令，不接收任意shell。运行器安全缺口修复前不扩大自动执行。

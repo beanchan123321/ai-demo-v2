@@ -17,7 +17,7 @@
       ],
       "tools": [
         "repository",
-        "ones",
+        "jira", "notion",
         "figma",
         "agent-system"
       ],
@@ -70,7 +70,7 @@
         "gitnexus",
         "figma",
         "agent-system",
-        "ones"
+        "jira", "notion"
       ],
       "standards": [
         "architecture",
@@ -124,7 +124,7 @@
         "figma",
         "playwright",
         "agent-system",
-        "ones"
+        "jira", "notion"
       ],
       "standards": [
         "ui-ux",
@@ -187,7 +187,7 @@
         "java-runtime",
         "figma",
         "agent-system",
-        "ones"
+        "jira", "notion"
       ],
       "standards": [
         "backend",
@@ -248,7 +248,7 @@
         "figma",
         "gitnexus",
         "agent-system",
-        "ones"
+        "jira", "notion"
       ],
       "standards": [
         "frontend",
@@ -311,7 +311,7 @@
         "figma",
         "agent-system",
         "sonar",
-        "ones"
+        "jira", "notion"
       ],
       "standards": [
         "testing",
@@ -375,7 +375,7 @@
         "gitnexus",
         "figma",
         "agent-system",
-        "ones"
+        "jira", "notion"
       ],
       "standards": [
         "testing",
@@ -440,7 +440,7 @@
         "figma",
         "agent-system",
         "sonar",
-        "ones"
+        "jira", "notion"
       ],
       "standards": [
         "security",
@@ -501,7 +501,7 @@
         "figma",
         "agent-system",
         "sonar",
-        "ones"
+        "jira", "notion"
       ],
       "standards": [
         "deployment",
@@ -552,10 +552,10 @@
       ],
       "tools": [
         "repository",
-        "ones",
+        "jira", "notion",
         "figma",
         "agent-system",
-        "ones"
+        "jira", "notion"
       ],
       "standards": [
         "documentation"
@@ -598,8 +598,8 @@
       "write": [
         "docs/agents/**",
         "agents/**",
-        "references/**",
-        ".agents/**",
+        "docs/references/**",
+        ".agent/**",
         ".codex/agents/**",
         "docs/standards/orchestration/**",
         "docs/standards/*.json",
@@ -611,8 +611,8 @@
         "figma",
         "agent-system",
         "gitnexus",
-        "ones",
-        "ones"
+        "jira", "notion",
+        "jira", "notion"
       ],
       "standards": [
         "orchestration",
@@ -668,7 +668,7 @@
         "playwright",
         "newman",
         "figma",
-        "ones"
+        "jira", "notion"
       ],
       "standards": [
         "acceptance",
@@ -726,7 +726,7 @@
         "maven",
         "figma",
         "agent-system",
-        "ones"
+        "jira", "notion"
       ],
       "standards": [
         "data-warehouse",
@@ -765,14 +765,14 @@
       "write": [
         "docs/agents/**",
         "agents/**",
-        "references/**",
-        ".agents/**"
+        "docs/references/**",
+        ".agent/**"
       ],
       "tools": [
         "repository",
         "agent-system",
-        "ones",
-        "ones"
+        "jira", "notion",
+        "jira", "notion"
       ],
       "standards": [
         "documentation",

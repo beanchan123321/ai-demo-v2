@@ -63,7 +63,7 @@ ADR说明沿用根src/main/java和原生MyBatis；Actuator已可运行，向量�
 
 ## 8. 验证、工具和交付验收
 
-适用工具：repository、maven、agent-system。版本/安装/调用/参数/输出/错误与许可证见agents/tools/registry.json和references/commands.md。先probe，工具缺失标BLOCKED；命令ID：java-compile、java-verify、system-verify。没有注册命令或相应脚本的人工检查要记录检查步骤和原始证据，不虚构自动化。
+适用工具：repository、maven、agent-system。版本/安装/调用/参数/输出/错误与许可证见agents/tools/registry.json和docs/references/commands.md。先probe，工具缺失标BLOCKED；命令ID：java-compile、java-verify、system-verify。没有注册命令或相应脚本的人工检查要记录检查步骤和原始证据，不虚构自动化。
 
 可判定验收：边界、依赖、数据流、失败隔离与NFR均有依据，所有架构变化有批准且实际构建通过。
 

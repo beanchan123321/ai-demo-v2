@@ -1,4 +1,4 @@
-#Requires -Version 5.1
+﻿#Requires -Version 5.1
 <#
 .SYNOPSIS
   vue-review Windows 入口薄封装（ADV-127）。
@@ -27,7 +27,7 @@ if ($Mode -eq 'review') {
   $ts = Get-Date -Format 'yyyyMMdd-HHmmss'
   $out = Join-Path $dir ('out/' + $ts)
   New-Item -ItemType Directory -Force -Path $out | Out-Null
-  $argv = @('review.mjs', 'review', '--out', $out)
+  $argv = @((Join-Path $dir 'review.mjs'), 'review', '--out', $out)
   if ($Req) { $argv += @('--req', $Req) }
   if ($Limit -gt 0) { $argv += @('--limit', "$Limit") }
   & node @argv
@@ -37,7 +37,7 @@ if ($Mode -eq 'review') {
 }
 
 if ($Mode -eq 'gen-tests') {
-  $argv = @('review.mjs', 'gen-tests')
+  $argv = @((Join-Path $dir 'review.mjs'), 'gen-tests')
   if ($Findings) { $argv += @('--findings', $Findings) }
   $argv += @('--min-conf', "$MinConf")
   & node @argv

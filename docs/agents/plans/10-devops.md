@@ -150,8 +150,8 @@ rg --files ops/prometheus
 版本要求：设计检查覆盖12角色/17领域/59份细则；不宣称脚本具有系统级隔离能力。
 
 ~~~text
-Test-Path -LiteralPath .agents/tools/task_packet.py
-Test-Path -LiteralPath .agents/tools/run_task.py
+Test-Path -LiteralPath .agent/tools/task_packet.py
+Test-Path -LiteralPath .agent/tools/run_task.py
 Test-Path -LiteralPath agents/tools/registry.json
 py -3 --version
 ~~~

@@ -63,7 +63,7 @@ watch中不断复制同一数组状态、异步旧响应覆盖新租户列表。
 
 ## 8. 验证、工具和交付验收
 
-适用工具：repository、npm、eslint、stylelint、playwright、figma、agent-system。版本/安装/调用/参数/输出/错误与许可证见agents/tools/registry.json和references/commands.md。先probe，工具缺失标BLOCKED；命令ID：lint-js、lint-css。没有注册命令或相应脚本的人工检查要记录检查步骤和原始证据，不虚构自动化。
+适用工具：repository、npm、eslint、stylelint、playwright、figma、agent-system。版本/安装/调用/参数/输出/错误与许可证见agents/tools/registry.json和docs/references/commands.md。先probe，工具缺失标BLOCKED；命令ID：lint-js、lint-css。没有注册命令或相应脚本的人工检查要记录检查步骤和原始证据，不虚构自动化。
 
 可判定验收：现有工程构建及相关状态/竞态/权限路径可验证；若无应用仅判规范交付完成。
 

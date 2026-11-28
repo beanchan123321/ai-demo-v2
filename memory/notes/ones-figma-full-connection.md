@@ -1,3 +1,5 @@
+> **[DEPRECATED 2026-11-27]**：已彻底清除 ONES，项目已改回 Jira（`ADV`，`https://beanchan123321.atlassian.net`）做项目管理/需求管理，Notion（`ai-demo-v2`，`41ec164a-7ba0-81eb-b830-f120b2292ea5`）做文档管理。
+
 ---
 topic: ones-figma-full-connection
 conclusion: Bean 2026-11-23 定调「每个流程都和ONES打通、有工作就有任务、需求单+迭代记录、bug入ONES监管、全员可读ONES和Figma」；落地为TM-12/TM-13两条规则+契约1.1锚点+13单元TOML/runbook同步+三Workflow注入

@@ -62,7 +62,7 @@
   ],
   "tools": [
     "repository",
-    "ones",
+    "jira", "notion",
     "agent-system",
     "maven",
     "figma",
@@ -73,7 +73,8 @@
     "stylelint",
     "newman",
     "jmeter",
-    "ones"
+    "jira", "notion",
+    "gitnexus"
   ],
   "standards": [
     "product",
@@ -89,13 +90,15 @@
     "lint-js",
     "lint-css",
     "system-verify",
-    "design-verify"
+    "design-verify",
+    "gitnexus-analyze",
+    "gitnexus-detect-changes"
   ],
   "dependencies": "REQ→合同/设计→实现→行为/质量检查→独立验收→文档；同目录串行",
   "outputs": [
     "docs/requirements/<task>/、docs/architecture/<task>/、docs/design/<task>/、授权源码/测试、docs/agents/acceptance/<task>.md"
   ],
-  "acceptance": "所有必需AC有对应实际行为和有效证据；正式变更获真实批准，无隐藏失败/阻塞；需求单与缺陷单状态以ONES实际流转为准（TM-12/TM-13）",
+  "acceptance": "所有必需AC有对应实际行为和有效证据；正式变更获真实批准，无隐藏失败/阻塞；需求单与缺陷单状态以Jira / Notion实际流转为准（TM-12/TM-13）",
   "failure": "需求未决阻塞依赖；实现失败交owner复验；无Vue/DB等前提不假称功能完成",
   "independent_review": true,
   "version": "1.1.0",

@@ -1,0 +1,19 @@
+# ruleId	file	count —— ast-grep 存量基线，新增命中阻断交付（调用见 quality/security/README.md）
+java-new-object-mapper	api/data-warehouse/src/test/java/com/aidemo/api/warehouse/controller/UrlDeIdContractTest.java	2
+java-new-object-mapper	api/data-warehouse/src/test/java/com/aidemo/api/warehouse/service/PublishedApiParamGuardTest.java	1
+java-new-object-mapper	api/data-warehouse/src/test/java/com/aidemo/api/warehouse/service/impl/AiConfigGenerationServiceImplTest.java	1
+java-new-object-mapper	api/data-warehouse/src/test/java/com/aidemo/api/warehouse/service/impl/ChartDataServiceImplFilterTest.java	1
+java-new-object-mapper	api/data-warehouse/src/test/java/com/aidemo/api/warehouse/service/impl/DatasetServiceImplCalcFieldGuardTest.java	2
+java-new-object-mapper	api/data-warehouse/src/test/java/com/aidemo/api/warehouse/service/impl/DatasetServiceImplPreviewFieldTest.java	3
+java-new-object-mapper	api/data-warehouse/src/test/java/com/aidemo/api/warehouse/service/impl/DatasetServiceImplPublishGuardTest.java	2
+java-new-object-mapper	api/data-warehouse/src/test/java/com/aidemo/api/warehouse/service/impl/PublishedApiServiceImplPublishGuardTest.java	1
+java-new-object-mapper	api/data-warehouse/src/test/java/com/aidemo/api/warehouse/service/impl/SeaTunnelJobServiceImplRestartTest.java	1
+java-new-object-mapper	api/data-warehouse/src/test/java/com/aidemo/api/warehouse/support/DatasourceAccessGuardTest.java	2
+java-new-object-mapper	api/data-warehouse/src/test/java/com/aidemo/api/warehouse/vo/DatasourceVOMaskTest.java	1
+java-new-object-mapper	api/kb-service/src/main/java/com/aidemo/api/kb/chat/service/KbChatService.java	1
+java-new-object-mapper	api/kb-service/src/test/java/com/aidemo/api/kb/ingestion/pipeline/KbIngestionOrchestratorTest.java	1
+java-new-object-mapper	api/kb-service/src/test/java/com/aidemo/api/kb/ingestion/pipeline/WikiAutoSyncTest.java	1
+java-new-object-mapper	api/kb-service/src/test/java/com/aidemo/api/kb/retrieval/pipeline/KbRetrievalPipelineTest.java	1
+java-new-object-mapper	api/monitor-service/src/test/java/com/aidemo/api/monitor/consumer/MonitorAlertEventConsumerTest.java	1
+java-new-object-mapper	api/monitor-service/src/test/java/com/aidemo/api/monitor/support/ButtonPermissionCheckerTest.java	1
+js-inner-html	web/packages/shared/src/utils/biChartRenderers.js	1

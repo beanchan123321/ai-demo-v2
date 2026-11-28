@@ -59,7 +59,8 @@
     "stylelint",
     "maven",
     "agent-system",
-    "sonar"
+    "sonar",
+    "gitnexus"
   ],
   "standards": [
     "architecture",
@@ -70,7 +71,9 @@
     "lint-js",
     "lint-css",
     "system-verify",
-    "design-verify"
+    "design-verify",
+    "gitnexus-status",
+    "gitnexus-detect-changes"
   ],
   "dependencies": "diff/规范→检查→发现→owner修复→独立复查",
   "outputs": [

@@ -63,7 +63,7 @@ py -3 --version
 调用示例（目标/数据/写副作用须落在任务授权范围）：
 
 ~~~text
-py -3 .agents/tools/task_packet.py agents/tasks/ADV-12-HEALTH.json
+py -3 .agent/tools/task_packet.py agents/tasks/ADV-12-HEALTH.json
 ~~~
 
 ## maven · Apache Maven
@@ -415,10 +415,10 @@ gitleaks dir . --redact --report-format json --report-path .artifacts/agent-syst
 | 用途与场景 | Security源代码安全模式检查；与代码评审共享发现。 |
 | 适用角色 | security_engineer |
 | 版本要求 | 未来固定支持目标语言的版本；验证Windows支持，不强行假设pip安装成功。 |
-| 历史观察 | CLI 未安装；security/gates/semgrep.yml（8条规则）与空基线已就位（ADV-127），CLI 可用后 --update-baseline 激活 |
-| 安装与前提 | 官方兼容运行环境/已有WSL/组织镜像先选一种；新增环境需审批。规则源=security/gates/semgrep.yml（仓库自审，不自动拉 registry 规则）。 |
-| 调用前置 | 规则与基线在 security/gates/（ADV-127 已建立）；不自动下载并执行不明规则 |
-| 输入与参数 | security/gates/semgrep.yml 和授权源码范围；--error 让发现反映退出状态；结果过 semgrep_gate.py 对比基线。 |
+| 历史观察 | CLI 未安装；quality/security/semgrep.yml（8条规则）与空基线已就位（ADV-127），CLI 可用后 --update-baseline 激活 |
+| 安装与前提 | 官方兼容运行环境/已有WSL/组织镜像先选一种；新增环境需审批。规则源=quality/security/semgrep.yml（仓库自审，不自动拉 registry 规则）。 |
+| 调用前置 | 规则与基线在 quality/security/（ADV-127 已建立）；不自动下载并执行不明规则 |
+| 输入与参数 | quality/security/semgrep.yml 和授权源码范围；--error 让发现反映退出状态；结果过 semgrep_gate.py 对比基线。 |
 | 输出与解析 | results/errors、规则/路径/行、语言解析覆盖、忽略/跳过数；扫描无覆盖不记通过。 |
 | 错误处理 | 配置缺失/不支持语言/解析失败分别标BLOCKED或覆盖缺口；不要使用\|\| true。 |
 | 替代与限制 | Code Quality人工数据流检查可并行，不等同静态安全扫描覆盖。 |
@@ -434,9 +434,9 @@ Get-Command semgrep -ErrorAction SilentlyContinue
 调用示例（目标/数据/写副作用须落在任务授权范围）：
 
 ~~~text
-# 规则与基线已就位（ADV-127）：security/gates/semgrep.yml；CLI 未装时改用 security-gates 的 GW-SEC 门禁
-semgrep scan --config security/gates/semgrep.yml --metrics=off --json --output .artifacts/agent-system/semgrep-report.json
-py -3 security/gates/semgrep_gate.py --report .artifacts/agent-system/semgrep-report.json
+# 规则与基线已就位（ADV-127）：quality/security/semgrep.yml；CLI 未装时改用 security-gates 的 GW-SEC 门禁
+semgrep scan --config quality/security/semgrep.yml --metrics=off --json --output .artifacts/agent-system/semgrep-report.json
+py -3 quality/security/semgrep_gate.py --report .artifacts/agent-system/semgrep-report.json
 ~~~
 
 ## snyk · Snyk CLI
@@ -498,34 +498,34 @@ Get-Command trivy -ErrorAction SilentlyContinue
 trivy image --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 --format json --output .artifacts/agent-system/trivy-example.json ai-demo-v2:local
 ~~~
 
-## ones · ONES MCP
+## ones · Jira MCP (mcp-atlassian)
 
 | 项目 | 执行规则 |
 | --- | --- |
-| 用途与场景 | ADV全员任务追踪与Wiki导航：13个执行单元与主控一律ONES-first，开工前建/挂大型工作与具体任務，状态与受托人规则见SPEC-TASK-MANAGEMENT-10。 |
+| 用途与场景 | ADV全员任务追踪与Wiki导航：13个执行单元与主控一律Jira / Notion-first，开工前建/挂大型工作与具体任務，状态与受托人规则见SPEC-TASK-MANAGEMENT-10。 |
 | 适用角色 | 13个执行单元全部（全员共享工具）：product_manager、solution_architect、ui_ux_designer、java_developer、vue_developer、code_reviewer、ai_test_engineer、security_engineer、devops_engineer、tech_writer、main_orchestrator、acceptance、data_engineer |
-| 版本要求 | 调用当时工具schema；projectID=JVjXfvOqG2jpNYn4，标识=ADV，team_uuid=ZsznQusn，Wiki spaceID=WpG1JNn6。 |
-| 历史观察 | 2026-11-22 ONES迁移实测create/ONESQL/workflow流转成功（ADV-1~14）；权限每会话重核 |
-| 安装与前提 | 使用已配置ONES MCP连接；认证失效按连接器指引重连，不自行读取Token。 |
-| 调用前置 | 当前会话已授权连接器；先ONESQL查重再建单 |
+| 版本要求 | 调用当时工具schema；project=ADV，标识=ADV，team_uuid=ZsznQusn，Wiki pageId=41ec164a-7ba0-81eb-b830-f120b2292ea5。 |
+| 历史观察 | 2026-11-22 Jira / Notion迁移实测create/JQL/workflow流转成功（ADV-1~14）；权限每会话重核 |
+| 安装与前提 | 使用已配置Jira MCP (mcp-atlassian)连接；认证失效按连接器指引重连，不自行读取Token。 |
+| 调用前置 | 当前会话已授权连接器；先JQL查重再建单 |
 | 输入与参数 | 实际issue key/目标projectID/内容；issueTypeID用JDpRTSpJ（大型工作）/FHBxTbRR（任务）/WQ4M52L8（需求）/AAHyEVgz（缺陷）/3orE8juZ（子任务）；parentID传父工作项uuid（单元大型工作）；assignee传用户uuid（默认3st1jtGm）；field002描述、field014父工作项。 |
-| 输出与解析 | create_new_issue返回displayID/humanReadableKey/id/url；查询返回uuid/field903/类型/状态；记录真实响应，文本成功≠状态已转换。 |
-| 错误处理 | 认证/权限/额度失败保留本地任务记录为待同步；create_new_issue返回缺uuid时用ONESQL回查field903；不得建第二项目或口头假称已同步。 |
+| 输出与解析 | jira_create_issue返回displayID/humanReadableKey/id/url；查询返回uuid/field903/类型/状态；记录真实响应，文本成功≠状态已转换。 |
+| 错误处理 | 认证/权限/额度失败保留本地任务记录为待同步；jira_create_issue返回缺uuid时用JQL回查field903；不得建第二项目或口头假称已同步。 |
 | 替代与限制 | 本地任务包可保持可追踪性；恢复后在同一ADV项目去重同步。 |
-| 许可与使用限制 | ONES服务条款与账户权限；MCP不授予额外权限。 |
+| 许可与使用限制 | Jira / Notion服务条款与账户权限；MCP不授予额外权限。 |
 
 安装/可用性检查（按需运行）：
 
 ~~~text
-who_am_i({}) 返回 BeanChan/3st1jtGm 即连通；工具可见不等于授权成功，建单前先用ONESQL查重。
+jira_get_user_profile({}) 返回 BeanChan/3st1jtGm 即连通；工具可见不等于授权成功，建单前先用JQL查重。
 ~~~
 
 调用示例（目标/数据/写副作用须落在任务授权范围）：
 
 ~~~text
-create_new_issue({projectID:"JVjXfvOqG2jpNYn4",issueTypeID:"FHBxTbRR",title:"…",assignee:"3st1jtGm",parentID:"3st1jtGm2QXeXAbv",fieldValues:[{fieldID:"field002",value:"…"}]})
-get_onesql_grammar_help({}) 后 query_issues_by_onesql({query:"SELECT uuid, field001, field903 FROM issue WHERE field006 = 'JVjXfvOqG2jpNYn4' LIMIT 1000, 50"})
-get_issue_executable_workflows({issueID:"…"}) 后 execute_issue_workflow({id:"…",issueID:"…"})
+jira_create_issue({projectID:"ADV",issueTypeID:"FHBxTbRR",title:"…",assignee:"3st1jtGm",parentID:"3st1jtGm2QXeXAbv",fieldValues:[{fieldID:"field002",value:"…"}]})
+get_onesql_grammar_help({}) 后 jira_search({query:"SELECT uuid, field001, field903 FROM issue WHERE field006 = 'ADV' LIMIT 1000, 50"})
+get_issue_executable_workflows({issueID:"…"}) 后 jira_transition_issue({id:"…",issueID:"…"})
 ~~~
 ## figma · Figma MCP
 
@@ -575,8 +575,8 @@ search_design_system({fileKey:"HMQcM06vmEIs2vjctF2Hjo",sessionId:"返回的UUID"
 安装/可用性检查（按需运行）：
 
 ~~~text
-Test-Path -LiteralPath .agents/tools/task_packet.py
-Test-Path -LiteralPath .agents/tools/run_task.py
+Test-Path -LiteralPath .agent/tools/task_packet.py
+Test-Path -LiteralPath .agent/tools/run_task.py
 Test-Path -LiteralPath agents/tools/registry.json
 py -3 --version
 ~~~
@@ -584,9 +584,9 @@ py -3 --version
 调用示例（目标/数据/写副作用须落在任务授权范围）：
 
 ~~~text
-py -3 .agents/tools/task_packet.py agents/tasks/ADV-12-HEALTH.json
-py -3 .agents/tools/task_packet.py agents/tasks/ADV-12-HEALTH.json agents/tasks/ADV-12-GATES.json --parallel
-# 修复并获准进入实施验证后：py -3 .agents/tools/run_task.py agents/tasks/ADV-12-HEALTH.json --commands health-regression
+py -3 .agent/tools/task_packet.py agents/tasks/ADV-12-HEALTH.json
+py -3 .agent/tools/task_packet.py agents/tasks/ADV-12-HEALTH.json agents/tasks/ADV-12-GATES.json --parallel
+# 修复并获准进入实施验证后：py -3 .agent/tools/run_task.py agents/tasks/ADV-12-HEALTH.json --commands health-regression
 ~~~
 
 ## sonar · SonarQube / SonarScanner
@@ -638,15 +638,15 @@ powershell -File scripts/sonar-scan.ps1 -SonarHostUrl http://localhost:9000 -Pro
 安装/可用性检查（按需运行）：
 
 ~~~text
-Test-Path security/gates/check_code_security.py
-py -3 security/gates/check_code_security.py --help
+Test-Path quality/security/check_code_security.py
+py -3 quality/security/check_code_security.py --help
 ~~~
 
 调用示例（目标/数据/写副作用须落在任务授权范围）：
 
 ~~~text
-py -3 security/gates/check_code_security.py
-py -3 security/gates/check_code_security.py --update-baseline  # 整改缩量后重建
+py -3 quality/security/check_code_security.py
+py -3 quality/security/check_code_security.py --update-baseline  # 整改缩量后重建
 ~~~
 
 ## gitnexus · GitNexus 代码知识图谱
@@ -698,11 +698,15 @@ powershell -NoProfile -File scripts/gitnexus.ps1 context -Symbol <name> [-Conten
 | health-smoke | npm run test:e2e -- --grep AC-HEALTH --retries=0 | 1 个健康断言通过 HTTP200 + UP；404/401/DOWN/坏JSON 必须失败 |
 | health-regression | node quality/agent-system/health-regression.mjs | 好响应通过，坏响应触发真实命令失败；负例失败是预期，需外层确认 |
 | api-smoke | npm run test:api | 有效 API 请求与断言通过；网络错误不可跳过 |
-| system-verify | py -3 .agents/tools/verify_agents.py | 纯文件语法、角色/工具/规范/Workflow/批准摘要一致；无业务运行与工具全量探测；配置校验不证明业务通过 |
+| system-verify | py -3 .agent/tools/verify_agents.py | 纯文件语法、角色/工具/规范/Workflow/批准摘要一致；无业务运行与工具全量探测；配置校验不证明业务通过 |
 | system-tests | py -3 -m unittest discover -s quality/agent-system -p test_*.py -v | 有发现数且正/负用例通过；失败保留日志 |
-| tool-probe | py -3 .agents/tools/probe_tools.py | 逐工具报告 installed/broken/missing/unverified；探测不代表服务已授权 |
+| tool-probe | py -3 .agent/tools/probe_tools.py | 逐工具报告 installed/broken/missing/unverified；探测不代表服务已授权 |
 | docker-config | docker compose config --quiet | 有 Compose 且配置有效；本仓库暂无 Compose，不能声称通过 |
-| design-verify | py -3 .agents/tools/verify_agents.py | 纯文件语法、角色/工具/规范/Workflow/批准摘要一致；无业务运行与工具全量探测；配置校验不证明业务通过 |
+| design-verify | py -3 .agent/tools/verify_agents.py | 纯文件语法、角色/工具/规范/Workflow/批准摘要一致；无业务运行与工具全量探测；配置校验不证明业务通过 |
+| gitnexus-analyze | powershell -NoProfile -File scripts/gitnexus.ps1 analyze | 退出 0，.gitnexus/ 代码图谱增量/全量重建完成（--index-only） |
+| gitnexus-status | powershell -NoProfile -File scripts/gitnexus.ps1 status | 输出 up-to-date 为通过；stale 提示先执行 gitnexus-analyze |
+| gitnexus-detect-changes | powershell -NoProfile -File scripts/gitnexus.ps1 detect-changes -Scope all | 退出 0 且输出 Changes/Affected processes/Risk level；退出 2 为 HIGH/CRITICAL/UNKNOWN 需人工确认 |
+| quality-run-all | powershell -NoProfile -File scripts/quality-run-all.ps1 | 七步质量检查（图谱→安全门禁→Maven→前端Lint→vue-review→治理校验→Sonar）完成，报告写 .artifacts/quality-reports/summary.md |
 
 
 

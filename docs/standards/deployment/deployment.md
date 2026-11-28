@@ -63,7 +63,7 @@ docker compose配置缺失却报告部署完成，或健康失败仍继续发布
 
 ## 8. 验证、工具和交付验收
 
-适用工具：repository、maven、java-runtime、docker、prometheus、agent-system。版本/安装/调用/参数/输出/错误与许可证见agents/tools/registry.json和references/commands.md。先probe，工具缺失标BLOCKED；命令ID：java-verify、docker-config。没有注册命令或相应脚本的人工检查要记录检查步骤和原始证据，不虚构自动化。
+适用工具：repository、maven、java-runtime、docker、prometheus、agent-system。版本/安装/调用/参数/输出/错误与许可证见agents/tools/registry.json和docs/references/commands.md。先probe，工具缺失标BLOCKED；命令ID：java-verify、docker-config。没有注册命令或相应脚本的人工检查要记录检查步骤和原始证据，不虚构自动化。
 
 可判定验收：实际环境和制品可追踪、健康与关键路径通过、回退可操作且生产边界清楚。
 

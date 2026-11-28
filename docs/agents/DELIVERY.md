@@ -7,10 +7,10 @@ Bean已批准的12个任务驱动执行单元、完整规范与工作流已配�
 | 现有体系评估与逐角色结论 | [AUDIT.md](AUDIT.md) |
 | 12份独立18项规划 | [规划索引](plans/index.json) |
 | 12套配置与执行手册、统一契约 | [Agent总入口](../../agents/README.md)、[注册表](../../agents/registry.json) |
-| 9个Skills和12类Workflow | [.agents/README.md](../../.agents/README.md)、[Workflow索引](../workflows/index.json) |
+| 9个Skills和12类Workflow | [.agents/README.md](../../.agent/README.md)、[Workflow索引](../workflows/index.json) |
 | 21项工具的检查/调用/参数/输出/失败/许可 | [工具使用手册](../../agents/tools/MANUAL.md) |
 | 59份细则、17领域总则、472条规则 | [规范资产](../standards/README.md)、[细则目录](../standards/catalog.json) |
-| 协作关系图、写冲突和交接标准 | [协作说明](COLLABORATION.md)、[任务包契约](../../references/task-contract.md) |
+| 协作关系图、写冲突和交接标准 | [协作说明](COLLABORATION.md)、[任务包契约](../references/task-contract.md) |
 | 用户授权Git提交机制与安装记录 | [Hook说明](hook-update/README.md) |
 | 真实任务、检查结果与未完成 | [运行边界](REAL-TASK-REPORT.md)、[生效报告](ACTIVATION-REPORT.md)、[后续清单](UNFINISHED.md) |
 

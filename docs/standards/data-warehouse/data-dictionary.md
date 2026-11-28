@@ -37,14 +37,14 @@ MySQL 8.4.8 / MyBatis；v1 全库无 FOREIGN KEY，引用关系以「逻辑外�
 | SPEC-DATA-DICTIONARY-05 | MUST | 状态/类型等枚举列登记全部取值与含义；哨兵值（0/NULL/占位串）显式登记，不得只在代码注释中维护；字典枚举值域为登记权威，SPEC-DBA-OPERATIONS-01 管 DDL 注释侧要求，两处取值须一致 | 枚举清单与代码/DDL 对照 |
 | SPEC-DATA-DICTIONARY-06 | MUST | 未登记的弱引用（跨域对象引用、ref_type+ref_id 组合等）纳入字典弱引用清单，逐条给出目标表、语义与治理方式；新增弱引用必须先登记 | 弱引用清单完整性检查 |
 | SPEC-DATA-DICTIONARY-07 | MUST | 存量逻辑外键维护补强清单：按表体量与变更风险分级（可加物理外键 / 唯一索引兜底 / 应用层校验），每季度复核收敛进度；禁止长期只登记不治理；首轮复核以 solution_architect 完成补强分级评估为前置，周期触发由 main_orchestrator 登记固定任务/Workflow 后方可执行，登记前标注「触发机制待登记」 | 补强清单与复核记录（环境依赖见执行要求） |
-| SPEC-DATA-DICTIONARY-08 | MUST | 字典变更按规范变更流程评审（版本号递增）；其他角色引用字典以登记版本为准；字典漂移导致的实现缺陷登记至字典版本记录区，缺陷单走 ADV ONES 既有流程，不另建缺陷通道 | 版本记录区与评审记录；ONES 缺陷单引用 |
+| SPEC-DATA-DICTIONARY-08 | MUST | 字典变更按规范变更流程评审（版本号递增）；其他角色引用字典以登记版本为准；字典漂移导致的实现缺陷登记至字典版本记录区，缺陷单走 ADV Jira / Notion 既有流程，不另建缺陷通道 | 版本记录区与评审记录；Jira / Notion 缺陷单引用 |
 
 ## 5. 实施步骤与推荐做法
 
 1. 字典由 scripts/gen-dict-md.ps1 从 information_schema 导出（.artifacts/mysql-export/dict-rows.txt）再生成；治理段（版本、弱引用、数据分级）为脚本统一产出，重生成不得删除。
 2. 生成并登记 information_schema 比对脚本路径与命令 ID，接入环境后执行首轮比对并存档。
 3. ops/mysql/init/ 与字典相互引用；DDL 变更评审加入「字典 diff 已附」检查项。
-4. tech_writer 同步 ONES Wiki 索引与文档导航。
+4. tech_writer 同步 Notion 索引与文档导航。
 
 ## 6. 禁止事项、失败及例外
 

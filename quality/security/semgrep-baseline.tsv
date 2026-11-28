@@ -1,0 +1,2 @@
+# check_id	path	count —— Semgrep 存量基线，新增命中阻断交付（调用见 quality/security/README.md）
+quality.security.js-inner-html	web/packages/shared/src/utils/biChartRenderers.js	1

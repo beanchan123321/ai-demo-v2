@@ -117,6 +117,7 @@
             <el-button link :disabled="!!rowAction" @click="handleShowDetail(row)">详情</el-button>
             <el-button
               link
+              type="primary"
               :loading="rowAction === 'edit:' + row.id"
               :disabled="!!rowAction && rowAction !== 'edit:' + row.id"
               @click="handleEdit(row)"

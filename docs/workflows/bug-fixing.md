@@ -12,7 +12,7 @@
 
 ## 执行步骤
 
-1. 缺陷单先行：确认ONES已有对应缺陷单（AAHyEVgz，受托人=修复归属单元，父单=对应单元大型工作），没有则先建单再开工；随后读取调用链和已有差异，保留原始复现，不先改断言。
+1. 缺陷单先行：确认Jira / Notion已有对应缺陷单（AAHyEVgz，受托人=修复归属单元，父单=对应单元大型工作），没有则先建单再开工；随后读取调用链和已有差异，保留原始复现，不先改断言。
 2. 定位实现/测试/工具/环境根因，写最小修复任务和回归AC。
 3. 唯一拥有者做最小修复及必要回归测试；不得掩盖失败。
 4. 同目标重放原场景和邻接反例，保存前后证据。
@@ -30,7 +30,7 @@ Main、对应实现拥有者、AI Test、Code Quality、Acceptance；按影响�
 
 repository、agent-system、受影响构建/测试工具；健康缺陷用Playwright/Newman。详见 [共享工具手册](../../agents/tools/MANUAL.md)。注册命令候选：health-regression、java-verify、system-tests、design-verify；按任务选择。
 
-Agent设计/配置/文档修改只运行 py -3 .agents/tools/verify_agents.py；无业务变更不启动Maven、服务、UI、扫描或部署。其它命令的输入、参数和失败语义由工具注册表限定。工具只在使用前按需检查，不因Workflow提到全部能力就全量探测。
+Agent设计/配置/文档修改只运行 py -3 .agent/tools/verify_agents.py；无业务变更不启动Maven、服务、UI、扫描或部署。其它命令的输入、参数和失败语义由工具注册表限定。工具只在使用前按需检查，不因Workflow提到全部能力就全量探测。
 
 ## 输出文件
 

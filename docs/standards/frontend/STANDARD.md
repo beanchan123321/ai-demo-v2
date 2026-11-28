@@ -62,7 +62,7 @@ Vue3 / TypeScript / Vite / Element Plus / Pinia。此总则提供跨条款应用
 
 ## 8. 工具、验证和证据
 
-lint-js/lint-css，真实 scripts 存在后执行类型、组件和构建，再独立 UI 验收。。调用方法、版本探测、许可证和失败语义见../../../agents/tools/README.md及../../../references/commands.md；工具不可用标BLOCKED，不虚构命令。
+lint-js/lint-css，真实 scripts 存在后执行类型、组件和构建，再独立 UI 验收。。调用方法、版本探测、许可证和失败语义见../../../agents/tools/README.md及../../../docs/references/commands.md；工具不可用标BLOCKED，不虚构命令。
 
 交付至少包含任务/规范版本、范围、实际文件、规则ID→AC→原始报告、工具与退出码、未执行/不适用依据、风险与复验。运行证据写.artifacts/agent-system/<task>/；测试/功能验收与结构校验分别判断。
 

@@ -63,7 +63,7 @@ owner: main_orchestrator
 
 ## 8. 验证、工具和交付验收
 
-适用工具：repository、agent-system、ones。版本/安装/调用/参数/输出/错误与许可证见agents/tools/registry.json和references/commands.md。先probe，工具缺失标BLOCKED；命令ID：system-verify。没有注册命令或相应脚本的人工检查要记录检查步骤和原始证据，不虚构自动化。
+适用工具：repository、agent-system、ones。版本/安装/调用/参数/输出/错误与许可证见agents/tools/registry.json和docs/references/commands.md。先probe，工具缺失标BLOCKED；命令ID：system-verify。没有注册命令或相应脚本的人工检查要记录检查步骤和原始证据，不虚构自动化。
 
 可判定验收：所有任务都有唯一责任、无目录冲突、依赖顺序成立，主控可按原始证据重建每个结论。
 

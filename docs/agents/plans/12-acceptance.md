@@ -134,8 +134,8 @@ create_session({fileKey:"HMQcM06vmEIs2vjctF2Hjo",description:"当前任务"})；
 版本要求：设计检查覆盖12角色/17领域/59份细则；不宣称脚本具有系统级隔离能力。
 
 ~~~text
-Test-Path -LiteralPath .agents/tools/task_packet.py
-Test-Path -LiteralPath .agents/tools/run_task.py
+Test-Path -LiteralPath .agent/tools/task_packet.py
+Test-Path -LiteralPath .agent/tools/run_task.py
 Test-Path -LiteralPath agents/tools/registry.json
 py -3 --version
 ~~~
@@ -149,7 +149,7 @@ py -3 --version
 已注册、可在后续阶段选择的命令ID：`system-verify`、`system-tests`、`health-regression`、`api-smoke`、`e2e-list`。设计资产检查使用design-verify，仅核配置、引用和批准摘要；system-verify按相同范围执行。
 
 ~~~text
-py -3 .agents/tools/task_packet.py agents/tasks/ADV-12-ACCEPTANCE.json
+py -3 .agent/tools/task_packet.py agents/tasks/ADV-12-ACCEPTANCE.json
 node quality/agent-system/health-regression.mjs
 MCP get_screenshot：官方fileKey，实际nodeId和sessionId
 ~~~

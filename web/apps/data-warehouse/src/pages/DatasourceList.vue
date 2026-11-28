@@ -134,7 +134,7 @@
         />
         <el-table-column label="操作" width="450" fixed="right" align="center" class-name="tm-op-cell">
           <template #default="{ row }">
-            <el-button link @click="handleEdit(row)" v-if="hasPermission('warehouse:datasource:manage')"
+            <el-button link type="primary" @click="handleEdit(row)" v-if="hasPermission('warehouse:datasource:manage')"
               >编辑</el-button>
             
             

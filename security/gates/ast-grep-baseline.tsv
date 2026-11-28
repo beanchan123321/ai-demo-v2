@@ -1,3 +1,0 @@
-# ast-grep 存量基线（空）—— ast-grep CLI 在本机可用后执行：
-#   ast-grep scan --config security/gates/ast-grep/sgconfig.yml --json=pretty > .artifacts/gates/ast-grep.json
-#   py -3 security/gates/ast_grep_gate.py --report .artifacts/gates/ast-grep.json --update-baseline

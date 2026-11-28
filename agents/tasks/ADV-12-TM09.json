@@ -13,7 +13,7 @@
     },
     {
       "id": "AC-TM09-2",
-      "input": "py -3 .agents/tools/verify_agents.py 实际运行",
+      "input": "py -3 .agent/tools/verify_agents.py 实际运行",
       "expected": "退出码0且无FAIL项，覆盖计数70项规范/577条规则基线"
     },
     {

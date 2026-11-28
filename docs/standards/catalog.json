@@ -259,7 +259,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "97cac927d123a86afd3aba2dadd7f263a7a5d0a77584f9aeb643ecf7f49f710d",
+        "sha256": "052db3c28d859f7016274c2b8c8f35bc03aa53f00868ad4237ae9484b7a16b5d",
         "previous_sha256": "43065705f887263bd733a8977dda5b9fe2857ccb8db7f4e5fbe4330aaefd5bcd"
       },
       "commands": [
@@ -300,7 +300,7 @@
         },
         {
           "id": "SPEC-ROUTING-MATRIX-04",
-          "requirement": "交付前对每个交付文件运行 route-audit（py -3 .agents/tools/route_audit.py）：反查写域归属单元与实际执行者，不一致记例外；UNROUTED 或未记录例外不得宣布交付。",
+          "requirement": "交付前对每个交付文件运行 route-audit（py -3 .agent/tools/route_audit.py）：反查写域归属单元与实际执行者，不一致记例外；UNROUTED 或未记录例外不得宣布交付。",
           "verification": "route-audit 退出 0 或例外记录完整；结果留 .artifacts/agent-system/<task>/route-audit/。",
           "level": "MUST"
         }
@@ -312,7 +312,7 @@
         "source": "本会话用户明确指令：1、2审核通过了；全部开始修改，执行",
         "scope": "路由治理：新增SPEC-ROUTING-MATRIX（1项4条），修订SPEC-AGENT-DISPATCH-01（升版1.1.0），新增route-audit审计命令，主控自做收窄为QUICK+主控写域",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "e91124877d29c10444d97c51e6ad280ff818a26b41bbfef9a6bc9da36c67dc6f"
+        "sha256": "b95524b6cfe423e6733d9959ccecb6ce089af9dc5f06d4b77e80b1586da10199"
       },
       "commands": [
         "system-verify",
@@ -389,25 +389,25 @@
         },
         {
           "id": "SPEC-TASK-MANAGEMENT-10",
-          "requirement": "所有执行单元与主控一致执行ONES-first：接包后开工前先搜索ADV查重，建立/挂接大型工作与任务并写明父单；实际开工流转「进行中」，完成流转「完成」；ADV工单key写入任务包或交付记录。ONES不可用时保留LOCAL号与同步待办，不编造工单号。",
+          "requirement": "所有执行单元与主控一致执行Jira / Notion-first：接包后开工前先搜索ADV查重，建立/挂接大型工作与任务并写明父单；实际开工流转「进行中」，完成流转「完成」；ADV工单key写入任务包或交付记录。Jira / Notion不可用时保留LOCAL号与同步待办，不编造工单号。",
           "verification": "任务包/交付记录含真实ADV工单key与状态流转记录；无单开工视为违规；离线例外有LOCAL号与同步待办。",
           "level": "MUST"
         },
         {
           "id": "SPEC-TASK-MANAGEMENT-11",
-          "requirement": "建单或挂接前必须先做单元路由检查：先定位执行单元的归口大型工作（ONES 项目内与本单元同名的「<unit_id> · 单元大型工作」，如 main_orchestrator→ADV-1、tech_writer→ADV-11），再执行查重、建任务、设显式受托人；不得为已在归口大型工作管辖的工作新建重复大型工作；归口缺失或歧义时报告主控裁决，不自行另建。",
+          "requirement": "建单或挂接前必须先做单元路由检查：先定位执行单元的归口大型工作（Jira / Notion 项目内与本单元同名的「<unit_id> · 单元大型工作」，如 main_orchestrator→ADV-1、tech_writer→ADV-11），再执行查重、建任务、设显式受托人；不得为已在归口大型工作管辖的工作新建重复大型工作；归口缺失或歧义时报告主控裁决，不自行另建。",
           "verification": "新任务 parent 为该单元归口大型工作 key；任务包/交付记录含路由检查证据（归口单 key、查重结果、受托人）。",
           "level": "MUST"
         },
         {
           "id": "SPEC-TASK-MANAGEMENT-12",
-          "requirement": "需求类变更（新增/修改需求、验收标准或范围变化）必须建/挂ONES需求单（类型需求WQ4M52L8，父单=ADV-2需求归口，受托人显式，默认创建者本人），并维护需求迭代记录docs/requirements/iterations/<task>/iteration.md；迭代记录与需求单key互相引用，记录变更原因、影响范围、AC变化与批准来源。",
+          "requirement": "需求类变更（新增/修改需求、验收标准或范围变化）必须建/挂Jira / Notion需求单（类型需求WQ4M52L8，父单=ADV-2需求归口，受托人显式，默认创建者本人），并维护需求迭代记录docs/requirements/iterations/<task>/iteration.md；迭代记录与需求单key互相引用，记录变更原因、影响范围、AC变化与批准来源。",
           "verification": "需求单key可打开且parent=ADV-2；迭代记录文件存在且含需求单key；无需求单开工视为违规。",
           "level": "MUST"
         },
         {
           "id": "SPEC-TASK-MANAGEMENT-13",
-          "requirement": "测试/评审/验收验出的bug必须建/挂ONES缺陷单（类型缺陷AAHyEVgz，受托人=修复归属单元账号，父单=对应单元大型工作）监管修复闭环：开工流转「修复中/进行中」，修复完成待回归说明证据，复验通过流转「完成」；禁止只用口头或文档记录bug。",
+          "requirement": "测试/评审/验收验出的bug必须建/挂Jira / Notion缺陷单（类型缺陷AAHyEVgz，受托人=修复归属单元账号，父单=对应单元大型工作）监管修复闭环：开工流转「修复中/进行中」，修复完成待回归说明证据，复验通过流转「完成」；禁止只用口头或文档记录bug。",
           "verification": "缺陷单key可打开、受托人与修复归属一致；状态流转记录与回归证据对应；复验通过前缺陷单不流转完成。",
           "level": "MUST"
         }
@@ -417,9 +417,9 @@
         "approved_by": "Bean",
         "approved_at": "2026-11-22T00:00:00.000Z",
         "source": "本会话用户明确指令：为什么这些jira没有创建在ADV83，自己创建一个ADV124，要遵守规则；要解决这个问题，以后不要再犯，形成先检查的规则",
-        "scope": "SPEC-TASK-MANAGEMENT 升1.3.0新增TM-11单元归口路由检查（建单先检查归口Epic/查重/受托人/unit标签）；规范正文、catalog、index、批准记录同步；重复Epic ADV-124关闭留痕；2026-11-23 全流程ONES监管（Bean指令）：升1.5.0新增SPEC-TASK-MANAGEMENT-12需求单与迭代记录、SPEC-TASK-MANAGEMENT-13缺陷监管，规范正文/catalog/index/批准记录同步",
+        "scope": "SPEC-TASK-MANAGEMENT 升1.3.0新增TM-11单元归口路由检查（建单先检查归口Epic/查重/受托人/unit标签）；规范正文、catalog、index、批准记录同步；重复Epic ADV-124关闭留痕；2026-11-23 全流程Jira / Notion监管（Bean指令）：升1.5.0新增SPEC-TASK-MANAGEMENT-12需求单与迭代记录、SPEC-TASK-MANAGEMENT-13缺陷监管，规范正文/catalog/index/批准记录同步",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "9266cd11894c6579c612bec7ae4bc19b49597ff347e82cec22f0564537269074",
+        "sha256": "813521da5111366d46201754a45a945f34c74db0fcf391c5d418f0a29846c652",
         "previous_sha256": "b4d6476a4162fc58930dbe0bd159ceac14c36f46f940fcb253b4df9a2760627a"
       },
       "commands": [
@@ -496,7 +496,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "95873437acb1f84980c56ca025fe5b590bb6a5dfae5e5812b30a8fbc752fc915",
+        "sha256": "a2dff3ca5d1f214b76a2cbd6a4bb9be0e298b6e8807068b306063d8d97467404",
         "previous_sha256": "1ee7484f8d1863547301f44c6da423ace1c9a7f4b925e5b0a4313ee38b17fefa"
       },
       "commands": [
@@ -573,7 +573,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "c0468f0141033d0d32f1fccecf7752fb4f16dac53ce5bf158d80a30ebed9c124",
+        "sha256": "7b66845e0ebea3a0927f51eecbe0700b580595833f8b93b789fb09ebdc3eafd2",
         "previous_sha256": "7e464a112a907954c7e2da6b66c3f0c8d51c11edfd3bc3656c17d5e4827fd59a"
       },
       "commands": [
@@ -650,7 +650,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "504e71d68b80248b34c96248875009b883f9de09873036fb0bf1886693effb22",
+        "sha256": "983db0451d7dc07bc3850b3acfcd17e3e16b29e88b82181aab929a99470b695b",
         "previous_sha256": "0ffa1b6d402a30979f3d040f997087e458a70bf4d43e4db2836c3cc747873cd0"
       },
       "commands": [
@@ -727,7 +727,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "1a2ef39d5166554f81219c55bda16bdc9dea6a63082e74203f4927ea64d30736",
+        "sha256": "c541db408a9cd9b4d44c55414037c27eeaf23d7bdd04d14e711265fae0a915bd",
         "previous_sha256": "4c900dfd61d516eb42b6e82bd9ad9eb3da9db313df0e7bbbc65692ce57c98d2a"
       },
       "commands": [
@@ -804,7 +804,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "dd8fda3f0be714fb4adbde0bfc588ff30e19809df55d2633cdb9bd02ba767bf8",
+        "sha256": "f87eae5b7887d9adb1e64d084b80d39b9178671e76b2efd1bc990e6d0ee3109c",
         "previous_sha256": "9f0f978caaa7395a7a7b43eceb5eeb089e16b3e4dd54c6ff5573a4703803041c"
       },
       "commands": [
@@ -881,7 +881,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "f81e579d19288f554d3519f7b8797db31f283e25747c0d1538eb470fbe474cb5",
+        "sha256": "e90a52743a2e1de871c91892b9334717391d7ec7384411cf6b062c5590e7d01e",
         "previous_sha256": "e7b03018a654566e4087543ff7bdf6189155acc81a91c79e25abbc66faf94032"
       },
       "commands": [
@@ -958,7 +958,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "5a9394b497e3169d7960f6a75be891e39bd385d569bfc1e0b942d9c476accc32",
+        "sha256": "8a102a3fc822caf74f73cc91d606e6325ba6a3f759bfe484e80be48d03dd563c",
         "previous_sha256": "75263e06826234c18bf2ba57d8fbf2c55e18e7cfb5200a5f3baf10a0147dc67a"
       },
       "commands": [
@@ -1037,7 +1037,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "3079445e7941ef0e84bc963f60970d01bb7fcae019c924a8b12b97bb2f78596b",
+        "sha256": "961c251377f405f73b7c3743dcd6a37901049afdf3a468351bb776030dc5cf63",
         "previous_sha256": "4ceaec4939e7d39cde27f13fbcc93546de469dcbedf832eed91b46a929e0c2c2"
       },
       "commands": [
@@ -1115,7 +1115,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "7286d7ca062312e4e4c0962507de10039953d3864dfe2bcdbe7ca4bb9f4fff59",
+        "sha256": "56bfd765ee958c7cd38a62ac1bc1979a92d901c148b5276f3b6654441090d1fa",
         "previous_sha256": "69c44c998d905c1cd282bb2a1e56062ba307fb63d057dbabf1284cc69cb01511"
       },
       "commands": [
@@ -1193,7 +1193,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "31296b7d5862fda6f7ce843b9ec5a3050254827a9162bc8b3c6bccd52013d440",
+        "sha256": "ea0d93fd66d555a8fb920d822d081cb04dbf8986f82d2ceb0a75d32b37631d3b",
         "previous_sha256": "74fe3e8fbea82170389869628e7ba37bda68e0941d031db65d3134eecd6f7903"
       },
       "commands": [
@@ -1318,7 +1318,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "ab58165f677639e35010091613fc1760cdf200e7db45cf1eb5bb60afe7823c34",
+        "sha256": "b2e076fe66d651c375e60ca3bbef8f138217d648ab038c090cfc19be19b1cab1",
         "previous_sha256": "ac8d6639721ead15e12f2392d9706ae57733d5d89de9a70d4d83a172a72eabc7"
       },
       "commands": [
@@ -1395,7 +1395,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "5cde519fc300278c49e7c9792d1ec896da09a8e6335833141cf9624bf0bc5a05",
+        "sha256": "7ad856b7691ecaeba36ac94aa6c7540c44d05ecab695113e8e5903b76aa2c6ce",
         "previous_sha256": "128e03be312723c250b57b638a3112c6373e1f3e2f0832cff5701e2aa67b4880"
       },
       "commands": [
@@ -1472,7 +1472,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "c42c57a5a29ba740f06b01c46e343a51b34d239e67ccaaa6727cfa10ea593e02",
+        "sha256": "a13bebaa953bf09dc32d378d55c99358b02e2181859e6545623ab5e521a477ae",
         "previous_sha256": "0955109e6b0d2657fca8da9d01c250f811a4f8d7ca5de8bddf17bd6eed3c4834"
       },
       "commands": [
@@ -1549,7 +1549,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "ad0ed1752175554f86d00cc8c12b73c0ea1cb46498988df0078e0390fd237c61",
+        "sha256": "1876dd0bc38cbdb1734de1ec8b172ccf02e0af5ae4f5a77192f15d7bcbea515e",
         "previous_sha256": "61978fee9dc63ff51dd4f3823ae9c731e9db92b1d5ae54d75d2ffb90e9fd78c0"
       },
       "commands": [
@@ -1632,7 +1632,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "92e4eb86b81097fc97849ffeb3c40ea13f26e8a81d8c3e0eba6061f92f7a8c86",
+        "sha256": "9a69a24034f8f11108df230172821d2d346b0eee575c30d2779af5322c0016f6",
         "previous_sha256": "7ebfcd33562acf77169ea26ad0a665c23ba03b10d1090f3739eefad1f815abf6"
       },
       "commands": [
@@ -1709,7 +1709,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "9a502de4fbd1d1330e99916f3e77763fccad67f2e7e0696e831d3b0ee02ef486",
+        "sha256": "91caac4784881dbbaeae43cac8d3db14f1455ed36d085b59860be6a7a4b2d780",
         "previous_sha256": "09b6bd3123b8dda7e848f24f3e07aee0996fc060cf9ef61f8bcdaa05c3454721"
       },
       "commands": [
@@ -1786,7 +1786,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "ee361a2ed6373e702f8001ac30ccf27f32d74ad4c85001ca4e1770149001504e",
+        "sha256": "226ea54061c87cb6e1f85f8e91fde8b78bad9d4f225c139f12f6402836daf77c",
         "previous_sha256": "d968f4d06d0d3953c8064a9387c0ab1bfe50af571df4e25d2d6381c922ba6d0a"
       },
       "commands": [
@@ -1863,7 +1863,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "59d94595b49c876e315522aa7de142ff9665db805049bc16617f839b085307e0",
+        "sha256": "c06b8823fadca73bac0296026a02d9a1ec86660fd4fff4c22170b55cbde24cd9",
         "previous_sha256": "f3751a1fa62b3039f1039517f313455b8269d07b16fe2fba703991976888bec2"
       },
       "commands": [
@@ -1941,7 +1941,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "a94995d00fe7871457063329dd41b82c8b2bae8f8f987f8ffc4c90913a1761c5",
+        "sha256": "465776e0cdbdcacdea123145cf51ff2af8bbc020cbca0afa49693c9f9325322c",
         "previous_sha256": "0472ba12306308c86c86c3ba30ccec62ea349be55b8480c762b9cdf402d97492"
       },
       "commands": [
@@ -2019,7 +2019,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "f750506a977be5fc115a389241222ec33ace09388c2026d812bdd9cb634f7259",
+        "sha256": "991cb8757b29228611bc0dcbe2c101f20254adc6f0cf17743eb640c5e319983c",
         "previous_sha256": "c437e9d5176d8f3f6f2b9e31a97336efa9ed44d17f37ac10a91fdf00c1823711"
       },
       "commands": [
@@ -2096,7 +2096,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "eb525ac071ca1a456e21b3786f0a33891f393e21425c84cf7ab9ae75186f0f08",
+        "sha256": "43c11cf4aae1297a92eaf6a7d5b806eeec24d71ab570e5e41061bdfc5eee1670",
         "previous_sha256": "61b37b220699b2720e455cc20bb1524e68232700fc66801e8e6ac349ea3a5d57"
       },
       "commands": [
@@ -2173,7 +2173,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "03d0499a4c845d7a90bc1b59af29d171f45184c95be70c5ae640bdc137303315",
+        "sha256": "a1d93689c44d03f48b97744b66ff1ae16d2db4fbf6d1043382d2aea043b884b4",
         "previous_sha256": "4739d4f7765c047b26535e07750d5e8eebc1bd028c1b1cdadc1ed293d72ef0ea"
       },
       "commands": [
@@ -2250,7 +2250,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "08f61a58cbc08c7890dc68cd7ac5f832861c299e2cc520c9153b9aae46996590",
+        "sha256": "23b6f5d862c510c5ac3bffae1f73ef661a026b1f208e6d85907ba353aec0f212",
         "previous_sha256": "21fc0b86f764c663076a1523309a47073ded5ce13e5da46f393e744a398e82a7"
       },
       "commands": [
@@ -2328,7 +2328,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "0732e1801377fa5d39680e2f3c1e00c1fdad0ceddbc2b22310ac97e65547656c",
+        "sha256": "46b262c49844092484b7207776bdc471035d9502ad89c77b77bd256ce2e453f2",
         "previous_sha256": "49744ac8e032352eccdcdbe5e1d64270888667490fb723299c94c7f04d66d6da"
       },
       "commands": [
@@ -2405,7 +2405,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "f0ff1354707c76fffa370633e1e90cde2c2eb2956160b58ff0f4192e8023bb5f",
+        "sha256": "543f95db689d22fbc55b24a1e8d2857487e1f6d9d32d7c5ea26041382a1fb816",
         "previous_sha256": "7a8168fea8f2850739717ff983d8e2220a0f28ee38cb8950076be38069d9e4ca"
       },
       "commands": [
@@ -2483,7 +2483,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "3ef097fe123bb45e4bf8ac4dee86d6a1c167e1c7b7fef6d509d16608bcf1af22",
+        "sha256": "d3ac3bcb3701eb53b98ec08766c727b9f1df64cf0871dfc2d92ef9965263c303",
         "previous_sha256": "c88da2c80894e8169f6a8a24166f19bff76769eb9118971404640667ddbfa5d0"
       },
       "commands": [
@@ -2560,7 +2560,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "00b464fb25afccc8fa3ae8cf855980f20e834950a7f2b17b75aaf6e3f5c05f70",
+        "sha256": "a6e577c9fc2e0df1ff17c0a2f68dcf908a21da11c2a0360976db52098b2c1473",
         "previous_sha256": "b6e82baecfbf4452d8f0f4764a92ae3ddbb8bc631e811ce4b3ad9fb7d22e1b70"
       },
       "commands": [
@@ -2637,7 +2637,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "4f5bd65a99b62b682cb012b4b3b3fa411281d47e83ae0ed436270646bb113a38",
+        "sha256": "f793c681c02c8e614cb3f8ee85d7985b5767e2c3009a93698f1a5bde50332a24",
         "previous_sha256": "e1b77da75a09d9362b3a7ef50a1bfd2dae8f0ba38929eb24f6408c052bf8830e"
       },
       "commands": [
@@ -2715,7 +2715,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "a1e407f3341344f32d263812a0c98a52e163d16e638fa70eed9ff1e30a066f5e",
+        "sha256": "ec60d4d6235fa28ce28c6f24ea88941b179c09f59177afc5cb8c79510659d9ff",
         "previous_sha256": "e729757bab9afb0f6fff7dd5d04d64f60eb706fabedfdc7840a336adb675abe9"
       },
       "commands": [
@@ -2795,7 +2795,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "795e6c95e68e36c657c15e5b3af8cffd49fe1b16dca157b93b1210eedb6cbc66",
+        "sha256": "8cdfd2ef893bdbdf114154e708d7b1ba855a6e94363685f9731d549d45d2c216",
         "previous_sha256": "3749c99462d992132f918ca63b1b1641740812a56fc8970f467a4bd00700d9ef"
       },
       "commands": [
@@ -2872,7 +2872,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "561841741250a78904b68a14bde45a590998a6f0a00e3d975060edf9b6a24e05",
+        "sha256": "a330b5f66f45729f3e256659b015484b597ca9c9a21689cc5c133e8594559d6e",
         "previous_sha256": "ff1325cd7ee64cf0b7622ed195b36c2ff2cc9b2cf3a9d3101adc19b34f268e48"
       },
       "commands": [
@@ -2951,7 +2951,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "5a445fe090f5912fb2894057b6fee5a44837ffc3959ef05c8b6aa20aba28973e",
+        "sha256": "f7b2598d4f70af882d8f8d9a17fffdebbefdc0307ab46e2ce26976e6756d6225",
         "previous_sha256": "4baa5c99d96c5e16f1b1fbd071182497667fb120a6b328d565f8137d155bdeac"
       },
       "commands": [
@@ -3032,7 +3032,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "21fd908a109bf3771b6644b545d713849fcee73c6df580ceba16911cad1fa60e",
+        "sha256": "3f3c5ba5fd11c95b97ee23faf6e041af23a6ef4bf2cf444e026e3f5d51d20ab6",
         "previous_sha256": "02cfc5ca79d9e905b4ab5369129ca6fc03346d5af15eb4792d9922318f6a8a6e"
       },
       "commands": [
@@ -3111,7 +3111,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "74fb3af9bd531901222ffec956ddcca3dcdda323ef0daae4b87c446c2e188a3e",
+        "sha256": "9af7ca76f1a2a436198b0b31157d3fb93d8c156dbf526cb51a2d6cb96cdf9bc7",
         "previous_sha256": "3ea330ac95411c9809f747324014caeb9da1bc207ee418f2d5b3502bca8f2a8c"
       },
       "commands": [
@@ -3189,7 +3189,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "f64bed64d4ee9c231d1a241e95785e5121fb91bfe557d090cae6dc129b07af60",
+        "sha256": "78f08908f1fa4f8d9e900d83ac7688df8669a5f4566a6c0726579d092b1826e9",
         "previous_sha256": "11c463218b7c3426df2617252ba92f08104f12126c16f74a25852488f429064f"
       },
       "commands": [
@@ -3267,7 +3267,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "bdf6fa82c91f85d6e2cdb36b0ffbea4493edc6282f74f3eba3745ed4ea7f19e3",
+        "sha256": "459579828a787f79d7d070c55ebe8da0442e1c7c2f1edabab9348ee6944c8e50",
         "previous_sha256": "6b72f0064efcd1e9cf1824e63332031b3424a7b01efc3b48c62f49bd0eb2974b"
       },
       "commands": [
@@ -3345,7 +3345,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "868e812e94ad7ac0d1c40faa8373dd525a9609242f4d9746f2578075ff313bfc",
+        "sha256": "858726b5ed2451ecb19b191c038cb2c43d1b9839009e589f91f0c27b534374ef",
         "previous_sha256": "18af8d63152cf9b712fd3174083111ff454e8144a5055efe5f390893f9896907"
       },
       "commands": [
@@ -3422,7 +3422,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "3e460023a20b015665bdd35c7442efffc15b6125eb7d612f5c12171d50713901",
+        "sha256": "5b0c73a6cddb2a688f4e9396f93931b1dbc813d4937e195f53bc51712c0d4da2",
         "previous_sha256": "b50dd5e7743a2517df887a37a1d43c63318f98c03eb2c59c04a9f78ebb244369"
       },
       "commands": [
@@ -3501,7 +3501,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "a75cc23aa0ea9e6aef5a451e9ce3b2e4a21045e1c4c92c830399b8f9f9adda62",
+        "sha256": "6cc09ad93d6044f602919fbf6636947ef14215d628f2334bc91173c39f874940",
         "previous_sha256": "d28e838b9ec260abb454a85468929addff7d6302443324cdaa69a7361c09918f"
       },
       "commands": [
@@ -3578,7 +3578,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "9487888f98a54d84e5ed89db53a26db946d4b5d346268abef47e0d976fe12b43",
+        "sha256": "7f2570c3da87b2d0abeea178b45e2f9149cf03c912c9a5e3f353603bfd26dcac",
         "previous_sha256": "3f66a0e6ae4bb6862cfad61c62e8718819706b198db87b6abafc4b364f3e729b"
       },
       "commands": [
@@ -3655,7 +3655,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "3fb535e68854499af340567780bdff8111bce65696e144c8001f9e0b50fba9c6",
+        "sha256": "daeff9ab42046ae8a0b04d70fe98ae496454dddcc0d59eb5f4227b253a091ef3",
         "previous_sha256": "db7e909b2ea732425edc1538884a15c1aa338136c30bb8ef84f6c91579bd51de"
       },
       "commands": [
@@ -3732,7 +3732,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "97392b3f1924b387a7a854f34276a724cce05bac88da11c3fd9ec3b77f463125",
+        "sha256": "d72cac66959669a0ec45854aab737f4f4319aac46d8989a04fd40367ffaf5a82",
         "previous_sha256": "aa73707226ce61f9319d9a1dd2bb4855995ce4b3c85da0d3ae03e7f60cbbdb21"
       },
       "commands": [
@@ -3810,7 +3810,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "5f0a6c5eaeaf159ce11e59f34e5886f1b98e91e35e60a329a230f62d6ff4d4fa",
+        "sha256": "3db42b78064013ae1f27665c608ac09d1b25a791a8c785963a9abb67779ad91e",
         "previous_sha256": "dbc2c91ace70358bc6e29bceec8046e91128235491e9db0a71c52cfe0440fa64"
       },
       "commands": [
@@ -3888,7 +3888,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "94dda433bb37dcaa4b139534a75866452502e1de89ddcea834cddd09a21801c9",
+        "sha256": "d6c098a33610e808871f44c076e34254896eb9307e45e548a643c2118f0ee141",
         "previous_sha256": "f3652621022dd686a4c487abf0e77428773618832a5f4aa287ae27e6dc893eff"
       },
       "commands": [
@@ -3966,7 +3966,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "45daac624d76160b122effe526d0b6b1a6e593bf84bb5e85b684c7112f3a97ee",
+        "sha256": "917450b02b81dd9346be07a243e3f85b5e4e249514b1445c92bfeb3f7bcc7c4d",
         "previous_sha256": "e59e42eac128a1dfb6048f39f9c408425785815dcdd5b4842a3fd133aae1763b"
       },
       "commands": [
@@ -4044,7 +4044,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "a7c5f618b9f981c288ea2eeb3edce416018e0542aac0d944814dd58b4c380bdd",
+        "sha256": "2dbddc533301a5fa75f88547ed9a04a9f3472a118d63d275b389eb18f75f99dc",
         "previous_sha256": "d77644b3cabe57954a387200012b4ff6654478f1033158fadf41f09448cb5541"
       },
       "commands": [
@@ -4122,7 +4122,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "9f9902b1ee0bc706743cabc41599f5058fac9987a7dcff672a820270a93da3e4",
+        "sha256": "f06c37eabb9aa60504b536432e63a83574904cd751016ab3dd8f9e79f26c2d56",
         "previous_sha256": "5c29278fab02caba44b25aab804be16516912b67065a42e7a90122f62bae7997"
       },
       "commands": [
@@ -4199,7 +4199,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "173b5b3e60cf57028fa78a6501a53a64b40161b17c596609032421549ab59152",
+        "sha256": "e21c8ec135974830b817076d5255ce49e2a39a2ef98b6ff7fe3c2e3b0cc54d58",
         "previous_sha256": "b3a7eda423122e3502455e9729be46a4c0e01d397bb1df9910ff5bf1d4cd14eb"
       },
       "commands": [
@@ -4240,14 +4240,14 @@
         },
         {
           "id": "SPEC-DOCUMENTATION-STRUCTURE-04",
-          "requirement": "仓库保存可执行规范与版本，ONES Wiki项目中心承担导航/决策同步，标双端版本",
-          "verification": "不再声称只有ONES Wiki有正文",
+          "requirement": "仓库保存可执行规范与版本，Notion项目中心承担导航/决策同步，标双端版本",
+          "verification": "不再声称只有Notion有正文",
           "level": "MUST"
         },
         {
           "id": "SPEC-DOCUMENTATION-STRUCTURE-05",
           "requirement": "复用官方ai-demo-v2项目和07 Agent体系，不另建项目主页",
-          "verification": "ONES Wiki parent与返回URL核对",
+          "verification": "Notion parent与返回URL核对",
           "level": "MUST"
         },
         {
@@ -4276,14 +4276,14 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "f45c763e1ef00e3c595e65da7c33b6a30c502246992183b733bf69b21f81381b",
+        "sha256": "84423f9be09177b0527272d1456cb25d66617adf5e67db47fcf10a9b4d614570",
         "previous_sha256": "daa51b97deed0c6d1d58bd8c664ec54f08d4021d99a6c2f294d24bda0705dda4"
       },
       "commands": [
         "system-verify"
       ],
       "evidence": ".artifacts/agent-system/<task>/documentation-structure/",
-      "scope": "仓库文档分区、规范/流程/证据及ONES Wiki导航"
+      "scope": "仓库文档分区、规范/流程/证据及Notion导航"
     },
     {
       "id": "SPEC-DOCUMENTATION-WRITING",
@@ -4353,7 +4353,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "0e9fd42d3017376051a859d6410fbea45c6cacb6bcbab895d9641a1ddb9ae053",
+        "sha256": "5a6494d432befc8de966b5e85c8ee64a49d981cdd57311040752e428d62a2b41",
         "previous_sha256": "7063b56493ee58c3e281354e5550ab4f7a43fdcdd877b4037c120eae36ee4079"
       },
       "commands": [
@@ -4418,7 +4418,7 @@
         },
         {
           "id": "SPEC-DOCUMENTATION-VERSIONING-08",
-          "requirement": "仓库/ONES Wiki同时标版本与同步状态，失败不得声称一致",
+          "requirement": "仓库/Notion同时标版本与同步状态，失败不得声称一致",
           "verification": "远端返回与本地摘要比对",
           "level": "MUST"
         }
@@ -4430,7 +4430,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "c5b6dab4f40469dd2ffcf9a0b51bfa0da94ed6c80784ea36aefb22919af4f436",
+        "sha256": "2a8962bb1790f9d6892e0baf9910978f9491c790f6757fff448846cf92b59d61",
         "previous_sha256": "d5c79df16397bc6058d424fb29f95915fd2abac423f73cbf6a4b879ab5934b6c"
       },
       "commands": [
@@ -4453,7 +4453,7 @@
       "rules": [
         {
           "id": "SPEC-DOCUMENTATION-SYNC-01",
-          "requirement": "变更先识别代码/配置/手册/索引/规范/ONES Wiki受影响点",
+          "requirement": "变更先识别代码/配置/手册/索引/规范/Notion受影响点",
           "verification": "同步清单无关键漏项",
           "level": "MUST"
         },
@@ -4465,7 +4465,7 @@
         },
         {
           "id": "SPEC-DOCUMENTATION-SYNC-03",
-          "requirement": "ONES Wiki写前读取原文与语法规范，做最小目标修改",
+          "requirement": "Notion写前读取原文与语法规范，做最小目标修改",
           "verification": "保留子页/数据库/无关内容",
           "level": "MUST"
         },
@@ -4507,14 +4507,14 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "9d222663c1ce8ea79578695ed59c92cf373c733df73961f2a227d4b6b2268030",
+        "sha256": "fa089490b0edaba47c39f1a523ba7a082d3de9d54f541adbb148b64e97cf7846",
         "previous_sha256": "1af77f0c0696b776e2d70ae25f79bc83e0bf31b3843f467dda9d633d8673c536"
       },
       "commands": [
         "system-verify"
       ],
       "evidence": ".artifacts/agent-system/<task>/documentation-sync/",
-      "scope": "代码、规范、Agent配置和ONES Wiki的同批次一致性"
+      "scope": "代码、规范、Agent配置和Notion的同批次一致性"
     },
     {
       "id": "SPEC-UI-ACCEPTANCE",
@@ -4584,7 +4584,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "227bf99a7beeb90dbb51573b6a2fbd416a7bec18955ecd285b9acac36620d21f",
+        "sha256": "5ff1e3549d524394f79b85ea5c1c907d67b37960978592e8c4a6a215ec7e40a2",
         "previous_sha256": "e44c564cc49b3f45a32ef8f5d548cc518a9797a90586ec9aeca0034d01619d55"
       },
       "commands": [
@@ -4662,7 +4662,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "541954491230330c41cd3db03de669577b3e652001f381f1b1b23b6ff6010028",
+        "sha256": "a19318069d92e064ebd0ff75021fba4aec36bcd86e8536de8827d9874f42b17a",
         "previous_sha256": "962b7d4420fca50544b452a8a80967003a33c08ad408973ea8592ea73f8599fc"
       },
       "commands": [
@@ -4739,7 +4739,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "f01c2e309d1b8671532e3256e1b11e00e18d0b50988f7f3413aa44713ecc9bb1",
+        "sha256": "afd9b77befde955b8a6a6d8d95099e551458caed5c89bdfaf3ee9f16f2894680",
         "previous_sha256": "61448247ca064168f651632500a82389a03841e9bfe37b2e550b288fdceded10"
       },
       "commands": [
@@ -4816,7 +4816,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "35d38710ff0c14bfc557743454d04b42b73a2d42ae5245afb21b9e2e99fde28d",
+        "sha256": "6fdcc802affabf789668fb810e1393c0a9d1c46e64cda55c8653757cadcd8a3a",
         "previous_sha256": "dfb2c84802ebe943a3cdd7561570fd3e5a8c5bfd6990cd51a3804cd4757b1d0c"
       },
       "commands": [
@@ -4881,7 +4881,7 @@
         },
         {
           "id": "SPEC-DEFECT-RETEST-08",
-          "requirement": "ONES工单关闭遵循实际权限和证据；本地报告通过不自动做Git/生产操作",
+          "requirement": "Jira / Notion工单关闭遵循实际权限和证据；本地报告通过不自动做Git/生产操作",
           "verification": "无越权发布/提交",
           "level": "MUST"
         }
@@ -4893,7 +4893,7 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "b8e376bd4dbdc220b3ce4fa0ab5cb8be51609f03938ce47ef0489aa9ba0d7931",
+        "sha256": "0b543d7bf8b4d99a204ec12a8a4f4e40a7f08ec2b42dcd42722590a5f601a1b9",
         "previous_sha256": "3c1d77fce55e7b1638dc1a3a8a98a3a961ac84f2088b7873f094e265722c1275"
       },
       "commands": [
@@ -5509,8 +5509,8 @@
         {
           "id": "SPEC-DATA-DICTIONARY-08",
           "level": "MUST",
-          "requirement": "字典变更按规范变更流程评审（版本号递增）；其他角色引用字典以登记版本为准；字典漂移导致的实现缺陷登记至字典版本记录区，缺陷单走 ADV ONES 既有流程，不另建缺陷通道",
-          "verification": "版本记录区与评审记录；ONES 缺陷单引用"
+          "requirement": "字典变更按规范变更流程评审（版本号递增）；其他角色引用字典以登记版本为准；字典漂移导致的实现缺陷登记至字典版本记录区，缺陷单走 ADV Jira / Notion 既有流程，不另建缺陷通道",
+          "verification": "版本记录区与评审记录；Jira / Notion 缺陷单引用"
         }
       ],
       "status": "APPROVED",
@@ -5523,7 +5523,7 @@
         "source": "本会话用户明确指令：APPROVED，也同步提交git，记得有需要的话更新文档",
         "scope": "数据字典治理：新增 SPEC-DATA-DICTIONARY（1项8条规则）、字典迁移 docs/architecture/data/、再生成脚本 scripts/gen-dict-md.ps1、catalog/index/registry/批准记录同步；Git 本地 add/commit 同批授权（push/merge 已于 2026-11-22 常态授权）",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "2091b899101c8b09a89dbd71da573742870e556ae91d309f14b348c973a3ab86"
+        "sha256": "e85f2464fcea988f554723085cef25acdd8f30c1d2c5712e898db5b1811dbd28"
       }
     },
     {

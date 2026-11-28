@@ -45,7 +45,7 @@ BI 图表不直连源库业务表写复杂实时 JOIN，分析资产经分层加
 | SPEC-DATA-DICTIONARY-05 | 枚举列登记全部取值与哨兵值语义；字典值域为登记权威 | 枚举清单与代码/DDL 对照 |
 | SPEC-DATA-DICTIONARY-06 | 弱引用（跨域对象引用、ref_type+ref_id）逐条登记目标、语义与治理方式 | 弱引用清单完整性检查 |
 | SPEC-DATA-DICTIONARY-07 | 存量逻辑外键补强分级并季度复核收敛，首轮以分级评估为前置 | 补强清单与复核记录 |
-| SPEC-DATA-DICTIONARY-08 | 字典变更走规范评审递增版本；漂移缺陷登记版本记录区并走 ADV ONES | 版本记录与评审记录 |
+| SPEC-DATA-DICTIONARY-08 | 字典变更走规范评审递增版本；漂移缺陷登记版本记录区并走 ADV Jira / Notion | 版本记录与评审记录 |
 
 ## 5. 推荐实施顺序与依赖
 

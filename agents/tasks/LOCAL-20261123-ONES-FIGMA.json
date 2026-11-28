@@ -29,7 +29,7 @@
     },
     {
       "id": "AC-ONF-5",
-      "input": "py -3 .agents/tools/verify_agents.py 全量校验",
+      "input": "py -3 .agent/tools/verify_agents.py 全量校验",
       "expected": "status PASS，不新增失败（规则总数641）"
     }
   ],
@@ -77,7 +77,7 @@
       "docs/workflows/bug-fixing.md",
       "docs/workflows/feature-development.json",
       "docs/workflows/feature-development.md",
-      ".agents/tools/validate_design.py",
+      ".agent/tools/validate_design.py",
       "agents/tasks/LOCAL-20261123-ONES-FIGMA.json",
       "docs/agents/LOCAL-20261123-ONES-FIGMA/context.md",
       "memory/notes/ones-figma-full-connection.md",

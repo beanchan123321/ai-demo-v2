@@ -54,7 +54,7 @@
             
             <el-button link :disabled="!!rowAction" @click="handleAddChild(row)" v-if="hasPermission('menu:add')"
               >新增子级</el-button>
-            <el-button link :disabled="!!rowAction" @click="handleEdit(row)" v-if="hasPermission('menu:edit')"
+            <el-button link type="primary" :disabled="!!rowAction" @click="handleEdit(row)" v-if="hasPermission('menu:edit')"
               >编辑</el-button>
             <el-button
               type="danger"

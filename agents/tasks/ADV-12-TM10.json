@@ -14,7 +14,7 @@
     },
     {
       "id": "AC-TM10-2",
-      "input": "py -3 .agents/tools/verify_agents.py 实际运行",
+      "input": "py -3 .agent/tools/verify_agents.py 实际运行",
       "expected": "退出码0且无FAIL项，规则基线70项规范/578条规则"
     },
     {
@@ -24,7 +24,7 @@
     },
     {
       "id": "AC-TM10-4",
-      "input": "agents/CONTRACT.md、AGENTS.md、.agents/skills/project-context-check/SKILL.md、references/task-contract.md、memory/notes/jira-first-workflow.md",
+      "input": "agents/CONTRACT.md、AGENTS.md、.agent/skills/project-context-check/SKILL.md、docs/references/task-contract.md、memory/notes/jira-first-workflow.md",
       "expected": "共享契约与入口均含全员Jira-first规则且引用SPEC-TASK-MANAGEMENT-10"
     },
     {
@@ -45,14 +45,14 @@
       "docs/standards/catalog.json",
       "docs/standards/index.json",
       "docs/standards/README.md",
-      ".agents/tools/validate_design.py",
+      ".agent/tools/validate_design.py",
       "agents/registry.json",
       "agents/tools/registry.json",
       "agents/tools/MANUAL.md",
       "agents/CONTRACT.md",
       "AGENTS.md",
-      ".agents/skills/project-context-check/SKILL.md",
-      "references/task-contract.md",
+      ".agent/skills/project-context-check/SKILL.md",
+      "docs/references/task-contract.md",
       ".codex/agents/*.toml",
       "agents/runbooks/*.md",
       "docs/agents/plans/*.md",

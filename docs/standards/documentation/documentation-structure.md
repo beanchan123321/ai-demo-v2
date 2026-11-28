@@ -12,9 +12,9 @@ owner: tech_writer
 
 ## 1. 目的和适用范围
 
-仓库文档分区、规范/流程/证据及ONES Wiki导航。触发：文档新增、迁移或结构调整。责任单元：tech_writer；协作范围见agents/registry.json，规范责任不自动授予业务文件写权。
+仓库文档分区、规范/流程/证据及Notion导航。触发：文档新增、迁移或结构调整。责任单元：tech_writer；协作范围见agents/registry.json，规范责任不自动授予业务文件写权。
 
-输入：现有docs、agents、references与ONES Wiki项目中心。
+输入：现有docs、agents、references与Notion项目中心。
 
 输出：单一导航、文件归属和可追踪链接。
 
@@ -33,8 +33,8 @@ owner: tech_writer
 | SPEC-DOCUMENTATION-STRUCTURE-01 | MUST | docs/standards按15领域管理，并补orchestration/acceptance责任区；规范59项可独立定位 | catalog与文件/角色映射一致 |
 | SPEC-DOCUMENTATION-STRUCTURE-02 | MUST | Workflow放docs/workflows，Agent执行手册放agents/runbooks，命令放registry/references | 不建立重复冲突正文 |
 | SPEC-DOCUMENTATION-STRUCTURE-03 | MUST | 原始运行产物统一.artifacts，长期文档引用报告路径和摘要 | 根目录无散落运行报告 |
-| SPEC-DOCUMENTATION-STRUCTURE-04 | MUST | 仓库保存可执行规范与版本，ONES Wiki项目中心承担导航/决策同步，标双端版本 | 不再声称只有ONES Wiki有正文 |
-| SPEC-DOCUMENTATION-STRUCTURE-05 | MUST | 复用官方ai-demo-v2项目和07 Agent体系，不另建项目主页 | ONES Wiki parent与返回URL核对 |
+| SPEC-DOCUMENTATION-STRUCTURE-04 | MUST | 仓库保存可执行规范与版本，Notion项目中心承担导航/决策同步，标双端版本 | 不再声称只有Notion有正文 |
+| SPEC-DOCUMENTATION-STRUCTURE-05 | MUST | 复用官方ai-demo-v2项目和07 Agent体系，不另建项目主页 | Notion parent与返回URL核对 |
 | SPEC-DOCUMENTATION-STRUCTURE-06 | MUST | 目录索引包含用途、责任人、状态和入口，新增文档回链 | 从根索引可达所有必需文件 |
 | SPEC-DOCUMENTATION-STRUCTURE-07 | MUST | 历史文档保留并标替代关系，禁止无授权删除文件 | 历史来源与现行入口清楚 |
 | SPEC-DOCUMENTATION-STRUCTURE-08 | MUST | 相对链接基于所在文件解析，外部/本地证据标明可用范围 | 本地链接检查无悬空 |
@@ -44,7 +44,7 @@ owner: tech_writer
 1. 读取本规范对应输入及相关实现，用rg定位调用者和配置；检查版本、授权环境和本任务适用规则。
 2. 盘点现有文档与正式来源，找重叠/断链
 3. 按责任目录落文件并补索引和替代声明
-4. 检查可达性、版本和ONES Wiki导航一致性
+4. 检查可达性、版本和Notion导航一致性
 5. 将规则ID映射到检查结果、实际文件和原始证据，交未参与实现者复核；不适用规则说明原因和依据。
 
 ## 6. 禁止事项、失败及例外
@@ -55,7 +55,7 @@ owner: tech_writer
 
 ### 正常实例
 
-docs/standards/README按12对象导航59项，catalog提供机器映射；ONES Wiki 07分区链接同一版本并如实标注同步状态。
+docs/standards/README按12对象导航59项，catalog提供机器映射；Notion 07分区链接同一版本并如实标注同步状态。
 
 ### 异常或反例
 
@@ -63,7 +63,7 @@ docs/standards/README按12对象导航59项，catalog提供机器映射；ONES W
 
 ## 8. 验证、工具和交付验收
 
-适用工具：repository、ones、agent-system。版本/安装/调用/参数/输出/错误与许可证见agents/tools/registry.json和references/commands.md。先probe，工具缺失标BLOCKED；命令ID：system-verify。没有注册命令或相应脚本的人工检查要记录检查步骤和原始证据，不虚构自动化。
+适用工具：repository、ones、agent-system。版本/安装/调用/参数/输出/错误与许可证见agents/tools/registry.json和docs/references/commands.md。先probe，工具缺失标BLOCKED；命令ID：system-verify。没有注册命令或相应脚本的人工检查要记录检查步骤和原始证据，不虚构自动化。
 
 可判定验收：规范、Workflow、手册、工具和报告均可导航，归属/状态/同步范围明确且本地链接有效。
 

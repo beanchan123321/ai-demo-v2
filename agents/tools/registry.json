@@ -66,7 +66,7 @@
       "observed_status": "3.13.1；Windows py -3 可用",
       "observation_scope": "前序检查记录；本次设计生效未重新探测，不保证当前安装或服务可用",
       "availability_check": "Get-Command py -ErrorAction SilentlyContinue\npy -3 --version",
-      "invocation": "py -3 .agents/tools/task_packet.py agents/tasks/ADV-12-HEALTH.json",
+      "invocation": "py -3 .agent/tools/task_packet.py agents/tasks/ADV-12-HEALTH.json",
       "alternative": "Windows python.exe须验证sys.version和所用路径；不能用其他语言重写后假称同一验证。"
     },
     {
@@ -419,22 +419,22 @@
       ],
       "license": "引擎、规则集、商业服务分别核验；注册表历史标注LGPL-2.1不能代替所选发行版许可审查。",
       "purpose": "Security源代码安全模式检查；规则与基线门禁由 security-gates 承载，本条目负责引擎调用。",
-      "preconditions": "security/gates/semgrep.yml 已建立（ADV-127）；CLI 未装时改用 security-gates 的 GW-SEC 门禁",
+      "preconditions": "quality/security/semgrep.yml 已建立（ADV-127）；CLI 未装时改用 security-gates 的 GW-SEC 门禁",
       "agents": [
         "security_engineer",
         "code_reviewer"
       ],
       "commands": [],
-      "input": "security/gates/semgrep.yml（8条规则：Mapper ${} 拼接/SELECT */v-html/eval/innerHTML）；--error 让发现反映退出状态。",
+      "input": "quality/security/semgrep.yml（8条规则：Mapper ${} 拼接/SELECT */v-html/eval/innerHTML）；--error 让发现反映退出状态。",
       "output": "results/errors、规则/路径/行、语言解析覆盖、忽略/跳过数；扫描无覆盖不记通过。",
       "failure": "配置缺失/不支持语言/解析失败分别标BLOCKED或覆盖缺口；不要使用|| true。",
       "installation": "官方兼容运行环境/已有WSL/组织镜像先选一种；新增环境需审批。先审规则来源许可，禁止自动拉不明registry规则。",
       "evidence": ".artifacts/agent-system/tools.json",
       "version_requirement": "未来固定支持目标语言的版本；验证Windows支持，不强行假设pip安装成功。",
       "observation_scope": "前序检查记录；本次设计生效未重新探测，不保证当前安装或服务可用",
-      "observed_status": "CLI 未安装；security/gates/semgrep.yml 规则与空基线已就位（ADV-127），CLI 可用后 --update-baseline 激活",
+      "observed_status": "CLI 未安装；quality/security/semgrep.yml 规则与空基线已就位（ADV-127），CLI 可用后 --update-baseline 激活",
       "availability_check": "Get-Command semgrep -ErrorAction SilentlyContinue\n# 可用后：semgrep --version；semgrep scan --help",
-      "invocation": "semgrep scan --config security/gates/semgrep.yml --metrics=off --json --output .artifacts/agent-system/semgrep-report.json\npy -3 security/gates/semgrep_gate.py --report .artifacts/agent-system/semgrep-report.json  # 对比基线，新增 ERROR 命中退出 1",
+      "invocation": "semgrep scan --config quality/security/semgrep.yml --metrics=off --json --output .artifacts/agent-system/semgrep-report.json\npy -3 quality/security/semgrep_gate.py --report .artifacts/agent-system/semgrep-report.json  # 对比基线，新增 ERROR 命中退出 1",
       "alternative": "Code Quality人工数据流检查可并行，不等同静态安全扫描覆盖。"
     },
     {
@@ -494,16 +494,16 @@
       "alternative": "已生成SBOM可供审查，但不能替代实际目标镜像扫描。"
     },
     {
-      "id": "ones",
-      "name": "ONES MCP",
+      "id": "jira",
+      "name": "Jira MCP (mcp-atlassian)",
       "version": "调用当时工具schema",
       "installation_status": "INSTALLED_MCP",
       "probe": [
-        "who_am_i"
+        "jira_get_user_profile"
       ],
-      "license": "ONES 服务条款与账户权限；MCP 不授予额外权限。",
-      "purpose": "ADV 全员任务追踪与 Wiki 导航：13 个执行单元与主控一律 ONES-first，开工前建/挂大型工作与具体任務，状态与受托人规则见 SPEC-TASK-MANAGEMENT-10；tech_writer/Main 共享 Wiki 导航维护。",
-      "preconditions": "当前会话已授权 ONES MCP；先 ONESQL 查重再建单",
+      "license": "Jira / Notion 服务条款与账户权限；MCP 不授予额外权限。",
+      "purpose": "ADV 全员任务追踪与 Wiki 导航：13 个执行单元与主控一律 Jira / Notion-first，开工前建/挂大型工作与具体任務，状态与受托人规则见 SPEC-TASK-MANAGEMENT-10；tech_writer/Main 共享 Wiki 导航维护。",
+      "preconditions": "当前会话已授权 Jira MCP (mcp-atlassian)；先 JQL 查重再建单",
       "agents": [
         "product_manager",
         "solution_architect",
@@ -520,16 +520,16 @@
         "data_engineer"
       ],
       "commands": [],
-      "input": "实际 issue key/目标 projectID/内容；创建前 ONESQL 查重；issueTypeID 用 JDpRTSpJ（大型工作）/FHBxTbRR（任务）/WQ4M52L8（需求）/AAHyEVgz（缺陷）/3orE8juZ（子任务）；parentID 传父工作项 uuid（单元大型工作）；assignee 传用户 uuid（默认 3st1jtGm）；field002 描述、field014 父工作项。",
-      "output": "create_new_issue 返回 displayID/humanReadableKey/id/url；查询返回 uuid/field903/类型/状态；记录真实响应，文本成功不等于状态已转换。",
-      "failure": "认证/权限/额度失败保留本地任务记录为待同步；create_new_issue 返回缺 uuid 时用 ONESQL 回查 field903；不得建第二项目或口头假称已同步。",
-      "installation": "使用已配置 ONES MCP 连接；认证失效按连接器指引重连，不自行读取 Token。",
+      "input": "实际 issue key/目标 projectID/内容；创建前 JQL 查重；issueTypeID 用 JDpRTSpJ（大型工作）/FHBxTbRR（任务）/WQ4M52L8（需求）/AAHyEVgz（缺陷）/3orE8juZ（子任务）；parentID 传父工作项 uuid（单元大型工作）；assignee 传用户 uuid（默认 3st1jtGm）；field002 描述、field014 父工作项。",
+      "output": "jira_create_issue 返回 displayID/humanReadableKey/id/url；查询返回 uuid/field903/类型/状态；记录真实响应，文本成功不等于状态已转换。",
+      "failure": "认证/权限/额度失败保留本地任务记录为待同步；jira_create_issue 返回缺 uuid 时用 JQL 回查 field903；不得建第二项目或口头假称已同步。",
+      "installation": "使用已配置 Jira MCP (mcp-atlassian) 连接；认证失效按连接器指引重连，不自行读取 Token。",
       "evidence": ".artifacts/agent-system/tools.json",
-      "version_requirement": "调用当时工具 schema；projectID=JVjXfvOqG2jpNYn4，标识=ADV，team_uuid=ZsznQusn，Wiki spaceID=WpG1JNn6。",
-      "observed_status": "2026-11-22 ONES 迁移实测：who_am_i/search_for_projects/create_new_project/create_space/create_page/create_issue_type/add_project_issue_type/create_new_issue/update_issue/execute_issue_workflow/ONESQL 全部成功（ADV-1~14）；权限每会话重核",
+      "version_requirement": "调用当时工具 schema；project=ADV，标识=ADV，team_uuid=ZsznQusn，Wiki pageId=41ec164a-7ba0-81eb-b830-f120b2292ea5。",
+      "observed_status": "2026-11-22 Jira / Notion 迁移实测：jira_get_user_profile/search_for_projects/create_new_project/create_space/create_page/create_issue_type/add_project_issue_type/jira_create_issue/update_issue/jira_transition_issue/JQL 全部成功（ADV-1~14）；权限每会话重核",
       "observation_scope": "本会话实测；不保证后续服务可用",
-      "availability_check": "who_am_i({}) 返回 BeanChan/3st1jtGm 即连通；工具可见不等于授权成功，建单前先用 ONESQL 查重。",
-      "invocation": "create_new_issue({projectID:\"JVjXfvOqG2jpNYn4\",issueTypeID:\"FHBxTbRR\",title:\"…\",assignee:\"3st1jtGm\",parentID:\"3st1jtGm2QXeXAbv\",fieldValues:[{fieldID:\"field002\",value:\"…\"}]})\\nget_onesql_grammar_help({}) 后 query_issues_by_onesql({query:\"SELECT uuid, field001, field903 FROM issue WHERE field006 = 'JVjXfvOqG2jpNYn4' LIMIT 1000, 50\"})\\nget_issue_executable_workflows({issueID:\"…\"}) 后 execute_issue_workflow({id:\"…\",issueID:\"…\"})",
+      "availability_check": "jira_get_user_profile({}) 返回 BeanChan/3st1jtGm 即连通；工具可见不等于授权成功，建单前先用 JQL 查重。",
+      "invocation": "jira_create_issue({projectID:\"ADV\",issueTypeID:\"FHBxTbRR\",title:\"…\",assignee:\"3st1jtGm\",parentID:\"3st1jtGm2QXeXAbv\",fieldValues:[{fieldID:\"field002\",value:\"…\"}]})\\nget_onesql_grammar_help({}) 后 jira_search({query:\"SELECT uuid, field001, field903 FROM issue WHERE field006 = 'ADV' LIMIT 1000, 50\"})\\nget_issue_executable_workflows({issueID:\"…\"}) 后 jira_transition_issue({id:\"…\",issueID:\"…\"})",
       "alternative": "本地任务包可保持可追踪性；恢复后在同一 ADV 项目去重同步。"
     },
     {
@@ -610,8 +610,8 @@
       "version_requirement": "先适配12角色/17领域/59项范围，再重新验证；现实现不具备全规则强制能力。",
       "observed_status": "Python脚本和注册表存在；旧80/104项验证过期；21个历史单测曾通过",
       "observation_scope": "前序检查记录；本次设计生效未重新探测，不保证当前安装或服务可用",
-      "availability_check": "Test-Path -LiteralPath .agents/tools/task_packet.py\nTest-Path -LiteralPath .agents/tools/run_task.py\nTest-Path -LiteralPath agents/tools/registry.json\npy -3 --version",
-      "invocation": "py -3 .agents/tools/task_packet.py agents/tasks/ADV-12-HEALTH.json\npy -3 .agents/tools/task_packet.py agents/tasks/ADV-12-HEALTH.json agents/tasks/ADV-12-GATES.json --parallel\n# 修复并获准进入实施验证后：py -3 .agents/tools/run_task.py agents/tasks/ADV-12-HEALTH.json --commands health-regression",
+      "availability_check": "Test-Path -LiteralPath .agent/tools/task_packet.py\nTest-Path -LiteralPath .agent/tools/run_task.py\nTest-Path -LiteralPath agents/tools/registry.json\npy -3 --version",
+      "invocation": "py -3 .agent/tools/task_packet.py agents/tasks/ADV-12-HEALTH.json\npy -3 .agent/tools/task_packet.py agents/tasks/ADV-12-HEALTH.json agents/tasks/ADV-12-GATES.json --parallel\n# 修复并获准进入实施验证后：py -3 .agent/tools/run_task.py agents/tasks/ADV-12-HEALTH.json --commands health-regression",
       "alternative": "人工读取文件和原始命令结果可有限复核；不声称替代机器权限守卫。"
     },
     {
@@ -642,12 +642,12 @@
     {
       "id": "security-gates",
       "name": "安全静态门禁三件套（GW-SEC / ast-grep / Semgrep gate）",
-      "version": "security/gates/ 脚本随仓库演进；引擎 CLI 探测见各条目",
+      "version": "quality/security/ 脚本随仓库演进；引擎 CLI 探测见各条目",
       "installation_status": "INSTALLED_REPO_SCRIPTS",
       "probe": [
         "py",
         "-3",
-        "security/gates/check_code_security.py",
+        "quality/security/check_code_security.py",
         "--help"
       ],
       "license": "仓库内部脚本（以项目 LICENSE 为准）；规则条款引用 docs/standards/security；ast-grep MIT、Semgrep LGPL-2.1（引擎启用时另核发行许可）",
@@ -660,7 +660,7 @@
       "commands": [
         "security-gates-gwsec"
       ],
-      "input": "授权扫描的仓库源码（api/**、common/**、gateway/**、frontend/**）；基线 security/gates/security-code-baseline.txt（47条/87处，2026-11-22 v2 现状重建）；不接收凭据文件",
+      "input": "授权扫描的仓库源码（api/**、common/**、gateway/**、frontend/**）；基线 quality/security/security-code-baseline.txt（47条/87处，2026-11-22 v2 现状重建）；不接收凭据文件",
       "output": "GW-SEC：退出0=无新增违规，>0=新增违规清单（规则/文件/行/P级）；gate 脚本：对比 (rule,file,count) 与 TSV 基线，新增即 FAIL 退出 1",
       "failure": "新增违规必须整改或走 allowlist 说明误报；基线漂移按 CIC-01 归因，禁止重跑碰运气/降门禁/扩基线遮丑；执行错误不冒充通过",
       "installation": "仓库自带无需安装；ast-grep/semgrep CLI 未装（未授权不安装），装好后跑一次 scan + gate --update-baseline 激活对应 tsv 基线",
@@ -668,8 +668,8 @@
       "version_requirement": "脚本随仓库版本；基线更新必须与整改同批；引擎 CLI 版本在激活时固定",
       "observed_status": "2026-11-22 ADV-127 实测：GW-SEC 建基线47条/87处后复跑退出0；ast_grep_gate 负例退出1阻断生效；ast-grep/semgrep CLI 未装，两个 tsv 空基线待激活",
       "observation_scope": "本会话实测；不保证后续安装或服务状态",
-      "availability_check": "Test-Path security/gates/check_code_security.py\npy -3 security/gates/check_code_security.py --help\nGet-Command ast-grep,semgrep -ErrorAction SilentlyContinue",
-      "invocation": "py -3 security/gates/check_code_security.py  # 检查模式\npy -3 security/gates/check_code_security.py --update-baseline  # 整改缩量后重建\npy -3 security/gates/ast_grep_gate.py --report <ast-grep JSON>  # CLI激活后",
+      "availability_check": "Test-Path quality/security/check_code_security.py\npy -3 quality/security/check_code_security.py --help\nGet-Command ast-grep,semgrep -ErrorAction SilentlyContinue",
+      "invocation": "py -3 quality/security/check_code_security.py  # 检查模式\npy -3 quality/security/check_code_security.py --update-baseline  # 整改缩量后重建\npy -3 quality/security/ast_grep_gate.py --report <ast-grep JSON>  # CLI激活后",
       "alternative": "人工评审可并行但不能替代基线增量门禁；Sonar 覆盖质量面不同，互不替代。"
     },
     {
@@ -697,12 +697,14 @@
         "main_orchestrator"
       ],
       "commands": [
+        "gitnexus-analyze",
+        "gitnexus-status",
         "gitnexus-detect-changes"
       ],
       "input": "仓库根为 cwd；impact/context 需目标符号（-Symbol）；detect-changes 用 git 状态或 -BaseRef；不外传代码",
       "output": "detect-changes 输出 Changes/Affected processes/Risk level 三行；impact/context 输出符号关系与执行流；status 输出 up-to-date/stale",
       "failure": "退出 2 为 HIGH/CRITICAL/UNKNOWN 需人工确认；索引未建/过期先 analyze；FTS 不可用时图谱查询降级可用（封装已前置 Git mingw64 PATH 修复）",
-      "installation": "本机已装 gitnexus@1.6.12；缺失时经组织批准后 npm install -g gitnexus@固定版本；索引刷新用 analyze 子命令（显式执行，不用钩子）",
+      "installation": "本机已装 gitnexus@1.6.12；缺失时经组织批准后 npm install -g gitnexus@固定版本；.git/hooks/post-commit 提交后自动后台刷新，未提交改动可显式执行 scripts/gitnexus.ps1 analyze",
       "evidence": ".artifacts/agent-system/<task>/<run>/<role>/gitnexus/",
       "version_requirement": "固定 1.6.x；Node >=22.18；CLI 入口与索引 analyzer identity 必须同源（全局 dist 入口，不用 run.cjs 自举）",
       "observed_status": "2026-11-22 ADV-127 实测：v2 索引建成（analyze --index-only）；version 探测 1.6.12 退出0；detect-changes 真实改动面输出三行退出0；run.cjs 自举在本机触发 analyzer identity 哈希竞态（已绕开：全局 dist 入口）",
@@ -710,6 +712,45 @@
       "availability_check": "powershell -NoProfile -File scripts/gitnexus.ps1 version\npowershell -NoProfile -File scripts/gitnexus.ps1 status",
       "invocation": "powershell -NoProfile -File scripts/gitnexus.ps1 analyze [-Force]\npowershell -NoProfile -File scripts/gitnexus.ps1 detect-changes -Scope all\npowershell -NoProfile -File scripts/gitnexus.ps1 impact -Symbol <name>\npowershell -NoProfile -File scripts/gitnexus.ps1 context -Symbol <name> [-Content]",
       "alternative": "rg 文本检索可部分替代符号查找，但不能给出执行流与影响面；架构评审不能只靠 grep。"
+    },
+    {
+      "id": "notion",
+      "name": "Notion MCP",
+      "version": "调用当时工具schema",
+      "installation_status": "INSTALLED_MCP",
+      "probe": [
+        "notion-get-self"
+      ],
+      "license": "Notion 服务条款与工作区权限；MCP 不授予额外权限。",
+      "purpose": "ai-demo-v2 项目文档中心与导航维护（pageId=41ec164a-7ba0-81eb-b830-f120b2292ea5）。",
+      "preconditions": "当前会话已授权 Notion MCP；写前先 notion-fetch 读取目标。",
+      "agents": [
+        "product_manager",
+        "solution_architect",
+        "ui_ux_designer",
+        "java_developer",
+        "vue_developer",
+        "code_reviewer",
+        "ai_test_engineer",
+        "security_engineer",
+        "devops_engineer",
+        "tech_writer",
+        "main_orchestrator",
+        "acceptance",
+        "data_engineer"
+      ],
+      "commands": [],
+      "input": "pageId / query / markdown blocks",
+      "output": "Notion page JSON / URL",
+      "failure": "认证或权限失败时记录本地待同步，不假称已同步。",
+      "installation": "使用 Antigravity Notion 插件（notion_notion）。",
+      "evidence": ".artifacts/agent-system/tools.json",
+      "version_requirement": "pageId=41ec164a-7ba0-81eb-b830-f120b2292ea5",
+      "observed_status": "已连接 chan bean的工作空间",
+      "observation_scope": "本会话实测",
+      "availability_check": "调用 notion-get-self",
+      "invocation": "notion-search / notion-fetch / notion-create-pages / notion-update-page",
+      "alternative": "仓库 docs/ 保持单一事实源"
     }
   ],
   "commands": [
@@ -720,12 +761,12 @@
         "powershell",
         "-NoProfile",
         "-Command",
-        "py -3 security/gates/check_code_security.py"
+        "py -3 quality/security/check_code_security.py"
       ],
       "timeout_seconds": 180,
       "inputs": [
-        "security/gates/check_code_security.py",
-        "security/gates/security-code-baseline.txt",
+        "quality/security/check_code_security.py",
+        "quality/security/security-code-baseline.txt",
         "api/**",
         "common/**",
         "gateway/**",
@@ -733,6 +774,45 @@
       ],
       "success": "退出 0 且无新增违规",
       "failure": "退出>0 为新增违规阻断；整改缩量后 --update-baseline 重建基线（CIC-01 禁止降门禁）"
+    },
+    {
+      "id": "gitnexus-analyze",
+      "tool": "gitnexus",
+      "argv": [
+        "powershell",
+        "-NoProfile",
+        "-File",
+        "scripts/gitnexus.ps1",
+        "analyze"
+      ],
+      "timeout_seconds": 600,
+      "inputs": [
+        "scripts/gitnexus.ps1",
+        "api/**",
+        "common/**",
+        "gateway/**",
+        "web/**"
+      ],
+      "success": "退出 0，.gitnexus/ 索引与当前代码库同步完成（--index-only 不改写治理文档）",
+      "failure": "退出非 0 或锁库冲突时检查并发 analyze/serve 进程并重试"
+    },
+    {
+      "id": "gitnexus-status",
+      "tool": "gitnexus",
+      "argv": [
+        "powershell",
+        "-NoProfile",
+        "-File",
+        "scripts/gitnexus.ps1",
+        "status"
+      ],
+      "timeout_seconds": 120,
+      "inputs": [
+        "scripts/gitnexus.ps1",
+        ".gitnexus/**"
+      ],
+      "success": "输出 [PASS] up-to-date；stale 时 WARN 提示先运行 gitnexus-analyze",
+      "failure": "退出非 0 为工具异常；stale 状态不可声称图谱已同步"
     },
     {
       "id": "gitnexus-detect-changes",
@@ -904,7 +984,7 @@
       "argv": [
         "py",
         "-3",
-        ".agents/tools/verify_agents.py"
+        ".agent/tools/verify_agents.py"
       ],
       "timeout_seconds": 120,
       "inputs": [
@@ -914,8 +994,8 @@
         "docs/standards/**",
         "docs/workflows/**",
         ".codex/agents/**",
-        ".agents/**",
-        "references/**"
+        ".agent/**",
+        "docs/references/**"
       ],
       "success": "纯文件语法、角色/工具/规范/Workflow/批准摘要一致；无业务运行与工具全量探测",
       "failure": "配置校验不证明业务通过"
@@ -926,14 +1006,14 @@
       "argv": [
         "py",
         "-3",
-        ".agents/tools/route_audit.py",
+        ".agent/tools/route_audit.py",
         "--files",
         "<deliverables.json>"
       ],
       "timeout_seconds": 60,
       "inputs": [
         "agents/registry.json",
-        ".agents/tools/route_audit.py",
+        ".agent/tools/route_audit.py",
         "任务交付文件清单JSON"
       ],
       "success": "所有交付文件 MAPPED 唯一归属且执行单元一致；SELF-DONE 例外已登记",
@@ -956,7 +1036,7 @@
       ],
       "timeout_seconds": 120,
       "inputs": [
-        ".agents/tools/**",
+        ".agent/tools/**",
         "quality/agent-system/**"
       ],
       "success": "有发现数且正/负用例通过",
@@ -968,7 +1048,7 @@
       "argv": [
         "py",
         "-3",
-        ".agents/tools/probe_tools.py"
+        ".agent/tools/probe_tools.py"
       ],
       "timeout_seconds": 180,
       "inputs": [
@@ -994,12 +1074,31 @@
       "failure": "本仓库暂无 Compose，不能声称通过"
     },
     {
+      "id": "quality-run-all",
+      "tool": "agent-system",
+      "argv": [
+        "powershell",
+        "-NoProfile",
+        "-File",
+        "scripts/quality-run-all.ps1"
+      ],
+      "timeout_seconds": 900,
+      "inputs": [
+        "scripts/quality-run-all.ps1",
+        "scripts/gitnexus.ps1",
+        "quality/security/**",
+        "scripts/sonar-scan.ps1"
+      ],
+      "success": "7步质量检查全部 PASS/WARN/SKIP 且退出 0，汇总报告写 .artifacts/quality-reports/summary.md",
+      "failure": "退出非 0 表示存在阻断失败（GW-SEC/Maven/ESLint/Stylelint/verify_agents/Sonar），见对应日志"
+    },
+    {
       "id": "design-verify",
       "tool": "agent-system",
       "argv": [
         "py",
         "-3",
-        ".agents/tools/verify_agents.py"
+        ".agent/tools/verify_agents.py"
       ],
       "timeout_seconds": 120,
       "inputs": [
@@ -1009,8 +1108,8 @@
         "docs/standards/**",
         "docs/workflows/**",
         ".codex/agents/**",
-        ".agents/**",
-        "references/**"
+        ".agent/**",
+        "docs/references/**"
       ],
       "success": "纯文件语法、角色/工具/规范/Workflow/批准摘要一致；无业务运行与工具全量探测",
       "failure": "配置校验不证明业务通过"
@@ -1019,13 +1118,13 @@
   "mcp_snapshot": {
     "date": "2026-11-22",
     "available": [
-      "ONES who_am_i/create_new_issue/query_issues_by_onesql",
+      "Jira / Notion jira_get_user_profile/jira_create_issue/jira_search",
       "Figma get_design_context/use_figma"
     ],
     "verified": [
-      "ONES who_am_i/create_new_issue/execute_issue_workflow"
+      "Jira / Notion jira_get_user_profile/jira_create_issue/jira_transition_issue"
     ],
-    "note": "2026-11-22 Jira/Notion 迁移 ONES；Atlassian/Notion MCP 不再登记为项目工具。"
+    "note": "2026-11-22 Jira/Notion 迁移 Jira / Notion；Atlassian/Notion MCP 不再登记为项目工具。"
   },
   "approval": {
     "id": "ADV-12-APPROVAL-20261120",

@@ -75,3 +75,9 @@ quality/jmeter/results/
 !.codex/hooks.json
 !.codex/hooks/
 .tmp-shots/
+
+# AI Context & Repomix Temporary Artifacts
+.tmp/
+repomix-output.*
+*-skeleton.xml
+*-context.xml

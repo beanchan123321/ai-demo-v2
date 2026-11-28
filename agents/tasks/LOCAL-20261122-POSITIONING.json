@@ -24,7 +24,7 @@
     },
     {
       "id": "AC-POS-4",
-      "input": "py -3 .agents/tools/verify_agents.py 全量校验",
+      "input": "py -3 .agent/tools/verify_agents.py 全量校验",
       "expected": "status PASS，不新增失败（基线 1737 检查全过）"
     }
   ],

@@ -93,7 +93,7 @@
         <el-table-column label="操作" width="300" fixed="right" align="center" class-name="tm-op-cell">
           <template #default="{ row }">
             
-            <el-button link :disabled="deletingId === row.id" @click="handleEdit(row)" v-if="hasPermission('warehouse:sync:manage')"
+            <el-button link type="primary" :disabled="deletingId === row.id" @click="handleEdit(row)" v-if="hasPermission('warehouse:sync:manage')"
               >编辑</el-button>
             <el-button
               link

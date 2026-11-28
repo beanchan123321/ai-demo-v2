@@ -2,5 +2,5 @@
 
 [共享工具使用手册](MANUAL.md)定义21项已有工具的用途、版本、安装检查、真实调用、参数、输出、失败、替代与许可；[机器注册表](registry.json)供任务包工具读取。状态 APPROVED。
 
-Agent设计与文档修改只执行 py -3 .agents/tools/verify_agents.py。业务任务按影响选择检查，工具必须使用前核当前环境；不要因为工具有注册就全部运行。
+Agent设计与文档修改只执行 py -3 .agent/tools/verify_agents.py。业务任务按影响选择检查，工具必须使用前核当前环境；不要因为工具有注册就全部运行。
 

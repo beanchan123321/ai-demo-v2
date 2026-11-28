@@ -1,0 +1,56 @@
+# 本地 Semgrep 规则（不依赖 registry，可离线运行）。
+# v2 移植（ADV-127）：源 V1 .semgrep.yml；vue 规则 include 从 ai-admin 改为 frontend。
+# 运行：semgrep scan --config quality/security/semgrep.yml --metrics=off
+rules:
+  - id: java-runtime-exec
+    languages: [java]
+    severity: ERROR
+    message: 禁止运行外部命令（GW-CMD-EXEC）；确需执行须走白名单并审计。
+    pattern-either:
+      - pattern: Runtime.getRuntime().exec(...)
+      - pattern: new ProcessBuilder(...)
+  - id: java-select-star
+    languages: [java]
+    severity: WARNING
+    message: 禁止 SELECT *，显式列清单（GW-SELECT-STAR）。
+    pattern-regex: '(?i)SELECT\s+\*'
+  - id: java-empty-catch
+    languages: [java]
+    severity: WARNING
+    message: 空 catch 吞异常；至少记录日志或转 BusinessException。
+    pattern: |
+      catch ($T $E) {
+      }
+  - id: java-print-stack-trace
+    languages: [java]
+    severity: WARNING
+    message: 禁止 printStackTrace，统一 SLF4J（GW-DEBUG-OUT）。
+    pattern: $E.printStackTrace()
+  - id: mapper-xml-dollar-brace
+    languages: [generic]
+    severity: ERROR
+    message: Mapper XML 禁止 ${} 拼接，排序字段须白名单（GW-SQLI-DOLLAR）。
+    paths:
+      include:
+        - "**/resources/mapper/**/*.xml"
+    pattern-regex: '\$\{'
+  - id: vue-v-html
+    languages: [generic]
+    severity: ERROR
+    message: v-html 必须确认内容已净化，否则 XSS（GW-FE-VHTML）。
+    paths:
+      include:
+        - "frontend/src/**/*.vue"
+    pattern-regex: 'v-html\s*='
+  - id: js-inner-html
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: innerHTML 存在 XSS 风险，改用 textContent 或转义（GW-FE-INNERHTML）。
+    pattern: $X.innerHTML = ...
+  - id: js-eval
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: 禁止 eval / window.eval 动态执行（GW-FE-EVAL）。
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: window.eval(...)

@@ -1,0 +1,25 @@
+name: Export SBOM
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch: # 支持手动点击触发
+
+permissions:
+  contents: read # 仅需只读权限即可调用 SBOM API
+
+jobs:
+  export-sbom:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch SBOM from GitHub API
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api /repos/${{ github.repository }}/dependency-graph/sbom > sbom.spdx.json
+
+      - name: Upload SBOM as Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-spdx
+          path: sbom.spdx.json

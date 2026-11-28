@@ -24,7 +24,7 @@
 
 | 依赖 | 用途 | 缺失时的处理 |
 | --- | --- | --- |
-| Docker Desktop（含 compose v2） | 启动编排 | 只验证编排可先装 Docker；命令缺失时按 references/commands.md 记 BLOCKED |
+| Docker Desktop（含 compose v2） | 启动编排 | 只验证编排可先装 Docker；命令缺失时按 docs/references/commands.md 记 BLOCKED |
 | JDK 25 + Maven 3.9+ | 构建应用服务镜像 | 只启动中间件可不装；构建命令见第 4 节 |
 | 仓库根目录执行 | 所有命令默认在仓库根执行 | -f 参数已固定为 ops/docker-compose.yml |
 

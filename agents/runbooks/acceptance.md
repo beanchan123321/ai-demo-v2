@@ -47,7 +47,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 - 明确功能/UI/安全/性能/配置验收的范围差异
 - 确认环境和真实可运行能力
 
-任务追踪：开工前先在ONES（ONES MCP，projectID=JVjXfvOqG2jpNYn4）建立/挂接ADV工单（先查重，归口到对应单元大型工作，具体任務写父单=该单元大型工作）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人；需求类变更按SPEC-TASK-MANAGEMENT-12建/挂需求单（父单=ADV-2）并维护需求迭代记录；缺陷按SPEC-TASK-MANAGEMENT-13建/挂缺陷单（AAHyEVgz）监管修复闭环。
+任务追踪：开工前先在Jira（mcp-atlassian，project=ADV）建立/挂接ADV工单（先查重，归口到对应单元大型工作，具体任務写父单=该单元大型工作）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人；需求类变更按SPEC-TASK-MANAGEMENT-12建/挂需求单（父单=ADV-2）并维护需求迭代记录；缺陷按SPEC-TASK-MANAGEMENT-13建/挂缺陷单（AAHyEVgz）监管修复闭环。
 
 共同检查：先读AGENTS.md、根POM、package/lock、docs/quality/DECISIONS.md及任务相关现有文件；读取git status/diff保护未提交改动；查任务依赖、当前规范适用范围/版本/状态/SHA256/批准凭据、工具实际状态与目录锁。输出preflight记录：输入路径/摘要、环境、缺口、可执行范围、验收方法。
 
@@ -71,7 +71,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 | 工具ID | 当前状态与角色用途 |
 | --- | --- |
 | repository | Git 2.54.0.windows.1；rg 15.2.0（本会话版本检查）；目录、实现、配置、差异和历史检查；全部执行单元共享。 |
-| ones | ONES MCP；ADV任务追踪（大型工作/任務/状态流转/受托人，projectID=JVjXfvOqG2jpNYn4）；全员共享工具，执行规则见SPEC-TASK-MANAGEMENT-10。 |
+| ones | Jira MCP (mcp-atlassian)；ADV任务追踪（大型工作/任務/状态流转/受托人，project=ADV）；全员共享工具，执行规则见SPEC-TASK-MANAGEMENT-10。 |
 | playwright | 1.65.1 CLI已安装；API request测试可用；浏览器矩阵未验收；健康API、端到端、交互和响应式验证；Design/Frontend/AI Test/Acceptance共享。 |
 | newman | 6.2.3；真实本地历史样本3断言通过；AI Test/Acceptance接口合同及回归；复用现有Postman资产。 |
 | figma | 工具schema可见；本轮未验证官方文件访问/编辑，不记已就绪；Design写官方设计；Frontend/Acceptance读取节点/令牌/截图对照。 |
@@ -134,8 +134,8 @@ create_session({fileKey:"HMQcM06vmEIs2vjctF2Hjo",description:"当前任务"})；
 版本要求：设计检查覆盖12角色/17领域/59份细则；不宣称脚本具有系统级隔离能力。
 
 ~~~text
-Test-Path -LiteralPath .agents/tools/task_packet.py
-Test-Path -LiteralPath .agents/tools/run_task.py
+Test-Path -LiteralPath .agent/tools/task_packet.py
+Test-Path -LiteralPath .agent/tools/run_task.py
 Test-Path -LiteralPath agents/tools/registry.json
 py -3 --version
 ~~~
@@ -149,7 +149,7 @@ py -3 --version
 已注册、可在后续阶段选择的命令ID：`system-verify`、`system-tests`、`health-regression`、`api-smoke`、`e2e-list`。设计资产检查使用design-verify，仅核配置、引用和批准摘要；system-verify按相同范围执行。
 
 ~~~text
-py -3 .agents/tools/task_packet.py agents/tasks/ADV-12-ACCEPTANCE.json
+py -3 .agent/tools/task_packet.py agents/tasks/ADV-12-ACCEPTANCE.json
 node quality/agent-system/health-regression.mjs
 MCP get_screenshot：官方fileKey，实际nodeId和sessionId
 ~~~

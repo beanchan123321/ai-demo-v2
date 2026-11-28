@@ -5,7 +5,7 @@
   "to": "main_orchestrator",
   "execution_mode": "STANDARD",
   "source_quote": "我发现今天很多事都来问我，没有必要，其实安排得你来干，你就是拥有决策权，还有需要非必要性的检验，我生成文档还需要用python来扫描，毫无必要",
-  "goal": "落两条治理规则进 AGENTS.md 与 references/commands.md：1) 已授权范围内决策权归执行方，非高危/非不可逆不回问；2) 检验与变更成比例，机械扫描只在其守护资产被改动时执行，纯文档/任务包/经验笔记不触发 verify_agents 等 Python 扫描",
+  "goal": "落两条治理规则进 AGENTS.md 与 docs/references/commands.md：1) 已授权范围内决策权归执行方，非高危/非不可逆不回问；2) 检验与变更成比例，机械扫描只在其守护资产被改动时执行，纯文档/任务包/经验笔记不触发 verify_agents 等 Python 扫描",
   "acceptance": [
     {
       "id": "AC-DV-1",
@@ -15,7 +15,7 @@
     {
       "id": "AC-DV-2",
       "input": "docs/agents/approvals/ADV-12-approved.json 绑定哈希",
-      "expected": "AGENTS.md 与 references/commands.md 的 sha256 刷新，旧值进 previous_sha256"
+      "expected": "AGENTS.md 与 docs/references/commands.md 的 sha256 刷新，旧值进 previous_sha256"
     },
     {
       "id": "AC-DV-3",
@@ -24,18 +24,18 @@
     }
   ],
   "scope": {
-    "write": ["AGENTS.md", "references/commands.md", "docs/agents/approvals/ADV-12-approved.json", "agents/tasks/LOCAL-20261121-DECISION-VERIFY.json"],
+    "write": ["AGENTS.md", "docs/references/commands.md", "docs/agents/approvals/ADV-12-approved.json", "agents/tasks/LOCAL-20261121-DECISION-VERIFY.json"],
     "forbidden": ["docs/standards/**", "src/**", ".codex/hooks/**", "memory/**"]
   },
   "context": [
     "AGENTS.md",
-    "references/commands.md",
+    "docs/references/commands.md",
     "docs/agents/approvals/ADV-12-approved.json"
   ],
   "verify": ["verify_agents"],
   "workflow": "standards-change",
   "standards": [],
-  "outputs": ["AGENTS.md", "references/commands.md"],
+  "outputs": ["AGENTS.md", "docs/references/commands.md"],
   "status": "PASS",
   "jira_key": "ADV-123",
   "sync_todo": "2026-11-22 主控回补：已建 ADV-123（任務，parent ADV-74，labels unit-main_orchestrator）并回填单号；状态流转由主控统一执行"

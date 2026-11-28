@@ -37,7 +37,7 @@ owner: acceptance
 | SPEC-DEFECT-RETEST-05 | MUST | 实现者与验收者分离，AI Test执行和Acceptance独立判定可串行 | 身份与写域可查 |
 | SPEC-DEFECT-RETEST-06 | MUST | 失败/阻塞保持开放，不用未复现自动判修复 | 状态与证据一致 |
 | SPEC-DEFECT-RETEST-07 | MUST | 保留首次失败、修复后结果和剩余风险，安全证据脱敏 | 链路可追踪 |
-| SPEC-DEFECT-RETEST-08 | MUST | ONES工单关闭遵循实际权限和证据；本地报告通过不自动做Git/生产操作 | 无越权发布/提交 |
+| SPEC-DEFECT-RETEST-08 | MUST | Jira / Notion工单关闭遵循实际权限和证据；本地报告通过不自动做Git/生产操作 | 无越权发布/提交 |
 
 ## 5. 实施步骤与推荐做法
 
@@ -63,7 +63,7 @@ owner: acceptance
 
 ## 8. 验证、工具和交付验收
 
-适用工具：repository、agent-system、playwright、newman、figma。版本/安装/调用/参数/输出/错误与许可证见agents/tools/registry.json和references/commands.md。先probe，工具缺失标BLOCKED；命令ID：health-regression、system-tests、system-verify。没有注册命令或相应脚本的人工检查要记录检查步骤和原始证据，不虚构自动化。
+适用工具：repository、agent-system、playwright、newman、figma。版本/安装/调用/参数/输出/错误与许可证见agents/tools/registry.json和docs/references/commands.md。先probe，工具缺失标BLOCKED；命令ID：health-regression、system-tests、system-verify。没有注册命令或相应脚本的人工检查要记录检查步骤和原始证据，不虚构自动化。
 
 可判定验收：原缺陷及关键变体独立复验有效，版本/证据/未覆盖完整，关闭依据能由他人复查。
 

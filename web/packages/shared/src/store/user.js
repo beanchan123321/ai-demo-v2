@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import { login, logout as logoutApi } from '../api/user';
+import { getMyProfile } from '../api/user-manage';
 import { useRouter } from 'vue-router';
 import { ElMessage } from 'element-plus';
 import { getToken, setToken, getUserInfo, setUserInfo, clearAuth, setMustChangePwd } from '../utils/authStorage';
@@ -80,6 +81,18 @@ export const useUserStore = defineStore('user', () => {
     const storedToken = getToken();
     if (storedToken) {
       token.value = storedToken;
+    }
+    // 自愈：本地快照缺失/残缺（如历史版本登录产物）但 token 有效时，
+    // 拉取本人资料补齐，避免顶栏「未知」与修改密码取不到 userId。
+    if (token.value && !userInfo.value?.id) {
+      getMyProfile()
+        .then(res => {
+          if (res.data?.id) {
+            userInfo.value = { ...userInfo.value, ...res.data };
+            setUserInfo(userInfo.value);
+          }
+        })
+        .catch(e => console.warn('本人资料自愈拉取失败:', e));
     }
   }
 

@@ -6,7 +6,7 @@
     "实现/规范/架构/部署变化需文档同步"
   ],
   "inputs": [
-    "最终真实diff/验证、批准来源、现有文档和官方ONES Wiki页面"
+    "最终真实diff/验证、批准来源、现有文档和官方Notion页面"
   ],
   "steps": [
     {
@@ -33,7 +33,7 @@
     },
     {
       "order": 4,
-      "action": "授权同步时先读取官方ONES Wiki原文及语法规范，最小定点更新，不建第二项目。",
+      "action": "授权同步时先读取官方Notion原文及语法规范，最小定点更新，不建第二项目。",
       "depends_on": [
         3
       ],
@@ -55,7 +55,7 @@
   ],
   "tools": [
     "repository",
-    "ones",
+    "jira", "notion",
     "agent-system"
   ],
   "standards": [
@@ -67,7 +67,7 @@
   ],
   "dependencies": "最终事实/批准→本地文档→一致性检查→授权同步→核结果",
   "outputs": [
-    "README/docs/guides/docs/changelog/docs/notes和既有ONES Wiki授权页面"
+    "README/docs/guides/docs/changelog/docs/notes和既有Notion授权页面"
   ],
   "acceptance": "文档与当前事实一致、链接有效、未假称同步/批准/能力通过",
   "failure": "外部权限/冲突保留本地待同步；不整页覆盖未知子内容",
@@ -82,7 +82,7 @@
     "record": "docs/agents/approvals/ADV-12-approved.json"
   },
   "participation": "Documentation主写；领域拥有者审事实，Main协调官方入口",
-  "tool_selection": "repository、agent-system、ONES MCP",
+  "tool_selection": "repository、agent-system、Jira MCP (mcp-atlassian)",
   "selection_rule": "只运行当前任务相关命令；设计/配置/文档修改优先design-verify，不默认构建服务、扫描、UI或部署；依赖实际存在且有授权才执行",
   "runtime_validation": "NOT_RUN_THIS_ACTIVATION"
 }

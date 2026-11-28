@@ -1,0 +1,204 @@
+<mxfile host="app.diagrams.net" agent="Antigravity" version="24.7.17">
+  <diagram id="ai-demo-v2-arch" name="ai-demo-v2 System Architecture">
+    <mxGraphModel dx="1600" dy="1100" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1654" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- ==================== 1. 前端微应用层 (Top) ==================== -->
+        <mxCell id="layer-frontend" value="前端微应用层 (web/ · Vue 3.5 + Vite 8 + Pinia 3 + Element Plus 2.13 + Module Federation)" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;dashPattern=6 4;fillColor=#f8fafc;strokeColor=#475569;verticalAlign=top;fontStyle=1;fontSize=13;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="60" y="40" width="1180" height="170" as="geometry" />
+        </mxCell>
+        <mxCell id="fe-shell" value="主框架 Shell&#xa;(web/apps/shell :3000)&#xa;登录 · 动态菜单 · 微应用加载" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#2563eb;fontStyle=1;" vertex="1" parent="layer-frontend">
+          <mxGeometry x="30" y="55" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="fe-admin" value="系统管理微应用&#xa;(admin-api :3002)&#xa;/system" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eff6ff;strokeColor=#3b82f6;" vertex="1" parent="layer-frontend">
+          <mxGeometry x="250" y="55" width="150" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="fe-log" value="日志中心微应用&#xa;(admin-log :3003)&#xa;/log" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eff6ff;strokeColor=#3b82f6;" vertex="1" parent="layer-frontend">
+          <mxGeometry x="440" y="55" width="150" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="fe-dw" value="数据仓库微应用&#xa;(data-warehouse :3004)&#xa;/warehouse" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eff6ff;strokeColor=#3b82f6;" vertex="1" parent="layer-frontend">
+          <mxGeometry x="630" y="55" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="fe-bi" value="数据分析微应用&#xa;(data-bi :3005)&#xa;/bi" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eff6ff;strokeColor=#3b82f6;" vertex="1" parent="layer-frontend">
+          <mxGeometry x="830" y="55" width="150" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="fe-monitor" value="监控告警微应用&#xa;(monitor)&#xa;+@web/shared" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#eff6ff;strokeColor=#3b82f6;" vertex="1" parent="layer-frontend">
+          <mxGeometry x="1020" y="55" width="130" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== 2. 统一网关层 ==================== -->
+        <mxCell id="layer-gateway" value="统一接入与安全网关层 (gateway/admin-gateway)" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;dashPattern=6 4;fillColor=#f0fdf4;strokeColor=#16a34a;verticalAlign=top;fontStyle=1;fontSize=13;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="60" y="260" width="1180" height="120" as="geometry" />
+        </mxCell>
+        <mxCell id="gw-core" value="admin-gateway (Spring Cloud Gateway WebFlux · :8080 / 18080)&#xa;AuthFilter (JWT) · Sm4Decrypt/EncryptFilter (国密SM4) · RateLimiter · SecurityCheckFilter · AuditLogSender" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dcfce7;strokeColor=#15803d;fontStyle=1;" vertex="1" parent="layer-gateway">
+          <mxGeometry x="160" y="45" width="860" height="55" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== 3. 业务微服务层 ==================== -->
+        <mxCell id="layer-services" value="业务微服务层 (api/ · OpenJDK 25 + Spring Boot 4.2 + Spring Cloud 2026 + MyBatis 4.1 + common/)" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;dashPattern=6 4;fillColor=#fffbeb;strokeColor=#d97706;verticalAlign=top;fontStyle=1;fontSize=13;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="60" y="430" width="1180" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-auth" value="认证中心&#xa;admin-auth (:8084)&#xa;/api/auth/**" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fef3c7;strokeColor=#b45309;fontStyle=1;" vertex="1" parent="layer-services">
+          <mxGeometry x="30" y="55" width="150" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-admin" value="系统管理服务&#xa;admin-api (:8082)&#xa;/api/admin/** · /api/overview" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fef3c7;strokeColor=#b45309;fontStyle=1;" vertex="1" parent="layer-services">
+          <mxGeometry x="220" y="55" width="170" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-log" value="审计日志服务&#xa;admin-log (:8085)&#xa;/api/log/**" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fef3c7;strokeColor=#b45309;fontStyle=1;" vertex="1" parent="layer-services">
+          <mxGeometry x="430" y="55" width="150" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-dw" value="数据仓库服务&#xa;data-warehouse (:9087)&#xa;/api/warehouse/**" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fef3c7;strokeColor=#b45309;fontStyle=1;" vertex="1" parent="layer-services">
+          <mxGeometry x="620" y="55" width="170" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-bi" value="数据分析 BI 服务&#xa;data-bi (:9086)&#xa;/api/bi/**" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fef3c7;strokeColor=#b45309;fontStyle=1;" vertex="1" parent="layer-services">
+          <mxGeometry x="830" y="55" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="svc-monitor" value="智能监控服务&#xa;monitor-service (:8091)&#xa;/api/monitor/**" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fef3c7;strokeColor=#b45309;fontStyle=1;" vertex="1" parent="layer-services">
+          <mxGeometry x="1030" y="55" width="130" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== 4. 基础中间件层 (Default Profile) ==================== -->
+        <mxCell id="layer-infra" value="核心基础中间件层 (ops/docker-compose.yml · Default Profile)" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;dashPattern=6 4;fillColor=#fef2f2;strokeColor=#dc2626;verticalAlign=top;fontStyle=1;fontSize=13;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="60" y="640" width="1180" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="infra-nacos" value="Nacos 3.1.1&#xa;(:8848 / :9848 gRPC)&#xa;服务发现与配置中心" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fee2e2;strokeColor=#b91c1c;fontStyle=1;" vertex="1" parent="layer-infra">
+          <mxGeometry x="40" y="50" width="210" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="infra-redis" value="Redis 7.4&#xa;(:6379)&#xa;Session · 限流 · 热点缓存" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#fee2e2;strokeColor=#b91c1c;fontStyle=1;" vertex="1" parent="layer-infra">
+          <mxGeometry x="330" y="45" width="200" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="infra-rocketmq" value="RocketMQ 5.3.4&#xa;(Namesrv :9876 / Broker :10911)&#xa;异步审计与事件总线" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fee2e2;strokeColor=#b91c1c;fontStyle=1;" vertex="1" parent="layer-infra">
+          <mxGeometry x="610" y="50" width="230" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="infra-mysql" value="MySQL 8.4.8&#xa;(:3306)&#xa;sys_user · 日志 · nacos_config" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#fee2e2;strokeColor=#b91c1c;fontStyle=1;" vertex="1" parent="layer-infra">
+          <mxGeometry x="920" y="45" width="210" height="85" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== 5. 数据与 AI 基础设施层 (data-stack) ==================== -->
+        <mxCell id="layer-datastack" value="数据与 AI 基础设施层 (data-stack Profile)" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;dashPattern=6 4;fillColor=#f5f3ff;strokeColor=#7c3aed;verticalAlign=top;fontStyle=1;fontSize=13;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="60" y="840" width="1180" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="ds-seatunnel" value="Apache SeaTunnel 2.3.13&#xa;(:5801 / :5800)&#xa;数据集成与 CDC 同步" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ede9fe;strokeColor=#6d28d9;fontStyle=1;" vertex="1" parent="layer-datastack">
+          <mxGeometry x="40" y="50" width="220" height="75" as="geometry" />
+        </mxCell>
+        <mxCell id="ds-doris" value="Apache Doris 2.1.7&#xa;(FE :8030/:9030 · BE :8040)&#xa;OLAP 数仓与 BI 分析引擎" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#ede9fe;strokeColor=#6d28d9;fontStyle=1;" vertex="1" parent="layer-datastack">
+          <mxGeometry x="340" y="45" width="230" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="ds-milvus" value="Milvus 2.4.17&#xa;(:19530 · etcd + MinIO)&#xa;AI 向量检索与知识库" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#ede9fe;strokeColor=#6d28d9;fontStyle=1;" vertex="1" parent="layer-datastack">
+          <mxGeometry x="650" y="45" width="220" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="ds-es" value="Elasticsearch 9.4.2&#xa;(:9200 / :9300)&#xa;全文与日志检索" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=12;fillColor=#ede9fe;strokeColor=#6d28d9;fontStyle=1;" vertex="1" parent="layer-datastack">
+          <mxGeometry x="950" y="45" width="190" height="85" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== 6. 可观测性层 (Right Sidebar) ==================== -->
+        <mxCell id="layer-obs" value="可观测性体系&#xa;(optional-observability)" style="rounded=1;whiteSpace=wrap;html=1;dashed=1;dashPattern=6 4;fillColor=#f1f5f9;strokeColor=#334155;verticalAlign=top;fontStyle=1;fontSize=13;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="1300" y="260" width="270" height="530" as="geometry" />
+        </mxCell>
+        <mxCell id="obs-prom" value="Prometheus v2.55.1&#xa;(:9090)&#xa;抓取 /actuator/prometheus&#xa;与各中间件 Exporter" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e2e8f0;strokeColor=#475569;fontStyle=1;" vertex="1" parent="layer-obs">
+          <mxGeometry x="30" y="70" width="210" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="obs-grafana" value="Grafana 12.0.2&#xa;(:13001 → :3000)&#xa;JVM / HTTP / MySQL / Redis&#xa;RocketMQ / Milvus 监控大盘" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e2e8f0;strokeColor=#475569;fontStyle=1;" vertex="1" parent="layer-obs">
+          <mxGeometry x="30" y="220" width="210" height="95" as="geometry" />
+        </mxCell>
+        <mxCell id="obs-zipkin" value="Zipkin 3.5.0&#xa;(:9411)&#xa;分布式链路追踪" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e2e8f0;strokeColor=#475569;fontStyle=1;" vertex="1" parent="layer-obs">
+          <mxGeometry x="30" y="380" width="210" height="85" as="geometry" />
+        </mxCell>
+
+        <!-- ==================== Edges (Orthogonal Routing) ==================== -->
+        <!-- Frontend -> Gateway -->
+        <mxCell id="e-fe-gw" value="HTTPS / API (SM4 + JWT)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;" edge="1" parent="1" source="layer-frontend" target="gw-core">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Gateway -> Services -->
+        <mxCell id="e-gw-auth" value="/api/auth/**" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;" edge="1" parent="1" source="gw-core" target="svc-auth">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-gw-admin" value="/api/admin/**" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;" edge="1" parent="1" source="gw-core" target="svc-admin">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-gw-log" value="/api/log/**" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;" edge="1" parent="1" source="gw-core" target="svc-log">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-gw-dw" value="/api/warehouse/**" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;" edge="1" parent="1" source="gw-core" target="svc-dw">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-gw-bi" value="/api/bi/**" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;" edge="1" parent="1" source="gw-core" target="svc-bi">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-gw-mon" value="/api/monitor/**" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;" edge="1" parent="1" source="gw-core" target="svc-monitor">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Gateway -> Redis & RocketMQ -->
+        <mxCell id="e-gw-redis" value="限流 / Token" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;" edge="1" parent="1" source="gw-core" target="infra-redis">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="490" y="405" />
+              <mxPoint x="490" y="620" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-gw-rmq" value="审计消息" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;" edge="1" parent="1" source="gw-core" target="infra-rocketmq">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="785" y="405" />
+              <mxPoint x="785" y="620" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Services -> Infra -->
+        <mxCell id="e-svc-nacos" value="注册发现 / 配置" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;" edge="1" parent="1" source="svc-auth" target="infra-nacos">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-svc-mysql" value="MyBatis 读写" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;" edge="1" parent="1" source="svc-admin" target="infra-mysql">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-log-rmq" value="消费审计日志" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;" edge="1" parent="1" source="svc-log" target="infra-rocketmq">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-nacos-mysql" value="配置持久化" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;" edge="1" parent="layer-infra" source="infra-nacos" target="infra-mysql">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="145" y="140" />
+              <mxPoint x="1025" y="140" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Services -> Data Stack -->
+        <mxCell id="e-dw-seatunnel" value="调度同步任务" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;" edge="1" parent="1" source="svc-dw" target="ds-seatunnel">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="765" y="615" />
+              <mxPoint x="210" y="615" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e-seatunnel-doris" value="物化入仓" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;" edge="1" parent="layer-datastack" source="ds-seatunnel" target="ds-doris">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-bi-doris" value="OLAP 查询分析" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;" edge="1" parent="1" source="svc-bi" target="ds-doris">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="970" y="615" />
+              <mxPoint x="515" y="615" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+
+        <!-- Observability Edges -->
+        <mxCell id="e-prom-svc" value="Scrape /actuator/prometheus" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;" edge="1" parent="1" source="obs-prom" target="layer-services">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e-grafana-prom" value="PromQL 查询" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;" edge="1" parent="layer-obs" source="obs-grafana" target="obs-prom">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

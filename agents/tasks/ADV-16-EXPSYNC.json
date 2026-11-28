@@ -50,7 +50,7 @@
     "docs/agents/SHARED-CONTEXT.md",
     "docs/agents/UNFINISHED.md",
     "docs/agents/design-system-gap/proposals/ADV-12-SC-007-ui-accessibility.md",
-    "references/task-contract.md",
+    "docs/references/task-contract.md",
     "docs/standards/orchestration/agent-dispatch.md"
   ],
   "verify": [

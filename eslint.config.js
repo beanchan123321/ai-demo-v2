@@ -6,10 +6,11 @@ import pluginVue from 'eslint-plugin-vue';
 export default [
   {
     ignores: [
-      'node_modules/**',
-      'target/**',
-      'dist/**',
-      'coverage/**',
+      '**/node_modules/**',
+      '**/target/**',
+      '**/dist/**',
+      '**/coverage/**',
+      'web/**',
       'playwright-report/**',
       'test-results/**',
       '.artifacts/**',

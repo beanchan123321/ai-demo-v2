@@ -30,7 +30,7 @@ AI Test主测试资产；Backend写所属单测；Requirements审AC，Acceptance
 
 maven、Playwright、Newman、agent-system；性能另用已有JMeter。详见 [共享工具手册](../../agents/tools/MANUAL.md)。注册命令候选：system-tests、health-regression、java-verify、design-verify；按任务选择。
 
-Agent设计/配置/文档修改只运行 py -3 .agents/tools/verify_agents.py；无业务变更不启动Maven、服务、UI、扫描或部署。其它命令的输入、参数和失败语义由工具注册表限定。工具只在使用前按需检查，不因Workflow提到全部能力就全量探测。
+Agent设计/配置/文档修改只运行 py -3 .agent/tools/verify_agents.py；无业务变更不启动Maven、服务、UI、扫描或部署。其它命令的输入、参数和失败语义由工具注册表限定。工具只在使用前按需检查，不因Workflow提到全部能力就全量探测。
 
 ## 输出文件
 

@@ -1,0 +1,62 @@
+{
+  "$schema": "https://repomix.com/schemas/latest/schema.json",
+  "output": {
+    "filePath": ".tmp/repomix-output.xml",
+    "style": "xml",
+    "parsableStyle": true,
+    "headerText": "Repository context snapshot generated for AI architecture analysis and code review.",
+    "fileSummary": true,
+    "directoryStructure": true,
+    "removeComments": false,
+    "removeEmptyLines": true,
+    "topFilesLength": 10,
+    "showLineNumbers": false,
+    "copyToClipboard": false,
+    "includeEmptyDirectories": false,
+    "compress": false
+  },
+  "include": ["**/*"],
+  "ignore": {
+    "useGitignore": true,
+    "useDefaultPatterns": true,
+    "customPatterns": [
+      ".tmp/**",
+      ".agent/**",
+      ".git/**",
+      ".idea/**",
+      ".vscode/**",
+      "node_modules/**",
+      "target/**",
+      "build/**",
+      "dist/**",
+      "out/**",
+      "*.log",
+      "*.lock",
+      "package-lock.json",
+      "yarn.lock",
+      "pnpm-lock.yaml",
+      "*.drawio",
+      "*.svg",
+      "*.png",
+      "*.jpg",
+      "*.jpeg",
+      "*.gif",
+      "*.ico",
+      "*.pdf",
+      "*.jar",
+      "*.war",
+      "*.class",
+      "*.min.js",
+      "*.min.css",
+      "**/*.test.*",
+      "**/*.spec.*",
+      "**/src/test/**"
+    ]
+  },
+  "security": {
+    "enableSecurityCheck": true
+  },
+  "tokenCount": {
+    "encoding": "o200k_base"
+  }
+}

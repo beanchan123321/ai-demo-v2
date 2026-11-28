@@ -1,6 +1,6 @@
 # 用户明确授权后的本地 Git 提交
 
-状态：已由Bean应用。入口为[hooks.json](../../../.codex/hooks.json)及[policy_guard.mjs](../../../.codex/hooks/policy_guard.mjs)，授权逻辑为[git_authorization.mjs](../../../.agents/tools/git_authorization.mjs)。实际摘要见[安装记录](manifest.json)。
+状态：已由Bean应用。入口为[hooks.json](../../../.codex/hooks.json)及[policy_guard.mjs](../../../.codex/hooks/policy_guard.mjs)，授权逻辑为[git_authorization.mjs](../../../.agent/tools/git_authorization.mjs)。实际摘要见[安装记录](manifest.json)。
 
 ## 使用规则
 

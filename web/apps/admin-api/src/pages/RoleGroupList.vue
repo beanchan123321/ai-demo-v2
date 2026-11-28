@@ -92,7 +92,7 @@
               @click="handleShowDetail(row)"
               v-if="hasPermission('role-group:view')"
               >查看</el-button>
-            <el-button link :disabled="!!rowAction" @click="handleEdit(row)" v-if="hasPermission('role-group:edit')"
+            <el-button link type="primary" :disabled="!!rowAction" @click="handleEdit(row)" v-if="hasPermission('role-group:edit')"
               >编辑</el-button>
             
             <el-button

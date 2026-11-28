@@ -31,7 +31,7 @@ owner: main_orchestrator
 | SPEC-ROUTING-MATRIX-01 | MUST | 每个交付文件先归属唯一责任单元（以 agents/registry.json 写域为准，跨写域拆分交付），再按路由矩阵选择执行者。 | 路由判定表逐文件记录归属单元与依据；route-audit 结果无 UNROUTED。 |
 | SPEC-ROUTING-MATRIX-02 | MUST | 委派先落任务包（JSON），指定目标单元、具体写域、AC 与 verify 命令；无任务包不得spawn执行单元。 | task_packet.py 通过；spawn 前记录任务包路径。 |
 | SPEC-ROUTING-MATRIX-03 | MUST | 主控自做仅限 QUICK 且交付全部落在主控写域（以 agents/registry.json 当前记载为准）；STANDARD 及以上涉及其他单元写域必须派发，例外须记录规则ID、理由并交独立复核。 | route-audit 的 SELF-DONE 例外清单逐条有理由与复核记录。 |
-| SPEC-ROUTING-MATRIX-04 | MUST | 交付前对每个交付文件运行 route-audit（py -3 .agents/tools/route_audit.py）：反查写域归属单元与实际执行者，不一致记例外；UNROUTED 或未记录例外不得宣布交付。 | route-audit 退出 0 或例外记录完整；结果留 .artifacts/agent-system/<task>/route-audit/。 |
+| SPEC-ROUTING-MATRIX-04 | MUST | 交付前对每个交付文件运行 route-audit（py -3 .agent/tools/route_audit.py）：反查写域归属单元与实际执行者，不一致记例外；UNROUTED 或未记录例外不得宣布交付。 | route-audit 退出 0 或例外记录完整；结果留 .artifacts/agent-system/<task>/route-audit/。 |
 
 ## 5. 实施步骤与路由矩阵
 
@@ -51,7 +51,7 @@ owner: main_orchestrator
 | 用户文档、经验库、文档治理 | tech_writer | README.md、docs/guides/**、docs/changelog/**、docs/notes/** |
 | 数据字典、数仓/BI 规范 | data_engineer | docs/architecture/data/**、docs/standards/data-warehouse/**、docs/data/** |
 | 独立验收、缺陷复测 | acceptance | docs/agents/acceptance/**、docs/standards/acceptance/** |
-| 主控域文档/注册表/校验脚本、统筹与例外裁决 | main_orchestrator | docs/agents/**、agents/**、references/**、.agents/**、docs/standards/orchestration/** |
+| 主控域文档/注册表/校验脚本、统筹与例外裁决 | main_orchestrator | docs/agents/**、agents/**、docs/references/**、.agent/**、docs/standards/orchestration/** |
 
 路由步骤：1) 列交付文件清单并逐文件归属单元；2) 按 execution_mode 决定 QUICK 自做或 STANDARD/FULL 派发；3) 委派落任务包并spawn；4) 交付前运行 route-audit 并归档结果。
 
@@ -71,7 +71,7 @@ owner: main_orchestrator
 
 ## 8. 验证、工具和证据
 
-适用工具：repository、agent-system。命令：route-audit（py -3 .agents/tools/route_audit.py）、system-verify。审计判定 MAPPED（唯一归属）、MULTI（跨写域需拆分）、UNROUTED（未归属=违规）；SELF-DONE 例外需理由+独立复核记录。证据目录：.artifacts/agent-system/<task>/route-audit/。
+适用工具：repository、agent-system。命令：route-audit（py -3 .agent/tools/route_audit.py）、system-verify。审计判定 MAPPED（唯一归属）、MULTI（跨写域需拆分）、UNROUTED（未归属=违规）；SELF-DONE 例外需理由+独立复核记录。证据目录：.artifacts/agent-system/<task>/route-audit/。
 
 可判定验收：每个交付文件可追到唯一归属单元与实际执行者；例外可追到理由、规则ID与复核记录。
 

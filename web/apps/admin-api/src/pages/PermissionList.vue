@@ -61,7 +61,7 @@
         <el-table-column label="操作" width="180" align="center" fixed="right" class-name="tm-op-cell">
           <template #default="{ row }">
             
-            <el-button link :disabled="!!rowAction" @click="handleEdit(row)" v-if="hasPermission('permission:edit')"
+            <el-button link type="primary" :disabled="!!rowAction" @click="handleEdit(row)" v-if="hasPermission('permission:edit')"
               >编辑</el-button>
             <el-button
               type="danger"

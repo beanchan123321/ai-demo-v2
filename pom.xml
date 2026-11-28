@@ -81,6 +81,7 @@
         <testcontainers.version>2.0.5</testcontainers.version>
         <jacoco.version>0.8.16</jacoco.version>
         <cyclonedx.version>2.9.3</cyclonedx.version>
+        <cyclonedx.skip>true</cyclonedx.skip>
         <!-- ArchUnit 架构红线测试：Java 25 字节码需 >=1.4.1 -->
         <archunit.version>1.5.1</archunit.version>
         <!-- 覆盖率下限先挡倒退，再随模块落地逐季度抬升 -->
@@ -326,12 +327,13 @@
                 </executions>
             </plugin>
 
-            <!-- SBOM：CycloneDX 在 package 阶段产出 target/bom.json，供 SCA 与制品溯源（离线构建自动跳过） -->
+            <!-- SBOM：已迁至 GitHub Actions (.github/workflows/sbom.yml)；本地默认跳过，按需 -Dcyclonedx.skip=false 启用 -->
             <plugin>
                 <groupId>org.cyclonedx</groupId>
                 <artifactId>cyclonedx-maven-plugin</artifactId>
                 <version>${cyclonedx.version}</version>
                 <configuration>
+                    <skip>${cyclonedx.skip}</skip>
                     <projectType>application</projectType>
                     <includeTestScope>false</includeTestScope>
                     <outputFormat>json</outputFormat>
