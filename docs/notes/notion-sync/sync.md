@@ -250,3 +250,13 @@ NOT_RUN / 遗留：
 | .codex/agents/*.toml（13 单元） | 07 · Agent 体系（仅导航口径） | repo_only | 按 guide 第 2 节不复制正文；07 分区单元数量口径如需同步由后续批次评估 |
 
 本批无其他 NOT_RUN 遗留；07 分区导航口径待后续批次评估。
+
+## 2026-11-29 批次：ADV-149 kodus/ocr 审查工具分配（07 分区工具体系行已同步）
+
+背景：Bean 指令「代码审查加了kodus、open-review-code，sonar这些，要合理分配到对应的agent工作规范里边」。agents/registry.json 五角色补挂 kodus/ocr，6 个 TOML 注入三层分工口径，5 个 runbook 工具表同步，11 批准资产哈希轮换，verify 1857 项 PASS，commit d74b352/56f0feb 已推送。
+
+| 仓库文件 | 目标分区 | 状态 | 说明 |
+| --- | --- | --- | --- |
+| agents/registry.json + 6 TOML + 5 runbooks | 07 · Agent 体系（工具体系结论行） | 成功 | 主控代登记索引行（本批写者=main_orchestrator 在场），update_content 定点插入「工具体系（2026-11-28 · ADV-149）」段并回读确认 |
+
+本批无 NOT_RUN 遗留。

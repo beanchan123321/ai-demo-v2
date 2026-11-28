@@ -187,5 +187,13 @@
     "synced_at": "2026-11-28T23:00:00+08:00",
     "mode": "ledger",
     "note": "ADV-148 13 TOML 注入属机器配置；Notion 07 分区仅维护单元数量与链接，按 guides/notion-sync-guide.md 第 2 节不复制正文，本批无正文同步目标"
+  },
+  {
+    "repo": "agents/registry.json + 6 .codex/agents/*.toml + 5 runbooks（ADV-149 kodus/ocr 分配）",
+    "notion": "07 · Agent 体系（工具体系结论行）",
+    "status": "synced",
+    "synced_at": "2026-11-29T00:14:00+08:00",
+    "mode": "index_row",
+    "note": "ADV-149 三层分工结论行已写入 07 分区主页并回读确认（维护规则前新增「工具体系（2026-11-28 · ADV-149）」段）"
   }
 ]
