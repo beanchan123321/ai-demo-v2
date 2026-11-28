@@ -18,6 +18,7 @@ verify_agents.py 的 approved content 检查 = 规范文件 SHA256（UTF-8、CRL
 6. py -3 .agents/tools/verify_agents.py 必须全绿再提交。
 
 ## 易错点
+- TOML 的 developer_instructions 必须包含 registry role['plan'] 与 role['manual'] 的字面路径（verify 的 executable contract references 硬检查）；把 plans 引用改写为「历史归档」文案时要保留精确文件名（如 docs/agents/plans/05-backend.md），只删掉「18项详细工作规划见」这类旧措辞，否则 13 个角色全部报 FAIL。改完 TOML 记得重跑 sync_antigravity_agents.py。
 - catalog 工作副本可能是 CRLF 行尾：脚本锚点里的换行要先探测实际 EOL，写 \n 匹配不上 CRLF 文件。
 - 中文句号+逗号+引号（。",）这类行尾锚点在 apply_patch 匹配不稳，用「句中唯一短语」定位或走临时脚本。
 - 哈希替换前必须 rg -c 确认旧值在目标文件只出现一次；不同规范块可能共用相似 scope 措辞，锚点要含规范专名。
