@@ -1,15 +1,15 @@
 # data-bi 技术开发文档
 
-> 版本：v1.0（2026-11-22） · 文档性质：技术开发文档 · 面向后端开发 · 准确性优先
+> 版本：v1.1（2026-11-28，ADV-143 同步废弃功能移除） · 文档性质：技术开发文档 · 面向后端开发 · 准确性优先
 > 能力锚点：企业智能中枢六大能力中的「数据分析」；看板发布与驾驶舱为「AI 决策」「智能监控」提供数据底座。
 > 关联迭代：ONES ai-demo-v2「V1.0」迭代；Jira 关联批次 ADV-84（数据平台迁移父单）。
-> 实施状态声明：data-bi 服务模块已于 2026-11-22 随 DW/BI 迁移批次入库 v2 仓库（api/data-bi，8 Controller，与 v1 同构迁移，test-compile 通过）；本文接口与配置清单以 v1 盘点为基准，v2 为同构承接，个别差异以 v2 代码为准。功能验收按 §11 验收锚点执行，文档存在不等于验收通过。
+> 实施状态声明：data-bi 服务模块已于 2026-11-22 随 DW/BI 迁移批次入库 v2 仓库（api/data-bi，与 v1 同构迁移，test-compile 通过）；2026-11-28 ADV-143 校正：会议看板与行列权限功能已随废弃功能移除（ADV-131/132/135，后端+前端+seed），本文按 v2 实态同步删除相关 Controller/端点/表，规范口径保留见 §7 与 §8.3 注记。功能验收按 §11 验收锚点执行，文档存在不等于验收通过。
 > 事实源：v1 参考仓库（只读）api/data-bi 模块代码盘点（2026-11-22）+ docs/agents/v1-admin-docs/drafts/tech-admin-gateway.md §2 路由表。数据表字段定义与数据分级引用 docs/architecture/data/DICTIONARY.md（dw/bi 域静态段），本文不复制字段。
 > 边界声明：数仓分层、SeaTunnel 同步、Doris 物化、发布 API、数据治理等数据管理面纪律由 docs/architecture/data-warehouse.md 承载，本文只承载 BI 分析面（data-bi 服务）；强制规范见 docs/standards/data-warehouse/data-warehouse.md（APPROVED v1.1.0，DW-01~16），本文引用不复制条款。本文与服务技术文档、规范冲突时以规范为准。
 
 ## 1. 模块概述
 
-data-bi 是分析呈现平面服务：提供 BI 大屏/仪表板的目录、草稿、发布、公开分享链接、面板级分享、图表配置与取数、过滤组件、行列权限、模板库、首页驾驶舱与会议看板、AI 智能分析（图表推荐/数据洞察/异常检测）能力。服务经 admin-gateway 统一暴露：网关路由 /api/bi/** → lb://data-bi。
+data-bi 是分析呈现平面服务：提供 BI 大屏/仪表板的目录、草稿、发布、公开分享链接、面板级分享、图表配置与取数、过滤组件、模板库、首页驾驶舱、AI 智能分析（图表推荐/数据洞察/异常检测）能力。服务经 admin-gateway 统一暴露：网关路由 /api/bi/** → lb://data-bi。（v1 时期的行列权限与会议看板能力已随废弃功能移除，见 §7、§8.3。）
 
 | 项 | 值 | 证据 |
 | --- | --- | --- |
@@ -28,8 +28,8 @@ data-bi 是分析呈现平面服务：提供 BI 大屏/仪表板的目录、草�
 
 | 层/包 | 职责 | 证据 |
 | --- | --- | --- |
-| controller | 8 个 Controller / 67 端点；写操作挂 @OperationLog；操作人统一取网关注入头 X-Operator-Name（兜底 X-Username），用户身份取 X-User-Id | v1 参考（只读）api/data-bi/.../controller/*.java |
-| service / service.impl | 10 个域服务：面板、图表、过滤组件、收藏、公开链接、分享、模板、行列权限、会议看板、AI 分析；归属校验（assureWriteAccess / assureDraftReadAccess / ensurePanelReadAccess / ensurePublishedAccess）集中在此层 | v1 参考（只读）api/data-bi/.../service/impl/*.java |
+| controller | 6 个 Controller / 56 端点；写操作挂 @OperationLog；操作人统一取网关注入头 X-Operator-Name（兜底 X-Username），用户身份取 X-User-Id | v1 参考（只读）api/data-bi/.../controller/*.java；v2 实态 2026-11-28（ADV-131/132/135 移除会议看板与行列权限） |
+| service / service.impl | 8 个域服务：面板、图表、过滤组件、收藏、公开链接、分享、模板、AI 分析；归属校验（assureWriteAccess / assureDraftReadAccess / ensurePanelReadAccess / ensurePublishedAccess）集中在此层 | v1 参考（只读）api/data-bi/.../service/impl/*.java；v2 实态 2026-11-28 |
 | mapper + resources/mapper/*.xml | 15 个 Mapper 接口 + XML 手写 SQL（表映射由 XML 承载，实体无 @TableName） | v1 参考（只读）api/data-bi/src/main/resources/mapper/*.xml |
 | entity / vo | 数据库 POJO 与请求/响应 VO | v1 参考（只读）api/data-bi/.../entity、vo |
 | client | DataWarehouseClient：lb://data-warehouse（Nacos 服务发现 + LoadBalancer，warehouse.base-url 可覆盖回直连），连接/读超时 5s/60s，X-Internal-Token 服务间鉴权，出站身份头补签 X-User-Ts/X-User-Sig（HMAC-SHA256，B2-A3 守卫口径） | v1 参考（只读）api/data-bi/.../client/DataWarehouseClient.java、config/LoadBalancedRestClientConfig.java |
@@ -43,8 +43,8 @@ common 模块提供公共件：Result、@OperationLog 切面、JwtService（服�
 
 | 中间件/服务 | 用途 | 证据 |
 | --- | --- | --- |
-| MySQL（库名 data_bi） | 16 张 bi_* 业务表读写；MyBatis XML 手写 SQL | v1 参考（只读）application.yaml（datasource.url）、resources/mapper/*.xml |
-| Doris（间接依赖） | 分析查询不直连：图表/会议看板取数全部经 data-warehouse 统一代理（Doris 连接池、SQL 数据集安全、物化表绑定都在 warehouse 侧） | v1 参考（只读）DataWarehouseClient.java |
+| MySQL（库名 data_bi） | 13 张 bi_* 业务表读写；MyBatis XML 手写 SQL | v1 参考（只读）application.yaml（datasource.url）、resources/mapper/*.xml；v2 实态 2026-11-28 |
+| Doris（间接依赖） | 分析查询不直连：图表取数全部经 data-warehouse 统一代理（Doris 连接池、SQL 数据集安全、物化表绑定都在 warehouse 侧） | v1 参考（只读）DataWarehouseClient.java |
 | data-warehouse（服务依赖） | 数据集字段/摘要/推荐/AI 查询/图表数据/用户上下文/会议明细查询（/api/warehouse/**） | v1 参考（只读）DataWarehouseClient.java（各 uri） |
 | Nacos | 注册中心 + 配置中心（spring.config.import: optional:nacos:data-bi.yaml + nacos-common.yaml，本地 application.yaml 兜底） | v1 参考（只读）application.yaml |
 | Redis | ① spring.cache RedisCache：chart-data TTL 5min、ai-analysis TTL 15min（JSON 序列化，disableCachingNullValues）；② StringRedisTemplate Lua 原子计数：公开链接密码失败限流（token+IP）、公开链接访问限流（IP+URI） | v1 参考（只读）config/BiCacheConfig.java、filter/PublicLinkRateLimitFilter.java、service/impl/LinkServiceImpl.java |
@@ -53,7 +53,7 @@ common 模块提供公共件：Result、@OperationLog 切面、JwtService（服�
 
 鉴权总口径：登录态端点走网关 JWT 鉴权并注入 X-User-Id / X-Username / X-Operator-Name 身份头（网关剥离重写，内网直连伪造不生效）；本服务不做按钮码二次校验（与 admin-api 的 ButtonPermissionChecker 机制不同），资源访问控制靠服务层归属校验（创建者本人 / admin / 历史无主放行口径）；免登录面仅公开链接 /api/bi/panel/view/**，由链接 token + BCrypt 密码 + 有效期 + 双层限流控制。
 
-## 3. 接口清单（8 Controller / 67 端点）
+## 3. 接口清单（6 Controller / 56 端点）
 
 URL 去 ID 口径：v1 已完成「含 ID 类参数的 GET 翻转为 POST + JSON body」改造（契约 .deploy26/CONTRACT-URL-DEID.md），无 ID 类参数的读端点保留 GET 并登记契约豁免；v2 沿用该契约。写请求参数一律走请求体（SM4 上行加密覆盖，目标 ID 不进 URL 查询串）。
 
@@ -147,32 +147,11 @@ URL 去 ID 口径：v1 已完成「含 ID 类参数的 GET 翻转为 POST + JSON
 | POST | /api/bi/template/delete | 删除模板 | 需登录（仅创建者本人或 admin） |
 | POST | /api/bi/template/apply | 应用模板到大屏（覆写画布） | 需登录（目标大屏写权限校验） |
 
-### 3.6 MeetingBoardController（/api/bi/meeting-board，会议看板，5 个）
+### 3.6 已移除端点：会议看板与行列权限（历史参考）
 
-证据：v1 参考（只读）api/data-bi/src/main/java/com/aidemo/api/bi/controller/MeetingBoardController.java
+v1 时期的 MeetingBoardController（/api/bi/meeting-board，5 端点）与 PermissionController（/api/bi/permission，6 端点）已随废弃功能移除：会议看板/会议组件在 ADV-131/132（2026-11）删除，BI 数据权限配置（行级+列级）在 ADV-135（2026-11-25）删除，后端+前端+seed 一并清理；v2 代码零残留（2026-11-28 ADV-143 全仓核验）。端点路径仅作历史盘点参考，v2 不存在对应路由。
 
-| 方法 | 路径 | 功能 | 鉴权/权限要点 |
-| --- | --- | --- | --- |
-| GET | /api/bi/meeting-board/setting | 获取会议看板设置（单配置 default key） | 需登录 |
-| POST | /api/bi/meeting-board/setting | 保存会议看板设置（显示模式 basic/large、分辨率、月/日字段 JSON，缺省值兜底） | 需登录 |
-| POST | /api/bi/meeting-board/month | 月看板数据（瘦身响应，orgId 不传查全部组织） | 需登录 |
-| POST | /api/bi/meeting-board/day | 日看板数据 | 需登录 |
-| POST | /api/bi/meeting-board/day-detail | 月看板详情弹窗数据（含会场明细全量，按天取数） | 需登录 |
-
-### 3.7 PermissionController（/api/bi/permission，行列权限配置，6 个）
-
-证据：v1 参考（只读）api/data-bi/src/main/java/com/aidemo/api/bi/controller/PermissionController.java
-
-| 方法 | 路径 | 功能 | 鉴权/权限要点 |
-| --- | --- | --- | --- |
-| POST | /api/bi/permission/row/list | 查询数据集行级权限规则列表 | 需登录（按创建者隔离；历史 NULL create_by 行 fail-closed 隐藏） |
-| POST | /api/bi/permission/row/save | 保存行级权限规则（create_by 强制=operator，覆盖请求体伪造值；更新不改 create_by） | 需登录（operator 缺失 401） |
-| POST | /api/bi/permission/row/delete | 删除行级权限规则 | 需登录（先查存量再归属校验，越权 403 零副作用） |
-| POST | /api/bi/permission/field/list | 查询数据集字段权限列表 | 需登录（同 row/list 口径） |
-| POST | /api/bi/permission/field/save | 保存字段权限（permission=masked 时必须携带脱敏规则 mask_rule，防空规则落库致脱敏失效） | 需登录（同上） |
-| POST | /api/bi/permission/field/delete | 删除字段权限 | 需登录（同 row/delete 口径） |
-
-### 3.8 AiAnalysisController（/api/bi/ai，AI 智能分析，3 个）
+### 3.7 AiAnalysisController（/api/bi/ai，AI 智能分析，3 个）
 
 证据：v1 参考（只读）api/data-bi/src/main/java/com/aidemo/api/bi/controller/AiAnalysisController.java
 
@@ -182,13 +161,13 @@ URL 去 ID 口径：v1 已完成「含 ID 类参数的 GET 翻转为 POST + JSON
 | POST | /api/bi/ai/data-insights | 数据洞察生成 | 需登录（同上） |
 | POST | /api/bi/ai/anomaly-detect | 数据异常检测（可指定 fieldName） | 需登录（同上；datasetId 缺失/格式 400 防御） |
 
-端点合计：67（面板 31 + 图表 8 + 过滤组件 3 + 收藏 3 + 模板 8 + 会议看板 5 + 行列权限 6 + AI 分析 3）。
+端点合计：56（面板 31 + 图表 8 + 过滤组件 3 + 收藏 3 + 模板 8 + AI 分析 3；v1 时期另含会议看板 5 与行列权限 6，已随功能移除，见 §3.6）。
 
 ## 4. 数据模型
 
-实体在 com.aidemo.api.bi.entity（POJO，无 @TableName；表映射由 XML SQL 承载）。data_bi 库共 16 张 bi_* 表，其中 15 张有实体与对应 Mapper；bi_panel_publish_user（发布用户授权）无独立实体，由 BiPanelGroupMapper.xml 直操作（发布时与 bi_panel_publish_target 一并写入）。
+实体在 com.aidemo.api.bi.entity（POJO，无 @TableName；表映射由 XML SQL 承载）。data_bi 库共 13 张 bi_* 业务表（另有 flyway_schema_history_data_bi / sys_scheduler_job_slot 运行时表，清单见 DICTIONARY.md），其中 12 张有实体与对应 Mapper；bi_panel_publish_user（发布用户授权）无独立实体，由 BiPanelGroupMapper.xml 直操作（发布时与 bi_panel_publish_target 一并写入）。
 
-字段定义、枚举取值与数据分级统一见 docs/architecture/data/DICTIONARY.md「bi 可视化域（data_bi 库，16 张）」静态段，本文不复制字段。表与职责对照：
+字段定义、枚举取值与数据分级统一见 docs/architecture/data/DICTIONARY.md「bi 可视化域（data_bi 库，13 张运行库实建）」静态段，本文不复制字段。表与职责对照：
 
 | 表 | 实体/Mapper | 职责 |
 | --- | --- | --- |
@@ -201,11 +180,8 @@ URL 去 ID 口径：v1 已完成「含 ID 类参数的 GET 翻转为 POST + JSON
 | bi_panel_share | BiPanelShare / BiPanelShareMapper | 面板级分享配置（user/role） |
 | bi_panel_link | BiPanelLink / BiPanelLinkMapper | 大屏公开链接（token 唯一、BCrypt 密码、有效期、上下文快照） |
 | bi_panel_home_scope | BiPanelHomeScope / BiPanelHomeScopeMapper | 驾驶舱首页作用域绑定（GLOBAL/ROLE_GROUP/USER） |
-| bi_meeting_board_setting | BiMeetingBoardSetting / BiMeetingBoardSettingMapper | 会议看板配置（显示模式/分辨率/字段绑定） |
 | bi_panel_template | BiPanelTemplate / BiPanelTemplateMapper | 大屏模板（含图表配置 JSON 快照） |
 | bi_template_usage | BiTemplateUsage / BiTemplateUsageMapper | 模板使用记录 |
-| bi_row_permission | BiRowPermission / BiRowPermissionMapper | 行级权限规则 |
-| bi_field_permission | BiFieldPermission / BiFieldPermissionMapper | 字段级权限（visible/hidden/masked + maskRule） |
 | bi_user_favorite | BiUserFavorite / BiUserFavoriteMapper | 用户收藏（panel/dataset） |
 
 ## 5. 看板与图表链路
@@ -268,7 +244,7 @@ BI 图表消费的 Doris 物化表（mat_*）按位置 INSERT SELECT 刷新，�
 网关对响应做 SM4 全加密时代，大响应真瓶颈在加密信封层：网关加密 10MB ≈ 12-14s，浏览器解密 ≈ 5s/MB（Doris/warehouse 本身不慢）。治本纪律：
 
 - 响应瘦身是性能第一杠杆；缓存不省加解密信封层，缓存命中率再高也解决不了信封开销。
-- 月看板瘦身响应：预计算参会单位串 orgNames 随月看板下发，会场明细（占响应约 98% 体积）不下发（v1 实测 20.2MB → 556KB）；明细弹窗经 /day-detail 按天取全量。
+- 大响应瘦身口径（v1 月看板实测：预计算参会单位串 orgNames 随列表下发，明细占响应约 98% 体积不下发，20.2MB → 556KB，明细弹窗按天取全量）——该场景已随会议看板移除（ADV-131/132），但口径仍是看板/列表类接口的通用性能纪律。
 - 瘦身结果不做服务端缓存（2026-10-26 决策：单次 ~2s 可接受，数据保持物化刷新口径的新鲜度）。
 - 新增大屏/看板类接口时按同口径评估响应体积，列表与明细拆分端点，不把全量明细塞进列表响应。
 
@@ -276,17 +252,9 @@ BI 图表消费的 Doris 物化表（mat_*）按位置 INSERT SELECT 刷新，�
 
 面板级分享（bi_panel_share）与公开链接是两条独立通道：前者把看板加入指定用户/角色的工作面（分享列表/取消分享走写权限口径），后者是免登录 token 通道。分享写操作改写可见授权，服务层先做所有权校验；分享列表属创建者管理信息，读列表同样走写权限校验，防越权枚举他人面板的授权对象。
 
-## 7. 行列权限
+## 7. 行列权限（已移除，规范口径保留）
 
-规范口径（DW-09，关联 RBP-04）：行级权限采用 ALL / DEPT_AND_SUB / DEPT_ONLY / SELF / CUSTOM 五级作用域模型；列级脱敏在服务端 VO 组装层完成——出参裁剪属服务端义务，前端隐藏字段不算达标。规则按数据集维度配置，最终在 warehouse 取数链路的 SQL 组装/结果裁剪层生效。
-
-v1 落地形态（v2 实现时按规范口径对齐）：
-
-- 行级：bi_row_permission 按「目标（user/role）× 过滤字段 × 比较运算符（eq/neq/in/notin/like/between）× 过滤值」的条件规则模型，由 warehouse 侧拼入数据集查询；规则配置 CRUD 在本服务（创建者隔离 + 归属校验，历史 NULL create_by 行 fail-closed 隐藏）。
-- 列级：bi_field_permission 支持 visible / hidden / masked 三态，masked 必须携带脱敏规则 mask_rule（JSON，如手机号中段替换 *），空规则直接拒绝落库防脱敏失效。
-- 规则配置面（本服务）与规则执行面（warehouse 取数链路）分离：本服务只管规则生命周期，不参与查询改写。
-
-证据：v1 参考（只读）api/data-bi/src/main/java/com/aidemo/api/bi/entity/BiRowPermission.java、BiFieldPermission.java、service/impl/PermissionServiceImpl.java。
+> **已移除（ADV-135，2026-11-25）**：BI 数据权限配置（v1 行级 bi_row_permission / 列级 bi_field_permission 及 PermissionController）已随废弃功能移除，后端+前端+seed 一并清理，v2 代码零残留（2026-11-28 ADV-143 核验）。规范 DW-09 五级作用域与服务端 VO 组装层裁剪口径（关联 RBP-04）仍为强制规范，未来重建权限功能时按规范重新设计，不沿用 v1 表结构。
 
 ## 8. 模板与驾驶舱
 
@@ -298,11 +266,9 @@ v1 落地形态（v2 实现时按规范口径对齐）：
 
 首页解析三级回落：个人绑定（home-scope USER）→ 角色组绑定（ROLE_GROUP）→ 全局默认（set-default）。set-home / set-default / 非本人作用域绑定语义等同 publish，服务层先做大屏所有权校验；home-scope/list 属管理配置读端点，按绑定大屏的创建者隔离回传。首页驾驶舱渲染走 PanelCanvasRenderer 独立路径（与 Editor/ViewPanel 三处渲染实现统一问题见 §5.3，P-06）。
 
-### 8.3 会议看板（月看板/日看板）
+### 8.3 会议看板（已移除，ADV-131/132）
 
-会议看板聚合逻辑在 BI 侧，数据经数据仓库数据集/物化表获取：参数化 SQL 数据集 + orgId/orgIds 组织过滤（orgId 不传查全部组织，与 v1 可空语义一致）。设置项（bi_meeting_board_setting）含显示模式（basic/large）、分辨率、月/日字段 JSON 及按模式的字段绑定，保存时缺省值兜底。响应瘦身纪律见 §6.4（月看板瘦身 + day-detail 明细拆分）。
-
-证据：v1 参考（只读）api/data-bi/.../controller/MeetingBoardController.java、service/impl/MeetingBoardServiceImpl.java。
+> 会议看板（v1 的 bi_meeting_board_setting + MeetingBoardController/MeetingBoardServiceImpl + /api/bi/meeting-board 端点组）已随会议/终端/会议室/MCU 组件一起移除（ADV-131/132，2026-11）；v2 代码零残留（2026-11-28 ADV-143 核验）。其 orgId/orgIds 组织过滤与响应瘦身纪律（§6.4）仍为通用性能与安全口径，供未来看板类功能参考。
 
 ## 9. 配置要点
 
@@ -346,19 +312,20 @@ v1 落地形态（v2 实现时按规范口径对齐）：
 2. 公开链接上下文快照为空的历史链接必须经分享对话框重存补齐，token 轮换旧 URL 失效属设计行为，需在产品层明示。
 3. 数据集引用统计与 datasetMetaCache fetcher 约束（§5.4）是跨服务契约，data-warehouse 侧同步实现。
 4. RocketMQ 在 Boot 4.x 下自动装配失效，手动装配模式（含 ConditionalOnProperty 降级）需在 v2 模块验证后再依赖。
-5. SM4 时代响应瘦身（§6.4）为性能硬纪律，新端点评审需带响应体积预算。
+5. SM4 时代响应瘦身（§6.4）为性能硬纪律，新端点评审需带响应体积预算（v1 月看板 20.2MB→556KB 为量化参照）。
 
 ## 变更记录
 
 | 版本 | 日期 | 说明 |
 | --- | --- | --- |
 | v1.0 | 2026-11-22 | 初版：从迁移文档形态改写为常规服务技术开发文档；BI 分析面按 v1 代码盘点落接口清单与链路纪律，数据管理面留给 docs/architecture/data-warehouse-and-bi.md |
+| v1.1 | 2026-11-28 | ADV-143 同步废弃功能移除：删除会议看板与行列权限的 Controller/端点/表描述（ADV-131/132/135，v2 代码零残留），接口清单校正为 6 Controller / 56 端点、13 张 bi_* 业务表；DW-09 规范口径保留（§7/§8.3 注记），SM4 响应瘦身纪律通用化（§6.4） |
 
 ## 事实源
 
-- v1 参考仓库（只读，禁止修改）：C:\Users\Administrator\IdeaProjects4\ai-demo\api\data-bi\（8 个 Controller、10 个 Service、15 实体/Mapper、client/filter/config/util、application.yaml/bootstrap.yml、mapper XML），盘点日期 2026-11-22
+- v1 参考仓库（只读，禁止修改）：C:\Users\Administrator\IdeaProjects4\ai-demo\api\data-bi\（盘点日期 2026-11-22，含后已移除的 MeetingBoard/Permission 两 Controller）；v2 实态（2026-11-28 核验）：6 Controller、8 Service、11 实体、12 XML Mapper
 - v1 网关路由证据（只读）：gateway/admin-gateway/src/main/resources/application.yaml（data-bi → lb://data-bi，Path=/api/bi/**）
 - docs/agents/v1-admin-docs/drafts/tech-admin-api.md（技术开发文档结构基准）、tech-admin-gateway.md §2（路由表）
-- docs/architecture/data/DICTIONARY.md（bi 可视化域 16 张表，字段定义唯一事实源）
+- docs/architecture/data/DICTIONARY.md（bi 可视化域 13 张运行库实建表，字段定义唯一事实源）
 - docs/architecture/data-warehouse.md（数据管理面纪律与硬纪律承接）、docs/standards/data-warehouse/data-warehouse.md（DW-01~16）
 - memory/notes/bi-materialized-doris-traps.md、bi-dataset-conventions.md（BI 实测纪律来源，v1 环境绑定项使用前重新核实）

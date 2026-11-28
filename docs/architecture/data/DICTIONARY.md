@@ -1,10 +1,10 @@
 # ai-demo-v2 数据字典（全项目 SSOT，按微服务分库）
 
-> 字典版本：dict-v1.2.1-20261128 · 登记规范：SPEC-DATA-DICTIONARY（docs/standards/data-warehouse/data-dictionary.md）· 管辖：data_engineer。
-> 覆盖范围（2026-11-28 ADV-141 拆库口径）：admin 平台库 sys_user 17 表、日志库 sys_user_log 6 表（历史段落）、监控库 monitor_db 7 表、知识库 kb_service 12 表（含 Flyway 历史表）、AI 网关库 ai_gateway 4 表、数仓 data_warehouse 13 表、BI data_bi 13 表（运行库实建；另 3 张登记保留）。
+> 字典版本：dict-v1.2.2-20261128 · 登记规范：SPEC-DATA-DICTIONARY（docs/standards/data-warehouse/data-dictionary.md）· 管辖：data_engineer。
+> 覆盖范围（2026-11-28 ADV-141 拆库口径）：admin 平台库 sys_user 17 表、日志库 sys_user_log 6 表（历史段落）、监控库 monitor_db 7 表、知识库 kb_service 12 表（含 Flyway 历史表）、AI 网关库 ai_gateway 4 表、数仓 data_warehouse 13 表、BI data_bi 13 表（运行库实建）。
 > 每个微服务库独立 MySQL Schema，跨库不共享表；数据库变更须走 docs/diagrams/db-er.drawio 与 Notion 同步闭环（见 .agent/rules/db-schema-sync.md）。
 > v1 全库无 FOREIGN KEY，引用关系为经全量孤儿校验的逻辑外键；v2 初始化包见 ops/mysql/init/。
-> 全库 ER 关系图：docs/diagrams/db-er.drawio（46 表 / 38 条逻辑外键，Draw.io 分域布局，dot 自动排版）；各分域速览见对应域段的 Mermaid erDiagram。
+> 全库 ER 关系图：docs/diagrams/db-er.drawio（46 实体 / 38 条逻辑外键，Draw.io 分域布局，dot 自动排版，覆盖 admin/日志/监控/知识库/AI 网关五域）；dw 数据仓与 bi 可视化两域以本字典 Mermaid 速览为准。
 > 重新生成：导出 dict-rows.txt（见尾注）后运行 scripts/gen-dict-md.ps1；治理段由本脚本统一产出。
 
 ## 表清单（admin 平台库 sys_user，17 张）
@@ -110,6 +110,7 @@ erDiagram
 | 2026-11-21 | dict-v1.0.0-20261121 | v1 导出迁移登记（ADV-13）；补弱引用清单、数据分级标记与版本记录（PROP-20261121-DICT-GOV-01） | Bean 批准，docs/agents/approvals/ADV-12-approved.json |
 | 2026-11-28 | dict-v1.2.0-20261128 | ADV-141 微服务拆库：monitor_rule 迁出 sys_user 至 monitor_db（sys_user 17 表，sys_micro_app 补登；init/01 清理 monitor_rule 遗留块）；新增 monitor_db/kb_service/ai_gateway 三域段及各域引用关系与 Mermaid 速览；ER 图 docs/diagrams/db-er.drawio 定稿（46 表 / 38 条逻辑外键，Draw.io 分域，Graphviz dot 排版） | Bean 指令（数据库拆开按微服务、知识库和 AI 网关专用库、四步闭环） |
 | 2026-11-28 | dict-v1.2.1-20261128 | ADV-143：补齐 init 基线 12-data-bi.sql / 13-data-warehouse.sql（运行库 mysqldump 导出，各 15 张含 Flyway 历史与 job_slot）；bi 域 3 张登记未建表（bi_field_permission / bi_meeting_board_setting / bi_row_permission）标注「运行库未建，登记保留」；04-users.sh 补 ai_user_log DDL 权限与 ai_user 对 data_bi / data_warehouse 授权；注明 07-demo-data 与 12/13 字典序顺序缺口 | Bean 指令（表放错库治理、init 基线补齐、程序连对库） |
+| 2026-11-28 | dict-v1.2.2-20261128 | ADV-143 清理批次：删除 bi 域 3 张废弃功能残留登记（bi_field_permission / bi_meeting_board_setting / bi_row_permission；ADV-131/132/135 已删功能，代码零引用、运行库未建、ER 图无此表）；补 dw/bi 两域 Mermaid erDiagram 速览；init 基线路径引用修正为 06a/06b；ER 图注记澄清为五域实际覆盖口径（46 实体 / 38 条逻辑外键） | Bean 确认（废弃功能登记清理，随 ADV-143 治理收尾） |
 
 ## 列定义
 
@@ -390,8 +391,8 @@ ADV-141 拆库后（2026-11-28）完整初始化序列（docker-entrypoint 字�
 # 09-kb-menu-seed.sql → sys_user 知识库菜单
 # 10-kb-service.sql → kb_service（12 表含 Flyway 历史，kb-service 域）
 # 11-ai-gateway.sql → ai_gateway（4 表，ai-gateway-service 域）
-# 12-data-bi.sql → data_bi（13 张 bi_* + Flyway 历史 + job_slot，ADV-143 补齐，运行库导出）
-# 13-data-warehouse.sql → data_warehouse（13 张 dw_* + Flyway 历史 + job_slot，ADV-143 补齐，运行库导出）
+# 06a-data-bi.sql → data_bi（13 张 bi_* + Flyway 历史 + job_slot，ADV-143 补齐，运行库导出；06a/06b 先于 07-demo-data 执行）
+# 06b-data-warehouse.sql → data_warehouse（13 张 dw_* + Flyway 历史 + job_slot，ADV-143 补齐，运行库导出）
 ```
 
 > ⚠️ 顺序缺口注记（ADV-143）：docker-entrypoint 按文件名字典序执行，07-demo-data.sql 的 data_warehouse / data_bi 跨库种子 INSERT 依赖 12 / 13 号建库脚本先执行，但字典序 07 < 12 < 13 存在缺口。全新空库初始化时请按「12 → 13 → 07」手动顺序执行；后续如重建镜像可把 07 重命名为 14-demo-data.sql 修正字典序（属 ops 写域，待主控裁决）。
@@ -417,7 +418,7 @@ docker cp ai-mysql:/tmp/dict-rows.txt .artifacts/mysql-export/dict-rows.txt
 
 ## dw 数据仓域（data_warehouse 库，13 张）
 
-> init 基线：ops/mysql/init/13-data-warehouse.sql（ADV-143 由运行库 mysqldump 导出，与运行库一致）。
+> init 基线：ops/mysql/init/06b-data-warehouse.sql（ADV-143 由运行库 mysqldump 导出，与运行库一致）。
 | 表 | 说明 | 列数 |
 |---|---|---|
 | dw_datasource | 数据源配置（连接信息 JSON，配置加密存储） | 12 |
@@ -434,15 +435,28 @@ docker cp ai-mysql:/tmp/dict-rows.txt .artifacts/mysql-export/dict-rows.txt
 | dw_sync_restart_batch | CDC 批量重启批次进度（多实例共享） | 13 |
 | dw_sync_task | 同步任务（CDC/批量，水位与作业 ID 登记） | 18 |
 
+```mermaid
+erDiagram
+    dw_dataset_group ||--o{ dw_dataset_table : "group_id"
+    dw_datasource ||--o{ dw_dataset_table : "datasource_id"
+    dw_dataset_table ||--o{ dw_dataset_field : "table_id"
+    dw_dataset_table ||--o{ dw_dataset_digest : "dataset_id"
+    dw_dataset_table ||--o{ dw_dataset_field_meta : "dataset_id"
+    dw_dataset_table ||--o{ dw_dataset_recommend : "dataset_id"
+    dw_dataset_table ||--o{ dw_dataset_join : "dataset_id"
+    dw_dataset_table ||--o{ dw_dataset_join : "join_dataset_id"
+    dw_dataset_table ||--o{ dw_published_api : "dataset_id"
+    dw_datasource ||--o{ dw_sync_task : "source_datasource_id"
+    dw_sync_task ||--o{ dw_sync_restart_batch : "active_task_id"
+```
+
 ## bi 可视化域（data_bi 库，13 张运行库实建）
 
-> init 基线：ops/mysql/init/12-data-bi.sql（ADV-143 由运行库 mysqldump 导出，与运行库一致）；下表 bi_field_permission / bi_meeting_board_setting / bi_row_permission 三张为登记保留（运行库未建）。
+> init 基线：ops/mysql/init/06a-data-bi.sql（ADV-143 由运行库 mysqldump 导出，与运行库一致）。
 
 | 表 | 说明 | 列数 |
 |---|---|---|
 | bi_chart_view | 图表视图（轴/样式/过滤/联动/下钻/高级配置） | 23 |
-| bi_field_permission | 字段级权限（隐藏/脱敏/可见）——运行库未建，登记保留（待 BI 权限功能落地时由迁移补建） | 10 |
-| bi_meeting_board_setting | 会议看板配置（字段/数据集绑定）——运行库未建，登记保留（待会议看板功能落地时由迁移补建） | 16 |
 | bi_panel_design | 大屏组件布局 | 8 |
 | bi_panel_filter | 大屏过滤组件 | 13 |
 | bi_panel_group | 大屏/仪表板定义（草稿主行） | 17 |
@@ -453,9 +467,25 @@ docker cp ai-mysql:/tmp/dict-rows.txt .artifacts/mysql-export/dict-rows.txt
 | bi_panel_published | 大屏发布冻结内容（查看端读此表） | 5 |
 | bi_panel_share | 大屏分享配置（user/role） | 5 |
 | bi_panel_template | 大屏模板（含图表配置 JSON） | 10 |
-| bi_row_permission | 行级权限规则——运行库未建，登记保留（待 BI 权限功能落地时由迁移补建） | 11 |
 | bi_template_usage | 模板使用记录 | 7 |
 | bi_user_favorite | 用户收藏（panel/dataset） | 5 |
+
+```mermaid
+erDiagram
+    bi_panel_group ||--o{ bi_chart_view : "panel_id"
+    dw_dataset_table ||--o{ bi_chart_view : "table_id"
+    bi_panel_group ||--o{ bi_panel_design : "panel_id"
+    bi_panel_group ||--o{ bi_panel_filter : "panel_id"
+    dw_dataset_table ||--o{ bi_panel_filter : "dataset_id"
+    bi_panel_group ||--o{ bi_panel_link : "panel_id"
+    bi_panel_group ||--o{ bi_panel_published : "panel_id"
+    bi_panel_group ||--o{ bi_panel_share : "panel_id"
+    bi_panel_group ||--o{ bi_panel_publish_user : "panel_id"
+    bi_panel_group ||--o{ bi_panel_publish_target : "panel_id"
+    bi_panel_group ||--o{ bi_panel_home_scope : "panel_id"
+    bi_panel_template ||--o{ bi_template_usage : "template_id"
+    bi_panel_group ||--o{ bi_template_usage : "panel_id"
+```
 
 ## 引用关系（逻辑外键，dw/bi 域）
 
@@ -484,10 +514,6 @@ docker cp ai-mysql:/tmp/dict-rows.txt .artifacts/mysql-export/dict-rows.txt
 | bi_panel_publish_user.panel_id | bi_panel_group.id | 指定用户发布授权 |
 | bi_panel_publish_target.panel_id | bi_panel_group.id | 指定角色/角色组发布授权 |
 | bi_panel_home_scope.panel_id | bi_panel_group.id | 作用域首页大屏 |
-| bi_row_permission.dataset_id | dw_dataset_table.id | 行权限归属数据集，跨库 |
-| bi_field_permission.dataset_id | dw_dataset_table.id | 字段权限归属数据集，跨库 |
-| bi_meeting_board_setting.month_dataset_id | dw_dataset_table.id | 月看板数据集，跨库可空 |
-| bi_meeting_board_setting.day_dataset_id | dw_dataset_table.id | 日看板数据集，跨库可空 |
 | bi_template_usage.template_id | bi_panel_template.id | 使用记录归属模板 |
 | bi_template_usage.panel_id | bi_panel_group.id | 模板生成的大屏 |
 
@@ -495,7 +521,7 @@ docker cp ai-mysql:/tmp/dict-rows.txt .artifacts/mysql-export/dict-rows.txt
 
 | 字段组 | 取值与目标 | 使用表 |
 |---|---|---|
-| target_type + target_id | user→sys_user.id；role→sys_role.id | bi_panel_share / bi_row_permission / bi_field_permission |
+| target_type + target_id | user→sys_user.id；role→sys_role.id | bi_panel_share |
 | target_type + target_id | ROLE→sys_role.id；ROLE_GROUP→sys_role_group.id | bi_panel_publish_target |
 | target_type + target_id | panel→bi_panel_group.id；dataset→dw_dataset_table.id | bi_user_favorite |
 | scope_type + scope_id | USER→sys_user.id；ROLE_GROUP→sys_role_group.id | bi_panel_home_scope |
@@ -527,6 +553,7 @@ docker cp ai-mysql:/tmp/dict-rows.txt .artifacts/mysql-export/dict-rows.txt
 |---|---|---|
 | 2026-11-22 | 新增本章节：登记 data_warehouse 13 张 dw_* + data_bi 16 张 bi_* 表（V1 DDL 迁移链终态，非在线导出）；补引用关系/多态引用/弱引用/数据分级标记 | Bean 2026-11-22 指令（Doris/SeaTunnel 沿用 + 数据字典处理好），ADV-86 |
 | 2026-11-28 | ADV-143：init 基线补齐 12-data-bi.sql / 13-data-warehouse.sql（运行库导出，各 15 张）；bi 域 3 张登记未建表标注；覆盖范围行同步改「13 表实建 + 3 登记保留」 | Bean 指令（表放错库治理、init 基线补齐） |
+| 2026-11-28 | ADV-143：删除 bi_field_permission / bi_meeting_board_setting / bi_row_permission 三张废弃功能残留登记（ADV-131/132 移除会议看板、ADV-135 移除 BI 行/列级权限，代码零引用、运行库未建、ER 图无此表）；补 dw/bi 两域 Mermaid erDiagram 速览；init 基线路径引用修正为 06a/06b；ER 图注记改为五域实际覆盖口径（46 实体 / 38 边） | Bean 确认（废弃功能随删除清理字典登记） |
 
 ## 列定义
 
@@ -889,27 +916,6 @@ docker cp ai-mysql:/tmp/dict-rows.txt .artifacts/mysql-export/dict-rows.txt
 | update_by | varchar(64) | 是 |  | — | 更新人 |
 | update_time | datetime | 否 |  | CURRENT_TIMESTAMP | 更新时间；自动更新 |
 
-### bi_meeting_board_setting — 会议看板配置（字段/数据集绑定）
-
-| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
-|---|---|---|---|---|---|
-| id | bigint | 否 | PK | — | 主键 |
-| setting_key | varchar(64) | 否 | UQ | — | 配置键（如 default） |
-| month_dataset_id | bigint | 是 |  | — | 月看板数据集ID（跨库 dw_dataset_table.id） |
-| day_dataset_id | bigint | 是 |  | — | 日看板数据集ID（跨库 dw_dataset_table.id） |
-| display_mode | varchar(16) | 否 |  | basic | 显示模式 |
-| resolution_width | int | 否 |  | 1920 | 分辨率宽 |
-| resolution_height | int | 否 |  | 1080 | 分辨率高 |
-| month_fields_json | text | 否 |  | — | 月看板展示字段（JSON 数组） |
-| day_fields_json | text | 否 |  | — | 日看板展示字段（JSON 数组） |
-| basic_month_fields_json | text | 是 |  | — | basic 模式月字段（JSON 数组） |
-| basic_day_fields_json | text | 是 |  | — | basic 模式日字段（JSON 数组） |
-| large_month_fields_json | text | 是 |  | — | large 模式月字段（JSON 数组） |
-| large_day_fields_json | text | 是 |  | — | large 模式日字段（JSON 数组） |
-| auto_height | tinyint(1) | 否 |  | 1 | 是否自适应高度 |
-| create_time | datetime | 否 |  | CURRENT_TIMESTAMP | 创建时间 |
-| update_time | datetime | 否 |  | CURRENT_TIMESTAMP | 更新时间；自动更新 |
-
 ### bi_panel_template — 大屏模板（含图表配置 JSON）
 
 | 列 | 类型 | 可空 | 键 | 默认 | 说明 |
@@ -936,37 +942,6 @@ docker cp ai-mysql:/tmp/dict-rows.txt .artifacts/mysql-export/dict-rows.txt
 | username | varchar(64) | 是 |  | — | 使用者用户名（网关注入） |
 | real_name | varchar(64) | 是 |  | — | 使用者姓名（网关注入） |
 | create_time | datetime | 否 |  | CURRENT_TIMESTAMP | 使用时间 |
-
-### bi_row_permission — 行级权限规则
-
-| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
-|---|---|---|---|---|---|
-| id | bigint | 否 | PK | — | 雪花ID |
-| dataset_id | bigint | 否 | IDX | — | 数据集ID（跨库 dw_dataset_table.id） |
-| target_type | varchar(16) | 否 | IDX(target_type,target_id) | — | user / role |
-| target_id | bigint | 否 | IDX(target_type,target_id) | — | 目标用户/角色ID |
-| field_name | varchar(128) | 否 |  | — | 过滤字段名 |
-| operator | varchar(16) | 否 |  | = | 操作符：=/!=/IN/LIKE/>/< |
-| filter_value | varchar(512) | 否 |  | — | 过滤值 |
-| enabled | tinyint | 否 |  | 1 | 是否启用 |
-| create_by | varchar(64) | 是 |  | — | 创建人（NULL=历史无主放行） |
-| create_time | datetime | 否 |  | CURRENT_TIMESTAMP | 创建时间 |
-| update_time | datetime | 否 |  | CURRENT_TIMESTAMP | 更新时间；自动更新 |
-
-### bi_field_permission — 字段级权限（隐藏/脱敏/可见）
-
-| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
-|---|---|---|---|---|---|
-| id | bigint | 否 | PK | — | 雪花ID |
-| dataset_id | bigint | 否 | IDX | — | 数据集ID（跨库 dw_dataset_table.id） |
-| field_name | varchar(128) | 否 |  | — | 字段名 |
-| target_type | varchar(16) | 否 | IDX(target_type,target_id) | — | user / role |
-| target_id | bigint | 否 | IDX(target_type,target_id) | — | 目标ID |
-| permission | varchar(16) | 否 |  | hidden | hidden=隐藏 / masked=脱敏 / visible=可见 |
-| mask_rule | varchar(32) | 是 |  | — | 脱敏规则：phone/email/idcard/custom |
-| create_by | varchar(64) | 是 |  | — | 创建人（NULL=历史无主放行） |
-| create_time | datetime | 否 |  | CURRENT_TIMESTAMP | 创建时间 |
-| update_time | datetime | 否 |  | CURRENT_TIMESTAMP | 更新时间；自动更新 |
 
 ### bi_user_favorite — 用户收藏（panel/dataset）
 
