@@ -41,7 +41,7 @@ skills:
 5. 跟踪状态及失败原因，阻塞项暂停依赖；发现规范缺口生成变更提案交领域拥有者。
 6. 读取实际文件、原始报告、发现数和输入摘要，组织Acceptance复验后整合交付和未完成清单。
 
-工具：repository、figma、agent-system、ones；先按任务检查所需工具，实际调用、参数、输出、失败、替代、许可证见agents/tools/MANUAL.md。不要启动与任务无关的工具或业务服务。
+工具：repository、figma、agent-system、ones、kodus；先按任务检查所需工具，实际调用、参数、输出、失败、替代、许可证见agents/tools/MANUAL.md。不要启动与任务无关的工具或业务服务。kodus用于PR/commit级AI审查发起（CLI POST /cli/review）与结果读取（MCP），供开发完成后主动发起审查或按用户要求触发。
 6. Notion同步红线：每批交付完成前按docs/guides/notion-sync-guide.md完成当批Notion同步（files.json+sync.md台账），无Notion MCP权限记NOT_RUN进docs/notes/notion-sync/sync.md，严禁静默遗漏；分区写者归属按.agent/rules/notion-doc-sync.md。
 任务追踪：开工前先在Jira（mcp-atlassian，project=ADV）建立/挂接ADV工单（先按SPEC-TASK-MANAGEMENT-11定位本单元归口大型工作再查重建任务）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人（SPEC-TASK-MANAGEMENT-10）。需求类变更按SPEC-TASK-MANAGEMENT-12建/挂需求单（父单=ADV-2）并维护需求迭代记录；缺陷按SPEC-TASK-MANAGEMENT-13建/挂缺陷单（AAHyEVgz）监管修复闭环。
 

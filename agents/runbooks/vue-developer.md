@@ -77,6 +77,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 | eslint | 10.15.0已安装；全量lint历史结果FAIL（Hook内4处）；JS/Vue规则检查；Code Quality/Frontend共享。 |
 | stylelint | 17.16.0；当前CSS/Vue为空；CSS语法/样式；不能证明设计令牌或页面视觉。 |
 | playwright | 1.65.1 CLI已安装；API request测试可用；浏览器矩阵未验收；健康API、端到端、交互和响应式验证；Design/Frontend/AI Test/Acceptance共享。 |
+| ocr | OpenCodeReview CLI 1.14.4；提交前可选 ocr review 做本地diff自审（LLM走本机zcode网关）；正式门禁与PR级审查归Sonar/kodus。 |
 | figma | 工具schema可见；本轮未验证官方文件访问/编辑，不记已就绪；Design写官方设计；Frontend/Acceptance读取节点/令牌/截图对照。 |
 | agent-system | Python脚本和注册表存在；旧80/104项验证过期；21个历史单测曾通过；共享任务包检查、目录冲突、固定argv运行、工具状态和证据汇总。 |
 

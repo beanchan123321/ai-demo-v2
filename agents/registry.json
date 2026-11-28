@@ -189,6 +189,7 @@
         "maven",
         "java-runtime",
         "gitnexus",
+        "ocr",
         "figma",
         "agent-system",
         "jira", "notion"
@@ -246,6 +247,7 @@
         "playwright",
         "figma",
         "gitnexus",
+        "ocr",
         "agent-system",
         "jira", "notion"
       ],
@@ -310,6 +312,8 @@
         "figma",
         "agent-system",
         "sonar",
+        "kodus",
+        "ocr",
         "jira", "notion"
       ],
       "standards": [
@@ -436,6 +440,7 @@
         "trivy",
         "maven",
         "gitnexus",
+        "kodus",
         "figma",
         "agent-system",
         "sonar",
@@ -620,6 +625,7 @@
         "agent-system",
         "gitnexus",
         "jira", "notion",
+        "kodus",
         "jira", "notion"
       ],
       "standards": [

@@ -75,6 +75,8 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 | gitnexus | GitNexus 1.6.12 代码图谱；评审用 context/detect-changes 核对调用链与影响面；统一入口 `scripts/gitnexus.ps1`，超时预算 ≥120s。 |
 | ones | Jira MCP (mcp-atlassian)；ADV任务追踪（大型工作/任務/状态流转/受托人，project=ADV）；全员共享工具，执行规则见SPEC-TASK-MANAGEMENT-10。 |
 | maven | 3.9.9，mvn -v 实际Java25.0.1；编译、单元测试、JaCoCo、CycloneDX SBOM和可执行jar；适用Backend/AI Test/Code Quality/DevOps/Architecture。 |
+| kodus | Kodus 2.1.27 自托管（MCP http://127.0.0.1:13331/mcp，22个KODUS_*工具）；PR/commit级AI审查发起（CLI POST /cli/review，x-team-key认证，异步jobId轮询）与结果读取（KODUS_LIST_PULL_REQUESTS/KODUS_GET_PULL_REQUEST/KODUS_LIST_KODY_ISSUES）；栈未起标BLOCKED。 |
+| ocr | OpenCodeReview CLI 1.14.4（@alibaba-group/open-code-review）；本地diff评审（ocr review，工作区/分支区间/指定commit）与delegate分派；LLM走本机zcode网关glm-5.3-flash；无diff标NOT_RUN。 |
 | eslint | 10.15.0已安装；全量lint历史结果FAIL（Hook内4处）；JS/Vue规则检查；Code Quality/Frontend共享。 |
 | stylelint | 17.16.0；当前CSS/Vue为空；CSS语法/样式；不能证明设计令牌或页面视觉。 |
 | figma | Figma MCP；官方设计源读取（fileKey=HMQcM06vmEIs2vjctF2Hjo），按任务读取节点上下文；全员共享读取工具，编辑仍限Design/Frontend写域。 |

@@ -75,6 +75,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 | ones | Jira MCP (mcp-atlassian)；ADV任务追踪（大型工作/任務/状态流转/受托人，project=ADV）；全员共享工具，执行规则见SPEC-TASK-MANAGEMENT-10。 |
 | maven | 3.9.9，mvn -v 实际Java25.0.1；编译、单元测试、JaCoCo、CycloneDX SBOM和可执行jar；适用Backend/AI Test/Code Quality/DevOps/Architecture。 |
 | java-runtime | JAVA_HOME的Oracle Java25.0.1可用；PATH java损坏（旧jre7/jvm.cfg）；启动本地真实jar、JMeter和诊断运行时。 |
+| ocr | OpenCodeReview CLI 1.14.4；提交前可选 ocr review 做本地diff自审（LLM走本机zcode网关）；正式门禁与PR级审查归Sonar/kodus。 |
 | figma | Figma MCP；官方设计源读取（fileKey=HMQcM06vmEIs2vjctF2Hjo），按任务读取节点上下文；全员共享读取工具，编辑仍限Design/Frontend写域。 |
 | agent-system | Python脚本和注册表存在；旧80/104项验证过期；21个历史单测曾通过；共享任务包检查、目录冲突、固定argv运行、工具状态和证据汇总。 |
 

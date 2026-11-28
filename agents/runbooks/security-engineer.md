@@ -78,6 +78,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 | semgrep | 未安装，项目本地规则未建立，未扫描；Security源代码安全模式检查；与代码评审共享发现。 |
 | snyk | 本地未安装/未认证；CI已接线但无Token会跳过；Security依赖漏洞门禁；不能与Trivy重复设为同一PR门禁。 |
 | trivy | 本地未安装；CI镜像扫描接线存在；本轮未查远程CI成功；Security/DevOps镜像OS及依赖漏洞检查。 |
+| kodus | Kodus 2.1.27 自托管（MCP http://127.0.0.1:13331/mcp）；AI审查结果/规则读取与PR级审查触发（CLI POST /cli/review）；与gitleaks/semgrep/snyk/trivy/Sonar静态扫描面互补不互替；栈未起标BLOCKED。 |
 | figma | Figma MCP；官方设计源读取（fileKey=HMQcM06vmEIs2vjctF2Hjo），按任务读取节点上下文；全员共享读取工具，编辑仍限Design/Frontend写域。 |
 | agent-system | Python脚本和注册表存在；旧80/104项验证过期；21个历史单测曾通过；共享任务包检查、目录冲突、固定argv运行、工具状态和证据汇总。 |
 

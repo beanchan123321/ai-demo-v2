@@ -74,6 +74,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 | ones | Jira MCP (mcp-atlassian)；ADV任务追踪（大型工作/任務/状态流转/受托人，project=ADV）；全员共享工具，执行规则见SPEC-TASK-MANAGEMENT-10。 |
 | ones | 2026-11-22 Jira / Notion迁移实测create/JQL/workflow流转成功（ADV-1~14）；权限每会话重核；全员共享任务追踪，记录需求/依赖/未完成，避免重复单据。 |
 | figma | Figma MCP；官方设计源读取（fileKey=HMQcM06vmEIs2vjctF2Hjo），按任务读取节点上下文；全员共享读取工具，编辑仍限Design/Frontend写域。 |
+| kodus | Kodus 2.1.27 自托管；PR/commit级AI审查发起（CLI POST /cli/review主动触发，异步jobId轮询）与结果读取（MCP KODUS_*）；开发完成后主动发起审查或按用户要求触发；正式审查归Code Quality/Security。 |
 | agent-system | Python脚本和注册表存在；旧80/104项验证过期；21个历史单测曾通过；共享任务包检查、目录冲突、固定argv运行、工具状态和证据汇总。 |
 
 每项工具的版本要求、安装检查、输入输出、错误、替代和许可统一见[工具规划](../tools/MANUAL.md)。仓库脚本需要Python；Node/npm是质量CLI运行时，读取程序依赖不扩展业务写权。Code Quality的Sonar使用现有脚本作为补充，安装/服务/最终Gate尚待核实。

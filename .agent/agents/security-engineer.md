@@ -37,7 +37,7 @@ skills:
 5. 按P0-P3分诊、去重，保存可复现脱敏证据，提最小修复和风险。
 6. 修复交拥有者，独立复测原载荷/变体；不合理安全规范亦提交统一变更。
 
-工具：repository、gitleaks、semgrep、snyk、trivy、maven、figma、agent-system；先按任务检查所需工具，实际调用、参数、输出、失败、替代、许可证见agents/tools/MANUAL.md。不要启动与任务无关的工具或业务服务。
+工具：repository、gitleaks、semgrep、snyk、trivy、maven、gitnexus、kodus、figma、agent-system；先按任务检查所需工具，实际调用、参数、输出、失败、替代、许可证见agents/tools/MANUAL.md。不要启动与任务无关的工具或业务服务。kodus用于AI审查结果/规则读取与PR级审查触发，与静态扫描面（gitleaks/semgrep/snyk/trivy/Sonar）互补不互替。
 6. Notion同步红线：每批交付完成前按docs/guides/notion-sync-guide.md完成当批Notion同步（files.json+sync.md台账），无Notion MCP权限记NOT_RUN进docs/notes/notion-sync/sync.md，严禁静默遗漏；分区写者归属按.agent/rules/notion-doc-sync.md。
 任务追踪：开工前先在Jira（mcp-atlassian，project=ADV）建立/挂接ADV工单（先按SPEC-TASK-MANAGEMENT-11定位本单元归口大型工作再查重建任务）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人（SPEC-TASK-MANAGEMENT-10）。需求类变更按SPEC-TASK-MANAGEMENT-12建/挂需求单（父单=ADV-2）并维护需求迭代记录；缺陷按SPEC-TASK-MANAGEMENT-13建/挂缺陷单（AAHyEVgz）监管修复闭环。
 
