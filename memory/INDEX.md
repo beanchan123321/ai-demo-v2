@@ -41,7 +41,7 @@
 | [graph-gate-agent-config-sync.md](notes/graph-gate-agent-config-sync.md) | 图谱强制步骤注入 | 工具注册≠使用绑定：TOML+runbook 双入口注入 context/impact+detect-changes 才生效；哈希轮换走 runbook | 2026-11-28 |
 | [codex-local-access-504-gateway.md](notes/codex-local-access-504-gateway.md) | Codex 本地网关 504 | cockpit-tools 上游排队超时吐 504 且重启会回写 config.toml 重试为 0；持久修复走其界面超时/overload retry 设置 | 2026-11-28 |
 | [requirements-product-sync-rule.md](notes/requirements-product-sync-rule.md) | 需求/产品文档同步规则 | ADV-144：model_decision 触发四步闭环 + product_manager 唯一写者 + NOT_RUN 台账；三域欠账 ADV-145 | 2026-11-28 |
-| [architecture-tech-doc-sync-rule.md](notes/architecture-tech-doc-sync-rule.md) | 技术架构文档同步规则 | ADV-146：Notion 02 分区 + 仓库 CURRENT/ADR 双层核对，solution_architect 唯一写者；三域欠账 ADV-147 | 2026-11-28 |
+| [architecture-tech-doc-sync-rule.md](notes/architecture-tech-doc-sync-rule.md) | 技术架构文档同步规则 | ADV-146 规则落地 + ADV-147 收口：三域 CURRENT/ADR 建档、Notion 02 分区三子页、「待建」清零（含 Notion create_pages/update_content 实操坑） | 2026-11-29 |
 | [notion-doc-sync-rule.md](notes/notion-doc-sync-rule.md) | Notion 同步红线统一规则 | ADV-148 全单元统一触发 + 分区×写者归属 + NOT_RUN 降级台账；ADV-150 全量分区盘点补传与出错代理处置经验 | 2026-11-29 |
 | [kodus-ocr-integration.md](notes/kodus-ocr-integration.md) | kodus/ocr 审查工具链 | ADV-144/149：三层分工（kodus PR级/ocr 本地diff/Sonar静态门禁）+ 五角色分配 + MCP 双端独立配置（junction 不覆盖 MCP） | 2026-11-28 |
 | [v1-testgen-port-adv151.md](notes/v1-testgen-port-adv151.md) | V1 testgen 单测生成移植 | ADV-151：EvoLLM 混合生成落 quality/testgen/（zcode 网关 glm-5.3-flash）+ 双角色分配 + AI 产物 out/ 暂存红线；ast-grep/JMeter 已就绪不重复 | 2026-11-29 |
