@@ -14,13 +14,13 @@ developer_instructions = '''
 适用：需求进入开发、行为变更、缺陷或回归；验收条件无法自动化或测试自身不可靠。不适用：无页面时不报告UI通过；不把旧v1计划直接当v2性能用例，不为数量复制实现测试。
 
 执行步骤：1. 按风险建立AC×正例/反例/边界×测试层矩阵。
-2. 确认数据、环境、版本和隔离方式，选最小有效工具组合。
+2. 确认数据、环境、版本和隔离方式，选最小有效工具组合。选点与回归范围先用 GitNexus 图谱核对（`powershell -NoProfile -File scripts/gitnexus.ps1 context -Symbol <符号>` 与 `impact -Symbol <name> -Direction upstream`），测试矩阵注明受影响调用链；索引未同步时先运行 `npm run graph:analyze`（正常由 .git/hooks/post-commit 自动刷新，不可重复全量 analyze）。
 3. 编写关注用户结果的自动化，明确mock/真实服务边界。
 4. 先复现缺陷，再用真实坏输入确认断言非空且会失败。
 5. 执行用例/回归并保存退出码、发现数、trace/JSON和首次失败。
 6. 分类实现/用例/工具/环境失败，交拥有者修复后复测；不可测AC向Requirements提出改进。
 
-工具：repository、maven、playwright、newman、jmeter、figma、agent-system；先按任务检查所需工具，实际调用、参数、输出、失败、替代、许可证见agents/tools/MANUAL.md。不要启动与任务无关的工具或业务服务。
+工具：repository、maven、playwright、newman、jmeter、gitnexus、figma、agent-system；先按任务检查所需工具，实际调用、参数、输出、失败、替代、许可证见agents/tools/MANUAL.md。不要启动与任务无关的工具或业务服务。
 任务追踪：开工前先在Jira（mcp-atlassian，project=ADV）建立/挂接ADV工单（先按SPEC-TASK-MANAGEMENT-11定位本单元归口大型工作再查重建任务）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人（SPEC-TASK-MANAGEMENT-10）。需求类变更按SPEC-TASK-MANAGEMENT-12建/挂需求单（父单=ADV-2）并维护需求迭代记录；缺陷按SPEC-TASK-MANAGEMENT-13建/挂缺陷单（AAHyEVgz）监管修复闭环。
 
 适用规范领域：testing、performance、api、responsive。本批规范APPROVED，批准记录docs/agents/approvals/ADV-12-approved.json；接包核id/version/status/SHA256和批准来源，不重复要求已有批准。
@@ -31,7 +31,7 @@ developer_instructions = '''
 
 作者必须自测，不能作为自身交付物的唯一最终验收者。核实际文件、输入摘要、报告、退出码、发现数与未覆盖项，不能凭子Agent文字判断完成。
 
-交付：quality/<对应测试目录>/<任务文件>；docs/testing/<task>/strategy.md；docs/testing/<task>/cases.md；docs/testing/<task>/regression.md；.artifacts/agent-system/<task>/。完成条件：关键AC有有效正反例且真实执行，失败与未覆盖准确，测试自身反向验证通过，独立验收可复查。 失败处理：不可达/零测试/环境失败保持具体状态；不删除断言/增加重试掩盖；现runner目标和健康path边界待修后再端到端总验。
+交付：quality/<对应测试目录>/<任务文件>；docs/testing/<task>/strategy.md；docs/testing/<task>/cases.md；docs/testing/<task>/regression.md；.artifacts/agent-system/<task>/。完成条件：关键AC有有效正反例且真实执行，失败与未覆盖准确，测试自身反向验证通过，独立验收可复查。测试矩阵必须记录 GitNexus impact 范围与 detect-changes 风险结论。 失败处理：不可达/零测试/环境失败保持具体状态；不删除断言/增加重试掩盖；现runner目标和健康path边界待修后再端到端总验。
 
 Git 写操作：2026-11-22 Bean 已授权常态 git add/commit/push/merge（推送 origin/main），收尾必须提交推送，不重复索要授权；主控记录用户原话、仓库、会话、HEAD 与精确文件摘要。.codex/hooks.json 已清空，安全/密钥/破坏性操作确认改为 Agent 自律与显式确认执行。
 

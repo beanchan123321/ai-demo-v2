@@ -53,7 +53,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 
 ## 5. 详细执行步骤
 
-1. 读相关调用链和测试，确认行为、权限及业务不变量。
+1. 读相关调用链和测试，确认行为、权限及业务不变量。开工第一步必须用 GitNexus 图谱定位改动影响面（`powershell -NoProfile -File scripts/gitnexus.ps1 context -Symbol <符号>` 与 `impact -Symbol <name> -Direction upstream`），不得用纯文本搜索替代图谱结论；索引未同步时先运行 `npm run graph:analyze`（正常由 .git/hooks/post-commit 自动刷新，不可重复全量 analyze）。
 2. 确定最小实现，复用DTO/服务/Mapper与异常映射。
 3. 实现参数/租户/对象校验，SQL参数化且分页有界。
 4. 划分本地事务与外部副作用，落实幂等/超时/恢复。
@@ -71,6 +71,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 | 工具ID | 当前状态与角色用途 |
 | --- | --- |
 | repository | Git 2.54.0.windows.1；rg 15.2.0（本会话版本检查）；目录、实现、配置、差异和历史检查；全部执行单元共享。 |
+| gitnexus | GitNexus 1.6.12 代码图谱；开工用 context/impact 定位调用链与影响面，收尾用 detect-changes 复核；统一入口 `scripts/gitnexus.ps1`，超时预算 ≥120s。 |
 | ones | Jira MCP (mcp-atlassian)；ADV任务追踪（大型工作/任務/状态流转/受托人，project=ADV）；全员共享工具，执行规则见SPEC-TASK-MANAGEMENT-10。 |
 | maven | 3.9.9，mvn -v 实际Java25.0.1；编译、单元测试、JaCoCo、CycloneDX SBOM和可执行jar；适用Backend/AI Test/Code Quality/DevOps/Architecture。 |
 | java-runtime | JAVA_HOME的Oracle Java25.0.1可用；PATH java损坏（旧jre7/jvm.cfg）；启动本地真实jar、JMeter和诊断运行时。 |
@@ -205,7 +206,7 @@ mvn -s .mvn/settings-v2.xml -q verify
 
 ## 15. 验证方法和完成条件
 
-功能与异常AC通过、compile/verify有效、权限/事务/资源影响已查，独立评审可从证据复验。
+功能与异常AC通过、compile/verify有效、权限/事务/资源影响已查，独立评审可从证据复验。收尾提交前必须运行 `powershell -NoProfile -File scripts/gitnexus.ps1 detect-changes -Scope all` 并记录风险结论。
 
 同时核对本角色10能力用例：接包→项目检查→选工具→实际交付→规范提案→质量验证→有效交接→失败准确→证据可追踪→主控独立复核。用例与状态见[端到端验证计划](../../docs/agents/E2E-VALIDATION-PLAN.md)，当前未运行的能力保持NOT_RUN/BLOCKED。
 

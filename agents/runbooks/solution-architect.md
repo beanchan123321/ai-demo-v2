@@ -53,7 +53,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 
 ## 5. 详细执行步骤
 
-1. 读根POM及相关包/配置，画现状组件/调用/数据流。
+1. 读根POM及相关包/配置，画现状组件/调用/数据流。开工第一步必须用 GitNexus 图谱定位现状（`powershell -NoProfile -File scripts/gitnexus.ps1 context -Symbol <关键符号>` 与 `impact -Symbol <name> -Direction upstream`），把调用链、影响面结论写入交付记录；索引未同步时先运行 `npm run graph:analyze`（正常由 .git/hooks/post-commit 自动刷新，不可重复全量 analyze）。
 2. 把需求映射到现有边界，标外部依赖、失败与一致性域。
 3. 写API字段/状态/错误/幂等和数据库约束/索引/迁移草案。
 4. 评估负载预算、超时、限流、观测和恢复，不编造SLA。
@@ -71,6 +71,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 | 工具ID | 当前状态与角色用途 |
 | --- | --- |
 | repository | Git 2.54.0.windows.1；rg 15.2.0（本会话版本检查）；目录、实现、配置、差异和历史检查；全部执行单元共享。 |
+| gitnexus | GitNexus 1.6.12 代码图谱；开工用 context/impact 定位调用链与影响面，收尾用 detect-changes 复核；统一入口 `scripts/gitnexus.ps1`，超时预算 ≥120s。 |
 | ones | Jira MCP (mcp-atlassian)；ADV任务追踪（大型工作/任務/状态流转/受托人，project=ADV）；全员共享工具，执行规则见SPEC-TASK-MANAGEMENT-10。 |
 | maven | 3.9.9，mvn -v 实际Java25.0.1；编译、单元测试、JaCoCo、CycloneDX SBOM和可执行jar；适用Backend/AI Test/Code Quality/DevOps/Architecture。 |
 | figma | Figma MCP；官方设计源读取（fileKey=HMQcM06vmEIs2vjctF2Hjo），按任务读取节点上下文；全员共享读取工具，编辑仍限Design/Frontend写域。 |
@@ -187,7 +188,7 @@ Maven退出0不代表ArchUnit/Failsafe执行；查Surefire实际测试和依赖�
 
 ## 15. 验证方法和完成条件
 
-真实边界和契约明确，选型/迁移/失败/回退可执行，必要批准可查，技术验证覆盖实际风险。
+真实边界和契约明确，选型/迁移/失败/回退可执行，必要批准可查，技术验证覆盖实际风险。收尾提交前必须运行 `powershell -NoProfile -File scripts/gitnexus.ps1 detect-changes -Scope all` 并记录风险结论。
 
 同时核对本角色10能力用例：接包→项目检查→选工具→实际交付→规范提案→质量验证→有效交接→失败准确→证据可追踪→主控独立复核。用例与状态见[端到端验证计划](../../docs/agents/E2E-VALIDATION-PLAN.md)，当前未运行的能力保持NOT_RUN/BLOCKED。
 

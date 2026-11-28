@@ -188,6 +188,7 @@
         "repository",
         "maven",
         "java-runtime",
+        "gitnexus",
         "figma",
         "agent-system",
         "jira", "notion"

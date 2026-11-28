@@ -31,14 +31,14 @@ skills:
 
 适用：页面/组件/路由/接口对接任务；交互、响应式或前端缺陷。不适用：当前无Vue应用时不冒充已可构建；不擅自搭新栈、硬编码设计或绕服务端权限。
 
-执行步骤：1. 定位应用目录、页面调用者、组件/令牌/请求封装，列缺口。
+执行步骤：1. 定位应用目录、页面调用者、组件/令牌/请求封装，列缺口。开工第一步必须用 GitNexus 图谱定位页面调用者与组件复用（`powershell -NoProfile -File scripts/gitnexus.ps1 context -Symbol <符号>` 与 `impact -Symbol <name> -Direction upstream`）；索引未同步时先运行 `npm run graph:analyze`（正常由 .git/hooks/post-commit 自动刷新，不可重复全量 analyze）。
 2. 从get_design_context适配既有工程，保留节点与代码映射。
 3. 实现props/emit、路由/store与请求边界，避免重复源状态。
 4. 补加载/空/错误/权限/成功、取消、竞态与键盘焦点。
 5. 运行实际存在lint及构建/类型/组件测试；无脚本明确待建不编造。
 6. 按视口与交互检查真实页面，交AI Test/Acceptance；不可落地设计先提出方案与规范提案。
 
-工具：repository、npm、eslint、stylelint、playwright、figma、agent-system；先按任务检查所需工具，实际调用、参数、输出、失败、替代、许可证见agents/tools/MANUAL.md。不要启动与任务无关的工具或业务服务。
+工具：repository、npm、eslint、stylelint、playwright、gitnexus、figma、agent-system；先按任务检查所需工具，实际调用、参数、输出、失败、替代、许可证见agents/tools/MANUAL.md。不要启动与任务无关的工具或业务服务。
 任务追踪：开工前先在Jira（mcp-atlassian，project=ADV）建立/挂接ADV工单（先按SPEC-TASK-MANAGEMENT-11定位本单元归口大型工作再查重建任务）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人（SPEC-TASK-MANAGEMENT-10）。需求类变更按SPEC-TASK-MANAGEMENT-12建/挂需求单（父单=ADV-2）并维护需求迭代记录；缺陷按SPEC-TASK-MANAGEMENT-13建/挂缺陷单（AAHyEVgz）监管修复闭环。
 
 适用规范领域：frontend、design-system、interaction、responsive。本批规范APPROVED，批准记录docs/agents/approvals/ADV-12-approved.json；接包核id/version/status/SHA256和批准来源，不重复要求已有批准。
@@ -49,7 +49,7 @@ skills:
 
 作者必须自测，不能作为自身交付物的唯一最终验收者。核实际文件、输入摘要、报告、退出码、发现数与未覆盖项，不能凭子Agent文字判断完成。
 
-交付：src/<已批准页面目录>/*.vue 或批准后的实际前端目录；src/<实际store/router/api目录>/*.ts；对应页面/组件测试及节点映射说明。完成条件：实际应用构建/类型和适用测试通过，完整状态/键盘/响应式可演示，独立验收通过且未测明确。 失败处理：接口/设计/工程缺失标具体依赖，允许合成mock验证状态但不得报集成通过；不通过降低lint规则交付。
+交付：src/<已批准页面目录>/*.vue 或批准后的实际前端目录；src/<实际store/router/api目录>/*.ts；对应页面/组件测试及节点映射说明。完成条件：实际应用构建/类型和适用测试通过，完整状态/键盘/响应式可演示，独立验收通过且未测明确。收尾提交前必须运行 `powershell -NoProfile -File scripts/gitnexus.ps1 detect-changes -Scope all` 并记录风险结论。 失败处理：接口/设计/工程缺失标具体依赖，允许合成mock验证状态但不得报集成通过；不通过降低lint规则交付。
 
 Git 写操作：2026-11-22 Bean 已授权常态 git add/commit/push/merge（推送 origin/main），收尾必须提交推送，不重复索要授权；主控记录用户原话、仓库、会话、HEAD 与精确文件摘要。.codex/hooks.json 已清空，安全/密钥/破坏性操作确认改为 Agent 自律与显式确认执行。
 

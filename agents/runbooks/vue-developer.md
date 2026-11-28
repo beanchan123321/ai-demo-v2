@@ -53,7 +53,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 
 ## 5. 详细执行步骤
 
-1. 定位应用目录、页面调用者、组件/令牌/请求封装，列缺口。
+1. 定位应用目录、页面调用者、组件/令牌/请求封装，列缺口。开工第一步必须用 GitNexus 图谱定位页面调用者与组件复用（`powershell -NoProfile -File scripts/gitnexus.ps1 context -Symbol <符号>` 与 `impact -Symbol <name> -Direction upstream`）；索引未同步时先运行 `npm run graph:analyze`（正常由 .git/hooks/post-commit 自动刷新，不可重复全量 analyze）。
 2. 从get_design_context适配既有工程，保留节点与代码映射。
 3. 实现props/emit、路由/store与请求边界，避免重复源状态。
 4. 补加载/空/错误/权限/成功、取消、竞态与键盘焦点。
@@ -71,6 +71,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 | 工具ID | 当前状态与角色用途 |
 | --- | --- |
 | repository | Git 2.54.0.windows.1；rg 15.2.0（本会话版本检查）；目录、实现、配置、差异和历史检查；全部执行单元共享。 |
+| gitnexus | GitNexus 1.6.12 代码图谱；开工用 context/impact 定位调用链与影响面，收尾用 detect-changes 复核；统一入口 `scripts/gitnexus.ps1`，超时预算 ≥120s。 |
 | ones | Jira MCP (mcp-atlassian)；ADV任务追踪（大型工作/任務/状态流转/受托人，project=ADV）；全员共享工具，执行规则见SPEC-TASK-MANAGEMENT-10。 |
 | npm | Node22.14.0；npm10.9.2；复用项目锁定的质量工具和npm scripts；不另装全局同类工具。 |
 | eslint | 10.15.0已安装；全量lint历史结果FAIL（Hook内4处）；JS/Vue规则检查；Code Quality/Frontend共享。 |
@@ -240,7 +241,7 @@ lint退出0需记录实际匹配文件；当前CSS空输入不证明页面；--l
 
 ## 15. 验证方法和完成条件
 
-实际应用构建/类型和适用测试通过，完整状态/键盘/响应式可演示，独立验收通过且未测明确。
+实际应用构建/类型和适用测试通过，完整状态/键盘/响应式可演示，独立验收通过且未测明确。收尾提交前必须运行 `powershell -NoProfile -File scripts/gitnexus.ps1 detect-changes -Scope all` 并记录风险结论。
 
 同时核对本角色10能力用例：接包→项目检查→选工具→实际交付→规范提案→质量验证→有效交接→失败准确→证据可追踪→主控独立复核。用例与状态见[端到端验证计划](../../docs/agents/E2E-VALIDATION-PLAN.md)，当前未运行的能力保持NOT_RUN/BLOCKED。
 

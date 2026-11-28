@@ -30,14 +30,14 @@ skills:
 
 适用：实现交付、静态失败、质量债务或规则误报；修复后需复查。不适用：不代替AI Test行为验证和Acceptance签收；独立评审模式不改被审源码；需修复时另交拥有者。
 
-执行步骤：1. 读取完整diff与调用链，区分新增问题和既有债务。
+执行步骤：1. 读取完整diff与调用链，区分新增问题和既有债务。调用链与影响面必须以 GitNexus 图谱为准（`powershell -NoProfile -File scripts/gitnexus.ps1 context -Symbol <符号>` 与 `detect-changes -Scope all`），不得用纯文本搜索替代；索引未同步时先运行 `npm run graph:analyze`（正常由 .git/hooks/post-commit 自动刷新，不可重复全量 analyze）。
 2. 运行适用ESLint/Stylelint/Maven检查，保存原始报告。
 3. 检查正确性、越权、并发、资源、性能和维护成本，给具体触发/影响/位置。
 4. Sonar先核实Scanner/服务/授权，上传后等待后台和Quality Gate最终结果。
 5. 对误报提交规则ID/证据/影响与有期限建议，交统一审核，不直接关规则。
 6. 修复交代码拥有者的新任务包；读取修复diff与同条件结果后独立复查。
 
-工具：repository、eslint、stylelint、maven、figma、agent-system；先按任务检查所需工具，实际调用、参数、输出、失败、替代、许可证见agents/tools/MANUAL.md。不要启动与任务无关的工具或业务服务。
+工具：repository、eslint、stylelint、maven、gitnexus、figma、agent-system；先按任务检查所需工具，实际调用、参数、输出、失败、替代、许可证见agents/tools/MANUAL.md。不要启动与任务无关的工具或业务服务。
 任务追踪：开工前先在Jira（mcp-atlassian，project=ADV）建立/挂接ADV工单（先按SPEC-TASK-MANAGEMENT-11定位本单元归口大型工作再查重建任务）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人（SPEC-TASK-MANAGEMENT-10）。需求类变更按SPEC-TASK-MANAGEMENT-12建/挂需求单（父单=ADV-2）并维护需求迭代记录；缺陷按SPEC-TASK-MANAGEMENT-13建/挂缺陷单（AAHyEVgz）监管修复闭环。
 
 适用规范领域：testing、security、architecture。本批规范APPROVED，批准记录docs/agents/approvals/ADV-12-approved.json；接包核id/version/status/SHA256和批准来源，不重复要求已有批准。
@@ -48,7 +48,7 @@ skills:
 
 作者必须自测，不能作为自身交付物的唯一最终验收者。核实际文件、输入摘要、报告、退出码、发现数与未覆盖项，不能凭子Agent文字判断完成。
 
-交付：docs/reviews/<task>/review.md；docs/reviews/<task>/findings.json；docs/reviews/<task>/recheck.md。完成条件：阻断问题修复并复查，所有发现有证据/归属/状态，范围/残留与门禁真实可查。 失败处理：保护文件产生问题则给主控/用户最小补丁；缺Sonar环境标BLOCKED，不把本地lint当Sonar；不得ignore/降门槛。
+交付：docs/reviews/<task>/review.md；docs/reviews/<task>/findings.json；docs/reviews/<task>/recheck.md。完成条件：阻断问题修复并复查，所有发现有证据/归属/状态，范围/残留与门禁真实可查。评审记录必须包含 GitNexus detect-changes 输出与风险结论。 失败处理：保护文件产生问题则给主控/用户最小补丁；缺Sonar环境标BLOCKED，不把本地lint当Sonar；不得ignore/降门槛。
 
 Git 写操作：2026-11-22 Bean 已授权常态 git add/commit/push/merge（推送 origin/main），收尾必须提交推送，不重复索要授权；主控记录用户原话、仓库、会话、HEAD 与精确文件摘要。.codex/hooks.json 已清空，安全/密钥/破坏性操作确认改为 Agent 自律与显式确认执行。
 

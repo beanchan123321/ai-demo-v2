@@ -54,7 +54,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 ## 5. 详细执行步骤
 
 1. 按风险建立AC×正例/反例/边界×测试层矩阵。
-2. 确认数据、环境、版本和隔离方式，选最小有效工具组合。
+2. 确认数据、环境、版本和隔离方式，选最小有效工具组合。选点与回归范围先用 GitNexus 图谱核对（`powershell -NoProfile -File scripts/gitnexus.ps1 context -Symbol <符号>` 与 `impact -Symbol <name> -Direction upstream`），测试矩阵注明受影响调用链；索引未同步时先运行 `npm run graph:analyze`（正常由 .git/hooks/post-commit 自动刷新，不可重复全量 analyze）。
 3. 编写关注用户结果的自动化，明确mock/真实服务边界。
 4. 先复现缺陷，再用真实坏输入确认断言非空且会失败。
 5. 执行用例/回归并保存退出码、发现数、trace/JSON和首次失败。
@@ -71,6 +71,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 | 工具ID | 当前状态与角色用途 |
 | --- | --- |
 | repository | Git 2.54.0.windows.1；rg 15.2.0（本会话版本检查）；目录、实现、配置、差异和历史检查；全部执行单元共享。 |
+| gitnexus | GitNexus 1.6.12 代码图谱；测试设计用 context/impact 核对受影响调用链；统一入口 `scripts/gitnexus.ps1`，超时预算 ≥120s。 |
 | ones | Jira MCP (mcp-atlassian)；ADV任务追踪（大型工作/任務/状态流转/受托人，project=ADV）；全员共享工具，执行规则见SPEC-TASK-MANAGEMENT-10。 |
 | maven | 3.9.9，mvn -v 实际Java25.0.1；编译、单元测试、JaCoCo、CycloneDX SBOM和可执行jar；适用Backend/AI Test/Code Quality/DevOps/Architecture。 |
 | playwright | 1.65.1 CLI已安装；API request测试可用；浏览器矩阵未验收；健康API、端到端、交互和响应式验证；Design/Frontend/AI Test/Acceptance共享。 |
@@ -232,7 +233,7 @@ Playwright看expected/unexpected/skipped与退出码；Newman看requests/asserti
 
 ## 15. 验证方法和完成条件
 
-关键AC有有效正反例且真实执行，失败与未覆盖准确，测试自身反向验证通过，独立验收可复查。
+关键AC有有效正反例且真实执行，失败与未覆盖准确，测试自身反向验证通过，独立验收可复查。测试矩阵必须记录 GitNexus impact 范围与 detect-changes 风险结论。
 
 同时核对本角色10能力用例：接包→项目检查→选工具→实际交付→规范提案→质量验证→有效交接→失败准确→证据可追踪→主控独立复核。用例与状态见[端到端验证计划](../../docs/agents/E2E-VALIDATION-PLAN.md)，当前未运行的能力保持NOT_RUN/BLOCKED。
 

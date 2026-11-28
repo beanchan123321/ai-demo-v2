@@ -53,7 +53,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 
 ## 5. 详细执行步骤
 
-1. 读取完整diff与调用链，区分新增问题和既有债务。
+1. 读取完整diff与调用链，区分新增问题和既有债务。调用链与影响面必须以 GitNexus 图谱为准（`powershell -NoProfile -File scripts/gitnexus.ps1 context -Symbol <符号>` 与 `detect-changes -Scope all`），不得用纯文本搜索替代；索引未同步时先运行 `npm run graph:analyze`（正常由 .git/hooks/post-commit 自动刷新，不可重复全量 analyze）。
 2. 运行适用ESLint/Stylelint/Maven检查，保存原始报告。
 3. 检查正确性、越权、并发、资源、性能和维护成本，给具体触发/影响/位置。
 4. Sonar先核实Scanner/服务/授权，上传后等待后台和Quality Gate最终结果。
@@ -72,6 +72,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 | --- | --- |
 | sonar | 复用已有Sonar脚本；服务/Scanner/授权和本次analysisId/Gate使用时核实，当前未运行 |
 | repository | Git 2.54.0.windows.1；rg 15.2.0（本会话版本检查）；目录、实现、配置、差异和历史检查；全部执行单元共享。 |
+| gitnexus | GitNexus 1.6.12 代码图谱；评审用 context/detect-changes 核对调用链与影响面；统一入口 `scripts/gitnexus.ps1`，超时预算 ≥120s。 |
 | ones | Jira MCP (mcp-atlassian)；ADV任务追踪（大型工作/任務/状态流转/受托人，project=ADV）；全员共享工具，执行规则见SPEC-TASK-MANAGEMENT-10。 |
 | maven | 3.9.9，mvn -v 实际Java25.0.1；编译、单元测试、JaCoCo、CycloneDX SBOM和可执行jar；适用Backend/AI Test/Code Quality/DevOps/Architecture。 |
 | eslint | 10.15.0已安装；全量lint历史结果FAIL（Hook内4处）；JS/Vue规则检查；Code Quality/Frontend共享。 |
@@ -224,7 +225,7 @@ Sonar规则误报时提交规则ID、最小复现与真实风险，不直接关�
 
 ## 15. 验证方法和完成条件
 
-阻断问题修复并复查，所有发现有证据/归属/状态，范围/残留与门禁真实可查。
+阻断问题修复并复查，所有发现有证据/归属/状态，范围/残留与门禁真实可查。评审记录必须包含 GitNexus detect-changes 输出与风险结论。
 
 同时核对本角色10能力用例：接包→项目检查→选工具→实际交付→规范提案→质量验证→有效交接→失败准确→证据可追踪→主控独立复核。用例与状态见[端到端验证计划](../../docs/agents/E2E-VALIDATION-PLAN.md)，当前未运行的能力保持NOT_RUN/BLOCKED。
 
