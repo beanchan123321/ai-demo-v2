@@ -2,7 +2,7 @@
 id: SPEC-QUALITY-GATES
 status: APPROVED
 content_status: COMPLETE
-version: 1.0.2
+version: 1.0.4
 owner: code_reviewer
 ---
 
@@ -17,6 +17,10 @@ owner: code_reviewer
 输入：正式质量决策、注册命令、源码与依赖锁定文件。
 
 输出：逐门禁报告、原始日志、覆盖与未执行清单。
+
+双轨口径：JaCoCo 1% 仅为存量防回归下限；本次任务新增/修改的核心业务逻辑必须补齐正常、边界、异常三类单测并计入 Surefire 发现数，不得以 1% 空门槛宣称通过。
+
+双轨口径：JaCoCo 1% 仅为存量防回归下限；本次任务新增/修改的核心业务逻辑必须补齐正常、边界、异常三类单测并计入 Surefire 发现数，不得以 1% 空门槛宣称通过。
 
 ## 2. 适用技术栈与事实源
 

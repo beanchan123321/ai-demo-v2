@@ -2,7 +2,7 @@
 id: STD-PERFORMANCE
 status: APPROVED
 content_status: COMPLETE
-version: 1.0.2
+version: 1.0.4
 owner: ai_test_engineer
 ---
 
@@ -16,7 +16,7 @@ owner: ai_test_engineer
 
 | 适用场景 | 必读细则路径 | 核心关注点 |
 | --- | --- | --- |
-| 性能测试 | `docs/standards/performance/performance-testing.md` | 性能测试与预算 |
+| 性能测试 | `docs/standards/performance/performance-testing.md` | 分页N+1大字段与放大效应 |
 
 ## 2. 适用技术栈与事实源
 

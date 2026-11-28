@@ -5,6 +5,8 @@ agent_id: ui_ux_designer
 task: ADV-12
 approval: ADV-12-APPROVAL-20261120
 ---
+> 历史建设规划归档（日常执行以 .codex/agents/*.toml、.agent/agents/*.md 与 docs/standards/*/STANDARD.md 为准）。
+
 
 # 04 Design 独立工作规划
 
@@ -47,7 +49,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 - 覆盖异常/空/加载/禁用/焦点
 - 确认视口/内容/缩放矩阵与待审阈值
 
-任务追踪：开工前先在ONES（ONES MCP，projectID=JVjXfvOqG2jpNYn4）建立/挂接ADV工单（先查重，归口到对应单元大型工作，具体任務写父单=该单元大型工作）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人。
+任务追踪：开工前先在Jira (ADV)（Jira MCP，projectKey=ADV）建立/挂接ADV工单（先查重，归口到对应单元大型工作，具体任務写父单=该单元大型工作）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人。
 
 共同检查：先读AGENTS.md、根POM、package/lock、docs/quality/DECISIONS.md及任务相关现有文件；读取git status/diff保护未提交改动；查任务依赖、当前规范适用范围/版本/状态/SHA256/批准凭据、工具实际状态与目录锁。输出preflight记录：输入路径/摘要、环境、缺口、可执行范围、验收方法。
 
@@ -71,7 +73,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 | 工具ID | 当前状态与角色用途 |
 | --- | --- |
 | repository | Git 2.54.0.windows.1；rg 15.2.0（本会话版本检查）；目录、实现、配置、差异和历史检查；全部执行单元共享。 |
-| ones | ONES MCP；ADV任务追踪（大型工作/任務/状态流转/受托人，projectID=JVjXfvOqG2jpNYn4）；全员共享工具，执行规则见SPEC-TASK-MANAGEMENT-10。 |
+| jira | Jira MCP (mcp-atlassian)；ADV 任务追踪（大型工作/任务/状态流转/受托人，projectKey=ADV）；全员共享工具，执行规则见SPEC-TASK-MANAGEMENT-10。 |
 | playwright | 1.65.1 CLI已安装；API request测试可用；浏览器矩阵未验收；健康API、端到端、交互和响应式验证；Design/Frontend/AI Test/Acceptance共享。 |
 | figma | 工具schema可见；本轮未验证官方文件访问/编辑，不记已就绪；Design写官方设计；Frontend/Acceptance读取节点/令牌/截图对照。 |
 | agent-system | Python脚本和注册表存在；旧80/104项验证过期；21个历史单测曾通过；共享任务包检查、目录冲突、固定argv运行、工具状态和证据汇总。 |
@@ -157,7 +159,7 @@ MCP get_screenshot：fileKey=官方文件，nodeId=实际返回节点
 
 ## 11. 需要遵循的现有规范
 
-立即遵循：AGENTS.md、根pom.xml/package.json实际配置、docs/quality/DECISIONS.md、现有正式安全与权限约束；任务包和Hook的限制不因角色身份放宽。规范批准前不能取代这些事实源。
+立即遵循：AGENTS.md、根pom.xml/package.json实际配置、docs/quality/DECISIONS.md、现有正式安全与权限约束；任务包和仓库保护约束不因角色身份放宽。规范批准前不能取代这些事实源。
 
 相关已批准规范（按任务选择适用规则、记录ID/版本/状态）：
 
@@ -249,9 +251,9 @@ MCP get_screenshot：fileKey=官方文件，nodeId=实际返回节点
 - docs/standards/{ui-ux,design-system,interaction,responsive}/**的待审版本
 - 官方Figma明确nodeId范围（单独记录远端写锁）
 
-有效写权=用户授权∩角色写域∩任务包具体文件∩当前目录锁∩Hook实际限制。REVIEW文档维护权不包含修改正式APPROVED版本的权力；跨域只提案，由有写权的唯一拥有者处理。运行产物仅限授权证据目录。
+有效写权=用户授权∩角色写域∩任务包具体文件∩当前目录锁∩仓库保护约束。REVIEW文档维护权不包含修改正式APPROVED版本的权力；跨域只提案，由有写权的唯一拥有者处理。运行产物仅限授权证据目录。
 
-Git 写操作须有用户明确授权；主控记录用户原话、仓库、会话、HEAD、有效期及精确文件摘要后执行。2026-11-22 Bean 已授权主控与项目的常态 add/commit/push/merge（工作收尾必须提交并推送 GitHub），不重复索要已有授权。机器拒绝时保留证据并处理具体原因，不绕过。禁止未经确认删除文件、生产发布/生产数据库或破坏性基础设施操作、提交密钥、改v1、改保护Hook。正式技术栈/架构/门禁调整须明确批准。
+Git 写操作：2026-11-22 Bean 已授权常态 add/commit/push/merge（推送 origin/main），工作收尾必须提交并推送 GitHub，不重复索要已有授权。.codex/hooks.json 已清空，安全/授权与破坏性操作确认改为 Agent 自律执行；删除文件、生产发布、生产数据修改、破坏性基础设施操作需单独明确授权。不得提交密钥、修改v1。正式技术栈/架构/门禁调整须明确批准。
 
 
 

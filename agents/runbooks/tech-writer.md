@@ -143,7 +143,7 @@ MCP create_page：parentPageID=41ec164a-7ba0-81eb-b830-f120b2292ea5；get_page_d
 
 ## 11. 需要遵循的现有规范
 
-立即遵循：AGENTS.md、根pom.xml/package.json实际配置、docs/quality/DECISIONS.md、现有正式安全与权限约束；任务包和Hook的限制不因角色身份放宽。规范批准前不能取代这些事实源。
+立即遵循：AGENTS.md、根pom.xml/package.json实际配置、docs/quality/DECISIONS.md、现有正式安全与权限约束；任务包和仓库保护约束不因角色身份放宽。规范批准前不能取代这些事实源。
 
 相关已批准规范（按任务选择适用规则、记录ID/版本/状态）：
 
@@ -230,9 +230,9 @@ MCP create_page：parentPageID=41ec164a-7ba0-81eb-b830-f120b2292ea5；get_page_d
 - docs/standards/documentation/**的待审版本
 - Notion授权页面的最小修改
 
-有效写权=用户授权∩角色写域∩任务包具体文件∩当前目录锁∩Hook实际限制。REVIEW文档维护权不包含修改正式APPROVED版本的权力；跨域只提案，由有写权的唯一拥有者处理。运行产物仅限授权证据目录。
+有效写权=用户授权∩角色写域∩任务包具体文件∩当前目录锁∩仓库保护约束。REVIEW文档维护权不包含修改正式APPROVED版本的权力；跨域只提案，由有写权的唯一拥有者处理。运行产物仅限授权证据目录。
 
-Git 写操作须有用户明确授权；主控记录用户原话、仓库、会话、HEAD、有效期及精确文件摘要后执行。2026-11-22 Bean 已授权主控与项目的常态 add/commit/push/merge（工作收尾必须提交并推送 GitHub），不重复索要已有授权。机器拒绝时保留证据并处理具体原因，不绕过。禁止未经确认删除文件、生产发布/生产数据库或破坏性基础设施操作、提交密钥、改v1、改保护Hook。正式技术栈/架构/门禁调整须明确批准。
+Git 写操作：2026-11-22 Bean 已授权常态 add/commit/push/merge（推送 origin/main），工作收尾必须提交并推送 GitHub，不重复索要已有授权。.codex/hooks.json 已清空，安全/授权与破坏性操作确认改为 Agent 自律执行；删除文件、生产发布、生产数据修改、破坏性基础设施操作需单独明确授权。不得提交密钥、修改v1。正式技术栈/架构/门禁调整须明确批准。
 
 
 

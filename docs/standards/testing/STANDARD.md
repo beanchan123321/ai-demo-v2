@@ -2,7 +2,7 @@
 id: STD-TESTING
 status: APPROVED
 content_status: COMPLETE
-version: 1.0.2
+version: 1.0.4
 owner: ai_test_engineer
 ---
 
@@ -16,16 +16,18 @@ owner: ai_test_engineer
 
 | 适用场景 | 必读细则路径 | 核心关注点 |
 | --- | --- | --- |
-| 代码质量 | `docs/standards/testing/code-quality.md` | 测试与质量门禁 |
-| Sonar 规则 | `docs/standards/testing/sonar-rules.md` | 测试与质量门禁 |
-| Code Review | `docs/standards/testing/code-review.md` | 测试与质量门禁 |
-| 质量门禁 | `docs/standards/testing/quality-gates.md` | 测试与质量门禁 |
-| 测试策略 | `docs/standards/testing/test-strategy.md` | 测试与质量门禁 |
-| 测试用例 | `docs/standards/testing/test-cases.md` | 测试与质量门禁 |
-| 单元测试 | `docs/standards/testing/unit-tests.md` | 测试与质量门禁 |
-| API 测试 | `docs/standards/testing/api-tests.md` | 测试与质量门禁 |
-| UI 自动化 | `docs/standards/testing/ui-automation.md` | 测试与质量门禁 |
-| 回归测试 | `docs/standards/testing/regression-testing.md` | 测试与质量门禁 |
+| 代码质量分析 | `docs/standards/testing/code-quality.md` | diff驱动分级与静态检查 |
+| Sonar 扫描 | `docs/standards/testing/sonar-rules.md` | 模块路径扫描与Gate核验 |
+| Code Review | `docs/standards/testing/code-review.md` | 实现评审分离与发现定位 |
+| 质量门禁 | `docs/standards/testing/quality-gates.md` | verify门禁聚合与状态分离 |
+| 测试策略 | `docs/standards/testing/test-strategy.md` | 风险驱动分层与mock边界 |
+| 测试用例 | `docs/standards/testing/test-cases.md` | 唯一ID正负例与边界值 |
+| 单元测试 | `docs/standards/testing/unit-tests.md` | 行为断言与三态单测覆盖 |
+| API 测试 | `docs/standards/testing/api-tests.md` | 环境核验与响应契约断言 |
+| UI 自动化 | `docs/standards/testing/ui-automation.md` | 稳定定位与用户事件断言 |
+| 回归测试 | `docs/standards/testing/regression-testing.md` | 先复现原缺陷与影响范围 |
+
+测试双轨口径：JaCoCo 1% 仅为仓库存量构建防回归下限；本次任务新增/修改的核心业务逻辑必须补齐正常、边界、异常三类单测，不得以 1% 空门槛宣称测试通过。分层边界：单元测试覆盖服务/Mapper 内部逻辑与异常分支；集成测试覆盖跨模块协作与配置装配；API 测试覆盖网关路由与统一响应契约；UI 测试覆盖页面四态与关键交互。
 
 ## 2. 适用技术栈与事实源
 

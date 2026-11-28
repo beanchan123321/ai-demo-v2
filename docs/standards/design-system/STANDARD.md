@@ -2,7 +2,7 @@
 id: STD-DESIGN-SYSTEM
 status: APPROVED
 content_status: COMPLETE
-version: 1.0.2
+version: 1.0.4
 owner: ui_ux_designer
 ---
 
@@ -16,9 +16,9 @@ Figma Variables / Element Plus token 与组件。此总则提供跨条款应用�
 
 | 适用场景 | 必读细则路径 | 核心关注点 |
 | --- | --- | --- |
-| Design Tokens | `docs/standards/design-system/design-tokens.md` | 设计系统与组件 |
-| 组件库 | `docs/standards/design-system/component-library.md` | 设计系统与组件 |
-| 图表设计 | `docs/standards/design-system/design-charting.md` | 设计系统与组件 |
+| 组件库使用 | `docs/standards/design-system/component-library.md` | Element Plus 复用与组件契约 |
+| Design Tokens | `docs/standards/design-system/design-tokens.md` | 语义令牌命名与用途登记 |
+| 图表设计 | `docs/standards/design-system/design-charting.md` | 图表主题令牌与状态色 |
 
 ## 2. 适用技术栈与事实源
 

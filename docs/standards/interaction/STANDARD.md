@@ -2,7 +2,7 @@
 id: STD-INTERACTION
 status: APPROVED
 content_status: COMPLETE
-version: 1.0.2
+version: 1.0.4
 owner: ui_ux_designer
 ---
 
@@ -16,8 +16,8 @@ owner: ui_ux_designer
 
 | 适用场景 | 必读细则路径 | 核心关注点 |
 | --- | --- | --- |
-| 交互 | `docs/standards/interaction/interaction-design.md` | 交互与状态反馈 |
-| 交互状态与反馈 | `docs/standards/interaction/state-feedback.md` | 交互与状态反馈 |
+| 交互动作设计 | `docs/standards/interaction/interaction-design.md` | 触发到取消的完整定义 |
+| 状态与反馈 | `docs/standards/interaction/state-feedback.md` | 加载空异常三态与反馈分层 |
 
 ## 2. 适用技术栈与事实源
 

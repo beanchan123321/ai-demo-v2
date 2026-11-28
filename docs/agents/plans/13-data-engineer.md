@@ -5,6 +5,8 @@ agent_id: data_engineer
 task: ADV-12
 approval: ADV-12-APPROVAL-20261121-SPEC-EXT
 ---
+> 历史建设规划归档（日常执行以 .codex/agents/*.toml、.agent/agents/*.md 与 docs/standards/*/STANDARD.md 为准）。
+
 
 # Data Engineer 工作规划
 
@@ -26,7 +28,7 @@ Bean已明确批准并要求生效。本文为本角色18项执行规划；与�
 
 确认引擎接入状态与字典版本；区分已接入与规划能力；分析分区口径质量权限边界；记录取舍与回退条件。
 
-任务追踪：开工前先在ONES（ONES MCP，projectID=JVjXfvOqG2jpNYn4）建立/挂接ADV工单（先查重，归口到对应单元大型工作，具体任務写父单=该单元大型工作）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人。
+任务追踪：开工前先在Jira (ADV)（Jira MCP，projectKey=ADV）建立/挂接ADV工单（先查重，归口到对应单元大型工作，具体任務写父单=该单元大型工作）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人。
 
 ## 5. 详细执行步骤
 
@@ -39,7 +41,7 @@ Bean已明确批准并要求生效。本文为本角色18项执行规划；与�
 
 ## 6. 适用工具清单
 
-repository（Git/rg）、maven（构建验证）、agent-system（任务包与证据）、ones（ADV任务追踪，ONES-first见SPEC-TASK-MANAGEMENT-10）；详见 agents/tools/MANUAL.md。
+repository（Git/rg）、maven（构建验证）、agent-system（任务包与证据）、jira（ADV 任务追踪，见SPEC-TASK-MANAGEMENT-10）；详见 agents/tools/MANUAL.md。
 
 ## 7. 工具安装和可用性检查方法
 

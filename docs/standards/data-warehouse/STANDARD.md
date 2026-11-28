@@ -2,7 +2,7 @@
 id: STD-DATA-WAREHOUSE
 status: APPROVED
 content_status: COMPLETE
-version: 1.0.1
+version: 1.0.3
 owner: data_engineer
 ---
 
@@ -16,8 +16,8 @@ owner: data_engineer
 
 | 适用场景 | 必读细则路径 | 核心关注点 |
 | --- | --- | --- |
-| 数据仓库与BI | `docs/standards/data-warehouse/data-warehouse.md` | 数仓建模与字典 |
-| 数据字典登记 | `docs/standards/data-warehouse/data-dictionary.md` | 数仓建模与字典 |
+| 数仓分层建模 | `docs/standards/data-warehouse/data-warehouse.md` | ods/dwd/dws/mat 分层与分区 |
+| 数据字典登记 | `docs/standards/data-warehouse/data-dictionary.md` | DICTIONARY.md 单一事实源 |
 
 ## 2. 适用技术栈与事实源
 

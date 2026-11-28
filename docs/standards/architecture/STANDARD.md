@@ -2,7 +2,7 @@
 id: STD-ARCHITECTURE
 status: APPROVED
 content_status: COMPLETE
-version: 1.0.2
+version: 1.0.4
 owner: solution_architect
 ---
 
@@ -16,9 +16,9 @@ owner: solution_architect
 
 | 适用场景 | 必读细则路径 | 核心关注点 |
 | --- | --- | --- |
-| 系统架构 | `docs/standards/architecture/system-architecture.md` | 架构与技术选型 |
-| 技术选型 | `docs/standards/architecture/technology-selection.md` | 架构与技术选型 |
-| 架构集成与演进治理 | `docs/standards/architecture/arch-integration-governance.md` | 架构与技术选型 |
+| 系统架构方案 | `docs/standards/architecture/system-architecture.md` | 多模块边界与组件现状 |
+| 技术选型评估 | `docs/standards/architecture/technology-selection.md` | 优先既有栈与选型成本对比 |
+| 集成与演进治理 | `docs/standards/architecture/arch-integration-governance.md` | MQ幂等对账与事务边界 |
 
 ## 2. 适用技术栈与事实源
 

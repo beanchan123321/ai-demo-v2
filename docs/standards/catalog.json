@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "task": "ADV-12",
-  "version": "1.5.3",
+  "version": "1.5.5",
   "content_status": "COMPLETE",
   "status": "APPROVED",
   "expected_count": 79,
@@ -2891,7 +2891,7 @@
       "domain": "testing",
       "status": "APPROVED",
       "content_status": "COMPLETE",
-      "version": "1.0.2",
+      "version": "1.0.4",
       "file": "docs/standards/testing/quality-gates.md",
       "workflow": "quality-check",
       "rules": [
@@ -2951,8 +2951,8 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "509a86de0afed32429bb61ed4ae42f88de04fd6a6a30a7946c0ba82588c6eb29",
-        "previous_sha256": "dde731ca10943a3d754b55334a88dd167a01179d785c6237131f26e1e6c0202e"
+        "sha256": "cdf882f44ccc5beea7cf83a16f87ef6a67be95c24f269840417bc08a0bcb7bb5",
+        "previous_sha256": "3578af08d2c79e19999dd405bac0aeb76b35798d6bba88a8a9581106ff334171"
       },
       "commands": [
         "java-verify",
@@ -3129,7 +3129,7 @@
       "domain": "testing",
       "status": "APPROVED",
       "content_status": "COMPLETE",
-      "version": "1.0.2",
+      "version": "1.0.4",
       "file": "docs/standards/testing/unit-tests.md",
       "workflow": "test-generation",
       "rules": [
@@ -3189,8 +3189,8 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "7754d14a05ba08240093e968b2e8884ba42f1115b99dbbe830de88ad3b931b29",
-        "previous_sha256": "1d08772035565a821d8cbbfbba7e0044d54ac2ac7103c68b9824e7a03d167ffd"
+        "sha256": "d7c5b02b0c8e198b4f7d6f10cb0da8337925fa858d30943158eb7020eef71db6",
+        "previous_sha256": "f88c80f1fd3f4bdbcad39fe255020004da3409998f9351a30e4c6b0921f10946"
       },
       "commands": [
         "java-verify",
@@ -6463,7 +6463,7 @@
     "approved_by": "Bean",
     "approved_at": "2026-11-21T00:00:00.000Z",
     "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
-    "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新；2026-11-28 规范治理批次：口径纠偏（多模块微服务/web工作区/Boot4.2.0）、治理样板指针化、18总则路由表、5领域正反例代码（Bean 授权）；2026-11-28 规范治理批次：口径纠偏（多模块微服务/web工作区/Boot4.2.0）、治理样板指针化、18总则路由表、5领域正反例代码（Bean 授权）；2026-11-28 规范瘦身批次：v1 断开口径同步、Sec9 版本流水账收敛为最新一条+Git历史指针",
+    "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新；2026-11-28 规范治理批次：口径纠偏（多模块微服务/web工作区/Boot4.2.0）、治理样板指针化、18总则路由表、5领域正反例代码（Bean 授权）；2026-11-28 规范治理批次：口径纠偏（多模块微服务/web工作区/Boot4.2.0）、治理样板指针化、18总则路由表、5领域正反例代码（Bean 授权）；2026-11-28 规范瘦身批次：v1 断开口径同步、Sec9 版本流水账收敛为最新一条+Git历史指针；2026-11-28 全领域精修批次（Bean 授权）：18 总则路由表重写（去占位词）、product GWT/非目标/ADV 双绑、testing/acceptance 增量三态单测双轨口径、13 规划与 15 Runbook 归档及 ONES→Jira(ADV) 修正；2026-11-28 全领域精修批次（Bean 授权）：18 总则路由表重写（去占位词）、product GWT/非目标/ADV 双绑、testing/acceptance 增量三态单测双轨口径、13 规划与 15 Runbook 归档及 ONES→Jira(ADV) 修正",
     "record": "docs/agents/approvals/ADV-12-approved.json"
   }
 }

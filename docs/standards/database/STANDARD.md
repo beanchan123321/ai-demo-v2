@@ -2,7 +2,7 @@
 id: STD-DATABASE
 status: APPROVED
 content_status: COMPLETE
-version: 1.0.2
+version: 1.0.4
 owner: solution_architect
 ---
 
@@ -16,8 +16,8 @@ MySQL8.4 / MyBatis / 数据模型与迁移。此总则提供跨条款应用顺�
 
 | 适用场景 | 必读细则路径 | 核心关注点 |
 | --- | --- | --- |
-| 数据库 | `docs/standards/database/database-design.md` | 数据库设计与运维 |
-| 数据库运维 | `docs/standards/database/dba-operations.md` | 数据库设计与运维 |
+| 表结构设计 | `docs/standards/database/database-design.md` | 命名主键租户隔离与精度 |
+| DBA 运维 | `docs/standards/database/dba-operations.md` | utf8mb4 主键策略与大字段 |
 
 ## 2. 适用技术栈与事实源
 

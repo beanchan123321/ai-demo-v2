@@ -2,7 +2,7 @@
 id: STD-SECURITY
 status: APPROVED
 content_status: COMPLETE
-version: 1.0.2
+version: 1.0.4
 owner: security_engineer
 ---
 
@@ -16,15 +16,15 @@ owner: security_engineer
 
 | 适用场景 | 必读细则路径 | 核心关注点 |
 | --- | --- | --- |
-| 安全开发 | `docs/standards/security/secure-development.md` | 安全与鉴权 |
-| 权限 | `docs/standards/security/authorization.md` | 安全与鉴权 |
-| 数据安全 | `docs/standards/security/data-security.md` | 安全与鉴权 |
-| 依赖安全 | `docs/standards/security/dependency-security.md` | 安全与鉴权 |
-| 安全测试 | `docs/standards/security/security-testing.md` | 安全与鉴权 |
-| 代码开发安全 | `docs/standards/security/code-security.md` | 安全与鉴权 |
-| 项目安全 | `docs/standards/security/project-security.md` | 安全与鉴权 |
-| 安全治理 | `docs/standards/security/security-governance.md` | 安全与鉴权 |
-| 权限工程 | `docs/standards/security/rbac-engineering.md` | 安全与鉴权 |
+| 权限校验 | `docs/standards/security/authorization.md` | 默认拒绝与对象归属校验 |
+| 代码安全 | `docs/standards/security/code-security.md` | 密钥注入外部命令红线 |
+| 数据安全 | `docs/standards/security/data-security.md` | 分级采集加密与密钥轮换 |
+| 依赖安全 | `docs/standards/security/dependency-security.md` | Snyk/Trivy分工与SBOM |
+| 项目安全基线 | `docs/standards/security/project-security.md` | 账号五类制fail-closed |
+| RBAC 工程 | `docs/standards/security/rbac-engineering.md` | 权限码唯一源与三权互斥 |
+| 安全开发 | `docs/standards/security/secure-development.md` | 输入校验上传与SSRF |
+| 安全治理 | `docs/standards/security/security-governance.md` | STRIDE建模与处置SLA |
+| 安全测试 | `docs/standards/security/security-testing.md` | 越权注入与AI提示注入 |
 
 ## 2. 适用技术栈与事实源
 

@@ -2,7 +2,7 @@
 id: STD-PRODUCT
 status: APPROVED
 content_status: COMPLETE
-version: 1.0.2
+version: 1.0.4
 owner: product_manager
 ---
 
@@ -16,12 +16,14 @@ owner: product_manager
 
 | 适用场景 | 必读细则路径 | 核心关注点 |
 | --- | --- | --- |
-| 产品需求 | `docs/standards/product/product-requirements.md` | 需求与业务分析 |
-| 业务流程 | `docs/standards/product/business-process.md` | 需求与业务分析 |
-| 用户故事 | `docs/standards/product/user-stories.md` | 需求与业务分析 |
-| 验收标准 | `docs/standards/product/acceptance-criteria.md` | 需求与业务分析 |
-| 业务分析 | `docs/standards/product/business-analysis.md` | 需求与业务分析 |
-| 领域建模 | `docs/standards/product/domain-modeling.md` | 需求与业务分析 |
+| 需求编写 | `docs/standards/product/product-requirements.md` | REQ事实假设与范围边界 |
+| 业务流程建模 | `docs/standards/product/business-process.md` | 流程标识状态与异步语义 |
+| 用户故事 | `docs/standards/product/user-stories.md` | 四要素与纵向切片关联 |
+| 验收标准 | `docs/standards/product/acceptance-criteria.md` | Given-When-Then可测AC |
+| 业务分析 | `docs/standards/product/business-analysis.md` | 泳道图口径公式与迁移矩阵 |
+| 领域建模 | `docs/standards/product/domain-modeling.md` | 通用语言与状态机聚合 |
+
+PRD 落盘要求：`docs/prd/<KEY>-<slug>.md` 必填章节为背景目标、用户故事、核心业务规则、异常与边界条件、验收标准（Given-When-Then 可测 AC），并显式写出非目标/不在本次范围；PRD 顶部标注 Jira-Key，Jira Issue 描述回填 PRD 路径，实现双向绑定（ADV）。
 
 ## 2. 适用技术栈与事实源
 

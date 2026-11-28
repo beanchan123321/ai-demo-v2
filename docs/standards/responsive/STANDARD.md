@@ -2,7 +2,7 @@
 id: STD-RESPONSIVE
 status: APPROVED
 content_status: COMPLETE
-version: 1.0.2
+version: 1.0.4
 owner: ui_ux_designer
 ---
 
@@ -16,7 +16,7 @@ owner: ui_ux_designer
 
 | 适用场景 | 必读细则路径 | 核心关注点 |
 | --- | --- | --- |
-| 响应式 | `docs/standards/responsive/responsive-design.md` | 响应式设计 |
+| 响应式设计 | `docs/standards/responsive/responsive-design.md` | 断点矩阵窄屏重排横滚 |
 
 ## 2. 适用技术栈与事实源
 

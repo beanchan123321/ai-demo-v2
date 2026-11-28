@@ -2,7 +2,7 @@
 id: STD-ACCEPTANCE
 status: APPROVED
 content_status: COMPLETE
-version: 1.0.2
+version: 1.0.4
 owner: acceptance
 ---
 
@@ -16,11 +16,13 @@ owner: acceptance
 
 | 适用场景 | 必读细则路径 | 核心关注点 |
 | --- | --- | --- |
-| UI 验收 | `docs/standards/acceptance/ui-acceptance.md` | 验收复核/缺陷复测 |
-| 视觉一致性 | `docs/standards/acceptance/visual-consistency.md` | 验收复核/缺陷复测 |
-| 交互验收 | `docs/standards/acceptance/interaction-acceptance.md` | 验收复核/缺陷复测 |
-| 响应式验收 | `docs/standards/acceptance/responsive-acceptance.md` | 验收复核/缺陷复测 |
-| 缺陷复测 | `docs/standards/acceptance/defect-retest.md` | 验收复核/缺陷复测 |
+| UI 页面功能验收 | `docs/standards/acceptance/ui-acceptance.md` | 独立核验真实页面与任务结果 |
+| 视觉还原比对 | `docs/standards/acceptance/visual-consistency.md` | 同节点版本比对布局与令牌 |
+| 交互动作验收 | `docs/standards/acceptance/interaction-acceptance.md` | 触发到取消全链路与幂等 |
+| 响应式验收 | `docs/standards/acceptance/responsive-acceptance.md` | 断点矩阵与横滚遮挡检查 |
+| 缺陷复测 | `docs/standards/acceptance/defect-retest.md` | 原步骤复现与修复文件核对 |
+
+验收口径：独立验收按 AC 逐项核对真实产物与证据，作者自验不替代独立验收；存量 JaCoCo 1% 为构建防回归下限，本次任务新增/修改核心业务逻辑的三态单测（正常/边界/异常）纳入验收核对项。
 
 ## 2. 适用技术栈与事实源
 

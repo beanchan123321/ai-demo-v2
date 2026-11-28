@@ -2,7 +2,7 @@
 id: STD-ORCHESTRATION
 status: APPROVED
 content_status: COMPLETE
-version: 1.2.2
+version: 1.2.4
 owner: main_orchestrator
 ---
 
@@ -16,12 +16,12 @@ owner: main_orchestrator
 
 | 适用场景 | 必读细则路径 | 核心关注点 |
 | --- | --- | --- |
-| Agent 调度 | `docs/standards/orchestration/agent-dispatch.md` | 调度与任务管理 |
-| 路由矩阵 | `docs/standards/orchestration/routing-matrix.md` | 调度与任务管理 |
-| 任务管理 | `docs/standards/orchestration/task-management.md` | 调度与任务管理 |
-| 工作流 | `docs/standards/orchestration/workflow-management.md` | 调度与任务管理 |
-| 交付验收 | `docs/standards/orchestration/delivery-acceptance.md` | 调度与任务管理 |
-| 发布与配置管理 | `docs/standards/orchestration/release-config-management.md` | 调度与任务管理 |
+| Agent 调度 | `docs/standards/orchestration/agent-dispatch.md` | 按矩阵派发与任务包交接 |
+| 路由矩阵 | `docs/standards/orchestration/routing-matrix.md` | 写域归属与唯一责任单元 |
+| 任务管理 | `docs/standards/orchestration/task-management.md` | ADV 查重建单与任务包schema |
+| 工作流管理 | `docs/standards/orchestration/workflow-management.md` | 12类工作流选择与注册 |
+| 交付验收 | `docs/standards/orchestration/delivery-acceptance.md` | 逐AC证据与状态分离 |
+| 发布配置管理 | `docs/standards/orchestration/release-config-management.md` | 配置基线Git先行与漂移 |
 
 ## 2. 适用技术栈与事实源
 

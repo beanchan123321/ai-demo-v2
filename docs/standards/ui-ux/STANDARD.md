@@ -2,7 +2,7 @@
 id: STD-UI-UX
 status: APPROVED
 content_status: COMPLETE
-version: 1.3.7
+version: 1.3.9
 owner: ui_ux_designer
 ---
 
@@ -16,12 +16,12 @@ owner: ui_ux_designer
 
 | 适用场景 | 必读细则路径 | 核心关注点 |
 | --- | --- | --- |
-| UI 视觉 | `docs/standards/ui-ux/ui-visual.md` | UI/UX 与 Figma 交付 |
-| UX 设计 | `docs/standards/ui-ux/ux-design.md` | UI/UX 与 Figma 交付 |
-| Figma 交付 | `docs/standards/ui-ux/figma-delivery.md` | UI/UX 与 Figma 交付 |
-| 页面布局模式 | `docs/standards/ui-ux/page-patterns.md` | UI/UX 与 Figma 交付 |
-| 数据表格 | `docs/standards/ui-ux/table.md` | UI/UX 与 Figma 交付 |
-| 可访问性底线 | `docs/standards/ui-ux/accessibility.md` | UI/UX 与 Figma 交付 |
+| UI 视觉 | `docs/standards/ui-ux/ui-visual.md` | Figma节点与语义令牌 |
+| UX 设计 | `docs/standards/ui-ux/ux-design.md` | 主次路径与反馈优先级 |
+| Figma 交付 | `docs/standards/ui-ux/figma-delivery.md` | session与设计系统检索 |
+| 页面布局模式 | `docs/standards/ui-ux/page-patterns.md` | 四类页面模式与页头规范 |
+| 数据表格 | `docs/standards/ui-ux/table.md` | 操作列对齐与截断tooltip |
+| 可访问性 | `docs/standards/ui-ux/accessibility.md` | 键盘可达与文案直白规则 |
 
 ## 2. 适用技术栈与事实源
 

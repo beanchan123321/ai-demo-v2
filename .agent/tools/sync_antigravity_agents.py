@@ -45,13 +45,9 @@ def frontmatter(agent: dict, role: dict) -> str:
 
 def standards_block(role: dict) -> str:
     lines = ["## 开工前必读专业规范（直达路径）", ""]
-    lines.append("以下路径相对仓库根；开工前逐份读取对应总则与同域细则，禁止凭记忆执行。")
+    lines.append("以下路径相对仓库根；开工前必读本域各 STANDARD.md 总则；同域细则按总则内的速查路由表，按需只读与本任务直接相关的 1~2 份，不要逐份全读。")
     for domain in role.get("standards", []):
-        domain_dir = ROOT / "docs/standards" / domain
         lines.append("- docs/standards/" + domain + "/STANDARD.md")
-        for detail in sorted(domain_dir.glob("*.md")):
-            if detail.name != "STANDARD.md":
-                lines.append("  - docs/standards/" + domain + "/" + detail.name)
     return "\n".join(lines)
 
 

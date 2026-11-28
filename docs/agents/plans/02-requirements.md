@@ -5,6 +5,8 @@ agent_id: product_manager
 task: ADV-12
 approval: ADV-12-APPROVAL-20261120
 ---
+> 历史建设规划归档（日常执行以 .codex/agents/*.toml、.agent/agents/*.md 与 docs/standards/*/STANDARD.md 为准）。
+
 
 # 02 Requirements 独立工作规划
 
@@ -14,7 +16,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 
 把目标转成可执行需求、业务流程、角色权限、边界与验收标准。
 
-当前核实：原product_manager标识保留，已有任务包Skill，ONES项目（projectID=JVjXfvOqG2jpNYn4）就绪。尚缺独立需求任务的输入—AC—交接行为验收。
+当前核实：原product_manager标识保留，已有任务包Skill，Jira ADV 项目（projectKey=ADV）就绪。尚缺独立需求任务的输入—AC—交接行为验收。
 
 本角色负责领域交付和对任何领域提出改进；拥有某规范只代表协调维护责任。正式规范批准归Bean或指定审批人，最终独立验收由未参与该实现的执行者完成。
 
@@ -47,7 +49,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 - 核对权限、数据归属、状态和NFR
 - 验收条件能被独立执行者复验
 
-任务追踪：开工前先在ONES（ONES MCP，projectID=JVjXfvOqG2jpNYn4）建立/挂接ADV工单（先查重，归口到对应单元大型工作，具体任務写父单=该单元大型工作）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人。
+任务追踪：开工前先在Jira (ADV)（Jira MCP，projectKey=ADV）建立/挂接ADV工单（先查重，归口到对应单元大型工作，具体任務写父单=该单元大型工作）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人。
 
 共同检查：先读AGENTS.md、根POM、package/lock、docs/quality/DECISIONS.md及任务相关现有文件；读取git status/diff保护未提交改动；查任务依赖、当前规范适用范围/版本/状态/SHA256/批准凭据、工具实际状态与目录锁。输出preflight记录：输入路径/摘要、环境、缺口、可执行范围、验收方法。
 
@@ -71,8 +73,8 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 | 工具ID | 当前状态与角色用途 |
 | --- | --- |
 | repository | Git 2.54.0.windows.1；rg 15.2.0（本会话版本检查）；目录、实现、配置、差异和历史检查；全部执行单元共享。 |
-| ones | ONES MCP；ADV任务追踪（大型工作/任務/状态流转/受托人，projectID=JVjXfvOqG2jpNYn4）；全员共享工具，执行规则见SPEC-TASK-MANAGEMENT-10。 |
-| ones | 2026-11-22 ONES迁移实测create/ONESQL/workflow流转成功（ADV-1~14）；权限每会话重核；Requirements/Main共享任务追踪，记录需求/依赖/未完成，避免重复单据。 |
+| jira | Jira MCP (mcp-atlassian)；ADV 任务追踪（大型工作/任务/状态流转/受托人，projectKey=ADV）；全员共享工具，执行规则见SPEC-TASK-MANAGEMENT-10。 |
+| jira | 2026-11-22 Jira(ADV) 迁移实测 create/JQL/workflow 流转成功（ADV-1~14）；权限每会话重核；Requirements/Main共享任务追踪，记录需求/依赖/未完成，避免重复单据。 |
 | agent-system | Python脚本和注册表存在；旧80/104项验证过期；21个历史单测曾通过；共享任务包检查、目录冲突、固定argv运行、工具状态和证据汇总。 |
 
 每项工具的版本要求、安装检查、输入输出、错误、替代和许可统一见[工具手册](../../../agents/tools/MANUAL.md)。仓库脚本需要Python；Node/npm是质量CLI运行时，读取程序依赖不扩展业务写权。Code Quality的Sonar使用现有脚本作为补充，安装/服务/最终Gate尚待核实。
@@ -98,10 +100,10 @@ rg --version
 版本要求：调用当时工具schema；projectID=JVjXfvOqG2jpNYn4，标识=ADV。
 
 ~~~text
-who_am_i({}) 返回 BeanChan/3st1jtGm 即连通；建单前用ONESQL查重；工具可见不等于授权成功。
+who_am_i({}) 返回 BeanChan/3st1jtGm 即连通；建单前用JQL查重；工具可见不等于授权成功。
 ~~~
 
-安装处理：使用已配置ONES MCP连接；认证失效按连接器指引重连，不自行读取Token。
+安装处理：使用已配置Jira MCP连接；认证失效按连接器指引重连，不自行读取Token。
 
 ### agent-system
 
@@ -143,7 +145,7 @@ rg命中是实现线索，需读上下文；AC应明确200/UP而非“正常”�
 
 ## 11. 需要遵循的现有规范
 
-立即遵循：AGENTS.md、根pom.xml/package.json实际配置、docs/quality/DECISIONS.md、现有正式安全与权限约束；任务包和Hook的限制不因角色身份放宽。规范批准前不能取代这些事实源。
+立即遵循：AGENTS.md、根pom.xml/package.json实际配置、docs/quality/DECISIONS.md、现有正式安全与权限约束；任务包和仓库保护约束不因角色身份放宽。规范批准前不能取代这些事实源。
 
 相关已批准规范（按任务选择适用规则、记录ID/版本/状态）：
 
@@ -225,9 +227,9 @@ REQ→故事→流程→数据/权限→AC可追踪，关键待决项已批准�
 - docs/requirements/**
 - docs/standards/product/**的待审版本
 
-有效写权=用户授权∩角色写域∩任务包具体文件∩当前目录锁∩Hook实际限制。REVIEW文档维护权不包含修改正式APPROVED版本的权力；跨域只提案，由有写权的唯一拥有者处理。运行产物仅限授权证据目录。
+有效写权=用户授权∩角色写域∩任务包具体文件∩当前目录锁∩仓库保护约束。REVIEW文档维护权不包含修改正式APPROVED版本的权力；跨域只提案，由有写权的唯一拥有者处理。运行产物仅限授权证据目录。
 
-Git 写操作须有用户明确授权；主控记录用户原话、仓库、会话、HEAD、有效期及精确文件摘要后执行。2026-11-22 Bean 已授权主控与项目的常态 add/commit/push/merge（工作收尾必须提交并推送 GitHub），不重复索要已有授权。机器拒绝时保留证据并处理具体原因，不绕过。禁止未经确认删除文件、生产发布/生产数据库或破坏性基础设施操作、提交密钥、改v1、改保护Hook。正式技术栈/架构/门禁调整须明确批准。
+Git 写操作：2026-11-22 Bean 已授权常态 add/commit/push/merge（推送 origin/main），工作收尾必须提交并推送 GitHub，不重复索要已有授权。.codex/hooks.json 已清空，安全/授权与破坏性操作确认改为 Agent 自律执行；删除文件、生产发布、生产数据修改、破坏性基础设施操作需单独明确授权。不得提交密钥、修改v1。正式技术栈/架构/门禁调整须明确批准。
 
 
 

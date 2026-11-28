@@ -2,7 +2,7 @@
 id: STD-API
 status: APPROVED
 content_status: COMPLETE
-version: 1.0.2
+version: 1.0.4
 owner: solution_architect
 ---
 
@@ -16,7 +16,7 @@ HTTP / JSON / 错误与兼容。此总则提供跨条款应用顺序，具体执
 
 | 适用场景 | 必读细则路径 | 核心关注点 |
 | --- | --- | --- |
-| API 设计 | `docs/standards/api/api-design.md` | 接口契约与响应 |
+| 接口契约设计 | `docs/standards/api/api-design.md` | 路径字段类型与状态码契约 |
 
 ## 2. 适用技术栈与事实源
 

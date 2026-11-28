@@ -2,7 +2,7 @@
 id: STD-DOCUMENTATION
 status: APPROVED
 content_status: COMPLETE
-version: 1.0.2
+version: 1.0.4
 owner: tech_writer
 ---
 
@@ -16,11 +16,11 @@ owner: tech_writer
 
 | 适用场景 | 必读细则路径 | 核心关注点 |
 | --- | --- | --- |
-| 文档结构 | `docs/standards/documentation/documentation-structure.md` | 文档结构与同步 |
-| 文档编写 | `docs/standards/documentation/documentation-writing.md` | 文档结构与同步 |
-| 文档版本 | `docs/standards/documentation/documentation-versioning.md` | 文档结构与同步 |
-| 文档同步 | `docs/standards/documentation/documentation-sync.md` | 文档结构与同步 |
-| 接口文档与发布说明 | `docs/standards/documentation/api-doc-release-notes.md` | 文档结构与同步 |
+| 文档结构 | `docs/standards/documentation/documentation-structure.md` | 目录归属与产物落盘路径 |
+| 文档写作 | `docs/standards/documentation/documentation-writing.md` | 目的范围分级与可判定规则 |
+| 文档版本 | `docs/standards/documentation/documentation-versioning.md` | id/version/status 生命周期 |
+| 文档同步 | `docs/standards/documentation/documentation-sync.md` | 变更影响识别与真实源更新 |
+| 接口文档与发布 | `docs/standards/documentation/api-doc-release-notes.md` | 七要素契约与双视角发布说明 |
 
 ## 2. 适用技术栈与事实源
 

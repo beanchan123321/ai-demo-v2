@@ -2,7 +2,7 @@
 id: STD-FRONTEND
 status: APPROVED
 content_status: COMPLETE
-version: 1.0.2
+version: 1.0.4
 owner: vue_developer
 ---
 
@@ -16,12 +16,12 @@ Vue3 / TypeScript / Vite / Element Plus / Pinia。此总则提供跨条款应用
 
 | 适用场景 | 必读细则路径 | 核心关注点 |
 | --- | --- | --- |
-| Vue 开发 | `docs/standards/frontend/vue-development.md` | Vue/TS/样式实现 |
-| TypeScript | `docs/standards/frontend/typescript.md` | Vue/TS/样式实现 |
-| 组件 | `docs/standards/frontend/frontend-components.md` | Vue/TS/样式实现 |
-| CSS | `docs/standards/frontend/css.md` | Vue/TS/样式实现 |
-| API 请求 | `docs/standards/frontend/api-requests.md` | Vue/TS/样式实现 |
-| 移动端开发 | `docs/standards/frontend/mobile-development.md` | Vue/TS/样式实现 |
+| Vue 组件开发 | `docs/standards/frontend/vue-development.md` | 组合式API与web/apps入口 |
+| TypeScript 使用 | `docs/standards/frontend/typescript.md` | 显式建模与禁止any |
+| 组件封装 | `docs/standards/frontend/frontend-components.md` | props/emit 契约与复用 |
+| CSS 与令牌 | `docs/standards/frontend/css.md` | 设计令牌与Stylelint |
+| API 请求 | `docs/standards/frontend/api-requests.md` | 统一客户端与状态码语义 |
+| 移动端适配 | `docs/standards/frontend/mobile-development.md` | viewport触控目标与safe-area |
 
 ## 2. 适用技术栈与事实源
 

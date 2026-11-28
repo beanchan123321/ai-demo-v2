@@ -5,6 +5,8 @@ agent_id: tech_writer
 task: ADV-12
 approval: ADV-12-APPROVAL-20261120
 ---
+> 历史建设规划归档（日常执行以 .codex/agents/*.toml、.agent/agents/*.md 与 docs/standards/*/STANDARD.md 为准）。
+
 
 # 11 Documentation 独立工作规划
 
@@ -14,7 +16,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 
 让实现、接口、架构、部署、规范和变更记录与真实事实一致且可导航。
 
-当前核实：ONES Wiki已有ai-demo-v2空间（WpG1JNn6，首页S9eYDFAn）；根AGENTS已更新13单元与ONES口径。
+当前核实：Notion ai-demo-v2 hub 页已建立（pageId 41ec164a-7ba0-81eb-b830-f120b2292ea5）；根AGENTS已更新13单元与Jira(ADV)口径。
 
 本角色负责领域交付和对任何领域提出改进；拥有某规范只代表协调维护责任。正式规范批准归Bean或指定审批人，最终独立验收由未参与该实现的执行者完成。
 
@@ -36,7 +38,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 
 - 实际diff、源码/配置、原始运行证据
 - 规范catalog、Agent/工具/Workflow映射
-- ONES Wiki（WpG1JNn6）现行内容
+- Notion ai-demo-v2 hub 现行内容
 
 交接必须包含task_id、goal、acceptance[id/input/expected]、context、scope.write/forbidden、verify命令ID、workflow、standards[id/version/status]、outputs和independent_reviewer。依赖、风险、目标环境、输入hash作为配套上下文文件；任务包扩展字段只有在schema和校验器均支持后使用；依赖、写锁与副作用记录在配套上下文中。完整规则见[任务交接规划](../HANDOFF-PLAN.md)和[共享上下文](../SHARED-CONTEXT.md)。
 
@@ -44,20 +46,20 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 
 - 核对读者、目的、命令/路径/状态事实
 - 区分现有、建议、未验与正式批准
-- 读取ONES Wiki现有页面
+- 读取Notion hub现有页面
 - 保护历史/子页/数据库及本地未提交改动
 
-任务追踪：开工前先在ONES（ONES MCP，projectID=JVjXfvOqG2jpNYn4）建立/挂接ADV工单（先查重，归口到对应单元大型工作，具体任務写父单=该单元大型工作）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人。
+任务追踪：开工前先在Jira (ADV)（Jira MCP，projectKey=ADV）建立/挂接ADV工单（先查重，归口到对应单元大型工作，具体任務写父单=该单元大型工作）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人。
 
 共同检查：先读AGENTS.md、根POM、package/lock、docs/quality/DECISIONS.md及任务相关现有文件；读取git status/diff保护未提交改动；查任务依赖、当前规范适用范围/版本/状态/SHA256/批准凭据、工具实际状态与目录锁。输出preflight记录：输入路径/摘要、环境、缺口、可执行范围、验收方法。
 
 ## 5. 详细执行步骤
 
-1. 从diff盘点README、指南、规范、索引、ONES Wiki受影响点。
+1. 从diff盘点README、指南、规范、索引、Notion hub受影响点。
 2. 读取事实源与原始结果，标明当前版本/环境和局限。
 3. 更新可操作步骤、输入参数、预期、失败诊断、正反例。
 4. 检查本地引用/59规范/12规划和共享资产映射，修冲突表述。
-5. 按用户阶段允许时最小维护ONES Wiki导航页；本轮规划先供用户检查不发布实施结论。
+5. 按用户阶段允许时最小维护Notion hub导航；本轮规划先供用户检查不发布实施结论。
 6. 保留同步返回ID/URL、失败/待办和版本，不把GitHub未推送称远端已更新。
 
 每一步以实际文件或报告作为下一步输入：定位证据→边界/方案→最小执行→工具结果→缺陷修复复验→交接。规范缺失先生成包含9项要求的待审正文和可操作示例，不能用“建议完善规范”代替交付。
@@ -71,7 +73,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 | 工具ID | 当前状态与角色用途 |
 | --- | --- |
 | repository | Git 2.54.0.windows.1；rg 15.2.0（本会话版本检查）；目录、实现、配置、差异和历史检查；全部执行单元共享。 |
-| ones | ONES MCP；ADV任务追踪（大型工作/任務/状态流转/受托人，projectID=JVjXfvOqG2jpNYn4）；全员共享工具，执行规则见SPEC-TASK-MANAGEMENT-10。 |
+| jira | Jira MCP (mcp-atlassian)；ADV 任务追踪（大型工作/任务/状态流转/受托人，projectKey=ADV）；全员共享工具，执行规则见SPEC-TASK-MANAGEMENT-10。 |
 | agent-system | Python脚本和注册表存在；旧80/104项验证过期；21个历史单测曾通过；共享任务包检查、目录冲突、固定argv运行、工具状态和证据汇总。 |
 
 每项工具的版本要求、安装检查、输入输出、错误、替代和许可统一见[工具手册](../../../agents/tools/MANUAL.md)。仓库脚本需要Python；Node/npm是质量CLI运行时，读取程序依赖不扩展业务写权。Code Quality的Sonar使用现有脚本作为补充，安装/服务/最终Gate尚待核实。
@@ -97,10 +99,10 @@ rg --version
 版本要求：调用当时工具schema；projectID=JVjXfvOqG2jpNYn4，标识=ADV，Wiki spaceID=WpG1JNn6。
 
 ~~~text
-who_am_i({}) 返回 BeanChan/3st1jtGm 即连通；建单前用ONESQL查重；工具可见不等于授权成功。
+who_am_i({}) 返回 BeanChan/3st1jtGm 即连通；建单前用JQL查重；工具可见不等于授权成功。
 ~~~
 
-安装处理：使用已配置ONES MCP连接；认证失效按连接器指引重连，不自行读取Token。
+安装处理：使用已配置Notion/Jira MCP连接；认证失效按连接器指引重连，不自行读取Token。
 ### agent-system
 
 版本要求：设计检查覆盖12角色/17领域/59份细则；不宣称脚本具有系统级隔离能力。
@@ -130,7 +132,7 @@ MCP create_page：parentPageID=S9eYDFAn；get_page_details：写前读目标页�
 
 ## 9. 工具输出解析方法
 
-检查文件/链接/状态真实存在；ONES返回成功才算同步，失败需说明；当前规划审阅不等于远端正式章程已生效。
+检查文件/链接/状态真实存在；Notion返回成功才算同步，失败需说明；当前规划审阅不等于远端正式章程已生效。
 
 逐项读取命令exit_code、stdout/stderr、发现数、实际执行数、skip及原始文件；核对输入hash/目标/测试数据/版本。report只有“成功”文本而无原始输出记NEEDS_REVIEW。手工检查写操作步骤、预期与实际，不能捏造自动化报告。
 
@@ -142,7 +144,7 @@ MCP create_page：parentPageID=S9eYDFAn；get_page_details：写前读目标页�
 
 ## 11. 需要遵循的现有规范
 
-立即遵循：AGENTS.md、根pom.xml/package.json实际配置、docs/quality/DECISIONS.md、现有正式安全与权限约束；任务包和Hook的限制不因角色身份放宽。规范批准前不能取代这些事实源。
+立即遵循：AGENTS.md、根pom.xml/package.json实际配置、docs/quality/DECISIONS.md、现有正式安全与权限约束；任务包和仓库保护约束不因角色身份放宽。规范批准前不能取代这些事实源。
 
 相关已批准规范（按任务选择适用规则、记录ID/版本/状态）：
 
@@ -177,7 +179,7 @@ MCP create_page：parentPageID=S9eYDFAn；get_page_details：写前读目标页�
 - docs/changelog/<task>.md
 - docs/notes/<task>/sync.md
 - docs/standards/documentation/
-- ONES Wiki ai-demo-v2空间授权页面
+- Notion ai-demo-v2 hub 授权页面
 
 上述是后续具体任务的交付模式，路径占位必须在派发前替换为实际文件。配置和规范已批准生效；本轮交付设计资产，实际业务文件由以后具体任务生成。本角色写域之外的结果由主控安排唯一写者落盘；原始执行产物走.artifacts/agent-system/<task>/<run>/，不散落仓库根。
 
@@ -202,8 +204,8 @@ MCP create_page：parentPageID=S9eYDFAn；get_page_details：写前读目标页�
 | 关系 | 约定 |
 | --- | --- |
 | 上游 | 所有执行单元真实改动/报告，主控版本与交付范围 |
-| 下游 | 所有单元可执行文档、ONES Wiki导航、主控交付材料 |
-| 依赖 | 实际diff、源码/配置、原始运行证据；规范catalog、Agent/工具/Workflow映射；ONES Wiki现行内容 |
+| 下游 | 所有单元可执行文档、Notion hub导航、主控交付材料 |
+| 依赖 | 实际diff、源码/配置、原始运行证据；规范catalog、Agent/工具/Workflow映射；Notion hub现行内容 |
 | Workflow | documentation-sync |
 | Skills | agent-task-packet、project-context-check、standards-change-proposal、documentation-sync |
 
@@ -211,7 +213,7 @@ MCP create_page：parentPageID=S9eYDFAn；get_page_details：写前读目标页�
 
 冲突处理：先比较规范化绝对路径/父目录及远端节点；同目录唯一写者，公共POM/package/索引串行。冲突停新写者，由主控缩范围、换顺序或指定同一集成者；禁止强行覆盖。已存在工具不等于允许新建子Agent，委派遵循会话授权。
 
-配套Skill与扩展能力：本地链接/版本/远端同步证据检查Skill；先生成可审阅变更包，复用ONES MCP。 详见[Skills/Workflow规划](../SKILLS-WORKFLOWS-PLAN.md)。
+配套Skill与扩展能力：本地链接/版本/远端同步证据检查Skill；先生成可审阅变更包，复用Notion MCP。 详见[Skills/Workflow规划](../SKILLS-WORKFLOWS-PLAN.md)。
 
 ## 18. 文件修改边界和权限限制
 
@@ -227,11 +229,11 @@ MCP create_page：parentPageID=S9eYDFAn；get_page_details：写前读目标页�
 
 - README.md、docs/guides/**、docs/changelog/**、docs/notes/**中的明确文档
 - docs/standards/documentation/**的待审版本
-- ONES Wiki授权页面的最小修改
+- Notion hub授权页面的最小修改
 
-有效写权=用户授权∩角色写域∩任务包具体文件∩当前目录锁∩Hook实际限制。REVIEW文档维护权不包含修改正式APPROVED版本的权力；跨域只提案，由有写权的唯一拥有者处理。运行产物仅限授权证据目录。
+有效写权=用户授权∩角色写域∩任务包具体文件∩当前目录锁∩仓库保护约束。REVIEW文档维护权不包含修改正式APPROVED版本的权力；跨域只提案，由有写权的唯一拥有者处理。运行产物仅限授权证据目录。
 
-Git 写操作须有用户明确授权；主控记录用户原话、仓库、会话、HEAD、有效期及精确文件摘要后执行。2026-11-22 Bean 已授权主控与项目的常态 add/commit/push/merge（工作收尾必须提交并推送 GitHub），不重复索要已有授权。机器拒绝时保留证据并处理具体原因，不绕过。禁止未经确认删除文件、生产发布/生产数据库或破坏性基础设施操作、提交密钥、改v1、改保护Hook。正式技术栈/架构/门禁调整须明确批准。
+Git 写操作：2026-11-22 Bean 已授权常态 add/commit/push/merge（推送 origin/main），工作收尾必须提交并推送 GitHub，不重复索要已有授权。.codex/hooks.json 已清空，安全/授权与破坏性操作确认改为 Agent 自律执行；删除文件、生产发布、生产数据修改、破坏性基础设施操作需单独明确授权。不得提交密钥、修改v1。正式技术栈/架构/门禁调整须明确批准。
 
 
 

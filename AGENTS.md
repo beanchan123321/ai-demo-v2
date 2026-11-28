@@ -11,7 +11,7 @@
 | **1. 需求管理** | `atlassian-twg-cli` (Jira MCP) + Markdown | Jira 管状态与迭代排期；本地 PRD 管深度业务规则与边界 |
 | **2. 原型设计** | `figma` Plugin / MCP + FigJam | FigJam 管业务流；Figma Design 管组件与前端代码双向映射 |
 | **3. 架构设计** | `Draw.io` + `Mermaid` + `Repomix` | Mermaid 管时序/状态图；Draw.io 管系统架构与部署拓扑 |
-| **4. 编码实现** | `conductor` + 7 阶段特性开发流 | 强制先落盘 Spec 与执行计划，再分步编写业务代码与单测 |
+| **4. 编码实现** | 任务包契约（`docs/references/task-contract.md`）+ 7 阶段特性开发流 | 任务包定义写域与交接；规格与计划先行，再分步编码与单测 |
 | **5. 质量安全** | `sonarqube` + 内置安全基线 | 静态坏味道、漏洞、硬编码密钥红线校验，零阻断才提交 |
 | **6. 交付流转** | Git + Jira MCP | Conventional Commits 关联 Jira 单号；产物按五阶段落盘 |
 
@@ -20,12 +20,14 @@
 1. **需求拆解**：有 Jira-Key 先用 Jira MCP 拉上下文；新需求先落 `docs/prd/<KEY>-<模块名>.md`（背景目标→用户故事→业务规则→异常边界→Given-When-Then 验收标准），经确认后建 Epic/Story；PRD 顶部标 Jira-Key，Issue 描述回填 PRD 路径。
 2. **原型对齐**：有 Figma 链接走 Figma MCP 读图层/Tokens 1:1 还原；无稿先基于现有组件库出可交互原型评审。
 3. **架构图表**：「全局画架构图/反推架构图」先静默 `npx -y repomix --compress -o .tmp/arch-skeleton.xml` 提骨架再分析；时序图/简单状态机/<12 节点流程图用 Mermaid 内嵌；系统架构/拓扑/部署/泳道/ER 图生成合法 `<mxfile>` 存 `docs/diagrams/`（节点间距 ≥ 40px，正交路由）。
-4. **规格开发自审**：Conductor 协议先落 `conductor/tracks/<任务名>/` 的 `spec.md`+`plan.md` 经确认再编码，逐步打勾；单测覆盖全部 AC 与异常边界；完成后自审边界条件、空指针、重复度、命名再进质检。
+4. **规格开发自审**：接包先确认任务包（`agents/tasks/<task>.json`）写域与 AC，规格/计划先行再编码；单测覆盖全部 AC 与异常边界；完成后自审边界条件、空指针、重复度、命名再进质检。
 5. **门禁与提交**：SonarQube 扫描本次变更，Blocker/Critical 与硬编码密钥必须修复复检；提交信息 `<type>(<Jira-Key>): <简洁中文描述>`，PR 描述含 Jira-Key、架构图变更与自测结果，并流转 Jira 状态。
+
+唯一主链路为 **Jira（ADV）+ 本地 PRD（`docs/prd/<KEY>-<slug>.md`）+ 跨角色任务包（`agents/tasks/<task>.json`）**；仓库未启用 `conductor/tracks/` 流程，任务包未覆盖的环节一律以本链路为准。
 
 ---
 
-## 三、 安全基线与全局红线 (Security & Guardrails)
+## 二、 安全基线与全局红线 (Security & Guardrails)
 
 1. **安全编码基线**：严禁硬编码任何密钥、API Token 或密码（必须走环境变量或配置中心）；所有外部输入参数化查询防 SQL/命令注入；敏感接口校验数据归属防越权访问；前端富文本渲染必须 XSS 过滤。
 2. **目录与索引隔离**：所有 Repomix 临时快照仅输出 `.tmp/`（已 gitignore），严禁提交 Git 仓库或放入 `docs/`。
@@ -60,7 +62,7 @@ ai-demo-v2 的核心定位是**企业智能中枢（Enterprise Intelligence Hub�
 | 前端 | Vue 3 + Vite 8 + Element Plus + Pinia | Vue 3.5.x / Vite 8.0.x / Element Plus 2.13.7 / Pinia 3.0.x |
 | 部署 | Docker Compose（K8s 清单留档不演进） | — |
 
-约定：多模块微服务（2026-11-21 起，ADV-13），根 POM 聚合 `common`、`api/*`、`gateway/admin-gateway`（2026-11-27 新增 kb-service 端口 8092），Sonar 按模块路径扫描；统一 MyBatis 禁 MyBatis-Plus；springdoc/knife4j 默认关闭，网关不路由 API 文档；JaCoCo 下限 1%、CycloneDX SBOM、ArchUnit 红线；版本/模块/中间件变更时同步更新本表与根 `pom.xml`。
+约定：多模块微服务（2026-11-21 起，ADV-13），根 POM 聚合 `common`、`api/*`、`gateway/admin-gateway`（2026-11-27 新增 kb-service 端口 8092），Sonar 按模块路径扫描；统一 MyBatis 禁 MyBatis-Plus；springdoc/knife4j 默认关闭，网关不路由 API 文档；JaCoCo 下限 1%（仅存量防回归基线，见测试双轨口径）、CycloneDX SBOM、ArchUnit 红线；版本/模块/中间件变更时同步更新本表与根 `pom.xml`。
 
 ## Project Tracking (Jira)
 
@@ -89,6 +91,7 @@ ai-demo-v2 的核心定位是**企业智能中枢（Enterprise Intelligence Hub�
 - Stylelint 配置 `.stylelintrc.json`（`npm run lint:css`，空仓安全）；Token gate TOK-01 生效。
 - Snyk 门 PR 依赖（`--severity-threshold=high`）；Trivy 门容器镜像（CRITICAL,HIGH，ignore-unfixed），不双挂 PR gate；CI 接线 `.github/workflows/quality.yml`（Snyk 需 repo secret `SNYK_TOKEN`；Trivy 扫 `ops/docker/Dockerfile` 构建镜像）。
 - 可观测性：actuator + micrometer-prometheus，抓取 `/actuator/prometheus`，配置 `ops/prometheus/`；运行产物（JMeter/Playwright/测试结果）统一写 `.artifacts/`。
+- 测试双轨口径：JaCoCo 1% 仅为仓库存量构建防回归下限；本次任务新增/修改的核心业务逻辑必须补齐正常、边界、异常三类单测，不得以 1% 空门槛宣称测试通过。分层边界：单元测试覆盖服务/Mapper 内部逻辑与异常分支，集成测试覆盖跨模块协作与配置装配，API 测试覆盖网关路由与统一响应契约，UI 测试覆盖页面四态与关键交互。
 
 ## 项目 memory（跨 AI 工具共享）
 
@@ -105,7 +108,8 @@ ai-demo-v2 的核心定位是**企业智能中枢（Enterprise Intelligence Hub�
 | `.codex/agents/` | 机器加载的 Agent 配置（name / description / developer_instructions） |
 | `.agent/agents/` | Antigravity 原生子代理（由 `.agent/tools/sync_antigravity_agents.py` 从 TOML + registry 同步生成） |
 | `.agent/rules/` | Antigravity 自动触发规范入口（glob / model_decision 规则，内联 docs/standards 总则） |
-| `.agent/skills/` | 仓库级技能（Codex 自动发现） |
+| `.agent/skills/` | 仓库级技能源目录 |
+| `.agents/skills/` | Codex 默认扫描路径的 Skills 镜像（由 `.agent/tools/sync_codex_skills.py` 普通文件复制同步，禁止软链） |
 | `agents/README.md` | 13 单元索引、正式契约、配置与各自 18 项执行手册 |
 | `agents/registry.json` | 任务责任、写域、工具、Skills、Workflow 和规范关联 |
 | `agents/tools/` | 共享工具注册与使用手册；按任务选择，不全量执行 |

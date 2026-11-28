@@ -2,7 +2,7 @@
 id: STD-DEPLOYMENT
 status: APPROVED
 content_status: COMPLETE
-version: 1.0.2
+version: 1.0.4
 owner: devops_engineer
 ---
 
@@ -16,12 +16,12 @@ Docker Compose / 本地构建运行 / 监控。此总则提供跨条款应用顺
 
 | 适用场景 | 必读细则路径 | 核心关注点 |
 | --- | --- | --- |
-| Docker | `docs/standards/deployment/docker.md` | 部署与运维监控 |
-| 部署 | `docs/standards/deployment/deployment.md` | 部署与运维监控 |
-| 环境配置 | `docs/standards/deployment/environment-config.md` | 部署与运维监控 |
-| 监控日志 | `docs/standards/deployment/monitoring-logging.md` | 部署与运维监控 |
-| 备份恢复 | `docs/standards/deployment/backup-restore.md` | 部署与运维监控 |
-| 可观测与事件运维 | `docs/standards/deployment/observability-operations.md` | 部署与运维监控 |
+| 发布与回滚 | `docs/standards/deployment/deployment.md` | 环境制品摘要与生产授权 |
+| Docker 构建 | `docs/standards/deployment/docker.md` | 上下文最小与非root运行 |
+| 环境配置管理 | `docs/standards/deployment/environment-config.md` | 变量登记敏感值与fail-fast |
+| 监控指标 | `docs/standards/deployment/monitoring-logging.md` | Prometheus 指标与抓取核验 |
+| 备份恢复 | `docs/standards/deployment/backup-restore.md` | RPO/RTO 与可恢复性验证 |
+| 可观测运维 | `docs/standards/deployment/observability-operations.md` | 三类日志贯通与审计排障 |
 
 ## 2. 适用技术栈与事实源
 

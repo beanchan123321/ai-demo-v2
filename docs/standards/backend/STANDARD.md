@@ -2,7 +2,7 @@
 id: STD-BACKEND
 status: APPROVED
 content_status: COMPLETE
-version: 1.0.2
+version: 1.0.4
 owner: java_developer
 ---
 
@@ -16,11 +16,11 @@ JDK25 / Spring Boot 4.2.0 / Spring AI / MyBatis。此总则提供跨条款应用
 
 | 适用场景 | 必读细则路径 | 核心关注点 |
 | --- | --- | --- |
-| Java 编码 | `docs/standards/backend/java-coding.md` | Java/Spring/MyBatis 实现 |
-| Spring Boot 开发 | `docs/standards/backend/spring-boot-development.md` | Java/Spring/MyBatis 实现 |
-| 数据访问 | `docs/standards/backend/data-access.md` | Java/Spring/MyBatis 实现 |
-| 事务 | `docs/standards/backend/transactions.md` | Java/Spring/MyBatis 实现 |
-| 异常和日志 | `docs/standards/backend/exceptions-and-logging.md` | Java/Spring/MyBatis 实现 |
+| Java 编码与分层 | `docs/standards/backend/java-coding.md` | 包结构职责单一与入参校验 |
+| Spring Boot 开发 | `docs/standards/backend/spring-boot-development.md` | 构造注入与外部化配置 |
+| 数据访问 MyBatis | `docs/standards/backend/data-access.md` | #{} 参数化与分页上限 |
+| 事务边界 | `docs/standards/backend/transactions.md` | 代理生效路径传播与回滚 |
+| 异常与日志 | `docs/standards/backend/exceptions-and-logging.md` | 异常分级映射与参数化日志 |
 
 ## 2. 适用技术栈与事实源
 
