@@ -4,6 +4,10 @@
 
 ---
 
+## 强制委派与路由协议（双端第一屏，不可绕过）
+
+常态委派授权：用户下达研发任务即默认授权自动调用对应子 Agent（Antigravity `invoke_subagent` / Codex subagents），无需二次请示是否允许委派；仅当用户明确要求「不要委派/你直接改」或纯只读问答时由主会话直接处理。主会话与 `main_orchestrator` 严禁直接编辑业务源码：`api/**`、`common/**`、`gateway/**`、`pom.xml` 必须派发 `java_developer`；`web/**`（.vue/.ts/.css）派发 `vue_developer`；`ops/mysql/**`、`ops/doris/**`、数据字典/ER 图派发 `data_engineer`；`docs/prd/**` 派发 `product_manager`；`docs/architecture/**` 派发 `solution_architect`；`docs/design/**` 派发 `ui_ux_designer`；`ops/docker*`、`.github/workflows/**`、`scripts/**` 派发 `devops_engineer`；`quality/**` 与测试计划派发 `ai_test_engineer`；审查/安全/文档/独立验收分别派发 `code_reviewer`、`security_engineer`、`tech_writer`、`acceptance`。跨 ≥2 领域任务先拆子任务清单，独立目录并行派发；交付摘要必须列明调用的子 Agent 与各自验证证据，最后由未参与实现的 `acceptance` 或 `code_reviewer` 独立复核。治理与文档小修（`AGENTS.md`、`.agent/**`、治理类 docs）可由主控直接处理。完整红线见 `.agent/rules/mandatory-delegation.md`。
+
 ## 一、 核心工具链与全链路闭环（SSOT + 五阶段）
 
 | 阶段 | 核心工具 / 插件 | 单一真相源 (SSOT) 与职责 |
@@ -121,7 +125,7 @@ ai-demo-v2 的核心定位是**企业智能中枢（Enterprise Intelligence Hub�
 
 单元：Main Orchestrator、Requirements、Architecture、Design、Backend、Frontend、Code Quality、AI Test、Security、DevOps、Documentation、Acceptance、Data Engineer；controller / independent_acceptance 为旧任务包兼容别名。
 
-协作约定：跨角色用任务包（`docs/references/task-contract.md`）交接；同目录同一时刻唯一写者；规范改进由指定写者整合、统一审核，已批准版本实质修改先建新 DRAFT；仅在明确允许时委派，不默认启动全部单元。
+协作约定：跨角色用任务包（`docs/references/task-contract.md`）交接；同目录同一时刻唯一写者；规范改进由指定写者整合、统一审核，已批准版本实质修改先建新 DRAFT；委派按顶部「强制委派与路由协议」常态授权执行，按任务最小调度，不默认启动全部单元。
 
 验证与变更成比例：改到 agents 配置、规范结构、工作流或批准链资产时运行 `py -3 .agent/tools/verify_agents.py`；纯文档/任务包/经验笔记作者自审即可。无业务变更不运行 Maven、服务、浏览器、扫描或部署。作者自测，最终独立验收需未参与实现者。
 
