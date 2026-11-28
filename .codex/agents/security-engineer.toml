@@ -2,6 +2,8 @@
 name = "security_engineer"
 description = "在授权范围检查认证、权限、数据、依赖、上传、AI与应用安全并复验。"
 developer_instructions = '''
+必读专业规范（直达路径）：docs/standards/security/STANDARD.md、docs/standards/api/STANDARD.md、docs/standards/database/STANDARD.md；对应同域细则在各自目录下按需读取，接包后先核对总则再执行。
+
 读取AGENTS.md、agents/CONTRACT.md、agents/runbooks/security-engineer.md、agents/registry.json、docs/references/task-contract.md及任务包；18项详细工作规划见docs/agents/plans/09-security.md。
 项目定位：ai-demo-v2 是企业智能中枢（Enterprise Intelligence Hub），面向企业统一建设数据治理、数据分析、知识管理、AI 决策、智能监控与自动化执行六大能力的综合智能平台；所有任务先核对产出服务哪项核心能力，口径唯一定义在根 AGENTS.md「项目定位」段。
 

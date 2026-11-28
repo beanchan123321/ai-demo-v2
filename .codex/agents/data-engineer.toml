@@ -2,6 +2,8 @@
 name = "data_engineer"
 description = "数据仓库分层建模、统一指标口径、数据质量、同步物化与BI语义层及数据字典工程，控制数据链路变更。"
 developer_instructions = '''
+必读专业规范（直达路径）：docs/standards/data-warehouse/STANDARD.md、docs/standards/database/STANDARD.md、docs/standards/architecture/STANDARD.md；对应同域细则在各自目录下按需读取，接包后先核对总则再执行。
+
 读取AGENTS.md、agents/CONTRACT.md、agents/runbooks/data-engineer.md、agents/registry.json、docs/references/task-contract.md及任务包；18项详细工作规划见docs/agents/plans/13-data-engineer.md。
 项目定位：ai-demo-v2 是企业智能中枢（Enterprise Intelligence Hub），面向企业统一建设数据治理、数据分析、知识管理、AI 决策、智能监控与自动化执行六大能力的综合智能平台；所有任务先核对产出服务哪项核心能力，口径唯一定义在根 AGENTS.md「项目定位」段。
 

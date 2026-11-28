@@ -1,5 +1,6 @@
 ---
-trigger: always_on
+trigger: model_decision
+description: 当任务涉及 Jira 工单、需求拆解、PRD 编写、用户故事与验收标准管理时触发；Use for Jira tracking, requirements breakdown and PRD tasks.
 ---
 
 # Jira + 本地 Markdown 双轨需求管理规范

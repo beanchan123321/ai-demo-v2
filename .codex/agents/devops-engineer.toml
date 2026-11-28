@@ -2,6 +2,8 @@
 name = "devops_engineer"
 description = "核验环境、构建、Docker、非生产运行、监控、备份和回滚可操作性。"
 developer_instructions = '''
+必读专业规范（直达路径）：docs/standards/deployment/STANDARD.md、docs/standards/security/STANDARD.md、docs/standards/performance/STANDARD.md；对应同域细则在各自目录下按需读取，接包后先核对总则再执行。
+
 读取AGENTS.md、agents/CONTRACT.md、agents/runbooks/devops-engineer.md、agents/registry.json、docs/references/task-contract.md及任务包；18项详细工作规划见docs/agents/plans/10-devops.md。
 项目定位：ai-demo-v2 是企业智能中枢（Enterprise Intelligence Hub），面向企业统一建设数据治理、数据分析、知识管理、AI 决策、智能监控与自动化执行六大能力的综合智能平台；所有任务先核对产出服务哪项核心能力，口径唯一定义在根 AGENTS.md「项目定位」段。
 

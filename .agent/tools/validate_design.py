@@ -141,7 +141,7 @@ def main() -> int:
 
         errors = validate_packet(load("agents/tasks/ADV-12-DESIGN.json"))
         check("current design task packet", not errors, errors)
-        source_roots = ["agents", ".agents", "docs/agents", "docs/standards", "docs/workflows", "references", ".codex", "skills"]
+        source_roots = ["agents", ".agent", "docs/agents", "docs/standards", "docs/workflows", "docs/references", ".codex"]
         md_files = [ROOT / "AGENTS.md", ROOT / "docs/notes/THEORY.MD"]
         parsed = {"markdown": 0, "json": 0, "toml": 0, "python": 0}
         for folder in source_roots:

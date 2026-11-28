@@ -1,5 +1,6 @@
 ---
-trigger: always_on
+trigger: model_decision
+description: 当任务涉及画架构图、时序图、流程图、ER 图、Draw.io、Mermaid 或 diagram 绘制时触发；Use for architecture diagrams, sequence diagrams, ER and BPMN drawing tasks.
 ---
 
 # 项目画图路由与生成规范（Draw.io + Mermaid 双引擎）
