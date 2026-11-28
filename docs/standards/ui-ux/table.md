@@ -2,7 +2,7 @@
 id: SPEC-UI-TABLE
 status: APPROVED
 content_status: COMPLETE
-version: 1.2.4
+version: 1.2.5
 owner: ui_ux_designer
 ---
 
@@ -65,9 +65,5 @@ Element Plus 2.13.x el-table/pagination 能力优先复用；表格视觉（斑�
 ## 9. 版本、评审及维护
 
 1.2.4 · 2026-11-23 · APPROVED · SPEC-UI-TABLE-05 补齐排序指示器视觉/对齐/三态口径：统一 16×16 承载、7×4 双向箭头、#64748B/1.5px、与标题垂直居中并 inline 位于文字右侧，禁止所有字段挂排序或箭头换行；SPEC-UI-TABLE-06 明确列表表格只保留 1px #F1F5F9 横向分隔线，左右与上边框为 0，禁止竖向边框与独立竖线容器。2026-11-23 Bean 会话指出创建时间箭头下换行、表格样式不统一且不应有竖边框；Figma 设计规范页已同步，未新增批准记录。
-1.2.3 · 2026-11-23 · APPROVED · SPEC-UI-TABLE-05 收紧为「仅时间类字段显示排序控件」（数值/枚举/名称等一律不显示）；SPEC-UI-TABLE-01 固定操作顺序「详情→编辑→删除」并按 SPEC-UI-VISUAL-15 锁定详情灰/编辑蓝/删除红三色与无底色。2026-11-23 Bean 会话指示「排序按钮只在拥有时间的字段生效」与「详情不应蓝色、要全项目统一语义」；来源为 Bean 会话指示，未新增批准记录。
-1.2.1 · 2026-11-23 · APPROVED · SPEC-UI-TABLE-04 补充：空值占位符与同列文本使用相同左右内边距（8px）与对齐方式，禁止贴单元格边缘。2026-11-23 Bean 会话确认占位符边距口径，未新增批准记录。
-1.2.2 · 2026-11-23 · APPROVED · SPEC-UI-TABLE-06 改写：列表页数据行统一 40px（32px 紧凑行高需显式声明且整表一致）、单元格单行省略号不撑高行、同表行高一致、弹窗克隆背景层与当页列表同批归一。2026-11-23 Bean 会话确认日志管理整页按系统管理标准改造口径，未新增批准记录。
-1.2.0 · 2026-11-23 · APPROVED · SPEC-UI-TABLE-04 改写空值占位为半角「-」并规定次要色与随列对齐；TABLE-02 补充固定值列居中且单行；TABLE-03 补充按列宽展示、单行省略号+tooltip、禁止折行撑破。2026-11-23 Bean 会话确认空值占位与固定值列显示口径，未新增批准记录。
-1.1.0 · 2026-11-23 · APPROVED · SPEC-UI-TABLE-01 补充：删除/停用操作统一使用全局语义危险色令牌，页面不得自定色值；SPEC-UI-TABLE-05 补充：仅后端白名单中的可排序字段渲染排序指示器，未启用排序的列不渲染箭头。2026-11-23 Bean 会话确认系统管理页面视觉修正口径生效；来源为 Bean 会话指示，未新增批准记录。
-1.0.0 DRAFT：由 v1 TBL v1.1 转写，吸收 2026-11-19 用户拍板口径（短值列定宽同行展示、操作列间距保留）；2026-11-21 Bean 会话内确认领域 owner 复核通过并批准生效，批准记录见 docs/agents/approvals/ADV-12-approved.json（扩展留档 docs/agents/approvals/ADV-12-APPROVAL-20261121-DSG.json）。后续变更遵循 ../LIFECYCLE.md。
+
+更早版本历史见 Git 历史与本批准链 docs/agents/approvals/ADV-12-approved.json；实质修改建立新 DRAFT。

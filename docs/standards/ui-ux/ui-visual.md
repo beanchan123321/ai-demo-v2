@@ -2,7 +2,7 @@
 id: SPEC-UI-VISUAL
 status: APPROVED
 content_status: COMPLETE
-version: 1.2.5
+version: 1.2.6
 owner: ui_ux_designer
 ---
 
@@ -82,15 +82,5 @@ Workflow 与原始报告要求见 docs/workflows/ 与 agents/CONTRACT.md；首�
 ## 9. 版本、评审及维护
 
 1.2.3 · 2026-11-23 · APPROVED · 新增 SPEC-UI-VISUAL-16：成功语义文字固定 #047857，禁止品牌蓝或旧主题绿；表单普通选项与描述文字保持中性色，避免规则配置新增弹窗文字被误染绿色。2026-11-23 Bean 会话指出「发送渠道字绿色，不是蓝色」「规则配置新增弹窗有些字变了绿色」；Figma 设计规范页已同步，未新增批准记录。
-1.2.2 · 2026-11-23 · APPROVED · SPEC-UI-VISUAL-13 补齐分页每页条数/跳页输入与页面顶部 AI 搜索栏容器描边令牌（#CBD5E1，禁止 #E2E8F0）；SPEC-UI-VISUAL-15 补齐导出图标口径（固定 Export 16px 前置，下载模板用 Export 图形、导入用 Import 图形），与 Figma 设计规范页同步。2026-11-23 Bean 会话指出导出按钮图标未按规范、搜索栏边框缺失；来源为 Bean 会话指示与规范页更新，未新增批准记录。
-1.2.1 · 2026-11-23 · APPROVED · SPEC-UI-VISUAL-13 补齐输入类控件令牌（白底 + 1px #CBD5E1 描边，禁止 #E2E8F0 与双层描边；筛选输入 32 高 r4、大号智能搜索框 44 高 r8），与 Figma 设计规范页同步。来源为 Bean 会话指示与规范页更新，未新增批准记录。
-1.2.0 · 2026-11-23 · APPROVED · 新增 SPEC-UI-VISUAL-15（操作语义与按钮分层令牌：主/次/危险/行内文字/弹窗按钮的精确色值与几何，筛选区搜索必须主色实底，同义操作全项目唯一形态）。2026-11-23 Bean 会话指示「整个设计的语义和按钮没有统一」「系统管理页面搜索没有蓝色底」，并裁决两边冲突按 Figma 设计规范执行；来源为 Bean 会话指示，未新增批准记录。
-1.1.0 · 2026-11-23 · APPROVED · 新增 SPEC-UI-VISUAL-09~14（删除链接危险色令牌、按钮类型与背景、弹窗 radio 中性文案、排序/搜索/下拉控件 1px 边框、弹窗确认按钮纯文字）。2026-11-23 Bean 会话确认系统管理页面视觉修正口径生效；来源为 Bean 会话指示，未新增批准记录。
-版本与批准链统一见 docs/standards/LIFECYCLE.md 与 docs/agents/approvals/ADV-12-approved.json；后续实质修改进入新的DRAFT版本。
 
-关联领域总则：docs/standards/ui-ux/STANDARD.md（跨领域概念只引用对应责任规范，不重复阈值）。
-
-
-
-
-
+更早版本历史见 Git 历史与本批准链 docs/agents/approvals/ADV-12-approved.json；实质修改建立新 DRAFT。

@@ -2,7 +2,7 @@
 id: SPEC-DATA-WAREHOUSE
 status: APPROVED
 content_status: COMPLETE
-version: 1.2.0
+version: 1.2.1
 owner: data_engineer
 ---
 
@@ -73,5 +73,5 @@ Workflow：docs/workflows/architecture-design.md。命令 ID：system-verify。
 ## 9. 版本、评审及维护
 
 1.2.0 · 2026-11-22 · APPROVED · Bean 2026-11-22 会话指令：Doris/SeaTunnel 从「规划」改为「已采用」（技术沿用），同步登记 dw/bi 域数据字典（DICTIONARY.md 静态维护段，29 表）与 dw-bi-migration 链路文档；无规则条款增删，版本 +0.1。
-1.1.0 · 2026-11-21 · APPROVED · ADV-29 增补 DW-15（BI 看板只读态边界）与 DW-16（卡片级故障隔离），批准 ADV-12-APPROVAL-20261121-R2；批准记录见 docs/agents/approvals/ADV-12-approved.json。
-1.0.0 · 2026-11-21 · APPROVED · Bean 批准新领域并入 v2 并指定数据字典归本角色管辖（本会话明确指示）；批准记录见 docs/agents/approvals/ADV-12-approved.json。关联：SPEC-DATABASE-DESIGN（源库建模）、SPEC-DBA-OPERATIONS（源库运维）、SPEC-INTERACTION-STATE-FEEDBACK（BI 加载反馈）、SPEC-PROJECT-SECURITY-09（数据分类分级）。
+
+更早版本历史见 Git 历史与本批准链 docs/agents/approvals/ADV-12-approved.json；实质修改建立新 DRAFT。

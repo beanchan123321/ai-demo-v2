@@ -81,12 +81,12 @@ ai-demo-v2 的核心定位是**企业智能中枢（Enterprise Intelligence Hub�
 ## Source Repository (GitHub)
 
 - 代码仓库 **ai-demo-v2**：https://github.com/beanchan123321/ai-demo-v2 （owner `beanchan123321`，默认分支 `main`，private）；本地 checkout `C:\Users\Administrator\IdeaProjects\ai-demo`，remote `origin`。
-- 全部代码、配置、文档变更落本仓库（commit + push main）；v1（`IdeaProjects4/ai-demo`）保持只读。读文件/查历史用 GitHub tools（`get_file_contents`、`list_commits`、`search_code`）。
+- 全部代码、配置、文档变更落本仓库（commit + push main）。读文件/查历史用 GitHub tools（`get_file_contents`、`list_commits`、`search_code`）。
 
 ## Quality Baseline (v2)
 
 - 门禁决策记录 `docs/quality/DECISIONS.md`（改 lint/安全门禁前先读）；工具链总表与验证证据 `docs/quality/TOOLCHAIN.md`。
-- Stylelint 配置 `.stylelintrc.json`（`npm run lint:css`，空仓安全）；Token gate TOK-01 生效；v1 不引入 Stylelint。
+- Stylelint 配置 `.stylelintrc.json`（`npm run lint:css`，空仓安全）；Token gate TOK-01 生效。
 - Snyk 门 PR 依赖（`--severity-threshold=high`）；Trivy 门容器镜像（CRITICAL,HIGH，ignore-unfixed），不双挂 PR gate；CI 接线 `.github/workflows/quality.yml`（Snyk 需 repo secret `SNYK_TOKEN`；Trivy 扫 `ops/docker/Dockerfile` 构建镜像）。
 - 可观测性：actuator + micrometer-prometheus，抓取 `/actuator/prometheus`，配置 `ops/prometheus/`；运行产物（JMeter/Playwright/测试结果）统一写 `.artifacts/`。
 
@@ -94,12 +94,7 @@ ai-demo-v2 的核心定位是**企业智能中枢（Enterprise Intelligence Hub�
 
 - 接到任务先读 `memory/INDEX.md` 按需读主题笔记；memory 是经验不是规范，与 docs/standards 冲突时以规范为准。
 - 任务收尾把可复用经验写入 `memory/notes/<topic>.md` 并更新 INDEX.md（追加不覆盖他人条目；同目录唯一写者）。
-- 部署/环境类记忆使用前必须重新核实；过期标注 DEPRECATED 并注明替代条目，不静默删除；V1 存量经验模式类进 notes/、环境类进 archive/v1/。
-
-## Reference Sources (read-only)
-
-- v1 参考仓库只读：`C:\Users\Administrator\IdeaProjects4\ai-demo`，本项目只拷贝/参考，任何改动落 v2，不回写、不修改 v1 文档。常用参考覆盖依赖版本、前端工程、质量门禁、CI、静态规则与监控编排（详见 v1 `docs/` 17 分区）。
-- v1「已拍板」结论只作历史口径参考；v2 生效口径以 `docs/quality/DECISIONS.md` 为准，不一致按 v2 执行。
+- 部署/环境类记忆使用前必须重新核实；过期标注 DEPRECATED 并注明替代条目，不静默删除。
 
 ## Agent 执行体系（13 个执行单元）
 
@@ -128,7 +123,7 @@ ai-demo-v2 的核心定位是**企业智能中枢（Enterprise Intelligence Hub�
 
 决策权在执行方：用户安排的工作即视为授权，落地与收尾由执行单元或主控直接推进；仅高危、不可逆或超授权范围动作需事先确认（2026-11-21 Bean 指令）。
 
-Git 写操作：2026-11-22 Bean 已授权常态 `git add/commit/push/merge`（推送 origin/main），收尾必须提交推送，不重复索要授权；主控记录用户原话、仓库、会话、HEAD 与精确文件摘要。`.codex/hooks.json` 已清空（移除 Hook 拦截，安全与授权改为自律执行）。不得绕过授权、提交密钥；删除文件、生产发布、生产数据修改、破坏性基础设施操作需单独明确授权；v1 只读。
+Git 写操作：2026-11-22 Bean 已授权常态 `git add/commit/push/merge`（推送 origin/main），收尾必须提交推送，不重复索要授权；主控记录用户原话、仓库、会话、HEAD 与精确文件摘要。`.codex/hooks.json` 已清空（移除 Hook 拦截，安全与授权改为自律执行）。不得绕过授权、提交密钥；删除文件、生产发布、生产数据修改、破坏性基础设施操作需单独明确授权。
 
 本地工作契约和规范立即适用；新建 Agent 实例读新 TOML，已运行实例不宣称热加载。
 

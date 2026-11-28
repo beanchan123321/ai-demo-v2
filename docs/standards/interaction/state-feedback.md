@@ -2,7 +2,7 @@
 id: SPEC-INTERACTION-STATE-FEEDBACK
 status: APPROVED
 content_status: COMPLETE
-version: 1.1.0
+version: 1.1.1
 owner: ui_ux_designer
 ---
 
@@ -67,4 +67,5 @@ Workflow：docs/workflows/ui-design.md。命令 ID：system-verify。
 ## 9. 版本、评审及维护
 
 1.1.0 · 2026-11-21 · APPROVED · ADV-29 增补 ISF-10（实时告警分级降噪），批准 ADV-12-APPROVAL-20261121-R2；批准记录见 docs/agents/approvals/ADV-12-approved.json。
-1.0.0 · 2026-11-21 · APPROVED · Bean 批准 v1 文档吸收并入 v2（本会话明确指示）；批准记录见 docs/agents/approvals/ADV-12-approved.json。关联领域总则：docs/standards/interaction/STANDARD.md；BI 可视化侧轮询与筛选交互见 SPEC-DATA-WAREHOUSE-12。
+
+更早版本历史见 Git 历史与本批准链 docs/agents/approvals/ADV-12-approved.json；实质修改建立新 DRAFT。
