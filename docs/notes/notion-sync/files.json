@@ -171,5 +171,21 @@
     "mode": "full_body",
     "notion_url": "https://app.notion.com/p/425c164a7ba081759cb4fe1c86355ac0",
     "note": "ADV-143 清理批次：整页替换为 v1.1（6 Controller / 56 端点 / 13 张 bi_* 表，会议看板与行列权限改已移除注记）；回读抽验版本头、端点合计、变更记录 v1.1 行命中"
+  },
+  {
+    "repo": ".agent/rules/notion-doc-sync.md",
+    "notion": "02 · 架构与决策（文档同步闭环规则行）",
+    "status": "synced",
+    "synced_at": "2026-11-28T23:05:00+08:00",
+    "mode": "index_row",
+    "note": "ADV-148 新增统一 Notion 同步红线规则；02 分区第四条规则行已由并行代理完成并回读确认"
+  },
+  {
+    "repo": ".codex/agents/*.toml（13 单元 Notion 同步红线注入）",
+    "notion": "07 · Agent 体系（仅导航口径）",
+    "status": "repo_only",
+    "synced_at": "2026-11-28T23:00:00+08:00",
+    "mode": "ledger",
+    "note": "ADV-148 13 TOML 注入属机器配置；Notion 07 分区仅维护单元数量与链接，按 guides/notion-sync-guide.md 第 2 节不复制正文，本批无正文同步目标"
   }
 ]

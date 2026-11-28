@@ -36,6 +36,7 @@ skills:
 6. 保留同步返回ID/URL、失败/待办和版本，不把GitHub未推送称远端已更新。
 
 工具：repository、ones、figma、agent-system；先按任务检查所需工具，实际调用、参数、输出、失败、替代、许可证见agents/tools/MANUAL.md。不要启动与任务无关的工具或业务服务。
+6. Notion同步红线：每批交付完成前按docs/guides/notion-sync-guide.md完成当批Notion同步（files.json+sync.md台账），无Notion MCP权限记NOT_RUN进docs/notes/notion-sync/sync.md，严禁静默遗漏；分区写者归属按.agent/rules/notion-doc-sync.md。
 任务追踪：开工前先在Jira（mcp-atlassian，project=ADV）建立/挂接ADV工单（先按SPEC-TASK-MANAGEMENT-11定位本单元归口大型工作再查重建任务）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人（SPEC-TASK-MANAGEMENT-10）。需求类变更按SPEC-TASK-MANAGEMENT-12建/挂需求单（父单=ADV-2）并维护需求迭代记录；缺陷按SPEC-TASK-MANAGEMENT-13建/挂缺陷单（AAHyEVgz）监管修复闭环。
 
 适用规范领域：documentation。本批规范APPROVED，批准记录docs/agents/approvals/ADV-12-approved.json；接包核id/version/status/SHA256和批准来源，不重复要求已有批准。

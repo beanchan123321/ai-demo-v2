@@ -40,6 +40,7 @@
 5. **数据库变更四步闭环**（详见 `.agent/rules/db-schema-sync.md`）：涉及表结构新增/修改/删除时，DDL 与 COMMENT 落盘 `ops/mysql/init/` 或 `ops/mysql/migration/`、同步 `docs/architecture/data/DICTIONARY.md`、同步 `docs/diagrams/db-er.drawio`（含逻辑外键连线）、按 `docs/guides/notion-sync-guide.md` 更新 Notion 索引；缺任何一步不得宣称数据库变更完成。新建连库微服务必须自带 `db/migration/` 目录与专属 `spring.flyway.table`（`flyway_schema_history_<module>`），同一物理表只允许归属模块迁移（表归属 SSOT），`ops/mysql/init/` 为空库 Docker 全量基线。
 6. **需求与产品文档同步红线**（详见 `.agent/rules/requirements-product-sync.md`）：功能/模块/需求口径变更必须核对 Notion 需求文档与产品文档 V1.0.1 并补 REQ/US/ACC/AC 条目；product_manager 唯一写者，其他单元只核对上报缺口；无 Notion 权限记 NOT_RUN 进 `docs/notes/notion-sync/sync.md`，缺核对不得宣称功能交付完成。
 7. **技术架构文档同步红线**（详见 `.agent/rules/architecture-tech-doc-sync.md`）：服务模块上线/下线或服务级架构变更必须核对 Notion 02 分区服务级技术开发文档并同步 `docs/architecture/<task>/`（CURRENT/ADR）；solution_architect 唯一写者，其他单元只核对上报缺口；无 Notion 权限记 NOT_RUN 进 `docs/notes/notion-sync/sync.md`，缺核对不得宣称架构交付完成。
+8. **Notion 同步红线**（详见 `.agent/rules/notion-doc-sync.md`）：所有单元每批交付完成前必须按分区×写者归属完成当批 Notion 同步三件套——files.json 条目、`docs/notes/notion-sync/sync.md` 批次记录、对应分区索引/结论行；无 Notion 权限记 NOT_RUN 进 sync.md，严禁静默遗漏；分区写者不在场时主控仅可代登记索引行/状态修正并在台账注明，不代写正文。
 
 ---
 

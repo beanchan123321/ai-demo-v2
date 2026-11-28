@@ -239,3 +239,14 @@ NOT_RUN / 遗留：
 | 3 | files.json | ADV-141 两条 NOT_RUN（DICTIONARY.md / db-er.drawio）转 synced；新增 data-bi.md v1.1 条目（synced） | 完成 |
 
 过程记录与纠偏：02 分区首次「新增 ER 行」定点更新时把「关键资产索引」表写坏（整段退化为单行转义文本），经回读发现后已用整页 replace_content 重建该页（7 个子页引用全部保留，无内容丢失），Notion update_content 对已损坏 inline 文本的 old_str 匹配不可修复，整页重建是唯一恢复路径。ADV-141 欠账至此清零。
+
+## 2026-11-28 批次：ADV-148 Notion 同步红线统一治理（02 分区规则行已同步，07 导航口径待评估）
+
+背景：系统性治理——所有 agent 干完活不更新 Notion 的根因治理，落地统一规则 `.agent/rules/notion-doc-sync.md`（model_decision 触发，覆盖全部 13 单元）+ `AGENTS.md` 全局红线第 8 条 + 13 个 `.codex/agents/*.toml` 第 6 条 Notion 同步红线注入 + 批准 JSON 哈希轮换。Notion 分区欠账（02 规则行 / 03 SC-005~007 APPROVED + 索引行 / 05 / 06 索引行 / 08 决策行）已由并行代理全部完成并回读确认，本批台账按该结果登记。
+
+| 仓库文件 | 目标分区 | 状态 | 说明 |
+| --- | --- | --- | --- |
+| .agent/rules/notion-doc-sync.md | 02 · 架构与决策 | 成功（并行代理完成+回读确认） | 02 分区第四条文档同步闭环规则行，已回读确认后转 synced |
+| .codex/agents/*.toml（13 单元） | 07 · Agent 体系（仅导航口径） | repo_only | 按 guide 第 2 节不复制正文；07 分区单元数量口径如需同步由后续批次评估 |
+
+本批无其他 NOT_RUN 遗留；07 分区导航口径待后续批次评估。
