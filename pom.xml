@@ -150,6 +150,10 @@
             </dependency>
 
             <!-- 统一版本治理：子模块只写坐标 -->
+            <!-- 2026-11-28 ADV-142：Flyway（spring-boot-starter-flyway / flyway-mysql）版本由 parent
+                 spring-boot-starter-parent 4.2.0 的 spring-boot-dependencies BOM 管理（flyway 12.11.0）。
+                 注意：本 dependencyManagement 不得为这两个坐标添加无版本条目——child 条目会整体覆盖
+                 parent 的带版本声明，导致全链路 version missing；子模块直接写坐标即可。 -->
             <dependency>
                 <groupId>io.milvus</groupId>
                 <artifactId>milvus-sdk-java</artifactId>

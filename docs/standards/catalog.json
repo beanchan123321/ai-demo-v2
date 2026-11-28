@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "task": "ADV-12",
-  "version": "1.5.5",
+  "version": "1.5.6",
   "content_status": "COMPLETE",
   "status": "APPROVED",
   "expected_count": 79,
@@ -1133,7 +1133,7 @@
       "domain": "database",
       "status": "APPROVED",
       "content_status": "COMPLETE",
-      "version": "1.0.2",
+      "version": "1.1.0",
       "file": "docs/standards/database/database-design.md",
       "workflow": "architecture-design",
       "rules": [
@@ -1191,10 +1191,10 @@
         "approved_by": "Bean",
         "approved_at": "2026-11-21T00:00:00.000Z",
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
-        "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
+        "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新；2026-11-28 ADV-142：新增 Flyway 独立历史表/表归属 SSOT/迁移纪律（第9.1节），版本 1.0.2→1.1.0（Bean 授权）",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "5d4a9a170b8c93f08111cc16e75e66a321b3617727b55b7dfdc4ead168a3b7a9",
-        "previous_sha256": "ff77740f1ddde738a14eb0d10552f2e023ecdf52d16d167f1302e04656b906a0"
+        "sha256": "11d6b993c66480d09bd84644a009d9ce292b71ef6148bd93a2c9c2d2d6bbe307",
+        "previous_sha256": "8bd252a93a64a4f130b15cd355a7af8aec0ead4da4b95026eebd577a42103b7c"
       },
       "commands": [
         "system-verify"

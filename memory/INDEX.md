@@ -11,7 +11,7 @@
 | --- | --- | --- | --- |
 | [micro-frontend-architecture.md](notes/micro-frontend-architecture.md) | 微前端落地模式 | MF 动态注册+路由契约+种子ID纪律；envDir 指向 web/ 保 SM4 与守卫吐司双保险 | 2026-11-24 |
 | [compose-baseline-v2.md](notes/compose-baseline-v2.md) | Compose 编排基线 | .sql init 不展开环境变量必须用 .sh；profiles 隔离数据栈/监控 | 2026-11-22 |
-| [kb-service-phase0.md](notes/kb-service-phase0.md) | kb-service 落地 | 8092 接网关；Flyway 共库独立 table+baseline-version=0；deleted=id 唯一键 | 2026-11-27 |
+| [kb-service-phase0.md](notes/kb-service-phase0.md) | kb-service 落地 | 8092 接网关；Flyway 独立历史表+deleted=id 唯一键；baseline-version 统一为 1（ADV-142） | 2026-11-28 |
 | [sca-boot4-nacos-prefix-migration.md](notes/sca-boot4-nacos-prefix-migration.md) | Boot4 Nacos 前缀迁移 | config 侧 spring.nacos.* 与 discovery 侧不对称；凭据须双前缀注入 | 2026-11-22 |
 | [sc2025-lb-webclient-trap.md](notes/sc2025-lb-webclient-trap.md) | SC 2025.1 装配陷阱 | WebClient.Builder 须自带 @LoadBalanced；SCG connect-timeout 是整数毫秒 | 2026-10-24 |
 | [bi-dataset-conventions.md](notes/bi-dataset-conventions.md) | BI 数据集约定 | 参数化 SQL 字段回退读取+系统注入参数；Doris 丢子查询内无 LIMIT 的 ORDER BY | 2026-10-22 |

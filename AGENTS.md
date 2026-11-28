@@ -37,7 +37,7 @@
 2. **目录与索引隔离**：所有 Repomix 临时快照仅输出 `.tmp/`（已 gitignore），严禁提交 Git 仓库或放入 `docs/`。
 3. **高危操作授权**：数据库破坏性迁移（DROP/TRUNCATE）、生产环境发布、批量删除 Jira Issue、强制推送前必须暂停并显式授权。
 4. **文档一致性与规则自检（快捷指令“审计规则”）**：修改核心接口或 Schema 后同步更新 `docs/` 对应文档；收到“审计规则”自动检查本文件与项目规则的冗余、矛盾、过时项并输出精简建议。
-5. **数据库变更四步闭环**（详见 `.agent/rules/db-schema-sync.md`）：涉及表结构新增/修改/删除时，DDL 与 COMMENT 落盘 `ops/mysql/init/` 或 `ops/mysql/migration/`、同步 `docs/architecture/data/DICTIONARY.md`、同步 `docs/diagrams/db-er.drawio`（含逻辑外键连线）、按 `docs/guides/notion-sync-guide.md` 更新 Notion 索引；缺任何一步不得宣称数据库变更完成。
+5. **数据库变更四步闭环**（详见 `.agent/rules/db-schema-sync.md`）：涉及表结构新增/修改/删除时，DDL 与 COMMENT 落盘 `ops/mysql/init/` 或 `ops/mysql/migration/`、同步 `docs/architecture/data/DICTIONARY.md`、同步 `docs/diagrams/db-er.drawio`（含逻辑外键连线）、按 `docs/guides/notion-sync-guide.md` 更新 Notion 索引；缺任何一步不得宣称数据库变更完成。新建连库微服务必须自带 `db/migration/` 目录与专属 `spring.flyway.table`（`flyway_schema_history_<module>`），同一物理表只允许归属模块迁移（表归属 SSOT），`ops/mysql/init/` 为空库 Docker 全量基线。
 
 ---
 
@@ -60,6 +60,7 @@ ai-demo-v2 的核心定位是**企业智能中枢（Enterprise Intelligence Hub�
 | 向量库 | Milvus（服务端 / Java SDK） | 2.4.17 / 2.6.28 |
 | 数据访问 | 原生 MyBatis（不使用 MyBatis-Plus） | 4.1.0 |
 | 数据库 | MySQL | 8.4.8 |
+| 数据库迁移 | Flyway（全连库模块标配，独立历史表 `flyway_schema_history_<module>`，表归属 SSOT） | Boot BOM 管理 |
 | 缓存 | Redis | 7.4 |
 | 配置/注册中心 | Nacos | 3.1.1 |
 | 消息 | RocketMQ | 5.3.4 |

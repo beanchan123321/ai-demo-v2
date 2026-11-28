@@ -79,6 +79,16 @@
             <scope>runtime</scope>
         </dependency>
 
+        <!-- Flyway（ADV-142：版本由根 POM/Boot 4.2 BOM 管理，子模块不写 version） -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-flyway</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-mysql</artifactId>
+        </dependency>
+
         <!-- JDBC Starter -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

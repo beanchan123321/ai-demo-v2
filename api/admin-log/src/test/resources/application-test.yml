@@ -24,6 +24,9 @@ spring:
     init:
       mode: always
       schema-locations: classpath:sql/init-log.sql
+  # ADV-142：测试环境显式关闭 Flyway，schema 由 sql/init-log.sql 建表，无 MySQL 容器时单测正常通过
+  flyway:
+    enabled: false
 
 mybatis:
   mapper-locations: classpath*:/mapper/**/*.xml

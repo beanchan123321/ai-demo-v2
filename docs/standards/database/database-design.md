@@ -2,7 +2,7 @@
 id: SPEC-DATABASE-DESIGN
 status: APPROVED
 content_status: COMPLETE
-version: 1.0.2
+version: 1.1.0
 owner: solution_architect
 ---
 
@@ -74,6 +74,10 @@ Workflow 与原始报告要求见 docs/workflows/ 与 agents/CONTRACT.md；首�
 ## 9. 版本、评审及维护
 
 版本与批准链统一见 docs/standards/LIFECYCLE.md 与 docs/agents/approvals/ADV-12-approved.json；后续实质修改进入新的DRAFT版本。
+
+### 9.1 Flyway 演进约定（2026-11-28 ADV-142 引入）
+
+数据库增量变更唯一入口 = 归属模块 `db/migration/`（Flyway 版本脚本 `V<序号>__<YYYYMMDD>_<简述>.sql`）；每连库模块配置独立历史表 `flyway_schema_history_<模块snake名>`，严禁修改已执行脚本，严禁跨模块 ALTER 他模块归属表。独立历史表命名、表归属 SSOT、标准 yaml 键与双基线关系等细则 SSOT 见 [STANDARD.md 第 6 章 6.1-6.5](STANDARD.md#6-禁止事项与例外)；`ops/mysql/init/*.sql` 仅作为全新空库 Docker 首次建库基线，后续增量不得回落 ops/mysql。
 
 关联领域总则：docs/standards/database/STANDARD.md（跨领域概念只引用对应责任规范，不重复阈值）。
 

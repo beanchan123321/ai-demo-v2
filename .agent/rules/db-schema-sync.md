@@ -1,7 +1,7 @@
 ---
 trigger: glob
-globs: "ops/mysql/**/*.sql, ops/doris/**/*.sql, **/*Mapper*.xml, api/*/src/main/resources/db/migration/**/*.sql, docs/architecture/data/**, docs/data/**"
-description: 数据库结构变更触发：DDL 落盘、数据字典、ER 图、Notion 索引四步硬闭环。数据库 Schema、Mapper、数据字典或 ER 图相关文件变化时强制执行。
+globs: "ops/mysql/**/*.sql, ops/doris/**/*.sql, **/db/migration/**/*.sql, **/*Mapper*.xml, docs/architecture/data/**, docs/data/**"
+description: 数据库结构变更触发：DDL 落盘、Flyway 迁移、数据字典、ER 图、Notion 索引四步硬闭环。任何模块新增/修改 Flyway SQL、ops SQL、Mapper、数据字典或 ER 图相关文件时强制执行。
 ---
 
 # 数据库变更四步硬闭环（SSOT：本文件）
@@ -10,7 +10,10 @@ description: 数据库结构变更触发：DDL 落盘、数据字典、ER 图、
 
 ## 步骤 1：DDL 与注释完备
 
-- 新增/修改表必须落盘到 `ops/mysql/init/`（全新结构）或 `ops/mysql/migration/`（增量迁移）。
+- 新增/修改表必须落盘到 `ops/mysql/init/`（全新结构基线）；历史目录 `ops/mysql/migration/` 仅存档既有变更，Flyway 接入后的新增量一律进归属模块 `db/migration/`（见下方 Flyway 条款）。
+- Flyway 接入后增量变更唯一入口为归属模块 `src/main/resources/db/migration/`，命名 `V<序号>__<YYYYMMDD>_<简述>.sql`，严禁修改已执行过的 `V*__*.sql`；`ops/mysql/init/` 仅作为全新空库 Docker 首次建库基线。
+- 每个连库模块维护专属历史表 `flyway_schema_history_<module_snake>`（admin_api / admin_auth / admin_log / data_bi / data_warehouse / monitor / kb / ai_gw），严禁多模块共用历史表或跨模块迁移他人归属表（表归属 SSOT）。
+- 新建连库微服务必须自带 `db/migration/` 目录与专属 `spring.flyway.table` 配置，测试配置默认 `spring.flyway.enabled=false`。
 - 表名和核心字段必须带 `COMMENT`；库名与注释以运行库 `information_schema` 为准（可先导出核对）。
 - 微服务专用库必须以独立 MySQL Schema 存在，不允许并入其他库共享表。
 
