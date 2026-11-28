@@ -38,6 +38,7 @@
 | [flyway-baseline-standard-adv142.md](notes/flyway-baseline-standard-adv142.md) | Flyway 全模块基线标准 | 7 模块接入+admin-auth 豁免、baseline-version=1 语义、根 POM version-less 条目覆盖 parent BOM 的坑 | 2026-11-28 |
 | [adv143-service-restart-mysql-governance.md](notes/adv143-service-restart-mysql-governance.md) | 服务重启与 MySQL 治理 | COPY 旧 jar 缓存坑、init 字典序建库先于跨库种子、02 种子拼接丢换行、Flyway DDL 权限先行 | 2026-11-28 |
 | [ai-gateway-zcode-migration-20261128.md](notes/ai-gateway-zcode-migration-20261128.md) | ocr/kodus 网关迁移 | 两工具 LLM 切至本机 zcode 网关 18080；容器内必须 host.docker.internal，kodus 改 .env 后须重建容器 | 2026-11-28 |
+| [graph-gate-agent-config-sync.md](notes/graph-gate-agent-config-sync.md) | 图谱强制步骤注入 | 工具注册≠使用绑定：TOML+runbook 双入口注入 context/impact+detect-changes 才生效；哈希轮换走 runbook | 2026-11-28 |
 
 ## 其余笔记
 
