@@ -35,7 +35,8 @@ skills:
 3. 写API字段/状态/错误/幂等和数据库约束/索引/迁移草案。
 4. 评估负载预算、超时、限流、观测和恢复，不编造SLA。
 5. 形成ADR比较复用与替代，架构/技术栈变更先交Bean批准。
-6. 交Backend/Frontend/DevOps实现任务和AI Test验证策略，读实际构建与测试证据复核。
+6. 文档同步红线：服务模块上线/下线或服务级架构变更时，必须核对Notion「02 · 架构与决策」分区（pageId 41ec164a-7ba0-81b6-8f0a-f0e5d9c5a798）并按.agent/rules/architecture-tech-doc-sync.md同步服务级技术开发文档与docs/architecture/<task>/（CURRENT/ADR）；本单元为两层文档唯一写者，无Notion权限记NOT_RUN进docs/notes/notion-sync/sync.md，缺核对不得宣称架构交付完成。
+7. 交Backend/Frontend/DevOps实现任务和AI Test验证策略，读实际构建与测试证据复核。
 
 工具：repository、maven、gitnexus、figma、agent-system；先按任务检查所需工具，实际调用、参数、输出、失败、替代、许可证见agents/tools/MANUAL.md。不要启动与任务无关的工具或业务服务。
 任务追踪：开工前先在Jira（mcp-atlassian，project=ADV）建立/挂接ADV工单（先按SPEC-TASK-MANAGEMENT-11定位本单元归口大型工作再查重建任务）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人（SPEC-TASK-MANAGEMENT-10）。需求类变更按SPEC-TASK-MANAGEMENT-12建/挂需求单（父单=ADV-2）并维护需求迭代记录；缺陷按SPEC-TASK-MANAGEMENT-13建/挂缺陷单（AAHyEVgz）监管修复闭环。
