@@ -287,3 +287,18 @@ NOT_RUN / 遗留：
 | agents/tools/registry.json + MANUAL + agents/registry.json + 2 TOML + 2 runbooks | 07 · Agent 体系（工具体系结论行） | 成功 | 主控代登记（写者=main_orchestrator 在场），update_content 追加工具体系段 ADV-151 行并回读确认 |
 
 本批无 NOT_RUN 遗留。
+
+## 2026-11-29 批次：ADV-147/145 三域文档建档与补登（02 分区技术文档 + 01 分区需求/产品文档）
+
+背景：Bean 指令「待建都要建啊，不要这些todo，全部一次不补做好」。三域服务（kb-service / monitor-service / ai-gateway-service）Notion 02 分区模块表「待建」占位清零，01 分区需求文档与产品文档补登三域 REQ-29～31 / US-33～43（依据 2026-11-29 代码实态核对）。前置批次 ADV-150（8 分区补传、commit 630e599/4d80dbd）已收口。
+
+| Notion 页面 | 更新内容 | 结果 |
+| --- | --- | --- |
+| [2026-11-29 kb-service 技术开发文档](https://app.notion.com/p/426c164a7ba081169d2fe51271dc9ef8) | 新建子页：admin-api 基准十节结构，内容以 docs/architecture/kb-service/CURRENT.md 为源（7 Controller/33 端点/kb_service 独立库 11 业务表/Flyway V1～V8/前端 5 页/ADR-005） | 成功（page_id 426c164a-7ba0-8116-9d2f-e51271dc9ef8；两处措辞回读纠偏后更新命中） |
+| [2026-11-29 monitor-service 技术开发文档](https://app.notion.com/p/426c164a7ba081bdb04fc219fc11af2c) | 新建子页：同结构（8 Controller/30 端点/monitor_db 独立库 7 业务表/RocketMQ+Redis/前端 5 页/ADR-005） | 成功（page_id 426c164a-7ba0-81bd-b04f-c219fc11af2c） |
+| [2026-11-29 ai-gateway-service 技术开发文档](https://app.notion.com/p/426c164a7ba0812fa835ff70de44fc0b) | 新建子页：同结构（2 Controller/7 端点/ai_gateway 独立库 3 业务表/Flyway V1～V2/AES-256-GCM/ADR-005） | 成功（page_id 426c164a-7ba0-812f-a835-ff70de44fc0b） |
+| [02 · 架构与决策](https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798) | 模块表 3 行「待建」换子页链接+v1.0 状态；ADR 索引补 ADR-005 行；关键资产索引补 ADR-005 与三份 CURRENT.md 行 | 成功（update_content 回执；回读命中） |
+| [需求文档 V1.1](https://app.notion.com/p/425c164a7ba08155946dfc8979407228) | 头部口径 7→10 模块；§6 后新增 REQ-29/30/31 三节；§9 开发模块范围表补 3 行；版本记录加 v1.1 行；标题改「需求文档 V1.1（ACTIVE）」 | 成功（update_content/update_properties 回执；唯一警告为 <US> 字面量按原文保留，无内容影响） |
+| [产品文档 V1.1](https://app.notion.com/p/425c164a7ba0816d8232da6ae36976df) | 头部口径 7→10 模块；§1 承接范围补 REQ-29～31/US-33～43；新增 §15 三域功能方案（US-33～37 知识库/US-38～42 监控/US-43 AI 模型配置，含 AC-33-x～AC-43-x）；§14/§16 引用链与事实源补登；原 §16 变更记录改 §17；版本记录加 v1.1 行；标题改「产品文档 V1.1（ACTIVE）」 | 成功（首次版本记录行 old_str 转义不匹配，重新 fetch 取精确文本后二次写入命中；章节重复编号一并修正） |
+
+files.json 同步补 4 个新架构文档条目（index 模式，02 分区）。本批无 NOT_RUN 遗留。

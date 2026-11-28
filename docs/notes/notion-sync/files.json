@@ -203,5 +203,41 @@
     "synced_at": "2026-11-29T01:10:00+08:00",
     "mode": "index_row",
     "note": "ADV-151 testgen 接入行追加到 07 分区工具体系段并回读确认（V1 testgen 移植 + ai_test_engineer/java_developer 分配 + ast-grep/JMeter 已就绪不重复）"
+  },
+  {
+    "repo": "docs/architecture/ADR-005-three-domain-service-split.md",
+    "notion": "02 · 架构与决策",
+    "status": "synced",
+    "synced_at": "2026-11-29T02:30:00+08:00",
+    "mode": "index_row",
+    "notion_url": "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
+    "note": "ADV-147：ADR 索引补 ADR-005 行（三域服务拆分，追溯登记）+ 关键资产索引新增 ADR-005 行；回读命中"
+  },
+  {
+    "repo": "docs/architecture/kb-service/CURRENT.md",
+    "notion": "02 · 架构与决策 分区子页《2026-11-29 kb-service 技术开发文档》",
+    "status": "synced",
+    "synced_at": "2026-11-29T02:30:00+08:00",
+    "mode": "index_row",
+    "notion_url": "https://app.notion.com/p/426c164a7ba081169d2fe51271dc9ef8",
+    "note": "ADV-147 建档：02 分区模块表「待建」换子页链接+v1.0 状态；正文以仓库 CURRENT.md 为 SSOT（7 Controller/33 端点/11 业务表）；回读命中"
+  },
+  {
+    "repo": "docs/architecture/monitor-service/CURRENT.md",
+    "notion": "02 · 架构与决策 分区子页《2026-11-29 monitor-service 技术开发文档》",
+    "status": "synced",
+    "synced_at": "2026-11-29T02:30:00+08:00",
+    "mode": "index_row",
+    "notion_url": "https://app.notion.com/p/426c164a7ba081bdb04fc219fc11af2c",
+    "note": "ADV-147 建档：02 分区模块表「待建」换子页链接+v1.0 状态；正文以仓库 CURRENT.md 为 SSOT（8 Controller/30 端点/7 业务表）；回读命中"
+  },
+  {
+    "repo": "docs/architecture/ai-gateway-service/CURRENT.md",
+    "notion": "02 · 架构与决策 分区子页《2026-11-29 ai-gateway-service 技术开发文档》",
+    "status": "synced",
+    "synced_at": "2026-11-29T02:30:00+08:00",
+    "mode": "index_row",
+    "notion_url": "https://app.notion.com/p/426c164a7ba0812fa835ff70de44fc0b",
+    "note": "ADV-147 建档：02 分区模块表「待建」换子页链接+v1.0 状态；正文以仓库 CURRENT.md 为 SSOT（2 Controller/7 端点/3 业务表）；回读命中"
   }
 ]
