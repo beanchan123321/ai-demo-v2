@@ -1,12 +1,15 @@
 # ai-demo-v2
 
-企业级 AI 原生知识管理平台 v2。技术栈与版本基线见 [AGENTS.md](AGENTS.md)，工具链清单见 [docs/quality/TOOLCHAIN.md](docs/quality/TOOLCHAIN.md)，门禁口径见 [docs/quality/DECISIONS.md](docs/quality/DECISIONS.md)。
+企业智能中枢（Enterprise Intelligence Hub）v2，统一建设数据治理、数据分析、知识管理、AI 决策、智能监控与自动化执行六大能力。技术栈与版本基线见 [AGENTS.md](AGENTS.md)，工具链清单见 [docs/quality/TOOLCHAIN.md](docs/quality/TOOLCHAIN.md)，门禁口径见 [docs/quality/DECISIONS.md](docs/quality/DECISIONS.md)。
 
 ## 目录地图
 
 | 目录 / 文件 | 放什么 | 说明 |
 | --- | --- | --- |
-| `src/` | Java 源码 | Maven 约定，根目录单模块，包名 `ai.demo.v2` |
+| `common/` | 公共模块（工具类、统一响应、异常与基础设施封装） | 所有服务共享，禁止互相反向依赖 |
+| `api/` | 微服务模块集 | `admin-api`、`admin-auth`、`admin-log`、`data-warehouse`、`data-bi`、`monitor-service`、`kb-service`，各自 `src/main/java` 独立打包 |
+| `gateway/admin-gateway/` | 网关服务 | 统一入口、鉴权与路由（`/api/**`） |
+| `web/` | 微前端工作区（pnpm） | `web/apps/*` 应用与 `web/packages/shared` 共享包 |
 | `docs/` | 项目文档 | `quality/TOOLCHAIN.md` 清单、`quality/DECISIONS.md` 门禁口径 |
 | `quality/` | 质量与测试资产 | `playwright/` E2E、`postman/` 接口集合、`jmeter/` 性能计划 |
 | `ops/` | 部署与运维资产 | `docker/Dockerfile`、`prometheus/` 抓取与告警 |
@@ -32,7 +35,9 @@
 | `.mvn/settings-v2.xml` | 本仓库专用 Maven 镜像（aliyun），口径隔离 | `.mvn/` 是 Maven 约定的项目级配置目录 |
 | `.env.quality.local` | 本地质量工具凭据（Sonar token 等），已 gitignore | 脚本按根路径读取，不入库 |
 | `.github/workflows/quality.yml` | CI 门禁：ESLint / Stylelint / Snyk / Trivy | GitHub 只认这个固定路径 |
-| `.codex/` | 本机 Codex agent 配置（沙箱、MCP 工具白名单） | 仅本地生效，已 gitignore，不随仓库分发 |
+| `.codex/` | 仓库级 Agent 配置（13 个 Agent TOML 与项目 Codex 配置） | 已入库分发，Agent 定义随仓库版本统一 |
+| `.agent/` | 双端 Agent 运行资产 | `rules/` 规范触发入口、`agents/` Antigravity 子代理、`skills/` 技能、`tools/` 校验与同步脚本、`workflows/` 流程入口 |
+| `.agents/` | Codex 侧 Skills 镜像（由 `.agent/tools/sync_codex_skills.py` 从 `.agent/skills/` 同步） | 普通 `ls` 扫描路径，双端 Skills 共享 |
 
 原则：**入口类配置留在根目录并隐藏，业务与资产按职责进子目录**。把它们搬进 `config/` 只是看起来整齐，代价是 IDE 插件、CI、Maven、npm 全部要改路径，属于负收益。
 

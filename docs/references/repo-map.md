@@ -2,22 +2,33 @@
 
 ```
 ai-demo/
-├─ src/main/java/ai/demo/v2/        后端源码（单模块）
-├─ src/main/resources/              配置与资源
-├─ src/test/java/                   单元测试（JUnit 5）
-├─ frontend/                        Vue 前端工程（建立后生效）
+├─ common/                          公共模块（工具类、统一响应与基础设施）
+├─ api/                             微服务模块集（多模块 Maven）
+│  ├─ admin-api/                    管理端业务服务
+│  ├─ admin-auth/                   认证授权服务
+│  ├─ admin-log/                    日志服务
+│  ├─ data-warehouse/               数据仓库服务
+│  ├─ data-bi/                      BI 分析服务
+│  ├─ monitor-service/              监控服务
+│  └─ kb-service/                   知识库服务（端口 8092）
+├─ gateway/admin-gateway/           统一网关（鉴权与路由）
+├─ web/                             微前端工作区（pnpm）
+│  ├─ apps/                         前端应用
+│  └─ packages/shared/              共享组件与工具包
 ├─ quality/                         Playwright / JMeter / Postman 资产
 ├─ ops/                             docker/ 与 prometheus/
 ├─ scripts/                         一键脚本（sonar、jmeter 等）
 ├─ docs/                            需求、架构、设计、安全、评审、指南、Agent 治理
-│  └─ quality/                      DECISIONS.md、TOOLCHAIN.md
+│  ├─ standards/                    18 领域总则 + 细则（APPROVED）
+│  ├─ prd/                          需求 PRD（Jira ADV 关联）
+│  ├─ quality/                      DECISIONS.md、TOOLCHAIN.md
+│  └─ references/                   共享事实与模板
 ├─ .github/workflows/               CI（quality.yml）
 ├─ .artifacts/                      运行产物（gitignore）
-├─ .codex/                          Agent 配置、hooks、项目级 Codex 配置
-├─ .agent/                         仓库技能 + 自检脚本（文档在 Notion）
-├─ agents/                          角色索引（章程正文在 Notion）
-├─ skills/                          技能编写入口与模板
-└─ docs/references/                      共享事实与模板
+├─ .codex/                          13 个 Agent TOML 与项目级 Codex 配置
+├─ .agent/                          rules/ 规范入口、agents/ 子代理、skills/、tools/、workflows/
+├─ .agents/                         Codex Skills 镜像（sync_codex_skills.py 同步）
+└─ agents/                          角色索引、registry.json 与任务契约
 ```
 
 ## 约定

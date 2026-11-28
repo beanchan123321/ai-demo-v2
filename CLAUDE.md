@@ -1,3 +1,5 @@
+<!-- 总控规范入口：本仓库唯一最高优先级治理协议为根目录 AGENTS.md（Codex 与 Antigravity 共读同一文件），任何 Agent 操作以 AGENTS.md 为准。 -->
+
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 

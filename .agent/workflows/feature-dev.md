@@ -11,7 +11,7 @@
 3. **架构与接口方案设计（等待用户确认）**
    - 输出改动范围、接口契约、数据表/状态流转设计（轻量流程用 Mermaid，复杂架构按 `diagram-standards.md` 输出 `.drawio`），以及测试计划，**等待用户确认后再进入编码**。
 4. **分步编码实现**
-   - 遵循 Conductor 计划与项目安全基线（`.agent/rules/security-baseline.md`），按模块分步实现并保持代码风格与现有公共能力一致。
+   - 遵循 PRD（`docs/prd/<KEY>-<slug>.md`）与任务包契约（`agents/tasks/<task>.json`，契约见 `docs/references/task-contract.md`），并遵守项目安全基线（`.agent/rules/security-baseline.md`），按模块分步实现并保持代码风格与现有公共能力一致。
 5. **编写单元测试**
    - 为新增或修改的核心逻辑编写单元测试与边界用例，确保覆盖验收标准与异常分支并实际运行验证。
 6. **自我 Code Review**

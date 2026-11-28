@@ -1,6 +1,6 @@
 ---
 name: java-spring-change
-description: 在现有单模块Java/Spring/MyBatis工程实际实现、补行为测试、编译并验证。
+description: 在现有多模块Java/Spring/MyBatis微服务工程实际实现、补行为测试、编译并验证。
 ---
 
 # java-spring-change

@@ -95,8 +95,8 @@
     },
     {
       "file": ".agent/skills/java-spring-change/SKILL.md",
-      "sha256": "c7c71a8be519d8aa435eb4c0a596902e8cf03310647792a11dc392835ddb8dab",
-      "previous_sha256": "c51461b058d21a6088fead1b863d1bae90e368853ff7f330fde19b78efed886f"
+      "sha256": "e6ef08b4c2ed3a15057be38de4085381ecc7e0b6681b4936b06a0dfe995f36f1",
+      "previous_sha256": "c7c71a8be519d8aa435eb4c0a596902e8cf03310647792a11dc392835ddb8dab"
     },
     {
       "file": ".agent/skills/project-context-check/SKILL.md",
@@ -230,8 +230,8 @@
     },
     {
       "file": "AGENTS.md",
-      "sha256": "97e4b5c7b8465b0a41f2f7fdde454455ab47732cfcd69e3fb3a981a0b222b351",
-      "previous_sha256": "64f21bb59402a03275a254c2108899ab04cf312f062392e7904fda0cd81f7053"
+      "sha256": "9ca1de9467bc0d6f3a61b759b27e82bd7afd9b2da2e376dc550f09ece4f126c4",
+      "previous_sha256": "97e4b5c7b8465b0a41f2f7fdde454455ab47732cfcd69e3fb3a981a0b222b351"
     },
     {
       "file": "docs/notes/THEORY.MD",

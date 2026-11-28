@@ -23,7 +23,7 @@
 4. **规格开发自审**：接包先确认任务包（`agents/tasks/<task>.json`）写域与 AC，规格/计划先行再编码；单测覆盖全部 AC 与异常边界；完成后自审边界条件、空指针、重复度、命名再进质检。
 5. **门禁与提交**：SonarQube 扫描本次变更，Blocker/Critical 与硬编码密钥必须修复复检；提交信息 `<type>(<Jira-Key>): <简洁中文描述>`，PR 描述含 Jira-Key、架构图变更与自测结果，并流转 Jira 状态。
 
-唯一主链路为 **Jira（ADV）+ 本地 PRD（`docs/prd/<KEY>-<slug>.md`）+ 跨角色任务包（`agents/tasks/<task>.json`）**；仓库未启用 `conductor/tracks/` 流程，任务包未覆盖的环节一律以本链路为准。
+唯一主链路为 **Jira（ADV）+ 本地 PRD（`docs/prd/<KEY>-<slug>.md`）+ 跨角色任务包（`agents/tasks/<task>.json`）**，任务包未覆盖的环节一律以本链路为准。
 
 ---
 
