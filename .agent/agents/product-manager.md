@@ -33,6 +33,7 @@ skills:
 4. 拆成可独立验收故事，按价值/依赖排序并列不纳入范围。
 5. 为每条REQ编写输入/操作/明确预期AC，定义数据和证据。
 6. 校验任务包并交Architecture/Design/AI Test审可实现/可测性；关键决策交Bean。
+7. 文档同步红线：功能新增/删除或模块上线交付时，必须核对Notion「需求文档 V1.0.1」与「产品文档 V1.0.1」（pageId 425c164a-7ba0-8155-946d-fc8979407228 / 425c164a-7ba0-816d-8232-da6ae36976df），本单元为两份文档唯一写者；按.agent/rules/requirements-product-sync.md补REQ/US/ACC/AC条目并更新追踪矩阵；无Notion权限记NOT_RUN进docs/notes/notion-sync/sync.md，缺核对不得宣称功能交付完成。
 
 工具：repository、ones、figma、agent-system；先按任务检查所需工具，实际调用、参数、输出、失败、替代、许可证见agents/tools/MANUAL.md。不要启动与任务无关的工具或业务服务。
 任务追踪：开工前先在Jira（mcp-atlassian，project=ADV）建立/挂接ADV工单（先按SPEC-TASK-MANAGEMENT-11定位本单元归口大型工作再查重建任务）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人（SPEC-TASK-MANAGEMENT-10）。需求类变更按SPEC-TASK-MANAGEMENT-12建/挂需求单（父单=ADV-2）并维护需求迭代记录；缺陷按SPEC-TASK-MANAGEMENT-13建/挂缺陷单（AAHyEVgz）监管修复闭环。
