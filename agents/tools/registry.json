@@ -812,6 +812,35 @@
       "observed_status": "2026-11-28 实测：v1.14.4 版本探测成功；config.json provider=zcode 已生效",
       "observation_scope": "本会话实测；LLM 输出质量依赖模型配置，不保证每次评审可用",
       "version_requirement": "固定 1.14.x；升级先核 delegate/review 接口兼容"
+    },
+    {
+      "id": "testgen",
+      "name": "EvoLLM 混合单测生成（quality/testgen）",
+      "version": "1.0.0（v2 移植 ADV-151）",
+      "installation_status": "REPO_ASSET",
+      "probe": [
+        "Test-Path -LiteralPath quality/testgen/testgen.sh",
+        "Test-Path -LiteralPath quality/testgen/llm-gen.mjs"
+      ],
+      "license": "项目自有资产；LLM 侧走本机 zcode 网关（glm-5.3-flash），源码不外传云端",
+      "purpose": "EvoLLM 式混合单测生成引擎（ADV-151 接入，源 V1 quality-platform/testgen）：llm 模式纯 LLM 生成 JUnit5+Mockito 用例（含覆盖率反馈迭代），evo 模式 ModernEvoSuite 进化骨架（本机构建产物，实测支持 Java 25），hybrid 模式先 evo 骨架后 LLM 补业务断言并统一转 JUnit5；产物一律落 quality/testgen/out/<ts>/ 暂存区。与 JMeter（性能）、Playwright（UI/E2E）、newman（接口合同）互补，覆盖单元测试编写环节。",
+      "preconditions": "凭据文件仓库根 .env.quality.local 含 AI_GATEWAY_BASE_URL / AI_GATEWAY_API_KEY / AI_GATEWAY_MODEL_PRIMARY（gitignore，不入库）；Git Bash 可用；evo/hybrid 模式需 D:/data/tools/ModernEvoSuite 本机构建产物与被测模块已编译 classpath",
+      "availability_check": "Test-Path -LiteralPath quality/testgen/testgen.sh\nTest-Path -LiteralPath quality/testgen/llm-gen.mjs\n& 'C:\\Program Files\\Git\\bin\\bash.exe' --version",
+      "installation": "仓库内资产随 Git 分发，不重复安装；ModernEvoSuite 为本机构建产物（D:/data/tools/ModernEvoSuite），凭据在 .env.quality.local 维护；升级随仓库版本管理",
+      "invocation": "LLM 生成：bash quality/testgen/testgen.sh llm -c <FQCN>\n进化生成：bash quality/testgen/testgen.sh evo -c <FQCN> -cp <classpath>\n混合生成：bash quality/testgen/testgen.sh hybrid -c <FQCN> -cp <classpath>\n产物验证：bash quality/testgen/testgen.sh verify [outdir]",
+      "input": "被测类 FQCN（-c）+ 可选 classpath（-cp）；LLM 侧读取被测类源码与 EvoSuite 脚手架/覆盖率缺口；不得把凭据文件作为输入",
+      "output": "quality/testgen/out/<时间戳>/ 下 JUnit5 测试文件 + meta.json（模型、Token 用量、重试记录）；evo 模式额外产出 evosuite-tests/ 与统计 CSV",
+      "failure": "凭据缺失或网关不可达为 BLOCKED；全模型尝试失败输出 attempts 证据并退出非 0；产物编译验证 FAIL 表示不可直接采用需人工修复",
+      "alternative": "人工编写单测仍为主路径；testgen 产物仅为编写引擎辅助，正式入库必须人工批准",
+      "agents": [
+        "ai_test_engineer",
+        "java_developer"
+      ],
+      "commands": [],
+      "evidence": ".artifacts/agent-system/<task>/<run>/<role>/testgen/",
+      "observed_status": "2026-11-29 冒烟实测：bash testgen.sh llm -c com.aidemo.common.auth.InternalAuthToken 退出 0，glm-5.3-flash 一次成功（prompt 1356 / completion 6167 / total 7523 Token），产物为合法 JUnit5+Mockito 文件",
+      "observation_scope": "本会话冒烟实测；evo/hybrid 模式依赖 ModernEvoSuite 本机构建产物，未在本轮实测",
+      "version_requirement": "仓库内版本随 Git 管理；EvoSuite 官方 1.2.0 不支持 Java 21+，进化引擎固定走本机 ModernEvoSuite 构建产物，不引入官方 1.2.0"
     }
   ],
   "commands": [

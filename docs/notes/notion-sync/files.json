@@ -195,5 +195,13 @@
     "synced_at": "2026-11-29T00:14:00+08:00",
     "mode": "index_row",
     "note": "ADV-149 三层分工结论行已写入 07 分区主页并回读确认（维护规则前新增「工具体系（2026-11-28 · ADV-149）」段）"
+  },
+  {
+    "repo": "agents/tools/registry.json + agents/tools/MANUAL.md + agents/registry.json + 2 .codex/agents/*.toml + 2 runbooks（ADV-151 testgen 接入）",
+    "notion": "07 · Agent 体系（工具体系结论行）",
+    "status": "synced",
+    "synced_at": "2026-11-29T01:10:00+08:00",
+    "mode": "index_row",
+    "note": "ADV-151 testgen 接入行追加到 07 分区工具体系段并回读确认（V1 testgen 移植 + ai_test_engineer/java_developer 分配 + ast-grep/JMeter 已就绪不重复）"
   }
 ]

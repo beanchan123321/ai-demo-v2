@@ -748,6 +748,39 @@ ocr review --commit HEAD            # 指定 commit
 ocr delegate rule <file> --background-file ./docs/requirements.md  # 规则调试
 ~~~
 
+## testgen · EvoLLM 混合单测生成（quality/testgen）
+
+| 项目 | 执行规则 |
+| --- | --- |
+| 用途与场景 | EvoLLM 式混合单测生成引擎（ADV-151 接入，源 V1 quality-platform/testgen）：llm 模式纯 LLM 生成 JUnit5+Mockito 用例（含覆盖率反馈迭代），evo 模式 ModernEvoSuite 进化骨架（实测支持 Java 25），hybrid 模式先 evo 骨架后 LLM 补业务断言并统一转 JUnit5。覆盖单元测试编写环节，与 JMeter（性能）、Playwright（UI/E2E）、newman（接口合同）互补。 |
+| 适用角色 | ai_test_engineer、java_developer |
+| 版本要求 | 仓库内版本随 Git 管理（quality/testgen/）；EvoSuite 官方 1.2.0 不支持 Java 21+，进化引擎固定走本机 ModernEvoSuite 构建产物，不引入官方 1.2.0。 |
+| 历史观察 | 2026-11-29 冒烟实测：bash testgen.sh llm -c com.aidemo.common.auth.InternalAuthToken 退出 0，glm-5.3-flash 一次成功（Token 用量 7523），产物为合法 JUnit5+Mockito 文件。 |
+| 安装与前提 | 仓库内资产随 Git 分发；凭据在仓库根 .env.quality.local（AI_GATEWAY_BASE_URL=http://127.0.0.1:18080/v1 / AI_GATEWAY_API_KEY / AI_GATEWAY_MODEL_PRIMARY=glm-5.3-flash，gitignore 不入库）；Git Bash（C:\Program Files\Git\bin\bash.exe）可用；evo/hybrid 需 D:/data/tools/ModernEvoSuite 与被测模块已编译 classpath。 |
+| 调用前置 | 仓库根为 cwd；凭据三键就位；被测类 FQCN 在已编译模块内。 |
+| 输入与参数 | 被测类 FQCN（-c）+ 可选 classpath（-cp）；LLM 侧读取被测类源码与 EvoSuite 脚手架/覆盖率缺口；不得把凭据文件作为输入。 |
+| 输出与解析 | quality/testgen/out/<时间戳>/ 下 JUnit5 测试文件 + meta.json（模型、Token 用量、重试记录）；evo 模式额外产出 evosuite-tests/ 与统计 CSV。 |
+| 错误处理 | 凭据缺失或网关不可达为 BLOCKED；全模型尝试失败输出 attempts 证据并退出非 0；产物编译验证 FAIL 表示不可直接采用需人工修复。 |
+| 替代与限制 | 人工编写单测仍为主路径；testgen 产物仅为编写引擎辅助，正式入库必须人工批准（审批红线：AI 生成测试永不直写 src/test，一律落 out/ 暂存）。 |
+| 许可与使用限制 | 项目自有资产；LLM 侧走本机 zcode 网关（glm-5.3-flash），源码不外传云端。 |
+
+安装/可用性检查（按需运行）：
+
+~~~text
+Test-Path -LiteralPath quality/testgen/testgen.sh
+Test-Path -LiteralPath quality/testgen/llm-gen.mjs
+& 'C:\Program Files\Git\bin\bash.exe' --version
+~~~
+
+调用示例（目标/数据/写副作用须落在任务授权范围）：
+
+~~~text
+bash quality/testgen/testgen.sh llm -c <FQCN>                            # LLM 生成（Java 25 可用）
+bash quality/testgen/testgen.sh evo -c <FQCN> -cp <classpath>           # ModernEvoSuite 进化骨架
+bash quality/testgen/testgen.sh hybrid -c <FQCN> -cp <classpath>        # evo 骨架 → LLM 补断言转 JUnit5
+bash quality/testgen/testgen.sh verify                                  # 暂存产物编译验证
+~~~
+
 ## Sonar本次分析关联
 分析前固定输入摘要；从本次生成的report-task.txt读取ceTaskId；用实际服务支持的GET /api/ce/task?id=<ceTaskId>有限查询，SUCCESS后只用该analysisId读取GET /api/qualitygates/project_status?analysisId=<analysisId>。记录task/run、ceTaskId、analysisId、Gate状态、conditions和脱敏响应。HTTP200或Scanner退出0不代表Gate通过；输入变更使结果过期。原脚本未闭环等待，本轮不改脚本、不执行扫描；相关能力保持待真实验证。
 

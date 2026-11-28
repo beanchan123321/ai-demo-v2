@@ -277,3 +277,13 @@ NOT_RUN / 遗留：
 | 08 · 会议与决策 | 41ec164a-7ba0-8160-9add-e46d15b908d1 | 决策索引补 6 行：ADV-141（commit f2ffba3）、ADV-142（commit 1b0c861）、ADV-143（commit b56e8fe/fd2bbbc）、ADV-144+ADV-146（commit 0de3906/8a7ed1e）、ADV-149 kodus/ocr（commit d74b352），日期均按 git log 核实 | 成功（update_content 回执 + 回读确认） |
 
 代理处置记录（不遗忘）：p01/p02/p03/p05/p06 网关 503/504/429 失败，其分区工作由主控接手完成；p04_08 代理先确认仍在 running，明确收窄为「只做 08、不得碰 04」，后因 08 无人落笔由主控中断并亲自补齐；adv148_docs_jira 首轮 429 实为建单已成功（ADV-150 id 10162），代理核实后未重复建单，仅补描述并流转進行中。Jira：https://beanchan123321.atlassian.net/browse/ADV-150（待本批 commit 后补完成评论并关单）。
+
+## 2026-11-29 批次：ADV-151 testgen 混合单测生成接入（07 分区工具体系行已同步）
+
+背景：Bean 指令「V1 还是测试工具，一个是AI的，一个是静态的，抄过来，安培给对应的agent，包括压测的jmeter」。核查结论：AI 工具=V1 quality-platform/testgen（EvoLLM 混合单测生成，v2 缺失→本批接入 quality/testgen/），静态工具=ast-grep（ADV-127 已全量移植，不重复），JMeter（v2 registry+runbook+quality/jmeter 已就绪，不重复）。agents/tools/registry.json+MANUAL 新增 testgen 条目，ai_test_engineer/java_developer 双角色挂载（agents/registry.json+2 TOML+2 runbook），LLM 网关=zcode glm-5.3-flash（凭据 .env.quality.local 不入库），冒烟实测 glm-5.3-flash 一次成功（Token 7523）。verify 1858 项 PASS，detect-changes 0 业务流程影响。
+
+| 仓库文件 | 目标分区 | 状态 | 说明 |
+| --- | --- | --- | --- |
+| agents/tools/registry.json + MANUAL + agents/registry.json + 2 TOML + 2 runbooks | 07 · Agent 体系（工具体系结论行） | 成功 | 主控代登记（写者=main_orchestrator 在场），update_content 追加工具体系段 ADV-151 行并回读确认 |
+
+本批无 NOT_RUN 遗留。

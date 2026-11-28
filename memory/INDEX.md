@@ -44,6 +44,7 @@
 | [architecture-tech-doc-sync-rule.md](notes/architecture-tech-doc-sync-rule.md) | 技术架构文档同步规则 | ADV-146：Notion 02 分区 + 仓库 CURRENT/ADR 双层核对，solution_architect 唯一写者；三域欠账 ADV-147 | 2026-11-28 |
 | [notion-doc-sync-rule.md](notes/notion-doc-sync-rule.md) | Notion 同步红线统一规则 | ADV-148 全单元统一触发 + 分区×写者归属 + NOT_RUN 降级台账；ADV-150 全量分区盘点补传与出错代理处置经验 | 2026-11-29 |
 | [kodus-ocr-integration.md](notes/kodus-ocr-integration.md) | kodus/ocr 审查工具链 | ADV-144/149：三层分工（kodus PR级/ocr 本地diff/Sonar静态门禁）+ 五角色分配 + MCP 双端独立配置（junction 不覆盖 MCP） | 2026-11-28 |
+| [v1-testgen-port-adv151.md](notes/v1-testgen-port-adv151.md) | V1 testgen 单测生成移植 | ADV-151：EvoLLM 混合生成落 quality/testgen/（zcode 网关 glm-5.3-flash）+ 双角色分配 + AI 产物 out/ 暂存红线；ast-grep/JMeter 已就绪不重复 | 2026-11-29 |
 
 ## 其余笔记
 

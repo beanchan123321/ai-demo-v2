@@ -77,6 +77,7 @@ Bean已明确批准并要求生效。本文为本角色正式执行依据；配�
 | playwright | 1.65.1 CLI已安装；API request测试可用；浏览器矩阵未验收；健康API、端到端、交互和响应式验证；Design/Frontend/AI Test/Acceptance共享。 |
 | newman | 6.2.3；真实本地历史样本3断言通过；AI Test/Acceptance接口合同及回归；复用现有Postman资产。 |
 | jmeter | 直接JAVA_HOME/java运行D:/data/tools/apache-jmeter-5.6.3/bin/ApacheJMeter.jar -v已确认5.6.3；旧PATH探测误报MISSING；AI Test的授权环境性能验证；DevOps协作观察资源。 |
+| testgen | EvoLLM 混合单测生成（quality/testgen，ADV-151）；llm/evo/hybrid 三模式，LLM 走本机 zcode 网关 glm-5.3-flash；AI 产物一律落 quality/testgen/out/ 暂存区，永不直写 src/test，人工批准后才入库。 |
 | figma | Figma MCP；官方设计源读取（fileKey=HMQcM06vmEIs2vjctF2Hjo），按任务读取节点上下文；全员共享读取工具，编辑仍限Design/Frontend写域。 |
 | agent-system | Python脚本和注册表存在；旧80/104项验证过期；21个历史单测曾通过；共享任务包检查、目录冲突、固定argv运行、工具状态和证据汇总。 |
 
@@ -144,6 +145,18 @@ Test-Path -LiteralPath "D:/data/tools/apache-jmeter-5.6.3/bin/ApacheJMeter.jar"
 ~~~
 
 安装处理：现有绝对路径可用，不重复安装；若需迁移，从Apache官方固定版本并验证摘要。
+
+### testgen
+
+版本要求：仓库内版本随 Git 管理（quality/testgen/，ADV-151 移植自 V1 quality-platform/testgen）；EvoSuite 官方 1.2.0 不支持 Java 21+，进化引擎固定走本机 ModernEvoSuite 构建产物，不引入官方 1.2.0。
+
+~~~text
+Test-Path -LiteralPath quality/testgen/testgen.sh
+Test-Path -LiteralPath quality/testgen/llm-gen.mjs
+& 'C:\Program Files\Git\bin\bash.exe' --version
+~~~
+
+安装处理：仓库内资产随 Git 分发，不重复安装；凭据三键（AI_GATEWAY_BASE_URL / AI_GATEWAY_API_KEY / AI_GATEWAY_MODEL_PRIMARY）在仓库根 .env.quality.local（gitignore，不入库）；审批红线：AI 生成测试永不直写 src/test，一律落 quality/testgen/out/ 暂存区，人工批准后才入库。
 
 ### agent-system
 
