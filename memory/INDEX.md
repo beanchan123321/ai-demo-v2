@@ -36,6 +36,7 @@
 | [antigravity-codex-sync-20261128.md](notes/antigravity-codex-sync-20261128.md) | 双工具共享记忆 | Junction 共享 skills/MCP/记忆；软链唯一可行路径是 WMI 服务进程 mklink | 2026-11-28 |
 | [adv141-db-split-er-closed-loop.md](notes/adv141-db-split-er-closed-loop.md) | 数据库拆库与四步闭环 | 微服务独立库落地、ER 图标准生成链、长任务列清单登记 Jira 固化为 SPEC-TM-10 | 2026-11-28 |
 | [flyway-baseline-standard-adv142.md](notes/flyway-baseline-standard-adv142.md) | Flyway 全模块基线标准 | 7 模块接入+admin-auth 豁免、baseline-version=1 语义、根 POM version-less 条目覆盖 parent BOM 的坑 | 2026-11-28 |
+| [ai-gateway-zcode-migration-20261128.md](notes/ai-gateway-zcode-migration-20261128.md) | ocr/kodus 网关迁移 | 两工具 LLM 切至本机 zcode 网关 18080；容器内必须 host.docker.internal，kodus 改 .env 后须重建容器 | 2026-11-28 |
 
 ## 其余笔记
 
