@@ -2,7 +2,7 @@
 id: SPEC-TASK-MANAGEMENT
 status: APPROVED
 content_status: COMPLETE
-version: 1.5.2
+version: 1.6.0
 owner: main_orchestrator
 ---
 
@@ -39,7 +39,7 @@ owner: main_orchestrator
 | SPEC-TASK-MANAGEMENT-07 | MUST | 范围变化保留前版本、差异、AC影响和批准来源；不得静默扩大写域。 | 变更后重新校验与通知依赖者。 |
 | SPEC-TASK-MANAGEMENT-08 | MUST | 任务记录未完成、风险、负责人和下一行动；Git写须有明确用户授权并满足机器策略，不以提交作为自动验收条件。 | 交付包能区分文件完成、命令完成、独立验收和待用户动作。 |
 | SPEC-TASK-MANAGEMENT-09 | MUST | 创建或更新ADV工单时必须显式设置受托人；用户未明确指定执行人时默认指派给当前创建者（Bean账号），不得留空或依赖系统自动规则。 | 新建/更新工单的追踪记录中assignee为非空具体账号，与用户指令或默认规则一致。 |
-| SPEC-TASK-MANAGEMENT-10 | MUST | 所有执行单元与主控一致执行Jira / Notion-first：接包后开工前先搜索ADV查重，建立/挂接大型工作与任务并写明父单；实际开工流转「进行中」，完成流转「完成」；ADV工单key写入任务包或交付记录。Jira / Notion不可用时保留LOCAL号与同步待办，不编造工单号。 | 任务包/交付记录含真实ADV工单key与状态流转记录；无单开工视为违规；离线例外有LOCAL号与同步待办。 |
+| SPEC-TASK-MANAGEMENT-10 | MUST | 所有执行单元与主控一致执行Jira / Notion-first：接包后开工前先搜索ADV查重，建立/挂接大型工作与任务并写明父单；实际开工流转「进行中」，完成流转「完成」；ADV工单key写入任务包或交付记录。长任务（预估跨多会话或上下文压缩风险高）必须在开工时列任务清单/执行计划并登记Jira工单评论（或关联需求单），上下文压缩或交接时以Jira清单为准续作并同步勾选进度。Jira / Notion不可用时保留LOCAL号与同步待办，不编造工单号。 | 任务包/交付记录含真实ADV工单key与状态流转记录；无单开工视为违规；离线例外有LOCAL号与同步待办。 |
 | SPEC-TASK-MANAGEMENT-11 | MUST | 建单或挂接前必须先做单元路由检查：先定位执行单元的归口大型工作（Jira / Notion 项目内与本单元同名的「<unit_id> · 单元大型工作」，如 main_orchestrator→ADV-1、tech_writer→ADV-11），再执行查重、建任务、设显式受托人；不得为已在归口大型工作管辖的工作新建重复大型工作；归口缺失或歧义时报告主控裁决，不自行另建。 | 新任务 parent 为该单元归口大型工作 key；任务包/交付记录含路由检查证据（归口单 key、查重结果、受托人）。 |
 | SPEC-TASK-MANAGEMENT-12 | MUST | 需求类变更（新增/修改需求、验收标准或范围变化）必须建/挂Jira / Notion需求单（类型需求WQ4M52L8，父单=ADV-2需求归口，受托人显式，默认创建者本人），并维护需求迭代记录docs/requirements/iterations/<task>/iteration.md；迭代记录与需求单key互相引用，记录变更原因、影响范围、AC变化与批准来源。 | 需求单key可打开且parent=ADV-2；迭代记录文件存在且含需求单key；无需求单开工视为违规。 |
 | SPEC-TASK-MANAGEMENT-13 | MUST | 测试/评审/验收验出的bug必须建/挂Jira / Notion缺陷单（类型缺陷AAHyEVgz，受托人=修复归属单元账号，父单=对应单元大型工作）监管修复闭环：开工流转「修复中/进行中」，修复完成待回归说明证据，复验通过流转「完成」；禁止只用口头或文档记录bug。 | 缺陷单key可打开、受托人与修复归属一致；状态流转记录与回归证据对应；复验通过前缺陷单不流转完成。 |
@@ -77,6 +77,8 @@ ADV-12-HEALTH的AC指定200/UP成功、401/404失败，并列出实际smoke文�
 Workflow 与原始报告要求见 docs/workflows/ 与 agents/CONTRACT.md；首败与修复后复跑结果映射规则ID。
 
 ## 9. 版本、评审及维护
+
+1.6.0 · 2026-11-28 · APPROVED · Bean 明确指令「长任务列任务计划登记Jira，天天都忘记，要成为规则」（ADV-141）；SPEC-TASK-MANAGEMENT-10 扩展长任务清单登记义务（上下文压缩/交接以Jira清单为准）。
 
 1.5.0 · 2026-11-23 · APPROVED · Bean明确指令需求与缺陷全流程Jira / Notion监管（LOCAL-20261123-Jira / Notion-FIGMA）：需求类变更建/挂需求单并维护需求迭代记录（TM-12），验出bug建/挂缺陷单监管修复闭环（TM-13）。1.4.0 · 2026-11-22 · APPROVED · Bean指令项目管理与Wiki迁移至Jira / Notion（ADV-14）：任务追踪/受托人/单元归口路由检查改Jira / Notion-first（projectID ADV，单元归口大型工作ADV-1~13），Jira / Notion不可用仍保留LOCAL号与同步待办。1.3.0 · 2026-11-22 · APPROVED · Bean明确指令建单先检查（ADV-12-APPROVAL-20261122-TM11）：「为什么这些jira没有创建在ADV83，自己创建一个ADV124，要遵守规则」「要解决这个问题，以后不要再犯，形成先检查的规则」——新增SPEC-TASK-MANAGEMENT-11单元归口路由检查，重复Epic ADV-124关闭留痕。1.2.0 · 2026-11-21 · APPROVED · Bean明确指令全员Jira-first（ADV-12-TM10）：每一个agent干活都和主控一样先建Jira大型工作与具体任务再开工，不偷偷干。1.1.0 · 2026-11-21 · Bean明确指令新增受托人规则（ADV-12-APPROVAL-20261121-TM09）：创建ADV工单必须显式设置受托人，未指派时默认创建者。1.0.0 · 2026-11-20 首批细则由Bean明确批准。批准记录与SHA256见 docs/agents/approvals/ADV-12-approved.json。后续实质修改进入新的DRAFT版本，不能静默沿用本次批准。
 

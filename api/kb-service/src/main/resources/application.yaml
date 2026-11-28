@@ -22,7 +22,7 @@ spring:
   # 本地直连兜底；运行配置以 Nacos 的 kb-service.yaml / nacos-common.yaml 为准。口令走环境变量，不落仓库。
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${KB_DB_NAME:sys_user}?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${KB_DB_NAME:kb_service}?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
     username: ${MYSQL_USER:ai_user}
     password: "${MYSQL_PASSWORD:}"
   flyway:

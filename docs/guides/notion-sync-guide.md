@@ -20,7 +20,8 @@
 | 阶段成果导航（新增规范、单元、工具链） | Notion 对应分区索引 + 仓库正文 | 索引行 = 名称/状态/负责人/仓库路径 |
 | 规范正文（docs/standards/** 86 份） | 仅仓库 | Notion 不复制正文，必要时给分区索引行 |
 | Agent 机器配置与 runbook | 仅仓库（.codex/agents、agents/runbooks） | Notion 07 只维护单元数量、职责一句话与链接 |
-| 数据字典（docs/data/DATA-DICTIONARY.md） | 仅仓库正文；Notion 02 给索引行 | 由 data_engineer 维护，重新生成后同步索引状态 |
+| 数据字典（docs/architecture/data/DICTIONARY.md） | 仅仓库正文；Notion 02 给索引行 | 由 data_engineer 维护，重新生成后同步索引状态；docs/data/DATA-DICTIONARY.md 已归档停更 |
+| ER 关系图（docs/diagrams/db-er.drawio） | 仅仓库正文；Notion 02 给索引行 | 数据库结构变更四步闭环（见 .agent/rules/db-schema-sync.md）随字典同步更新 |
 | 运行产物（.artifacts/**、测试报告） | 不进 Notion、不进 git | 体积大、易过期；验收报告给结论摘要即可 |
 | 任务过程文档（docs/agents/** 上下文） | 仅仓库 | 上下文/中间产物不入 Notion |
 | 规范提案（STANDARDS-CHANGE 流程） | 对应分区索引行 | 重大 DRAFT 提案以明确状态登记（如「DRAFT 待 owner 复核」），批准后更新状态；普通过程稿不入索引 |

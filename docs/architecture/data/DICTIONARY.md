@@ -1,16 +1,18 @@
-# ai-demo-v2 数据字典（admin 平台库）
+# ai-demo-v2 数据字典（全项目 SSOT，按微服务分库）
 
-> 字典版本：dict-v1.0.0-20261121 · 登记规范：SPEC-DATA-DICTIONARY（docs/standards/data-warehouse/data-dictionary.md）· 管辖：data_engineer。
-> 来源：v1 生产库导出（MySQL 8.4.8，2026-11-21，ADV-13）；覆盖 admin 平台库 17 表，日志库 sys_user_log 待接入后补登。
+> 字典版本：dict-v1.2.0-20261128 · 登记规范：SPEC-DATA-DICTIONARY（docs/standards/data-warehouse/data-dictionary.md）· 管辖：data_engineer。
+> 覆盖范围（2026-11-28 ADV-141 拆库口径）：admin 平台库 sys_user 17 表、日志库 sys_user_log 6 表（历史段落）、监控库 monitor_db 7 表、知识库 kb_service 12 表（含 Flyway 历史表）、AI 网关库 ai_gateway 4 表、数仓 data_warehouse 13 表、BI data_bi 16 表（历史段落）。
+> 每个微服务库独立 MySQL Schema，跨库不共享表；数据库变更须走 docs/diagrams/db-er.drawio 与 Notion 同步闭环（见 .agent/rules/db-schema-sync.md）。
 > v1 全库无 FOREIGN KEY，引用关系为经全量孤儿校验的逻辑外键；v2 初始化包见 ops/mysql/init/。
+> 全库 ER 关系图：docs/diagrams/db-er.drawio（46 表 / 38 条逻辑外键，Draw.io 分域布局，dot 自动排版）；各分域速览见对应域段的 Mermaid erDiagram。
 > 重新生成：导出 dict-rows.txt（见尾注）后运行 scripts/gen-dict-md.ps1；治理段由本脚本统一产出。
 
-## 表清单（17 张）
+## 表清单（admin 平台库 sys_user，17 张）
 
 | 表 | 说明 | 列数 |
 |---|---|---|
-| monitor_rule | 监控规则（监控域遗留表，v2 admin 四件套未使用，随库保留） | 20 |
 | sys_config | 系统配置（KV，含 Logo 等公开配置） | 8 |
+| sys_micro_app | 微应用注册中心（前端微前端清单，微服务管理页数据源） | 14 |
 | sys_dept | 部门（自关联树） | 15 |
 | sys_menu | 菜单（自关联树，目录/菜单两级） | 15 |
 | sys_message | 站内消息（告警/通知，dedup_key 幂等去重） | 15 |
@@ -27,7 +29,7 @@
 | sys_user_role_group | 用户-角色组关联（当前未启用） | 3 |
 | sys_user_skin_preference | 用户皮肤偏好 | 3 |
 
-## 引用关系（逻辑外键）
+## 引用关系（逻辑外键，admin 平台库 sys_user）
 
 | 子表.列 | 引用目标 | 关系说明 |
 |---|---|---|
@@ -51,12 +53,37 @@
 | sys_user_password_history.user_id | sys_user.id | 密码历史 |
 | sys_message.user_id | sys_user.id | 消息接收人 |
 
+## admin 域 ER 速览（Mermaid，完整版见 docs/diagrams/db-er.drawio）
+
+```mermaid
+erDiagram
+    sys_user ||--o{ sys_user_role : "user_id"
+    sys_role ||--o{ sys_user_role : "role_id"
+    sys_user }o--|| sys_dept : "department_id"
+    sys_role }o--|| sys_dept : "dept_id"
+    sys_role ||--o{ sys_role_menu : "role_id"
+    sys_menu ||--o{ sys_role_menu : "menu_id"
+    sys_role ||--o{ sys_role_permission : "role_id"
+    sys_permission ||--o{ sys_role_permission : "permission_id"
+    sys_permission }o--|| sys_menu : "menu_id"
+    sys_menu ||--o{ sys_menu : "parent_id"
+    sys_dept ||--o{ sys_dept : "parent_id"
+    sys_role_group }o--|| sys_dept : "dept_id"
+    sys_role_group ||--o{ sys_role_group_role : "group_id"
+    sys_role ||--o{ sys_role_group_role : "role_id"
+    sys_user ||--o{ sys_user_role_group : "user_id"
+    sys_role_group ||--o{ sys_user_role_group : "group_id"
+    sys_user ||--o{ sys_user_skin_preference : "user_id"
+    sys_user ||--o{ sys_user_password_history : "user_id"
+    sys_user ||--o{ sys_message : "user_id"
+```
+
 ## 弱引用（未强约束跨对象引用，SPEC-DATA-DICTIONARY-06）
 
 | 字段 | 目标对象 | 语义 | 治理方式 |
 |---|---|---|---|
-| monitor_rule.datasource_id | v1 BI 域数据源表（admin 库未含该表） | 数据源主键，监控域遗留 | 目标表随监控域迁移评估，纳入 SPEC-DATA-DICTIONARY-07 补强清单 |
-| monitor_rule.agent_id | v1 监控域 agent 表 | 关联 agent 主键 | 同上，随监控域迁移评估 |
+| monitor_db.monitor_rule.datasource_id | data_warehouse.dw_datasource.id（跨库） | 数据源主键（DATASET 型规则可空） | 跨库逻辑外键，ER 图虚线连线 |
+| monitor_db.monitor_rule.agent_id | v1 监控域 agent 表（已废弃） | 关联 agent 主键，v2 不写入 | 历史遗留，随监控域 v2 设计评估 |
 | sys_message.ref_type + sys_message.ref_id | ALERT_EVENT 等业务对象（多态引用） | ref_id 语义随 ref_type 决定目标表 | 告警事件表在 v2 落地后登记 ref_type→表映射 |
 | sys_message.event_id | 重启确认凭证对象 | 重启触发事件 ID（字符串语义关联，非外键） | 字段注释承载语义，随告警域设计补登记 |
 
@@ -81,33 +108,9 @@
 | 日期 | 版本 | 变更 | 批准来源 |
 |---|---|---|---|
 | 2026-11-21 | dict-v1.0.0-20261121 | v1 导出迁移登记（ADV-13）；补弱引用清单、数据分级标记与版本记录（PROP-20261121-DICT-GOV-01） | Bean 批准，docs/agents/approvals/ADV-12-approved.json |
+| 2026-11-28 | dict-v1.2.0-20261128 | ADV-141 微服务拆库：monitor_rule 迁出 sys_user 至 monitor_db（sys_user 17 表，sys_micro_app 补登；init/01 清理 monitor_rule 遗留块）；新增 monitor_db/kb_service/ai_gateway 三域段及各域引用关系与 Mermaid 速览；ER 图 docs/diagrams/db-er.drawio 定稿（46 表 / 38 条逻辑外键，Draw.io 分域，Graphviz dot 排版） | Bean 指令（数据库拆开按微服务、知识库和 AI 网关专用库、四步闭环） |
 
 ## 列定义
-
-### monitor_rule — 监控规则（监控域遗留表，v2 admin 四件套未使用，随库保留）
-
-| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
-|---|---|---|---|---|
-| id | bigint | 否 | PK | — |  |
-| name | varchar(100) | 否 | UQ | — |  |
-| datasource_id | bigint | 是 |  | — |  |
-| datasource_type | varchar(20) | 是 |  | — |  |
-| dataset_table_name | varchar(100) | 是 |  | — |  |
-| metric_fields_json | text | 是 |  | — |  |
-| cron_expression | varchar(50) | 是 |  | — |  |
-| enabled | tinyint | 是 |  | 1 |  |
-| ai_agent_enabled | tinyint | 是 |  | 0 |  |
-| agent_id | bigint | 是 |  | — |  |
-| description | varchar(500) | 是 |  | — |  |
-| last_run_time | datetime | 是 |  | — |  |
-| next_run_time | datetime | 是 |  | — |  |
-| error_count | int | 是 |  | 0 |  |
-| status | varchar(20) | 是 |  | — |  |
-| create_by | varchar(100) | 是 |  | — |  |
-| update_by | varchar(100) | 是 |  | — |  |
-| create_time | datetime | 是 |  | CURRENT_TIMESTAMP |  |
-| update_time | datetime | 是 |  | CURRENT_TIMESTAMP | 自动更新 |
-| deleted | tinyint | 是 |  | 0 |  |
 
 ### sys_config — 系统配置（KV，含 Logo 等公开配置）
 
@@ -199,6 +202,25 @@
 | update_time | datetime | 否 |  | CURRENT_TIMESTAMP | 更新时间；自动更新 |
 | create_by | bigint | 是 |  | — | 创建人ID |
 | update_by | bigint | 是 |  | — | 更新人ID |
+
+### sys_micro_app — 微应用注册中心（前端微前端清单，微服务管理页数据源）
+
+| 列 | 类型 | 可空 | 键 | 默认 | 说明 |
+|---|---|---|---|---|---|
+| id | bigint | 否 | PK | — | 主键 |
+| app_code | varchar(32) | 否 | UQ | — | 微应用唯一标识，与 vite base 一致 |
+| app_name | varchar(32) | 否 |  | — | 应用名称 |
+| entry_url | varchar(200) | 否 |  | — | 远程入口 /micro/<appCode>/remoteEntry.js |
+| route_prefix | varchar(32) | 否 |  | — | 路由前缀，如 /bi |
+| version | varchar(16) | 否 |  | 1.0.0 | 语义化版本 |
+| description | varchar(200) | 是 |  | — | 能力描述 |
+| sort_order | int | 否 |  | 0 | 排序，越小越前 |
+| status | tinyint(1) | 否 |  | 1 | 状态 1 启用 0 停用 |
+| deleted | tinyint(1) | 否 |  | 0 | 逻辑删除 0 正常 1 已删 |
+| create_time | datetime | 否 |  | CURRENT_TIMESTAMP | 创建时间 |
+| update_time | datetime | 否 |  | CURRENT_TIMESTAMP | 更新时间；自动更新 |
+| create_by | bigint | 是 |  | — | 创建人 |
+| update_by | bigint | 是 |  | — | 更新人 |
 
 ### sys_role — 角色
 
@@ -350,6 +372,23 @@ v1 库历史数据瑕疵（已从种子剔除，.artifacts/mysql-export/ 全量�
 mysql -u<user> -p <db> < ops/mysql/init/01-schema.sql      # 平台库 17 张表（无 bak 遗留表）
 mysql -u<user> -p <db> < ops/mysql/init/02-seed-core.sql   # 核心种子（用户/角色/菜单/权限/授权/配置）
 mysql -u<user> -p <logdb> < ops/mysql/init/03-log-schema.sql  # 日志库 sys_user_log（6 张表，仅结构）
+```
+
+ADV-141 拆库后（2026-11-28）完整初始化序列（docker-entrypoint 字典序自动执行，手动初始化按同顺序）：
+
+```bash
+# 00-nacos.sql → nacos_config
+# 01-schema.sql → sys_user 平台库（17 表，admin-api 域）
+# 02-seed-core.sql → sys_user 种子
+# 03-log-schema.sql → sys_user_log（6 表）
+# 04-users.sh → 各库专用账号（ai_user_log / nacos / ai_user_monitor / ai_kb_user / ai_gw_user）
+# 05-monitor.sql → monitor_db（7 表，monitor-service 域；CREATE DATABASE 由脚本执行）
+# 06-micro-app.sql → sys_user 补建 sys_micro_app
+# 07-demo-data.sql → monitor_db（监控演示数据）+ data_warehouse / data_bi（跨库演示数据）
+# 08-menu-governance.sql → sys_user 菜单治理
+# 09-kb-menu-seed.sql → sys_user 知识库菜单
+# 10-kb-service.sql → kb_service（12 表含 Flyway 历史，kb-service 域）
+# 11-ai-gateway.sql → ai_gateway（4 表，ai-gateway-service 域）
 ```
 
 ## 附：dict-rows.txt 重新导出
@@ -929,3 +968,508 @@ docker cp ai-mysql:/tmp/dict-rows.txt .artifacts/mysql-export/dict-rows.txt
 | target_type | varchar(32) | 否 | UQ(user,type,target) | — | 收藏类型：panel / dataset |
 | target_id | bigint | 否 | UQ(user,type,target) | — | 目标ID |
 | create_time | datetime | 否 |  | CURRENT_TIMESTAMP | 创建时间 |
+
+## monitor_db 域（微服务拆库，2026-11-28）
+
+### 表清单（7 张）
+
+| 表 | 说明 | 列数 |
+|---|---|---|
+| monitor_alert_channel | 通知渠道配置表 | 13 |
+| monitor_alert_event | 告警事件表 | 19 |
+| monitor_log | 监控日志表 | 10 |
+| monitor_notification_history | 通知历史记录表 | 20 |
+| monitor_rule | 监控规则表 | 30 |
+| monitor_system_metric | 系统指标时序表 | 8 |
+| sys_scheduler_job_slot | 集群定时任务槽位（Redis 主备切换下的强一致判重） | 7 |
+
+### 列定义
+
+### monitor_alert_channel — 通知渠道配置表
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - | 主键 ID |
+| name | varchar(100) | 否 | - | 渠道名称 |
+| type | enum('EMAIL','SMS','DINGTALK','WECHAT','SYSTEM_MESSAGE') | 否 | - | 渠道类型 |
+| config | json | 否 | - | 配置参数 JSON |
+| priority | int | 否 | 0 | 优先级（数字越小优先级越高） |
+| enabled | tinyint | 否 | 1 | 是否启用 |
+| test_status | varchar(20) | 否 | NULL | 测试状态：success/fail/error |
+| test_error_message | text | 否 | - | 测试错误信息 |
+| last_test_time | datetime | 否 | NULL | 最后测试时间 |
+| create_by | varchar(50) | 否 | NULL | 创建人 |
+| update_by | varchar(50) | 否 | NULL | 更新人 |
+| create_time | datetime | 否 | CURRENT_TIMESTAMP | 创建时间 |
+| update_time | datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP | 否 | - | 更新时间 |
+
+### monitor_alert_event — 告警事件表
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - | 主键 ID（雪花） |
+| rule_id | bigint | 否 | - | 监控规则 ID |
+| rule_name | varchar(100) | 否 | NULL | 规则名称快照 |
+| alert_type | varchar(32) | 否 | 'DATASET' | 告警类型：DATASET=数据集指标，SYSTEM=系统预置 |
+| metric_name | varchar(100) | 否 | NULL | 命中指标名称 |
+| metric_field | varchar(100) | 否 | NULL | 命中指标字段（数据集字段或系统指标键） |
+| operator | varchar(16) | 否 | NULL | 运算符 |
+| trigger_value | varchar(64) | 否 | NULL | 触发值 |
+| expected_value | varchar(64) | 否 | NULL | 阈值 |
+| alert_methods | varchar(200) | 否 | NULL | 告警方式快照 JSON：SITE_POPUP/SITE_GLOBAL/EMAIL |
+| alert_position | varchar(32) | 否 | NULL | 站内展示位置：TOP/TOP_RIGHT/BOTTOM_RIGHT/CENTER |
+| alert_level | varchar(16) | 否 | NULL | 告警等级快照：LOW/MEDIUM/HIGH |
+| notification_content | text | 否 | - | 告警内容 |
+| site_read | tinyint | 否 | 0 | 站内已读：0=未读，1=已读 |
+| site_read_time | datetime | 否 | NULL | 站内已读时间 |
+| trigger_time | datetime | 否 | - | 触发时间 |
+| create_time | datetime | 否 | CURRENT_TIMESTAMP | 创建时间 |
+| update_time | datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP | 否 | - | 更新时间 |
+| deleted | tinyint | 否 | 0 | 逻辑删除：0=未删除，1=已删除 |
+
+### monitor_log — 监控日志表
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - | 主键 ID |
+| rule_id | bigint | 否 | - | 监控规则 ID |
+| rule_name | varchar(100) | 否 | NULL | 规则名称 |
+| run_time | datetime | 否 | - | 执行时间 |
+| status | enum('SUCCESS','TRIGGERED','NORMAL','ERROR') | 否 | - | 执行状态 |
+| collected_value | varchar(200) | 否 | NULL | 采集值/执行结果说明 |
+| duration_ms | int | 否 | NULL | 耗时 (毫秒) |
+| error_message | text | 否 | - | 错误信息 |
+| ai_result | text | 否 | - | AI 分析结果（遗留列） |
+| create_time | datetime | 否 | CURRENT_TIMESTAMP | 创建时间 |
+
+### monitor_notification_history — 通知历史记录表
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - | 主键 ID |
+| rule_id | bigint | 否 | - | 监控规则 ID |
+| rule_name | varchar(100) | 否 | NULL | 规则名称 |
+| event_id | bigint | 否 | NULL | 关联告警事件 ID |
+| channel_type | enum('EMAIL','SMS','DINGTALK','WECHAT','SYSTEM_MESSAGE') | 否 | NULL | 通知渠道类型 |
+| channel_name | varchar(100) | 否 | NULL | 渠道名称 |
+| recipient | varchar(200) | 否 | NULL | 接收者 (手机号/邮箱等) |
+| trigger_value | varchar(200) | 否 | NULL | 触发值 |
+| expected_value | varchar(200) | 否 | NULL | 预期值/阈值 |
+| metric_field | varchar(100) | 否 | NULL | 触发指标字段 |
+| operator | varchar(10) | 否 | NULL | 比较运算符 |
+| notification_content | text | 否 | - | 通知内容 |
+| ai_analysis | text | 否 | - | AI 分析结果 |
+| send_status | enum('PENDING','SENT','FAILED','RETRY') | 否 | 'PENDING' | 发送状态 |
+| error_message | text | 否 | - | 错误信息 |
+| fail_reason | text | 否 | - | 失败原因（遗留列） |
+| retry_count | int | 否 | 0 | 重试次数 |
+| sent_time | datetime | 否 | NULL | 发送时间 |
+| trigger_time | datetime | 否 | NULL | 告警触发时间 |
+| create_time | datetime | 否 | CURRENT_TIMESTAMP | 创建时间 |
+
+### monitor_rule — 监控规则表
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - | 主键 ID |
+| name | varchar(100) | 否 | - | 规则名称 |
+| rule_code | varchar(64) | 否 | NULL | 系统预置规则编码（如 DLQ_DEAD_LETTER），用户自建为 NULL |
+| system_preset | tinyint | 否 | 0 | 1=系统预置规则：禁删可改 |
+| description | varchar(500) | 否 | NULL | 任务描述/规则描述 |
+| datasource_id | bigint | 否 | NULL | 关联的数据集数据源 ID（SYSTEM 预置规则为 NULL） |
+| datasource_type | varchar(20) | 否 | NULL | 数据源类型（遗留列） |
+| dataset_id | bigint | 否 | NULL | 关联数据集 ID（data-warehouse dw_dataset_table.id） |
+| exec_user_id | bigint | 否 | NULL | 规则执行用户 ID（数据集 SQL 系统参数注入身份） |
+| dataset_table_name | varchar(100) | 否 | NULL | 数据集名称（展示用，SYSTEM 预置规则为 NULL） |
+| metric_fields | json | 否 | NULL | 指标字段配置 [{"field":"count(*)","operator":">","threshold":100,"metricName":"订单总量"}] |
+| metric_fields_json | text | 否 | - | 指标字段配置（遗留冗余列） |
+| alert_type | varchar(32) | 否 | 'DATASET' | 告警类型：DATASET=自定义数据集指标，SYSTEM=系统预置告警 |
+| alert_methods | varchar(200) | 否 | NULL | 告警方式 JSON 数组：SITE_POPUP=站内弹窗，SITE_GLOBAL=全局提示，EMAIL=邮箱 |
+| alert_position | varchar(32) | 否 | 'TOP_RIGHT' | 站内展示位置：TOP/TOP_RIGHT/BOTTOM_RIGHT/CENTER |
+| alert_level | varchar(32) | 否 | 'MEDIUM' | 告警等级：LOW=一般，MEDIUM=重要，HIGH=紧急 |
+| cron_expression | varchar(50) | 否 | - | Cron 表达式，例如：0 */5 * * * ? |
+| enabled | tinyint | 否 | 0 | 是否启用：0=禁用，1=启用 |
+| status | varchar(20) | 否 | 0 | 运行状态：0=空闲，1=执行中 |
+| last_run_time | datetime | 否 | NULL | 上次执行时间 |
+| next_run_time | datetime | 否 | NULL | 下次预计执行时间 |
+| error_count | int | 否 | 0 | 错误次数 |
+| channel_ids | json | 否 | NULL | 通知渠道 ID 列表 |
+| notification_limit | int | 否 | 0 | 通知总次数上限，0 表示不限制 |
+| notification_count | int | 否 | 0 | 已通知次数 |
+| create_by | varchar(100) | 否 | NULL | 创建人 |
+| update_by | varchar(100) | 否 | NULL | 更新人 |
+| create_time | datetime | 否 | CURRENT_TIMESTAMP | 创建时间 |
+| update_time | datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP | 否 | - | 更新时间 |
+| deleted | tinyint | 否 | 0 | 逻辑删除标记：0=未删除，1=已删除 |
+
+### monitor_system_metric — 系统指标时序表
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - | 主键 ID（雪花） |
+| metric_key | varchar(64) | 否 | - | 指标键：CONNECTION_FAIL/CONNECTION_TIMEOUT/CONNECTION_BROKEN/POOL_EXHAUSTED/QUERY_RESPONSE_TIME/CONN_ACQUIRE_WAIT/QUERY_EXEC_TIME/TRANSFER_RATE/AUTH_FAIL/PERMISSION_CHANGE/ABNORMAL_ACCESS/PWD_EXPIRING |
+| datasource_id | bigint | 否 | NULL | 关联数据源 ID（全局类指标为空） |
+| metric_value | double | 否 | - | 指标值 |
+| unit | varchar(16) | 否 | NULL | 单位：ms/MB/s/count |
+| context | varchar(500) | 否 | NULL | 上下文 JSON（主机、错误信息等） |
+| event_time | datetime | 否 | - | 指标发生时间 |
+| create_time | datetime | 否 | CURRENT_TIMESTAMP | 创建时间 |
+
+### sys_scheduler_job_slot — 集群定时任务槽位（Redis 主备切换下的强一致判重）
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint NOT NULL AUTO_INCREMENT | 否 | - | 主键 |
+| job_name | varchar(128) | 否 | - | 任务标识 |
+| slot_key | varchar(64) | 否 | - | 时间桶，如 202610221905 |
+| node | varchar(160) | 否 | - | 抢占节点 hostname:pid |
+| status | varchar(16) | 否 | 'RUNNING' | RUNNING/DONE |
+| acquired_time | datetime(3) | 否 | - | 抢占时间 |
+| expire_time | datetime(3) | 否 | - | 失效时间，过期后可重新抢占 |
+
+### 引用关系（逻辑外键，monitor_db）
+
+| 子表.列 | 引用目标 | 关系说明 |
+|---|---|---|
+| monitor_alert_event.rule_id | monitor_rule.id | 告警事件触发规则 |
+| monitor_notification_history.rule_id | monitor_rule.id | 通知历史所属规则 |
+| monitor_notification_history.event_id | monitor_alert_event.id | 通知历史关联事件 |
+| monitor_log.rule_id | monitor_rule.id | 执行日志所属规则 |
+
+```mermaid
+erDiagram
+    monitor_rule ||--o{ monitor_alert_event : "rule_id"
+    monitor_alert_event ||--o{ monitor_notification_history : "event_id"
+    monitor_rule ||--o{ monitor_notification_history : "rule_id"
+    monitor_rule ||--o{ monitor_log : "rule_id"
+```
+
+## kb_service 域（微服务拆库，2026-11-28）
+
+### 表清单（12 张）
+
+| 表 | 说明 | 列数 |
+|---|---|---|
+| kb_approval_record | 通用审批记录(只追加) | 15 |
+| kb_base | 知识库空间 | 13 |
+| kb_category | 文档分类(树) | 12 |
+| kb_chat_message | 知识库多轮对话消息与反馈 | 11 |
+| kb_chat_session | 知识库多轮对话会话 | 8 |
+| kb_chunk | 文档切片 | 14 |
+| kb_document | 文档主表 | 18 |
+| kb_wiki_page | LLM自动生成百科词条 | 18 |
+| ont_class | 本体概念类 | 12 |
+| ont_property | 本体属性 | 12 |
+| ont_relation | 本体关系 | 11 |
+| flyway_schema_history_kb | kb_service 库 Flyway 版本历史 | 10 |
+
+### 列定义
+
+### kb_approval_record — 通用审批记录(只追加)
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - |  |
+| tenant_id | bigint | 否 | - |  |
+| biz_type | varchar(16) | 否 | - | DOC/ONTOLOGY |
+| biz_id | bigint | 否 | - |  |
+| action | varchar(16) | 否 | - | SUBMIT/APPROVE/REJECT |
+| from_status | varchar(16) | 否 | - |  |
+| to_status | varchar(16) | 否 | - |  |
+| operator_id | bigint | 否 | - |  |
+| operator_name | varchar(128) | 否 | NULL | 操作人名称 |
+| comment | varchar(512) | 否 | NULL |  |
+| deleted | bigint | 否 | 0 |  |
+| created_by | bigint | 否 | NULL |  |
+| updated_by | bigint | 否 | NULL |  |
+| created_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) |  |
+| updated_at | datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) | 否 | - |  |
+
+### kb_base — 知识库空间
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - | 主键(雪花) |
+| tenant_id | bigint | 否 | - | 租户 |
+| name | varchar(128) | 否 | - | 知识库名称 |
+| description | varchar(512) | 否 | NULL | 描述 |
+| acl_roles | varchar(512) | 否 | NULL | 可访问角色，逗号分隔，空=租户内公开 |
+| acl_dept_ids | varchar(1024) | 否 | NULL | 可见组织ID列表(逗号分隔) |
+| acl_user_ids | varchar(1024) | 否 | NULL | 可见用户ID列表(逗号分隔) |
+| auto_publish_wiki | tinyint(1) | 否 | 0 | Wiki 自动发布开关(1=直接发布 0=待审批) |
+| deleted | bigint | 否 | 0 | 0=正常，否则=行id |
+| created_by | bigint | 否 | NULL |  |
+| updated_by | bigint | 否 | NULL |  |
+| created_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) |  |
+| updated_at | datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) | 否 | - |  |
+
+### kb_category — 文档分类(树)
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - |  |
+| tenant_id | bigint | 否 | - |  |
+| kb_id | bigint | 否 | - | 所属知识库 |
+| parent_id | bigint | 否 | 0 | 父分类，0=根 |
+| ancestors | varchar(512) | 否 | 0 | 祖级路径，如 0,12,35（不含自身） |
+| name | varchar(128) | 否 | - |  |
+| sort_order | int | 否 | 0 |  |
+| deleted | bigint | 否 | 0 |  |
+| created_by | bigint | 否 | NULL |  |
+| updated_by | bigint | 否 | NULL |  |
+| created_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) |  |
+| updated_at | datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) | 否 | - |  |
+
+### kb_chat_message — 知识库多轮对话消息与反馈
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - |  |
+| tenant_id | bigint | 否 | - |  |
+| session_id | bigint | 否 | - |  |
+| role | varchar(16) | 否 | - | USER / ASSISTANT |
+| content | mediumtext | 否 | - |  |
+| citations_json | mediumtext | 否 | - |  |
+| trace_id | varchar(64) | 否 | NULL |  |
+| feedback | varchar(16) | 否 | 'NONE' | NONE / LIKE / DISLIKE |
+| feedback_note | varchar(500) | 否 | NULL |  |
+| converted_wiki_id | bigint | 否 | NULL |  |
+| created_at | datetime | 否 | CURRENT_TIMESTAMP |  |
+
+### kb_chat_session — 知识库多轮对话会话
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - |  |
+| tenant_id | bigint | 否 | - |  |
+| kb_id | bigint | 否 | NULL |  |
+| user_id | bigint | 否 | - |  |
+| title | varchar(200) | 否 | '新对话' |  |
+| deleted | bigint | 否 | 0 |  |
+| created_at | datetime | 否 | CURRENT_TIMESTAMP |  |
+| updated_at | datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP | 否 | - |  |
+
+### kb_chunk — 文档切片
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - | 即 chunk_id，全局唯一(雪花) |
+| tenant_id | bigint | 否 | - |  |
+| doc_id | bigint | 否 | - |  |
+| content | mediumtext | 否 | - |  |
+| window_content | mediumtext | 否 | - | 前后比例上下文窗口文本 |
+| window_start | int | 否 | NULL | window_content 在原文中的起始字符偏移 |
+| window_end | int | 否 | NULL | window_content 在原文中的结束字符偏移 |
+| page_no | int | 否 | NULL |  |
+| sync_status | varchar(16) | 否 | 'NONE' |  |
+| deleted | bigint | 否 | 0 |  |
+| created_by | bigint | 否 | NULL |  |
+| updated_by | bigint | 否 | NULL |  |
+| created_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) |  |
+| updated_at | datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) | 否 | - |  |
+
+### kb_document — 文档主表
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - |  |
+| tenant_id | bigint | 否 | - |  |
+| kb_id | bigint | 否 | - |  |
+| category_id | bigint | 否 | NULL |  |
+| dept_id | bigint | 否 | NULL | 所属组织(部门)ID |
+| title | varchar(256) | 否 | - |  |
+| file_url | varchar(1024) | 否 | NULL |  |
+| file_type | varchar(32) | 否 | NULL |  |
+| file_hash | varchar(64) | 否 | NULL | 文件 SHA-256 哈希 |
+| approval_status | varchar(16) | 否 | 'DRAFT' | DRAFT/PENDING/APPROVED/REJECTED |
+| sync_status | varchar(16) | 否 | 'NONE' | NONE/PENDING/SYNCED/FAILED，Phase 0 未使用 |
+| retry_count | int | 否 | 0 | 四库同步失败补偿重试次数 |
+| error_msg | varchar(1000) | 否 | NULL | 同步异常信息 |
+| deleted | bigint | 否 | 0 |  |
+| created_by | bigint | 否 | NULL |  |
+| updated_by | bigint | 否 | NULL |  |
+| created_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) |  |
+| updated_at | datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) | 否 | - |  |
+
+### kb_wiki_page — LLM自动生成百科词条
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - | 主键(雪花) |
+| tenant_id | bigint | 否 | - | 租户ID |
+| kb_id | bigint | 否 | - | 所属知识库ID |
+| category_id | bigint | 否 | NULL | 所属分类ID(用于前置过滤) |
+| title | varchar(256) | 否 | - | 词条标准标题 |
+| aliases | text | 否 | - | 别名列表(JSON数组) |
+| summary | mediumtext | 否 | - | 结构化Markdown百科正文 |
+| source_doc_ids | text | 否 | - | 关联源文档ID列表(JSON数组) |
+| entity_ids | text | 否 | - | 关联核心实体ID/名称列表(JSON数组) |
+| approval_status | varchar(16) | 否 | 'PENDING' | PENDING/APPROVED/REJECTED |
+| version | int | 否 | 1 | 乐观锁版本号 |
+| last_change_log | text | 否 | - | 大模型本次增量更新摘要与冲突说明 |
+| need_review | tinyint(1) | 否 | 0 | 关联源文档删除/回退时置为1 |
+| created_by | bigint | 否 | 0 |  |
+| updated_by | bigint | 否 | 0 |  |
+| created_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) |  |
+| updated_at | datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) | 否 | - |  |
+| deleted | bigint | 否 | 0 | 0=正常，软删置为行id |
+
+### ont_class — 本体概念类
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - |  |
+| tenant_id | bigint | 否 | - |  |
+| parent_id | bigint | 否 | 0 |  |
+| code | varchar(64) | 否 | - |  |
+| name | varchar(128) | 否 | - |  |
+| version | int | 否 | 1 |  |
+| approval_status | varchar(16) | 否 | 'DRAFT' |  |
+| deleted | bigint | 否 | 0 |  |
+| created_by | bigint | 否 | NULL |  |
+| updated_by | bigint | 否 | NULL |  |
+| created_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) |  |
+| updated_at | datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) | 否 | - |  |
+
+### ont_property — 本体属性
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - |  |
+| tenant_id | bigint | 否 | - |  |
+| class_id | bigint | 否 | - |  |
+| code | varchar(64) | 否 | - |  |
+| name | varchar(128) | 否 | - |  |
+| data_type | varchar(32) | 否 | - | STRING/INT/DECIMAL/BOOLEAN/DATE/DATETIME/ENUM |
+| is_required | tinyint | 否 | 0 |  |
+| deleted | bigint | 否 | 0 |  |
+| created_by | bigint | 否 | NULL |  |
+| updated_by | bigint | 否 | NULL |  |
+| created_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) |  |
+| updated_at | datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) | 否 | - |  |
+
+### ont_relation — 本体关系
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - |  |
+| tenant_id | bigint | 否 | - |  |
+| source_class_id | bigint | 否 | - |  |
+| target_class_id | bigint | 否 | - |  |
+| code | varchar(64) | 否 | - |  |
+| name | varchar(128) | 否 | - |  |
+| deleted | bigint | 否 | 0 |  |
+| created_by | bigint | 否 | NULL |  |
+| updated_by | bigint | 否 | NULL |  |
+| created_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) |  |
+| updated_at | datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) | 否 | - |  |
+
+### 引用关系（逻辑外键，kb_service）
+
+| 子表.列 | 引用目标 | 关系说明 |
+|---|---|---|
+| kb_category.kb_id | kb_base.id | 分类归属知识库 |
+| kb_category.parent_id | kb_category.id | 分类树自关联，0=根 |
+| kb_document.kb_id | kb_base.id | 文档归属知识库 |
+| kb_document.category_id | kb_category.id | 文档归属分类 |
+| kb_chunk.doc_id | kb_document.id | 切片归属文档 |
+| kb_wiki_page.kb_id | kb_base.id | 词条归属知识库 |
+| kb_wiki_page.category_id | kb_category.id | 词条归属分类 |
+| kb_chat_session.kb_id | kb_base.id | 会话归属知识库 |
+| kb_chat_message.session_id | kb_chat_session.id | 消息归属会话 |
+| ont_class.parent_id | ont_class.id | 本体类树自关联，0=根 |
+| ont_property.class_id | ont_class.id | 属性归属本体类 |
+| ont_relation.source_class_id | ont_class.id | 本体关系源类 |
+| ont_relation.target_class_id | ont_class.id | 本体关系目标类 |
+
+> kb_approval_record.biz_id 为多态引用（biz_type=DOC 时指向 kb_document.id），不画入 ER 图，按 SPEC-DATA-DICTIONARY-06 多态口径管理。
+
+```mermaid
+erDiagram
+    kb_base ||--o{ kb_category : "kb_id"
+    kb_category ||--o{ kb_category : "parent_id"
+    kb_base ||--o{ kb_document : "kb_id"
+    kb_category ||--o{ kb_document : "category_id"
+    kb_document ||--o{ kb_chunk : "doc_id"
+    kb_base ||--o{ kb_wiki_page : "kb_id"
+    kb_category ||--o{ kb_wiki_page : "category_id"
+    kb_base ||--o{ kb_chat_session : "kb_id"
+    kb_chat_session ||--o{ kb_chat_message : "session_id"
+    ont_class ||--o{ ont_class : "parent_id"
+    ont_class ||--o{ ont_property : "class_id"
+    ont_class ||--o{ ont_relation : "source_class_id"
+    ont_class ||--o{ ont_relation : "target_class_id"
+```
+
+## ai_gateway 域（微服务拆库，2026-11-28）
+
+### 表清单（4 张）
+
+| 表 | 说明 | 列数 |
+|---|---|---|
+| ai_model_config | 动态AI模型配置 | 13 |
+| ai_tenant_quota | AI网关租户QPS与日Token配额 | 7 |
+| ai_usage_log | AI调用审计日志 | 13 |
+| flyway_schema_history_ai_gw | ai_gateway 库 Flyway 版本历史 | 10 |
+
+### 列定义
+
+### ai_model_config — 动态AI模型配置
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - | 主键(雪花) |
+| tenant_id | bigint | 否 | - | 租户ID |
+| logic_code | varchar(64) | 否 | - | 逻辑模型编码(chat-default/embed-default/extract-json) |
+| model_type | varchar(16) | 否 | - | CHAT/EMBEDDING/RERANK |
+| provider | varchar(32) | 否 | - | OPENAI_COMPATIBLE/OLLAMA |
+| base_url | varchar(512) | 否 | - | OpenAI 兼容基础地址 |
+| api_key_encrypted | text | 否 | - | AES-256-GCM 密文(IV+Cipher Base64) |
+| actual_model_name | varchar(128) | 否 | - | 实际模型名(deepseek-chat/text-embedding-v3) |
+| timeout_ms | int | 否 | 30000 | 超时毫秒 |
+| is_enabled | tinyint | 否 | 1 | 1=启用 0=停用 |
+| is_deleted | bigint | 否 | 0 | 0=正常，软删置为行id |
+| created_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) |  |
+| updated_at | datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) | 否 | - |  |
+
+### ai_tenant_quota — AI网关租户QPS与日Token配额
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - | 主键(雪花) |
+| tenant_id | bigint | 否 | - |  |
+| qps_limit | int | 否 | 20 | 每秒请求上限 |
+| daily_token_limit | bigint | 否 | 1000000 | 每日Token上限 |
+| is_enabled | tinyint | 否 | 1 | 1=启用 0=停用 |
+| created_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) |  |
+| updated_at | datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) | 否 | - |  |
+
+### ai_usage_log — AI调用审计日志
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - | 主键(雪花) |
+| tenant_id | bigint | 否 | - |  |
+| trace_id | varchar(64) | 否 | NULL | 调用链路TraceId |
+| caller_service | varchar(64) | 否 | - | 调用方服务 |
+| biz_scene | varchar(64) | 否 | - | 业务场景 |
+| logic_code | varchar(64) | 否 | - |  |
+| actual_model_name | varchar(128) | 否 | NULL |  |
+| input_tokens | int | 否 | 0 |  |
+| output_tokens | int | 否 | 0 |  |
+| latency_ms | bigint | 否 | 0 |  |
+| status | varchar(16) | 否 | - | SUCCESS/FAILED |
+| error_msg | varchar(512) | 否 | NULL |  |
+| created_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) |  |
+### 引用关系（逻辑外键，ai_gateway）
+
+| 子表.列 | 引用目标 | 关系说明 |
+|---|---|---|
+| ai_model_config.tenant_id | ai_tenant_quota.tenant_id | 模型配置归属租户（配额表 tenant_id 唯一） |
+| ai_usage_log.tenant_id | ai_tenant_quota.tenant_id | 调用审计归属租户 |
+
+```mermaid
+erDiagram
+    ai_tenant_quota ||--o{ ai_model_config : "tenant_id"
+    ai_tenant_quota ||--o{ ai_usage_log : "tenant_id"
+```

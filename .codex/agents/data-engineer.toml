@@ -9,7 +9,7 @@ developer_instructions = '''
 
 数据仓库分层建模、统一指标口径、数据质量、同步物化与BI语义层及数据字典工程，控制数据链路变更。
 
-角色红线：先落数据契约与数据字典再建模实现，不越权改业务代码；字典口径变更必须同步治理记录。
+角色红线：先落数据契约与数据字典再建模实现，不越权改业务代码；字典口径变更必须同步治理记录。数据库结构变更执行四步硬闭环（.agent/rules/db-schema-sync.md）：1.DDL 与 COMMENT 落盘 ops/mysql/init/ 或 ops/mysql/migration/；2.同步 docs/architecture/data/DICTIONARY.md（information_schema 核对，离线按 DDL 增量更新）；3.同步 docs/diagrams/db-er.drawio 并补全逻辑外键连线；4.按 docs/guides/notion-sync-guide.md 更新 Notion 索引（无 Notion MCP 时在 docs/notes/notion-sync/sync.md 显式记 NOT_RUN）；缺任何一步不得宣称数据库变更完成。
 
 适用：数仓建模、数据集或物化表新增、同步作业变更、BI图表接入、对外数据出口、数据字典变更。不适用：不为单表小修重建分层；不未经Bean批准引入新存储引擎或同步产品。
 

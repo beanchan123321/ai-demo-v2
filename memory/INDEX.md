@@ -34,6 +34,7 @@
 | [v1-toolchain-integration-adv127.md](notes/v1-toolchain-integration-adv127.md) | V1 工具链整合 | 安全门禁三件套+GitNexus 图谱已生效；GitNexus 须便携 Node22 入口 | 2026-11-22 |
 | [daily-dev-graph-and-tiered-quality.md](notes/daily-dev-graph-and-tiered-quality.md) | 图谱+分级质量 | 日常用 GitNexus 定位+quality:quick/standard/all；post-commit 同步图谱 | 2026-11-27 |
 | [antigravity-codex-sync-20261128.md](notes/antigravity-codex-sync-20261128.md) | 双工具共享记忆 | Junction 共享 skills/MCP/记忆；软链唯一可行路径是 WMI 服务进程 mklink | 2026-11-28 |
+| [adv141-db-split-er-closed-loop.md](notes/adv141-db-split-er-closed-loop.md) | 数据库拆库与四步闭环 | 微服务独立库落地、ER 图标准生成链、长任务列清单登记 Jira 固化为 SPEC-TM-10 | 2026-11-28 |
 
 ## 其余笔记
 

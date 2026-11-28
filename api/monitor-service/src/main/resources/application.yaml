@@ -31,12 +31,12 @@ spring:
         server-addr: localhost:8848
         file-extension: yaml
         refresh-enabled: true
-  # v2 口径（2026-11-24 主控）：监控表并入 sys_user 库（ops/mysql/init/05-monitor.sql），
-  # 与 admin-api 共用数据源；本地直连兜底，Nacos 上的 monitor-service.yaml 仍可覆盖。
+  # v2 口径（2026-11-28 ADV-141 拆库）：监控服务独立 monitor_db（ops/mysql/init/05-monitor.sql），
+  # 与 admin-api 数据源分离；本地直连兜底，Nacos 上的 monitor-service.yaml 仍可覆盖。
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/sys_user?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
-    username: ${MYSQL_USER:ai_user}
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/monitor_db?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:ai_user_monitor}
     # 口令走环境变量，不落仓库
     password: "${DB_PASSWORD:}"
   data:

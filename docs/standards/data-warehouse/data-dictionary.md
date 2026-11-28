@@ -2,7 +2,7 @@
 id: SPEC-DATA-DICTIONARY
 status: APPROVED
 content_status: COMPLETE
-version: 1.0.0
+version: 1.1.0
 owner: data_engineer
 ---
 
@@ -31,7 +31,7 @@ MySQL 8.4.8 / MyBatis；v1 全库无 FOREIGN KEY，引用关系以「逻辑外�
 | 规则ID | 级别 | 执行要求 | 核验方法 |
 | --- | --- | --- | --- |
 | SPEC-DATA-DICTIONARY-01 | MUST | 字典单一事实源为 docs/architecture/data/DICTIONARY.md，含表清单、列定义（类型/可空/键/默认/注释）、引用关系、枚举值域、数据分级标记与版本号；禁止在其他目录另建字段说明副本；任务级 docs/architecture/data/<task>/DICTIONARY.md 是变更 diff/核对报告产物，评审后汇入单一事实源，不构成第二字典 | 文件位置与结构核对；副本扫描仅针对完整字段说明内容，不针对任务级 diff/报告产物 |
-| SPEC-DATA-DICTIONARY-02 | MUST | 新功能或历史功能嵌入涉及表、字段、枚举、跨表引用变化时，字典先于实现更新并携带版本号；存量表缺失登记时在嵌入任务内补齐 | PR diff 检查：DDL/实体变更必伴随字典 diff（无 CI 门禁时由评审者/复核者人工执行） |
+| SPEC-DATA-DICTIONARY-02 | MUST | 新功能或历史功能嵌入涉及表、字段、枚举、跨表引用变化时，字典先于实现更新并携带版本号；存量表缺失登记时在嵌入任务内补齐；数据库结构变更执行四步硬闭环（DDL与注释落盘ops/mysql/init/或ops/mysql/migration/、同步docs/architecture/data/DICTIONARY.md、同步docs/diagrams/db-er.drawio含逻辑外键连线、按docs/guides/notion-sync-guide.md更新Notion索引），缺任何一步不得宣称数据库变更完成 | PR diff 检查：DDL/实体变更必伴随字典 diff（无 CI 门禁时由评审者/复核者人工执行） |
 | SPEC-DATA-DICTIONARY-03 | MUST | 每个跨表引用登记：子表.列→父表.列、基数（1:1/1:N/N:1）、NULL 与哨兵值语义（如 0=顶级、NULL=未分配）、校验方法与最近孤儿校验结果；v2 库层无 FOREIGN KEY 时必须登记对应校验 SQL 并留档执行结果 | 引用关系清单与校验 SQL 对照 |
 | SPEC-DATA-DICTIONARY-04 | MUST | 字典与 DDL 一致性：对授权环境执行 information_schema 与字典比对（列数、类型、可空、默认、注释），不一致即 BLOCKED；迁移脚本合入前附字典 diff 与比对证据；比对依赖已授权 MySQL 访问与登记的命令 ID（工具不含 MySQL 客户端时接入前标 NOT_RUN 并登记命令 ID） | 比对命令输出存档 .artifacts/agent-system/<task>/ |
 | SPEC-DATA-DICTIONARY-05 | MUST | 状态/类型等枚举列登记全部取值与含义；哨兵值（0/NULL/占位串）显式登记，不得只在代码注释中维护；字典枚举值域为登记权威，SPEC-DBA-OPERATIONS-01 管 DDL 注释侧要求，两处取值须一致 | 枚举清单与代码/DDL 对照 |
@@ -62,4 +62,4 @@ MySQL 8.4.8 / MyBatis；v1 全库无 FOREIGN KEY，引用关系以「逻辑外�
 
 ## 9. 版本、评审及维护
 
-1.0.0 · 2026-11-21 · APPROVED · Bean 批准 PROP-20261121-DICT-GOV-01（原话「APPROVED，也同步提交git，记得有需要的话更新文档」）；批准记录与资产 SHA256 见 docs/agents/approvals/ADV-12-APPROVAL-20261121-DICT.json。关联：SPEC-DATA-WAREHOUSE-14（登记位置与版本引用）、SPEC-DATABASE-DESIGN-01（DDL 与字典逐字段核对）、SPEC-DBA-OPERATIONS-01（枚举取值）、SPEC-DATA-SECURITY-01（数据分级）、SPEC-PROJECT-SECURITY-09（数据分类分级）。
+1.1.0 · 2026-11-28 · APPROVED · Bean 明确指令「数据库变更四步硬闭环」（ADV-141，原话见 .agent/rules/db-schema-sync.md 与交付记录）；1.0.0 · 2026-11-21 · APPROVED · Bean 批准 PROP-20261121-DICT-GOV-01（原话「APPROVED，也同步提交git，记得有需要的话更新文档」）；批准记录与资产 SHA256 见 docs/agents/approvals/ADV-12-APPROVAL-20261121-DICT.json。关联：SPEC-DATA-WAREHOUSE-14（登记位置与版本引用）、SPEC-DATABASE-DESIGN-01（DDL 与字典逐字段核对）、SPEC-DBA-OPERATIONS-01（枚举取值）、SPEC-DATA-SECURITY-01（数据分级）、SPEC-PROJECT-SECURITY-09（数据分类分级）。

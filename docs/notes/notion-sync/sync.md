@@ -218,3 +218,12 @@ NOT_RUN / 遗留：
 | 1 | [2026-11-22 data-bi 技术开发文档](https://app.notion.com/p/425c164a7ba081759cb4fe1c86355ac0) | `02 · 架构与决策` 下新建全文子页（v1.0，8 Controller / 67 端点） | 成功（2026-11-27，page_id `425c164a-7ba0-8175-9cb4-fe1c86355ac0`） |
 | 2 | [2026-11-22 data-warehouse 技术开发文档](https://app.notion.com/p/425c164a7ba081129227c8bf5ef3f88e) | `02 · 架构与决策` 下新建全文子页（v1.0，10 Controller / 78 端点） | 成功（2026-11-27，page_id `425c164a-7ba0-8112-9227-c8bf5ef3f88e`） |
 | 3 | [02 · 架构与决策](https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798) | 模块技术开发文档索引表新增 `data-bi` 与 `data-warehouse` 两行 | 成功（2026-11-27） |
+
+## 2026-11-28 批次：ADV-141 数据库变更四步闭环 + 首版 ER 图（NOT_RUN 待同步）
+
+背景：ADV-141 微服务拆库（monitor_db / kb_service / ai_gateway 独立库）+ 数据字典 SSOT 收口 + 首版全库 ER 图（docs/diagrams/db-er.drawio，46 表 / 38 条逻辑外键，Graphviz dot 排版）。按 docs/guides/notion-sync-guide.md，本批 Notion 影响分区为 `02 · 架构与决策`（数据字典索引行 + ER 图索引行）。
+
+| 仓库文件 | 目标分区 | 状态 | 说明 |
+| --- | --- | --- | --- |
+| docs/architecture/data/DICTIONARY.md | 02 · 架构与决策 | NOT_RUN | 本会话无 Notion MCP 权限；待权限恢复后更新数据字典索引行（版本 dict-v1.2.0-20261128、表数 46、仓库路径） |
+| docs/diagrams/db-er.drawio | 02 · 架构与决策 | NOT_RUN | 本会话无 Notion MCP 权限；待权限恢复后新增 ER 图索引行（46 表 / 38 条逻辑外键） |

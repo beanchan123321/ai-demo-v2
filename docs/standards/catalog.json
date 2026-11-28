@@ -329,7 +329,7 @@
       "domain": "orchestration",
       "status": "APPROVED",
       "content_status": "COMPLETE",
-      "version": "1.5.2",
+      "version": "1.6.0",
       "file": "docs/standards/orchestration/task-management.md",
       "workflow": "feature-development",
       "rules": [
@@ -389,7 +389,7 @@
         },
         {
           "id": "SPEC-TASK-MANAGEMENT-10",
-          "requirement": "所有执行单元与主控一致执行Jira / Notion-first：接包后开工前先搜索ADV查重，建立/挂接大型工作与任务并写明父单；实际开工流转「进行中」，完成流转「完成」；ADV工单key写入任务包或交付记录。Jira / Notion不可用时保留LOCAL号与同步待办，不编造工单号。",
+          "requirement": "所有执行单元与主控一致执行Jira / Notion-first：接包后开工前先搜索ADV查重，建立/挂接大型工作与任务并写明父单；实际开工流转「进行中」，完成流转「完成」；ADV工单key写入任务包或交付记录。长任务（预估跨多会话或上下文压缩风险高）必须在开工时列任务清单/执行计划并登记Jira工单评论（或关联需求单），上下文压缩或交接时以Jira清单为准续作并同步勾选进度。Jira / Notion不可用时保留LOCAL号与同步待办，不编造工单号。",
           "verification": "任务包/交付记录含真实ADV工单key与状态流转记录；无单开工视为违规；离线例外有LOCAL号与同步待办。",
           "level": "MUST"
         },
@@ -417,10 +417,10 @@
         "approved_by": "Bean",
         "approved_at": "2026-11-22T00:00:00.000Z",
         "source": "本会话用户明确指令：为什么这些jira没有创建在ADV83，自己创建一个ADV124，要遵守规则；要解决这个问题，以后不要再犯，形成先检查的规则",
-        "scope": "SPEC-TASK-MANAGEMENT 升1.3.0新增TM-11单元归口路由检查（建单先检查归口Epic/查重/受托人/unit标签）；规范正文、catalog、index、批准记录同步；重复Epic ADV-124关闭留痕；2026-11-23 全流程Jira / Notion监管（Bean指令）：升1.5.0新增SPEC-TASK-MANAGEMENT-12需求单与迭代记录、SPEC-TASK-MANAGEMENT-13缺陷监管，规范正文/catalog/index/批准记录同步",
+        "scope": "SPEC-TASK-MANAGEMENT 升1.3.0新增TM-11单元归口路由检查（建单先检查归口Epic/查重/受托人/unit标签）；规范正文、catalog、index、批准记录同步；重复Epic ADV-124关闭留痕；2026-11-23 全流程Jira / Notion监管（Bean指令）：升1.5.0新增SPEC-TASK-MANAGEMENT-12需求单与迭代记录、SPEC-TASK-MANAGEMENT-13缺陷监管，规范正文/catalog/index/批准记录同步；2026-11-28 ADV-141（Bean 指令）升1.6.0：SPEC-TASK-MANAGEMENT-10 并入长任务列任务清单登记Jira义务（上下文压缩/交接以清单为准）",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "406344c6e7bfb5bcee29fbd855574dba283db8a70a8a0e8789b9210da578531c",
-        "previous_sha256": "a145a119d815dfcd624f19e3516cbd78e8603fe88ce2a8336030249674f671a2"
+        "sha256": "471da697649aceb9774760e27f78c12e3b44c34c31b3e544c297f97bf5e39ffd",
+        "previous_sha256": "406344c6e7bfb5bcee29fbd855574dba283db8a70a8a0e8789b9210da578531c"
       },
       "commands": [
         "system-verify"
@@ -5475,7 +5475,7 @@
         {
           "id": "SPEC-DATA-DICTIONARY-02",
           "level": "MUST",
-          "requirement": "新功能或历史功能嵌入涉及表、字段、枚举、跨表引用变化时，字典先于实现更新并携带版本号；存量表缺失登记时在嵌入任务内补齐",
+          "requirement": "新功能或历史功能嵌入涉及表、字段、枚举、跨表引用变化时，字典先于实现更新并携带版本号；存量表缺失登记时在嵌入任务内补齐；数据库结构变更执行四步硬闭环（DDL与注释落盘ops/mysql/init/或ops/mysql/migration/、同步docs/architecture/data/DICTIONARY.md、同步docs/diagrams/db-er.drawio含逻辑外键连线、按docs/guides/notion-sync-guide.md更新Notion索引），缺任何一步不得宣称数据库变更完成",
           "verification": "PR diff 检查：DDL/实体变更必伴随字典 diff（无 CI 门禁时由评审者/复核者人工执行）"
         },
         {
@@ -5517,15 +5517,16 @@
       ],
       "status": "APPROVED",
       "content_status": "COMPLETE",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "approval": {
         "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
         "approved_by": "Bean",
         "approved_at": "2026-11-21T00:00:00.000Z",
         "source": "本会话用户明确指令：APPROVED，也同步提交git，记得有需要的话更新文档",
-        "scope": "数据字典治理：新增 SPEC-DATA-DICTIONARY（1项8条规则）、字典迁移 docs/architecture/data/、再生成脚本 scripts/gen-dict-md.ps1、catalog/index/registry/批准记录同步；Git 本地 add/commit 同批授权（push/merge 已于 2026-11-22 常态授权）",
+        "scope": "数据字典治理：新增 SPEC-DATA-DICTIONARY（1项8条规则）、字典迁移 docs/architecture/data/、再生成脚本 scripts/gen-dict-md.ps1、catalog/index/registry/批准记录同步；Git 本地 add/commit 同批授权（push/merge 已于 2026-11-22 常态授权）；2026-11-28 ADV-141（Bean 指令）升1.1.0：SPEC-DATA-DICTIONARY-02 并入数据库变更四步硬闭环（DDL/字典/ER图/Notion索引）",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "e85f2464fcea988f554723085cef25acdd8f30c1d2c5712e898db5b1811dbd28"
+        "sha256": "cb00c675f0a2f27b0b61203729903e6aef743371b780dec85ca7198b945edd58",
+        "previous_sha256": "e85f2464fcea988f554723085cef25acdd8f30c1d2c5712e898db5b1811dbd28"
       }
     },
     {

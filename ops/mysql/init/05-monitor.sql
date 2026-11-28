@@ -11,9 +11,10 @@ SET NAMES utf8mb4;
 --   并加入 5.9 需求新增的告警事件表与系统指标表）
 -- ============================================================
 
--- v2 口径（2026-11-24 主控）：监控表并入 sys_user 库，与 admin-api 共用数据源，避免跨库授权。
+-- v2 口径（2026-11-28 ADV-141 微服务拆库）：监控服务独立 monitor_db，与 admin-api 数据源分离。
 -- 来源：V1 mysql/init/monitor-init.sql（只读参考），仅改库归属，表结构未改。
-USE sys_user;
+CREATE DATABASE IF NOT EXISTS monitor_db DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+USE monitor_db;
 
 -- ============================================================
 -- 1. 监控规则表 (monitor_rule)
@@ -237,10 +238,23 @@ VALUES
 -- ============================================================
 -- 权限授予
 -- ============================================================
--- ai_user 在 04-users.sh 已获得 sys_user 库 DML 授权，此处不再重复 GRANT。
+-- ai_user_monitor 在 04-users.sh 已获得 monitor_db 库 DML 授权，此处不再重复 GRANT。
 
 -- ============================================================
 -- 输出完成信息
 -- ============================================================
 SELECT '✅ 监控服务数据库初始化完成！' AS message;
-SELECT CONCAT('📊 表数量：', COUNT(*)) AS table_count FROM information_schema.tables WHERE table_schema = 'sys_user' AND table_type = 'BASE TABLE';
+-- 集群定时任务槽位（RuleExecutionLock 分布式锁，与 admin 库同名表结构一致但库内独立）
+CREATE TABLE IF NOT EXISTS sys_scheduler_job_slot (
+  `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+  `job_name` varchar(128) NOT NULL COMMENT '任务标识',
+  `slot_key` varchar(64) NOT NULL COMMENT '时间桶，如 202610221905',
+  `node` varchar(160) NOT NULL COMMENT '抢占节点 hostname:pid',
+  `status` varchar(16) NOT NULL DEFAULT 'RUNNING' COMMENT 'RUNNING/DONE',
+  `acquired_time` datetime(3) NOT NULL COMMENT '抢占时间',
+  `expire_time` datetime(3) NOT NULL COMMENT '失效时间，过期后可重新抢占',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_job_slot` (`job_name`,`slot_key`),
+  KEY `idx_job_expire` (`job_name`,`expire_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='集群定时任务槽位（Redis 主备切换下的强一致判重，monitor_db 本地）';
+SELECT CONCAT('📊 表数量：', COUNT(*)) AS table_count FROM information_schema.tables WHERE table_schema = 'monitor_db' AND table_type = 'BASE TABLE';

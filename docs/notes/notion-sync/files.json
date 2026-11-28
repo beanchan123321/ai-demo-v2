@@ -1,27 +1,162 @@
 [
-  {"repo": "docs/data/DATA-DICTIONARY.md", "notion": "02 · 架构与决策", "status": "synced", "synced_at": "2026-11-21T11:50:00+08:00"},
-  {"repo": "docs/standards/security/code-security.md", "notion": "05 · 安全与合规", "status": "synced", "synced_at": "2026-11-21T11:50:00+08:00"},
-  {"repo": "docs/standards/security/project-security.md", "notion": "05 · 安全与合规", "status": "synced", "synced_at": "2026-11-21T11:50:00+08:00"},
-  {"repo": "docs/standards/data-warehouse/data-warehouse.md", "notion": "02 · 架构与决策", "status": "synced", "synced_at": "2026-11-21T11:50:00+08:00"},
-  {"repo": "docs/agents/design-system-gap/context.md", "notion": "03 · 体验与设计", "status": "synced", "synced_at": "2026-11-21T11:50:00+08:00"},
-  {"repo": "docs/agents/design-system-gap/proposals/ADV-12-SC-005-ui-page-patterns.md", "notion": "03 · 体验与设计", "status": "synced", "synced_at": "2026-11-21T11:50:00+08:00"},
-  {"repo": "docs/agents/design-system-gap/proposals/ADV-12-SC-006-ui-table.md", "notion": "03 · 体验与设计", "status": "synced", "synced_at": "2026-11-21T11:50:00+08:00"},
-  {"repo": "docs/agents/design-system-gap/proposals/ADV-12-SC-007-ui-accessibility.md", "notion": "03 · 体验与设计", "status": "synced", "synced_at": "2026-11-21T11:50:00+08:00"},
-  {"repo": "docs/agents/v1-admin-docs/drafts/tech-admin-api.md", "notion": "02 · 架构与决策", "status": "synced", "synced_at": "2026-11-22T16:09:45+08:00", "mode": "full_body"},
-  {"repo": "docs/agents/v1-admin-docs/drafts/tech-admin-auth.md", "notion": "02 · 架构与决策", "status": "synced", "synced_at": "2026-11-21T18:25:00+08:00", "mode": "full_body"},
-  {"repo": "docs/agents/v1-admin-docs/drafts/tech-admin-log.md", "notion": "02 · 架构与决策", "status": "synced", "synced_at": "2026-11-21T18:25:00+08:00", "mode": "full_body"},
-  {"repo": "docs/agents/v1-admin-docs/drafts/tech-admin-gateway.md", "notion": "02 · 架构与决策", "status": "synced", "synced_at": "2026-11-22T16:09:45+08:00", "mode": "full_body"},
-  {"repo": "docs/agents/v1-admin-docs/drafts/tech-common.md", "notion": "02 · 架构与决策", "status": "synced", "synced_at": "2026-11-21T18:25:00+08:00", "mode": "full_body"}
-  ,
-  {"repo": "docs/agents/v1-admin-docs/drafts/requirements.md", "notion": "01 · 产品与需求", "status": "synced", "synced_at": "2026-11-22T12:35:30+08:00", "mode": "full_body"},
-  {"repo": "docs/agents/v1-admin-docs/drafts/product-scheme.md", "notion": "01 · 产品与需求", "status": "synced", "synced_at": "2026-11-22T12:55:36+08:00", "mode": "full_body"},
-  {"repo": "docs/agents/v1-admin-docs/ADV-45-ac-acceptance-checklist.xlsx", "notion": "01 · 产品与需求", "status": "synced", "synced_at": "2026-11-22T00:05:00+08:00", "mode": "reference"},
-  {"repo": "docs/agents/v1-admin-docs/acceptance-adv45.md", "notion": "01 · 产品与需求（验收依据记录）", "status": "repo_only", "synced_at": "2026-11-21T23:45:00+08:00", "mode": "ledger"},
-  {"repo": ".codex/agents/（13 单元配置 + runbooks + registry）", "notion": "07 · Agent 体系（主页 + 6 子页）", "status": "synced", "synced_at": "2026-11-22T00:25:00+08:00", "mode": "agent_system"}
- ,
- {"repo": "docs/architecture/data-warehouse-and-bi.md", "notion": "ai-demo-v2 项目页 → 04 · 工程与质量 分区子页《数据仓与BI看板 V1→V2 迁移方案》", "status": "synced", "synced_at": "2026-11-22T18:27:22+08:00", "mode": "full_body", "notion_url": "https://app.notion.com/p/420c164a7ba081ed8615cdba10a00617", "hierarchy": "04 · 工程与质量 分区子页（Bean 2026-11-22 手动归位确认）", "note": "ADV-115 补传完成（2026-11-22 18:27 +08:00，检索 0 失败，全文子页创建成功，回读抽验命中）；归位由 Bean 2026-11-22 手动完成（页面 ID 不变 420c164a-7ba0-81ed-8615-cdba10a00617）"}
- ,
- {"repo": "docs/product/PRODUCT-SCHEME-DATA-PLATFORM.md", "notion": "01 · 产品与需求 分区子页《数据仓与BI看板 V1→V2 迁移 · 产品方案》", "status": "synced", "synced_at": "2026-11-22T20:08:00+08:00", "mode": "full_body", "notion_url": "https://app.notion.com/p/420c164a7ba08127aeb5dd84ccbd98dd", "note": "ADV-111 全文发布（PROD-DATA-PLATFORM v1.0，231 行），回读抽验命中（标题/文档码/版本头/三分离性质行）"}
- ,
- {"repo": "docs/requirements/DATA-PLATFORM-REQUIREMENTS.md", "notion": "01 · 产品与需求 分区子页《数据仓与BI看板 V1→V2 迁移 · 需求文档》", "status": "synced", "synced_at": "2026-11-22T20:08:00+08:00", "mode": "full_body", "notion_url": "https://app.notion.com/p/420c164a7ba08101999ae5aad70dbec2", "note": "ADV-111 全文发布（REQ-DATA-PLATFORM v1.0，323 行），回读抽验命中（标题/文档码/版本头/§1/REQ-01/追踪矩阵/变更记录）"}
+  {
+    "repo": "docs/data/DATA-DICTIONARY.md",
+    "notion": "02 · 架构与决策",
+    "status": "synced",
+    "synced_at": "2026-11-21T11:50:00+08:00"
+  },
+  {
+    "repo": "docs/standards/security/code-security.md",
+    "notion": "05 · 安全与合规",
+    "status": "synced",
+    "synced_at": "2026-11-21T11:50:00+08:00"
+  },
+  {
+    "repo": "docs/standards/security/project-security.md",
+    "notion": "05 · 安全与合规",
+    "status": "synced",
+    "synced_at": "2026-11-21T11:50:00+08:00"
+  },
+  {
+    "repo": "docs/standards/data-warehouse/data-warehouse.md",
+    "notion": "02 · 架构与决策",
+    "status": "synced",
+    "synced_at": "2026-11-21T11:50:00+08:00"
+  },
+  {
+    "repo": "docs/agents/design-system-gap/context.md",
+    "notion": "03 · 体验与设计",
+    "status": "synced",
+    "synced_at": "2026-11-21T11:50:00+08:00"
+  },
+  {
+    "repo": "docs/agents/design-system-gap/proposals/ADV-12-SC-005-ui-page-patterns.md",
+    "notion": "03 · 体验与设计",
+    "status": "synced",
+    "synced_at": "2026-11-21T11:50:00+08:00"
+  },
+  {
+    "repo": "docs/agents/design-system-gap/proposals/ADV-12-SC-006-ui-table.md",
+    "notion": "03 · 体验与设计",
+    "status": "synced",
+    "synced_at": "2026-11-21T11:50:00+08:00"
+  },
+  {
+    "repo": "docs/agents/design-system-gap/proposals/ADV-12-SC-007-ui-accessibility.md",
+    "notion": "03 · 体验与设计",
+    "status": "synced",
+    "synced_at": "2026-11-21T11:50:00+08:00"
+  },
+  {
+    "repo": "docs/agents/v1-admin-docs/drafts/tech-admin-api.md",
+    "notion": "02 · 架构与决策",
+    "status": "synced",
+    "synced_at": "2026-11-22T16:09:45+08:00",
+    "mode": "full_body"
+  },
+  {
+    "repo": "docs/agents/v1-admin-docs/drafts/tech-admin-auth.md",
+    "notion": "02 · 架构与决策",
+    "status": "synced",
+    "synced_at": "2026-11-21T18:25:00+08:00",
+    "mode": "full_body"
+  },
+  {
+    "repo": "docs/agents/v1-admin-docs/drafts/tech-admin-log.md",
+    "notion": "02 · 架构与决策",
+    "status": "synced",
+    "synced_at": "2026-11-21T18:25:00+08:00",
+    "mode": "full_body"
+  },
+  {
+    "repo": "docs/agents/v1-admin-docs/drafts/tech-admin-gateway.md",
+    "notion": "02 · 架构与决策",
+    "status": "synced",
+    "synced_at": "2026-11-22T16:09:45+08:00",
+    "mode": "full_body"
+  },
+  {
+    "repo": "docs/agents/v1-admin-docs/drafts/tech-common.md",
+    "notion": "02 · 架构与决策",
+    "status": "synced",
+    "synced_at": "2026-11-21T18:25:00+08:00",
+    "mode": "full_body"
+  },
+  {
+    "repo": "docs/agents/v1-admin-docs/drafts/requirements.md",
+    "notion": "01 · 产品与需求",
+    "status": "synced",
+    "synced_at": "2026-11-22T12:35:30+08:00",
+    "mode": "full_body"
+  },
+  {
+    "repo": "docs/agents/v1-admin-docs/drafts/product-scheme.md",
+    "notion": "01 · 产品与需求",
+    "status": "synced",
+    "synced_at": "2026-11-22T12:55:36+08:00",
+    "mode": "full_body"
+  },
+  {
+    "repo": "docs/agents/v1-admin-docs/ADV-45-ac-acceptance-checklist.xlsx",
+    "notion": "01 · 产品与需求",
+    "status": "synced",
+    "synced_at": "2026-11-22T00:05:00+08:00",
+    "mode": "reference"
+  },
+  {
+    "repo": "docs/agents/v1-admin-docs/acceptance-adv45.md",
+    "notion": "01 · 产品与需求（验收依据记录）",
+    "status": "repo_only",
+    "synced_at": "2026-11-21T23:45:00+08:00",
+    "mode": "ledger"
+  },
+  {
+    "repo": ".codex/agents/（13 单元配置 + runbooks + registry）",
+    "notion": "07 · Agent 体系（主页 + 6 子页）",
+    "status": "synced",
+    "synced_at": "2026-11-22T00:25:00+08:00",
+    "mode": "agent_system"
+  },
+  {
+    "repo": "docs/architecture/data-warehouse-and-bi.md",
+    "notion": "ai-demo-v2 项目页 → 04 · 工程与质量 分区子页《数据仓与BI看板 V1→V2 迁移方案》",
+    "status": "synced",
+    "synced_at": "2026-11-22T18:27:22+08:00",
+    "mode": "full_body",
+    "notion_url": "https://app.notion.com/p/420c164a7ba081ed8615cdba10a00617",
+    "hierarchy": "04 · 工程与质量 分区子页（Bean 2026-11-22 手动归位确认）",
+    "note": "ADV-115 补传完成（2026-11-22 18:27 +08:00，检索 0 失败，全文子页创建成功，回读抽验命中）；归位由 Bean 2026-11-22 手动完成（页面 ID 不变 420c164a-7ba0-81ed-8615-cdba10a00617）"
+  },
+  {
+    "repo": "docs/product/PRODUCT-SCHEME-DATA-PLATFORM.md",
+    "notion": "01 · 产品与需求 分区子页《数据仓与BI看板 V1→V2 迁移 · 产品方案》",
+    "status": "synced",
+    "synced_at": "2026-11-22T20:08:00+08:00",
+    "mode": "full_body",
+    "notion_url": "https://app.notion.com/p/420c164a7ba08127aeb5dd84ccbd98dd",
+    "note": "ADV-111 全文发布（PROD-DATA-PLATFORM v1.0，231 行），回读抽验命中（标题/文档码/版本头/三分离性质行）"
+  },
+  {
+    "repo": "docs/requirements/DATA-PLATFORM-REQUIREMENTS.md",
+    "notion": "01 · 产品与需求 分区子页《数据仓与BI看板 V1→V2 迁移 · 需求文档》",
+    "status": "synced",
+    "synced_at": "2026-11-22T20:08:00+08:00",
+    "mode": "full_body",
+    "notion_url": "https://app.notion.com/p/420c164a7ba08101999ae5aad70dbec2",
+    "note": "ADV-111 全文发布（REQ-DATA-PLATFORM v1.0，323 行），回读抽验命中（标题/文档码/版本头/§1/REQ-01/追踪矩阵/变更记录）"
+  },
+  {
+    "repo": "docs/architecture/data/DICTIONARY.md",
+    "notion": "02 · 架构与决策",
+    "status": "NOT_RUN",
+    "reason": "ADV-141 本会话无 Notion MCP 权限；待权限恢复后更新数据字典索引行（版本 dict-v1.2.0-20261128、表数 46、仓库路径 docs/architecture/data/DICTIONARY.md）",
+    "batch": "ADV-141"
+  },
+  {
+    "repo": "docs/diagrams/db-er.drawio",
+    "notion": "02 · 架构与决策",
+    "status": "NOT_RUN",
+    "reason": "ADV-141 本会话无 Notion MCP 权限；待权限恢复后新增 ER 图索引行（46 表 / 38 条逻辑外键，仓库路径 docs/diagrams/db-er.drawio）",
+    "batch": "ADV-141"
+  }
 ]
