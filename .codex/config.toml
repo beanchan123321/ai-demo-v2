@@ -1,7 +1,7 @@
 # ai-demo-v2 项目级 Codex 配置（仅在受信仓库生效）
 # 作用：多 Agent 限额、沙箱与审批基线、MCP 工具白名单。
-# 说明：Agent 文件（.codex/agents/*.toml）无法覆盖本文件的 sandbox/approval/mcp，
-#       因此“统一安全规则”的强制实施入口收敛在此处 + .codex/hooks.json。
+# 说明：Agent 文件（.codex/agents/*.toml）无法覆盖本文件的 sandbox/approval/mcp；
+#       Hook 强制拦截已按 Bean 指示移除（2026-11-22），安全与授权改为 Agent 自律执行。
 
 # 沙箱与审批：由会话权限模式控制（Agent 文件本来也无法覆盖）。
 # 如需在团队内统一强制工作区沙箱，取消下面两行注释，并把构建缓存加入 writable_roots，

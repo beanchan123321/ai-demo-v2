@@ -23,7 +23,7 @@
   ],
   "scope": {
     "write": [
-      "docs/reviews/ADV-12-design.md"
+      "docs/review/ADV-12-design.md"
     ],
     "forbidden": [
       "src/**",
@@ -63,7 +63,7 @@
     }
   ],
   "outputs": [
-    "docs/reviews/ADV-12-design.md"
+      "docs/review/ADV-12-design.md"
   ],
   "independent_reviewer": "acceptance",
   "status": "READY"

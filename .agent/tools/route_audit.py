@@ -9,7 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from agent_core import ROOT, load_registry, matches
 
@@ -25,6 +25,12 @@ def classify(path: str, roles: dict) -> tuple[str, list[str]]:
               if any(matches(path, pattern) for pattern in role.get("write", []))]
     if not owners:
         return "UNROUTED", []
+    # Maven failsafe convention: *IT.java are integration tests owned by
+    # ai_test_engineer even when an implementation unit's write domain
+    # (e.g. api/**) also covers the path.
+    if len(owners) > 1 and PurePosixPath(path).name.endswith("IT.java") \
+            and "ai_test_engineer" in owners:
+        return "MAPPED", ["ai_test_engineer"]
     business = [rid for rid in owners if rid not in COORDINATION_ROLES]
     if len(business) == 1:
         return "MAPPED", business

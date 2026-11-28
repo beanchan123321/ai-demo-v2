@@ -38,12 +38,22 @@ def safe_relative(value: str, root: Path = ROOT) -> bool:
 
 
 def matches(value: str, pattern: str) -> bool:
-    # **/ may match zero directories, unlike fnmatch.
-    if fnmatch.fnmatchcase(value, pattern):
-        return True
-    if "**/" in pattern:
-        return matches(value, pattern.replace("**/", "", 1))
-    return False
+    # Glob-to-regex: per-segment '*' never crosses '/', '**' spans directories
+    # (leading '**/' also matches zero directories).
+    parts = pattern.split("/")
+    out = []
+    for i, part in enumerate(parts):
+        if part == "**":
+            if i == len(parts) - 1:
+                out.append("(?:[^/]+(?:/[^/]+)*)?")
+            else:
+                out.append("(?:[^/]+/)*")
+                continue
+        else:
+            out.append("".join("[^/]*" if ch == "*" else re.escape(ch) for ch in part))
+        if i < len(parts) - 1:
+            out.append("/")
+    return re.fullmatch("".join(out), value) is not None
 
 
 def validate_packet(packet: dict, root: Path = ROOT) -> list[str]:

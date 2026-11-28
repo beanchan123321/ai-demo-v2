@@ -12,6 +12,8 @@
       "config": ".codex/agents/product-manager.toml",
       "manual": "agents/runbooks/product-manager.md",
       "write": [
+        "docs/prd/**",
+        "docs/product/**",
         "docs/requirements/**",
         "docs/standards/product/**"
       ],
@@ -176,9 +178,10 @@
       "config": ".codex/agents/java-developer.toml",
       "manual": "agents/runbooks/java-developer.md",
       "write": [
-        "src/main/java/**",
-        "src/main/resources/**",
-        "src/test/java/**",
+        "api/**",
+        "common/**",
+        "gateway/**",
+        "pom.xml",
         "docs/standards/backend/**"
       ],
       "tools": [
@@ -231,12 +234,7 @@
       "config": ".codex/agents/vue-developer.toml",
       "manual": "agents/runbooks/vue-developer.md",
       "write": [
-        "frontend/**",
-        "src/**/*.vue",
-        "src/**/*.ts",
-        "src/**/*.tsx",
-        "src/**/*.css",
-        "src/**/*.scss",
+        "web/**",
         "docs/standards/frontend/**"
       ],
       "tools": [
@@ -295,7 +293,7 @@
       "config": ".codex/agents/code-reviewer.toml",
       "manual": "agents/runbooks/code-reviewer.md",
       "write": [
-        "docs/reviews/**",
+        "docs/review/**",
         "docs/standards/testing/code-quality.md",
         "docs/standards/testing/sonar-rules.md",
         "docs/standards/testing/code-review.md",
@@ -355,7 +353,7 @@
       "manual": "agents/runbooks/ai-test-engineer.md",
       "write": [
         "quality/**",
-        "src/test/java/**/*IT.java",
+        "**/src/test/java/**/*IT.java",
         "scripts/test/**",
         "docs/testing/**",
         "docs/standards/performance/**",
@@ -486,7 +484,15 @@
       "config": ".codex/agents/devops-engineer.toml",
       "manual": "agents/runbooks/devops-engineer.md",
       "write": [
-        "ops/**",
+        "ops/docker/**",
+        "ops/grafana/**",
+        "ops/nginx/**",
+        "ops/prometheus/**",
+        "ops/seatunnel/**",
+        "ops/docker-compose.yml",
+        "ops/README.md",
+        "ops/.env.example",
+        "ops/.env",
         "scripts/**",
         ".github/workflows/**",
         "docs/deployment/**",
@@ -596,6 +602,7 @@
       "title": "任务主控",
       "display_name": "Main Orchestrator",
       "write": [
+        ".agents/**",
         "docs/agents/**",
         "agents/**",
         "docs/references/**",
@@ -719,7 +726,10 @@
       "write": [
         "docs/architecture/data/**",
         "docs/standards/data-warehouse/**",
-        "docs/data/**"
+        "docs/data/**",
+        "ops/mysql/**",
+        "ops/doris/**",
+        "docs/diagrams/**"
       ],
       "tools": [
         "repository",

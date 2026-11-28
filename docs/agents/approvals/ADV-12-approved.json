@@ -70,8 +70,8 @@
   "assets": [
     {
       "file": ".agent/AGENT-MATRIX.md",
-      "sha256": "1a15efd1bec1094c4743e3a6fe737afcdedd31044afedd6e17bd570e02122c11",
-      "previous_sha256": "43ce42a904c5bc3f988fcd40ac677f48d71f47048205dbd13febabf8ca67690c"
+      "sha256": "84d30ad93663a8a0243a2525123a54d631e1f9a78c750ac9af7ad5b5c34d1ab0",
+      "previous_sha256": "1a15efd1bec1094c4743e3a6fe737afcdedd31044afedd6e17bd570e02122c11"
     },
     {
       "file": ".agent/ENFORCEMENT.md",
@@ -255,8 +255,8 @@
     },
     {
       "file": "agents/registry.json",
-      "sha256": "1911a6b803581d22844b2b8115a72cb20bc0be0c7b3b7b6e8552fc3b6b74dd66",
-      "previous_sha256": "0e825d454e9ef584506a1ce3fe3f0fb4fc5b9956cdc321008183514d12e84642"
+      "sha256": "f475d89a34898572876d6f4028ad3951ec07ea84b8020188b36ad02f00871b27",
+      "previous_sha256": "1911a6b803581d22844b2b8115a72cb20bc0be0c7b3b7b6e8552fc3b6b74dd66"
     },
     {
       "file": "agents/runbooks/acceptance.md",
