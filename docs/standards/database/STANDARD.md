@@ -52,12 +52,12 @@ MySQL8.4 / MyBatis / 数据模型与迁移。此总则提供跨条款应用顺�
 
 ### 6.1 独立历史表命名规范
 
-历史表名 = `flyway_schema_history_<模块snake名>`，由模块 `application.yaml` 的 `spring.flyway.table` 显式声明，与模块物理库名解耦但一一对应。全部连库模块对照：
+历史表名 = `flyway_schema_history_<模块snake名>`，由模块 `application.yaml` 的 `spring.flyway.table` 显式声明，与模块物理库名解耦但一一对应。全部连库模块对照（admin-auth 无库豁免，其余 7 个连库模块接入）：
 
 | 模块 | spring.flyway.table | 物理库 |
 | --- | --- | --- |
 | admin-api | flyway_schema_history_admin_api | sys_user |
-| admin-auth | flyway_schema_history_admin_auth | sys_user |
+| admin-auth | 豁免（无库纯鉴权服务，无数据源） | — |
 | admin-log | flyway_schema_history_admin_log | sys_user_log |
 | data-bi | flyway_schema_history_data_bi | data_bi |
 | data-warehouse | flyway_schema_history_data_warehouse | data_warehouse |

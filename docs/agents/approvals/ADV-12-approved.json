@@ -231,7 +231,7 @@
     {
       "file": "AGENTS.md",
       "sha256": "d6bd14d67d8f5f34adfb4c724307c3b0b617093c947b381f07042dceb5dcb310",
-      "previous_sha256": "97f0fd9ce0761d9c1b0cd38fde26dd6d3a0d023e1e4dcf150ba5bff578583658"
+      "previous_sha256": "d6bd14d67d8f5f34adfb4c724307c3b0b617093c947b381f07042dceb5dcb310"
     },
     {
       "file": "docs/notes/THEORY.MD",
@@ -620,8 +620,8 @@
     },
     {
       "file": "docs/standards/database/STANDARD.md",
-      "sha256": "c3001376d4d87b1f9eb291aaa4c51b91069f755847925da5b07d0be5a1409810",
-      "previous_sha256": "08217a51c6b6a86fcf5ca27f73c0ccfd4629c6c4d5a1d04c9a9e787ad1d6ee61"
+      "sha256": "efd6f88c37db3e91d9e700a09019ba76087e492885d03d9985c91ab4a775286d",
+      "previous_sha256": "c3001376d4d87b1f9eb291aaa4c51b91069f755847925da5b07d0be5a1409810"
     },
     {
       "file": "docs/standards/database/database-design.md",
@@ -745,8 +745,8 @@
     },
     {
       "file": "docs/standards/index.json",
-      "sha256": "0ba31faee087545d88e12c65e7f8a1cef5097ba9ae1d91760b9cab36ab4abed3",
-      "previous_sha256": "2de4419b92947775a6a22a02523dd2fe9511a605888a9d0880d68b0454074e9b"
+      "sha256": "76087e4b1281521817da3c677ffb3229a05534aec57df93afe75721f822eb771",
+      "previous_sha256": "0ba31faee087545d88e12c65e7f8a1cef5097ba9ae1d91760b9cab36ab4abed3"
     },
     {
       "file": "docs/standards/interaction/STANDARD.md",
@@ -1155,7 +1155,7 @@
     }
   ],
   "integrity_note": "用户明确授权的本地可追踪记录，不是签名证书；以UTF-8文本CRLF归一化为LF后计算摘要，兼容Git行尾转换。不包含审批自身与结果报告，避免循环。后续实质修改按新DRAFT统一审核。",
-  "updated_at": "2026-11-28T11:06:58.000Z",
+  "updated_at": "2026-11-28T11:10:30.000Z",
   "digest_basis": "SHA256 of UTF-8 text; CRLF normalized to LF (Git Windows text checkout/staging)",
   "round2_pending_hashes": []
 }
