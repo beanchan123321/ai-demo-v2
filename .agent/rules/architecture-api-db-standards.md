@@ -15,9 +15,9 @@ description: 当任务涉及系统架构设计、技术选型、接口契约定�
 
 ## 同域细则索引（按需查阅）
 
-- @[系统架构](../../docs/standards/architecture/system-architecture.md)
-- @[技术选型](../../docs/standards/architecture/technology-selection.md)
-- @[架构集成治理](../../docs/standards/architecture/arch-integration-governance.md)
-- @[API 设计](../../docs/standards/api/api-design.md)
-- @[数据库设计](../../docs/standards/database/database-design.md)
-- @[DBA 运维](../../docs/standards/database/dba-operations.md)
+- [系统架构](../../docs/standards/architecture/system-architecture.md)
+- [技术选型](../../docs/standards/architecture/technology-selection.md)
+- [架构集成治理](../../docs/standards/architecture/arch-integration-governance.md)
+- [API 设计](../../docs/standards/api/api-design.md)
+- [数据库设计](../../docs/standards/database/database-design.md)
+- [DBA 运维](../../docs/standards/database/dba-operations.md)

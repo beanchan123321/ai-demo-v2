@@ -48,17 +48,17 @@
   "standards": [
     {
       "id": "STD-TESTING",
-      "version": "1.0.0",
+      "version": "1.0.2",
       "status": "APPROVED"
     },
     {
       "id": "STD-DOCUMENTATION",
-      "version": "1.0.0",
+      "version": "1.0.2",
       "status": "APPROVED"
     },
     {
       "id": "STD-ORCHESTRATION",
-      "version": "1.2.0",
+      "version": "1.2.2",
       "status": "APPROVED"
     }
   ],

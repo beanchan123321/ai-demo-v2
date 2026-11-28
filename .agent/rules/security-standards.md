@@ -11,12 +11,12 @@ description: 当任务涉及安全设计、鉴权、授权、数据安全、漏�
 
 ## 同域细则索引（按需查阅）
 
-- @[安全开发](../../docs/standards/security/secure-development.md)
-- @[鉴权与授权](../../docs/standards/security/authorization.md)
-- @[数据安全](../../docs/standards/security/data-security.md)
-- @[依赖安全](../../docs/standards/security/dependency-security.md)
-- @[安全测试](../../docs/standards/security/security-testing.md)
-- @[代码安全](../../docs/standards/security/code-security.md)
-- @[项目安全](../../docs/standards/security/project-security.md)
-- @[安全治理](../../docs/standards/security/security-governance.md)
-- @[RBAC 工程](../../docs/standards/security/rbac-engineering.md)
+- [安全开发](../../docs/standards/security/secure-development.md)
+- [鉴权与授权](../../docs/standards/security/authorization.md)
+- [数据安全](../../docs/standards/security/data-security.md)
+- [依赖安全](../../docs/standards/security/dependency-security.md)
+- [安全测试](../../docs/standards/security/security-testing.md)
+- [代码安全](../../docs/standards/security/code-security.md)
+- [项目安全](../../docs/standards/security/project-security.md)
+- [安全治理](../../docs/standards/security/security-governance.md)
+- [RBAC 工程](../../docs/standards/security/rbac-engineering.md)

@@ -11,8 +11,8 @@ description: 当任务涉及验收复核、缺陷复测、独立验收、交付�
 
 ## 同域细则索引（按需查阅）
 
-- @[UI 验收](../../docs/standards/acceptance/ui-acceptance.md)
-- @[视觉一致性](../../docs/standards/acceptance/visual-consistency.md)
-- @[交互验收](../../docs/standards/acceptance/interaction-acceptance.md)
-- @[响应式验收](../../docs/standards/acceptance/responsive-acceptance.md)
-- @[缺陷复测](../../docs/standards/acceptance/defect-retest.md)
+- [UI 验收](../../docs/standards/acceptance/ui-acceptance.md)
+- [视觉一致性](../../docs/standards/acceptance/visual-consistency.md)
+- [交互验收](../../docs/standards/acceptance/interaction-acceptance.md)
+- [响应式验收](../../docs/standards/acceptance/responsive-acceptance.md)
+- [缺陷复测](../../docs/standards/acceptance/defect-retest.md)

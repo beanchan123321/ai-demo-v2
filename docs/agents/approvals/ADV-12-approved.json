@@ -31,7 +31,7 @@
     "Bean 2026-11-23：主控，你要确认执行顺序，如果我再次给你提工作要求，如果是需求的要增加需求迭代记录、然后产品出迭代记录、，如果测试验出了bug，应该提交到ones监管，每个流程都应该和ones打通的，有工作就应该有任务，让所有agent都能读到ones和figma吧，相互连接大家的文档context",
     "Bean 2026-11-23：还有需求也要改ones上管理好"
   ],
-  "scope": "12个Agent设计、执行手册、共享规范、Skills和Workflow及Git本地提交授权机制；2026-11-21 扩展：v1文档吸收落库（6份规范与data-warehouse新领域）、安全面资产同步（Excel源文件、依赖基线CSV、速查版）、新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新；2026-11-21 数据字典治理扩展：新增 SPEC-DATA-DICTIONARY（1项8条），批准记录 ADV-12-APPROVAL-20261121-DICT；2026-11-21 设计缺口收编扩展：新增 SPEC-UI-PAGE-PATTERNS/SPEC-UI-TABLE/SPEC-UI-ACCESSIBILITY（3项20条），批准记录 ADV-12-APPROVAL-20261121-DSG；2026-11-21 路由治理扩展：新增 SPEC-ROUTING-MATRIX（1项4条），修订 SPEC-AGENT-DISPATCH-01 并升版1.1.0，新增 route-audit 审计命令（批准记录 ADV-12-APPROVAL-20261121-ROUTE）；2026-11-21 任务管理受托人扩展：SPEC-TASK-MANAGEMENT 升版1.1.0 新增 SPEC-TASK-MANAGEMENT-09（ADV工单必须显式设置受托人，未指派时默认创建者），批准记录 ADV-12-APPROVAL-20261121-TM09；2026-11-21 push 授权扩展：git_authorization 受控放行 git push [origin main]（授权记录须含 push 操作与 remote/branch 匹配，force/refspec/选项全拒；Bean 授权原话「剩余的事你也做吧」），同步扩展 record_git_authorization --push；2026-11-21 全员Jira-first扩展：SPEC-TASK-MANAGEMENT 升版1.2.0 新增 SPEC-TASK-MANAGEMENT-10（13个执行单元与主控开工前必建/挂ADV大型工作与具体任務，工单key入任务包/交付记录），批准记录 ADV-12-TM10；2026-11-21 v1 吸收第二轮扩展（批准记录 ADV-12-APPROVAL-20261121-R2）：新增 SPEC-ARCH-INTEGRATION-GOVERNANCE（15条）/SPEC-PERFORMANCE-TESTING（8条）/SPEC-SECURITY-GOVERNANCE（3条）/SPEC-RELEASE-CONFIG-MANAGEMENT（11条，RC-01~06 源 ADV-32、RC-07~11 源 ADV-44 增补节合并）/SPEC-BUSINESS-ANALYSIS（4条）/SPEC-DOMAIN-MODELING（3条）/SPEC-RBAC-ENGINEERING（3条）/SPEC-API-DOC-RELEASE-NOTES（3条）/SPEC-DESIGN-CHARTING（7条），SPEC-DATA-WAREHOUSE 与 SPEC-INTERACTION-STATE-FEEDBACK 增补升版 1.1.0（ADV-29 两提案并入，正文哈希待正文单元完成后由主控补算），catalog/index/README 同步；2026-11-22 扩展：Bean 指示移除全部 PreToolUse Hook 拦截——.codex/hooks.json 清空为空配置（保留结构以便恢复），AGENTS.md 与 agents/registry.json 的 Hook 相关描述同步改写为 Agent 自律执行；Jira 侧 14 个单元归口 Epic（ADV-74~87）有任务即常驻「进行中」。2026-11-22 定位扩展：Bean 给定项目定位——企业智能中枢（Enterprise Intelligence Hub），六大能力为数据治理、数据分析、知识管理、AI 决策、智能监控、自动化执行；AGENTS.md 新增「项目定位」段，agents/CONTRACT.md 新增 0.1 定位锚点，docs/agents/SHARED-CONTEXT.md 与 agents/README.md 注入同一口径并核对接入任务检查，13 份 .codex/agents/*.toml 注入定位行，上述批准资产哈希刷新（旧值进 previous_sha256）。；2026-11-22 工具链整合扩展（ADV-127）：Bean 指示参考 V1 工具链（含代码图谱）按实际情况整合到本项目并给不同执行单元赋能——新增 security-gates（GW-SEC/ast-grep/Semgrep 门禁，security/gates/）与 gitnexus（scripts/gitnexus.ps1 封装）两个工具条目，新增 security-gates-gwsec 与 gitnexus-detect-changes 两个固定命令，semgrep 条目接通 security/gates 规则与基线，solution_architect/java_developer/vue_developer/code_reviewer/ai_test_engineer/security_engineer 与 main_orchestrator 工具列表扩展，MANUAL.md 21→23 项，批准资产哈希刷新（旧值进 previous_sha256）。；2026-11-22 DW/BI 迁移批治理同步（ADV-84/ADV-115 收口）：DICTIONARY.md 增设 dw/bi 静态维护段（29 表）、SPEC-DATA-WAREHOUSE 升版 1.2.0（Doris/SeaTunnel 已采用口径，无条款增删）、gen-dict-md.ps1 静态段保留逻辑，；2026-11-22 建单先检查扩展（ADV-12-APPROVAL-20261122-TM11）：SPEC-TASK-MANAGEMENT 升版1.3.0 新增 SPEC-TASK-MANAGEMENT-11 单元归口路由检查（建单先查归口Epic：devops→ADV-83、tech_writer→ADV-84、无归口暂挂 ADV-87，任务必须带 unit-<unit_id> 标签与显式受托人，不得新建重复大型工作；重复 Epic ADV-124 关闭留痕），proposal 见 docs/agents/main-orchestrator/proposals/20261122-tm11-epic-route-check.md，task-management.md/catalog.json/index.json 三资产哈希轮换。；2026-11-22 ONES迁移扩展：项目追踪与Wiki由Jira/Notion迁移至ONES（projectID=JVjXfvOqG2jpNYn4、Wiki spaceID=WpG1JNn6），Bean原话「jira和notion经常掉线，使用ones去管理吧，项目管理和wiki刚好可以替换」「大型任务、任务我在ones创建了」→「应该是大型工作，我说错了」「可以把jira的大型工作放到模块里边」「每个模块的负责人就刚好是对应的agent」；追踪口径=大型工作+任务，13个执行单元各建常驻单元大型工作（ADV-1~ADV-13）作归口父单，SPEC-TASK-MANAGEMENT升1.4.0改ONES-first，18个领域总则/79个规范/工具注册表/Workflow/AGENTS.md/CONTRACT及各单元手册中活口径jira/notion引用改ONES，历史记录保留；本记录218个绑定资产中78个因迁移改写轮换SHA256；2026-11-22 模块方案修订：Bean 指令「不要用模块，用大型任务」——取消模块挂载与 field054 口径，单元工单统一挂对应单元大型工作，AGENTS.md/CONTRACT/工具注册/26份runbook+plan/memory 同步改写，哈希再次轮换；2026-11-23 全流程ONES/Figma连接扩展（LOCAL-20261123-ONES-FIGMA）：SPEC-TASK-MANAGEMENT升1.5.0新增TM-12需求单（WQ4M52L8父单ADV-2）与需求迭代记录、TM-13缺陷单（AAHyEVgz）监管修复闭环；契约3.4.0新增1.1全流程连接锚点；13单元TOML+runbook同步（清除单元模块残留口径）、figma全员可读（工具注册表13单元）、三Workflow（requirement-analysis/bug-fixing/feature-development）升1.1.0注入需求单/缺陷单动作；校验器规则数639→641；本批改动资产哈希轮换（旧值进previous_sha256）；2026-11-23 日志管理整页骨架扩展（ADV-104）：ui-ux 领域升 1.2.2——新增 SPEC-UI-PAGE-PATTERNS-11 列表页整页骨架统一（侧栏248/Header64/内容列1608 五块标准尺寸+弹窗背景复用当页列表最新设计）、SPEC-UI-TABLE-06 行高40px/单行省略不撑高/弹窗克隆层归一，validate_design 规则总数648→649，六资产哈希轮换（旧值进previous_sha256）；2026-11-23 Figma 设计规范对齐扩展：Bean 裁决「两边冲突按 Figma 设计规范执行」——ui-ux 领域升 1.3.0，UI 视觉规范升 1.2.1（SPEC-UI-VISUAL-15 操作语义与按钮分层令牌；SPEC-UI-VISUAL-13 输入类控件统一白底+1px #CBD5E1、筛选输入 32-r4、智能搜索 44-r8、禁止 #E2E8F0 与双层描边），页面布局模式规范升 1.3.0（改写 03 搜索/重置紧跟筛选组左对齐 16px、搜索主色实底；新增 12 时间范围控件 292×32、13 只读日志页仅导出、14 详情弹窗版式 800 宽含操作日志 800×618 与异常日志 800×844、15 Figma 冲突裁决与语义唯一），数据表格规范升 1.2.3（TABLE-05 仅时间类字段显示排序控件、TABLE-01 固定详情→编辑→删除与三色语义），组件库规范升 1.1.0（新增 SPEC-COMPONENT-LIBRARY-09 可复用交互组件清单）；validate_design 规则总数649→655，八资产哈希轮换（README/ui-visual/page-patterns/table/component-library/ui-ux STANDARD/catalog/index，旧值进previous_sha256）；2026-11-27 根目录治理收口（Bean 授权）：清理 web-v1/ 与临时垃圾目录，合并 .agents/→.agent/、references/→docs/references/、security/gates/→quality/security/、THEORY.MD→docs/notes/THEORY.MD，同步轮换 catalog.json 与批准资产 SHA256。2026-11-28 双端兼容改造（Bean 指令）：13 个 Codex Agent TOML 注入必读专业规范直达路径并生成 .agent/agents/*.md Antigravity 原生子代理（sync_antigravity_agents.py），新增 .agent/rules/*.md 规范自动触发入口，AGENTS.md 解除 GEMINI.md 软链并瘦身至 16KB 内（删除 GEMINI.md），validate_design source_roots 对齐 .agent 与 docs/references；相关 15 资产哈希轮换。",
+  "scope": "12个Agent设计、执行手册、共享规范、Skills和Workflow及Git本地提交授权机制；2026-11-21 扩展：v1文档吸收落库（6份规范与data-warehouse新领域）、安全面资产同步（Excel源文件、依赖基线CSV、速查版）、新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新；2026-11-21 数据字典治理扩展：新增 SPEC-DATA-DICTIONARY（1项8条），批准记录 ADV-12-APPROVAL-20261121-DICT；2026-11-21 设计缺口收编扩展：新增 SPEC-UI-PAGE-PATTERNS/SPEC-UI-TABLE/SPEC-UI-ACCESSIBILITY（3项20条），批准记录 ADV-12-APPROVAL-20261121-DSG；2026-11-21 路由治理扩展：新增 SPEC-ROUTING-MATRIX（1项4条），修订 SPEC-AGENT-DISPATCH-01 并升版1.1.0，新增 route-audit 审计命令（批准记录 ADV-12-APPROVAL-20261121-ROUTE）；2026-11-21 任务管理受托人扩展：SPEC-TASK-MANAGEMENT 升版1.1.0 新增 SPEC-TASK-MANAGEMENT-09（ADV工单必须显式设置受托人，未指派时默认创建者），批准记录 ADV-12-APPROVAL-20261121-TM09；2026-11-21 push 授权扩展：git_authorization 受控放行 git push [origin main]（授权记录须含 push 操作与 remote/branch 匹配，force/refspec/选项全拒；Bean 授权原话「剩余的事你也做吧」），同步扩展 record_git_authorization --push；2026-11-21 全员Jira-first扩展：SPEC-TASK-MANAGEMENT 升版1.2.0 新增 SPEC-TASK-MANAGEMENT-10（13个执行单元与主控开工前必建/挂ADV大型工作与具体任務，工单key入任务包/交付记录），批准记录 ADV-12-TM10；2026-11-21 v1 吸收第二轮扩展（批准记录 ADV-12-APPROVAL-20261121-R2）：新增 SPEC-ARCH-INTEGRATION-GOVERNANCE（15条）/SPEC-PERFORMANCE-TESTING（8条）/SPEC-SECURITY-GOVERNANCE（3条）/SPEC-RELEASE-CONFIG-MANAGEMENT（11条，RC-01~06 源 ADV-32、RC-07~11 源 ADV-44 增补节合并）/SPEC-BUSINESS-ANALYSIS（4条）/SPEC-DOMAIN-MODELING（3条）/SPEC-RBAC-ENGINEERING（3条）/SPEC-API-DOC-RELEASE-NOTES（3条）/SPEC-DESIGN-CHARTING（7条），SPEC-DATA-WAREHOUSE 与 SPEC-INTERACTION-STATE-FEEDBACK 增补升版 1.1.0（ADV-29 两提案并入，正文哈希待正文单元完成后由主控补算），catalog/index/README 同步；2026-11-22 扩展：Bean 指示移除全部 PreToolUse Hook 拦截——.codex/hooks.json 清空为空配置（保留结构以便恢复），AGENTS.md 与 agents/registry.json 的 Hook 相关描述同步改写为 Agent 自律执行；Jira 侧 14 个单元归口 Epic（ADV-74~87）有任务即常驻「进行中」。2026-11-22 定位扩展：Bean 给定项目定位——企业智能中枢（Enterprise Intelligence Hub），六大能力为数据治理、数据分析、知识管理、AI 决策、智能监控、自动化执行；AGENTS.md 新增「项目定位」段，agents/CONTRACT.md 新增 0.1 定位锚点，docs/agents/SHARED-CONTEXT.md 与 agents/README.md 注入同一口径并核对接入任务检查，13 份 .codex/agents/*.toml 注入定位行，上述批准资产哈希刷新（旧值进 previous_sha256）。；2026-11-22 工具链整合扩展（ADV-127）：Bean 指示参考 V1 工具链（含代码图谱）按实际情况整合到本项目并给不同执行单元赋能——新增 security-gates（GW-SEC/ast-grep/Semgrep 门禁，security/gates/）与 gitnexus（scripts/gitnexus.ps1 封装）两个工具条目，新增 security-gates-gwsec 与 gitnexus-detect-changes 两个固定命令，semgrep 条目接通 security/gates 规则与基线，solution_architect/java_developer/vue_developer/code_reviewer/ai_test_engineer/security_engineer 与 main_orchestrator 工具列表扩展，MANUAL.md 21→23 项，批准资产哈希刷新（旧值进 previous_sha256）。；2026-11-22 DW/BI 迁移批治理同步（ADV-84/ADV-115 收口）：DICTIONARY.md 增设 dw/bi 静态维护段（29 表）、SPEC-DATA-WAREHOUSE 升版 1.2.0（Doris/SeaTunnel 已采用口径，无条款增删）、gen-dict-md.ps1 静态段保留逻辑，；2026-11-22 建单先检查扩展（ADV-12-APPROVAL-20261122-TM11）：SPEC-TASK-MANAGEMENT 升版1.3.0 新增 SPEC-TASK-MANAGEMENT-11 单元归口路由检查（建单先查归口Epic：devops→ADV-83、tech_writer→ADV-84、无归口暂挂 ADV-87，任务必须带 unit-<unit_id> 标签与显式受托人，不得新建重复大型工作；重复 Epic ADV-124 关闭留痕），proposal 见 docs/agents/main-orchestrator/proposals/20261122-tm11-epic-route-check.md，task-management.md/catalog.json/index.json 三资产哈希轮换。；2026-11-22 ONES迁移扩展：项目追踪与Wiki由Jira/Notion迁移至ONES（projectID=JVjXfvOqG2jpNYn4、Wiki spaceID=WpG1JNn6），Bean原话「jira和notion经常掉线，使用ones去管理吧，项目管理和wiki刚好可以替换」「大型任务、任务我在ones创建了」→「应该是大型工作，我说错了」「可以把jira的大型工作放到模块里边」「每个模块的负责人就刚好是对应的agent」；追踪口径=大型工作+任务，13个执行单元各建常驻单元大型工作（ADV-1~ADV-13）作归口父单，SPEC-TASK-MANAGEMENT升1.4.0改ONES-first，18个领域总则/79个规范/工具注册表/Workflow/AGENTS.md/CONTRACT及各单元手册中活口径jira/notion引用改ONES，历史记录保留；本记录218个绑定资产中78个因迁移改写轮换SHA256；2026-11-22 模块方案修订：Bean 指令「不要用模块，用大型任务」——取消模块挂载与 field054 口径，单元工单统一挂对应单元大型工作，AGENTS.md/CONTRACT/工具注册/26份runbook+plan/memory 同步改写，哈希再次轮换；2026-11-23 全流程ONES/Figma连接扩展（LOCAL-20261123-ONES-FIGMA）：SPEC-TASK-MANAGEMENT升1.5.0新增TM-12需求单（WQ4M52L8父单ADV-2）与需求迭代记录、TM-13缺陷单（AAHyEVgz）监管修复闭环；契约3.4.0新增1.1全流程连接锚点；13单元TOML+runbook同步（清除单元模块残留口径）、figma全员可读（工具注册表13单元）、三Workflow（requirement-analysis/bug-fixing/feature-development）升1.1.0注入需求单/缺陷单动作；校验器规则数639→641；本批改动资产哈希轮换（旧值进previous_sha256）；2026-11-23 日志管理整页骨架扩展（ADV-104）：ui-ux 领域升 1.2.2——新增 SPEC-UI-PAGE-PATTERNS-11 列表页整页骨架统一（侧栏248/Header64/内容列1608 五块标准尺寸+弹窗背景复用当页列表最新设计）、SPEC-UI-TABLE-06 行高40px/单行省略不撑高/弹窗克隆层归一，validate_design 规则总数648→649，六资产哈希轮换（旧值进previous_sha256）；2026-11-23 Figma 设计规范对齐扩展：Bean 裁决「两边冲突按 Figma 设计规范执行」——ui-ux 领域升 1.3.0，UI 视觉规范升 1.2.1（SPEC-UI-VISUAL-15 操作语义与按钮分层令牌；SPEC-UI-VISUAL-13 输入类控件统一白底+1px #CBD5E1、筛选输入 32-r4、智能搜索 44-r8、禁止 #E2E8F0 与双层描边），页面布局模式规范升 1.3.0（改写 03 搜索/重置紧跟筛选组左对齐 16px、搜索主色实底；新增 12 时间范围控件 292×32、13 只读日志页仅导出、14 详情弹窗版式 800 宽含操作日志 800×618 与异常日志 800×844、15 Figma 冲突裁决与语义唯一），数据表格规范升 1.2.3（TABLE-05 仅时间类字段显示排序控件、TABLE-01 固定详情→编辑→删除与三色语义），组件库规范升 1.1.0（新增 SPEC-COMPONENT-LIBRARY-09 可复用交互组件清单）；validate_design 规则总数649→655，八资产哈希轮换（README/ui-visual/page-patterns/table/component-library/ui-ux STANDARD/catalog/index，旧值进previous_sha256）；2026-11-27 根目录治理收口（Bean 授权）：清理 web-v1/ 与临时垃圾目录，合并 .agents/→.agent/、references/→docs/references/、security/gates/→quality/security/、THEORY.MD→docs/notes/THEORY.MD，同步轮换 catalog.json 与批准资产 SHA256。2026-11-28 双端兼容改造（Bean 指令）：13 个 Codex Agent TOML 注入必读专业规范直达路径并生成 .agent/agents/*.md Antigravity 原生子代理（sync_antigravity_agents.py），新增 .agent/rules/*.md 规范自动触发入口，AGENTS.md 解除 GEMINI.md 软链并瘦身至 16KB 内（删除 GEMINI.md），validate_design source_roots 对齐 .agent 与 docs/references；相关 15 资产哈希轮换。；2026-11-28 规范治理批次（Bean 授权）：口径纠偏（多模块微服务/web/apps前端工作区/Boot4.2.0）、治理样板指针化去重、18总则细则速查路由表、5高频领域正反例代码、规则计数 655→658；相关 79 资产哈希轮换。",
   "prior_status": "PLAN_REVIEW / REVIEW",
   "effective": "IMMEDIATE_LOCAL_CONTRACT_AND_STANDARDS",
   "runtime_loading": "NEXT_INSTANTIATION",
@@ -63,7 +63,7 @@
     "workflows": 12,
     "specifications": 79,
     "domain_standards": 18,
-    "rules": 655,
+    "rules": 658,
     "tools": 23,
     "approved_assets": 217
   },
@@ -510,103 +510,103 @@
     },
     {
       "file": "docs/standards/README.md",
-      "sha256": "aaaf3daa9de87839fa408bae5413d0d635651f39d8009c1d055a6850dad286cf",
-      "previous_sha256": "1e307c2407959cb6a8e7bf07a267f17699e16f6caddbb4d8f3544ff689c22e76"
+      "sha256": "c5f29caeb9c4f569d17ab1d852cf0d3d4e54ed1f96ad543a41f94e25d6205309",
+      "previous_sha256": "aaaf3daa9de87839fa408bae5413d0d635651f39d8009c1d055a6850dad286cf"
     },
     {
       "file": "docs/standards/acceptance/STANDARD.md",
-      "sha256": "3bf42f021e2ec9b33c5ed25a318f29949021e69caf43c8e91f46abd5d55f9e3c",
-      "previous_sha256": "78a5a42ac1a5a8a37236b4925176df773bf14d8e68ae434c7b91d4c7f9e65990"
+      "sha256": "9705a28d31ebda6115b65636280420ed6539eefd58828493af1a9edd44006639",
+      "previous_sha256": "52a51d6cfe5b210f58bba2291686870fd3d9bc8405a5c7db06e52de1daee4717"
     },
     {
       "file": "docs/standards/acceptance/defect-retest.md",
-      "sha256": "0b543d7bf8b4d99a204ec12a8a4f4e40a7f08ec2b42dcd42722590a5f601a1b9",
-      "previous_sha256": "b8e376bd4dbdc220b3ce4fa0ab5cb8be51609f03938ce47ef0489aa9ba0d7931"
+      "sha256": "2041010f8277fc9e9104ac1e0b5b43816d3ba6b3f12380fffa81fceb8120e80c",
+      "previous_sha256": "d54acae1e2e867a8b6a7b0ec31adcce3a7bf7bfe59c4723ad4e788377c7e0b85"
     },
     {
       "file": "docs/standards/acceptance/interaction-acceptance.md",
-      "sha256": "afd9b77befde955b8a6a6d8d95099e551458caed5c89bdfaf3ee9f16f2894680",
-      "previous_sha256": "f01c2e309d1b8671532e3256e1b11e00e18d0b50988f7f3413aa44713ecc9bb1"
+      "sha256": "42a1f6ad53fc4eb9169b8c734cc68dae573e0acbb5d5f2512b76ce4cc154e785",
+      "previous_sha256": "cf4cb1bf01366d461afddd30900eaa9c137ed4ed75fd9a8860e235bd1aa1df9d"
     },
     {
       "file": "docs/standards/acceptance/responsive-acceptance.md",
-      "sha256": "6fdcc802affabf789668fb810e1393c0a9d1c46e64cda55c8653757cadcd8a3a",
-      "previous_sha256": "35d38710ff0c14bfc557743454d04b42b73a2d42ae5245afb21b9e2e99fde28d"
+      "sha256": "d2d171235388694439654ccd556f37d561a5639cf299900c1d9d5934227e19fe",
+      "previous_sha256": "c4b8d73e3edeef692f07b687ed5806eb5873a346725e4cf787073b022bdda1c1"
     },
     {
       "file": "docs/standards/acceptance/ui-acceptance.md",
-      "sha256": "5ff1e3549d524394f79b85ea5c1c907d67b37960978592e8c4a6a215ec7e40a2",
-      "previous_sha256": "227bf99a7beeb90dbb51573b6a2fbd416a7bec18955ecd285b9acac36620d21f"
+      "sha256": "d82f68582e16cbd28dfabc2513c499986f20e3dc2c3570b5ac6393352a181505",
+      "previous_sha256": "6b8cc158d1a38ee2ed960f6f2514982608fb2a39deca2bcb05780fdf0b4b2e4f"
     },
     {
       "file": "docs/standards/acceptance/visual-consistency.md",
-      "sha256": "a19318069d92e064ebd0ff75021fba4aec36bcd86e8536de8827d9874f42b17a",
-      "previous_sha256": "541954491230330c41cd3db03de669577b3e652001f381f1b1b23b6ff6010028"
+      "sha256": "312afabca5a9c8f1f05ac08db38207887f83b47e832ff3cea9a58bc40ba3b50c",
+      "previous_sha256": "a566d8eb583c02d07efb734a8149bc78f0bc2761f8d31d7a3bf721de5e3e82de"
     },
     {
       "file": "docs/standards/api/STANDARD.md",
-      "sha256": "1a3448de45dcf15f88c7bd8ca846d8587973e68dc127a4e17dc3336d2f855a98",
-      "previous_sha256": "648beb788565730a9a22e4ecd1a3d0566c279522f982b866fcd346d4bbc31e35"
+      "sha256": "2d3711d382579a9da92985299a39c9b5f57e6c177bdda339f16b8864ad69e9d0",
+      "previous_sha256": "c1b3624df2a6cf7b11074ec2ebd9fda10ce1c87e1f4750d47920a417163c187b"
     },
     {
       "file": "docs/standards/api/api-design.md",
-      "sha256": "56bfd765ee958c7cd38a62ac1bc1979a92d901c148b5276f3b6654441090d1fa",
-      "previous_sha256": "7286d7ca062312e4e4c0962507de10039953d3864dfe2bcdbe7ca4bb9f4fff59"
+      "sha256": "34d3147ad6ff9e51e3a211ada286f30c05042b232b214f19512eedd9033afca4",
+      "previous_sha256": "2865eddea93ef7e3645f12060774e338c171310bff21a4f803316867c4d6746a"
     },
     {
       "file": "docs/standards/architecture/STANDARD.md",
-      "sha256": "f8fc04883f06b94d209b61cc838d3dafd6e4d0b2ff13a46ec6b9cd99c3f99f76",
-      "previous_sha256": "301007d858ca1b77bd646a0b7cf7d033253d3c326bad807435d953d7866bb7c3"
+      "sha256": "7d97d1f47da5d6e028872cd6e83e2ba9b65b9b4d844d42bd67d3575d1e070b1e",
+      "previous_sha256": "0b6e4fa6c42d8403f5b62bbffce3269abc1e97656770f35f663fa41e38103df8"
     },
     {
       "file": "docs/standards/architecture/system-architecture.md",
-      "sha256": "8a102a3fc822caf74f73cc91d606e6325ba6a3f759bfe484e80be48d03dd563c",
-      "previous_sha256": "5a9394b497e3169d7960f6a75be891e39bd385d569bfc1e0b942d9c476accc32"
+      "sha256": "fab85776346fcf04d7dd76780e4dca8db24019ee1effc80b59e08313a6cb6d31",
+      "previous_sha256": "adb45afa8f7bb5c4512655df6d05d5fa54de0984c1b7ca414226a07698a08cc8"
     },
     {
       "file": "docs/standards/architecture/technology-selection.md",
-      "sha256": "961c251377f405f73b7c3743dcd6a37901049afdf3a468351bb776030dc5cf63",
-      "previous_sha256": "3079445e7941ef0e84bc963f60970d01bb7fcae019c924a8b12b97bb2f78596b"
+      "sha256": "34216ac06e9a2354b65f1a051a0af285107465365a8c34af8f7fdda575441653",
+      "previous_sha256": "1732e760c7a1bd84376674563279664dfedb43078184b41d23abde6b9a822061"
     },
     {
       "file": "docs/standards/backend/STANDARD.md",
-      "sha256": "a07f502134707a034143800ec7799696eb2d1ea13b4a341be7cab805201660a1",
-      "previous_sha256": "6a79aa9b0db5432e9147a23bfe67b34f13e0803485654190652e32e5d43d3a91"
+      "sha256": "558b652cda44e76b84a1da51df42a79c7dcb7fe288ea70d2f377eccf0c188445",
+      "previous_sha256": "92b165d6c2a1c1cf2157ad05ba92f916923093dea8d75bf0b2d10b59c118cc33"
     },
     {
       "file": "docs/standards/backend/data-access.md",
-      "sha256": "991cb8757b29228611bc0dcbe2c101f20254adc6f0cf17743eb640c5e319983c",
-      "previous_sha256": "f750506a977be5fc115a389241222ec33ace09388c2026d812bdd9cb634f7259"
+      "sha256": "62f3c6a7b947b116b9e6d1ec2c27fc533c2fceeea1f6c7699c9ef0b38e327371",
+      "previous_sha256": "85618d8e16f49c53c395edfe6e714e557fc68009c596fb97bf282d14dd43fb4e"
     },
     {
       "file": "docs/standards/backend/exceptions-and-logging.md",
-      "sha256": "a1d93689c44d03f48b97744b66ff1ae16d2db4fbf6d1043382d2aea043b884b4",
-      "previous_sha256": "03d0499a4c845d7a90bc1b59af29d171f45184c95be70c5ae640bdc137303315"
+      "sha256": "f7624fec4de50953a29671c232d4b13593ebacfc569d9a3fbb4fc2c00bb1492c",
+      "previous_sha256": "9647c708de59f266b10dabb36bd4f973383159b66df21526fb42910053f509fc"
     },
     {
       "file": "docs/standards/backend/java-coding.md",
-      "sha256": "c06b8823fadca73bac0296026a02d9a1ec86660fd4fff4c22170b55cbde24cd9",
-      "previous_sha256": "59d94595b49c876e315522aa7de142ff9665db805049bc16617f839b085307e0"
+      "sha256": "b3993dc1efff0d0ff7046a99fb26a5788d504a404bba6f4ada970e793b7ac52b",
+      "previous_sha256": "86ab931d9080035567cb5a0e30b67a0ba076b05617b3610e10f45a209a59b614"
     },
     {
       "file": "docs/standards/backend/spring-boot-development.md",
-      "sha256": "465776e0cdbdcacdea123145cf51ff2af8bbc020cbca0afa49693c9f9325322c",
-      "previous_sha256": "a94995d00fe7871457063329dd41b82c8b2bae8f8f987f8ffc4c90913a1761c5"
+      "sha256": "28c868cdecdbb6223123f9630523e12605aee8bc317e313468170b08da432a42",
+      "previous_sha256": "222fcc8bb4791ca1b2484c56183e14af0ba06f0651c780f0f9c48663938aef09"
     },
     {
       "file": "docs/standards/backend/transactions.md",
-      "sha256": "43c11cf4aae1297a92eaf6a7d5b806eeec24d71ab570e5e41061bdfc5eee1670",
-      "previous_sha256": "eb525ac071ca1a456e21b3786f0a33891f393e21425c84cf7ab9ae75186f0f08"
+      "sha256": "41813cf4c6dc89b0993eb148dea9667be5658fa6496cc12f7ac95717c7175924",
+      "previous_sha256": "4e872abebb7be105b9ba945225c2845e05e85511e05a1e1416cf46f753576ddf"
     },
     {
       "file": "docs/standards/catalog.json",
-      "sha256": "22cb417c93e4a796da5279280067f4a2430fb407a23940becfd5dc1218fdf1a1",
-      "previous_sha256": "a3aab1550c938f3d3439ccaa52e0b7f2e156f4173c63fd4ba082b93fd6951196"
+      "sha256": "d3ad9197688bc9b4a5b97850940de26dbfb536dbcd4a0869a058fdbc8c4c1559",
+      "previous_sha256": "2f3b06de6198b0e524b6af17fbed923ef453e057c863e922aa34962028d545f7"
     },
     {
       "file": "docs/standards/data-warehouse/STANDARD.md",
-      "sha256": "4cac1fa637be4984f73d5c514eff8d4bd54770cc15e499830b8de2f736ae1b95",
-      "previous_sha256": "d73b1cd522d4528f264e03d6e2c29dff7c0a794ebc2ee19575f6bc9c2cd0f3a4"
+      "sha256": "bc932553872d60deee5fac75f6adc5ba8ee8d1b309c793f97119543e7084ee9b",
+      "previous_sha256": "4cac1fa637be4984f73d5c514eff8d4bd54770cc15e499830b8de2f736ae1b95"
     },
     {
       "file": "docs/standards/data-warehouse/data-dictionary.md",
@@ -620,13 +620,13 @@
     },
     {
       "file": "docs/standards/database/STANDARD.md",
-      "sha256": "307cb0630af2f2cd53d72bb5881e48f17229806b12fea782a7807dade1f2c283",
-      "previous_sha256": "f033018dff83a5a55ef7deb5ac86ca8dd2bb361262dcf8ccd70bdcfa2741eb47"
+      "sha256": "6ad0d7bae779ead294376a2a4256369122f39ff42f2db257fe92114d6501f3bd",
+      "previous_sha256": "54b62cd1e1cc46227b3570a81068be0dc8231f1feb9e9c31c3637c349b8bdd68"
     },
     {
       "file": "docs/standards/database/database-design.md",
-      "sha256": "ea0d93fd66d555a8fb920d822d081cb04dbf8986f82d2ceb0a75d32b37631d3b",
-      "previous_sha256": "31296b7d5862fda6f7ce843b9ec5a3050254827a9162bc8b3c6bccd52013d440"
+      "sha256": "5d4a9a170b8c93f08111cc16e75e66a321b3617727b55b7dfdc4ead168a3b7a9",
+      "previous_sha256": "ff77740f1ddde738a14eb0d10552f2e023ecdf52d16d167f1302e04656b906a0"
     },
     {
       "file": "docs/standards/database/dba-operations.md",
@@ -635,33 +635,33 @@
     },
     {
       "file": "docs/standards/deployment/STANDARD.md",
-      "sha256": "c4b6de375c71d04661560e2c10347ebbd43beeb4ff1b2077db94c26b1046bcdf",
-      "previous_sha256": "64aa8af8c44907d5139632c4d600ac3aa09402655f5695880a0b1057a6d03224"
+      "sha256": "d8543afe459a1f5fc1bf04737998d9f5187ef3ef1776421c4983fde0d66dd3b4",
+      "previous_sha256": "d3f0606e8e11201308ae8a43b07801ca5f4baef12c26111b8727b1bbc2cb02c6"
     },
     {
       "file": "docs/standards/deployment/backup-restore.md",
-      "sha256": "e21c8ec135974830b817076d5255ce49e2a39a2ef98b6ff7fe3c2e3b0cc54d58",
-      "previous_sha256": "173b5b3e60cf57028fa78a6501a53a64b40161b17c596609032421549ab59152"
+      "sha256": "0e4f64c298368af970d646d22270de03e0751b1f4965571b368b25ca76e56d37",
+      "previous_sha256": "e43ecea2ce8f39c018000b02bc2db30b8a2f6d625270d79c240361fec6a0c7b5"
     },
     {
       "file": "docs/standards/deployment/deployment.md",
-      "sha256": "917450b02b81dd9346be07a243e3f85b5e4e249514b1445c92bfeb3f7bcc7c4d",
-      "previous_sha256": "45daac624d76160b122effe526d0b6b1a6e593bf84bb5e85b684c7112f3a97ee"
+      "sha256": "c042cf5b1e9214d8fddf8619606f6ee2822865f417c4dacee5719a58638dbb60",
+      "previous_sha256": "f1d0f8d3847325e799efedec3fa74b94e99fbca40bf24d16080ac21654dfb721"
     },
     {
       "file": "docs/standards/deployment/docker.md",
-      "sha256": "d6c098a33610e808871f44c076e34254896eb9307e45e548a643c2118f0ee141",
-      "previous_sha256": "94dda433bb37dcaa4b139534a75866452502e1de89ddcea834cddd09a21801c9"
+      "sha256": "4b6f5a1f978f308cb167e8eec2981970fc4f6163803a0398e0d7051c104c451c",
+      "previous_sha256": "95e3d120b30ee4f7495da86b126590dae272ae4bbb2f5e9cc99bdb80aef83376"
     },
     {
       "file": "docs/standards/deployment/environment-config.md",
-      "sha256": "2dbddc533301a5fa75f88547ed9a04a9f3472a118d63d275b389eb18f75f99dc",
-      "previous_sha256": "a7c5f618b9f981c288ea2eeb3edce416018e0542aac0d944814dd58b4c380bdd"
+      "sha256": "14b49dc9c0633ab8eb1bb09f83310ef651baaed1a4cfef9a2fc34959778ef1d9",
+      "previous_sha256": "9302f0d0573f5c64b8e53c2f31ad928b7f2f23edc6a2babe171937fef7e713d7"
     },
     {
       "file": "docs/standards/deployment/monitoring-logging.md",
-      "sha256": "f06c37eabb9aa60504b536432e63a83574904cd751016ab3dd8f9e79f26c2d56",
-      "previous_sha256": "9f9902b1ee0bc706743cabc41599f5058fac9987a7dcff672a820270a93da3e4"
+      "sha256": "c5b144f4ba32263a9fa62ad63d42508b339d0369d81a0bed8b5183228e106bfa",
+      "previous_sha256": "93ca0ca396f97db22bc668659035ebcd200470a58f3b07d86c429c36108f6425"
     },
     {
       "file": "docs/standards/deployment/observability-operations.md",
@@ -670,93 +670,93 @@
     },
     {
       "file": "docs/standards/design-system/STANDARD.md",
-      "sha256": "fa2a2a1cfa6a0b0e45a56446f585b055b99aa418e43acbe14413f0809e7ff4a0",
-      "previous_sha256": "62462cc6d112b553217a0a7aeb50ef6bc44f348be538a9821d183d24722a8348"
+      "sha256": "b9c544e6a644338c1aef3707e1c5d0b54dd14972e4a44dccfd154f2ffa8bafd2",
+      "previous_sha256": "65dbe8c2e5d06b469fb8721acdd73e4f7fc0dc19c91c51db33246427331f75d1"
     },
     {
       "file": "docs/standards/design-system/component-library.md",
-      "sha256": "9a69a24034f8f11108df230172821d2d346b0eee575c30d2779af5322c0016f6",
-      "previous_sha256": "92e4eb86b81097fc97849ffeb3c40ea13f26e8a81d8c3e0eba6061f92f7a8c86"
+      "sha256": "598fab8e8d4c603d36957ef9eb2688e513430a0245df7107593eb269916f3265",
+      "previous_sha256": "af2eb2b373aa2cd49956ab872994bde6b5971ae9bfb73c0b2d0b8fd2212ab176"
     },
     {
       "file": "docs/standards/design-system/design-tokens.md",
-      "sha256": "1876dd0bc38cbdb1734de1ec8b172ccf02e0af5ae4f5a77192f15d7bcbea515e",
-      "previous_sha256": "ad0ed1752175554f86d00cc8c12b73c0ea1cb46498988df0078e0390fd237c61"
+      "sha256": "9b89a53ab777d91be6169fb32afca22539b618f7d1f0e8a7083ac59b665403bc",
+      "previous_sha256": "ca2a39470765ce7ed78b6a86bd0240aa49f375c60f93f78c7ba5ca012fd794cb"
     },
     {
       "file": "docs/standards/documentation/STANDARD.md",
-      "sha256": "ed2a0e86398a9433b450e9548d4d7a9d9e22ef9543de161494964b4fc7e66374",
-      "previous_sha256": "6ae6e9e8c6e6e0e005fa45e9be67c5895d6305671097648cda13e6ac264e4139"
+      "sha256": "80c31453bb24869e6665ff058e80d65b407e74383e7f674d3dd99a5fea73be1d",
+      "previous_sha256": "befa153af58e95bd5380197c899cb00c88d775355d4141ffacca4aa55b97a935"
     },
     {
       "file": "docs/standards/documentation/documentation-structure.md",
-      "sha256": "84423f9be09177b0527272d1456cb25d66617adf5e67db47fcf10a9b4d614570",
-      "previous_sha256": "f45c763e1ef00e3c595e65da7c33b6a30c502246992183b733bf69b21f81381b"
+      "sha256": "a067954f3abb77a96691c1b72875bca386f149f06032e0691b2b0c56d3dd0249",
+      "previous_sha256": "f5e254516f8fda0f12693ea31437b79497b70251cfc846ff86a38b1fad3f2b42"
     },
     {
       "file": "docs/standards/documentation/documentation-sync.md",
-      "sha256": "fa089490b0edaba47c39f1a523ba7a082d3de9d54f541adbb148b64e97cf7846",
-      "previous_sha256": "9d222663c1ce8ea79578695ed59c92cf373c733df73961f2a227d4b6b2268030"
+      "sha256": "3e8d8b3d12f43fa85124b33b5daaf4e841d5861feb082e185e1df1fd85a712ce",
+      "previous_sha256": "f528daba9b6074fc64d47dbf8a2ccc55cc92cb778030485fe8d3e3ed27b23ff4"
     },
     {
       "file": "docs/standards/documentation/documentation-versioning.md",
-      "sha256": "2a8962bb1790f9d6892e0baf9910978f9491c790f6757fff448846cf92b59d61",
-      "previous_sha256": "c5b6dab4f40469dd2ffcf9a0b51bfa0da94ed6c80784ea36aefb22919af4f436"
+      "sha256": "fab946813b827dadeb9c118f552029ebf6ef7b196492a553c009fc8e1109832b",
+      "previous_sha256": "488f72fc7f79d45c79d79fe2602d920cf36e637bacb655b3d2bb2c00959262d9"
     },
     {
       "file": "docs/standards/documentation/documentation-writing.md",
-      "sha256": "5a6494d432befc8de966b5e85c8ee64a49d981cdd57311040752e428d62a2b41",
-      "previous_sha256": "0e9fd42d3017376051a859d6410fbea45c6cacb6bcbab895d9641a1ddb9ae053"
+      "sha256": "d0106013e4f2f20fd5f11dfa613c5f997c52e765f294361dd072c4813540f409",
+      "previous_sha256": "36bf676f46f4fc485368811fff9e8a7f39dc703f574a69922f689f622a1a44a3"
     },
     {
       "file": "docs/standards/frontend/STANDARD.md",
-      "sha256": "87ce01055bc8415bf2289d2595a25a8f8d01385a5590b005f5f0220288431ef0",
-      "previous_sha256": "1899d95e6e96dcce3ab60c2770ff86dd68d713372a9040d48c3f7ee5f54a518e"
+      "sha256": "ca5f4ed1b7f4ae9ce644ec79b382f20a19770792c918ef59448ff71d2658eb23",
+      "previous_sha256": "45e10d578536f35e36246b2a242aa6a0f0a0e7d43ca3fdc79f05038e832d1b94"
     },
     {
       "file": "docs/standards/frontend/api-requests.md",
-      "sha256": "a6e577c9fc2e0df1ff17c0a2f68dcf908a21da11c2a0360976db52098b2c1473",
-      "previous_sha256": "00b464fb25afccc8fa3ae8cf855980f20e834950a7f2b17b75aaf6e3f5c05f70"
+      "sha256": "50b1ec6cd6b7a39498926e7f2884feb5b0d8cea58375025e62212bc1055f17dd",
+      "previous_sha256": "82e3891e3a71f384928f98a68953496e1f7e21b8b600a328f5c5c6647174b8db"
     },
     {
       "file": "docs/standards/frontend/css.md",
-      "sha256": "d3ac3bcb3701eb53b98ec08766c727b9f1df64cf0871dfc2d92ef9965263c303",
-      "previous_sha256": "3ef097fe123bb45e4bf8ac4dee86d6a1c167e1c7b7fef6d509d16608bcf1af22"
+      "sha256": "e273987fcc134f536e8aba7683f98d38c5ef67d8d6ffca4c598f7e8036731158",
+      "previous_sha256": "ff1b43cc585b351efa785089892b1a41630f26a45c0abd6a75fbfda391d7283c"
     },
     {
       "file": "docs/standards/frontend/frontend-components.md",
-      "sha256": "543f95db689d22fbc55b24a1e8d2857487e1f6d9d32d7c5ea26041382a1fb816",
-      "previous_sha256": "f0ff1354707c76fffa370633e1e90cde2c2eb2956160b58ff0f4192e8023bb5f"
+      "sha256": "efd26f3f5902f0ce5e2b0224aaa8877ae2b787973b9be62f798b7e5a85ae531e",
+      "previous_sha256": "3e78c1bb5fd5e2b5acaafad65723bc4ca4ddf6fd28407c8e182eef180bb73523"
     },
     {
       "file": "docs/standards/frontend/mobile-development.md",
-      "sha256": "f793c681c02c8e614cb3f8ee85d7985b5767e2c3009a93698f1a5bde50332a24",
-      "previous_sha256": "4f5bd65a99b62b682cb012b4b3b3fa411281d47e83ae0ed436270646bb113a38"
+      "sha256": "8e38a4cd81a27629d6743142128b84dcdc4519878f3766ab7b21a1d31c6eedbe",
+      "previous_sha256": "3e3855d7b3a0a0578d7ce29f6e4006421220340fe5f16954a04dcbd02499f955"
     },
     {
       "file": "docs/standards/frontend/typescript.md",
-      "sha256": "46b262c49844092484b7207776bdc471035d9502ad89c77b77bd256ce2e453f2",
-      "previous_sha256": "0732e1801377fa5d39680e2f3c1e00c1fdad0ceddbc2b22310ac97e65547656c"
+      "sha256": "023f8c65b0d2455a935f39b1c212bff8173f0d1150933e647588235dde49d935",
+      "previous_sha256": "bb709bb85d9aae0056bbc151c1afe1646ca1b4319cdb24d0ece91e7075131fe8"
     },
     {
       "file": "docs/standards/frontend/vue-development.md",
-      "sha256": "23b6f5d862c510c5ac3bffae1f73ef661a026b1f208e6d85907ba353aec0f212",
-      "previous_sha256": "08f61a58cbc08c7890dc68cd7ac5f832861c299e2cc520c9153b9aae46996590"
+      "sha256": "1af9c3420e16c5f48d5629995d8141e846b3368857545f5d57189af7631be98c",
+      "previous_sha256": "ebb725a3a781138943e245703fe36f5adddf1cd3c735b5b343510f935feccd90"
     },
     {
       "file": "docs/standards/index.json",
-      "sha256": "9ebc4a48462a59ed869acf3d7eeeb310a88adef125bc6565bab73872d32626ff",
-      "previous_sha256": "e618f37ed2caac84c442120974fdddbae35e69fcda2920441cf85461c7266f5e"
+      "sha256": "5956bbbe4ef71a5086ac6dc58ba0068ffcc8afc2810ebb09734aecad25fa5390",
+      "previous_sha256": "93a8ac3c1b50f1cafa90e138519c2b4b2a5d69fcf95d4de019cfb148b9689173"
     },
     {
       "file": "docs/standards/interaction/STANDARD.md",
-      "sha256": "4d9c4a6374fd7ee4dc34c1b834bb57982cad450295da8cc3677b9ad61159a98a",
-      "previous_sha256": "49b517f3873b5b86b0204b0456f79d30dc4cc6303f4d2176f3420746a453a37e"
+      "sha256": "4539d08449af73b9068308d4e301aa4d8eb74fed8a58aa81f8811454737e5235",
+      "previous_sha256": "3e3f4eda0c4b81e4be8956df1be86158f6807c974a72231e1cc7225f05eec10e"
     },
     {
       "file": "docs/standards/interaction/interaction-design.md",
-      "sha256": "91caac4784881dbbaeae43cac8d3db14f1455ed36d085b59860be6a7a4b2d780",
-      "previous_sha256": "9a502de4fbd1d1330e99916f3e77763fccad67f2e7e0696e831d3b0ee02ef486"
+      "sha256": "e861ff9c991402dec7b384a9ea437b3b7a8a9009d145ab4eab6a4937600fa1de",
+      "previous_sha256": "dba4252683e4bd21d4ff0e54638ce2f184b73326a9a97db4bbcd20b434267f52"
     },
     {
       "file": "docs/standards/interaction/state-feedback.md",
@@ -765,78 +765,78 @@
     },
     {
       "file": "docs/standards/orchestration/STANDARD.md",
-      "sha256": "e7f0a80f6f6118a489cb03211fe2ffdd0629f3e6bc7c11f94b08246b9e9b8d32",
-      "previous_sha256": "08f3115546bbe459a4450d788165b089cd96f422f83d952e967e4765c8ce634e"
+      "sha256": "8eee4b1784ef45e5e2ecdc87ae1cf2cc1235ce0fc92d69b6a1a5c31f1b4d7852",
+      "previous_sha256": "a4ea6b8d4f08f6279cf55af1481c6e70d256304f8bfc66430d53f2225820967b"
     },
     {
       "file": "docs/standards/orchestration/agent-dispatch.md",
-      "sha256": "052db3c28d859f7016274c2b8c8f35bc03aa53f00868ad4237ae9484b7a16b5d",
-      "previous_sha256": "97cac927d123a86afd3aba2dadd7f263a7a5d0a77584f9aeb643ecf7f49f710d"
+      "sha256": "5d682027b897e22cbe0a4de11ad38e6986a93677895e2e591d50c64d8ce65c2e",
+      "previous_sha256": "d3c50ef9fc2964e5f41d21f77ed89866ac946c29676b3a364dead2583360c73c"
     },
     {
       "file": "docs/standards/orchestration/delivery-acceptance.md",
-      "sha256": "7b66845e0ebea3a0927f51eecbe0700b580595833f8b93b789fb09ebdc3eafd2",
-      "previous_sha256": "c0468f0141033d0d32f1fccecf7752fb4f16dac53ce5bf158d80a30ebed9c124"
+      "sha256": "211e7da1f526e9ea792167d48cd8d6dbfb3785294405055f23df55d75564b480",
+      "previous_sha256": "465e698bc722536200bc4d35badfd9b5a97c2fa8823e1e7fccbf29f1058167ef"
     },
     {
       "file": "docs/standards/orchestration/task-management.md",
-      "sha256": "813521da5111366d46201754a45a945f34c74db0fcf391c5d418f0a29846c652",
-      "previous_sha256": "9266cd11894c6579c612bec7ae4bc19b49597ff347e82cec22f0564537269074"
+      "sha256": "406344c6e7bfb5bcee29fbd855574dba283db8a70a8a0e8789b9210da578531c",
+      "previous_sha256": "a145a119d815dfcd624f19e3516cbd78e8603fe88ce2a8336030249674f671a2"
     },
     {
       "file": "docs/standards/orchestration/workflow-management.md",
-      "sha256": "a2dff3ca5d1f214b76a2cbd6a4bb9be0e298b6e8807068b306063d8d97467404",
-      "previous_sha256": "95873437acb1f84980c56ca025fe5b590bb6a5dfae5e5812b30a8fbc752fc915"
+      "sha256": "d315c7f0fffa60458a51229045689bc665bb0244c86c954b183dd0134cae5a43",
+      "previous_sha256": "14211855f2619164123d454dfe760a2a5e8ef52fe9c66348e49d3b7ec88ae617"
     },
     {
       "file": "docs/standards/performance/STANDARD.md",
-      "sha256": "edfd9a4d96b3e55c03bab4fc297956aa066374d9af4afaf4f14af4b6b0393c06",
-      "previous_sha256": "a358083e926625bd6de7facdb94af127ed947bc5889d583e0607e70e18abf92f"
+      "sha256": "b646887cf4fdc82df5d1dc651613c25aaf1f3616ad8bf3810661885f7add15cb",
+      "previous_sha256": "fd3b53f3910be1cc0a6ac0153a3c31f12f07f887c037fed729f04734ade7463d"
     },
     {
       "file": "docs/standards/product/STANDARD.md",
-      "sha256": "014d7e7e16cd3a48e220db419e94df3382aa3dc12721c5a5a5bb3c1398975a77",
-      "previous_sha256": "78d974406ad7316b850fab603586339d233c391afe79953b62c6e7a68310b0b8"
+      "sha256": "0c8634dc1938077ba3d743bb38bcfe5bf80cc436414906fdc762be6a5e36ef84",
+      "previous_sha256": "030af1c2f1c5cd714fe8689be5b1d451a2ce1734cb7e8efa954847700db47e78"
     },
     {
       "file": "docs/standards/product/acceptance-criteria.md",
-      "sha256": "e90a52743a2e1de871c91892b9334717391d7ec7384411cf6b062c5590e7d01e",
-      "previous_sha256": "f81e579d19288f554d3519f7b8797db31f283e25747c0d1538eb470fbe474cb5"
+      "sha256": "3d6c38f20e042e6d6f597893c58ecdd19096d30e6041915c52fef2565ce36d02",
+      "previous_sha256": "981221336c0670af9a1eaee827c8036504e6c5ebf6bd0413a6648ac9c5285395"
     },
     {
       "file": "docs/standards/product/business-process.md",
-      "sha256": "c541db408a9cd9b4d44c55414037c27eeaf23d7bdd04d14e711265fae0a915bd",
-      "previous_sha256": "1a2ef39d5166554f81219c55bda16bdc9dea6a63082e74203f4927ea64d30736"
+      "sha256": "96d8a6f0a61adfe628554030182cbdb301e5dd24c7e0d6affec896d895c4e840",
+      "previous_sha256": "fa8c13b22f131bea6878f0ea1476b6ce62ab216fb8c898607cfd1c0e0f1e67f3"
     },
     {
       "file": "docs/standards/product/product-requirements.md",
-      "sha256": "983db0451d7dc07bc3850b3acfcd17e3e16b29e88b82181aab929a99470b695b",
-      "previous_sha256": "504e71d68b80248b34c96248875009b883f9de09873036fb0bf1886693effb22"
+      "sha256": "a170d6b532fde34d66db6d81efb51c3768b0af0424a5ce5dbcd46a6e0b855d52",
+      "previous_sha256": "493e346e4224bb9899acf9e40464ccba3f20e3f7b3def2f0b38a9c3919a19db1"
     },
     {
       "file": "docs/standards/product/user-stories.md",
-      "sha256": "f87eae5b7887d9adb1e64d084b80d39b9178671e76b2efd1bc990e6d0ee3109c",
-      "previous_sha256": "dd8fda3f0be714fb4adbde0bfc588ff30e19809df55d2633cdb9bd02ba767bf8"
+      "sha256": "31a99094d0cb0bc105ef6280edf5e91c295efc4a7852ef4c90d43e337738b5bc",
+      "previous_sha256": "c1d3ead3d3d7a351ecaaaa60c41d724915ae969ac71669ee1dbf0ec1e3607440"
     },
     {
       "file": "docs/standards/responsive/STANDARD.md",
-      "sha256": "9d754654874cf1f8308603a0d8a18df2d25a69f4e82d37142c4e5f988996ea10",
-      "previous_sha256": "1ad81bc01b1f1bb24314f78237697ebce291a4fba95cde6035a7e981e5567807"
+      "sha256": "859d27a5ac0a1f0107b83d08c4ff71c20a34bc0fef7be123ef0d83c0292f5124",
+      "previous_sha256": "83d26df91b33cbbeb57d3f8f83797743f5f5fa94368587a33d1b3bd092590d9b"
     },
     {
       "file": "docs/standards/responsive/responsive-design.md",
-      "sha256": "226ea54061c87cb6e1f85f8e91fde8b78bad9d4f225c139f12f6402836daf77c",
-      "previous_sha256": "ee361a2ed6373e702f8001ac30ccf27f32d74ad4c85001ca4e1770149001504e"
+      "sha256": "f44906622a709e6a2e67c0785ceb62c5275f417bbc6739429cf7d334c287d36b",
+      "previous_sha256": "0d42555f6213aab5b6c802aa634967e112f1d8b1a9de997c4db40fe28412d9af"
     },
     {
       "file": "docs/standards/security/STANDARD.md",
-      "sha256": "338540b3f8cf80333b679173eb4985569b0cb15f0143540d16c3861f604f22b1",
-      "previous_sha256": "ff9683e147443c9ccbbab94f97f691f4926f6a075e8dadf3952d1e8d538bfa8e"
+      "sha256": "3ef8a98a2cca08f9a1a7b304b997814854191bac0285c70c621c64f95a282894",
+      "previous_sha256": "663e8b0e6b609c189e32e3f17a95ea21dfb0c7208bb2f9072fae80ddf1c65e50"
     },
     {
       "file": "docs/standards/security/authorization.md",
-      "sha256": "7f2570c3da87b2d0abeea178b45e2f9149cf03c912c9a5e3f353603bfd26dcac",
-      "previous_sha256": "9487888f98a54d84e5ed89db53a26db946d4b5d346268abef47e0d976fe12b43"
+      "sha256": "dba74039c49071f4bfca22a64221e9e943bcccbdfcdf3fa9d678341bdbd66dd4",
+      "previous_sha256": "4857d25124d1bcc731dd11dcd5ebe2d2b84679df460c0c2b7755eb9d990c3a9d"
     },
     {
       "file": "docs/standards/security/code-security.md",
@@ -845,13 +845,13 @@
     },
     {
       "file": "docs/standards/security/data-security.md",
-      "sha256": "daeff9ab42046ae8a0b04d70fe98ae496454dddcc0d59eb5f4227b253a091ef3",
-      "previous_sha256": "3fb535e68854499af340567780bdff8111bce65696e144c8001f9e0b50fba9c6"
+      "sha256": "16b7dee1c9a31024eb32aaf07ff11ad890cd6b2910cf74632dd06bba87bca3a6",
+      "previous_sha256": "2e75a86a20d9464efb425149b7bed3dc3382d15aba045cb7c0115c4d70349ea6"
     },
     {
       "file": "docs/standards/security/dependency-security.md",
-      "sha256": "d72cac66959669a0ec45854aab737f4f4319aac46d8989a04fd40367ffaf5a82",
-      "previous_sha256": "97392b3f1924b387a7a854f34276a724cce05bac88da11c3fd9ec3b77f463125"
+      "sha256": "5cd960b32c327f5e46160f46c03699ace3e10d8c48cfd21f8d18b37962d16558",
+      "previous_sha256": "6c2349627cf8d91721e1a84a2da0c8183dee6c26dd575b7f59630b921372b71c"
     },
     {
       "file": "docs/standards/security/project-security.md",
@@ -860,73 +860,73 @@
     },
     {
       "file": "docs/standards/security/secure-development.md",
-      "sha256": "6cc09ad93d6044f602919fbf6636947ef14215d628f2334bc91173c39f874940",
-      "previous_sha256": "a75cc23aa0ea9e6aef5a451e9ce3b2e4a21045e1c4c92c830399b8f9f9adda62"
+      "sha256": "d73014d5b8ac7ab0ed5cbf0ec454b4bc956958e1078f1b2910b1c219c604ed6c",
+      "previous_sha256": "0598326a15247fae612f556ee7cb0a8b12bdda16149f732534528e73483bf91a"
     },
     {
       "file": "docs/standards/security/security-testing.md",
-      "sha256": "3db42b78064013ae1f27665c608ac09d1b25a791a8c785963a9abb67779ad91e",
-      "previous_sha256": "5f0a6c5eaeaf159ce11e59f34e5886f1b98e91e35e60a329a230f62d6ff4d4fa"
+      "sha256": "3b1660bed557f4205a4616563748e470facb287069fcbbb78ba860d69d8d3aa6",
+      "previous_sha256": "b8f6d4bb4db228a0fbc973bada2ddb6ffccb2df394a146a9cf40738cabceb626"
     },
     {
       "file": "docs/standards/testing/STANDARD.md",
-      "sha256": "9e797c71e3aaf70895907f90d48373fb692673a646940963a17afef75c7a7750",
-      "previous_sha256": "c2354d106598a9c01cae5cd6d5825aa5a69c3d240af5532174a2c8130c4f2333"
+      "sha256": "785304446577ce258a0ddb20272c000293c80b93b8e458615c776aecce170c35",
+      "previous_sha256": "0abb2efbc4d36da90911ac4aa0abe86097abdb3efb96e03232411b60ec28ea79"
     },
     {
       "file": "docs/standards/testing/api-tests.md",
-      "sha256": "459579828a787f79d7d070c55ebe8da0442e1c7c2f1edabab9348ee6944c8e50",
-      "previous_sha256": "bdf6fa82c91f85d6e2cdb36b0ffbea4493edc6282f74f3eba3745ed4ea7f19e3"
+      "sha256": "2f28eeb5de9c088c957baadc65d1eee70c7c5fdf40aefc15d7f1c411302cec07",
+      "previous_sha256": "d1ff2a983aac46c4e1dcd39e9e8723541ffec313adc078cbb07a03dbc47b7bad"
     },
     {
       "file": "docs/standards/testing/code-quality.md",
-      "sha256": "ec60d4d6235fa28ce28c6f24ea88941b179c09f59177afc5cb8c79510659d9ff",
-      "previous_sha256": "a1e407f3341344f32d263812a0c98a52e163d16e638fa70eed9ff1e30a066f5e"
+      "sha256": "2aa08b9cc0379c0c16ecb6cf2a0fa419303ddf82cca4fbbff7a1cd80fd4c0f4b",
+      "previous_sha256": "73fbeac32c6ffff1257d4e2d17091752a0690a69e10402494d86377d676beb1d"
     },
     {
       "file": "docs/standards/testing/code-review.md",
-      "sha256": "a330b5f66f45729f3e256659b015484b597ca9c9a21689cc5c133e8594559d6e",
-      "previous_sha256": "561841741250a78904b68a14bde45a590998a6f0a00e3d975060edf9b6a24e05"
+      "sha256": "7cc459adeafa8d4e8e85071e49327909a2abb62c09d1077ee79749f5e7ce018e",
+      "previous_sha256": "fc8645ce2861a161bd123142785f0b7787269cd6031390ecc212047af6fde23f"
     },
     {
       "file": "docs/standards/testing/quality-gates.md",
-      "sha256": "f7b2598d4f70af882d8f8d9a17fffdebbefdc0307ab46e2ce26976e6756d6225",
-      "previous_sha256": "5a445fe090f5912fb2894057b6fee5a44837ffc3959ef05c8b6aa20aba28973e"
+      "sha256": "509a86de0afed32429bb61ed4ae42f88de04fd6a6a30a7946c0ba82588c6eb29",
+      "previous_sha256": "dde731ca10943a3d754b55334a88dd167a01179d785c6237131f26e1e6c0202e"
     },
     {
       "file": "docs/standards/testing/regression-testing.md",
-      "sha256": "5b0c73a6cddb2a688f4e9396f93931b1dbc813d4937e195f53bc51712c0d4da2",
-      "previous_sha256": "3e460023a20b015665bdd35c7442efffc15b6125eb7d612f5c12171d50713901"
+      "sha256": "17384b2571b03e50bae5f963999aafaddffbbae16d73b284554319322138f2f4",
+      "previous_sha256": "71b3f1ce567afba049339fe437b59e34449ee2af005d8544b00e1cfc2964a117"
     },
     {
       "file": "docs/standards/testing/sonar-rules.md",
-      "sha256": "8cdfd2ef893bdbdf114154e708d7b1ba855a6e94363685f9731d549d45d2c216",
-      "previous_sha256": "795e6c95e68e36c657c15e5b3af8cffd49fe1b16dca157b93b1210eedb6cbc66"
+      "sha256": "0845a49e3fe6c4e515487a43985d25c141831ff7f5fcceaf357a54bbeb0614e2",
+      "previous_sha256": "b0012632328189706068e3809aab185f4addd1377d8729e2e30ea66f3642de32"
     },
     {
       "file": "docs/standards/testing/test-cases.md",
-      "sha256": "9af7ca76f1a2a436198b0b31157d3fb93d8c156dbf526cb51a2d6cb96cdf9bc7",
-      "previous_sha256": "74fb3af9bd531901222ffec956ddcca3dcdda323ef0daae4b87c446c2e188a3e"
+      "sha256": "ba17cde39e50886e14241b0020da4684604e110f3db721b5848aa3c2d893270e",
+      "previous_sha256": "76a3716a33cf41453e881ffcfcee6e8fc1635c650add938fc52a9ab04786a699"
     },
     {
       "file": "docs/standards/testing/test-strategy.md",
-      "sha256": "3f3c5ba5fd11c95b97ee23faf6e041af23a6ef4bf2cf444e026e3f5d51d20ab6",
-      "previous_sha256": "21fd908a109bf3771b6644b545d713849fcee73c6df580ceba16911cad1fa60e"
+      "sha256": "e98435fde94d2252ace65228e5d1446d166206e08e0d200d9dd1cfd42674e42a",
+      "previous_sha256": "bd317067862622b46175c73b8bf575dcc90c487ce41098930abc0aa75aaa537d"
     },
     {
       "file": "docs/standards/testing/ui-automation.md",
-      "sha256": "858726b5ed2451ecb19b191c038cb2c43d1b9839009e589f91f0c27b534374ef",
-      "previous_sha256": "868e812e94ad7ac0d1c40faa8373dd525a9609242f4d9746f2578075ff313bfc"
+      "sha256": "f7e075e31b14100307e5a8c4925c95871ff1c73d6e28c63df59348eacaa41aaf",
+      "previous_sha256": "5e14ab2af6b27f9e8c90f4253267a0a69197f65f9b250e4afb193db18238e50b"
     },
     {
       "file": "docs/standards/testing/unit-tests.md",
-      "sha256": "78f08908f1fa4f8d9e900d83ac7688df8669a5f4566a6c0726579d092b1826e9",
-      "previous_sha256": "f64bed64d4ee9c231d1a241e95785e5121fb91bfe557d090cae6dc129b07af60"
+      "sha256": "7754d14a05ba08240093e968b2e8884ba42f1115b99dbbe830de88ad3b931b29",
+      "previous_sha256": "1d08772035565a821d8cbbfbba7e0044d54ac2ac7103c68b9824e7a03d167ffd"
     },
     {
       "file": "docs/standards/ui-ux/STANDARD.md",
-      "sha256": "5dcb8cf23d757e719ce6af5d7261f184fd481e4ede3a31ecb261a8c4685c35bf",
-      "previous_sha256": "c7da48c658ed962f47090efd9cb28723626ebcbfbfe887f1842daa322b7394c6"
+      "sha256": "214d0917dca55561c1e4ffb305e509cecf6e37ef61d389d95f293c7764fea44f",
+      "previous_sha256": "bf05912bfed0951c385f749d09996b6d966ed681252fe0a1188a48ec33273a88"
     },
     {
       "file": "docs/standards/ui-ux/accessibility.md",
@@ -935,8 +935,8 @@
     },
     {
       "file": "docs/standards/ui-ux/figma-delivery.md",
-      "sha256": "a13bebaa953bf09dc32d378d55c99358b02e2181859e6545623ab5e521a477ae",
-      "previous_sha256": "c42c57a5a29ba740f06b01c46e343a51b34d239e67ccaaa6727cfa10ea593e02"
+      "sha256": "7ca9ddf00f7abca31b7e2d94f8f8da52fa9f353521c2489a81813200d3e9e143",
+      "previous_sha256": "dae8c6578af6834086f984b435bc15cc30069ec7aa0fe8d7344e8e6d7e702ffd"
     },
     {
       "file": "docs/standards/ui-ux/page-patterns.md",
@@ -950,13 +950,13 @@
     },
     {
       "file": "docs/standards/ui-ux/ui-visual.md",
-      "sha256": "b2e076fe66d651c375e60ca3bbef8f138217d648ab038c090cfc19be19b1cab1",
-      "previous_sha256": "ab58165f677639e35010091613fc1760cdf200e7db45cf1eb5bb60afe7823c34"
+      "sha256": "e61d254787df850751313f3b63baf5a1999fca396361d697db4fb9c42ad9136b",
+      "previous_sha256": "9b156bbd96032fb0b4256344e93486f9680cfc1c399d91c436422f2e97e956ff"
     },
     {
       "file": "docs/standards/ui-ux/ux-design.md",
-      "sha256": "7ad856b7691ecaeba36ac94aa6c7540c44d05ecab695113e8e5903b76aa2c6ce",
-      "previous_sha256": "5cde519fc300278c49e7c9792d1ec896da09a8e6335833141cf9624bf0bc5a05"
+      "sha256": "a47923e387de28e59cc00b8e5e0a98b9e1f1620e8a6772c4599b01a734cb6164",
+      "previous_sha256": "5449fbdabc18634a8c8224d44e1bb79fb216e7beea35df05927d6b4a36e1ae39"
     },
     {
       "file": "docs/workflows/README.md",

@@ -2,7 +2,7 @@
 id: STD-DATA-WAREHOUSE
 status: APPROVED
 content_status: COMPLETE
-version: 1.0.0
+version: 1.0.1
 owner: data_engineer
 ---
 
@@ -11,6 +11,13 @@ owner: data_engineer
 ## 1. 目的和适用范围
 
 数仓分层、指标口径、数据质量、同步物化与 BI 语义层。此总则提供跨条款应用顺序，具体执行以同领域独立规范为准；本规范领域由 Bean 批准并入 v2（批准记录 ADV-12-APPROVAL-20261121-SPEC-EXT）。
+
+### 细则速查路由表
+
+| 适用场景 | 必读细则路径 | 核心关注点 |
+| --- | --- | --- |
+| 数据仓库与BI | `docs/standards/data-warehouse/data-warehouse.md` | 数仓建模与字典 |
+| 数据字典登记 | `docs/standards/data-warehouse/data-dictionary.md` | 数仓建模与字典 |
 
 ## 2. 适用技术栈与事实源
 

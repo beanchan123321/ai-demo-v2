@@ -11,8 +11,8 @@ globs: "api/**/*.java, common/**/*.java, gateway/**/*.java, **/pom.xml"
 
 ## 同域细则索引（按需查阅）
 
-- @[Java 编码](../../docs/standards/backend/java-coding.md)
-- @[Spring Boot 开发](../../docs/standards/backend/spring-boot-development.md)
-- @[数据访问](../../docs/standards/backend/data-access.md)
-- @[事务](../../docs/standards/backend/transactions.md)
-- @[异常与日志](../../docs/standards/backend/exceptions-and-logging.md)
+- [Java 编码](../../docs/standards/backend/java-coding.md)
+- [Spring Boot 开发](../../docs/standards/backend/spring-boot-development.md)
+- [数据访问](../../docs/standards/backend/data-access.md)
+- [事务](../../docs/standards/backend/transactions.md)
+- [异常与日志](../../docs/standards/backend/exceptions-and-logging.md)

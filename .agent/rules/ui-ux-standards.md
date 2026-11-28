@@ -11,9 +11,9 @@ description: 当任务涉及 UI 设计、UX 交互、Figma 设计稿、设计系
 
 ## 同域细则索引（按需查阅）
 
-- @[UI 视觉](../../docs/standards/ui-ux/ui-visual.md)
-- @[UX 设计](../../docs/standards/ui-ux/ux-design.md)
-- @[Figma 交付](../../docs/standards/ui-ux/figma-delivery.md)
-- @[页面模式](../../docs/standards/ui-ux/page-patterns.md)
-- @[表格](../../docs/standards/ui-ux/table.md)
-- @[无障碍](../../docs/standards/ui-ux/accessibility.md)
+- [UI 视觉](../../docs/standards/ui-ux/ui-visual.md)
+- [UX 设计](../../docs/standards/ui-ux/ux-design.md)
+- [Figma 交付](../../docs/standards/ui-ux/figma-delivery.md)
+- [页面模式](../../docs/standards/ui-ux/page-patterns.md)
+- [表格](../../docs/standards/ui-ux/table.md)
+- [无障碍](../../docs/standards/ui-ux/accessibility.md)

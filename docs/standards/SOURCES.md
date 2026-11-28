@@ -10,6 +10,6 @@
 | [OWASP ASVS](https://owasp.org/www-project-application-security-verification-standard/) | 安全检查领域覆盖 | 本轮外部条文未核实，不声称达到认证或特定级别 |
 | [OpenAPI](https://spec.openapis.org/oas/latest.html) | API 契约组织参考 | 本轮外部条文未核实，不新增工具或公开文档路由 |
 
-本地适配：健康接口严格200/UP；Java单模块/MyBatis；无Vue页面时不运行虚构build；Snyk与Trivy分工沿用D-02；性能预算由具体需求批准。
+本地适配：健康接口严格200/UP；Java 多模块微服务/MyBatis；无Vue页面时不运行虚构build；Snyk与Trivy分工沿用D-02；性能预算由具体需求批准。
 
 

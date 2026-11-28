@@ -11,9 +11,9 @@ description: 当任务涉及需求拆解、PRD 编写、用户故事、业务流
 
 ## 同域细则索引（按需查阅）
 
-- @[产品需求](../../docs/standards/product/product-requirements.md)
-- @[业务流程](../../docs/standards/product/business-process.md)
-- @[用户故事](../../docs/standards/product/user-stories.md)
-- @[验收标准](../../docs/standards/product/acceptance-criteria.md)
-- @[业务分析](../../docs/standards/product/business-analysis.md)
-- @[领域建模](../../docs/standards/product/domain-modeling.md)
+- [产品需求](../../docs/standards/product/product-requirements.md)
+- [业务流程](../../docs/standards/product/business-process.md)
+- [用户故事](../../docs/standards/product/user-stories.md)
+- [验收标准](../../docs/standards/product/acceptance-criteria.md)
+- [业务分析](../../docs/standards/product/business-analysis.md)
+- [领域建模](../../docs/standards/product/domain-modeling.md)

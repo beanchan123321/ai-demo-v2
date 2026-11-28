@@ -2,13 +2,13 @@
 id: SPEC-DOCUMENTATION-SYNC
 status: APPROVED
 content_status: COMPLETE
-version: 1.0.0
+version: 1.0.2
 owner: tech_writer
 ---
 
 # 文档同步规范
 
-规划对象：Documentation；任务：ADV-12。细则已获Bean明确批准，自本批配置落盘起生效；批准来源与本文件内容摘要见 docs/agents/approvals/ADV-12-approved.json。既有技术栈与正式质量决策继续适用。
+本细则批准链见 docs/agents/approvals/ADV-12-approved.json（任务 ADV-12）；批准来源与内容摘要以记录为准。
 
 ## 1. 目的和适用范围
 
@@ -20,11 +20,11 @@ owner: tech_writer
 
 ## 2. 适用技术栈与事实源
 
-根pom.xml/package.json、AGENTS.md及docs/quality/DECISIONS.md优先。当前JDK25、多模块Spring Boot4.2.0/Spring AI2.1.0、原生MyBatis，MySQL等中间件尚未业务接入；Vue页面尚未建立。不为规范引入新框架、工具或统一包结构。
+根pom.xml/package.json、AGENTS.md及docs/quality/DECISIONS.md优先。工程现状以 AGENTS.md 技术栈基线为准：多模块微服务（common、api/*、gateway/admin-gateway），前端微前端工作区（web/apps/*、web/packages/shared），Spring Boot 4.2.0。不为规范引入新框架、工具或统一包结构。
 
 ## 3. 设计原则
 
-规则必须能对应实际输入、实现行为和失败证据；先复用现有能力，再处理任务缺口。未知业务约束显式记录，不能将示例数值当正式业务预算。
+通用设计原则以同领域 STANDARD.md 第3节为准；本细则只保留领域特有原则，示例数值不作正式业务预算。
 
 ## 4. 逐条执行细则
 
@@ -49,7 +49,7 @@ owner: tech_writer
 
 ## 6. 禁止事项、失败及例外
 
-网络/权限限制保留本地成果与可审阅同步内容，明确未完成外部步骤。不能通过删断言、降门槛、忽略规则、伪造批准或替换目标使结果变绿。例外记录规则ID、理由、风险、替代控制、负责人、期限和用户批准来源；无批准维持原规则。Git 写操作须有用户明确授权；主控记录用户原话、仓库、会话、HEAD、有效期及精确文件摘要后执行。2026-11-22 Bean 已授权主控与项目的常态 add/commit/push/merge（工作收尾必须提交并推送 GitHub），不重复索要已有授权。机器拒绝时保留证据并处理具体原因，不绕过。删除文件、生产发布/生产数据变更仍需单独明确授权。
+网络/权限限制保留本地成果与可审阅同步内容，明确未完成外部步骤。不得删断言、降门槛或伪造批准变绿；例外与授权流程见 agents/CONTRACT.md 与 docs/quality/DECISIONS.md，未批准维持原规则。
 
 ## 7. 实施示例与反例
 
@@ -63,19 +63,19 @@ owner: tech_writer
 
 ## 8. 验证、工具和交付验收
 
-适用工具：repository、ones、agent-system。版本/安装/调用/参数/输出/错误与许可证见agents/tools/registry.json和docs/references/commands.md。先probe，工具缺失标BLOCKED；命令ID：system-verify。没有注册命令或相应脚本的人工检查要记录检查步骤和原始证据，不虚构自动化。
+适用工具与命令ID见 agents/registry.json 与 agents/tools/MANUAL.md；版本/安装/调用/参数/输出/错误与许可证按需查阅，工具缺失标BLOCKED。无注册命令时记录人工检查步骤与原始证据，不虚构自动化。
 
 可判定验收：所有受影响入口一致，远端成功有工具证据，失败项有明确本地内容和后续动作。
 
-证据目录：.artifacts/agent-system/<task>/documentation-sync/。至少记录任务/规范版本、实际执行者、输入摘要、命令和退出码/人工步骤、期望与实际、失败复现、复验与未覆盖。只有命令通过不能批准整个任务。
+证据目录：.artifacts/agent-system/<task>/；记录规则ID→AC→原始报告、工具退出码与未执行依据，统一字段见 docs/references/task-contract.md。
 
-Workflow：docs/workflows/documentation-sync.md。原始报告保留首次失败和修复后复跑，最终结果映射到规则ID。
+Workflow 与原始报告要求见 docs/workflows/ 与 agents/CONTRACT.md；首败与修复后复跑结果映射规则ID。
 
 ## 9. 版本、评审及维护
 
-1.0.0 · 2026-11-20 · APPROVED · Bean明确批准本批完整细则；批准记录与SHA256见 docs/agents/approvals/ADV-12-approved.json。后续实质修改进入新的DRAFT版本，不能静默沿用本次批准。
+版本与批准链统一见 docs/standards/LIFECYCLE.md 与 docs/agents/approvals/ADV-12-approved.json；后续实质修改进入新的DRAFT版本。
 
-关联领域总则：docs/standards/documentation/STANDARD.md。跨领域重复概念只引用对应责任规范，不能产生相反阈值。
+关联领域总则：docs/standards/documentation/STANDARD.md（跨领域概念只引用对应责任规范，不重复阈值）。
 
 
 

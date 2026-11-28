@@ -11,5 +11,5 @@ description: 当任务涉及数据仓库建模、数据字典、ETL、指标口�
 
 ## 同域细则索引（按需查阅）
 
-- @[数据仓库](../../docs/standards/data-warehouse/data-warehouse.md)
-- @[数据字典](../../docs/standards/data-warehouse/data-dictionary.md)
+- [数据仓库](../../docs/standards/data-warehouse/data-warehouse.md)
+- [数据字典](../../docs/standards/data-warehouse/data-dictionary.md)

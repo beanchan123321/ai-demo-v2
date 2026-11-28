@@ -11,9 +11,9 @@ description: 当任务涉及多 Agent 调度、路由矩阵、任务管理、工
 
 ## 同域细则索引（按需查阅）
 
-- @[Agent 调度](../../docs/standards/orchestration/agent-dispatch.md)
-- @[路由矩阵](../../docs/standards/orchestration/routing-matrix.md)
-- @[任务管理](../../docs/standards/orchestration/task-management.md)
-- @[工作流管理](../../docs/standards/orchestration/workflow-management.md)
-- @[交付与验收](../../docs/standards/orchestration/delivery-acceptance.md)
-- @[发布配置管理](../../docs/standards/orchestration/release-config-management.md)
+- [Agent 调度](../../docs/standards/orchestration/agent-dispatch.md)
+- [路由矩阵](../../docs/standards/orchestration/routing-matrix.md)
+- [任务管理](../../docs/standards/orchestration/task-management.md)
+- [工作流管理](../../docs/standards/orchestration/workflow-management.md)
+- [交付与验收](../../docs/standards/orchestration/delivery-acceptance.md)
+- [发布配置管理](../../docs/standards/orchestration/release-config-management.md)

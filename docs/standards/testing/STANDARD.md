@@ -2,7 +2,7 @@
 id: STD-TESTING
 status: APPROVED
 content_status: COMPLETE
-version: 1.0.0
+version: 1.0.2
 owner: ai_test_engineer
 ---
 
@@ -12,13 +12,28 @@ owner: ai_test_engineer
 
 单元、集成、API、UI、回归与证据。此总则提供跨条款应用顺序，具体执行以同领域独立规范为准；本版已由Bean明确批准并生效，批准记录见 docs/agents/approvals/ADV-12-approved.json；既有正式规则继续适用。
 
+### 细则速查路由表
+
+| 适用场景 | 必读细则路径 | 核心关注点 |
+| --- | --- | --- |
+| 代码质量 | `docs/standards/testing/code-quality.md` | 测试与质量门禁 |
+| Sonar 规则 | `docs/standards/testing/sonar-rules.md` | 测试与质量门禁 |
+| Code Review | `docs/standards/testing/code-review.md` | 测试与质量门禁 |
+| 质量门禁 | `docs/standards/testing/quality-gates.md` | 测试与质量门禁 |
+| 测试策略 | `docs/standards/testing/test-strategy.md` | 测试与质量门禁 |
+| 测试用例 | `docs/standards/testing/test-cases.md` | 测试与质量门禁 |
+| 单元测试 | `docs/standards/testing/unit-tests.md` | 测试与质量门禁 |
+| API 测试 | `docs/standards/testing/api-tests.md` | 测试与质量门禁 |
+| UI 自动化 | `docs/standards/testing/ui-automation.md` | 测试与质量门禁 |
+| 回归测试 | `docs/standards/testing/regression-testing.md` | 测试与质量门禁 |
+
 ## 2. 适用技术栈与事实源
 
-根pom.xml、package.json、AGENTS.md与docs/quality/DECISIONS.md是当前事实源。JDK25/Boot4.2.0/AI2.1/原生MyBatis多模块；不因规范更换栈、拆模块或引入框架。外部来源本轮无法访问的事实注明未核验，见../SOURCES.md。
+根pom.xml、package.json、AGENTS.md与docs/quality/DECISIONS.md是当前唯一技术栈基线入口；工程现状以 AGENTS.md 技术栈基线为准（多模块微服务 + web/apps/* 前端工作区，Spring Boot 4.2.0）。外部来源本轮无法访问的事实注明未核验，见../SOURCES.md。
 
 ## 3. 设计原则
 
-按风险和任务选择适用规则；只读现状→确定输入输出→实施最小变化→运行验证→独立判定。规范拥有权不自动授予源码或生产写权；权限取任务包与角色写域交集。
+按风险选择适用规则；通用执行流程见 agents/CONTRACT.md；规范拥有权不自动授予业务写权。
 
 ## 4. 强制执行细则
 
@@ -27,7 +42,7 @@ owner: ai_test_engineer
 | SPEC-CODE-QUALITY-01 | 先读diff和调用者再分析，区分新增问题/既有债务/误报 | 每条发现有文件行与触发条件 |
 | SPEC-CODE-QUALITY-02 | 按正确性、安全、性能、可维护性定级，说明实际影响 | 不以风格偏好抬高严重度 |
 | SPEC-SONAR-RULES-01 | 先确认Scanner、服务器、认证与项目绑定，未运行不得报Sonar通过 | 版本及分析ID可查 |
-| SPEC-SONAR-RULES-02 | 根单模块按根目录扫描，sources/tests/binaries/coverage路径真实存在 | 配置与文件匹配 |
+| SPEC-SONAR-RULES-02 | 按模块路径扫描，sources/tests/binaries/coverage路径真实存在 | 配置与文件匹配 |
 | SPEC-CODE-REVIEW-01 | 审查者与实现者分离，读取实际文件与调用关系，不只看总结 | 记录实现者/评审者及源码摘要 |
 | SPEC-CODE-REVIEW-02 | 检查正确性、边界、权限、数据一致性、资源、并发与兼容 | 风险清单逐项有依据 |
 | SPEC-QUALITY-GATES-01 | 以docs/quality/DECISIONS为正式口径，新增阈值先评审 | 不改1%覆盖/现有lint设置 |
@@ -47,7 +62,7 @@ owner: ai_test_engineer
 
 ## 5. 推荐实施顺序与依赖
 
-先读取任务包、现有实现、领域细则与正式质量决策；固定范围、版本、环境、责任和AC。核对工具安装/认证/目标后执行最小变化。失败保留原始结果，按源码、用例、工具或环境原因处理。规范缺失先DRAFT再REVIEW，正式状态改变需审批。
+任务包读取与执行流程见 agents/CONTRACT.md 与 docs/references/task-contract.md；开工前固定范围、版本、环境、责任和AC。
 
 独立细则：
 
@@ -64,7 +79,7 @@ owner: ai_test_engineer
 
 ## 6. 禁止事项与例外
 
-不以空输入、零用例、仅工具安装、配置文件存在或命令子集通过替代业务完成。不绕过Hook、不降正式门槛；Git写、删除、生产发布需用户明确授权并满足机器限制。例外记录规则ID、理由、风险、补偿、责任、期限和用户批准来源，未批准保持原规则。
+质量红线与例外登记以 AGENTS.md 与 docs/quality/DECISIONS.md 为准；不得以空输入、零用例或配置存在替代业务完成，不降正式门槛。
 
 ## 7. 实施示例与失败例
 
@@ -76,10 +91,10 @@ owner: ai_test_engineer
 
 system-tests/health-regression/java-verify，检查发现数、失败和未覆盖范围。。调用方法、版本探测、许可证和失败语义见../../../agents/tools/README.md及../../../docs/references/commands.md；工具不可用标BLOCKED，不虚构命令。
 
-交付至少包含任务/规范版本、范围、实际文件、规则ID→AC→原始报告、工具与退出码、未执行/不适用依据、风险与复验。运行证据写.artifacts/agent-system/<task>/；测试/功能验收与结构校验分别判断。
+交付证据字段统一见 docs/references/task-contract.md；规则ID→AC→原始报告、工具退出码与未执行依据不可缺。
 
 ## 9. 版本和变更记录
 
-0.1.0 DRAFT为原始总则；1.0.0于2026-11-20完成细则并获Bean明确批准，状态APPROVED。批准记录与SHA256见 docs/agents/approvals/ADV-12-approved.json；后续变更遵循../LIFECYCLE.md。
+总则版本历史见 docs/standards/LIFECYCLE.md；本节只保留当前生效版本与批准链入口。
 
 

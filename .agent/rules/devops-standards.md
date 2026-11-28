@@ -11,9 +11,9 @@ globs: "ops/**, .github/workflows/**, scripts/**"
 
 ## 同域细则索引（按需查阅）
 
-- @[Docker](../../docs/standards/deployment/docker.md)
-- @[部署](../../docs/standards/deployment/deployment.md)
-- @[环境配置](../../docs/standards/deployment/environment-config.md)
-- @[监控与日志](../../docs/standards/deployment/monitoring-logging.md)
-- @[备份恢复](../../docs/standards/deployment/backup-restore.md)
-- @[可观测运维](../../docs/standards/deployment/observability-operations.md)
+- [Docker](../../docs/standards/deployment/docker.md)
+- [部署](../../docs/standards/deployment/deployment.md)
+- [环境配置](../../docs/standards/deployment/environment-config.md)
+- [监控与日志](../../docs/standards/deployment/monitoring-logging.md)
+- [备份恢复](../../docs/standards/deployment/backup-restore.md)
+- [可观测运维](../../docs/standards/deployment/observability-operations.md)

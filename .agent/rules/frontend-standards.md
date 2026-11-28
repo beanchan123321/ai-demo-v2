@@ -11,9 +11,9 @@ globs: "web/**/*.vue, web/**/*.ts, web/**/*.tsx, web/**/*.css, web/**/*.scss"
 
 ## 同域细则索引（按需查阅）
 
-- @[Vue 开发](../../docs/standards/frontend/vue-development.md)
-- @[TypeScript](../../docs/standards/frontend/typescript.md)
-- @[前端组件](../../docs/standards/frontend/frontend-components.md)
-- @[CSS](../../docs/standards/frontend/css.md)
-- @[API 请求](../../docs/standards/frontend/api-requests.md)
-- @[移动端开发](../../docs/standards/frontend/mobile-development.md)
+- [Vue 开发](../../docs/standards/frontend/vue-development.md)
+- [TypeScript](../../docs/standards/frontend/typescript.md)
+- [前端组件](../../docs/standards/frontend/frontend-components.md)
+- [CSS](../../docs/standards/frontend/css.md)
+- [API 请求](../../docs/standards/frontend/api-requests.md)
+- [移动端开发](../../docs/standards/frontend/mobile-development.md)

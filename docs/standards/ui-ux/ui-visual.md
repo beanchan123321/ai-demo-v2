@@ -2,13 +2,13 @@
 id: SPEC-UI-VISUAL
 status: APPROVED
 content_status: COMPLETE
-version: 1.2.3
+version: 1.2.5
 owner: ui_ux_designer
 ---
 
 # UI 视觉规范
 
-规划对象：Design；任务：ADV-12。细则已获Bean明确批准，自本批配置落盘起生效；批准来源与本文件内容摘要见 docs/agents/approvals/ADV-12-approved.json。既有技术栈与正式质量决策继续适用。1.1.0 新增的 SPEC-UI-VISUAL-09~14 来源为 2026-11-23 Bean 会话对系统管理页面的视觉修正指示；1.2.0 新增的 SPEC-UI-VISUAL-15 来源为 2026-11-23 Bean 会话「整个设计的语义和按钮没有统一」并以 Figma 设计规范页为准的裁决，见第 9 节版本记录。
+本细则批准链见 docs/agents/approvals/ADV-12-approved.json（任务 ADV-12）；批准来源与内容摘要以记录为准。1.1.0 新增的 SPEC-UI-VISUAL-09~14 来源为 2026-11-23 Bean 会话对系统管理页面的视觉修正指示；1.2.0 新增的 SPEC-UI-VISUAL-15 来源为 2026-11-23 Bean 会话「整个设计的语义和按钮没有统一」并以 Figma 设计规范页为准的裁决，见第 9 节版本记录。
 
 ## 1. 目的和适用范围
 
@@ -20,11 +20,11 @@ owner: ui_ux_designer
 
 ## 2. 适用技术栈与事实源
 
-根pom.xml/package.json、AGENTS.md及docs/quality/DECISIONS.md优先。当前JDK25、多模块Spring Boot4.2.0/Spring AI2.1.0、原生MyBatis，MySQL等中间件尚未业务接入；Vue页面尚未建立。不为规范引入新框架、工具或统一包结构。
+根pom.xml/package.json、AGENTS.md及docs/quality/DECISIONS.md优先。工程现状以 AGENTS.md 技术栈基线为准：多模块微服务（common、api/*、gateway/admin-gateway），前端微前端工作区（web/apps/*、web/packages/shared），Spring Boot 4.2.0。不为规范引入新框架、工具或统一包结构。
 
 ## 3. 设计原则
 
-规则必须能对应实际输入、实现行为和失败证据；先复用现有能力，再处理任务缺口。未知业务约束显式记录，不能将示例数值当正式业务预算。
+通用设计原则以同领域 STANDARD.md 第3节为准；本细则只保留领域特有原则，示例数值不作正式业务预算。
 
 ## 4. 逐条执行细则
 
@@ -57,7 +57,7 @@ owner: ui_ux_designer
 
 ## 6. 禁止事项、失败及例外
 
-设计源缺失先报告缺口并形成明确待审方案；不得将临时截图当已批准Figma设计。禁止页面自定删除类链接色值；禁止无背景的裸文字动作按钮（操作列 link 除外）；禁止未选中 radio 使用状态语义色渲染文字；禁止排序输入框、工具栏搜索框与下拉框无边框展示；禁止弹窗确认按钮带图标；禁止行内「详情」使用品牌蓝（固定为 #64748B）；禁止筛选区搜索按钮使用白色描边或裸文字；禁止同义操作在不同页面出现不同颜色或不同权重。不能通过删断言、降门槛、忽略规则、伪造批准或替换目标使结果变绿。例外记录规则ID、理由、风险、替代控制、负责人、期限和用户批准来源；无批准维持原规则。Git 写操作须有用户明确授权；主控记录用户原话、仓库、会话、HEAD、有效期及精确文件摘要后执行。2026-11-22 Bean 已授权主控与项目的常态 add/commit/push/merge（工作收尾必须提交并推送 GitHub），不重复索要已有授权。机器拒绝时保留证据并处理具体原因，不绕过。删除文件、生产发布/生产数据变更仍需单独明确授权。
+设计源缺失先报告缺口并形成明确待审方案；不得将临时截图当已批准Figma设计。禁止页面自定删除类链接色值；禁止无背景的裸文字动作按钮（操作列 link 除外）；禁止未选中 radio 使用状态语义色渲染文字；禁止排序输入框、工具栏搜索框与下拉框无边框展示；禁止弹窗确认按钮带图标；禁止行内「详情」使用品牌蓝（固定为 #64748B）；禁止筛选区搜索按钮使用白色描边或裸文字；禁止同义操作在不同页面出现不同颜色或不同权重。不得删断言、降门槛或伪造批准变绿；例外与授权流程见 agents/CONTRACT.md 与 docs/quality/DECISIONS.md，未批准维持原规则。
 
 ## 7. 实施示例与反例
 
@@ -71,13 +71,13 @@ owner: ui_ux_designer
 
 ## 8. 验证、工具和交付验收
 
-适用工具：repository、figma、playwright、agent-system。版本/安装/调用/参数/输出/错误与许可证见agents/tools/registry.json和docs/references/commands.md。先probe，工具缺失标BLOCKED；命令ID：system-verify。没有注册命令或相应脚本的人工检查要记录检查步骤和原始证据，不虚构自动化。
+适用工具与命令ID见 agents/registry.json 与 agents/tools/MANUAL.md；版本/安装/调用/参数/输出/错误与许可证按需查阅，工具缺失标BLOCKED。无注册命令时记录人工检查步骤与原始证据，不虚构自动化。
 
 可判定验收：全部页面状态、令牌和关键对比度可查，真实内容与200%缩放无功能丢失；本仓库无页面时不得报告已UI验收。
 
-证据目录：.artifacts/agent-system/<task>/ui-visual/。至少记录任务/规范版本、实际执行者、输入摘要、命令和退出码/人工步骤、期望与实际、失败复现、复验与未覆盖。只有命令通过不能批准整个任务。
+证据目录：.artifacts/agent-system/<task>/；记录规则ID→AC→原始报告、工具退出码与未执行依据，统一字段见 docs/references/task-contract.md。
 
-Workflow：docs/workflows/ui-design.md。原始报告保留首次失败和修复后复跑，最终结果映射到规则ID。
+Workflow 与原始报告要求见 docs/workflows/ 与 agents/CONTRACT.md；首败与修复后复跑结果映射规则ID。
 
 ## 9. 版本、评审及维护
 
@@ -86,9 +86,9 @@ Workflow：docs/workflows/ui-design.md。原始报告保留首次失败和修复
 1.2.1 · 2026-11-23 · APPROVED · SPEC-UI-VISUAL-13 补齐输入类控件令牌（白底 + 1px #CBD5E1 描边，禁止 #E2E8F0 与双层描边；筛选输入 32 高 r4、大号智能搜索框 44 高 r8），与 Figma 设计规范页同步。来源为 Bean 会话指示与规范页更新，未新增批准记录。
 1.2.0 · 2026-11-23 · APPROVED · 新增 SPEC-UI-VISUAL-15（操作语义与按钮分层令牌：主/次/危险/行内文字/弹窗按钮的精确色值与几何，筛选区搜索必须主色实底，同义操作全项目唯一形态）。2026-11-23 Bean 会话指示「整个设计的语义和按钮没有统一」「系统管理页面搜索没有蓝色底」，并裁决两边冲突按 Figma 设计规范执行；来源为 Bean 会话指示，未新增批准记录。
 1.1.0 · 2026-11-23 · APPROVED · 新增 SPEC-UI-VISUAL-09~14（删除链接危险色令牌、按钮类型与背景、弹窗 radio 中性文案、排序/搜索/下拉控件 1px 边框、弹窗确认按钮纯文字）。2026-11-23 Bean 会话确认系统管理页面视觉修正口径生效；来源为 Bean 会话指示，未新增批准记录。
-1.0.0 · 2026-11-20 · APPROVED · Bean明确批准本批完整细则；批准记录与SHA256见 docs/agents/approvals/ADV-12-approved.json。后续实质修改进入新的DRAFT版本，不能静默沿用本次批准。
+版本与批准链统一见 docs/standards/LIFECYCLE.md 与 docs/agents/approvals/ADV-12-approved.json；后续实质修改进入新的DRAFT版本。
 
-关联领域总则：docs/standards/ui-ux/STANDARD.md。跨领域重复概念只引用对应责任规范，不能产生相反阈值。
+关联领域总则：docs/standards/ui-ux/STANDARD.md（跨领域概念只引用对应责任规范，不重复阈值）。
 
 
 
