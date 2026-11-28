@@ -260,3 +260,20 @@ NOT_RUN / 遗留：
 | agents/registry.json + 6 TOML + 5 runbooks | 07 · Agent 体系（工具体系结论行） | 成功 | 主控代登记索引行（本批写者=main_orchestrator 在场），update_content 定点插入「工具体系（2026-11-28 · ADV-149）」段并回读确认 |
 
 本批无 NOT_RUN 遗留。
+
+## 2026-11-29 批次：ADV-150 Notion 全量分区盘点补传（8 分区逐个对照仓库事实源）
+
+背景：Bean 指令「不是最近 3 天，是每个栏目去检查，哪个漏，一次过全面补全」，并要求「出错 agent 要么自己去查，要么重新发 agent，不能选择性遗忘」。逐分区 fetch 回读对照仓库事实源，缺失索引用 update_content 精确 old_str 补登并标注「ADV-150 代登记」；Notion 只做导航不复制正文。
+
+| 分区 | pageId | 补登内容 | 结果 |
+| --- | --- | --- | --- |
+| 01 · 产品与需求 | 41ec164a-7ba0-816a-b93f-e2d852865e99 | 索引补 3 行：数据平台需求文档/产品方案（指向既有子页 420c164a-7ba0-8101-… / 420c164a-7ba0-8127-…，仓库合并稿 `docs/product/DATA-PLATFORM-PRD-V1.0.md`）+ ADV-129 kb-service Phase0 PRD 行（repo-only） | 成功（update_content 回执 + 回读确认） |
+| 02 · 架构与决策 | 41ec164a-7ba0-81b6-8f0a-f0e5d9c5a798 | 关键资产索引补 dw-bi-migration 子文档行（MODEL/SYNC/METRIC）；模块文档表补 kb-service / monitor-service / ai-gateway-service 三行「待建（ADV-147）」 | 成功（update_content 回执 + 回读确认） |
+| 03 · 体验与设计 | 41ec164a-7ba0-81cb-a1e9-c595fec39951 | 索引补记表加 2026-11-23 Figma 对齐批次汇总行（ui-visual v1.2.1 / page-patterns v1.3.0 / table v1.2.3 / component-library v1.1.0，8 资产） | 成功（update_content 回执 + 回读确认） |
+| 04 · 工程与质量 | 41ec164a-7ba0-81e4-896a-e3967f83d147 | 补 4 行（均标 2026-11-29 ADV-150 代登记）：ADV-116~119 tech-debt（`docs/changelog/ADV-116-119-tech-debt-cleanup.md`）、ADV-127 图谱强制步骤、ADV-142 Flyway、ADV-148 统一治理 | 成功（update_content 回执 + 回读确认） |
+| 05 · 安全与合规 | 41ec164a-7ba0-81ff-8915-e4ad8231a6c7 | 安全规范表 2→9 份（规则数取自 catalog.json：15/16/8/8/8/8/8/3/3）+ 配套资产段（gw-sec-compliance-matrix.xlsx、deps-baseline.csv、v1-security-baseline.md、security-audit-20261122-v1iter.md、CI 门禁、kodus/ocr） | 成功（update_content 回执 + 回读确认） |
+| 06 · 运维与发布 | 41ec164a-7ba0-8177-bc64-fa28533ec54d | 新增「ADV-150 补登」表 4 行：compose 30 服务全量编排行（含 neo4j / kb-service / ai-gateway-service / monitor-service 等新域）、MySQL 基线（12 init SQL + 1 migration 增量 + 各模块 Flyway `db/migration/` 为运行时迁移 SSOT）、doris/seatunnel/nginx 编排资产、CI 门禁（`.github/workflows/quality.yml`）+ `docs/guides/local-compose-basics.md` | 成功（update_content 回执 + 回读确认） |
+| 07 · Agent 体系 | — | 已由 ADV-149 批次同步（工具体系结论行），本批核对无新增缺口 | 无需改动 |
+| 08 · 会议与决策 | 41ec164a-7ba0-8160-9add-e46d15b908d1 | 决策索引补 6 行：ADV-141（commit f2ffba3）、ADV-142（commit 1b0c861）、ADV-143（commit b56e8fe/fd2bbbc）、ADV-144+ADV-146（commit 0de3906/8a7ed1e）、ADV-149 kodus/ocr（commit d74b352），日期均按 git log 核实 | 成功（update_content 回执 + 回读确认） |
+
+代理处置记录（不遗忘）：p01/p02/p03/p05/p06 网关 503/504/429 失败，其分区工作由主控接手完成；p04_08 代理先确认仍在 running，明确收窄为「只做 08、不得碰 04」，后因 08 无人落笔由主控中断并亲自补齐；adv148_docs_jira 首轮 429 实为建单已成功（ADV-150 id 10162），代理核实后未重复建单，仅补描述并流转進行中。Jira：https://beanchan123321.atlassian.net/browse/ADV-150（待本批 commit 后补完成评论并关单）。
