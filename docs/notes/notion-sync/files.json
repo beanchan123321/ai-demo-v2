@@ -148,15 +148,28 @@
   {
     "repo": "docs/architecture/data/DICTIONARY.md",
     "notion": "02 · 架构与决策",
-    "status": "NOT_RUN",
-    "reason": "ADV-141 本会话无 Notion MCP 权限；待权限恢复后更新数据字典索引行（版本 dict-v1.2.0-20261128、表数 46、仓库路径 docs/architecture/data/DICTIONARY.md）",
-    "batch": "ADV-141"
+    "status": "synced",
+    "synced_at": "2026-11-28T22:46:53+08:00",
+    "mode": "index_row",
+    "notion_url": "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
+    "note": "ADV-141 欠账补传（ADV-143 清理批次一并执行）：02 分区关键资产索引数据字典行更新为 dict-v1.2.2-20261128 口径（8 业务库 96 张表 + ADV-143 清理 3 张废弃功能表登记），旧路径 docs/data/DATA-DICTIONARY.md 引用清除；回读命中"
   },
   {
     "repo": "docs/diagrams/db-er.drawio",
     "notion": "02 · 架构与决策",
-    "status": "NOT_RUN",
-    "reason": "ADV-141 本会话无 Notion MCP 权限；待权限恢复后新增 ER 图索引行（46 表 / 38 条逻辑外键，仓库路径 docs/diagrams/db-er.drawio）",
-    "batch": "ADV-141"
+    "status": "synced",
+    "synced_at": "2026-11-28T22:46:53+08:00",
+    "mode": "index_row",
+    "notion_url": "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
+    "note": "ADV-141 欠账补传（ADV-143 清理批次一并执行）：02 分区关键资产索引新增 ER 图行（46 实体 / 38 条逻辑外键，admin/日志/监控/知识库/AI 网关五域，dw/bi 域 Mermaid 速览见数据字典）；回读命中"
+  },
+  {
+    "repo": "docs/architecture/data-bi.md",
+    "notion": "02 · 架构与决策 分区子页《2026-11-22 data-bi 技术开发文档》",
+    "status": "synced",
+    "synced_at": "2026-11-28T22:46:14+08:00",
+    "mode": "full_body",
+    "notion_url": "https://app.notion.com/p/425c164a7ba081759cb4fe1c86355ac0",
+    "note": "ADV-143 清理批次：整页替换为 v1.1（6 Controller / 56 端点 / 13 张 bi_* 表，会议看板与行列权限改已移除注记）；回读抽验版本头、端点合计、变更记录 v1.1 行命中"
   }
 ]

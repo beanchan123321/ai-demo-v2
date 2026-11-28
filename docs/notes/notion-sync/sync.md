@@ -227,3 +227,15 @@ NOT_RUN / 遗留：
 | --- | --- | --- | --- |
 | docs/architecture/data/DICTIONARY.md | 02 · 架构与决策 | NOT_RUN | 本会话无 Notion MCP 权限；待权限恢复后更新数据字典索引行（版本 dict-v1.2.0-20261128、表数 46、仓库路径） |
 | docs/diagrams/db-er.drawio | 02 · 架构与决策 | NOT_RUN | 本会话无 Notion MCP 权限；待权限恢复后新增 ER 图索引行（46 表 / 38 条逻辑外键） |
+
+## 2026-11-28 批次：ADV-143 bi 废弃功能表清理 + ADV-141 欠账补传（Notion 同步）
+
+背景：Bean 确认 bi_field_permission / bi_meeting_board_setting / bi_row_permission 为废弃功能删除的一部分（ADV-131/132/135，git c6de3d5 / 45465af，后端+前端+seed 全移除，运行库 data_bi 无表、ER 图无实体），本批清理文档残留登记并同步 Notion；ADV-141 两条 NOT_RUN 一并清账。
+
+| # | Notion 页面 | 更新内容 | 结果 |
+| --- | --- | --- | --- |
+| 1 | [2026-11-22 data-bi 技术开发文档](https://app.notion.com/p/425c164a7ba081759cb4fe1c86355ac0) | 整页替换为仓库 v1.1：8→6 Controller、67→56 端点、16→13 张 bi\_\* 表，§3.6/§7/§8.3 改「已移除」注记，补 Flyway 配置要点 | 成功（page_id 425c164a-7ba0-8175-9cb4-fe1c86355ac0，2026-11-28T14:46 UTC）；回读抽验版本头 v1.1、端点合计 56、变更记录 v1.1 行全部命中 |
+| 2 | [02 · 架构与决策](https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798) | 关键资产索引定点更新 3 处：①数据字典行改 `docs/architecture/data/DICTIONARY.md`（dict-v1.2.2-20261128，8 业务库 96 张表 + ADV-143 清理 3 张废弃功能表登记，清除旧路径 docs/data/DATA-DICTIONARY.md）；②新增「全库 ER 关系图 docs/diagrams/db-er.drawio（46 实体 / 38 条逻辑外键，五域）」行；③模块文档表 data-bi 行改 v1.1 | 成功（整页重建，page_id 不变）；回读抽验 3 处全部命中 |
+| 3 | files.json | ADV-141 两条 NOT_RUN（DICTIONARY.md / db-er.drawio）转 synced；新增 data-bi.md v1.1 条目（synced） | 完成 |
+
+过程记录与纠偏：02 分区首次「新增 ER 行」定点更新时把「关键资产索引」表写坏（整段退化为单行转义文本），经回读发现后已用整页 replace_content 重建该页（7 个子页引用全部保留，无内容丢失），Notion update_content 对已损坏 inline 文本的 old_str 匹配不可修复，整页重建是唯一恢复路径。ADV-141 欠账至此清零。
