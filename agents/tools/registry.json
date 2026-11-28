@@ -751,6 +751,67 @@
       "availability_check": "调用 notion-get-self",
       "invocation": "notion-search / notion-fetch / notion-create-pages / notion-update-page",
       "alternative": "仓库 docs/ 保持单一事实源"
+    },
+    {
+      "id": "kodus",
+      "name": "Kodus MCP / CLI review",
+      "version": "2.1.27（自托管 kodus-ai-api）",
+      "installation_status": "INSTALLED_MCP",
+      "probe": [
+        "POST http://127.0.0.1:13331/mcp (initialize)"
+      ],
+      "license": "Kodus 社区版自托管条款；自托管数据不出内网，LLM 走本机 zcode 网关",
+      "purpose": "AI 代码审查（ADV-144 接入）：MCP 读审查结果/规则/Issue 管理（KODUS_LIST_PULL_REQUESTS、KODUS_GET_PULL_REQUEST、KODUS_GET_PULL_REQUEST_DIFF、KODUS_LIST_KODY_ISSUES、KODUS_CREATE_KODY_RULE 等 22 个工具）；CLI POST /cli/review 主动触发审查（x-team-key 认证，异步返回 jobId）。覆盖 PR/commit 级 LLM 审查，与 Sonar 静态规则面互补。",
+      "preconditions": "kodus-ai 栈运行（api:13331/webhooks:13333）；GitHub PAT 已绑定 beanchan123321/ai-demo-v2；CLI key 从受控配置读取，不得入 Git 或日志",
+      "availability_check": "POST http://127.0.0.1:13331/mcp 初始化返回 serverInfo=kodus-code-management",
+      "installation": "Docker Compose 自托管（ai-quality-platform，profile=quality）；MCP 端点 API_MCP_SERVER_ENABLED=true；Codex/Antigravity 已配置 kodus MCP；CLI 触发用 curl 直接调 /cli/review",
+      "invocation": "MCP：KODUS_LIST_PULL_REQUESTS / KODUS_GET_PULL_REQUEST / KODUS_LIST_KODY_ISSUES（server url http://127.0.0.1:13331/mcp）\nCLI 触发审查：curl -X POST http://127.0.0.1:13331/cli/review?teamId=b2924a22-b2b6-493e-b199-2c82f916dab2 -H x-team-key:<CLI_KEY> -H x-kodus-async:true --data-binary @payload.json（diff/branch/commitSha/gitRemote）\nCLI 查询结果：GET /cli/review/jobs/<jobId>",
+      "input": "diff 文本（必填）、branch、commitSha、gitRemote、userEmail；不接收凭据文件；CLI key 走 header 不落盘",
+      "output": "触发返回 jobId+PENDING；查询返回 status(PENDING/PROCESSING/COMPLETED/FAILED)+result.issues[]+summary+duration+filesAnalyzed；MCP 读 PR/issue/rule 详情",
+      "failure": "栈未起/端口不通为 BLOCKED；LLM 网关失败看 kodus_api 日志走 zcode 网关状态；触发后 FAILED 需查 payload 合法性与仓库注册状态",
+      "alternative": "ocr（open-code-review CLI）提供本地 diff 评审，两者按场景互补；Sonar 覆盖静态规则面，互不替代",
+      "agents": [
+        "code_reviewer",
+        "security_engineer",
+        "java_developer",
+        "vue_developer",
+        "main_orchestrator"
+      ],
+      "commands": [],
+      "evidence": ".artifacts/agent-system/<task>/<run>/<role>/kodus/",
+      "observed_status": "2026-11-28 实测：GitHub 集成绑定成功（integrations 表 platform=GITHUB）；仓库 beanchan123321/ai-demo-v2 注册并创建 webhook；CLI 触发审查 jobId 6c1853ea… COMPLETED 19.4s filesAnalyzed=1 issues=0",
+      "observation_scope": "本会话实测；不保证后续服务/LLM 网关状态",
+      "version_requirement": "固定 2.1.27 自托管；升级时同步 MCP 工具面变化"
+    },
+    {
+      "id": "ocr",
+      "name": "OpenCodeReview CLI（阿里）",
+      "version": "1.14.4",
+      "installation_status": "INSTALLED_CLI",
+      "probe": [
+        "ocr",
+        "--version"
+      ],
+      "license": "阿里开源条款随发行包核验；LLM 配置走本机 zcode 网关（glm-5.3-flash），不外传源码",
+      "purpose": "本地 diff 评审：读取 git diff（工作区/分支区间/指定 commit）交给可配置 LLM 生成评审意见；delegate 模式输出评审规格供宿主 Agent 分派（无需 LLM）；rules/scan 子命令做规则调试与整文件扫描。与 Kodus（PR/commit 级 LLM 审查）互补，与 Sonar（静态规则面）互不替代。",
+      "preconditions": "C:\\Users\\Administrator\\.opencodereview\\config.json 已配 provider=zcode（url=http://127.0.0.1:18080/v1，model=glm-5.3-flash）；在仓库根运行以读取 git diff",
+      "availability_check": "ocr --version 返回 open-code-review v1.14.4",
+      "installation": "npm 全局 @alibaba-group/open-code-review；LLM 配置已固化 ~/.opencodereview/config.json；升级经组织批准 npm install -g 固定版本",
+      "invocation": "工作区评审：ocr review\n分支区间：ocr review --from main --to <branch> --analysis --format json\n指定 commit：ocr review --commit HEAD\n分派模式（无 LLM）：ocr delegate preview [--from main]\n规则调试：ocr rules / ocr delegate rule <file> [--background-file <md>]",
+      "input": "git diff（自动读取）、可选 --analysis/--format json/--commit/--from/--to；不得读取凭据文件；LLM 走配置内 provider",
+      "output": "结构化评审意见/JSON（含发现、位置、建议）；session 可用 ocr session 查看；delegate 输出规则与文件分组清单",
+      "failure": "无 diff 为 NOT_RUN；LLM 网关不可达为 BLOCKED；配置错误查 ~/.opencodereview/config.json；session 数据在 ~/.opencodereview/sessions",
+      "alternative": "Kodus 提供平台级审查与规则沉淀；纯静态规则面由 Sonar/security-gates 覆盖",
+      "agents": [
+        "code_reviewer",
+        "java_developer",
+        "vue_developer"
+      ],
+      "commands": [],
+      "evidence": ".artifacts/agent-system/<task>/<run>/<role>/ocr/",
+      "observed_status": "2026-11-28 实测：v1.14.4 版本探测成功；config.json provider=zcode 已生效",
+      "observation_scope": "本会话实测；LLM 输出质量依赖模型配置，不保证每次评审可用",
+      "version_requirement": "固定 1.14.x；升级先核 delegate/review 接口兼容"
     }
   ],
   "commands": [

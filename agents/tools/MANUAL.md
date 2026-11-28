@@ -681,6 +681,73 @@ powershell -NoProfile -File scripts/gitnexus.ps1 impact -Symbol <name>
 powershell -NoProfile -File scripts/gitnexus.ps1 context -Symbol <name> [-Content]
 ~~~
 
+## kodus · Kodus MCP / CLI review
+
+| 项目 | 执行规则 |
+| --- | --- |
+| 用途与场景 | AI 代码审查平台（ADV-144 接入，自托管 2.1.27）：MCP 端点提供 22 个 KODUS_* 工具（PR/commit 审查结果读取、Kody 规则、记忆、Issue 管理）；CLI POST /cli/review 主动触发 diff/commit 审查（异步返回 jobId）。 |
+| 适用角色 | code_reviewer、security_engineer、java_developer、vue_developer、main_orchestrator |
+| 版本要求 | 固定 2.1.27 自托管（ghcr.io/kodustech/kodus-ai-api）；升级时同步 MCP 工具面变化。 |
+| 历史观察 | 2026-11-28 实测：GitHub 集成绑定成功（integrations platform=GITHUB）；仓库 beanchan123321/ai-demo-v2 注册并创建 webhook；CLI 触发审查 jobId COMPLETED 19.4s filesAnalyzed=1 issues=0。 |
+| 安装与前提 | Docker Compose 自托管（ai-quality-platform，profile=quality）；api:13331、webhooks:13333；GitHub PAT 绑定 beanchan123321/ai-demo-v2；MCP 端点 API_MCP_SERVER_ENABLED=true；LLM 走本机 zcode 网关 glm-5.3-flash。 |
+| 调用前置 | 栈运行且端口可达；CLI key 从受控配置读取（header x-team-key），不得入 Git 或日志；审查 payload 需 diff 文本 + branch/commitSha/gitRemote。 |
+| 输入与参数 | diff（必填）、branch、commitSha、gitRemote、userEmail；不接收凭据文件。 |
+| 输出与解析 | 触发返回 jobId+PENDING；查询 GET /cli/review/jobs/<jobId> 返回 status(PENDING/PROCESSING/COMPLETED/FAILED)+result.issues[]+summary+duration+filesAnalyzed；MCP 侧 KODUS_LIST_PULL_REQUESTS/KODUS_GET_PULL_REQUEST/KODUS_LIST_KODY_ISSUES 读取 PR/issue/rule 详情。 |
+| 错误处理 | 栈未起/端口不通为 BLOCKED；LLM 网关失败查 kodus_api 日志（走 zcode 网关状态）；触发后 FAILED 查 payload 合法性与仓库注册状态。 |
+| 替代与限制 | ocr（open-code-review CLI）提供本地 diff 评审，两者按场景互补；Sonar 覆盖静态规则面，互不替代。Webhook 走 GitHub 云端回调，内网环境自动触发受限，需内网穿透或 GitHub Enterprise 才能真正生效。 |
+| 许可与使用限制 | Kodus 社区版自托管条款；数据不出内网；CLI key 不得泄露。 |
+
+安装/可用性检查（按需运行）：
+
+~~~text
+POST http://127.0.0.1:13331/mcp (initialize 返回 serverInfo=kodus-code-management)
+GET http://127.0.0.1:13331/cli/review/jobs/<jobId>
+docker ps --filter name=kodus
+~~~
+
+调用示例（目标/数据/写副作用须落在任务授权范围）：
+
+~~~text
+# MCP：配置 kodus server url http://127.0.0.1:13331/mcp 后调用 KODUS_* 工具
+# CLI 触发审查：
+curl -X POST "http://127.0.0.1:13331/cli/review?teamId=<TEAM_ID>" \
+  -H "x-team-key: <CLI_KEY>" -H "x-kodus-async: true" \
+  -H "Content-Type: application/json" \
+  --data-binary @payload.json  # {diff, branch, commitSha, gitRemote, userEmail}
+~~~
+
+## ocr · OpenCodeReview CLI（阿里）
+
+| 项目 | 执行规则 |
+| --- | --- |
+| 用途与场景 | 本地 diff 评审 CLI（ADV-144 接入）：读取 git diff（工作区/分支区间/指定 commit）交给可配置 LLM 生成评审意见；delegate 模式输出评审规格供宿主 Agent 分派（无需 LLM）；rules/scan 子命令做规则调试与整文件扫描。 |
+| 适用角色 | code_reviewer、java_developer、vue_developer |
+| 版本要求 | 固定 1.14.x；升级先核 delegate/review 接口兼容。 |
+| 历史观察 | 2026-11-28 实测：v1.14.4 版本探测成功；config.json provider=zcode 已生效。 |
+| 安装与前提 | npm 全局 @alibaba-group/open-code-review；LLM 配置固化 ~/.opencodereview/config.json（provider=zcode，url=http://127.0.0.1:18080/v1，model=glm-5.3-flash）；在仓库根运行以读取 git diff。 |
+| 调用前置 | 仓库根为 cwd；有 diff 可读；LLM 网关可达。 |
+| 输入与参数 | git diff（自动读取）、可选 --analysis/--format json/--commit/--from/--to；不得读取凭据文件；LLM 走配置内 provider。 |
+| 输出与解析 | 结构化评审意见/JSON（含发现、位置、建议）；session 可用 ocr session 查看；delegate 输出规则与文件分组清单。 |
+| 错误处理 | 无 diff 为 NOT_RUN；LLM 网关不可达为 BLOCKED；配置错误查 ~/.opencodereview/config.json；session 数据在 ~/.opencodereview/sessions。 |
+| 替代与限制 | Kodus 提供平台级审查与规则沉淀；纯静态规则面由 Sonar/security-gates 覆盖。 |
+| 许可与使用限制 | 阿里开源条款随发行包核验；源码只在本机与 LLM 网关间传输，不外传云端。 |
+
+安装/可用性检查（按需运行）：
+
+~~~text
+ocr --version
+ocr delegate preview  # 无 LLM 预览待评审文件
+~~~
+
+调用示例（目标/数据/写副作用须落在任务授权范围）：
+
+~~~text
+ocr review                          # 工作区评审
+ocr review --from main --to <branch> --analysis --format json
+ocr review --commit HEAD            # 指定 commit
+ocr delegate rule <file> --background-file ./docs/requirements.md  # 规则调试
+~~~
+
 ## Sonar本次分析关联
 分析前固定输入摘要；从本次生成的report-task.txt读取ceTaskId；用实际服务支持的GET /api/ce/task?id=<ceTaskId>有限查询，SUCCESS后只用该analysisId读取GET /api/qualitygates/project_status?analysisId=<analysisId>。记录task/run、ceTaskId、analysisId、Gate状态、conditions和脱敏响应。HTTP200或Scanner退出0不代表Gate通过；输入变更使结果过期。原脚本未闭环等待，本轮不改脚本、不执行扫描；相关能力保持待真实验证。
 
