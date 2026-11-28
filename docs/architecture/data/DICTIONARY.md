@@ -1,7 +1,7 @@
 # ai-demo-v2 数据字典（全项目 SSOT，按微服务分库）
 
-> 字典版本：dict-v1.2.0-20261128 · 登记规范：SPEC-DATA-DICTIONARY（docs/standards/data-warehouse/data-dictionary.md）· 管辖：data_engineer。
-> 覆盖范围（2026-11-28 ADV-141 拆库口径）：admin 平台库 sys_user 17 表、日志库 sys_user_log 6 表（历史段落）、监控库 monitor_db 7 表、知识库 kb_service 12 表（含 Flyway 历史表）、AI 网关库 ai_gateway 4 表、数仓 data_warehouse 13 表、BI data_bi 16 表（历史段落）。
+> 字典版本：dict-v1.2.1-20261128 · 登记规范：SPEC-DATA-DICTIONARY（docs/standards/data-warehouse/data-dictionary.md）· 管辖：data_engineer。
+> 覆盖范围（2026-11-28 ADV-141 拆库口径）：admin 平台库 sys_user 17 表、日志库 sys_user_log 6 表（历史段落）、监控库 monitor_db 7 表、知识库 kb_service 12 表（含 Flyway 历史表）、AI 网关库 ai_gateway 4 表、数仓 data_warehouse 13 表、BI data_bi 13 表（运行库实建；另 3 张登记保留）。
 > 每个微服务库独立 MySQL Schema，跨库不共享表；数据库变更须走 docs/diagrams/db-er.drawio 与 Notion 同步闭环（见 .agent/rules/db-schema-sync.md）。
 > v1 全库无 FOREIGN KEY，引用关系为经全量孤儿校验的逻辑外键；v2 初始化包见 ops/mysql/init/。
 > 全库 ER 关系图：docs/diagrams/db-er.drawio（46 表 / 38 条逻辑外键，Draw.io 分域布局，dot 自动排版）；各分域速览见对应域段的 Mermaid erDiagram。
@@ -109,6 +109,7 @@ erDiagram
 |---|---|---|---|
 | 2026-11-21 | dict-v1.0.0-20261121 | v1 导出迁移登记（ADV-13）；补弱引用清单、数据分级标记与版本记录（PROP-20261121-DICT-GOV-01） | Bean 批准，docs/agents/approvals/ADV-12-approved.json |
 | 2026-11-28 | dict-v1.2.0-20261128 | ADV-141 微服务拆库：monitor_rule 迁出 sys_user 至 monitor_db（sys_user 17 表，sys_micro_app 补登；init/01 清理 monitor_rule 遗留块）；新增 monitor_db/kb_service/ai_gateway 三域段及各域引用关系与 Mermaid 速览；ER 图 docs/diagrams/db-er.drawio 定稿（46 表 / 38 条逻辑外键，Draw.io 分域，Graphviz dot 排版） | Bean 指令（数据库拆开按微服务、知识库和 AI 网关专用库、四步闭环） |
+| 2026-11-28 | dict-v1.2.1-20261128 | ADV-143：补齐 init 基线 12-data-bi.sql / 13-data-warehouse.sql（运行库 mysqldump 导出，各 15 张含 Flyway 历史与 job_slot）；bi 域 3 张登记未建表（bi_field_permission / bi_meeting_board_setting / bi_row_permission）标注「运行库未建，登记保留」；04-users.sh 补 ai_user_log DDL 权限与 ai_user 对 data_bi / data_warehouse 授权；注明 07-demo-data 与 12/13 字典序顺序缺口 | Bean 指令（表放错库治理、init 基线补齐、程序连对库） |
 
 ## 列定义
 
@@ -381,7 +382,7 @@ ADV-141 拆库后（2026-11-28）完整初始化序列（docker-entrypoint 字�
 # 01-schema.sql → sys_user 平台库（17 表，admin-api 域）
 # 02-seed-core.sql → sys_user 种子
 # 03-log-schema.sql → sys_user_log（6 表）
-# 04-users.sh → 各库专用账号（ai_user_log / nacos / ai_user_monitor / ai_kb_user / ai_gw_user）
+# 04-users.sh → 各库专用账号（ai_user_log / nacos / ai_user_monitor / ai_kb_user / ai_gw_user）+ ai_user 对 data_bi / data_warehouse 授权
 # 05-monitor.sql → monitor_db（7 表，monitor-service 域；CREATE DATABASE 由脚本执行）
 # 06-micro-app.sql → sys_user 补建 sys_micro_app
 # 07-demo-data.sql → monitor_db（监控演示数据）+ data_warehouse / data_bi（跨库演示数据）
@@ -389,7 +390,11 @@ ADV-141 拆库后（2026-11-28）完整初始化序列（docker-entrypoint 字�
 # 09-kb-menu-seed.sql → sys_user 知识库菜单
 # 10-kb-service.sql → kb_service（12 表含 Flyway 历史，kb-service 域）
 # 11-ai-gateway.sql → ai_gateway（4 表，ai-gateway-service 域）
+# 12-data-bi.sql → data_bi（13 张 bi_* + Flyway 历史 + job_slot，ADV-143 补齐，运行库导出）
+# 13-data-warehouse.sql → data_warehouse（13 张 dw_* + Flyway 历史 + job_slot，ADV-143 补齐，运行库导出）
 ```
+
+> ⚠️ 顺序缺口注记（ADV-143）：docker-entrypoint 按文件名字典序执行，07-demo-data.sql 的 data_warehouse / data_bi 跨库种子 INSERT 依赖 12 / 13 号建库脚本先执行，但字典序 07 < 12 < 13 存在缺口。全新空库初始化时请按「12 → 13 → 07」手动顺序执行；后续如重建镜像可把 07 重命名为 14-demo-data.sql 修正字典序（属 ops 写域，待主控裁决）。
 
 ## 附：dict-rows.txt 重新导出
 
@@ -412,6 +417,7 @@ docker cp ai-mysql:/tmp/dict-rows.txt .artifacts/mysql-export/dict-rows.txt
 
 ## dw 数据仓域（data_warehouse 库，13 张）
 
+> init 基线：ops/mysql/init/13-data-warehouse.sql（ADV-143 由运行库 mysqldump 导出，与运行库一致）。
 | 表 | 说明 | 列数 |
 |---|---|---|
 | dw_datasource | 数据源配置（连接信息 JSON，配置加密存储） | 12 |
@@ -428,13 +434,15 @@ docker cp ai-mysql:/tmp/dict-rows.txt .artifacts/mysql-export/dict-rows.txt
 | dw_sync_restart_batch | CDC 批量重启批次进度（多实例共享） | 13 |
 | dw_sync_task | 同步任务（CDC/批量，水位与作业 ID 登记） | 18 |
 
-## bi 可视化域（data_bi 库，16 张）
+## bi 可视化域（data_bi 库，13 张运行库实建）
+
+> init 基线：ops/mysql/init/12-data-bi.sql（ADV-143 由运行库 mysqldump 导出，与运行库一致）；下表 bi_field_permission / bi_meeting_board_setting / bi_row_permission 三张为登记保留（运行库未建）。
 
 | 表 | 说明 | 列数 |
 |---|---|---|
 | bi_chart_view | 图表视图（轴/样式/过滤/联动/下钻/高级配置） | 23 |
-| bi_field_permission | 字段级权限（隐藏/脱敏/可见） | 10 |
-| bi_meeting_board_setting | 会议看板配置（字段/数据集绑定） | 16 |
+| bi_field_permission | 字段级权限（隐藏/脱敏/可见）——运行库未建，登记保留（待 BI 权限功能落地时由迁移补建） | 10 |
+| bi_meeting_board_setting | 会议看板配置（字段/数据集绑定）——运行库未建，登记保留（待会议看板功能落地时由迁移补建） | 16 |
 | bi_panel_design | 大屏组件布局 | 8 |
 | bi_panel_filter | 大屏过滤组件 | 13 |
 | bi_panel_group | 大屏/仪表板定义（草稿主行） | 17 |
@@ -445,7 +453,7 @@ docker cp ai-mysql:/tmp/dict-rows.txt .artifacts/mysql-export/dict-rows.txt
 | bi_panel_published | 大屏发布冻结内容（查看端读此表） | 5 |
 | bi_panel_share | 大屏分享配置（user/role） | 5 |
 | bi_panel_template | 大屏模板（含图表配置 JSON） | 10 |
-| bi_row_permission | 行级权限规则 | 11 |
+| bi_row_permission | 行级权限规则——运行库未建，登记保留（待 BI 权限功能落地时由迁移补建） | 11 |
 | bi_template_usage | 模板使用记录 | 7 |
 | bi_user_favorite | 用户收藏（panel/dataset） | 5 |
 
@@ -518,6 +526,7 @@ docker cp ai-mysql:/tmp/dict-rows.txt .artifacts/mysql-export/dict-rows.txt
 | 日期 | 变更 | 来源 |
 |---|---|---|
 | 2026-11-22 | 新增本章节：登记 data_warehouse 13 张 dw_* + data_bi 16 张 bi_* 表（V1 DDL 迁移链终态，非在线导出）；补引用关系/多态引用/弱引用/数据分级标记 | Bean 2026-11-22 指令（Doris/SeaTunnel 沿用 + 数据字典处理好），ADV-86 |
+| 2026-11-28 | ADV-143：init 基线补齐 12-data-bi.sql / 13-data-warehouse.sql（运行库导出，各 15 张）；bi 域 3 张登记未建表标注；覆盖范围行同步改「13 表实建 + 3 登记保留」 | Bean 指令（表放错库治理、init 基线补齐） |
 
 ## 列定义
 

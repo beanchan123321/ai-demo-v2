@@ -733,7 +733,7 @@ services:
       AIDEMO_INTERNAL_TOKEN: ${AIDEMO_INTERNAL_TOKEN:?required in ops/.env}
       ROCKETMQ_NAME_SERVER: rocketmq-namesrv:9876
     ports:
-      - "127.0.0.1:${MONITOR_HOST_PORT:-19091}:8091"   # 仅本地调试入口，API 统一经网关
+    - "127.0.0.1:${MONITOR_HOST_PORT:-19094}:8091"   # 仅本地调试入口，API 统一经网关；19094 避开 Milvus 指标 19091（ADV-143）
     depends_on:
       nacos:
         condition: service_healthy

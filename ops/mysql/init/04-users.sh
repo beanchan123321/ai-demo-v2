@@ -11,7 +11,11 @@ set -euo pipefail
 
 mysql -uroot -p"${MYSQL_ROOT_PASSWORD}" <<SQL
 CREATE USER IF NOT EXISTS 'ai_user_log'@'%' IDENTIFIED BY '${MYSQL_LOG_PASSWORD}';
-GRANT SELECT, INSERT, UPDATE, DELETE ON sys_user_log.* TO 'ai_user_log'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, DROP ON sys_user_log.* TO 'ai_user_log'@'%';
+
+-- ADV-143（2026-11-28）：data_bi / data_warehouse 归 ai_user（compose 传同名账号，运行库同授权）。
+GRANT ALL PRIVILEGES ON data_bi.* TO 'ai_user'@'%';
+GRANT ALL PRIVILEGES ON data_warehouse.* TO 'ai_user'@'%';
 CREATE USER IF NOT EXISTS 'nacos'@'%' IDENTIFIED BY '${MYSQL_PASSWORD}';
 GRANT SELECT, INSERT, UPDATE, DELETE ON nacos_config.* TO 'nacos'@'%';
 CREATE USER IF NOT EXISTS 'ai_user_monitor'@'%' IDENTIFIED BY '${MYSQL_MONITOR_PASSWORD}';
