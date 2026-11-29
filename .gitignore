@@ -64,6 +64,7 @@ jmeter.log
 
 ### 本地验证产物（JMeter 报告 / Playwright 报告 / Sonar 工作目录）###
 .artifacts/
+.sonar/
 .scannerwork/
 quality/jmeter/results/
 quality/testgen/out/

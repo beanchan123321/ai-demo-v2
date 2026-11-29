@@ -16,9 +16,25 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class UsageLogService {
 
+    private static final int ERROR_MSG_MAX_LEN = 500;
+
     private final AiUsageLogMapper usageLogMapper;
     private final SnowflakeIdGenerator idGenerator;
 
+    /**
+     * 兼容旧调用的异步落盘入口（不带 traceId）。
+     *
+     * @param tenantId 租户 ID
+     * @param callerService 调用方服务标识
+     * @param bizScene 业务场景标识
+     * @param logicCode 逻辑模型编码
+     * @param actualModelName 实际模型名
+     * @param inputTokens 输入 Token 数
+     * @param outputTokens 输出 Token 数
+     * @param latencyMs 调用耗时（毫秒）
+     * @param status 状态（SUCCESS/FAILED/BLOCKED）
+     * @param errorMsg 错误信息
+     */
     @Async
     public void recordAsync(Long tenantId,
                             String callerService,
@@ -34,6 +50,21 @@ public class UsageLogService {
                 actualModelName, inputTokens, outputTokens, latencyMs, status, errorMsg);
     }
 
+    /**
+     * 异步落盘 AI 调用审计日志，写入失败仅告警不阻断主流程。
+     *
+     * @param tenantId 租户 ID
+     * @param traceId 全链路追踪 ID
+     * @param callerService 调用方服务标识
+     * @param bizScene 业务场景标识
+     * @param logicCode 逻辑模型编码
+     * @param actualModelName 实际模型名
+     * @param inputTokens 输入 Token 数
+     * @param outputTokens 输出 Token 数
+     * @param latencyMs 调用耗时（毫秒）
+     * @param status 状态（SUCCESS/FAILED/BLOCKED）
+     * @param errorMsg 错误信息
+     */
     @Async
     public void recordAsync(Long tenantId,
                             String traceId,
@@ -59,14 +90,14 @@ public class UsageLogService {
             entry.setOutputTokens(outputTokens);
             entry.setLatencyMs(latencyMs);
             entry.setStatus(status);
-            entry.setErrorMsg(truncate(errorMsg, 500));
+            entry.setErrorMsg(truncate(errorMsg, ERROR_MSG_MAX_LEN));
             usageLogMapper.insert(entry);
-        } catch (Exception ex) {
+        } catch (RuntimeException ex) {
             log.warn("异步写入 ai_usage_log 失败: {}", ex.getMessage());
         }
     }
 
-    private String truncate(String text, int maxLen) {
+    private static String truncate(String text, int maxLen) {
         if (text == null || text.length() <= maxLen) {
             return text;
         }

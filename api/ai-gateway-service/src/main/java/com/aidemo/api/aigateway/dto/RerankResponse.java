@@ -17,6 +17,9 @@ public class RerankResponse {
     private String model;
     private List<RerankItem> results;
 
+    /**
+     * 精排结果单项：文档下标与相关性得分。
+     */
     @Data
     @NoArgsConstructor
     @AllArgsConstructor

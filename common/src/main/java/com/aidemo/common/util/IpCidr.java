@@ -19,6 +19,15 @@ import java.util.List;
  */
 public final class IpCidr {
 
+    /** IPv4 地址总位数 */
+    private static final int IPV4_BITS = 32;
+    /** 点分十进制地址段数 */
+    private static final int IPV4_OCTET_COUNT = 4;
+    /** 单个 octet 的最大值 */
+    private static final int IPV4_MAX_OCTET = 255;
+    /** 单个 octet 的位数 */
+    private static final int IPV4_BITS_PER_OCTET = 8;
+
     private IpCidr() {
     }
 
@@ -32,9 +41,7 @@ public final class IpCidr {
         String target = ip.trim();
         for (String entry : cidrEntries) {
             if (entry == null || entry.isBlank()) {
-                continue;
-            }
-            if (entryMatches(entry.trim(), target)) {
+            } else if (entryMatches(entry.trim(), target)) {
                 return true;
             }
         }
@@ -43,8 +50,15 @@ public final class IpCidr {
 
     private static boolean entryMatches(String entry, String ip) {
         int slash = entry.indexOf('/');
-        String network = slash >= 0 ? entry.substring(0, slash).trim() : entry;
-        String prefix = slash >= 0 ? entry.substring(slash + 1).trim() : null;
+        String network;
+        String prefix;
+        if (slash >= 0) {
+            network = entry.substring(0, slash).trim();
+            prefix = entry.substring(slash + 1).trim();
+        } else {
+            network = entry;
+            prefix = null;
+        }
 
         if (isDottedNumeric(network) || isDottedNumeric(ip)) {
             return ipv4EntryMatches(network, ip, prefix);
@@ -68,7 +82,10 @@ public final class IpCidr {
         if (plen == null) {
             return false;
         }
-        long mask = plen == 0 ? 0L : (0xFFFFFFFFL << (32 - plen)) & 0xFFFFFFFFL;
+        long mask = 0L;
+        if (plen > 0) {
+            mask = (0xFFFFFFFFL << (IPV4_BITS - plen)) & 0xFFFFFFFFL;
+        }
         return (ipv4ToLong(ip) & mask) == (ipv4ToLong(network) & mask);
     }
 
@@ -76,7 +93,10 @@ public final class IpCidr {
     private static Integer parsePrefixLength(String prefix) {
         try {
             int plen = Integer.parseInt(prefix);
-            return plen >= 0 && plen <= 32 ? plen : null;
+            if (plen >= 0 && plen <= IPV4_BITS) {
+                return plen;
+            }
+            return null;
         } catch (NumberFormatException e) {
             return null;
         }
@@ -88,7 +108,7 @@ public final class IpCidr {
             return false;
         }
         String[] parts = s.split("\\.", -1);
-        if (parts.length != 4) {
+        if (parts.length != IPV4_OCTET_COUNT) {
             return false;
         }
         for (String p : parts) {
@@ -109,13 +129,13 @@ public final class IpCidr {
             return false;
         }
         String[] parts = ip.split("\\.", -1);
-        if (parts.length != 4) {
+        if (parts.length != IPV4_OCTET_COUNT) {
             return false;
         }
         try {
             for (String p : parts) {
                 int octet = Integer.parseInt(p);
-                if (octet < 0 || octet > 255) {
+                if (octet < 0 || octet > IPV4_MAX_OCTET) {
                     return false;
                 }
             }
@@ -129,7 +149,7 @@ public final class IpCidr {
         String[] parts = ip.split("\\.");
         long val = 0;
         for (String p : parts) {
-            val = (val << 8) | Integer.parseInt(p);
+            val = (val << IPV4_BITS_PER_OCTET) | Integer.parseInt(p);
         }
         return val;
     }

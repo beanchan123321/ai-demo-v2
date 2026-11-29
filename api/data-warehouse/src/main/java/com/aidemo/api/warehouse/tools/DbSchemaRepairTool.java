@@ -25,7 +25,7 @@ import java.sql.Statement;
 public final class DbSchemaRepairTool {
     private DbSchemaRepairTool() {
     }
-    public static void main(String[] args) throws Exception {
+    public static void main(String[] args) {
         String sql = null;
         for (int i = 0; i < args.length; i++) {
             if ("--sql".equals(args[i]) && i + 1 < args.length) {
@@ -57,6 +57,8 @@ public final class DbSchemaRepairTool {
             }
             st.execute(sql);
             log.info("[完成] 已执行: {}", sql);
+        } catch (java.sql.SQLException e) {
+            throw new IllegalStateException("数据库连接或 SQL 执行失败", e);
         }
     }
 }

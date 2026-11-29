@@ -2,6 +2,8 @@ package com.aidemo.common.exception;
 
 import lombok.Getter;
 
+import com.aidemo.common.result.Result;
+
 /**
  * 业务异常类
  */
@@ -22,7 +24,7 @@ public class BusinessException extends RuntimeException {
 
     public BusinessException(String message) {
         super(message);
-        this.code = 500;
+        this.code = Result.CODE_ERROR;
         this.message = message;
     }
 
@@ -40,7 +42,7 @@ public class BusinessException extends RuntimeException {
 
     public BusinessException(String message, Throwable cause) {
         super(message, cause);
-        this.code = 500;
+        this.code = Result.CODE_ERROR;
         this.message = message;
     }
 }

@@ -6,7 +6,7 @@ import java.util.regex.Pattern;
  * 密码强度校验工具类
  * 等保2.0三级 - 身份鉴别要求：密码必须包含大写字母、小写字母、数字和特殊字符，且长度不少于8位
  */
-public class PasswordValidator {
+public final class PasswordValidator {
 
     /**
      * 密码强度正则：至少8位，包含大写字母、小写字母、数字、特殊字符；
@@ -85,32 +85,20 @@ public class PasswordValidator {
     }
 
     private static boolean containsLowerCase(String password) {
-        for (char c : password.toCharArray()) {
-            if (Character.isLowerCase(c)) return true;
-        }
-        return false;
+        return password.chars().anyMatch(Character::isLowerCase);
     }
 
     private static boolean containsUpperCase(String password) {
-        for (char c : password.toCharArray()) {
-            if (Character.isUpperCase(c)) return true;
-        }
-        return false;
+        return password.chars().anyMatch(Character::isUpperCase);
     }
 
     private static boolean containsDigit(String password) {
-        for (char c : password.toCharArray()) {
-            if (Character.isDigit(c)) return true;
-        }
-        return false;
+        return password.chars().anyMatch(Character::isDigit);
     }
 
     private static boolean containsSpecialChar(String password) {
         String specialChars = "@$!%*?&#^()_+-=[]{};':\"\\|,.<>/?";
-        for (char c : password.toCharArray()) {
-            if (specialChars.indexOf(c) >= 0) return true;
-        }
-        return false;
+        return password.chars().anyMatch(c -> specialChars.indexOf(c) >= 0);
     }
 
     /**

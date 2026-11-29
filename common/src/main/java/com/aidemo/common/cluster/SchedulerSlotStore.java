@@ -6,6 +6,7 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.time.Duration;
+import java.util.regex.Pattern;
 
 /**
  * 定时任务槽位的强一致存储（MySQL 唯一索引）。
@@ -32,6 +33,9 @@ public class SchedulerSlotStore {
 
     /** 降级后多久重试一次建表/连通性，避免每条任务刷一行 WARN */
     private static final long RETRY_INTERVAL_MILLIS = Duration.ofMinutes(5).toMillis();
+    /** 毫秒→秒/分钟换算基数 */
+    private static final long MILLIS_PER_SECOND = 1_000L;
+    private static final long MILLIS_PER_MINUTE = 60_000L;
 
     private final JdbcTemplate jdbcTemplate;
     private final String table;
@@ -41,18 +45,23 @@ public class SchedulerSlotStore {
      * 由构造器校验后拼入 SQL 模板。表名不是运行时用户输入（Spring 装配传入），此处校验
      * 是 Sonar S2077 合规收口：确保拼接源不可注入。
      */
-    private static final String TABLE_NAME_PATTERN = "^[A-Za-z0-9_]{1,64}$";
+    private static final Pattern TABLE_NAME_PATTERN = Pattern.compile("^[\\w]{1,64}$");
 
     private volatile boolean enabled = true;
-    private volatile long nextRetryAt = 0L;
+    private volatile long nextRetryAt;
 
     /**
      * 表名归一化 + 白名单校验：构造器与 {@link #createTableDdl(String)} 共用同一防线，
      * 确保任何拼接点（DDL 或运行时 SQL 模板）的表名都不可注入（Sonar S2077 收口）。
      */
     private static String normalizeTableName(String table) {
-        String name = (table == null || table.isBlank()) ? "sys_scheduler_job_slot" : table.trim();
-        if (!name.matches(TABLE_NAME_PATTERN)) {
+        String name = table;
+        if (name == null || name.isBlank()) {
+            name = "sys_scheduler_job_slot";
+        } else {
+            name = name.trim();
+        }
+        if (!TABLE_NAME_PATTERN.matcher(name).matches()) {
             throw new IllegalArgumentException("SchedulerSlotStore 表名只允许字母/数字/下划线（<=64字符）: " + name);
         }
         return name;
@@ -123,7 +132,7 @@ public class SchedulerSlotStore {
             return true;
         }
 
-        long ttlMicros = Math.max(ttl.toMillis(), 1_000L) * 1_000L;
+        long ttlMicros = Math.max(ttl.toMillis(), 1_000L) * MILLIS_PER_SECOND;
         try {
             // 顺带清理本任务的过期槽位：每个任务只留最近几个桶
             jdbcTemplate.update(
@@ -143,9 +152,11 @@ public class SchedulerSlotStore {
             return true;
         } catch (DuplicateKeyException e) {
             // 唯一索引裁决：这个桶已被别的节点占住，属于正常分流
+            log.debug("[SchedulerSlotStore] 槽位已被其他节点占住，跳过本次：job={}, slot={}", job, slot);
             return false;
         } catch (DataAccessException e) {
             degrade(e);
+            log.warn("[SchedulerSlotStore] 槽位数据库不可用，已降级放行：job={}, slot={}", job, slot);
             return true;
         }
     }
@@ -163,7 +174,7 @@ public class SchedulerSlotStore {
                     job, slot);
         } catch (DataAccessException e) {
             log.debug("[SchedulerSlotStore] 更新槽位状态失败（不影响调度）：job={}, slot={}, error={}",
-                    job, slot, e.getMessage());
+                    job, slot, e.getMessage(), e);
         }
     }
 
@@ -174,13 +185,13 @@ public class SchedulerSlotStore {
         if (!enabled) {
             return 0;
         }
-        long keepMicros = Math.max(keep.toMillis(), 0L) * 1_000L;
+        long keepMicros = Math.max(keep.toMillis(), 0L) * MILLIS_PER_SECOND;
         try {
             return jdbcTemplate.update(
                     "DELETE FROM " + table + " WHERE expire_time < TIMESTAMPADD(MICROSECOND, ?, NOW(3))",
                     -keepMicros);
         } catch (DataAccessException e) {
-            log.warn("[SchedulerSlotStore] 清理过期槽位失败：{}", e.getMessage());
+            log.warn("[SchedulerSlotStore] 清理过期槽位失败：{}", e.getMessage(), e);
             return 0;
         }
     }
@@ -189,6 +200,6 @@ public class SchedulerSlotStore {
         enabled = false;
         nextRetryAt = System.currentTimeMillis() + RETRY_INTERVAL_MILLIS;
         log.warn("[SchedulerSlotStore] 槽位表不可用，暂时降级为不判重（{} 分钟后重试）：table={}, error={}",
-                RETRY_INTERVAL_MILLIS / 60_000, table, e.getMessage());
+                RETRY_INTERVAL_MILLIS / MILLIS_PER_MINUTE, table, e.getMessage());
     }
 }

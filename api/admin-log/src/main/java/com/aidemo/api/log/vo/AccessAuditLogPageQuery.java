@@ -8,6 +8,7 @@ import lombok.EqualsAndHashCode;
 @Data
 @EqualsAndHashCode(callSuper = true)
 public class AccessAuditLogPageQuery extends BasePageQuery {
+    private static final long serialVersionUID = 1L;
 
     @Override
     public void setPageNum(Integer pageNum) {

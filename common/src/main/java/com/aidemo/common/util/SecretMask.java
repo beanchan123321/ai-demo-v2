@@ -1,5 +1,7 @@
 package com.aidemo.common.util;
 
+import java.util.regex.Pattern;
+
 /**
  * 掩码占位符识别工具。
  *
@@ -9,6 +11,9 @@ package com.aidemo.common.util;
  * 读取配置时用本工具提前识别，给出可操作的提示。</p>
  */
 public final class SecretMask {
+
+    /** 掩码占位符形态：全部由 * 组成 */
+    private static final Pattern MASKED_PATTERN = Pattern.compile("\\*+");
 
     /**
      * 掩码占位符统一提示语
@@ -27,6 +32,6 @@ public final class SecretMask {
             return false;
         }
         String trimmed = value.trim();
-        return !trimmed.isEmpty() && trimmed.matches("\\*+");
+        return !trimmed.isEmpty() && MASKED_PATTERN.matcher(trimmed).matches();
     }
 }

@@ -1,7 +1,10 @@
 package com.aidemo.common.util;
 
 import com.aidemo.common.config.SecurityProperties;
-import io.jsonwebtoken.*;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.JwtException;
+import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
 import lombok.extern.slf4j.Slf4j;
@@ -14,6 +17,7 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -27,6 +31,13 @@ public class JwtService {
     private static final String CLAIM_USER_ID = "userId";
     private static final String CLAIM_USERNAME = "username";
 
+    /** HMAC 位长换算（位 = 字节 × 8） */
+    private static final int BITS_PER_BYTE = 8;
+    /** JWT 原始密钥最小长度（字符）：低于该长度拒绝派生签名密钥 */
+    private static final int SECRET_MIN_LENGTH = 32;
+    /** 数据集上下文令牌 TTL 上限（毫秒），不受全局 JWT 过期时间影响 */
+    private static final long DATASET_CONTEXT_TTL_MS = 300_000L;
+
     private final SecurityProperties securityProperties;
     private final SecretKey key;
 
@@ -34,7 +45,7 @@ public class JwtService {
         this.securityProperties = securityProperties;
         String secret = securityProperties.getJwt().getSecret();
         this.key = buildSigningKey(secret);
-        log.info("JwtService 初始化完成，密钥长度: {} bits", key.getEncoded().length * 8);
+        log.info("JwtService 初始化完成，密钥长度: {} bits", key.getEncoded().length * BITS_PER_BYTE);
     }
 
     /**
@@ -45,11 +56,12 @@ public class JwtService {
         if (secret == null || secret.isBlank()) {
             throw new IllegalStateException("JWT 密钥不能为空");
         }
-        if (secret.length() < 32) {
+        if (secret.length() < SECRET_MIN_LENGTH) {
             // 拒绝弱密钥：SHA-512 派生虽能让任意长度密钥可用，但过短密钥熵不足，
             // 可被暴力穷举，伪造任意用户 Token。要求原始密钥至少 32 字符。
             throw new IllegalStateException(
-                "JWT 密钥强度不足（当前 " + secret.length() + " 字符），至少需要 32 字符的随机密钥，"
+                "JWT 密钥强度不足（当前 " + secret.length() + " 字符），至少需要 "
+                + SECRET_MIN_LENGTH + " 字符的随机密钥，"
                 + "请更换环境变量 JWT_SECRET");
         }
         try {
@@ -64,7 +76,7 @@ public class JwtService {
     /**
      * 生成 JWT token
      */
-    public String generateToken(Long userId, String username) {
+    public String generateToken(final Long userId, final String username) {
         Map<String, Object> claims = new HashMap<>();
         claims.put(CLAIM_USER_ID, userId);
         claims.put(CLAIM_USERNAME, username);
@@ -83,7 +95,8 @@ public class JwtService {
     /**
      * 签发短期服务间令牌，绑定分享记录反查到的完整数据集上下文。
      */
-    public String generateDatasetContextToken(Long userId, String username, Long deptId, java.util.List<String> deptIds) {
+    public String generateDatasetContextToken(Long userId, String username, Long deptId,
+                                              List<String> deptIds) {
         if (userId == null || username == null || username.isBlank() || deptId == null
                 || deptIds == null || deptIds.isEmpty()) {
             throw new IllegalArgumentException("数据集上下文令牌需要完整用户和部门信息");
@@ -94,7 +107,7 @@ public class JwtService {
         claims.put("contextType", "BI_DATASET_CONTEXT");
         claims.put("deptId", deptId);
         claims.put("deptIds", deptIds);
-        long ttl = Math.min(securityProperties.getJwt().getExpirationMs(), 300_000L);
+        long ttl = Math.min(securityProperties.getJwt().getExpirationMs(), DATASET_CONTEXT_TTL_MS);
         Instant now = Instant.now();
         return Jwts.builder().claims(claims).subject(String.valueOf(userId))
                 .issuedAt(Date.from(now)).expiration(Date.from(now.plusMillis(ttl))) // NOSONAR S2143 同上
@@ -112,9 +125,9 @@ public class JwtService {
                     .parseSignedClaims(token)
                     .getPayload();
         } catch (ExpiredJwtException e) {
-            log.warn("JWT已过期: {}", e.getMessage());
+            log.warn("JWT已过期: {}", e.getMessage(), e);
         } catch (JwtException e) {
-            log.warn("JWT验证失败: {}", e.getMessage());
+            log.warn("JWT验证失败: {}", e.getMessage(), e);
         }
         return null;
     }
@@ -123,7 +136,9 @@ public class JwtService {
      * 从 Claims 中获取用户ID
      */
     public Long getUserId(Claims claims) {
-        if (claims == null) return null;
+        if (claims == null) {
+            return null;
+        }
         Object userId = claims.get(CLAIM_USER_ID);
         if (userId instanceof Integer) {
             return ((Integer) userId).longValue();

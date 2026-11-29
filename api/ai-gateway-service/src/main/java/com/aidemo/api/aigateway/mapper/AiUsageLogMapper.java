@@ -10,6 +10,12 @@ import org.apache.ibatis.annotations.Mapper;
 @Mapper
 public interface AiUsageLogMapper {
 
+    /**
+     * 插入 AI 调用审计日志。
+     *
+     * @param log 日志实体
+     * @return 影响行数
+     */
     @Insert("""
             INSERT INTO ai_usage_log (
                 id, tenant_id, trace_id, caller_service, biz_scene, logic_code,

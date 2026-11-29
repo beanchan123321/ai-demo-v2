@@ -29,14 +29,21 @@ public class ApprovalService {
     private final SnowflakeIdGenerator idGenerator;
     private final ApplicationEventPublisher publisher;
 
+    /** 请求参数缺失或非法。 */
+    private static final int BAD_REQUEST = 400;
+    /** 状态并发冲突。 */
+    private static final int CONFLICT_STATE = 409;
+
+    /** 构造审批服务：注册各业务类型的审批目标适配器。 */
     public ApprovalService(List<ApprovalTarget> targetList, KbApprovalRecordMapper recordMapper,
                            SnowflakeIdGenerator idGenerator, ApplicationEventPublisher publisher) {
-        targetList.forEach(t -> targets.put(t.bizType(), t));
+        targetList.forEach(item -> targets.put(item.bizType(), item));
         this.recordMapper = recordMapper;
         this.idGenerator = idGenerator;
         this.publisher = publisher;
     }
 
+    /** 提交审批：进入待审批状态。 */
     @Transactional(rollbackFor = Exception.class)
     public KbApprovalRecord submit(BizType bizType, long bizId, String comment) {
         return transit(bizType, bizId, ApprovalAction.SUBMIT, comment);
@@ -51,14 +58,16 @@ public class ApprovalService {
         return record;
     }
 
+    /** 驳回审批：必须填写意见。 */
     @Transactional(rollbackFor = Exception.class)
     public KbApprovalRecord reject(BizType bizType, long bizId, String comment) {
         if (comment == null || comment.isBlank()) {
-            throw new BusinessException(400, "驳回必须填写意见");
+            throw new BusinessException(BAD_REQUEST, "驳回必须填写意见");
         }
         return transit(bizType, bizId, ApprovalAction.REJECT, comment);
     }
 
+    /** 查询业务对象的审批历史记录。 */
     public List<KbApprovalRecord> history(BizType bizType, long bizId) {
         long tenantId = TenantContext.tenantId();
         target(bizType).currentStatus(tenantId, bizId);
@@ -73,7 +82,7 @@ public class ApprovalService {
         ApprovalStatus from = target.currentStatus(tenantId, bizId);
         ApprovalStatus to = ApprovalStateMachine.next(from, action);
         if (!target.casStatus(tenantId, bizId, from, to, userId)) {
-            throw new BusinessException(409, "状态已被其他操作变更，请刷新后重试");
+            throw new BusinessException(CONFLICT_STATE, "状态已被其他操作变更，请刷新后重试");
         }
 
         KbApprovalRecord r = new KbApprovalRecord();
@@ -96,8 +105,9 @@ public class ApprovalService {
     private ApprovalTarget target(BizType bizType) {
         ApprovalTarget t = targets.get(bizType);
         if (t == null) {
-            throw new BusinessException(400, "不支持的业务类型: " + bizType);
+            throw new BusinessException(BAD_REQUEST, "不支持的业务类型: " + bizType);
         }
         return t;
     }
 }
+

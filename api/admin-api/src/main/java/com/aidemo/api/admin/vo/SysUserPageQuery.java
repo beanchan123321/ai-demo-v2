@@ -12,6 +12,7 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 @Schema(description = "用户分页查询参数")
 public class SysUserPageQuery extends BasePageQuery {
+    private static final long serialVersionUID = 1L;
 
     @Schema(description = "用户名(模糊查询)", example = "admin")
     private String username;

@@ -5,7 +5,7 @@ import java.util.Objects;
 /**
  * 字符串工具类
  */
-public class StringUtil {
+public final class StringUtil {
 
     private StringUtil() {
     }
@@ -50,7 +50,10 @@ public class StringUtil {
      * 去除字符串首尾空白
      */
     public static String trim(CharSequence str) {
-        return str == null ? null : str.toString().trim();
+        if (str == null) {
+            return null;
+        }
+        return str.toString().trim();
     }
 
     /**
@@ -64,6 +67,9 @@ public class StringUtil {
      * 默认字符串，如果为空则返回默认值
      */
     public static String defaultIfEmpty(CharSequence str, String defaultStr) {
-        return isEmpty(str) ? defaultStr : str.toString();
+        if (isEmpty(str)) {
+            return defaultStr;
+        }
+        return str.toString();
     }
 }

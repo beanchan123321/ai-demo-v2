@@ -10,12 +10,12 @@ package com.aidemo.common.id;
  * - 机器ID: 10位(支持1024个节点)
  * - 序列号: 12位(每毫秒最多4096个ID)
  */
-public class SnowflakeIdGenerator {
+public final class SnowflakeIdGenerator {
 
     /**
      * 起始时间戳 (2024-01-01 00:00:00)
      */
-    private static final long EPOCH = 1704067200000L;
+    private static final long EPOCH = 1_704_067_200_000L;
 
     /**
      * 机器ID所占位数
@@ -75,7 +75,7 @@ public class SnowflakeIdGenerator {
     /**
      * 毫秒内序列号 (0-4095)
      */
-    private long sequence = 0L;
+    private long sequence;
 
     /**
      * 上次生成ID的时间戳
@@ -156,7 +156,7 @@ public class SnowflakeIdGenerator {
      *
      * @return 当前时间戳
      */
-    private long getCurrentTimestamp() {
+    private static long getCurrentTimestamp() {
         return System.currentTimeMillis();
     }
 

@@ -12,6 +12,11 @@ import lombok.Data;
 @Data
 public class ModelConfigReq {
 
+    /**
+     * 默认调用超时时间（毫秒）。
+     */
+    public static final Integer DEFAULT_TIMEOUT_MS = 30000;
+
     @NotBlank(message = "逻辑模型编码不能为空")
     @Pattern(regexp = "^[a-zA-Z0-9._-]{2,64}$", message = "逻辑模型编码仅支持字母、数字及 ._-")
     private String logicCode;
@@ -36,8 +41,8 @@ public class ModelConfigReq {
     private String actualModelName;
 
     @Min(value = 1000, message = "超时不能小于 1000ms")
-    @Max(value = 300000, message = "超时不能超过 300000ms")
-    private Integer timeoutMs = 30000;
+    @Max(value = 300_000, message = "超时不能超过 300000ms")
+    private Integer timeoutMs = DEFAULT_TIMEOUT_MS;
 
     private Integer isEnabled = 1;
 }

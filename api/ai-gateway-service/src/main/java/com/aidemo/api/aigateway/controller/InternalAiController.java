@@ -33,6 +33,16 @@ public class InternalAiController {
 
     private final AiInvokeService aiInvokeService;
 
+    /**
+     * Embedding 调用接口。
+     *
+     * @param tenantId 租户 ID
+     * @param callerService 调用方服务标识
+     * @param bizScene 业务场景标识
+     * @param traceId 追踪 ID（可空）
+     * @param request Embedding 请求
+     * @return Embedding 响应
+     */
     @PostMapping("/embeddings")
     public Result<EmbeddingResponse> embeddings(
             @RequestHeader(InternalAiHeaderInterceptor.HEADER_TENANT_ID) Long tenantId,
@@ -43,6 +53,16 @@ public class InternalAiController {
         return Result.success(aiInvokeService.embed(tenantId, resolveTrace(traceId), callerService, bizScene, request));
     }
 
+    /**
+     * 同步 Chat 调用接口。
+     *
+     * @param tenantId 租户 ID
+     * @param callerService 调用方服务标识
+     * @param bizScene 业务场景标识
+     * @param traceId 追踪 ID（可空）
+     * @param request Chat 请求
+     * @return Chat 响应
+     */
     @PostMapping("/chat/completions")
     public Result<ChatCompletionResponse> chatCompletions(
             @RequestHeader(InternalAiHeaderInterceptor.HEADER_TENANT_ID) Long tenantId,
@@ -53,6 +73,16 @@ public class InternalAiController {
         return Result.success(aiInvokeService.chat(tenantId, resolveTrace(traceId), callerService, bizScene, request));
     }
 
+    /**
+     * 流式 Chat 调用接口（SSE）。
+     *
+     * @param tenantId 租户 ID
+     * @param callerService 调用方服务标识
+     * @param bizScene 业务场景标识
+     * @param traceId 追踪 ID（可空）
+     * @param request Chat 请求
+     * @return SSE 事件流
+     */
     @PostMapping(value = "/chat/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<ServerSentEvent<String>> chatStream(
             @RequestHeader(InternalAiHeaderInterceptor.HEADER_TENANT_ID) Long tenantId,
@@ -63,6 +93,16 @@ public class InternalAiController {
         return aiInvokeService.stream(tenantId, resolveTrace(traceId), callerService, bizScene, request);
     }
 
+    /**
+     * 精排调用接口。
+     *
+     * @param tenantId 租户 ID
+     * @param callerService 调用方服务标识
+     * @param bizScene 业务场景标识
+     * @param traceId 追踪 ID（可空）
+     * @param request 精排请求
+     * @return 精排响应
+     */
     @PostMapping("/rerank")
     public Result<RerankResponse> rerank(
             @RequestHeader(InternalAiHeaderInterceptor.HEADER_TENANT_ID) Long tenantId,
@@ -70,10 +110,14 @@ public class InternalAiController {
             @RequestHeader(InternalAiHeaderInterceptor.HEADER_BIZ_SCENE) String bizScene,
             @RequestHeader(value = "X-Trace-Id", required = false) String traceId,
             @Valid @RequestBody RerankRequest request) {
-        return Result.success(aiInvokeService.rerank(tenantId, resolveTrace(traceId), callerService, bizScene, request));
+        return Result.success(aiInvokeService.rerank(tenantId, resolveTrace(traceId),
+                callerService, bizScene, request));
     }
 
     private String resolveTrace(String traceId) {
-        return StringUtils.hasText(traceId) ? traceId.trim() : UUID.randomUUID().toString().replace("-", "");
+        if (StringUtils.hasText(traceId)) {
+            return traceId.trim();
+        }
+        return UUID.randomUUID().toString().replace("-", "");
     }
 }

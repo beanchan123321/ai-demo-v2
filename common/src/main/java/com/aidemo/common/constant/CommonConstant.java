@@ -3,10 +3,7 @@ package com.aidemo.common.constant;
 /**
  * 通用常量类
  */
-public class CommonConstant {
-
-    private CommonConstant() {
-    }
+public final class CommonConstant {
 
     /**
      * UTF-8 字符集
@@ -57,4 +54,8 @@ public class CommonConstant {
      * 最大每页数量
      */
     public static final Integer MAX_PAGE_SIZE = 100;
+
+    /** 纯静态常量类，禁止实例化 */
+    private CommonConstant() {
+    }
 }

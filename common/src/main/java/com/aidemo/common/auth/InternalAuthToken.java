@@ -25,7 +25,7 @@ import java.security.MessageDigest;
 public final class InternalAuthToken {
 
     private static volatile String token = "";
-    private static volatile boolean explicitlyDisabled = false;
+    private static volatile boolean explicitlyDisabled;
 
     private InternalAuthToken() {
     }

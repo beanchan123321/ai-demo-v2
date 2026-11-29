@@ -42,6 +42,21 @@ import java.util.stream.Collectors;
 @ConditionalOnClass(name = "jakarta.servlet.http.HttpServletRequest")
 public class GlobalExceptionHandler {
 
+    /** 业务侧统一响应体 code 字段（HTTP 状态恒为 200，按 code 判定业务成败） */
+    private static final int HTTP_BAD_REQUEST = 400;
+    private static final int HTTP_NOT_FOUND = 404;
+    private static final int HTTP_INTERNAL_ERROR = 500;
+
+    /** 异常消息/日志 payload 截断上限（防日志撑爆） */
+    private static final int EXCEPTION_MSG_MAX_CHARS = 1000;
+    private static final int PAYLOAD_LOG_MAX_CHARS = 2000;
+
+    /** traceId 防御性截断上限（与审计 requestId 列宽一致） */
+    private static final int REQUEST_ID_MAX_CHARS = 64;
+
+    /** 请求上下文缺失时 httpMethod/requestUri 的占位值 */
+    private static final String VALUE_UNKNOWN = "UNKNOWN";
+
     private final RocketMQTemplate rocketMQTemplate;
     private final ObjectMapper objectMapper;
 
@@ -69,7 +84,7 @@ public class GlobalExceptionHandler {
                 .collect(Collectors.joining(", "));
         // 请求参数非法属客户端错误，同样不按系统故障处理。
         log.warn("参数校验异常: {}", message);
-        Result<Void> result = Result.error(400, message);
+        Result<Void> result = Result.error(HTTP_BAD_REQUEST, message);
         return ResponseEntity.status(HttpStatus.OK).body(withTraceId(result));
     }
 
@@ -79,7 +94,7 @@ public class GlobalExceptionHandler {
                 .map(FieldError::getDefaultMessage)
                 .collect(Collectors.joining(", "));
         log.warn("参数绑定异常: {}", message);
-        Result<Void> result = Result.error(400, message);
+        Result<Void> result = Result.error(HTTP_BAD_REQUEST, message);
         return ResponseEntity.status(HttpStatus.OK).body(withTraceId(result));
     }
 
@@ -98,7 +113,7 @@ public class GlobalExceptionHandler {
     })
     public ResponseEntity<Result<Void>> handleNotFound(Exception e) {
         log.warn("路由/方法不存在: {}", e.getMessage());
-        Result<Void> result = Result.error(404, "请求的接口不存在或方法不支持");
+        Result<Void> result = Result.error(HTTP_NOT_FOUND, "请求的接口不存在或方法不支持");
         return ResponseEntity.status(HttpStatus.OK).body(withTraceId(result));
     }
 
@@ -110,7 +125,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(org.springframework.dao.DuplicateKeyException.class)
     public ResponseEntity<Result<Void>> handleDuplicateKey(org.springframework.dao.DuplicateKeyException e) {
         log.warn("唯一键冲突: {}", e.getMessage());
-        Result<Void> result = Result.error(400, "保存失败：名称/编码等唯一性字段与已有记录重复，请调整后重试");
+        Result<Void> result = Result.error(HTTP_BAD_REQUEST, "保存失败：名称/编码等唯一性字段与已有记录重复，请调整后重试");
         return ResponseEntity.status(HttpStatus.OK).body(withTraceId(result));
     }
 
@@ -126,7 +141,7 @@ public class GlobalExceptionHandler {
     })
     public ResponseEntity<Result<Void>> handleUploadSizeExceeded(Exception e) {
         log.warn("文件大小超限: {}", e.getMessage());
-        Result<Void> result = Result.error(400, "上传文件大小超出限制，请压缩或拆分后上传");
+        Result<Void> result = Result.error(HTTP_BAD_REQUEST, "上传文件大小超出限制，请压缩或拆分后上传");
         return ResponseEntity.status(HttpStatus.OK).body(withTraceId(result));
     }
 
@@ -139,7 +154,7 @@ public class GlobalExceptionHandler {
         // 【渗透测试-错误信息泄露整改】未预期异常的 e.getMessage() 可能携带 SQL 片段、
         // 内部类名、下游服务名等敏感信息，一律转换为友好提示返回前端；
         // 需要暴露给用户的文案请抛 BusinessException（其 message 为业务语义，可直出）。
-        Result<Void> result = Result.error(500, "系统繁忙，请稍后重试");
+        Result<Void> result = Result.error(HTTP_INTERNAL_ERROR, "系统繁忙，请稍后重试");
         return ResponseEntity.status(HttpStatus.OK).body(withTraceId(result));
     }
 
@@ -166,17 +181,20 @@ public class GlobalExceptionHandler {
                 }
                 return hm.getBeanType().getSimpleName() + "#" + hm.getMethod().getName();
             }
-        } catch (Exception ignore) {
+        } catch (Exception e) {
+            log.warn("解析审计 operation 失败，使用兜底值 unhandled", e);
             // 解析失败不影响异常主流程
         }
-        return "unhandled";
+        String fallback = "unhandled";
+        return fallback;
     }
 
     /**
      * 发送异常日志到 RocketMQ operation-exception-log 主题
      * 检查 EXCEPTION_LOGGED 标记防止与 OperationLogAspect 重复记录
      */
-    private void sendExceptionLogToMQ(Exception e) {        if (rocketMQTemplate == null || objectMapper == null) {
+    private void sendExceptionLogToMQ(Exception e) {
+        if (rocketMQTemplate == null || objectMapper == null) {
             log.debug("RocketMQTemplate or ObjectMapper not available, skip exception log");
             return;
         }
@@ -197,11 +215,16 @@ public class GlobalExceptionHandler {
             // 操作类型取命中端点的真实业务操作（不得恒为 unhandled）
             msg.put("operation", resolveOperation(request));
             msg.put("description", "未捕获异常");
-            msg.put("httpMethod", request != null ? request.getMethod() : "UNKNOWN");
-            msg.put("requestUri", request != null ? request.getRequestURI() : "UNKNOWN");
+            if (request != null) {
+                msg.put("httpMethod", request.getMethod());
+                msg.put("requestUri", request.getRequestURI());
+            } else {
+                msg.put("httpMethod", VALUE_UNKNOWN);
+                msg.put("requestUri", VALUE_UNKNOWN);
+            }
             msg.put("requestParams", "");
             msg.put("exceptionType", e.getClass().getName());
-            msg.put("exceptionMessage", ThrowableTextUtil.truncate(e.getMessage(), 1000));
+            msg.put("exceptionMessage", ThrowableTextUtil.truncate(e.getMessage(), EXCEPTION_MSG_MAX_CHARS));
             msg.put("stackTrace", ThrowableTextUtil.toStackTrace(e));
             msg.put("operatorId", ServletRequestUtil.getOperatorId(request));
             msg.put("operatorName", ServletRequestUtil.getOperatorName(request));
@@ -222,7 +245,7 @@ public class GlobalExceptionHandler {
                         public void onException(Throwable ex) {
                             // 异常日志价值高，失败时保留完整 payload 便于人工恢复
                             log.error("系统异常日志发送失败, 消息可能丢失, 可凭 payload 恢复: {}, error={}",
-                                    ThrowableTextUtil.truncate(messageJson, 2000), ex.getMessage());
+                                    ThrowableTextUtil.truncate(messageJson, PAYLOAD_LOG_MAX_CHARS), ex.getMessage());
                         }
                     });
         } catch (Exception ex) {
@@ -232,7 +255,10 @@ public class GlobalExceptionHandler {
 
     private HttpServletRequest getHttpServletRequest() {
         ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
-        return attributes != null ? attributes.getRequest() : null;
+        if (attributes != null) {
+            return attributes.getRequest();
+        }
+        return null;
     }
 
     /**
@@ -245,21 +271,41 @@ public class GlobalExceptionHandler {
     }
 
     private String resolveTraceId() {
+        String traceId = resolveMdcTraceId();
+        if (traceId == null) {
+            traceId = resolveHeaderTraceId();
+        }
+        return traceId;
+    }
+
+    /** 优先从 MDC 读取 traceId；无 tracing 装配的环境读取失败不影响主流程 */
+    private String resolveMdcTraceId() {
         try {
             String mdc = org.slf4j.MDC.get("traceId");
             if (mdc != null && !mdc.isBlank()) {
                 return mdc;
             }
-        } catch (Exception ignore) {
-            // 无 tracing 装配的环境 MDC 读取失败不影响异常主流程
-        }
-        HttpServletRequest request = getHttpServletRequest();
-        String requestId = request != null ? request.getHeader("X-Request-Id") : null;
-        if (requestId != null && !requestId.isBlank()) {
-            // 防御性截断：与审计 requestId 同一 64 上限，防异常头撑爆响应
-            return requestId.trim().length() > 64 ? requestId.trim().substring(0, 64) : requestId.trim();
+        } catch (Exception e) {
+            log.warn("MDC traceId 读取失败，回退请求头 X-Request-Id", e);
         }
         return null;
+    }
+
+    /** 从网关透传的 X-Request-Id 读取并做防御性截断（防异常头撑爆响应） */
+    private String resolveHeaderTraceId() {
+        HttpServletRequest request = getHttpServletRequest();
+        if (request == null) {
+            return null;
+        }
+        String requestId = request.getHeader("X-Request-Id");
+        if (requestId == null || requestId.isBlank()) {
+            return null;
+        }
+        String trimmed = requestId.trim();
+        if (trimmed.length() > REQUEST_ID_MAX_CHARS) {
+            trimmed = trimmed.substring(0, REQUEST_ID_MAX_CHARS);
+        }
+        return trimmed;
     }
 }
 

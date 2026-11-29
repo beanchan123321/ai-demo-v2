@@ -20,6 +20,11 @@ import org.springframework.scheduling.annotation.EnableAsync;
 @MapperScan("com.aidemo.api.aigateway.mapper")
 public class AiGatewayApplication {
 
+    /**
+     * 应用入口。
+     *
+     * @param args 启动参数
+     */
     public static void main(String[] args) {
         SpringApplication.run(AiGatewayApplication.class, args);
     }

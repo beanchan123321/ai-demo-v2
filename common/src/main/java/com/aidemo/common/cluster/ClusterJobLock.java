@@ -81,7 +81,7 @@ public class ClusterJobLock {
     private static final ExecutorService REDIS_CALL_POOL = new ThreadPoolExecutor(
             2, 2, 60L, TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(16),
-            r -> {
+            (r) -> {
                 Thread t = new Thread(r, "cluster-lock-redis");
                 t.setDaemon(true);
                 return t;
@@ -227,9 +227,6 @@ public class ClusterJobLock {
      * @return true 表示当前节点持有领导权，可以执行
      */
     public boolean tryBecomeLeader(String job, Duration lease) {
-        if (redisTemplate == null) {
-            return true;
-        }
         String key = LEADER_PREFIX + job;
         String me = node();
         try {
@@ -253,15 +250,15 @@ public class ClusterJobLock {
      * @return 持有凭证；null 表示已被其他执行体占用
      */
     public String tryLockRunning(String job, Duration lease) {
-        if (redisTemplate == null) {
-            return node() + ":unlocked";
-        }
         String key = RUN_PREFIX + job;
         String token = node() + ":" + UUID.randomUUID();
         try {
             Boolean acquired = redisCall("运行锁获取",
                     () -> redisTemplate.opsForValue().setIfAbsent(key, token, lease));
-            return Boolean.TRUE.equals(acquired) ? token : null;
+            if (Boolean.TRUE.equals(acquired)) {
+                return token;
+            }
+            return null;
         } catch (Exception e) {
             log.warn("[ClusterJobLock] 运行锁获取失败，降级放行：job={}, error={}", job, e.getMessage());
             return token;
@@ -305,16 +302,21 @@ public class ClusterJobLock {
             return future.get(REDIS_CALL_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
             future.cancel(true);
+            log.warn("[ClusterJobLock] Redis 调用超时，已取消并降级：scene={}, timeout={}ms",
+                    scene, REDIS_CALL_TIMEOUT_MILLIS);
             throw new IllegalStateException(scene + " 超时 " + REDIS_CALL_TIMEOUT_MILLIS + "ms");
         } catch (InterruptedException e) {
             future.cancel(true);
             Thread.currentThread().interrupt();
+            log.warn("[ClusterJobLock] Redis 调用被中断，已恢复中断标记并降级：scene={}", scene);
             throw new IllegalStateException(scene + " 被中断");
         } catch (ExecutionException e) {
             Throwable cause = e.getCause();
             if (cause instanceof RuntimeException re) {
+                log.warn("[ClusterJobLock] Redis 调用失败，降级：scene={}, error={}", scene, re.getMessage());
                 throw re;
             }
+            log.warn("[ClusterJobLock] Redis 调用失败，降级：scene={}, error={}", scene, cause);
             throw new IllegalStateException(scene + " 失败：" + cause, cause);
         }
     }
@@ -339,13 +341,17 @@ public class ClusterJobLock {
         if (lease.compareTo(MIN_LEASE) < 0) {
             return MIN_LEASE;
         }
-        return lease.compareTo(MAX_LEASE) > 0 ? MAX_LEASE : lease;
+        if (lease.compareTo(MAX_LEASE) > 0) {
+            return MAX_LEASE;
+        }
+        return lease;
     }
 
-    private String resolveHostName() {
+    private static String resolveHostName() {
         try {
             return java.net.InetAddress.getLocalHost().getHostName();
         } catch (Exception e) {
+            log.warn("[ClusterJobLock] 获取主机名失败，降级为 unknown-host", e);
             return "unknown-host";
         }
     }

@@ -13,7 +13,9 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.Security;
 import java.security.SecureRandom;
+import java.util.Locale;
 import java.util.Base64;
+import java.util.regex.Pattern;
 
 /**
  * SM4 国密算法加密工具类
@@ -26,12 +28,14 @@ import java.util.Base64;
  * 前端 sm-crypto 0.4.0 的 sm3({mode:'hmac'}) 与本实现互通（均为 RFC 2104 标准 HMAC-SM3）。
  */
 @Slf4j
-public class Sm4Util {
+public final class Sm4Util {
 
     private static final String ALGORITHM_NAME = "SM4";
     private static final String ALGORITHM_MODE = "SM4/CBC/PKCS5Padding";
-    private static final int KEY_LENGTH = 16; // 128 bits
-    private static final int IV_LENGTH = 16;  // 128 bits
+    /** 密钥长度：128 bits = 16 字节 */
+    private static final int KEY_LENGTH = 16;
+    /** 初始向量长度：128 bits = 16 字节 */
+    private static final int IV_LENGTH = 16;
 
     /** 纯静态工具类，禁止实例化 */
     private Sm4Util() {
@@ -43,6 +47,17 @@ public class Sm4Util {
     private static final int MAC_HEX_LENGTH = 64;
     /** MAC 密钥派生盐，与前端 sm4.js 必须保持一致，修改会导致前后端互验失败 */
     private static final String MAC_KEY_SALT = "aidemo-sm4-mac";
+    /** IV 的 hex 表示长度（16 字节 = 32 字符） */
+    private static final int IV_HEX_LENGTH = 32;
+    /** 最小单分组密文 hex 长度（16 字节 = 32 字符） */
+    private static final int MIN_CIPHER_HEX_LENGTH = 32;
+    /**
+     * 最小合法 EtM 报文 hex 长度：IV(32) + 单分组密文(32) + MAC(64) = 128 字符。
+     * 剥离阈值必须用 >=（而非 >），否则最小合法报文的 MAC 会被当作密文参与解密。
+     */
+    private static final int MIN_ETM_HEX_LENGTH = IV_HEX_LENGTH + MIN_CIPHER_HEX_LENGTH + MAC_HEX_LENGTH;
+    /** 合法 HMAC-SM3 认证码形态（64 位小写/大写 hex） */
+    private static final Pattern MAC_HEX_PATTERN = Pattern.compile("[0-9a-fA-F]{64}");
 
     /** 共享安全随机源：SecureRandom#nextBytes 线程安全，避免每次调用重建实例 */
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
@@ -174,14 +189,12 @@ public class Sm4Util {
             // 此时 MAC 会被当作密文参与解密，最终抛 pad block corrupted（密文长度恰好多 64）。
             // 这里在开关为 false 时做一次「尾部 MAC 识别」：只有 MAC 确实校验通过才剥离，
             // 校验不通过则保持原样（仍按失败处理），既修复互通又不放宽完整性校验。
-            // 最小合法 EtM 报文 = hex(IV,32) + hex(单分组密文,32) + hex(MAC,64) 恰为 128 字符：
-            // 剥离阈值必须用 >= 128 才能覆盖该最小报文：若只允许大于 128，最小报文的 MAC 会被当作密文参与解密，必然失败。
-            if (!requireMac && ciphertext.length() >= 32 + 32 + MAC_HEX_LENGTH) {
+            if (!requireMac && ciphertext.length() >= MIN_ETM_HEX_LENGTH) {
                 int split = ciphertext.length() - MAC_HEX_LENGTH;
                 String macCandidate = ciphertext.substring(split);
                 String payloadCandidate = ciphertext.substring(0, split);
-                if (macCandidate.matches("[0-9a-fA-F]{64}")
-                        && macMatches(macCandidate.toLowerCase(), payloadCandidate, key)) {
+                if (MAC_HEX_PATTERN.matcher(macCandidate).matches()
+                        && macMatches(macCandidate.toLowerCase(Locale.ROOT), payloadCandidate, key)) {
                     payload = payloadCandidate;
                     log.warn("[SM4] 报文携带合法 MAC 但 requireSm4Mac=false，已识别并剥离；"
                             + "建议将 aidemo.security.require-sm4-mac 置为 true 以强制完整性校验");
@@ -189,11 +202,11 @@ public class Sm4Util {
             }
             if (requireMac) {
                 // 最小长度：IV(32) + 一个分组密文(32) + MAC(64)
-                if (ciphertext.length() < 32 + 32 + MAC_HEX_LENGTH) {
+                if (ciphertext.length() < MIN_ETM_HEX_LENGTH) {
                     throw new IllegalArgumentException("密文格式错误（缺少完整性认证码），长度不足: " + ciphertext.length());
                 }
                 int split = ciphertext.length() - MAC_HEX_LENGTH;
-                String mac = ciphertext.substring(split).toLowerCase();
+                String mac = ciphertext.substring(split).toLowerCase(Locale.ROOT);
                 payload = ciphertext.substring(0, split);
                 if (!macMatches(mac, payload, key)) {
                     // 拒绝时间与失败原因不区分"长度不符"与"密钥不符"，避免向调用方泄露判定细节
@@ -202,16 +215,16 @@ public class Sm4Util {
             }
 
             // sm-crypto 格式：前32个字符是IV（16字节），后面是密文
-            if (payload.length() < 32) {
+            if (payload.length() < IV_HEX_LENGTH) {
                 throw new IllegalArgumentException("密文格式错误，长度不足: " + payload.length());
             }
 
             // 提取 IV（前32个16进制字符 = 16字节）
-            String ivHex = payload.substring(0, 32);
+            String ivHex = payload.substring(0, IV_HEX_LENGTH);
             byte[] ivBytes = hexToBytes(ivHex);
 
             // 提取密文（剩余部分）
-            String cipherHex = payload.substring(32);
+            String cipherHex = payload.substring(IV_HEX_LENGTH);
             byte[] ciphertextBytes = hexToBytes(cipherHex);
             // IV 非机密（随密文一起传输），仅记录长度用于排障
             log.debug("SM4解密参数 - IV长度: {} chars, 密文(hex)长度: {} chars", ivHex.length(), cipherHex.length());
@@ -234,7 +247,13 @@ public class Sm4Util {
             return result;
         } catch (Exception e) {
             // 【等保2.0】密钥与密文均不得写入日志
-            log.error("SM4解密失败（sm-crypto格式）- 密文长度: {}", ciphertext == null ? -1 : ciphertext.length(), e);
+            int cipherLen;
+            if (ciphertext == null) {
+                cipherLen = -1;
+            } else {
+                cipherLen = ciphertext.length();
+            }
+            log.error("SM4解密失败（sm-crypto格式）- 密文长度: {}", cipherLen, e);
             throw new IllegalArgumentException("SM4解密失败: " + e.getMessage());
         }
     }
@@ -303,7 +322,7 @@ public class Sm4Util {
     private static String bytesToHex(byte[] bytes) {
         StringBuilder sb = new StringBuilder();
         for (byte b : bytes) {
-            sb.append(String.format("%02x", b));
+            sb.append(String.format(Locale.ROOT, "%02x", b));
         }
         return sb.toString();
     }

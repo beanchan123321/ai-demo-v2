@@ -11,6 +11,12 @@ import org.apache.ibatis.annotations.Select;
 @Mapper
 public interface AiTenantQuotaMapper {
 
+    /**
+     * 查询租户启用的配额配置。
+     *
+     * @param tenantId 租户 ID
+     * @return 配额配置，不存在返回 null
+     */
     @Select("""
             SELECT id, tenant_id, qps_limit, daily_token_limit, is_enabled, created_at, updated_at
             FROM ai_tenant_quota

@@ -20,6 +20,7 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -54,10 +55,23 @@ public class OperationLogAspect {
             "phone", "mobile", "email", "idcard", "id_card", "bankcard", "bank_card"
     );
 
+    /** 异常消息/日志 payload 截断上限（防日志撑爆） */
+    private static final int EXCEPTION_MSG_MAX_CHARS = 1000;
+    private static final int PAYLOAD_LOG_MAX_CHARS = 2000;
+
+    /** partialMask 的最短脱敏阈值、占位文本与首尾保留长度 */
+    private static final int MASK_THRESHOLD = 4;
+    private static final String MASK_ALL = "****";
+    private static final String MASK_CHAR = "*";
+    private static final int MASK_QUARTER = 4;
+    private static final int PREFIX_KEEP_MAX = 3;
+    private static final int SUFFIX_KEEP_MAX = 4;
+
     private final ObjectMapper objectMapper;
     private final RocketMQTemplate rocketMQTemplate;
 
-    public OperationLogAspect(ObjectMapper objectMapper, @Autowired(required = false) RocketMQTemplate rocketMQTemplate) {
+    public OperationLogAspect(ObjectMapper objectMapper,
+                              @Autowired(required = false) RocketMQTemplate rocketMQTemplate) {
         this.objectMapper = objectMapper;
         this.rocketMQTemplate = rocketMQTemplate;
     }
@@ -67,11 +81,11 @@ public class OperationLogAspect {
      */
     @Around("@annotation(operationLog) || @within(operationLog)")
     public Object around(ProceedingJoinPoint joinPoint, OperationLog operationLog) throws Throwable {
-        long startTime = System.currentTimeMillis();
         OperationLog effectiveLog = resolveEffectiveLog(joinPoint, operationLog);
         if (effectiveLog == null) {
             return joinPoint.proceed(); // 无任何注解：不审计，直接放行
         }
+        long startTime = System.currentTimeMillis();
         HttpServletRequest request = getHttpServletRequest();
         Map<String, Object> logMessage = buildLogMessage(joinPoint, effectiveLog, request);
         Object result;
@@ -111,8 +125,13 @@ public class OperationLogAspect {
         logMessage.put("module", effectiveLog.module());
         logMessage.put("operation", effectiveLog.operation());
         logMessage.put("description", effectiveLog.description());
-        logMessage.put("httpMethod", request != null ? request.getMethod() : VALUE_UNKNOWN);
-        logMessage.put("requestUri", request != null ? request.getRequestURI() : VALUE_UNKNOWN);
+        if (request != null) {
+            logMessage.put("httpMethod", request.getMethod());
+            logMessage.put("requestUri", request.getRequestURI());
+        } else {
+            logMessage.put("httpMethod", VALUE_UNKNOWN);
+            logMessage.put("requestUri", VALUE_UNKNOWN);
+        }
         logMessage.put("requestParams", getParamsJson(joinPoint));
         // 先尝试从请求头获取操作人信息（网关设置）；登录等白名单接口后续会从 request attribute 覆盖
         Long opId = ServletRequestUtil.getOperatorId(request);
@@ -172,7 +191,7 @@ public class OperationLogAspect {
         long executionTime = System.currentTimeMillis() - startTime;
         logMessage.put("executionTime", executionTime);
         logMessage.put("status", 0);
-        logMessage.put("errorMsg", ThrowableTextUtil.truncate(e.getMessage(), 1000));
+        logMessage.put("errorMsg", ThrowableTextUtil.truncate(e.getMessage(), EXCEPTION_MSG_MAX_CHARS));
 
         // 异常也记录操作日志
         sendLogMessage(logMessage);
@@ -208,11 +227,16 @@ public class OperationLogAspect {
             msg.put("module", operationLog.module());
             msg.put("operation", operationLog.operation());
             msg.put("description", operationLog.description());
-            msg.put("httpMethod", request != null ? request.getMethod() : VALUE_UNKNOWN);
-            msg.put("requestUri", request != null ? request.getRequestURI() : VALUE_UNKNOWN);
+            if (request != null) {
+                msg.put("httpMethod", request.getMethod());
+                msg.put("requestUri", request.getRequestURI());
+            } else {
+                msg.put("httpMethod", VALUE_UNKNOWN);
+                msg.put("requestUri", VALUE_UNKNOWN);
+            }
             msg.put("requestParams", getParamsJson(joinPoint));
             msg.put("exceptionType", e.getClass().getName());
-            msg.put("exceptionMessage", ThrowableTextUtil.truncate(e.getMessage(), 1000));
+            msg.put("exceptionMessage", ThrowableTextUtil.truncate(e.getMessage(), EXCEPTION_MSG_MAX_CHARS));
             msg.put("stackTrace", ThrowableTextUtil.toStackTrace(e));
             msg.put(KEY_OPERATOR_ID, ServletRequestUtil.getOperatorId(request));
             msg.put(KEY_OPERATOR_NAME, ServletRequestUtil.getOperatorName(request));
@@ -233,7 +257,7 @@ public class OperationLogAspect {
                         public void onException(Throwable ex) {
                             // 异常日志价值高，失败时保留完整 payload 便于人工恢复
                             log.error("操作异常日志发送失败, 消息可能丢失, 可凭 payload 恢复: {}, error={}",
-                                    ThrowableTextUtil.truncate(messageJson, 2000), ex.getMessage());
+                                    ThrowableTextUtil.truncate(messageJson, PAYLOAD_LOG_MAX_CHARS), ex.getMessage());
                         }
                     });
             return true;
@@ -267,7 +291,7 @@ public class OperationLogAspect {
                         public void onException(Throwable e) {
                             // 携带原始 payload 便于 broker 故障期间人工恢复，不静默丢失
                             log.error("操作日志发送失败, 消息可能丢失, 可凭 payload 恢复: {}, error={}",
-                                    ThrowableTextUtil.truncate(messageJson, 2000), e.getMessage());
+                                    ThrowableTextUtil.truncate(messageJson, PAYLOAD_LOG_MAX_CHARS), e.getMessage());
                         }
                     });
         } catch (Exception e) {
@@ -277,7 +301,10 @@ public class OperationLogAspect {
 
     private HttpServletRequest getHttpServletRequest() {
         ServletRequestAttributes attributes = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
-        return attributes != null ? attributes.getRequest() : null;
+        if (attributes != null) {
+            return attributes.getRequest();
+        }
+        return null;
     }
 
     @SuppressWarnings("unchecked")
@@ -303,14 +330,18 @@ public class OperationLogAspect {
             // 清洗用户输入中的换行符，防伪造日志行
             return sanitizeCrlf(objectMapper.writeValueAsString(desensitized));
         } catch (Exception e) {
+            log.warn("请求参数序列化脱敏失败，审计参数记空", e);
             return "{}";
         }
     }
 
     /** 清洗日志文本中的 CR/LF（防用户输入伪造日志行） */
     private static String sanitizeCrlf(String s) {
-        return s == null ? null : s.replace("\r", "\\r").replace("\n", "\\n");
-     }
+        if (s == null) {
+            return null;
+        }
+        return s.replace("\r", "\\r").replace("\n", "\\n");
+    }
 
     /**
      * 递归脱敏 Map 中的敏感字段
@@ -352,7 +383,8 @@ public class OperationLogAspect {
             try {
                 Map<String, Object> bean = objectMapper.convertValue(value, Map.class);
                 return desensitizeMap(bean);
-            } catch (IllegalArgumentException ignored) {
+            } catch (IllegalArgumentException e) {
+                log.warn("非 Bean 类型反序列化失败，按原始值脱敏", e);
                 return value;
             }
         }
@@ -363,8 +395,10 @@ public class OperationLogAspect {
      * 根据字段名决定脱敏策略
      */
     private Object maskField(String fieldName, String value) {
-        if (value == null || value.isEmpty()) return value;
-        String lowerField = fieldName.toLowerCase();
+        if (value == null || value.isEmpty()) {
+            return value;
+        }
+        String lowerField = fieldName.toLowerCase(Locale.ROOT);
 
         // 完全脱敏：密码、密钥等
         for (String keyword : FULL_MASK_KEYWORDS) {
@@ -386,14 +420,16 @@ public class OperationLogAspect {
     /**
      * 部分脱敏：保留首尾字符，中间用 * 替代
      */
-    private String partialMask(String value) {
-        if (value == null || value.length() <= 4) return "****";
+    private static String partialMask(String value) {
+        if (value == null || value.length() <= MASK_THRESHOLD) {
+            return MASK_ALL;
+        }
         int len = value.length();
-        int prefixLen = Math.min(3, len / 4);
-        int suffixLen = Math.min(4, len / 4);
+        int prefixLen = Math.min(PREFIX_KEEP_MAX, len / MASK_QUARTER);
+        int suffixLen = Math.min(SUFFIX_KEEP_MAX, len / MASK_QUARTER);
         int maskLen = len - prefixLen - suffixLen;
         return value.substring(0, prefixLen)
-                + "*".repeat(Math.max(maskLen, 1))
+                + MASK_CHAR.repeat(Math.max(maskLen, 1))
                 + value.substring(len - suffixLen);
     }
 

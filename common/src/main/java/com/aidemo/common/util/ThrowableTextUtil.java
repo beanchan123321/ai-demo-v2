@@ -8,6 +8,9 @@ import java.io.StringWriter;
  */
 public final class ThrowableTextUtil {
 
+    /** 堆栈文本截断上限：日志埋点仅用于排障定位，不要求完整堆栈 */
+    private static final int STACK_TRACE_MAX = 2000;
+
     private ThrowableTextUtil() {
     }
 
@@ -18,7 +21,10 @@ public final class ThrowableTextUtil {
         if (value == null) {
             return "";
         }
-        return value.length() <= maxLength ? value : value.substring(0, maxLength) + "... (truncated)";
+        if (value.length() <= maxLength) {
+            return value;
+        }
+        return value.substring(0, maxLength) + "... (truncated)";
     }
 
     /**
@@ -29,8 +35,8 @@ public final class ThrowableTextUtil {
         PrintWriter pw = new PrintWriter(sw);
         e.printStackTrace(pw);
         String stackTrace = sw.toString();
-        if (stackTrace.length() > 2000) {
-            stackTrace = stackTrace.substring(0, 2000) + "\n... (truncated)";
+        if (stackTrace.length() > STACK_TRACE_MAX) {
+            stackTrace = stackTrace.substring(0, STACK_TRACE_MAX) + "\n... (truncated)";
         }
         return stackTrace;
     }

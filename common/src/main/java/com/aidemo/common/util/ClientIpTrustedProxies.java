@@ -26,11 +26,16 @@ public final class ClientIpTrustedProxies {
      * Sonar 对带注释的常量 IP/CIDR 仍会告警，本条按任务包口径标注 NEEDS-ACCEPT 保留。
      */
     public static final List<String> DEFAULT_TRUSTED = List.of(
-            "127.0.0.0/8",       // IPv4 loopback
-            "10.0.0.0/8",        // RFC1918
-            "172.16.0.0/12",     // RFC1918
-            "192.168.0.0/16",    // RFC1918
-            "169.254.0.0/16"     // IPv4 link-local（K8s Pod 网卡兜底地址）
+            // IPv4 loopback
+            "127.0.0.0/8",
+            // RFC1918
+            "10.0.0.0/8",
+            // RFC1918
+            "172.16.0.0/12",
+            // RFC1918
+            "192.168.0.0/16",
+            // IPv4 link-local（K8s Pod 网卡兜底地址）
+            "169.254.0.0/16"
     );
 
     /** 原子发布的不可变列表引用：volatile 引用叠加可变集合不足以保证线程安全，改原子引用整体换值 */

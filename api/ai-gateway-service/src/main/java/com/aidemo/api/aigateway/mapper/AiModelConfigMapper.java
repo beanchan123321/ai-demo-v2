@@ -33,6 +33,14 @@ public interface AiModelConfigMapper {
             ORDER BY updated_at DESC, id DESC
             </script>
             """)
+    /**
+     * 按租户查询模型配置列表，支持类型与关键字过滤。
+     *
+     * @param tenantId 租户 ID
+     * @param modelType 模型类型（可空）
+     * @param keyword 关键字（可空）
+     * @return 配置列表
+     */
     List<AiModelConfig> selectList(@Param("tenantId") Long tenantId,
                                    @Param("modelType") String modelType,
                                    @Param("keyword") String keyword);
@@ -44,6 +52,13 @@ public interface AiModelConfigMapper {
             FROM ai_model_config
             WHERE id = #{id} AND tenant_id = #{tenantId} AND is_deleted = 0
             """)
+    /**
+     * 按主键与租户查询未删除的配置。
+     *
+     * @param id 配置 ID
+     * @param tenantId 租户 ID
+     * @return 配置实体，不存在返回 null
+     */
     AiModelConfig selectById(@Param("id") Long id, @Param("tenantId") Long tenantId);
 
     @Select("""
@@ -56,6 +71,13 @@ public interface AiModelConfigMapper {
               AND is_deleted = 0
             LIMIT 1
             """)
+    /**
+     * 按租户与逻辑编码查询未删除的配置。
+     *
+     * @param tenantId 租户 ID
+     * @param logicCode 逻辑模型编码
+     * @return 配置实体，不存在返回 null
+     */
     AiModelConfig selectByLogicCode(@Param("tenantId") Long tenantId,
                                     @Param("logicCode") String logicCode);
 
@@ -68,6 +90,12 @@ public interface AiModelConfigMapper {
                 #{apiKeyEncrypted}, #{actualModelName}, #{timeoutMs}, #{isEnabled}, 0
             )
             """)
+    /**
+     * 新增配置记录。
+     *
+     * @param entity 配置实体
+     * @return 影响行数
+     */
     int insert(AiModelConfig entity);
 
     @Update("""
@@ -82,6 +110,12 @@ public interface AiModelConfigMapper {
                 is_enabled = #{isEnabled}
             WHERE id = #{id} AND tenant_id = #{tenantId} AND is_deleted = 0
             """)
+    /**
+     * 更新配置记录。
+     *
+     * @param entity 配置实体
+     * @return 影响行数
+     */
     int update(AiModelConfig entity);
 
     @Update("""
@@ -89,6 +123,14 @@ public interface AiModelConfigMapper {
             SET is_enabled = #{isEnabled}
             WHERE id = #{id} AND tenant_id = #{tenantId} AND is_deleted = 0
             """)
+    /**
+     * 更新启用状态。
+     *
+     * @param id 配置 ID
+     * @param tenantId 租户 ID
+     * @param isEnabled 启用标志（1/0）
+     * @return 影响行数
+     */
     int updateEnabled(@Param("id") Long id,
                       @Param("tenantId") Long tenantId,
                       @Param("isEnabled") Integer isEnabled);
@@ -98,5 +140,12 @@ public interface AiModelConfigMapper {
             SET is_deleted = #{id}
             WHERE id = #{id} AND tenant_id = #{tenantId} AND is_deleted = 0
             """)
+    /**
+     * 软删除配置。
+     *
+     * @param id 配置 ID
+     * @param tenantId 租户 ID
+     * @return 影响行数
+     */
     int softDelete(@Param("id") Long id, @Param("tenantId") Long tenantId);
 }

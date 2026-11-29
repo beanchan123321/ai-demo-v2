@@ -18,6 +18,7 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 @Schema(description = "权限请求参数")
 public class SysPermissionRequest extends BasePageQuery {
+    private static final long serialVersionUID = 1L;
 
     /** 主键：更新时由请求体传递（原 PUT /{id} 路径参数），新增/查询时为空 */
     @Schema(description = "权限ID（更新时必填）")

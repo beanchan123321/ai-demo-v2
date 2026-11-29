@@ -48,6 +48,10 @@ public class InternalAuthFilterConfig {
 
     private static final List<String> DEFAULT_ALLOW_PREFIXES = List.of("/actuator", "/error");
 
+    /** 守卫/鉴权失败对应的 HTTP 状态码 */
+    private static final int HTTP_UNAUTHORIZED = 401;
+    private static final int HTTP_FORBIDDEN = 403;
+
     @Bean
     public FilterRegistrationBean<OncePerRequestFilter> identityHeaderGuardFilter(
             @Value("${aidemo.internal-auth.allow-path-prefixes:/actuator,/error}") String allowPrefixes) {
@@ -64,7 +68,7 @@ public class InternalAuthFilterConfig {
                 }
                 log.warn("[IdentityHeaderGuard] 身份头签名缺失/非法，拒绝请求：path={}, remote={}",
                         path, request.getRemoteAddr());
-                response.setStatus(401);
+                response.setStatus(HTTP_UNAUTHORIZED);
                 response.setContentType("application/json;charset=UTF-8");
                 response.getWriter().write(
                         "{\"code\":401,\"message\":\"invalid identity signature\",\"success\":false}");
@@ -93,7 +97,7 @@ public class InternalAuthFilterConfig {
                     chain.doFilter(request, response);
                     return;
                 }
-                response.setStatus(403);
+                response.setStatus(HTTP_FORBIDDEN);
                 response.setContentType("application/json;charset=UTF-8");
                 response.getWriter().write("{\"code\":403,\"message\":\"internal auth failed\",\"success\":false}");
             }
@@ -112,7 +116,10 @@ public class InternalAuthFilterConfig {
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
                 .toList();
-        return parsed.isEmpty() ? DEFAULT_ALLOW_PREFIXES : parsed;
+        if (parsed.isEmpty()) {
+            return DEFAULT_ALLOW_PREFIXES;
+        }
+        return parsed;
     }
 
     // 放行匹配必须是精确路径或目录前缀，消除前缀超集豁免：否则 /api/.../receiveXXX 也会命中
@@ -123,7 +130,12 @@ public class InternalAuthFilterConfig {
             if (path.equals(entry)) {
                 return true;
             }
-            String dirPrefix = entry.endsWith("/") ? entry : entry + "/";
+            String dirPrefix;
+            if (entry.endsWith("/")) {
+                dirPrefix = entry;
+            } else {
+                dirPrefix = entry + "/";
+            }
             if (path.startsWith(dirPrefix)) {
                 return true;
             }

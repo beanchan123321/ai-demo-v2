@@ -14,6 +14,10 @@ import java.io.Serializable;
 public class Result<T> implements Serializable {
 
     private static final long serialVersionUID = 1L;
+    /** 业务成功状态码 */
+    public static final Integer CODE_SUCCESS = 200;
+    /** 业务失败（系统异常）状态码 */
+    public static final Integer CODE_ERROR = 500;
 
     /**
      * 状态码
@@ -56,35 +60,35 @@ public class Result<T> implements Serializable {
      * 成功响应
      */
     public static <T> Result<T> success() {
-        return new Result<>(200, "操作成功", null);
+        return new Result<>(CODE_SUCCESS, "操作成功", null);
     }
 
     /**
      * 成功响应（带数据）
      */
     public static <T> Result<T> success(T data) {
-        return new Result<>(200, "操作成功", data);
+        return new Result<>(CODE_SUCCESS, "操作成功", data);
     }
 
     /**
      * 成功响应（自定义消息）
      */
     public static <T> Result<T> success(String message, T data) {
-        return new Result<>(200, message, data);
+        return new Result<>(CODE_SUCCESS, message, data);
     }
 
     /**
      * 失败响应
      */
     public static <T> Result<T> error() {
-        return new Result<>(500, "操作失败", null);
+        return new Result<>(CODE_ERROR, "操作失败", null);
     }
 
     /**
      * 失败响应（自定义消息）
      */
     public static <T> Result<T> error(String message) {
-        return new Result<>(500, message, null);
+        return new Result<>(CODE_ERROR, message, null);
     }
 
     /**
@@ -106,6 +110,6 @@ public class Result<T> implements Serializable {
      * 判断是否成功
      */
     public boolean isSuccess() {
-        return this.code != null && this.code == 200;
+        return this.code != null && this.code == CODE_SUCCESS;
     }
 }

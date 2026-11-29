@@ -11,6 +11,12 @@ import java.io.Serializable;
 public class BasePageQuery implements Serializable {
 
     private static final long serialVersionUID = 1L;
+    /** 默认页码 */
+    private static final int DEFAULT_PAGE_NUM = 1;
+    /** 默认每页数量 */
+    private static final int DEFAULT_PAGE_SIZE = 10;
+    /** 每页数量上限：防止超大 pageSize 拉取全表 */
+    private static final int MAX_PAGE_SIZE = 200;
 
     /**
      * 当前页码
@@ -37,14 +43,18 @@ public class BasePageQuery implements Serializable {
      * 防止负 offset 导致 SQL 语法错误、超大 pageSize 拉取全表。
      */
     public void setPageNum(Integer pageNum) {
-        this.pageNum = (pageNum == null || pageNum < 1) ? 1 : pageNum;
+        if (pageNum == null || pageNum < 1) {
+            this.pageNum = DEFAULT_PAGE_NUM;
+        } else {
+            this.pageNum = pageNum;
+        }
     }
 
     public void setPageSize(Integer pageSize) {
         if (pageSize == null || pageSize < 1) {
-            this.pageSize = 10;
+            this.pageSize = DEFAULT_PAGE_SIZE;
         } else {
-            this.pageSize = Math.min(pageSize, 200);
+            this.pageSize = Math.min(pageSize, MAX_PAGE_SIZE);
         }
     }
 }

@@ -4,6 +4,7 @@ import lombok.extern.slf4j.Slf4j;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.regex.Pattern;
 
 /**
  * 敏感字段加解密工具（落库加密 / 使用时解密）。
@@ -22,6 +23,12 @@ public final class SecretCrypto {
     public static final String PREFIX = "ENCv1:";
 
     private static final int KEY_LENGTH = 16;
+    /** hex 字符串中每字节占两个字符 */
+    private static final int HEX_CHARS_PER_BYTE = 2;
+    /** 单次位移包含的 hex 字符数（两位 hex = 一个字节） */
+    private static final int HEX_SHIFT_BITS = 4;
+    /** 合法 32 位 hex 密钥形态 */
+    private static final Pattern HEX_KEY_PATTERN = Pattern.compile("[0-9a-fA-F]{32}");
 
     private final String keyBase64;
     private final String keySource;
@@ -42,7 +49,7 @@ public final class SecretCrypto {
     /**
      * 是否为已加密值
      */
-    public boolean isEncrypted(String value) {
+    public static boolean isEncrypted(String value) {
         return value != null && value.startsWith(PREFIX);
     }
 
@@ -75,6 +82,7 @@ public final class SecretCrypto {
         try {
             return Sm4Util.decrypt(cipherText, keyBase64, iv);
         } catch (Exception e) {
+            log.warn("配置解密失败：密钥来源={}，异常类型={}", keySource, e.getClass().getName(), e);
             throw new IllegalStateException("配置解密失败：密文与当前密钥不匹配（密钥来源=" + keySource
                     + "），请确认 MONITOR_CHANNEL_SECRET_KEY 与加密时一致", e);
         }
@@ -84,15 +92,20 @@ public final class SecretCrypto {
      * 密钥归一化为 Base64(16 字节)
      */
     private static String normalizeKey(String rawKey) {
-        String key = rawKey == null ? "" : rawKey.trim();
+        String key = rawKey;
+        if (key == null) {
+            key = "";
+        } else {
+            key = key.trim();
+        }
         if (key.isEmpty()) {
             throw new IllegalArgumentException("敏感字段加密密钥为空");
         }
-        if (key.matches("[0-9a-fA-F]{32}")) {
+        if (HEX_KEY_PATTERN.matcher(key).matches()) {
             byte[] bytes = new byte[KEY_LENGTH];
             for (int i = 0; i < KEY_LENGTH; i++) {
-                bytes[i] = (byte) ((Character.digit(key.charAt(i * 2), 16) << 4)
-                        + Character.digit(key.charAt(i * 2 + 1), 16));
+                bytes[i] = (byte) ((Character.digit(key.charAt(i * HEX_CHARS_PER_BYTE), 16) << HEX_SHIFT_BITS)
+                        + Character.digit(key.charAt(i * HEX_CHARS_PER_BYTE + 1), 16));
             }
             return Base64.getEncoder().encodeToString(bytes);
         }

@@ -7,6 +7,7 @@ import lombok.EqualsAndHashCode;
 @Data
 @EqualsAndHashCode(callSuper = true)
 public class OperationLogPageQuery extends BasePageQuery {
+    private static final long serialVersionUID = 1L;
 
     /**
      * 深翻页上限：日志表 7 万+ 行，pageNum 过大会触发大 OFFSET 扫描。

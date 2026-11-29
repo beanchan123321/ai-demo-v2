@@ -1,4 +1,5 @@
-// by [GLM] CHB - Sonar S3776/S1192/S8491：publish/getHomePanelForUser/setHomeScope/resolvePublishTargets 拆分，重复字面量常量化，悬挂 Javadoc 归位 tryHomePanel（语义不变）
+// by [GLM] CHB - Sonar S3776/S1192/S8491：publish/getHomePanelForUser/setHomeScope/resolvePublishTargets 拆分，
+// 重复字面量常量化，悬挂 Javadoc 归位 tryHomePanel（语义不变）
 // by [GLM] CHB 读路径 IDOR 收口（COD-AUTH）：getById 补草稿读私有校验、
 // listHomeScopes 按大屏创建者隔离、save/setHomeScope 身份口径收紧（operator 缺失 401，杜绝 "null" 字面量 create_by）
 package com.aidemo.api.bi.service.impl;
@@ -7,7 +8,15 @@ import com.aidemo.api.bi.entity.BiChartView;
 import com.aidemo.api.bi.entity.BiPanelDesign;
 import com.aidemo.api.bi.entity.BiPanelGroup;
 import com.aidemo.api.bi.entity.BiPanelHomeScope;
-import com.aidemo.api.bi.mapper.*;
+import com.aidemo.api.bi.mapper.BiChartViewMapper;
+import com.aidemo.api.bi.mapper.BiPanelDesignMapper;
+import com.aidemo.api.bi.mapper.BiPanelFilterMapper;
+import com.aidemo.api.bi.mapper.BiPanelGroupMapper;
+import com.aidemo.api.bi.mapper.BiPanelGroupMapper.PublishTargetRow;
+import com.aidemo.api.bi.mapper.BiPanelHomeScopeMapper;
+import com.aidemo.api.bi.mapper.BiPanelLinkMapper;
+import com.aidemo.api.bi.mapper.BiPanelPublishedMapper;
+import com.aidemo.api.bi.mapper.BiPanelShareMapper;
 import com.aidemo.api.bi.service.PanelService;
 import com.aidemo.api.bi.vo.ChartVO;
 import com.aidemo.api.bi.vo.HomeScopeRequest;
@@ -28,10 +37,44 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import com.aidemo.common.util.SqlLikeEscape;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import java.util.Locale;
 @Slf4j
 @Service
 @RequiredArgsConstructor
+/**
+ * 大屏驾驶舱应用服务：目录树、草稿/发布分离、发布范围、首页三级解析与权限收口。
+ */
 public class PanelServiceImpl implements PanelService {
+    // by [GLM] CHB Sonar S1192/S1213：重复字面量提取常量（节点类型/发布状态/范围/JSON 键）并上移至类头
+    private static final String NODE_TYPE_PANEL = "panel";
+    private static final String STATUS_PUBLISHED = "published";
+    private static final String KEY_SNAPSHOT = "snapshot";
+    private static final String KEY_PANEL_DATA = "panelData";
+    private static final String KEY_PANEL_STYLE = "panelStyle";
+    private static final String KEY_CHARTS = "charts";
+    private static final String SCOPE_ALL = "ALL";
+    private static final String SCOPE_SELECTED = "SELECTED";
+    private static final String SCOPE_ROLE = "ROLE";
+    private static final String SCOPE_ROLE_GROUP = "ROLE_GROUP";
+    private static final String SCOPE_GLOBAL = "GLOBAL";
+    private static final String SCOPE_USER = "USER";
+    private static final String HOME_SOURCE_USER = "USER";
+    private static final String HOME_SOURCE_ROLE = "ROLE";
+    private static final String HOME_SOURCE_ROLE_GROUP = "ROLE_GROUP";
+    private static final String HOME_SOURCE_GLOBAL = "GLOBAL";
+    /** 默认首页来源标注：系统内置驾驶舱兜底。 */
+    private static final String HOME_SOURCE_DEFAULT = "DEFAULT";
+    /** 新建大屏默认画布样式。 */
+    private static final String DEFAULT_PANEL_STYLE =
+            "{\"width\":1920,\"height\":1080,\"backgroundColor\":\"#131e3a\",\"theme\":\"dark\"}";
+    /** HTTP 401：未登录或身份无效。 */
+    private static final int UNAUTHORIZED = 401;
+    /** HTTP 403：已登录但无权限。 */
+    private static final int FORBIDDEN = 403;
+    /** HTTP 400：请求参数非法。 */
+    private static final int BAD_REQUEST = 400;
     private final BiPanelGroupMapper panelGroupMapper;
     private final BiChartViewMapper chartViewMapper;
     private final BiPanelPublishedMapper panelPublishedMapper;
@@ -50,7 +93,8 @@ public class PanelServiceImpl implements PanelService {
     public List<PanelVO> tree(String keyword, String operatorName, Long userId) {
         log.info("[tree] 查询大屏目录树, keyword={}, operator={}, userId={}", keyword, operatorName, userId);
         // by [GLM] CHB COD-SQL-04：LIKE 模糊字段预转义（%/_/反斜杠 按字面匹配，XML 已配 ESCAPE）
-        List<BiPanelGroup> all = panelGroupMapper.selectVisibleTree(SqlLikeEscape.escape(keyword), operatorName, userId);
+        List<BiPanelGroup> all = panelGroupMapper.selectVisibleTree(
+                SqlLikeEscape.escape(keyword), operatorName, userId);
         List<PanelVO> tree = buildTree(all, 0L);
         markCanEdit(tree, operatorName);
         log.debug("[tree] 目录树查询完成, keyword={}, 节点数={}", keyword, tree.size());
@@ -91,12 +135,14 @@ public class PanelServiceImpl implements PanelService {
     @Override
     public void assureDraftReadAccess(Long id, String operatorName) {
         BiPanelGroup meta = panelGroupMapper.selectMetaById(id);
-        if (meta == null || !NODE_TYPE_PANEL.equals(meta.getNodeType()) || STATUS_PUBLISHED.equalsIgnoreCase(meta.getStatus())) {
+        boolean isDraftPanel = meta != null && NODE_TYPE_PANEL.equals(meta.getNodeType())
+                && !STATUS_PUBLISHED.equalsIgnoreCase(meta.getStatus());
+        if (!isDraftPanel) {
             return;
         }
         if (!isEditableBy(meta.getCreateBy(), operatorName)) {
             log.warn("【数据安全】草稿读拦截: operator={}, owner={}, panelId={}", operatorName, meta.getCreateBy(), id);
-            throw new BusinessException(403, "看板不存在或无权查看");
+            throw new BusinessException(FORBIDDEN, "看板不存在或无权查看");
         }
     }
     /**
@@ -134,24 +180,36 @@ public class PanelServiceImpl implements PanelService {
         List<BiPanelGroup> entities = panelGroupMapper.selectPublishedForUser(userId);
         // 草稿/发布分离：已发布卡片快照取冻结版 // by [GLM] ZR
         List<Long> ids = entities.stream().map(BiPanelGroup::getId).toList();
-        Map<Long, BiPanelPublished> blobMap = ids.isEmpty() ? Map.of()
-                : panelPublishedMapper.selectByPanelIds(ids).stream()
+        Map<Long, BiPanelPublished> blobMap;
+        if (ids.isEmpty()) {
+            blobMap = Map.of();
+        } else {
+            blobMap = panelPublishedMapper.selectByPanelIds(ids).stream()
                     .collect(Collectors.toMap(BiPanelPublished::getPanelId, pp -> pp));
-        return entities.stream().map(entity -> {
-            PanelVO vo = PanelVO.fromEntity(entity);
-            vo.setPanelStyle(null);
-            vo.setPanelData(null);
-            BiPanelPublished pp = blobMap.get(entity.getId());
-            if (pp != null) {
-                try {
-                    String frozenSnapshot = PUBLISHED_CONTENT_MAPPER.readTree(pp.getContent()).path(KEY_SNAPSHOT).asText(null);
-                    if (frozenSnapshot != null) vo.setSnapshot(frozenSnapshot);
-                } catch (Exception ignore) {
-                    // 快照覆盖失败保持原值
+        }
+        return entities.stream()
+                .map(entity -> toPublishedCard(entity, blobMap))
+                .toList();
+    }
+
+    /** 已发布卡片 VO 组装：清空大字段并回填冻结快照。 */
+    private PanelVO toPublishedCard(BiPanelGroup entity, Map<Long, BiPanelPublished> blobMap) {
+        PanelVO vo = PanelVO.fromEntity(entity);
+        vo.setPanelStyle(null);
+        vo.setPanelData(null);
+        BiPanelPublished pp = blobMap.get(entity.getId());
+        if (pp != null) {
+            try {
+                String frozenSnapshot = PUBLISHED_CONTENT_MAPPER.readTree(pp.getContent())
+                        .path(KEY_SNAPSHOT).asText(null);
+                if (frozenSnapshot != null) {
+                    vo.setSnapshot(frozenSnapshot);
                 }
+            } catch (Exception ignore) {
+                // 快照覆盖失败保持原值
             }
-            return vo;
-        }).toList();
+        }
+        return vo;
     }
     /**
      * 按当前登录用户授权查询已发布看板详情；未授权与不存在统一拒绝，避免枚举看板。
@@ -161,11 +219,13 @@ public class PanelServiceImpl implements PanelService {
         requireAuthenticatedUser(userId);
         BiPanelGroup entity = panelGroupMapper.selectPublishedByIdForUser(id, userId);
         if (entity == null) {
-            throw new BusinessException(403, "看板不存在或无权查看");
+            throw new BusinessException(FORBIDDEN, "看板不存在或无权查看");
         }
         // 草稿/发布分离：发布态读冻结内容（面板大字段+图表配置），保存草稿不影响查看端 // by [GLM] ZR
         List<BiChartView> charts = applyPublishedContent(entity);
-        if (charts == null) charts = chartViewMapper.selectByPanelId(id);
+        if (charts == null) {
+            charts = chartViewMapper.selectByPanelId(id);
+        }
         PanelVO vo = PanelVO.fromEntity(entity);
         vo.setCharts(charts.stream().map(ChartVO::fromEntity).collect(Collectors.toList()));
         vo.setDesigns(panelDesignMapper.selectByPanelId(id));
@@ -185,11 +245,12 @@ public class PanelServiceImpl implements PanelService {
         requireAuthenticatedUser(userId);
         BiPanelGroup panel = panelGroupMapper.selectMetaById(id);
         if (panel == null) {
-            throw new BusinessException(403, "看板不存在或无权查看");
+            throw new BusinessException(FORBIDDEN, "看板不存在或无权查看");
         }
-        if (NODE_TYPE_PANEL.equals(panel.getNodeType()) && STATUS_PUBLISHED.equalsIgnoreCase(panel.getStatus())
-                && panelGroupMapper.existsPublishedByIdForUser(id, userId) == 0) {
-            throw new BusinessException(403, "看板不存在或无权查看");
+        boolean isPublishedPanel = NODE_TYPE_PANEL.equals(panel.getNodeType())
+                && STATUS_PUBLISHED.equalsIgnoreCase(panel.getStatus());
+        if (isPublishedPanel && panelGroupMapper.existsPublishedByIdForUser(id, userId) == 0) {
+            throw new BusinessException(FORBIDDEN, "看板不存在或无权查看");
         }
         return panel;
     }
@@ -206,30 +267,34 @@ public class PanelServiceImpl implements PanelService {
         if (panelGroupMapper.countDashboardEditorGrant(userId) > 0) {
             return;
         }
-        BiChartView chart = chartId == null ? null : chartViewMapper.selectById(chartId);
-        if (chart == null || !panelId.equals(chart.getPanelId()) || !java.util.Objects.equals(datasetId, chart.getTableId())) {
-            throw new BusinessException(403, "图表或数据集不属于该已发布看板");
+        BiChartView chart = null;
+        if (chartId != null) {
+            chart = chartViewMapper.selectById(chartId);
+        }
+        if (chart == null || !panelId.equals(chart.getPanelId())
+                || !java.util.Objects.equals(datasetId, chart.getTableId())) {
+            throw new BusinessException(FORBIDDEN, "图表或数据集不属于该已发布看板");
         }
     }
     @Override
     public void ensurePublishedAccess(Long id, Long userId) {
         requireAuthenticatedUser(userId);
         if (panelGroupMapper.selectPublishedByIdForUser(id, userId) == null) {
-            throw new BusinessException(403, "看板不存在或无权查看");
+            throw new BusinessException(FORBIDDEN, "看板不存在或无权查看");
         }
     }
-    private void requireAuthenticatedUser(Long userId) {
+    private static void requireAuthenticatedUser(Long userId) {
         if (userId == null || userId <= 0) {
-            throw new BusinessException(401, "未登录或用户身份无效");
+            throw new BusinessException(UNAUTHORIZED, "未登录或用户身份无效");
         }
     }
     /**
      * 写路径操作人身份强制：operatorName 缺失即 401，杜绝 create_by 落 NULL/空或字面量 "null"。
      * // by [GLM] CHB COD-AUTH 身份口径统一（原 create_by 可能成无主行）
      */
-    private String requireOperatorName(String operatorName) {
+    private static String requireOperatorName(String operatorName) {
         if (operatorName == null || operatorName.isBlank()) {
-            throw new BusinessException(401, "未登录或缺少用户身份");
+            throw new BusinessException(UNAUTHORIZED, "未登录或缺少用户身份");
         }
         return operatorName;
     }
@@ -240,28 +305,48 @@ public class PanelServiceImpl implements PanelService {
     @Transactional(rollbackFor = Exception.class)
     // by [GLM] CHB COD-AUTH：create_by 是所有权凭据，operator 缺失 401（不再落无主行）
     public void save(PanelRequest request, String operatorName) {
-        log.info("[save] 创建大屏, name={}, nodeType={}, operator={}", request.getName(), request.getNodeType(), operatorName);
+        log.info("[save] 创建大屏, name={}, nodeType={}, operator={}",
+                request.getName(), request.getNodeType(), operatorName);
         final String operator = requireOperatorName(operatorName);
         BiPanelGroup entity = new BiPanelGroup();
         entity.setId(IdUtil.nextId());
         entity.setName(request.getName());
-        entity.setPid(request.getPid() != null ? request.getPid() : 0L);
-        entity.setNodeType(request.getNodeType() != null ? request.getNodeType() : NODE_TYPE_PANEL);
+        long pid = 0L;
+        if (request.getPid() != null) {
+            pid = request.getPid();
+        }
+        entity.setPid(pid);
+        String nodeType = NODE_TYPE_PANEL;
+        if (request.getNodeType() != null) {
+            nodeType = request.getNodeType();
+        }
+        entity.setNodeType(nodeType);
         // 【等保2.0】记录创建者（网关注入操作人），作为写操作所有权凭据
         entity.setCreateBy(operator);
         entity.setUpdateBy(operator);
         // 计算 level
         if (entity.getPid() > 0) {
             BiPanelGroup parent = panelGroupMapper.selectMetaById(entity.getPid());
-            entity.setLevel(parent != null ? parent.getLevel() + 1 : 1);
+            int level = 1;
+            if (parent != null) {
+                level = parent.getLevel() + 1;
+            }
+            entity.setLevel(level);
         } else {
             entity.setLevel(1);
         }
         // 默认画布样式
         if (NODE_TYPE_PANEL.equals(entity.getNodeType())) {
-            entity.setPanelStyle(request.getPanelStyle() != null ? request.getPanelStyle() :
-                "{\"width\":1920,\"height\":1080,\"backgroundColor\":\"#131e3a\",\"theme\":\"dark\"}");
-            entity.setPanelData(request.getPanelData() != null ? request.getPanelData() : "[]");
+            String panelStyle = DEFAULT_PANEL_STYLE;
+            if (request.getPanelStyle() != null) {
+                panelStyle = request.getPanelStyle();
+            }
+            entity.setPanelStyle(panelStyle);
+            String panelData = "[]";
+            if (request.getPanelData() != null) {
+                panelData = request.getPanelData();
+            }
+            entity.setPanelData(panelData);
             entity.setSnapshot(request.getSnapshot());
             entity.setStatus("draft");
             entity.setPublishScope("ALL");
@@ -280,7 +365,10 @@ public class PanelServiceImpl implements PanelService {
      * // by [GLM] CHB 用户拍板：同名判定按人，不再全局唯一
      */
     private void assertNameUnique(Long excludeId, String name, String nodeType, Long pid, String createBy) {
-        String trimmed = name == null ? "" : name.trim();
+        String trimmed = "";
+        if (name != null) {
+            trimmed = name.trim();
+        }
         if (trimmed.isEmpty()) {
             throw new BusinessException("驾驶舱名称不能为空");
         }
@@ -304,7 +392,7 @@ public class PanelServiceImpl implements PanelService {
             return;
         }
         log.warn("【等保2.0】大屏所有权拦截: operator={}, owner={}, panelId={}", operatorName, owner, id);
-        throw new BusinessException(403, "仅驾驶舱创建者可执行该操作");
+        throw new BusinessException(FORBIDDEN, "仅驾驶舱创建者可执行该操作");
     }
     /**
      * 更新大屏属性（名称、样式、数据、状态）。
@@ -325,10 +413,18 @@ public class PanelServiceImpl implements PanelService {
             assertNameUnique(id, newName, entity.getNodeType(), entity.getPid(), entity.getCreateBy());
             entity.setName(newName);
         }
-        if (request.getPanelStyle() != null) entity.setPanelStyle(request.getPanelStyle());
-        if (request.getPanelData() != null) entity.setPanelData(request.getPanelData());
-        if (request.getSnapshot() != null) entity.setSnapshot(request.getSnapshot());
-        if (request.getStatus() != null) entity.setStatus(request.getStatus());
+        if (request.getPanelStyle() != null) {
+            entity.setPanelStyle(request.getPanelStyle());
+        }
+        if (request.getPanelData() != null) {
+            entity.setPanelData(request.getPanelData());
+        }
+        if (request.getSnapshot() != null) {
+            entity.setSnapshot(request.getSnapshot());
+        }
+        if (request.getStatus() != null) {
+            entity.setStatus(request.getStatus());
+        }
         entity.setUpdateBy(operatorName);
         panelGroupMapper.updateById(entity);
         log.info("[update] 大屏更新完成, id={}", id);
@@ -348,7 +444,11 @@ public class PanelServiceImpl implements PanelService {
             throw new BusinessException("驾驶舱不存在");
         }
         // 同名唯一校验（排除自身，按创建者隔离；node_type/pid/create_by 以库内现值为准）
-        assertNameUnique(id, name == null ? "" : name, meta.getNodeType(), meta.getPid(), meta.getCreateBy());
+        String normalizedName = "";
+        if (name != null) {
+            normalizedName = name;
+        }
+        assertNameUnique(id, normalizedName, meta.getNodeType(), meta.getPid(), meta.getCreateBy());
         BiPanelGroup upd = new BiPanelGroup();
         upd.setId(id);
         upd.setName(name.trim());
@@ -373,9 +473,10 @@ public class PanelServiceImpl implements PanelService {
             return;
         }
         BiPanelPublished pp = panelPublishedMapper.selectByPanelId(panelId);
-        String scope = pp != null && pp.getPublishScope() != null && !pp.getPublishScope().isBlank()
-                ? pp.getPublishScope()
-                : java.util.Optional.ofNullable(meta.getPublishScope()).orElse("ALL");
+        String scope = java.util.Optional.ofNullable(meta.getPublishScope()).orElse(SCOPE_ALL);
+        if (pp != null && pp.getPublishScope() != null && !pp.getPublishScope().isBlank()) {
+            scope = pp.getPublishScope();
+        }
         freezePublishedContent(panelId, scope);
         log.info("[refreshPublishedContent] 发布冻结内容已随图表保存刷新, panelId={}, scope={}", panelId, scope);
     }
@@ -492,78 +593,82 @@ public class PanelServiceImpl implements PanelService {
     /** 发布目标集合（指定用户/角色/角色组） */
     private record PublishTargets(Set<Long> userIds, Set<Long> roleIds, Set<Long> groupIds) {}
     /** 解析发布范围（缺省 ALL；仅支持 ALL/SELECTED/ROLE/ROLE_GROUP，非法即 400） */
-    private String resolvePublishScope(PublishRequest request) {
-        String scope = request == null || request.getScope() == null || request.getScope().isBlank()
-                ? SCOPE_ALL : request.getScope().trim().toUpperCase();
-        if (!SCOPE_ALL.equals(scope) && !SCOPE_SELECTED.equals(scope) && !SCOPE_ROLE.equals(scope) && !SCOPE_ROLE_GROUP.equals(scope)) {
-            throw new BusinessException(400, "发布范围仅支持 ALL/SELECTED/ROLE/ROLE_GROUP");
+    private static String resolvePublishScope(PublishRequest request) {
+        String scope = SCOPE_ALL;
+        if (request != null && request.getScope() != null && !request.getScope().isBlank()) {
+            scope = request.getScope().trim().toUpperCase(Locale.ROOT);
+        }
+        boolean knownScope = SCOPE_ALL.equals(scope) || SCOPE_SELECTED.equals(scope)
+                || SCOPE_ROLE.equals(scope) || SCOPE_ROLE_GROUP.equals(scope);
+        if (!knownScope) {
+            throw new BusinessException(BAD_REQUEST, "发布范围仅支持 ALL/SELECTED/ROLE/ROLE_GROUP");
         }
         return scope;
     }
     /** 解析并校验发布目标（ID 有效性 + 各作用域最小目标数） */
     private PublishTargets resolvePublishTargets(PublishRequest request, String scope) {
-        Set<Long> userIds = resolveTargetIds(request == null ? null : request.getTargetUserIds(), "指定用户ID无效");
+        List<Long> requestedUserIds = null;
+        if (request != null) {
+            requestedUserIds = request.getTargetUserIds();
+        }
+        Set<Long> userIds = resolveTargetIds(requestedUserIds, "指定用户ID无效");
         if (SCOPE_SELECTED.equals(scope) && userIds.isEmpty()) {
-            throw new BusinessException(400, "指定用户发布时至少选择一位用户");
+            throw new BusinessException(BAD_REQUEST, "指定用户发布时至少选择一位用户");
         }
         // 角色/角色组发布目标（ by [GLM] ZR）
-        Set<Long> roleIds = resolveTargetIds(request == null ? null : request.getTargetRoleIds(), "发布目标ID无效");
-        Set<Long> groupIds = resolveTargetIds(request == null ? null : request.getTargetRoleGroupIds(), "发布目标ID无效");
+        List<Long> requestedRoleIds = null;
+        if (request != null) {
+            requestedRoleIds = request.getTargetRoleIds();
+        }
+        Set<Long> roleIds = resolveTargetIds(requestedRoleIds, "发布目标ID无效");
+        List<Long> requestedGroupIds = null;
+        if (request != null) {
+            requestedGroupIds = request.getTargetRoleGroupIds();
+        }
+        Set<Long> groupIds = resolveTargetIds(requestedGroupIds, "发布目标ID无效");
         if (SCOPE_ROLE.equals(scope) && roleIds.isEmpty()) {
-            throw new BusinessException(400, "指定角色发布时至少选择一个角色");
+            throw new BusinessException(BAD_REQUEST, "指定角色发布时至少选择一个角色");
         }
         if (SCOPE_ROLE_GROUP.equals(scope) && groupIds.isEmpty()) {
-            throw new BusinessException(400, "指定角色组发布时至少选择一个角色组");
+            throw new BusinessException(BAD_REQUEST, "指定角色组发布时至少选择一个角色组");
         }
         return new PublishTargets(userIds, roleIds, groupIds);
     }
     /** 发布目标 ID 列表去重 + 有效性校验（null 视为空；含非正整数即 400） */
-    private Set<Long> resolveTargetIds(List<Long> requestedIds, String invalidMessage) {
+    private static Set<Long> resolveTargetIds(List<Long> requestedIds, String invalidMessage) {
         if (requestedIds == null) {
             return new LinkedHashSet<>();
         }
         Set<Long> ids = new LinkedHashSet<>(requestedIds);
         if (ids.stream().anyMatch(id -> id == null || id <= 0)) {
-            throw new BusinessException(400, invalidMessage);
+            throw new BusinessException(BAD_REQUEST, invalidMessage);
         }
         return ids;
     }
     /** 删除旧目标后按作用域写新目标（SEC-024：逐条 insert 合并为 foreach 批量插入） */
     private void insertPublishTargets(Long id, String scope, PublishTargets targets) {
-        // SEC-024：三段逐条 insert 合并为 foreach 批量插入 // by [GLM] CHB
         if (SCOPE_SELECTED.equals(scope) && !targets.userIds().isEmpty()) {
             panelGroupMapper.insertPublishUsers(id, new ArrayList<>(targets.userIds()));
-        } else if (SCOPE_ROLE.equals(scope) && !targets.roleIds().isEmpty()) {
-            List<com.aidemo.api.bi.mapper.BiPanelGroupMapper.PublishTargetRow> rows = new ArrayList<>(targets.roleIds().size());
-            for (Long roleId : targets.roleIds()) {
-                rows.add(new com.aidemo.api.bi.mapper.BiPanelGroupMapper.PublishTargetRow(IdUtil.nextId(), SCOPE_ROLE, roleId));
-            }
-            panelGroupMapper.insertPublishTargets(id, rows);
-        } else if (SCOPE_ROLE_GROUP.equals(scope) && !targets.groupIds().isEmpty()) {
-            List<com.aidemo.api.bi.mapper.BiPanelGroupMapper.PublishTargetRow> rows = new ArrayList<>(targets.groupIds().size());
-            for (Long groupId : targets.groupIds()) {
-                rows.add(new com.aidemo.api.bi.mapper.BiPanelGroupMapper.PublishTargetRow(IdUtil.nextId(), SCOPE_ROLE_GROUP, groupId));
-            }
-            panelGroupMapper.insertPublishTargets(id, rows);
+            return;
+        }
+        if (SCOPE_ROLE.equals(scope)) {
+            insertTargetRows(id, SCOPE_ROLE, targets.roleIds());
+        }
+        if (SCOPE_ROLE_GROUP.equals(scope)) {
+            insertTargetRows(id, SCOPE_ROLE_GROUP, targets.groupIds());
         }
     }
-    // by [GLM] CHB Sonar S1192：重复字面量提取常量（节点类型/发布状态/范围/JSON 键）
-    private static final String NODE_TYPE_PANEL = "panel";
-    private static final String STATUS_PUBLISHED = "published";
-    private static final String KEY_SNAPSHOT = "snapshot";
-    private static final String KEY_PANEL_DATA = "panelData";
-    private static final String KEY_PANEL_STYLE = "panelStyle";
-    private static final String KEY_CHARTS = "charts";
-    private static final String SCOPE_ALL = "ALL";
-    private static final String SCOPE_SELECTED = "SELECTED";
-    private static final String SCOPE_ROLE = "ROLE";
-    private static final String SCOPE_ROLE_GROUP = "ROLE_GROUP";
-    private static final String SCOPE_GLOBAL = "GLOBAL";
-    private static final String SCOPE_USER = "USER";
-    private static final String HOME_SOURCE_USER = "USER";
-    private static final String HOME_SOURCE_ROLE = "ROLE";
-    private static final String HOME_SOURCE_ROLE_GROUP = "ROLE_GROUP";
-    private static final String HOME_SOURCE_GLOBAL = "GLOBAL";
+
+    /** 按目标类型批量插入角色/角色组发布目标（SEC-024 foreach）。 */
+    private void insertTargetRows(Long id, String targetType, Set<Long> targetIds) {
+        if (targetIds.isEmpty()) {
+            return;
+        }
+        List<PublishTargetRow> rows = targetIds.stream()
+                .map(targetId -> new PublishTargetRow(IdUtil.nextId(), targetType, targetId))
+                .collect(Collectors.toList());
+        panelGroupMapper.insertPublishTargets(id, rows);
+    }
     // ═══ 草稿/发布分离（ by [GLM] ZR）═══
     private static final com.fasterxml.jackson.databind.ObjectMapper PUBLISHED_CONTENT_MAPPER =
             new com.fasterxml.jackson.databind.ObjectMapper()
@@ -573,8 +678,17 @@ public class PanelServiceImpl implements PanelService {
         BiPanelGroup full = panelGroupMapper.selectById(panelId);
         List<BiChartView> charts = chartViewMapper.selectByPanelId(panelId);
         com.fasterxml.jackson.databind.node.ObjectNode content = PUBLISHED_CONTENT_MAPPER.createObjectNode();
-        content.put(KEY_PANEL_DATA, full.getPanelData() == null ? "[]" : full.getPanelData());
-        content.put(KEY_PANEL_STYLE, full.getPanelStyle() == null ? "{}" : full.getPanelStyle());
+        // 类型局部引用（Sonar S1942/S2211 收口）
+        String panelDataValue = "[]";
+        if (full.getPanelData() != null) {
+            panelDataValue = full.getPanelData();
+        }
+        content.put(KEY_PANEL_DATA, panelDataValue);
+        String panelStyleValue = "{}";
+        if (full.getPanelStyle() != null) {
+            panelStyleValue = full.getPanelStyle();
+        }
+        content.put(KEY_PANEL_STYLE, panelStyleValue);
         if (full.getSnapshot() != null) {
             content.put(KEY_SNAPSHOT, full.getSnapshot());
         }
@@ -583,7 +697,7 @@ public class PanelServiceImpl implements PanelService {
         pp.setPanelId(panelId);
         try {
             pp.setContent(PUBLISHED_CONTENT_MAPPER.writeValueAsString(content));
-        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+        } catch (JsonProcessingException e) {
             // SEC-025：内部序列化异常细节不下发给前端，固定文案 + 服务端日志定位 // by [GLM] CHB
             log.warn("[publish] 发布内容序列化失败, panelId={}", panelId, e);
             throw new BusinessException("发布内容处理失败，请稍后重试");
@@ -593,7 +707,7 @@ public class PanelServiceImpl implements PanelService {
     }
     @Override
     public List<BiChartView> applyPublishedContent(BiPanelGroup entity) {
-        if (entity == null || !STATUS_PUBLISHED.equals(entity.getStatus())) {
+        if (!isPublishedEntity(entity)) {
             return null;
         }
         BiPanelPublished pp = panelPublishedMapper.selectByPanelId(entity.getId());
@@ -601,12 +715,23 @@ public class PanelServiceImpl implements PanelService {
             // 历史发布（无冻结内容）：保持旧行为（读实时行），本次重新发布后生效
             return null;
         }
+        return parseFrozenContent(pp, entity);
+    }
+
+    /** 解析冻结内容并回填实体大字段，失败返回 null 回退实时行。 */
+    private List<BiChartView> parseFrozenContent(BiPanelPublished pp, BiPanelGroup entity) {
         try {
-            com.fasterxml.jackson.databind.JsonNode n = PUBLISHED_CONTENT_MAPPER.readTree(pp.getContent());
-            if (n.hasNonNull(KEY_PANEL_DATA)) entity.setPanelData(n.get(KEY_PANEL_DATA).asText());
-            if (n.hasNonNull(KEY_PANEL_STYLE)) entity.setPanelStyle(n.get(KEY_PANEL_STYLE).asText());
-            if (n.hasNonNull(KEY_SNAPSHOT) && !n.get(KEY_SNAPSHOT).isNull()) entity.setSnapshot(n.get(KEY_SNAPSHOT).asText());
-            com.fasterxml.jackson.databind.JsonNode chartsNode = n.get(KEY_CHARTS);
+            JsonNode contentNode = PUBLISHED_CONTENT_MAPPER.readTree(pp.getContent());
+            if (contentNode.hasNonNull(KEY_PANEL_DATA)) {
+                entity.setPanelData(contentNode.get(KEY_PANEL_DATA).asText());
+            }
+            if (contentNode.hasNonNull(KEY_PANEL_STYLE)) {
+                entity.setPanelStyle(contentNode.get(KEY_PANEL_STYLE).asText());
+            }
+            if (contentNode.hasNonNull(KEY_SNAPSHOT) && !contentNode.get(KEY_SNAPSHOT).isNull()) {
+                entity.setSnapshot(contentNode.get(KEY_SNAPSHOT).asText());
+            }
+            JsonNode chartsNode = contentNode.get(KEY_CHARTS);
             if (chartsNode != null && chartsNode.isArray()) {
                 BiChartView[] arr = PUBLISHED_CONTENT_MAPPER.treeToValue(chartsNode, BiChartView[].class);
                 return new ArrayList<>(List.of(arr));
@@ -617,14 +742,19 @@ public class PanelServiceImpl implements PanelService {
             return null;
         }
     }
+    /** 发布态实体判定（含空值与状态一致性）。 */
+    private boolean isPublishedEntity(BiPanelGroup entity) {
+        return entity != null && STATUS_PUBLISHED.equals(entity.getStatus());
+    }
+
     @Override
     public com.aidemo.api.bi.vo.ChartVO getPublishedChartVO(Long panelId, Long chartId) {
         BiPanelPublished pp = panelPublishedMapper.selectByPanelId(panelId);
         if (pp != null) {
             try {
-                for (com.fasterxml.jackson.databind.JsonNode c : PUBLISHED_CONTENT_MAPPER.readTree(pp.getContent()).path(KEY_CHARTS)) {
-                    if (c.path("id").asLong() == chartId) {
-                        BiChartView entity = PUBLISHED_CONTENT_MAPPER.treeToValue(c, BiChartView.class);
+                for (JsonNode chartNode : PUBLISHED_CONTENT_MAPPER.readTree(pp.getContent()).path(KEY_CHARTS)) {
+                    if (chartNode.path("id").asLong() == chartId) {
+                        BiChartView entity = PUBLISHED_CONTENT_MAPPER.treeToValue(chartNode, BiChartView.class);
                         return ChartVO.fromEntity(entity);
                     }
                 }
@@ -639,8 +769,12 @@ public class PanelServiceImpl implements PanelService {
         // 图表实际归属大屏与链接 panelId 一致，防用他人大屏的 chartId 越权读取实时图表。
         BiChartView live = chartViewMapper.selectById(chartId);
         if (live == null || live.getPanelId() == null || !live.getPanelId().equals(panelId)) {
+            Long livePanelId = null;
+            if (live != null) {
+                livePanelId = live.getPanelId();
+            }
             log.warn("[getPublishedChartVO] 回退实时图表归属不匹配, panelId={}, chartId={}, livePanelId={}",
-                    panelId, chartId, live == null ? null : live.getPanelId());
+                    panelId, chartId, livePanelId);
             return null;
         }
         return ChartVO.fromEntity(live);
@@ -662,7 +796,7 @@ public class PanelServiceImpl implements PanelService {
             throw new BusinessException("驾驶舱不存在");
         }
         if (!STATUS_PUBLISHED.equalsIgnoreCase(entity.getStatus())) {
-            throw new BusinessException(400, "请先发布驾驶舱，再设为首页");
+            throw new BusinessException(BAD_REQUEST, "请先发布驾驶舱，再设为首页");
         }
         panelGroupMapper.clearHomeFlag();
         entity.setIsHome(1);
@@ -676,8 +810,11 @@ public class PanelServiceImpl implements PanelService {
     public PanelVO getHomePanelForUser(Long userId) {
         requireAuthenticatedUser(userId);
         // 个人绑定（即使本人当前无权查看该大屏也回传，供前端准确显示"我的首页"状态）
-        BiPanelHomeScope personal = homeScopeMapper.selectByScope("USER", userId);
-        Long personalPanelId = personal == null ? null : personal.getPanelId();
+        BiPanelHomeScope personal = homeScopeMapper.selectByScope(SCOPE_USER, userId);
+        Long personalPanelId = null;
+        if (personal != null) {
+            personalPanelId = personal.getPanelId();
+        }
         // 1. 个人专属首页
         PanelVO vo = tryHomePanel(personalPanelId, userId, "个人");
         if (vo != null) {
@@ -685,18 +822,26 @@ public class PanelServiceImpl implements PanelService {
         }
         // by [GLM] CHB Sonar S3776：角色组/角色绑定降级提取为私有方法（降级顺序不变）
         // 2. 角色组专属首页（多组按绑定更新时间倒序，命中第一个有权看的）
-        vo = tryScopeHome(homeScopeMapper.selectUserGroupIds(userId), userId, personalPanelId, "角色组", HOME_SOURCE_ROLE_GROUP, homeScopeMapper::selectRoleGroupBindings);
+        List<Long> userGroupIds = homeScopeMapper.selectUserGroupIds(userId);
+        vo = tryScopeHome(userGroupIds, userId, personalPanelId,
+                "角色组", HOME_SOURCE_ROLE_GROUP, homeScopeMapper::selectRoleGroupBindings);
         if (vo != null) {
             return vo;
         }
         // 3. 角色级首页（所属启用角色，多角色按绑定更新时间倒序） // by [GLM] ZR
-        vo = tryScopeHome(homeScopeMapper.selectUserRoleIds(userId), userId, personalPanelId, "角色", HOME_SOURCE_ROLE, homeScopeMapper::selectRoleBindings);
+        List<Long> userRoleIds = homeScopeMapper.selectUserRoleIds(userId);
+        vo = tryScopeHome(userRoleIds, userId, personalPanelId,
+                "角色", HOME_SOURCE_ROLE, homeScopeMapper::selectRoleBindings);
         if (vo != null) {
             return vo;
         }
         // 4. 全局首页（is_home）
         BiPanelGroup home = panelGroupMapper.selectHomePanel();
-        vo = tryHomePanel(home == null ? null : home.getId(), userId, "全局");
+        Long globalHomeId = null;
+        if (home != null) {
+            globalHomeId = home.getId();
+        }
+        vo = tryHomePanel(globalHomeId, userId, "全局");
         if (vo != null) {
             return annotateHomeSource(vo, HOME_SOURCE_GLOBAL, personalPanelId);
         }
@@ -705,7 +850,7 @@ public class PanelServiceImpl implements PanelService {
         if (defPanel != null) {
             vo = tryHomePanel(defPanel.getId(), userId, "默认驾驶舱");
             if (vo != null) {
-                return annotateHomeSource(vo, "DEFAULT", personalPanelId);
+                return annotateHomeSource(vo, HOME_SOURCE_DEFAULT, personalPanelId);
             }
         }
         log.debug("[getHomePanelForUser] 三级首页均未命中, 回退默认首页, userId={}", userId);
@@ -733,7 +878,7 @@ public class PanelServiceImpl implements PanelService {
      * 标注生效首页来源与个人绑定，供前端区分"我的首页"和继承来的首页。
      * // by [GLM] CHB
      */
-    private PanelVO annotateHomeSource(PanelVO vo, String homeSource, Long personalHomeId) {
+    private static PanelVO annotateHomeSource(PanelVO vo, String homeSource, Long personalHomeId) {
         vo.setHomeSource(homeSource);
         vo.setPersonalHomeId(personalHomeId);
         return vo;
@@ -745,26 +890,38 @@ public class PanelServiceImpl implements PanelService {
         if (panel == null) {
             throw new BusinessException("驾驶舱不存在");
         }
+        return collectPublishInfo(panel);
+    }
+
+    /** 组装发布范围与授权名单视图（published 才回填名单）。 */
+    private java.util.Map<String, Object> collectPublishInfo(BiPanelGroup panel) {
         java.util.Map<String, Object> info = new java.util.LinkedHashMap<>();
         boolean published = STATUS_PUBLISHED.equalsIgnoreCase(panel.getStatus());
         info.put("status", panel.getStatus());
-        info.put("publishScope", published ? java.util.Optional.ofNullable(panel.getPublishScope()).orElse("ALL") : null);
-        List<java.util.Map<String, Object>> users = new ArrayList<>();
-        List<java.util.Map<String, Object>> roles = new ArrayList<>();
-        List<java.util.Map<String, Object>> roleGroups = new ArrayList<>();
-        if (published && SCOPE_SELECTED.equals(panel.getPublishScope())) {
-            users = panelGroupMapper.selectPublishUserNames(panelId);
+        String publishScope = null;
+        if (published) {
+            publishScope = java.util.Optional.ofNullable(panel.getPublishScope()).orElse(SCOPE_ALL);
         }
-        if (published && SCOPE_ROLE.equals(panel.getPublishScope())) {
-            roles = panelGroupMapper.selectPublishTargetNames(panelId, SCOPE_ROLE);
-        }
-        if (published && SCOPE_ROLE_GROUP.equals(panel.getPublishScope())) {
-            roleGroups = panelGroupMapper.selectPublishTargetNames(panelId, SCOPE_ROLE_GROUP);
-        }
+        info.put("publishScope", publishScope);
+        List<java.util.Map<String, Object>> users = loadPublishNames(published && SCOPE_SELECTED.equals(panel.getPublishScope()),
+                () -> panelGroupMapper.selectPublishUserNames(panel.getId()));
+        List<java.util.Map<String, Object>> roles = loadPublishNames(published && SCOPE_ROLE.equals(panel.getPublishScope()),
+                () -> panelGroupMapper.selectPublishTargetNames(panel.getId(), SCOPE_ROLE));
+        List<java.util.Map<String, Object>> roleGroups = loadPublishNames(published && SCOPE_ROLE_GROUP.equals(panel.getPublishScope()),
+                () -> panelGroupMapper.selectPublishTargetNames(panel.getId(), SCOPE_ROLE_GROUP));
         info.put("users", users);
         info.put("roles", roles);
         info.put("roleGroups", roleGroups);
         return info;
+    }
+
+    /** 条件加载发布名单，不满足条件返回空列表。 */
+    private List<java.util.Map<String, Object>> loadPublishNames(boolean required,
+            java.util.function.Supplier<List<java.util.Map<String, Object>>> loader) {
+        if (!required) {
+            return new ArrayList<>();
+        }
+        return loader.get();
     }
     /**
      * 解析首页作用域 ID 并执行归属校验：
@@ -776,8 +933,10 @@ public class PanelServiceImpl implements PanelService {
         Long scopeId;
         if (SCOPE_USER.equals(scopeType)) {
             // USER 作用域默认绑当前登录用户；用户管理创建用户时可代指定 targetUserId // by [GLM] ZR
-            scopeId = request.getTargetUserId() != null && request.getTargetUserId() > 0
-                    ? request.getTargetUserId() : operatorUserId;
+            scopeId = operatorUserId;
+            if (request.getTargetUserId() != null && request.getTargetUserId() > 0) {
+                scopeId = request.getTargetUserId();
+            }
             // by [GLM] CHB 代设他人个人首页等同改他人配置 → 大屏归属校验；
             // 绑本人（自助场景）放行，保持普通用户设置个人驾驶舱能力。
             if (!java.util.Objects.equals(scopeId, operatorUserId)) {
@@ -787,7 +946,11 @@ public class PanelServiceImpl implements PanelService {
         }
         // 角色级首页必须指定角色 // by [GLM] ZR
         if (request.getScopeId() == null || request.getScopeId() <= 0) {
-            throw new BusinessException(400, SCOPE_ROLE.equals(scopeType) ? "角色首页必须指定角色" : "角色组首页必须指定角色组");
+            String message = "角色组首页必须指定角色组";
+            if (SCOPE_ROLE.equals(scopeType)) {
+                message = "角色首页必须指定角色";
+            }
+            throw new BusinessException(BAD_REQUEST, message);
         }
         scopeId = request.getScopeId();
         // by [GLM] CHB 角色/角色组首页影响一群用户的首页 → 大屏归属校验（等同 publish）
@@ -825,9 +988,14 @@ public class PanelServiceImpl implements PanelService {
     // userId 缺失时会落字面量 "null"——现入口先强制登录身份（401），杜绝 "null" 字符串入库。
     public void setHomeScope(Long panelId, HomeScopeRequest request, Long operatorUserId, String operatorName) {
         requireAuthenticatedUser(operatorUserId);
-        String scopeType = request.getScopeType() == null ? "" : request.getScopeType().trim().toUpperCase();
-        if (!SCOPE_GLOBAL.equals(scopeType) && !SCOPE_ROLE_GROUP.equals(scopeType) && !SCOPE_ROLE.equals(scopeType) && !SCOPE_USER.equals(scopeType)) {
-            throw new BusinessException(400, "作用域类型仅支持 GLOBAL / ROLE_GROUP / ROLE / USER");
+        String scopeType = "";
+        if (request.getScopeType() != null) {
+            scopeType = request.getScopeType().trim().toUpperCase(Locale.ROOT);
+        }
+        boolean knownScope = SCOPE_GLOBAL.equals(scopeType) || SCOPE_ROLE_GROUP.equals(scopeType)
+                || SCOPE_ROLE.equals(scopeType) || SCOPE_USER.equals(scopeType);
+        if (!knownScope) {
+            throw new BusinessException(BAD_REQUEST, "作用域类型仅支持 GLOBAL / ROLE_GROUP / ROLE / USER");
         }
         if (SCOPE_GLOBAL.equals(scopeType)) {
             setHomePanel(panelId, operatorName);
@@ -838,7 +1006,7 @@ public class PanelServiceImpl implements PanelService {
             throw new BusinessException("驾驶舱不存在");
         }
         if (!STATUS_PUBLISHED.equalsIgnoreCase(entity.getStatus())) {
-            throw new BusinessException(400, "请先发布驾驶舱，再设为首页");
+            throw new BusinessException(BAD_REQUEST, "请先发布驾驶舱，再设为首页");
         }
         // by [GLM] CHB Sonar S3776：作用域 ID 解析与归属校验提取为 resolveHomeScopeId（校验口径不变）
         Long scopeId = resolveHomeScopeId(panelId, request, scopeType, operatorUserId, operatorName);
@@ -875,9 +1043,13 @@ public class PanelServiceImpl implements PanelService {
                 .filter(java.util.Objects::nonNull)
                 .distinct()
                 .toList();
-        Map<Long, BiPanelGroup> panelMetas = panelIds.isEmpty() ? Map.of()
-                : panelGroupMapper.selectNamesByIds(panelIds).stream()
-                        .collect(Collectors.toMap(BiPanelGroup::getId, p -> p, (a, b) -> a));
+        Map<Long, BiPanelGroup> panelMetas;
+        if (panelIds.isEmpty()) {
+            panelMetas = Map.of();
+        } else {
+            panelMetas = panelGroupMapper.selectNamesByIds(panelIds).stream()
+                    .collect(Collectors.toMap(BiPanelGroup::getId, p -> p, (a, b) -> a));
+        }
         return scopes.stream()
                 .filter(entity -> {
                     BiPanelGroup panel = panelMetas.get(entity.getPanelId());
@@ -894,13 +1066,16 @@ public class PanelServiceImpl implements PanelService {
     // 先反查绑定记录所属大屏并复用 assureWriteAccess（创建者本人/admin）；USER 作用域保留
     // "仅本人解除自身绑定"（绑定记录归本人所有，属个人偏好自助，不做大屏归属校验）。
     public void deleteHomeScope(String scopeType, Long scopeId, Long operatorUserId, String operatorName) {
-        String type = scopeType == null ? "" : scopeType.trim().toUpperCase();
+        String type = "";
+        if (scopeType != null) {
+            type = scopeType.trim().toUpperCase(Locale.ROOT);
+        }
         if (!SCOPE_ROLE_GROUP.equals(type) && !"USER".equals(type)) {
-            throw new BusinessException(400, "作用域类型仅支持 ROLE_GROUP / USER");
+            throw new BusinessException(BAD_REQUEST, "作用域类型仅支持 ROLE_GROUP / USER");
         }
         if ("USER".equals(type) && !scopeId.equals(operatorUserId)) {
             // 个人首页仅允许本人解除
-            throw new BusinessException(403, "仅可解除本人的个性化首页");
+            throw new BusinessException(FORBIDDEN, "仅可解除本人的个性化首页");
         }
         if (SCOPE_ROLE_GROUP.equals(type)) {
             BiPanelHomeScope binding = homeScopeMapper.selectByScope(type, scopeId);
@@ -948,7 +1123,7 @@ public class PanelServiceImpl implements PanelService {
                 .collect(Collectors.groupingBy(BiPanelGroup::getPid));
         return buildChildren(grouped, pid);
     }
-    private List<PanelVO> buildChildren(Map<Long, List<BiPanelGroup>> grouped, Long pid) {
+    private static List<PanelVO> buildChildren(Map<Long, List<BiPanelGroup>> grouped, Long pid) {
         List<BiPanelGroup> children = grouped.getOrDefault(pid, new ArrayList<>());
         return children.stream().map(child -> {
             PanelVO vo = PanelVO.fromEntity(child);

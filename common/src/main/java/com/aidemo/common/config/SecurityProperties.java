@@ -28,6 +28,8 @@ public class SecurityProperties implements InitializingBean {
     /** 本地开发占位密钥标记（devMode 判定与告警共用；出现即说明未注入真实环境变量） */
     private static final String PLACEHOLDER_DEV_ONLY = "DEV_ONLY";
     private static final String PLACEHOLDER_CHANGE_ME = "CHANGE_ME";
+    /** 默认 JWT 过期时间（24 小时，毫秒） */
+    private static final long DEFAULT_JWT_EXPIRATION_MS = 86_400_000L;
 
     private JwtProperties jwt;
     @Setter(AccessLevel.NONE)
@@ -61,8 +63,8 @@ public class SecurityProperties implements InitializingBean {
      *     匹配放行的是 /open/**，而 /open 本身（POST 调用端点）不命中，外部消费方会收到
      *     无法解密的 SM4 密文。依据：传输加密域（SM4 下行豁免清单必须覆盖端点本体）。
      */
-    private java.util.List<String> sm4ResponseEncryptExcludePaths =
-            java.util.List.of("/api/warehouse/publish-api/open");
+    private List<String> sm4ResponseEncryptExcludePaths =
+            List.of("/api/warehouse/publish-api/open");
     /**
      * SM4 报文完整性认证（Encrypt-then-MAC，HMAC-SM3）开关：
      * true 时上行密文必须携带 64 字符 MAC（解密前校验，篡改即拒），下行密文自动附带 MAC；
@@ -118,7 +120,7 @@ public class SecurityProperties implements InitializingBean {
             log.info("=== SecurityProperties.StaticBlock.Finished DevMode={} ===", cachedDevMode);
         } catch (Exception e) {
             log.error("SecurityProperties Static block failed: {}", e.getMessage(), e);
-            throw e;
+            throw (RuntimeException) e;
         }
     }
 
@@ -128,7 +130,7 @@ public class SecurityProperties implements InitializingBean {
         // 构建 JwtProperties 对象（直接字段赋值，不走 setter）
         this.jwt = new JwtProperties();
         this.jwt.secret = cachedJwtSecret;
-        this.jwt.setExpirationMs(86400000L); // 24 hours default
+        this.jwt.setExpirationMs(DEFAULT_JWT_EXPIRATION_MS);
 
         this.sm4Key = cachedSm4Key;
         this.devMode = cachedDevMode;
@@ -197,10 +199,13 @@ public class SecurityProperties implements InitializingBean {
     }
 
     private static boolean isDevMode() {
-        return cachedJwtSecret != null && (cachedJwtSecret.contains(PLACEHOLDER_DEV_ONLY) ||
-               cachedJwtSecret.contains(PLACEHOLDER_CHANGE_ME) ||
-               cachedSm4Key != null && (cachedSm4Key.contains(PLACEHOLDER_DEV_ONLY) ||
-               cachedSm4Key.contains(PLACEHOLDER_CHANGE_ME)));
+        boolean jwtPlaceholder = cachedJwtSecret != null
+                && (cachedJwtSecret.contains(PLACEHOLDER_DEV_ONLY)
+                    || cachedJwtSecret.contains(PLACEHOLDER_CHANGE_ME));
+        boolean sm4Placeholder = cachedSm4Key != null
+                && (cachedSm4Key.contains(PLACEHOLDER_DEV_ONLY)
+                    || cachedSm4Key.contains(PLACEHOLDER_CHANGE_ME));
+        return (jwtPlaceholder || sm4Placeholder);
     }
 
     /**

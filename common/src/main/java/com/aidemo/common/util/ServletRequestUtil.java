@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.ArrayList;
+import java.util.Locale;
 import java.util.List;
 import java.util.logging.Logger;
 
@@ -38,6 +39,13 @@ public final class ServletRequestUtil {
 
     /** X-Request-Id 审计截断上限（与 admin-log 三张日志表 request_id 列宽一致） */
     private static final int REQUEST_ID_MAX = 64;
+    /** Unix 秒级时间戳的毫秒转秒除数 */
+    private static final int MILLIS_PER_SECOND = 1000;
+    /** 客户端 IP 透传头（XFF 优先，兼容旧网关头） */
+    private static final String HEADER_XFF = "X-Forwarded-For";
+    private static final String HEADER_PROXY_CLIENT_IP = "Proxy-Client-IP";
+    private static final String HEADER_WL_PROXY_CLIENT_IP = "WL-Proxy-Client-IP";
+    private static final String UNKNOWN_PLACEHOLDER = "unknown";
 
     private ServletRequestUtil() {
     }
@@ -58,7 +66,12 @@ public final class ServletRequestUtil {
         if (!hasOperator && !hasUser) {
             return true; // 未声明身份，无需校验签名
         }
-        String subject = hasOperator ? operatorId : userId;
+        String subject;
+        if (hasOperator) {
+            subject = operatorId;
+        } else {
+            subject = userId;
+        }
         return isTrusted(request, subject);
     }
 
@@ -134,13 +147,13 @@ public final class ServletRequestUtil {
         } catch (NumberFormatException e) {
             return false;
         }
-        long now = System.currentTimeMillis() / 1000;
+        long now = System.currentTimeMillis() / MILLIS_PER_SECOND;
         if (Math.abs(now - timestamp) > MAX_SKEW_SECONDS) {
             return false;
         }
         String expected = hmacHex(userId + ":" + ts.trim(), token);
         return MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
-                sig.trim().toLowerCase().getBytes(StandardCharsets.UTF_8));
+                sig.trim().toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8));
     }
 
     private static String hmacHex(String data, String key) {
@@ -176,34 +189,36 @@ public final class ServletRequestUtil {
 
     /** @see #getClientIp(HttpServletRequest)（使用全局配置的可信代理列表） */
     public static String resolveClientIp(HttpServletRequest request) {
-        return resolveClientIp(request, ClientIpTrustedProxies.get());
+        if (request == null) {
+            return null;
+        }
+        List<String> trustedProxies = ClientIpTrustedProxies.get();
+        return resolveClientIp(request, trustedProxies);
     }
 
     /**
      * 可信代理遍历核心逻辑（trustedProxies 显式传入，便于单测与未来 DI 化）。
      */
     public static String resolveClientIp(HttpServletRequest request, List<String> trustedProxies) {
-        if (request == null) {
-            return null;
-        }
         String remoteAddr = request.getRemoteAddr();
         // 直连方不是我们的代理：XFF 是客户端随手可伪造的头，绝不可采信
         if (!IpCidr.matches(trustedProxies, remoteAddr)) {
             return remoteAddr;
         }
         List<String> chain = forwardedChain(request);
-        if (chain.isEmpty()) {
-            return remoteAddr;
-        }
-        // 自右向左跳过可信代理；第一个不可信 IP 即客户端
-        for (int i = chain.size() - 1; i >= 0; i--) {
-            String hop = chain.get(i);
-            if (!IpCidr.matches(trustedProxies, hop)) {
-                return hop;
+        String result = remoteAddr;
+        if (!chain.isEmpty()) {
+            // 自右向左跳过可信代理；第一个不可信 IP 即客户端
+            for (int i = chain.size() - 1; i >= 0; i--) {
+                String hop = chain.get(i);
+                if (!IpCidr.matches(trustedProxies, hop)) {
+                    result = hop;
+                    break;
+                }
             }
         }
         // 全部段可信（最左客户端本身也是代理）：保守回退 TCP 对端地址，不猜更左侧的链路
-        return remoteAddr;
+        return result;
     }
 
     /**
@@ -211,20 +226,19 @@ public final class ServletRequestUtil {
      * 按出现顺序返回各段（已 trim，剔除空段与 unknown 占位）。
      */
     private static List<String> forwardedChain(HttpServletRequest request) {
-        for (String header : new String[] {"X-Forwarded-For", "Proxy-Client-IP", "WL-Proxy-Client-IP"}) {
+        for (String header : new String[] {HEADER_XFF, HEADER_PROXY_CLIENT_IP, HEADER_WL_PROXY_CLIENT_IP}) {
             String value = request.getHeader(header);
-            if (value == null || value.isBlank() || "unknown".equalsIgnoreCase(value.trim())) {
-                continue;
-            }
-            List<String> hops = new ArrayList<>();
-            for (String part : value.split(",")) {
-                String hop = part.trim();
-                if (!hop.isEmpty() && !"unknown".equalsIgnoreCase(hop)) {
-                    hops.add(hop);
+            if (value != null && !value.isBlank() && !UNKNOWN_PLACEHOLDER.equalsIgnoreCase(value.trim())) {
+                List<String> hops = new ArrayList<>();
+                for (String part : value.split(",")) {
+                    String hop = part.trim();
+                    if (!hop.isEmpty() && !"unknown".equalsIgnoreCase(hop)) {
+                        hops.add(hop);
+                    }
                 }
-            }
-            if (!hops.isEmpty()) {
-                return hops;
+                if (!hops.isEmpty()) {
+                    return hops;
+                }
             }
         }
         return List.of();
@@ -243,6 +257,9 @@ public final class ServletRequestUtil {
             return null;
         }
         String trimmed = requestId.trim();
-        return trimmed.length() > REQUEST_ID_MAX ? trimmed.substring(0, REQUEST_ID_MAX) : trimmed;
+        if (trimmed.length() > REQUEST_ID_MAX) {
+            return trimmed.substring(0, REQUEST_ID_MAX);
+        }
+        return trimmed;
     }
 }

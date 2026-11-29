@@ -16,6 +16,9 @@ package com.aidemo.common.util;
  */
 public final class SqlLikeEscape {
 
+    /** 预留 StringBuilder 增长空间：最坏情况每个字符追加一个转义符 */
+    private static final int ESCAPE_GROWTH = 8;
+
     private SqlLikeEscape() {
     }
 
@@ -27,7 +30,7 @@ public final class SqlLikeEscape {
         if (keyword == null || keyword.isEmpty()) {
             return keyword;
         }
-        StringBuilder sb = new StringBuilder(keyword.length() + 8);
+        StringBuilder sb = new StringBuilder(keyword.length() + ESCAPE_GROWTH);
         for (int i = 0; i < keyword.length(); i++) {
             char c = keyword.charAt(i);
             if (c == '\\' || c == '%' || c == '_') {

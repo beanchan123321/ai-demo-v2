@@ -34,6 +34,14 @@ public class ModelConfigController {
     @Value("${ai-gateway.default-tenant-id:1}")
     private Long defaultTenantId;
 
+    /**
+     * 查询模型配置列表。
+     *
+     * @param request HTTP 请求（解析租户头）
+     * @param modelType 模型类型过滤（可空）
+     * @param keyword 关键字过滤（可空）
+     * @return 配置列表
+     */
     @GetMapping
     public Result<List<ModelConfigVO>> list(
             HttpServletRequest request,
@@ -42,16 +50,38 @@ public class ModelConfigController {
         return Result.success(modelConfigService.list(resolveTenantId(request), modelType, keyword));
     }
 
+    /**
+     * 查询模型配置详情。
+     *
+     * @param request HTTP 请求（解析租户头）
+     * @param id 配置 ID
+     * @return 配置详情
+     */
     @GetMapping("/{id}")
     public Result<ModelConfigVO> getById(HttpServletRequest request, @PathVariable Long id) {
         return Result.success(modelConfigService.getById(resolveTenantId(request), id));
     }
 
+    /**
+     * 新增模型配置。
+     *
+     * @param request HTTP 请求（解析租户头）
+     * @param req 请求参数
+     * @return 新建配置
+     */
     @PostMapping
     public Result<ModelConfigVO> create(HttpServletRequest request, @Valid @RequestBody ModelConfigReq req) {
         return Result.success(modelConfigService.create(resolveTenantId(request), req));
     }
 
+    /**
+     * 更新模型配置。
+     *
+     * @param request HTTP 请求（解析租户头）
+     * @param id 配置 ID
+     * @param req 请求参数
+     * @return 更新后配置
+     */
     @RequestMapping(value = {"/{id}", "/{id}/update"}, method = {RequestMethod.PUT, RequestMethod.POST})
     public Result<ModelConfigVO> update(HttpServletRequest request,
                                         @PathVariable Long id,
@@ -59,6 +89,14 @@ public class ModelConfigController {
         return Result.success(modelConfigService.update(resolveTenantId(request), id, req));
     }
 
+    /**
+     * 启用/停用模型配置。
+     *
+     * @param request HTTP 请求（解析租户头）
+     * @param id 配置 ID
+     * @param body 请求体（含 isEnabled）
+     * @return 空结果
+     */
     @RequestMapping(value = {"/{id}/status"}, method = {RequestMethod.PUT, RequestMethod.POST})
     public Result<Void> updateStatus(HttpServletRequest request,
                                      @PathVariable Long id,
@@ -68,6 +106,13 @@ public class ModelConfigController {
         return Result.success(null);
     }
 
+    /**
+     * 删除（软删除）模型配置。
+     *
+     * @param request HTTP 请求（解析租户头）
+     * @param id 配置 ID
+     * @return 空结果
+     */
     @RequestMapping(value = {"/{id}", "/{id}/delete"}, method = {RequestMethod.DELETE, RequestMethod.POST})
     public Result<Void> delete(HttpServletRequest request, @PathVariable Long id) {
         modelConfigService.delete(resolveTenantId(request), id);

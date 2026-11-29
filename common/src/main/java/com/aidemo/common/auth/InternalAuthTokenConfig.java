@@ -33,7 +33,12 @@ public class InternalAuthTokenConfig {
     @PostConstruct
     public void init() {
         // Sonar S2259：token 允许为空串/未配置（fail-closed 兜底走 InternalAuthToken），日志先判空防 NPE
-        int tokenLength = token == null ? 0 : token.trim().length();
+        String trimmedToken = token;
+        int tokenLength = 0;
+        if (trimmedToken != null) {
+            trimmedToken = trimmedToken.trim();
+            tokenLength = trimmedToken.length();
+        }
         InternalAuthToken.configure(token, explicitlyDisabled);
         if (explicitlyDisabled) {
             log.warn("[InternalAuth] aidemo.internal-auth.enabled=false：服务间鉴权与身份头签名校验已关闭，"

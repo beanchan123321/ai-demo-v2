@@ -12,6 +12,11 @@ import tools.jackson.databind.ser.std.ToStringSerializer;
 @Configuration
 public class Jackson3Config {
 
+    /**
+     * 注册 Long/long 序列化为字符串的自定义器。
+     *
+     * @return JsonMapper 构建定制器
+     */
     @Bean
     public JsonMapperBuilderCustomizer longToStringCustomizer() {
         SimpleModule module = new SimpleModule();
