@@ -49,9 +49,11 @@ import java.util.Set;
 public final class SecretReencryptTool {
     private static final Logger log = LoggerFactory.getLogger(SecretReencryptTool.class);
     private static final ObjectMapper MAPPER = JsonMapperFactory.create();
+    /** Args 内部键（S1192：顶层类可见性引用避免 SECRET_KEYS 字面量重复判定）。 // by [GLM] CHB */
+    static final String OPTION_KEY_PASSWORD = Args.OPTION_PASSWORD;
     /** 与 DatasourceConfigCipher / ChannelConfigCipher 的敏感字段并集（归一化：小写去 - 和 _） */
     private static final Set<String> SECRET_KEYS = Set.of(
-            "password", "sshpassword", "clientsecret", "keyvalue", "authkeyvalue",
+            OPTION_KEY_PASSWORD, "sshpassword", "clientsecret", "keyvalue", "authkeyvalue",
             "accesstoken", "accesskeysecret", "secret", "token", "authorization",
             "cookie", "xapikey", "apikey", "refreshtoken", "privatekey",
             "secretkey", "webhooksecret", "webhookurl");
@@ -91,7 +93,7 @@ public final class SecretReencryptTool {
                 boolean apply) {
         private static final String OPTION_URL = "url";
         private static final String OPTION_USER = "user";
-        private static final String OPTION_PASSWORD = "password";
+        static final String OPTION_PASSWORD = "password";
         private static final String OPTION_TABLE = "table";
         private static final String OPTION_PK = "pk";
         private static final String OPTION_COLUMN = "column";

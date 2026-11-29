@@ -124,7 +124,7 @@ public class AiGatewayClient {
                 .header(HEADER_CALLER_SERVICE, CALLER_SERVICE_KB)
                 .header(HEADER_BIZ_SCENE, bizScene);
         if (StringUtils.hasText(internalToken)) {
-            spec.header("X-Internal-Token", internalToken);
+            spec.header(HEADER_INTERNAL_TOKEN, internalToken);
         }
         if (StringUtils.hasText(TraceContext.get())) {
             spec.header(TraceContext.TRACE_HEADER, TraceContext.get());
@@ -157,7 +157,7 @@ public class AiGatewayClient {
                 .header(HEADER_CALLER_SERVICE, CALLER_SERVICE_KB)
                 .header(HEADER_BIZ_SCENE, bizScene);
         if (StringUtils.hasText(internalToken)) {
-            spec.header("X-Internal-Token", internalToken);
+            spec.header(HEADER_INTERNAL_TOKEN, internalToken);
         }
         if (StringUtils.hasText(TraceContext.get())) {
             spec.header(TraceContext.TRACE_HEADER, TraceContext.get());
@@ -190,7 +190,7 @@ public class AiGatewayClient {
                     .header(HEADER_CALLER_SERVICE, CALLER_SERVICE_KB)
                     .header(HEADER_BIZ_SCENE, bizScene);
             if (StringUtils.hasText(internalToken)) {
-                reqBuilder.header("X-Internal-Token", internalToken);
+                reqBuilder.header(HEADER_INTERNAL_TOKEN, internalToken);
             }
             if (StringUtils.hasText(TraceContext.get())) {
                 reqBuilder.header(TraceContext.TRACE_HEADER, TraceContext.get());

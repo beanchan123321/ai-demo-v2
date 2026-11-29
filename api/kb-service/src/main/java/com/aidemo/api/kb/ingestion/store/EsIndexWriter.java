@@ -155,7 +155,7 @@ public class EsIndexWriter implements EsStoreWriter {
         }
         client.indices().create(c -> c.index(index).mappings(m -> m
                 .properties("chunk_id", p -> p.long_(l -> l))
-                .properties("doc_id", p -> p.long_(l -> l))
+                .properties(FIELD_DOC_ID, p -> p.long_(l -> l))
                 .properties("kb_id", p -> p.long_(l -> l))
                 .properties("category_id", p -> p.long_(l -> l))
                 .properties(FIELD_TENANT_ID, p -> p.long_(l -> l))
