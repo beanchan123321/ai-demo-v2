@@ -37,6 +37,13 @@
 | SonarQube | `ANALYSIS SUCCESSFUL`，项目 `ai-demo-v2`：http://localhost:9000/dashboard?id=ai-demo-v2 |
 | CycloneDX | `target/bom.json`（CycloneDX 1.5，288 个组件） |
 
+### 补充证据（ADV-152 批次2，2026-11-29）
+
+| 工具 | 证据 |
+| --- | --- |
+| sonarqube-cli secrets | `sonar analyze secrets api\ gateway\`（v1.13.1，本地登录后）→ No secrets found（16.1s） |
+| SonarQube（本地）复扫 | `scripts/sonar-scan.ps1 -ProjectKey ai-demo-v2`（含测试 verify + sonar-scanner）→ ANALYSIS SUCCESSFUL（ce task d1b47f04，基于 commit 2cf6b4f）；BLOCKER 0 / CRITICAL 148 / MAJOR 4168，批次3/4 目标见 memory/notes/adv152-sonar-batch2-187-files.md |
+
 ## 三、门禁分工（避免重复卡点）
 
 | 阶段 | 谁把关 | 说明 |

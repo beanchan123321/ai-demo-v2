@@ -261,6 +261,16 @@ NOT_RUN / 遗留：
 
 本批无 NOT_RUN 遗留。
 
+## 2026-11-29 批次：ADV-152 Sonar 全量修复批次2（07 分区工具体系行）
+
+背景：Bean 指令全量修复 Sonar 存量并保持两个子代理并行。执行事实：批次2 落盘 commit aa4c62c（187 文件，+9029/-3479）+ 热修 2cf6b4f（admin-api 2 处编译损伤：TotpController 静态字段 + SysUserController 注入字段）；全仓 mvn verify（含测试）BUILD SUCCESS；secrets 扫描 api/ gateway/ 无命中；GitNexus detect-changes HIGH（252 符号/181 文件）逐项人工复核放行（行为保持重构，无签名变更）；本地 SonarQube 复扫（基于 2cf6b4f）BLOCKER 清零、CRITICAL 剩 148（S1192×43/S1541×39/S134×16/S1067×16/S3776×10/S121×10 + 安全类×8，批次3 目标）、MAJOR 4168（S1176×2180 等下一阶段）。Jira ADV-152 已评论（commentId 10081）。
+
+| Notion 页面 | 更新内容 | 结果 |
+| --- | --- | --- |
+| [07 · Agent 体系](https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e) | 工具体系小节追加「Sonar 全量修复批次2（ADV-152 续）」结论行：批次范围、热修根因、验证证据、复扫残留分布与下一阶段口径 | 成功（update_content 回执） |
+
+本批无 NOT_RUN 遗留（Notion 主控在场直接写）。
+
 ## 2026-11-29 批次：ADV-150 Notion 全量分区盘点补传（8 分区逐个对照仓库事实源）
 
 背景：Bean 指令「不是最近 3 天，是每个栏目去检查，哪个漏，一次过全面补全」，并要求「出错 agent 要么自己去查，要么重新发 agent，不能选择性遗忘」。逐分区 fetch 回读对照仓库事实源，缺失索引用 update_content 精确 old_str 补登并标注「ADV-150 代登记」；Notion 只做导航不复制正文。

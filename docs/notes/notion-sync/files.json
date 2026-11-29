@@ -284,5 +284,14 @@
     "mode": "conclusion_row",
     "notion_url": "https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e",
     "note": "ADV-155：drawio-skill 全员化（13 单元 registry skills 数组 + runbook Skills 行登记）；工具体系结论行 update_content 命中并回读确认"
+  },
+  {
+    "repo": "api/** + gateway/**（ADV-152 批次2 · 187 文件 Sonar 修复，commit aa4c62c + 热修 2cf6b4f）+ docs/quality/TOOLCHAIN.md + memory/notes/adv152-sonar-batch2-187-files.md",
+    "notion": "07 · Agent 体系 工具体系小节",
+    "status": "synced",
+    "synced_at": "2026-11-29T23:58:00+08:00",
+    "mode": "conclusion_row",
+    "notion_url": "https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e",
+    "note": "批次2 结论行 update_content 命中；Jira ADV-152 评论 10081；复扫 BLOCKER 0/CRITICAL 148（批次3 目标）"
   }
 ]
