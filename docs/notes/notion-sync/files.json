@@ -293,5 +293,14 @@
     "mode": "conclusion_row",
     "notion_url": "https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e",
     "note": "批次2 结论行 update_content 命中；Jira ADV-152 评论 10081；复扫 BLOCKER 0/CRITICAL 148（批次3 目标）"
+  },
+  {
+    "repo": "api/** + common/**（ADV-152 批次3/4 · Sonar CRITICAL 148→8，commit a793a4c + 9f73d08 + 60e1724）+ memory/notes/adv152-sonar-batch34-critical-clear.md",
+    "notion": "07 · Agent 体系 工具体系小节",
+    "status": "not_run",
+    "synced_at": "2026-11-30T00:05:00+08:00",
+    "mode": "conclusion_row",
+    "notion_url": "https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e",
+    "note": "NOT_RUN：update_content 需审批且本会话审批策略 never，07 分区批次3/4 结论行未写入；结论文案已备于 sync.md，Notion 写权限恢复后按 sync.md 本批段落补写"
   }
 ]

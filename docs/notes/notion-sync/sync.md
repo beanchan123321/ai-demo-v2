@@ -261,6 +261,16 @@ NOT_RUN / 遗留：
 
 本批无 NOT_RUN 遗留。
 
+## 2026-11-30 批次：ADV-152 Sonar 全量修复批次3+4 收尾（07 分区工具体系结论行 NOT_RUN 待补）
+
+背景：Bean 指令链「先全量提交，然后重新扫描」→ Sonar 最高化存量修复批次3/4 收口。执行事实：批次3（commit a793a4c，62 文件）清 148 条 CRITICAL（S1192/S1541/S134/S1067 集中消化，含 BiSqlValidator 拆辅助方法丢 return 的编译损伤热修）；批次4（commit 9f73d08，13 文件）复杂度拆分（KbIngestionOrchestrator 拆 9 辅助方法圈 18→合格、Neo4jGraphWriter writeNodes/writeEdges、HybridRetrievalStoreClient toWikiHits/toVectorCandidates、ChartController fillDataRows、DatasetServiceImpl applyExistingSettings、MaterializedTableRefreshService dorisTypeFromMetadata、SecretReencryptTool VALUE_OPTIONS 选项表、SqlParamInjector S126、ServletRequestUtil parseForwardedHops、UserOperationLogServiceImpl while 拉平）；S1192 补漏（commit 60e1724）AiGatewayClient X-Internal-Token 常量化、EsIndexWriter doc_id、SecretReencryptTool SECRET_KEYS 选项引用。本地 SonarQube 复扫（基于 60e1724，CE SUCCESS）：CRITICAL 148→8，全部安全类 NEEDS-ACCEPT 保留项（TotpUtil S4790×1、Sm4Util S5542×4、TlsSupport S5527×1+S4830×2），BLOCKER 0/MAJOR 107/MINOR 136/INFO 6；8 模块编译全绿；GitNexus detect-changes 13 文件/37 符号/12 执行流，HIGH 风险人工复核为语义保持重构无行为回归。
+
+| Notion 页面 | 更新内容 | 结果 |
+| --- | --- | --- |
+| [07 · Agent 体系](https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e) | 工具体系小节「画图技能全员化」行后追加「Sonar 全量修复批次3+4」结论行：批次3 62 文件 148 条 CRITICAL、批次4 复杂度拆分、S1192 补漏、复扫 CRITICAL 148→8（仅剩安全 NEEDS-ACCEPT）、编译/GitNexus 证据 | NOT_RUN（update_content 需审批且本会话审批策略 never，写入被拒） |
+
+NOT_RUN：07 分区批次3/4 结论行（待 Notion 写权限/审批策略恢复后，以本批表格行文案补写并回读确认）。其余 Notion 义务（files.json 复合条目已登记 not_run 状态）无额外 NOT_RUN。
+
 ## 2026-11-29 批次：ADV-152 Sonar 全量修复批次2（07 分区工具体系行）
 
 背景：Bean 指令全量修复 Sonar 存量并保持两个子代理并行。执行事实：批次2 落盘 commit aa4c62c（187 文件，+9029/-3479）+ 热修 2cf6b4f（admin-api 2 处编译损伤：TotpController 静态字段 + SysUserController 注入字段）；全仓 mvn verify（含测试）BUILD SUCCESS；secrets 扫描 api/ gateway/ 无命中；GitNexus detect-changes HIGH（252 符号/181 文件）逐项人工复核放行（行为保持重构，无签名变更）；本地 SonarQube 复扫（基于 2cf6b4f）BLOCKER 清零、CRITICAL 剩 148（S1192×43/S1541×39/S134×16/S1067×16/S3776×10/S121×10 + 安全类×8，批次3 目标）、MAJOR 4168（S1176×2180 等下一阶段）。Jira ADV-152 已评论（commentId 10081）。
