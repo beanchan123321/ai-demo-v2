@@ -11,6 +11,23 @@ import java.util.regex.Pattern;
  * SQL 标识符白名单校验器（ADV-152 / Sonar S2077）。
  * <p>白名单：{@code ^[A-Za-z0-9_$]+$}，长度 1..64（Doris/MySQL 标识符长度上限为 64）。
  * 校验失败抛出 {@link IllegalArgumentException}，调用方负责将异常映射为业务错误。</p>
+ * <h2>正则差异说明（ADV-152 评审 #3）</h2>
+ * <p>本类是动态标识符的<b>权威最外层白名单</b>：调用方入口处的历史正则层
+ * （{@code MaterializedTableRefreshService.SAFE_IDENTIFIER} =
+ * {@code ^[a-zA-Z_]\w*$}，{@code DatasetServiceImpl.SIMPLE_IDENTIFIER_REGEX} =
+ * {@code ^\w+$}）保留作<b>历史兼容层</b>，用于维持既有调用点的先行快速拒绝语义。
+ * 三者口径有意不一致，不统一正则：</p>
+ * <ul>
+ *   <li>历史层禁止首字符为数字且禁止 {@code $}，但无长度上限；本类允许数字开头与
+ *       {@code $}，并强制 ≤64 字符。本类是三者的宽松并集，因此经历史层放行的标识符
+ *       不会在本类被二次拒绝（长度上限超出 Doris/MySQL 64 字符物理上限的除外），
+ *       不破坏既有合法表名。</li>
+ *   <li>真正决定执行面的是本类校验：所有拼接点最终必须经
+ *       {@link #validateOrThrow}（服务层，映射 BusinessException）或
+ *       {@link #validate}（静态配置，IAE 直达调用方）收口。</li>
+ *   <li>新增拼接点<b>禁止</b>另立第三套正则：直接复用本类入口；历史层正则
+ *       仅限既有调用点继续使用，不作新代码模板。</li>
+ * </ul>
  */
 public final class SqlIdentifier {
     /** 允许字母/数字/下划线/$；Doris 与 MySQL 标识符长度上限 64 字符。 */

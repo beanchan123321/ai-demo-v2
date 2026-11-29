@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.*;
  *   <li>formatColumnDef: 合法字段名 → 正常格式化</li>
  *   <li>formatColumnDef: 非法字段名 → 抛 BusinessException</li>
  *   <li>escapeSql: 单引号转义</li>
+ *   <li>escapeSql: 反斜杠先于单引号转义（ADV-152 评审 #6）</li>
  *   <li>createDorisTable(旧签名): 抛 UnsupportedOperationException</li>
  * </ul>
  */
@@ -219,6 +220,18 @@ class DorisSchemaServiceImplTest {
         void shouldReturnAsIsForNormalString() {
             String result = ReflectionTestUtils.invokeMethod(service, "escapeSql", "normal_text");
             assertEquals("normal_text", result);
+        }
+        @Test
+        @DisplayName("ADV-152 #6: 以反斜杠结尾 → 反斜杠被翻倍，字面量不再未闭合")
+        void shouldDoubleTrailingBackslash() {
+            String result = ReflectionTestUtils.invokeMethod(service, "escapeSql", "x\\");
+            assertEquals("x\\\\", result);
+        }
+        @Test
+        @DisplayName("ADV-152 #6: 反斜杠先于单引号转义 → \\' 不再逃逸引号")
+        void shouldEscapeBackslashBeforeQuote() {
+            String result = ReflectionTestUtils.invokeMethod(service, "escapeSql", "a\\'");
+            assertEquals("a\\\\''", result);
         }
     }
     // ═══════════════════════════════════════════════════

@@ -377,8 +377,11 @@ public class MaterializedTableRefreshService {
         // wrapSelectAsInsert），执行探针前统一再过一次 BiSqlValidator（幂等：单条 SELECT、禁危险函数/语法、禁系统库、长度上限）。
         // 动态整条 SELECT 是 BI 业务设计（数据集查询即用户编写的 SELECT 文本），无法 PreparedStatement 参数化；
         // 注入面由 AST 白名单校验消除：非 SELECT/多语句/危险语法/系统库一律拒绝，外层括号包裹防止语句边界逃逸。
-        biSqlValidator.validate(stripTrailingSemicolon(selectSql));
-        String probe = "SELECT * FROM (" + stripTrailingSemicolon(selectSql) + ") AS _schema_probe LIMIT 0";
+        // ADV-152 评审 #1：校验与探针必须使用同一份 SQL 文本，消除双计算导致的漂移面；
+        // stripTrailingSemicolon 幂等（循环剥离全部尾部分号），单次截断结果与原双计算完全一致。
+        String strippedSql = stripTrailingSemicolon(selectSql);
+        biSqlValidator.validate(strippedSql);
+        String probe = "SELECT * FROM (" + strippedSql + ") AS _schema_probe LIMIT 0";
         try (ResultSet rs = stmt.executeQuery(probe)) {
             ResultSetMetaData md = rs.getMetaData();
             List<ColumnDefinition> columns = new ArrayList<>();

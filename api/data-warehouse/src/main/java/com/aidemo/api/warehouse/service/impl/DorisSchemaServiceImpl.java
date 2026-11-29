@@ -272,11 +272,15 @@ public class DorisSchemaServiceImpl implements DorisSchemaService {
         return null;
     }
     /**
-     * SQL 转义（单引号双写）
+     * SQL 字面量转义：先转义反斜杠再转义单引号。
+     * <p>反斜杠必须先处理：若只做单引号双写，输入以反斜杠结尾（如 {@code x\}）时，
+     * 后续引号会被 MySQL/Doris 字符串字面量语义转义，产生未闭合字面量或改变谓词解析；
+     * ADV-152 评审 #6 补齐后，与标识符白名单校验构成完整双防线。</p>
      */
     private String escapeSql(String str) {
         if (str == null) return "";
-        return str.replace("'", "''");
+        return str.replace("\\", "\\\\")
+                .replace("'", "''");
     }
     /**
      * 检查 Doris 表是否存在

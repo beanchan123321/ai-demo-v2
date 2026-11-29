@@ -642,11 +642,11 @@ public class DatasetServiceImpl implements DatasetService {
         int pageNum = safePageNum(request.getPageNum());
         int pageSize = safePageSize(request.getPageSize());
         int offset = safeOffset(pageNum, pageSize);
-        // 查询总行数
+        // ADV-152 评审 #4：明细分页 SELECT 与 COUNT 一致走公共白名单校验，
+        // 消除同方法 COUNT 已 sanitize 而 SELECT 裸拼接的动态 SQL 拼接面（Sonar S2077）。
         long total = jdbc.queryForObject(DORIS_COUNT_SQL.formatted(sanitizeIdentifier(dorisTable)), Long.class); // NOSONAR: 标识符已过白名单校验
-        // 分页查询数据
-        String sql = SQL_SELECT_PREFIX + "* FROM `" + dorisTable + "`" + SQL_LIMIT_PREFIX + pageSize + SQL_OFFSET_PREFIX + offset;
-        List<java.util.Map<String, Object>> rows = jdbc.queryForList(sql);
+        String sql = SQL_SELECT_PREFIX + "* FROM `" + sanitizeIdentifier(dorisTable) + "`" + SQL_LIMIT_PREFIX + pageSize + SQL_OFFSET_PREFIX + offset;
+        List<java.util.Map<String, Object>> rows = jdbc.queryForList(sql); // NOSONAR: 标识符已过白名单校验
         // 查找数据集表元数据，获取原始表头（origin_name）
         DwDatasetTable datasetTable = tableMapper.selectByDorisTable(dorisTable);
         Map<String, String> colToOriginName = new HashMap<>();
@@ -1140,10 +1140,12 @@ public class DatasetServiceImpl implements DatasetService {
         // 分页查询数据（显式列：物理列 + 计算字段内联表达式）
         // 仅查询 Doris 物化表时使用 Doris 列名；查询 doris 类型数据源的源表时仍用原始列名
         String selectList = buildExplicitSelectList(dsFields);
-        String sql = SQL_SELECT_PREFIX + selectList + " FROM `" + tableName + "`"
+        // ADV-152 评审 #5：分页 SELECT 与 COUNT 一致走公共白名单校验，
+        // 消除同方法 COUNT 已 sanitize 而 SELECT 裸拼接的动态 SQL 拼接面（Sonar S2077）。
+        String sql = SQL_SELECT_PREFIX + selectList + " FROM `" + sanitizeIdentifier(tableName) + "`"
                 + (ctx.paramWhere() != null ? SQL_WHERE_PREFIX + ctx.paramWhere() : "")
                 + SQL_LIMIT_PREFIX + ctx.pageSize() + SQL_OFFSET_PREFIX + offset;
-        List<java.util.Map<String, Object>> rows = jdbc.queryForList(sql);
+        List<java.util.Map<String, Object>> rows = jdbc.queryForList(sql); // NOSONAR: 标识符已过白名单校验
         // 构建列 -> SQL 类型/显示名映射（计算字段列名为 c_{id}） // by [GLM] CHB S3776 提取
         Map<String, String> colToSqlType = new HashMap<>();
         Map<String, DwDatasetField> colToField = new HashMap<>();
