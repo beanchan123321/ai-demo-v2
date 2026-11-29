@@ -6,7 +6,6 @@ import hashlib
 import json
 import re
 import sys
-import tomllib
 from datetime import datetime, timezone
 from urllib.parse import unquote, urlsplit
 
@@ -67,14 +66,13 @@ def main() -> int:
               and {p["id"] for p in plans["agents"]} == set(roles))
 
         for role_id, role in roles.items():
-            config = tomllib.loads(read(role["config"]))
-            check(role_id + " config", config.get("name") == role_id
-                  and all(isinstance(config.get(k), str) and config[k].strip()
-                          for k in ("name", "description", "developer_instructions")))
-            instructions = config["developer_instructions"]
-            check(role_id + " executable contract references", all(p in instructions for p in
-                  (role["manual"], role["plan"], "agents/CONTRACT.md", "agents/tools/MANUAL.md"))
-                  and "APPROVED" in instructions and "SHA256" in instructions)
+            if "config" in role:
+                check(role_id + " config removed after ADV-153", False,
+                      "config key must be deleted from registry (single-session role model)")
+            manual_body = read(role["manual"])
+            check(role_id + " manual executable contract", "ADV-153" in manual_body
+                  and "docs/agents/approvals/ADV-12-approved.json" in manual_body and "APPROVED" in manual_body)
+            check(role_id + " manual approved bytes", role["manual"] in assets)
             for key in ("manual", "plan"):
                 body = read(role[key])
                 numbers = [int(x) for x in re.findall(r"^## (\d+)\.", body, re.M)]
@@ -92,7 +90,6 @@ def main() -> int:
                 body = read(filename)
                 check(role_id + " skill " + name, body.startswith("---\n")
                       and ("name: " + name + "\n") in body and "description:" in body and filename in assets)
-            check(role_id + " config approved bytes", role["config"] in assets)
         for alias in registry["modes"]:
             check("alias " + alias["id"], alias.get("status") == "DEPRECATED_ALIAS"
                   and alias.get("alias_of") in roles and (ROOT / alias["manual"]).is_file())
@@ -143,7 +140,7 @@ def main() -> int:
         check("current design task packet", not errors, errors)
         source_roots = ["agents", ".agent", "docs/agents", "docs/standards", "docs/workflows", "docs/references", ".codex"]
         md_files = [ROOT / "AGENTS.md", ROOT / "docs/notes/THEORY.MD"]
-        parsed = {"markdown": 0, "json": 0, "toml": 0, "python": 0}
+        parsed = {"markdown": 0, "json": 0, "python": 0}
         for folder in source_roots:
             for filename in sorted((ROOT / folder).rglob("*")):
                 if not filename.is_file() or "__pycache__" in filename.parts:
@@ -152,9 +149,6 @@ def main() -> int:
                 if filename.suffix == ".json":
                     load(rel)
                     parsed["json"] += 1
-                elif filename.suffix == ".toml":
-                    tomllib.loads(read(rel))
-                    parsed["toml"] += 1
                 elif filename.suffix == ".py":
                     ast.parse(read(rel), filename=rel)
                     parsed["python"] += 1

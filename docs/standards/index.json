@@ -859,8 +859,8 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新；2026-11-23 全流程Jira / Notion监管：任务管理规范升1.5.0（TM-12需求单与迭代记录、TM-13缺陷监管），域总则升1.2.0同步细则",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "3cf375f0ddf23d1d9e7bbeb0658e2e4f0ab342d540e508e8195d4de915c7b3c3",
-        "previous_sha256": "ac41f20f95e0b5cc26bab52d45c0392b0ec8a20abd73c5c63dec886409ba2570"
+        "sha256": "5b6f37d4087962d5250cc418531fa51e2bb975cc8c4539afe9ea224d4b2b8fb1",
+        "previous_sha256": "3cf375f0ddf23d1d9e7bbeb0658e2e4f0ab342d540e508e8195d4de915c7b3c3"
       },
       "history": [
         {
@@ -907,11 +907,18 @@
           "date": "2026-11-23",
           "note": "全流程Jira / Notion监管：SPEC-TASK-MANAGEMENT升1.5.0新增TM-12需求单与迭代记录、TM-13缺陷监管（Bean 2026-11-23 会话指令）",
           "approval_id": "LOCAL-20261123-Jira / Notion-FIGMA"
+        },
+        {
+          "version": "1.2.5",
+          "status": "APPROVED",
+          "date": "2026-11-29",
+          "note": "单会话执行：SPEC-AGENT-DISPATCH升1.2.0（禁spawn）与SPEC-ROUTING-MATRIX升1.1.0（角色切换），ADV-153（Bean 2026-11-29 指令）",
+          "approval_id": "ADV-153"
         }
       ],
       "status": "APPROVED",
       "content_status": "COMPLETE",
-      "version": "1.2.4",
+      "version": "1.2.5",
       "specifications": [
         "SPEC-AGENT-DISPATCH",
         "SPEC-ROUTING-MATRIX",

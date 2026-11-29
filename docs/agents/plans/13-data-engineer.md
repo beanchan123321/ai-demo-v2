@@ -5,7 +5,7 @@ agent_id: data_engineer
 task: ADV-12
 approval: ADV-12-APPROVAL-20261121-SPEC-EXT
 ---
-> 历史建设规划归档（日常执行以 .codex/agents/*.toml、.agent/agents/*.md 与 docs/standards/*/STANDARD.md 为准）。
+> 历史建设规划归档（日常执行以 agents/runbooks/data-engineer.md 与 docs/standards/*/STANDARD.md 为准）。
 
 
 # Data Engineer 工作规划

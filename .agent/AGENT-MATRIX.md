@@ -4,7 +4,7 @@
 
 | 角色 | 默认写域上限 | 工具 | 规范领域 |
 | --- | --- | --- | --- |
-| main_orchestrator | .agents/**<br>docs/agents/**<br>agents/**<br>docs/references/**<br>.agent/**<br>.codex/agents/**（单元配置，主控托管）<br>docs/standards/orchestration/**<br>docs/standards/*.json（目录级索引）<br>docs/standards/README.md<br>AGENTS.md | repository、agent-system、ones | orchestration、product、architecture、testing、documentation |
+| main_orchestrator | .agents/**<br>docs/agents/**<br>agents/**<br>docs/references/**<br>.agent/**<br>docs/standards/orchestration/**<br>docs/standards/*.json（目录级索引）<br>docs/standards/README.md<br>AGENTS.md | repository、agent-system、ones | orchestration、product、architecture、testing、documentation |
 | product_manager | docs/prd/**<br>docs/product/**<br>docs/requirements/**（兼容）<br>docs/standards/product/** | repository、ones、agent-system | product |
 | solution_architect | docs/architecture/**<br>docs/standards/architecture/**<br>docs/standards/database/**<br>docs/standards/api/** | repository、maven、agent-system | architecture、database、api、performance |
 | ui_ux_designer | docs/design/**<br>docs/standards/ui-ux/**<br>docs/standards/design-system/**<br>docs/standards/interaction/**<br>docs/standards/responsive/** | repository、figma、playwright、agent-system | ui-ux、design-system、interaction、responsive |

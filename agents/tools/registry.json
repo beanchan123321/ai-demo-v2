@@ -1083,7 +1083,6 @@
         "docs/agents/**",
         "docs/standards/**",
         "docs/workflows/**",
-        ".codex/agents/**",
         ".agent/**",
         "docs/references/**"
       ],
@@ -1197,7 +1196,6 @@
         "docs/agents/**",
         "docs/standards/**",
         "docs/workflows/**",
-        ".codex/agents/**",
         ".agent/**",
         "docs/references/**"
       ],

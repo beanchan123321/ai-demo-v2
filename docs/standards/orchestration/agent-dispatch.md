@@ -2,7 +2,7 @@
 id: SPEC-AGENT-DISPATCH
 status: APPROVED
 content_status: COMPLETE
-version: 1.1.2
+version: 1.2.0
 owner: main_orchestrator
 ---
 
@@ -30,8 +30,8 @@ owner: main_orchestrator
 
 | 规则ID | 级别 | 执行要求 | 核验方法 |
 | --- | --- | --- | --- |
-| SPEC-AGENT-DISPATCH-01 | MUST | 按任务所需交付物选择单元，单元选择以 SPEC-ROUTING-MATRIX 路由矩阵为准；主控自做仅限QUICK且交付全部落在主控写域，其余按矩阵派发必需单元，不启动全队。 | 计划中每个参与单元有具体输入/输出/AC；无交付责任不得启动；主控自做对照 ROUTE-03 判据。 |
-| SPEC-AGENT-DISPATCH-02 | MUST | 只有用户或适用AGENTS/Skill明确允许时才spawn；不要把工具存在当委派授权。 | 记录授权来源与实际spawn参数，不覆盖默认模型。 |
+| SPEC-AGENT-DISPATCH-01 | MUST | 按任务所需交付物选择单元，单元选择以 SPEC-ROUTING-MATRIX 路由矩阵为准；主会话自做仅限QUICK且交付全部落在主控写域，其余按矩阵归属单元并按 agents/runbooks/<unit>.md 手册在单会话内切换执行，不启动全队。 | 计划中每个参与单元有具体输入/输出/AC；无交付责任不得启动；主控自做对照 ROUTE-03 判据。 |
+| SPEC-AGENT-DISPATCH-02 | MUST | 禁止 spawn 子 Agent / invoke_subagent（2026-11-29 ADV-153 Bean 指令：多 Agent 并发压垮 LLM 网关且 Antigravity 子 Agent 4 倍计费）；跨写域工作以任务包约束，在单会话内按角色手册顺序切换完成。 | 交付摘要无子 Agent 记录；跨写域交接有任务包与角色切换记录。 |
 | SPEC-AGENT-DISPATCH-03 | MUST | 任务交接先落有效JSON，使用具体文件写域，禁止src/**等未来无限范围。 | task_packet.py通过后方可交接。 |
 | SPEC-AGENT-DISPATCH-04 | MUST | 将依赖标为前置任务ID；依赖未验收不能把下游结果当最终交付。 | 任务图无循环，前置输出真实存在。 |
 | SPEC-AGENT-DISPATCH-05 | MUST | 同一目录同一时刻仅一个写者；公共POM、package、索引串行交接。 | --parallel校验拒绝同目录冲突；冲突先停止新写者。 |
@@ -43,13 +43,13 @@ owner: main_orchestrator
 
 1. 读取本规范对应输入及相关实现，用rg定位调用者和配置；检查版本、授权环境和本任务适用规则。
 2. 识别交付责任与可并行独立文件，选择最小参与集合。
-3. 校验包后调度，维护写锁、依赖和失败处理。
+3. 校验包后在单会话内按依赖顺序切换角色执行，维护写锁、依赖和失败处理。
 4. 读取实际文件/退出码/报告，释放写锁并组织独立验收。
 5. 将规则ID映射到检查结果、实际文件和原始证据，交未参与实现者复核；不适用规则说明原因和依据。
 
 ## 6. 禁止事项、失败及例外
 
-未知授权不创建子单元；依赖/写域冲突先解决，工具或信息阻塞明确责任与下一步。不得删断言、降门槛或伪造批准变绿；例外与授权流程见 agents/CONTRACT.md 与 docs/quality/DECISIONS.md，未批准维持原规则。
+禁止 spawn 子 Agent（DISPATCH-02）；依赖/写域冲突先解决，工具或信息阻塞明确责任与下一步。不得删断言、降门槛或伪造批准变绿；例外与授权流程见 agents/CONTRACT.md 与 docs/quality/DECISIONS.md，未批准维持原规则。
 
 ## 7. 实施示例与反例
 
@@ -59,7 +59,7 @@ owner: main_orchestrator
 
 ### 异常或反例
 
-“全部12个一起开始”，且测试和前端同时改同一目录，或以子单元说完成直接判PASS。
+“全部12个一起开始”，且测试和前端同时改同一目录，或以未实际执行的角色手册名义虚报完成。
 
 ## 8. 验证、工具和交付验收
 
@@ -73,7 +73,7 @@ Workflow 与原始报告要求见 docs/workflows/ 与 agents/CONTRACT.md；首�
 
 ## 9. 版本、评审及维护
 
-1.1.0 · 2026-11-21 · APPROVED · Bean批准路由矩阵闭环（ADV-12-APPROVAL-20261121-ROUTE）：单元选择以SPEC-ROUTING-MATRIX为准，主控自做收窄为QUICK且交付全部落在主控写域。1.0.0 · 2026-11-20 首批细则由Bean明确批准。批准记录与SHA256见 docs/agents/approvals/ADV-12-approved.json。后续实质修改进入新的DRAFT版本，不能静默沿用批准。
+1.2.0 · 2026-11-29 · APPROVED · Bean指令双端禁用子 Agent（ADV-153）：DISPATCH-01/02 改单会话角色切换口径。1.1.0 · 2026-11-21 · APPROVED · Bean批准路由矩阵闭环（ADV-12-APPROVAL-20261121-ROUTE）：单元选择以SPEC-ROUTING-MATRIX为准，主控自做收窄为QUICK且交付全部落在主控写域。1.0.0 · 2026-11-20 首批细则由Bean明确批准。批准记录与SHA256见 docs/agents/approvals/ADV-12-approved.json。后续实质修改进入新的DRAFT版本，不能静默沿用批准。
 
 关联领域总则：docs/standards/README.md。跨领域重复概念只引用对应责任规范，不能产生相反阈值。
 

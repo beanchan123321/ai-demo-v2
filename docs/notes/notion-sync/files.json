@@ -266,5 +266,14 @@
     "mode": "reference_link",
     "notion_url": "https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e",
     "note": "覆盖率 33.2%→90% 差距与分批路线在 Notion 行内引用仓库路径（.artifacts 为本地产物不入库，仅登记指针）"
+  },
+  {
+    "repo": "agents/runbooks/*.md（13 单元唯一执行依据）+ agents/registry.json + .agent/tools/validate_design.py + docs/standards/orchestration/*（ADV-153）",
+    "notion": "07 · Agent 体系（执行模式结论行 + 规模表机器配置行 + 头部执行模式口径）",
+    "status": "synced",
+    "synced_at": "2026-11-29T12:50:00+08:00",
+    "mode": "conclusion_row",
+    "notion_url": "https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e",
+    "note": "ADV-153：双端禁用子 Agent，13 单元降级主会话角色指令库；头部口径、规模表行、执行模式结论段、维护规则 TOML→runbook 四处 update_content 命中并回读确认"
   }
 ]

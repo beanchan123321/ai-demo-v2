@@ -46,6 +46,7 @@
 | [kodus-ocr-integration.md](notes/kodus-ocr-integration.md) | kodus/ocr 审查工具链 | ADV-144/149：三层分工（kodus PR级/ocr 本地diff/Sonar静态门禁）+ 五角色分配 + MCP 双端独立配置（junction 不覆盖 MCP） | 2026-11-28 |
 | [v1-testgen-port-adv151.md](notes/v1-testgen-port-adv151.md) | V1 testgen 单测生成移植 | ADV-151：EvoLLM 混合生成落 quality/testgen/（zcode 网关 glm-5.3-flash）+ 双角色分配 + AI 产物 out/ 暂存红线；ast-grep/JMeter 已就绪不重复 | 2026-11-29 |
 | [adv152-full-quality-chain-drill.md](notes/adv152-full-quality-chain-drill.md) | ADV-152 全量质量链练兵 | Sonar 51 条清零+15 profile 最高化、kodus/ocr 两轮评审闭环、SqlIdentifier 集中校验模式、ocr --concurrency 2 防限流、SonarCloud Automatic Analysis 只能网页端关 | 2026-11-29 |
+| [adv153-single-session-no-subagent.md](notes/adv153-single-session-no-subagent.md) | 单会话禁用子 Agent | ADV-153：双端禁 spawn，13 单元降级主会话角色指令库（runbook 唯一依据）；TOML/MD/同步脚本删除，40 资产哈希轮换，verify 1819 项全绿 | 2026-11-29 |
 
 ## 其余笔记
 

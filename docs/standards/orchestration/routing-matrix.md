@@ -2,7 +2,7 @@
 id: SPEC-ROUTING-MATRIX
 status: APPROVED
 content_status: COMPLETE
-version: 1.0.0
+version: 1.1.0
 owner: main_orchestrator
 ---
 
@@ -29,7 +29,7 @@ owner: main_orchestrator
 | 规则ID | 级别 | 执行要求 | 核验方法 |
 | --- | --- | --- | --- |
 | SPEC-ROUTING-MATRIX-01 | MUST | 每个交付文件先归属唯一责任单元（以 agents/registry.json 写域为准，跨写域拆分交付），再按路由矩阵选择执行者。 | 路由判定表逐文件记录归属单元与依据；route-audit 结果无 UNROUTED。 |
-| SPEC-ROUTING-MATRIX-02 | MUST | 委派先落任务包（JSON），指定目标单元、具体写域、AC 与 verify 命令；无任务包不得spawn执行单元。 | task_packet.py 通过；spawn 前记录任务包路径。 |
+| SPEC-ROUTING-MATRIX-02 | MUST | 跨写域任务先落任务包（JSON），指定目标单元、具体写域、AC 与 verify 命令；无任务包不得在单会话内切换其他责任单元角色执行。 | task_packet.py 通过；角色切换前记录任务包路径。 |
 | SPEC-ROUTING-MATRIX-03 | MUST | 主控自做仅限 QUICK 且交付全部落在主控写域（以 agents/registry.json 当前记载为准）；STANDARD 及以上涉及其他单元写域必须派发，例外须记录规则ID、理由并交独立复核。 | route-audit 的 SELF-DONE 例外清单逐条有理由与复核记录。 |
 | SPEC-ROUTING-MATRIX-04 | MUST | 交付前对每个交付文件运行 route-audit（py -3 .agent/tools/route_audit.py）：反查写域归属单元与实际执行者，不一致记例外；UNROUTED 或未记录例外不得宣布交付。 | route-audit 退出 0 或例外记录完整；结果留 .artifacts/agent-system/<task>/route-audit/。 |
 
@@ -53,7 +53,7 @@ owner: main_orchestrator
 | 独立验收、缺陷复测 | acceptance | docs/agents/acceptance/**、docs/standards/acceptance/** |
 | 主控域文档/注册表/校验脚本、统筹与例外裁决 | main_orchestrator | docs/agents/**、agents/**、docs/references/**、.agent/**、docs/standards/orchestration/** |
 
-路由步骤：1) 列交付文件清单并逐文件归属单元；2) 按 execution_mode 决定 QUICK 自做或 STANDARD/FULL 派发；3) 委派落任务包并spawn；4) 交付前运行 route-audit 并归档结果。
+路由步骤：1) 列交付文件清单并逐文件归属单元；2) 按 execution_mode 决定 QUICK 自做或 STANDARD/FULL 角色切换；3) 跨写域落任务包，在单会话内按 agents/runbooks/<unit>.md 手册顺序切换执行（禁止 spawn 子 Agent，ADV-153）；4) 交付前运行 route-audit 并归档结果。
 
 ## 6. 禁止事项、失败及例外
 
@@ -63,11 +63,11 @@ owner: main_orchestrator
 
 ### 正常实例
 
-经验沉淀任务交付 docs/notes/**：归属 tech_writer，落任务包后spawn tech_writer 执行；主控仅写 agents/tasks/*.json 与统筹文档；交付前 route-audit 全部 MAPPED。
+经验沉淀任务交付 docs/notes/**：归属 tech_writer，落任务包后在单会话内按 tech_writer 手册切换执行；主控仅写 agents/tasks/*.json 与统筹文档；交付前 route-audit 全部 MAPPED。
 
 ### 异常或反例
 
-主控直接替 tech_writer 写 docs/notes/**（STANDARD 违反 ROUTE-03）；交付文件未归属单元即开工（UNROUTED）；以“顺手改一行”为由跳过任务包委派（违反 ROUTE-02）。
+主控未切角色直接替 tech_writer 写 docs/notes/**（STANDARD 违反 ROUTE-03）；交付文件未归属单元即开工（UNROUTED）；以“顺手改一行”为由跳过任务包与角色切换（违反 ROUTE-02）。
 
 ## 8. 验证、工具和证据
 
@@ -77,4 +77,4 @@ owner: main_orchestrator
 
 ## 9. 版本、评审及维护
 
-1.0.0 · 2026-11-21 · APPROVED · Bean明确批准路由矩阵与审计闭环（ADV-12-APPROVAL-20261121-ROUTE）；批准记录与SHA256见 docs/agents/approvals/ADV-12-approved.json。后续实质修改进入新DRAFT统一审核。关联领域总则：docs/standards/README.md。
+1.1.0 · 2026-11-29 · APPROVED · Bean指令双端禁用子 Agent（ADV-153）：ROUTE-02/路由步骤/实例改单会话角色切换口径。1.0.0 · 2026-11-21 · APPROVED · Bean明确批准路由矩阵与审计闭环（ADV-12-APPROVAL-20261121-ROUTE）；批准记录与SHA256见 docs/agents/approvals/ADV-12-approved.json。后续实质修改进入新DRAFT统一审核。关联领域总则：docs/standards/README.md。

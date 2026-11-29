@@ -5,7 +5,7 @@ agent_id: tech_writer
 task: ADV-12
 approval: ADV-12-APPROVAL-20261120
 ---
-> 历史建设规划归档（日常执行以 .codex/agents/*.toml、.agent/agents/*.md 与 docs/standards/*/STANDARD.md 为准）。
+> 历史建设规划归档（日常执行以 agents/runbooks/tech-writer.md 与 docs/standards/*/STANDARD.md 为准）。
 
 
 # 11 Documentation 独立工作规划

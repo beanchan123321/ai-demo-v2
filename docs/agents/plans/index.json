@@ -83,7 +83,6 @@
       "id": "main_orchestrator",
       "name": "Main Orchestrator",
       "file": "docs/agents/plans/01-main-orchestrator.md",
-      "config": ".codex/agents/main-orchestrator.toml",
       "manual": "agents/runbooks/main-orchestrator.md",
       "sections": 18,
       "tools": [
@@ -123,7 +122,6 @@
       "id": "product_manager",
       "name": "Requirements",
       "file": "docs/agents/plans/02-requirements.md",
-      "config": ".codex/agents/product-manager.toml",
       "manual": "agents/runbooks/product-manager.md",
       "sections": 18,
       "tools": [
@@ -157,7 +155,6 @@
       "id": "solution_architect",
       "name": "Architecture",
       "file": "docs/agents/plans/03-architecture.md",
-      "config": ".codex/agents/solution-architect.toml",
       "manual": "agents/runbooks/solution-architect.md",
       "sections": 18,
       "tools": [
@@ -193,7 +190,6 @@
       "id": "ui_ux_designer",
       "name": "Design",
       "file": "docs/agents/plans/04-design.md",
-      "config": ".codex/agents/ui-ux-designer.toml",
       "manual": "agents/runbooks/ui-ux-designer.md",
       "sections": 18,
       "tools": [
@@ -234,7 +230,6 @@
       "id": "java_developer",
       "name": "Backend",
       "file": "docs/agents/plans/05-backend.md",
-      "config": ".codex/agents/java-developer.toml",
       "manual": "agents/runbooks/java-developer.md",
       "sections": 18,
       "tools": [
@@ -274,7 +269,6 @@
       "id": "vue_developer",
       "name": "Frontend",
       "file": "docs/agents/plans/06-frontend.md",
-      "config": ".codex/agents/vue-developer.toml",
       "manual": "agents/runbooks/vue-developer.md",
       "sections": 18,
       "tools": [
@@ -320,7 +314,6 @@
       "id": "code_reviewer",
       "name": "Code Quality",
       "file": "docs/agents/plans/07-code-quality.md",
-      "config": ".codex/agents/code-reviewer.toml",
       "manual": "agents/runbooks/code-reviewer.md",
       "sections": 18,
       "tools": [
@@ -363,7 +356,6 @@
       "id": "ai_test_engineer",
       "name": "AI Test",
       "file": "docs/agents/plans/08-ai-test.md",
-      "config": ".codex/agents/ai-test-engineer.toml",
       "manual": "agents/runbooks/ai-test-engineer.md",
       "sections": 18,
       "tools": [
@@ -412,7 +404,6 @@
       "id": "security_engineer",
       "name": "Security",
       "file": "docs/agents/plans/09-security.md",
-      "config": ".codex/agents/security-engineer.toml",
       "manual": "agents/runbooks/security-engineer.md",
       "sections": 18,
       "tools": [
@@ -455,7 +446,6 @@
       "id": "devops_engineer",
       "name": "DevOps",
       "file": "docs/agents/plans/10-devops.md",
-      "config": ".codex/agents/devops-engineer.toml",
       "manual": "agents/runbooks/devops-engineer.md",
       "sections": 18,
       "tools": [
@@ -497,7 +487,6 @@
       "id": "tech_writer",
       "name": "Documentation",
       "file": "docs/agents/plans/11-documentation.md",
-      "config": ".codex/agents/tech-writer.toml",
       "manual": "agents/runbooks/tech-writer.md",
       "sections": 18,
       "tools": [
@@ -533,7 +522,6 @@
       "id": "acceptance",
       "name": "Acceptance",
       "file": "docs/agents/plans/12-acceptance.md",
-      "config": ".codex/agents/acceptance.toml",
       "manual": "agents/runbooks/acceptance.md",
       "sections": 18,
       "tools": [
@@ -580,7 +568,6 @@
       "id": "data_engineer",
       "name": "Data Engineer",
       "file": "docs/agents/plans/13-data-engineer.md",
-      "config": ".codex/agents/data-engineer.toml",
       "manual": "agents/runbooks/data-engineer.md",
       "sections": 18,
       "tools": [
@@ -610,7 +597,7 @@
   "approval": {
     "id": "ADV-12-APPROVAL-20261121-SPEC-EXT",
     "approved_by": "Bean",
-    "approved_at": "2026-11-21T00:00:00.000Z",
+    "approved_at": "2026-11-21T00:00:00Z",
     "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
     "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
     "record": "docs/agents/approvals/ADV-12-approved.json"

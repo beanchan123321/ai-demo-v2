@@ -2,7 +2,7 @@
 
 状态 APPROVED。Bean 已明确批准本批设计、配置、Skills、Workflow 与全部规范，当前即按正式契约执行，无需再次确认。批准来源和最终内容摘要见 [批准记录](../docs/agents/approvals/ADV-12-approved.json)。
 
-1. 13份配置位于 .codex/agents/；保留既有10个name，main_orchestrator和acceptance补齐主控与独立验收，data_engineer为2026-11-21扩展的数据与BI工程单元。角色、写域、工具、Skills和Workflow由 registry.json 关联。
+1. ADV-153起双端禁用子Agent实例，13份TOML/MD配置已删除；13个执行单元降级为主会话按 SPEC-ROUTING-MATRIX 归属后切换的角色指令库，唯一执行依据为 agents/runbooks/<unit>.md。角色、写域、工具、Skills和Workflow由 registry.json 关联。
 2. 现有运行实例不能声称热加载；下一次实例化读取新TOML。当前主控直接遵循已批准契约和手册，不以重启或全角色测试拖延本地规则生效。
 3. 设计文件检查运行 py -3 .agent/tools/verify_agents.py，仅解析/核对本地文件并写 .artifacts/agent-system/design-validation.json，不运行服务、业务测试、扫描或全量工具探测。
 4. 未来实际任务先按QUICK / STANDARD / FULL选择最小流程：QUICK不强制任务包和独立复核，STANDARD保留项目检查与针对性验证，FULL才强制完整任务包、独立验收和完整证据。当前会话允许委派时才调度。

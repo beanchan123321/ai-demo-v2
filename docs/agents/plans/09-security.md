@@ -5,7 +5,7 @@ agent_id: security_engineer
 task: ADV-12
 approval: ADV-12-APPROVAL-20261120
 ---
-> 历史建设规划归档（日常执行以 .codex/agents/*.toml、.agent/agents/*.md 与 docs/standards/*/STANDARD.md 为准）。
+> 历史建设规划归档（日常执行以 agents/runbooks/security-engineer.md 与 docs/standards/*/STANDARD.md 为准）。
 
 
 # 09 Security 独立工作规划

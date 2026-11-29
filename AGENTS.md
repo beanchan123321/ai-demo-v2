@@ -6,7 +6,7 @@
 
 ## 强制委派与路由协议（双端第一屏，不可绕过）
 
-常态委派授权：用户下达研发任务即默认授权自动调用对应子 Agent（Antigravity `invoke_subagent` / Codex subagents），无需二次请示是否允许委派；仅当用户明确要求「不要委派/你直接改」或纯只读问答时由主会话直接处理。主会话与 `main_orchestrator` 严禁直接编辑业务源码：`api/**`、`common/**`、`gateway/**`、`pom.xml` 必须派发 `java_developer`；`web/**`（.vue/.ts/.css）派发 `vue_developer`；`ops/mysql/**`、`ops/doris/**`、数据字典/ER 图派发 `data_engineer`；`docs/prd/**` 派发 `product_manager`；`docs/architecture/**` 派发 `solution_architect`；`docs/design/**` 派发 `ui_ux_designer`；`ops/docker*`、`.github/workflows/**`、`scripts/**` 派发 `devops_engineer`；`quality/**` 与测试计划派发 `ai_test_engineer`；审查/安全/文档/独立验收分别派发 `code_reviewer`、`security_engineer`、`tech_writer`、`acceptance`。跨 ≥2 领域任务先拆子任务清单，独立目录并行派发；交付摘要必须列明调用的子 Agent 与各自验证证据，最后由未参与实现的 `acceptance` 或 `code_reviewer` 独立复核。所有架构/编码/评审/测试类单元把 GitNexus 图谱作为强制步骤：开工先经 `scripts/gitnexus.ps1` 的 context/impact 查调用链与影响面（索引未同步先 `npm run graph:analyze`，正常由 post-commit hook 自动刷新），收尾提交前运行 `detect-changes -Scope all` 并记录风险结论，HIGH/CRITICAL/UNKNOWN 风险不得静默放行。治理与文档小修（`AGENTS.md`、`.agent/**`、治理类 docs）可由主控直接处理。完整红线见 `.agent/rules/mandatory-delegation.md`。
+单会话执行协议（2026-11-29 Bean 指令，双端一致，不可绕过）：禁止 spawn 子 Agent / `invoke_subagent`——多 Agent 并发会导致 LLM 网关过载（504），Antigravity 自定义子 Agent 另按 4 倍配额计费；旧版「常态授权调用子 Agent」废止。13 个执行单元不再实例化为独立会话：主会话按 SPEC-ROUTING-MATRIX 逐文件归属写域责任单元，按对应 `agents/runbooks/<unit>.md` 角色手册切换执行，写域红线、工具约束与 Jira/Notion 义务随手册生效。主会话严禁直接编辑业务写域：`api/**`、`common/**`、`gateway/**`、`pom.xml` 属 `java_developer`；`web/**`（.vue/.ts/.css）属 `vue_developer`；`ops/mysql/**`、`ops/doris/**`、数据字典/ER 图属 `data_engineer`；`docs/prd/**` 属 `product_manager`；`docs/architecture/**` 属 `solution_architect`；`docs/design/**` 属 `ui_ux_designer`；`ops/docker*`、`.github/workflows/**`、`scripts/**` 属 `devops_engineer`；`quality/**` 与测试计划属 `ai_test_engineer`；审查/安全/文档/独立验收依次按 `code_reviewer`、`security_engineer`、`tech_writer`、`acceptance` 手册执行。跨 ≥2 写域任务先拆子任务清单并落任务包（`agents/tasks/<task>.json`），单线程按依赖顺序切换角色完成，同目录同一时刻仅一个角色在写；交付摘要列明各交付文件的归属单元与验证证据，作者自测外由未参与该产物的复核角色按手册复核。所有架构/编码/评审/测试类变更把 GitNexus 图谱作为强制步骤：开工先经 `scripts/gitnexus.ps1` 的 context/impact 查调用链与影响面（索引未同步先 `npm run graph:analyze`，正常由 post-commit hook 自动刷新），收尾提交前运行 `detect-changes -Scope all` 并记录风险结论，HIGH/CRITICAL/UNKNOWN 风险不得静默放行。治理与文档小修（`AGENTS.md`、`.agent/**`、治理类 docs）可由主会话直接处理。完整红线见 `.agent/rules/mandatory-delegation.md`。
 
 ## 一、 核心工具链与全链路闭环（SSOT + 五阶段）
 
@@ -110,12 +110,10 @@ ai-demo-v2 的核心定位是**企业智能中枢（Enterprise Intelligence Hub�
 
 ## Agent 执行体系（13 个执行单元）
 
-本仓库采用 `.codex/agents/*.toml` 自定义 Agent 配置，13 个单元按任务执行，共享项目上下文、工具、规范和任务包。Bean 已明确批准本批规划、配置、Skills、Workflow 与规范并要求生效，不重复索要批准。
+本仓库 13 个执行单元自 2026-11-29（ADV-153）起不再使用独立 Agent 配置（Codex/Antigravity 双端一致禁用子 Agent）：主会话按 SPEC-ROUTING-MATRIX 逐文件归属责任单元，加载对应角色手册执行；写域、工具、Skills、Workflow 与规范关联以 agents/registry.json 为唯一事实源。
 
 | 位置 | 作用 |
 | --- | --- |
-| `.codex/agents/` | 机器加载的 Agent 配置（name / description / developer_instructions） |
-| `.agent/agents/` | Antigravity 原生子代理（由 `.agent/tools/sync_antigravity_agents.py` 从 TOML + registry 同步生成） |
 | `.agent/rules/` | Antigravity 自动触发规范入口（glob / model_decision 规则，内联 docs/standards 总则） |
 | `.agent/skills/` | 仓库级技能源目录 |
 | `.agents/skills/` | Codex 默认扫描路径的 Skills 镜像（由 `.agent/tools/sync_codex_skills.py` 普通文件复制同步，禁止软链） |

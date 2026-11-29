@@ -32,7 +32,7 @@ ai-demo-v2 是**企业智能中枢（Enterprise Intelligence Hub）**：面向�
 
 ## 3. 计划和调度
 
-建立与 execution_mode 匹配的最小 Workflow。QUICK 可以不生成任务包，STANDARD 使用精简任务上下文，FULL 才要求完整任务包、依赖图和独立验收。单元选择按 SPEC-ROUTING-MATRIX 路由矩阵执行：交付文件先归属写域责任单元，主控自做仅限 QUICK 且交付全部落在主控写域（以 agents/registry.json 当前记载为准），其余派发匹配单元并落任务包；交付前跑 route-audit 核对归属与实际执行者一致。每个参与者仍需具体交付、AC、工具和写文件；同目录唯一写者。只有用户、会话或适用指令明确允许才委派，不因有 13 个配置就全部启动。
+建立与 execution_mode 匹配的最小 Workflow。QUICK 可以不生成任务包，STANDARD 使用精简任务上下文，FULL 才要求完整任务包、依赖图和独立验收。单元选择按 SPEC-ROUTING-MATRIX 路由矩阵执行：交付文件先归属写域责任单元，主会话（main_orchestrator 手册）仅自做 QUICK 且交付全部落在主控写域（以 agents/registry.json 当前记载为准）的交付，其余按矩阵归属单元并在单会话内按对应 agents/runbooks/<unit>.md 手册切换执行，跨写域任务落任务包；交付前跑 route-audit 核对归属与实际执行者一致。每个交付仍需具体 AC、工具和实际写文件；同目录同一时刻仅一个角色在写。禁止 spawn 子 Agent（2026-11-29 ADV-153，Bean 指令：多 Agent 并发压垮 LLM 网关且 Antigravity 子 Agent 4 倍计费），不因历史有 13 份配置就全部启动。
 
 所有执行单元接包后、动第一笔交付文件前，先在Jira / Notion（project=ADV）建立/挂接本任务的ADV工单：大型工作由主控建立并按单元归口（每单元一个常驻大型工作，不用模块，单元工单统一挂对应大型工作之下），执行单元的具体任務挂到对应父单并写明本单元范围；先查重避免重复单据。实际开工把工单流转「进行中」，交付流转「完成」；受托人显式设置，用户未指定时默认创建者本人。离线或Jira / Notion不可用时在任务包与交付记录保留LOCAL号及同步待办，不编造工单号。
 
@@ -81,6 +81,6 @@ REVIEW 可参与评审或在明确授权范围试用；若作为强制验收规�
 
 ## 11. 配置生效边界
 
-本地规范、工作契约与执行流程即刻适用；13 份 TOML 已配置。自定义 Agent 在下一次实例化时读取新配置，不能声称已运行的旧实例热加载。本轮不创建子 Agent 来扩大验证范围。历史 controller / independent_acceptance 只作兼容别名，分别指向 main_orchestrator / acceptance。
+本地规范、工作契约与执行流程即刻适用。2026-11-29（ADV-153）起 `.codex/agents/*.toml` 与 `.agent/agents/*.md` 双端弃用删除：13 个执行单元的唯一角色执行依据收敛为 `agents/runbooks/<unit>.md`，主会话按 SPEC-ROUTING-MATRIX 切换角色，双端一致禁止 spawn 子 Agent。历史 controller / independent_acceptance 只作兼容别名，分别指向 main_orchestrator / acceptance。
 
 

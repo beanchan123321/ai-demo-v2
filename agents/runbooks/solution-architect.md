@@ -8,7 +8,7 @@ approval: ADV-12-APPROVAL-20261120
 
 # Architecture 执行手册
 
-Bean已明确批准并要求生效。本文为本角色正式执行依据；配置 .codex/agents/solution-architect.toml，手册 agents/runbooks/solution-architect.md，批准记录 docs/agents/approvals/ADV-12-approved.json。文中命令按未来实际任务选用，本轮不执行无关业务检查。
+Bean已明确批准并要求生效。本文为本角色唯一执行依据（主会话按 SPEC-ROUTING-MATRIX 归属后切换本手册执行，无独立 Agent 实例，ADV-153），批准记录 docs/agents/approvals/ADV-12-approved.json。文中命令按未来实际任务选用，本轮不执行无关业务检查。
 
 ## 1. 任务定位和工作边界
 
@@ -214,7 +214,7 @@ Maven退出0不代表ArchUnit/Failsafe执行；查Surefire实际测试和依赖�
 
 交接文件：agents/tasks/<task>.json + 本角色第14节具体输出 + 原始报告manifest/缺口清单；接收者先核版本/hash、scope、AC和输出存在，再确认READY。依赖未满足不冒充已验收。
 
-冲突处理：先比较规范化绝对路径/父目录及远端节点；同目录唯一写者，公共POM/package/索引串行。冲突停新写者，由主控缩范围、换顺序或指定同一集成者；禁止强行覆盖。已存在工具不等于允许新建子Agent，委派遵循会话授权。
+冲突处理：先比较规范化绝对路径/父目录及远端节点；同目录唯一写者，公共POM/package/索引串行。冲突停新写者，由主控缩范围、换顺序或指定同一集成者；禁止强行覆盖。双端禁用 spawn 子 Agent（ADV-153）；跨写域工作按 SPEC-AGENT-DISPATCH-02 在单会话内按角色手册顺序切换完成。
 
 配套Skill与扩展能力：架构事实与ADR检查Skill计划复用rg、Maven和任务包；无需增加架构扫描产品。 详见[Skills/Workflow规划](../../docs/agents/SKILLS-WORKFLOWS-PLAN.md)。
 

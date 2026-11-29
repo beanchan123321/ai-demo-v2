@@ -9,7 +9,6 @@
     {
       "id": "product_manager",
       "title": "需求处理",
-      "config": ".codex/agents/product-manager.toml",
       "manual": "agents/runbooks/product-manager.md",
       "write": [
         "docs/prd/**",
@@ -19,7 +18,8 @@
       ],
       "tools": [
         "repository",
-        "jira", "notion",
+        "jira",
+        "notion",
         "figma",
         "agent-system"
       ],
@@ -53,12 +53,11 @@
       "artifact_write": [
         ".artifacts/agent-system/<task>/<run>/product_manager/**"
       ],
-      "runtime_loading": "NEXT_INSTANTIATION"
+      "runtime_loading": "SINGLE_SESSION_ROLE_SWITCH"
     },
     {
       "id": "solution_architect",
       "title": "技术方案",
-      "config": ".codex/agents/solution-architect.toml",
       "manual": "agents/runbooks/solution-architect.md",
       "write": [
         "docs/architecture/**",
@@ -72,7 +71,8 @@
         "gitnexus",
         "figma",
         "agent-system",
-        "jira", "notion"
+        "jira",
+        "notion"
       ],
       "standards": [
         "architecture",
@@ -107,12 +107,11 @@
       "artifact_write": [
         ".artifacts/agent-system/<task>/<run>/solution_architect/**"
       ],
-      "runtime_loading": "NEXT_INSTANTIATION"
+      "runtime_loading": "SINGLE_SESSION_ROLE_SWITCH"
     },
     {
       "id": "ui_ux_designer",
       "title": "设计执行",
-      "config": ".codex/agents/ui-ux-designer.toml",
       "manual": "agents/runbooks/ui-ux-designer.md",
       "write": [
         "docs/design/**",
@@ -126,7 +125,8 @@
         "figma",
         "playwright",
         "agent-system",
-        "jira", "notion"
+        "jira",
+        "notion"
       ],
       "standards": [
         "ui-ux",
@@ -170,12 +170,11 @@
       "artifact_write": [
         ".artifacts/agent-system/<task>/<run>/ui_ux_designer/**"
       ],
-      "runtime_loading": "NEXT_INSTANTIATION"
+      "runtime_loading": "SINGLE_SESSION_ROLE_SWITCH"
     },
     {
       "id": "java_developer",
       "title": "后端执行",
-      "config": ".codex/agents/java-developer.toml",
       "manual": "agents/runbooks/java-developer.md",
       "write": [
         "api/**",
@@ -193,7 +192,8 @@
         "ocr",
         "figma",
         "agent-system",
-        "jira", "notion"
+        "jira",
+        "notion"
       ],
       "standards": [
         "backend",
@@ -229,12 +229,11 @@
       "artifact_write": [
         ".artifacts/agent-system/<task>/<run>/java_developer/**"
       ],
-      "runtime_loading": "NEXT_INSTANTIATION"
+      "runtime_loading": "SINGLE_SESSION_ROLE_SWITCH"
     },
     {
       "id": "vue_developer",
       "title": "前端执行",
-      "config": ".codex/agents/vue-developer.toml",
       "manual": "agents/runbooks/vue-developer.md",
       "write": [
         "web/**",
@@ -250,7 +249,8 @@
         "gitnexus",
         "ocr",
         "agent-system",
-        "jira", "notion"
+        "jira",
+        "notion"
       ],
       "standards": [
         "frontend",
@@ -289,12 +289,11 @@
       "artifact_write": [
         ".artifacts/agent-system/<task>/<run>/vue_developer/**"
       ],
-      "runtime_loading": "NEXT_INSTANTIATION"
+      "runtime_loading": "SINGLE_SESSION_ROLE_SWITCH"
     },
     {
       "id": "code_reviewer",
       "title": "代码检查",
-      "config": ".codex/agents/code-reviewer.toml",
       "manual": "agents/runbooks/code-reviewer.md",
       "write": [
         "docs/review/**",
@@ -315,7 +314,8 @@
         "sonar",
         "kodus",
         "ocr",
-        "jira", "notion"
+        "jira",
+        "notion"
       ],
       "standards": [
         "testing",
@@ -350,12 +350,11 @@
       "artifact_write": [
         ".artifacts/agent-system/<task>/<run>/code_reviewer/**"
       ],
-      "runtime_loading": "NEXT_INSTANTIATION"
+      "runtime_loading": "SINGLE_SESSION_ROLE_SWITCH"
     },
     {
       "id": "ai_test_engineer",
       "title": "测试执行",
-      "config": ".codex/agents/ai-test-engineer.toml",
       "manual": "agents/runbooks/ai-test-engineer.md",
       "write": [
         "quality/**",
@@ -380,7 +379,8 @@
         "gitnexus",
         "figma",
         "agent-system",
-        "jira", "notion"
+        "jira",
+        "notion"
       ],
       "standards": [
         "testing",
@@ -421,12 +421,11 @@
       "artifact_write": [
         ".artifacts/agent-system/<task>/<run>/ai_test_engineer/**"
       ],
-      "runtime_loading": "NEXT_INSTANTIATION"
+      "runtime_loading": "SINGLE_SESSION_ROLE_SWITCH"
     },
     {
       "id": "security_engineer",
       "title": "安全检查",
-      "config": ".codex/agents/security-engineer.toml",
       "manual": "agents/runbooks/security-engineer.md",
       "write": [
         "docs/security/**",
@@ -446,7 +445,8 @@
         "figma",
         "agent-system",
         "sonar",
-        "jira", "notion"
+        "jira",
+        "notion"
       ],
       "standards": [
         "security",
@@ -484,12 +484,11 @@
       "artifact_write": [
         ".artifacts/agent-system/<task>/<run>/security_engineer/**"
       ],
-      "runtime_loading": "NEXT_INSTANTIATION"
+      "runtime_loading": "SINGLE_SESSION_ROLE_SWITCH"
     },
     {
       "id": "devops_engineer",
       "title": "部署验证",
-      "config": ".codex/agents/devops-engineer.toml",
       "manual": "agents/runbooks/devops-engineer.md",
       "write": [
         "ops/docker/**",
@@ -515,7 +514,8 @@
         "figma",
         "agent-system",
         "sonar",
-        "jira", "notion"
+        "jira",
+        "notion"
       ],
       "standards": [
         "deployment",
@@ -550,12 +550,11 @@
       "artifact_write": [
         ".artifacts/agent-system/<task>/<run>/devops_engineer/**"
       ],
-      "runtime_loading": "NEXT_INSTANTIATION"
+      "runtime_loading": "SINGLE_SESSION_ROLE_SWITCH"
     },
     {
       "id": "tech_writer",
       "title": "文档维护",
-      "config": ".codex/agents/tech-writer.toml",
       "manual": "agents/runbooks/tech-writer.md",
       "write": [
         "README.md",
@@ -566,10 +565,12 @@
       ],
       "tools": [
         "repository",
-        "jira", "notion",
+        "jira",
+        "notion",
         "figma",
         "agent-system",
-        "jira", "notion"
+        "jira",
+        "notion"
       ],
       "standards": [
         "documentation"
@@ -602,7 +603,7 @@
       "artifact_write": [
         ".artifacts/agent-system/<task>/<run>/tech_writer/**"
       ],
-      "runtime_loading": "NEXT_INSTANTIATION"
+      "runtime_loading": "SINGLE_SESSION_ROLE_SWITCH"
     },
     {
       "id": "main_orchestrator",
@@ -615,7 +616,6 @@
         "agents/**",
         "docs/references/**",
         ".agent/**",
-        ".codex/agents/**",
         "docs/standards/orchestration/**",
         "docs/standards/*.json",
         "docs/standards/README.md",
@@ -626,9 +626,11 @@
         "figma",
         "agent-system",
         "gitnexus",
-        "jira", "notion",
+        "jira",
+        "notion",
         "kodus",
-        "jira", "notion"
+        "jira",
+        "notion"
       ],
       "standards": [
         "orchestration",
@@ -638,7 +640,6 @@
         "documentation"
       ],
       "manual": "agents/runbooks/main-orchestrator.md",
-      "config": ".codex/agents/main-orchestrator.toml",
       "planning_order": 1,
       "expected_specifications": 6,
       "specifications": [
@@ -667,7 +668,7 @@
       "artifact_write": [
         ".artifacts/agent-system/<task>/<run>/main_orchestrator/**"
       ],
-      "runtime_loading": "NEXT_INSTANTIATION"
+      "runtime_loading": "SINGLE_SESSION_ROLE_SWITCH"
     },
     {
       "id": "acceptance",
@@ -684,7 +685,8 @@
         "playwright",
         "newman",
         "figma",
-        "jira", "notion"
+        "jira",
+        "notion"
       ],
       "standards": [
         "acceptance",
@@ -694,7 +696,6 @@
         "responsive"
       ],
       "manual": "agents/runbooks/acceptance.md",
-      "config": ".codex/agents/acceptance.toml",
       "planning_order": 12,
       "expected_specifications": 5,
       "specifications": [
@@ -725,12 +726,11 @@
       "artifact_write": [
         ".artifacts/agent-system/<task>/<run>/acceptance/**"
       ],
-      "runtime_loading": "NEXT_INSTANTIATION"
+      "runtime_loading": "SINGLE_SESSION_ROLE_SWITCH"
     },
     {
       "id": "data_engineer",
       "title": "数据与BI工程",
-      "config": ".codex/agents/data-engineer.toml",
       "manual": "agents/runbooks/data-engineer.md",
       "write": [
         "docs/architecture/data/**",
@@ -745,7 +745,8 @@
         "maven",
         "figma",
         "agent-system",
-        "jira", "notion"
+        "jira",
+        "notion"
       ],
       "standards": [
         "data-warehouse",
@@ -774,7 +775,7 @@
       "artifact_write": [
         ".artifacts/agent-system/<task>/<run>/data_engineer/**"
       ],
-      "runtime_loading": "NEXT_INSTANTIATION"
+      "runtime_loading": "SINGLE_SESSION_ROLE_SWITCH"
     }
   ],
   "modes": [
@@ -790,8 +791,10 @@
       "tools": [
         "repository",
         "agent-system",
-        "jira", "notion",
-        "jira", "notion"
+        "jira",
+        "notion",
+        "jira",
+        "notion"
       ],
       "standards": [
         "documentation",

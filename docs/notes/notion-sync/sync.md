@@ -312,3 +312,13 @@ files.json 同步补 4 个新架构文档条目（index 模式，02 分区）。
 | [07 · Agent 体系](https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e) | 工具体系小节追加「全量质量链练兵（ADV-152）」结论行：profile 最高化、51 条清零、kodus 0 问题、ocr 两轮 20 findings、verify/GW-SEC 绿、复扫与覆盖率状态及仓库证据指针 | 成功（update_content 回执 + 回读确认） |
 
 NOT_RUN：Sonar 复扫上传与 51 条消警对比（网页端关 Automatic Analysis 后由主控补跑）；testgen 大类生成（网关断流 2 次，产物红线要求人工审核，改走覆盖差距评估）。
+
+## 2026-11-29 批次：ADV-153 单会话执行落地（07 分区执行模式口径）
+
+背景：Bean 指令链「还是区分吧」→「还是不区分」→「13 个 agent 的 toml 和 md 也都不要了」。根因 = 多 Agent 并发压垮 zcode LLM 网关（历史 504）+ Antigravity 自定义 Agent 4 倍计费（官方 issue #1890 口径）。双端禁用子 Agent：13 执行单元降级为主会话按 SPEC-ROUTING-MATRIX 逐文件归属后切换的角色指令库，唯一执行依据 = agents/runbooks/<unit>.md；删除 .codex/agents/*.toml、.agent/agents/*.md 与 sync_antigravity_agents.py；SPEC-AGENT-DISPATCH 升 1.2.0、SPEC-ROUTING-MATRIX 升 1.1.0、STD-ORCHESTRATION 升 1.2.5；40 批准资产哈希轮换（旧值进 previous_sha256），TOML 资产条目删除（217→204），verify 1819 项全绿。
+
+| Notion 页面 | 更新内容 | 结果 |
+| --- | --- | --- |
+| [07 · Agent 体系](https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e) | 头部「机器配置」改「执行模式」口径；当前规模表机器配置行改无实例化配置；新增「执行模式（2026-11-29 · ADV-153）」结论段（根因+角色切换+任务包前置+两规范核验+保留纪律清单）；维护规则「TOML 变更」改「runbook 变更」 | 成功（update_content 回执 + 回读确认） |
+
+说明：files.json 历史复合条目（ADV-149/151 涉 13 TOML 的行）因 TOML 删除显示 FILE_MISSING 属预期退役，本批登记 ADV-153 复合条目并注记。本批无 NOT_RUN 遗留（Notion 主控在场直接写）。

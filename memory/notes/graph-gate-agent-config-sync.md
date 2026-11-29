@@ -1,7 +1,9 @@
-# 图谱强制步骤注入 Agent 配置（ADV-127 收口）
+# 图谱强制步骤注入 Agent 配置（ADV-127 收口）——DEPRECATED
+
+> **DEPRECATED（2026-11-29 ADV-153）**：13 个 `.codex/agents/*.toml` 已删除，TOML 入口不复存在；执行步骤绑定唯一入口收敛为 `agents/runbooks/<unit>.md`。替代笔记：[adv153-single-session-no-subagent.md](adv153-single-session-no-subagent.md)。本笔记保留作历史背景，不再按其内容操作。
 
 - 日期：2026-11-28
-- 结论：GitNexus 图谱工具已注册但 5 个执行单元（architecture/backend/frontend/review/test）的 TOML 与 runbook 从未绑定使用步骤，导致 Agent 不读图谱；现已注入「开工 context/impact + 收尾 detect-changes」强制步骤并哈希轮换，verify_agents 1852 项全 PASS。
+- 结论（历史）：GitNexus 图谱工具已注册但 5 个执行单元（architecture/backend/frontend/review/test）的 TOML 与 runbook 从未绑定使用步骤，导致 Agent 不读图谱；现已注入「开工 context/impact + 收尾 detect-changes」强制步骤并哈希轮换，verify_agents 1852 项全 PASS。
 
 ## 现状
 

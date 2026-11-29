@@ -199,20 +199,20 @@
       "domain": "orchestration",
       "status": "APPROVED",
       "content_status": "COMPLETE",
-      "version": "1.1.2",
+      "version": "1.2.0",
       "file": "docs/standards/orchestration/agent-dispatch.md",
       "workflow": "feature-development",
       "rules": [
         {
           "id": "SPEC-AGENT-DISPATCH-01",
-          "requirement": "按任务所需交付物选择单元，单元选择以 SPEC-ROUTING-MATRIX 路由矩阵为准；主控自做仅限QUICK且交付全部落在主控写域，其余按矩阵派发必需单元，不启动全队。",
+          "requirement": "按任务所需交付物选择单元，单元选择以 SPEC-ROUTING-MATRIX 路由矩阵为准；主会话自做仅限QUICK且交付全部落在主控写域，其余按矩阵归属单元并按 agents/runbooks/<unit>.md 手册在单会话内切换执行，不启动全队。",
           "verification": "计划中每个参与单元有具体输入/输出/AC；无交付责任不得启动；主控自做对照 ROUTE-03 判据。",
           "level": "MUST"
         },
         {
           "id": "SPEC-AGENT-DISPATCH-02",
-          "requirement": "只有用户或适用AGENTS/Skill明确允许时才spawn；不要把工具存在当委派授权。",
-          "verification": "记录授权来源与实际spawn参数，不覆盖默认模型。",
+          "requirement": "禁止 spawn 子 Agent / invoke_subagent（2026-11-29 ADV-153 Bean 指令：多 Agent 并发压垮 LLM 网关且 Antigravity 子 Agent 4 倍计费）；跨写域工作以任务包约束，在单会话内按角色手册顺序切换完成。",
+          "verification": "交付摘要无子 Agent 记录；跨写域交接有任务包与角色切换记录。",
           "level": "MUST"
         },
         {
@@ -257,10 +257,10 @@
         "approved_by": "Bean",
         "approved_at": "2026-11-21T00:00:00.000Z",
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
-        "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
+        "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新；2026-11-29 ADV-153（Bean 指令）：双端禁用子 Agent，升版1.2.0，DISPATCH-01/02 改单会话角色切换口径",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "5d682027b897e22cbe0a4de11ad38e6986a93677895e2e591d50c64d8ce65c2e",
-        "previous_sha256": "d3c50ef9fc2964e5f41d21f77ed89866ac946c29676b3a364dead2583360c73c"
+        "sha256": "efc64d4e09da6e85e597cffab43a3663497f009f2e9c99267d002a31d93fc99b",
+        "previous_sha256": "5d682027b897e22cbe0a4de11ad38e6986a93677895e2e591d50c64d8ce65c2e"
       },
       "commands": [
         "system-verify"
@@ -276,7 +276,7 @@
       "domain": "orchestration",
       "status": "APPROVED",
       "content_status": "COMPLETE",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "file": "docs/standards/orchestration/routing-matrix.md",
       "workflow": "feature-development",
       "rules": [
@@ -288,8 +288,8 @@
         },
         {
           "id": "SPEC-ROUTING-MATRIX-02",
-          "requirement": "委派先落任务包（JSON），指定目标单元、具体写域、AC 与 verify 命令；无任务包不得spawn执行单元。",
-          "verification": "task_packet.py 通过；spawn 前记录任务包路径。",
+          "requirement": "跨写域任务先落任务包（JSON），指定目标单元、具体写域、AC 与 verify 命令；无任务包不得在单会话内切换其他责任单元角色执行。",
+          "verification": "task_packet.py 通过；角色切换前记录任务包路径。",
           "level": "MUST"
         },
         {
@@ -310,9 +310,10 @@
         "approved_by": "Bean",
         "approved_at": "2026-11-21T00:00:00.000Z",
         "source": "本会话用户明确指令：1、2审核通过了；全部开始修改，执行",
-        "scope": "路由治理：新增SPEC-ROUTING-MATRIX（1项4条），修订SPEC-AGENT-DISPATCH-01（升版1.1.0），新增route-audit审计命令，主控自做收窄为QUICK+主控写域",
+        "scope": "路由治理：新增SPEC-ROUTING-MATRIX（1项4条），修订SPEC-AGENT-DISPATCH-01（升版1.1.0），新增route-audit审计命令，主控自做收窄为QUICK+主控写域；2026-11-29 ADV-153（Bean 指令）：升版1.1.0，ROUTE-02 改单会话角色切换口径",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "b95524b6cfe423e6733d9959ccecb6ce089af9dc5f06d4b77e80b1586da10199"
+        "sha256": "07e661dc96adcd7d50e5f0ff89b0f36c572097adf04dd54187fabfac98a956af",
+        "previous_sha256": "b95524b6cfe423e6733d9959ccecb6ce089af9dc5f06d4b77e80b1586da10199"
       },
       "commands": [
         "system-verify",
