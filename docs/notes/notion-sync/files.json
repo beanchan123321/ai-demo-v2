@@ -239,5 +239,32 @@
     "mode": "index_row",
     "notion_url": "https://app.notion.com/p/426c164a7ba0812fa835ff70de44fc0b",
     "note": "ADV-147 建档：02 分区模块表「待建」换子页链接+v1.0 状态；正文以仓库 CURRENT.md 为 SSOT（2 Controller/7 端点/3 业务表）；回读命中"
+  },
+  {
+    "repo": "agents/tools/registry.json",
+    "notion": "07 · Agent 体系 工具体系小节",
+    "status": "synced",
+    "synced_at": "2026-11-29T08:40:00+08:00",
+    "mode": "conclusion_row",
+    "notion_url": "https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e",
+    "note": "ADV-152 练兵收口：全量质量链结论行（Sonar 15 profile 最高化+51 条清零、kodus 23 文件 0 问题、ocr 两轮 20 findings、verify+GW-SEC 绿）；细目以仓库 MANUAL/registry 为准；回读命中"
+  },
+  {
+    "repo": "agents/tools/MANUAL.md",
+    "notion": "07 · Agent 体系 工具体系小节",
+    "status": "synced",
+    "synced_at": "2026-11-29T08:40:00+08:00",
+    "mode": "conclusion_row",
+    "notion_url": "https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e",
+    "note": "ADV-152 练兵收口，与 agents/tools/registry.json 同批登记；回读命中"
+  },
+  {
+    "repo": ".artifacts/agent-system/adv152/run1/main_orchestrator/coverage-gap.md",
+    "notion": "07 · Agent 体系 工具体系小节",
+    "status": "linked_only",
+    "synced_at": "2026-11-29T08:40:00+08:00",
+    "mode": "reference_link",
+    "notion_url": "https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e",
+    "note": "覆盖率 33.2%→90% 差距与分批路线在 Notion 行内引用仓库路径（.artifacts 为本地产物不入库，仅登记指针）"
   }
 ]

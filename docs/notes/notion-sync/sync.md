@@ -302,3 +302,13 @@ NOT_RUN / 遗留：
 | [产品文档 V1.1](https://app.notion.com/p/425c164a7ba0816d8232da6ae36976df) | 头部口径 7→10 模块；§1 承接范围补 REQ-29～31/US-33～43；新增 §15 三域功能方案（US-33～37 知识库/US-38～42 监控/US-43 AI 模型配置，含 AC-33-x～AC-43-x）；§14/§16 引用链与事实源补登；原 §16 变更记录改 §17；版本记录加 v1.1 行；标题改「产品文档 V1.1（ACTIVE）」 | 成功（首次版本记录行 old_str 转义不匹配，重新 fetch 取精确文本后二次写入命中；章节重复编号一并修正） |
 
 files.json 同步补 4 个新架构文档条目（index 模式，02 分区）。本批无 NOT_RUN 遗留。
+
+## 2026-11-29 批次：ADV-152 全量质量链练兵收口（07 分区工具体系行）
+
+背景：Bean 指令主控带全部 agent 实弹练兵，Sonar/ocr/kodus/testgen 全部真实调用 + Sonar 51 条存量清零 + 90% 覆盖率目标。执行事实：Sonar 15 语言 profile 最高化并关联项目；存量 51 条（3 BLOCKER/7 CRITICAL/34 MAJOR/7 MINOR）分 A/B 两修复单元清零（commit 6134963）；kodus 全量评审 23 文件 0 问题（jobId 4fee2ed2）；ocr 两轮 AI 评审 14+6 findings 全部修复（二轮 commit 2b32c14）；全仓 mvn verify 13 模块绿 + GW-SEC 通过 + secrets 扫描通过；GitNexus impact/detect-changes 按纪律执行（CRITICAL 风险逐项人工确认无行为回归）。Sonar 复扫上传被 Automatic Analysis 冲突阻断（API 无关闭接口，需网页端 https://sonarcloud.io/project/configuration/general?id=beanchan123321_ai-demo-v2 手动关闭后跑 scripts/sonar-scan.ps1）；覆盖率全仓 33.2%/分支 26.0%，90% 目标差距与分批路线落仓库 .artifacts/agent-system/adv152/run1/main_orchestrator/coverage-gap.md。
+
+| Notion 页面 | 更新内容 | 结果 |
+| --- | --- | --- |
+| [07 · Agent 体系](https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e) | 工具体系小节追加「全量质量链练兵（ADV-152）」结论行：profile 最高化、51 条清零、kodus 0 问题、ocr 两轮 20 findings、verify/GW-SEC 绿、复扫与覆盖率状态及仓库证据指针 | 成功（update_content 回执 + 回读确认） |
+
+NOT_RUN：Sonar 复扫上传与 51 条消警对比（网页端关 Automatic Analysis 后由主控补跑）；testgen 大类生成（网关断流 2 次，产物红线要求人工审核，改走覆盖差距评估）。
