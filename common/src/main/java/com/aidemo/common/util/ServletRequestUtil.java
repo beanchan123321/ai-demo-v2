@@ -232,9 +232,11 @@ public final class ServletRequestUtil {
                 List<String> hops = new ArrayList<>();
                 for (String part : value.split(",")) {
                     String hop = part.trim();
-                    if (!hop.isEmpty() && !"unknown".equalsIgnoreCase(hop)) {
-                        hops.add(hop);
+                    if (hop.isEmpty() || UNKNOWN_PLACEHOLDER.equalsIgnoreCase(hop)) {
+                        // unknown 占位段（部分代理会把不可定位的跳点写成 unknown）不参与解析
+                        continue;
                     }
+                    hops.add(hop);
                 }
                 if (!hops.isEmpty()) {
                     return hops;

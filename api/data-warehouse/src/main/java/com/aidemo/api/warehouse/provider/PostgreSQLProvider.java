@@ -72,9 +72,7 @@ public class PostgreSQLProvider extends BiProvider {
             try (PreparedStatement stmt = conn.prepareStatement(sql)) {
                 stmt.setString(1, resolveSchema(configuration));
                 try (ResultSet rs = stmt.executeQuery()) {
-                    while (rs.next()) {
-                        addTableInfo(tables, rs);
-                    }
+                    readTableInfos(rs, tables);
                 }
             }
         } catch (Exception e) {
@@ -137,9 +135,7 @@ public class PostgreSQLProvider extends BiProvider {
                 ps.setString(1, resolveSchema(configuration));
                 ps.setString(2, stripSchema(tableName));
                 try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        collectFieldInfos(rs, fields);
-                    }
+                    readFieldInfos(rs, fields);
                 }
             }
         } catch (Exception e) {
@@ -148,6 +144,20 @@ public class PostgreSQLProvider extends BiProvider {
             throw new BusinessException("获取字段列表失败，请检查数据源配置或联系管理员");
         }
         return fields;
+    }
+
+    /** S134 拆嵌套：逐行读取 pg_class 表清单（与 Doris/Mysql Provider 同构） */
+    private static void readTableInfos(ResultSet rs, List<TableInfo> tables) throws SQLException {
+        while (rs.next()) {
+            addTableInfo(tables, rs);
+        }
+    }
+
+    /** S134 拆嵌套：逐行读取 pg_attribute 字段元数据（与 Doris/Mysql Provider 同构） */
+    private static void readFieldInfos(ResultSet rs, List<FieldInfo> fields) throws SQLException {
+        while (rs.next()) {
+            collectFieldInfos(rs, fields);
+        }
     }
     @Override
     public QueryResult executeQuery(String configuration, String sql, int limit) {

@@ -366,7 +366,7 @@ public class AuthFilter implements GlobalFilter, Ordered {
         String requestId = clientRequest.getHeaders().getFirst(HEADER_REQUEST_ID);
         return authWebClient.post()
                 .uri(uri)
-                .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                .header(HttpHeaders.AUTHORIZATION, BEARER_PREFIX + token)
                 .header("X-Internal-Token", internalToken)
                 .header(GatewayMarkerFilter.MARKER_HEADER, GatewayMarkerFilter.MARKER_VALUE)
                 .headers((HttpHeaders h) -> {

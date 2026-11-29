@@ -283,14 +283,7 @@ public class SysRoleServiceImpl implements SysRoleService {
         // 校验权限点存在且启用：sys_role_permission 无外键，历史孤儿 ID 会成为"勾着但不生效"的脏数据
         List<Long> validPermissionIds = new ArrayList<>(distinctPermissionIds.size());
         List<Long> invalidPermissionIds = new ArrayList<>();
-        for (Long permissionId : distinctPermissionIds) {
-            SysPermission permission = permissionId == null ? null : sysPermissionMapper.selectById(permissionId);
-            if (permission == null || permission.getStatus() == null || permission.getStatus() != 1) {
-                invalidPermissionIds.add(permissionId);
-                continue;
-            }
-            validPermissionIds.add(permissionId);
-        }
+        splitValidPermissions(roleId, distinctPermissionIds, validPermissionIds, invalidPermissionIds);
         if (!invalidPermissionIds.isEmpty()) {
             log.warn("分配角色权限: 忽略不存在或已停用的权限点, roleId={}, 非法数量={}, ids={}",
                     roleId, invalidPermissionIds.size(), invalidPermissionIds);
@@ -310,6 +303,31 @@ public class SysRoleServiceImpl implements SysRoleService {
         refreshUserPermissionCache(getRoleUserIds(roleId));
 
         log.info("分配角色权限完成, roleId: {}", roleId);
+    }
+
+    /**
+     * 权限点有效性分流：存在且启用进 valid 集合，孤儿/停用进 invalid 集合并告警。
+     * 抽取自 assignPermissions 以收口 Sonar S1541（圈复杂度 12→主方法 4）。
+     */
+    private void splitValidPermissions(Long roleId, Collection<Long> distinctPermissionIds,
+                                       List<Long> validPermissionIds, List<Long> invalidPermissionIds) {
+        for (Long permissionId : distinctPermissionIds) {
+            SysPermission permission = permissionId == null ? null : sysPermissionMapper.selectById(permissionId);
+            if (!isUsablePermission(permission)) {
+                invalidPermissionIds.add(permissionId);
+                continue;
+            }
+            validPermissionIds.add(permissionId);
+        }
+        if (!invalidPermissionIds.isEmpty()) {
+            log.warn("分配角色权限: 忽略不存在或已停用的权限点, roleId={}, 非法数量={}, ids={}",
+                    roleId, invalidPermissionIds.size(), invalidPermissionIds);
+        }
+    }
+
+    /** 权限点可用判定：非空且状态启用（status=1） */
+    private static boolean isUsablePermission(SysPermission permission) {
+        return permission != null && permission.getStatus() != null && permission.getStatus() == 1;
     }
 
     @Override

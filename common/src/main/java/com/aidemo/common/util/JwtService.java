@@ -97,8 +97,7 @@ public class JwtService {
      */
     public String generateDatasetContextToken(Long userId, String username, Long deptId,
                                               List<String> deptIds) {
-        if (userId == null || username == null || username.isBlank() || deptId == null
-                || deptIds == null || deptIds.isEmpty()) {
+        if (missingUserContext(userId, username) || missingDeptContext(deptId, deptIds)) {
             throw new IllegalArgumentException("数据集上下文令牌需要完整用户和部门信息");
         }
         Map<String, Object> claims = new HashMap<>();
@@ -112,6 +111,16 @@ public class JwtService {
         return Jwts.builder().claims(claims).subject(String.valueOf(userId))
                 .issuedAt(Date.from(now)).expiration(Date.from(now.plusMillis(ttl))) // NOSONAR S2143 同上
                 .signWith(key).compact();
+    }
+
+    /** 数据集上下文令牌的用户段完整性校验（S1067 收口：拆分谓词，主表达式仅 1 个条件符） */
+    private static boolean missingUserContext(Long userId, String username) {
+        return userId == null || username == null || username.isBlank();
+    }
+
+    /** 数据集上下文令牌的部门段完整性校验 */
+    private static boolean missingDeptContext(Long deptId, List<String> deptIds) {
+        return deptId == null || deptIds == null || deptIds.isEmpty();
     }
 
     /**

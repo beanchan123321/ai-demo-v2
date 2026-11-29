@@ -359,6 +359,22 @@ public class ChartController {
             }
         }
     }
+    /** S1541 拆分辅助：数字按数值写入，null/其余按文本空串写入。 // by [GLM] CHB */
+    private static void setCellValueOrBlank(Cell cell, Object val) {
+        if (val instanceof Number) {
+            cell.setCellValue(((Number) val).doubleValue());
+        } else {
+            setBlankOrText(cell, val);
+        }
+    }
+    /** S1541 拆分辅助：null 写空串，其余写文本。 // by [GLM] CHB */
+    private static void setBlankOrText(Cell cell, Object val) {
+        if (val != null) {
+            cell.setCellValue(val.toString());
+        } else {
+            cell.setCellValue("");
+        }
+    }
     /** 读取当前请求的 X-Operator-Name（用于向 data-warehouse 透传用户上下文） */
     // by [GLM] ZR
     private static String exchangeOperatorName() {

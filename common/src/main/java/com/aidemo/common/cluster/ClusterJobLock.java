@@ -113,6 +113,8 @@ public class ClusterJobLock {
             log.warn("[ClusterJobLock] 既无 Redis 也无数据库，集群定时任务互斥已禁用（多节点部署会重复执行）");
         } else if (slotStore == null) {
             log.warn("[ClusterJobLock] 未配置 DataSource，仅用 Redis 判重：Redis 主备切换瞬间可能重复执行");
+        } else {
+            log.debug("[ClusterJobLock] Redis 与数据库槽位均可用，完整双通道互斥生效");
         }
     }
 

@@ -416,6 +416,17 @@ public class ExcelImportService {
     }
     /** 按列采样推断类型：全整数→INT、全小数→DOUBLE、其余（含全空）→STRING // by [GLM] CHB S3776 整块提取 */
     private String inferColumnType(List<Map<Integer, String>> dataRows, int col) {
+        ColumnFlags flags = sampleColumnFlags(dataRows, col);
+        if (!flags.anyNonEmpty()) {
+            return "STRING";
+        }
+        if (flags.allInt()) {
+            return "INT";
+        }
+        return flags.allDouble() ? "DOUBLE" : "STRING";
+    }
+    /** S1541 拆分辅助：列采样标记（全整数/全小数/非空样本存在）。 // by [GLM] CHB */
+    private ColumnFlags sampleColumnFlags(List<Map<Integer, String>> dataRows, int col) {
         boolean allInt = true;
         boolean allDouble = true;
         boolean anyNonEmpty = false;
@@ -433,14 +444,10 @@ public class ExcelImportService {
                 allDouble = false;
             }
         }
-        if (!anyNonEmpty) {
-            return "STRING";
-        }
-        if (allInt) {
-            return "INT";
-        }
-        return allDouble ? "DOUBLE" : "STRING";
+        return new ColumnFlags(allInt, allDouble, anyNonEmpty);
     }
+    /** 列采样标记（S1541 参数打包） // by [GLM] CHB */
+    private record ColumnFlags(boolean allInt, boolean allDouble, boolean anyNonEmpty) {}
     /** 采样值是否为整数常量 */
     private static boolean isIntLiteral(String value) {
         try {

@@ -137,14 +137,24 @@ public class SysMenuServiceImpl implements SysMenuService {
         }
 
         List<SysMenu> filteredMenus = allMenus.stream()
-                .filter(m -> m.getStatus() != null && m.getStatus() == 1)
-                .filter(m -> m.getVisible() != null && m.getVisible() == 1)
-                .filter(m -> m.getMenuType() == null || m.getMenuType() == 0 || m.getMenuType() == 1)
+                .filter(SysMenuServiceImpl::isEnabledAndVisible)
+                .filter(m -> isMenuTypeVisible(m.getMenuType()))
                 .filter(m -> visibleMenuIds.contains(m.getId()))
                 .collect(Collectors.toList());
                 
         log.info("getCurrentUserMenuTree 过滤后 {} 条菜单记录 (原始 {} 条)", filteredMenus.size(), allMenus.size());
         return buildMenuTree(filteredMenus, null);
+    }
+
+    /** 菜单可见性过滤谓词：启用且未隐藏（S1067 收口：条件符 4→2） */
+    private static boolean isEnabledAndVisible(SysMenu menu) {
+        return Integer.valueOf(1).equals(menu.getStatus())
+                && Integer.valueOf(1).equals(menu.getVisible());
+    }
+
+    /** 菜单类型过滤谓词：目录(0)/菜单(1) 参与，空类型兼容存量按菜单处理 */
+    private static boolean isMenuTypeVisible(Integer menuType) {
+        return menuType == null || menuType == 0 || menuType == 1;
     }
 
     @Override

@@ -223,7 +223,9 @@ public class DatasetController {
         }
         for (Map<String, Object> row : result.getRows()) {
             List<Object> values = new ArrayList<>(fieldNames.size());
-            for (String fieldName : fieldNames) values.add(row.get(fieldName));
+            for (String fieldName : fieldNames) {
+                values.add(row.get(fieldName));
+            }
             rows.add(values);
         }
         return rows;

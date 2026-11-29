@@ -22,6 +22,14 @@ import java.util.List;
 @Component
 public class AiGatewayClient {
 
+    // Sonar S1192：请求头/服务标识提取常量
+    private static final String HEADER_TENANT_ID = "X-Tenant-Id";
+    private static final String HEADER_CALLER_SERVICE = "X-Caller-Service";
+    private static final String HEADER_BIZ_SCENE = "X-Biz-Scene";
+    private static final String HEADER_INTERNAL_TOKEN = "X-Internal-Token";
+    private static final String CALLER_SERVICE_KB = "kb-service";
+    private static final String MSG_GATEWAY_EMPTY = "网关响应为空";
+
     private final RestClient restClient;
     private final IngestionProperties properties;
     private final String internalToken;
@@ -71,9 +79,9 @@ public class AiGatewayClient {
         RestClient.RequestBodySpec spec = restClient.post()
                 .uri("/internal/ai/v1/embeddings")
                 .contentType(MediaType.APPLICATION_JSON)
-                .header("X-Tenant-Id", String.valueOf(tenantId))
-                .header("X-Caller-Service", "kb-service")
-                .header("X-Biz-Scene", bizScene);
+                .header(HEADER_TENANT_ID, String.valueOf(tenantId))
+                .header(HEADER_CALLER_SERVICE, CALLER_SERVICE_KB)
+                .header(HEADER_BIZ_SCENE, bizScene);
         if (StringUtils.hasText(internalToken)) {
             spec.header("X-Internal-Token", internalToken);
         }
@@ -84,7 +92,7 @@ public class AiGatewayClient {
                 .retrieve()
                 .body(new ParameterizedTypeReference<>() {});
         if (resp == null || resp.getCode() != 200 || resp.getData() == null) {
-            String msg = resp != null ? resp.getMessage() : "网关响应为空";
+            String msg = resp != null ? resp.getMessage() : MSG_GATEWAY_EMPTY;
             throw new BusinessException(502, "调用 ai-gateway embeddings 失败: " + msg);
         }
         return resp.getData();
@@ -112,9 +120,9 @@ public class AiGatewayClient {
         RestClient.RequestBodySpec spec = restClient.post()
                 .uri("/internal/ai/v1/chat/completions")
                 .contentType(MediaType.APPLICATION_JSON)
-                .header("X-Tenant-Id", String.valueOf(tenantId))
-                .header("X-Caller-Service", "kb-service")
-                .header("X-Biz-Scene", bizScene);
+                .header(HEADER_TENANT_ID, String.valueOf(tenantId))
+                .header(HEADER_CALLER_SERVICE, CALLER_SERVICE_KB)
+                .header(HEADER_BIZ_SCENE, bizScene);
         if (StringUtils.hasText(internalToken)) {
             spec.header("X-Internal-Token", internalToken);
         }
@@ -125,7 +133,7 @@ public class AiGatewayClient {
                 .retrieve()
                 .body(new ParameterizedTypeReference<>() {});
         if (resp == null || resp.getCode() != 200 || resp.getData() == null) {
-            String msg = resp != null ? resp.getMessage() : "网关响应为空";
+            String msg = resp != null ? resp.getMessage() : MSG_GATEWAY_EMPTY;
             throw new BusinessException(502, "调用 ai-gateway chat/completions 失败: " + msg);
         }
         return resp.getData();
@@ -145,9 +153,9 @@ public class AiGatewayClient {
         RestClient.RequestBodySpec spec = restClient.post()
                 .uri("/internal/ai/v1/rerank")
                 .contentType(MediaType.APPLICATION_JSON)
-                .header("X-Tenant-Id", String.valueOf(tenantId))
-                .header("X-Caller-Service", "kb-service")
-                .header("X-Biz-Scene", bizScene);
+                .header(HEADER_TENANT_ID, String.valueOf(tenantId))
+                .header(HEADER_CALLER_SERVICE, CALLER_SERVICE_KB)
+                .header(HEADER_BIZ_SCENE, bizScene);
         if (StringUtils.hasText(internalToken)) {
             spec.header("X-Internal-Token", internalToken);
         }
@@ -158,7 +166,7 @@ public class AiGatewayClient {
                 .retrieve()
                 .body(new ParameterizedTypeReference<>() {});
         if (resp == null || resp.getCode() != 200 || resp.getData() == null) {
-            String msg = resp != null ? resp.getMessage() : "网关响应为空";
+            String msg = resp != null ? resp.getMessage() : MSG_GATEWAY_EMPTY;
             throw new BusinessException(502, "调用 ai-gateway rerank 失败: " + msg);
         }
         return resp.getData();
@@ -178,9 +186,9 @@ public class AiGatewayClient {
                     .uri(java.net.URI.create(properties.getAiGateway().getBaseUrl() + "/internal/ai/v1/chat/stream"))
                     .header("Content-Type", "application/json")
                     .header("Accept", "text/event-stream")
-                    .header("X-Tenant-Id", String.valueOf(tenantId))
-                    .header("X-Caller-Service", "kb-service")
-                    .header("X-Biz-Scene", bizScene);
+                    .header(HEADER_TENANT_ID, String.valueOf(tenantId))
+                    .header(HEADER_CALLER_SERVICE, CALLER_SERVICE_KB)
+                    .header(HEADER_BIZ_SCENE, bizScene);
             if (StringUtils.hasText(internalToken)) {
                 reqBuilder.header("X-Internal-Token", internalToken);
             }

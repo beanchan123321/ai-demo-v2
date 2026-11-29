@@ -53,63 +53,37 @@ public class KbRetrievalService {
 
         if (intent.getL1Intent() == IntentResult.L1Intent.CHITCHAT) {
             trace.setL2Triggered(false);
-            trace.setChatModel(properties.getAiGateway().getChatFastLogicCode());
+            trace.setChatModel(chatModelFast());
             return ctx;
         }
         trace.setL2Triggered(true);
 
-        String effectiveQuery = intent.getRewrittenQuery() != null && !intent.getRewrittenQuery().isBlank()
-                ? intent.getRewrittenQuery() : query;
-        List<Long> effectiveCats = (categoryIds != null && !categoryIds.isEmpty())
-                ? categoryIds : intent.getCategoryIds();
+        String effectiveQuery = resolveEffectiveQuery(intent, query);
+        List<Long> effectiveCats = resolveEffectiveCategories(categoryIds, intent);
 
         // 2. 第一梯队并发：ES kb_wiki_idx + Neo4j 1~2 跳子图
-        List<RetrievalDtos.WikiHit> wikiHits;
-        List<String> graphPaths;
-        try (ExecutorService vte = Executors.newVirtualThreadPerTaskExecutor()) {
-            CompletableFuture<List<RetrievalDtos.WikiHit>> wikiFuture = CompletableFuture.supplyAsync(
-                    () -> storeClient.searchWiki(tenantId, aclRoles, kbId, effectiveCats, effectiveQuery, 3), vte);
-            CompletableFuture<List<String>> graphFuture = CompletableFuture.supplyAsync(
-                    () -> (intent.isNeedGraph() || !intent.getEntities().isEmpty())
-                            ? storeClient.queryGraphPaths(tenantId, intent.getEntities(), 2)
-                            : List.of(), vte);
-            wikiHits = wikiFuture.join();
-            graphPaths = graphFuture.join();
-        }
+        TierOneResult tierOne = runTierOne(tenantId, aclRoles, kbId, effectiveCats, effectiveQuery, intent);
+        List<RetrievalDtos.WikiHit> wikiHits = tierOne.wikiHits();
+        List<String> graphPaths = tierOne.graphPaths();
         ctx.setWikiHits(wikiHits);
         ctx.setGraphPaths(graphPaths);
 
         // 3. Wiki 高分命中短路判定
         IngestionProperties.Retrieval cfg = properties.getRetrieval();
-        if (!wikiHits.isEmpty()
-                && wikiHits.getFirst().score() >= cfg.getWikiHitThreshold()
-                && !intent.isNeedDetail()) {
+        if (isWikiShortCircuit(wikiHits, cfg, intent)) {
             trace.setWikiShortCircuit(true);
             trace.setVectorFallback(false);
             trace.setRerankTriggered(false);
-            trace.setChatModel(properties.getAiGateway().getChatFastLogicCode());
+            trace.setChatModel(chatModelFast());
             return ctx;
         }
 
         // 4. 第二梯队兜底召回：虚拟线程并发 ES BM25 + Milvus 向量
         trace.setWikiShortCircuit(false);
         trace.setVectorFallback(true);
-        List<RetrievalDtos.ChunkCandidate> bm25List;
-        List<RetrievalDtos.ChunkCandidate> vecList;
-        try (ExecutorService vte = Executors.newVirtualThreadPerTaskExecutor()) {
-            CompletableFuture<List<RetrievalDtos.ChunkCandidate>> bm25Future = CompletableFuture.supplyAsync(
-                    () -> storeClient.searchBm25(tenantId, aclRoles, kbId, effectiveCats, effectiveQuery, cfg.getBm25TopK()), vte);
-            CompletableFuture<List<RetrievalDtos.ChunkCandidate>> vecFuture = CompletableFuture.supplyAsync(() -> {
-                AiGatewayClient.EmbeddingResult emb = aiGatewayClient.embed(tenantId, BIZ_SCENE_EMBED, List.of(effectiveQuery));
-                float[] qVec = emb.getVectors() != null && !emb.getVectors().isEmpty() ? emb.getVectors().getFirst() : null;
-                if (qVec == null) {
-                    return List.of();
-                }
-                return storeClient.searchVector(tenantId, aclRoles, kbId, effectiveCats, qVec, cfg.getVectorTopK());
-            }, vte);
-            bm25List = bm25Future.join();
-            vecList = vecFuture.join();
-        }
+        TierTwoResult tierTwo = runTierTwo(tenantId, aclRoles, kbId, effectiveCats, effectiveQuery, cfg);
+        List<RetrievalDtos.ChunkCandidate> bm25List = tierTwo.bm25List();
+        List<RetrievalDtos.ChunkCandidate> vecList = tierTwo.vecList();
 
         // 5. 轻量 RRF 融合去重
         List<RetrievalDtos.ChunkCandidate> rrfCandidates = fuseRrf(bm25List, vecList, cfg.getRrfK());
@@ -130,6 +104,77 @@ public class KbRetrievalService {
         ctx.setMergedPassages(intervalMerger.merge(finalCandidates));
         trace.setChatModel(properties.getAiGateway().getChatStrongLogicCode());
         return ctx;
+    }
+
+    /** 意图改写优先，回退原始查询 */
+    private static String resolveEffectiveQuery(IntentResult intent, String query) {
+        return intent.getRewrittenQuery() != null && !intent.getRewrittenQuery().isBlank()
+                ? intent.getRewrittenQuery() : query;
+    }
+
+    /** 显式类目优先，回退意图识别类目 */
+    private static List<Long> resolveEffectiveCategories(List<Long> categoryIds, IntentResult intent) {
+        return (categoryIds != null && !categoryIds.isEmpty())
+                ? categoryIds : intent.getCategoryIds();
+    }
+
+    /** 快速对话模型编码（原表达式提取，语义不变） */
+    private String chatModelFast() {
+        return properties.getAiGateway().getChatFastLogicCode();
+    }
+
+    /** 第一梯队结果承载（S3776 拆分用） */
+    private record TierOneResult(List<RetrievalDtos.WikiHit> wikiHits, List<String> graphPaths) {}
+
+    /** 第二梯队结果承载（S3776 拆分用） */
+    private record TierTwoResult(List<RetrievalDtos.ChunkCandidate> bm25List,
+                                 List<RetrievalDtos.ChunkCandidate> vecList) {}
+
+    /** 第一梯队并发：Wiki 检索 + 图谱路径（S3776：自 retrieve 提取，语义不变） */
+    private TierOneResult runTierOne(long tenantId, Set<String> aclRoles, Long kbId,
+                                     List<Long> effectiveCats, String effectiveQuery, IntentResult intent) {
+        try (ExecutorService vte = Executors.newVirtualThreadPerTaskExecutor()) {
+            CompletableFuture<List<RetrievalDtos.WikiHit>> wikiFuture = CompletableFuture.supplyAsync(
+                    () -> storeClient.searchWiki(tenantId, aclRoles, kbId, effectiveCats, effectiveQuery, 3), vte);
+            CompletableFuture<List<String>> graphFuture = CompletableFuture.supplyAsync(
+                    () -> (intent.isNeedGraph() || !intent.getEntities().isEmpty())
+                            ? storeClient.queryGraphPaths(tenantId, intent.getEntities(), 2)
+                            : List.of(), vte);
+            return new TierOneResult(wikiFuture.join(), graphFuture.join());
+        }
+    }
+
+    /** 第二梯队并发：BM25 + 向量召回（S3776：自 retrieve 提取，语义不变） */
+    private TierTwoResult runTierTwo(long tenantId, Set<String> aclRoles, Long kbId,
+                                     List<Long> effectiveCats, String effectiveQuery,
+                                     IngestionProperties.Retrieval cfg) {
+        try (ExecutorService vte = Executors.newVirtualThreadPerTaskExecutor()) {
+            CompletableFuture<List<RetrievalDtos.ChunkCandidate>> bm25Future = CompletableFuture.supplyAsync(
+                    () -> storeClient.searchBm25(tenantId, aclRoles, kbId, effectiveCats, effectiveQuery, cfg.getBm25TopK()), vte);
+            CompletableFuture<List<RetrievalDtos.ChunkCandidate>> vecFuture = CompletableFuture.supplyAsync(
+                    () -> searchVectorFallback(tenantId, aclRoles, kbId, effectiveCats, effectiveQuery, cfg), vte);
+            return new TierTwoResult(bm25Future.join(), vecFuture.join());
+        }
+    }
+
+    /** 向量召回兜底：查询向量化失败返回空列表（原 lambda 内联逻辑提取，语义不变） */
+    private List<RetrievalDtos.ChunkCandidate> searchVectorFallback(long tenantId, Set<String> aclRoles, Long kbId,
+                                                                    List<Long> effectiveCats, String effectiveQuery,
+                                                                    IngestionProperties.Retrieval cfg) {
+        AiGatewayClient.EmbeddingResult emb = aiGatewayClient.embed(tenantId, BIZ_SCENE_EMBED, List.of(effectiveQuery));
+        float[] qVec = emb.getVectors() != null && !emb.getVectors().isEmpty() ? emb.getVectors().getFirst() : null;
+        if (qVec == null) {
+            return List.of();
+        }
+        return storeClient.searchVector(tenantId, aclRoles, kbId, effectiveCats, qVec, cfg.getVectorTopK());
+    }
+
+    /** Wiki 高分命中短路判定（S3776：三段条件提取，语义不变） */
+    private static boolean isWikiShortCircuit(List<RetrievalDtos.WikiHit> wikiHits,
+                                              IngestionProperties.Retrieval cfg, IntentResult intent) {
+        return !wikiHits.isEmpty()
+                && wikiHits.getFirst().score() >= cfg.getWikiHitThreshold()
+                && !intent.isNeedDetail();
     }
 
     private List<RetrievalDtos.ChunkCandidate> fuseRrf(List<RetrievalDtos.ChunkCandidate> bm25,

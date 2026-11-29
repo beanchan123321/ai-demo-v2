@@ -29,6 +29,13 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class EsIndexWriter implements EsStoreWriter {
 
+    // Sonar S1192：重复字段名提取常量
+    private static final String FIELD_TENANT_ID = "tenant_id";
+    private static final String FIELD_DOC_ID = "doc_id";
+    private static final String FIELD_CLASS_CODE = "class_code";
+    private static final String FIELD_CANONICAL_NAME = "canonical_name";
+    private static final String FIELD_ALIASES = "aliases";
+
     private final IngestionProperties properties;
     private volatile ElasticsearchClient esClient;
 
@@ -47,8 +54,8 @@ public class EsIndexWriter implements EsStoreWriter {
                     .index(chunkIndex)
                     .refresh(true)
                     .query(q -> q.bool(b -> b
-                            .filter(f -> f.term(t -> t.field("tenant_id").value(tenantId)))
-                            .filter(f -> f.term(t -> t.field("doc_id").value(docId))))));
+                            .filter(f -> f.term(t -> t.field(FIELD_TENANT_ID).value(tenantId)))
+                            .filter(f -> f.term(t -> t.field(FIELD_DOC_ID).value(docId))))));
         } catch (IOException ex) {
             throw new IllegalStateException("清理 ES 旧分块失败: " + ex.getMessage(), ex);
         }
@@ -70,7 +77,7 @@ public class EsIndexWriter implements EsStoreWriter {
                 body.put("doc_id", doc.docId());
                 body.put("kb_id", doc.kbId());
                 body.put("category_id", doc.categoryId());
-                body.put("tenant_id", doc.tenantId());
+                body.put(FIELD_TENANT_ID, doc.tenantId());
                 body.put("acl_roles", doc.aclRoles() != null ? doc.aclRoles() : "");
                 body.put("content", doc.content());
                 body.put("window_content", doc.windowContent());
@@ -104,15 +111,15 @@ public class EsIndexWriter implements EsStoreWriter {
                     .index(aliasIndex)
                     .size(1)
                     .query(q -> q.bool(b -> b
-                            .filter(f -> f.term(t -> t.field("tenant_id").value(tenantId)))
-                            .filter(f -> f.term(t -> t.field("class_code").value(classCode)))
-                            .should(sh -> sh.term(t -> t.field("canonical_name").value(trimmed)))
-                            .should(sh -> sh.term(t -> t.field("aliases").value(trimmed)))
+                            .filter(f -> f.term(t -> t.field(FIELD_TENANT_ID).value(tenantId)))
+                            .filter(f -> f.term(t -> t.field(FIELD_CLASS_CODE).value(classCode)))
+                            .should(sh -> sh.term(t -> t.field(FIELD_CANONICAL_NAME).value(trimmed)))
+                            .should(sh -> sh.term(t -> t.field(FIELD_ALIASES).value(trimmed)))
                             .minimumShouldMatch("1"))), Map.class);
 
             if (!resp.hits().hits().isEmpty()) {
                 Hit<Map> hit = resp.hits().hits().getFirst();
-                Object canonical = hit.source() != null ? hit.source().get("canonical_name") : null;
+                Object canonical = hit.source() != null ? hit.source().get(FIELD_CANONICAL_NAME) : null;
                 if (canonical != null) {
                     return String.valueOf(canonical);
                 }
@@ -125,10 +132,10 @@ public class EsIndexWriter implements EsStoreWriter {
             }
             String docId = tenantId + "_" + classCode + "_" + trimmed;
             Map<String, Object> aliasDoc = Map.of(
-                    "tenant_id", tenantId,
-                    "class_code", classCode,
-                    "canonical_name", trimmed,
-                    "aliases", new ArrayList<>(aliasSet)
+                    FIELD_TENANT_ID, tenantId,
+                    FIELD_CLASS_CODE, classCode,
+                    FIELD_CANONICAL_NAME, trimmed,
+                    FIELD_ALIASES, new ArrayList<>(aliasSet)
             );
             client.index(i -> i.index(aliasIndex).id(docId).document(aliasDoc));
             return trimmed;
@@ -151,7 +158,7 @@ public class EsIndexWriter implements EsStoreWriter {
                 .properties("doc_id", p -> p.long_(l -> l))
                 .properties("kb_id", p -> p.long_(l -> l))
                 .properties("category_id", p -> p.long_(l -> l))
-                .properties("tenant_id", p -> p.long_(l -> l))
+                .properties(FIELD_TENANT_ID, p -> p.long_(l -> l))
                 .properties("acl_roles", p -> p.keyword(k -> k))
                 .properties("content", p -> p.text(t -> t))
                 .properties("window_content", p -> p.text(t -> t))));

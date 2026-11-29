@@ -191,32 +191,48 @@ public class SysUserImportServiceImpl implements SysUserImportService {
         if (batchUsernames.contains(username)) {
             throw new BusinessException("用户名在批内重复");
         }
-        // 等保整改：未填密码改逐用户随机生成（固定默认口令已彻底移除）；
-        // register 处 PasswordValidator 对 Excel 显式填写的口令做复杂度校验
-        String password = row.getPassword() == null || row.getPassword().isBlank()
-                ? com.aidemo.api.admin.util.PasswordGenerator.generate() : row.getPassword().trim();
-
         SysUser user = new SysUser();
         user.setId(IdUtil.nextId());
         user.setUsername(username);
-        user.setRealName(row.getRealName() == null || row.getRealName().isBlank() ? username : row.getRealName().trim());
-        user.setPassword(password);
+        user.setRealName(resolveRealName(row, username));
+        user.setPassword(resolvePassword(row));
+        applyOptionalFields(user, row);
+        user.setGender(parseGender(row.getGender()));
+        // roleIds 作为参数传给 register 写 sys_user_role 关联表（不再落 sys_user.role_ids 列）
+        user.setStatus(1);
+        sysUserService.register(user, resolveRoleIds(row));
+    }
+
+    /** 姓名缺省回退用户名（保持原三元语义） */
+    private static String resolveRealName(UserImportRow row, String username) {
+        return row.getRealName() == null || row.getRealName().isBlank() ? username : row.getRealName().trim();
+    }
+
+    /**
+     * 密码解析：等保整改——未填密码逐用户随机生成（固定默认口令已彻底移除）；
+     * register 处 PasswordValidator 对 Excel 显式填写的口令做复杂度校验。
+     */
+    private static String resolvePassword(UserImportRow row) {
+        return row.getPassword() == null || row.getPassword().isBlank()
+                ? com.aidemo.api.admin.util.PasswordGenerator.generate() : row.getPassword().trim();
+    }
+
+    /** 部门/岗位/用户组可选项装配（S1541 收口：从 importOne 拆出） */
+    private static void applyOptionalFields(SysUser user, UserImportRow row) {
         if (row.getDepartmentId() != null) {
             user.setDepartmentId(row.getDepartmentId());
         }
         if (row.getPost() != null && !row.getPost().isBlank()) {
             user.setPost(row.getPost().trim());
         }
-        applyPhone(user, row);
-        applyEmail(user, row);
-        user.setGender(parseGender(row.getGender()));
-        // roleIds 作为参数传给 register 写 sys_user_role 关联表（不再落 sys_user.role_ids 列）
-        String roleIds = row.getRoleIds() == null || row.getRoleIds().isBlank() ? null : row.getRoleIds().trim();
         if (row.getGroupIds() != null && !row.getGroupIds().isBlank()) {
             user.setGroupIds(row.getGroupIds().trim());
         }
-        user.setStatus(1);
-        sysUserService.register(user, roleIds);
+    }
+
+    /** 角色串解析：空白视为未分配角色 */
+    private static String resolveRoleIds(UserImportRow row) {
+        return row.getRoleIds() == null || row.getRoleIds().isBlank() ? null : row.getRoleIds().trim();
     }
 
     /** 手机号：非空才校验格式并写入；格式非法抛行级错误 */
@@ -413,20 +429,46 @@ public class SysUserImportServiceImpl implements SysUserImportService {
         String roleNames = joinNames(roleIdsByUser.get(u.getId()), roleNameById);
         String groupNames = joinNames(groupIdsByUser.get(u.getId()), groupNameById);
         return java.util.List.of(
-                u.getUsername() == null ? "" : u.getUsername(),
-                u.getRealName() == null ? "" : u.getRealName(),
+                orEmpty(u.getUsername()),
+                orEmpty(u.getRealName()),
                 // 【等保2.0】个人信息保护：导出与列表同口径，手机号/邮箱按最小必要原则脱敏
-                u.getPhone() == null || u.getPhone().isBlank() ? "" : com.aidemo.api.admin.util.PrivacyMask.maskPhone(u.getPhone()),
-                u.getEmail() == null || u.getEmail().isBlank() ? "" : com.aidemo.api.admin.util.PrivacyMask.maskEmail(u.getEmail()),
+                maskedPhone(u.getPhone()),
+                maskedEmail(u.getEmail()),
                 gender,
                 roleNames,
                 groupNames,
                 deptName,
-                u.getPost() == null ? "" : u.getPost(),
+                orEmpty(u.getPost()),
                 statusText,
-                u.getLastLoginTime() == null ? "" : u.getLastLoginTime().format(fmt),
-                u.getCreateTime() == null ? "" : u.getCreateTime().format(fmt)
+                formatTime(u.getLastLoginTime(), fmt),
+                formatTime(u.getCreateTime(), fmt)
         );
+    }
+
+    /** 空值回退空串 */
+    private static String orEmpty(String value) {
+        return value == null ? "" : value;
+    }
+
+    /** 手机号导出脱敏（空值回退空串；S1067 收口） */
+    private static String maskedPhone(String phone) {
+        if (phone == null || phone.isBlank()) {
+            return "";
+        }
+        return com.aidemo.api.admin.util.PrivacyMask.maskPhone(phone);
+    }
+
+    /** 邮箱导出脱敏（空值回退空串） */
+    private static String maskedEmail(String email) {
+        if (email == null || email.isBlank()) {
+            return "";
+        }
+        return com.aidemo.api.admin.util.PrivacyMask.maskEmail(email);
+    }
+
+    /** 时间列格式化，空值回退空串 */
+    private static String formatTime(java.time.LocalDateTime time, java.time.format.DateTimeFormatter fmt) {
+        return time == null ? "" : time.format(fmt);
     }
 
     /**

@@ -479,13 +479,20 @@ return 1
      * 会被强制改密页、空菜单或"个人信息保存 403"锁死。
      */
     private static boolean isSelfServicePath(TokenInfo tokenInfo, String path) {
-        return tokenInfo.getUserId() != null && path != null
-                && (SELF_SERVICE_MENU_CURRENT.equals(path)
-                    || path.equals("/api/admin/user/password")
-                    // 个人信息自助接口：/profile/current 查询、/profile/verify-password 校验、/profile 更新，
-                    // 全部只能作用于 X-User-Id 本人，故不进 api_path 权限体系
-                    || path.equals("/api/admin/user/profile")
-                    || path.startsWith("/api/admin/user/profile/"));
+        if (tokenInfo.getUserId() == null || path == null) {
+            return false;
+        }
+        return isSelfServiceEndpoint(path);
+    }
+
+    /** 自助端点白名单（S1067：条件符收敛，语义不变） */
+    private static boolean isSelfServiceEndpoint(String path) {
+        if (SELF_SERVICE_MENU_CURRENT.equals(path) || path.equals("/api/admin/user/password")) {
+            return true;
+        }
+        // 个人信息自助接口：/profile/current 查询、/profile/verify-password 校验、/profile 更新，
+        // 全部只能作用于 X-User-Id 本人，故不进 api_path 权限体系
+        return path.equals("/api/admin/user/profile") || path.startsWith("/api/admin/user/profile/");
     }
 
     /**
@@ -562,6 +569,11 @@ return 1
             }
             pattern = apiPath.substring(colon + 1);
         }
+        return matchPatternPath(pattern, path);
+    }
+
+    /** 路径部分匹配：Ant 通配符或 精确/前缀 退化（S1541/S1067：自 matchesApiPath 提取，语义不变） */
+    private static boolean matchPatternPath(String pattern, String path) {
         if (pattern.contains("*") || pattern.contains("?") || pattern.contains("{")) {
             return ANT_PATH_MATCHER.match(pattern, path);
         }

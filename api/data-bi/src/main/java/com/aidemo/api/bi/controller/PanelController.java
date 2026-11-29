@@ -351,18 +351,26 @@ public class PanelController {
         }
         try {
             com.fasterxml.jackson.databind.JsonNode arr = objectMapper.readTree(customAttr).path("sqlParams");
-            if (arr.isArray() && !arr.isEmpty()) {
-                for (com.fasterxml.jackson.databind.JsonNode item : arr) {
-                    String name = item.path("name").asText("");
-                    if (!name.isBlank()) {
-                        params.put(name, item.path("value").asText(""));
-                    }
-                }
-            }
+            putSqlParamEntries(params, arr);
         } catch (Exception e) {
             log.warn("[buildChartDataQuery] 解析 customAttr.sqlParams 失败，忽略参数透传: {}", e.getMessage());
         }
         return params;
+    }
+    /**
+     * S1541 拆分辅助：sqlParams 数组逐条写入 params（name 空白跳过）。
+     * // by [GLM] CHB
+     */
+    private static void putSqlParamEntries(Map<String, String> params, com.fasterxml.jackson.databind.JsonNode arr) {
+        if (arr == null || !arr.isArray() || arr.isEmpty()) {
+            return;
+        }
+        for (com.fasterxml.jackson.databind.JsonNode item : arr) {
+            String name = item.path("name").asText("");
+            if (!name.isBlank()) {
+                params.put(name, item.path("value").asText(""));
+            }
+        }
     }
     /**
      * 从请求体读取必填主键：POST 接口原路径参数改由 body 承载后的统一校验。

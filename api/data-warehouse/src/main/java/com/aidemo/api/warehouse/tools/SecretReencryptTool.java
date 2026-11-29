@@ -15,9 +15,11 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 /**
  * 密钥轮换工具：把库中 {@code ENCv1:} 密文从旧密钥重加密为新密钥。
@@ -88,16 +90,9 @@ public final class SecretReencryptTool {
                 String column, String oldKey, String newKey, String mode, String where,
                 boolean apply) {
         static Args parse(String[] argv) {
-            String url = null;
-            String user = null;
-            String pwd = null;
-            String table = null;
-            String pk = null;
-            String column = null;
-            String oldKey = null;
-            String newKey = null;
-            String mode = "json";
-            String where = null;
+            // 可变选项值容器：switch case 收敛到 applyValueOption（S1541 拆分辅助）
+            Map<String, String> options = new HashMap<>();
+            options.put("mode", "json");
             boolean apply = false;
             // by [GLM] CHB Sonar S127：for 内 argv[++i] 改 while 手动游标（缺值时越界行为与原实现一致）
             int idx = 0;
@@ -108,53 +103,44 @@ public final class SecretReencryptTool {
                         apply = true;
                         idx++;
                     }
-                    case "--url" -> {
-                        url = argv[idx + 1];
-                        idx += 2;
-                    }
-                    case "--user" -> {
-                        user = argv[idx + 1];
-                        idx += 2;
-                    }
-                    case "--password" -> {
-                        pwd = argv[idx + 1];
-                        idx += 2;
-                    }
-                    case "--table" -> {
-                        table = argv[idx + 1];
-                        idx += 2;
-                    }
-                    case "--pk" -> {
-                        pk = argv[idx + 1];
-                        idx += 2;
-                    }
-                    case "--column" -> {
-                        column = argv[idx + 1];
-                        idx += 2;
-                    }
-                    case "--old-key" -> {
-                        oldKey = argv[idx + 1];
-                        idx += 2;
-                    }
-                    case "--new-key" -> {
-                        newKey = argv[idx + 1];
-                        idx += 2;
-                    }
-                    case "--mode" -> {
-                        mode = argv[idx + 1];
-                        idx += 2;
-                    }
-                    case "--where" -> {
-                        where = argv[idx + 1];
-                        idx += 2;
-                    }
+                    case "--url" -> idx = applyValueOption(options, OPTION_URL, argv, idx);
+                    case "--user" -> idx = applyValueOption(options, OPTION_USER, argv, idx);
+                    case "--password" -> idx = applyValueOption(options, OPTION_PASSWORD, argv, idx);
+                    case "--table" -> idx = applyValueOption(options, OPTION_TABLE, argv, idx);
+                    case "--pk" -> idx = applyValueOption(options, OPTION_PK, argv, idx);
+                    case "--column" -> idx = applyValueOption(options, OPTION_COLUMN, argv, idx);
+                    case "--old-key" -> idx = applyValueOption(options, OPTION_OLD_KEY, argv, idx);
+                    case "--new-key" -> idx = applyValueOption(options, OPTION_NEW_KEY, argv, idx);
+                    case "--mode" -> idx = applyValueOption(options, OPTION_MODE, argv, idx);
+                    case "--where" -> idx = applyValueOption(options, OPTION_WHERE, argv, idx);
                     default -> throw new IllegalArgumentException("未知参数: " + k);
                 }
             }
-            validateArgs(url, user, table, pk, column, oldKey, newKey, mode);
-            return new Args(url, user, pwd, table, pk, column, oldKey, newKey,
-                    mode.toLowerCase(Locale.ROOT), where, apply);
+            validateArgs(options.get(OPTION_URL), options.get(OPTION_USER), options.get(OPTION_TABLE),
+                    options.get(OPTION_PK), options.get(OPTION_COLUMN), options.get(OPTION_OLD_KEY),
+                    options.get(OPTION_NEW_KEY), options.get(OPTION_MODE));
+            return new Args(options.get(OPTION_URL), options.get(OPTION_USER), options.get(OPTION_PASSWORD),
+                    options.get(OPTION_TABLE), options.get(OPTION_PK), options.get(OPTION_COLUMN),
+                    options.get(OPTION_OLD_KEY), options.get(OPTION_NEW_KEY),
+                    options.get(OPTION_MODE).toLowerCase(Locale.ROOT), options.get(OPTION_WHERE), apply);
         }
+
+        /** S1541 拆分辅助：双参选项取值（缺值时保持原 argv[idx+1] 越界行为）。 // by [GLM] CHB */
+        private static int applyValueOption(Map<String, String> options, String key, String[] argv, int idx) {
+            options.put(key, argv[idx + 1]);
+            return idx + 2;
+        }
+
+        private static final String OPTION_URL = "url";
+        private static final String OPTION_USER = "user";
+        private static final String OPTION_PASSWORD = "password";
+        private static final String OPTION_TABLE = "table";
+        private static final String OPTION_PK = "pk";
+        private static final String OPTION_COLUMN = "column";
+        private static final String OPTION_OLD_KEY = "oldKey";
+        private static final String OPTION_NEW_KEY = "newKey";
+        private static final String OPTION_MODE = "mode";
+        private static final String OPTION_WHERE = "where";
 
         /** S1541 拆分辅助：必填项与取值合法性校验（运维工具保守抽取，文案与校验顺序不变）。 */
         private static void validateArgs(String url, String user, String table, String pk, String column,
@@ -301,12 +287,17 @@ public final class SecretReencryptTool {
             if (node.isObject()) {
                 walkObject(node);
             } else {
-                if (node.isArray()) {
-                    for (JsonNode item : node) {
-                        if (item.isContainerNode()) {
-                            walk(item);
-                        }
-                    }
+                walkArray(node);
+            }
+        }
+        /** S1541 拆分辅助：数组节点递归容器子项。 // by [GLM] CHB */
+        private void walkArray(JsonNode node) {
+            if (!node.isArray()) {
+                return;
+            }
+            for (JsonNode item : node) {
+                if (item.isContainerNode()) {
+                    walk(item);
                 }
             }
         }

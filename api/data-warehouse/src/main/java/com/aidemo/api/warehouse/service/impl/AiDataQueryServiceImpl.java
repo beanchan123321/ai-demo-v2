@@ -567,7 +567,11 @@ public class AiDataQueryServiceImpl implements AiDataQueryService {
                     .map(FieldSpec::getName).collect(Collectors.toCollection(LinkedHashSet::new));
             return rows.stream().map(r -> {
                 Map<String, Object> m = new LinkedHashMap<>();
-                for (String f : selected) if (r.containsKey(f)) m.put(f, r.get(f));
+                for (String f : selected) {
+                    if (r.containsKey(f)) {
+                        m.put(f, r.get(f));
+                    }
+                }
                 return m;
             }).collect(Collectors.toList());
         }
@@ -817,7 +821,9 @@ public class AiDataQueryServiceImpl implements AiDataQueryService {
             return new ArrayList<>();
         }
         List<Map<String, Object>> rows = new ArrayList<>();
-        for (JsonNode item : dataNode) rows.add(objectMapper.convertValue(item, Map.class));
+        for (JsonNode item : dataNode) {
+            rows.add(objectMapper.convertValue(item, Map.class));
+        }
         return rows;
     }
     // ── 内存操作 ─────────────────────────────────

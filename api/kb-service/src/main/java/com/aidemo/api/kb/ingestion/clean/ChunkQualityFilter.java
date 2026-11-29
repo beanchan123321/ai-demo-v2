@@ -59,6 +59,23 @@ public class ChunkQualityFilter {
         return count;
     }
 
+    /** 乱码字符判定：替换符与全部「非字母数字、非空白、非标点、非允许符号」的字符（S1067 条件符收敛） */
+    private static boolean isGarbledChar(char c) {
+        if (c == '\uFFFD') {
+            return true;
+        }
+        if (Character.isLetterOrDigit(c) || Character.isWhitespace(c) || isPunctuation(c)) {
+            return false;
+        }
+        return !isAllowedSymbol(c);
+    }
+
+    /** 允许保留的自由符号（与原字面量白名单一致） */
+    private static boolean isAllowedSymbol(char c) {
+        return c == '-' || c == '_' || c == '/' || c == ':'
+                || c == '.' || c == '#' || c == '*' || c == '`';
+    }
+
     private static boolean isHighGarbled(String text) {
         if (text.isEmpty()) {
             return true;
@@ -66,10 +83,7 @@ public class ChunkQualityFilter {
         int garbled = 0;
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);
-            if (c == '\uFFFD' || (!Character.isLetterOrDigit(c)
-                    && !Character.isWhitespace(c)
-                    && !isPunctuation(c)
-                    && c != '-' && c != '_' && c != '/' && c != ':' && c != '.' && c != '#' && c != '*' && c != '`')) {
+            if (isGarbledChar(c)) {
                 garbled++;
             }
         }

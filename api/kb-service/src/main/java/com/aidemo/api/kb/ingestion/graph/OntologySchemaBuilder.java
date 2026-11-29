@@ -25,6 +25,14 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class OntologySchemaBuilder {
 
+    // Sonar S1192：JSON Schema 关键字提取常量
+    private static final String SCHEMA_TYPE_STRING = "string";
+    private static final String SCHEMA_TYPE_ARRAY = "array";
+    private static final String SCHEMA_TYPE_OBJECT = "object";
+    private static final String SCHEMA_ITEMS = "items";
+    private static final String SCHEMA_PROPERTIES = "properties";
+    private static final String SCHEMA_REQUIRED = "required";
+
     private final OntClassMapper ontClassMapper;
     private final OntPropertyMapper ontPropertyMapper;
     private final OntRelationMapper ontRelationMapper;
@@ -78,36 +86,36 @@ public class OntologySchemaBuilder {
 
     private String buildJsonSchema(List<String> classCodes, List<String> relationCodes) {
         Map<String, Object> entityProps = new LinkedHashMap<>();
-        entityProps.put("name", Map.of("type", "string"));
-        entityProps.put("classCode", Map.of("type", "string", "enum", classCodes));
-        entityProps.put("aliases", Map.of("type", "array", "items", Map.of("type", "string")));
-        entityProps.put("properties", Map.of("type", "object", "additionalProperties", true));
+        entityProps.put("name", Map.of("type", SCHEMA_TYPE_STRING));
+        entityProps.put("classCode", Map.of("type", SCHEMA_TYPE_STRING, "enum", classCodes));
+        entityProps.put("aliases", Map.of("type", SCHEMA_TYPE_ARRAY, "items", Map.of("type", SCHEMA_TYPE_STRING)));
+        entityProps.put(SCHEMA_PROPERTIES, Map.of("type", SCHEMA_TYPE_OBJECT, "additionalProperties", true));
 
         Map<String, Object> entityItem = new LinkedHashMap<>();
-        entityItem.put("type", "object");
-        entityItem.put("properties", entityProps);
-        entityItem.put("required", List.of("name", "classCode"));
+        entityItem.put("type", SCHEMA_TYPE_OBJECT);
+        entityItem.put(SCHEMA_PROPERTIES, entityProps);
+        entityItem.put(SCHEMA_REQUIRED, List.of("name", "classCode"));
 
         Map<String, Object> relProps = new LinkedHashMap<>();
-        relProps.put("sourceName", Map.of("type", "string"));
+        relProps.put("sourceName", Map.of("type", SCHEMA_TYPE_STRING));
         relProps.put("relationCode", relationCodes.isEmpty()
-                ? Map.of("type", "string")
-                : Map.of("type", "string", "enum", relationCodes));
-        relProps.put("targetName", Map.of("type", "string"));
+                ? Map.of("type", SCHEMA_TYPE_STRING)
+                : Map.of("type", SCHEMA_TYPE_STRING, "enum", relationCodes));
+        relProps.put("targetName", Map.of("type", SCHEMA_TYPE_STRING));
 
         Map<String, Object> relItem = new LinkedHashMap<>();
-        relItem.put("type", "object");
-        relItem.put("properties", relProps);
-        relItem.put("required", List.of("sourceName", "relationCode", "targetName"));
+        relItem.put("type", SCHEMA_TYPE_OBJECT);
+        relItem.put(SCHEMA_PROPERTIES, relProps);
+        relItem.put(SCHEMA_REQUIRED, List.of("sourceName", "relationCode", "targetName"));
 
         Map<String, Object> rootProps = new LinkedHashMap<>();
-        rootProps.put("entities", Map.of("type", "array", "items", entityItem));
-        rootProps.put("relations", Map.of("type", "array", "items", relItem));
+        rootProps.put("entities", Map.of("type", SCHEMA_TYPE_ARRAY, SCHEMA_ITEMS, entityItem));
+        rootProps.put("relations", Map.of("type", SCHEMA_TYPE_ARRAY, SCHEMA_ITEMS, relItem));
 
         Map<String, Object> root = new LinkedHashMap<>();
-        root.put("type", "object");
-        root.put("properties", rootProps);
-        root.put("required", List.of("entities", "relations"));
+        root.put("type", SCHEMA_TYPE_OBJECT);
+        root.put(SCHEMA_PROPERTIES, rootProps);
+        root.put(SCHEMA_REQUIRED, List.of("entities", "relations"));
         root.put("additionalProperties", false);
 
         return objectMapper.writeValueAsString(root);

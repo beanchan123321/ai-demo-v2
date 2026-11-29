@@ -41,7 +41,10 @@ public final class IpCidr {
         String target = ip.trim();
         for (String entry : cidrEntries) {
             if (entry == null || entry.isBlank()) {
-            } else if (entryMatches(entry.trim(), target)) {
+                // 空条目直接跳过（配置允许留空），不参与匹配
+                continue;
+            }
+            if (entryMatches(entry.trim(), target)) {
                 return true;
             }
         }

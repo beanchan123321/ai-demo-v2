@@ -591,16 +591,7 @@ public class ApiProvider extends BiProvider {
         String type = auth.path("type").asText("none");
         switch (type) {
             case "apiKey" -> {
-                String keyName = auth.path("keyName").asText("");
-                String keyValue = auth.path("keyValue").asText("");
-                if (keyName.isBlank()) {
-                    break;
-                }
-                if ("query".equals(auth.path("keyLocation").asText("header"))) {
-                    urlBuilder.addQueryParameter(keyName, keyValue);
-                } else {
-                    reqBuilder.header(keyName, keyValue);
-                }
+                applyApiKeyAuth(reqBuilder, urlBuilder, auth);
             }
             case "bearer" -> reqBuilder.header(HEADER_AUTHORIZATION, "Bearer " + auth.path("keyValue").asText(""));
             case "basic" -> reqBuilder.header(HEADER_AUTHORIZATION, Credentials.basic(
@@ -614,6 +605,19 @@ public class ApiProvider extends BiProvider {
             default -> {
                 // none 及未知认证类型：不注入任何认证头（显式空实现）
             }
+        }
+    }
+    /** S1541 拆分辅助：apiKey 认证注入（header/query 二选一，keyName 空白跳过）。 // by [GLM] CHB */
+    private void applyApiKeyAuth(Request.Builder reqBuilder, HttpUrl.Builder urlBuilder, JsonNode auth) {
+        String keyName = auth.path("keyName").asText("");
+        String keyValue = auth.path("keyValue").asText("");
+        if (keyName.isBlank()) {
+            return;
+        }
+        if ("query".equals(auth.path("keyLocation").asText("header"))) {
+            urlBuilder.addQueryParameter(keyName, keyValue);
+        } else {
+            reqBuilder.header(keyName, keyValue);
         }
     }
     /** OAuth2 客户端凭证换 token（缓存至过期前 5 分钟） */

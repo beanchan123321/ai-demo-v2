@@ -219,16 +219,28 @@ public class DatasetFieldSyncService {
     /** S1541 拆分辅助：按列名后缀约定推断类型，未命中时默认 VARCHAR。 */
     private String guessTypeByColumnSuffix(String outputName) {
         String name = outputName == null ? "" : outputName.toLowerCase();
-        if (name.endsWith("_time") || name.endsWith("_at") || name.endsWith("_date")) {
+        if (isTemporalSuffix(name)) {
             return "DATETIME";
         }
-        if (name.endsWith("_id") || name.endsWith("_count") || name.endsWith("_num") || "id".equals(name)) {
+        if (isNumericSuffix(name)) {
             return "BIGINT";
         }
-        if (name.startsWith("is_") || name.endsWith("_flag")) {
+        if (isBooleanSuffix(name)) {
             return "BOOLEAN";
         }
         return "VARCHAR";
+    }
+    /** S1541 拆分辅助：时间类后缀谓词。 // by [GLM] CHB */
+    private static boolean isTemporalSuffix(String name) {
+        return name.endsWith("_time") || name.endsWith("_at") || name.endsWith("_date");
+    }
+    /** S1541 拆分辅助：数值类后缀谓词。 // by [GLM] CHB */
+    private static boolean isNumericSuffix(String name) {
+        return name.endsWith("_id") || name.endsWith("_count") || name.endsWith("_num") || "id".equals(name);
+    }
+    /** S1541 拆分辅助：布尔类后缀谓词。 // by [GLM] CHB */
+    private static boolean isBooleanSuffix(String name) {
+        return name.startsWith("is_") || name.endsWith("_flag");
     }
     /**
      * SQL 类型 → DE 类型映射

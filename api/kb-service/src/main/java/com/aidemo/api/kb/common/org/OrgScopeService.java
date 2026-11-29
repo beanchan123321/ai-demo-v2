@@ -33,6 +33,16 @@ public class OrgScopeService {
             Map<Long, String> deptNameMap
     ) {}
 
+    /** 部门索引：parentId 反查表 + 子部门邻接表 + 名称表（S3776 拆分用） */
+    private record DeptIndex(
+            Map<Long, Long> parentMap,
+            Map<Long, List<Long>> childrenMap,
+            Map<Long, String> nameMap
+    ) {}
+
+    /** 部门可见性集合：上级祖先链 + 本级及下级子树（S3776 拆分用） */
+    private record DeptVisibility(Set<Long> ancestors, Set<Long> subtree) {}
+
     private final AdminApiClient adminApiClient;
 
     public OrgScopeService(AdminApiClient adminApiClient) {
@@ -53,6 +63,26 @@ public class OrgScopeService {
                                           String deptName,
                                           List<AdminApiClient.DeptDto> depts,
                                           Set<String> aclRoles) {
+        DeptIndex index = indexDepartments(depts);
+        DeptVisibility visibility = (deptId != null && deptId > 0)
+                ? computeVisibility(deptId, index) : new DeptVisibility(Set.of(), Set.of());
+        String resolvedDeptName = deptName;
+        if (!StringUtils.hasText(resolvedDeptName) && deptId != null) {
+            resolvedDeptName = index.nameMap().get(deptId);
+        }
+        return new UserOrgScope(
+                userId,
+                deptId,
+                resolvedDeptName,
+                Collections.unmodifiableSet(visibility.ancestors()),
+                Collections.unmodifiableSet(visibility.subtree()),
+                aclRoles != null ? aclRoles : Set.of(),
+                Collections.unmodifiableMap(index.nameMap())
+        );
+    }
+
+    /** 部门列表索引化（S3776：自 buildScope 提取，语义不变） */
+    private static DeptIndex indexDepartments(List<AdminApiClient.DeptDto> depts) {
         Map<Long, Long> parentMap = new HashMap<>();
         Map<Long, List<Long>> childrenMap = new HashMap<>();
         Map<Long, String> nameMap = new LinkedHashMap<>();
@@ -68,39 +98,34 @@ public class OrgScopeService {
                 }
             }
         }
+        return new DeptIndex(parentMap, childrenMap, nameMap);
+    }
+
+    /** 沿父链收集祖先 + 自根 BFS 收集子树（S3776：自 buildScope 提取，语义不变） */
+    private static DeptVisibility computeVisibility(Long deptId, DeptIndex index) {
         Set<Long> ancestors = new LinkedHashSet<>();
+        Long cur = deptId;
+        Set<Long> visitedUp = new HashSet<>();
+        while (cur != null && cur > 0 && visitedUp.add(cur)) {
+            ancestors.add(cur);
+            cur = index.parentMap().get(cur);
+        }
+        Set<Long> subtree = collectSubtree(deptId, index.childrenMap());
+        return new DeptVisibility(ancestors, subtree);
+    }
+
+    /** 自指定部门向下 BFS 收集子树部门集合（S134：自嵌套循环提取为单层方法） */
+    private static Set<Long> collectSubtree(Long deptId, Map<Long, List<Long>> childrenMap) {
         Set<Long> subtree = new LinkedHashSet<>();
-        if (deptId != null && deptId > 0) {
-            Long cur = deptId;
-            Set<Long> visitedUp = new HashSet<>();
-            while (cur != null && cur > 0 && visitedUp.add(cur)) {
-                ancestors.add(cur);
-                cur = parentMap.get(cur);
-            }
-            Queue<Long> q = new ArrayDeque<>();
-            q.add(deptId);
-            while (!q.isEmpty()) {
-                Long id = q.poll();
-                if (subtree.add(id)) {
-                    for (Long child : childrenMap.getOrDefault(id, List.of())) {
-                        q.add(child);
-                    }
-                }
+        Queue<Long> q = new ArrayDeque<>();
+        q.add(deptId);
+        while (!q.isEmpty()) {
+            Long id = q.poll();
+            if (subtree.add(id)) {
+                q.addAll(childrenMap.getOrDefault(id, List.of()));
             }
         }
-        String resolvedDeptName = deptName;
-        if (!StringUtils.hasText(resolvedDeptName) && deptId != null) {
-            resolvedDeptName = nameMap.get(deptId);
-        }
-        return new UserOrgScope(
-                userId,
-                deptId,
-                resolvedDeptName,
-                Collections.unmodifiableSet(ancestors),
-                Collections.unmodifiableSet(subtree),
-                aclRoles != null ? aclRoles : Set.of(),
-                Collections.unmodifiableMap(nameMap)
-        );
+        return subtree;
     }
 
     /**
@@ -113,23 +138,43 @@ public class OrgScopeService {
         if (base == null || scope == null) {
             return false;
         }
-        if (base.getCreatedBy() != null && base.getCreatedBy() == scope.userId()) {
+        if (isCreatorVisible(base, scope)) {
             return true;
         }
         Set<Long> allowedDepts = parseIdSet(base.getAclDeptIds());
         Set<Long> allowedUsers = parseIdSet(base.getAclUserIds());
         Set<String> allowedRoles = parseRoleSet(base.getAclRoles());
-        if (allowedDepts.isEmpty() && allowedUsers.isEmpty() && allowedRoles.isEmpty()) {
+        if (isTenantPublic(allowedDepts, allowedUsers, allowedRoles)) {
             return true;
         }
         if (allowedUsers.contains(scope.userId())) {
             return true;
         }
+        return matchesAnyAncestorDept(scope, allowedDepts) || matchesAnyAclRole(scope, allowedRoles);
+    }
+
+    /** 创建人始终可见 */
+    private static boolean isCreatorVisible(KbBase base, UserOrgScope scope) {
+        return base.getCreatedBy() != null && base.getCreatedBy() == scope.userId();
+    }
+
+    /** 三类 ACL 全空 = 租户内公开 */
+    private static boolean isTenantPublic(Set<Long> allowedDepts, Set<Long> allowedUsers, Set<String> allowedRoles) {
+        return allowedDepts.isEmpty() && allowedUsers.isEmpty() && allowedRoles.isEmpty();
+    }
+
+    /** 祖先部门命中 ACL 组织（含上级组织成员继承） */
+    private static boolean matchesAnyAncestorDept(UserOrgScope scope, Set<Long> allowedDepts) {
         for (Long ancestor : scope.ancestorDeptIds()) {
             if (allowedDepts.contains(ancestor)) {
                 return true;
             }
         }
+        return false;
+    }
+
+    /** ACL 角色命中 */
+    private static boolean matchesAnyAclRole(UserOrgScope scope, Set<String> allowedRoles) {
         for (String role : scope.aclRoles()) {
             if (allowedRoles.contains(role)) {
                 return true;

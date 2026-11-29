@@ -177,30 +177,54 @@ public class MicroAppServiceImpl implements MicroAppService {
 
     /** 编辑类字段校验（新增与编辑共用；appCode 单独在 save 校验） */
     private void validateEditableFields(MicroAppRequest request) {
-        String appName = trimToNull(request.getAppName());
+        validateAppName(trimToNull(request.getAppName()));
+        validateEntryUrl(trimToNull(request.getEntryUrl()));
+        validateRoutePrefix(trimToNull(request.getRoutePrefix()));
+        validateVersion(trimToNull(request.getVersion()));
+        validateDescription(request.getDescription());
+        validateStatus(request.getStatus());
+    }
+
+    /** 应用名非空且不超过 32 字符 */
+    private void validateAppName(String appName) {
         if (appName == null) {
             throw new BusinessException("appName 不能为空");
         }
         if (appName.length() > APP_NAME_MAX_LENGTH) {
             throw new BusinessException("appName 长度不能超过 32");
         }
-        String entryUrl = trimToNull(request.getEntryUrl());
+    }
+
+    /** 入口地址必须为 /micro/<appCode>/remoteEntry.js 形态 */
+    private void validateEntryUrl(String entryUrl) {
         if (entryUrl == null || !ENTRY_URL_PATTERN.matcher(entryUrl).matches()) {
             throw new BusinessException("entryUrl 格式不正确，应为 /micro/<appCode>/remoteEntry.js");
         }
-        String routePrefix = trimToNull(request.getRoutePrefix());
+    }
+
+    /** 路由前缀以 / 开头且仅含小写字母、数字和中划线 */
+    private void validateRoutePrefix(String routePrefix) {
         if (routePrefix == null || !ROUTE_PREFIX_PATTERN.matcher(routePrefix).matches()) {
             throw new BusinessException("routePrefix 格式不正确，应以 / 开头且仅含小写字母、数字和中划线");
         }
-        String version = trimToNull(request.getVersion());
+    }
+
+    /** 版本号必须为 x.y.z 三段数字 */
+    private void validateVersion(String version) {
         if (version == null || !VERSION_PATTERN.matcher(version).matches()) {
             throw new BusinessException("version 格式不正确，应为 x.y.z");
         }
-        String description = request.getDescription();
+    }
+
+    /** 描述可选，超过 200 字符拒绝 */
+    private static void validateDescription(String description) {
         if (description != null && description.length() > DESCRIPTION_MAX_LENGTH) {
             throw new BusinessException("description 长度不能超过 200");
         }
-        Integer status = request.getStatus();
+    }
+
+    /** 状态可选，仅接受 0 或 1 */
+    private static void validateStatus(Integer status) {
         if (status != null && status != 0 && status != 1) {
             throw new BusinessException("状态只能为 0 或 1");
         }

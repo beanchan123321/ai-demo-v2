@@ -762,18 +762,29 @@ public class SysUserController {
         if (request == null) {
             return null;
         }
-        String ip = request.getHeader("X-Forwarded-For");
-        if (ip == null || ip.isEmpty() || IP_UNKNOWN.equalsIgnoreCase(ip)) {
-            ip = request.getHeader("Proxy-Client-IP");
+        String headerIp = firstValidIp(
+                request.getHeader("X-Forwarded-For"),
+                request.getHeader("Proxy-Client-IP"),
+                request.getHeader("WL-Proxy-Client-IP"));
+        // 头部链全部无效时回退 TCP 对端地址（保持原实现语义：remoteAddr 不再二次校验）
+        String ip = headerIp != null ? headerIp : request.getRemoteAddr();
+        return trimToFirstHop(ip);
+    }
+
+    /** 依序取第一个非空且非 unknown 的候选 IP（S1541 收口：三段重复守卫收进循环） */
+    private static String firstValidIp(String... candidates) {
+        for (String candidate : candidates) {
+            if (candidate != null && !candidate.isEmpty() && !IP_UNKNOWN.equalsIgnoreCase(candidate)) {
+                return candidate;
+            }
         }
-        if (ip == null || ip.isEmpty() || IP_UNKNOWN.equalsIgnoreCase(ip)) {
-            ip = request.getHeader("WL-Proxy-Client-IP");
-        }
-        if (ip == null || ip.isEmpty() || IP_UNKNOWN.equalsIgnoreCase(ip)) {
-            ip = request.getRemoteAddr();
-        }
+        return null;
+    }
+
+    /** 多级代理链取第一跳（最左为最初客户端） */
+    private static String trimToFirstHop(String ip) {
         if (ip != null && ip.contains(",")) {
-            ip = ip.split(",")[0].trim();
+            return ip.split(",")[0].trim();
         }
         return ip;
     }

@@ -28,6 +28,14 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class EsWikiIndexWriter implements WikiEsWriter {
 
+    // Sonar S1192：重复字段名提取常量
+    private static final String FIELD_TENANT_ID = "tenant_id";
+    private static final String FIELD_KB_ID = "kb_id";
+    private static final String FIELD_TITLE = "title";
+    private static final String FIELD_ALIASES = "aliases";
+    private static final String FIELD_ENTITY_IDS = "entity_ids";
+    private static final String FIELD_WIKI_ID = "wiki_id";
+
     private final IngestionProperties properties;
     private volatile ElasticsearchClient esClient;
 
@@ -57,17 +65,17 @@ public class EsWikiIndexWriter implements WikiEsWriter {
                     .index(wikiIndex)
                     .size(1)
                     .query(q -> q.bool(b -> b
-                            .filter(f -> f.term(t -> t.field("tenant_id").value(tenantId)))
-                            .filter(f -> f.term(t -> t.field("kb_id").value(kbId)))
-                            .should(sh -> sh.match(m -> m.field("title").query(queryText)))
-                            .should(sh -> sh.match(m -> m.field("aliases").query(queryText)))
-                            .should(sh -> sh.terms(t -> t.field("entity_ids").terms(v -> v.value(
+                            .filter(f -> f.term(t -> t.field(FIELD_TENANT_ID).value(tenantId)))
+                            .filter(f -> f.term(t -> t.field(FIELD_KB_ID).value(kbId)))
+                            .should(sh -> sh.match(m -> m.field(FIELD_TITLE).query(queryText)))
+                            .should(sh -> sh.match(m -> m.field(FIELD_ALIASES).query(queryText)))
+                            .should(sh -> sh.terms(t -> t.field(FIELD_ENTITY_IDS).terms(v -> v.value(
                                     terms.stream().map(co.elastic.clients.elasticsearch._types.FieldValue::of).toList()))))
                             .minimumShouldMatch("1"))), Map.class);
 
             if (!resp.hits().hits().isEmpty()) {
                 Hit<Map> hit = resp.hits().hits().getFirst();
-                Object idVal = hit.source() != null ? hit.source().get("wiki_id") : hit.id();
+                Object idVal = hit.source() != null ? hit.source().get(FIELD_WIKI_ID) : hit.id();
                 if (idVal != null) {
                     return Optional.of(Long.parseLong(String.valueOf(idVal)));
                 }
@@ -89,13 +97,13 @@ public class EsWikiIndexWriter implements WikiEsWriter {
             ElasticsearchClient client = getClient();
             ensureWikiIndex(client, wikiIndex);
             Map<String, Object> doc = new LinkedHashMap<>();
-            doc.put("wiki_id", page.getId());
-            doc.put("tenant_id", page.getTenantId());
-            doc.put("kb_id", page.getKbId());
-            doc.put("title", page.getTitle());
-            doc.put("aliases", page.getAliases());
+            doc.put(FIELD_WIKI_ID, page.getId());
+            doc.put(FIELD_TENANT_ID, page.getTenantId());
+            doc.put(FIELD_KB_ID, page.getKbId());
+            doc.put(FIELD_TITLE, page.getTitle());
+            doc.put(FIELD_ALIASES, page.getAliases());
             doc.put("summary", page.getSummary());
-            doc.put("entity_ids", page.getEntityIds());
+            doc.put(FIELD_ENTITY_IDS, page.getEntityIds());
             doc.put("version", page.getVersion());
             client.index(i -> i.index(wikiIndex).id(String.valueOf(page.getId())).document(doc));
         } catch (IOException ex) {
@@ -112,13 +120,13 @@ public class EsWikiIndexWriter implements WikiEsWriter {
             return;
         }
         client.indices().create(c -> c.index(index).mappings(m -> m
-                .properties("wiki_id", p -> p.long_(l -> l))
-                .properties("tenant_id", p -> p.long_(l -> l))
-                .properties("kb_id", p -> p.long_(l -> l))
-                .properties("title", p -> p.text(t -> t))
-                .properties("aliases", p -> p.text(t -> t))
+                .properties(FIELD_WIKI_ID, p -> p.long_(l -> l))
+                .properties(FIELD_TENANT_ID, p -> p.long_(l -> l))
+                .properties(FIELD_KB_ID, p -> p.long_(l -> l))
+                .properties(FIELD_TITLE, p -> p.text(t -> t))
+                .properties(FIELD_ALIASES, p -> p.text(t -> t))
                 .properties("summary", p -> p.text(t -> t))
-                .properties("entity_ids", p -> p.keyword(k -> k))
+                .properties(FIELD_ENTITY_IDS, p -> p.keyword(k -> k))
                 .properties("version", p -> p.integer(i -> i))));
     }
 

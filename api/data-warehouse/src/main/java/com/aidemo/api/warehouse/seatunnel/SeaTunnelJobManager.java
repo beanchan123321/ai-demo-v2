@@ -723,7 +723,7 @@ public class SeaTunnelJobManager {
             try {
                 JsonNode status = getJobStatus(jobId);
                 String value = status == null ? ""
-                        : status.path("jobStatus").asText(status.path("status").asText("")).toUpperCase();
+                        : status.path(FIELD_JOB_STATUS).asText(status.path(FIELD_STATUS).asText("")).toUpperCase();
                 if (value.isBlank()) {
                     return;
                 }

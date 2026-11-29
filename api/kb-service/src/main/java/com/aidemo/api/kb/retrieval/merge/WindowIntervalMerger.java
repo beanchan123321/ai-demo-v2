@@ -35,37 +35,80 @@ public class WindowIntervalMerger {
                     .toList();
 
             RetrievalDtos.ChunkCandidate first = sorted.getFirst();
-            int curStart = first.windowStart();
-            int curEnd = first.windowEnd();
-            StringBuilder curText = new StringBuilder(safeText(first));
-            List<Long> curChunkIds = new ArrayList<>();
-            curChunkIds.add(first.chunkId());
+            MergeState state = new MergeState(first.windowStart(), first.windowEnd(),
+                    new StringBuilder(safeText(first)), new ArrayList<>(List.of(first.chunkId())));
 
             for (int i = 1; i < sorted.size(); i++) {
                 RetrievalDtos.ChunkCandidate next = sorted.get(i);
-                String nextText = safeText(next);
-                if (next.windowStart() <= curEnd) {
-                    int overlap = Math.min(curEnd - next.windowStart(), nextText.length());
-                    if (next.windowEnd() > curEnd && overlap < nextText.length()) {
-                        curText.append(nextText.substring(Math.max(0, overlap)));
-                        curEnd = next.windowEnd();
-                    }
-                    curChunkIds.add(next.chunkId());
+                if (next.windowStart() <= state.curEnd()) {
+                    state = mergeAdjacent(next, state);
                 } else {
-                    result.add(new RetrievalDtos.MergedPassage(docId, curChunkIds, curStart, curEnd, curText.toString()));
-                    curStart = next.windowStart();
-                    curEnd = next.windowEnd();
-                    curText = new StringBuilder(nextText);
-                    curChunkIds = new ArrayList<>();
-                    curChunkIds.add(next.chunkId());
+                    state = startNewInterval(next, docId, result, state);
                 }
             }
-            result.add(new RetrievalDtos.MergedPassage(docId, curChunkIds, curStart, curEnd, curText.toString()));
+            result.add(new RetrievalDtos.MergedPassage(docId, state.curChunkIds(), state.curStart(),
+                    state.curEnd(), state.curText().toString()));
         }
         return result;
     }
 
-    private String safeText(RetrievalDtos.ChunkCandidate c) {
+    /** 邻接窗口合并：重叠部分按字符区间去重后拼接（S134：自双层嵌套提取为单层方法，语义不变） */
+    private static MergeState mergeAdjacent(RetrievalDtos.ChunkCandidate next, MergeState state) {
+        String nextText = safeText(next);
+        int overlap = Math.min(state.curEnd() - next.windowStart(), nextText.length());
+        if (next.windowEnd() > state.curEnd() && overlap < nextText.length()) {
+            state.curText().append(nextText.substring(Math.max(0, overlap)));
+            state.setCurEnd(next.windowEnd());
+        }
+        state.curChunkIds().add(next.chunkId());
+        return state;
+    }
+
+    /** 开启新区间（S134 配套提取，语义不变） */
+    private static MergeState startNewInterval(RetrievalDtos.ChunkCandidate next, long docId,
+                                               List<RetrievalDtos.MergedPassage> result, MergeState state) {
+        result.add(new RetrievalDtos.MergedPassage(docId, state.curChunkIds(), state.curStart(), state.curEnd(),
+                state.curText().toString()));
+        return new MergeState(next.windowStart(), next.windowEnd(), new StringBuilder(safeText(next)),
+                new ArrayList<>(List.of(next.chunkId())));
+    }
+
+    /** 单文档合并游标状态（S134 拆分用可变承载） */
+    private static final class MergeState {
+        private int curStart;
+        private int curEnd;
+        private StringBuilder curText;
+        private List<Long> curChunkIds;
+
+        private MergeState(int curStart, int curEnd, StringBuilder curText, List<Long> curChunkIds) {
+            this.curStart = curStart;
+            this.curEnd = curEnd;
+            this.curText = curText;
+            this.curChunkIds = curChunkIds;
+        }
+
+        private int curStart() {
+            return curStart;
+        }
+
+        private int curEnd() {
+            return curEnd;
+        }
+
+        private StringBuilder curText() {
+            return curText;
+        }
+
+        private List<Long> curChunkIds() {
+            return curChunkIds;
+        }
+
+        private void setCurEnd(int curEnd) {
+            this.curEnd = curEnd;
+        }
+    }
+
+    private static String safeText(RetrievalDtos.ChunkCandidate c) {
         if (StringUtils.hasText(c.windowContent())) {
             return c.windowContent();
         }

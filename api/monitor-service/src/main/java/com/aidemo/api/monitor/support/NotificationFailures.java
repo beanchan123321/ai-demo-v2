@@ -83,15 +83,6 @@ public final class NotificationFailures {
         return false;
     }
 
-    /** 异常类型是否属于外部通道失败（邮件/网络/消息层，S1067：布尔与表达式收敛） */
-    private static boolean isExternalFailureType(Throwable current) {
-        return current instanceof org.springframework.mail.MailException
-                || current instanceof jakarta.mail.MessagingException
-                || current instanceof SocketTimeoutException
-                || current instanceof ConnectException
-                || current instanceof UnknownHostException;
-    }
-
     /** 异常消息是否命中外部失败关键词（S1541 圈复杂度：关键词数组化消除链式条件） */
     private static boolean hasExternalFailureKeyword(String message) {
         if (message == null) {
@@ -104,5 +95,23 @@ public final class NotificationFailures {
             }
         }
         return false;
+    }
+
+    /** S1067：异常类型外部通道判定分段——邮件/消息层类，其余网络异常类兜底 */
+    private static boolean isExternalFailureType(Throwable current) {
+        return isExternalMailOrMessagingFailure(current) || isExternalNetworkFailure(current);
+    }
+
+    /** 邮件发送与消息层异常（SMTP/Jakarta Mail） */
+    private static boolean isExternalMailOrMessagingFailure(Throwable current) {
+        return current instanceof org.springframework.mail.MailException
+                || current instanceof jakarta.mail.MessagingException;
+    }
+
+    /** 网络层异常（连接超时/连接拒绝/域名解析失败） */
+    private static boolean isExternalNetworkFailure(Throwable current) {
+        return current instanceof SocketTimeoutException
+                || current instanceof ConnectException
+                || current instanceof UnknownHostException;
     }
 }

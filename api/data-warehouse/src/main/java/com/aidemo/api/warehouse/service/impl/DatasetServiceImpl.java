@@ -319,24 +319,8 @@ public class DatasetServiceImpl implements DatasetService {
         if (existing != null && !existing.getId().equals(id)) {
             throw new BusinessException("数据集名称已存在");
         }
-        // SQL 类型：JSqlParser 校验仅允许 SELECT
-        if ("sql".equals(request.getType()) && request.getInfo() != null) {
-            try {
-                JsonNode infoNode = objectMapper.readTree(request.getInfo());
-                String sql = infoNode.has("sql") ? infoNode.get("sql").asText() : null;
-                if (sql != null) {
-                    // 含 ${param} 占位符时先替换为哑元 1 再做语法校验（JSqlParser 解析不了占位符原文）
-                    // by [GLM] ZR
-                    biSqlValidator.validate(stripSqlPlaceholders(sql));
-                }
-            } catch (BusinessException e) {
-                throw e;
-            } catch (Exception e) {
-                // by [GLM] CHB SEC-025：对外固定文案，原始异常落日志
-                log.warn("SQL 数据集配置解析失败", e);
-                throw new BusinessException("SQL 配置解析失败，请检查 JSON 格式与 SQL 语法");
-            }
-        }
+        // SQL 类型：JSqlParser 校验仅允许 SELECT // by [GLM] CHB S1541 提取 validateSqlDatasetConfig
+        validateSqlDatasetConfig(request);
         // by [GLM] ZR 编辑准入：已启用开放接口的数据集不允许新增/变更出依赖登录用户
         // 上下文的系统注入参数（开放接口免登录，运行期必然失败）；历史遗留坏参数不阻断改名等无关编辑
         DwPublishedApi published = publishedApiMapper.selectByDatasetId(id);
@@ -351,6 +335,27 @@ public class DatasetServiceImpl implements DatasetService {
         tableMapper.updateById(table);
         // 重新提取字段（SQL 变更或字段定义更新时自动刷新）
         extractFields(table);
+    }
+    /** S1541 拆分辅助：SQL 类型数据集 JSqlParser 校验（含占位符替换哑元）。 // by [GLM] CHB */
+    private void validateSqlDatasetConfig(DatasetTableRequest request) {
+        if (!"sql".equals(request.getType()) || request.getInfo() == null) {
+            return;
+        }
+        try {
+            JsonNode infoNode = objectMapper.readTree(request.getInfo());
+            String sql = infoNode.has("sql") ? infoNode.get("sql").asText() : null;
+            if (sql != null) {
+                // 含 ${param} 占位符时先替换为哑元 1 再做语法校验（JSqlParser 解析不了占位符原文）
+                // by [GLM] ZR
+                biSqlValidator.validate(stripSqlPlaceholders(sql));
+            }
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            // by [GLM] CHB SEC-025：对外固定文案，原始异常落日志
+            log.warn("SQL 数据集配置解析失败", e);
+            throw new BusinessException("SQL 配置解析失败，请检查 JSON 格式与 SQL 语法");
+        }
     }
     /**
      * 删除数据集及字段
@@ -440,8 +445,10 @@ public class DatasetServiceImpl implements DatasetService {
         if (biRefs != null) {
             biRefs.forEach(item -> appendRefName(refPanels, item, null));
         }
-        if (monitorRefs != null) monitorRefs.forEach(item -> appendRefName(refPanels, item,
+        if (monitorRefs != null) {
+            monitorRefs.forEach(item -> appendRefName(refPanels, item,
                 "REPORT_TASK".equals(String.valueOf(item.get("type"))) ? "AI 报告任务" : "监控规则"));
+        }
         if (!refPanels.isEmpty()) {
             String shown = String.join("、", refPanels.subList(0, Math.min(5, refPanels.size())));
             if (refPanels.size() > 5) {
@@ -514,30 +521,40 @@ public class DatasetServiceImpl implements DatasetService {
         int limit = Math.min(request.getLimit() != null ? request.getLimit() : 100, MAX_PREVIEW_LIMIT); // by [GLM] ZR 等保加固
         String type = request.getType();
         String info = request.getInfo();
-        // by [GLM] CHB
-        // 用户上下文：调用方显式携带的优先（定时任务/服务调用无登录会话），否则回退按 X-User-Id 解析
-        SqlParamInjector.UserContext userContext = toUserContext(request);
-        if (userContext == null) {
-            userContext = sqlParamInjector.loadUser(userId);
-        }
         int pageNum = safePageNum(request.getPageNum());
         int pageSize = safePageSize(request.getPageSize());
+        SqlParamInjector.UserContext resolvedContext = resolvePreviewUserContext(request, userId);
         if ("db".equals(type)) {
-            return previewDbType(new DbPreviewBranch(request, ds, provider, config, info, userContext,
+            return previewDbType(new DbPreviewBranch(request, ds, provider, config, info, resolvedContext,
                     pageNum, pageSize, limit));
         }
         if ("sql".equals(type)) {
-            List<DwDatasetField> dsFields = request.getTableId() != null
-                    ? fieldMapper.selectByTableId(request.getTableId()) : List.of();
-            // MySQL/Doris 用反引号，PostgreSQL/openGauss 用双引号，否则列名引用会直接语法报错
-            String sqlQuote = ("mysql".equals(ds.getType()) || TYPE_DORIS.equals(ds.getType())) ? "`" : "\"";
-            return previewSql(new SqlPreviewContext(provider, config, info, pageNum, pageSize,
-                    dsFields, userContext, request.getParams(), sqlQuote));
+            return previewSql(previewSqlBranch(request, ds, provider, config, info, pageNum, pageSize, resolvedContext));
         }
         if ("api".equals(type)) {
             return previewApiType(request, provider, config, info, limit, pageNum, pageSize);
         }
         throw new BusinessException("不支持的数据集类型: " + type);
+    }
+    /** S1541 拆分辅助：预览用户上下文解析（显式携带优先，回退按 userId）。 // by [GLM] CHB */
+    private SqlParamInjector.UserContext resolvePreviewUserContext(DatasetPreviewRequest request, Long userId) {
+        // 用户上下文：调用方显式携带的优先（定时任务/服务调用无登录会话），否则回退按 X-User-Id 解析
+        SqlParamInjector.UserContext userContext = toUserContext(request);
+        if (userContext == null) {
+            userContext = sqlParamInjector.loadUser(userId);
+        }
+        return userContext;
+    }
+    /** S1541 拆分辅助：sql 类型预览分支上下文（字段清单 + 方言引号）。 // by [GLM] CHB */
+    private SqlPreviewContext previewSqlBranch(DatasetPreviewRequest request, DwDatasource ds, BiProvider provider,
+                                               String config, String info, int pageNum, int pageSize,
+                                               SqlParamInjector.UserContext userContext) {
+        List<DwDatasetField> dsFields = request.getTableId() != null
+                ? fieldMapper.selectByTableId(request.getTableId()) : List.of();
+        // MySQL/Doris 用反引号，PostgreSQL/openGauss 用双引号，否则列名引用会直接语法报错
+        String sqlQuote = ("mysql".equals(ds.getType()) || TYPE_DORIS.equals(ds.getType())) ? "`" : "\"";
+        return new SqlPreviewContext(provider, config, info, pageNum, pageSize,
+                dsFields, userContext, request.getParams(), sqlQuote);
     }
     /** db 类型预览分支上下文（S107 参数打包） */
     private record DbPreviewBranch(DatasetPreviewRequest request, DwDatasource datasource, BiProvider provider,
@@ -602,12 +619,8 @@ public class DatasetServiceImpl implements DatasetService {
         // 物化优先：调度刷新后数据落 Doris，预览走物化表分页 // by [GLM] ZR
         String dorisTable = request.getDorisTable();
         // 前端未显式传 dorisTable 时按数据集自身的 doris_sync 路由 // by [GLM] ZR
-        if ((dorisTable == null || dorisTable.isBlank()) && request.getTableId() != null) {
-            DwDatasetTable self = tableMapper.selectById(request.getTableId());
-            if (self != null && self.getDorisSync() != null && self.getDorisSync() == 1
-                    && self.getDorisTable() != null && !self.getDorisTable().isBlank()) {
-                dorisTable = self.getDorisTable();
-            }
+        if (dorisTable == null || dorisTable.isBlank()) {
+            dorisTable = resolveApiDorisTable(request);
         }
         if (dorisTable != null && !dorisTable.isBlank()) {
             QueryResult materialized = previewApiMaterialized(dorisTable, request.getTableId(), pageNum, pageSize);
@@ -616,6 +629,21 @@ public class DatasetServiceImpl implements DatasetService {
             }
         }
         return previewApi(provider, config, info, limit);
+    }
+    /** S1541 拆分辅助：api 类型按数据集 doris_sync 路由物化表名。 // by [GLM] CHB */
+    private String resolveApiDorisTable(DatasetPreviewRequest request) {
+        if (request.getTableId() == null) {
+            return null;
+        }
+        DwDatasetTable self = tableMapper.selectById(request.getTableId());
+        if (isDorisSyncEnabled(self) && self.getDorisTable() != null && !self.getDorisTable().isBlank()) {
+            return self.getDorisTable();
+        }
+        return null;
+    }
+    /** S1067 拆分辅助：单表自身是否启用 Doris 同步。 // by [GLM] CHB */
+    private boolean isDorisSyncEnabled(DwDatasetTable self) {
+        return self != null && self.getDorisSync() != null && self.getDorisSync() == 1;
     }
     /**
      * 将调用方携带的用户上下文转换为参数注入上下文
@@ -899,13 +927,13 @@ public class DatasetServiceImpl implements DatasetService {
     /** 单个物理字段行构建：旧字段沿用用户设置，新字段按类型推断默认值 */
     private DwDatasetField buildPhysicalFieldRow(DwDatasetTable table, FieldInfo fi, DwDatasetField existing) {
         DwDatasetField f = new DwDatasetField();
-        f.setId(existing != null ? existing.getId() : IdUtil.nextId());
         f.setTableId(table.getId());
         f.setOriginName(fi.getName());
-        f.setName(existing != null && existing.getName() != null
-                ? existing.getName() : fi.getName());
         f.setType(fi.getType());
         f.setComment(fi.getComment());
+        f.setId(existing != null ? existing.getId() : IdUtil.nextId());
+        f.setName(existing != null && existing.getName() != null
+                ? existing.getName() : fi.getName());
         f.setDeType(existing != null && existing.getDeType() != null
                 ? existing.getDeType() : mapDeType(fi.getType()));
         f.setChecked(existing != null && existing.getChecked() != null
@@ -917,12 +945,20 @@ public class DatasetServiceImpl implements DatasetService {
         // 字段长度/主键标记（API 字段映射产物，db/sql 类型为 null） // by [GLM] ZR
         f.setFieldLength(fi.getLength());
         f.setIsPrimary(Boolean.TRUE.equals(fi.getPrimaryKey()) ? 1 : 0);
-        // API 字段映射的重命名：comment 承载显示名 // by [GLM] ZR
-        if ("api".equalsIgnoreCase(table.getType()) && fi.getComment() != null && !fi.getComment().isBlank()
-                && !fi.getComment().equals(fi.getName())) {
+        // API 字段映射的重命名：comment 承载显示名 // by [GLM] ZR（S1541/S1067 拆分辅助）
+        maybeApplyApiFieldRename(f, table, fi);
+        return f;
+    }
+    /** S1541/S1067 拆分辅助：API 字段 comment 非空且与列名不同时作为显示名重命名。 // by [GLM] CHB */
+    private void maybeApplyApiFieldRename(DwDatasetField f, DwDatasetTable table, FieldInfo fi) {
+        if ("api".equalsIgnoreCase(table.getType()) && isApiRenameEligible(fi)) {
             f.setName(fi.getComment());
         }
-        return f;
+    }
+    /** S1067 拆分辅助：comment 可作为 API 显示名的谓词。 // by [GLM] CHB */
+    private boolean isApiRenameEligible(FieldInfo fi) {
+        return fi.getComment() != null && !fi.getComment().isBlank()
+                && !fi.getComment().equals(fi.getName());
     }
     /**
      * 提取 SQL 类型数据集的字段定义。

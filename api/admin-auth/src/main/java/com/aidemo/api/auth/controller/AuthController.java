@@ -78,10 +78,7 @@ public class AuthController {
         }
 
         // 提取 token（仅接受 Authorization 头，不接受 body 传 token）
-        String token = null;
-        if (authHeader != null && authHeader.startsWith("Bearer ")) {
-            token = authHeader.substring(7);
-        }
+        String token = extractBearerToken(authHeader);
 
         if (token == null || token.isEmpty()) {
             log.warn("Auth check failed: missing token");
@@ -115,10 +112,23 @@ public class AuthController {
 
         // 返回用户信息 + 权限编码
         Map<String, Object> data = new HashMap<>();
+        appendUserInfo(data, tokenInfo);
+        return Result.success(data);
+    }
+
+    /** Bearer Token 提取（S1541：自 check 提取，语义不变） */
+    private static String extractBearerToken(String authHeader) {
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            return authHeader.substring(7);
+        }
+        return null;
+    }
+
+    /** 响应用户信息组装（S1541：自 check 提取，语义不变） */
+    private static void appendUserInfo(Map<String, Object> data, AuthService.TokenInfo tokenInfo) {
         data.put(KEY_USER_ID, tokenInfo.getUserId());
         data.put(KEY_USERNAME, tokenInfo.getUsername());
         data.put("permCodes", tokenInfo.getPermCodes());
-        return Result.success(data);
     }
 
     /**

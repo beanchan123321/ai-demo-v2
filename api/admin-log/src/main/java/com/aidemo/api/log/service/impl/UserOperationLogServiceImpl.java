@@ -60,11 +60,14 @@ public class UserOperationLogServiceImpl implements UserOperationLogService {
             return value;
         }
         char c = value.charAt(0);
-        if (c == '=' || c == '+' || c == '-' || c == '@' || c == '\t' || c == '\r') {
+        if (FORMULA_RISK_PREFIX_CHARS.indexOf(c) >= 0) {
             return "'" + value;
         }
         return value;
     }
+
+    /** 公式注入风险首字符集合（S1067 条件符收敛，语义不变） */
+    private static final String FORMULA_RISK_PREFIX_CHARS = "=+-@\t\r";
 
     @Override
     public void saveLog(UserOperationLog logRecord) {
@@ -137,11 +140,7 @@ public class UserOperationLogServiceImpl implements UserOperationLogService {
                 if (batch == null || batch.isEmpty()) {
                     finished = true;
                 } else {
-                    List<List<Object>> rows = new ArrayList<>(batch.size());
-                    for (UserOperationLog r : batch) {
-                        rows.add(toExportRow(r));
-                    }
-                    writer.write(rows, sheet);
+                    writeExportBatch(writer, sheet, batch);
                     UserOperationLog last = batch.get(batch.size() - 1);
                     cursorTime = last.getCreateTime();
                     cursorId = last.getId();
@@ -163,6 +162,15 @@ public class UserOperationLogServiceImpl implements UserOperationLogService {
             }
         }
         response.getOutputStream().flush();
+    }
+
+    /** 单批导出行构建：批量转换并写入（S134：自双层嵌套提取，语义不变） */
+    private static void writeExportBatch(ExcelWriter writer, WriteSheet sheet, List<UserOperationLog> batch) {
+        List<List<Object>> rows = new ArrayList<>(batch.size());
+        for (UserOperationLog r : batch) {
+            rows.add(toExportRow(r));
+        }
+        writer.write(rows, sheet);
     }
 
     /**

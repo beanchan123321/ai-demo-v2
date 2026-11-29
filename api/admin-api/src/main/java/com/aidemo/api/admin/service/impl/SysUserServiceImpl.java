@@ -741,17 +741,23 @@ public class SysUserServiceImpl implements SysUserService {
         List<Long> result = new java.util.ArrayList<>();
         if (ids != null && !ids.trim().isEmpty()) {
             for (String idStr : ids.split(",")) {
-                String trimmed = idStr.trim();
-                if (!trimmed.isEmpty()) {
-                    try {
-                        result.add(Long.valueOf(trimmed));
-                    } catch (NumberFormatException e) {
-                        log.warn("解析ID失败, 忽略无效ID: {}", trimmed);
-                    }
-                }
+                appendParsedId(result, idStr);
             }
         }
         return result;
+    }
+
+    /** 解析单个 ID 并追加到结果集（S134 收口：嵌套 4→2，空段与非法项静默忽略） */
+    private void appendParsedId(List<Long> result, String idStr) {
+        String trimmed = idStr.trim();
+        if (trimmed.isEmpty()) {
+            return;
+        }
+        try {
+            result.add(Long.valueOf(trimmed));
+        } catch (NumberFormatException e) {
+            log.warn("解析ID失败, 忽略无效ID: {}", trimmed);
+        }
     }
 
     /**

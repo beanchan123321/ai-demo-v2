@@ -21,6 +21,15 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class Neo4jGraphWriter implements GraphStoreWriter {
 
+    // Sonar S1192：重复参数名/字段名提取常量
+    private static final String PARAM_TENANT_ID = "tenantId";
+    private static final String PARAM_DOC_ID = "docId";
+    private static final String PARAM_CHUNK_ID = "chunkId";
+    private static final String PARAM_CHUNK_IDS = "chunkIds";
+    private static final String PARAM_SOURCE = "source";
+    private static final String PARAM_TARGET = "target";
+    private static final String FIELD_DOC_ID_NEO = "doc_id";
+
     private final IngestionProperties properties;
     private volatile Driver driver;
 
@@ -34,12 +43,12 @@ public class Neo4jGraphWriter implements GraphStoreWriter {
                 tx.run("""
                         MATCH ()-[r {tenant_id: $tenantId, doc_id: $docId}]-()
                         DELETE r
-                        """, Map.of("tenantId", tenantId, "docId", docId));
+                        """, Map.of(PARAM_TENANT_ID, tenantId, PARAM_DOC_ID, docId));
                 tx.run("""
                         MATCH (n:KbEntity {tenant_id: $tenantId, doc_id: $docId})
                         WHERE NOT (n)--()
                         DELETE n
-                        """, Map.of("tenantId", tenantId, "docId", docId));
+                        """, Map.of(PARAM_TENANT_ID, tenantId, PARAM_DOC_ID, docId));
                 return null;
             });
         }
@@ -69,12 +78,12 @@ public class Neo4jGraphWriter implements GraphStoreWriter {
                                              n.chunk_id = $chunkId,
                                              n.chunk_ids = $chunkIds
                                 """, Map.of(
-                                "tenantId", node.tenantId(),
+                                PARAM_TENANT_ID, node.tenantId(),
                                 "name", node.canonicalName(),
                                 "classCode", node.classCode(),
-                                "docId", node.docId(),
-                                "chunkId", node.chunkId(),
-                                "chunkIds", node.chunkIds() != null ? node.chunkIds() : List.of(node.chunkId()),
+                                PARAM_DOC_ID, node.docId(),
+                                PARAM_CHUNK_ID, node.chunkId(),
+                                PARAM_CHUNK_IDS, node.chunkIds() != null ? node.chunkIds() : List.of(node.chunkId()),
                                 "props", node.properties() != null ? node.properties().toString() : "{}"
                         ));
                     }
@@ -92,12 +101,12 @@ public class Neo4jGraphWriter implements GraphStoreWriter {
                                 }]->(t)
                                 SET r.chunk_ids = $chunkIds
                                 """, Map.of(
-                                "tenantId", edge.tenantId(),
-                                "source", edge.sourceCanonicalName(),
-                                "target", edge.targetCanonicalName(),
-                                "docId", edge.docId(),
-                                "chunkId", edge.chunkId(),
-                                "chunkIds", edge.chunkIds() != null ? edge.chunkIds() : List.of(edge.chunkId()),
+                                PARAM_TENANT_ID, edge.tenantId(),
+                                PARAM_SOURCE, edge.sourceCanonicalName(),
+                                PARAM_TARGET, edge.targetCanonicalName(),
+                                PARAM_DOC_ID, edge.docId(),
+                                PARAM_CHUNK_ID, edge.chunkId(),
+                                PARAM_CHUNK_IDS, edge.chunkIds() != null ? edge.chunkIds() : List.of(edge.chunkId()),
                                 "relCode", edge.relationCode()
                         ));
                     }
@@ -120,18 +129,18 @@ public class Neo4jGraphWriter implements GraphStoreWriter {
                         MERGE (t)-[nr:KB_REL {tenant_id: $tenantId, doc_id: r.doc_id, chunk_id: r.chunk_id, relation_code: r.relation_code}]->(other)
                         SET nr.chunk_ids = r.chunk_ids
                         DELETE r
-                        """, Map.of("tenantId", tenantId, "source", sourceCanonicalName, "target", targetCanonicalName));
+                        """, Map.of(PARAM_TENANT_ID, tenantId, PARAM_SOURCE, sourceCanonicalName, PARAM_TARGET, targetCanonicalName));
                 tx.run("""
                         MATCH (other:KbEntity {tenant_id: $tenantId})-[r:KB_REL]->(s:KbEntity {tenant_id: $tenantId, canonical_name: $source})
                         MATCH (t:KbEntity {tenant_id: $tenantId, canonical_name: $target})
                         MERGE (other)-[nr:KB_REL {tenant_id: $tenantId, doc_id: r.doc_id, chunk_id: r.chunk_id, relation_code: r.relation_code}]->(t)
                         SET nr.chunk_ids = r.chunk_ids
                         DELETE r
-                        """, Map.of("tenantId", tenantId, "source", sourceCanonicalName, "target", targetCanonicalName));
+                        """, Map.of(PARAM_TENANT_ID, tenantId, PARAM_SOURCE, sourceCanonicalName, PARAM_TARGET, targetCanonicalName));
                 tx.run("""
                         MATCH (s:KbEntity {tenant_id: $tenantId, canonical_name: $source})
                         DELETE s
-                        """, Map.of("tenantId", tenantId, "source", sourceCanonicalName));
+                        """, Map.of(PARAM_TENANT_ID, tenantId, PARAM_SOURCE, sourceCanonicalName));
                 return null;
             });
         }
@@ -150,10 +159,10 @@ public class Neo4jGraphWriter implements GraphStoreWriter {
                               (t:KbEntity {tenant_id: $tenantId, canonical_name: $target})
                         DELETE r
                         """, Map.of(
-                        "tenantId", tenantId,
-                        "source", sourceCanonicalName,
+                        PARAM_TENANT_ID, tenantId,
+                        PARAM_SOURCE, sourceCanonicalName,
                         "relCode", relationCode,
-                        "target", targetCanonicalName
+                        PARAM_TARGET, targetCanonicalName
                 ));
                 return null;
             });

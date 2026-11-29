@@ -86,9 +86,7 @@ public class MysqlProvider extends BiProvider {
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setString(1, tableName);
                 try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) {
-                        collectFieldInfos(rs, fields);
-                    }
+                    readFieldInfos(rs, fields);
                 }
             }
         } catch (Exception e) {
@@ -96,6 +94,13 @@ public class MysqlProvider extends BiProvider {
             throw new BusinessException("获取字段列表失败: " + e.getMessage(), e);
         }
         return fields;
+    }
+
+    /** S134 拆嵌套：逐行读取 INFORMATION_SCHEMA 字段元数据（与 Doris/PostgreSQL Provider 同构） */
+    private static void readFieldInfos(ResultSet rs, List<FieldInfo> fields) throws SQLException {
+        while (rs.next()) {
+            collectFieldInfos(rs, fields);
+        }
     }
     @Override
     public QueryResult executeQuery(String configuration, String sql, int limit) {

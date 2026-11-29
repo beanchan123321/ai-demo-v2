@@ -263,43 +263,50 @@ public class BiSqlValidator {
             checkCalcCase(ce, raw);
             return;
         }
-        // 算术（+ - * / %）、比较（= <> > >= < <=）、逻辑（AND/OR）、字符串拼接 || 等二元运算
-        if (expr instanceof BinaryExpression be) {
-            checkCalcNode(be.getLeftExpression(), raw);
-            checkCalcNode(be.getRightExpression(), raw);
-            return;
-        }
-        if (expr instanceof Between bt) {
-            checkCalcNode(bt.getLeftExpression(), raw);
-            checkCalcNode(bt.getBetweenExpressionStart(), raw);
-            checkCalcNode(bt.getBetweenExpressionEnd(), raw);
-            return;
-        }
-        if (expr instanceof IsNullExpression isNull) {
-            checkCalcNode(isNull.getLeftExpression(), raw);
-            return;
-        }
-        // IN 列表：右侧子查询（ParenthesedSelect）不在白名单，走 default 拒绝
-        if (expr instanceof InExpression in) {
-            checkCalcNode(in.getLeftExpression(), raw);
-            checkCalcNode(in.getRightExpression(), raw);
-            return;
-        }
-        // IN (1, 2, 3) 等字面量列表
-        if (expr instanceof ExpressionList<?> list) {
-            for (Expression item : list) {
-                checkCalcNode(item, raw);
-            }
-            return;
-        }
-        if (expr instanceof TimeKeyExpression tke) {
-            checkCalcTimeKey(tke);
+        if (checkCalcComposite(expr, raw)) {
             return;
         }
         // 子查询（ParenthesedSelect/LateralSubSelect）与一切未白名单节点：拒绝
         log.warn("计算字段表达式拒绝 - 未白名单 AST 节点: node={}, expr={}",
                 expr.getClass().getSimpleName(), truncate(raw));
         throw new BusinessException("表达式包含不允许的成分: " + expr.getClass().getSimpleName());
+    }
+    /** S1541 拆分辅助：复合表达式（二元/区间/空值/IN/列表/时间键）递归校验。 // by [GLM] CHB */
+    private boolean checkCalcComposite(Expression expr, String raw) {
+        // 算术（+ - * / %）、比较（= <> > >= < <=）、逻辑（AND/OR）、字符串拼接 || 等二元运算
+        if (expr instanceof BinaryExpression be) {
+            checkCalcNode(be.getLeftExpression(), raw);
+            checkCalcNode(be.getRightExpression(), raw);
+            return true;
+        }
+        if (expr instanceof Between bt) {
+            checkCalcNode(bt.getLeftExpression(), raw);
+            checkCalcNode(bt.getBetweenExpressionStart(), raw);
+            checkCalcNode(bt.getBetweenExpressionEnd(), raw);
+            return true;
+        }
+        if (expr instanceof IsNullExpression isNull) {
+            checkCalcNode(isNull.getLeftExpression(), raw);
+            return true;
+        }
+        // IN 列表：右侧子查询（ParenthesedSelect）不在白名单，走 default 拒绝
+        if (expr instanceof InExpression in) {
+            checkCalcNode(in.getLeftExpression(), raw);
+            checkCalcNode(in.getRightExpression(), raw);
+            return true;
+        }
+        // IN (1, 2, 3) 等字面量列表
+        if (expr instanceof ExpressionList<?> list) {
+            for (Expression item : list) {
+                checkCalcNode(item, raw);
+            }
+            return true;
+        }
+        if (expr instanceof TimeKeyExpression tke) {
+            checkCalcTimeKey(tke);
+            return true;
+        }
+        return false;
     }
     /** 字面量：整数/小数/字符串/日期/时间戳/NULL（S1067 条件链拆分） */
     private static boolean isCalcLiteral(Expression expr) {
@@ -370,7 +377,7 @@ public class BiSqlValidator {
         if (name != null && name.length() >= 2) {
             char first = name.charAt(0);
             char last = name.charAt(name.length() - 1);
-            if ((first == '`' && last == '`') || (first == '"' && last == '"') || (first == '[' && last == ']')) {
+            if (isBracketWrapped(first, last)) {
                 name = name.substring(1, name.length() - 1);
             }
         }
@@ -378,6 +385,10 @@ public class BiSqlValidator {
             log.warn("计算字段表达式拒绝 - 列名形状非法: column={}, expr={}", col.getColumnName(), truncate(raw));
             throw new BusinessException("表达式包含非法列名");
         }
+    }
+    /** S1067 拆分辅助：列名是否被反引号/双引号/方括号包裹。 // by [GLM] CHB */
+    private static boolean isBracketWrapped(char first, char last) {
+        return (first == '`' && last == '`') || (first == '"' && last == '"') || (first == '[' && last == ']');
     }
     /**
      * 列名形状：a / a.b.c 形式，各段仅字母数字下划线 $。

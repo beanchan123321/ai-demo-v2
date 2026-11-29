@@ -67,6 +67,9 @@ public class UserOperationLogConsumer implements RocketMQListener<String>, Rocke
             "用户管理", "角色管理", "角色组管理", "权限管理", "菜单管理", "部门管理"
     );
 
+    /** 纯查询/导出类操作白名单前缀（S1067 条件符收敛，语义不变） */
+    private static final Set<String> READ_ONLY_OPERATION_PREFIXES = Set.of("get", "list");
+
     /** 单对象 / 数组双格式分流：数组逐元素，单对象包装为单元素批 */
     private List<String> splitMessages(String raw) {
         String payload = raw == null ? "" : raw.trim();
@@ -180,7 +183,15 @@ public class UserOperationLogConsumer implements RocketMQListener<String>, Rocke
             return false;
         }
         String op = msg.getOperation() == null ? "" : msg.getOperation().toLowerCase();
-        return !(op.equals("page") || op.startsWith("get") || op.startsWith("list") || op.equals("export") || op.equals("导出"));
+        return !isReadOnlyOperation(op);
+    }
+
+    /** 查询/导出类操作不进哈希链（S1067：自复合条件提取，语义不变） */
+    private static boolean isReadOnlyOperation(String op) {
+        if (op.equals("page") || op.equals("export") || op.equals("导出")) {
+            return true;
+        }
+        return READ_ONLY_OPERATION_PREFIXES.stream().anyMatch(op::startsWith);
     }
 
     private void saveAuditChainBatch(List<OperationLogMessage> msgs, List<String> rawMsgs) {

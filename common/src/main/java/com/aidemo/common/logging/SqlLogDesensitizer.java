@@ -3,6 +3,7 @@ package com.aidemo.common.logging;
 import java.util.regex.Pattern;
 import java.util.regex.Matcher;
 import java.util.Locale;
+import java.util.List;
 
 /**
  * SQL 日志敏感信息脱敏器。
@@ -43,6 +44,14 @@ public final class SqlLogDesensitizer {
     private static final Pattern BEARER_SECRET = Pattern.compile(
             "(?i)\\b(Bearer|Basic)\\s+[a-z0-9._~+/=-]{8,}");
 
+    /**
+     * 敏感键名词表（大小写不敏感，键名包含任一项即命中）。
+     * 词表化收口 S1541/S1067：判定逻辑由 10 段 || 表达式改为循环遍历，语义不变。
+     */
+    private static final List<String> SENSITIVE_KEY_WORDS = List.of(
+            "password", "passwd", "pwd", "secret", "token", "apikey",
+            "api_key", "accesskey", "authorization", "privatekey");
+
     private SqlLogDesensitizer() {
     }
 
@@ -70,10 +79,12 @@ public final class SqlLogDesensitizer {
             return false;
         }
         String lower = key.toLowerCase(Locale.ROOT);
-        return lower.contains("password") || lower.contains("passwd") || lower.contains("pwd")
-                || lower.contains("secret") || lower.contains("token") || lower.contains("apikey")
-                || lower.contains("api_key") || lower.contains("accesskey")
-                || lower.contains("authorization") || lower.contains("privatekey");
+        for (String word : SENSITIVE_KEY_WORDS) {
+            if (lower.contains(word)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

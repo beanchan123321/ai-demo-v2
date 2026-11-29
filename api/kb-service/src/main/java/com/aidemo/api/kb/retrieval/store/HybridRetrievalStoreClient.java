@@ -41,6 +41,17 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class HybridRetrievalStoreClient implements RetrievalStoreClient {
 
+    // Sonar S1192：ES 字段名提取常量
+    private static final String FIELD_TENANT_ID = "tenant_id";
+    private static final String FIELD_KB_ID = "kb_id";
+    private static final String FIELD_CATEGORY_ID = "category_id";
+    private static final String FIELD_WINDOW_CONTENT = "window_content";
+    private static final String FIELD_CHUNK_ID = "chunk_id";
+    private static final String FIELD_DOC_ID = "doc_id";
+    private static final String FIELD_WINDOW_START = "window_start";
+    private static final String FIELD_WINDOW_END = "window_end";
+    private static final String FIELD_VECTOR = "vector";
+
     private final IngestionProperties properties;
     private volatile ElasticsearchClient esClient;
     private volatile MilvusClientV2 milvusClient;
@@ -65,12 +76,12 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
                 return List.of();
             }
             List<Query> filters = new ArrayList<>();
-            filters.add(Query.of(q -> q.term(t -> t.field("tenant_id").value(tenantId))));
+            filters.add(Query.of(q -> q.term(t -> t.field(FIELD_TENANT_ID).value(tenantId))));
             if (kbId != null) {
-                filters.add(Query.of(q -> q.term(t -> t.field("kb_id").value(kbId))));
+                filters.add(Query.of(q -> q.term(t -> t.field(FIELD_KB_ID).value(kbId))));
             }
             if (categoryIds != null && !categoryIds.isEmpty()) {
-                filters.add(Query.of(q -> q.terms(t -> t.field("category_id").terms(v -> v.value(
+                filters.add(Query.of(q -> q.terms(t -> t.field(FIELD_CATEGORY_ID).terms(v -> v.value(
                         categoryIds.stream().map(FieldValue::of).toList())))));
             }
 
@@ -92,18 +103,58 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
                 if (src == null) {
                     continue;
                 }
-                long wikiId = asLong(src.get("wiki_id"), 0L);
-                String title = String.valueOf(src.getOrDefault("title", ""));
-                String summary = String.valueOf(src.getOrDefault("summary", ""));
-                double rawScore = hit.score() != null ? hit.score() : 0.0;
-                double normalized = Math.min(1.0, rawScore / Math.max(maxScore, 5.0));
-                hits.add(new RetrievalDtos.WikiHit(wikiId, title, summary, normalized));
+                hits.add(toWikiHit(hit, src, maxScore));
             }
             return hits;
         } catch (IOException ex) {
             log.warn("检索 ES kb_wiki_idx 失败: {}", ex.getMessage());
             return List.of();
         }
+    }
+
+    /** ES 命中转 WikiHit（S1541：自 searchWiki 提取，语义不变） */
+    private static RetrievalDtos.WikiHit toWikiHit(Hit<Map> hit, Map<String, Object> src, double maxScore) {
+        long wikiId = asLongStatic(src.get("wiki_id"), 0L);
+        String title = String.valueOf(src.getOrDefault("title", ""));
+        String summary = String.valueOf(src.getOrDefault("summary", ""));
+        double rawScore = hit.score() != null ? hit.score() : 0.0;
+        double normalized = Math.min(1.0, rawScore / Math.max(maxScore, 5.0));
+        return new RetrievalDtos.WikiHit(wikiId, title, summary, normalized);
+    }
+
+    /** BM25 查询前置过滤条件构建（S1541/S3776：自 searchBm25 提取，语义不变） */
+    private static List<Query> buildChunkFilters(long tenantId, Long kbId, List<Long> categoryIds, Set<String> aclRoles) {
+        List<Query> filters = new ArrayList<>();
+        filters.add(Query.of(q -> q.term(t -> t.field(FIELD_TENANT_ID).value(tenantId))));
+        if (kbId != null) {
+            filters.add(Query.of(q -> q.term(t -> t.field(FIELD_KB_ID).value(kbId))));
+        }
+        if (categoryIds != null && !categoryIds.isEmpty()) {
+            filters.add(Query.of(q -> q.terms(t -> t.field(FIELD_CATEGORY_ID).terms(v -> v.value(
+                    categoryIds.stream().map(FieldValue::of).toList())))));
+        }
+        if (aclRoles != null && !aclRoles.isEmpty()) {
+            filters.add(Query.of(q -> q.bool(ab -> ab
+                    .should(sh -> sh.term(t -> t.field("acl_roles").value("")))
+                    .should(sh -> sh.terms(t -> t.field("acl_roles").terms(v -> v.value(
+                            aclRoles.stream().map(FieldValue::of).toList()))))
+                    .minimumShouldMatch("1"))));
+        }
+        return filters;
+    }
+
+    /** ES 命中转 ChunkCandidate（S1541：自 searchBm25 提取，语义不变） */
+    private static RetrievalDtos.ChunkCandidate toChunkCandidate(Hit<Map> hit) {
+        Map<String, Object> src = hit.source();
+        return new RetrievalDtos.ChunkCandidate(
+                asLongStatic(src.get(FIELD_CHUNK_ID), 0L),
+                asLongStatic(src.get(FIELD_DOC_ID), 0L),
+                String.valueOf(src.getOrDefault("content", "")),
+                String.valueOf(src.getOrDefault(FIELD_WINDOW_CONTENT, "")),
+                asIntStatic(src.get(FIELD_WINDOW_START), 0),
+                asIntStatic(src.get(FIELD_WINDOW_END), 0),
+                hit.score() != null ? hit.score() : 0.0
+        );
     }
 
     @Override
@@ -158,22 +209,7 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
             if (!client.indices().exists(e -> e.index(chunkIndex)).value()) {
                 return List.of();
             }
-            List<Query> filters = new ArrayList<>();
-            filters.add(Query.of(q -> q.term(t -> t.field("tenant_id").value(tenantId))));
-            if (kbId != null) {
-                filters.add(Query.of(q -> q.term(t -> t.field("kb_id").value(kbId))));
-            }
-            if (categoryIds != null && !categoryIds.isEmpty()) {
-                filters.add(Query.of(q -> q.terms(t -> t.field("category_id").terms(v -> v.value(
-                        categoryIds.stream().map(FieldValue::of).toList())))));
-            }
-            if (aclRoles != null && !aclRoles.isEmpty()) {
-                filters.add(Query.of(q -> q.bool(ab -> ab
-                        .should(sh -> sh.term(t -> t.field("acl_roles").value("")))
-                        .should(sh -> sh.terms(t -> t.field("acl_roles").terms(v -> v.value(
-                                aclRoles.stream().map(FieldValue::of).toList()))))
-                        .minimumShouldMatch("1"))));
-            }
+            List<Query> filters = buildChunkFilters(tenantId, kbId, categoryIds, aclRoles);
 
             SearchResponse<Map> resp = client.search(s -> s
                     .index(chunkIndex)
@@ -190,15 +226,7 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
                 if (src == null) {
                     continue;
                 }
-                list.add(new RetrievalDtos.ChunkCandidate(
-                        asLong(src.get("chunk_id"), 0L),
-                        asLong(src.get("doc_id"), 0L),
-                        String.valueOf(src.getOrDefault("content", "")),
-                        String.valueOf(src.getOrDefault("window_content", "")),
-                        asInt(src.get("window_start"), 0),
-                        asInt(src.get("window_end"), 0),
-                        hit.score() != null ? hit.score() : 0.0
-                ));
+                list.add(toChunkCandidate(hit));
             }
             return list;
         } catch (IOException ex) {
@@ -232,23 +260,16 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
                 filter.append(" && category_id in ").append(categoryIds);
             }
             if (aclRoles != null && !aclRoles.isEmpty()) {
-                StringBuilder roleExpr = new StringBuilder(" && (acl_roles == \"\"");
-                for (String role : aclRoles) {
-                    if (StringUtils.hasText(role)) {
-                        roleExpr.append(" || acl_roles like \"%").append(role.replace("\"", "")).append("%\"");
-                    }
-                }
-                roleExpr.append(")");
-                filter.append(roleExpr);
+                filter.append(buildAclRoleFilter(aclRoles));
             }
 
             SearchResp resp = milvus.search(SearchReq.builder()
                     .collectionName(collection)
-                    .annsField("vector")
+                    .annsField(FIELD_VECTOR)
                     .data(List.of(new FloatVec(queryVector)))
                     .filter(filter.toString())
                     .topK(topK)
-                    .outputFields(List.of("chunk_id", "doc_id", "window_content", "window_start", "window_end"))
+                    .outputFields(List.of(FIELD_CHUNK_ID, FIELD_DOC_ID, FIELD_WINDOW_CONTENT, FIELD_WINDOW_START, FIELD_WINDOW_END))
                     .build());
 
             List<RetrievalDtos.ChunkCandidate> result = new ArrayList<>();
@@ -256,12 +277,12 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
                 for (SearchResp.SearchResult r : resp.getSearchResults().getFirst()) {
                     Map<String, Object> entity = r.getEntity();
                     result.add(new RetrievalDtos.ChunkCandidate(
-                            asLong(entity.get("chunk_id"), 0L),
-                            asLong(entity.get("doc_id"), 0L),
+                            asLong(entity.get(FIELD_CHUNK_ID), 0L),
+                            asLong(entity.get(FIELD_DOC_ID), 0L),
                             "",
-                            String.valueOf(entity.getOrDefault("window_content", "")),
-                            asInt(entity.get("window_start"), 0),
-                            asInt(entity.get("window_end"), 0),
+                            String.valueOf(entity.getOrDefault(FIELD_WINDOW_CONTENT, "")),
+                            asInt(entity.get(FIELD_WINDOW_START), 0),
+                            asInt(entity.get(FIELD_WINDOW_END), 0),
                             r.getScore() != null ? r.getScore() : 0.0
                     ));
                 }
@@ -273,13 +294,25 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
         }
     }
 
+    /** Milvus ACL 角色过滤表达式（S3776：自 searchVector 提取，语义不变） */
+    private static String buildAclRoleFilter(Set<String> aclRoles) {
+        StringBuilder roleExpr = new StringBuilder(" && (acl_roles == \"\"");
+        for (String role : aclRoles) {
+            if (StringUtils.hasText(role)) {
+                roleExpr.append(" || acl_roles like \"%").append(role.replace("\"", "")).append("%\"");
+            }
+        }
+        roleExpr.append(")");
+        return roleExpr.toString();
+    }
+
     private static void requireTenant(long tenantId) {
         if (tenantId <= 0) {
             throw new BusinessException(401, "缺少有效租户上下文，拒绝访问知识库");
         }
     }
 
-    private long asLong(Object val, long fallback) {
+    private static long asLongStatic(Object val, long fallback) {
         if (val instanceof Number n) return n.longValue();
         if (val != null) {
             try { return Long.parseLong(String.valueOf(val)); } catch (NumberFormatException ignored) { return fallback; }
@@ -287,10 +320,38 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
         return fallback;
     }
 
-    private int asInt(Object val, int fallback) {
+    private static int asIntStatic(Object val, int fallback) {
         if (val instanceof Number n) return n.intValue();
         if (val != null) {
             try { return Integer.parseInt(String.valueOf(val)); } catch (NumberFormatException ignored) { return fallback; }
+        }
+        return fallback;
+    }
+
+    private long asLong(Object val, long fallback) {
+        if (val instanceof Number n) {
+            return n.longValue();
+        }
+        if (val != null) {
+            try {
+                return Long.parseLong(String.valueOf(val));
+            } catch (NumberFormatException ignored) {
+                return fallback;
+            }
+        }
+        return fallback;
+    }
+
+    private int asInt(Object val, int fallback) {
+        if (val instanceof Number n) {
+            return n.intValue();
+        }
+        if (val != null) {
+            try {
+                return Integer.parseInt(String.valueOf(val));
+            } catch (NumberFormatException ignored) {
+                return fallback;
+            }
         }
         return fallback;
     }
@@ -345,8 +406,14 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
 
     @PreDestroy
     public void close() throws IOException {
-        if (esClient != null) esClient.close();
-        if (milvusClient != null) milvusClient.close();
-        if (neo4jDriver != null) neo4jDriver.close();
+        if (esClient != null) {
+            esClient.close();
+        }
+        if (milvusClient != null) {
+            milvusClient.close();
+        }
+        if (neo4jDriver != null) {
+            neo4jDriver.close();
+        }
     }
 }

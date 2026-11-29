@@ -120,12 +120,20 @@ public class DatasourceVO {
     /** 敏感 header 名判定（小写包含即命中）// by [GLM] CHB S1067 提取 */
     private static boolean isSensitiveHeaderName(String lower) {
         return lower.contains("authorization") || lower.contains("cookie")
-                || lower.contains("token") || lower.contains("secret") || lower.contains("key");
+                || lower.contains("token") || isSensitiveHeaderKeySuffix(lower);
+    }
+    /** header 名敏感后缀判定：secret/key 前缀分段（S1067 条件数收敛） */
+    private static boolean isSensitiveHeaderKeySuffix(String lower) {
+        return lower.contains("secret") || lower.contains("key");
     }
     /** 敏感 auth 字段名判定（精确匹配 OAuth/签名类凭据键）// by [GLM] CHB S1067 提取 */
     private static boolean isSensitiveAuthName(String lower) {
         return lower.equals("keyvalue") || lower.equals("clientsecret")
-                || lower.equals(FIELD_PASSWORD) || lower.equals("token") || lower.equals("secret");
+                || lower.equals(FIELD_PASSWORD) || isSensitiveAuthTokenName(lower);
+    }
+    /** auth 字段名 token/secret 精确匹配分段（S1067 条件数收敛） */
+    private static boolean isSensitiveAuthTokenName(String lower) {
+        return lower.equals("token") || lower.equals("secret");
     }
     /** auth：OAuth/签名类凭据（keyValue/clientSecret/password/token/secret）掩码 */
     private void maskAuthCredentials(ObjectNode defNode) {

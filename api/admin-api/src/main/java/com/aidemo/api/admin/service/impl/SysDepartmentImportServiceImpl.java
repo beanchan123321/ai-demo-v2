@@ -262,6 +262,13 @@ public class SysDepartmentImportServiceImpl implements SysDepartmentImportServic
     /** 必填/长度/重名/批内重复/类型/联系方式格式校验（任一不通过抛 BusinessException） */
     private static void validateRowBasics(DeptImportRow row, String name, String deptType,
                                    Map<String, SysDepartment> existingByName, Set<String> batchNames) {
+        validateNameAndType(row, name, deptType, existingByName, batchNames);
+        validateContacts(row);
+    }
+
+    /** 名称非空/长度/重名/批内重复/类型合法性校验（S1541 收口：从 validateRowBasics 拆出） */
+    private static void validateNameAndType(DeptImportRow row, String name, String deptType,
+                                     Map<String, SysDepartment> existingByName, Set<String> batchNames) {
         if (name.isEmpty()) {
             throw new BusinessException("部门名称不能为空");
         }
@@ -277,6 +284,10 @@ public class SysDepartmentImportServiceImpl implements SysDepartmentImportServic
         if (!VALID_DEPT_TYPES.contains(deptType)) {
             throw new BusinessException("部门类型无效（department/organization）: " + deptType);
         }
+    }
+
+    /** 联系方式格式校验（phone/email 可空，填写时按格式拦截） */
+    private static void validateContacts(DeptImportRow row) {
         if (row.getPhone() != null && !row.getPhone().isBlank()
                 && !PHONE_PATTERN.matcher(row.getPhone().trim()).matches()) {
             throw new BusinessException("联系电话格式不正确: " + row.getPhone().trim());

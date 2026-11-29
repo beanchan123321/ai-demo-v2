@@ -97,15 +97,23 @@ public class PublishedApiParamGuard {
         }
         List<String> blocked = new ArrayList<>();
         for (JsonNode param : params) {
-            String scope = param.path("scope").asText("global");
-            String source = param.path("source").asText("fixed");
-            String systemKey = param.path("systemKey").asText("");
-            // editor 作用域优先取运行值/默认值，不触发系统注入；固定值来源与 NOW/TODAY 无用户依赖
-            if ("editor".equals(scope) || !"system".equals(source) || !USER_CONTEXT_SYSTEM_KEYS.contains(systemKey)) {
+            String systemKey = isUserContextBlockedParam(param);
+            if (systemKey == null) {
                 continue;
             }
             blocked.add("${" + param.path("name").asText("?") + "}(" + systemKey + ")");
         }
         return blocked;
+    }
+    /** S1541 拆分辅助：单参数是否依赖登录用户上下文，命中返回 systemKey，未命中返回 null。 // by [GLM] CHB */
+    private String isUserContextBlockedParam(JsonNode param) {
+        String scope = param.path("scope").asText("global");
+        String source = param.path("source").asText("fixed");
+        String systemKey = param.path("systemKey").asText("");
+        // editor 作用域优先取运行值/默认值，不触发系统注入；固定值来源与 NOW/TODAY 无用户依赖
+        if ("editor".equals(scope) || !"system".equals(source) || !USER_CONTEXT_SYSTEM_KEYS.contains(systemKey)) {
+            return null;
+        }
+        return systemKey;
     }
 }

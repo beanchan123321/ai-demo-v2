@@ -189,18 +189,20 @@ public class SqlParamInjector {
             char ch = sql.charAt(i);
             if (ch == BS) {
                 i++; // 反斜杠转义跳过下一字符
-            } else {
-                if (ch == quote) {
-                    if (quote == SQ && i + 1 < pos && sql.charAt(i + 1) == SQ) {
-                        i++; // '' 转义
-                    } else {
-                        return i + 1; // 引号闭合，返回下一扫描位置
-                    }
+            } else if (ch == quote) {
+                if (isSqlQuoteEscape(sql, i, pos, quote, SQ)) {
+                    i++; // '' 转义
+                } else {
+                    return i + 1; // 引号闭合，返回下一扫描位置
                 }
             }
             i++;
         }
         return -1;
+    }
+    /** S1541 拆分辅助：当前位置是否为 '' 双单引号转义。 // by [GLM] CHB */
+    private static boolean isSqlQuoteEscape(String sql, int i, int pos, char quote, char singleQuote) {
+        return quote == singleQuote && i + 1 < pos && sql.charAt(i + 1) == singleQuote;
     }
     /** 内联字面量：数值裸拼，其余单引号包裹并转义（用于引号内退化路径） // by [GLM] ZR */
     private static String literalValue(String raw, String type) {
@@ -462,18 +464,23 @@ public class SqlParamInjector {
         }
         try {
             JsonNode arr = objectMapper.readTree(paramsDefJson);
-            if (arr.isArray()) {
-                for (JsonNode def : arr) {
-                    String name = def.path("name").asText("");
-                    if (!name.isBlank()) {
-                        defs.put(name, def);
-                    }
-                }
-            }
+            putParamDefs(defs, arr);
         } catch (Exception e) {
             log.warn("[SqlParamInjector] params 定义解析失败: {}", e.getMessage());
         }
         return defs;
+    }
+    /** S1541 拆分辅助：params 定义数组逐条写入 defs（name 空白跳过）。 // by [GLM] CHB */
+    private static void putParamDefs(Map<String, JsonNode> defs, JsonNode arr) {
+        if (arr == null || !arr.isArray()) {
+            return;
+        }
+        for (JsonNode def : arr) {
+            String name = def.path("name").asText("");
+            if (!name.isBlank()) {
+                defs.put(name, def);
+            }
+        }
     }
     /**
      * 用户信息缓存：userId → UserContext，60 秒过期

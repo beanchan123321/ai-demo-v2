@@ -52,6 +52,14 @@ public class ChartDataServiceImpl implements ChartDataService {
     private static final String SQL_COUNT_PREFIX = "COUNT(";
     private static final String TYPE_TABLE_NORMAL = "table-normal";
     private static final String SQL_SELECT_STAR_FROM = "SELECT * FROM (";
+    /** S1192：比较运算符 → SQL 片段（执行路径参数绑定用） // by [GLM] CHB */
+    private static final Map<String, String> COMPARISON_SQL = Map.of(
+            "=", " = ?",
+            "!=", " != ?",
+            ">", " > ?",
+            "<", " < ?",
+            ">=", " >= ?",
+            "<=", " <= ?");
     // by [GLM] ZR（SQL 参数注入器）
     private final SqlParamInjector sqlParamInjector;
     private final DwDatasetTableMapper tableMapper;
@@ -202,12 +210,27 @@ public class ChartDataServiceImpl implements ChartDataService {
         if (result == null || result.getFields() == null || result.getFields().isEmpty()) {
             return;
         }
+        Map<String, String> labelByOrigin = buildLabelByOrigin(allFields);
+        Map<String, String> labelByAlias = buildLabelByAlias(request, labelByOrigin);
+        for (FieldInfo field : result.getFields()) {
+            String label = labelByOrigin.getOrDefault(field.getName(), labelByAlias.get(field.getName()));
+            if (label != null && !label.isBlank()) {
+                field.setComment(label);
+            }
+        }
+    }
+    /** S1541 拆分辅助：按 origin_name 收集数据集字段显示名。 // by [GLM] CHB */
+    private Map<String, String> buildLabelByOrigin(List<DwDatasetField> allFields) {
         Map<String, String> labelByOrigin = new LinkedHashMap<>();
         for (DwDatasetField f : allFields) {
             if (f.getOriginName() != null && !f.getOriginName().isBlank() && f.getName() != null) {
                 labelByOrigin.put(f.getOriginName(), f.getName());
             }
         }
+        return labelByOrigin;
+    }
+    /** S1541 拆分辅助：按 yAxis 配置顺序构建 f{i} 别名 → 显示名映射。 // by [GLM] CHB */
+    private Map<String, String> buildLabelByAlias(ChartDataRequest request, Map<String, String> labelByOrigin) {
         Map<String, String> labelByAlias = new LinkedHashMap<>();
         try {
             JSONArray yAxis = JSON.parseArray(toAxisJson(request.getYAxis()));
@@ -220,12 +243,7 @@ public class ChartDataServiceImpl implements ChartDataService {
         } catch (Exception e) {
             log.warn("[applyDisplayLabels] 解析 yAxis 配置失败, 忽略度量显示名: {}", e.getMessage());
         }
-        for (FieldInfo field : result.getFields()) {
-            String label = labelByOrigin.getOrDefault(field.getName(), labelByAlias.get(field.getName()));
-            if (label != null && !label.isBlank()) {
-                field.setComment(label);
-            }
-        }
+        return labelByAlias;
     }
     /**
      * 数据库类型图表查询（SELECT * FROM table WHERE ... GROUP BY ... Aggregation(yAxis)）
@@ -425,7 +443,22 @@ public class ChartDataServiceImpl implements ChartDataService {
                                      List<String> aggExprs, WhereClause whereClause, ChartDataRequest request,
                                      String limitClause) {
         StringBuilder sql = new StringBuilder(SQL_SELECT_PREFIX);
-        // by [GLM] ZR（问题49：SELECT 维度列改用 selectAxisCols（计算字段带 c_{id} 别名），投影列数与 GROUP BY 数量保持一致）
+        appendAxisProjection(sql, selectAxisCols, groupByFields, aggExprs);
+        appendStarIfEmpty(sql, groupByFields, aggExprs);
+        sql.append(" FROM ").append(tableName);
+        if (whereClause != null && !whereClause.isEmpty()) {
+            sql.append(SQL_WHERE).append(whereClause.sql());
+        }
+        if (!groupByFields.isEmpty()) {
+            sql.append(" GROUP BY ").append(String.join(", ", groupByFields));
+        }
+        appendOffsetOrdering(sql, request, groupByFields.size() + aggExprs.size(), !groupByFields.isEmpty());
+        sql.append(limitClause);
+        return sql.toString();
+    }
+    /** S1541 拆分辅助：SELECT 维度列与聚合表达式投影（原 ZR 问题49 注释语义保留）。 // by [GLM] CHB */
+    private static void appendAxisProjection(StringBuilder sql, List<String> selectAxisCols, List<String> groupByFields,
+                                             List<String> aggExprs) {
         if (!selectAxisCols.isEmpty()) {
             sql.append(String.join(", ", selectAxisCols));
         } else {
@@ -439,26 +472,23 @@ public class ChartDataServiceImpl implements ChartDataService {
             }
             sql.append(String.join(", ", aggExprs));
         }
+    }
+    /** S1541 拆分辅助：无维度无聚合时投影 *。 // by [GLM] CHB */
+    private static void appendStarIfEmpty(StringBuilder sql, List<String> groupByFields, List<String> aggExprs) {
         if (groupByFields.isEmpty() && aggExprs.isEmpty()) {
             sql.append("*");
         }
-        sql.append(" FROM ").append(tableName);
-        if (whereClause != null && !whereClause.isEmpty()) {
-            sql.append(SQL_WHERE).append(whereClause.sql());
-        }
-        if (!groupByFields.isEmpty()) {
-            sql.append(" GROUP BY ").append(String.join(", ", groupByFields));
-        }
-        // by [GLM] CHB（OFFSET 分页配确定性排序且从第 1 页起生效；SELECT * 投影列数未知时按首列兜底）
-        if (request.getOffset() != null && !groupByFields.isEmpty()) {
-            sql.append(SQL_ORDER_BY).append(pageOrderOrdinals(groupByFields.size() + aggExprs.size()));
+    }
+    /** S1541 拆分辅助：OFFSET 分页配确定性排序，SELECT * 时按首列兜底。 // by [GLM] CHB */
+    private static void appendOffsetOrdering(StringBuilder sql, ChartDataRequest request, int projectionCols,
+                                             boolean hasGroupBy) {
+        if (request.getOffset() != null && hasGroupBy) {
+            sql.append(SQL_ORDER_BY).append(pageOrderOrdinals(projectionCols));
         } else {
             if (request.getOffset() != null) {
                 sql.append(" ORDER BY 1");
             }
         }
-        sql.append(limitClause);
-        return sql.toString();
     }
     // by [GLM] CHB
     /** OFFSET 分页的确定性排序：按投影列序号 ORDER BY 1,2,...,N（全列排序消除并行扫描顺序漂移） */
@@ -942,16 +972,14 @@ public class ChartDataServiceImpl implements ChartDataService {
             return buildValidationCondition(column, operator, toSqlLiteral(value), escapeValue(strVal));
         }
         Object bound = bindValue(value, field);
-        return switch (operator.toLowerCase()) {
-            case "=" -> new WhereClause(column + " = ?", List.of(bound));
-            case "!=" -> new WhereClause(column + " != ?", List.of(bound));
-            case ">" -> new WhereClause(column + " > ?", List.of(bound));
-            case "<" -> new WhereClause(column + " < ?", List.of(bound));
-            case ">=" -> new WhereClause(column + " >= ?", List.of(bound));
-            case "<=" -> new WhereClause(column + " <= ?", List.of(bound));
-            case "like" -> new WhereClause(column + " LIKE ?", List.of("%" + strVal + "%"));
-            default -> null;
-        };
+        String op = operator.toLowerCase();
+        if (COMPARISON_SQL.containsKey(op)) {
+            return new WhereClause(column + COMPARISON_SQL.get(op), List.of(bound));
+        }
+        if ("like".equals(op)) {
+            return new WhereClause(column + " LIKE ?", List.of("%" + strVal + "%"));
+        }
+        return null;
     }
     /** IN 条件：校验路径内联哑值 / 执行路径参数绑定（ // by [GLM] CHB S3776 整块搬移） */
     private WhereClause buildInCondition(String column, JsonNode value, FieldInfo field, boolean forValidation) {
@@ -1127,8 +1155,7 @@ public class ChartDataServiceImpl implements ChartDataService {
             if (expected == null || !expected.isArray()) {
                 return false;
             }
-            for (JsonNode item : expected) if (compareFilterValues(actual, item) == 0) return true;
-            return false;
+            return matchesInFilter(actual, expected);
         }
         String actualText = String.valueOf(actual);
         String expectedText = expected == null ? "" : expected.asText();
@@ -1145,6 +1172,15 @@ public class ChartDataServiceImpl implements ChartDataService {
             case "<=" -> comparison <= 0;
             default -> false;
         };
+    }
+    /** S121 拆分辅助：in 条件逐项匹配。 // by [GLM] CHB */
+    private boolean matchesInFilter(Object actual, JsonNode expected) {
+        for (JsonNode item : expected) {
+            if (compareFilterValues(actual, item) == 0) {
+                return true;
+            }
+        }
+        return false;
     }
     private int compareFilterValues(Object actual, JsonNode expected) {
         String actualText = String.valueOf(actual);

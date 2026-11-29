@@ -29,6 +29,9 @@ import java.util.List;
 @RequiredArgsConstructor
 public class MilvusVectorWriter implements VectorStoreWriter {
 
+    // Sonar S1192：重复字段名提取常量
+    private static final String FIELD_VECTOR = "vector";
+
     private final IngestionProperties properties;
     private volatile MilvusClientV2 client;
 
@@ -79,7 +82,7 @@ public class MilvusVectorWriter implements VectorStoreWriter {
                     vec.add(v);
                 }
             }
-            row.add("vector", vec);
+            row.add(FIELD_VECTOR, vec);
             rows.add(row);
         }
         milvus.upsert(UpsertReq.builder()
@@ -108,10 +111,10 @@ public class MilvusVectorWriter implements VectorStoreWriter {
         schema.addField(AddFieldReq.builder().fieldName("window_content").dataType(DataType.VarChar).maxLength(65535).build());
         schema.addField(AddFieldReq.builder().fieldName("window_start").dataType(DataType.Int32).build());
         schema.addField(AddFieldReq.builder().fieldName("window_end").dataType(DataType.Int32).build());
-        schema.addField(AddFieldReq.builder().fieldName("vector").dataType(DataType.FloatVector).dimension(dim).build());
+        schema.addField(AddFieldReq.builder().fieldName(FIELD_VECTOR).dataType(DataType.FloatVector).dimension(dim).build());
 
         IndexParam vecIndex = IndexParam.builder()
-                .fieldName("vector")
+                .fieldName(FIELD_VECTOR)
                 .indexType(IndexParam.IndexType.AUTOINDEX)
                 .metricType(IndexParam.MetricType.COSINE)
                 .build();

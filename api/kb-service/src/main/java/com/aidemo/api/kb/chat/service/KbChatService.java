@@ -109,14 +109,7 @@ public class KbChatService {
             TraceContext.set(traceId);
             try {
                 Long sessionId = resolveOrCreateSession(tenantId, userId, req);
-                List<KbChatMessage> history = (sessionId != null && messageMapper != null)
-                        ? messageMapper.selectRecentBySession(tenantId, sessionId, 8)
-                        : List.of();
-
-                String effectiveQuery = req.query();
-                if (coreferenceResolver != null && !history.isEmpty()) {
-                    effectiveQuery = coreferenceResolver.resolve(tenantId, history, req.query());
-                }
+                String effectiveQuery = resolveEffectiveQuery(tenantId, sessionId, req);
 
                 persistMessage(tenantId, sessionId, "USER", req.query(), null, traceId);
 
@@ -161,6 +154,17 @@ public class KbChatService {
             }
         });
         return emitter;
+    }
+
+    /** 指代消解：有会话历史且消解器就绪时改写查询（S3776：自 streamChat 提取，语义不变） */
+    private String resolveEffectiveQuery(long tenantId, Long sessionId, KbChatRequest req) {
+        List<KbChatMessage> history = (sessionId != null && messageMapper != null)
+                ? messageMapper.selectRecentBySession(tenantId, sessionId, 8)
+                : List.of();
+        if (coreferenceResolver != null && !history.isEmpty()) {
+            return coreferenceResolver.resolve(tenantId, history, req.query());
+        }
+        return req.query();
     }
 
     public List<KbChatSession> listSessions(int limit) {

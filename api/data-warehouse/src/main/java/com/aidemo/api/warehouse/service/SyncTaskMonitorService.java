@@ -22,6 +22,8 @@ import java.util.List;
 // Keep this legacy implementation opt-in only for controlled diagnostics.
 @ConditionalOnProperty(name = "warehouse.sync.legacy-monitor-enabled", havingValue = "true")
 public class SyncTaskMonitorService {
+    /** SeaTunnel 归一化后的失败态（S1192：开关/switch/日志三处字面量收敛） */
+    private static final String STATUS_FAILED = "failed";
     private final DwSyncTaskMapper syncTaskMapper;
     private final SeaTunnelJobManager seaTunnelJobManager;
     private final com.aidemo.api.warehouse.service.impl.CdcClusterLock cdcClusterLock;
@@ -71,7 +73,7 @@ public class SyncTaskMonitorService {
         switch (normalizeJobStatus(metrics.jobStatus())) {
             case "running" -> handleRunning(task, metrics);
             case "finished" -> handleFinished(task, metrics.writeRows());
-            case "failed" -> handleFailed(task, status);
+            case STATUS_FAILED -> handleFailed(task, status);
             case "canceled" -> handleCanceled(task);
             default -> log.debug("[monitor] 未知状态: {}, taskId={}", metrics.jobStatus(), task.getId());
         }
@@ -94,7 +96,7 @@ public class SyncTaskMonitorService {
         return switch (jobStatus) {
             case "RUNNING" -> "running";
             case "FINISHED" -> "finished";
-            case "FAILED" -> "failed";
+            case "FAILED" -> STATUS_FAILED;
             case "CANCELED" -> "canceled";
             default -> jobStatus;
         };
@@ -119,7 +121,7 @@ public class SyncTaskMonitorService {
     private void handleFailed(DwSyncTask task, JsonNode status) {
         String errorMsg = status.has("errorMsg") ? status.get("errorMsg").asText() : "SeaTunnel 作业失败";
         assertUpdated("失败", syncTaskMapper.updateStatusAndError(
-                task.getId(), "failed", task.getSeatunnelJobId(), errorMsg));
+                task.getId(), STATUS_FAILED, task.getSeatunnelJobId(), errorMsg));
         log.error("[monitor] 任务失败, taskId={}, error={}", task.getId(), errorMsg);
     }
 

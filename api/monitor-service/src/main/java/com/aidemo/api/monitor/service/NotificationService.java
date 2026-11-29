@@ -199,12 +199,7 @@ public class NotificationService {
         try {
             Map<String, Object> config = objectMapper.readValue(
                     configCipher.decryptConfig(channel.getConfig()), HashMap.class);
-            Object value = config.getOrDefault("toEmails", config.get("toEmail"));
-            if (value instanceof List<?> list) {
-                addNonBlankListItems(recipients, list);
-            } else if (value != null) {
-                addNonBlankSplitItems(recipients, String.valueOf(value));
-            }
+            addRecipientsFromConfig(recipients, config);
         } catch (Exception e) {
             log.warn("[resolveRecipients] 渠道收件人配置解析失败，channelId={}: {}", channel.getId(), e.getMessage());
         }
@@ -216,6 +211,18 @@ public class NotificationService {
         for (Object item : list) {
             if (item != null && !String.valueOf(item).isBlank()) {
                 recipients.add(String.valueOf(item).trim());
+            }
+        }
+    }
+
+    /** S126：收件人配置列表/字符串双形态分发，else-if 改显式 else 收尾（行为不变） */
+    private static void addRecipientsFromConfig(List<String> recipients, Map<String, Object> config) {
+        Object value = config.getOrDefault("toEmails", config.get("toEmail"));
+        if (value instanceof List<?> list) {
+            addNonBlankListItems(recipients, list);
+        } else {
+            if (value != null) {
+                addNonBlankSplitItems(recipients, String.valueOf(value));
             }
         }
     }

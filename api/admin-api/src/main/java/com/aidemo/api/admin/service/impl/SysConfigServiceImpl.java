@@ -29,9 +29,12 @@ public class SysConfigServiceImpl implements SysConfigService {
 
     private final SysConfigMapper sysConfigMapper;
 
+    /** Logo 配置键（白名单、上传落库与校验三处复用，S1192 收口） */
+    private static final String KEY_SYSTEM_LOGO = "system.logo";
+
     /** 可维护键白名单：与表种子一致，防任意键注入 */
     public static final List<String> ALLOWED_KEYS = List.of(
-            "system.name", "system.version", "system.copyright", "system.logo"
+            "system.name", "system.version", "system.copyright", KEY_SYSTEM_LOGO
     );
 
     /** 普通文本配置值上限（与 VARCHAR(500) 口径一致） */
@@ -123,7 +126,7 @@ public class SysConfigServiceImpl implements SysConfigService {
         if (dataUrl.length() > MAX_LOGO_LENGTH) {
             throw new BusinessException(400, "Logo 图片过大，请上传不超过 100KB 的图片");
         }
-        sysConfigMapper.upsert("system.logo", dataUrl, 1, operatorId);
+        sysConfigMapper.upsert(KEY_SYSTEM_LOGO, dataUrl, 1, operatorId);
         log.info("[SysConfig] 上传系统 Logo, mime={}, bytes={}, operator={}", mime, content.length, operatorId);
         return dataUrl;
     }
@@ -136,13 +139,17 @@ public class SysConfigServiceImpl implements SysConfigService {
         if (startsWith(content, JPEG_MAGIC)) {
             return "image/jpeg";
         }
-        // WebP：RIFF....WEBP（第 4-7 字节为文件长度，不参与判定）
-        if (content.length >= 12
-                && content[0] == 'R' && content[1] == 'I' && content[2] == 'F' && content[3] == 'F'
-                && content[8] == 'W' && content[9] == 'E' && content[10] == 'B' && content[11] == 'P') {
+        if (isWebP(content)) {
             return "image/webp";
         }
         return null;
+    }
+
+    /** WebP 文件头判定：RIFF....WEBP（第 4-7 字节为文件长度，不参与判定；S1541/S1067 收口） */
+    private static boolean isWebP(byte[] content) {
+        return content.length >= 12
+                && content[0] == 'R' && content[1] == 'I' && content[2] == 'F' && content[3] == 'F'
+                && content[8] == 'W' && content[9] == 'E' && content[10] == 'B' && content[11] == 'P';
     }
 
     private static boolean startsWith(byte[] content, byte[] magic) {
@@ -161,7 +168,7 @@ public class SysConfigServiceImpl implements SysConfigService {
      * 配置值校验：普通文本 ≤500 字符；Logo 允许空（前端回退内置图）、图片 data URI 或 http(s) 地址。
      */
     private static void validateValue(String key, String value) {
-        if ("system.logo".equals(key)) {
+        if (KEY_SYSTEM_LOGO.equals(key)) {
             if (value.isEmpty()) {
                 return;
             }

@@ -522,6 +522,13 @@ public class MaterializedTableRefreshService {
         }
     }
     private String dorisType(ResultSetMetaData md, int index) throws java.sql.SQLException {
+        int jdbcType = md.getColumnType(index);
+        if (isStringFamilyJdbcType(jdbcType)) {
+            // Doris 的 MySQL 协议元数据不返回可靠长度（实测所有字符列 precision 恒为 85），
+            // SELECT 侧长度不可知，统一归无界 STRING：建表/比较均以无界为基线，
+            // 真实长度以 SHOW COLUMNS 的物理列为准（sameType 只加宽不缩短）
+            return TYPE_STRING;
+        }
         return switch (md.getColumnType(index)) {
             case Types.BIGINT -> "BIGINT";
             case Types.TINYINT, Types.BIT, Types.BOOLEAN -> "TINYINT";
@@ -536,13 +543,15 @@ public class MaterializedTableRefreshService {
             }
             case Types.DATE -> "DATE";
             case Types.TIMESTAMP, Types.TIMESTAMP_WITH_TIMEZONE -> "DATETIME";
-            case Types.VARCHAR, Types.CHAR, Types.LONGNVARCHAR, Types.NCHAR, Types.LONGVARCHAR, Types.TIME, Types.TIME_WITH_TIMEZONE, Types.BINARY, Types.VARBINARY, Types.LONGVARBINARY, Types.BLOB ->
-                // Doris 的 MySQL 协议元数据不返回可靠长度（实测所有字符列 precision 恒为 85），
-                // SELECT 侧长度不可知，统一归无界 STRING：建表/比较均以无界为基线，
-            // 真实长度以 SHOW COLUMNS 的物理列为准（sameType 只加宽不缩短）
-                    TYPE_STRING;
             default -> TYPE_STRING;
         };
+    }
+    /** S1541 拆分辅助：字符/时间文本/二进制族 JDBC 类型判定（统一归无界 STRING）。 // by [GLM] CHB */
+    private static boolean isStringFamilyJdbcType(int jdbcType) {
+        return jdbcType == Types.VARCHAR || jdbcType == Types.CHAR || jdbcType == Types.LONGNVARCHAR
+                || jdbcType == Types.NCHAR || jdbcType == Types.LONGVARCHAR || jdbcType == Types.TIME
+                || jdbcType == Types.TIME_WITH_TIMEZONE || jdbcType == Types.BINARY
+                || jdbcType == Types.VARBINARY || jdbcType == Types.LONGVARBINARY || jdbcType == Types.BLOB;
     }
     String normalizeType(String type) {
         if (type == null) {
@@ -668,7 +677,9 @@ public class MaterializedTableRefreshService {
     }
     private String stripTrailingSemicolon(String sql) {
         String trimmed = sql.trim();
-        while (trimmed.endsWith(";")) trimmed = trimmed.substring(0, trimmed.length() - 1).trim();
+        while (trimmed.endsWith(";")) {
+            trimmed = trimmed.substring(0, trimmed.length() - 1).trim();
+        }
         return trimmed;
     }
     private void validateTableName(String tableName) {

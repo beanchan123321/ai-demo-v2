@@ -28,6 +28,8 @@ import com.aidemo.common.util.SqlLikeEscape;
 public class SeaTunnelJobServiceImpl implements SeaTunnelJobService {
     /** 提交落库 config 的 sink.label-prefix 形如 mysql_cdc_<taskId> / cdc_<taskId> / batch_<taskId>（见 SeaTunnelJobManager 各 builder） */
     private static final Pattern LABEL_PREFIX_TASK_ID = Pattern.compile("(?:mysql_cdc|cdc|batch)_(\\d+)$");
+    /** S1192：引擎侧状态查询失败的统一降级值。 // by [GLM] CHB */
+    private static final String STATUS_UNKNOWN = "UNKNOWN";
     private final DwSeaTunnelJobMapper jobMapper;
     private final SeaTunnelJobManager jobManager;
     private final DwSyncTaskMapper syncTaskMapper;
@@ -133,13 +135,13 @@ public class SeaTunnelJobServiceImpl implements SeaTunnelJobService {
         try {
             JsonNode status = jobManager.getJobStatus(jobId);
             if (status == null) {
-                return "UNKNOWN";
+                return STATUS_UNKNOWN;
             }
             String value = status.path("jobStatus").asText(status.path("status").asText(""));
-            return value.isBlank() ? "UNKNOWN" : value.toUpperCase();
+            return value.isBlank() ? STATUS_UNKNOWN : value.toUpperCase();
         } catch (Exception e) {
             log.warn("重启后即时查询新作业状态失败（不影响重启结果）: jobId={}, {}", jobId, e.getMessage());
-            return "UNKNOWN";
+            return STATUS_UNKNOWN;
         }
     }
     /**

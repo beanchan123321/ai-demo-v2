@@ -72,43 +72,63 @@ public class GlobalLogFilter implements GlobalFilter, Ordered {
         // 终态回调改 doFinally：then() 只在成功完成时执行，error 信号（鉴权超时/路由异常/下游断连）
         // 永不触达——恰恰是最需要审计的事件
         return chain.filter(exchange).doFinally((reactor.core.publisher.SignalType signal) -> {
-            Long startTime = exchange.getAttribute(START_TIME);
-            if (startTime == null) {
-                return;
-            }
-            long executeTime = System.currentTimeMillis() - startTime;
-            String query = request.getURI().getQuery();
-            String clientIp = ClientIpUtil.resolveClientIp(request, authProperties.getTrustedProxies());
-            int statusCode;
-            if (exchange.getResponse().getStatusCode() != null) {
-                statusCode = exchange.getResponse().getStatusCode().value();
-            } else {
-                statusCode = 0;
-            }
-            if (signal == reactor.core.publisher.SignalType.ON_ERROR && statusCode == 0) {
-                // 异常且响应未提交：按 500 记审计（真实状态由异常处理器后续写响应，此处保证审计存在）
-                statusCode = 500;
-            }
-
-            // 单行访问汇总日志；>=400 提级 warn 便于发现异常；query 脱敏后落日志
-            String accessLine = "ACCESS: {} {} {}{} {} {}ms ip={}";
-            String qs;
-            if (query != null && !query.isEmpty()) {
-                qs = "?" + sanitizeQuery(query);
-            } else {
-                qs = "";
-            }
-            if (statusCode >= 400) {
-                log.warn(accessLine, method, path, qs, statusCode,
-                        LocalDateTime.now().format(LOG_TIME_FORMATTER),
-                        executeTime, clientIp);
-            } else {
-                log.info(accessLine, method, path, qs, statusCode,
-                        LocalDateTime.now().format(LOG_TIME_FORMATTER),
-                        executeTime, clientIp);
-            }
-            sendAccessLog(exchange, method, path, query, clientIp, executeTime, statusCode);
+            logExchangeCompletion(signal, exchange, request, method, path);
         });
+    }
+
+    /** S3776 拆分：网关请求终态回调——取起始时间、算耗时、定状态码、打访问日志并发审计 */
+    private void logExchangeCompletion(reactor.core.publisher.SignalType signal, ServerWebExchange exchange,
+                                       ServerHttpRequest request, String method, String path) {
+        Long startTime = exchange.getAttribute(START_TIME);
+        if (startTime == null) {
+            return;
+        }
+        long executeTime = System.currentTimeMillis() - startTime;
+        String query = request.getURI().getQuery();
+        String clientIp = ClientIpUtil.resolveClientIp(request, authProperties.getTrustedProxies());
+        int statusCode = resolveStatusCode(signal, exchange);
+        // 单行访问汇总日志；>=400 提级 warn 便于发现异常；query 脱敏后落日志
+        String qs = buildQueryString(query);
+        logAccessLine(method, path, qs, statusCode, executeTime, clientIp);
+        sendAccessLog(exchange, method, path, query, clientIp, executeTime, statusCode);
+    }
+
+    /** S3776 拆分：终态状态码（ON_ERROR 且响应未提交时按 500 记审计，保证异常路径审计存在） */
+    private static int resolveStatusCode(reactor.core.publisher.SignalType signal, ServerWebExchange exchange) {
+        int statusCode;
+        if (exchange.getResponse().getStatusCode() != null) {
+            statusCode = exchange.getResponse().getStatusCode().value();
+        } else {
+            statusCode = 0;
+        }
+        if (signal == reactor.core.publisher.SignalType.ON_ERROR && statusCode == 0) {
+            // 异常且响应未提交：按 500 记审计（真实状态由异常处理器后续写响应，此处保证审计存在）
+            statusCode = 500;
+        }
+        return statusCode;
+    }
+
+    /** S3776 拆分：访问日志 query 脱敏串（空 query 返回空串） */
+    private static String buildQueryString(String query) {
+        if (query != null && !query.isEmpty()) {
+            return "?" + sanitizeQuery(query);
+        }
+        return "";
+    }
+
+    /** S3776 拆分：单行访问汇总日志（>=400 提级 warn，便于发现异常流量） */
+    private void logAccessLine(String method, String path, String qs, int statusCode,
+                               long executeTime, String clientIp) {
+        String accessLine = "ACCESS: {} {} {}{} {} {}ms ip={}";
+        if (statusCode >= 400) {
+            log.warn(accessLine, method, path, qs, statusCode,
+                    LocalDateTime.now().format(LOG_TIME_FORMATTER),
+                    executeTime, clientIp);
+        } else {
+            log.info(accessLine, method, path, qs, statusCode,
+                    LocalDateTime.now().format(LOG_TIME_FORMATTER),
+                    executeTime, clientIp);
+        }
     }
 
     /**

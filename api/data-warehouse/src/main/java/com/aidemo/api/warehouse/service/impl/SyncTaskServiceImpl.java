@@ -553,8 +553,8 @@ public class SyncTaskServiceImpl implements SyncTaskService {
     private TypeChange classifyStringFamily(String cur, String des) {
         Integer curLen = varcharLength(cur);
         Integer desLen = varcharLength(des);
-        boolean curString = curLen != null || cur.equals("text") || cur.equals(DORIS_TYPE_STRING);
-        boolean desString = desLen != null || des.equals("text") || des.equals(DORIS_TYPE_STRING);
+        boolean curString = isStringFamilyType(cur, curLen);
+        boolean desString = isStringFamilyType(des, desLen);
         if (!curString && !desString) {
             return null;
         }
@@ -564,6 +564,10 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         if (curLen == null) return TypeChange.EQUAL;           // text/string 无界，已最大
         if (desLen == null) return TypeChange.SAFE_WIDEN;       // varchar -> text/string
         return desLen >= curLen ? TypeChange.SAFE_WIDEN : TypeChange.UNSAFE_CHANGE;
+    }
+    /** S1541 拆分辅助：string 族类型判定（varchar 长度已知 / text / string）。 // by [GLM] CHB */
+    private static boolean isStringFamilyType(String type, Integer varcharLen) {
+        return varcharLen != null || "text".equals(type) || DORIS_TYPE_STRING.equals(type);
     }
     /** 整数族加宽：两侧都不是整数族返回 null；同类按档位比较 */
     private TypeChange classifyIntegerFamily(String cur, String des) {
@@ -799,6 +803,24 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         if (pg) {
             return mapPgTypeToDoris(type, base);
         }
+        String intFamily = mapMysqlIntFamily(type, base);
+        if (intFamily != null) {
+            return intFamily;
+        }
+        String otherFamily = mapMysqlFractionalTemporalStringFamily(type, base);
+        if (otherFamily != null) {
+            return otherFamily;
+        }
+        return switch (base) {
+            default -> DORIS_TYPE_STRING;
+        };
+    }
+
+    /**
+     * MySQL 整数族映射（S1541 拆分辅助）：命中返回 Doris 类型，未命中返回 null。
+     * 无符号整型映射到下一档有符号类型防溢出（与原 switch 逐 case 一致）。
+     */
+    private String mapMysqlIntFamily(String type, String base) {
         return switch (base) {
             case DORIS_TYPE_TINYINT -> DORIS_TYPE_TINYINT;
             case "tinyint unsigned" -> DORIS_TYPE_SMALLINT;
@@ -808,17 +830,29 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             case "int unsigned", "integer unsigned", "mediumint unsigned" -> DORIS_TYPE_BIGINT;
             case DORIS_TYPE_BIGINT -> DORIS_TYPE_BIGINT;
             case "bigint unsigned" -> DORIS_TYPE_LARGEINT;
+            default -> null;
+        };
+    }
+
+    /**
+     * MySQL 浮点/时间/字符串族映射（S1541 拆分辅助）：命中返回 Doris 类型，未命中返回 null。
+     */
+    private String mapMysqlFractionalTemporalStringFamily(String type, String base) {
+        return switch (base) {
             case DORIS_TYPE_FLOAT, "real" -> DORIS_TYPE_FLOAT;
             case DORIS_TYPE_DOUBLE -> DORIS_TYPE_DOUBLE;
-            case DORIS_TYPE_DECIMAL, "numeric", "dec" -> {
-                java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\((\\d+),(\\d+)\\)").matcher(type);
-                yield m.find() ? "decimal(" + m.group(1) + "," + m.group(2) + ")" : "decimal(38,6)";
-            }
+            case DORIS_TYPE_DECIMAL, "numeric", "dec" -> mysqlDecimalWithPrecision(type);
             case "date" -> "date";
             case DORIS_TYPE_DATETIME, "timestamp" -> DORIS_TYPE_DATETIME;
             case "char", DORIS_TYPE_VARCHAR -> varcharWithLen(type);
-            default -> DORIS_TYPE_STRING;
+            default -> null;
         };
+    }
+
+    /** MySQL decimal/numeric/dec → 带 (p,s) 的 decimal，无精度时默认 (38,6)（S1541 拆分辅助）。 */
+    private static String mysqlDecimalWithPrecision(String type) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\((\\d+),(\\d+)\\)").matcher(type);
+        return m.find() ? "decimal(" + m.group(1) + "," + m.group(2) + ")" : "decimal(38,6)";
     }
 
     /**
@@ -826,13 +860,11 @@ public class SyncTaskServiceImpl implements SyncTaskService {
      * 输入形如 "varchar(200,0)"，JDBC TYPE_NAME+精度拼接。
      */
     private String mapPgTypeToDoris(String type, String base) {
+        String numeric = mapPgNumericFamily(type, base);
+        if (numeric != null) {
+            return numeric;
+        }
         return switch (base) {
-            case "int2", DORIS_TYPE_SMALLINT -> DORIS_TYPE_SMALLINT;
-            case "int4", "integer", "int" -> "int";
-            case "int8", DORIS_TYPE_BIGINT -> DORIS_TYPE_BIGINT;
-            case "float4", "real" -> DORIS_TYPE_FLOAT;
-            case "float8", "double precision" -> DORIS_TYPE_DOUBLE;
-            case "numeric", DORIS_TYPE_DECIMAL -> pgDecimalWithClampedPrecision(type);
             case DORIS_TYPE_VARCHAR, "character varying" -> varcharWithLen(type);
             case "bpchar", "char", "character" -> varcharWithLen(type);
             case "bool", "bit" -> "boolean";
@@ -840,6 +872,21 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             case "timestamp", "timestamptz" -> DORIS_TYPE_DATETIME;
             // text/json/jsonb/uuid/bytea/name/未知类型统一 string（Doris 无对应原生类型）
             default -> DORIS_TYPE_STRING;
+        };
+    }
+
+    /**
+     * PG 数值族映射（S1541 拆分辅助）：命中返回 Doris 类型，未命中返回 null。
+     */
+    private String mapPgNumericFamily(String type, String base) {
+        return switch (base) {
+            case "int2", DORIS_TYPE_SMALLINT -> DORIS_TYPE_SMALLINT;
+            case "int4", "integer", "int" -> "int";
+            case "int8", DORIS_TYPE_BIGINT -> DORIS_TYPE_BIGINT;
+            case "float4", "real" -> DORIS_TYPE_FLOAT;
+            case "float8", "double precision" -> DORIS_TYPE_DOUBLE;
+            case "numeric", DORIS_TYPE_DECIMAL -> pgDecimalWithClampedPrecision(type);
+            default -> null;
         };
     }
 

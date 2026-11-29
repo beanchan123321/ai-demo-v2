@@ -42,6 +42,10 @@ public class OperationLogAspect {
     /** 日志事件字段名常量（构建 Map 处多处复用） */
     private static final String KEY_OPERATOR_ID = "operatorId";
     private static final String KEY_OPERATOR_NAME = "operatorName";
+    /** 日志字段名：HTTP 方法（4 处复用，S1192 收口） */
+    private static final String KEY_HTTP_METHOD = "httpMethod";
+    /** 日志字段名：请求 URI（4 处复用，S1192 收口） */
+    private static final String KEY_REQUEST_URI = "requestUri";
     /** 请求上下文缺失时 httpMethod/requestUri 的占位值 */
     private static final String VALUE_UNKNOWN = "UNKNOWN";
 
@@ -126,11 +130,11 @@ public class OperationLogAspect {
         logMessage.put("operation", effectiveLog.operation());
         logMessage.put("description", effectiveLog.description());
         if (request != null) {
-            logMessage.put("httpMethod", request.getMethod());
-            logMessage.put("requestUri", request.getRequestURI());
+            logMessage.put(KEY_HTTP_METHOD, request.getMethod());
+            logMessage.put(KEY_REQUEST_URI, request.getRequestURI());
         } else {
-            logMessage.put("httpMethod", VALUE_UNKNOWN);
-            logMessage.put("requestUri", VALUE_UNKNOWN);
+            logMessage.put(KEY_HTTP_METHOD, VALUE_UNKNOWN);
+            logMessage.put(KEY_REQUEST_URI, VALUE_UNKNOWN);
         }
         logMessage.put("requestParams", getParamsJson(joinPoint));
         // 先尝试从请求头获取操作人信息（网关设置）；登录等白名单接口后续会从 request attribute 覆盖
@@ -228,11 +232,11 @@ public class OperationLogAspect {
             msg.put("operation", operationLog.operation());
             msg.put("description", operationLog.description());
             if (request != null) {
-                msg.put("httpMethod", request.getMethod());
-                msg.put("requestUri", request.getRequestURI());
+                msg.put(KEY_HTTP_METHOD, request.getMethod());
+                msg.put(KEY_REQUEST_URI, request.getRequestURI());
             } else {
-                msg.put("httpMethod", VALUE_UNKNOWN);
-                msg.put("requestUri", VALUE_UNKNOWN);
+                msg.put(KEY_HTTP_METHOD, VALUE_UNKNOWN);
+                msg.put(KEY_REQUEST_URI, VALUE_UNKNOWN);
             }
             msg.put("requestParams", getParamsJson(joinPoint));
             msg.put("exceptionType", e.getClass().getName());
@@ -379,16 +383,25 @@ public class OperationLogAspect {
         if (value instanceof String stringValue) {
             return maskField(fieldName, stringValue);
         }
-        if (!value.getClass().isPrimitive() && !(value instanceof Number) && !(value instanceof Boolean) && !(value instanceof Enum<?>)) {
-            try {
-                Map<String, Object> bean = objectMapper.convertValue(value, Map.class);
-                return desensitizeMap(bean);
-            } catch (IllegalArgumentException e) {
-                log.warn("非 Bean 类型反序列化失败，按原始值脱敏", e);
-                return value;
-            }
+        return desensitizeComplexValue(fieldName, value);
+    }
+
+    /**
+     * 复杂值（非 String/原始类型/Number/Boolean/Enum）转 Map 后递归脱敏。
+     * 抽取自 desensitizeValue 以收口 Sonar S1541（圈复杂度 11→主方法 6 + 辅助 2）。
+     */
+    private Object desensitizeComplexValue(String fieldName, Object value) {
+        if (value.getClass().isPrimitive() || value instanceof Number
+                || value instanceof Boolean || value instanceof Enum<?>) {
+            return value;
         }
-        return value;
+        try {
+            Map<String, Object> bean = objectMapper.convertValue(value, Map.class);
+            return desensitizeMap(bean);
+        } catch (IllegalArgumentException e) {
+            log.warn("非 Bean 类型反序列化失败，按原始值脱敏（字段: {}）", fieldName, e);
+            return value;
+        }
     }
 
     /**
