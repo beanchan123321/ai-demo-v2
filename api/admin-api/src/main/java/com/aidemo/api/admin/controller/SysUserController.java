@@ -76,7 +76,7 @@ public class SysUserController {
     /** 【SEC-005】包内共享按钮级校验支撑（原私有实现收敛） */
     private final ButtonPermissionChecker buttonPermissionChecker;
     /** 【SEC-011】角色互斥策略（默认 SYS_ADMIN↔DATA_AUDITOR，配置 aidemo.security.role-mutex-groups） */
-    private static final RoleMutexPolicy roleMutexPolicy;
+    private final RoleMutexPolicy roleMutexPolicy;
     /** 【SEC-016】高危操作 step-up 双因素鉴别（开关 aidemo.security.stepup-required） */
     private final com.aidemo.api.admin.support.StepUpTotpGuard stepUpTotpGuard;
 
