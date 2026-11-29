@@ -101,7 +101,7 @@ public class SysMenuController {
     /**
      * 递归转换菜单树为VO树
      */
-    private List<SysMenuVO> convertMenuTree(List<SysMenu> menuList) {
+    private static List<SysMenuVO> convertMenuTree(List<SysMenu> menuList) {
         if (menuList == null) {
             return new ArrayList<>();
         }

@@ -13,16 +13,35 @@ import jakarta.validation.Valid;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
+/**
+ * FavoriteController：REST 控制器。
+ */
 @Slf4j
 @Tag(name = "用户收藏", description = "收藏驾驶舱/数据集")
 @RestController
 @RequestMapping("/api/bi/favorite")
 @RequiredArgsConstructor
 public class FavoriteController {
+    // by [GLM] CHB Sonar S109：HTTP 状态码字面量提取常量
+    private static final int HTTP_UNAUTHORIZED = 401;
+
     private final FavoriteService favoriteService;
     /** 查询用户收藏列表。豁免：userId 来自网关注入头（非 URL 参数），targetType 非 ID 类筛选，保持 GET（契约豁免清单） // by [GLM] CHB URL去ID */
+    /**
+    * 对目标数据 执行列出 操作。
+     *
+    * @param userId 参数。
+    * @return 结果。
+     */
     @Operation(summary = "查询用户收藏列表")
     @OperationLog(module = "驾驶舱", operation = "查询", description = "查询收藏列表")
     @GetMapping("/list")
@@ -36,6 +55,12 @@ public class FavoriteController {
     @Operation(summary = "切换收藏状态")
     @OperationLog(module = "驾驶舱", operation = "收藏", description = "切换收藏")
     // by [GLM] CHB COD-FE-01：参数由 query 迁入 body（前端 data 传体走 SM4 加密）。
+    /**
+    * 对目标数据 执行切换 操作。
+     *
+    * @param request 参数。
+    * @return 结果。
+     */
     @PostMapping("/toggle")
     public Result<Long> toggle(
             @Valid @RequestBody com.aidemo.api.bi.vo.FavoriteToggleRequest request,
@@ -47,6 +72,12 @@ public class FavoriteController {
         return Result.success(resultId);
     }
     /** 检查是否已收藏。// by [GLM] CHB URL去ID：GET targetType+targetId → POST body FavoriteToggleRequest（既有 DTO 复用） */
+    /**
+    * 对目标数据 执行校验 操作。
+     *
+    * @param request 参数。
+    * @return 结果。
+     */
     @Operation(summary = "检查是否已收藏")
     @PostMapping("/check")
     public Result<Boolean> check(
@@ -58,9 +89,9 @@ public class FavoriteController {
         return Result.success(favoriteService.isFavorite(userId, request.getTargetType(), request.getTargetId()));
     }
     /** 收藏按用户隔离，身份头缺失即 401（原可空，匿名请求静默返回空集） // by [GLM] CHB COD-AUTH */
-    private void requireUserId(Long userId) {
+    private static void requireUserId(Long userId) {
         if (userId == null || userId <= 0) {
-            throw new BusinessException(401, "未登录或缺少用户身份");
+            throw new BusinessException(HTTP_UNAUTHORIZED, "未登录或缺少用户身份");
         }
     }
 }

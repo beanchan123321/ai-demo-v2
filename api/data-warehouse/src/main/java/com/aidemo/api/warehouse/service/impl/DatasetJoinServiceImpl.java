@@ -41,9 +41,15 @@ public class DatasetJoinServiceImpl implements DatasetJoinService {
             return entity.getId();
         }
         entity.setId(IdUtil.nextId());
-        if (entity.getJoinType() == null) entity.setJoinType("LEFT");
-        if (entity.getEnabled() == null) entity.setEnabled(1);
-        if (entity.getSortOrder() == null) entity.setSortOrder(0);
+        if (entity.getJoinType() == null) {
+            entity.setJoinType("LEFT");
+        }
+        if (entity.getEnabled() == null) {
+            entity.setEnabled(1);
+        }
+        if (entity.getSortOrder() == null) {
+            entity.setSortOrder(0);
+        }
         joinMapper.insert(entity);
         log.info("[save] JOIN配置保存完成, id={}", entity.getId());
         return entity.getId();

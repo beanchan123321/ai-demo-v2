@@ -234,38 +234,64 @@ public class DorisSchemaServiceImpl implements DorisSchemaService {
     /** 按原始类型名关键字映射 MySQL → Doris（ // by [GLM] CHB S3776 按类型族拆分，命中顺序与原实现一致） */
     private static String mapByTypeName(String upper) {
         String mapped = mapDateTimeType(upper);
-        if (mapped != null) return mapped;
+        if (mapped != null) {
+            return mapped;
+        }
         mapped = mapIntegerType(upper);
-        if (mapped != null) return mapped;
+        if (mapped != null) {
+            return mapped;
+        }
         mapped = mapFloatDecimalType(upper);
-        if (mapped != null) return mapped;
+        if (mapped != null) {
+            return mapped;
+        }
         mapped = mapTextBoolType(upper);
         return mapped != null ? mapped : TYPE_STRING;
     }
     /** 日期/时间族：DATE、TIME（TIMESTAMP 除外——含 INT 之外的分支维持原判定顺序） */
     private static String mapDateTimeType(String upper) {
-        if (upper.contains("DATE")) return TYPE_DATETIME;
-        if (upper.contains("TIME") && !upper.contains("TIMESTAMP")) return TYPE_DATETIME;
+        if (upper.contains("DATE")) {
+            return TYPE_DATETIME;
+        }
+        if (upper.contains("TIME") && !upper.contains("TIMESTAMP")) {
+            return TYPE_DATETIME;
+        }
         return null;
     }
     /** 整数族：命中顺序 TINYINT → SMALLINT → MEDIUMINT → BIGINT → INT/INTEGER */
     private static String mapIntegerType(String upper) {
-        if (upper.contains(TYPE_TINYINT)) return TYPE_TINYINT;
-        if (upper.contains(TYPE_SMALLINT)) return TYPE_SMALLINT;
-        if (upper.contains("MEDIUMINT")) return TYPE_INT;
-        if (upper.contains(TYPE_BIGINT)) return TYPE_BIGINT;
-        if (upper.contains("INT") || upper.contains("INTEGER")) return TYPE_INT;
+        if (upper.contains(TYPE_TINYINT)) {
+            return TYPE_TINYINT;
+        }
+        if (upper.contains(TYPE_SMALLINT)) {
+            return TYPE_SMALLINT;
+        }
+        if (upper.contains("MEDIUMINT")) {
+            return TYPE_INT;
+        }
+        if (upper.contains(TYPE_BIGINT)) {
+            return TYPE_BIGINT;
+        }
+        if (upper.contains("INT") || upper.contains("INTEGER")) {
+            return TYPE_INT;
+        }
         return null;
     }
     /** 浮点/精确小数族 */
     private static String mapFloatDecimalType(String upper) {
-        if (upper.contains("FLOAT")) return "FLOAT";
-        if (upper.contains(TYPE_DOUBLE) || upper.contains("DECIMAL") || upper.contains("NUMERIC")) return TYPE_DOUBLE;
+        if (upper.contains("FLOAT")) {
+            return "FLOAT";
+        }
+        if (upper.contains(TYPE_DOUBLE) || upper.contains("DECIMAL") || upper.contains("NUMERIC")) {
+            return TYPE_DOUBLE;
+        }
         return null;
     }
     /** 布尔/文本族 */
     private static String mapTextBoolType(String upper) {
-        if (upper.contains(TYPE_BOOLEAN) || upper.contains("BOOL")) return TYPE_BOOLEAN;
+        if (upper.contains(TYPE_BOOLEAN) || upper.contains("BOOL")) {
+            return TYPE_BOOLEAN;
+        }
         if (upper.contains("BLOB") || upper.contains("TEXT") || upper.contains("CHAR") || upper.contains("VARCHAR")) {
             return TYPE_STRING;
         }
@@ -278,7 +304,9 @@ public class DorisSchemaServiceImpl implements DorisSchemaService {
      * ADV-152 评审 #6 补齐后，与标识符白名单校验构成完整双防线。</p>
      */
     private String escapeSql(String str) {
-        if (str == null) return "";
+        if (str == null) {
+            return "";
+        }
         return str.replace("\\", "\\\\")
                 .replace("'", "''");
     }

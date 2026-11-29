@@ -83,7 +83,7 @@ public class TrustedClientIpResolver {
      * 单条可信代理条目匹配：IPv4 CIDR 前缀匹配，否则精确匹配（IPv6 CIDR 不支持，仅精确匹配）。
      * // Sonar S3776/S135：自 isTrustedProxy 提取，匹配语义不变。
      */
-    private boolean matchesTrustedEntry(String normalized, String entry) {
+    private static boolean matchesTrustedEntry(String normalized, String entry) {
         if (entry == null || entry.isBlank()) {
             return false;
         }

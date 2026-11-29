@@ -4,6 +4,8 @@
 //  权限事实源=admin-api 登录时写入的 Redis 快照 auth:permissions:{userId} 的 permCodes（与网关 /check 同源同效）；
 //  v2 口径（2026-11-24）：监控表并入 sys_user 库，权限事实源仍是 Redis 快照 auth:permissions:{userId}，不直查权限表。
 //  快照缺失/Redis 不可用/解析失败一律拒绝（fail-closed，等保语义）。
+//@AI-GEN:2026-11-29 [FIX] by [GLM] CHB ADV-152 Sonar：S2221 catch 收窄 NumberFormatException / S1166 记录异常 /
+// S109 403 常量化 / S1142 返回收敛 / S1176 Javadoc 补齐
 package com.aidemo.api.monitor.support;
 
 import com.aidemo.common.exception.BusinessException;
@@ -27,6 +29,9 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class ButtonPermissionChecker {
 
+    /** 无操作身份/越权时的 HTTP 403 状态码（S109 常量化） */
+    private static final int FORBIDDEN_STATUS = 403;
+
     private static final String PERMISSION_PREFIX = "auth:permissions:";
 
     private final StringRedisTemplate stringRedisTemplate;
@@ -42,33 +47,56 @@ public class ButtonPermissionChecker {
         Long operatorId;
         try {
             operatorId = Long.valueOf(operatorIdHeader);
-        } catch (Exception e) {
-            throw new BusinessException(403, "缺少操作人身份");
+        } catch (NumberFormatException e) {
+            log.warn("缺少操作人身份: {}", e.getMessage());
+            throw new BusinessException(FORBIDDEN_STATUS, "缺少操作人身份");
         }
         if (!hasPermissionCode(operatorId, permCode)) {
             log.warn("【等保2.0】越权拦截: operatorId={}, 操作需要权限编码 {}", operatorId, permCode);
-            throw new BusinessException(403, "无该操作的按钮权限");
+            throw new BusinessException(FORBIDDEN_STATUS, "无该操作的按钮权限");
         }
     }
 
     /**
      * 读取权限快照判断是否持有权限编码。
      * 快照缺失（未登录/已过期）或 Redis 异常均返回 false（fail-closed）。
+     *
+     * @param operatorId 操作人用户 ID
+     * @param permCode   按钮权限编码
+     * @return true=持有该权限编码
      */
     public boolean hasPermissionCode(Long operatorId, String permCode) {
         if (operatorId == null || permCode == null || permCode.isEmpty()) {
             return false;
         }
-        String json;
+        String json = readPermissionSnapshot(operatorId);
+        return json != null && containsPermission(json, operatorId, permCode);
+    }
+
+    /**
+     * 读取权限快照 JSON；Redis 异常时记日志并返回 null（fail-closed）
+     *
+     * @param operatorId 操作人用户 ID
+     * @return 权限快照 JSON；缺失或异常返回 null
+     */
+    private String readPermissionSnapshot(Long operatorId) {
         try {
-            json = stringRedisTemplate.opsForValue().get(PERMISSION_PREFIX + operatorId);
+            return stringRedisTemplate.opsForValue().get(PERMISSION_PREFIX + operatorId);
         } catch (Exception e) {
             log.error("按钮权限快照读取失败（拒绝）: operatorId={}, err={}", operatorId, e.getMessage());
-            return false;
+            return null;
         }
-        if (json == null || json.isEmpty()) {
-            return false;
-        }
+    }
+
+    /**
+     * 解析权限快照并判定是否包含指定编码；解析异常记日志并返回 false
+     *
+     * @param json       权限快照 JSON
+     * @param operatorId 操作人用户 ID（日志用）
+     * @param permCode   按钮权限编码
+     * @return true=快照 permCodes 数组包含该编码
+     */
+    private boolean containsPermission(String json, Long operatorId, String permCode) {
         try {
             JsonNode codes = objectMapper.readTree(json).path("permCodes");
             if (!codes.isArray()) {

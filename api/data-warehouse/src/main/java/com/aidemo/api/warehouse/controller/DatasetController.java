@@ -6,7 +6,17 @@ package com.aidemo.api.warehouse.controller;
 import com.aidemo.api.warehouse.provider.QueryResult;
 import com.aidemo.api.warehouse.service.DatasetService;
 import com.aidemo.api.warehouse.service.DorisSchemaService;
-import com.aidemo.api.warehouse.vo.*;
+import com.aidemo.api.warehouse.vo.DatasetCalcFieldRequest;
+import com.aidemo.api.warehouse.vo.DatasetFieldBatchEditRequest;
+import com.aidemo.api.warehouse.vo.DatasetFieldCopyRequest;
+import com.aidemo.api.warehouse.vo.DatasetFieldVO;
+import com.aidemo.api.warehouse.vo.DatasetPageQuery;
+import com.aidemo.api.warehouse.vo.DatasetPreviewRequest;
+import com.aidemo.api.warehouse.vo.DatasetTableRequest;
+import com.aidemo.api.warehouse.vo.DatasetTableVO;
+import com.aidemo.api.warehouse.vo.GroupIdSo;
+import com.aidemo.api.warehouse.vo.IdSo;
+import com.aidemo.api.warehouse.vo.TableIdSo;
 import com.aidemo.common.annotation.OperationLog;
 import com.aidemo.common.result.PageResult;
 import com.aidemo.common.result.Result;
@@ -15,7 +25,13 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 import jakarta.servlet.http.HttpServletResponse;
 import com.alibaba.excel.EasyExcel;
 import com.alibaba.excel.ExcelWriter;
@@ -194,7 +210,9 @@ public class DatasetController {
         for (int page = 1; page <= pageCount; page++) {
             QueryResult result = page == 1 ? firstPage : loadExportPage(request, page, uid);
             List<List<Object>> rows = buildExportRows(result, fieldNames);
-            if (!rows.isEmpty()) writer.write(rows, sheet);
+            if (!rows.isEmpty()) {
+                writer.write(rows, sheet);
+            }
         }
     }
     /** 按字段名清单把结果行映射为写出行 */

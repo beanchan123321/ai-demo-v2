@@ -208,7 +208,7 @@ public class SysDepartmentImportServiceImpl implements SysDepartmentImportServic
     }
 
     /** 本轮无进展：剩余行互相引用成环或父级始终未创建，全部报错 */
-    private void reportBlockedRows(List<PendingDept> stillBlocked,
+    private static void reportBlockedRows(List<PendingDept> stillBlocked,
                                    List<SysDepartmentImportResultVO.RowError> errors) {
         for (PendingDept p : stillBlocked) {
             errors.add(new SysDepartmentImportResultVO.RowError(p.rowNum(),
@@ -254,13 +254,13 @@ public class SysDepartmentImportServiceImpl implements SysDepartmentImportServic
     }
 
     /** 部门类型：缺省 department，其余取 trim 后原值（非法值由 validateRowBasics 拦截） */
-    private String resolveDeptType(DeptImportRow row) {
+    private static String resolveDeptType(DeptImportRow row) {
         return row.getDeptType() == null || row.getDeptType().isBlank()
                 ? DEPT_TYPE_DEPARTMENT : row.getDeptType().trim();
     }
 
     /** 必填/长度/重名/批内重复/类型/联系方式格式校验（任一不通过抛 BusinessException） */
-    private void validateRowBasics(DeptImportRow row, String name, String deptType,
+    private static void validateRowBasics(DeptImportRow row, String name, String deptType,
                                    Map<String, SysDepartment> existingByName, Set<String> batchNames) {
         if (name.isEmpty()) {
             throw new BusinessException("部门名称不能为空");
@@ -288,7 +288,7 @@ public class SysDepartmentImportServiceImpl implements SysDepartmentImportServic
     }
 
     /** 组装待插入部门实体（parentId 暂置 0，父级在第二阶段解析） */
-    private SysDepartment buildDeptEntity(DeptImportRow row, String name, String deptType) {
+    private static SysDepartment buildDeptEntity(DeptImportRow row, String name, String deptType) {
         SysDepartment entity = new SysDepartment();
         entity.setId(IdUtil.nextId());
         entity.setName(name);
@@ -316,7 +316,7 @@ public class SysDepartmentImportServiceImpl implements SysDepartmentImportServic
     }
 
     /** 解析父级：优先本次导入已创建的（同文件层级），其次数据库现有部门 */
-    private Long resolveParent(String parentName,
+    private static Long resolveParent(String parentName,
                                Map<String, SysDepartment> existingByName,
                                Map<String, SysDepartment> createdByName) {
         if (parentName == null || parentName.isBlank()) {

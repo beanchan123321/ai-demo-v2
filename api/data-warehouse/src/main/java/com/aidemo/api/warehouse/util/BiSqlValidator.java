@@ -301,10 +301,15 @@ public class BiSqlValidator {
                 expr.getClass().getSimpleName(), truncate(raw));
         throw new BusinessException("表达式包含不允许的成分: " + expr.getClass().getSimpleName());
     }
-    /** 字面量：整数/小数/字符串/日期/时间戳/NULL */
+    /** 字面量：整数/小数/字符串/日期/时间戳/NULL（S1067 条件链拆分） */
     private static boolean isCalcLiteral(Expression expr) {
         return expr instanceof LongValue || expr instanceof DoubleValue || expr instanceof StringValue
-                || expr instanceof DateValue || expr instanceof TimestampValue || expr instanceof NullValue;
+                || isCalcLiteralTemporalOrEmpty(expr);
+    }
+
+    /** 字面量中的日期/时间戳/NULL 判定 */
+    private static boolean isCalcLiteralTemporalOrEmpty(Expression expr) {
+        return expr instanceof DateValue || expr instanceof TimestampValue || expr instanceof NullValue;
     }
     /** 括号/正负号/NOT 单子节点包装：递归校验其唯一子表达式；命中返回 true // by [GLM] CHB S3776 提取 */
     private boolean checkCalcUnaryWrapper(Expression expr, String raw) {

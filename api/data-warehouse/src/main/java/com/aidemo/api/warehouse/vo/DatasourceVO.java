@@ -63,7 +63,9 @@ public class DatasourceVO {
      * // by [GLM] CHB N4：auth 凭据与 header 键名模糊匹配补掩
      */
     public void maskSensitiveFields() {
-        if (configuration == null) return;
+        if (configuration == null) {
+            return;
+        }
         try {
             ObjectNode root = (ObjectNode) MASK_MAPPER.readTree(configuration);
             maskRootCredentials(root);
@@ -80,8 +82,12 @@ public class DatasourceVO {
         }
         if (root.has(FIELD_SSH) && root.get(FIELD_SSH).isObject()) {
             ObjectNode ssh = (ObjectNode) root.get(FIELD_SSH);
-            if (ssh.has(FIELD_PASSWORD)) ssh.put(FIELD_PASSWORD, MASK);
-            if (ssh.has(FIELD_PRIVATE_KEY)) ssh.put(FIELD_PRIVATE_KEY, MASK);
+            if (ssh.has(FIELD_PASSWORD)) {
+                ssh.put(FIELD_PASSWORD, MASK);
+            }
+            if (ssh.has(FIELD_PRIVATE_KEY)) {
+                ssh.put(FIELD_PRIVATE_KEY, MASK);
+            }
         }
     }
     /** API 类型：逐个 apiDefinition 掩码 headers 与 auth 凭据 */
@@ -106,11 +112,20 @@ public class DatasourceVO {
         ObjectNode headers = (ObjectNode) defNode.get(FIELD_HEADERS);
         headers.fieldNames().forEachRemaining(fieldName -> {
             String lower = fieldName.toLowerCase();
-            if (lower.contains("authorization") || lower.contains("cookie")
-                    || lower.contains("token") || lower.contains("secret") || lower.contains("key")) {
+            if (isSensitiveHeaderName(lower)) {
                 headers.put(fieldName, MASK);
             }
         });
+    }
+    /** 敏感 header 名判定（小写包含即命中）// by [GLM] CHB S1067 提取 */
+    private static boolean isSensitiveHeaderName(String lower) {
+        return lower.contains("authorization") || lower.contains("cookie")
+                || lower.contains("token") || lower.contains("secret") || lower.contains("key");
+    }
+    /** 敏感 auth 字段名判定（精确匹配 OAuth/签名类凭据键）// by [GLM] CHB S1067 提取 */
+    private static boolean isSensitiveAuthName(String lower) {
+        return lower.equals("keyvalue") || lower.equals("clientsecret")
+                || lower.equals(FIELD_PASSWORD) || lower.equals("token") || lower.equals("secret");
     }
     /** auth：OAuth/签名类凭据（keyValue/clientSecret/password/token/secret）掩码 */
     private void maskAuthCredentials(ObjectNode defNode) {
@@ -120,8 +135,7 @@ public class DatasourceVO {
         ObjectNode auth = (ObjectNode) defNode.get(FIELD_AUTH);
         auth.fieldNames().forEachRemaining(fieldName -> {
             String lower = fieldName.toLowerCase();
-            if (lower.equals("keyvalue") || lower.equals("clientsecret")
-                    || lower.equals(FIELD_PASSWORD) || lower.equals("token") || lower.equals("secret")) {
+            if (isSensitiveAuthName(lower)) {
                 auth.put(fieldName, MASK);
             }
         });

@@ -160,7 +160,7 @@ public class SysConfigServiceImpl implements SysConfigService {
     /**
      * 配置值校验：普通文本 ≤500 字符；Logo 允许空（前端回退内置图）、图片 data URI 或 http(s) 地址。
      */
-    private void validateValue(String key, String value) {
+    private static void validateValue(String key, String value) {
         if ("system.logo".equals(key)) {
             if (value.isEmpty()) {
                 return;

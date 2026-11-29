@@ -3,6 +3,8 @@ package com.aidemo.api.monitor.dto;
 
 import com.aidemo.common.result.BasePageQuery;
 
+import java.io.Serial;
+import java.io.Serializable;
 import java.util.Objects;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Data;
@@ -14,6 +16,10 @@ import lombok.EqualsAndHashCode;
 @Data
 @EqualsAndHashCode(callSuper = true)
 public class MonitorRuleRequest extends BasePageQuery {
+
+    /** 序列化版本号（父类 BasePageQuery 实现 Serializable） */
+    @Serial
+    private static final long serialVersionUID = 1L;
     
     /** 规则 ID (更新时使用) */
     private Long id;

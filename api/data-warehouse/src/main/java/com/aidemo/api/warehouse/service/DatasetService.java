@@ -2,7 +2,12 @@
 package com.aidemo.api.warehouse.service;
 import com.aidemo.api.warehouse.entity.DwDatasetTable;
 import com.aidemo.api.warehouse.provider.QueryResult;
-import com.aidemo.api.warehouse.vo.*;
+import com.aidemo.api.warehouse.vo.DatasetCalcFieldRequest;
+import com.aidemo.api.warehouse.vo.DatasetFieldBatchEditRequest;
+import com.aidemo.api.warehouse.vo.DatasetFieldVO;
+import com.aidemo.api.warehouse.vo.DatasetPreviewRequest;
+import com.aidemo.api.warehouse.vo.DatasetTableRequest;
+import com.aidemo.api.warehouse.vo.DatasetTableVO;
 import com.aidemo.common.result.PageResult;
 import java.util.List;
 public interface DatasetService {

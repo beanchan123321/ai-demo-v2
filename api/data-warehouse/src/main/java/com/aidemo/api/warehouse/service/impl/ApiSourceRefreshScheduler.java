@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
 import java.time.LocalDateTime;
@@ -107,15 +108,23 @@ public class ApiSourceRefreshScheduler {
     // ── 到期判断 ─────────────────────────────────────────────
     private boolean isDue(DwDatasource ds) {
         JsonNode schedule = parseSchedule(ds.getConfiguration());
-        if (schedule == null) return false;
+        if (schedule == null) {
+            return false;
+        }
         String mode = schedule.path("mode").asText("");
-        if (!"simple".equals(mode) && !"cron".equals(mode)) return false;
+        if (!"simple".equals(mode) && !"cron".equals(mode)) {
+            return false;
+        }
         // 起止窗口校验
         LocalDateTime now = LocalDateTime.now(TimeZones.CN);
         LocalDateTime start = parseTime(schedule.path("startTime").asText(null));
         LocalDateTime end = parseTime(schedule.path("endTime").asText(null));
-        if (start != null && now.isBefore(start)) return false;
-        if (end != null && now.isAfter(end)) return false;
+        if (start != null && now.isBefore(start)) {
+            return false;
+        }
+        if (end != null && now.isAfter(end)) {
+            return false;
+        }
         LocalDateTime last = lastRunByDs.get(ds.getId());
         if ("cron".equals(mode)) {
             return isCronDue(schedule, last, now);
@@ -126,15 +135,23 @@ public class ApiSourceRefreshScheduler {
     /** cron 模式到期判断：表达式合法且 now 已越过 last 的下一次触发点 */
     private static boolean isCronDue(JsonNode schedule, LocalDateTime last, LocalDateTime now) {
         String expr = schedule.path("cronExpression").asText("");
-        if (expr.isBlank() || !CronExpression.isValidExpression(expr)) return false;
-        if (last == null) return true;
+        if (expr.isBlank() || !CronExpression.isValidExpression(expr)) {
+            return false;
+        }
+        if (last == null) {
+            return true;
+        }
         return !CronExpression.parse(expr).next(last).isAfter(now);
     }
     /** simple 间隔模式到期判断 */
     private static boolean isSimpleDue(JsonNode schedule, LocalDateTime last, LocalDateTime now) {
         long value = schedule.path("intervalValue").asLong(0);
-        if (value <= 0) return false;
-        if (last == null) return true;
+        if (value <= 0) {
+            return false;
+        }
+        if (last == null) {
+            return true;
+        }
         Duration interval = switch (schedule.path("intervalUnit").asText("minute")) {
             case "hour" -> Duration.ofHours(value);
             case "day" -> Duration.ofDays(value);
@@ -152,7 +169,9 @@ public class ApiSourceRefreshScheduler {
         }
     }
     private LocalDateTime parseTime(String text) {
-        if (text == null || text.isBlank()) return null;
+        if (text == null || text.isBlank()) {
+            return null;
+        }
         try {
             return LocalDateTime.parse(text.length() > 10 ? text.substring(0, 19).replace('T', ' ') : text + " 00:00:00", TIME_FMT);
         } catch (Exception e) {
@@ -164,8 +183,12 @@ public class ApiSourceRefreshScheduler {
         Object lock = refreshLocks.computeIfAbsent(dsId, key -> new Object());
         synchronized (lock) {
             DwDatasource ds = datasourceMapper.selectById(dsId);
-            if (ds == null) throw new BusinessException("数据源不存在: " + dsId);
-            if (!"api".equals(ds.getType())) throw new BusinessException("仅 API 数据源支持刷新");
+            if (ds == null) {
+                throw new BusinessException("数据源不存在: " + dsId);
+            }
+            if (!"api".equals(ds.getType())) {
+                throw new BusinessException("仅 API 数据源支持刷新");
+            }
             JsonNode config;
             try {
                 config = objectMapper.readTree(ds.getConfiguration());
@@ -206,36 +229,55 @@ public class ApiSourceRefreshScheduler {
             log.warn("[ApiRefresh] {} 无可用字段，跳过物化", tableName);
             return 0;
         }
+        writeDorisTableRows(tableName, columns, rows);
+        return rows.size();
+    }
+
+    /**
+     * Doris 物化写表（S134 拆嵌套）：重建表 + 批量插入。
+     * 标识符经 SqlIdentifier.validate 白名单校验后再拼接。
+     */
+    private void writeDorisTableRows(String tableName, List<ColumnSpec> columns, List<Map<String, Object>> rows) throws Exception {
         try (Connection conn = getConnection(getDorisConfig()); Statement stmt = conn.createStatement()) {
             // ADV-152：apiTableName 生成源已过 SAFE_IDENTIFIER 白名单；拼接前补公共校验器统一防线（防御生成逻辑回归）
             com.aidemo.api.warehouse.util.SqlIdentifier.validate(tableName);
             stmt.execute("DROP TABLE IF EXISTS `datahub`.`" + tableName + "`"); // NOSONAR: 标识符已过白名单校验
             stmt.execute(buildCreateSql(tableName, columns));
             if (!rows.isEmpty()) {
-                String insertSql = buildInsertSql(tableName, columns);
-                try (PreparedStatement ps = conn.prepareStatement(insertSql)) {
-                    int batch = 0;
-                    for (Map<String, Object> row : rows) {
-                        for (int c = 0; c < columns.size(); c++) {
-                            ps.setObject(c + 1, normalize(columns.get(c), row.get(columns.get(c).name())));
-                        }
-                        ps.addBatch();
-                        if (++batch >= 500) {
-                            ps.executeBatch();
-                            batch = 0;
-                        }
-                    }
-                    ps.executeBatch();
-                }
+                insertDorisRows(conn, tableName, columns, rows);
             }
         }
-        return rows.size();
+    }
+
+    /** S134 拆嵌套：批量插入 API 源数据（500 行/批） */
+    private void insertDorisRows(Connection conn, String tableName, List<ColumnSpec> columns, List<Map<String, Object>> rows) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement(buildInsertSql(tableName, columns))) {
+            int batch = 0;
+            for (Map<String, Object> row : rows) {
+                addRowBatch(ps, row, columns);
+                if (++batch >= 500) {
+                    ps.executeBatch();
+                    batch = 0;
+                }
+            }
+            ps.executeBatch();
+        }
+    }
+
+    /** S134 拆嵌套：单行入批，满 500 行先刷一批 */
+    private void addRowBatch(PreparedStatement ps, Map<String, Object> row, List<ColumnSpec> columns) throws SQLException {
+        for (int c = 0; c < columns.size(); c++) {
+            ps.setObject(c + 1, normalize(columns.get(c), row.get(columns.get(c).name())));
+        }
+        ps.addBatch();
     }
     /** 把引用本数据源各 API 定义的数据集指向对应物化表（doris_sync=1） */
     private void routeDatasets(Long dsId) {
         try {
             for (DwDatasetTable table : datasetTableMapper.selectByDatasourceId(dsId)) {
-                if (!"api".equalsIgnoreCase(table.getType())) continue;
+                if (!"api".equalsIgnoreCase(table.getType())) {
+                    continue;
+                }
                 int idx = resolveApiDefinitionIndex(table);
                 DwDatasetTable update = new DwDatasetTable();
                 update.setId(table.getId());
@@ -280,7 +322,9 @@ public class ApiSourceRefreshScheduler {
         JsonNode fields = apiDef.get("fields");
         if (fields != null && fields.isArray() && !fields.isEmpty()) {
             for (JsonNode f : fields) {
-                if (!f.hasNonNull("name")) continue;
+                if (!f.hasNonNull("name")) {
+                    continue;
+                }
                 String name = f.get("name").asText();
                 Integer length = f.path("length").asInt(0) > 0 ? f.path("length").asInt() : null;
                 columns.add(new ColumnSpec(name, mapDorisType(f.path("type").asText("varchar"), length), length,
@@ -306,15 +350,23 @@ public class ApiSourceRefreshScheduler {
         };
     }
     private String inferDorisType(Object value) {
-        if (value instanceof Integer || value instanceof Long) return TYPE_BIGINT;
-        if (value instanceof Boolean) return "TINYINT";
-        if (value instanceof Double || value instanceof Float) return TYPE_DOUBLE;
+        if (value instanceof Integer || value instanceof Long) {
+            return TYPE_BIGINT;
+        }
+        if (value instanceof Boolean) {
+            return "TINYINT";
+        }
+        if (value instanceof Double || value instanceof Float) {
+            return TYPE_DOUBLE;
+        }
         return TYPE_STRING;
     }
     private String buildCreateSql(String tableName, List<ColumnSpec> columns) {
         StringBuilder sql = new StringBuilder("CREATE TABLE `datahub`.`").append(tableName).append("` (");
         for (int i = 0; i < columns.size(); i++) {
-            if (i > 0) sql.append(", ");
+            if (i > 0) {
+                sql.append(", ");
+            }
             sql.append("`").append(columns.get(i).name()).append("` ").append(columns.get(i).dorisType());
         }
         // 主键标记列作 DUPLICATE KEY 排序键；否则取第一列
@@ -328,19 +380,25 @@ public class ApiSourceRefreshScheduler {
     private String buildInsertSql(String tableName, List<ColumnSpec> columns) {
         StringBuilder sql = new StringBuilder("INSERT INTO `datahub`.`").append(tableName).append("` (");
         for (int i = 0; i < columns.size(); i++) {
-            if (i > 0) sql.append(", ");
+            if (i > 0) {
+                sql.append(", ");
+            }
             sql.append("`").append(columns.get(i).name()).append("`");
         }
         sql.append(") VALUES (");
         for (int i = 0; i < columns.size(); i++) {
-            if (i > 0) sql.append(", ");
+            if (i > 0) {
+                sql.append(", ");
+            }
             sql.append("?");
         }
         return sql.append(")").toString();
     }
     /** 按列类型规整 + 超长截断（字段长度在写入层生效） */
     private Object normalize(ColumnSpec column, Object value) {
-        if (value == null) return null;
+        if (value == null) {
+            return null;
+        }
         try {
             return switch (column.dorisType()) {
                 case TYPE_BIGINT -> (value instanceof Number n) ? n.longValue() : Long.parseLong(String.valueOf(value).trim());
@@ -348,13 +406,17 @@ public class ApiSourceRefreshScheduler {
                 case "TINYINT" -> toTinyInt(value);
                 default -> {
                     String s = String.valueOf(value);
-                    yield (column.length() != null && s.length() > column.length()) ? s.substring(0, column.length()) : s;
+                    yield truncateToColumnLength(s, column.length());
                 }
             };
         } catch (Exception e) {
             String s = String.valueOf(value);
-            return (column.length() != null && s.length() > column.length()) ? s.substring(0, column.length()) : s;
+            return truncateToColumnLength(s, column.length());
         }
+    }
+    /** S1541 拆分辅助：字符串超长按列长度截断（列长未配置时原样返回） */
+    private static String truncateToColumnLength(String s, Integer columnLength) {
+        return (columnLength != null && s.length() > columnLength) ? s.substring(0, columnLength) : s;
     }
     /** Boolean → 1/0；其余按字符串解析为 int // by [GLM] CHB S3358 提取 */
     private static int toTinyInt(Object value) {
@@ -365,7 +427,9 @@ public class ApiSourceRefreshScheduler {
     }
     private String getDorisConfig() {
         DwDatasource ds = datasourceMapper.selectById(DORIS_DATASOURCE_ID);
-        if (ds == null) throw new BusinessException("Doris 数据源不存在：id=" + DORIS_DATASOURCE_ID);
+        if (ds == null) {
+            throw new BusinessException("Doris 数据源不存在：id=" + DORIS_DATASOURCE_ID);
+        }
         return ds.getConfiguration();
     }
     private Connection getConnection(String configuration) throws Exception {

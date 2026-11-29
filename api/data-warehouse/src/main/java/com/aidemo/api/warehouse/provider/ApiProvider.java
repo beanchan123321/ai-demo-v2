@@ -13,10 +13,29 @@ import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.jayway.jsonpath.JsonPath;
 import lombok.extern.slf4j.Slf4j;
-import okhttp3.*;
+import okhttp3.Credentials;
+import okhttp3.Dns;
+import okhttp3.FormBody;
+import okhttp3.Headers;
+import okhttp3.HttpUrl;
+import okhttp3.MediaType;
+import okhttp3.MultipartBody;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
 import org.springframework.stereotype.Component;
 import java.io.IOException;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 /**
  * API 数据源 Provider 实现
@@ -116,15 +135,7 @@ public class ApiProvider extends BiProvider {
             String jsonData = fetchApiData(configuration, index);
             Object data = JsonPath.read(jsonData, apiDef.has(FIELD_DATA_PATH) ? apiDef.get(FIELD_DATA_PATH).asText() : "$");
             if (data instanceof List<?> list && !list.isEmpty()) {
-                Object first = list.get(0);
-                if (first instanceof Map<?, ?> map) {
-                    int idx = 0;
-                    for (Map.Entry<?, ?> entry : map.entrySet()) {
-                        String fieldName = String.valueOf(entry.getKey());
-                        String fieldType = inferType(entry.getValue());
-                        fields.add(new FieldInfo(fieldName, fieldType, fieldName, idx++));
-                    }
-                }
+                collectFieldEntries(list.get(0), fields);
             }
         } catch (Exception e) {
             // by [GLM] CHB SEC-025：对外固定文案，原始异常落日志
@@ -159,10 +170,7 @@ public class ApiProvider extends BiProvider {
             if (!cursorMode) {
                 RequestPlan plan = buildRequest(apiDef, config, null, auth);
                 try (Response response = client.newCall(plan.request()).execute()) {
-                    if (!response.isSuccessful()) {
-                        throw new BusinessException("API 返回状态码: " + response.code());
-                    }
-                    return response.body() != null ? response.body().string() : "[]";
+                    return readSuccessBody(response);
                 }
             }
             return fetchWithCursorPagination(config, apiDef, pagination, auth, client);
@@ -173,6 +181,13 @@ public class ApiProvider extends BiProvider {
             log.warn("API 数据拉取失败", e);
             throw new BusinessException("API 数据拉取失败，请检查 API 配置或稍后重试", e);
         }
+    }
+    /** Sonar S134（嵌套>3层）：读取响应体并按状态码判定成功（原文案保持不变） */
+    private String readSuccessBody(Response response) throws IOException {
+        if (!response.isSuccessful()) {
+            throw new BusinessException("API 返回状态码: " + response.code());
+        }
+        return response.body() != null ? response.body().string() : "[]";
     }
     /** 读取 apiDef.apiQueryTimeout（缺省 30 秒） */
     private static int readQueryTimeoutSeconds(JsonNode apiDef) {
@@ -219,24 +234,32 @@ public class ApiProvider extends BiProvider {
     /** 拼接两段 JSON 数组文本（避免整包解析，分页场景内存友好） */
     private static void appendPage(StringBuilder all, String chunk, boolean comma) {
         String body = chunk == null ? "[]" : chunk.trim();
-        if (body.startsWith("[")) {
-            String inner = body.substring(1, body.endsWith("]") ? body.length() - 1 : body.length()).trim();
-            if (all.length() == 0 || all.toString().isBlank()) {
-                all.append("[").append(inner);
-            } else if (comma && !inner.isEmpty()) {
+        if (!body.startsWith("[")) {
+            // 非数组响应（对象），原样保留首个
+            if (all.isEmpty() || all.toString().isBlank()) {
+                all.append(body);
+            }
+            return;
+        }
+        String inner = body.substring(1, body.endsWith("]") ? body.length() - 1 : body.length()).trim();
+        if (all.length() == 0 || all.toString().isBlank()) {
+            all.append("[").append(inner);
+            return;
+        }
+        if (!inner.isEmpty()) {
+            if (comma) {
                 all.append(",").append(inner);
-            } else if (!inner.isEmpty()) {
+            } else {
                 all.append(inner);
             }
-        } else {
-            // 非数组响应（对象），原样保留首个
-            if (all.isEmpty() || all.toString().isBlank()) all.append(body);
         }
     }
     /** 合并多段 JSON 数组文本为单个数组 */
     private static String mergeJsonArrays(String concatenated) {
         String s = concatenated.trim();
-        if (!s.startsWith("[")) return s;
+        if (!s.startsWith("[")) {
+            return s;
+        }
         return "[" + s.substring(1, s.length() - 1) + "]";
     }
     private static String extractString(Object v) {
@@ -335,14 +358,10 @@ public class ApiProvider extends BiProvider {
             Object data = JsonPath.read(rawJson, dataPath);
             List<Map<String, Object>> rows = new ArrayList<>();
             if (data instanceof List<?> list) {
-                for (Object item : list) {
-                    if (item instanceof Map) {
-                        @SuppressWarnings("unchecked")
-                        Map<String, Object> row = (Map<String, Object>) item;
-                        rows.add(row);
-                    }
-                }
-            } else if (data instanceof Map) {
+                collectMapRows(list, rows);
+                return rows;
+            }
+            if (data instanceof Map) {
                 @SuppressWarnings("unchecked")
                 Map<String, Object> row = (Map<String, Object>) data;
                 rows.add(row);
@@ -354,6 +373,30 @@ public class ApiProvider extends BiProvider {
             // by [GLM] CHB SEC-025：对外固定文案，原始异常落日志
             log.warn("API 数据提取失败", e);
             throw new BusinessException("API 数据提取失败，请检查 dataPath 配置", e);
+        }
+    }
+
+    /** 抽取 List 数据中所有 Map 行（供 extractRows 复用，控制嵌套层级） */
+    private static void collectMapRows(List<?> list, List<Map<String, Object>> rows) {
+        for (Object item : list) {
+            if (item instanceof Map) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> row = (Map<String, Object>) item;
+                rows.add(row);
+            }
+        }
+    }
+
+    /** 从首条 Map 数据推断字段列表（供 getTableFields 复用，控制嵌套层级） */
+    private void collectFieldEntries(Object first, List<FieldInfo> fields) {
+        if (!(first instanceof Map<?, ?> map)) {
+            return;
+        }
+        int idx = 0;
+        for (Map.Entry<?, ?> entry : map.entrySet()) {
+            String fieldName = String.valueOf(entry.getKey());
+            String fieldType = inferType(entry.getValue());
+            fields.add(new FieldInfo(fieldName, fieldType, fieldName, idx++));
         }
     }
     // ── 请求构建（Method/URL/Query/Header/Body 多格式/认证/分页变量） ──
@@ -437,10 +480,14 @@ public class ApiProvider extends BiProvider {
         }
         if (paramsNode.isObject()) {
             paramsNode.fieldNames().forEachRemaining(defKeys::add);
-        } else if (paramsNode.isArray()) {
+            return defKeys;
+        }
+        if (paramsNode.isArray()) {
             for (JsonNode item : paramsNode) {
                 String k = keyNameOf(item);
-                if (k != null) defKeys.add(k);
+                if (k != null) {
+                    defKeys.add(k);
+                }
             }
         }
         return defKeys;
@@ -519,26 +566,36 @@ public class ApiProvider extends BiProvider {
     }
     /** 键值节点注入（对象 {name:value} 或数组 [{key,value}]） */
     private void applyNameValueNodes(java.util.function.BiConsumer<String, String> adder, JsonNode node) {
-        if (node == null) return;
+        if (node == null) {
+            return;
+        }
         if (node.isObject()) {
             node.fieldNames().forEachRemaining(name -> adder.accept(name, node.get(name).asText()));
-        } else if (node.isArray()) {
+            return;
+        }
+        if (node.isArray()) {
             for (JsonNode item : node) {
                 String key = keyNameOf(item);
                 String value = item.has(FIELD_VALUE) ? item.get(FIELD_VALUE).asText() : "";
-                if (key != null) adder.accept(key, value);
+                if (key != null) {
+                    adder.accept(key, value);
+                }
             }
         }
     }
     /** 认证注入（飞书 5.3 认证配置） */
     private void applyAuth(Request.Builder reqBuilder, HttpUrl.Builder urlBuilder, JsonNode auth) {
-        if (auth == null || !auth.isObject()) return;
+        if (auth == null || !auth.isObject()) {
+            return;
+        }
         String type = auth.path("type").asText("none");
         switch (type) {
             case "apiKey" -> {
                 String keyName = auth.path("keyName").asText("");
                 String keyValue = auth.path("keyValue").asText("");
-                if (keyName.isBlank()) break;
+                if (keyName.isBlank()) {
+                    break;
+                }
                 if ("query".equals(auth.path("keyLocation").asText("header"))) {
                     urlBuilder.addQueryParameter(keyName, keyValue);
                 } else {
@@ -632,17 +689,29 @@ public class ApiProvider extends BiProvider {
                 .build();
     }
     private String inferType(Object value) {
-        if (value == null) return DEFAULT_FIELD_TYPE;
-        if (value instanceof Integer || value instanceof Long) return "int";
-        if (value instanceof Float || value instanceof Double) return "decimal";
-        if (value instanceof Boolean) return "boolean";
+        if (value == null) {
+            return DEFAULT_FIELD_TYPE;
+        }
+        if (value instanceof Integer || value instanceof Long) {
+            return "int";
+        }
+        if (value instanceof Float || value instanceof Double) {
+            return "decimal";
+        }
+        if (value instanceof Boolean) {
+            return "boolean";
+        }
         return DEFAULT_FIELD_TYPE;
     }
     /** 等保 SSRF 整改：出站目标禁环回/内网/链路本地地址（DNS 解析后逐一校验）// by [GLM] ZR */
     private void assertSafeTarget(okhttp3.HttpUrl url) {
-        if (url == null) return;
+        if (url == null) {
+            return;
+        }
         String host = url.host();
-        if (host == null || host.isBlank()) throw new BusinessException("API 地址缺失主机名");
+        if (host == null || host.isBlank()) {
+            throw new BusinessException("API 地址缺失主机名");
+        }
         java.net.InetAddress[] addrs;
         try {
             addrs = java.net.InetAddress.getAllByName(host);
@@ -678,14 +747,20 @@ public class ApiProvider extends BiProvider {
     }
     /** CGNAT 段 100.64.0.0/10（运营商级 NAT，含部分云内网段） // by [GLM] CHB */
     private static boolean isCgnat(java.net.InetAddress addr) {
-        if (!(addr instanceof java.net.Inet4Address)) return false;
+        if (!(addr instanceof java.net.Inet4Address)) {
+            return false;
+        }
         byte[] b = addr.getAddress();
         return (b[0] & 0xFF) == 100 && (b[1] & 0xFF) >= 64 && (b[1] & 0xFF) <= 127;
     }
     /** IPv6 唯一本地地址 fc00::/7 // by [GLM] CHB */
     private static boolean isUniqueLocalIpv6(java.net.InetAddress addr) {
-        if (!(addr instanceof java.net.Inet6Address)) return false;
+        if (!(addr instanceof java.net.Inet6Address)) {
+            return false;
+        }
         byte[] b = addr.getAddress();
         return (b[0] & 0xFE) == 0xFC;
     }
 }
+
+

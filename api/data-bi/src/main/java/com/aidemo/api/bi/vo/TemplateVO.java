@@ -5,6 +5,9 @@ import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import lombok.Data;
 import org.springframework.beans.BeanUtils;
 import java.time.LocalDateTime;
+/**
+ * TemplateVO：视图对象。
+ */
 @Data
 public class TemplateVO {
     @JsonSerialize(using = ToStringSerializer.class)
@@ -21,6 +24,11 @@ public class TemplateVO {
     private String snapshot;
     private String createBy;
     private LocalDateTime createTime;
+    /**
+    * 处理从Entity。
+     *
+    * @return 结果。
+     */
     public static TemplateVO fromEntity(BiPanelTemplate entity) {
         TemplateVO vo = new TemplateVO();
         BeanUtils.copyProperties(entity, vo);

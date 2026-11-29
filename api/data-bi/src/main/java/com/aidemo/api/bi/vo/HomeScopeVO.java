@@ -26,6 +26,12 @@ public class HomeScopeVO {
     private String updateBy;
     @JsonFormat(pattern = "yyyy-MM-dd HH:mm:ss")
     private LocalDateTime updateTime;
+    /**
+    * 处理从Entity。
+     *
+    * @param entity 参数。
+    * @return 结果。
+     */
     public static HomeScopeVO fromEntity(BiPanelHomeScope entity, String panelName) {
         HomeScopeVO vo = new HomeScopeVO();
         vo.setId(entity.getId());

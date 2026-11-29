@@ -185,7 +185,9 @@ public class AuthController {
     }
 
     private String getClientIp(HttpServletRequest request) {
-        if (request == null) return null;
+        if (request == null) {
+            return null;
+        }
         // N16（2026-11-11）：X-Real-IP 由网关 AuthFilter 发起 /check 时透传。
         // 原实现无条件采信该头——localgw/内网直连 8083 的调用方可伪造审计 IP。
         // 现仅当 TCP 直连对端属于可信代理网段（aidemo.security.client-ip.trusted-proxies，

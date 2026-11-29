@@ -125,7 +125,7 @@ public class SysDepartmentServiceImpl implements SysDepartmentService {
     /**
      * 递归构建部门树
      */
-    private List<Map<String, Object>> buildTree(List<SysDepartment> allDepts, Long parentId) {
+    private static List<Map<String, Object>> buildTree(List<SysDepartment> allDepts, Long parentId) {
         return allDepts.stream()
                 .filter(d -> parentId.equals(d.getParentId()))
                 .map(d -> {

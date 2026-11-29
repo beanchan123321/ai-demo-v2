@@ -16,10 +16,16 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 // by [GLM] CHB P0-4 IDOR：过滤组件删除补大屏所有权校验（先反查所属大屏）
 // by [GLM] CHB 等保遗留 #6：过滤组件保存（/filter/save）补目标大屏写权限校验
+/**
+ * FilterServiceImpl：业务服务实现。
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class FilterServiceImpl implements FilterService {
+    /** HTTP 400：请求参数非法。 */
+    private static final int HTTP_BAD_REQUEST = 400;
+
     private final BiPanelFilterMapper filterMapper;
     /** 复用 PanelServiceImpl#assureWriteAccess 的统一所有权判定（创建者本人/admin/历史无主大屏） // by [GLM] CHB */
     private final PanelService panelService;
@@ -60,16 +66,28 @@ public class FilterServiceImpl implements FilterService {
             entity = new BiPanelFilter();
             entity.setId(IdUtil.nextId());
             entity.setPanelId(panelId);
-            entity.setComponentId(request.getComponentId() != null ? request.getComponentId() : UUID.randomUUID().toString());
+            if (request.getComponentId() != null) {
+                entity.setComponentId(request.getComponentId());
+            } else {
+                entity.setComponentId(UUID.randomUUID().toString());
+            }
         }
-        entity.setFilterType(request.getFilterType() != null ? request.getFilterType() : "select");
+        if (request.getFilterType() != null) {
+            entity.setFilterType(request.getFilterType());
+        } else {
+            entity.setFilterType("select");
+        }
         entity.setFieldName(request.getFieldName());
         entity.setDatasetId(request.getDatasetId());
         entity.setLabel(request.getLabel());
         entity.setDefaultValue(request.getDefaultValue());
         entity.setOptionsJson(request.getOptionsJson());
         entity.setStyleJson(request.getStyleJson());
-        entity.setRequired(request.getRequired() != null ? request.getRequired() : 0);
+        if (request.getRequired() != null) {
+            entity.setRequired(request.getRequired());
+        } else {
+            entity.setRequired(0);
+        }
         if (request.getId() != null) {
             filterMapper.updateById(entity);
         } else {
@@ -112,7 +130,7 @@ public class FilterServiceImpl implements FilterService {
      */
     private void assurePanelWritable(Long panelId, String operatorName) {
         if (panelId == null) {
-            throw new BusinessException(400, "过滤组件所属驾驶舱ID不能为空");
+            throw new BusinessException(HTTP_BAD_REQUEST, "过滤组件所属驾驶舱ID不能为空");
         }
         panelService.assureWriteAccess(panelId, operatorName);
     }

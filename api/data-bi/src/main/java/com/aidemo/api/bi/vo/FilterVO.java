@@ -5,6 +5,9 @@ import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import lombok.Data;
 import org.springframework.beans.BeanUtils;
 import java.time.LocalDateTime;
+/**
+ * FilterVO：视图对象。
+ */
 @Data
 public class FilterVO {
     @JsonSerialize(using = ToStringSerializer.class)
@@ -23,6 +26,11 @@ public class FilterVO {
     private Integer required;
     private LocalDateTime createTime;
     private LocalDateTime updateTime;
+    /**
+    * 处理从Entity。
+     *
+    * @return 结果。
+     */
     public static FilterVO fromEntity(BiPanelFilter entity) {
         FilterVO vo = new FilterVO();
         BeanUtils.copyProperties(entity, vo);

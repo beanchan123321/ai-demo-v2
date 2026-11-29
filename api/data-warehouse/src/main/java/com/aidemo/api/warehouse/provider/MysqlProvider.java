@@ -10,8 +10,18 @@ import com.aidemo.common.util.JsonMapperFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import java.sql.*;
-import java.util.*;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.DatabaseMetaData;
+import java.sql.ResultSetMetaData;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 /**
  * MySQL 数据源 Provider 实现
@@ -77,12 +87,7 @@ public class MysqlProvider extends BiProvider {
                 ps.setString(1, tableName);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
-                        fields.add(new FieldInfo(
-                                rs.getString("COLUMN_NAME"),
-                                rs.getString("DATA_TYPE"),
-                                rs.getString("COLUMN_COMMENT"),
-                                rs.getInt("ORDINAL_POSITION")
-                        ));
+                        collectFieldInfos(rs, fields);
                     }
                 }
             }
@@ -136,23 +141,8 @@ public class MysqlProvider extends BiProvider {
                 try (ResultSet rs = ps.executeQuery()) {
                     ResultSetMetaData meta = rs.getMetaData();
                     int columnCount = meta.getColumnCount();
-                    // 提取字段元数据
-                    for (int i = 1; i <= columnCount; i++) {
-                        fields.add(new FieldInfo(
-                                meta.getColumnLabel(i),
-                                meta.getColumnTypeName(i),
-                                meta.getColumnLabel(i),
-                                i
-                        ));
-                    }
-                    // 提取数据行
-                    while (rs.next()) {
-                        Map<String, Object> row = new LinkedHashMap<>();
-                        for (int i = 1; i <= columnCount; i++) {
-                            row.put(meta.getColumnLabel(i), rs.getObject(i));
-                        }
-                        rows.add(row);
-                    }
+                    collectFieldInfos(meta, columnCount, fields);
+                    collectRows(rs, meta, columnCount, rows);
                     total = rows.size();
                 }
             } finally {
@@ -169,6 +159,37 @@ public class MysqlProvider extends BiProvider {
         long execMs = System.currentTimeMillis() - execStart;
         metricReporter.reportQueryMetrics(configuration, acquireMs, execMs, rows.size(), fields.size());
         return new QueryResult(fields, rows, total);
+    }
+    /** Sonar S134（嵌套>3层）：INFORMATION_SCHEMA.COLUMNS 结果行 → 字段信息 */
+    private static void collectFieldInfos(ResultSet rs, List<FieldInfo> fields) throws SQLException {
+        fields.add(new FieldInfo(
+                rs.getString("COLUMN_NAME"),
+                rs.getString("DATA_TYPE"),
+                rs.getString("COLUMN_COMMENT"),
+                rs.getInt("ORDINAL_POSITION")
+        ));
+    }
+    /** Sonar S134（嵌套>3层）：结果集元数据 → 字段信息列表 */
+    private static void collectFieldInfos(ResultSetMetaData meta, int columnCount, List<FieldInfo> fields) throws SQLException {
+        for (int i = 1; i <= columnCount; i++) {
+            fields.add(new FieldInfo(
+                    meta.getColumnLabel(i),
+                    meta.getColumnTypeName(i),
+                    meta.getColumnLabel(i),
+                    i
+            ));
+        }
+    }
+    /** Sonar S134（嵌套>3层）：结果集 → 数据行列表 */
+    private static void collectRows(ResultSet rs, ResultSetMetaData meta,
+                                    int columnCount, List<Map<String, Object>> rows) throws SQLException {
+        while (rs.next()) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            for (int i = 1; i <= columnCount; i++) {
+                row.put(meta.getColumnLabel(i), rs.getObject(i));
+            }
+            rows.add(row);
+        }
     }
     /**
      * SEC-010 只读加固：查询连接强制只读，返回连接原 readOnly 状态供调用方 finally 恢复。
@@ -300,7 +321,9 @@ public class MysqlProvider extends BiProvider {
      * MySQL charset → Java charset 映射（JDBC characterEncoding 需要 Java 名称）
      */
     private String toJavaCharset(String mysqlCharset) {
-        if (mysqlCharset == null) return "UTF-8";
+        if (mysqlCharset == null) {
+            return "UTF-8";
+        }
         return switch (mysqlCharset.toLowerCase()) {
             case DEFAULT_CHARSET, "utf8" -> "UTF-8";
             case "latin1" -> "ISO-8859-1";
@@ -396,3 +419,4 @@ public class MysqlProvider extends BiProvider {
         });
     }
 }
+

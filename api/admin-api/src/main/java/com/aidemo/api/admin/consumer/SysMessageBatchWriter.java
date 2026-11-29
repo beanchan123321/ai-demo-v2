@@ -209,7 +209,7 @@ public class SysMessageBatchWriter {
         }
     }
 
-    private void collect(BatchItem item, List<SysMessage> batch, List<CompletableFuture<Void>> futures) {
+    private static void collect(BatchItem item, List<SysMessage> batch, List<CompletableFuture<Void>> futures) {
         batch.addAll(item.rows());
         futures.add(item.done());
     }

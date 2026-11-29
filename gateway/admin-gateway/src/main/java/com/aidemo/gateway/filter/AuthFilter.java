@@ -1,6 +1,9 @@
+//@AI-GEN:2026-11-29 [MOD] by [GLM] CHB ADV-152 Sonar 存量修复（路径防御拆 PathGuardUtils、
+// 身份签名拆 IdentitySigner 降 S1200 耦合，修 S1142/S1774/S109/S2211/S1166 等；行为保持重构）
 package com.aidemo.gateway.filter;
 
 import com.aidemo.gateway.config.AuthProperties;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.netty.channel.ChannelOption;
@@ -25,8 +28,10 @@ import reactor.netty.http.client.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.TimeoutException;
 
 /**
  * 认证过滤器 - 验证token并检查权限
@@ -36,11 +41,6 @@ import java.util.UUID;
 @Slf4j
 @Component
 public class AuthFilter implements GlobalFilter, Ordered {
-
-    private final AuthProperties authProperties;
-    private final ObjectMapper objectMapper;
-    private final WebClient authWebClient;
-    private final AuditLogSender auditLogSender;
 
     /**
      * 认证检查端点：lb:// 协议由 Spring Cloud LoadBalancer 的
@@ -59,10 +59,6 @@ public class AuthFilter implements GlobalFilter, Ordered {
      */
     public static final String AUTH_USER_ID_ATTR = "aidemo.gateway.authUserId";
 
-    /** 路径中残留的百分号编码（用于多重编码还原，见 decodePath） */
-    private static final java.util.regex.Pattern ENCODED_SEQUENCE =
-            java.util.regex.Pattern.compile("%[0-9a-fA-F]{2}");
-
     /** auth 服务不可用/响应异常时对客户端的统一提示文案 */
     private static final String MSG_AUTH_SERVICE_ERROR = "认证服务异常";
     /** /check 响应 JSON 的 claim 键名 */
@@ -72,13 +68,35 @@ public class AuthFilter implements GlobalFilter, Ordered {
     /** 网关↔admin-auth 请求 ID 透传头 */
     private static final String HEADER_REQUEST_ID = "X-Request-Id";
 
+    /** Bearer 前缀（token 提取长度同此） */
+    private static final String BEARER_PREFIX = "Bearer ";
+    /** 业务响应码/HTTP 状态码（网关统一响应契约沿用同值） */
+    private static final int HTTP_OK = 200;
+    private static final int HTTP_BAD_REQUEST = 400;
+    private static final int HTTP_UNAUTHORIZED = 401;
+    private static final int HTTP_FORBIDDEN = 403;
+    private static final int HTTP_SERVICE_UNAVAILABLE = 503;
+    /** 认证调用连接/响应超时：认证位于所有非白名单请求关键路径，必须显式设置 */
+    private static final int AUTH_CONNECT_TIMEOUT_MS = 3000;
+    private static final long AUTH_RESPONSE_TIMEOUT_SECONDS = 5;
+    /** X-User-Ts 秒级时间戳换算基数 */
+    private static final long MILLIS_PER_SECOND = 1000L;
+    /** 过滤器优先级：HIGHEST_PRECEDENCE 之后的偏移量 */
+    private static final int FILTER_ORDER_OFFSET = 3;
+
+    private final AuthProperties authProperties;
+    private final ObjectMapper objectMapper;
+    private final WebClient authWebClient;
+    private final AuditLogSender auditLogSender;
+
     private final String internalToken; // 等保服务间鉴权
 
     public AuthFilter(AuthProperties authProperties,
                       ObjectMapper objectMapper,
                       @org.springframework.cloud.client.loadbalancer.LoadBalanced WebClient.Builder webClientBuilder,
                       AuditLogSender auditLogSender,
-                      @org.springframework.beans.factory.annotation.Value("${aidemo.internal-token:}") String internalToken) {
+                      @org.springframework.beans.factory.annotation.Value(
+                              "${aidemo.internal-token:}") String internalToken) {
         this.internalToken = internalToken;
         this.authProperties = authProperties;
         this.objectMapper = objectMapper;
@@ -87,8 +105,8 @@ public class AuthFilter implements GlobalFilter, Ordered {
         this.authWebClient = webClientBuilder
                 .clientConnector(new ReactorClientHttpConnector(
                         HttpClient.create()
-                                .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 3000)
-                                .responseTimeout(Duration.ofSeconds(5))))
+                                .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, AUTH_CONNECT_TIMEOUT_MS)
+                                .responseTimeout(Duration.ofSeconds(AUTH_RESPONSE_TIMEOUT_SECONDS))))
                 .build();
         this.auditLogSender = auditLogSender;
     }
@@ -99,19 +117,22 @@ public class AuthFilter implements GlobalFilter, Ordered {
         // 【等保2.0 B4-4】按解码后的路径做判断：URI.getPath() 保留 %2e%2e 之类编码，
         // 直接拿它做前缀匹配会让 /api/admin/user/login/%2e%2e/list 命中登录白名单，
         // 下游容器再规整成 /api/admin/user/list 即绕过鉴权。
-        String path;
+        Mono<Void> rejection = null;
+        String path = null;
         try {
             path = decodePath(rawPath);
         } catch (IllegalArgumentException e) {
-            log.warn("拒绝非法编码路径: {}", rawPath);
-            return writeResponse(exchange, HttpStatus.BAD_REQUEST, 400, "非法请求路径");
+            log.warn("拒绝非法编码路径: {}", rawPath, e);
+            rejection = writeResponse(exchange, HttpStatus.BAD_REQUEST, HTTP_BAD_REQUEST, "非法请求路径");
         }
-
         // 路径规范化防御：解码后的路径含点段/双斜杠/反斜杠时直接拒绝，
         // 防止 /api/admin/user/login/../受保护路径 骗过白名单前缀匹配后直通下游
-        if (isSuspiciousPath(path)) {
+        if (rejection == null && isSuspiciousPath(path)) {
             log.warn("拒绝可疑路径: {}", path);
-            return writeResponse(exchange, HttpStatus.BAD_REQUEST, 400, "非法请求路径");
+            rejection = writeResponse(exchange, HttpStatus.BAD_REQUEST, HTTP_BAD_REQUEST, "非法请求路径");
+        }
+        if (rejection != null) {
+            return rejection;
         }
 
         // 无条件剥离外部伪造的身份头（所有请求，含白名单路径）：
@@ -131,7 +152,7 @@ public class AuthFilter implements GlobalFilter, Ordered {
     /** 入口剥离六个身份头（防白名单路径伪造身份直达下游） */
     private ServerWebExchange stripForgedIdentityHeaders(ServerWebExchange exchange) {
         return exchange.mutate()
-                .request(r -> r.headers(headers -> {
+                .request(r -> r.headers((HttpHeaders headers) -> {
                     headers.remove("X-Operator-Id");
                     headers.remove("X-User-Id");
                     headers.remove("X-User-Sig");
@@ -151,15 +172,15 @@ public class AuthFilter implements GlobalFilter, Ordered {
     private Mono<Void> authenticateAndForward(ServerWebExchange exchange, String path, GatewayFilterChain chain) {
         // 提取 Authorization header
         String authHeader = exchange.getRequest().getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
-        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+        if (authHeader == null || !authHeader.startsWith(BEARER_PREFIX)) {
             log.warn("缺少token, 路径: {}", path);
-            sendAccessAuditLog(null, null, path, exchange.getRequest(), null, 401);
+            sendAccessAuditLog(null, null, path, exchange.getRequest(), null, HTTP_UNAUTHORIZED);
             return unauthorized(exchange, "未登录或token已过期");
         }
-        String token = authHeader.substring(7);
+        String token = authHeader.substring(BEARER_PREFIX.length());
         if (token.isEmpty()) {
             log.warn("token为空, 路径: {}", path);
-            sendAccessAuditLog(null, null, path, exchange.getRequest(), null, 401);
+            sendAccessAuditLog(null, null, path, exchange.getRequest(), null, HTTP_UNAUTHORIZED);
             return unauthorized(exchange, "未登录或token已过期");
         }
         return callAuthCheckWithFallback(exchange, path, token)
@@ -181,9 +202,9 @@ public class AuthFilter implements GlobalFilter, Ordered {
             return Mono.error(e);
         }
         return callAuthCheck(AUTH_CHECK_LB_URI, token, bodyJson, exchange.getRequest())
-                .onErrorResume(e -> {
+                .onErrorResume((Throwable e) -> {
                     // 超时类错误不再兜底（兜底也是同一服务，只会双倍等待），直接走外层 503
-                    if (e instanceof java.util.concurrent.TimeoutException || isTimeoutMessage(e)) {
+                    if (e instanceof TimeoutException || isTimeoutMessage(e)) {
                         return Mono.error(e);
                     }
                     // lb 解析失败（无可用实例/过滤器未装配）→ 兜底直连
@@ -193,10 +214,11 @@ public class AuthFilter implements GlobalFilter, Ordered {
                     return callAuthCheck(authProperties.getAuthServiceUrl() + "/api/auth/check",
                             token, bodyJson, exchange.getRequest());
                 })
-                .onErrorResume(e -> {
+                .onErrorResume((Throwable e) -> {
                     // 仅捕获认证服务调用异常，不捕获下游路由错误
                     log.error("调用auth服务异常: {}, 路径: {}", e.getMessage(), path);
-                    sendAccessAuditLog(null, null, path, exchange.getRequest(), MSG_AUTH_SERVICE_ERROR, 503);
+                    sendAccessAuditLog(null, null, path, exchange.getRequest(),
+                            MSG_AUTH_SERVICE_ERROR, HTTP_SERVICE_UNAVAILABLE);
                     return Mono.just("{\"code\":503,\"message\":\"认证服务异常\"}");
                 });
     }
@@ -204,25 +226,33 @@ public class AuthFilter implements GlobalFilter, Ordered {
     /** 解析 /check 应答并执行 fail-closed 决策（缺 code / 缺 userId 一律 401） */
     private Mono<Void> handleAuthResponse(ServerWebExchange exchange, String path,
                                           GatewayFilterChain chain, String responseBody) {
+        Mono<Void> outcome;
         try {
             JsonNode json = objectMapper.readTree(responseBody);
-            // fail-closed：/check 响应缺 code 字段视为契约破坏，
-            // 不得默认 200 放行：一律 401 拒绝并审计（旧实现 fail-open）
-            if (!json.has("code") || json.get("code").isNull()) {
-                log.warn("auth响应缺少code字段, 视为鉴权失败, 路径: {}", path);
-                sendAccessAuditLog(null, null, path, exchange.getRequest(), "认证响应格式非法", 401);
-                return unauthorized(exchange, MSG_AUTH_SERVICE_ERROR);
-            }
-            int code = json.get("code").asInt();
-            if (code == 200) {
-                return forwardAuthenticated(exchange, path, chain, json);
-            }
-            return rejectByAuthCode(exchange, path, json, code);
+            outcome = resolveAuthOutcome(exchange, path, chain, json);
         } catch (Exception e) {
             log.error("解析auth响应失败: {}", e.getMessage());
-            sendAccessAuditLog(null, null, path, exchange.getRequest(), MSG_AUTH_SERVICE_ERROR, 401);
+            sendAccessAuditLog(null, null, path, exchange.getRequest(), MSG_AUTH_SERVICE_ERROR, HTTP_UNAUTHORIZED);
+            outcome = unauthorized(exchange, MSG_AUTH_SERVICE_ERROR);
+        }
+        return outcome;
+    }
+
+    /** fail-closed 决策：缺 code 字段视为契约破坏一律 401；code==200 进入放行校验 */
+    private Mono<Void> resolveAuthOutcome(ServerWebExchange exchange, String path,
+                                          GatewayFilterChain chain, JsonNode json) {
+        // fail-closed：/check 响应缺 code 字段视为契约破坏，
+        // 不得默认 200 放行：一律 401 拒绝并审计（旧实现 fail-open）
+        if (!json.has("code") || json.get("code").isNull()) {
+            log.warn("auth响应缺少code字段, 视为鉴权失败, 路径: {}", path);
+            sendAccessAuditLog(null, null, path, exchange.getRequest(), "认证响应格式非法", HTTP_UNAUTHORIZED);
             return unauthorized(exchange, MSG_AUTH_SERVICE_ERROR);
         }
+        int code = json.get("code").asInt();
+        if (code == HTTP_OK) {
+            return forwardAuthenticated(exchange, path, chain, json);
+        }
+        return rejectByAuthCode(exchange, path, json, code);
     }
 
     /**
@@ -232,38 +262,56 @@ public class AuthFilter implements GlobalFilter, Ordered {
     private Mono<Void> forwardAuthenticated(ServerWebExchange exchange, String path,
                                             GatewayFilterChain chain, JsonNode json) {
         JsonNode data = json.get("data");
-        Long userId = (data != null && data.has(KEY_USER_ID) && !data.get(KEY_USER_ID).isNull())
-                ? data.get(KEY_USER_ID).asLong() : null;
+        Long userId = null;
+        if (data != null && data.has(KEY_USER_ID) && !data.get(KEY_USER_ID).isNull()) {
+            userId = data.get(KEY_USER_ID).asLong();
+        }
         if (userId == null) {
             log.warn("auth响应code=200但缺少userId, 视为鉴权失败, 路径: {}", path);
-            sendAccessAuditLog(null, null, path, exchange.getRequest(), "认证响应缺少用户身份", 401);
+            sendAccessAuditLog(null, null, path, exchange.getRequest(), "认证响应缺少用户身份", HTTP_UNAUTHORIZED);
             return unauthorized(exchange, MSG_AUTH_SERVICE_ERROR);
         }
-        String username = (data != null && data.has(KEY_USERNAME) && !data.get(KEY_USERNAME).isNull())
-                ? data.get(KEY_USERNAME).asText() : null;
+        String username = null;
+        if (data != null && data.has(KEY_USERNAME) && !data.get(KEY_USERNAME).isNull()) {
+            username = data.get(KEY_USERNAME).asText();
+        }
         log.debug("Token验证通过, userId: {}, username: {}, 路径: {}", userId, username, path);
+        return attachIdentityHeaders(exchange, userId, username)
+                .flatMap(modifiedExchange -> chain.filter(modifiedExchange));
+    }
+
+    /**
+     * 回写身份头并设置 exchange 身份属性（供下游限流等采信，COD-AUTH 身份红线）。
+     * 拆出本方法将 headers lambda 行数压到 S5612 上限内。
+     */
+    private Mono<ServerWebExchange> attachIdentityHeaders(ServerWebExchange exchange, Long userId, String username) {
         String userIdStr = String.valueOf(userId);
         // Spring Framework 7 已移除 ServerWebExchange.Builder.attribute：
         // 直接写入 exchange 共享属性 map（mutate 出的 decorator 与原 exchange
         // 同一 map，下游过滤器一律可见；SCG 自身过滤器同款写法）
         exchange.getAttributes().put(AUTH_USER_ID_ATTR, userIdStr);
         ServerWebExchange modifiedExchange = exchange.mutate()
-                .request(r -> r.headers(headers -> {
+                .request(r -> r.headers((HttpHeaders headers) -> {
                     // 身份头已在入口剥离，这里写入JWT校验结果（userId 已 fail-closed 保证非空）
                     headers.set("X-Operator-Id", userIdStr);
                     headers.set("X-User-Id", userIdStr);
-                    if (username != null) {
-                        headers.set("X-Operator-Name", username);
-                        headers.set("X-Username", username);
-                    }
+                    setUsernameHeaders(headers, username);
                     // 【等保2.0】身份头签名：下游可据此判断 X-User-Id 确由网关签发，
                     // 防止内网直连伪造身份（详见 ServletRequestUtil.getOperatorId）
-                    String ts = String.valueOf(System.currentTimeMillis() / 1000);
+                    String ts = String.valueOf(System.currentTimeMillis() / MILLIS_PER_SECOND);
                     headers.set("X-User-Ts", ts);
                     headers.set("X-User-Sig", signIdentity(userIdStr, ts));
                 }))
                 .build();
-        return chain.filter(modifiedExchange);
+        return Mono.just(modifiedExchange);
+    }
+
+    /** username 非空时补写操作者名/用户名两个身份头（headers lambda 行数拆分） */
+    private static void setUsernameHeaders(HttpHeaders headers, String username) {
+        if (username != null) {
+            headers.set("X-Operator-Name", username);
+            headers.set("X-Username", username);
+        }
     }
 
     /**
@@ -271,42 +319,38 @@ public class AuthFilter implements GlobalFilter, Ordered {
      * 返回 401 会让前端误清登录态、把全部用户"踢下线"）
      */
     private Mono<Void> rejectByAuthCode(ServerWebExchange exchange, String path, JsonNode json, int code) {
-        String message = json.has(KEY_MESSAGE) ? json.get(KEY_MESSAGE).asText() : "认证失败";
+        String message = "认证失败";
+        if (json.has(KEY_MESSAGE)) {
+            message = json.get(KEY_MESSAGE).asText();
+        }
         log.warn("Token验证失败, code: {}, message: {}, 路径: {}", code, message, path);
 
         // 从 auth 响应中提取用户信息用于审计日志
         JsonNode data = json.get("data");
-        Long userId = (data != null && data.has(KEY_USER_ID)) ? data.get(KEY_USER_ID).asLong() : null;
-        String username = (data != null && data.has(KEY_USERNAME)) ? data.get(KEY_USERNAME).asText() : null;
+        Long userId = null;
+        if (data != null && data.has(KEY_USER_ID)) {
+            userId = data.get(KEY_USER_ID).asLong();
+        }
+        String username = null;
+        if (data != null && data.has(KEY_USERNAME)) {
+            username = data.get(KEY_USERNAME).asText();
+        }
 
-        if (code == 403) {
-            sendAccessAuditLog(userId, username, path, exchange.getRequest(), message, 403);
+        if (code == HTTP_FORBIDDEN) {
+            sendAccessAuditLog(userId, username, path, exchange.getRequest(), message, HTTP_FORBIDDEN);
             return forbidden(exchange, message);
         }
-        if (code == 503) {
-            sendAccessAuditLog(userId, username, path, exchange.getRequest(), message, 503);
-            return writeResponse(exchange, HttpStatus.SERVICE_UNAVAILABLE, 503, message);
+        if (code == HTTP_SERVICE_UNAVAILABLE) {
+            sendAccessAuditLog(userId, username, path, exchange.getRequest(), message, HTTP_SERVICE_UNAVAILABLE);
+            return writeResponse(exchange, HttpStatus.SERVICE_UNAVAILABLE, HTTP_SERVICE_UNAVAILABLE, message);
         }
-        sendAccessAuditLog(userId, username, path, exchange.getRequest(), message, 401);
+        sendAccessAuditLog(userId, username, path, exchange.getRequest(), message, HTTP_UNAUTHORIZED);
         return unauthorized(exchange, message);
     }
 
-    /** 【等保2.0】身份头签名：HMAC-SHA256(userId + ":" + ts, internalToken)，十六进制小写 */
+    /** 【等保2.0】身份头签名：HMAC-SHA256(userId + ":" + ts, internalToken)，十六进制小写（实现见 IdentitySigner） */
     private String signIdentity(String userId, String ts) {
-        if (internalToken == null || internalToken.isBlank()) {
-            return "";
-        }
-        try {
-            javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
-            mac.init(new javax.crypto.spec.SecretKeySpec(
-                    internalToken.getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256"));
-            byte[] raw = mac.doFinal((userId + ":" + ts)
-                    .getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            return java.util.HexFormat.of().formatHex(raw);
-        } catch (Exception e) {
-            log.warn("身份头签名失败: {}", e.getMessage());
-            return "";
-        }
+        return IdentitySigner.sign(internalToken, userId, ts);
     }
 
     /**
@@ -325,7 +369,7 @@ public class AuthFilter implements GlobalFilter, Ordered {
                 .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                 .header("X-Internal-Token", internalToken)
                 .header(GatewayMarkerFilter.MARKER_HEADER, GatewayMarkerFilter.MARKER_VALUE)
-                .headers(h -> {
+                .headers((HttpHeaders h) -> {
                     if (realIp != null && !realIp.isBlank()) {
                         h.set("X-Real-IP", realIp);
                     }
@@ -339,8 +383,9 @@ public class AuthFilter implements GlobalFilter, Ordered {
                 .bodyToMono(String.class);
     }
 
-    private boolean isTimeoutMessage(Throwable e) {
-        return e.getMessage() != null && e.getMessage().toLowerCase().contains("timeout");
+    /** 超时类错误消息判定（静态方法供 lambda 调用，S2325） */
+    private static boolean isTimeoutMessage(Throwable e) {
+        return e.getMessage() != null && e.getMessage().toLowerCase(Locale.ROOT).contains("timeout");
     }
 
     /**
@@ -386,59 +431,20 @@ public class AuthFilter implements GlobalFilter, Ordered {
         return ClientIpUtil.resolveClientIp(request, authProperties.getTrustedProxies());
     }
 
-    /**
-     * 反复解码直到不再含 %XX（最多 3 次），用于把 %2e%2e / %252e 这类双重编码还原后再判断。
-     * 非法编码抛 IllegalArgumentException，由调用方转 400。
-     */
+    /** 反复解码直到不再含 %XX 的多重编码还原（实现与测试回归集见 PathGuardUtils/AuthFilterPathTest） */
     static String decodePath(String rawPath) {
-        if (rawPath == null) {
-            return null;
-        }
-        String current = rawPath;
-        for (int i = 0; i < 3 && ENCODED_SEQUENCE.matcher(current).find(); i++) {
-            String decoded = org.springframework.web.util.UriUtils.decode(current, StandardCharsets.UTF_8);
-            if (decoded.equals(current)) {
-                break;
-            }
-            current = decoded;
-        }
-        return current;
+        return PathGuardUtils.decodePath(rawPath);
     }
 
-    /**
-     * 解码后路径含点段（./ ../）、双斜杠、反斜杠即视为可疑。
-     * 这类路径可能骗过白名单 startsWith 前缀匹配后被下游容器 normalize 成受保护路径。
-     *
-     * <p>两道补充防线：
-     * <ul>
-     *   <li>Tomcat 参数消除：每个 segment 先按第一个 {@code ';'} 截断再判断，
-     *       {@code ..;jsessionid=xxx} 这类「点段+路径参数」不再漏判（Tomcat 会把
-     *       {@code ;} 后内容当路径参数消除，规整出 {@code ..} 目录穿越）；</li>
-     *   <li>{@code '..'} 前缀段（如 {@code ..;x}、{@code ..foo}）一律判可疑，
-     *       覆盖截断前后各种变体。</li>
-     * </ul>
-     * 保留 {@code //} 与 {@code \\} 检查。
-     */
+    /** 解码后路径可疑判定（实现与测试回归集见 PathGuardUtils/AuthFilterPathTest） */
     static boolean isSuspiciousPath(String path) {
-        if (path == null) {
-            return false;
-        }
-        if (path.contains("//") || path.contains("\\")) {
-            return true;
-        }
-        for (String segment : path.split("/")) {
-            // Tomcat 参数消除：分号后为路径参数（;jsessionid=...），先截断再判定
-            int semicolon = segment.indexOf(';');
-            String effective = semicolon >= 0 ? segment.substring(0, semicolon) : segment;
-            if (".".equals(effective) || effective.startsWith("..")) {
-                return true;
-            }
-        }
-        return false;
+        return PathGuardUtils.isSuspiciousPath(path);
     }
 
     private boolean isWhitelistPath(String path) {
-        if (path == null) return false;
+        if (path == null) {
+            return false;
+        }
         for (String raw : authProperties.getWhitelistPaths()) {
             // 条目归一化：去首尾空白与多余尾斜杠（配置笔误 /login/ 时不再产生 /login// 匹配盲区），
             // 匹配仍是段边界语义：精确相等，或白名单路径后紧跟 "/"，
@@ -463,15 +469,18 @@ public class AuthFilter implements GlobalFilter, Ordered {
         if (whitePath.length() > 1 && whitePath.endsWith("/")) {
             whitePath = whitePath.substring(0, whitePath.length() - 1);
         }
-        return whitePath.isEmpty() ? null : whitePath;
+        if (whitePath.isEmpty()) {
+            return null;
+        }
+        return whitePath;
     }
 
     private Mono<Void> unauthorized(ServerWebExchange exchange, String message) {
-        return writeResponse(exchange, HttpStatus.UNAUTHORIZED, 401, message);
+        return writeResponse(exchange, HttpStatus.UNAUTHORIZED, HTTP_UNAUTHORIZED, message);
     }
 
     private Mono<Void> forbidden(ServerWebExchange exchange, String message) {
-        return writeResponse(exchange, HttpStatus.FORBIDDEN, 403, message);
+        return writeResponse(exchange, HttpStatus.FORBIDDEN, HTTP_FORBIDDEN, message);
     }
 
     private Mono<Void> writeResponse(ServerWebExchange exchange, HttpStatus httpStatus, int code, String message) {
@@ -485,7 +494,8 @@ public class AuthFilter implements GlobalFilter, Ordered {
             body.put("code", code);
             body.put(KEY_MESSAGE, message);
             bytes = objectMapper.writeValueAsBytes(body);
-        } catch (Exception e) {
+        } catch (JsonProcessingException e) {
+            log.warn("网关统一响应序列化失败，改用兜底 JSON: {}", e.getMessage(), e);
             bytes = ("{\"code\":" + code + ",\"message\":\"" + httpStatus.getReasonPhrase() + "\"}")
                     .getBytes(StandardCharsets.UTF_8);
         }
@@ -494,6 +504,6 @@ public class AuthFilter implements GlobalFilter, Ordered {
 
     @Override
     public int getOrder() {
-        return Ordered.HIGHEST_PRECEDENCE + 3;
+        return Ordered.HIGHEST_PRECEDENCE + FILTER_ORDER_OFFSET;
     }
 }

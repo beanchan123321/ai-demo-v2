@@ -15,7 +15,12 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
 import java.util.Map;
 @Slf4j
@@ -73,9 +78,15 @@ public class MaterializedTableController {
             return Result.error("物化表配置已存在：" + entity.getTableName());
         }
         entity.setId(IdUtil.nextId());
-        if (entity.getEnabled() == null) entity.setEnabled(1);
-        if (entity.getSortOrder() == null) entity.setSortOrder(99);
-        if (entity.getRefreshInterval() == null) entity.setRefreshInterval(300);
+        if (entity.getEnabled() == null) {
+            entity.setEnabled(1);
+        }
+        if (entity.getSortOrder() == null) {
+            entity.setSortOrder(99);
+        }
+        if (entity.getRefreshInterval() == null) {
+            entity.setRefreshInterval(300);
+        }
         refreshService.synchronizeTableSchema(entity.getTableName(), entity.getRefreshSql());
         matTableMapper.insert(entity);
         refreshService.synchronizeDatasetFields(entity.getTableName(), entity.getRefreshSql());
@@ -87,9 +98,13 @@ public class MaterializedTableController {
     @OperationLog(module = "数据仓库", operation = "修改", description = "修改物化表配置")
     public Result<Void> update(@RequestBody DwMaterializedTable entity) {
         log.info("[update] 修改物化表配置, id={}", entity.getId());
-        if (entity.getId() == null) return Result.error("配置 ID 不能为空");
+        if (entity.getId() == null) {
+            return Result.error("配置 ID 不能为空");
+        }
         DwMaterializedTable current = matTableMapper.selectById(entity.getId());
-        if (current == null) return Result.error("物化表配置不存在");
+        if (current == null) {
+            return Result.error("物化表配置不存在");
+        }
         String targetName = entity.getTableName() != null ? entity.getTableName() : current.getTableName();
         String targetSql = entity.getRefreshSql() != null ? entity.getRefreshSql() : current.getRefreshSql();
         boolean schemaInputChanged = entity.getTableName() != null || entity.getRefreshSql() != null;

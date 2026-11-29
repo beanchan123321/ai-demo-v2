@@ -1,5 +1,8 @@
 package com.aidemo.api.bi.vo;
 import lombok.Data;
+/**
+ * TemplateRequest：请求参数对象。
+ */
 @Data
 public class TemplateRequest {
     private Long id;

@@ -79,7 +79,7 @@ public class CaptchaService {
         }
     }
 
-    private String randomCode() {
+    private static String randomCode() {
         StringBuilder sb = new StringBuilder(4);
         for (int i = 0; i < 4; i++) {
             sb.append(CHARS.charAt(RANDOM.nextInt(CHARS.length())));
@@ -119,7 +119,7 @@ public class CaptchaService {
         }
     }
 
-    private Color randomColor(int offset) {
+    private static Color randomColor(int offset) {
         return new Color(offset + RANDOM.nextInt(255 - offset),
                 offset + RANDOM.nextInt(255 - offset),
                 offset + RANDOM.nextInt(255 - offset));

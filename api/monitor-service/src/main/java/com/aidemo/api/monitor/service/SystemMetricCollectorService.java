@@ -1,12 +1,15 @@
 //@AI-GEN:2026-11-19 [MOD] by [GLM] CHB 架构债 A7：手工 JSON mapper 收敛到 common JsonMapperFactory（统一 JavaTime/未知字段基线）
 //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar 整改：S8688 .now() 显式 TimeZones.CN；S3776/S1141 单数据源探测/单连接探测/健康与失败记录拆分私有方法；S1192 单位 "count" 常量化；S899 latch.await 返回值记录日志
+//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar 整改：S8688 .now() 显式 TimeZones.CN；S3776/S1141 单数据源探测/单连接探测/健康与失败记录拆分私有方法；
+//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - S1192 单位 "count" 常量化；S899 latch.await 返回值记录日志
+//@AI-GEN:2026-11-29 [FIX] by [GLM] CHB ADV-152 Sonar：S103/S109/S1941/S1449/S1774/S2325/S1166/S2221 行为保持整改
 package com.aidemo.api.monitor.service;
 
 import com.aidemo.api.monitor.entity.MonitorSystemMetric;
 import com.aidemo.api.monitor.mapper.MonitorSystemMetricMapper;
 import com.aidemo.common.util.IdUtil;
 import com.aidemo.common.util.TimeZones;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.aidemo.common.util.JsonMapperFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -24,6 +27,7 @@ import java.sql.DriverManager;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
@@ -46,6 +50,24 @@ public class SystemMetricCollectorService {
 
     /** 指标单位：次数型指标统一记 count（S1192 常量化） */
     private static final String UNIT_COUNT = "count";
+    /** 分布式锁时间桶长度（毫秒，S109 常量化） */
+    private static final long LOCK_SLOT_MS = 300_000L;
+    /** 分布式锁过期窗口（分钟，S109 常量化） */
+    private static final int LOCK_WINDOW_MINUTES = 10;
+    /** 时序指标保留天数（S109 常量化） */
+    private static final int RETENTION_DAYS = 7;
+    /** 安全类指标统计窗口（分钟，S109 常量化） */
+    private static final int SECURITY_WINDOW_MINUTES = 6;
+    /** 连接池并发探测宽限时长（毫秒，S109 常量化） */
+    private static final long POOL_PROBE_GRACE_MS = 2000L;
+    /** JDBC isValid 探测超时（秒，S109 常量化） */
+    private static final int JDBC_VALID_TIMEOUT_SECONDS = 2;
+    /** data-warehouse 响应码：成功（S109 常量化） */
+    private static final int HTTP_OK_CODE = 200;
+    /** 数据源默认 MySQL 端口（S109 常量化） */
+    private static final int DEFAULT_MYSQL_PORT = 3306;
+    /** socketTimeout 在探测超时基础上的附加余量（毫秒，S109 常量化） */
+    private static final int SOCKET_TIMEOUT_EXTRA_MS = 1000;
 
     private final MonitorSystemMetricMapper metricMapper;
     private final RestClient.Builder loadBalancedRestClient;
@@ -78,29 +100,29 @@ public class SystemMetricCollectorService {
     public void collectAll() {
         // 五分钟桶判重：多节点部署时只有一个节点采集，避免指标重复入库、告警重复触发
         if (!clusterJobLock.tryAcquirePeriodSlot(
-                "monitor:system-metric", 300_000L, java.time.Duration.ofMinutes(10))) {
+                "monitor:system-metric", LOCK_SLOT_MS, java.time.Duration.ofMinutes(LOCK_WINDOW_MINUTES))) {
             log.debug("[collectAll] 本时间桶已由其他节点执行，跳过");
             return;
         }
         try {
             probeDatasources();
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             log.error("[collectAll] 数据源探测失败: {}", e.getMessage());
         }
         try {
             collectSecurityMetrics();
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             log.error("[collectAll] 安全指标采集失败: {}", e.getMessage());
         }
         try {
             collectPwdExpiring();
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             log.error("[collectAll] 密码过期采集失败: {}", e.getMessage());
         }
         try {
             // 时序表容量控制：仅保留 7 天
-            metricMapper.purgeBefore(LocalDateTime.now(TimeZones.CN).minusDays(7));
-        } catch (Exception e) {
+            metricMapper.purgeBefore(LocalDateTime.now(TimeZones.CN).minusDays(RETENTION_DAYS));
+        } catch (RuntimeException e) {
             log.warn("[collectAll] 指标清理失败: {}", e.getMessage());
         }
     }
@@ -127,20 +149,20 @@ public class SystemMetricCollectorService {
         }
     }
 
-    /** 单数据源探测：仅 mysql/doris；解析配置失败记 WARN 不中断其余数据源 */
+    /** 单数据源探测：仅 mysql/doris；解析配置失败记 WARN 不中断其余数据源（S1941 声明就近化） */
+    //@AI-GEN:2026-11-29 [FIX] by [GLM] CHB
     private void probeDatasource(Map<String, Object> ds, List<MonitorSystemMetric> metrics) {
-        String dsId = String.valueOf(ds.get("id"));
-        String name = String.valueOf(ds.get("name"));
         String type = String.valueOf(ds.get("type"));
-        String configuration = String.valueOf(ds.get("configuration"));
         if (!"mysql".equalsIgnoreCase(type) && !"doris".equalsIgnoreCase(type)) {
             return;
         }
         try {
-            JsonNode config = objectMapper.readTree(configuration);
+            JsonNode config = objectMapper.readTree(String.valueOf(ds.get("configuration")));
             String url = jdbcUrl(config);
             String username = config.path("username").asText("");
             String password = config.path("password").asText("");
+            String dsId = String.valueOf(ds.get("id"));
+            String name = String.valueOf(ds.get("name"));
 
             //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S1141：内层连接 try 提取为 probeConnection
             ProbeResult result = probeConnection(url, username, password);
@@ -151,8 +173,8 @@ public class SystemMetricCollectorService {
             } else {
                 recordFailedProbe(dsId, name, result, previous, metrics);
             }
-        } catch (Exception e) {
-            log.warn("[probeDatasources] 数据源配置解析失败: id={}, {}", dsId, e.getMessage());
+        } catch (JsonProcessingException | RuntimeException e) {
+            log.warn("[probeDatasources] 数据源配置解析失败: id={}, {}", ds.get("id"), e.getMessage());
         }
     }
 
@@ -174,8 +196,15 @@ public class SystemMetricCollectorService {
                                    List<MonitorSystemMetric> metrics) {
         lastProbeOk.put(dsId, false);
         boolean timeout = result.elapsedMs() >= probeTimeoutMs
-                || (result.failReason() != null && result.failReason().toLowerCase().contains("timeout"));
-        metrics.add(build(timeout ? "CONNECTION_TIMEOUT" : "CONNECTION_FAIL", dsId, 1, UNIT_COUNT, name));
+                || (result.failReason() != null
+                        && result.failReason().toLowerCase(Locale.ROOT).contains("timeout"));
+        String metricKey;
+        if (timeout) {
+            metricKey = "CONNECTION_TIMEOUT";
+        } else {
+            metricKey = "CONNECTION_FAIL";
+        }
+        metrics.add(build(metricKey, dsId, 1, UNIT_COUNT, name));
         if (Boolean.TRUE.equals(previous)) {
             metrics.add(build("CONNECTION_BROKEN", dsId, 1, UNIT_COUNT, name));
         }
@@ -186,16 +215,18 @@ public class SystemMetricCollectorService {
     private record ProbeResult(long elapsedMs, boolean ok, String failReason) {
     }
 
-    /** JDBC 单连接探测：isValid(2) 判定，连接异常按不可用处理并记录原因 */
-    private ProbeResult probeConnection(String url, String username, String password) {
+    /** JDBC 单连接探测：isValid 判定，连接异常按不可用处理并记录原因（S2325 static 化、S1166 补日志） */
+    //@AI-GEN:2026-11-29 [FIX] by [GLM] CHB
+    private static ProbeResult probeConnection(String url, String username, String password) {
         long start = System.currentTimeMillis();
         boolean ok;
         String failReason = null;
         try (Connection conn = DriverManager.getConnection(url, username, password)) {
-            ok = conn.isValid(2);
+            ok = conn.isValid(JDBC_VALID_TIMEOUT_SECONDS);
         } catch (Exception e) {
             ok = false;
             failReason = e.getMessage();
+            log.debug("[probeConnection] JDBC 探测异常: {}", failReason);
         }
         return new ProbeResult(System.currentTimeMillis() - start, ok, failReason);
     }
@@ -211,13 +242,14 @@ public class SystemMetricCollectorService {
                     try (Connection conn = DriverManager.getConnection(url, username, password)) {
                         results.add(conn.isValid(1));
                     } catch (Exception e) {
+                        log.debug("[probePool] 并发连接失败: {}", e.getMessage());
                         results.add(false);
                     } finally {
                         latch.countDown();
                     }
                 });
             }
-            if (!latch.await(probeTimeoutMs + 2000L, TimeUnit.MILLISECONDS)) {
+            if (!latch.await(probeTimeoutMs + POOL_PROBE_GRACE_MS, TimeUnit.MILLISECONDS)) {
                 log.warn("[probePool] 连接池并发探测超时，按已完成的 {} 个结果判定", results.size());
             }
         } catch (InterruptedException e) {
@@ -232,13 +264,14 @@ public class SystemMetricCollectorService {
      * 安全与权限类指标：跨库只读查询日志库
      */
     private void collectSecurityMetrics() {
-        LocalDateTime since = LocalDateTime.now(TimeZones.CN).minusMinutes(6);
+        LocalDateTime since = LocalDateTime.now(TimeZones.CN).minusMinutes(SECURITY_WINDOW_MINUTES);
         JdbcTemplate jdbc = logJdbc();
         List<MonitorSystemMetric> metrics = new ArrayList<>();
 
         // 认证失败：窗口内 401 数量
         Integer authFail = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM sys_user_log.access_audit_log WHERE create_time >= ? AND success = 0 AND status_code = 401",
+                "SELECT COUNT(*) FROM sys_user_log.access_audit_log WHERE create_time >= ? "
+                        + "AND success = 0 AND status_code = 401",
                 Integer.class, since);
         if (authFail != null && authFail > 0) {
             metrics.add(build("AUTH_FAIL", null, authFail, UNIT_COUNT, null));
@@ -246,7 +279,8 @@ public class SystemMetricCollectorService {
 
         // 异常访问：窗口内失败请求超过阈值的高频 IP 数
         Integer abnormal = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM (SELECT ip FROM sys_user_log.access_audit_log WHERE create_time >= ? AND success = 0 GROUP BY ip HAVING COUNT(*) > ?) t",
+                "SELECT COUNT(*) FROM (SELECT ip FROM sys_user_log.access_audit_log WHERE create_time >= ? "
+                        + "AND success = 0 GROUP BY ip HAVING COUNT(*) > ?) t",
                 Integer.class, since, abnormalAccessThreshold);
         if (abnormal != null && abnormal > 0) {
             metrics.add(build("ABNORMAL_ACCESS", null, abnormal, UNIT_COUNT, null));
@@ -277,7 +311,8 @@ public class SystemMetricCollectorService {
                         + "AND (pwd_reset_time IS NULL OR pwd_reset_time < DATE_SUB(NOW(), INTERVAL ? DAY))",
                 Integer.class, pwdExpireDays);
         if (count != null) {
-            stampAndInsert(List.of(build("PWD_EXPIRING", null, count, UNIT_COUNT, "阈值" + pwdExpireDays + "天")), LocalDateTime.now(TimeZones.CN));
+            stampAndInsert(List.of(build("PWD_EXPIRING", null, count, UNIT_COUNT, "阈值" + pwdExpireDays + "天")),
+                    LocalDateTime.now(TimeZones.CN));
         }
     }
 
@@ -292,7 +327,8 @@ public class SystemMetricCollectorService {
                     .uri("http://data-warehouse:9087/api/warehouse/datasource/list?pageNum=1&pageSize=100")
                     .retrieve()
                     .body(Map.class);
-            if (response == null || !Integer.valueOf(200).equals(response.get("code")) || response.get("data") == null) {
+            if (response == null || !Integer.valueOf(HTTP_OK_CODE).equals(response.get("code"))
+                    || response.get("data") == null) {
                 return List.of();
             }
             Map<String, Object> data = (Map<String, Object>) response.get("data");
@@ -306,13 +342,13 @@ public class SystemMetricCollectorService {
     private String jdbcUrl(JsonNode config) {
         return String.format(
                 "jdbc:mysql://%s:%d/%s?connectTimeout=%d&socketTimeout=%d&useSSL=false&allowPublicKeyRetrieval=true",
-                config.path("host").asText(), config.path("port").asInt(3306), config.path("database").asText(),
-                probeTimeoutMs, probeTimeoutMs + 1000);
+                config.path("host").asText(), config.path("port").asInt(DEFAULT_MYSQL_PORT),
+                config.path("database").asText(), probeTimeoutMs, probeTimeoutMs + SOCKET_TIMEOUT_EXTRA_MS);
     }
 
-    private MonitorSystemMetric build(String metricKey, String datasourceId, double value, String unit, String dsName) {
+    private static MonitorSystemMetric build(String metricKey, String datasourceId, double value,
+            String unit, String dsName) {
         MonitorSystemMetric metric = new MonitorSystemMetric();
-        metric.setMetricKey(metricKey);
         if (datasourceId != null) {
             try {
                 metric.setDatasourceId(Long.parseLong(datasourceId));
@@ -320,6 +356,7 @@ public class SystemMetricCollectorService {
                 // 【等保2.0 B3-25】datasourceId 非数字时留空（指标仍可入库，不阻塞采集）
             }
         }
+        metric.setMetricKey(metricKey);
         metric.setMetricValue(value);
         metric.setUnit(unit);
         if (dsName != null) {
@@ -335,7 +372,7 @@ public class SystemMetricCollectorService {
         }
         try {
             metricMapper.insertBatch(metrics);
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             log.error("[stampAndInsert] 指标写入失败: {}", e.getMessage());
         }
     }

@@ -8,8 +8,18 @@ import com.aidemo.common.util.JsonMapperFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import java.sql.*;
-import java.util.*;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.DatabaseMetaData;
+import java.sql.ResultSetMetaData;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 /**
  * PostgreSQL / OpenGauss 数据源 Provider 实现
@@ -63,10 +73,7 @@ public class PostgreSQLProvider extends BiProvider {
                 stmt.setString(1, resolveSchema(configuration));
                 try (ResultSet rs = stmt.executeQuery()) {
                     while (rs.next()) {
-                        tables.add(new TableInfo(
-                                rs.getString("table_name"),
-                                rs.getString("table_comment")
-                        ));
+                        addTableInfo(tables, rs);
                     }
                 }
             }
@@ -131,12 +138,7 @@ public class PostgreSQLProvider extends BiProvider {
                 ps.setString(2, stripSchema(tableName));
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
-                        fields.add(new FieldInfo(
-                                rs.getString("column_name"),
-                                rs.getString("data_type"),
-                                rs.getString("column_comment"),
-                                rs.getInt("ordinal_position")
-                        ));
+                        collectFieldInfos(rs, fields);
                     }
                 }
             }
@@ -226,24 +228,49 @@ public class PostgreSQLProvider extends BiProvider {
                 log.info("[PG] catalog={}, schema={}", conn.getCatalog(), safeSchema(conn));
                 ResultSetMetaData meta = rs.getMetaData();
                 int columnCount = meta.getColumnCount();
-                for (int i = 1; i <= columnCount; i++) {
-                    fields.add(new FieldInfo(
-                            meta.getColumnLabel(i),
-                            meta.getColumnTypeName(i),
-                            meta.getColumnLabel(i),
-                            i
-                    ));
-                }
-                while (rs.next()) {
-                    Map<String, Object> row = new LinkedHashMap<>();
-                    for (int i = 1; i <= columnCount; i++) {
-                        row.put(meta.getColumnLabel(i), rs.getObject(i));
-                    }
-                    rows.add(row);
-                }
+                collectFieldInfos(meta, columnCount, fields);
+                collectRows(rs, meta, columnCount, rows);
             }
         }
         return new QueryResult(fields, rows, rows.size());
+    }
+    /** Sonar S134（嵌套>3层）：元数据查询结果行 → 表信息 */
+    private static void addTableInfo(List<TableInfo> tables, ResultSet rs) throws SQLException {
+        tables.add(new TableInfo(
+                rs.getString("table_name"),
+                rs.getString("table_comment")
+        ));
+    }
+    /** Sonar S134（嵌套>3层）：pg_attribute 联查结果行 → 字段信息 */
+    private static void collectFieldInfos(ResultSet rs, List<FieldInfo> fields) throws SQLException {
+        fields.add(new FieldInfo(
+                rs.getString("column_name"),
+                rs.getString("data_type"),
+                rs.getString("column_comment"),
+                rs.getInt("ordinal_position")
+        ));
+    }
+    /** Sonar S134（嵌套>3层）：结果集元数据 → 字段信息列表 */
+    private static void collectFieldInfos(ResultSetMetaData meta, int columnCount, List<FieldInfo> fields) throws SQLException {
+        for (int i = 1; i <= columnCount; i++) {
+            fields.add(new FieldInfo(
+                    meta.getColumnLabel(i),
+                    meta.getColumnTypeName(i),
+                    meta.getColumnLabel(i),
+                    i
+            ));
+        }
+    }
+    /** Sonar S134（嵌套>3层）：结果集 → 数据行列表 */
+    private static void collectRows(ResultSet rs, ResultSetMetaData meta,
+                                    int columnCount, List<Map<String, Object>> rows) throws SQLException {
+        while (rs.next()) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            for (int i = 1; i <= columnCount; i++) {
+                row.put(meta.getColumnLabel(i), rs.getObject(i));
+            }
+            rows.add(row);
+        }
     }
     /** 取当前连接 schema，失败时返回未知（不影响主流程） */
     private String safeSchema(Connection conn) {
@@ -489,3 +516,4 @@ public class PostgreSQLProvider extends BiProvider {
         poolCache.clear();
     }
 }
+

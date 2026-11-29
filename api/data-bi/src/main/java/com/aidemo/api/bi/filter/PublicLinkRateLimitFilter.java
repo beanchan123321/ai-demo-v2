@@ -38,6 +38,11 @@ public class PublicLinkRateLimitFilter extends OncePerRequestFilter {
             "local c = redis.call('incr', KEYS[1]) "
                     + "if c == 1 then redis.call('expire', KEYS[1], ARGV[1]) end "
                     + "return c", Long.class);
+    // by [GLM] CHB Sonar S109：HTTP 状态码与限流键哈希截取长度字面量提取常量
+    private static final int HTTP_TOO_MANY_REQUESTS = 429;
+    /** 限流键取哈希前 32 位十六进制字符 */
+    private static final int RATE_LIMIT_KEY_HASH_LENGTH = 32;
+
     private final StringRedisTemplate redisTemplate;
     @Value("${bi.public-link.rate-limit-per-minute:300}")
     private int limitPerMinute;
@@ -49,11 +54,12 @@ public class PublicLinkRateLimitFilter extends OncePerRequestFilter {
             filterChain.doFilter(request, response);
             return;
         }
-        String key = RATE_LIMIT_KEY_PREFIX + sha256Hex(clientIp(request) + "|" + uri).substring(0, 32);
+        String key = RATE_LIMIT_KEY_PREFIX
+                + sha256Hex(clientIp(request) + "|" + uri).substring(0, RATE_LIMIT_KEY_HASH_LENGTH);
         Long count = redisTemplate.execute(RATE_LIMIT_SCRIPT, List.of(key), "60");
         if (count != null && count > limitPerMinute) {
             log.warn("[PublicLinkRateLimit] 限流命中, uri={}, ip={}, count={}", uri, clientIp(request), count);
-            response.setStatus(429);
+            response.setStatus(HTTP_TOO_MANY_REQUESTS);
             response.setContentType("application/json;charset=UTF-8");
             response.getWriter().write("{\"code\":429,\"message\":\"请求过于频繁，请稍后重试\",\"data\":null}");
             return;

@@ -9,6 +9,9 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 @Schema(description = "数据源请求")
 public class DatasourceRequest extends BasePageQuery {
+
+    private static final long serialVersionUID = 1L;
+
     @Schema(description = "数据源ID（编辑时传入，用于脱敏字段还原）")
     private Long id;
     @NotBlank(message = "数据源名称不能为空")

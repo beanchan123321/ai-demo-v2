@@ -74,12 +74,16 @@ public class DataIntelligenceServiceImpl implements DataIntelligenceService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void saveFieldMetas(List<DwDatasetFieldMeta> metas) {
-        if (metas == null || metas.isEmpty()) return;
+        if (metas == null || metas.isEmpty()) {
+            return;
+        }
         Long datasetId = metas.get(0).getDatasetId();
         log.info("[saveFieldMetas] 开始保存字段元数据, datasetId={}, count={}", datasetId, metas.size());
         fieldMetaMapper.deleteByDatasetId(datasetId);
         for (DwDatasetFieldMeta m : metas) {
-            if (m.getId() == null) m.setId(IdUtil.nextId());
+            if (m.getId() == null) {
+                m.setId(IdUtil.nextId());
+            }
         }
         fieldMetaMapper.batchInsert(metas);
         log.info("[saveFieldMetas] 字段元数据保存完成, datasetId={}, count={}", datasetId, metas.size());

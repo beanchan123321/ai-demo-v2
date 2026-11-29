@@ -275,7 +275,7 @@ public class AuditLogServiceImpl implements AuditLogService {
      *   requestBody + responseCode + timestamp + prevHash
      * timestamp 归一化到秒：MySQL datetime 仅秒精度，若带纳秒参与哈希，verify 重算时必然不一致导致误报
      */
-    private String computeHash(AdminAuditLog auditLog) {
+    private static String computeHash(AdminAuditLog auditLog) {
         return sha256Hex(buildHashInputV2(auditLog));
     }
 
@@ -307,7 +307,7 @@ public class AuditLogServiceImpl implements AuditLogService {
      * v1 旧口径哈希（裸 "|" 拼接，2026-11-15 前的存量行）：
      * 仅 verifyChain 兼容复核使用，新写入禁止调用（存在字段含分隔符的碰撞歧义）
      */
-    private String computeHashLegacyV1(AdminAuditLog auditLog) {
+    private static String computeHashLegacyV1(AdminAuditLog auditLog) {
         String data = String.format("%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s",
                 auditLog.getId(),
                 auditLog.getUserId(),

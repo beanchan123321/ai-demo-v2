@@ -1,9 +1,11 @@
 //@AI-GEN:2026-10-25 [MOD] by [GLM] CHB（补齐等保操作审计注解）
 //@AI-GEN:2026-10-23 [MOD] by [GLM] CHB
 //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
-//@AI-GEN:2026-11-11 [FIX] by [GLM] CHB COD-AUTH 服务内按钮二次校验：delete/batchDelete 接 monitor:alert-event:delete（种子 1281，fail-closed）
+//@AI-GEN:2026-11-11 [FIX] by [GLM] CHB COD-AUTH 服务内按钮二次校验：delete/batchDelete 接 monitor:alert-event:delete
+//@AI-GEN:2026-11-11 [FIX] by [GLM] CHB COD-AUTH（种子 1281，fail-closed）
 //@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：GET /detail（id）与 /export（ids 为 ID 类参数列表）翻转为 POST + JSON body；
 // /page（keyword 等非 ID 筛选）与 /unread（仅 limit）保持 GET（契约豁免清单明列）
+//@AI-GEN:2026-11-29 [FIX] by [GLM] CHB ADV-152 Sonar：S103/S1176/S139/S1774/S109/S2325/S2208 行为保持整改
 package com.aidemo.api.monitor.controller;
 
 import com.aidemo.api.monitor.dto.AlertEventExportSo;
@@ -22,7 +24,14 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
 import java.util.Map;
@@ -37,6 +46,9 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class AlertEventController {
 
+    //@AI-GEN:2026-11-29 [FIX] by [GLM] CHB ADV-152 Sonar：S109 站内未读默认分页常量化（原内联 20）
+    private static final int UNREAD_DEFAULT_LIMIT = 20;
+
     private final AlertEventService alertEventService;
     private final NotificationHistoryService notificationHistoryService;
 
@@ -44,7 +56,8 @@ public class AlertEventController {
     private final ButtonPermissionChecker buttonPermissionChecker;
 
     /**
-     * 分页查询告警事件。豁免：keyword/alertType/alertLevel/siteRead/page 均非 ID 类参数，保持 GET（契约豁免清单） //@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID
+     * 分页查询告警事件。豁免：keyword/alertType/alertLevel/siteRead/page 均非 ID 类参数，
+     * 保持 GET（契约豁免清单） //@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID
      */
     @Operation(summary = "分页查询")
     @OperationLog(module = "告警管理", operation = "分页查询", description = "分页查询告警事件")
@@ -59,8 +72,10 @@ public class AlertEventController {
             @RequestParam(defaultValue = "1") Integer pageNum,
             @RequestParam(defaultValue = "20") Integer pageSize) {
         //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR（新增 alertLevel 过滤）
-        log.info("[page] 分页查询告警事件，keyword={}, alertType={}, alertLevel={}, siteRead={}", keyword, alertType, alertLevel, siteRead);
-        return Result.success(alertEventService.page(parseUserId(userIdHeader), keyword, alertType, alertLevel, siteRead, pageNum, pageSize));
+        log.info("[page] 分页查询告警事件，keyword={}, alertType={}, alertLevel={}, siteRead={}",
+                keyword, alertType, alertLevel, siteRead);
+        return Result.success(alertEventService.page(parseUserId(userIdHeader), keyword,
+                alertType, alertLevel, siteRead, pageNum, pageSize));
     }
 
     /**
@@ -70,7 +85,8 @@ public class AlertEventController {
     @OperationLog(module = "告警管理", operation = "查询详情", description = "查询告警事件详情")
     @PostMapping("/detail")
     //@AI-GEN:2026-11-15 [FIX] by [GLM] CHB（P1读鉴权：detail 补操作人透传，SYSTEM 事件可见性校验）
-    public Result<Map<String, Object>> getById(@RequestHeader(value = "X-User-Id", required = false) String userIdHeader,
+    public Result<Map<String, Object>> getById(
+            @RequestHeader(value = "X-User-Id", required = false) String userIdHeader,
                                                @Valid @RequestBody IdRequest request) {
         Long id = request.getId();
         MonitorAlertEvent event = alertEventService.getById(parseUserId(userIdHeader), id);
@@ -88,7 +104,8 @@ public class AlertEventController {
     public Result<Void> delete(@RequestHeader(value = "X-User-Id", required = false) String userIdHeader,
                                @RequestHeader(value = "X-Operator-Id", required = false) String operatorId,
                                @Valid @RequestBody IdRequest request) {
-        buttonPermissionChecker.require(operatorId, "monitor:alert-event:delete"); //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB COD-AUTH 服务内按钮二次校验（种子 1281）
+        //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB COD-AUTH 服务内按钮二次校验（种子 1281）
+        buttonPermissionChecker.require(operatorId, "monitor:alert-event:delete");
         log.info("[delete] 删除告警事件，id={}", request.getId());
         alertEventService.delete(parseUserId(userIdHeader), request.getId());
         return Result.success();
@@ -104,7 +121,8 @@ public class AlertEventController {
     public Result<Void> batchDelete(@RequestHeader(value = "X-User-Id", required = false) String userIdHeader,
                                     @RequestHeader(value = "X-Operator-Id", required = false) String operatorId,
                                     @RequestBody List<Long> ids) {
-        buttonPermissionChecker.require(operatorId, "monitor:alert-event:delete"); //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB COD-AUTH 服务内按钮二次校验（种子 1281）
+        //@AI-GEN:2026-11-11 [FIX] by [GLM] CHB COD-AUTH 服务内按钮二次校验（种子 1281）
+        buttonPermissionChecker.require(operatorId, "monitor:alert-event:delete");
         log.info("[batchDelete] 批量删除告警事件，count={}", ids == null ? 0 : ids.size());
         alertEventService.batchDelete(parseUserId(userIdHeader), ids);
         return Result.success();
@@ -126,7 +144,8 @@ public class AlertEventController {
         String keyword = so.getKeyword();
         String alertLevel = so.getAlertLevel();
         log.info("[export] 导出告警事件，ids={}, keyword={}, alertLevel={}", ids, keyword, alertLevel);
-        alertEventService.export(parseUserId(userIdHeader), ids, keyword, so.getAlertType(), alertLevel, so.getSiteRead(), response);
+        alertEventService.export(parseUserId(userIdHeader), ids, keyword,
+                so.getAlertType(), alertLevel, so.getSiteRead(), response);
     }
 
     /**
@@ -137,9 +156,16 @@ public class AlertEventController {
     //@AI-GEN:2026-11-13 [FIX] by [GLM] CHB 审计操作名由裸英文 unread 改为业务描述（原值直接进操作/异常日志「操作」列）
     @OperationLog(module = "智能监控告警", operation = "查询未读告警", description = "查询当前用户站内未读告警（轮询）")
     //@AI-GEN:2026-10-27 [MOD] by [GLM] CHB（非管理员轮询不含 SYSTEM 事件，弹窗不再全站广播）
-    public Result<List<MonitorAlertEvent>> unread(@RequestHeader(value = "X-User-Id", required = false) String userIdHeader,
+    public Result<List<MonitorAlertEvent>> unread(
+            @RequestHeader(value = "X-User-Id", required = false) String userIdHeader,
                                                   @RequestParam(defaultValue = "20") Integer limit) {
-        return Result.success(alertEventService.listUnread(parseUserId(userIdHeader), limit != null ? limit : 20));
+        int effectiveLimit;
+        if (limit != null) {
+            effectiveLimit = limit;
+        } else {
+            effectiveLimit = UNREAD_DEFAULT_LIMIT;
+        }
+        return Result.success(alertEventService.listUnread(parseUserId(userIdHeader), effectiveLimit));
     }
 
     /**
@@ -171,7 +197,7 @@ public class AlertEventController {
      * 网关注入的用户身份头转 Long（缺失/非法返回 null，服务层按非管理员处理）
      */
     //@AI-GEN:2026-10-27 [NEW] by [GLM] CHB
-    private Long parseUserId(String userIdHeader) {
+    private static Long parseUserId(String userIdHeader) {
         if (userIdHeader == null || userIdHeader.isBlank()) {
             return null;
         }

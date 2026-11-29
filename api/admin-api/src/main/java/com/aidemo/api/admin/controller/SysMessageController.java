@@ -109,7 +109,7 @@ public class SysMessageController {
         return Result.success(sysMessageService.clearAll(userId));
     }
 
-    private Long requireUserId(String userIdHeader) {
+    private static Long requireUserId(String userIdHeader) {
         if (userIdHeader == null || userIdHeader.isBlank()) {
             throw new BusinessException("未获取到当前用户身份，请重新登录");
         }

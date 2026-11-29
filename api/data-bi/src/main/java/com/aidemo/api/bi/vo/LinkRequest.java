@@ -1,6 +1,9 @@
 // by [GLM] CHB
 package com.aidemo.api.bi.vo;
 import lombok.Data;
+/**
+ * LinkRequest：请求参数对象。
+ */
 @Data
 public class LinkRequest {
     private Long panelId;

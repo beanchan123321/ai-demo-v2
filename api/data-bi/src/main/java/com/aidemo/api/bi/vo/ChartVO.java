@@ -5,6 +5,9 @@ import com.fasterxml.jackson.databind.ser.std.ToStringSerializer;
 import lombok.Data;
 import org.springframework.beans.BeanUtils;
 import java.time.LocalDateTime;
+/**
+ * ChartVO：视图对象。
+ */
 @Data
 public class ChartVO {
     @JsonSerialize(using = ToStringSerializer.class)
@@ -35,6 +38,11 @@ public class ChartVO {
     private LocalDateTime updateTime;
     /** 数据集名称（展示用） */
     private String datasetName;
+    /**
+    * 处理从Entity。
+     *
+    * @return 结果。
+     */
     public static ChartVO fromEntity(BiChartView entity) {
         ChartVO vo = new ChartVO();
         BeanUtils.copyProperties(entity, vo);

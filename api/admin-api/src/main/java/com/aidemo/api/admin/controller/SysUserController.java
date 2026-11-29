@@ -76,7 +76,7 @@ public class SysUserController {
     /** 【SEC-005】包内共享按钮级校验支撑（原私有实现收敛） */
     private final ButtonPermissionChecker buttonPermissionChecker;
     /** 【SEC-011】角色互斥策略（默认 SYS_ADMIN↔DATA_AUDITOR，配置 aidemo.security.role-mutex-groups） */
-    private final RoleMutexPolicy roleMutexPolicy;
+    private static final RoleMutexPolicy roleMutexPolicy;
     /** 【SEC-016】高危操作 step-up 双因素鉴别（开关 aidemo.security.stepup-required） */
     private final com.aidemo.api.admin.support.StepUpTotpGuard stepUpTotpGuard;
 
@@ -285,7 +285,7 @@ public class SysUserController {
     }
 
     /** // SEC-010：139****1111 掩码 */
-    private String maskPhone(String phone) {
+    private static String maskPhone(String phone) {
         if (phone == null || phone.length() < 7) {
             return phone == null ? null : "";
         }
@@ -293,7 +293,7 @@ public class SysUserController {
     }
 
     /** // SEC-010：a***@domain 掩码 */
-    private String maskEmail(String email) {
+    private static String maskEmail(String email) {
         if (email == null || !email.contains("@")) {
             return email;
         }
@@ -333,7 +333,7 @@ public class SysUserController {
     }
 
     /** 空白串判断（roleIds/groupIds 是否参与了角色绑定） */
-    private boolean hasText(String value) {
+    private static boolean hasText(String value) {
         return value != null && !value.isBlank();
     }
 
@@ -495,13 +495,15 @@ public class SysUserController {
     }
 
     /** 解析网关传入的用户ID */
-    private Long parseUserId(String userId) {
+    private static Long parseUserId(String userId) {
         if (userId == null || userId.isBlank()) {
             throw new com.aidemo.common.exception.BusinessException(401, "未登录或缺少用户身份");
         }
         try {
             long parsed = Long.parseLong(userId);
-            if (parsed <= 0) throw new NumberFormatException();
+        if (parsed <= 0) {
+            throw new NumberFormatException();
+        }
             return parsed;
         } catch (NumberFormatException e) {
             throw new com.aidemo.common.exception.BusinessException(401, "用户身份无效");
@@ -757,7 +759,9 @@ public class SysUserController {
      * 获取客户端IP地址
      */
     private String getClientIp(HttpServletRequest request) {
-        if (request == null) return null;
+        if (request == null) {
+            return null;
+        }
         String ip = request.getHeader("X-Forwarded-For");
         if (ip == null || ip.isEmpty() || IP_UNKNOWN.equalsIgnoreCase(ip)) {
             ip = request.getHeader("Proxy-Client-IP");

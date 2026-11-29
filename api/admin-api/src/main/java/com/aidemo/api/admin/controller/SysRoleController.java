@@ -205,7 +205,7 @@ public class SysRoleController {
     }
 
     /** roleCode 是否发生实际变更（null/空白按未提供处理，大小写不敏感比对） */
-    private boolean isRoleCodeChanged(String existingCode, String newCode) {
+    private static boolean isRoleCodeChanged(String existingCode, String newCode) {
         if (newCode == null || newCode.isBlank()) {
             return false;
         }

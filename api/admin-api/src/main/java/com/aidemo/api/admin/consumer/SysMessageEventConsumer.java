@@ -147,15 +147,15 @@ public class SysMessageEventConsumer implements RocketMQListener<String> {
     }
 
 /** 非空白文本判定 // Sonar S3776：提取谓词降低 dedupKey 圈复杂度 */
-    private boolean hasText(String value) {
+    private static boolean hasText(String value) {
         return value != null && !value.isBlank();
     }
 
-    private String nullToEmpty(String value) {
+    private static String nullToEmpty(String value) {
         return value == null ? "" : value;
     }
 
-    private Long parseLong(String value) {
+    private static Long parseLong(String value) {
         if (value == null || value.isBlank()) {
             return null;
         }
@@ -166,7 +166,7 @@ public class SysMessageEventConsumer implements RocketMQListener<String> {
         }
     }
 
-    private String truncate(String value, int maxLength) {
+    private static String truncate(String value, int maxLength) {
         if (value == null) {
             return null;
         }
@@ -174,7 +174,7 @@ public class SysMessageEventConsumer implements RocketMQListener<String> {
     }
 
     /** 事件中的过期时间（epoch 毫秒）转本地时间；为空表示不限时（自动重启/普通告警） */
-    private LocalDateTime toLocalDateTime(Long expireTime) {
+    private static LocalDateTime toLocalDateTime(Long expireTime) {
         return expireTime == null ? null : LocalDateTime.ofInstant(Instant.ofEpochMilli(expireTime), ZoneId.systemDefault());
     }
 

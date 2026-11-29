@@ -207,7 +207,7 @@ public class MicroAppServiceImpl implements MicroAppService {
     }
 
     /** 状态筛选：空串/null 忽略；仅接受 0/1 */
-    private Integer parseStatusFilter(String rawStatus) {
+    private static Integer parseStatusFilter(String rawStatus) {
         if (rawStatus == null || rawStatus.isBlank()) {
             return null;
         }

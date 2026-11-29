@@ -15,11 +15,21 @@ import com.aidemo.api.warehouse.entity.DwPublishedApi; // by [GLM] ZR（发布�
 import com.aidemo.api.warehouse.mapper.DwDatasetFieldMapper;
 import com.aidemo.api.warehouse.mapper.DwDatasetTableMapper;
 import com.aidemo.api.warehouse.mapper.DwDatasourceMapper;
-import com.aidemo.api.warehouse.provider.*;
+import com.aidemo.api.warehouse.provider.ApiProvider;
+import com.aidemo.api.warehouse.provider.BiProvider;
+import com.aidemo.api.warehouse.provider.FieldInfo;
+import com.aidemo.api.warehouse.provider.ProviderFactory;
+import com.aidemo.api.warehouse.provider.QueryResult;
 import com.aidemo.api.warehouse.service.DatasetService;
 import com.aidemo.api.warehouse.service.PublishedApiParamGuard;
 import com.aidemo.api.warehouse.service.SqlParamInjector;
-import com.aidemo.api.warehouse.vo.*;
+import com.aidemo.api.warehouse.vo.DatasetCalcFieldRequest;
+import com.aidemo.api.warehouse.vo.DatasetFieldBatchEditRequest;
+import com.aidemo.api.warehouse.vo.DatasetFieldVO;
+import com.aidemo.api.warehouse.vo.DatasetPreviewRequest;
+import com.aidemo.api.warehouse.vo.DatasetTableRequest;
+import com.aidemo.api.warehouse.vo.DatasetTableVO;
+import com.aidemo.api.warehouse.vo.DatasetUserContext;
 import com.aidemo.api.warehouse.util.BiSqlValidator;
 import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.result.PageResult;
@@ -186,13 +196,17 @@ public class DatasetServiceImpl implements DatasetService {
     public DatasetTableVO getById(Long id) {
         log.info("[getById] 查询数据集详情, id={}", id);
         DwDatasetTable t = tableMapper.selectById(id);
-        if (t == null) throw new BusinessException("数据集不存在");
+        if (t == null) {
+            throw new BusinessException("数据集不存在");
+        }
         return toVO(t);
     }
     @Override
     public DwDatasetTable getEntityById(Long id) {
         DwDatasetTable t = tableMapper.selectById(id);
-        if (t == null) throw new BusinessException("数据集不存在");
+        if (t == null) {
+            throw new BusinessException("数据集不存在");
+        }
         return t;
     }
     /**
@@ -219,12 +233,18 @@ public class DatasetServiceImpl implements DatasetService {
             throw new BusinessException("数据集不存在");
         }
         String owner = table.getCreateBy();
-        if (owner == null || owner.isBlank() || owner.equals(operatorName) || "admin".equals(operatorName)) {
+        if (isOwnerUnrestricted(owner, operatorName)) {
             return;
         }
         log.warn("【等保2.0】数据集所有权拦截: operator={}, owner={}, tableId={}", operatorName, owner, tableId);
         throw new BusinessException(403, "仅数据集创建者可执行该操作");
     }
+
+    /** S1067 条件链拆分：无主数据集/创建者本人/超管直接放行 */
+    private static boolean isOwnerUnrestricted(String owner, String operatorName) {
+        return owner == null || owner.isBlank() || owner.equals(operatorName) || "admin".equals(operatorName);
+    }
+
     /** 【等保2.0】按字段定位所属数据集后做所有权校验 */
     @Override
     public void assureFieldWriteAccess(Long fieldId, String operatorName) {
@@ -291,7 +311,9 @@ public class DatasetServiceImpl implements DatasetService {
         log.info("更新数据集, id={}, operator={}", id, operatorName);
         assureWriteAccess(id, operatorName);
         DwDatasetTable table = tableMapper.selectById(id);
-        if (table == null) throw new BusinessException("数据集不存在");
+        if (table == null) {
+            throw new BusinessException("数据集不存在");
+        }
         // 名称唯一性（排除自身）
         DwDatasetTable existing = tableMapper.selectByName(request.getName());
         if (existing != null && !existing.getId().equals(id)) {
@@ -391,7 +413,9 @@ public class DatasetServiceImpl implements DatasetService {
         log.info("删除数据集, id={}, operator={}", id, operatorName);
         assureWriteAccess(id, operatorName);
         DwDatasetTable table = tableMapper.selectById(id);
-        if (table == null) throw new BusinessException("数据集不存在");
+        if (table == null) {
+            throw new BusinessException("数据集不存在");
+        }
         assertNotReferenced(id);
         cleanupPublishedApi(id);
         // 删除字段
@@ -413,7 +437,9 @@ public class DatasetServiceImpl implements DatasetService {
             assertRefServiceAvailable(id, biRefs == null, monitorRefs == null);
         }
         List<String> refPanels = new ArrayList<>();
-        if (biRefs != null) biRefs.forEach(item -> appendRefName(refPanels, item, null));
+        if (biRefs != null) {
+            biRefs.forEach(item -> appendRefName(refPanels, item, null));
+        }
         if (monitorRefs != null) monitorRefs.forEach(item -> appendRefName(refPanels, item,
                 "REPORT_TASK".equals(String.valueOf(item.get("type"))) ? "AI 报告任务" : "监控规则"));
         if (!refPanels.isEmpty()) {
@@ -480,7 +506,9 @@ public class DatasetServiceImpl implements DatasetService {
             throw new BusinessException("数据源ID不能为空");
         }
         DwDatasource ds = datasourceMapper.selectById(request.getDatasourceId());
-        if (ds == null) throw new BusinessException("数据源不存在");
+        if (ds == null) {
+            throw new BusinessException("数据源不存在");
+        }
         BiProvider provider = providerFactory.getProvider(ds.getType());
         String config = ds.getConfiguration();
         int limit = Math.min(request.getLimit() != null ? request.getLimit() : 100, MAX_PREVIEW_LIMIT); // by [GLM] ZR 等保加固
@@ -531,7 +559,9 @@ public class DatasetServiceImpl implements DatasetService {
         // 表数据集参数条件（飞书 5.3 延伸）：行级过滤 // by [GLM] ZR
         java.util.Set<String> allowedCols = new java.util.HashSet<>();
         for (DwDatasetField f : dsFields) {
-            if (f.getOriginName() != null && !f.getOriginName().isBlank()) allowedCols.add(f.getOriginName());
+            if (f.getOriginName() != null && !f.getOriginName().isBlank()) {
+                allowedCols.add(f.getOriginName());
+            }
         }
         String paramWhere = sqlParamInjector.buildDbConditions(
                 extractParamsDef(info), request.getParams(), userContext,
@@ -581,7 +611,9 @@ public class DatasetServiceImpl implements DatasetService {
         }
         if (dorisTable != null && !dorisTable.isBlank()) {
             QueryResult materialized = previewApiMaterialized(dorisTable, request.getTableId(), pageNum, pageSize);
-            if (materialized != null) return materialized;
+            if (materialized != null) {
+                return materialized;
+            }
         }
         return previewApi(provider, config, info, limit);
     }
@@ -775,7 +807,9 @@ public class DatasetServiceImpl implements DatasetService {
     }
     /** 从 info JSON 中提取表名（ // by [GLM] CHB S8491 悬空 Javadoc 归位） */
     private String extractTableName(String info) {
-        if (info == null || info.isBlank()) return null;
+        if (info == null || info.isBlank()) {
+            return null;
+        }
         try {
             JsonNode infoNode = objectMapper.readTree(info);
             return infoNode.has(FIELD_TABLE) ? infoNode.get(FIELD_TABLE).asText() : null;
@@ -1035,14 +1069,35 @@ public class DatasetServiceImpl implements DatasetService {
         }
         return new CalcTrialTable("`" + requireDorisTableName(table.getDorisTable()) + "`", true);
     }
+    /** 数值类型关键字集合（S1067 拆分条件链） */
+    private static final String NUMERIC_TYPE_HINTS = "DECIMAL,NUMERIC,FLOAT,DOUBLE";
+
     /** SQL 类型 → DE 类型映射（0=文本 1=日期 2=整数 3=浮点） */
     private int mapDeType(String sqlType) {
-        if (sqlType == null) return 0;
+        if (sqlType == null) {
+            return 0;
+        }
         String upper = sqlType.toUpperCase();
-        if (upper.contains("DATE") || upper.contains("TIME")) return 1;
-        if (upper.contains("INT") || upper.contains("LONG")) return 2;
-        if (upper.contains("DECIMAL") || upper.contains("FLOAT") || upper.contains("DOUBLE") || upper.contains("NUMERIC")) return 3;
+        if (upper.contains("DATE") || upper.contains("TIME")) {
+            return 1;
+        }
+        if (upper.contains("INT") || upper.contains("LONG")) {
+            return 2;
+        }
+        if (isNumericLikeType(upper)) {
+            return 3;
+        }
         return 0; // 默认文本
+    }
+
+    /** 判断 SQL 类型是否命中数值关键字 */
+    private static boolean isNumericLikeType(String upper) {
+        for (String keyword : NUMERIC_TYPE_HINTS.split(",")) {
+            if (upper.contains(keyword)) {
+                return true;
+            }
+        }
+        return false;
     }
     /**
      * 定位 SQL 末尾的顶层 ORDER BY 起始位置。
@@ -1228,14 +1283,7 @@ public class DatasetServiceImpl implements DatasetService {
             String countSql = "SELECT COUNT(*) AS _total FROM (" + extractCoreSql(rawSql) + ") AS _count_t";
             QueryResult dataResult = ctx.provider().executeQuery(ctx.config(), pagedSql, injected.args(), ctx.pageSize());
             // 表头显示名回填
-            if (dataResult.getFields() != null) {
-                for (FieldInfo fi : dataResult.getFields()) {
-                    String display = labelToDisplay.get(fi.getName());
-                    if (display != null) {
-                        fi.setComment(display);
-                    }
-                }
-            }
+            applyFieldDisplayNames(dataResult, labelToDisplay);
             // 执行 COUNT 获取真实总数
             applySqlTotalCount(ctx.provider(), ctx.config(), countSql, injected.args(), dataResult);
             return dataResult;
@@ -1244,6 +1292,19 @@ public class DatasetServiceImpl implements DatasetService {
             throw e;
         } catch (Exception e) {
             throw dbError("SQL预览", e);
+        }
+    }
+
+    /** S134 拆嵌套：SQL 预览结果表头显示名回填（计算字段/物理列别名 → 显示名） */
+    private void applyFieldDisplayNames(QueryResult dataResult, Map<String, String> labelToDisplay) {
+        if (dataResult.getFields() == null) {
+            return;
+        }
+        for (FieldInfo fi : dataResult.getFields()) {
+            String display = labelToDisplay.get(fi.getName());
+            if (display != null) {
+                fi.setComment(display);
+            }
         }
     }
     /** 顶层 ORDER BY 上提 + 子查询包装分页（ // by [GLM] CHB S3776 整块提取） */
@@ -1326,29 +1387,38 @@ public class DatasetServiceImpl implements DatasetService {
             throw new BusinessException("字段引用嵌套过深（>3 层）");
         }
         if (f.getExtField() != null && f.getExtField() == 2) {
-            String ref = f.getOriginName();
-            if (ref == null || !ref.startsWith("[") || !ref.endsWith("]")) {
-                throw new BusinessException("引用字段「" + f.getName() + "」的引用格式无效");
-            }
-            Long sourceId;
-            try {
-                sourceId = Long.parseLong(ref.substring(1, ref.length() - 1));
-            } catch (NumberFormatException e) {
-                throw new BusinessException("引用字段「" + f.getName() + "」的引用格式无效");
-            }
-            DwDatasetField source = byId.get(sourceId);
-            if (source == null) {
-                throw new BusinessException("引用字段「" + f.getName() + "」的源字段不存在（可能已被删除）");
-            }
-            if (source.getId().equals(f.getId())) {
-                throw new BusinessException("引用字段「" + f.getName() + "」存在循环引用");
-            }
+            DwDatasetField source = resolveFieldRefSource(f, byId);
             return resolveFieldExpression(source, byId, depth + 1);
         }
         if (f.getExtField() != null && f.getExtField() == 1) {
             return f.getOriginName();
         }
         return "`" + f.getOriginName() + "`";
+    }
+
+    /**
+     * 引用字段（extField=2）解引用到源字段（ // by [GLM] CHB S1541 整块搬移）：
+     * 格式解析/存在性/循环引用校验的异常文案与原实现完全一致。
+     */
+    private DwDatasetField resolveFieldRefSource(DwDatasetField f, java.util.Map<Long, DwDatasetField> byId) {
+        String ref = f.getOriginName();
+        if (ref == null || !ref.startsWith("[") || !ref.endsWith("]")) {
+            throw new BusinessException("引用字段「" + f.getName() + "」的引用格式无效");
+        }
+        Long sourceId;
+        try {
+            sourceId = Long.parseLong(ref.substring(1, ref.length() - 1));
+        } catch (NumberFormatException e) {
+            throw new BusinessException("引用字段「" + f.getName() + "」的引用格式无效");
+        }
+        DwDatasetField source = byId.get(sourceId);
+        if (source == null) {
+            throw new BusinessException("引用字段「" + f.getName() + "」的源字段不存在（可能已被删除）");
+        }
+        if (source.getId().equals(f.getId())) {
+            throw new BusinessException("引用字段「" + f.getName() + "」存在循环引用");
+        }
+        return source;
     }
     /** 构建 sql 类型的显式查询列：物理列（按方言引用）+ 计算字段内联表达式 */
     // by [GLM] ZR
@@ -1376,13 +1446,7 @@ public class DatasetServiceImpl implements DatasetService {
         if (fields == null || fields.isEmpty() || result.getFields() == null) {
             return;
         }
-        Map<Long, DwDatasetField> calcById = new HashMap<>();
-        for (DwDatasetField f : fields) {
-            if (f.getExtField() == null || f.getExtField() != 1) {
-                continue;
-            }
-            calcById.put(f.getId(), f);
-        }
+        Map<Long, DwDatasetField> calcById = buildCalcFieldIndex(fields);
         if (calcById.isEmpty()) {
             return;
         }
@@ -1393,6 +1457,18 @@ public class DatasetServiceImpl implements DatasetService {
                 fi.setType("calc");
             }
         }
+    }
+
+    /** 计算字段（extField=1）按 ID 建索引（ // by [GLM] CHB S1541 整块搬移） */
+    private Map<Long, DwDatasetField> buildCalcFieldIndex(List<DwDatasetField> fields) {
+        Map<Long, DwDatasetField> calcById = new HashMap<>();
+        for (DwDatasetField f : fields) {
+            if (f.getExtField() == null || f.getExtField() != 1) {
+                continue;
+            }
+            calcById.put(f.getId(), f);
+        }
+        return calcById;
     }
     /** 解析 "c_{id}" 列名对应的计算字段；非该形态或找不到时返回 null（ // by [GLM] CHB S135 合并 continue） */
     private static DwDatasetField resolveCalcFieldByName(String fieldName, Map<Long, DwDatasetField> calcById) {
@@ -1579,10 +1655,14 @@ public class DatasetServiceImpl implements DatasetService {
      */
     private QueryResult previewApiMaterialized(String dorisTable, Long tableId, int pageNum, int pageSize) {
         try {
-            if (dorisTable == null || !dorisTable.matches(SIMPLE_IDENTIFIER_REGEX)) return null;
+            if (dorisTable == null || !dorisTable.matches(SIMPLE_IDENTIFIER_REGEX)) {
+                return null;
+            }
             JdbcTemplate jdbc = getDorisJdbcTemplate();
             Long total = jdbc.queryForObject(DORIS_MATERIALIZED_COUNT_SQL.formatted(sanitizeIdentifier(dorisTable)), Long.class); // NOSONAR: 标识符已过白名单校验
-            if (total == null) return null;
+            if (total == null) {
+                return null;
+            }
             // 【等保2.0 B3-3】offset 统一走 safeOffset
             int offset = safeOffset(pageNum, pageSize);
             List<Map<String, Object>> rows = jdbc.queryForList(
@@ -1709,7 +1789,9 @@ public class DatasetServiceImpl implements DatasetService {
         if (t.getDatasourceId() != null) {
             try {
                 DwDatasource ds = datasourceMapper.selectById(t.getDatasourceId());
-                if (ds != null) vo.setDatasourceName(ds.getName());
+                if (ds != null) {
+                    vo.setDatasourceName(ds.getName());
+                }
             } catch (Exception e) {
                 // 【等保2.0 B3-25】仅影响列表展示的数据源名称，降级留空；仍记录 debug 便于排查脏数据源引用
                 log.debug("回填数据源名称失败(仅影响展示): tableId={}, datasourceId={}, error={}",
@@ -1759,7 +1841,9 @@ public class DatasetServiceImpl implements DatasetService {
     }
     /** 从 info JSON 提取 params 定义（无则返回 null） // by [GLM] ZR */
     private String extractParamsDef(String info) {
-        if (info == null || info.isBlank()) return null;
+        if (info == null || info.isBlank()) {
+            return null;
+        }
         try {
             JsonNode node = objectMapper.readTree(info);
             return node.has(FIELD_PARAMS) && node.get(FIELD_PARAMS).isArray() ? node.get(FIELD_PARAMS).toString() : null;

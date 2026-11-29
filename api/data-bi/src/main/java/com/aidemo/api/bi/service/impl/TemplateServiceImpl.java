@@ -32,9 +32,13 @@ import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
 import com.aidemo.common.util.TimeZones;
 /**
  * 大屏模板服务：模板 CRUD、zip 导入导出、使用模板新建大屏（含图表重建与图表 ID 重写）、使用记录。
@@ -55,7 +59,14 @@ public class TemplateServiceImpl implements TemplateService {
     /** 模板重建图表的数据集存在性探测（问题44 降级标记 unbound 用） // by [GLM] ZR */
     private final com.aidemo.api.bi.client.DataWarehouseClient dataWarehouseClient;
     /** 模板市场分类白名单：与前端页签 ops/overview/monitor 一一对应 // by [GLM] CHB */
-    private static final java.util.Set<String> ALLOWED_CATEGORIES = java.util.Set.of("ops", "overview", "monitor");
+    private static final Set<String> ALLOWED_CATEGORIES = Set.of("ops", "overview", "monitor");
+    // by [GLM] CHB Sonar S109：HTTP 状态码与 zip 后缀长度字面量提取常量
+    private static final int HTTP_BAD_REQUEST = 400;
+    private static final int HTTP_UNAUTHORIZED = 401;
+    private static final int HTTP_FORBIDDEN = 403;
+    /** ".zip" 后缀字符数，用于去除模板导入文件名的扩展名 */
+    private static final int ZIP_SUFFIX_LENGTH = 4;
+
     @Override
     public List<TemplateVO> list() {
         log.info("[list] 查询模板列表");
@@ -88,9 +99,12 @@ public class TemplateServiceImpl implements TemplateService {
     public TemplateVO save(TemplateRequest request, String operatorName) {
         log.info("[save] 保存模板, name={}, id={}, operator={}", request.getName(), request.getId(), operatorName);
         // by [GLM] CHB Sonar S3776：更新/新建分支提取为私有方法（归属校验口径不变）
-        BiPanelTemplate entity = request.getId() != null
-                ? updateTemplate(request, operatorName)
-                : createTemplate(request, operatorName);
+        BiPanelTemplate entity;
+        if (request.getId() != null) {
+            entity = updateTemplate(request, operatorName);
+        } else {
+            entity = createTemplate(request, operatorName);
+        }
         log.info("[save] 模板保存完成, id={}", entity.getId());
         return TemplateVO.fromEntity(entity);
     }
@@ -135,7 +149,11 @@ public class TemplateServiceImpl implements TemplateService {
         BiPanelTemplate entity = new BiPanelTemplate();
         entity.setId(IdUtil.nextId());
         entity.setName(request.getName());
-        entity.setTemplateType(request.getTemplateType() != null ? request.getTemplateType() : "self");
+        if (request.getTemplateType() != null) {
+            entity.setTemplateType(request.getTemplateType());
+        } else {
+            entity.setTemplateType("self");
+        }
         entity.setCategory(normalizeCategory(request.getCategory()));
         if (request.getSourcePanelId() != null) {
             copyFromSourcePanel(entity, request.getSourcePanelId(), operatorName);
@@ -176,9 +194,16 @@ public class TemplateServiceImpl implements TemplateService {
     @Transactional(rollbackFor = Exception.class)
     // by [GLM] ZR
     // by [GLM] CHB 导入支持指定分类（校验后落库，空=未分类）
+    /**
+    * 对从打包 执行导入 操作。
+     *
+    * @param file 参数。
+    * @param createBy 参数。
+    * @return 结果。
+     */
     public TemplateVO importFromZip(MultipartFile file, String createBy, String category) {
         if (file == null || file.isEmpty()) {
-            throw new BusinessException(400, "请选择要导入的模板压缩包");
+            throw new BusinessException(HTTP_BAD_REQUEST, "请选择要导入的模板压缩包");
         }
         // Sonar S2259：file 判空后再取元数据，防止空 multipart 入口 NPE
         log.info("[importFromZip] 导入模板, fileName={}, size={}", file.getOriginalFilename(), file.getSize());
@@ -186,15 +211,20 @@ public class TemplateServiceImpl implements TemplateService {
         try {
             pkg = PanelTemplateZipUtil.parse(file.getInputStream(), objectMapper);
         } catch (IOException e) {
-            throw new BusinessException(400, "模板压缩包读取失败，请确认文件为有效的 zip 格式");
+            throw new BusinessException(HTTP_BAD_REQUEST, "模板压缩包读取失败，请确认文件为有效的 zip 格式");
         }
         String fallbackName = file.getOriginalFilename();
-        if (fallbackName != null && fallbackName.toLowerCase().endsWith(".zip")) {
-            fallbackName = fallbackName.substring(0, fallbackName.length() - 4);
+        if (fallbackName != null && fallbackName.toLowerCase(Locale.ROOT).endsWith(".zip")) {
+            fallbackName = fallbackName.substring(0, fallbackName.length() - ZIP_SUFFIX_LENGTH);
         }
-        String name = pkg.name() == null || pkg.name().isBlank() ? fallbackName : pkg.name();
+        String name;
+        if (pkg.name() == null || pkg.name().isBlank()) {
+            name = fallbackName;
+        } else {
+            name = pkg.name();
+        }
         if (name == null || name.isBlank()) {
-            throw new BusinessException(400, "模板名称为空，无法导入");
+            throw new BusinessException(HTTP_BAD_REQUEST, "模板名称为空，无法导入");
         }
         BiPanelTemplate entity = new BiPanelTemplate();
         entity.setId(IdUtil.nextId());
@@ -213,10 +243,19 @@ public class TemplateServiceImpl implements TemplateService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     // by [GLM] ZR
+    /**
+    * 处理use模板。
+     *
+    * @param templateId 参数。
+    * @param userId 参数。
+    * @param username 参数。
+    * @param realName 参数。
+    * @return 结果。
+     */
     public PanelVO useTemplate(Long templateId, Long userId, String username, String realName, String panelName) {
         log.info("[useTemplate] 使用模板, templateId={}, userId={}, panelName={}", templateId, userId, panelName);
         if (userId == null || userId <= 0) {
-            throw new BusinessException(401, "未登录或用户身份无效");
+            throw new BusinessException(HTTP_UNAUTHORIZED, "未登录或用户身份无效");
         }
         BiPanelTemplate template = templateMapper.selectById(templateId);
         if (template == null) {
@@ -227,7 +266,12 @@ public class TemplateServiceImpl implements TemplateService {
         // 同名唯一校验配套：自动命名（用户输入/模板名）撞本人名下重名时追加序号，避免使用模板被唯一校验拦截
         // // by [GLM] ZR
         // // by [GLM] CHB 同名判定按人（create_by=username），别人已用不追序号
-        String baseName = panelName != null && !panelName.isBlank() ? panelName.trim() : template.getName();
+        String baseName;
+        if (panelName != null && !panelName.isBlank()) {
+            baseName = panelName.trim();
+        } else {
+            baseName = template.getName();
+        }
         String finalName = baseName;
         for (int n = 2; panelGroupMapper.countNameConflict(null, finalName, "panel", 0L, username) > 0; n++) {
             finalName = baseName + "(" + n + ")";
@@ -395,7 +439,10 @@ public class TemplateServiceImpl implements TemplateService {
     }
     private String textOrNull(JsonNode node, String field) {
         JsonNode v = node.path(field);
-        return v.isMissingNode() || v.isNull() ? null : v.asText(null);
+        if (v.isMissingNode() || v.isNull()) {
+            return null;
+        }
+        return v.asText(null);
     }
     /**
      * 在图表 customAttr JSON 中写入 unbound:true（数据集缺失降级标记，前端渲染时读取）。
@@ -425,16 +472,28 @@ public class TemplateServiceImpl implements TemplateService {
     }
     private Long longOrNull(JsonNode node, String field) {
         JsonNode v = node.path(field);
-        return v.isMissingNode() || v.isNull() ? null : v.asLong();
+        if (v.isMissingNode() || v.isNull()) {
+            return null;
+        }
+        return v.asLong();
     }
     private Integer intOrNull(JsonNode node, String field) {
         JsonNode v = node.path(field);
-        return v.isMissingNode() || v.isNull() ? null : v.asInt();
+        if (v.isMissingNode() || v.isNull()) {
+            return null;
+        }
+        return v.asInt();
     }
     @Override
     // by [GLM] ZR
     // by [GLM] CHB COD-AUTH：使用清单暴露由模板生成的面板名（他人面板信息），
     // 先经轻量 selectMetaById 取模板归属，仅模板创建者（admin/历史无主同写口径）可查，其余 403。
+    /**
+    * 对Usages 执行列出 操作。
+     *
+    * @param templateId 参数。
+    * @return 结果。
+     */
     public List<TemplateUsageVO> listUsages(Long templateId, String operatorName) {
         log.info("[listUsages] 查询模板使用记录, templateId={}, operator={}", templateId, operatorName);
         BiPanelTemplate meta = templateMapper.selectMetaById(templateId);
@@ -448,10 +507,10 @@ public class TemplateServiceImpl implements TemplateService {
         // // by [GLM] CHB 大屏名称批量查询，替代循环 selectById（N+1 且取整行大字段）
         List<Long> panelIds = usages.stream()
                 .map(BiTemplateUsage::getPanelId)
-                .filter(java.util.Objects::nonNull)
+                .filter(Objects::nonNull)
                 .distinct()
                 .toList();
-        Map<Long, String> panelNames = new java.util.HashMap<>();
+        Map<Long, String> panelNames = new HashMap<>();
         if (!panelIds.isEmpty()) {
             for (BiPanelGroup panel : panelGroupMapper.selectNamesByIds(panelIds)) {
                 panelNames.put(panel.getId(), panel.getName());
@@ -467,7 +526,8 @@ public class TemplateServiceImpl implements TemplateService {
             result.add(vo);
         }
         return result.stream()
-                .sorted(Comparator.comparing(TemplateUsageVO::getUsedAt, Comparator.nullsLast(Comparator.reverseOrder())))
+                .sorted(Comparator.comparing(TemplateUsageVO::getUsedAt,
+                        Comparator.nullsLast(Comparator.reverseOrder())))
                 .toList();
     }
     /**
@@ -495,13 +555,13 @@ public class TemplateServiceImpl implements TemplateService {
      * 与前端模板市场分类页签 ops/overview/monitor 对齐，防止任意字符串落库。
      * // by [GLM] CHB
      */
-    private String normalizeCategory(String category) {
+    private static String normalizeCategory(String category) {
         if (category == null || category.isBlank()) {
             return null;
         }
-        String normalized = category.trim().toLowerCase(java.util.Locale.ROOT);
+        String normalized = category.trim().toLowerCase(Locale.ROOT);
         if (!ALLOWED_CATEGORIES.contains(normalized)) {
-            throw new BusinessException(400, "无效的模板分类");
+            throw new BusinessException(HTTP_BAD_REQUEST, "无效的模板分类");
         }
         return normalized;
     }
@@ -519,7 +579,7 @@ public class TemplateServiceImpl implements TemplateService {
             return;
         }
         log.warn("【等保】模板写操作所有权拦截: operator={}, owner={}, templateId={}", operatorName, owner, entity.getId());
-        throw new BusinessException(403, "仅模板创建者可执行该操作");
+        throw new BusinessException(HTTP_FORBIDDEN, "仅模板创建者可执行该操作");
     }
     /**
      * 模板使用记录读归属校验（/usages）：口径与写操作一致——创建者本人 / admin / 历史无主放行，其余 403。
@@ -532,13 +592,13 @@ public class TemplateServiceImpl implements TemplateService {
             return;
         }
         log.warn("【等保】模板使用记录读拦截: operator={}, owner={}, templateId={}", operatorName, owner, entity.getId());
-        throw new BusinessException(403, "仅模板创建者可查看使用记录");
+        throw new BusinessException(HTTP_FORBIDDEN, "仅模板创建者可查看使用记录");
     }
     /**
      * 归属同一性判定：双方 trim 后非空白且相等（空白两侧不再视为同一人）。
      * // by [GLM] CHB COD-AUTH
      */
-    private boolean isSameIdentity(String owner, String operatorName) {
+    private static boolean isSameIdentity(String owner, String operatorName) {
         if (owner == null || operatorName == null) {
             return false;
         }
@@ -550,9 +610,9 @@ public class TemplateServiceImpl implements TemplateService {
      * 写路径操作人身份强制：operatorName 缺失即 401，杜绝 create_by 落 NULL 或请求体伪造值。
      * // by [GLM] CHB COD-AUTH
      */
-    private String requireOperatorName(String operatorName) {
+    private static String requireOperatorName(String operatorName) {
         if (operatorName == null || operatorName.isBlank()) {
-            throw new BusinessException(401, "未登录或缺少用户身份");
+            throw new BusinessException(HTTP_UNAUTHORIZED, "未登录或缺少用户身份");
         }
         return operatorName;
     }

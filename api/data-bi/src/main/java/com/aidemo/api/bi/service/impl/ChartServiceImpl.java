@@ -19,10 +19,20 @@ import java.util.Set;
 import java.util.stream.Collectors;
 // by [GLM] CHB P0-4 IDOR（COD-GEN-11，渗透用例 406）：图表写路径全链路
 // （/save、/batch-save、/delete）补大屏归属校验；批量插入合并为单条 foreach 语句（SEC-024）。
+/**
+ * ChartServiceImpl：业务服务实现。
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class ChartServiceImpl implements ChartService {
+    /** 图表默认返回条数（与前端默认展示口径一致） */
+    private static final int DEFAULT_RESULT_COUNT = 1000;
+    /** 图表默认自动刷新间隔（秒） */
+    private static final int DEFAULT_REFRESH_SECONDS = 60;
+    /** HTTP 400：请求参数非法。 */
+    private static final int HTTP_BAD_REQUEST = 400;
+
     private final BiChartViewMapper chartViewMapper;
     /** 复用 PanelServiceImpl#assureWriteAccess 的统一所有权判定（创建者本人/admin/历史无主大屏） // by [GLM] CHB */
     private final PanelService panelService;
@@ -79,12 +89,24 @@ public class ChartServiceImpl implements ChartService {
      * 将请求字段填充到图表实体（可选字段缺失赋默认值），单保存与批量保存共用。
      * // by [GLM] CHB（自原 saveChart 内联字段填充抽取）
      */
-    private void applyChartRequest(BiChartView entity, ChartSaveRequest request) {
-        entity.setName(request.getName() != null ? request.getName() : "未命名图表");
+    private static void applyChartRequest(BiChartView entity, ChartSaveRequest request) {
+        if (request.getName() != null) {
+            entity.setName(request.getName());
+        } else {
+            entity.setName("未命名图表");
+        }
         entity.setTitle(request.getTitle());
         entity.setTableId(request.getTableId());
-        entity.setType(request.getType() != null ? request.getType() : "bar");
-        entity.setRender(request.getRender() != null ? request.getRender() : "echarts");
+        if (request.getType() != null) {
+            entity.setType(request.getType());
+        } else {
+            entity.setType("bar");
+        }
+        if (request.getRender() != null) {
+            entity.setRender(request.getRender());
+        } else {
+            entity.setRender("echarts");
+        }
         entity.setXAxis(request.getXAxis());
         entity.setXAxisExt(request.getXAxisExt());
         entity.setYAxis(request.getYAxis());
@@ -92,9 +114,21 @@ public class ChartServiceImpl implements ChartService {
         entity.setCustomAttr(request.getCustomAttr());
         entity.setCustomStyle(request.getCustomStyle());
         entity.setCustomFilter(request.getCustomFilter());
-        entity.setResultCount(request.getResultCount() != null ? request.getResultCount() : 1000);
-        entity.setRefreshEnable(request.getRefreshEnable() != null ? request.getRefreshEnable() : 0);
-        entity.setRefreshTime(request.getRefreshTime() != null ? request.getRefreshTime() : 60);
+        if (request.getResultCount() != null) {
+            entity.setResultCount(request.getResultCount());
+        } else {
+            entity.setResultCount(DEFAULT_RESULT_COUNT);
+        }
+        if (request.getRefreshEnable() != null) {
+            entity.setRefreshEnable(request.getRefreshEnable());
+        } else {
+            entity.setRefreshEnable(0);
+        }
+        if (request.getRefreshTime() != null) {
+            entity.setRefreshTime(request.getRefreshTime());
+        } else {
+            entity.setRefreshTime(DEFAULT_REFRESH_SECONDS);
+        }
         entity.setLinkageConfig(request.getLinkageConfig());
         entity.setJumpConfig(request.getJumpConfig());
         entity.setDrillConfig(request.getDrillConfig());
@@ -106,7 +140,7 @@ public class ChartServiceImpl implements ChartService {
      */
     private void assurePanelWritable(Long panelId, String operatorName, String scene) {
         if (panelId == null) {
-            throw new BusinessException(400, "图表所属驾驶舱ID不能为空");
+            throw new BusinessException(HTTP_BAD_REQUEST, "图表所属驾驶舱ID不能为空");
         }
         panelService.assureWriteAccess(panelId, operatorName);
         log.debug("{} 大屏归属校验通过, panelId={}, operator={}", scene, panelId, operatorName);
@@ -121,14 +155,27 @@ public class ChartServiceImpl implements ChartService {
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
-    public List<String> batchSaveCharts(Long panelId, List<ChartSaveRequest> charts, List<String> deletedIds, String operatorName) {
+    public List<String> batchSaveCharts(Long panelId, List<ChartSaveRequest> charts,
+            List<String> deletedIds, String operatorName) {
         if ((charts == null || charts.isEmpty()) && (deletedIds == null || deletedIds.isEmpty())) {
             return List.of();
         }
+        int saveCount = 0;
+        if (charts != null) {
+            saveCount = charts.size();
+        }
+        int deleteCount = 0;
+        if (deletedIds != null) {
+            deleteCount = deletedIds.size();
+        }
         log.info("[batchSaveCharts] 批量保存图表, panelId={}, saveCount={}, deleteCount={}, operator={}",
-                panelId, charts == null ? 0 : charts.size(), deletedIds == null ? 0 : deletedIds.size(), operatorName);
+                panelId, saveCount, deleteCount, operatorName);
         // by [GLM] CHB Sonar S3776：批量 upsert 与事务内删除提取为私有方法（校验/批量口径不变）
-        List<String> ids = new ArrayList<>(charts == null ? 0 : charts.size());
+        int initialCapacity = 0;
+        if (charts != null) {
+            initialCapacity = charts.size();
+        }
+        List<String> ids = new ArrayList<>(initialCapacity);
         // 受影响看板（含删除分支反查到的归属看板）去重收集，保存完成后各刷新一次发布冻结内容
         Set<Long> touchedPanelIds = new HashSet<>();
         if (charts != null) {
@@ -167,9 +214,14 @@ public class ChartServiceImpl implements ChartService {
     private void upsertOneChart(ChartSaveRequest item, Long panelId, String operatorName,
                                 Set<Long> assuredPids, List<BiChartView> toInsert,
                                 Set<Long> touchedPanelIds, List<String> ids) {
-        Long pid = item.getPanelId() != null ? item.getPanelId() : panelId;
+        Long pid;
+        if (item.getPanelId() != null) {
+            pid = item.getPanelId();
+        } else {
+            pid = panelId;
+        }
         if (pid == null) {
-            throw new BusinessException(400, "图表所属驾驶舱ID不能为空");
+            throw new BusinessException(HTTP_BAD_REQUEST, "图表所属驾驶舱ID不能为空");
         }
         if (assuredPids.add(pid)) {
             panelService.assureWriteAccess(pid, operatorName);

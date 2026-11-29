@@ -120,7 +120,9 @@ public class MaterializedTableRefreshService {
         saveTriggeredRefreshExecutor.shutdownNow();
     }
     public void scheduledRefreshSafely() {
-        if (!scheduledRefreshEnabled) return;
+        if (!scheduledRefreshEnabled) {
+            return;
+        }
         try {
             boolean acquired = cdcClusterLock.tryRun(CdcClusterLock.REFRESH_LOCK, this::scheduledRefresh);
             if (!acquired) {
@@ -137,7 +139,9 @@ public class MaterializedTableRefreshService {
     public Map<String, String> refreshAll() {
         Map<String, String> results = new LinkedHashMap<>();
         List<DwMaterializedTable> configs = matTableMapper.selectEnabledList();
-        if (configs == null || configs.isEmpty()) return results;
+        if (configs == null || configs.isEmpty()) {
+            return results;
+        }
         try (Connection conn = getConnection(getDorisConfig()); Statement stmt = conn.createStatement()) {
             for (DwMaterializedTable config : configs) {
                 refreshConfiguredTable(stmt, config, results);
@@ -182,11 +186,15 @@ public class MaterializedTableRefreshService {
      */
     public void synchronizeTableSchema(String tableName, String refreshSql) {
         validateTableName(tableName);
-        if (refreshSql == null || refreshSql.isBlank()) throw new BusinessException("刷新 SQL 不能为空");
+        if (refreshSql == null || refreshSql.isBlank()) {
+            throw new BusinessException("刷新 SQL 不能为空");
+        }
         String selectSql = extractSelectSql(refreshSql);
         try (Connection conn = getConnection(getDorisConfig()); Statement stmt = conn.createStatement()) {
             List<ColumnDefinition> targetColumns = inspectSelectColumns(stmt, selectSql);
-            if (targetColumns.isEmpty()) throw new BusinessException("刷新 SQL 未解析到任何输出字段");
+            if (targetColumns.isEmpty()) {
+                throw new BusinessException("刷新 SQL 未解析到任何输出字段");
+            }
             validateColumns(targetColumns);
             if (!tableExists(stmt, tableName)) {
                 stmt.execute(createTableSql(tableName, targetColumns));
@@ -309,7 +317,9 @@ public class MaterializedTableRefreshService {
             Map<String, DwDatasetField> existingByName = new LinkedHashMap<>();
             for (DwDatasetField field : existingFields) {
                 String key = field.getOriginName() == null ? "" : field.getOriginName().toLowerCase(Locale.ROOT);
-                if (!key.isBlank()) existingByName.put(key, field);
+                if (!key.isBlank()) {
+                    existingByName.put(key, field);
+                }
             }
             Set<String> targetNames = new LinkedHashSet<>();
             List<DwDatasetField> newFields = new ArrayList<>();
@@ -320,7 +330,9 @@ public class MaterializedTableRefreshService {
                         existingByName.get(column.name().toLowerCase(Locale.ROOT)), newFields);
             }
             deleteStaleFields(existingFields, targetNames);
-            if (!newFields.isEmpty()) datasetFieldMapper.batchInsert(newFields);
+            if (!newFields.isEmpty()) {
+                datasetFieldMapper.batchInsert(newFields);
+            }
             log.info("物化表 {} 数据集字段元数据同步完成，datasetId={}，目标字段={}，新增字段={}，删除/更新由结构差异处理",
                     tableName, dataset.getId(), targetColumns.size(), newFields.size());
         } catch (BusinessException e) {
@@ -366,9 +378,15 @@ public class MaterializedTableRefreshService {
     }
     private int mapDeType(String sqlType) {
         String type = sqlType == null ? "" : sqlType.toUpperCase(Locale.ROOT);
-        if (type.contains("DATE") || type.contains("TIME")) return 1;
-        if (type.contains("INT") || type.contains("LONG")) return 2;
-        if (type.contains("DECIMAL") || type.contains("FLOAT") || type.contains("DOUBLE") || type.contains("NUMERIC")) return 3;
+        if (type.contains("DATE") || type.contains("TIME")) {
+            return 1;
+        }
+        if (type.contains("INT") || type.contains("LONG")) {
+            return 2;
+        }
+        if (type.contains("DECIMAL") || type.contains("FLOAT") || type.contains("DOUBLE") || type.contains("NUMERIC")) {
+            return 3;
+        }
         return 0;
     }
     private List<ColumnDefinition> inspectSelectColumns(Statement stmt, String selectSql) throws java.sql.SQLException {
@@ -387,7 +405,9 @@ public class MaterializedTableRefreshService {
             List<ColumnDefinition> columns = new ArrayList<>();
             for (int i = 1; i <= md.getColumnCount(); i++) {
                 String name = md.getColumnLabel(i);
-                if (name == null || name.isBlank()) name = md.getColumnName(i);
+                if (name == null || name.isBlank()) {
+                    name = md.getColumnName(i);
+                }
                 columns.add(new ColumnDefinition(name, dorisType(md, i), false));
             }
             return columns;
@@ -415,7 +435,9 @@ public class MaterializedTableRefreshService {
                     ? column != null && sameType(column.type(), expectedType)
                     : column == null;
             // Doris 可能先公开新列结构、后登记异步 ALTER job。只接受本次 DDL 对应且已 FINISHED 的 job。
-            if (columnReady && isSchemaChangeFinished(stmt, tableName, previousJobId)) return;
+            if (columnReady && isSchemaChangeFinished(stmt, tableName, previousJobId)) {
+                return;
+            }
             sleepForSchemaChange(columnName);
         }
         throw new BusinessException("等待 Doris 表 " + tableName + " 字段 " + columnName + " 变更超时（5分钟）");
@@ -428,7 +450,9 @@ public class MaterializedTableRefreshService {
                 ColumnDefinition actual = current.get(expected.name().toLowerCase(Locale.ROOT));
                 return actual != null && sameType(actual.type(), expected.type());
             });
-            if (columnsReady && isSchemaChangeFinished(stmt, tableName, previousJobId)) return;
+            if (columnsReady && isSchemaChangeFinished(stmt, tableName, previousJobId)) {
+                return;
+            }
             sleepForSchemaChange(tableName);
         }
         throw new BusinessException("等待 Doris 表 " + tableName + " 多字段变更超时（5分钟），字段="
@@ -452,11 +476,17 @@ public class MaterializedTableRefreshService {
     private boolean isSchemaChangeFinished(Statement stmt, String tableName, long previousJobId) throws java.sql.SQLException {
         // S2077：tableName 已在 synchronizeTableSchema 入口经 validateTableName 白名单校验
         try (ResultSet rs = stmt.executeQuery("SHOW ALTER TABLE COLUMN FROM datahub WHERE TableName = '" + sanitizeIdentifier(tableName) + "' ORDER BY CreateTime DESC LIMIT 1")) { // NOSONAR: 标识符已过白名单校验
-            if (!rs.next()) return false;
+            if (!rs.next()) {
+                return false;
+            }
             long jobId = rs.getLong("JobId");
-            if (jobId <= previousJobId) return false;
+            if (jobId <= previousJobId) {
+                return false;
+            }
             String state = rs.getString("State");
-            if ("FINISHED".equalsIgnoreCase(state)) return true;
+            if ("FINISHED".equalsIgnoreCase(state)) {
+                return true;
+            }
             if ("CANCELLED".equalsIgnoreCase(state) || "FAILED".equalsIgnoreCase(state)) {
                 String message;
                 try { message = rs.getString("Msg"); } catch (Exception ignored) { message = ""; }
@@ -468,7 +498,9 @@ public class MaterializedTableRefreshService {
     private String createTableSql(String tableName, List<ColumnDefinition> columns) {
         StringBuilder sql = new StringBuilder("CREATE TABLE `datahub`.`").append(tableName).append("` (");
         for (int i = 0; i < columns.size(); i++) {
-            if (i > 0) sql.append(", ");
+            if (i > 0) {
+                sql.append(", ");
+            }
             ColumnDefinition column = columns.get(i);
             sql.append("`").append(column.name()).append("` ").append(column.type());
         }
@@ -513,15 +545,27 @@ public class MaterializedTableRefreshService {
         };
     }
     String normalizeType(String type) {
-        if (type == null) return "";
+        if (type == null) {
+            return "";
+        }
         String normalized = type.trim().toUpperCase(Locale.ROOT).replaceAll("\\s+", "");
-        if (normalized.equals(TYPE_STRING) || normalized.equals("CHAR") || normalized.equals("TEXT")) return TYPE_STRING;
+        if (normalized.equals(TYPE_STRING) || normalized.equals("CHAR") || normalized.equals("TEXT")) {
+            return TYPE_STRING;
+        }
         // VARCHAR 保留长度参与比较：SELECT 输出变长（如 CASE 拼长文本）而物理列仍是旧长度时，
         // 必须 MODIFY 物理列，否则超长数据写入报错/截断、刷新失败
-        if (normalized.startsWith("VARCHAR")) return normalized;
-        if (normalized.startsWith("DATETIMEV2")) return "DATETIME";
-        if (normalized.equals("DATEV2")) return "DATE";
-        if (normalized.startsWith("DECIMALV3")) return normalized.replace("DECIMALV3", "DECIMAL");
+        if (normalized.startsWith("VARCHAR")) {
+            return normalized;
+        }
+        if (normalized.startsWith("DATETIMEV2")) {
+            return "DATETIME";
+        }
+        if (normalized.equals("DATEV2")) {
+            return "DATE";
+        }
+        if (normalized.startsWith("DECIMALV3")) {
+            return normalized.replace("DECIMALV3", "DECIMAL");
+        }
         return normalized;
     }
     /**
@@ -534,8 +578,12 @@ public class MaterializedTableRefreshService {
     private boolean sameType(String physical, String target) {
         String a = normalizeType(physical);
         String b = normalizeType(target);
-        if (a.equals(b)) return true;
-        if (a.equals(TYPE_STRING) || b.equals(TYPE_STRING)) return true;
+        if (a.equals(b)) {
+            return true;
+        }
+        if (a.equals(TYPE_STRING) || b.equals(TYPE_STRING)) {
+            return true;
+        }
         java.util.regex.Matcher pa = java.util.regex.Pattern.compile("VARCHAR\\((\\d+)\\)").matcher(a);
         java.util.regex.Matcher pb = java.util.regex.Pattern.compile("VARCHAR\\((\\d+)\\)").matcher(b);
         if (pa.find() && pb.find()) {
@@ -587,16 +635,7 @@ public class MaterializedTableRefreshService {
             // 注意用全限定名：本类已大量使用 java.sql.Statement，避免同名导入冲突
             net.sf.jsqlparser.statement.Statement stmt = CCJSqlParserUtil.parse(stripTrailingSemicolon(sql));
             if (stmt instanceof Insert insert && insert.getTable() != null) {
-                String target = insert.getTable().getName();
-                // JSqlParser 对反引号/双引号标识符的 getName() 保留引号原样，先解包再校验
-                if (target != null && target.length() >= 2) {
-                    char first = target.charAt(0);
-                    char last = target.charAt(target.length() - 1);
-                    if ((first == '`' && last == '`') || (first == '"' && last == '"')) {
-                        target = target.substring(1, target.length() - 1);
-                    }
-                }
-                if (target != null && SAFE_IDENTIFIER.matcher(target).matches()) {
+                if (isSafeInsertTarget(insert.getTable().getName())) {
                     return;
                 }
             }
@@ -604,6 +643,28 @@ public class MaterializedTableRefreshService {
             log.warn("物化 INSERT 目标解析失败，拒绝执行: error={}, sql={}", e.getMessage(), stripTrailingSemicolon(sql));
         }
         throw new BusinessException("物化 INSERT 目标表名非法，仅允许 INSERT INTO <表名> ... SELECT 且表名为字母/数字/下划线");
+    }
+
+    /**
+     * S134 拆嵌套：INSERT 目标表名校验。
+     * JSqlParser 对反引号/双引号标识符的 getName() 保留引号原样，先解包再校验。
+     */
+    private boolean isSafeInsertTarget(String rawTarget) {
+        String target = unwrapQuotedIdentifier(rawTarget);
+        return target != null && SAFE_IDENTIFIER.matcher(target).matches();
+    }
+
+    /** S134 拆嵌套：解包反引号/双引号包裹的标识符 */
+    private String unwrapQuotedIdentifier(String target) {
+        if (target == null || target.length() < 2) {
+            return target;
+        }
+        char first = target.charAt(0);
+        char last = target.charAt(target.length() - 1);
+        if ((first == '`' && last == '`') || (first == '"' && last == '"')) {
+            return target.substring(1, target.length() - 1);
+        }
+        return target;
     }
     private String stripTrailingSemicolon(String sql) {
         String trimmed = sql.trim();
@@ -623,10 +684,14 @@ public class MaterializedTableRefreshService {
     }
     private void ensureTableExists(Statement stmt, String tableName, String sql) throws java.sql.SQLException {
         validateTableName(tableName);
-        if (tableExists(stmt, tableName)) return;
+        if (tableExists(stmt, tableName)) {
+            return;
+        }
         List<ColumnDefinition> columns = inspectSelectColumns(stmt, extractSelectSql(sql));
         validateColumns(columns);
-        if (columns.isEmpty()) throw new BusinessException("刷新 SQL 未解析到任何输出字段");
+        if (columns.isEmpty()) {
+            throw new BusinessException("刷新 SQL 未解析到任何输出字段");
+        }
         stmt.execute(createTableSql(tableName, columns));
     }
     /**
@@ -660,14 +725,18 @@ public class MaterializedTableRefreshService {
             try (ResultSet count = stmt.executeQuery("SELECT COUNT(*) FROM `" + sanitizeIdentifier(tableName) + "`")) { // NOSONAR: 标识符已过白名单校验
                 visibleRows = count.next() ? count.getLong(1) : -1L;
             }
-            if (visibleRows == expectedRows) return;
+            if (visibleRows == expectedRows) {
+                return;
+            }
             Thread.sleep(2000L);
         }
         throw new BusinessException("Doris 刷新已提交但目标数据尚未可见，表=" + tableName + "，期望行数=" + expectedRows + "，当前可见行数=" + visibleRows + "；等待超时（180秒）");
     }
     public String refreshOne(String tableName) {
         String sql = getRefreshSql(tableName);
-        if (sql == null) throw new BusinessException("未知的物化表：" + tableName);
+        if (sql == null) {
+            throw new BusinessException("未知的物化表：" + tableName);
+        }
         Object lock = refreshLocks.computeIfAbsent(tableName, key -> new Object());
         synchronized (lock) {
             try (Connection conn = getConnection(getDorisConfig()); Statement stmt = conn.createStatement()) {
@@ -707,7 +776,9 @@ public class MaterializedTableRefreshService {
      */
     public String submitRefresh(String tableName) {
         String sql = getRefreshSql(tableName);
-        if (sql == null) throw new BusinessException("未知的物化表：" + tableName);
+        if (sql == null) {
+            throw new BusinessException("未知的物化表：" + tableName);
+        }
         if (pendingSaveRefresh.putIfAbsent(tableName, Boolean.TRUE) != null) {
             return tableName + ": 刷新已在后台排队/执行中";
         }
@@ -779,7 +850,9 @@ public class MaterializedTableRefreshService {
     }
     private String getDorisConfig() {
         DwDatasource ds = datasourceMapper.selectById(DORIS_DATASOURCE_ID);
-        if (ds == null) throw new BusinessException("Doris 数据源不存在：id=" + DORIS_DATASOURCE_ID);
+        if (ds == null) {
+            throw new BusinessException("Doris 数据源不存在：id=" + DORIS_DATASOURCE_ID);
+        }
         return ds.getConfiguration();
     }
     private Connection getConnection(String configuration) throws Exception {

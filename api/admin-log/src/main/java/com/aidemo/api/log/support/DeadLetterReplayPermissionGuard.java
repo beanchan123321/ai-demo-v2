@@ -88,7 +88,7 @@ public class DeadLetterReplayPermissionGuard {
     }
 
     /** 身份头转 Long；非法/缺失返回 null（不抛异常，统一走 fail-closed 拒绝） */
-    private Long parseOperatorId(String operatorIdHeader) {
+    private static Long parseOperatorId(String operatorIdHeader) {
         if (operatorIdHeader == null || operatorIdHeader.isBlank()) {
             return null;
         }

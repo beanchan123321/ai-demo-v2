@@ -478,7 +478,7 @@ return 1
      * 放行不构成越权；否则无 user:view/menu:view 权限的等保角色（业务员/审计员）
      * 会被强制改密页、空菜单或"个人信息保存 403"锁死。
      */
-    private boolean isSelfServicePath(TokenInfo tokenInfo, String path) {
+    private static boolean isSelfServicePath(TokenInfo tokenInfo, String path) {
         return tokenInfo.getUserId() != null && path != null
                 && (SELF_SERVICE_MENU_CURRENT.equals(path)
                     || path.equals("/api/admin/user/password")
@@ -545,7 +545,7 @@ return 1
      * 单条 api_path 匹配：METHOD: 前缀限定 HTTP 方法；路径部分支持 Ant 通配符，
      * 无通配符时退化为 精确/前缀 匹配（避免 /api/user-group 被 /api/user 误匹配）。
      */
-    private boolean matchesApiPath(String apiPath, String path, String method) {
+    private static boolean matchesApiPath(String apiPath, String path, String method) {
         if (apiPath == null || apiPath.isEmpty() || path == null) {
             return false;
         }
@@ -572,7 +572,7 @@ return 1
      * 从请求路径中提取关键路径段
      * 如 /api/user/page -> user
      */
-    private String extractPathSegment(String path) {
+    private static String extractPathSegment(String path) {
         if (path == null || !path.startsWith("/api/")) {
             return null;
         }

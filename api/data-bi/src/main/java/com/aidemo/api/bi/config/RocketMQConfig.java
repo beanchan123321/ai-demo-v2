@@ -33,6 +33,11 @@ public class RocketMQConfig {
     private int compressMessageBodyThreshold;
     @Value("${rocketmq.producer.retry-times-when-send-failed:2}")
     private int retryTimesWhenSendFailed;
+    /**
+    * 处理RocketMQ消息MessageConverter。
+     *
+    * @return 结果。
+     */
     @Bean
     @Primary
     public MessageConverter rocketMQMessageConverter() {
@@ -40,6 +45,11 @@ public class RocketMQConfig {
                 new ByteArrayMessageConverter(),
                 new StringMessageConverter()));
     }
+    /**
+    * 处理默认消息Producer。
+     *
+    * @return 结果。
+     */
     @Bean
     @ConditionalOnProperty(name = "rocketmq.name-server")
     public DefaultMQProducer defaultMQProducer() {
@@ -54,6 +64,12 @@ public class RocketMQConfig {
         log.info("RocketMQ 生产者 Bean 创建完成: nameServer={}, group={}", nameServer, producerGroup);
         return producer;
     }
+    /**
+    * 处理RocketMQ消息模板。
+     *
+    * @param producer 参数。
+    * @return 结果。
+     */
     @Bean
     @ConditionalOnProperty(name = "rocketmq.name-server")
     public RocketMQTemplate rocketMQTemplate(DefaultMQProducer producer, MessageConverter messageConverter) {

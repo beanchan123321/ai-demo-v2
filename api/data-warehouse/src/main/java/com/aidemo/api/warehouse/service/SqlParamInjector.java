@@ -14,7 +14,12 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -120,7 +125,9 @@ public class SqlParamInjector {
             //MySQL/Doris 方言下 '"..."' 内的 ? 是字符串字面量而非 JDBC 占位符（如 numbers("number" = "${days}")），
             //引号内的占位符退化为类型化字面量内联（保持 10-30 参数绑定改造前的可运行行为），引号外仍用 ? 绑定
             if (insideQuotedLiteral(sql, m.start())) {
-                if (inlined.length() > 0) inlined.append(", ");
+                if (inlined.length() > 0) {
+                    inlined.append(", ");
+                }
                 inlined.append(name);
                 bound.append(sql, last, m.start()).append(b.literalSql());
                 dummy.append(sql, last, m.start()).append(b.dummySql());
@@ -130,7 +137,9 @@ public class SqlParamInjector {
                 args.addAll(b.args());
             }
             last = m.end();
-            if (names.length() > 0) names.append(", ");
+            if (names.length() > 0) {
+                names.append(", ");
+            }
             names.append(name);
         }
         bound.append(sql, last, sql.length());
@@ -148,31 +157,50 @@ public class SqlParamInjector {
     //扫描 SQL 前缀，跟踪未闭合的单引号与双引号（MySQL/Doris 方言双引号即字符串字面量）；
     //处理 SQL 标准的 '' 转义与反斜杠转义。反引号 ` 是标识符引用，? 在其中同样不是参数位，一并计入。
     private static boolean insideQuotedLiteral(String sql, int pos) {
-        char inQuote = 0;
         final char SQ = '\'';
         final char DQ = '"';
         final char BT = '`';
-        final char BS = '\\';
         // by [GLM] CHB Sonar S127：for 内计数器赋值改 while 手动游标
         int i = 0;
         while (i < pos) {
             char ch = sql.charAt(i);
-            if (inQuote != 0) {
-                if (ch == BS) {
-                    i++; // 反斜杠转义跳过下一字符
-                } else if (ch == inQuote) {
-                    if (inQuote == SQ && i + 1 < pos && sql.charAt(i + 1) == SQ) {
+            if (ch == SQ || ch == DQ || ch == BT) {
+                // 进入引号字面量：由辅助方法消费到引号闭合（或前缀结束）
+                int next = scanQuotedLiteral(sql, i + 1, pos, ch);
+                if (next < 0) {
+                    // 扫描到前缀末尾仍未闭合引号 → pos 处于字面量内
+                    return true;
+                }
+                i = next;
+            } else {
+                i++;
+            }
+        }
+        // 前缀内所有引号均已闭合 → pos 不处于字面量内
+        return false;
+    }
+
+    /** 消费一段引号字面量：处理 \\ 与 '' 转义，返回引号闭合后的下一扫描位置；未闭合则返回 -1 */
+    private static int scanQuotedLiteral(String sql, int start, int pos, char quote) {
+        final char SQ = '\'';
+        final char BS = '\\';
+        int i = start;
+        while (i < pos) {
+            char ch = sql.charAt(i);
+            if (ch == BS) {
+                i++; // 反斜杠转义跳过下一字符
+            } else {
+                if (ch == quote) {
+                    if (quote == SQ && i + 1 < pos && sql.charAt(i + 1) == SQ) {
                         i++; // '' 转义
                     } else {
-                        inQuote = 0;
+                        return i + 1; // 引号闭合，返回下一扫描位置
                     }
                 }
-            } else if (ch == SQ || ch == DQ || ch == BT) {
-                inQuote = ch;
             }
             i++;
         }
-        return inQuote != 0;
+        return -1;
     }
     /** 内联字面量：数值裸拼，其余单引号包裹并转义（用于引号内退化路径） // by [GLM] ZR */
     private static String literalValue(String raw, String type) {
@@ -309,8 +337,12 @@ public class SqlParamInjector {
      * 校验用哑值：类型合法但无意义的字面量，仅让 SQL 解析器能解析（{@code ?} 不是合法 SQL）
      */
     private String dummyLiteral(String type) {
-        if (TYPE_NUMERICAL.equals(type)) return "0";
-        if ("time".equals(type)) return "'2020-01-01 00:00:00'";
+        if (TYPE_NUMERICAL.equals(type)) {
+            return "0";
+        }
+        if ("time".equals(type)) {
+            return "'2020-01-01 00:00:00'";
+        }
         return "'x'";
     }
     /**
@@ -386,8 +418,12 @@ public class SqlParamInjector {
         if ("time".equals(type)) {
             boolean dateOnly = raw.length() == 10 && raw.indexOf('-') == 4;
             try {
-                if (dateOnly) LocalDate.parse(raw, DATE_FMT);
-                else LocalDateTime.parse(raw, DATETIME_FMT);
+                if (dateOnly) {
+                    LocalDate.parse(raw, DATE_FMT);
+                }
+                else {
+                    LocalDateTime.parse(raw, DATETIME_FMT);
+                }
             } catch (DateTimeParseException e) {
                 throw new BusinessException("参数 " + name + " 为时间类型，值「" + raw + "」不是合法日期(yyyy-MM-dd 或 yyyy-MM-dd HH:mm:ss)");
             }
@@ -463,7 +499,9 @@ public class SqlParamInjector {
      * 加载用户上下文（跨库 sys_user；供 CURRENT_USER_* 注入）
      */
     public UserContext loadUser(Long userId) {
-        if (userId == null) return null;
+        if (userId == null) {
+            return null;
+        }
         CacheEntry ce = userCache.get(userId);
         if (ce != null && System.currentTimeMillis() - ce.at() < USER_CACHE_MS) {
             return ce.ctx();
@@ -476,7 +514,9 @@ public class SqlParamInjector {
                     userId);
             UserContext ctx = user == null || user.deptId() == null ? user
                     : new UserContext(user.userId(), user.username(), user.realName(), user.deptId(), loadDeptAndChildren(user.deptId()));
-            if (ctx != null) putBounded(userCache, userId, new CacheEntry(ctx, System.currentTimeMillis()));
+            if (ctx != null) {
+                putBounded(userCache, userId, new CacheEntry(ctx, System.currentTimeMillis()));
+            }
             return ctx;
         } catch (Exception e) {
             log.warn("[SqlParamInjector] 用户上下文加载失败: {}", e.getMessage());
@@ -544,7 +584,9 @@ public class SqlParamInjector {
         List<String> conditions = new ArrayList<>();
         try {
             JsonNode arr = objectMapper.readTree(paramsDefJson);
-            if (!arr.isArray()) return null;
+            if (!arr.isArray()) {
+                return null;
+            }
             for (JsonNode def : arr) {
                 String condition = buildConditionForDef(def, runtimeValues, userContext, allowedColumns, quoteChar, dialect);
                 if (condition != null) {
@@ -589,7 +631,9 @@ public class SqlParamInjector {
         boolean numerical = TYPE_NUMERICAL.equals(type);
         StringBuilder list = new StringBuilder();
         for (String id : ids) {
-            if (list.length() > 0) list.append(", ");
+            if (list.length() > 0) {
+                list.append(", ");
+            }
             list.append(numerical ? numericLiteral(id) : quoteText(id, name, dialect));
         }
         return quoteChar + bindField + quoteChar + " IN (" + list + ")";
@@ -609,10 +653,14 @@ public class SqlParamInjector {
      */
     public List<String> extractNames(String sql) {
         List<String> names = new ArrayList<>();
-        if (sql == null) return names;
+        if (sql == null) {
+            return names;
+        }
         Matcher m = PLACEHOLDER.matcher(sql);
         while (m.find()) {
-            if (!names.contains(m.group(1))) names.add(m.group(1));
+            if (!names.contains(m.group(1))) {
+                names.add(m.group(1));
+            }
         }
         return names;
     }

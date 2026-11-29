@@ -13,6 +13,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 // by [GLM] CHB P0-4 IDOR：大屏分享/取消分享补所有权校验（先反查所属大屏）
+/**
+ * ShareServiceImpl：业务服务实现。
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor

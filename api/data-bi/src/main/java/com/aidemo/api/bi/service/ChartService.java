@@ -2,6 +2,9 @@ package com.aidemo.api.bi.service;
 import com.aidemo.api.bi.vo.ChartSaveRequest;
 import com.aidemo.api.bi.vo.ChartVO;
 import java.util.List;
+/**
+ * ChartService：业务服务接口。
+ */
 public interface ChartService {
     /**
      * 保存/更新图表。
@@ -17,10 +20,17 @@ public interface ChartService {
      * 返回与 charts 入参顺序一致的 ID 列表（字符串，雪花精度；新建图表回填真实 ID）。
      * // by [GLM] ZR
      */
-    List<String> batchSaveCharts(Long panelId, List<ChartSaveRequest> charts, List<String> deletedIds, String operatorName);
+    List<String> batchSaveCharts(Long panelId, List<ChartSaveRequest> charts,
+            List<String> deletedIds, String operatorName);
     /** 获取图表详情 */
+/**
+ * 对按ID 执行获取 操作。
+ */
     ChartVO getById(Long id);
     /** 获取大屏下所有图表 */
+/**
+ * 对按大屏ID 执行列出 操作。
+ */
     List<ChartVO> listByPanelId(Long panelId);
     /**
      * 删除图表。

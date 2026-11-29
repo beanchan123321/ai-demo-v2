@@ -2,8 +2,14 @@ package com.aidemo.api.bi.service;
 import com.aidemo.api.bi.vo.FilterSaveRequest;
 import com.aidemo.api.bi.vo.FilterVO;
 import java.util.List;
+/**
+ * FilterService：业务服务接口。
+ */
 public interface FilterService {
     /** 获取大屏下所有过滤组件 */
+/**
+ * 对按大屏ID 执行列出 操作。
+ */
     List<FilterVO> listByPanelId(Long panelId);
     /**
      * 保存/更新过滤组件。
@@ -18,5 +24,8 @@ public interface FilterService {
      */
     void delete(Long id, String operatorName);
     /** 删除大屏下所有过滤组件（级联删除用） */
+/**
+ * 对按大屏ID 执行删除 操作。
+ */
     void deleteByPanelId(Long panelId);
 }

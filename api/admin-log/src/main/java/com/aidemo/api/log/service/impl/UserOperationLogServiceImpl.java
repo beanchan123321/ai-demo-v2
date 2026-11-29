@@ -169,7 +169,7 @@ public class UserOperationLogServiceImpl implements UserOperationLogService {
      * 单行导出列（列顺序 = 表头顺序；公式注入中和 + 状态/时间格式化）。
      * // Sonar S3776：自 export 提取，语义不变。
      */
-    private List<Object> toExportRow(UserOperationLog r) {
+    private static List<Object> toExportRow(UserOperationLog r) {
         List<Object> row = new ArrayList<>(10);
         row.add(neutralizeFormula(r.getModule()));
         row.add(neutralizeFormula(r.getOperation()));

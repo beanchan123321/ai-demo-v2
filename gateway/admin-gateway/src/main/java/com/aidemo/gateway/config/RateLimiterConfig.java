@@ -6,6 +6,7 @@ import org.springframework.cloud.gateway.filter.ratelimit.KeyResolver;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
+import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 /**
@@ -25,6 +26,7 @@ import reactor.core.publisher.Mono;
  * 本网关 AuthFilter 在 token 校验通过后写入（入站身份头一律先剥离），
  * 取不到（白名单/未认证请求）时回退 {@link ClientIpUtil} 解析的客户端 IP。
  */
+//@AI-GEN:2026-11-29 [FIX] by [GLM] CHB ADV-152 Sonar：S2211 lambda 显式参数类型 / S1774 三元拆解（userKeyResolver、resolveKey，行为保持）
 @Configuration
 public class RateLimiterConfig {
 
@@ -41,7 +43,7 @@ public class RateLimiterConfig {
     @Bean
     @Primary
     public KeyResolver ipKeyResolver() {
-        return exchange -> Mono.just(resolveKey(exchange));
+        return (ServerWebExchange exchange) -> Mono.just(resolveKey(exchange));
     }
 
     /**
@@ -50,23 +52,38 @@ public class RateLimiterConfig {
      */
     @Bean
     public KeyResolver userKeyResolver() {
-        return exchange -> {
+        return (ServerWebExchange exchange) -> {
             String key = resolveKey(exchange);
-            return Mono.just(key.startsWith("user:") ? key : "anonymous");
+            String resolved;
+            if (key.startsWith("user:")) {
+                resolved = key;
+            } else {
+                resolved = "anonymous";
+            }
+            return Mono.just(resolved);
         };
     }
 
     /**
      * 限流键解析：优先 AuthFilter 校验后写入的身份属性（带 {@code user:} 前缀，
      * 避免与 IP 键空间互撞）；否则回退客户端 IP。
+     *
+     * @param exchange 当前请求上下文
+     * @return 限流键：{@code user:<userId>} 或客户端 IP 或 {@code unknown}
      */
-    private String resolveKey(org.springframework.web.server.ServerWebExchange exchange) {
+    private String resolveKey(ServerWebExchange exchange) {
         String userId = exchange.getAttribute(AuthFilter.AUTH_USER_ID_ATTR);
         if (userId != null && !userId.isBlank()) {
             return "user:" + userId;
         }
         // 白名单/未认证请求：按客户端真实 IP 限流（trusted-proxies 门控，防 XFF 伪造换桶绕过）
         String ip = ClientIpUtil.resolveClientIp(exchange.getRequest(), authProperties.getTrustedProxies());
-        return ip != null && !ip.isBlank() ? ip : "unknown";
+        String resolved;
+        if (ip != null && !ip.isBlank()) {
+            resolved = ip;
+        } else {
+            resolved = "unknown";
+        }
+        return resolved;
     }
 }

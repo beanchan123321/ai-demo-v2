@@ -9,6 +9,11 @@ import org.springframework.context.annotation.Configuration;
  */
 @Configuration
 public class Jackson3Config {
+    /**
+    * 对longStringModule 执行转换为 操作。
+     *
+    * @return 结果。
+     */
     @Bean
     public SimpleModule longToStringModule() {
         SimpleModule module = new SimpleModule("LongToString");

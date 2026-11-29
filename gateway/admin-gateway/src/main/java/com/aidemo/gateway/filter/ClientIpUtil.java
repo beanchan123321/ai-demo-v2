@@ -25,6 +25,7 @@ import java.util.List;
  * </ul>
  * 结果仅用于限流键与审计展示，不可作为鉴权依据。
  */
+//@AI-GEN:2026-11-29 [FIX] by [GLM] CHB ADV-152 Sonar：S1142 返回收敛（resolveClientIp 主体抽 trustedWalk(...)） / S1774 三元拆解
 public final class ClientIpUtil {
 
     private ClientIpUtil() {
@@ -32,6 +33,10 @@ public final class ClientIpUtil {
 
     /**
      * remoteIp 是否命中可信代理列表（委托 common IpCidr：精确 IP / IPv4 CIDR / IPv6 字面比较）
+     *
+     * @param trustedProxies 可信代理列表（精确 IP 或 CIDR 网段）
+     * @param remoteIp       TCP 对端 IP
+     * @return true=命中可信代理
      */
     public static boolean isTrustedProxy(List<String> trustedProxies, String remoteIp) {
         return IpCidr.matches(trustedProxies, remoteIp);
@@ -40,33 +45,56 @@ public final class ClientIpUtil {
     /**
      * 解析客户端真实 IP：可信直连时沿 XFF 自右向左 trusted-walk → X-Real-IP 兜底，
      * 否则 TCP 对端地址。
+     *
+     * @param request        当前 HTTP 请求
+     * @param trustedProxies 可信代理列表
+     * @return 解析出的客户端 IP
      */
     public static String resolveClientIp(ServerHttpRequest request, List<String> trustedProxies) {
         String remote = remoteIp(request);
-        if (!isTrustedProxy(trustedProxies, remote)) {
-            // 直连方不是我们的代理：转发头是客户端随手可伪造的输入，绝不可采信
-            return remote;
-        }
-        // 自右向左跳过可信代理；第一个不可信 IP 即客户端
-        List<String> chain = forwardedChain(request.getHeaders());
-        if (!chain.isEmpty()) {
-            for (int i = chain.size() - 1; i >= 0; i--) {
-                String hop = chain.get(i);
-                if (!isTrustedProxy(trustedProxies, hop)) {
-                    return hop;
+        String resolved = remote;
+        if (isTrustedProxy(trustedProxies, remote)) {
+            List<String> chain = forwardedChain(request.getHeaders());
+            if (!chain.isEmpty()) {
+                resolved = trustedWalk(chain, trustedProxies, remote);
+            } else {
+                // 兼容 njet 只注入 X-Real-IP 的部署形态（同样仅在可信直连时采信）
+                String realIp = firstForwarded(request.getHeaders().getFirst("X-Real-IP"));
+                if (realIp != null) {
+                    resolved = realIp;
                 }
             }
-            // 全部段可信（最左客户端本身也是代理）：保守回退 TCP 对端地址，不猜更左侧的链路
-            return remote;
         }
-        // 兼容 njet 只注入 X-Real-IP 的部署形态（同样仅在可信直连时采信）
-        String realIp = firstForwarded(request.getHeaders().getFirst("X-Real-IP"));
-        return realIp != null ? realIp : remote;
+        return resolved;
+    }
+
+    /**
+     * 转发链自右向左 trusted-walk：返回第一个不可信跳点即客户端；
+     * 全部段可信（最左客户端本身也是代理）时保守回退 TCP 对端地址 fallback，
+     * 不猜更左侧的链路。
+     *
+     * @param chain          转发链各段（出现顺序）
+     * @param trustedProxies 可信代理列表
+     * @param fallback       全链可信时的回退地址（TCP 对端）
+     * @return 第一个不可信跳点；全链可信返回 fallback
+     */
+    private static String trustedWalk(List<String> chain, List<String> trustedProxies, String fallback) {
+        // 自右向左跳过可信代理；第一个不可信 IP 即客户端
+        for (int i = chain.size() - 1; i >= 0; i--) {
+            String hop = chain.get(i);
+            if (!isTrustedProxy(trustedProxies, hop)) {
+                return hop;
+            }
+        }
+        return fallback;
     }
 
     /**
      * TCP 对端地址。未解析的 {@link InetSocketAddress#getAddress()}
      * 可能为 null（unix-socket / 未完成 DNS 解析等场景），回退 getHostString() 防止 NPE。
+     *
+     * @param request 当前 HTTP 请求
+     * @return TCP 对端 IP；无对端地址时返回 null
      */
     private static String remoteIp(ServerHttpRequest request) {
         InetSocketAddress remoteAddress = request.getRemoteAddress();
@@ -82,6 +110,9 @@ public final class ClientIpUtil {
     /**
      * 取转发链（XFF 优先，兼容 Proxy-Client-IP / WL-Proxy-Client-IP 旧头，与 common 口径一致），
      * 按出现顺序返回各段（已 trim，剔除空段与 unknown 占位）。
+     *
+     * @param headers HTTP 头
+     * @return 转发链各段（出现顺序）
      */
     private static List<String> forwardedChain(HttpHeaders headers) {
         for (String header : new String[] {"X-Forwarded-For", "Proxy-Client-IP", "WL-Proxy-Client-IP"}) {
@@ -93,7 +124,12 @@ public final class ClientIpUtil {
         return List.of();
     }
 
-    /** XFF 可能是逗号链（client, proxy1, proxy2）：拆分、trim、剔除空段与 unknown 占位 */
+    /**
+     * XFF 可能是逗号链（client, proxy1, proxy2）：拆分、trim、剔除空段与 unknown 占位
+     *
+     * @param header 原始转发头值
+     * @return 清洗后的转发链
+     */
     private static List<String> firstForwardedAll(String header) {
         List<String> hops = new ArrayList<>();
         if (header == null || header.isBlank() || "unknown".equalsIgnoreCase(header.trim())) {
@@ -108,9 +144,17 @@ public final class ClientIpUtil {
         return hops;
     }
 
-    /** 单值转发头（X-Real-IP）清洗：空/unknown 占位返回 null */
+    /**
+     * 单值转发头（X-Real-IP）清洗：空/unknown 占位返回 null
+     *
+     * @param header 原始头值
+     * @return 清洗后的单值；无效返回 null
+     */
     private static String firstForwarded(String header) {
         List<String> hops = firstForwardedAll(header);
-        return hops.isEmpty() ? null : hops.get(0);
+        if (hops.isEmpty()) {
+            return null;
+        }
+        return hops.get(0);
     }
 }

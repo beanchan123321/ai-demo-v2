@@ -1,6 +1,8 @@
 // 早于 AuthFilter(+3) 执行；TRACE/TRACK/CONNECT/PUT/DELETE 等非白名单方法直接 405 短路。
 // 依据：前端 0 PUT/DELETE 调用、业务全 POST/GET；OPTIONS 保留给 CORS 预检。白名单外的
 // TRACE/TRACK 可被用于响应回显探测、CONNECT 可被滥用为代理隧道，入口一律拒绝。
+//@AI-GEN:2026-11-29 [FIX] by [GLM] CHB ADV-152 Sonar：S2039 DEFAULT_ALLOWED_METHODS 提为 public（测试引用）/
+// S1774 三元拆解 / S103 长行拆分 / S109 状态码常量化 / S1166 异常记日志
 package com.aidemo.gateway.filter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -41,12 +43,21 @@ import java.util.stream.Collectors;
 @Component
 public class HttpMethodWhitelistFilter implements GlobalFilter, Ordered {
 
+    /** 405 响应 JSON 体的 code 值（S109 常量化） */
+    private static final int METHOD_NOT_ALLOWED_CODE = 405;
+
     /** 属性缺省白名单：前端与业务调用面 = GET/POST；HEAD/OPTIONS 供探测与 CORS 预检 */
-    static final String DEFAULT_ALLOWED_METHODS = "GET,POST,HEAD,OPTIONS";
+    public static final String DEFAULT_ALLOWED_METHODS = "GET,POST,HEAD,OPTIONS";
 
     private final ObjectMapper objectMapper;
     private final Set<String> allowedMethods;
 
+    /**
+     * 构造过滤器（解析白名单配置并在启动日志输出生效值）
+     *
+     * @param objectMapper   JSON 序列化器（405 错误体）
+     * @param allowedMethods 白名单配置（aidemo.security.allowed-methods）
+     */
     public HttpMethodWhitelistFilter(ObjectMapper objectMapper,
                                      @Value("${aidemo.security.allowed-methods:" + DEFAULT_ALLOWED_METHODS + "}")
                                      String allowedMethods) {
@@ -58,16 +69,24 @@ public class HttpMethodWhitelistFilter implements GlobalFilter, Ordered {
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         ServerHttpRequest request = exchange.getRequest();
-        String method = request.getMethod() != null ? request.getMethod().name() : "";
+        String method = request.getMethod().name();
         if (allowedMethods.contains(method)) {
             return chain.filter(exchange);
         }
+        String remoteIp = request.getRemoteAddress() != null
+                ? request.getRemoteAddress().getAddress().getHostAddress() : "unknown";
         log.warn("[HttpMethodWhitelist] 拒绝非白名单方法: method={}, path={}, remote={}",
-                method, request.getURI().getPath(),
-                request.getRemoteAddress() != null ? request.getRemoteAddress().getAddress().getHostAddress() : "unknown");
+                method, request.getURI().getPath(), remoteIp);
         return methodNotAllowed(exchange, method);
     }
 
+    /**
+     * 输出 405 短路响应（RFC 7231：必须携带 Allow 头告知可用方法）
+     *
+     * @param exchange 当前请求
+     * @param method   被拒绝的 HTTP 方法名
+     * @return 405 响应写完成信号
+     */
     private Mono<Void> methodNotAllowed(ServerWebExchange exchange, String method) {
         ServerHttpResponse response = exchange.getResponse();
         response.setStatusCode(HttpStatus.METHOD_NOT_ALLOWED);
@@ -78,10 +97,11 @@ public class HttpMethodWhitelistFilter implements GlobalFilter, Ordered {
         byte[] bytes;
         try {
             Map<String, Object> body = new HashMap<>();
-            body.put("code", 405);
+            body.put("code", METHOD_NOT_ALLOWED_CODE);
             body.put("message", "不支持的HTTP方法: " + method);
             bytes = objectMapper.writeValueAsBytes(body);
         } catch (Exception e) {
+            log.warn("[HttpMethodWhitelist] 405 错误体序列化失败，回退静态 JSON: {}", e.getMessage());
             bytes = "{\"code\":405,\"message\":\"Method Not Allowed\"}".getBytes(StandardCharsets.UTF_8);
         }
         return response.writeWith(Mono.just(response.bufferFactory().wrap(bytes)));
@@ -89,6 +109,9 @@ public class HttpMethodWhitelistFilter implements GlobalFilter, Ordered {
 
     /**
      * 解析白名单配置：trim + 统一大写；空配置回退默认白名单（fail-open 于可用性、fail-closed 于新增方法）。
+     *
+     * @param config 白名单配置字符串
+     * @return 大写方法名集合（不可变）
      */
     static Set<String> parseMethods(String config) {
         if (config == null || config.isBlank()) {
@@ -99,10 +122,11 @@ public class HttpMethodWhitelistFilter implements GlobalFilter, Ordered {
                 .filter(s -> !s.isEmpty())
                 .map(s -> s.toUpperCase(Locale.ROOT))
                 .collect(Collectors.toUnmodifiableSet());
-        return parsed.isEmpty()
-                ? Arrays.stream(DEFAULT_ALLOWED_METHODS.split(","))
-                        .map(String::trim).collect(Collectors.toUnmodifiableSet())
-                : parsed;
+        if (!parsed.isEmpty()) {
+            return parsed;
+        }
+        return Arrays.stream(DEFAULT_ALLOWED_METHODS.split(","))
+                .map(String::trim).collect(Collectors.toUnmodifiableSet());
     }
 
     @Override

@@ -22,7 +22,13 @@ import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
                 contact = @Contact(name = "ai-demo")
         )
 )
+/**
+ * DataBiApplication：应用启动入口。
+ */
 public class DataBiApplication {
+/**
+ * 处理main。
+ */
     public static void main(String[] args) {
         SpringApplication.run(DataBiApplication.class, args);
         log.info("========================================");

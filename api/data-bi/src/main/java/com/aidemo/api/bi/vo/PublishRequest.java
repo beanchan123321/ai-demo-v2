@@ -2,6 +2,9 @@
 package com.aidemo.api.bi.vo;
 import lombok.Data;
 import java.util.List;
+/**
+ * PublishRequest：请求参数对象。
+ */
 @Data
 public class PublishRequest {
     /** 大屏ID（原路径参数 /publish/{id}，改为请求体传递） */

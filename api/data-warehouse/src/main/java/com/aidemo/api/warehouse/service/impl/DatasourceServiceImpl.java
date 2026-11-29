@@ -7,7 +7,12 @@ package com.aidemo.api.warehouse.service.impl;
 import com.aidemo.api.warehouse.entity.DwDatasource;
 import com.aidemo.api.warehouse.mapper.DwDatasetTableMapper;
 import com.aidemo.api.warehouse.mapper.DwDatasourceMapper;
-import com.aidemo.api.warehouse.provider.*;
+import com.aidemo.api.warehouse.provider.BiProvider;
+import com.aidemo.api.warehouse.provider.CheckResult;
+import com.aidemo.api.warehouse.provider.FieldInfo;
+import com.aidemo.api.warehouse.provider.ProviderFactory;
+import com.aidemo.api.warehouse.provider.SshTunnelManager;
+import com.aidemo.api.warehouse.provider.TableInfo;
 import com.aidemo.api.warehouse.service.DatasourceService;
 import com.aidemo.api.warehouse.support.DatasourceAccessGuard;
 import com.aidemo.api.warehouse.vo.DatasourceRequest;
@@ -325,8 +330,10 @@ public class DatasourceServiceImpl implements DatasourceService {
             providerFactory.getMysqlProvider().removePool(id);
         } else if (TYPE_POSTGRESQL.equals(type) || TYPE_OPENGAUSS.equals(type)) {
             providerFactory.getPostgreSQLProvider().removePool(id);
-        } else if (TYPE_DORIS.equals(type)) {
-            providerFactory.getDorisProvider().removePool(id);
+        } else {
+            if (TYPE_DORIS.equals(type)) {
+                providerFactory.getDorisProvider().removePool(id);
+            }
         }
     }
     /**

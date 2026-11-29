@@ -14,8 +14,16 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 import java.util.List;
+/**
+ * FilterController：REST 控制器。
+ */
 @Slf4j
 @Tag(name = "过滤组件管理", description = "大屏过滤组件CRUD")
 @RestController
@@ -35,8 +43,8 @@ public class FilterController {
     @OperationLog(module = "数据大屏", operation = "查询", description = "查询大屏过滤组件")
     @PostMapping("/list")
     public Result<List<FilterVO>> listByPanelId(@Valid @RequestBody PanelIdSo so,
-                                                @RequestHeader(value = "X-Operator-Name", required = false) String operatorName,
-                                                @RequestHeader(value = "X-Username", required = false) String username) {
+            @RequestHeader(value = "X-Operator-Name", required = false) String operatorName,
+            @RequestHeader(value = "X-Username", required = false) String username) {
         log.info("[FilterController#listByPanelId] POST /api/bi/filter/list, panelId={}", so.getPanelId());
         panelService.assureWriteAccess(so.getPanelId(), operator(operatorName, username));
         return Result.success(filterService.listByPanelId(so.getPanelId()));
@@ -45,16 +53,31 @@ public class FilterController {
     @OperationLog(module = "数据大屏", operation = "保存", description = "保存过滤组件")
     // by [GLM] CHB 等保遗留 #6：保存属写操作，服务层先校验目标大屏写权限
     // （创建者本人/admin），操作人取网关注入头（X-Operator-Name 兜底 X-Username）。
+    /**
+    * 对目标数据 执行保存 操作。
+     *
+    * @param request 参数。
+    * @param operatorName 参数。
+    * @return 结果。
+     */
     @PostMapping("/save")
     public Result<Long> save(@RequestBody FilterSaveRequest request,
                              @RequestHeader(value = "X-Operator-Name", required = false) String operatorName,
                              @RequestHeader(value = "X-Username", required = false) String username) {
-        log.info("[FilterController#save] POST /api/bi/filter/save, panelId={}, label={}", request.getPanelId(), request.getLabel());
+        log.info("[FilterController#save] POST /api/bi/filter/save, panelId={}, label={}",
+                request.getPanelId(), request.getLabel());
         return Result.success(filterService.save(request.getPanelId(), request, operator(operatorName, username)));
     }
     @Operation(summary = "删除过滤组件")
     @OperationLog(module = "数据大屏", operation = "删除", description = "删除过滤组件")
     // by [GLM] CHB P0-4 IDOR：删除前在服务层反查组件所属大屏并做所有权校验。
+    /**
+    * 对目标数据 执行删除 操作。
+     *
+    * @param request 参数。
+    * @param operatorName 参数。
+    * @return 结果。
+     */
     @PostMapping("/delete")
     public Result<Void> delete(@Valid @RequestBody IdSo request,
                                @RequestHeader(value = "X-Operator-Name", required = false) String operatorName,
@@ -64,7 +87,10 @@ public class FilterController {
         return Result.success();
     }
     /** 取网关注入的操作人名（X-Operator-Name 兜底 X-Username），用于大屏衍生资源所有权校验 // by [GLM] CHB */
-    private String operator(String operatorName, String username) {
-        return operatorName != null && !operatorName.isBlank() ? operatorName : username;
+    private static String operator(String operatorName, String username) {
+        if (operatorName != null && !operatorName.isBlank()) {
+            return operatorName;
+        }
+        return username;
     }
 }

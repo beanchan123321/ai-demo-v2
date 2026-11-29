@@ -25,6 +25,12 @@ public final class SqlErrorTranslator {
         }
         String d = dialect == null ? "" : dialect.toLowerCase();
         String e = raw.toLowerCase();
+        // by [GLM] CHB S1541：翻译链拆入 firstTranslated，主方法只做入参校验
+        return firstTranslated(e, raw, d);
+    }
+
+    /** 依序尝试各错误族翻译，返回首个命中；全不命中回退行形状翻译 // by [GLM] CHB S1541 提取 */
+    private static String firstTranslated(String e, String raw, String d) {
         boolean pgLike = d.contains("postgres") || d.contains("opengauss") || d.contains("gauss");
         String translated = translateObjectMissing(e, raw);
         if (translated != null) {
@@ -99,11 +105,21 @@ public final class SqlErrorTranslator {
     }
     /** 类型问题 */
     private static String translateTypeMismatch(String e, String raw) {
-        if (e.contains("invalid input syntax for type") || e.contains("truncated incorrect") || e.contains("incorrect datetime value")
-                || e.contains("data too long") || e.contains("value too long")) {
+        // by [GLM] CHB S1067：条件拆为两个判定辅助，单表达式运算符 ≤3
+        if (isTypeMismatchSyntax(e) || isTypeMismatchLength(e)) {
             return "数据类型不匹配：某列的值无法按列类型解析（如文本转数字/日期格式非法/长度超限），请检查待写入或比较的数据格式。 原始报错: " + raw;
         }
         return null;
+    }
+
+    /** 类型不匹配-解析失败族（语法/格式类关键词） */
+    private static boolean isTypeMismatchSyntax(String e) {
+        return e.contains("invalid input syntax for type") || e.contains("truncated incorrect") || e.contains("incorrect datetime value");
+    }
+
+    /** 类型不匹配-长度超限族 */
+    private static boolean isTypeMismatchLength(String e) {
+        return e.contains("data too long") || e.contains("value too long");
     }
     /** 聚合/分组 */
     private static String translateGroupBy(String e, String raw) {

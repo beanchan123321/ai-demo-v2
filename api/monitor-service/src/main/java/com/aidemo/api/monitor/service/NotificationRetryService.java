@@ -1,6 +1,8 @@
 //@AI-GEN:2026-11-19 [MOD] by [GLM] CHB 架构债 A7：手工 JSON mapper 收敛到 common JsonMapperFactory（统一 JavaTime/未知字段基线）
 //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S1192：邮件 SMTP 超时字面量 "10000" 常量化
 //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
+//@AI-GEN:2026-11-29 [FIX] by [GLM] CHB ADV-152 Sonar：S109 常量化 / S2221 catch 收窄 / S1774 三元拆解 /
+// S1541+S1941+S9391+S4248 重构 / S2325 static
 package com.aidemo.api.monitor.service;
 
 import com.aidemo.api.monitor.entity.MonitorNotificationHistory;
@@ -18,11 +20,15 @@ import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
+import java.util.regex.Pattern;
 
 /**
  * 失败通知重试服务
@@ -36,6 +42,21 @@ public class NotificationRetryService {
 
     /** SMTP 超时（毫秒），connect/read/write 三处共用（S1192 常量化） */
     private static final String MAIL_TIMEOUT_MS = "10000";
+
+    /** 重试任务集群锁时间桶长度（毫秒），与 cron 每 2 分钟对齐 */
+    private static final long RETRY_LOCK_SLOT_MS = 120_000L;
+
+    /** 重试任务集群锁窗口（分钟），锁持有跨度覆盖多轮重试 */
+    private static final int RETRY_LOCK_WINDOW_MINUTES = 6;
+
+    /** 单轮重试候选条数上限 */
+    private static final int RETRY_BATCH_LIMIT = 20;
+
+    /** SMTP 隐式 SSL 端口：465 走 ssl.enable，其余端口走 STARTTLS */
+    private static final int SMTP_SSL_PORT = 465;
+
+    /** 收件人分隔符：逗号/分号/换行（与 PiiMask.maskRecipient 口径一致） */
+    private static final Pattern RECIPIENT_SPLIT_PATTERN = Pattern.compile("[,;\\n]+");
 
     private final NotificationHistoryMapper notificationHistoryMapper;
     private final NotificationChannelMapper notificationChannelMapper;
@@ -67,14 +88,14 @@ public class NotificationRetryService {
     public void retryFailedNotifications() {
         // 两分钟桶判重：多节点部署时只有一个节点重试，否则同一封失败邮件会被重复发送
         if (!clusterJobLock.tryAcquirePeriodSlot(
-                "monitor:notification-retry", 120_000L, java.time.Duration.ofMinutes(6))) {
+                "monitor:notification-retry", RETRY_LOCK_SLOT_MS, Duration.ofMinutes(RETRY_LOCK_WINDOW_MINUTES))) {
             log.debug("[retryFailedNotifications] 本时间桶已由其他节点执行，跳过");
             return;
         }
         List<MonitorNotificationHistory> candidates;
         try {
-            candidates = notificationHistoryMapper.selectRetryCandidates(retryMax, 20);
-        } catch (Exception e) {
+            candidates = notificationHistoryMapper.selectRetryCandidates(retryMax, RETRY_BATCH_LIMIT);
+        } catch (RuntimeException e) {
             log.error("[retryFailedNotifications] 查询重试候选失败: {}", e.getMessage());
             return;
         }
@@ -90,7 +111,12 @@ public class NotificationRetryService {
                 notificationHistoryMapper.updateRetryResult(history.getId(), "SENT", null, nextRetry);
                 log.info("[retryFailedNotifications] 重试成功，historyId={}, 第{}次", history.getId(), nextRetry);
             } catch (Exception e) {
-                String status = nextRetry >= retryMax ? "FAILED" : "RETRY";
+                String status;
+                if (nextRetry >= retryMax) {
+                    status = "FAILED";
+                } else {
+                    status = "RETRY";
+                }
                 notificationHistoryMapper.updateRetryResult(history.getId(), status,
                         "重试第" + nextRetry + "次失败：" + e.getMessage(), nextRetry);
                 log.warn("[retryFailedNotifications] 重试失败，historyId={}, 状态={}, {}",
@@ -101,18 +127,51 @@ public class NotificationRetryService {
 
     /**
      * 按历史记录中的收件人与内容重发邮件（发件账号取当前启用的 SEND 渠道）
+     *
+     * @param history 待重试的通知历史记录
+     * @throws Exception 邮件构建或发送失败时抛出
      */
     private void retrySendEmail(MonitorNotificationHistory history) throws Exception {
-        List<String> recipients = new ArrayList<>();
-        for (String item : String.valueOf(history.getRecipient()).split("[,;\\n]+")) {
-            if (!item.isBlank()) {
-                recipients.add(item.trim());
-            }
+        List<String> recipients = parseRecipients(history);
+        SmtpSendSetup setup = buildMailSender();
+        JavaMailSenderImpl mailSender = setup.mailSender();
+
+        MimeMessage message = mailSender.createMimeMessage();
+        MimeMessageHelper helper = new MimeMessageHelper(message, "UTF-8");
+        helper.setFrom(setup.from());
+        helper.setTo(recipients.toArray(new String[0]));
+        helper.setSubject("AI Demo 监控告警（重试）");
+        String textContent = history.getNotificationContent();
+        if (textContent == null) {
+            textContent = "";
         }
+        helper.setText(textContent, false);
+        mailSender.send(message);
+    }
+
+    /**
+     * 从历史记录解析收件人列表（逗号/分号/换行分隔，去空白项并 trim）
+     *
+     * @param history 通知历史记录
+     * @return 有效收件人列表；为空时抛 IllegalArgumentException
+     */
+    private List<String> parseRecipients(MonitorNotificationHistory history) {
+        List<String> recipients = Arrays.stream(RECIPIENT_SPLIT_PATTERN.split(String.valueOf(history.getRecipient())))
+                .filter(item -> !item.isBlank())
+                .map(String::trim)
+                .toList();
         if (recipients.isEmpty()) {
             throw new IllegalArgumentException("历史记录无收件人");
         }
+        return recipients;
+    }
 
+    /**
+     * 构建 SMTP 发送器（发件账号取当前启用的 SEND 渠道，缺省回落全局配置）
+     *
+     * @return 发送器与发件地址组装结果
+     */
+    private SmtpSendSetup buildMailSender() throws Exception {
         Map<String, Object> sendConfig = new HashMap<>();
         NotificationChannel sendChannel = notificationChannelMapper.selectEnabledEmailSendChannel();
         if (sendChannel != null && sendChannel.getConfig() != null) {
@@ -136,10 +195,10 @@ public class NotificationRetryService {
         mailSender.setPort(port);
         mailSender.setUsername(username);
         mailSender.setPassword(password);
-        java.util.Properties props = mailSender.getJavaMailProperties();
+        Properties props = mailSender.getJavaMailProperties();
         props.put("mail.smtp.auth", "true");
         //@AI-GEN:2026-10-22 [MOD] by CHB 与主发送链路保持一致：465 隐式 SSL，587/25 走 STARTTLS，显式 LOGIN
-        if (port == 465) {
+        if (port == SMTP_SSL_PORT) {
             props.put("mail.smtp.ssl.enable", "true");
         } else {
             props.put("mail.smtp.starttls.enable", "true");
@@ -148,17 +207,23 @@ public class NotificationRetryService {
         props.put("mail.smtp.connectiontimeout", MAIL_TIMEOUT_MS);
         props.put("mail.smtp.timeout", MAIL_TIMEOUT_MS);
         props.put("mail.smtp.writetimeout", MAIL_TIMEOUT_MS);
-
-        MimeMessage message = mailSender.createMimeMessage();
-        MimeMessageHelper helper = new MimeMessageHelper(message, "UTF-8");
-        helper.setFrom(from);
-        helper.setTo(recipients.toArray(new String[0]));
-        helper.setSubject("AI Demo 监控告警（重试）");
-        helper.setText(history.getNotificationContent() == null ? "" : history.getNotificationContent(), false);
-        mailSender.send(message);
+        return new SmtpSendSetup(mailSender, from);
     }
 
-    private String str(Object value) {
-        return value == null ? "" : String.valueOf(value).trim();
+    /** SMTP 发送组装结果：已配置的发送器 + 解析后的发件地址 */
+    private record SmtpSendSetup(JavaMailSenderImpl mailSender, String from) {
+    }
+
+    /**
+     * 空安全字符串化并去除首尾空白
+     *
+     * @param value 原始值
+     * @return 字符串形式；null 返回空串
+     */
+    private static String str(Object value) {
+        if (value == null) {
+            return "";
+        }
+        return String.valueOf(value).trim();
     }
 }

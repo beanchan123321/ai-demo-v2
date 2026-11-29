@@ -67,43 +67,67 @@ public class SyncTaskMonitorService {
             log.warn("[monitor] 无法获取任务状态, taskId={}, jobId={}", task.getId(), task.getSeatunnelJobId());
             return;
         }
+        JobStatusMetrics metrics = parseJobStatusMetrics(status);
+        switch (normalizeJobStatus(metrics.jobStatus())) {
+            case "running" -> handleRunning(task, metrics);
+            case "finished" -> handleFinished(task, metrics.writeRows());
+            case "failed" -> handleFailed(task, status);
+            case "canceled" -> handleCanceled(task);
+            default -> log.debug("[monitor] 未知状态: {}, taskId={}", metrics.jobStatus(), task.getId());
+        }
+    }
+
+    /** SeaTunnel 作业状态指标：原始状态串与读/写行数 */
+    private record JobStatusMetrics(String jobStatus, long readRows, long writeRows) {
+    }
+
+    /** S1541 拆分辅助：解析作业状态与读/写行数，缺失字段回退 UNKNOWN/0 */
+    private JobStatusMetrics parseJobStatusMetrics(JsonNode status) {
         String jobStatus = status.has("status") ? status.get("status").asText() : "UNKNOWN";
         long readRows = status.has("readRowCount") ? status.get("readRowCount").asLong() : 0;
         long writeRows = status.has("writeRowCount") ? status.get("writeRowCount").asLong() : 0;
-        switch (jobStatus) {
-            case "RUNNING":
-            case "running":
-                // 更新同步进度（专用方法：写 sync_count/last_sync_time/status，不再走缺列的通用 update）
-                assertUpdated("进度", syncTaskMapper.updateStatusAndSyncCount(
-                        task.getId(), "syncing", task.getSeatunnelJobId(), writeRows));
-                log.debug("[monitor] 任务运行中, taskId={}, readRows={}, writeRows={}",
-                        task.getId(), readRows, writeRows);
-                break;
-            case "FINISHED":
-            case "finished":
-                // 任务完成
-                assertUpdated("完成", syncTaskMapper.updateStatusAndSyncCount(
-                        task.getId(), "success", task.getSeatunnelJobId(), writeRows));
-                log.info("[monitor] 任务完成, taskId={}, totalRows={}", task.getId(), writeRows);
-                break;
-            case "FAILED":
-            case "failed":
-                // 任务失败
-                String errorMsg = status.has("errorMsg") ? status.get("errorMsg").asText() : "SeaTunnel 作业失败";
-                assertUpdated("失败", syncTaskMapper.updateStatusAndError(
-                        task.getId(), "failed", task.getSeatunnelJobId(), errorMsg));
-                log.error("[monitor] 任务失败, taskId={}, error={}", task.getId(), errorMsg);
-                break;
-            case "CANCELED":
-            case "canceled":
-                // 任务被取消
-                assertUpdated("取消", syncTaskMapper.updateStatus(
-                        task.getId(), "stopped", task.getSeatunnelJobId()));
-                log.info("[monitor] 任务已取消, taskId={}", task.getId());
-                break;
-            default:
-                log.debug("[monitor] 未知状态: {}, taskId={}", jobStatus, task.getId());
-        }
+        return new JobStatusMetrics(jobStatus, readRows, writeRows);
+    }
+
+    /** S1541 拆分辅助：大小写归一化作业状态（RUNNING/running→running 等），未知原样返回 */
+    private String normalizeJobStatus(String jobStatus) {
+        return switch (jobStatus) {
+            case "RUNNING" -> "running";
+            case "FINISHED" -> "finished";
+            case "FAILED" -> "failed";
+            case "CANCELED" -> "canceled";
+            default -> jobStatus;
+        };
+    }
+
+    /** S1541 拆分辅助：运行中任务——更新同步进度（专用方法写 sync_count/last_sync_time/status） */
+    private void handleRunning(DwSyncTask task, JobStatusMetrics metrics) {
+        assertUpdated("进度", syncTaskMapper.updateStatusAndSyncCount(
+                task.getId(), "syncing", task.getSeatunnelJobId(), metrics.writeRows()));
+        log.debug("[monitor] 任务运行中, taskId={}, readRows={}, writeRows={}",
+                task.getId(), metrics.readRows(), metrics.writeRows());
+    }
+
+    /** S1541 拆分辅助：任务完成——状态置 success 并落写入行数 */
+    private void handleFinished(DwSyncTask task, long writeRows) {
+        assertUpdated("完成", syncTaskMapper.updateStatusAndSyncCount(
+                task.getId(), "success", task.getSeatunnelJobId(), writeRows));
+        log.info("[monitor] 任务完成, taskId={}, totalRows={}", task.getId(), writeRows);
+    }
+
+    /** S1541 拆分辅助：任务失败——取 errorMsg（缺省文案不变）并置 failed */
+    private void handleFailed(DwSyncTask task, JsonNode status) {
+        String errorMsg = status.has("errorMsg") ? status.get("errorMsg").asText() : "SeaTunnel 作业失败";
+        assertUpdated("失败", syncTaskMapper.updateStatusAndError(
+                task.getId(), "failed", task.getSeatunnelJobId(), errorMsg));
+        log.error("[monitor] 任务失败, taskId={}, error={}", task.getId(), errorMsg);
+    }
+
+    /** S1541 拆分辅助：任务被取消——状态置 stopped */
+    private void handleCanceled(DwSyncTask task) {
+        assertUpdated("取消", syncTaskMapper.updateStatus(
+                task.getId(), "stopped", task.getSeatunnelJobId()));
+        log.info("[monitor] 任务已取消, taskId={}", task.getId());
     }
     /** 断言监控写库确实落行：0 行说明任务状态已被其它实例改写（如已停/已删），不能当作成功静默吞掉 */
     private void assertUpdated(String scene, int rows) {

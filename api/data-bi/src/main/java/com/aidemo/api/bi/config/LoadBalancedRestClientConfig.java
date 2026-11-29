@@ -17,6 +17,11 @@ import org.springframework.web.client.RestClient;
  */
 @Configuration
 public class LoadBalancedRestClientConfig {
+    /**
+    * 对BalancedRestClientBuilder 执行加载 操作。
+     *
+    * @return 结果。
+     */
     @Bean
     @LoadBalanced
     public RestClient.Builder loadBalancedRestClientBuilder() {

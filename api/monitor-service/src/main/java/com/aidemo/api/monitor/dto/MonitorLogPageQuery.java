@@ -1,5 +1,7 @@
 //@AI-GEN:2026-11-11 [NEW] by [GLM] CHB URL去ID
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S9438：pageNum/pageSize 补显式 setter（Lombok 生成的 setter 分析器不可见，显式声明消除“永不重赋值”误报，行为不变）
+//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S9438：pageNum/pageSize 补显式 setter
+//（Lombok 生成的 setter 分析器不可见，显式声明消除“永不重赋值”误报，行为不变）
+//@AI-GEN:2026-11-29 [FIX] by [GLM] CHB ADV-152 Sonar：S103 长行拆分 / S109 魔法值常量化（默认页大小 50）
 package com.aidemo.api.monitor.dto;
 
 import jakarta.validation.constraints.NotNull;
@@ -13,6 +15,9 @@ import java.time.LocalDateTime;
  */
 @Data
 public class MonitorLogPageQuery {
+
+    /** 默认每页条数（S109 常量化） */
+    private static final int DEFAULT_PAGE_SIZE = 50;
 
     /** 监控规则 ID（必填，本端点因该 ID 类参数而翻转） */
     @NotNull(message = "规则ID不能为空")
@@ -28,7 +33,7 @@ public class MonitorLogPageQuery {
     private Integer pageNum = 1;
 
     /** 每页条数，默认 50（上限 200，Controller 侧钳制） */
-    private Integer pageSize = 50;
+    private Integer pageSize = DEFAULT_PAGE_SIZE;
 
     /** 显式 getter：Lombok 生成的实现 Sonar 不可见（S1450/S9438） //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB */
     public Integer getPageNum() {

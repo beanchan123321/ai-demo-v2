@@ -88,7 +88,7 @@ public class DlqAlertSender {
         }
     }
 
-    private String truncate(String value, int maxLength) {
+    private static String truncate(String value, int maxLength) {
         if (value == null) {
             return "";
         }

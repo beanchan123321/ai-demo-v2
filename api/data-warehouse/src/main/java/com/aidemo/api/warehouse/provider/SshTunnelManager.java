@@ -113,7 +113,9 @@ public class SshTunnelManager {
         return t;
     }
     private void closeQuietly(Tunnel t) {
-        if (t == null) return;
+        if (t == null) {
+            return;
+        }
         try {
             if (t.session != null && t.session.isConnected()) {
                 t.session.disconnect();

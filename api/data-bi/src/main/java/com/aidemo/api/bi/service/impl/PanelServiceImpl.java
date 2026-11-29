@@ -31,23 +31,33 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.StreamSupport;
 import com.aidemo.common.util.SqlLikeEscape;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.util.Locale;
+    /**
+     * 大屏驾驶舱应用服务：目录树、草稿/发布分离、发布范围、首页三级解析与权限收口。
+     */
 @Slf4j
 @Service
 @RequiredArgsConstructor
-/**
- * 大屏驾驶舱应用服务：目录树、草稿/发布分离、发布范围、首页三级解析与权限收口。
- */
 public class PanelServiceImpl implements PanelService {
     // by [GLM] CHB Sonar S1192/S1213：重复字面量提取常量（节点类型/发布状态/范围/JSON 键）并上移至类头
+    /** 冻结/回读发布内容共用；注册 JavaTimeModule 保证 LocalDateTime 序列化兼容 */
+    private static final com.fasterxml.jackson.databind.ObjectMapper PUBLISHED_CONTENT_MAPPER =
+            new com.fasterxml.jackson.databind.ObjectMapper()
+                    .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
     private static final String NODE_TYPE_PANEL = "panel";
     private static final String STATUS_PUBLISHED = "published";
     private static final String KEY_SNAPSHOT = "snapshot";
@@ -193,7 +203,7 @@ public class PanelServiceImpl implements PanelService {
     }
 
     /** 已发布卡片 VO 组装：清空大字段并回填冻结快照。 */
-    private PanelVO toPublishedCard(BiPanelGroup entity, Map<Long, BiPanelPublished> blobMap) {
+    private static PanelVO toPublishedCard(BiPanelGroup entity, Map<Long, BiPanelPublished> blobMap) {
         PanelVO vo = PanelVO.fromEntity(entity);
         vo.setPanelStyle(null);
         vo.setPanelData(null);
@@ -206,7 +216,8 @@ public class PanelServiceImpl implements PanelService {
                     vo.setSnapshot(frozenSnapshot);
                 }
             } catch (Exception ignore) {
-                // 快照覆盖失败保持原值
+                // 快照覆盖失败保持原值 // by [Codex] Sonar S1166：空捕获补 debug 日志
+                log.debug("[toPublishedCard] 发布快照解析失败, panelId={}", entity.getId());
             }
         }
         return vo;
@@ -272,7 +283,7 @@ public class PanelServiceImpl implements PanelService {
             chart = chartViewMapper.selectById(chartId);
         }
         if (chart == null || !panelId.equals(chart.getPanelId())
-                || !java.util.Objects.equals(datasetId, chart.getTableId())) {
+                || !Objects.equals(datasetId, chart.getTableId())) {
             throw new BusinessException(FORBIDDEN, "图表或数据集不属于该已发布看板");
         }
     }
@@ -304,6 +315,11 @@ public class PanelServiceImpl implements PanelService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     // by [GLM] CHB COD-AUTH：create_by 是所有权凭据，operator 缺失 401（不再落无主行）
+    /**
+    * 对目标数据 执行保存 操作。
+     *
+    * @param request 参数。
+     */
     public void save(PanelRequest request, String operatorName) {
         log.info("[save] 创建大屏, name={}, nodeType={}, operator={}",
                 request.getName(), request.getNodeType(), operatorName);
@@ -473,7 +489,7 @@ public class PanelServiceImpl implements PanelService {
             return;
         }
         BiPanelPublished pp = panelPublishedMapper.selectByPanelId(panelId);
-        String scope = java.util.Optional.ofNullable(meta.getPublishScope()).orElse(SCOPE_ALL);
+        String scope = Optional.ofNullable(meta.getPublishScope()).orElse(SCOPE_ALL);
         if (pp != null && pp.getPublishScope() != null && !pp.getPublishScope().isBlank()) {
             scope = pp.getPublishScope();
         }
@@ -572,6 +588,12 @@ public class PanelServiceImpl implements PanelService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     // by [GLM] CHB Sonar S3776：发布范围/目标解析与落库提取为私有方法（校验口径不变）
+    /**
+    * 处理发布。
+     *
+    * @param id 参数。
+    * @param request 参数。
+     */
     public void publish(Long id, PublishRequest request, String operatorName) {
         assureWriteAccess(id, operatorName);
         BiPanelGroup entity = panelGroupMapper.selectMetaById(id);
@@ -670,9 +692,7 @@ public class PanelServiceImpl implements PanelService {
         panelGroupMapper.insertPublishTargets(id, rows);
     }
     // ═══ 草稿/发布分离（ by [GLM] ZR）═══
-    private static final com.fasterxml.jackson.databind.ObjectMapper PUBLISHED_CONTENT_MAPPER =
-            new com.fasterxml.jackson.databind.ObjectMapper()
-                    .registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule());
+
     /** 发布时冻结当前草稿内容（面板大字段 + 全部图表配置）到 bi_panel_published */
     private void freezePublishedContent(Long panelId, String scope) {
         BiPanelGroup full = panelGroupMapper.selectById(panelId);
@@ -719,7 +739,7 @@ public class PanelServiceImpl implements PanelService {
     }
 
     /** 解析冻结内容并回填实体大字段，失败返回 null 回退实时行。 */
-    private List<BiChartView> parseFrozenContent(BiPanelPublished pp, BiPanelGroup entity) {
+    private static List<BiChartView> parseFrozenContent(BiPanelPublished pp, BiPanelGroup entity) {
         try {
             JsonNode contentNode = PUBLISHED_CONTENT_MAPPER.readTree(pp.getContent());
             if (contentNode.hasNonNull(KEY_PANEL_DATA)) {
@@ -743,7 +763,7 @@ public class PanelServiceImpl implements PanelService {
         }
     }
     /** 发布态实体判定（含空值与状态一致性）。 */
-    private boolean isPublishedEntity(BiPanelGroup entity) {
+    private static boolean isPublishedEntity(BiPanelGroup entity) {
         return entity != null && STATUS_PUBLISHED.equals(entity.getStatus());
     }
 
@@ -751,22 +771,40 @@ public class PanelServiceImpl implements PanelService {
     public com.aidemo.api.bi.vo.ChartVO getPublishedChartVO(Long panelId, Long chartId) {
         BiPanelPublished pp = panelPublishedMapper.selectByPanelId(panelId);
         if (pp != null) {
-            try {
-                for (JsonNode chartNode : PUBLISHED_CONTENT_MAPPER.readTree(pp.getContent()).path(KEY_CHARTS)) {
-                    if (chartNode.path("id").asLong() == chartId) {
-                        BiChartView entity = PUBLISHED_CONTENT_MAPPER.treeToValue(chartNode, BiChartView.class);
-                        return ChartVO.fromEntity(entity);
-                    }
-                }
-                // 冻结内容中无该图表（发布后新增的草稿图表不对外可见）
-                return null;
-            } catch (Exception e) {
-                log.warn("[getPublishedChartVO] 冻结图表解析失败, panelId={}, chartId={}", panelId, chartId, e);
-            }
+            return loadPublishedChartOrFallback(pp, panelId, chartId);
         }
-        // 历史发布（无冻结内容）兼容：回退实时行。
-        // // by [GLM] CHB P0-4 IDOR（渗透用例 406）：回退分支必须校验
-        // 图表实际归属大屏与链接 panelId 一致，防用他人大屏的 chartId 越权读取实时图表。
+        return loadLiveChartVO(panelId, chartId);
+    }
+    /**
+     * 冻结内容优先取图：命中即返回；"冻结内容确认不存在"直接返回 null 不回退（发布后新增草稿图表不对外可见）；
+     * 仅解析异常降级实时行。
+     */
+    private ChartVO loadPublishedChartOrFallback(BiPanelPublished pp, Long panelId, Long chartId) {
+        try {
+            return StreamSupport.stream(
+                    PUBLISHED_CONTENT_MAPPER.readTree(pp.getContent()).path(KEY_CHARTS).spliterator(), false)
+                    .filter(chartNode -> chartNode.path("id").asLong() == chartId)
+                    .findFirst()
+                    .map(chartNode -> toFrozenChartVO(chartNode, panelId, chartId))
+                    .filter(vo -> vo != null)
+                    .orElse(null);
+        } catch (Exception e) {
+            log.warn("[getPublishedChartVO] 冻结图表解析失败, panelId={}, chartId={}, 回退实时行", panelId, chartId, e);
+        }
+        return loadLiveChartVO(panelId, chartId);
+    }
+    /** 冻结图表节点反序列化并转 VO（供流查找复用）。 */
+    private static ChartVO toFrozenChartVO(JsonNode chartNode, Long panelId, Long chartId) {
+        try {
+            BiChartView entity = PUBLISHED_CONTENT_MAPPER.treeToValue(chartNode, BiChartView.class);
+            return ChartVO.fromEntity(entity);
+        } catch (Exception e) {
+            log.warn("[getPublishedChartVO] 冻结图表节点转换失败, panelId={}, chartId={}, 回退实时行", panelId, chartId, e);
+            return null;
+        }
+    }
+    /** 实时行回退（历史发布无冻结内容兼容）+ 归属校验（P0-4 IDOR 收口）。 */
+    private ChartVO loadLiveChartVO(Long panelId, Long chartId) {
         BiChartView live = chartViewMapper.selectById(chartId);
         if (live == null || live.getPanelId() == null || !live.getPanelId().equals(panelId)) {
             Long livePanelId = null;
@@ -788,6 +826,11 @@ public class PanelServiceImpl implements PanelService {
     @Override
     @Transactional(rollbackFor = Exception.class)
     // by [GLM] ZR
+    /**
+    * 对首页大屏 执行设置 操作。
+     *
+    * @param id 参数。
+     */
     public void setHomePanel(Long id, String operatorName) {
         log.info("[setHomePanel] 设为首页, id={}, operator={}", id, operatorName);
         assureWriteAccess(id, operatorName);
@@ -807,6 +850,11 @@ public class PanelServiceImpl implements PanelService {
     // by [GLM] ZR（三级解析：个人 > 角色组 > 全局；任一级无权查看则继续降级）
     // by [GLM] CHB 回传 homeSource（USER/ROLE_GROUP/ROLE/GLOBAL/DEFAULT）与 personalHomeId：
     // 个人绑定解除后会降级命中全局/角色组首页，若仍按"实际首页"判定，前端会把继承首页误显示为「取消我的首页」且点击无效
+    /**
+    * 对首页大屏For用户 执行获取 操作。
+     *
+    * @return 结果。
+     */
     public PanelVO getHomePanelForUser(Long userId) {
         requireAuthenticatedUser(userId);
         // 个人绑定（即使本人当前无权查看该大屏也回传，供前端准确显示"我的首页"状态）
@@ -815,45 +863,60 @@ public class PanelServiceImpl implements PanelService {
         if (personal != null) {
             personalPanelId = personal.getPanelId();
         }
-        // 1. 个人专属首页
+        // 1. 个人专属首页（命中即标注来源与个人绑定 ID）
         PanelVO vo = tryHomePanel(personalPanelId, userId, "个人");
         if (vo != null) {
             return annotateHomeSource(vo, HOME_SOURCE_USER, personalPanelId);
         }
-        // by [GLM] CHB Sonar S3776：角色组/角色绑定降级提取为私有方法（降级顺序不变）
         // 2. 角色组专属首页（多组按绑定更新时间倒序，命中第一个有权看的）
-        List<Long> userGroupIds = homeScopeMapper.selectUserGroupIds(userId);
-        vo = tryScopeHome(userGroupIds, userId, personalPanelId,
-                "角色组", HOME_SOURCE_ROLE_GROUP, homeScopeMapper::selectRoleGroupBindings);
-        if (vo != null) {
-            return vo;
+        if (vo == null) {
+            List<Long> userGroupIds = homeScopeMapper.selectUserGroupIds(userId);
+            vo = tryScopeHome(userGroupIds, userId, personalPanelId,
+                    "角色组", HOME_SOURCE_ROLE_GROUP, homeScopeMapper::selectRoleGroupBindings);
         }
         // 3. 角色级首页（所属启用角色，多角色按绑定更新时间倒序） // by [GLM] ZR
-        List<Long> userRoleIds = homeScopeMapper.selectUserRoleIds(userId);
-        vo = tryScopeHome(userRoleIds, userId, personalPanelId,
-                "角色", HOME_SOURCE_ROLE, homeScopeMapper::selectRoleBindings);
+        if (vo == null) {
+            List<Long> userRoleIds = homeScopeMapper.selectUserRoleIds(userId);
+            vo = tryScopeHome(userRoleIds, userId, personalPanelId,
+                    "角色", HOME_SOURCE_ROLE, homeScopeMapper::selectRoleBindings);
+        }
+        // 4. 全局首页（is_home）
+        if (vo == null) {
+            vo = tryGlobalHome(userId, personalPanelId);
+        }
+        // 5. 默认驾驶舱兜底（系统内置，已发布；仍过权限校验）// by [GLM] ZR
+        if (vo == null) {
+            vo = tryDefaultHome(userId, personalPanelId);
+        }
         if (vo != null) {
             return vo;
         }
-        // 4. 全局首页（is_home）
+        log.debug("[getHomePanelForUser] 三级首页均未命中, 回退默认首页, userId={}", userId);
+        return null;
+    }
+    /** 全局首页（is_home）尝试：命中即标注来源返回（S1142：自 getHomePanelForUser 提取）。 */
+    private PanelVO tryGlobalHome(Long userId, Long personalPanelId) {
         BiPanelGroup home = panelGroupMapper.selectHomePanel();
         Long globalHomeId = null;
         if (home != null) {
             globalHomeId = home.getId();
         }
-        vo = tryHomePanel(globalHomeId, userId, "全局");
+        PanelVO vo = tryHomePanel(globalHomeId, userId, "全局");
         if (vo != null) {
             return annotateHomeSource(vo, HOME_SOURCE_GLOBAL, personalPanelId);
         }
-        // 5. 默认驾驶舱兜底（系统内置，已发布；仍过权限校验）// by [GLM] ZR
+        return null;
+    }
+    /** 默认驾驶舱兜底尝试（系统内置，已发布；仍过权限校验，S1142：自 getHomePanelForUser 提取）。 */
+    private PanelVO tryDefaultHome(Long userId, Long personalPanelId) {
         com.aidemo.api.bi.entity.BiPanelGroup defPanel = panelGroupMapper.selectDefaultPanel();
-        if (defPanel != null) {
-            vo = tryHomePanel(defPanel.getId(), userId, "默认驾驶舱");
-            if (vo != null) {
-                return annotateHomeSource(vo, HOME_SOURCE_DEFAULT, personalPanelId);
-            }
+        if (defPanel == null) {
+            return null;
         }
-        log.debug("[getHomePanelForUser] 三级首页均未命中, 回退默认首页, userId={}", userId);
+        PanelVO vo = tryHomePanel(defPanel.getId(), userId, "默认驾驶舱");
+        if (vo != null) {
+            return annotateHomeSource(vo, HOME_SOURCE_DEFAULT, personalPanelId);
+        }
         return null;
     }
     /**
@@ -862,17 +925,17 @@ public class PanelServiceImpl implements PanelService {
      */
     private PanelVO tryScopeHome(List<Long> scopeIds, Long userId, Long personalPanelId,
                                  String sourcePrefix, String homeSource,
-                                 java.util.function.Function<List<Long>, List<BiPanelHomeScope>> bindingsLoader) {
+                                 Function<List<Long>, List<BiPanelHomeScope>> bindingsLoader) {
         if (scopeIds == null || scopeIds.isEmpty()) {
             return null;
         }
-        for (BiPanelHomeScope binding : bindingsLoader.apply(scopeIds)) {
-            PanelVO vo = tryHomePanel(binding.getPanelId(), userId, sourcePrefix + binding.getScopeId());
-            if (vo != null) {
-                return annotateHomeSource(vo, homeSource, personalPanelId);
-            }
-        }
-        return null;
+        // by [Codex] Sonar S9391：存在性循环收敛为流查找，命中首个有权查看的绑定
+        return bindingsLoader.apply(scopeIds).stream()
+                .map(binding -> tryHomePanel(binding.getPanelId(), userId, sourcePrefix + binding.getScopeId()))
+                .filter(vo -> vo != null)
+                .findFirst()
+                .map(vo -> annotateHomeSource(vo, homeSource, personalPanelId))
+                .orElse(null);
     }
     /**
      * 标注生效首页来源与个人绑定，供前端区分"我的首页"和继承来的首页。
@@ -885,7 +948,7 @@ public class PanelServiceImpl implements PanelService {
     }
     /** 查询大屏发布范围与授权名单 // by [GLM] ZR */
     @Override
-    public java.util.Map<String, Object> getPublishInfo(Long panelId) {
+    public Map<String, Object> getPublishInfo(Long panelId) {
         BiPanelGroup panel = panelGroupMapper.selectMetaById(panelId);
         if (panel == null) {
             throw new BusinessException("驾驶舱不存在");
@@ -894,20 +957,23 @@ public class PanelServiceImpl implements PanelService {
     }
 
     /** 组装发布范围与授权名单视图（published 才回填名单）。 */
-    private java.util.Map<String, Object> collectPublishInfo(BiPanelGroup panel) {
-        java.util.Map<String, Object> info = new java.util.LinkedHashMap<>();
+    private Map<String, Object> collectPublishInfo(BiPanelGroup panel) {
+        Map<String, Object> info = new LinkedHashMap<>();
         boolean published = STATUS_PUBLISHED.equalsIgnoreCase(panel.getStatus());
         info.put("status", panel.getStatus());
         String publishScope = null;
         if (published) {
-            publishScope = java.util.Optional.ofNullable(panel.getPublishScope()).orElse(SCOPE_ALL);
+            publishScope = Optional.ofNullable(panel.getPublishScope()).orElse(SCOPE_ALL);
         }
         info.put("publishScope", publishScope);
-        List<java.util.Map<String, Object>> users = loadPublishNames(published && SCOPE_SELECTED.equals(panel.getPublishScope()),
+        boolean includeUsers = published && SCOPE_SELECTED.equals(panel.getPublishScope());
+        List<Map<String, Object>> users = loadPublishNames(includeUsers,
                 () -> panelGroupMapper.selectPublishUserNames(panel.getId()));
-        List<java.util.Map<String, Object>> roles = loadPublishNames(published && SCOPE_ROLE.equals(panel.getPublishScope()),
+        boolean includeRoles = published && SCOPE_ROLE.equals(panel.getPublishScope());
+        List<Map<String, Object>> roles = loadPublishNames(includeRoles,
                 () -> panelGroupMapper.selectPublishTargetNames(panel.getId(), SCOPE_ROLE));
-        List<java.util.Map<String, Object>> roleGroups = loadPublishNames(published && SCOPE_ROLE_GROUP.equals(panel.getPublishScope()),
+        boolean includeRoleGroups = published && SCOPE_ROLE_GROUP.equals(panel.getPublishScope());
+        List<Map<String, Object>> roleGroups = loadPublishNames(includeRoleGroups,
                 () -> panelGroupMapper.selectPublishTargetNames(panel.getId(), SCOPE_ROLE_GROUP));
         info.put("users", users);
         info.put("roles", roles);
@@ -916,8 +982,8 @@ public class PanelServiceImpl implements PanelService {
     }
 
     /** 条件加载发布名单，不满足条件返回空列表。 */
-    private List<java.util.Map<String, Object>> loadPublishNames(boolean required,
-            java.util.function.Supplier<List<java.util.Map<String, Object>>> loader) {
+    private List<Map<String, Object>> loadPublishNames(boolean required,
+            Supplier<List<Map<String, Object>>> loader) {
         if (!required) {
             return new ArrayList<>();
         }
@@ -939,7 +1005,7 @@ public class PanelServiceImpl implements PanelService {
             }
             // by [GLM] CHB 代设他人个人首页等同改他人配置 → 大屏归属校验；
             // 绑本人（自助场景）放行，保持普通用户设置个人驾驶舱能力。
-            if (!java.util.Objects.equals(scopeId, operatorUserId)) {
+            if (!Objects.equals(scopeId, operatorUserId)) {
                 assureWriteAccess(panelId, operatorName);
             }
             return scopeId;
@@ -986,6 +1052,13 @@ public class PanelServiceImpl implements PanelService {
     // by [GLM] ZR
     // by [GLM] CHB COD-AUTH：绑定 create_by 原经 String.valueOf(operatorUserId)，
     // userId 缺失时会落字面量 "null"——现入口先强制登录身份（401），杜绝 "null" 字符串入库。
+    /**
+    * 对首页作用域 执行设置 操作。
+     *
+    * @param panelId 参数。
+    * @param request 参数。
+    * @param operatorUserId 参数。
+     */
     public void setHomeScope(Long panelId, HomeScopeRequest request, Long operatorUserId, String operatorName) {
         requireAuthenticatedUser(operatorUserId);
         String scopeType = "";
@@ -1040,7 +1113,7 @@ public class PanelServiceImpl implements PanelService {
         // // by [GLM] CHB 批量取名称，消除循环 selectById（N+1，且原查询整行含大字段）
         List<Long> panelIds = scopes.stream()
                 .map(BiPanelHomeScope::getPanelId)
-                .filter(java.util.Objects::nonNull)
+                .filter(Objects::nonNull)
                 .distinct()
                 .toList();
         Map<Long, BiPanelGroup> panelMetas;
@@ -1065,6 +1138,13 @@ public class PanelServiceImpl implements PanelService {
     // by [GLM] CHB 等保遗留 #6：解除 ROLE_GROUP 绑定影响一群用户的首页，
     // 先反查绑定记录所属大屏并复用 assureWriteAccess（创建者本人/admin）；USER 作用域保留
     // "仅本人解除自身绑定"（绑定记录归本人所有，属个人偏好自助，不做大屏归属校验）。
+    /**
+    * 对首页作用域 执行删除 操作。
+     *
+    * @param scopeType 参数。
+    * @param scopeId 参数。
+    * @param operatorUserId 参数。
+     */
     public void deleteHomeScope(String scopeType, Long scopeId, Long operatorUserId, String operatorName) {
         String type = "";
         if (scopeType != null) {

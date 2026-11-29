@@ -224,7 +224,7 @@ public class SysUserServiceImpl implements SysUserService {
         }
     }
 
-    private com.aidemo.api.admin.entity.SysUserPasswordHistory historyOf(Long userId, String hash) {
+    private static com.aidemo.api.admin.entity.SysUserPasswordHistory historyOf(Long userId, String hash) {
         com.aidemo.api.admin.entity.SysUserPasswordHistory h = new com.aidemo.api.admin.entity.SysUserPasswordHistory();
         h.setId(IdUtil.nextId());
         h.setUserId(userId);
@@ -461,7 +461,9 @@ public class SysUserServiceImpl implements SysUserService {
      * @return true=在黑名单中（已注销）
      */
     public boolean isTokenBlacklisted(String token) {
-        if (token == null || token.isEmpty()) return true;
+        if (token == null || token.isEmpty()) {
+            return true;
+        }
         String blacklistKey = TOKEN_BLACKLIST_PREFIX + token;
         return Boolean.TRUE.equals(redisTemplate.hasKey(blacklistKey));
     }
@@ -705,7 +707,7 @@ public class SysUserServiceImpl implements SysUserService {
     }
 
     /** 联系方式归一化：null 统一落空串（= 清空），其余去除首尾空白 */
-    private String normalizeContact(String value) {
+    private static String normalizeContact(String value) {
         return value == null ? "" : value.trim();
     }
 
@@ -824,7 +826,7 @@ public class SysUserServiceImpl implements SysUserService {
     /**
      * 删除保护校验：不能删除超级管理员(id=1)、不能删除当前登录用户
      */
-    private void checkDeleteAllowed(java.util.List<Long> ids, Long currentUserId) {
+    private static void checkDeleteAllowed(java.util.List<Long> ids, Long currentUserId) {
         if (ids.contains(1L)) {
             throw new BusinessException("超级管理员不允许删除");
         }

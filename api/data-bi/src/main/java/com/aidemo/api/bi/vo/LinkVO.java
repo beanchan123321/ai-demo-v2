@@ -6,6 +6,9 @@ import com.fasterxml.jackson.databind.annotation.JsonSerialize;
 import lombok.Data;
 import org.springframework.beans.BeanUtils;
 import java.time.LocalDateTime;
+/**
+ * LinkVO：视图对象。
+ */
 @Data
 public class LinkVO {
     @JsonSerialize(using = ToStringSerializer.class)
@@ -21,6 +24,11 @@ public class LinkVO {
     private String linkUrl;
     private LocalDateTime expireTime;
     private LocalDateTime createTime;
+    /**
+    * 处理从Entity。
+     *
+    * @return 结果。
+     */
     public static LinkVO fromEntity(BiPanelLink entity) {
         LinkVO vo = new LinkVO();
         BeanUtils.copyProperties(entity, vo);

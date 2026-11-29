@@ -17,7 +17,11 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import okhttp3.*;
+import okhttp3.MediaType;
+import okhttp3.OkHttpClient;
+import okhttp3.Request;
+import okhttp3.RequestBody;
+import okhttp3.Response;
 import org.springframework.stereotype.Component;
 import java.time.LocalDateTime;
 import java.util.concurrent.CompletableFuture;
@@ -338,7 +342,7 @@ public class SeaTunnelJobManager {
         }
         return used;
     }
-    /** 构建 SeaTunnel JDBC Batch 全量作业配置（MySQL / PostgreSQL 系按数据源类型分支）。 */
+    /** 构建 SeaTunnel JDBC Batch 全量作业配置（MySQL / PostgreSQL 系按数据源类型分支）。 // by [GLM] CHB S1541 拆分 */
     private ObjectNode buildJdbcBatchJobConfig(DwSyncTask task, JsonNode sourceConfig, String dialect) {
         if (sourceConfig == null) {
             throw new BusinessException("批量同步缺少源数据源配置");
@@ -347,31 +351,69 @@ public class SeaTunnelJobManager {
         String database = sourceConfig.path(FIELD_DATABASE).asText("");
         String username = sourceConfig.path(FIELD_USERNAME).asText("");
         String password = sourceConfig.path(FIELD_PASSWORD).asText("");
-        int port = sourceConfig.path("port").asInt(DIALECT_OPENGAUSS.equals(dialect) || DIALECT_POSTGRESQL.equals(dialect) ? 5432 : 3306);
-        if (hostname.isBlank() || database.isBlank() || username.isBlank()) {
-            throw new BusinessException("批量同步数据源缺少 host/database/username 配置");
-        }
-        // by [GLM] CHB SEC-009：批量作业同样把 host 拼进 source.url，过 SSRF 黑名单
+        boolean pgFamily = isPgFamily(dialect);
+        int port = sourceConfig.path("port").asInt(pgFamily ? 5432 : 3306);
+        assertBatchSourceValid(hostname, database, username, task, sourceTable(task));
         JdbcUrlSanitizer.requireHost(hostname, "host");
+        String targetTable = assertBatchTargetTable(task);
+        String jdbcUrl = buildBatchJdbcUrl(pgFamily, hostname, port, database);
+        ObjectNode root = objectMapper.createObjectNode();
+        appendBatchEnv(root);
+        appendBatchSource(root, pgFamily, jdbcUrl, username, password, database, sourceTable(task));
+        root.putArray("transform");
+        appendBatchSink(root, task, targetTable);
+        return root;
+    }
+
+    /** PG/OpenGauss 方言族判定 */
+    private static boolean isPgFamily(String dialect) {
+        return DIALECT_OPENGAUSS.equals(dialect) || DIALECT_POSTGRESQL.equals(dialect);
+    }
+
+    /** 源表名提取与合法性校验 */
+    private static String sourceTable(DwSyncTask task) {
         String sourceTable = task.getSourceTable();
         if (sourceTable == null || !sourceTable.matches(IDENTIFIER_REGEX)) {
             throw new BusinessException("源表名包含非法字符");
         }
+        return sourceTable;
+    }
+
+    /** 批量源数据源基础校验：host/database/username 非空 */
+    private static void assertBatchSourceValid(String hostname, String database, String username, DwSyncTask task, String sourceTable) {
+        if (hostname.isBlank() || database.isBlank() || username.isBlank()) {
+            throw new BusinessException("批量同步数据源缺少 host/database/username 配置");
+        }
+    }
+
+    /** 批量目标表名提取（去库名前缀、小写）与合法性校验 */
+    private String assertBatchTargetTable(DwSyncTask task) {
         String targetTable = task.getTargetTable().replace(dorisConfig.getDatabase() + ".", "").toLowerCase();
         if (!targetTable.matches(IDENTIFIER_REGEX)) {
             throw new BusinessException("Doris 目标表名包含非法字符");
         }
-        boolean pgFamily = DIALECT_OPENGAUSS.equals(dialect) || DIALECT_POSTGRESQL.equals(dialect);
-        String jdbcUrl = pgFamily
-                ? JDBC_PG_PREFIX + hostname + ":" + port + "/" + database + "?currentSchema=public"
-                : JDBC_MYSQL_PREFIX + hostname + ":" + port + "/" + database
+        return targetTable;
+    }
+
+    /** 批量 JDBC URL 构建：PG 系带 currentSchema=public，MySQL 系带时区与编码参数 */
+    private static String buildBatchJdbcUrl(boolean pgFamily, String hostname, int port, String database) {
+        if (pgFamily) {
+            return JDBC_PG_PREFIX + hostname + ":" + port + "/" + database + "?currentSchema=public";
+        }
+        return JDBC_MYSQL_PREFIX + hostname + ":" + port + "/" + database
                 + "?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai";
-        ObjectNode root = objectMapper.createObjectNode();
-        // env - BATCH 模式
+    }
+
+    /** env 节点：BATCH 模式并行度 1 */
+    private void appendBatchEnv(ObjectNode root) {
         ObjectNode env = root.putObject("env");
         env.put(FIELD_PARALLELISM, 1);
         env.put(FIELD_JOB_MODE, "BATCH");
-        // source - JDBC 批量读取（PG 系表名区分大小写，必须加双引号限定符）
+    }
+
+    /** source 节点：JDBC 批量读取（PG 系表名区分大小写，必须加双引号限定符） */
+    private void appendBatchSource(ObjectNode root, boolean pgFamily, String jdbcUrl, String username,
+                                   String password, String database, String sourceTable) {
         ArrayNode sourceArray = root.putArray(NODE_SOURCE);
         ObjectNode jdbcSource = sourceArray.addObject();
         jdbcSource.put(FIELD_PLUGIN_NAME, "Jdbc");
@@ -384,10 +426,10 @@ public class SeaTunnelJobManager {
                 : "SELECT * FROM " + database + "." + sourceTable);
         jdbcSource.put("fetch_size", 5000);
         jdbcSource.put(FIELD_PLUGIN_OUTPUT, PLUGIN_OUTPUT_BATCH);
-        // transform (empty)
-        root.putArray("transform");
-        // sink - Doris Stream Load。连接参数与 CDC 路径同源（DorisConfig + 环境变量覆盖），
-        // 此前硬编码 doris-fe:8030/root/空密码在非默认部署下必然连不上。
+    }
+
+    /** sink 节点：Doris Stream Load，连接参数与 CDC 路径同源（DorisConfig + 环境变量覆盖） */
+    private void appendBatchSink(ObjectNode root, DwSyncTask task, String targetTable) {
         ArrayNode sinkArray = root.putArray("sink");
         ObjectNode dorisSink = sinkArray.addObject();
         dorisSink.put(FIELD_PLUGIN_NAME, "Doris");
@@ -405,7 +447,6 @@ public class SeaTunnelJobManager {
         ObjectNode sinkConfig = dorisSink.putObject("doris.config");
         sinkConfig.put("format", "json");
         sinkConfig.put("read_json_by_line", "true");
-        return root;
     }
     /**
      * 构建 ETL 转换 Job

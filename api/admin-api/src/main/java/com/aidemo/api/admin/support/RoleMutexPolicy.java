@@ -63,7 +63,7 @@ public class RoleMutexPolicy {
     /**
      * 解析单条互斥组配置（大写归一）；组内有效角色码少于 2 个时 fail-fast 抛出（拒绝静默忽略）。
      */
-    private Set<String> parseGroupSpec(String spec) {
+    private static Set<String> parseGroupSpec(String spec) {
         Set<String> codes = new LinkedHashSet<>();
         for (String code : spec.split("[,;]")) {
             String normalized = code.trim().toUpperCase();

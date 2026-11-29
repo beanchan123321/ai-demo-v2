@@ -105,28 +105,42 @@ public class PublishedApiServiceImpl implements PublishedApiService {
         DwPublishedApi existing = requireApi(id); // 存在性校验（不存在即 404 业务异常）+ 启用前复核数据集参数
         DwPublishedApi patch = new DwPublishedApi();
         patch.setId(id);
+        applyUpdatePatch(patch, request, existing);
+        publishedApiMapper.updateById(patch);
+        log.info("[update] 接口更新, id={}, status={}", id, request.getStatus());
+        return sanitize(publishedApiMapper.selectById(id));
+    }
+
+    /** S1541 拆分辅助：应用名称/描述/状态更新（空名校验、状态白名单与停用→启用复核文案不变）。 */
+    private void applyUpdatePatch(DwPublishedApi patch, PublishedApiRequest request, DwPublishedApi existing) {
         if (request.getName() != null) {
-            if (request.getName().isBlank()) throw new BusinessException(400, "接口名称不能为空");
+            if (request.getName().isBlank()) {
+                throw new BusinessException(400, "接口名称不能为空");
+            }
             patch.setName(request.getName().trim());
         }
-        if (request.getDescription() != null) patch.setDescription(request.getDescription());
+        if (request.getDescription() != null) {
+            patch.setDescription(request.getDescription());
+        }
         if (request.getStatus() != null) {
             if (request.getStatus() != 0 && request.getStatus() != 1) {
                 throw new BusinessException(400, "状态仅支持 1=启用 0=停用");
             }
-            // by [GLM] ZR 停用→启用时复核：数据集在这期间可能被改成含用户上下文参数的版本，
-            // 而编辑拦截（DatasetServiceImpl.update）与发布拦截都在启用前存在时间窗，启用是最后一道闸
-            if (request.getStatus() == 1 && (existing.getStatus() == null || existing.getStatus() != 1)) {
-                DwDatasetTable dataset = datasetMapper.selectById(existing.getDatasetId());
-                if (dataset != null) {
-                    publishedApiParamGuard.assertPublishable(dataset.getInfo(), dataset.getId(), "启用");
-                }
-            }
+            recheckDatasetBeforeEnable(request, existing);
             patch.setStatus(request.getStatus());
         }
-        publishedApiMapper.updateById(patch);
-        log.info("[update] 接口更新, id={}, status={}", id, request.getStatus());
-        return sanitize(publishedApiMapper.selectById(id));
+    }
+
+    /** S1541 拆分辅助：停用→启用前复核数据集参数（编辑拦截与发布拦截之间的最后一道闸）。 */
+    private void recheckDatasetBeforeEnable(PublishedApiRequest request, DwPublishedApi existing) {
+        // by [GLM] ZR 停用→启用时复核：数据集在这期间可能被改成含用户上下文参数的版本，
+        // 而编辑拦截（DatasetServiceImpl.update）与发布拦截都在启用前存在时间窗，启用是最后一道闸
+        if (request.getStatus() == 1 && (existing.getStatus() == null || existing.getStatus() != 1)) {
+            DwDatasetTable dataset = datasetMapper.selectById(existing.getDatasetId());
+            if (dataset != null) {
+                publishedApiParamGuard.assertPublishable(dataset.getInfo(), dataset.getId(), "启用");
+            }
+        }
     }
     @Override
     public DwPublishedApi refreshToken(Long id) {
@@ -172,10 +186,21 @@ public class PublishedApiServiceImpl implements PublishedApiService {
         }
         // 校验通过后清零，避免正常调用被历史失败计数误伤
         clearOpenApiFailures(code);
+        DwDatasetTable dataset = requireOpenApiDataset(api);
+        return datasetService.preview(buildDatasetPreviewRequest(dataset, pageNum, pageSize));
+    }
+
+    /** S1541 拆分辅助：加载开放接口关联的数据集，缺失即 404（文案不变）。 */
+    private DwDatasetTable requireOpenApiDataset(DwPublishedApi api) {
         DwDatasetTable dataset = datasetMapper.selectById(api.getDatasetId());
         if (dataset == null) {
             throw new BusinessException(404, "接口关联的数据集不存在");
         }
+        return dataset;
+    }
+
+    /** S1541 拆分辅助：由数据集构造预览请求（默认页码/页大小与上限语义不变）。 */
+    private DatasetPreviewRequest buildDatasetPreviewRequest(DwDatasetTable dataset, Integer pageNum, Integer pageSize) {
         DatasetPreviewRequest request = new DatasetPreviewRequest();
         request.setTableId(dataset.getId());
         request.setDatasourceId(dataset.getDatasourceId());
@@ -184,7 +209,7 @@ public class PublishedApiServiceImpl implements PublishedApiService {
         request.setDorisTable(dataset.getDorisTable());
         request.setPageNum(pageNum != null && pageNum > 0 ? pageNum : 1);
         request.setPageSize(pageSize != null && pageSize > 0 ? Math.min(pageSize, OPEN_MAX_PAGE_SIZE) : 100);
-        return datasetService.preview(request);
+        return request;
     }
     /**
      * 失败预算检查：达到阈值直接 429，不再查库/校验令牌（同时降低被枚举的成本）。
@@ -286,7 +311,9 @@ public class PublishedApiServiceImpl implements PublishedApiService {
     private String generateUniqueCode() {
         for (int i = 0; i < 5; i++) {
             String code = randomString(CODE_LENGTH);
-            if (publishedApiMapper.selectByCode(code) == null) return code;
+            if (publishedApiMapper.selectByCode(code) == null) {
+                return code;
+            }
         }
         throw new BusinessException("接口编码生成失败，请重试");
     }

@@ -3,6 +3,8 @@ package com.aidemo.api.monitor.dto;
 
 import com.aidemo.common.result.BasePageQuery;
 
+import java.io.Serial;
+import java.io.Serializable;
 import java.util.Objects;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -15,6 +17,10 @@ import lombok.EqualsAndHashCode;
 @Data
 @EqualsAndHashCode(callSuper = true)
 public class ChannelConfigDTO extends BasePageQuery {
+
+    /** 序列化版本号（父类 BasePageQuery 实现 Serializable） */
+    @Serial
+    private static final long serialVersionUID = 1L;
     
     /** 渠道 ID (更新时使用) */
     private Long id;

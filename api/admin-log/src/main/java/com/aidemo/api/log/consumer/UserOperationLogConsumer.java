@@ -175,7 +175,7 @@ public class UserOperationLogConsumer implements RocketMQListener<String>, Rocke
     /**
      * 安全关键模块的非查询操作进哈希链；login/logout 同属"用户管理"模块自动覆盖
      */
-    private boolean shouldAudit(OperationLogMessage msg) {
+    private static boolean shouldAudit(OperationLogMessage msg) {
         if (msg.getModule() == null || !SECURITY_MODULES.contains(msg.getModule())) {
             return false;
         }

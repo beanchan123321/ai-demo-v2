@@ -10,6 +10,9 @@ import org.springframework.beans.BeanUtils;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+/**
+ * PanelVO：视图对象。
+ */
 @Data
 public class PanelVO {
     @JsonSerialize(using = ToStringSerializer.class)
@@ -46,6 +49,11 @@ public class PanelVO {
     private List<PanelVO> children;
     private List<ChartVO> charts;
     private List<BiPanelDesign> designs;
+    /**
+    * 处理从Entity。
+     *
+    * @return 结果。
+     */
     public static PanelVO fromEntity(BiPanelGroup entity) {
         PanelVO vo = new PanelVO();
         BeanUtils.copyProperties(entity, vo);

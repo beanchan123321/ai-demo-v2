@@ -11,8 +11,19 @@ import com.aidemo.common.util.JsonMapperFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import java.sql.*;
-import java.util.*;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.DatabaseMetaData;
+import java.sql.ResultSetMetaData;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 /**
  * Apache Doris 数据源 Provider 实现
@@ -78,16 +89,7 @@ public class DorisProvider extends BiProvider {
             String catalog = conn.getCatalog();
             try (ResultSet rs = meta.getTables(catalog, null, "%", new String[]{"TABLE", "VIEW"})) {
                 while (rs.next()) {
-                    String tableName = rs.getString("TABLE_NAME");
-                    // CDC staging 表及切换回滚表属于内部实现，不作为用户可选的数据集表暴露。
-                    if (tableName == null || tableName.endsWith("_cdc_data")
-                            || tableName.contains("_pre_cdc_")) {
-                        continue;
-                    }
-                    tables.add(new TableInfo(
-                            tableName,
-                            rs.getString("REMARKS")
-                    ));
+                    addTableIfUserVisible(tables, rs);
                 }
             }
         } catch (Exception e) {
@@ -108,12 +110,7 @@ public class DorisProvider extends BiProvider {
                 ps.setString(1, tableName);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
-                        fields.add(new FieldInfo(
-                                rs.getString("COLUMN_NAME"),
-                                rs.getString("DATA_TYPE"),
-                                rs.getString("COLUMN_COMMENT"),
-                                rs.getInt("ORDINAL_POSITION")
-                        ));
+                        collectFieldInfos(rs, fields);
                     }
                 }
             }
@@ -165,21 +162,8 @@ public class DorisProvider extends BiProvider {
                 try (ResultSet rs = ps.executeQuery()) {
                     ResultSetMetaData meta = rs.getMetaData();
                     int columnCount = meta.getColumnCount();
-                    for (int i = 1; i <= columnCount; i++) {
-                        fields.add(new FieldInfo(
-                                meta.getColumnLabel(i),
-                                meta.getColumnTypeName(i),
-                                meta.getColumnLabel(i),
-                                i
-                        ));
-                    }
-                    while (rs.next()) {
-                        Map<String, Object> row = new LinkedHashMap<>();
-                        for (int i = 1; i <= columnCount; i++) {
-                            row.put(meta.getColumnLabel(i), rs.getObject(i));
-                        }
-                        rows.add(row);
-                    }
+                    collectFieldInfos(meta, columnCount, fields);
+                    collectRows(rs, meta, columnCount, rows);
                 }
             } finally {
                 restoreQueryReadOnly(conn, prevReadOnly);
@@ -195,6 +179,46 @@ public class DorisProvider extends BiProvider {
         long execMs = System.currentTimeMillis() - execStart;
         metricReporter.reportQueryMetrics(configuration, acquireMs, execMs, rows.size(), fields.size());
         return new QueryResult(fields, rows, rows.size());
+    }
+    /** Sonar S134（嵌套>3层）：CDC staging 表及切换回滚表属于内部实现，不作为用户可选的数据集表暴露 */
+    private static void addTableIfUserVisible(List<TableInfo> tables, ResultSet rs) throws SQLException {
+        String tableName = rs.getString("TABLE_NAME");
+        if (tableName == null || tableName.endsWith("_cdc_data")
+                || tableName.contains("_pre_cdc_")) {
+            return;
+        }
+        tables.add(new TableInfo(tableName, rs.getString("REMARKS")));
+    }
+    /** Sonar S134（嵌套>3层）：INFORMATION_SCHEMA.COLUMNS 结果行 → 字段信息 */
+    private static void collectFieldInfos(ResultSet rs, List<FieldInfo> fields) throws SQLException {
+        fields.add(new FieldInfo(
+                rs.getString("COLUMN_NAME"),
+                rs.getString("DATA_TYPE"),
+                rs.getString("COLUMN_COMMENT"),
+                rs.getInt("ORDINAL_POSITION")
+        ));
+    }
+    /** Sonar S134（嵌套>3层）：结果集元数据 → 字段信息列表 */
+    private static void collectFieldInfos(ResultSetMetaData meta, int columnCount, List<FieldInfo> fields) throws SQLException {
+        for (int i = 1; i <= columnCount; i++) {
+            fields.add(new FieldInfo(
+                    meta.getColumnLabel(i),
+                    meta.getColumnTypeName(i),
+                    meta.getColumnLabel(i),
+                    i
+            ));
+        }
+    }
+    /** Sonar S134（嵌套>3层）：结果集 → 数据行列表 */
+    private static void collectRows(ResultSet rs, ResultSetMetaData meta,
+                                    int columnCount, List<Map<String, Object>> rows) throws SQLException {
+        while (rs.next()) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            for (int i = 1; i <= columnCount; i++) {
+                row.put(meta.getColumnLabel(i), rs.getObject(i));
+            }
+            rows.add(row);
+        }
     }
     /**
      * SEC-010 只读加固：查询连接强制只读，返回连接原 readOnly 状态供调用方 finally 恢复。
@@ -344,3 +368,4 @@ public class DorisProvider extends BiProvider {
         return null;
     }
 }
+

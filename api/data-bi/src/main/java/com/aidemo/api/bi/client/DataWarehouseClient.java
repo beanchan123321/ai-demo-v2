@@ -15,9 +15,17 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.InvalidKeyException;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 /**
  * 数据仓库服务客户端
  * 通过 RestClient 调用 data-warehouse 的图表数据查询 API
@@ -33,10 +41,18 @@ public class DataWarehouseClient {
     private static final String KEY_TABLE_ID = "tableId";
     private static final String KEY_USER_ID = "userId";
     private static final String KEY_USER_CONTEXT = "userContext";
+    // by [GLM] CHB Sonar S109：魔法数提取常量
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(5);
+    private static final Duration READ_TIMEOUT = Duration.ofSeconds(60);
+    private static final int HTTP_OK = 200;
+    private static final long MILLIS_PER_SECOND = 1000L;
     private final RestClient restClient;
     private final JwtService jwtService;
     /** 【等保2.0】服务间共享密钥 // by [GLM] ZR */
     private final String internalToken;
+    /**
+     * 构造数据仓库客户端：绑定负载均衡 RestClient、统一超时与身份签名拦截器。
+     */
     public DataWarehouseClient(JwtService jwtService,
             @Qualifier("loadBalancedRestClientBuilder") RestClient.Builder lbBuilder,
             @Value("${warehouse.base-url:lb://data-warehouse}") String baseUrl,
@@ -47,9 +63,10 @@ public class DataWarehouseClient {
         // // by [GLM] CHB A10：lb:// 经 @LoadBalanced Builder（clone 后追加本客户端配置，避免污染共享 Bean）
         this.restClient = lbBuilder.clone()
                 .baseUrl(baseUrl)
-                .requestFactory(RestClients.simpleRequestFactory(Duration.ofSeconds(5), Duration.ofSeconds(60)))
+                .requestFactory(RestClients.simpleRequestFactory(CONNECT_TIMEOUT, READ_TIMEOUT))
                 .requestInterceptor(identityInterceptor(internalToken))
-                .defaultHeader("X-Internal-Token", internalToken) // by [GLM] ZR 等保服务间鉴权
+                // by [GLM] ZR 等保服务间鉴权
+                .defaultHeader("X-Internal-Token", internalToken)
                 .build();
         log.info("[warehouse] 客户端初始化, baseUrl={}", baseUrl);
     }
@@ -59,106 +76,142 @@ public class DataWarehouseClient {
      * 包内可见以便单测装配到桩工厂验证。
      */
     static org.springframework.http.client.ClientHttpRequestInterceptor identityInterceptor(String internalToken) {
-        return (request, body, execution) -> {
-            var attrs = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
-            if (attrs instanceof org.springframework.web.context.request.ServletRequestAttributes sra) {
-                for (String h : new String[]{HEADER_USER_ID, "X-Username", HEADER_OPERATOR_ID, HEADER_OPERATOR_NAME}) {
-                    String v = sra.getRequest().getHeader(h);
-                    if (v != null && !v.isBlank()) {
-                        request.getHeaders().set(h, v);
-                    }
+        return (org.springframework.http.HttpRequest request, byte[] body,
+                org.springframework.http.client.ClientHttpRequestExecution execution) ->
+                forwardWithIdentityHeaders(request, body, execution, internalToken);
+    }
+    /** 请求期补齐身份头并补签后转发（S5612：自 identityInterceptor 提取，语义不变） */
+    private static org.springframework.http.client.ClientHttpResponse forwardWithIdentityHeaders(
+            org.springframework.http.HttpRequest request, byte[] body,
+            org.springframework.http.client.ClientHttpRequestExecution execution, String internalToken)
+            throws IOException {
+        var attrs = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        if (attrs instanceof org.springframework.web.context.request.ServletRequestAttributes sra) {
+            for (String h : new String[]{HEADER_USER_ID, "X-Username", HEADER_OPERATOR_ID, HEADER_OPERATOR_NAME}) {
+                String v = sra.getRequest().getHeader(h);
+                if (v != null && !v.isBlank()) {
+                    request.getHeaders().set(h, v);
                 }
             }
-            signIdentityHeaders(request.getHeaders(), internalToken);
-            return execution.execute(request, body);
-        };
+        }
+        signIdentityHeaders(request.getHeaders(), internalToken);
+        return execution.execute(request, body);
     }
     /**
-     * 获取数据集字段列表
+     * 获取数据集字段列表。
      * // by [GLM] CHB URL去ID：对端翻转 POST + body {"id":…}
+     *
+     * @param datasetId 数据集 ID
+     * @return 字段元数据 Map
      */
     @SuppressWarnings("unchecked")
     public Map<String, Object> getDatasetFields(Long datasetId) {
         try {
-            Result result = restClient.post()
+            Result<?> result = restClient.post()
                     .uri("/api/warehouse/ai/datasets/fields")
                     .body(Map.of("id", datasetId))
                     .retrieve()
                     .body(Result.class);
-            if (result != null && result.getCode() == 200) {
+            if (result != null && result.getCode() == HTTP_OK) {
                 return (Map<String, Object>) result.getData();
             }
-            throw new BusinessException("获取字段列表失败: " + (result != null ? result.getMessage() : "无响应"));
+            if (result == null) {
+                throw new BusinessException("获取字段列表失败: 无响应");
+            }
+            throw new BusinessException("获取字段列表失败: " + result.getMessage());
         } catch (Exception e) {
             log.error("调用 data-warehouse 获取字段列表失败, datasetId={}", datasetId, e);
             throw new BusinessException("获取字段列表服务不可用，请稍后重试");
         }
     }
     /**
-     * 获取数据摘要
+     * 获取数据摘要。
      * // by [GLM] CHB URL去ID：对端翻转 POST + body {KEY_DATASET_ID:…}
+     *
+     * @param datasetId 数据集 ID
+     * @return 数据摘要 Map
      */
     @SuppressWarnings("unchecked")
     public Map<String, Object> getDatasetDigest(Long datasetId) {
         try {
-            Result result = restClient.post()
+            Result<?> result = restClient.post()
                     .uri("/api/warehouse/ai/digest")
                     .body(Map.of(KEY_DATASET_ID, datasetId))
                     .retrieve()
                     .body(Result.class);
-            if (result != null && result.getCode() == 200) {
+            if (result != null && result.getCode() == HTTP_OK) {
                 return (Map<String, Object>) result.getData();
             }
-            throw new BusinessException("获取数据摘要失败: " + (result != null ? result.getMessage() : "无响应"));
+            if (result == null) {
+                throw new BusinessException("获取数据摘要失败: 无响应");
+            }
+            throw new BusinessException("获取数据摘要失败: " + result.getMessage());
         } catch (Exception e) {
             log.error("调用 data-warehouse 获取数据摘要失败, datasetId={}", datasetId, e);
             throw new BusinessException("获取数据摘要服务不可用，请稍后重试");
         }
     }
     /**
-     * 获取推荐配置
+     * 获取推荐配置。
      * // by [GLM] CHB URL去ID：对端翻转 POST + body {KEY_DATASET_ID:…}
+     *
+     * @param datasetId 数据集 ID
+     * @return 推荐配置 Map
      */
     @SuppressWarnings("unchecked")
     public Map<String, Object> getDatasetRecommend(Long datasetId) {
         try {
-            Result result = restClient.post()
+            Result<?> result = restClient.post()
                     .uri("/api/warehouse/ai/recommend")
                     .body(Map.of(KEY_DATASET_ID, datasetId))
                     .retrieve()
                     .body(Result.class);
-            if (result != null && result.getCode() == 200) {
+            if (result != null && result.getCode() == HTTP_OK) {
                 return (Map<String, Object>) result.getData();
             }
-            throw new BusinessException("获取推荐配置失败: " + (result != null ? result.getMessage() : "无响应"));
+            if (result == null) {
+                throw new BusinessException("获取推荐配置失败: 无响应");
+            }
+            throw new BusinessException("获取推荐配置失败: " + result.getMessage());
         } catch (Exception e) {
             log.error("调用 data-warehouse 获取推荐配置失败, datasetId={}", datasetId, e);
             throw new BusinessException("获取推荐配置服务不可用，请稍后重试");
         }
     }
     /**
-     * 统一查询
+     * 统一查询。
+     *
+     * @param request 查询请求体
+     * @return 查询结果 Map
      */
     @SuppressWarnings("unchecked")
     public Map<String, Object> queryData(Map<String, Object> request) {
         try {
-            Result result = restClient.post()
+            Result<?> result = restClient.post()
                     .uri("/api/warehouse/ai/query")
                     .body(request)
                     .retrieve()
                     .body(Result.class);
-            if (result != null && result.getCode() == 200) {
+            if (result != null && result.getCode() == HTTP_OK) {
                 return (Map<String, Object>) result.getData();
             }
-            throw new BusinessException("统一查询失败: " + (result != null ? result.getMessage() : "无响应"));
+            if (result == null) {
+                throw new BusinessException("统一查询失败: 无响应");
+            }
+            throw new BusinessException("统一查询失败: " + result.getMessage());
         } catch (Exception e) {
             log.error("调用 data-warehouse 统一查询失败", e);
             throw new BusinessException("统一查询服务不可用，请稍后重试");
         }
     }
     /**
+     * 获取分享者上下文。
      * // by [GLM] CHB URL去ID：对端 /chart/user-context 翻转 POST + body {KEY_USER_ID:…}；
      * 对端 userId=当前登录用户强校验保留（X-User-Id 头 + Authorization 继续透传）。
+     *
+     * @param userId 当前登录用户 ID
+     * @param authorization 当前用户 Bearer 令牌
+     * @return 分享者上下文 Map
      */
     @SuppressWarnings("unchecked")
     public Map<String, Object> getUserContext(String userId, String authorization) {
@@ -169,9 +222,12 @@ public class DataWarehouseClient {
                     .header("Authorization", authorization)
                     .body(Map.of(KEY_USER_ID, Long.valueOf(userId)))
                     .retrieve().body(Result.class);
-            if (result != null && result.getCode() == 200) return (Map<String, Object>) result.getData();
+            if (result != null && result.getCode() == HTTP_OK) {
+                return (Map<String, Object>) result.getData();
+            }
             throw new BusinessException("获取分享者上下文失败");
         } catch (Exception e) {
+            log.error("调用 data-warehouse 获取分享者上下文失败", e);
             throw new BusinessException("无法解析完整分享者上下文，不能创建公开链接");
         }
     }
@@ -180,17 +236,18 @@ public class DataWarehouseClient {
      * 数据集删除时其字段级联清理（DatasetServiceImpl#delete → fieldMapper.deleteByTableId），
      * 故"调用成功且字段列表非空"= 数据集可用；字段为空 = 数据集缺失/已删除。
      *
+     * @param datasetId 数据集 ID
      * @return true=数据集存在；false=数据集缺失（调用成功但无字段）；null=服务不可用等无法判定
      *         （调用方应跳过降级，保持图表原样）。 // by [GLM] ZR（问题44）
      */
     public Boolean datasetHasFields(Long datasetId) {
         try {
-            Result result = restClient.get()
+            Result<?> result = restClient.get()
                     .uri(uriBuilder -> uriBuilder.path("/api/warehouse/ai/datasets/fields")
                             .queryParam("id", datasetId).build())
                     .retrieve()
                     .body(Result.class);
-            if (result == null || result.getCode() != 200) {
+            if (result == null || result.getCode() != HTTP_OK) {
                 return null;
             }
             return result.getData() instanceof List<?> fields && !fields.isEmpty();
@@ -200,7 +257,10 @@ public class DataWarehouseClient {
         }
     }
     /**
-     * 获取图表数据 - 代理到 data-warehouse 的 SQL 查询引擎
+     * 获取图表数据 - 代理到 data-warehouse 的 SQL 查询引擎。
+     *
+     * @param request 图表查询请求体
+     * @return 图表数据 Map
      */
     @SuppressWarnings("unchecked")
     public Map<String, Object> getChartData(Map<String, Object> request) {
@@ -209,12 +269,25 @@ public class DataWarehouseClient {
     /**
      * 带用户身份的图表查询：SQL 参数系统注入（CURRENT_USER_*）需要用户上下文。
      * // by [GLM] ZR
+     *
+     * @param request 图表查询请求体
+     * @param userId 当前登录用户 ID（可空）
+     * @param operatorName 操作人名称（可空）
+     * @return 图表数据 Map
      */
     public Map<String, Object> getChartData(Map<String, Object> request, String userId, String operatorName) {
         request.remove(KEY_USER_CONTEXT);
         return executeChartDataQuery(request, userId, operatorName, false);
     }
-    public Map<String, Object> getChartDataWithUserContext(Map<String, Object> request, Map<String, Object> userContext) {
+    /**
+     * 使用分享者上下文取数：公开链接视图专用，userContext 作为请求键透传。
+     *
+     * @param request 图表查询请求体
+     * @param userContext 分享者上下文 Map
+     * @return 图表数据 Map
+     */
+    public Map<String, Object> getChartDataWithUserContext(Map<String, Object> request,
+            Map<String, Object> userContext) {
         request.put(KEY_USER_CONTEXT, userContext);
         return executeChartDataQuery(request, String.valueOf(userContext.get(KEY_USER_ID)),
                 String.valueOf(userContext.get("username")), true);
@@ -222,16 +295,19 @@ public class DataWarehouseClient {
     // by [GLM] CHB Sonar S3776：拆分服务令牌构建与 HTTP 调用（映射/鉴权/异常语义不变）
     private Map<String, Object> executeChartDataQuery(Map<String, Object> request, String userId,
                                                        String operatorName, boolean trustedContext) {
+        // 前端发送 datasetId，但 data-warehouse 期望 tableId，需要映射
+        if (request.containsKey(KEY_DATASET_ID) && !request.containsKey(KEY_TABLE_ID)) {
+            request.put(KEY_TABLE_ID, request.remove(KEY_DATASET_ID));
+        }
+        String serviceToken;
+        if (trustedContext) {
+            serviceToken = buildDatasetContextToken(request, userId);
+        } else {
+            serviceToken = buildOperatorToken(userId, operatorName);
+        }
         try {
-            // 前端发送 datasetId，但 data-warehouse 期望 tableId，需要映射
-            if (request.containsKey(KEY_DATASET_ID) && !request.containsKey(KEY_TABLE_ID)) {
-                request.put(KEY_TABLE_ID, request.remove(KEY_DATASET_ID));
-            }
-            String serviceToken = trustedContext
-                    ? buildDatasetContextToken(request, userId)
-                    : buildOperatorToken(userId, operatorName);
             return postChartData(request, userId, operatorName, serviceToken);
-        } catch (Exception e) {
+        } catch (BusinessException | RestClientException | ClassCastException e) {
             log.error("调用 data-warehouse 图表查询失败", e);
             throw new BusinessException("数据查询服务不可用，请稍后重试");
         }
@@ -242,22 +318,25 @@ public class DataWarehouseClient {
         if (!(userContextValue instanceof Map<?, ?> context)) {
             return null;
         }
-        Long contextUserId = Long.valueOf(String.valueOf(context.get(KEY_USER_ID)));
-        Long deptId = Long.valueOf(String.valueOf(context.get("deptId")));
-        String username = String.valueOf(context.get("username"));
         Object rawDeptIds = context.get("deptIds");
         if (!(rawDeptIds instanceof List<?> ids) || ids.isEmpty()) {
             throw new BusinessException("分享者部门上下文为空");
         }
-        List<String> deptIds = ids.stream().map(String::valueOf).toList();
+        Long contextUserId = Long.valueOf(String.valueOf(context.get(KEY_USER_ID)));
         if (userId != null && !userId.equals(String.valueOf(contextUserId))) {
             throw new BusinessException("分享者上下文用户不匹配");
         }
+        List<String> deptIds = ids.stream().map(String::valueOf).toList();
+        Long deptId = Long.valueOf(String.valueOf(context.get("deptId")));
+        String username = String.valueOf(context.get("username"));
         return jwtService.generateDatasetContextToken(contextUserId, username, deptId, deptIds);
     }
     /** 操作人令牌构建（userId 非空时签发普通服务令牌） */
     private String buildOperatorToken(String userId, String operatorName) {
-        return userId != null && !userId.isBlank() ? jwtService.generateToken(Long.valueOf(userId), operatorName) : null;
+        if (userId == null || userId.isBlank()) {
+            return null;
+        }
+        return jwtService.generateToken(Long.valueOf(userId), operatorName);
     }
     /** 发起图表查询 HTTP 调用：成功回数据，否则抛业务异常 */
     @SuppressWarnings("unchecked")
@@ -266,18 +345,27 @@ public class DataWarehouseClient {
         String authorization = serviceToken;
         Result<?> result = restClient.post()
                 .uri("/api/warehouse/chart/data")
-                .headers(h -> {
-                    if (userId != null && !userId.isBlank()) h.set(HEADER_USER_ID, userId);
-                    if (operatorName != null && !operatorName.isBlank()) h.set(HEADER_OPERATOR_NAME, operatorName);
-                    if (authorization != null) h.setBearerAuth(authorization);
+                .headers((org.springframework.http.HttpHeaders h) -> {
+                    if (userId != null && !userId.isBlank()) {
+                        h.set(HEADER_USER_ID, userId);
+                    }
+                    if (operatorName != null && !operatorName.isBlank()) {
+                        h.set(HEADER_OPERATOR_NAME, operatorName);
+                    }
+                    if (authorization != null) {
+                        h.setBearerAuth(authorization);
+                    }
                 })
                 .body(request)
                 .retrieve()
                 .body(Result.class);
-        if (result != null && result.getCode() == 200) {
+        if (result != null && result.getCode() == HTTP_OK) {
             return (Map<String, Object>) result.getData();
         }
-        throw new BusinessException("数据查询失败: " + (result != null ? result.getMessage() : "无响应"));
+        if (result == null) {
+            throw new BusinessException("数据查询失败: 无响应");
+        }
+        throw new BusinessException("数据查询失败: " + result.getMessage());
     }
     /**
      * 【等保2.0 B2-A3】下游 identityHeaderGuardFilter 要求：携带 X-Operator-Id/X-User-Id 的请求
@@ -289,7 +377,12 @@ public class DataWarehouseClient {
     static void signIdentityHeaders(org.springframework.http.HttpHeaders headers, String internalToken) {
         String operatorId = headers.getFirst(HEADER_OPERATOR_ID);
         String userId = headers.getFirst(HEADER_USER_ID);
-        String subject = operatorId != null && !operatorId.isBlank() ? operatorId : userId;
+        String subject;
+        if (operatorId != null && !operatorId.isBlank()) {
+            subject = operatorId;
+        } else {
+            subject = userId;
+        }
         if (subject == null || subject.isBlank()) {
             return; // 未声明身份，无需签名
         }
@@ -302,19 +395,19 @@ public class DataWarehouseClient {
             headers.remove(HEADER_OPERATOR_NAME);
             return;
         }
-        String ts = String.valueOf(System.currentTimeMillis() / 1000);
+        String ts = String.valueOf(System.currentTimeMillis() / MILLIS_PER_SECOND);
         headers.set("X-User-Ts", ts);
         headers.set("X-User-Sig", hmacSha256Hex(subject + ":" + ts, internalToken));
     }
     /** HMAC-SHA256，十六进制小写；与网关 signIdentity、下游 ServletRequestUtil 校验对齐 */
     private static String hmacSha256Hex(String data, String key) {
         try {
-            javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
-            mac.init(new javax.crypto.spec.SecretKeySpec(
-                    key.getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256"));
-            return java.util.HexFormat.of().formatHex(
-                    mac.doFinal(data.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-        } catch (Exception e) {
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(
+                    key.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            return HexFormat.of().formatHex(
+                    mac.doFinal(data.getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException | InvalidKeyException e) {
             log.warn("身份头签名失败: {}", e.getMessage());
             return "";
         }

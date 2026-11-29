@@ -30,6 +30,7 @@ import java.util.List;
  *
  * <p>不放宽 JSON / SSE：接口响应与流式推送不受影响。
  */
+//@AI-GEN:2026-11-29 [FIX] by [GLM] CHB ADV-152 Sonar：S109 魔法值常量化（过滤器优先级 -200）；S5612 空泛 catch 属 ADV-152 范围外跳过
 @Slf4j
 @Component
 public class DownloadSecurityHeaderFilter implements GlobalFilter, Ordered {
@@ -48,6 +49,9 @@ public class DownloadSecurityHeaderFilter implements GlobalFilter, Ordered {
             "text/csv",
             "text/plain"
     );
+
+    /** 过滤器优先级：在日志/加密过滤器之前设定头，保证 beforeCommit 顺序稳定（S109 常量化） */
+    private static final int ORDER_BEFORE_LOG_AND_ENCRYPTION = -200;
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
@@ -79,7 +83,6 @@ public class DownloadSecurityHeaderFilter implements GlobalFilter, Ordered {
 
     @Override
     public int getOrder() {
-        // 在日志/加密过滤器之前设定头，保证 beforeCommit 顺序稳定
-        return -200;
+        return ORDER_BEFORE_LOG_AND_ENCRYPTION;
     }
 }

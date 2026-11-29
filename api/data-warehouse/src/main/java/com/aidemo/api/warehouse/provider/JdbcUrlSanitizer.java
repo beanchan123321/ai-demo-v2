@@ -125,43 +125,93 @@ public final class JdbcUrlSanitizer {
      * 内网段默认拒绝，确需连接内网数据源时通过环境变量 DATASOURCE_INTERNAL_WHITELIST 显式放行。
      */
     static void assertHostAllowed(String host, String field) {
-        String h = host == null ? "" : host.trim().toLowerCase();
-        if (h.startsWith("[") && h.endsWith("]")) {
-            h = h.substring(1, h.length() - 1);
-        }
-        if (h.isEmpty() || BLOCKED_HOSTS.contains(h) || "0.0.0.0".equals(h) || "::1".equals(h) || "::".equals(h)) {
+        String h = normalizeHost(host);
+        if (isBlockedSpecialHost(h)) {
             throw new BusinessException("数据源配置非法：" + fieldLabel(field) + "不允许指向本机或云元数据地址");
         }
         if (IPV4.matcher(h).matches()) {
             assertIpv4Allowed(h, field);
-        } else if (IPV6.matcher(h).matches()
-                && (h.startsWith("fe80") || h.startsWith("fc") || h.startsWith("fd"))
-                && !isWhitelisted(h)) {
+            return;
+        }
+        if (isBlockedIpv6(h)) {
             throw new BusinessException("数据源配置非法：" + fieldLabel(field)
                     + "不允许指向 IPv6 内网或链路本地地址");
         }
     }
-    /** IPv4 段校验：八位组合法性、回环/链路本地/CGNAT 永拒、内网段白名单放行 // by [GLM] CHB S3776 提取 */
+
+    /** 主机名归一化：去空白、小写、剥 IPv6 方括号 // by [GLM] CHB S1541/S1067 拆分 */
+    private static String normalizeHost(String host) {
+        String h = host == null ? "" : host.trim().toLowerCase();
+        if (h.startsWith("[") && h.endsWith("]")) {
+            h = h.substring(1, h.length() - 1);
+        }
+        return h;
+    }
+
+    /** 回环/全零/云元数据等特殊地址（含 IPv6 ::1 与 ::） */
+    private static boolean isBlockedSpecialHost(String h) {
+        if (h.isEmpty() || BLOCKED_HOSTS.contains(h)) {
+            return true;
+        }
+        return "0.0.0.0".equals(h) || "::1".equals(h) || "::".equals(h);
+    }
+
+    /** IPv6 内网/链路本地地址判定（白名单放行） */
+    private static boolean isBlockedIpv6(String h) {
+        if (!IPV6.matcher(h).matches()) {
+            return false;
+        }
+        boolean internal = h.startsWith("fe80") || h.startsWith("fc") || h.startsWith("fd");
+        return internal && !isWhitelisted(h);
+    }
+
+    /** IPv4 段校验：八位组合法性、回环/链路本地/CGNAT 永拒、内网段白名单放行 // by [GLM] CHB S3776/S1541 拆分 */
     private static void assertIpv4Allowed(String h, String field) {
         String[] parts = h.split("\\.");
         int a = Integer.parseInt(parts[0]);
         int b = Integer.parseInt(parts[1]);
         int c = Integer.parseInt(parts[2]);
         int d = Integer.parseInt(parts[3]);
+        assertOctetsValid(a, b, c, d, field);
+        assertNotReservedIpv4(a, b, field);
+        assertPrivateIpv4Allowed(a, b, h, field);
+    }
+
+    /** 八位组合法性：0-255 */
+    private static void assertOctetsValid(int a, int b, int c, int d, String field) {
         if (a > 255 || b > 255 || c > 255 || d > 255) {
             throw new BusinessException("数据源配置非法：" + fieldLabel(field) + "不是合法的 IPv4 地址");
         }
-        // // by [GLM] CHB 回环/链路本地/CGNAT 永不放行：
-        // 原实现先判白名单，配置 127.0.0.1 即可绕过 SSRF 拦截（安全回归）。
-        if (a == 127 || a == 0 || (a == 169 && b == 254) || (a == 100 && b >= 64 && b <= 127)) {
+    }
+
+    /** 回环/链路本地/CGNAT 永不放行（原实现先判白名单可被 127.0.0.1 绕过，安全回归修复后保持永拒语义） */
+    private static void assertNotReservedIpv4(int a, int b, String field) {
+        boolean loopback = a == 127 || a == 0;
+        boolean linkLocal = a == 169 && b == 254;
+        boolean cgnat = a == 100 && b >= 64 && b <= 127;
+        if (loopback || linkLocal || cgnat) {
             throw new BusinessException("数据源配置非法：" + fieldLabel(field)
                     + "不允许指向回环、链路本地或 CGNAT 地址");
         }
-        boolean privateNet = a == 10 || (a == 172 && b >= 16 && b <= 31) || (a == 192 && b == 168);
-        if (privateNet && !isWhitelisted(h)) {
+    }
+
+    /** 内网段默认拒绝，白名单显式放行 */
+    private static void assertPrivateIpv4Allowed(int a, int b, String h, String field) {
+        boolean isPrivate = a == 10 || isPrivate172(a, b) || isPrivate192(a, b);
+        if (isPrivate && !isWhitelisted(h)) {
             throw new BusinessException("数据源配置非法：" + fieldLabel(field) + "指向内网地址 " + h
                     + "，如需连接请联系管理员加入内网白名单");
         }
+    }
+
+    /** 172.16.0.0/12 私网段 */
+    private static boolean isPrivate172(int a, int b) {
+        return a == 172 && b >= 16 && b <= 31;
+    }
+
+    /** 192.168.0.0/16 私网段 */
+    private static boolean isPrivate192(int a, int b) {
+        return a == 192 && b == 168;
     }
     /**
      * 内网白名单（Nacos 配置 {@code warehouse.datasource.internal-whitelist}，支持热更新）。

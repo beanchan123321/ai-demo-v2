@@ -33,7 +33,14 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Base64;
+import java.util.Map;
+import java.util.Set;
 /**
  * Excel/CSV 文件导入服务
  * 两阶段导入：阶段A（小事务）分批解析 + 校验 + 落数据集元数据；阶段B（事务提交后）执行 Doris 建表 DDL
@@ -124,6 +131,39 @@ public class ExcelImportService {
      * @return 导入结果
      */
     public ExcelImportResult importFile(MultipartFile file, String datasetName, Long groupId, String operatorId) {
+        String filename = validateImportFile(file, datasetName);
+        // 3. 【SEC-022 fail-fast】Stream Load 凭据未配置时直接拒绝，不产生任何元数据脏数据
+        ensureStreamLoadCredentials();
+        // ── 阶段A-1：分批解析（每批≤1000行经监听器回调，总行数上限可配置，无 doReadSync 全量入堆）──
+        ParsedExcel parsed = parseFile(file);
+        if (parsed.dataRows().isEmpty()) {
+            throw new BusinessException("文件至少需要包含表头和一行数据");
+        }
+        // 4. 推断字段类型
+        List<String> inferredTypes = inferFieldTypes(parsed.headers(), parsed.dataRows());
+        // ── 阶段A-2：小事务落元数据（表 + 字段），记录已插入 id 列表 ──
+        String dorisTableName = generateDorisTableName(datasetName);
+        List<DwDatasetField> fields = buildFields(parsed.headers(), inferredTypes);
+        ImportMetadata meta = transactionTemplate.execute(status ->
+                persistMetadata(datasetName, groupId, filename, dorisTableName, fields, parsed.dataRows().size(), operatorId));
+        // ── 阶段B-1（事务已提交）：执行 Doris 建表 DDL；失败反向清理元数据 ──
+        createDorisTableOrCleanup(meta, dorisTableName);
+        // ── 阶段B-2（事务外）：分批 Stream Load 写入；失败不回滚元数据，标记未同步 + 对账日志 ──
+        streamLoadInBatches(meta, dorisTableName, fields, parsed);
+        // 5. 更新 dorisSync 标记（导入成功）
+        DwDatasetTable table = tableMapper.selectById(meta.tableId());
+        if (table != null) {
+            table.setDorisSync(1);
+            table.setUpdateTime(LocalDateTime.now(TimeZones.CN));
+            tableMapper.updateById(table);
+        }
+        return new ExcelImportResult(dorisTableName, parsed.dataRows().size(), fields.size());
+    }
+
+    /**
+     * 【S1541 降复杂度】导入文件基础校验：空文件、扩展名、大小限制与数据集名称唯一性，返回原始文件名。
+     */
+    private String validateImportFile(MultipartFile file, String datasetName) {
         // 1. 校验文件
         if (file == null || file.isEmpty()) {
             throw new BusinessException("上传文件不能为空");
@@ -142,21 +182,13 @@ public class ExcelImportService {
         if (tableMapper.selectByName(datasetName) != null) {
             throw new BusinessException("数据集名称已存在：" + datasetName);
         }
-        // 3. 【SEC-022 fail-fast】Stream Load 凭据未配置时直接拒绝，不产生任何元数据脏数据
-        ensureStreamLoadCredentials();
-        // ── 阶段A-1：分批解析（每批≤1000行经监听器回调，总行数上限可配置，无 doReadSync 全量入堆）──
-        ParsedExcel parsed = parseFile(file);
-        if (parsed.dataRows().isEmpty()) {
-            throw new BusinessException("文件至少需要包含表头和一行数据");
-        }
-        // 4. 推断字段类型
-        List<String> inferredTypes = inferFieldTypes(parsed.headers(), parsed.dataRows());
-        // ── 阶段A-2：小事务落元数据（表 + 字段），记录已插入 id 列表 ──
-        String dorisTableName = generateDorisTableName(datasetName);
-        List<DwDatasetField> fields = buildFields(parsed.headers(), inferredTypes);
-        ImportMetadata meta = transactionTemplate.execute(status ->
-                persistMetadata(datasetName, groupId, filename, dorisTableName, fields, parsed.dataRows().size(), operatorId));
-        // ── 阶段B-1（事务已提交）：执行 Doris 建表 DDL；失败反向清理元数据 ──
+        return filename;
+    }
+
+    /**
+     * 【S1541 降复杂度】阶段B-1：执行 Doris 建表 DDL；失败反向清理导入元数据并抛出友好异常。
+     */
+    private void createDorisTableOrCleanup(ImportMetadata meta, String dorisTableName) {
         try {
             dorisSchemaService.createDorisTable(meta.tableId());
             log.info("Doris 表创建成功: {}", dorisTableName);
@@ -166,7 +198,14 @@ public class ExcelImportService {
             log.warn("Doris 建表失败: {}", e.getMessage());
             throw new BusinessException("Doris 建表失败，请确认 Doris 服务可用后重试");
         }
-        // ── 阶段B-2（事务外）：分批 Stream Load 写入；失败不回滚元数据，标记未同步 + 对账日志 ──
+    }
+
+    /**
+     * 【S1541 降复杂度】阶段B-2：分批 Stream Load 写入 Doris；失败不回滚元数据，
+     * 输出对账日志（loadedBatches/totalBatches 计数原样保留）并抛出友好异常。
+     */
+    private void streamLoadInBatches(ImportMetadata meta, String dorisTableName,
+                                     List<DwDatasetField> fields, ParsedExcel parsed) {
         int totalBatches = (parsed.dataRows().size() + BATCH_SIZE - 1) / BATCH_SIZE;
         int loadedBatches = 0;
         try {
@@ -191,15 +230,8 @@ public class ExcelImportService {
             log.warn("数据写入 Doris 失败: {}", e.getMessage());
             throw new BusinessException("数据写入 Doris 失败，导入已中止；数据集已保留并标记为未同步，请稍后重试或联系管理员");
         }
-        // 5. 更新 dorisSync 标记（导入成功）
-        DwDatasetTable table = tableMapper.selectById(meta.tableId());
-        if (table != null) {
-            table.setDorisSync(1);
-            table.setUpdateTime(LocalDateTime.now(TimeZones.CN));
-            tableMapper.updateById(table);
-        }
-        return new ExcelImportResult(dorisTableName, parsed.dataRows().size(), fields.size());
     }
+
     /**
      * 【SEC-022】Stream Load 凭据 fail-fast：username/password 任一为空即拒绝导入。
      * 友好提示不泄露缺失项与取值细节（运维侧按配置键排查）。
@@ -431,7 +463,9 @@ public class ExcelImportService {
      * SQL 类型 → deType（0=文本, 1=日期, 2=整数, 3=浮点）
      */
     private int inferDeType(String sqlType) {
-        if (sqlType == null) return 0;
+        if (sqlType == null) {
+            return 0;
+        }
         return switch (sqlType.toUpperCase()) {
             case "INT", "BIGINT", "SMALLINT", "TINYINT" -> 2;
             case "DOUBLE", "FLOAT", "DECIMAL" -> 3;
@@ -557,7 +591,10 @@ public class ExcelImportService {
      * JSON 字符串值转义
      */
     private String escapeJson(String value) {
-        if (value == null) return "";
+        if (value == null) {
+            return "";
+        }
         return value.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 }
+

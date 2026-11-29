@@ -1,5 +1,8 @@
 //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar 整改：S8688 .now() 显式 TimeZones.CN；S1192 SYSTEM/DATASET/system 常量化；S3776 create/update 共用字段映射提取；S1068 删未用 monitorLogMapper；S5411 toggleEnabled 判空解包
+//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar 整改：S8688 .now() 显式 TimeZones.CN；S1192 SYSTEM/DATASET/system 常量化；
+// S3776 create/update 共用字段映射提取；
+//  S1068 删未用 monitorLogMapper；S5411 toggleEnabled 判空解包
+//@AI-GEN:2026-11-29 [FIX] by [GLM] CHB ADV-152 Sonar：S103 注释拆行 / S109 分页常量化 / S1774 三元拆解 / S2325 static
 package com.aidemo.api.monitor.service.impl;
 
 import com.aidemo.api.monitor.dto.MonitorRuleRequest;
@@ -35,9 +38,15 @@ public class MonitorRuleServiceImpl implements MonitorRuleService {
 
     /** 审计默认操作人（S1192 常量化） */
     private static final String OPERATOR_SYSTEM = "system";
-    
+
+    /** 分页缺省页码 */
+    private static final int DEFAULT_PAGE_NUM = 1;
+
+    /** 分页缺省每页条数 */
+    private static final int DEFAULT_PAGE_SIZE = 10;
+
     private final MonitorRuleMapper monitorRuleMapper;
-    
+
     @Override
     //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR（keyword/alertType 查询条件透传）
     public PageResult<MonitorRule> page(MonitorRuleRequest request) {
@@ -52,8 +61,18 @@ public class MonitorRuleServiceImpl implements MonitorRuleService {
                 request.getAlertType(), request.getEnabled());
 
         // 计算 offset 和 limit
-        int pageNum = request.getPageNum() != null ? request.getPageNum() : 1;
-        int pageSize = request.getPageSize() != null ? request.getPageSize() : 10;
+        int pageNum;
+        if (request.getPageNum() != null) {
+            pageNum = request.getPageNum();
+        } else {
+            pageNum = DEFAULT_PAGE_NUM;
+        }
+        int pageSize;
+        if (request.getPageSize() != null) {
+            pageSize = request.getPageSize();
+        } else {
+            pageSize = DEFAULT_PAGE_SIZE;
+        }
         int offset = (pageNum - 1) * pageSize;
         int limit = pageSize;
 
@@ -63,20 +82,20 @@ public class MonitorRuleServiceImpl implements MonitorRuleService {
 
         return PageResult.of(list, (long) total, pageNum, pageSize);
     }
-    
+
     @Override
     public MonitorRule getById(Long id) {
         log.debug("[getById] 查询监控规则详情，id={}", id);
-        
+
         return monitorRuleMapper.selectById(id);
     }
-    
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void create(MonitorRuleRequest request) {
-        log.info("[create] 创建监控规则，name={}, cron={}, datasourceId={}", 
+        log.info("[create] 创建监控规则，name={}, cron={}, datasourceId={}",
                 request.getName(), request.getCronExpression(), request.getDatasourceId());
-        
+
         // 检查名称唯一性
         MonitorRule existing = findByName(request.getName());
         if (existing != null && existing.getId() != null) {
@@ -85,7 +104,7 @@ public class MonitorRuleServiceImpl implements MonitorRuleService {
 
         //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR（数据集类规则需要数据源与表名，系统类规则不需要）
         validateByAlertType(request);
-        
+
         MonitorRule rule = new MonitorRule();
         rule.setId(IdUtil.nextId());
         rule.setName(request.getName());
@@ -100,17 +119,17 @@ public class MonitorRuleServiceImpl implements MonitorRuleService {
         rule.setErrorCount(0);
         rule.setCreateBy(OPERATOR_SYSTEM);
         rule.setUpdateBy(OPERATOR_SYSTEM);
-        
+
         monitorRuleMapper.insert(rule);
-        
+
         log.info("[create] 创建成功，ruleId={}", rule.getId());
     }
-    
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void update(Long id, MonitorRuleRequest request) {
         log.info("[update] 更新监控规则，id={}, name={}", id, request.getName());
-        
+
         MonitorRule existing = monitorRuleMapper.selectById(id);
         if (existing == null) {
             throw new BusinessException("监控规则不存在");
@@ -155,20 +174,20 @@ public class MonitorRuleServiceImpl implements MonitorRuleService {
         applyRuleFields(rule, request);
         rule.setUpdateTime(LocalDateTime.now(TimeZones.CN));
         rule.setUpdateBy(OPERATOR_SYSTEM);
-        
+
         int rows = monitorRuleMapper.update(rule);
         if (rows == 0) {
             throw new BusinessException("更新失败，记录可能已被删除");
         }
-        
+
         log.info("[update] 更新成功，id={}", id);
     }
-    
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long id) {
         log.info("[delete] 删除监控规则，id={}", id);
-        
+
         MonitorRule rule = monitorRuleMapper.selectById(id);
         if (rule == null) {
             throw new BusinessException("监控规则不存在");
@@ -183,25 +202,31 @@ public class MonitorRuleServiceImpl implements MonitorRuleService {
         if (rows == 0) {
             throw new BusinessException("删除失败，记录可能已被删除");
         }
-        
+
         log.info("[delete] 删除成功，id={}", id);
     }
-    
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void toggleEnabled(Long id, Boolean enabled) {
         log.info("[toggleEnabled] 切换规则状态，id={}, enabled={}", id, enabled);
-        
+
         MonitorRule rule = monitorRuleMapper.selectById(id);
         if (rule == null) {
             throw new BusinessException("监控规则不存在");
         }
-        
-        monitorRuleMapper.toggleEnabled(id, Boolean.TRUE.equals(enabled) ? 1 : 0);
-        
+
+        int enabledFlag;
+        if (Boolean.TRUE.equals(enabled)) {
+            enabledFlag = 1;
+        } else {
+            enabledFlag = 0;
+        }
+        monitorRuleMapper.toggleEnabled(id, enabledFlag);
+
         log.info("[toggleEnabled] 切换成功，id={}, enabled={}", id, enabled);
     }
-    
+
     @Override
     @Transactional(rollbackFor = Exception.class)
     public void resetNotificationCount(Long id) {
@@ -217,30 +242,59 @@ public class MonitorRuleServiceImpl implements MonitorRuleService {
      * 其余字段缺省口径两处一致（等级默认 MEDIUM、通知次数默认 0、启用默认 0）。
      */
     //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S3776
-    private void applyRuleFields(MonitorRule rule, MonitorRuleRequest request) {
+    private static void applyRuleFields(MonitorRule rule, MonitorRuleRequest request) {
         boolean systemRule = ALERT_TYPE_SYSTEM.equalsIgnoreCase(request.getAlertType());
-        rule.setDatasourceId(systemRule ? null : request.getDatasourceId());
-        rule.setDatasetId(systemRule ? null : request.getDatasetId());
+        if (systemRule) {
+            rule.setDatasourceId(null);
+            rule.setDatasetId(null);
+            rule.setDatasetTableName(null);
+        } else {
+            rule.setDatasourceId(request.getDatasourceId());
+            rule.setDatasetId(request.getDatasetId());
+            rule.setDatasetTableName(request.getDatasetTableName());
+        }
         rule.setExecUserId(request.getExecUserId());
-        rule.setDatasetTableName(systemRule ? null : request.getDatasetTableName());
         rule.setMetricFields(request.getMetricFields());
-        rule.setAlertType(request.getAlertType() != null ? request.getAlertType() : ALERT_TYPE_DATASET);
+        if (request.getAlertType() != null) {
+            rule.setAlertType(request.getAlertType());
+        } else {
+            rule.setAlertType(ALERT_TYPE_DATASET);
+        }
         rule.setAlertMethods(request.getAlertMethods());
         rule.setAlertPosition(request.getAlertPosition());
-        rule.setAlertLevel(request.getAlertLevel() != null ? request.getAlertLevel() : "MEDIUM");
+        if (request.getAlertLevel() != null) {
+            rule.setAlertLevel(request.getAlertLevel());
+        } else {
+            rule.setAlertLevel("MEDIUM");
+        }
         rule.setChannelIds(request.getChannelIds());
-        rule.setNotificationLimit(request.getNotificationLimit() != null ? request.getNotificationLimit() : 0);
-        rule.setNotificationCount(request.getNotificationCount() != null ? request.getNotificationCount() : 0);
+        if (request.getNotificationLimit() != null) {
+            rule.setNotificationLimit(request.getNotificationLimit());
+        } else {
+            rule.setNotificationLimit(0);
+        }
+        if (request.getNotificationCount() != null) {
+            rule.setNotificationCount(request.getNotificationCount());
+        } else {
+            rule.setNotificationCount(0);
+        }
         rule.setCronExpression(request.getCronExpression());
-        rule.setEnabled(request.getEnabled() != null ? request.getEnabled() : 0);
+        if (request.getEnabled() != null) {
+            rule.setEnabled(request.getEnabled());
+        } else {
+            rule.setEnabled(0);
+        }
     }
 
     /**
      * 按告警类型执行差异化校验：DATASET 需要数据源与表名，SYSTEM 不需要
      */
     //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
-    private void validateByAlertType(MonitorRuleRequest request) {
-        String alertType = request.getAlertType() != null ? request.getAlertType() : ALERT_TYPE_DATASET;
+    private static void validateByAlertType(MonitorRuleRequest request) {
+        String alertType = request.getAlertType();
+        if (alertType == null) {
+            alertType = ALERT_TYPE_DATASET;
+        }
         if (ALERT_TYPE_SYSTEM.equalsIgnoreCase(alertType)) {
             return;
         }

@@ -1,8 +1,11 @@
 //@AI-GEN:2026-11-19 [MOD] by [GLM] CHB 架构债 A7：手工 JSON mapper 收敛到 common JsonMapperFactory（统一 JavaTime/未知字段基线）
 //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S8688：.now() 显式传入项目统一时区 TimeZones.CN
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar 整改：S8688 .now() 显式 TimeZones.CN；S1192 条件 JSON 键 field/metricName/datasourceId 常量化；S112 泛型 RuntimeException 改 BusinessException/IllegalStateException（均保持 RuntimeException 语义，上层 catch 不变）；S112 补：queryTableData "无数据返回" 改 IllegalStateException
+//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar 整改：S8688 .now() 显式 TimeZones.CN；
+//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - S1192 条件 JSON 键 field/metricName/datasourceId 常量化
+//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - S112 泛型 RuntimeException 改 BusinessException/IllegalStateException，上层 catch 不变
+//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - S112 补：queryTableData "无数据返回" 改 IllegalStateException
+//@AI-GEN:2026-11-29 [FIX] by [GLM] CHB ADV-152 Sonar：S103/S109/S1176/S1774/S1941/S1449/S2325/S2039/S1142/S126
 package com.aidemo.api.monitor.service;
-
 import com.aidemo.api.monitor.dto.MetricData;
 import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.util.TimeZones;
@@ -14,10 +17,12 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
+import java.io.IOException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -33,7 +38,16 @@ public class MetricCollectorService {
     private static final String FIELD_KEY = "field";
     private static final String METRIC_NAME_KEY = "metricName";
     private static final String DATASOURCE_ID_KEY = "datasourceId";
-    
+
+    /** 系统指标默认统计窗口（分钟，S109 常量化） */
+    private static final int DEFAULT_WINDOW_MINUTES = 5;
+    /** 数据集预览接口单页行数（S109 常量化） */
+    private static final int DATASET_PREVIEW_ROWS = 10;
+    /** 聚合函数名前缀长度，如 sum( / avg(（S109 常量化） */
+    private static final int AGG_PREFIX_LENGTH = 4;
+    /** 聚合函数名长度（去左括号），如 sum / avg（S109 常量化） */
+    private static final int AGG_NAME_LENGTH = 3;
+
     private final RestClient.Builder loadBalancedRestClient;
     //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR（系统指标表聚合查询）
     private final com.aidemo.api.monitor.mapper.MonitorSystemMetricMapper systemMetricMapper;
@@ -60,11 +74,17 @@ public class MetricCollectorService {
 
     /**
      * 采集监控规则的指标数据（全部指标，供逐条件评估）
+     *
+     * @param ctx              采集上下文（规则与数据集绑定及执行用户身份）
+     * @param metricFieldsJson 指标字段配置 JSON（数组，每项含 field/metricName 等键）
+     * @param alertType        规则类型（SYSTEM 走系统指标聚合，其余走数据集取数）
+     * @return 指标值列表；字段配置为空或非数组时返回空列表
      */
     //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
     //@AI-GEN:2026-10-22 [CHG] by [GLM] CHB（按 datasetId 取数，替代把数据集名称当表名）
     public List<MetricData> collectMetrics(CollectContext ctx, String metricFieldsJson, String alertType) {
-        log.info("[collectMetrics] 采集监控规则指标，ruleId={}, alertType={}, datasourceId={}, datasetId={}, dataset={}, execUserId={}",
+        log.info("[collectMetrics] 采集监控规则指标，ruleId={}, alertType={}, datasourceId={}, "
+                        + "datasetId={}, dataset={}, execUserId={}",
                 ctx.ruleId(), alertType, ctx.datasourceId(), ctx.datasetId(), ctx.datasetName(), ctx.execUserId());
 
         try {
@@ -87,8 +107,18 @@ public class MetricCollectorService {
             List<MetricData> metrics = new ArrayList<>();
 
             for (JsonNode condition : conditions) {
-                String field = condition.has(FIELD_KEY) ? condition.get(FIELD_KEY).asText() : "*";
-                String fieldName = condition.has(METRIC_NAME_KEY) ? condition.get(METRIC_NAME_KEY).asText() : field;
+                String field;
+                if (condition.has(FIELD_KEY)) {
+                    field = condition.get(FIELD_KEY).asText();
+                } else {
+                    field = "*";
+                }
+                String fieldName;
+                if (condition.has(METRIC_NAME_KEY)) {
+                    fieldName = condition.get(METRIC_NAME_KEY).asText();
+                } else {
+                    fieldName = field;
+                }
 
                 // 3. 计算指标值
                 Object value = calculateMetric(tableData, field);
@@ -107,7 +137,7 @@ public class MetricCollectorService {
 
             return metrics;
 
-        } catch (Exception e) {
+        } catch (IOException | RuntimeException e) {
             log.error("[collectMetrics] 采集失败，ruleId={}: {}", ctx.ruleId(), e.getMessage(), e);
             throw new BusinessException("指标采集失败：" + e.getMessage(), e);
         }
@@ -115,44 +145,81 @@ public class MetricCollectorService {
 
     /**
      * 系统类规则采集：按条件中的指标键 + 时间窗 + 聚合方式查询 monitor_system_metric
-     * 条件格式：[{"field":"CONNECTION_FAIL","operator":">","threshold":0,"metricName":"连接失败","windowMinutes":5,"aggFunc":"SUM"}]
+     * 条件格式：[{"field":"CONNECTION_FAIL","operator":">","threshold":0,
+     *             "metricName":"连接失败","windowMinutes":5,"aggFunc":"SUM"}]
      */
-    //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
     private List<MetricData> collectSystemMetrics(JsonNode conditions) {
         List<MetricData> metrics = new ArrayList<>();
+        // 所有条件共用同一时间窗快照，避免逐条评估时窗口终点漂移
         LocalDateTime end = LocalDateTime.now(TimeZones.CN);
         for (JsonNode condition : conditions) {
-            String metricKey = condition.has(FIELD_KEY) ? condition.get(FIELD_KEY).asText() : "";
-            String metricName = condition.has(METRIC_NAME_KEY) ? condition.get(METRIC_NAME_KEY).asText() : metricKey;
-            int windowMinutes = condition.has("windowMinutes") ? condition.get("windowMinutes").asInt(5) : 5;
-            String aggFunc = condition.has("aggFunc") ? condition.get("aggFunc").asText("SUM") : "SUM";
-            Long dsId = condition.has(DATASOURCE_ID_KEY) && condition.get(DATASOURCE_ID_KEY).isNumber()
-                    ? condition.get(DATASOURCE_ID_KEY).asLong() : null;
-
-            Map<String, Object> agg = systemMetricMapper.aggregate(metricKey, dsId,
-                    sanitizeAggFunc(aggFunc), end.minusMinutes(Math.max(windowMinutes, 1)), end);
-            // Sonar S2259：agg 可能为 null（Mapper 无聚合行时返回 null），先判空再取值防 NPE
-            double value = agg != null && agg.get("metricValue") instanceof Number
-                    ? ((Number) agg.get("metricValue")).doubleValue() : 0.0;
-
-            MetricData metric = MetricData.builder()
-                    .field(metricKey)
-                    .metricName(metricName)
-                    .value(value)
-                    .valueType(aggFunc.toLowerCase())
-                    .collectTime(System.currentTimeMillis())
-                    .snapshot(agg)
-                    .build();
-            metrics.add(metric);
+            metrics.add(buildSystemMetric(condition, end));
         }
         return metrics;
     }
 
+    /**
+     * 构建单条系统指标（S1941 声明就近化拆分）
+     */
+    //@AI-GEN:2026-11-29 [FIX] by [GLM] CHB
+    private MetricData buildSystemMetric(JsonNode condition, LocalDateTime end) {
+        String metricKey;
+        if (condition.has(FIELD_KEY)) {
+            metricKey = condition.get(FIELD_KEY).asText();
+        } else {
+            metricKey = "";
+        }
+        int windowMinutes;
+        if (condition.has("windowMinutes")) {
+            windowMinutes = condition.get("windowMinutes").asInt(DEFAULT_WINDOW_MINUTES);
+        } else {
+            windowMinutes = DEFAULT_WINDOW_MINUTES;
+        }
+        String aggFunc;
+        if (condition.has("aggFunc")) {
+            aggFunc = condition.get("aggFunc").asText("SUM");
+        } else {
+            aggFunc = "SUM";
+        }
+        Long dsId = null;
+        if (condition.has(DATASOURCE_ID_KEY) && condition.get(DATASOURCE_ID_KEY).isNumber()) {
+            dsId = condition.get(DATASOURCE_ID_KEY).asLong();
+        }
+
+        Map<String, Object> agg = systemMetricMapper.aggregate(metricKey, dsId,
+                sanitizeAggFunc(aggFunc), end.minusMinutes(Math.max(windowMinutes, 1)), end);
+        // Sonar S2259：agg 可能为 null（Mapper 无聚合行时返回 null），先判空再取值防 NPE
+        double value = 0.0;
+        if (agg != null && agg.get("metricValue") instanceof Number) {
+            value = ((Number) agg.get("metricValue")).doubleValue();
+        }
+
+        String metricName;
+        if (condition.has(METRIC_NAME_KEY)) {
+            metricName = condition.get(METRIC_NAME_KEY).asText();
+        } else {
+            metricName = metricKey;
+        }
+
+        return MetricData.builder()
+                .field(metricKey)
+                .metricName(metricName)
+                .value(value)
+                .valueType(aggFunc.toLowerCase(Locale.ROOT))
+                .collectTime(System.currentTimeMillis())
+                .snapshot(agg)
+                .build();
+    }
+
     /** 聚合函数白名单，防注入 */
     //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
-    private String sanitizeAggFunc(String aggFunc) {
-        return switch (aggFunc == null ? "" : aggFunc.toUpperCase()) {
-            case "AVG", "MAX", "COUNT" -> aggFunc.toUpperCase();
+    private static String sanitizeAggFunc(String aggFunc) {
+        String normalized = "";
+        if (aggFunc != null) {
+            normalized = aggFunc.toUpperCase(Locale.ROOT);
+        }
+        return switch (normalized) {
+            case "AVG", "MAX", "COUNT" -> aggFunc.toUpperCase(Locale.ROOT);
             default -> "SUM";
         };
     }
@@ -162,9 +229,9 @@ public class MetricCollectorService {
      */
     //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
     private static class TableData {
-        List<Map<String, Object>> rows = new ArrayList<>();
-        long total;
-        Map<String, Object> firstRow = new HashMap<>();
+        private List<Map<String, Object>> rows = new ArrayList<>();
+        private long total;
+        private Map<String, Object> firstRow = new HashMap<>();
     }
 
     /**
@@ -177,9 +244,6 @@ public class MetricCollectorService {
     //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
     //@AI-GEN:2026-10-22 [CHG] by [GLM] CHB（改为按 datasetId 取数）
     private TableData queryTableData(CollectContext ctx) {
-        // 通过服务发现直连 data-warehouse，容器内不能使用宿主机网关 localhost:8080
-        String previewUrl = "http://data-warehouse:9087/api/warehouse/dataset/preview";
-
         if (ctx.datasetId() == null) {
             // 历史规则只把数据集名称写进 dataset_table_name，无法据此确定取数方式。
             // 明确报错要求重新绑定数据集，而不是继续用名称猜表名。
@@ -193,10 +257,12 @@ public class MetricCollectorService {
         Map<String, Object> requestBody = new HashMap<>();
         requestBody.put("tableId", ctx.datasetId());
         requestBody.put("userContext", userContext);
-        requestBody.put("limit", 10);
+        requestBody.put("limit", DATASET_PREVIEW_ROWS);
         requestBody.put("pageNum", 1);
-        requestBody.put("pageSize", 10);
+        requestBody.put("pageSize", DATASET_PREVIEW_ROWS);
 
+        // 通过服务发现直连 data-warehouse，容器内不能使用宿主机网关 localhost:8080
+        String previewUrl = "http://data-warehouse:9087/api/warehouse/dataset/preview";
         try {
             RestClient.RequestBodySpec spec = loadBalancedRestClient.build().post().uri(previewUrl);
 
@@ -226,10 +292,14 @@ public class MetricCollectorService {
             }
             // 优先使用接口返回的总行数（count(*) 语义），缺失时退化为当前页行数
             Object totalObj = data.get("total");
-            tableData.total = totalObj instanceof Number ? ((Number) totalObj).longValue() : tableData.rows.size();
+            if (totalObj instanceof Number) {
+                tableData.total = ((Number) totalObj).longValue();
+            } else {
+                tableData.total = tableData.rows.size();
+            }
             return tableData;
 
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             log.error("[queryTableData] 查询数据失败，datasetId={}, dataset={}: {}",
                     ctx.datasetId(), ctx.datasetName(), e.getMessage());
             throw new IllegalStateException("数据查询失败：" + e.getMessage());
@@ -268,7 +338,7 @@ public class MetricCollectorService {
      * 计算指标值
      */
     //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
-    private Object calculateMetric(TableData tableData, String field) {
+    private static Object calculateMetric(TableData tableData, String field) {
         if ("*".equals(field) || "count(*)".equalsIgnoreCase(field)) {
             // 总行数计数
             return tableData.total;
@@ -280,21 +350,20 @@ public class MetricCollectorService {
             return 0;
         }
     }
-    
+
     /**
-     * 计算指标类型
+     * 计算指标类型（S1142 收敛返回数，S126 以兜底返回替代悬挂 if-else-if）
      */
-    private String calculateValueType(String field) {
+    //@AI-GEN:2026-11-29 [FIX] by [GLM] CHB
+    private static String calculateValueType(String field) {
         if ("*".equals(field) || "count(*)".equalsIgnoreCase(field)) {
             return "count";
-        } else if ("sum(".equalsIgnoreCase(field.substring(0, 4))) {
-            return "sum";
-        } else if ("avg(".equalsIgnoreCase(field.substring(0, 4))) {
-            return "avg";
-        } else if ("max(".equalsIgnoreCase(field.substring(0, 4))) {
-            return "max";
-        } else if ("min(".equalsIgnoreCase(field.substring(0, 4))) {
-            return "min";
+        }
+        // 与原实现保持一致：非通配且长度不足 4 时 substring 抛出，由上层统一兜底
+        String prefix = field.substring(0, AGG_PREFIX_LENGTH).toLowerCase(Locale.ROOT);
+        if ("sum(".equals(prefix) || "avg(".equals(prefix)
+                || "max(".equals(prefix) || "min(".equals(prefix)) {
+            return prefix.substring(0, AGG_NAME_LENGTH);
         }
         return "value";
     }

@@ -34,7 +34,7 @@ public class ChannelSecretMigration implements ApplicationRunner {
     public void run(ApplicationArguments args) {
         try {
             migrate();
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             // 迁移失败不阻断服务启动：读取侧对明文有兼容，但必须在日志里明确暴露
             log.error("[ChannelSecretMigration] 渠道凭据加密迁移失败：{}", e.getMessage(), e);
         }
@@ -51,19 +51,24 @@ public class ChannelSecretMigration implements ApplicationRunner {
         for (NotificationChannel channel : channels) {
             String original = channel.getConfig();
             List<String> plaintextKeys = configCipher.plaintextSecretKeys(original);
-            String encryptedConfig = plaintextKeys.isEmpty() ? original : configCipher.encryptConfig(original);
+            String encryptedConfig;
+            if (plaintextKeys.isEmpty()) {
+                encryptedConfig = original;
+            } else {
+                encryptedConfig = configCipher.encryptConfig(original);
+            }
             // 无明文凭据，或加密后无变化（全为密文）→ 跳过
             if (plaintextKeys.isEmpty() || encryptedConfig.equals(original)) {
                 skipped++;
-                continue;
-            }
-            int rows = notificationChannelMapper.updateConfigIfUnchanged(channel.getId(), encryptedConfig, original);
-            if (rows > 0) {
-                encrypted++;
-                log.info("[ChannelSecretMigration] 渠道凭据已加密：id={}, name={}, 字段={}",
-                        channel.getId(), channel.getName(), plaintextKeys);
             } else {
-                log.info("[ChannelSecretMigration] 渠道配置已被其他实例更新，本次跳过：id={}", channel.getId());
+                int rows = notificationChannelMapper.updateConfigIfUnchanged(channel.getId(), encryptedConfig, original);
+                if (rows > 0) {
+                    encrypted++;
+                    log.info("[ChannelSecretMigration] 渠道凭据已加密：id={}, name={}, 字段={}",
+                            channel.getId(), channel.getName(), plaintextKeys);
+                } else {
+                    log.info("[ChannelSecretMigration] 渠道配置已被其他实例更新，本次跳过：id={}", channel.getId());
+                }
             }
         }
         if (encrypted > 0) {

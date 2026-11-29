@@ -201,8 +201,12 @@ public class SysUserImportServiceImpl implements SysUserImportService {
         user.setUsername(username);
         user.setRealName(row.getRealName() == null || row.getRealName().isBlank() ? username : row.getRealName().trim());
         user.setPassword(password);
-        if (row.getDepartmentId() != null) user.setDepartmentId(row.getDepartmentId());
-        if (row.getPost() != null && !row.getPost().isBlank()) user.setPost(row.getPost().trim());
+        if (row.getDepartmentId() != null) {
+            user.setDepartmentId(row.getDepartmentId());
+        }
+        if (row.getPost() != null && !row.getPost().isBlank()) {
+            user.setPost(row.getPost().trim());
+        }
         applyPhone(user, row);
         applyEmail(user, row);
         user.setGender(parseGender(row.getGender()));
@@ -216,7 +220,7 @@ public class SysUserImportServiceImpl implements SysUserImportService {
     }
 
     /** 手机号：非空才校验格式并写入；格式非法抛行级错误 */
-    private void applyPhone(SysUser user, UserImportRow row) {
+    private static void applyPhone(SysUser user, UserImportRow row) {
         if (row.getPhone() == null || row.getPhone().isBlank()) {
             return;
         }
@@ -227,7 +231,7 @@ public class SysUserImportServiceImpl implements SysUserImportService {
     }
 
     /** 邮箱：非空才校验格式并写入；格式非法抛行级错误 */
-    private void applyEmail(SysUser user, UserImportRow row) {
+    private static void applyEmail(SysUser user, UserImportRow row) {
         if (row.getEmail() == null || row.getEmail().isBlank()) {
             return;
         }
@@ -238,8 +242,10 @@ public class SysUserImportServiceImpl implements SysUserImportService {
     }
 
     /** 性别解析：男=1，女=2，其他/空=0（未知） */
-    private Integer parseGender(String gender) {
-        if (gender == null || gender.isBlank()) return 0;
+    private static Integer parseGender(String gender) {
+        if (gender == null || gender.isBlank()) {
+            return 0;
+        }
         return switch (gender.trim()) {
             case "男" -> 1;
             case "女" -> 2;
@@ -426,7 +432,7 @@ public class SysUserImportServiceImpl implements SysUserImportService {
     /**
      * 按 ID 顺序拼接名称，分隔符与前端列表展示保持一致（", "）；无名称时返回空串（表格里显示 -）。
      */
-    private String joinNames(List<Long> ids, java.util.Map<Long, String> nameById) {
+    private static String joinNames(List<Long> ids, java.util.Map<Long, String> nameById) {
         if (ids == null || ids.isEmpty()) {
             return "";
         }

@@ -14,7 +14,12 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 @Slf4j
 @Tag(name = "图表数据查询（供 BI 调用）")
 @RestController
@@ -82,15 +87,32 @@ public class ChartDataController {
         } catch (RuntimeException e) {
             throw new com.aidemo.common.exception.BusinessException(403, "数据集上下文令牌缺少部门信息");
         }
-        if (!"BI_DATASET_CONTEXT".equals(claims.get("contextType"))
-                || !java.util.Objects.equals(tokenUserId, context.getUserId())
-                || !java.util.Objects.equals(tokenUserId, headerUserId)
-                || !java.util.Objects.equals(claims.get("username"), context.getUsername())
-                || !java.util.Objects.equals(claimDeptId, context.getDeptId())
-                || !(claimDeptIds instanceof java.util.List<?> tokenDeptIds)
-                || !tokenDeptIds.stream().map(String::valueOf).toList().equals(context.getDeptIds())) {
+        // by [GLM] CHB S1067：主体一致性与部门一致性拆两个判定，单表达式运算符 ≤3
+        if (!isSubjectConsistent(claims, tokenUserId, headerUserId, context)
+                || !isDeptConsistent(claims, claimDeptId, claimDeptIds, context)) {
             throw new com.aidemo.common.exception.BusinessException(403, "数据集上下文令牌校验失败");
         }
+    }
+
+    /** 令牌主体一致性：contextType / userId（令牌 vs 请求 vs header）/ username */
+    private static boolean isSubjectConsistent(Claims claims, Long tokenUserId, Long headerUserId,
+                                               DatasetUserContext context) {
+        return "BI_DATASET_CONTEXT".equals(claims.get("contextType"))
+                && java.util.Objects.equals(tokenUserId, context.getUserId())
+                && java.util.Objects.equals(tokenUserId, headerUserId)
+                && java.util.Objects.equals(claims.get("username"), context.getUsername());
+    }
+
+    /** 令牌部门一致性：deptId 相等且 deptIds 列表完全一致 */
+    private static boolean isDeptConsistent(Claims claims, Long claimDeptId, Object claimDeptIds,
+                                            DatasetUserContext context) {
+        if (!java.util.Objects.equals(claimDeptId, context.getDeptId())) {
+            return false;
+        }
+        if (!(claimDeptIds instanceof java.util.List<?> tokenDeptIds)) {
+            return false;
+        }
+        return tokenDeptIds.stream().map(String::valueOf).toList().equals(context.getDeptIds());
     }
     private Claims requireClaims(String authorization) {
         if (authorization == null || !authorization.startsWith("Bearer ")) {

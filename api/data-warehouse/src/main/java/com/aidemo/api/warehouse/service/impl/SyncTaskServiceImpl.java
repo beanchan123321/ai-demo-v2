@@ -23,6 +23,7 @@ import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -294,7 +295,9 @@ public class SyncTaskServiceImpl implements SyncTaskService {
     private void ensureTargetTableExists(DwSyncTask task) {
         try {
             DwDatasource ds = datasourceMapper.selectById(task.getSourceDatasourceId());
-            if (ds == null) return;
+            if (ds == null) {
+                return;
+            }
             String dialect = sourceDialect(ds);
             JsonNode cfg = objectMapper.readTree(ds.getConfiguration());
             String host = cfg.path("host").asText("");
@@ -302,7 +305,9 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             String database = cfg.path("database").asText("");
             String username = cfg.path("username").asText("root");
             String password = cfg.path("password").asText("");
-            if (host.isBlank() || database.isBlank()) return;
+            if (host.isBlank() || database.isBlank()) {
+                return;
+            }
             String targetTable = physicalTargetTable(task);
             if (dorisTableExists(targetTable)) {
                 return;
@@ -361,7 +366,9 @@ public class SyncTaskServiceImpl implements SyncTaskService {
                 .append(table).append("` (");
         boolean first = true;
         for (String name : orderedNames) {
-            if (!first) sql.append(", ");
+            if (!first) {
+                sql.append(", ");
+            }
             first = false;
             sql.append("`").append(name).append("` ").append(mapSourceToDorisType(dialect, columns.get(name)));
         }
@@ -381,7 +388,9 @@ public class SyncTaskServiceImpl implements SyncTaskService {
     private void syncTargetSchemaIfChanged(DwSyncTask task) {
         try {
             DwDatasource ds = datasourceMapper.selectById(task.getSourceDatasourceId());
-            if (ds == null) return;
+            if (ds == null) {
+                return;
+            }
             String dialect = sourceDialect(ds);
             JsonNode cfg = objectMapper.readTree(ds.getConfiguration());
             String host = cfg.path("host").asText("");
@@ -389,7 +398,9 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             String database = cfg.path("database").asText("");
             String username = cfg.path("username").asText("root");
             String password = cfg.path("password").asText("");
-            if (host.isBlank() || database.isBlank()) return;
+            if (host.isBlank() || database.isBlank()) {
+                return;
+            }
             String targetTable = physicalTargetTable(task);
             Map<String, String> sourceColumns = readSourceColumns(dialect, host, port, database, task.getSourceTable(), username, password);
             // PG 系列名区分大小写（Debezium 按原名发出），Doris 侧需保留原大小写比对；
@@ -516,13 +527,21 @@ public class SyncTaskServiceImpl implements SyncTaskService {
     TypeChange classifyTypeChange(String current, String desired) {
         String cur = normalizeTypeForCompare(current);
         String des = normalizeTypeForCompare(desired);
-        if (cur.equals(des)) return TypeChange.EQUAL;
+        if (cur.equals(des)) {
+            return TypeChange.EQUAL;
+        }
         TypeChange stringChange = classifyStringFamily(cur, des);
-        if (stringChange != null) return stringChange;
+        if (stringChange != null) {
+            return stringChange;
+        }
         TypeChange integerChange = classifyIntegerFamily(cur, des);
-        if (integerChange != null) return integerChange;
+        if (integerChange != null) {
+            return integerChange;
+        }
         // 浮点加宽
-        if (cur.equals(DORIS_TYPE_FLOAT) && des.equals(DORIS_TYPE_DOUBLE)) return TypeChange.SAFE_WIDEN;
+        if (cur.equals(DORIS_TYPE_FLOAT) && des.equals(DORIS_TYPE_DOUBLE)) {
+            return TypeChange.SAFE_WIDEN;
+        }
         TypeChange decimalChange = classifyDecimalFamily(cur, des);
         return decimalChange == null ? TypeChange.UNSAFE_CHANGE : decimalChange;
     }
@@ -551,10 +570,14 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         int curRank = integerRank(cur);
         int desRank = integerRank(des);
         if (curRank > 0 && desRank > 0) {
-            if (desRank > curRank) return TypeChange.SAFE_WIDEN;
+            if (desRank > curRank) {
+                return TypeChange.SAFE_WIDEN;
+            }
             return desRank == curRank ? TypeChange.EQUAL : TypeChange.UNSAFE_CHANGE;
         }
-        if (curRank > 0 || desRank > 0) return TypeChange.UNSAFE_CHANGE;
+        if (curRank > 0 || desRank > 0) {
+            return TypeChange.UNSAFE_CHANGE;
+        }
         return null;
     }
     /** decimal 提精度（同 scale，精度加大）：非 decimal 对返回 null */
@@ -568,8 +591,12 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         int s1 = Integer.parseInt(mc.group(2));
         int p2 = Integer.parseInt(md.group(1));
         int s2 = Integer.parseInt(md.group(2));
-        if (p2 > p1 && s2 == s1) return TypeChange.SAFE_WIDEN;
-        if (p2 == p1 && s2 == s1) return TypeChange.EQUAL;
+        if (p2 > p1 && s2 == s1) {
+            return TypeChange.SAFE_WIDEN;
+        }
+        if (p2 == p1 && s2 == s1) {
+            return TypeChange.EQUAL;
+        }
         return TypeChange.UNSAFE_CHANGE;
     }
     private Integer varcharLength(String type) {
@@ -594,15 +621,20 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             // S2077：table 来自 physicalTargetTable（标识符白名单校验），库名为内部配置
             try (ResultSet rs = stmt.executeQuery(DESCRIBE_PREFIX + dorisConfig.getDatabase() + "`.`" + table + "`")) { // NOSONAR S2077 标识符经白名单校验，已核查安全
                 while (rs.next()) {
-                    if ("YES".equalsIgnoreCase(rs.getString(4))) {
-                        keys.add(lowercaseKeys ? rs.getString(1).toLowerCase() : rs.getString(1));
-                    }
+                    addKeyColumnIfYes(rs, keys, lowercaseKeys);
                 }
             }
         } catch (Exception e) {
             log.info("读取 Doris Key 列失败（按无 Key 处理）: table={}, error={}", table, e.getMessage());
         }
         return keys;
+    }
+
+    /** S134 拆嵌套：DESCRIBE 第 4 列 Key=YES 时记录 Key 列名 */
+    private void addKeyColumnIfYes(ResultSet rs, Set<String> keys, boolean lowercaseKeys) throws SQLException {
+        if ("YES".equalsIgnoreCase(rs.getString(4))) {
+            keys.add(lowercaseKeys ? rs.getString(1).toLowerCase() : rs.getString(1));
+        }
     }
     /**
      * 等待 Doris 异步 schema change 生效：期望的列存在且类型与期望一致（新增列=新类型，加宽列=新类型）。
@@ -612,15 +644,7 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         long deadline = System.currentTimeMillis() + 120_000L;
         while (System.currentTimeMillis() < deadline) {
             try {
-                Map<String, String> current = new LinkedHashMap<>();
-                // S2077：targetTable 由调用方经 physicalTargetTable（标识符白名单校验）传入，库名为内部配置
-                try (ResultSet rs = stmt.executeQuery(DESCRIBE_PREFIX + dorisConfig.getDatabase() + "`.`" + targetTable + "`")) { // NOSONAR S2077 同上，已核查安全
-                    while (rs.next()) current.put(rs.getString(1), rs.getString(2));
-                }
-                boolean allMatch = expectedColumns.entrySet().stream().allMatch(e ->
-                        current.containsKey(e.getKey())
-                                && normalizeType(current.get(e.getKey())).equals(normalizeType(e.getValue())));
-                if (allMatch) {
+                if (isSchemaChangeApplied(stmt, targetTable, expectedColumns)) {
                     log.info("Doris schema change 已生效: table={}, expected={}", targetTable, expectedColumns);
                     return;
                 }
@@ -636,6 +660,20 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         log.warn("等待 Doris schema change 生效超时（120s，放行提交；若作业失败将由守卫自动重试）: table={}, expected={}",
                 targetTable, expectedColumns);
     }
+
+    /** S134 拆嵌套：读取当前 DESCRIBE 列结构并判断期望列是否全部生效 */
+    private boolean isSchemaChangeApplied(Statement stmt, String targetTable, Map<String, String> expectedColumns) throws Exception {
+        Map<String, String> current = new LinkedHashMap<>();
+        // S2077：targetTable 由调用方经 physicalTargetTable（标识符白名单校验）传入，库名为内部配置
+        try (ResultSet rs = stmt.executeQuery(DESCRIBE_PREFIX + dorisConfig.getDatabase() + "`.`" + targetTable + "`")) { // NOSONAR S2077 同上，已核查安全
+            while (rs.next()) {
+                current.put(rs.getString(1), rs.getString(2));
+            }
+        }
+        return expectedColumns.entrySet().stream().allMatch(e ->
+                current.containsKey(e.getKey())
+                        && normalizeType(current.get(e.getKey())).equals(normalizeType(e.getValue())));
+    }
     /** 类型规范化比较（忽略大小写/空格差异，如 "VARCHAR(50)" 与 "varchar(50)" 相等） */
     private String normalizeType(String type) {
         return type == null ? "" : type.toLowerCase().replaceAll("\\s+", "");
@@ -649,11 +687,21 @@ public class SyncTaskServiceImpl implements SyncTaskService {
     /** varchar/char/text/string 同族；datetime/date/decimal 保留精度差异可被识别 */
     private String normalizeTypeFamily(String type) {
         String t = type == null ? "" : type.toLowerCase().replaceAll("\\s+", "");
-        if (t.startsWith(DORIS_TYPE_VARCHAR) || t.startsWith("char") || t.equals("text") || t.equals(DORIS_TYPE_STRING)) return DORIS_TYPE_STRING;
-        if (t.startsWith(DORIS_TYPE_DATETIME)) return DORIS_TYPE_DATETIME;
-        if (t.startsWith("date")) return "date";
-        if (t.startsWith(DORIS_TYPE_DECIMAL)) return t;
-        if (t.startsWith(DORIS_TYPE_LARGEINT)) return DORIS_TYPE_LARGEINT;
+        if (t.startsWith(DORIS_TYPE_VARCHAR) || t.startsWith("char") || t.equals("text") || t.equals(DORIS_TYPE_STRING)) {
+            return DORIS_TYPE_STRING;
+        }
+        if (t.startsWith(DORIS_TYPE_DATETIME)) {
+            return DORIS_TYPE_DATETIME;
+        }
+        if (t.startsWith("date")) {
+            return "date";
+        }
+        if (t.startsWith(DORIS_TYPE_DECIMAL)) {
+            return t;
+        }
+        if (t.startsWith(DORIS_TYPE_LARGEINT)) {
+            return DORIS_TYPE_LARGEINT;
+        }
         return t.replaceAll("\\(\\d+\\)", "");
     }
     /** 数据源方言：mysql / opengauss / postgresql（未知按 mysql 处理，保持历史行为） */
@@ -749,33 +797,7 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         String base = type.contains("(") ? type.substring(0, type.indexOf('(')) : type;
         base = base.trim();
         if (pg) {
-            return switch (base) {
-                case "int2", DORIS_TYPE_SMALLINT -> DORIS_TYPE_SMALLINT;
-                case "int4", "integer", "int" -> "int";
-                case "int8", DORIS_TYPE_BIGINT -> DORIS_TYPE_BIGINT;
-                case "float4", "real" -> DORIS_TYPE_FLOAT;
-                case "float8", "double precision" -> DORIS_TYPE_DOUBLE;
-                case "numeric", DORIS_TYPE_DECIMAL -> {
-                    java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\((\\d+),(\\d+)\\)").matcher(type);
-                    if (m.find()) {
-                        // PG 无精度 numeric 上报 COLUMN_SIZE 可达 131089，超出 Doris decimal(38,18) 上限需夹紧
-                        int precision = Math.min(Integer.parseInt(m.group(1)), 38);
-                        int scale = Math.min(Integer.parseInt(m.group(2)), 18);
-                        if (scale > precision) {
-                            precision = scale;
-                        }
-                        yield "decimal(" + precision + "," + scale + ")";
-                    }
-                    yield "decimal(38,6)";
-                }
-                case DORIS_TYPE_VARCHAR, "character varying" -> varcharWithLen(type);
-                case "bpchar", "char", "character" -> varcharWithLen(type);
-                case "bool", "bit" -> "boolean";
-                case "date" -> "date";
-                case "timestamp", "timestamptz" -> DORIS_TYPE_DATETIME;
-                // text/json/jsonb/uuid/bytea/name/未知类型统一 string（Doris 无对应原生类型）
-                default -> DORIS_TYPE_STRING;
-            };
+            return mapPgTypeToDoris(type, base);
         }
         return switch (base) {
             case DORIS_TYPE_TINYINT -> DORIS_TYPE_TINYINT;
@@ -797,6 +819,45 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             case "char", DORIS_TYPE_VARCHAR -> varcharWithLen(type);
             default -> DORIS_TYPE_STRING;
         };
+    }
+
+    /**
+     * PostgreSQL 系类型映射（S134 拆嵌套抽方法）。
+     * 输入形如 "varchar(200,0)"，JDBC TYPE_NAME+精度拼接。
+     */
+    private String mapPgTypeToDoris(String type, String base) {
+        return switch (base) {
+            case "int2", DORIS_TYPE_SMALLINT -> DORIS_TYPE_SMALLINT;
+            case "int4", "integer", "int" -> "int";
+            case "int8", DORIS_TYPE_BIGINT -> DORIS_TYPE_BIGINT;
+            case "float4", "real" -> DORIS_TYPE_FLOAT;
+            case "float8", "double precision" -> DORIS_TYPE_DOUBLE;
+            case "numeric", DORIS_TYPE_DECIMAL -> pgDecimalWithClampedPrecision(type);
+            case DORIS_TYPE_VARCHAR, "character varying" -> varcharWithLen(type);
+            case "bpchar", "char", "character" -> varcharWithLen(type);
+            case "bool", "bit" -> "boolean";
+            case "date" -> "date";
+            case "timestamp", "timestamptz" -> DORIS_TYPE_DATETIME;
+            // text/json/jsonb/uuid/bytea/name/未知类型统一 string（Doris 无对应原生类型）
+            default -> DORIS_TYPE_STRING;
+        };
+    }
+
+    /**
+     * PG numeric → Doris decimal：无精度 numeric 上报 COLUMN_SIZE 可达 131089，
+     * 超出 Doris decimal(38,18) 上限需夹紧（38,18）；scale>precision 时互换。
+     */
+    private String pgDecimalWithClampedPrecision(String type) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\\((\\d+),(\\d+)\\)").matcher(type);
+        if (!m.find()) {
+            return "decimal(38,6)";
+        }
+        int precision = Math.min(Integer.parseInt(m.group(1)), 38);
+        int scale = Math.min(Integer.parseInt(m.group(2)), 18);
+        if (scale > precision) {
+            precision = scale;
+        }
+        return "decimal(" + precision + "," + scale + ")";
     }
     /**
      * JDBC 组装的类型形如 varchar(255,0)（长度,小数位），正则需兼容带小数位的写法，
@@ -1109,7 +1170,9 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         return vo;
     }
     private String toErrorsJson(List<String> errors) {
-        if (errors == null || errors.isEmpty()) return null;
+        if (errors == null || errors.isEmpty()) {
+            return null;
+        }
         try {
             return objectMapper.writeValueAsString(errors);
         } catch (Exception e) {
@@ -1117,7 +1180,9 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         }
     }
     private List<String> fromErrorsJson(String json) {
-        if (json == null || json.isBlank()) return new ArrayList<>();
+        if (json == null || json.isBlank()) {
+            return new ArrayList<>();
+        }
         try {
             return objectMapper.readValue(json, objectMapper.getTypeFactory().constructCollectionType(List.class, String.class));
         } catch (Exception e) {

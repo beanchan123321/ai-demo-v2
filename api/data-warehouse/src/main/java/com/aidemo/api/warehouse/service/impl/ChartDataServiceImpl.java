@@ -12,7 +12,12 @@ import com.aidemo.api.warehouse.mapper.DwDatasetFieldMapper;
 import com.aidemo.api.warehouse.mapper.DwDatasetTableMapper;
 import com.aidemo.api.warehouse.mapper.DwDatasourceMapper;
 import com.aidemo.api.warehouse.config.DorisConfig;
-import com.aidemo.api.warehouse.provider.*;
+import com.aidemo.api.warehouse.provider.ApiProvider;
+import com.aidemo.api.warehouse.provider.BiProvider;
+import com.aidemo.api.warehouse.provider.DorisProvider;
+import com.aidemo.api.warehouse.provider.FieldInfo;
+import com.aidemo.api.warehouse.provider.ProviderFactory;
+import com.aidemo.api.warehouse.provider.QueryResult;
 import com.aidemo.api.warehouse.service.ChartDataService;
 import com.aidemo.api.warehouse.vo.ChartDataRequest;
 import com.aidemo.api.warehouse.vo.ChartDataVO;
@@ -67,7 +72,9 @@ public class ChartDataServiceImpl implements ChartDataService {
         // 从 jdbc:mysql://doris-fe:9030/doris_dw 解析 host 和 port
         if (url != null && url.contains("://")) {
             String hostPort = url.substring(url.indexOf("://") + 3);
-            if (hostPort.contains("/")) hostPort = hostPort.substring(0, hostPort.indexOf("/"));
+            if (hostPort.contains("/")) {
+                hostPort = hostPort.substring(0, hostPort.indexOf("/"));
+            }
             if (hostPort.contains(":")) {
                 dorisHost = hostPort.split(":")[0];
                 dorisPort = Integer.parseInt(hostPort.split(":")[1]);
@@ -326,9 +333,11 @@ public class ChartDataServiceImpl implements ChartDataService {
                     selectAxisCols.add("(" + resolveSelectExpr(fi, byId, 0) + SQL_AS_EXPR + calcAlias);
                     groupByFields.add(calcAlias);
                 }
-            } else if (!groupByFields.contains(fi.getName())) {
-                selectAxisCols.add(fi.getName());
-                groupByFields.add(fi.getName());
+            } else {
+                if (!groupByFields.contains(fi.getName())) {
+                    selectAxisCols.add(fi.getName());
+                    groupByFields.add(fi.getName());
+                }
             }
         }
         return new AxisCols(groupByFields, selectAxisCols);
@@ -403,8 +412,10 @@ public class ChartDataServiceImpl implements ChartDataService {
                 if (colNames.stream().noneMatch(c -> c.contains(calcAlias))) {
                     colNames.add("(" + resolveSelectExpr(fi, byId, 0) + SQL_AS_EXPR + calcAlias);
                 }
-            } else if (colNames.stream().noneMatch(c -> c.contains("`" + fi.getName() + "`"))) {
-                colNames.add("`" + fi.getName() + "`");
+            } else {
+                if (colNames.stream().noneMatch(c -> c.contains("`" + fi.getName() + "`"))) {
+                    colNames.add("`" + fi.getName() + "`");
+                }
             }
         }
         return colNames;
@@ -417,11 +428,15 @@ public class ChartDataServiceImpl implements ChartDataService {
         // by [GLM] ZR（问题49：SELECT 维度列改用 selectAxisCols（计算字段带 c_{id} 别名），投影列数与 GROUP BY 数量保持一致）
         if (!selectAxisCols.isEmpty()) {
             sql.append(String.join(", ", selectAxisCols));
-        } else if (!groupByFields.isEmpty()) {
-            sql.append(String.join(", ", groupByFields));
+        } else {
+            if (!groupByFields.isEmpty()) {
+                sql.append(String.join(", ", groupByFields));
+            }
         }
         if (!aggExprs.isEmpty()) {
-            if (!groupByFields.isEmpty()) sql.append(", ");
+            if (!groupByFields.isEmpty()) {
+                sql.append(", ");
+            }
             sql.append(String.join(", ", aggExprs));
         }
         if (groupByFields.isEmpty() && aggExprs.isEmpty()) {
@@ -437,8 +452,10 @@ public class ChartDataServiceImpl implements ChartDataService {
         // by [GLM] CHB（OFFSET 分页配确定性排序且从第 1 页起生效；SELECT * 投影列数未知时按首列兜底）
         if (request.getOffset() != null && !groupByFields.isEmpty()) {
             sql.append(SQL_ORDER_BY).append(pageOrderOrdinals(groupByFields.size() + aggExprs.size()));
-        } else if (request.getOffset() != null) {
-            sql.append(" ORDER BY 1");
+        } else {
+            if (request.getOffset() != null) {
+                sql.append(" ORDER BY 1");
+            }
         }
         sql.append(limitClause);
         return sql.toString();
@@ -707,22 +724,24 @@ public class ChartDataServiceImpl implements ChartDataService {
         // 自动推断数据结构
         if (root.isArray()) {
             return (JSONArray) JSON.toJSON(root);
-        } else if (root.isObject()) {
-            // 尝试常见的 data 字段路径
-            JsonNode dataNode = root.get("data");
-            if (dataNode == null) {
-                dataNode = root.get("result");
+        } else {
+            if (root.isObject()) {
+                // 尝试常见的 data 字段路径
+                JsonNode dataNode = root.get("data");
+                if (dataNode == null) {
+                    dataNode = root.get("result");
+                }
+                if (dataNode == null) {
+                    dataNode = root.get("list");
+                }
+                if (dataNode != null && dataNode.isArray()) {
+                    return (JSONArray) JSON.toJSON(dataNode);
+                }
+                // 单个对象转为数组
+                JSONArray arr = new JSONArray();
+                arr.add(root);
+                return arr;
             }
-            if (dataNode == null) {
-                dataNode = root.get("list");
-            }
-            if (dataNode != null && dataNode.isArray()) {
-                return (JSONArray) JSON.toJSON(dataNode);
-            }
-            // 单个对象转为数组
-            JSONArray arr = new JSONArray();
-            arr.add(root);
-            return arr;
         }
         throw new BusinessException("无法解析 API 返回的数据结构");
     }
@@ -802,7 +821,9 @@ public class ChartDataServiceImpl implements ChartDataService {
     private Map<String, FieldInfo> buildFieldMap(List<FieldInfo> fields) {
         Map<String, FieldInfo> fieldMap = new LinkedHashMap<>();
         for (FieldInfo field : fields) {
-            if (field == null || field.getName() == null || field.getName().isBlank()) continue;
+            if (field == null || field.getName() == null || field.getName().isBlank()) {
+                continue;
+            }
             fieldMap.put(field.getName(), field);
             if (field.getComment() != null && !field.getComment().isBlank()) {
                 fieldMap.putIfAbsent(field.getComment(), field);
@@ -814,10 +835,14 @@ public class ChartDataServiceImpl implements ChartDataService {
      * 统一解析新旧前端过滤格式：originName/operator 与 field/op。
      */
     private List<FilterCondition> parseFilterConditions(String customFilterJson, Map<String, FieldInfo> fieldMap) {
-        if (customFilterJson == null || customFilterJson.isBlank()) return List.of();
+        if (customFilterJson == null || customFilterJson.isBlank()) {
+            return List.of();
+        }
         try {
             JsonNode root = objectMapper.readTree(customFilterJson);
-            if (!root.isArray()) throw new BusinessException("过滤条件必须是数组");
+            if (!root.isArray()) {
+                throw new BusinessException("过滤条件必须是数组");
+            }
             List<FilterCondition> filters = new ArrayList<>();
             for (JsonNode item : root) {
                 if (item.isObject()) {
@@ -836,8 +861,8 @@ public class ChartDataServiceImpl implements ChartDataService {
     private List<FilterCondition> parseFilterItem(JsonNode item, Map<String, FieldInfo> fieldMap) {
         String fieldKey = firstText(item, FIELD_ORIGIN_NAME, FIELD_FIELD, "name");
         JsonNode value = item.get("value");
-        if (fieldKey == null || value == null || value.isNull()
-                || (value.isTextual() && value.asText().isBlank())) {
+        // by [GLM] CHB S1067：入参校验拆辅助方法
+        if (isInvalidFilterItem(value) || fieldKey == null) {
             return List.of();
         }
         FieldInfo field = fieldMap.get(fieldKey);
@@ -845,7 +870,9 @@ public class ChartDataServiceImpl implements ChartDataService {
             throw new BusinessException("过滤字段未定义于当前数据集：" + fieldKey);
         }
         String operator = firstText(item, "operator", "op");
-        if (operator == null || operator.isBlank()) operator = "=";
+        if (operator == null || operator.isBlank()) {
+            operator = "=";
+        }
         operator = operator.toLowerCase();
         if ("between".equals(operator) && value.isArray() && value.size() == 2) {
             return List.of(new FilterCondition(field.getName(), ">=", value.get(0)),
@@ -856,10 +883,19 @@ public class ChartDataServiceImpl implements ChartDataService {
         }
         throw new BusinessException("不支持的过滤操作符：" + operator);
     }
+    /** 过滤项 value 非法判定：null / JSON null / 空白字符串 */
+    private static boolean isInvalidFilterItem(JsonNode value) {
+        if (value == null || value.isNull()) {
+            return true;
+        }
+        return value.isTextual() && value.asText().isBlank();
+    }
     private String firstText(JsonNode item, String... keys) {
         for (String key : keys) {
             JsonNode value = item.get(key);
-            if (value != null && !value.isNull() && !value.asText().isBlank()) return value.asText();
+            if (value != null && !value.isNull() && !value.asText().isBlank()) {
+                return value.asText();
+            }
         }
         return null;
     }
@@ -897,7 +933,9 @@ public class ChartDataServiceImpl implements ChartDataService {
         if ("in".equalsIgnoreCase(operator)) {
             return buildInCondition(column, value, field, forValidation);
         }
-        if (value == null || value.isContainerNode()) return null;
+        if (value == null || value.isContainerNode()) {
+            return null;
+        }
         String strVal = value.asText();
         if (forValidation) {
             // 校验路径（ // by [GLM] CHB S3776 提取 buildValidationCondition）
@@ -917,11 +955,15 @@ public class ChartDataServiceImpl implements ChartDataService {
     }
     /** IN 条件：校验路径内联哑值 / 执行路径参数绑定（ // by [GLM] CHB S3776 整块搬移） */
     private WhereClause buildInCondition(String column, JsonNode value, FieldInfo field, boolean forValidation) {
-        if (value == null || !value.isArray() || value.isEmpty()) return null;
+        if (value == null || !value.isArray() || value.isEmpty()) {
+            return null;
+        }
         List<String> marks = new ArrayList<>();
         List<Object> args = new ArrayList<>();
         for (JsonNode item : value) {
-            if (item == null || item.isNull()) continue;
+            if (item == null || item.isNull()) {
+                continue;
+            }
             if (forValidation) {
                 marks.add(toSqlLiteral(item));
             } else {
@@ -929,7 +971,9 @@ public class ChartDataServiceImpl implements ChartDataService {
                 args.add(bindValue(item, field));
             }
         }
-        if (marks.isEmpty()) return null;
+        if (marks.isEmpty()) {
+            return null;
+        }
         return new WhereClause(column + " IN (" + String.join(",", marks) + ")", args);
     }
     /** 校验路径单条件：内联哑值表达式；不支持的运算符返回 null（ // by [GLM] CHB S3776 提取） */
@@ -946,6 +990,19 @@ public class ChartDataServiceImpl implements ChartDataService {
         };
         return sql == null ? null : new WhereClause(sql, List.of());
     }
+    /** 数值列类型关键字集合（S1067 拆分条件链） */
+    private static final String NUMERIC_COLUMN_TYPE_KEYWORDS = "int,decimal,numeric,number,float,double,real,serial";
+
+    /** 判断列类型是否命中数值关键字 */
+    private static boolean isNumericLikeType(String type) {
+        for (String keyword : NUMERIC_COLUMN_TYPE_KEYWORDS.split(",")) {
+            if (type.contains(keyword)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * 绑定值：数值列且值可解析时按 BigDecimal 绑定，避免 PG 这类强类型库把 varchar 参数
      * 与数值列比较时报 operator does not exist；其余按字符串绑定。
@@ -953,10 +1010,7 @@ public class ChartDataServiceImpl implements ChartDataService {
     private Object bindValue(JsonNode value, FieldInfo field) {
         String text = value.asText();
         String type = field == null || field.getType() == null ? "" : field.getType().toLowerCase();
-        boolean numericColumn = type.contains("int") || type.contains("decimal") || type.contains("numeric")
-                || type.contains("number") || type.contains("float") || type.contains("double")
-                || type.contains("real") || type.contains("serial");
-        return numericColumn && isNumeric(text) ? new java.math.BigDecimal(text) : text;
+        return isNumericLikeType(type) && isNumeric(text) ? new java.math.BigDecimal(text) : text;
     }
     /** Doris 路径维度/度量列构建结果 */
     private record DorisAxisCols(List<String> selectCols, List<String> groupCols) {}
@@ -1053,20 +1107,26 @@ public class ChartDataServiceImpl implements ChartDataService {
         }
     }
     private String toSqlLiteral(JsonNode value) {
-        if (value == null || value.isNull()) return "NULL";
+        if (value == null || value.isNull()) {
+            return "NULL";
+        }
         String text = value.asText();
         return isNumeric(text) ? text : "'" + escapeValue(text) + "'";
     }
     private boolean matchesFilters(Map<String, Object> row, List<FilterCondition> filters) {
         for (FilterCondition filter : filters) {
             Object actual = row.get(filter.column());
-            if (actual == null || !matchesFilter(actual, filter.operator(), filter.value())) return false;
+            if (actual == null || !matchesFilter(actual, filter.operator(), filter.value())) {
+                return false;
+            }
         }
         return true;
     }
     private boolean matchesFilter(Object actual, String operator, JsonNode expected) {
         if ("in".equals(operator)) {
-            if (expected == null || !expected.isArray()) return false;
+            if (expected == null || !expected.isArray()) {
+                return false;
+            }
             for (JsonNode item : expected) if (compareFilterValues(actual, item) == 0) return true;
             return false;
         }
@@ -1098,7 +1158,9 @@ public class ChartDataServiceImpl implements ChartDataService {
      * 判断字符串是否为数字。
      */
     private boolean isNumeric(String str) {
-        if (str == null || str.isBlank()) return false;
+        if (str == null || str.isBlank()) {
+            return false;
+        }
         try {
             new java.math.BigDecimal(str);
             return true;
@@ -1110,7 +1172,9 @@ public class ChartDataServiceImpl implements ChartDataService {
      * 转义 SQL 特殊字符
      */
     private String escapeValue(String str) {
-        if (str == null) return "";
+        if (str == null) {
+            return "";
+        }
         return str.replace("\\", "\\\\")
                   .replace("'", "''")
                   .replace("\"", "\\\"");
@@ -1125,8 +1189,12 @@ public class ChartDataServiceImpl implements ChartDataService {
      * 将 xAxis/yAxis 的 Object 值转为 JSON 字符串（兼容 String 和 Array 两种输入）
      */
     private String toAxisJson(Object axis) {
-        if (axis == null) return "[]";
-        if (axis instanceof String s) return s.isBlank() ? "[]" : s;
+        if (axis == null) {
+            return "[]";
+        }
+        if (axis instanceof String s) {
+            return s.isBlank() ? "[]" : s;
+        }
         // List / Array 等直接序列化为 JSON
         try {
             return objectMapper.writeValueAsString(axis);
@@ -1296,59 +1364,11 @@ public class ChartDataServiceImpl implements ChartDataService {
     private QueryResult executeDorisChartQuery(DwDatasetTable table, ChartDataRequest request,
                                                 List<FieldInfo> allFields, SqlParamInjector.UserContext effectiveContext) {
         try {
-            // 构建 Doris 配置 JSON
-            // by [GLM] CHB（注入 datasourceId 复用连接池，避免每次查询新建连接）
-            String dorisConfigJson = "{\"host\":\"" + dorisHost + "\",\"port\":" + dorisPort
-                    + ",\"username\":\"" + dorisUsername + "\",\"password\":\"" + dorisPassword + "\",\"database\":\"" + dorisConfig.getDatabase()
-                    + "\",\"datasourceId\":" + table.getDatasourceId() + "}";
-            // 构建 SQL
-            String dorisTable = table.getDorisTable();
-            Map<String, FieldInfo> fieldMap = buildFieldMap(allFields);
-            // by [GLM] ZR（问题49：字段 ID 索引——Doris 路径计算/引用字段解引用用）
-            Map<Long, FieldInfo> byId = indexFieldsById(allFields);
-            // X/Y 轴列构建（ // by [GLM] CHB S3776 提取 buildDorisAxisCols）
-            DorisAxisCols axisCols = buildDorisAxisCols(request, fieldMap, byId);
-            List<String> selectCols = axisCols.selectCols();
-            List<String> groupCols = axisCols.groupCols();
-            if (selectCols.isEmpty()) {
-                selectCols.add("*");
-            }
-            StringBuilder sql = new StringBuilder(SQL_SELECT_PREFIX);
-            sql.append(String.join(", ", selectCols));
-            sql.append(" FROM `" + dorisConfig.getDatabase() + "`.`" + dorisTable + "`");
-            WhereClause whereClause = buildWhereClause(request.getCustomFilter(), fieldMap, false);
-            // 表数据集参数条件注入（飞书 5.3 延伸） // by [GLM] ZR（ // by [GLM] CHB S3776/S1141 提取 parseTableInfoSafe）
-            JsonNode infoNode = parseTableInfoSafe(table);
-            whereClause = mergeParamConditions(whereClause,
-                    infoNode == null || !infoNode.has(FIELD_PARAMS) ? null : infoNode.get(FIELD_PARAMS).toString(),
-                    request.getParams(), effectiveContext, fieldMap.keySet(), "doris");
-            if (whereClause != null && !whereClause.isEmpty()) {
-                sql.append(SQL_WHERE).append(whereClause.sql());
-            }
-            // GROUP BY
-            if (!groupCols.isEmpty()) {
-                sql.append(" GROUP BY ").append(String.join(", ", groupCols));
-            }
-            // ORDER BY（可选）
-            // by [GLM] CHB（OFFSET 分页改用全投影列排序且从第 1 页起生效：
-            // 原单列排序/Doris 并行扫描在翻页间顺序漂移，会跨页重复丢行）
-            if (request.getOffset() != null) {
-                sql.append(SQL_ORDER_BY).append(pageOrderOrdinals(Math.max(1, selectCols.size())));
-            } else if (!groupCols.isEmpty()) {
-                sql.append(SQL_ORDER_BY).append(groupCols.get(0));
-            }
-            int limit = (request.getResultCount() != null && request.getResultCount() > 0)
-                    ? request.getResultCount() : 1000;
-            // by [GLM] CHB（支持 LIMIT n OFFSET m 分页）
-            sql.append(SQL_LIMIT).append(limit);
-            if (request.getOffset() != null && request.getOffset() > 0) {
-                sql.append(SQL_OFFSET).append(request.getOffset());
-            }
-            log.info("[DorisChartQuery] SQL: {}", sql);
-            // 通过 ProviderFactory 获取 DorisProvider 执行查询
+            String dorisConfigJson = buildDorisProviderConfig(table);
+            DorisChartSql prepared = buildDorisChartSql(table, request, allFields, effectiveContext);
             BiProvider dorisProvider = providerFactory.getProvider("doris");
-            return dorisProvider.executeQuery(dorisConfigJson, sql.toString(),
-                    whereClause == null ? List.of() : whereClause.args(), limit);
+            return dorisProvider.executeQuery(dorisConfigJson, prepared.sql(),
+                    prepared.whereClause() == null ? List.of() : prepared.whereClause().args(), prepared.limit());
         } catch (Exception e) {
             // Doris 路由失败（表不存在/连接失败等）统一回退原始数据源，不直抛；
             // DorisProvider 会把 SQL 错误包成 BusinessException，不能只兜 Exception
@@ -1356,5 +1376,72 @@ public class ChartDataServiceImpl implements ChartDataService {
             log.warn("[DorisChartQuery] Doris 查询失败，回退原始数据源: {}", e.getMessage());
             return null;  // 返回 null 触发回退逻辑
         }
+    }
+
+    /** Doris 图表 SQL 组装结果：外层 SQL + 绑定参数 + LIMIT（ // by [GLM] CHB S1541 参数打包） */
+    private record DorisChartSql(String sql, WhereClause whereClause, int limit) {}
+
+    /**
+     * 构建 DorisProvider 连接配置 JSON（ // by [GLM] CHB S1541 整块搬移）：
+     * 注入 datasourceId 复用连接池，避免每次查询新建连接；文案与字段顺序与原实现一致。
+     */
+    private String buildDorisProviderConfig(DwDatasetTable table) {
+        return "{\"host\":\"" + dorisHost + "\",\"port\":" + dorisPort
+                + ",\"username\":\"" + dorisUsername + "\",\"password\":\"" + dorisPassword + "\",\"database\":\"" + dorisConfig.getDatabase()
+                + "\",\"datasourceId\":" + table.getDatasourceId() + "}";
+    }
+
+    /**
+     * 构建 Doris 图表查询 SQL（ // by [GLM] CHB S1541 整块搬移）：
+     * 投影/GROUP BY/WHERE（含参数条件注入）/OFFSET 确定性排序/LIMIT，行为与原内联块一致。
+     */
+    private DorisChartSql buildDorisChartSql(DwDatasetTable table, ChartDataRequest request,
+                                             List<FieldInfo> allFields, SqlParamInjector.UserContext effectiveContext) {
+        String dorisTable = table.getDorisTable();
+        Map<String, FieldInfo> fieldMap = buildFieldMap(allFields);
+        // by [GLM] ZR（问题49：字段 ID 索引——Doris 路径计算/引用字段解引用用）
+        Map<Long, FieldInfo> byId = indexFieldsById(allFields);
+        // X/Y 轴列构建（ // by [GLM] CHB S3776 提取 buildDorisAxisCols）
+        DorisAxisCols axisCols = buildDorisAxisCols(request, fieldMap, byId);
+        List<String> selectCols = axisCols.selectCols();
+        List<String> groupCols = axisCols.groupCols();
+        if (selectCols.isEmpty()) {
+            selectCols.add("*");
+        }
+        StringBuilder sql = new StringBuilder(SQL_SELECT_PREFIX);
+        sql.append(String.join(", ", selectCols));
+        sql.append(" FROM `" + dorisConfig.getDatabase() + "`.`" + dorisTable + "`");
+        WhereClause whereClause = buildWhereClause(request.getCustomFilter(), fieldMap, false);
+        // 表数据集参数条件注入（飞书 5.3 延伸） // by [GLM] ZR（ // by [GLM] CHB S3776/S1141 提取 parseTableInfoSafe）
+        JsonNode infoNode = parseTableInfoSafe(table);
+        whereClause = mergeParamConditions(whereClause,
+                infoNode == null || !infoNode.has(FIELD_PARAMS) ? null : infoNode.get(FIELD_PARAMS).toString(),
+                request.getParams(), effectiveContext, fieldMap.keySet(), "doris");
+        if (whereClause != null && !whereClause.isEmpty()) {
+            sql.append(SQL_WHERE).append(whereClause.sql());
+        }
+        // GROUP BY
+        if (!groupCols.isEmpty()) {
+            sql.append(" GROUP BY ").append(String.join(", ", groupCols));
+        }
+        // ORDER BY（可选）
+        // by [GLM] CHB（OFFSET 分页改用全投影列排序且从第 1 页起生效：
+        // 原单列排序/Doris 并行扫描在翻页间顺序漂移，会跨页重复丢行）
+        if (request.getOffset() != null) {
+            sql.append(SQL_ORDER_BY).append(pageOrderOrdinals(Math.max(1, selectCols.size())));
+        } else {
+            if (!groupCols.isEmpty()) {
+                sql.append(SQL_ORDER_BY).append(groupCols.get(0));
+            }
+        }
+        int limit = (request.getResultCount() != null && request.getResultCount() > 0)
+                ? request.getResultCount() : 1000;
+        // by [GLM] CHB（支持 LIMIT n OFFSET m 分页）
+        sql.append(SQL_LIMIT).append(limit);
+        if (request.getOffset() != null && request.getOffset() > 0) {
+            sql.append(SQL_OFFSET).append(request.getOffset());
+        }
+        log.info("[DorisChartQuery] SQL: {}", sql);
+        return new DorisChartSql(sql.toString(), whereClause, limit);
     }
 }

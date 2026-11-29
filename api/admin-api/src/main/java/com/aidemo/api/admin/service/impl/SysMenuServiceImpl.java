@@ -73,7 +73,7 @@ public class SysMenuServiceImpl implements SysMenuService {
     /**
      * 递归构建菜单树
      */
-    private List<SysMenu> buildMenuTree(List<SysMenu> allMenus, Long parentId) {
+    private static List<SysMenu> buildMenuTree(List<SysMenu> allMenus, Long parentId) {
         List<SysMenu> collected = allMenus.stream()
                 .filter(menu -> {
                     if (parentId == null) {

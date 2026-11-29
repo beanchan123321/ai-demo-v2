@@ -48,9 +48,15 @@ public class CheckResult {
     }
     private static String classifyFailure(Throwable e) {
         for (Throwable t = e; t != null; t = t.getCause()) {
-            if (t instanceof UnknownHostException) return "主机名无法解析，请检查地址";
-            if (t instanceof SocketTimeoutException) return "连接超时，请检查网络与防火墙";
-            if (t instanceof ConnectException) return "端口不通，请检查主机/端口与白名单";
+            if (t instanceof UnknownHostException) {
+                return "主机名无法解析，请检查地址";
+            }
+            if (t instanceof SocketTimeoutException) {
+                return "连接超时，请检查网络与防火墙";
+            }
+            if (t instanceof ConnectException) {
+                return "端口不通，请检查主机/端口与白名单";
+            }
             if (t instanceof SQLException se) {
                 return classifySqlFailure(se);
             }

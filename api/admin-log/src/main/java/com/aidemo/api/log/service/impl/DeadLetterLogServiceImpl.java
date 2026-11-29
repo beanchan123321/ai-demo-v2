@@ -208,14 +208,14 @@ public class DeadLetterLogServiceImpl implements DeadLetterLogService {
         return result;
     }
 
-    private void recordReplayFailure(DeadLetterReplayResult result, Long id, String reason) {
+    private static void recordReplayFailure(DeadLetterReplayResult result, Long id, String reason) {
         result.setFailed(result.getFailed() + 1);
         if (result.getFirstFailReason() == null) {
             result.setFirstFailReason("id=" + id + ": " + reason);
         }
     }
 
-    private int clampLimit(Integer limit) {
+    private static int clampLimit(Integer limit) {
         if (limit == null || limit <= 0) {
             return REPLAY_DEFAULT_LIMIT;
         }

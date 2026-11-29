@@ -29,6 +29,7 @@ import java.util.Map;
  *
  * //@AI-GEN:2026-10-22 [NEW] by CHB
  */
+//@AI-GEN:2026-11-29 [FIX] by [GLM] CHB ADV-152 Sonar：S1176 方法 Javadoc / S103 长行拆分
 @Slf4j
 @Tag(name = "数据集引用查询", description = "供数据仓库查询数据集被监控规则/AI 报告任务引用情况")
 @RestController
@@ -38,12 +39,19 @@ public class DatasetRefController {
 
     private final DatasetRefMapper datasetRefMapper;
 
-    /** 按数据集查询监控侧引用。//@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：GET datasetId → POST body DatasetIdRequest */
+    /**
+     * 按数据集查询监控侧引用列表（监控规则 + AI 报告任务占用）
+     * //@AI-GEN:2026-11-11 [MOD] by [GLM] CHB URL去ID：GET datasetId → POST body DatasetIdRequest
+     *
+     * @param request 含数据集 ID 的请求体
+     * @return 引用列表（id/name/status）
+     */
     @Operation(summary = "按数据集查询监控侧引用")
     @PostMapping("/by-dataset")
     @OperationLog(module = "智能监控告警", operation = "查询数据集监控引用")
     public Result<List<Map<String, Object>>> refsByDataset(@Valid @RequestBody DatasetIdRequest request) {
-        log.info("[DatasetRefController#refsByDataset] POST /api/monitor/refs/by-dataset, datasetId={}", request.getDatasetId());
+        log.info("[DatasetRefController#refsByDataset] POST /api/monitor/refs/by-dataset, datasetId={}",
+                request.getDatasetId());
         return Result.success(datasetRefMapper.selectRefsByDataset(request.getDatasetId()));
     }
 }

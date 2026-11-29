@@ -1,36 +1,31 @@
 //@AI-GEN:2026-11-19 [MOD] by [GLM] CHB 架构债 A7：手工 JSON mapper 收敛到 common JsonMapperFactory（统一 JavaTime/未知字段基线）
-//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar 整改：S8688 .now() 显式 TimeZones.CN；S135 调度循环跳过守卫提取；S1192 TRIGGERED/EMAIL 常量化；S1144/S1172/S1135/S125/S3400 删除无引用的 performAiAnalysis 死桩（依赖的 ai-agent 服务已下线）
+//@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar 整改：S8688 .now() 显式 TimeZones.CN；S135 调度循环跳过守卫提取；
+// S1192 TRIGGERED/EMAIL 常量化；
+// S1144/S1172/S1135/S125/S3400 删除无引用的 performAiAnalysis 死桩（依赖的 ai-agent 服务已下线）
+//@AI-GEN:2026-11-29 [MOD] by [GLM] CHB ADV-152 Sonar 整改：S1200 告警分发职责下沉 AlertDispatchService；S1067/S1142 Cron 匹配拆分；
+// S109/S4248/S5867 Cron 解析常量化与 Pattern 预编译；S909/S121/S122/S1774/S864 语句与表达式整改（行为保持）
 package com.aidemo.api.monitor.service;
 
 import com.aidemo.api.monitor.dto.MetricData;
-import com.aidemo.api.monitor.entity.MonitorAlertEvent;
 import com.aidemo.api.monitor.entity.MonitorLog;
 import com.aidemo.api.monitor.entity.MonitorRule;
-import com.aidemo.api.monitor.entity.NotificationChannel;
-import com.aidemo.api.monitor.mapper.MonitorAlertEventMapper;
 import com.aidemo.api.monitor.mapper.MonitorLogMapper;
 import com.aidemo.api.monitor.mapper.MonitorRuleMapper;
-import com.aidemo.api.monitor.mapper.NotificationChannelMapper;
-import com.aidemo.common.util.IdUtil;
 import com.aidemo.common.util.TimeZones;
-import java.util.concurrent.ThreadLocalRandom;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import com.aidemo.common.util.JsonMapperFactory;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.LinkedHashSet;
-import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.regex.Pattern;
 
 /**
  * 监控规则定时调度服务
- * <p>基于 Spring Scheduling 实现 Cron 表达式驱动的周期性监控执行</p>
+ * <p>基于 Spring Scheduling 实现 Cron 表达式驱动的周期性监控执行；告警事件落库与通知分发已下沉
+ * 到 AlertDispatchService（S1200 依赖收敛）。</p>
  */
 @Slf4j
 @Service
@@ -40,30 +35,55 @@ public class SchedulerService {
     /** 规则执行结果状态（S1192 常量化） */
     private static final String STATUS_TRIGGERED = "TRIGGERED";
 
-    /** 告警方式：邮件（S1192 常量化；默认兜底方式） */
-    private static final String METHOD_EMAIL = "EMAIL";
-
     /** 规则运行锁租约：必须大于单次执行耗时（含数据集查询与外部通知） */
     //@AI-GEN:2026-10-22 [NEW] by [GLM] CHB
     private static final java.time.Duration RULE_RUN_LEASE = java.time.Duration.ofMinutes(5);
+
+    /** Cron 字段数（分 时 日 月 周 + 秒，秒字段忽略） */
+    private static final int CRON_FIELD_COUNT = 6;
+
+    /** Cron 字段索引：分 */
+    private static final int CRON_MINUTE_INDEX = 1;
+
+    /** Cron 字段索引：时 */
+    private static final int CRON_HOUR_INDEX = 2;
+
+    /** Cron 字段索引：日 */
+    private static final int CRON_DAY_OF_MONTH_INDEX = 3;
+
+    /** Cron 字段索引：月 */
+    private static final int CRON_MONTH_INDEX = 4;
+
+    /** Cron 字段索引：周 */
+    private static final int CRON_DAY_OF_WEEK_INDEX = 5;
+
+    /** Cron 字段空白分隔（预编译 + UNICODE_CHARACTER_CLASS，S4248/S5867） */
+    private static final Pattern CRON_WHITESPACE_SPLIT =
+            Pattern.compile("\\s+", Pattern.UNICODE_CHARACTER_CLASS);
+
+    /** 下次执行时间向前探测上限（分钟，约一年） */
+    private static final int CRON_PROBE_MAX_MINUTES = 366 * 24 * 60;
+
+    /** 监控日志 ID 毫秒基数（S109 常量化） */
+    private static final long LOG_ID_MS_MULTIPLIER = 1000L;
+
+    /** 监控日志 ID 随机后缀上界（S109 常量化） */
+    private static final int LOG_ID_RANDOM_BOUND = 1000;
 
     private final MonitorRuleMapper monitorRuleMapper;
     private final MonitorLogMapper monitorLogMapper;
     private final MetricCollectorService metricCollector;
     private final ThresholdEvaluatorService thresholdEvaluator;
-    private final NotificationService notificationService;
-    private final NotificationChannelMapper notificationChannelMapper;
-    //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR（告警事件写入）
-    private final MonitorAlertEventMapper alertEventMapper;
+    //@AI-GEN:2026-11-29 [NEW] by [GLM] CHB（ADV-152 S1200：告警事件落库与通知分发下沉）
+    private final AlertDispatchService alertDispatchService;
     //@AI-GEN:2026-10-22 [NEW] by [GLM] CHB（多节点部署下的规则执行互斥）
     private final RuleExecutionLock ruleExecutionLock;
-    private final ObjectMapper objectMapper = JsonMapperFactory.create();
 
     /** 本节点是否参与定时调度：多机部署时可用 MONITOR_SCHEDULER_ENABLED=false 关掉多余节点的调度 */
     //@AI-GEN:2026-10-22 [NEW] by [GLM] CHB
     @org.springframework.beans.factory.annotation.Value("${monitor.scheduler.enabled:true}")
     private boolean schedulerEnabled;
-    
+
     /**
      * 定时执行所有启用的监控规则
      *
@@ -79,36 +99,35 @@ public class SchedulerService {
         }
 
         log.info("[executeAllRules] === 开始执行监控任务，node={} ===", ruleExecutionLock.node());
-        
+
         long startTime = System.currentTimeMillis();
-        
+
         try {
             // 1. 查询所有启用的规则
             List<MonitorRule> enabledRules = getEnabledRules();
-            
+
             if (enabledRules.isEmpty()) {
                 log.info("[executeAllRules] 无启用中的监控规则");
                 return;
             }
-            
+
             log.info("[executeAllRules] 待执行规则数：{}", enabledRules.size());
-            
-            // 2. 依次执行每条规则
+
+            // 2. 依次执行每条规则（S909：continue 卫语句反转为 if 正向条件）
             for (MonitorRule rule : enabledRules) {
-                if (!tryAcquireForExecution(rule)) {
-                    continue;
+                if (tryAcquireForExecution(rule)) {
+                    executeRule(rule);
                 }
-                executeRule(rule);
             }
-            
+
             long duration = System.currentTimeMillis() - startTime;
             log.info("[executeAllRules] === 执行完成，总耗时：{}ms ===", duration);
-            
+
         } catch (Exception e) {
             log.error("[executeAllRules] 执行异常：{}", e.getMessage(), e);
         }
     }
-    
+
     /** Cron 未命中 / 分钟槽位被其他节点占用（集群分钟幂等，避免重复采集与重复告警）均跳过本次执行 */
     //@AI-GEN:2026-11-18 [FIX] by [GLM] CHB - Sonar S135：两段跳过守卫合并提取（判定顺序与日志不变）
     private boolean tryAcquireForExecution(MonitorRule rule) {
@@ -148,27 +167,49 @@ public class SchedulerService {
     private List<MonitorRule> getEnabledRules() {
         return monitorRuleMapper.selectEnabledRules();
     }
-    
+
     /**
-     * 执行单条监控规则
+     * 判断当前时间是否命中规则 Cron（S1142：多返回收敛为单表达式）
      */
     private boolean matchesCurrentSchedule(String cron) {
-        if (cron == null || cron.isBlank()) return false;
-        String[] p = cron.trim().split("\\s+");
-        if (p.length == 6) {
-            return matchesCron(p, LocalDateTime.now(TimeZones.CN));
+        String[] p = parseCronFields(cron);
+        return p != null && matchesCron(p, LocalDateTime.now(TimeZones.CN));
+    }
+
+    /**
+     * 解析 6 位 Cron 字段；空白或字段数不足 6 返回 null（S1142 多返回收敛）
+     */
+    private String[] parseCronFields(String cron) {
+        if (cron == null || cron.isBlank()) {
+            return null;
         }
-        return false;
+        String[] p = CRON_WHITESPACE_SPLIT.split(cron.trim());
+        if (p.length != CRON_FIELD_COUNT) {
+            return null;
+        }
+        return p;
     }
 
     /**
      * 判断时间是否命中 6 位 Cron（忽略秒字段，避免调度线程在 59 秒附近触发导致错过第 0 秒）
+     * <p>S1067：原 4 个 && 链拆成「日内字段 + 日期字段」两级判定，短路语义保持。</p>
      */
     //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
-    private boolean matchesCron(String[] p, LocalDateTime time) {
-        return matches(p[1], time.getMinute())
-                && matches(p[2], time.getHour()) && matches(p[3], time.getDayOfMonth())
-                && matches(p[4], time.getMonthValue()) && matches(p[5], time.getDayOfWeek().getValue());
+    private static boolean matchesCron(String[] p, LocalDateTime time) {
+        return matchesDayTime(p, time) && matchesDateFields(p, time);
+    }
+
+    /** Cron 日内字段（分/时/日）是否全部命中 */
+    private static boolean matchesDayTime(String[] p, LocalDateTime time) {
+        return matches(p[CRON_MINUTE_INDEX], time.getMinute())
+                && matches(p[CRON_HOUR_INDEX], time.getHour())
+                && matches(p[CRON_DAY_OF_MONTH_INDEX], time.getDayOfMonth());
+    }
+
+    /** Cron 日期字段（月/周）是否全部命中 */
+    private static boolean matchesDateFields(String[] p, LocalDateTime time) {
+        return matches(p[CRON_MONTH_INDEX], time.getMonthValue())
+                && matches(p[CRON_DAY_OF_WEEK_INDEX], time.getDayOfWeek().getValue());
     }
 
     /**
@@ -176,32 +217,59 @@ public class SchedulerService {
      */
     //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR（next_run_time 此前从未写入，恒为 null）
     private LocalDateTime calculateNextRunTime(String cron) {
-        if (cron == null || cron.isBlank()) return null;
-        String[] p = cron.trim().split("\\s+");
-        if (p.length != 6) return null;
+        String[] p = parseCronFields(cron);
+        if (p == null) {
+            return null;
+        }
         LocalDateTime t = LocalDateTime.now(TimeZones.CN).withSecond(0).withNano(0).plusMinutes(1);
-        int maxProbeMinutes = 366 * 24 * 60;
-        for (int i = 0; i < maxProbeMinutes; i++) {
-            if (matchesCron(p, t)) return t;
+        for (int i = 0; i < CRON_PROBE_MAX_MINUTES; i++) {
+            if (matchesCron(p, t)) {
+                return t;
+            }
             t = t.plusMinutes(1);
         }
         return null;
     }
 
-    private boolean matches(String expr, int value) {
-        if ("*".equals(expr) || "?".equals(expr)) return true;
-        if (expr.startsWith("*/")) return value % Integer.parseInt(expr.substring(2)) == 0;
-        if (expr.contains("/")) {
-            String[] x = expr.split("/");
-            return value >= Integer.parseInt(x[0]) && (value - Integer.parseInt(x[0])) % Integer.parseInt(x[1]) == 0;
+    /**
+     * 单个 Cron 字段匹配：通配符、问号、步进、区间步进、精确值（S2325 无实例状态改 static）
+     */
+    private static boolean matches(String expr, int value) {
+        if ("*".equals(expr) || "?".equals(expr)) {
+            return true;
+        }
+        Boolean stepped = tryMatchStepped(expr, value);
+        if (stepped != null) {
+            return stepped;
         }
         return Integer.parseInt(expr) == value;
     }
 
+    /** 匹配步进表达式（星号斜杠 N 或 A/N）；非步进表达式返回 null 交给精确匹配（S1142 收敛） */
+    private static Boolean tryMatchStepped(String expr, int value) {
+        if (expr.startsWith("*/")) {
+            return value % Integer.parseInt(expr.substring(2)) == 0;
+        }
+        if (expr.contains("/")) {
+            String[] x = expr.split("/");
+            int base = Integer.parseInt(x[0]);
+            return value >= base && (value - base) % Integer.parseInt(x[1]) == 0;
+        }
+        return null;
+    }
+
+    /**
+     * 手动立即执行指定规则
+     *
+     * @param ruleId 监控规则 ID
+     * @throws IllegalArgumentException 规则不存在，或该规则正被其他节点/线程执行
+     */
+    //@AI-GEN:2026-10-22 [NEW] by [GLM] CHB（同一规则正在执行时直接提示，不再并发跑两遍）
     public void executeNow(Long ruleId) {
         MonitorRule rule = monitorRuleMapper.selectById(ruleId);
-        if (rule == null) throw new IllegalArgumentException("监控规则不存在");
-        //@AI-GEN:2026-10-22 [NEW] by [GLM] CHB（同一规则正在执行时直接提示，不再并发跑两遍）
+        if (rule == null) {
+            throw new IllegalArgumentException("监控规则不存在");
+        }
         if (!executeRule(rule)) {
             throw new IllegalArgumentException("规则正在执行中，请稍后再试");
         }
@@ -248,7 +316,8 @@ public class SchedulerService {
                     rule.getExecUserId()
                 ),
                 rule.getMetricFields(),
-                rule.getAlertType() //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR（SYSTEM 评估支路）
+                //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR（SYSTEM 评估支路）
+                rule.getAlertType()
             );
 
             if (metrics == null || metrics.isEmpty()) {
@@ -270,14 +339,12 @@ public class SchedulerService {
                 log.debug("[executeRule] 无告警触发：ruleId={}, 指标数={}", rule.getId(), metrics.size());
             }
 
-            // 5. 记录日志
+            // 5. 记录日志（S1774/S864：三元与优先级拆为显式 if/else）
             int durationMs = (int) (System.currentTimeMillis() - ruleStartTime);
             rule.setLastRunTime(LocalDateTime.now(TimeZones.CN));
-            createLog(rule, STATUS_TRIGGERED.equals(status) ? STATUS_TRIGGERED : "NORMAL", durationMs,
-                    STATUS_TRIGGERED.equals(status)
-                            ? "指标 " + evalResult.getMetricName() + " 值 " + evalResult.getTriggerValue()
-                                + " " + evalResult.getOperator() + " " + evalResult.getExpectedValue() + " 命中告警条件"
-                            : "指标值未命中告警条件");
+            String logStatus = buildLogStatus(status);
+            String logMessage = buildLogMessage(evalResult, status);
+            createLog(rule, logStatus, durationMs, logMessage);
 
             log.info("[executeRule] 执行成功：ruleId={}, result={}, 耗时={}ms", rule.getId(), status, durationMs);
 
@@ -290,186 +357,68 @@ public class SchedulerService {
             createLog(rule, "ERROR", 0, e.getMessage());
             //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR（error_count 此前从不累加）
             monitorRuleMapper.incrementErrorCount(rule.getId());
-            try {
-                notificationService.recordExecutionError(rule, getRuleReceiveChannels(rule), e.getMessage());
-            } catch (Exception notifyError) {
-                log.error("[executeRule] 异常通知历史写入失败：ruleId={}, error={}", rule.getId(), notifyError.getMessage(), notifyError);
-            }
+            //@AI-GEN:2026-11-29 [MOD] by [GLM] CHB ADV-152：异常通知历史下沉 AlertDispatchService，
+            // 原内部 try/catch 保留（S2221 收窄 RuntimeException）
+            alertDispatchService.recordExecutionError(rule, e.getMessage());
         } finally {
             // 7. 更新状态为空闲，并回写下一次执行时间
             rule.setStatus(0); // 空闲
-            rule.setNextRunTime(calculateNextRunTime(rule.getCronExpression())); //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
+            //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
+            rule.setNextRunTime(calculateNextRunTime(rule.getCronExpression()));
             updateRuleStatus(rule);
         }
     }
 
+    /** 执行日志状态：触发命中用 TRIGGERED，否则 NORMAL（S1774/S864 三元拆分） */
+    private static String buildLogStatus(String status) {
+        if (STATUS_TRIGGERED.equals(status)) {
+            return STATUS_TRIGGERED;
+        }
+        return "NORMAL";
+    }
+
+    /** 执行日志消息：命中条件明细或未命中提示（S1774/S864 三元拆分） */
+    private static String buildLogMessage(ThresholdEvaluatorService.EvalResult evalResult, String status) {
+        if (STATUS_TRIGGERED.equals(status)) {
+            return "指标 " + evalResult.getMetricName() + " 值 " + evalResult.getTriggerValue()
+                    + " " + evalResult.getOperator() + " " + evalResult.getExpectedValue() + " 命中告警条件";
+        }
+        return "指标值未命中告警条件";
+    }
+
     /**
      * 处理告警触发事件（需求 5.9 告警管理：触发即生成告警事件，再按告警方式分发）
+     * <p>ADV-152 S1200：事件落库与邮件分发下沉 AlertDispatchService（顺序与日志保持不变）。</p>
      */
     //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR（事件优先链路：先落告警事件，再分发邮箱/站内通知）
     private void handleAlertTrigger(MonitorRule rule, ThresholdEvaluatorService.EvalResult evalResult) {
         log.info("[handleAlertTrigger] 告警已触发：ruleId={}, metricName={}, value={}",
                 rule.getId(), evalResult.getMetricName(), evalResult.getTriggerValue());
-
-        // 1. 构建通知内容
-        String content = buildNotificationContent(rule, evalResult);
-
-        // 2. 解析告警方式（旧数据为空时按邮箱兜底，保持原有行为）
-        List<String> methods = parseAlertMethods(rule.getAlertMethods());
-        boolean sendEmail = methods.contains(METHOD_EMAIL);
-        boolean hasSiteMethod = methods.contains("SITE_POPUP") || methods.contains("SITE_GLOBAL");
-
-        // 3. 告警事件：只要条件命中就必须落库（审计与排障的唯一事实来源）。
-        //    站内提醒（未读队列/弹窗/横幅）仍由 alert_methods 决定，前端按 alertMethods 过滤，
-        //    因此「只勾了邮件」的规则不会再出现"邮件挂了就彻底没有痕迹"。
-        //@AI-GEN:2026-10-22 [CHG] by CHB 事件无条件落库，替代原先 hasSiteMethod 才落库
-        MonitorAlertEvent event = new MonitorAlertEvent();
-        event.setId(IdUtil.nextId());
-        event.setRuleId(rule.getId());
-        event.setRuleName(rule.getName());
-        event.setAlertType(rule.getAlertType() != null ? rule.getAlertType() : "DATASET");
-        event.setMetricName(evalResult.getMetricName());
-        event.setMetricField(evalResult.getMetricField());
-        event.setOperator(evalResult.getOperator());
-        event.setTriggerValue(evalResult.getTriggerValue());
-        event.setExpectedValue(evalResult.getExpectedValue());
-        event.setAlertMethods(rule.getAlertMethods());
-        event.setAlertPosition(rule.getAlertPosition());
-        event.setAlertLevel(rule.getAlertLevel());
-        event.setNotificationContent(content);
-        // 未勾选站内方式的规则直接把事件标记为已读，避免污染站内未读角标
-        event.setSiteRead(hasSiteMethod ? 0 : 1);
-        if (!hasSiteMethod) {
-            event.setSiteReadTime(LocalDateTime.now(TimeZones.CN));
-        }
-        event.setTriggerTime(LocalDateTime.now(TimeZones.CN));
-        alertEventMapper.insert(event);
-        Long eventId = event.getId();
-        log.info("[handleAlertTrigger] 告警事件已生成：eventId={}, ruleId={}, methods={}", eventId, rule.getId(), methods);
-
-        // 4. 邮件通知：沿用现有接收渠道体系，通知历史挂事件 ID
-        if (!sendEmail) {
-            return;
-        }
-        List<NotificationChannel> channels = getRuleReceiveChannels(rule);
-        if (channels.isEmpty()) {
-            log.warn("[handleAlertTrigger] 无启用的通知渠道：ruleId={}", rule.getId());
-            alertEventMapper.appendNotificationNote(eventId, "通知未发送：规则未绑定可用的邮件接收渠道");
-            return;
-        }
-        NotificationService.SendOutcome outcome = notificationService.sendNotification(
-                rule, channels, evalResult, content, null, eventId);
-        if (outcome.sent()) {
-            // 只有实际生成通知历史后才增加一次告警通知次数；达到上限时不增加。
-            monitorRuleMapper.incrementNotificationCount(rule.getId());
-        } else if (outcome.reason() != null) {
-            // 发送失败/被抑制：把原因写回告警事件，页面详情一眼可见
-            alertEventMapper.appendNotificationNote(eventId, "通知未送达：" + outcome.reason());
-        }
+        alertDispatchService.dispatchAlert(rule, evalResult);
     }
 
-    /**
-     * 解析规则告警方式，空值按邮箱兜底
-     */
-    //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
-    private List<String> parseAlertMethods(String alertMethods) {
-        if (alertMethods == null || alertMethods.isBlank()) {
-            return List.of(METHOD_EMAIL);
-        }
-        try {
-            var node = objectMapper.readTree(alertMethods);
-            if (node.isArray() && !node.isEmpty()) {
-                List<String> methods = new ArrayList<>();
-                node.forEach(item -> methods.add(item.asText()));
-                return methods;
-            }
-        } catch (Exception e) {
-            log.warn("[parseAlertMethods] 告警方式配置格式无效：{}", alertMethods);
-        }
-        return List.of(METHOD_EMAIL);
-    }
-    
-    /**
-     * 构建通知内容
-     */
-    private String buildNotificationContent(MonitorRule rule, ThresholdEvaluatorService.EvalResult result) {
-        StringBuilder sb = new StringBuilder();
-        sb.append("【AI Demo 监控告警】\n\n");
-        sb.append("规则名称：").append(rule.getName()).append("\n");
-        sb.append("指标名称：").append(result.getMetricName()).append("\n");
-        sb.append("指标字段：").append(result.getMetricField()).append("\n");
-        sb.append("运算符：").append(result.getOperator()).append("\n");
-        sb.append("阈值：").append(result.getExpectedValue()).append("\n");
-        sb.append("实际值：").append(result.getTriggerValue()).append("\n\n");
-        
-        // 添加时间信息
-        sb.append("检测时间：").append(LocalDateTime.now(TimeZones.CN)).append("\n");
-        //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR（告警等级取规则配置，替换硬编码的"告警级别：高"）
-        sb.append("告警级别：").append(levelText(rule.getAlertLevel())).append("\n");
-
-        return sb.toString();
-    }
-
-    /**
-     * 告警等级中文文案
-     */
-    //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR
-    static String levelText(String level) {
-        return switch (level == null ? "" : level.toUpperCase()) {
-            case "HIGH" -> "紧急";
-            case "LOW" -> "一般";
-            default -> "重要";
-        };
-    }
-    
-    /**
-     * 获取所有启用的通知渠道
-     */
-    private List<NotificationChannel> getRuleReceiveChannels(MonitorRule rule) {
-        List<NotificationChannel> all = notificationChannelMapper.selectPage(null, null, null, 0, 1000);
-        if (all == null || rule.getChannelIds() == null || rule.getChannelIds().isBlank()) return new ArrayList<>();
-        try {
-            Set<String> ids = new LinkedHashSet<>();
-            var node = objectMapper.readTree(rule.getChannelIds());
-            if (node.isArray()) node.forEach(item -> ids.add(item.asText()));
-            return all.stream().filter(channel -> Integer.valueOf(1).equals(channel.getEnabled()))
-                    .filter(channel -> ids.contains(String.valueOf(channel.getId())))
-                    .filter(this::isReceiveChannel).toList();
-        } catch (Exception e) {
-            log.warn("[getRuleReceiveChannels] 规则渠道绑定格式无效，ruleId={}", rule.getId());
-            return new ArrayList<>();
-        }
-    }
-
-    private boolean isReceiveChannel(NotificationChannel channel) {
-        //@AI-GEN:2026-10-27 [MOD] by [GLM] CHB（SYSTEM_MESSAGE 渠道天然是接收向渠道，无需 channelRole）
-        if ("SYSTEM_MESSAGE".equalsIgnoreCase(channel.getType())) return true;
-        if (!METHOD_EMAIL.equalsIgnoreCase(channel.getType())) return false;
-        try {
-            Map<?, ?> config = objectMapper.readValue(channel.getConfig(), Map.class);
-            return "RECEIVE".equalsIgnoreCase(String.valueOf(config.get("channelRole")))
-                    || config.containsKey("toEmails") || config.containsKey("toEmail");
-        } catch (Exception e) {
-            return false;
-        }
-    }
-    
     /**
      * 更新规则状态
      */
     //@AI-GEN:2026-10-14 [NEW] by [GLM] ZR（同时回写 next_run_time）
     private void updateRuleStatus(MonitorRule rule) {
-        monitorRuleMapper.updateExecutionState(rule.getId(),
-                rule.getLastRunTime() == null ? LocalDateTime.now(TimeZones.CN) : rule.getLastRunTime(),
+        LocalDateTime lastRunTime;
+        if (rule.getLastRunTime() == null) {
+            lastRunTime = LocalDateTime.now(TimeZones.CN);
+        } else {
+            lastRunTime = rule.getLastRunTime();
+        }
+        monitorRuleMapper.updateExecutionState(rule.getId(), lastRunTime,
                 rule.getStatus(), rule.getNextRunTime());
     }
-    
+
     /**
-     * 创建监控日志
+     * 创建监控日志（S109：ID 生成数字常量化）
      */
     private void createLog(MonitorRule rule, String status, Integer durationMs, String errorMessage) {
         MonitorLog logEntry = new MonitorLog();
-        logEntry.setId(System.currentTimeMillis() * 1000 + ThreadLocalRandom.current().nextInt(1000));
+        logEntry.setId(System.currentTimeMillis() * LOG_ID_MS_MULTIPLIER
+                + ThreadLocalRandom.current().nextInt(LOG_ID_RANDOM_BOUND));
         logEntry.setRuleId(rule.getId());
         logEntry.setRuleName(rule.getName());
         logEntry.setRunTime(LocalDateTime.now(TimeZones.CN));
@@ -477,7 +426,7 @@ public class SchedulerService {
         logEntry.setDurationMs(durationMs);
         logEntry.setCollectedValue(status);
         logEntry.setErrorMessage(errorMessage);
-        
+
         monitorLogMapper.insert(logEntry);
     }
 }

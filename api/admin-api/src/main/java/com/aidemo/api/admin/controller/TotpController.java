@@ -39,7 +39,7 @@ public class TotpController {
     @Data
     public static class TotpCodeRequest {
         @NotBlank(message = "动态码不能为空")
-        private String code;
+        private static String code;
     }
 
     private Long requireUserId(String userIdHeader) {

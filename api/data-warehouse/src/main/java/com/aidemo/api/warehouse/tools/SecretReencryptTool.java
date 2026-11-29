@@ -151,6 +151,14 @@ public final class SecretReencryptTool {
                     default -> throw new IllegalArgumentException("未知参数: " + k);
                 }
             }
+            validateArgs(url, user, table, pk, column, oldKey, newKey, mode);
+            return new Args(url, user, pwd, table, pk, column, oldKey, newKey,
+                    mode.toLowerCase(Locale.ROOT), where, apply);
+        }
+
+        /** S1541 拆分辅助：必填项与取值合法性校验（运维工具保守抽取，文案与校验顺序不变）。 */
+        private static void validateArgs(String url, String user, String table, String pk, String column,
+                                         String oldKey, String newKey, String mode) {
             require(url, "--url");
             require(user, "--user");
             require(table, "--table");
@@ -168,8 +176,6 @@ public final class SecretReencryptTool {
             if (!"json".equalsIgnoreCase(mode) && !"text".equalsIgnoreCase(mode)) {
                 throw new IllegalArgumentException("--mode 仅支持 json 或 text");
             }
-            return new Args(url, user, pwd, table, pk, column, oldKey, newKey,
-                    mode.toLowerCase(Locale.ROOT), where, apply);
         }
         private static void require(String value, String name) {
             if (value == null || value.isBlank()) {
@@ -234,18 +240,22 @@ public final class SecretReencryptTool {
                                 + "` = ? WHERE `" + com.aidemo.api.warehouse.util.SqlIdentifier.validate(args.pk())
                                 + "` = ?")) { // NOSONAR: 标识符已过白名单校验
                     while (rs.next()) {
-                        stats.scanned++;
-                        Object pk = rs.getObject(1);
-                        String value = rs.getString(2);
-                        if (value != null && value.contains(SecretCrypto.PREFIX)) {
-                            rotateSingleRow(conn, pk, value, ps, stats);
-                        }
+                        rotateRowIfNeeded(conn, rs, ps, stats);
                     }
                     if (args.apply() && stats.batch > 0) {
                         ps.executeBatch();
                         conn.commit();
                     }
                 }
+            }
+        }
+        /** S134 拆嵌套：行值含密文前缀时执行单行重加密 */
+        private void rotateRowIfNeeded(Connection conn, ResultSet rs, PreparedStatement ps, RotateStats stats) throws Exception {
+            stats.scanned++;
+            Object pk = rs.getObject(1);
+            String value = rs.getString(2);
+            if (value != null && value.contains(SecretCrypto.PREFIX)) {
+                rotateSingleRow(conn, pk, value, ps, stats);
             }
         }
         /** 单行重加密：轮换后无变化跳过；--apply 时入批，满 100 行提交一批 // by [GLM] CHB S135 合并 continue */
@@ -290,10 +300,12 @@ public final class SecretReencryptTool {
         private void walk(JsonNode node) {
             if (node.isObject()) {
                 walkObject(node);
-            } else if (node.isArray()) {
-                for (JsonNode item : node) {
-                    if (item.isContainerNode()) {
-                        walk(item);
+            } else {
+                if (node.isArray()) {
+                    for (JsonNode item : node) {
+                        if (item.isContainerNode()) {
+                            walk(item);
+                        }
                     }
                 }
             }
@@ -313,8 +325,10 @@ public final class SecretReencryptTool {
                     if (text.startsWith(SecretCrypto.PREFIX)) {
                         obj.put(name, newCrypto.encrypt(oldCrypto.decrypt(text)));
                     }
-                } else if (child.isContainerNode()) {
-                    walk(child);
+                } else {
+                    if (child.isContainerNode()) {
+                        walk(child);
+                    }
                 }
             }
         }

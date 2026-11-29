@@ -168,7 +168,7 @@ public class SysRoleServiceImpl implements SysRoleService {
     }
 
     /** 菜单 ID 去重（null 视为空；sys_role_menu 有 (role_id, menu_id) 唯一键，重复 ID 会撞唯一键） */
-    private List<Long> normalizeMenuIds(List<Long> menuIds) {
+    private static List<Long> normalizeMenuIds(List<Long> menuIds) {
         return menuIds == null ? List.of() : new ArrayList<>(new LinkedHashSet<>(menuIds));
     }
 
@@ -391,7 +391,7 @@ public class SysRoleServiceImpl implements SysRoleService {
     }
 
     /** 构造角色-权限关联实体（SEC-024 批量化抽取，ID 统一雪花发号） // */
-    private SysRolePermission rolePermissionOf(Long roleId, Long permissionId) {
+    private static SysRolePermission rolePermissionOf(Long roleId, Long permissionId) {
         SysRolePermission rolePermission = new SysRolePermission();
         rolePermission.setId(IdUtil.nextId());
         rolePermission.setRoleId(roleId);
@@ -448,7 +448,7 @@ public class SysRoleServiceImpl implements SysRoleService {
     }
 
     /** 单个用户参与互斥判定的角色码集合（本次分配角色 + 已持有角色） */
-    private java.util.Set<String> collectRoleCodes(String assigningCode, List<Long> currentRoleIds,
+    private static java.util.Set<String> collectRoleCodes(String assigningCode, List<Long> currentRoleIds,
                                                    java.util.Map<Long, String> codeById) {
         java.util.Set<String> codes = new java.util.HashSet<>();
         codes.add(assigningCode);
@@ -529,7 +529,7 @@ public class SysRoleServiceImpl implements SysRoleService {
      * 内置角色判定：id ≤ 1000 或 role_code 属于预置编码（SUPER_ADMIN/KB_ADMIN/CONF_ADMIN/USER/BUSINESS_USER/
      * SYS_ADMIN/DATA_AUDITOR），由 init.sql 种子创建，禁止删除。//
      */
-    private boolean isBuiltInRole(SysRole role) {
+    private static boolean isBuiltInRole(SysRole role) {
         if (role.getId() != null && role.getId() <= 1000L) {
             return true;
         }

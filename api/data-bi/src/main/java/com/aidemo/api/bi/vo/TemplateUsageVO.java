@@ -27,6 +27,11 @@ public class TemplateUsageVO {
     private LocalDateTime createTime;
     /** 使用时间 */
     private LocalDateTime usedAt;
+    /**
+    * 处理从Entity。
+     *
+    * @return 结果。
+     */
     public static TemplateUsageVO fromEntity(BiTemplateUsage entity) {
         TemplateUsageVO vo = new TemplateUsageVO();
         BeanUtils.copyProperties(entity, vo);

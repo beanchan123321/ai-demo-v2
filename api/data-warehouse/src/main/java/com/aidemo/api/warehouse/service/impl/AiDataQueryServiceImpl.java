@@ -8,10 +8,21 @@ import com.aidemo.api.warehouse.entity.DwDatasource;
 import com.aidemo.api.warehouse.mapper.DwDatasetFieldMapper;
 import com.aidemo.api.warehouse.mapper.DwDatasetTableMapper;
 import com.aidemo.api.warehouse.mapper.DwDatasourceMapper;
-import com.aidemo.api.warehouse.provider.*;
+import com.aidemo.api.warehouse.provider.ApiProvider;
+import com.aidemo.api.warehouse.provider.BiProvider;
+import com.aidemo.api.warehouse.provider.FieldInfo;
+import com.aidemo.api.warehouse.provider.ProviderFactory;
+import com.aidemo.api.warehouse.provider.QueryResult;
 import com.aidemo.api.warehouse.service.AiDataQueryService;
 import com.aidemo.api.warehouse.util.BiSqlValidator;
-import com.aidemo.api.warehouse.vo.*;
+import com.aidemo.api.warehouse.vo.AggregateSpec;
+import com.aidemo.api.warehouse.vo.FieldSpec;
+import com.aidemo.api.warehouse.vo.FilterSpec;
+import com.aidemo.api.warehouse.vo.GroupBySpec;
+import com.aidemo.api.warehouse.vo.OrderBySpec;
+import com.aidemo.api.warehouse.vo.QueryRequest;
+import com.aidemo.api.warehouse.vo.QueryResponse;
+import com.aidemo.api.warehouse.vo.TimeWindowSpec;
 import com.aidemo.common.exception.BusinessException;
 import com.alibaba.druid.pool.DruidDataSource;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -20,7 +31,17 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
+import java.util.function.Function;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 /**
  * 统一查询服务实现 — 将 QueryRequest 转换为 SQL / 内存操作。
@@ -146,29 +167,45 @@ public class AiDataQueryServiceImpl implements AiDataQueryService {
         }
         // ── 2. 构建主查询 SQL ──
         String mainSql = buildMainSql(tableExpr, req);
-        // ── 3. EXPLAIN ──
-        String explainPlan = null;
-        if (req.isExplain()) {
-            String explainSql = "EXPLAIN " + mainSql;
-            validate(explainSql);
-            QueryResult er = execute(ctx, explainSql, 100);
-            explainPlan = er.getRows().stream()
-                    .map(r -> r.values().stream().map(String::valueOf).collect(Collectors.joining(" | ")))
-                    .collect(Collectors.joining("\n"));
-        }
-        // ── 4. COUNT (分页模式时) ──
-        Long total = null;
-        boolean hasAgg = req.getMetrics() != null && !req.getMetrics().isEmpty();
-        boolean hasGroup = req.getGroups() != null && !req.getGroups().isEmpty();
-        if (!hasAgg && !hasGroup && req.getCursor() == null) {
-            String countSql = buildCountSql(tableExpr, req);
-            total = executeCount(ctx, countSql);
-        }
+        // ── 3. EXPLAIN（// by [GLM] CHB S1541 拆分） ──
+        String explainPlan = buildExplainPlan(ctx, req, mainSql);
+        // ── 4. COUNT（分页模式时，// by [GLM] CHB S1541 拆分） ──
+        Long total = resolveTotalCount(ctx, tableExpr, req);
         // ── 5. 执行主查询 ──
         validate(mainSql);
         int resultLimit = resolveLimit(req);
         QueryResult qr = execute(ctx, mainSql, resultLimit + 1); // +1 for hasMore detection
-        // ── 6. 组装 QueryResponse ──
+        // ── 6. 组装 QueryResponse（// by [GLM] CHB S1541 拆分） ──
+        return assembleQueryResponse(ctx, req, mainSql, explainPlan, total, qr, resultLimit);
+    }
+
+    /** EXPLAIN 计划构建：explain 模式执行 EXPLAIN 并拼接为文本 */
+    private String buildExplainPlan(DatasetCtx ctx, QueryRequest req, String mainSql) throws Exception {
+        if (!req.isExplain()) {
+            return null;
+        }
+        String explainSql = "EXPLAIN " + mainSql;
+        validate(explainSql);
+        QueryResult er = execute(ctx, explainSql, 100);
+        return er.getRows().stream()
+                .map(r -> r.values().stream().map(String::valueOf).collect(Collectors.joining(" | ")))
+                .collect(Collectors.joining("\n"));
+    }
+
+    /** 非聚合且非游标模式下执行 COUNT，其余返回 null */
+    private Long resolveTotalCount(DatasetCtx ctx, String tableExpr, QueryRequest req) throws Exception {
+        boolean hasAgg = req.getMetrics() != null && !req.getMetrics().isEmpty();
+        boolean hasGroup = req.getGroups() != null && !req.getGroups().isEmpty();
+        if (hasAgg || hasGroup || req.getCursor() != null) {
+            return null;
+        }
+        String countSql = buildCountSql(tableExpr, req);
+        return executeCount(ctx, countSql);
+    }
+
+    /** 组装 QueryResponse：游标截断、字段元数据与摘要 */
+    private QueryResponse assembleQueryResponse(DatasetCtx ctx, QueryRequest req, String mainSql,
+                                                String explainPlan, Long total, QueryResult qr, int resultLimit) {
         QueryResponse resp = new QueryResponse();
         // 游标分页 hasMore 判断
         if (req.getCursor() != null && qr.getRows().size() > resultLimit) {
@@ -202,7 +239,9 @@ public class AiDataQueryServiceImpl implements AiDataQueryService {
         sql.append(" FROM ").append(tableExpr);
         // WHERE
         String where = buildWhereClause(req);
-        if (where != null) sql.append(SQL_WHERE).append(where);
+        if (where != null) {
+            sql.append(SQL_WHERE).append(where);
+        }
         // GROUP BY（ // by [GLM] CHB S3776/S1854 提取 appendGroupBy，删未用 groupCols 局部变量）
         appendGroupBy(sql, req);
         // ORDER BY（ // by [GLM] CHB 抽样与显式排序并存时双 ORDER BY 语法错误：
@@ -237,7 +276,9 @@ public class AiDataQueryServiceImpl implements AiDataQueryService {
         } else {
             int limit = resolveLimit(req);
             // 游标模式多取一行
-            if (req.getCursor() != null) limit++;
+            if (req.getCursor() != null) {
+                limit++;
+            }
             sql.append(" LIMIT ").append(limit);
             if (req.getOffset() != null && req.getOffset() > 0) {
                 sql.append(" OFFSET ").append(req.getOffset());
@@ -259,7 +300,9 @@ public class AiDataQueryServiceImpl implements AiDataQueryService {
         if (!hasAgg && req.getFields() != null && !req.getFields().isEmpty()) {
             appendFieldParts(parts, req.getFields());
         }
-        if (parts.isEmpty()) return "*";
+        if (parts.isEmpty()) {
+            return "*";
+        }
         return String.join(", ", parts);
     }
     /** 分组列（时间截断列带 _period 别名） */
@@ -304,7 +347,9 @@ public class AiDataQueryServiceImpl implements AiDataQueryService {
     private String buildCountSql(String tableExpr, QueryRequest req) {
         String where = buildWhereClause(req);
         StringBuilder sql = new StringBuilder("SELECT COUNT(*) FROM ").append(tableExpr);
-        if (where != null) sql.append(SQL_WHERE).append(where);
+        if (where != null) {
+            sql.append(SQL_WHERE).append(where);
+        }
         return sql.toString();
     }
     // ── WHERE clause (filters + window + cursor) ──
@@ -314,7 +359,9 @@ public class AiDataQueryServiceImpl implements AiDataQueryService {
         if (req.getFilters() != null) {
             for (FilterSpec f : req.getFilters()) {
                 String cond = buildFilterCondition(f);
-                if (cond != null) conditions.add(cond);
+                if (cond != null) {
+                    conditions.add(cond);
+                }
             }
         }
         // 时间窗口（ // by [GLM] CHB S3776 提取 appendWindowCondition）
@@ -346,38 +393,52 @@ public class AiDataQueryServiceImpl implements AiDataQueryService {
     }
     // 包内可见：供同包单测直接验证 op 白名单（原 private）
     String buildFilterCondition(FilterSpec f) {
-        if (f.getField() == null || f.getOp() == null) return null;
+        if (f.getField() == null || f.getOp() == null) {
+            return null;
+        }
         String col = quoteCol(f.getField());
         // op 必须命中白名单，禁止进入 default 拼接分支（P0 安全修复：op 此前可携带任意 SQL 片段）
         String op = f.getOp().trim().toLowerCase(Locale.ROOT);
         Object val = f.getValue();
+        // by [GLM] CHB S1541：in/between/比较类拆分辅助方法
         return switch (op) {
             case "is null" -> col + " IS NULL";
             case "is not null" -> col + " IS NOT NULL";
-            case "in" -> {
-                if (val instanceof List<?> list) {
-                    String inVals = list.stream()
-                            .map(v -> "'" + escape(String.valueOf(v)) + "'")
-                            .collect(Collectors.joining(", "));
-                    yield col + " IN (" + inVals + ")";
-                }
-                yield null;
-            }
-            case "between" -> {
-                String v1 = val != null ? "'" + escape(String.valueOf(val)) + "'" : null;
-                String v2 = f.getValue2() != null ? "'" + escape(String.valueOf(f.getValue2())) + "'" : null;
-                if (v1 != null && v2 != null) yield col + " BETWEEN " + v1 + " AND " + v2;
-                yield null;
-            }
+            case "in" -> buildInCondition(col, val);
+            case "between" -> buildBetweenCondition(col, String.valueOf(val), f);
             case "like" -> col + " LIKE '%" + escape(String.valueOf(val)) + "%'";
-            case "=", "!=", "<>", ">", "<", ">=", "<=" -> {
-                String escapedVal = String.valueOf(val);
-                boolean isNum = isNumeric(escapedVal);
-                String literal = isNum ? escapedVal : "'" + escape(escapedVal) + "'";
-                yield col + " " + op + " " + literal;
-            }
+            case "=", "!=", "<>", ">", "<", ">=", "<=" -> buildComparisonCondition(col, op, val);
             default -> throw new BusinessException("非法的过滤操作符: " + f.getOp());
         };
+    }
+
+    /** IN 条件：值列表转义拼接，非列表返回 null（S1541 拆分辅助）。 */
+    private String buildInCondition(String col, Object val) {
+        if (!(val instanceof List<?> list)) {
+            return null;
+        }
+        String inVals = list.stream()
+                .map(v -> "'" + escape(String.valueOf(v)) + "'")
+                .collect(Collectors.joining(", "));
+        return col + " IN (" + inVals + ")";
+    }
+
+    /** BETWEEN 条件：两端均非空才生成，否则返回 null（S1541 拆分辅助）。 */
+    private String buildBetweenCondition(String col, String v1raw, FilterSpec f) {
+        String v1 = "'" + escape(v1raw) + "'";
+        if (f.getValue2() == null) {
+            return null;
+        }
+        String v2 = "'" + escape(String.valueOf(f.getValue2())) + "'";
+        return col + " BETWEEN " + v1 + " AND " + v2;
+    }
+
+    /** 比较/等值条件：数值裸拼，否则引号转义（S1541 拆分辅助）。 */
+    private String buildComparisonCondition(String col, String op, Object val) {
+        String escapedVal = String.valueOf(val);
+        boolean isNum = isNumeric(escapedVal);
+        String literal = isNum ? escapedVal : "'" + escape(escapedVal) + "'";
+        return col + " " + op + " " + literal;
     }
     // ── ORDER BY clause ────────────────────────
     private String buildOrderByClause(QueryRequest req, boolean hasGroup) {
@@ -436,7 +497,9 @@ public class AiDataQueryServiceImpl implements AiDataQueryService {
         }
         sql.append(" FROM ").append(tableExpr);
         String where = buildWhereClause(req);
-        if (where != null) sql.append(SQL_WHERE).append(where);
+        if (where != null) {
+            sql.append(SQL_WHERE).append(where);
+        }
         validate(sql.toString());
         QueryResult r = execute(ctx, sql.toString(), 1);
         QueryResponse.ColumnProfile cp = new QueryResponse.ColumnProfile();
@@ -545,16 +608,30 @@ public class AiDataQueryServiceImpl implements AiDataQueryService {
             String rowStr = row.entrySet().stream()
                     .map(e -> e.getKey() + "=" + e.getValue())
                     .collect(Collectors.joining(", "));
-            if (i > 0) sb.append("; ");
+            if (i > 0) {
+                sb.append("; ");
+            }
             sb.append(rowStr);
         }
     }
     private String generateSummary(DatasetCtx ctx, QueryResponse resp, QueryRequest req) {
         StringBuilder sb = new StringBuilder();
         sb.append("数据集「").append(ctx.table.getName()).append("」");
+        appendSummaryTotalPart(sb, resp);
+        appendSummaryDataPart(sb, resp, req);
+        sb.append("。");
+        return sb.toString();
+    }
+
+    /** 摘要总行数段：total 非空时输出「共 N 行数据」（ // by [GLM] CHB S1541 整块搬移） */
+    private void appendSummaryTotalPart(StringBuilder sb, QueryResponse resp) {
         if (resp.getTotal() != null) {
             sb.append("共 ").append(resp.getTotal()).append(" 行数据");
         }
+    }
+
+    /** 摘要数据段：有数据时输出返回行数+列信息+聚合摘要，无数据时输出无结果（ // by [GLM] CHB S1541 整块搬移） */
+    private void appendSummaryDataPart(StringBuilder sb, QueryResponse resp, QueryRequest req) {
         if (resp.getData() != null && !resp.getData().isEmpty()) {
             sb.append("，本次返回 ").append(resp.getData().size()).append(" 行");
             // 列信息（ // by [GLM] CHB S3776 提取 appendColumnSummary）
@@ -564,8 +641,6 @@ public class AiDataQueryServiceImpl implements AiDataQueryService {
         } else {
             sb.append("，查询无结果");
         }
-        sb.append("。");
-        return sb.toString();
     }
     // ═══════════════════════════════════════════════════
     // 字段元数据构建
@@ -593,13 +668,19 @@ public class AiDataQueryServiceImpl implements AiDataQueryService {
     record DatasetCtx(DwDatasetTable table, DwDatasource datasource, List<DwDatasetField> fields) {}
     private DatasetCtx resolve(Long datasetId) {
         DwDatasetTable table = tableMapper.selectById(datasetId);
-        if (table == null) throw new BusinessException("数据集不存在: " + datasetId);
+        if (table == null) {
+            throw new BusinessException("数据集不存在: " + datasetId);
+        }
         DwDatasource ds = null;
         if (table.getDatasourceId() != null) {
             ds = datasourceMapper.selectById(table.getDatasourceId());
-            if (ds == null) throw new BusinessException("数据源不存在: " + table.getDatasourceId());
-        } else if (!TYPE_EXCEL.equals(table.getType())) {
-            throw new BusinessException("数据源不存在: " + table.getDatasourceId());
+            if (ds == null) {
+                throw new BusinessException("数据源不存在: " + table.getDatasourceId());
+            }
+        } else {
+            if (!TYPE_EXCEL.equals(table.getType())) {
+                throw new BusinessException("数据源不存在: " + table.getDatasourceId());
+            }
         }
         // Excel 类型无数据源，datasource 为 null，后续走 Doris 直查
         List<DwDatasetField> fields = fieldMapper.selectByTableId(table.getId());
@@ -609,19 +690,41 @@ public class AiDataQueryServiceImpl implements AiDataQueryService {
     /** 解析表表达式：db 从 info.table 取，excel 从 dorisTable 取，sql 从 info.sql 取子查询 */
     private String resolveTableExpr(DatasetCtx ctx) throws Exception {
         JsonNode info = objectMapper.readTree(ctx.table.getInfo());
+        // by [GLM] CHB S1541：按数据集类型拆分解析
         if ("sql".equals(ctx.table.getType())) {
-            String sql = info.has("sql") ? info.get("sql").asText() : null;
-            if (sql == null || sql.isBlank()) throw new BusinessException("SQL 类型数据集缺少 SQL 定义");
-            biSqlValidator.validate(sql);
-            return "(" + sql + ") _t";
+            return resolveSqlTableExpr(info);
         }
         if (TYPE_EXCEL.equals(ctx.table.getType())) {
-            String dorisTable = ctx.table.getDorisTable();
-            if (dorisTable == null || dorisTable.isBlank()) throw new BusinessException("Excel 数据集未关联 Doris 表");
-            return dorisTable;
+            return resolveExcelTableExpr(ctx);
         }
+        return resolveDbTableExpr(info);
+    }
+
+    /** SQL 类型：取 info.sql 子查询并校验（S1541 拆分辅助）。 */
+    private String resolveSqlTableExpr(JsonNode info) {
+        String sql = info.has("sql") ? info.get("sql").asText() : null;
+        if (sql == null || sql.isBlank()) {
+            throw new BusinessException("SQL 类型数据集缺少 SQL 定义");
+        }
+        biSqlValidator.validate(sql);
+        return "(" + sql + ") _t";
+    }
+
+    /** Excel 类型：取已关联 Doris 表（S1541 拆分辅助）。 */
+    private String resolveExcelTableExpr(DatasetCtx ctx) {
+        String dorisTable = ctx.table.getDorisTable();
+        if (dorisTable == null || dorisTable.isBlank()) {
+            throw new BusinessException("Excel 数据集未关联 Doris 表");
+        }
+        return dorisTable;
+    }
+
+    /** db 类型：取 info.table 物理表名（S1541 拆分辅助）。 */
+    private String resolveDbTableExpr(JsonNode info) {
         String t = info.has("table") ? info.get("table").asText() : null;
-        if (t == null || t.isBlank()) throw new BusinessException("数据集信息无效");
+        if (t == null || t.isBlank()) {
+            throw new BusinessException("数据集信息无效");
+        }
         return t;
     }
     private int resolveLimit(QueryRequest req) {
@@ -652,7 +755,9 @@ public class AiDataQueryServiceImpl implements AiDataQueryService {
     private long executeCount(DatasetCtx ctx, String countSql) {
         validate(countSql);
         QueryResult r = execute(ctx, countSql, 1);
-        if (r.getRows().isEmpty()) return 0;
+        if (r.getRows().isEmpty()) {
+            return 0;
+        }
         Object v = r.getRows().get(0).values().iterator().next();
         return v instanceof Number n ? n.longValue() : 0;
     }
@@ -690,14 +795,20 @@ public class AiDataQueryServiceImpl implements AiDataQueryService {
     @SuppressWarnings("unchecked")
     private List<Map<String, Object>> fetchApiRows(DatasetCtx ctx) throws Exception {
         BiProvider provider = providerFactory.getProvider(ctx.datasource.getType());
-        if (!(provider instanceof ApiProvider apiProvider)) throw new BusinessException("API Provider 不可用");
+        if (!(provider instanceof ApiProvider apiProvider)) {
+            throw new BusinessException("API Provider 不可用");
+        }
         JsonNode infoNode = objectMapper.readTree(ctx.table.getInfo());
         int apiIndex = infoNode.has("apiDefinitionIndex") ? infoNode.get("apiDefinitionIndex").asInt() : 0;
         String rawData = apiProvider.fetchApiData(ctx.datasource.getConfiguration(), apiIndex);
         JsonNode root = objectMapper.readTree(rawData);
         JsonNode dataNode = root.isArray() ? root : root.get("data");
-        if (dataNode == null) dataNode = root.get("result");
-        if (dataNode == null) dataNode = root.get("list");
+        if (dataNode == null) {
+            dataNode = root.get("result");
+        }
+        if (dataNode == null) {
+            dataNode = root.get("list");
+        }
         if (dataNode == null || !dataNode.isArray()) {
             if (root.isObject()) {
                 Map<String, Object> single = objectMapper.convertValue(root, Map.class);
@@ -720,21 +831,40 @@ public class AiDataQueryServiceImpl implements AiDataQueryService {
         String sv = val != null ? val.toString() : "";
         String fv = f.getValue() != null ? f.getValue().toString() : "";
         String op = f.getOp().toLowerCase();
+        if ("=".equals(op)) {
+            return sv.equals(fv);
+        }
+        if ("!=".equals(op)) {
+            return !sv.equals(fv);
+        }
+        if ("like".equals(op)) {
+            return sv.toLowerCase().contains(fv.toLowerCase());
+        }
+        // by [GLM] CHB S1541：数值比较统一走辅助方法
+        return matchesNumericCompare(op, sv, fv);
+    }
+
+    /** 数值比较（> < >= <=）：双方均数值时按 double 比较，否则视为不匹配（S1541 拆分辅助）。 */
+    private boolean matchesNumericCompare(String op, String sv, String fv) {
+        if (!isNumeric(sv) || !isNumeric(fv)) {
+            return false;
+        }
+        double a = Double.parseDouble(sv);
+        double b = Double.parseDouble(fv);
         return switch (op) {
-            case "=" -> sv.equals(fv);
-            case "!=" -> !sv.equals(fv);
-            case "like" -> sv.toLowerCase().contains(fv.toLowerCase());
-            case ">" -> isNumeric(sv) && isNumeric(fv) && Double.parseDouble(sv) > Double.parseDouble(fv);
-            case "<" -> isNumeric(sv) && isNumeric(fv) && Double.parseDouble(sv) < Double.parseDouble(fv);
-            case ">=" -> isNumeric(sv) && isNumeric(fv) && Double.parseDouble(sv) >= Double.parseDouble(fv);
-            case "<=" -> isNumeric(sv) && isNumeric(fv) && Double.parseDouble(sv) <= Double.parseDouble(fv);
+            case ">" -> a > b;
+            case "<" -> a < b;
+            case ">=" -> a >= b;
+            case "<=" -> a <= b;
             default -> true;
         };
     }
     private List<Map<String, Object>> filterTimeInMemory(List<Map<String, Object>> rows, TimeWindowSpec w) {
         return rows.stream().filter(row -> {
             Object v = row.get(w.getField());
-            if (v == null) return false;
+            if (v == null) {
+                return false;
+            }
             String sv = v.toString();
             return (w.getStart() == null || sv.compareTo(w.getStart()) >= 0)
                     && (w.getEnd() == null || sv.compareTo(w.getEnd()) <= 0);
@@ -755,7 +885,9 @@ public class AiDataQueryServiceImpl implements AiDataQueryService {
         List<Map<String, Object>> result = new ArrayList<>();
         for (var entry : groups.entrySet()) {
             Map<String, Object> row = new LinkedHashMap<>();
-            if (groupBy != null) row.put(groupBy, entry.getKey());
+            if (groupBy != null) {
+                row.put(groupBy, entry.getKey());
+            }
             for (AggregateSpec m : req.getMetrics()) {
                 String alias = aggAlias(m.getAlias(), m.getFunction(), m.getField());
                 row.put(alias, calcAgg(entry.getValue(), m.getFunction(), m.getField()));
@@ -772,15 +904,23 @@ public class AiDataQueryServiceImpl implements AiDataQueryService {
         for (OrderBySpec o : orders) {
             int cmp = compareByField(a.get(o.getField()), b.get(o.getField()),
                     "desc".equalsIgnoreCase(o.getDirection()));
-            if (cmp != 0) return cmp;
+            if (cmp != 0) {
+                return cmp;
+            }
         }
         return 0;
     }
     /** 单键比较：null 处理 + 字符串序，desc 反转方向 */
     private int compareByField(Object va, Object vb, boolean desc) {
-        if (va == null && vb == null) return 0;
-        if (va == null) return desc ? 1 : -1;
-        if (vb == null) return desc ? -1 : 1;
+        if (va == null && vb == null) {
+            return 0;
+        }
+        if (va == null) {
+            return desc ? 1 : -1;
+        }
+        if (vb == null) {
+            return desc ? -1 : 1;
+        }
         int cmp = va.toString().compareTo(vb.toString());
         return desc ? -cmp : cmp;
     }
@@ -827,16 +967,22 @@ public class AiDataQueryServiceImpl implements AiDataQueryService {
         return "`" + col + "`";
     }
     private String requireField(String field, String func) {
-        if (field == null || field.isBlank()) throw new BusinessException(func + " 函数必须指定 field");
+        if (field == null || field.isBlank()) {
+            throw new BusinessException(func + " 函数必须指定 field");
+        }
         return field;
     }
     private String escape(String str) {
-        if (str == null) return "";
+        if (str == null) {
+            return "";
+        }
         return str.replace("\\", "\\\\").replace("'", "''");
     }
     private boolean isNumeric(String str) {
         // 收紧为严格十进制字面量：Double.parseDouble 曾放行 NaN/Infinity/1e5/1d 等非 SQL 数值形态
-        if (str == null || str.isBlank()) return false;
+        if (str == null || str.isBlank()) {
+            return false;
+        }
         return str.matches("-?\\d+(\\.\\d+)?");
     }
     private boolean isNumericType(Integer deType) {
@@ -846,7 +992,9 @@ public class AiDataQueryServiceImpl implements AiDataQueryService {
         return ctx.fields.stream().filter(f -> name.equals(f.getName())).findFirst().orElse(null);
     }
     private Long toLong(Object v) {
-        if (v instanceof Number n) return n.longValue();
+        if (v instanceof Number n) {
+            return n.longValue();
+        }
         return 0L;
     }
 }

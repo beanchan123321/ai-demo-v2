@@ -1,3 +1,4 @@
+//@AI-GEN:2026-11-29 [FIX] by [GLM] CHB ADV-152 Sonar：S109/S1774/S864/S2325/S122/S4248/S103 行为保持整改（S5612/S1132 范围外跳过）
 package com.aidemo.gateway.filter;
 
 import com.aidemo.gateway.config.AuthProperties;
@@ -28,6 +29,21 @@ import java.util.UUID;
 public class GlobalLogFilter implements GlobalFilter, Ordered {
 
     private static final String START_TIME = "startTime";
+    /** 请求时间戳格式（S109 常量化，避免重复构造） */
+    private static final DateTimeFormatter LOG_TIME_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    /** 访问日志成功判定下界（S109 常量化） */
+    private static final int HTTP_SUCCESS_MIN = 200;
+    /** 访问日志告警判定下界（S109 常量化） */
+    private static final int HTTP_WARN_MIN = 400;
+    /** 异常且响应未提交时的兜底状态码（S109 常量化） */
+    private static final int HTTP_INTERNAL_ERROR = 500;
+    /** 网关过滤器排序：位于 AuthFilter(+3) 之后（S109 常量化） */
+    private static final int ORDER_AFTER_AUTH_FILTER = 4;
+    /** 脱敏参数正则（S4248：编译一次复用） */
+    private static final java.util.regex.Pattern SENSITIVE_QUERY_PATTERN = java.util.regex.Pattern.compile(
+            "(?i)(^|&)(token|access_token|password|passwd|pwd|passcode|secret|authorization)=[^&]*");
+    /** 脱敏替换组引用（S4248 配套常量） */
+    private static final String SENSITIVE_REPLACEMENT = "$1$2=***";
     private final ObjectMapper objectMapper;
     private final AuthProperties authProperties;
     private final AuditLogSender auditLogSender;
@@ -55,7 +71,7 @@ public class GlobalLogFilter implements GlobalFilter, Ordered {
 
         // 终态回调改 doFinally：then() 只在成功完成时执行，error 信号（鉴权超时/路由异常/下游断连）
         // 永不触达——恰恰是最需要审计的事件
-        return chain.filter(exchange).doFinally(signal -> {
+        return chain.filter(exchange).doFinally((reactor.core.publisher.SignalType signal) -> {
             Long startTime = exchange.getAttribute(START_TIME);
             if (startTime == null) {
                 return;
@@ -63,8 +79,12 @@ public class GlobalLogFilter implements GlobalFilter, Ordered {
             long executeTime = System.currentTimeMillis() - startTime;
             String query = request.getURI().getQuery();
             String clientIp = ClientIpUtil.resolveClientIp(request, authProperties.getTrustedProxies());
-            int statusCode = exchange.getResponse().getStatusCode() != null ?
-                    exchange.getResponse().getStatusCode().value() : 0;
+            int statusCode;
+            if (exchange.getResponse().getStatusCode() != null) {
+                statusCode = exchange.getResponse().getStatusCode().value();
+            } else {
+                statusCode = 0;
+            }
             if (signal == reactor.core.publisher.SignalType.ON_ERROR && statusCode == 0) {
                 // 异常且响应未提交：按 500 记审计（真实状态由异常处理器后续写响应，此处保证审计存在）
                 statusCode = 500;
@@ -72,14 +92,19 @@ public class GlobalLogFilter implements GlobalFilter, Ordered {
 
             // 单行访问汇总日志；>=400 提级 warn 便于发现异常；query 脱敏后落日志
             String accessLine = "ACCESS: {} {} {}{} {} {}ms ip={}";
-            String qs = (query != null && !query.isEmpty()) ? "?" + sanitizeQuery(query) : "";
+            String qs;
+            if (query != null && !query.isEmpty()) {
+                qs = "?" + sanitizeQuery(query);
+            } else {
+                qs = "";
+            }
             if (statusCode >= 400) {
                 log.warn(accessLine, method, path, qs, statusCode,
-                        LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")),
+                        LocalDateTime.now().format(LOG_TIME_FORMATTER),
                         executeTime, clientIp);
             } else {
                 log.info(accessLine, method, path, qs, statusCode,
-                        LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")),
+                        LocalDateTime.now().format(LOG_TIME_FORMATTER),
                         executeTime, clientIp);
             }
             sendAccessLog(exchange, method, path, query, clientIp, executeTime, statusCode);
@@ -90,7 +115,7 @@ public class GlobalLogFilter implements GlobalFilter, Ordered {
      * 不记录访问日志的请求：CORS 预检、监控抓取与健康检查。
      * {@code /actuatorxxx} 之类裸 startsWith 误判不再发生。
      */
-    private boolean shouldSkip(String method, String path) {
+    private static boolean shouldSkip(String method, String path) {
         return "OPTIONS".equalsIgnoreCase(method)
                 || (path != null && (path.equals("/actuator") || path.startsWith("/actuator/")));
     }
@@ -112,14 +137,21 @@ public class GlobalLogFilter implements GlobalFilter, Ordered {
             message.put("userAgent", exchange.getRequest().getHeaders().getFirst("User-Agent"));
             message.put("statusCode", statusCode);
             message.put("executionTime", executionTime);
-            message.put("success", statusCode >= 200 && statusCode < 400);
+            message.put("success", statusCode >= HTTP_SUCCESS_MIN && statusCode < HTTP_WARN_MIN);
             message.put("logType", "ACCESS");
             // 只取目标服务主机名（完整路由 URI 含查询串，超 varchar(100) 会插入失败）
-            URI routedUri = exchange.getAttribute(org.springframework.cloud.gateway.support.ServerWebExchangeUtils.GATEWAY_REQUEST_URL_ATTR);
+            URI routedUri = exchange.getAttribute(
+                    org.springframework.cloud.gateway.support.ServerWebExchangeUtils.GATEWAY_REQUEST_URL_ATTR);
             message.put("serviceName", routedUri != null ? routedUri.getHost() : null);
             message.put("requestId", exchange.getRequest().getHeaders().getFirst("X-Request-Id"));
             message.put("queryString", sanitizeQuery(query));
-            message.put("errorMessage", statusCode >= 400 ? "HTTP " + statusCode : null);
+                        String errorMessage;
+            if (statusCode >= HTTP_WARN_MIN) {
+                errorMessage = "HTTP " + statusCode;
+            } else {
+                errorMessage = null;
+            }
+            message.put("errorMessage", errorMessage);
             // 发送失败由 AuditLogSender 入有界队列重试（broker 流控/抖动不丢审计）
             auditLogSender.send(objectMapper.writeValueAsString(message), "ACCESS",
                     method + " " + path);
@@ -128,9 +160,17 @@ public class GlobalLogFilter implements GlobalFilter, Ordered {
         }
     }
 
-    private Long parseLong(String value) {
-        if (value == null || value.isBlank()) return null;
-        try { return Long.valueOf(value); } catch (NumberFormatException e) { return null; }
+    /** 请求头用户 ID 转 Long：缺失/非法返回 null（S2325 static 化、S122 一行一语句） */
+    //@AI-GEN:2026-11-29 [FIX] by [GLM] CHB
+    private static Long parseLong(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        try {
+            return Long.valueOf(value);
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     /**
@@ -138,14 +178,16 @@ public class GlobalLogFilter implements GlobalFilter, Ordered {
      * 值替换为 ***，不进访问日志与审计 MQ 消息。静态方法便于单测钉死掩码面。
      */
     static String sanitizeQuery(String query) {
-        if (query == null || query.isBlank()) return null;
-        return query.replaceAll("(?i)(^|&)(token|access_token|password|passwd|pwd|passcode|secret|authorization)=[^&]*", "$1$2=***");
+        if (query == null || query.isBlank()) {
+            return null;
+        }
+        return SENSITIVE_QUERY_PATTERN.matcher(query).replaceAll(SENSITIVE_REPLACEMENT);
     }
 
     @Override
     public int getOrder() {
         // 位于 AuthFilter(+3) 之后：这样本过滤器持有的 exchange 是网关注入身份头之后的
         // mutated exchange，审计里的 userId/username 才是可信的（否则读到的是客户端原始头，可伪造）
-        return Ordered.HIGHEST_PRECEDENCE + 4;
+        return Ordered.HIGHEST_PRECEDENCE + ORDER_AFTER_AUTH_FILTER;
     }
 }

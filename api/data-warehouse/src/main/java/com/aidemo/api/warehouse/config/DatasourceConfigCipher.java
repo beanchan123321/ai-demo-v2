@@ -26,7 +26,7 @@ import java.util.concurrent.atomic.AtomicReference;
 // by [Bolt]
 @Slf4j
 @Component
-public class DatasourceConfigCipher {
+public final class DatasourceConfigCipher {
     /** 需要加密的字段名（已归一化：小写且去掉 - 和 _） */
     private static final Set<String> SECRET_KEYS = Set.of(
             "password", "sshpassword", "clientsecret", "keyvalue", "authkeyvalue",
@@ -116,7 +116,8 @@ public class DatasourceConfigCipher {
                 if (!text.isBlank() && !text.matches("\\*+") && !crypto().isEncrypted(text)) {
                     return true;
                 }
-            } else if (value.isContainerNode() && scan(value)) {
+            }
+            if (value.isContainerNode() && scan(value)) {
                 return true;
             }
         }
@@ -150,7 +151,8 @@ public class DatasourceConfigCipher {
     private static void walk(JsonNode node, boolean encrypt) {
         if (node.isObject()) {
             walkObject(node, encrypt);
-        } else if (node.isArray()) {
+        }
+        if (node.isArray()) {
             walkArray(node, encrypt);
         }
     }
@@ -165,7 +167,8 @@ public class DatasourceConfigCipher {
             }
             if (value.isContainerNode()) {
                 walk(value, encrypt);
-            } else if (value.isTextual() && isSecretKey(name) && needsTransform(value.asText())) {
+            }
+            if (value.isTextual() && isSecretKey(name) && needsTransform(value.asText())) {
                 String text = value.asText();
                 object.put(name, encrypt ? crypto().encrypt(text) : crypto().decrypt(text));
             }

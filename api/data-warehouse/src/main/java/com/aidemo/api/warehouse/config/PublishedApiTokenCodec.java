@@ -46,13 +46,22 @@ public final class PublishedApiTokenCodec {
      * 定长比对。任一参数为空返回 false（不抛异常，避免登录/开放接口因脏数据 500）。
      */
     public static boolean verify(String salt, String storedHash, String presented) {
-        if (salt == null || salt.isEmpty() || storedHash == null || storedHash.isEmpty()
-                || presented == null || presented.isEmpty()) {
+        // by [GLM] CHB S1067：入参判空拆辅助方法，单表达式运算符 ≤3
+        if (isBlankAny(salt, storedHash, presented)) {
             return false;
         }
         String computed = hash(salt, presented);
         return MessageDigest.isEqual(computed.getBytes(StandardCharsets.UTF_8),
                 storedHash.getBytes(StandardCharsets.UTF_8));
+    }
+    /** 任一入参为 null 或空串 // by [GLM] CHB S1067 提取 */
+    private static boolean isBlankAny(String... values) {
+        for (String v : values) {
+            if (v == null || v.isEmpty()) {
+                return true;
+            }
+        }
+        return false;
     }
     /** 定长比对两个明文令牌（仅用于历史明文/密文行的兼容校验） */
     public static boolean verifyPlain(String stored, String presented) {

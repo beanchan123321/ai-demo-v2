@@ -11,6 +11,8 @@ import java.util.List;
 /**
  * 安全检查过滤器配置 - 从 Nacos 读取，支持热更新
  */
+//@AI-GEN:2026-11-29 [FIX] by [GLM] CHB ADV-152 Sonar：S3052 冗余布尔默认值移除（boolean 字段默认 false，行为不变）；
+// S9438 经核对为 @ConfigurationProperties + @Data setter 绑定类，加 final 会破坏 Nacos 属性绑定，不适用跳过
 @Data
 @Validated
 @Configuration
@@ -39,5 +41,5 @@ public class SecurityCheckProperties {
      * 历史行为等同 {@code true}；如确有合法内嵌空源场景，运维可显式置 {@code true} 回退。
      * 注意 {@code @ConfigurationProperties} 热更新不可靠，改动后需重启网关生效。
      */
-    private boolean allowNullOrigin = false;
+    private boolean allowNullOrigin;
 }

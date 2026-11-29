@@ -1,3 +1,5 @@
+//@AI-GEN:2026-11-29 [MOD] by [GLM] CHB ADV-152 Sonar 存量修复（CRITICAL S134 停机清刷嵌套抽取、
+// MAJOR S109/S2211、MINOR S1213/S2221；行为保持重构）
 package com.aidemo.gateway.filter;
 
 import jakarta.annotation.PreDestroy;
@@ -31,15 +33,20 @@ public class AuditLogSender {
     private static final long RETRY_INTERVAL_SECONDS = 5;
     /** 单轮重发条数上限：避免重试风暴进一步压垮 broker */
     private static final int MAX_DRAIN_PER_ROUND = 500;
-
-    private final RocketMQTemplate rocketMQTemplate;
     /** 单条消息最大重试次数：超过即丢弃计数（毒消息不得永久占据有界缓冲，挤掉新事件） */
     private static final int MAX_RETRY_PER_MESSAGE = 5;
+    /** 丢弃告警节流窗口（毫秒）：避免缓冲满时刷屏 */
+    private static final long DROP_WARN_INTERVAL_MS = 60_000L;
+    /** 停机单条同步发送超时（毫秒） */
+    private static final int SHUTDOWN_SYNC_SEND_TIMEOUT_MS = 3000;
+    /** 停机清刷总时长上限（毫秒）：避免串行 3s 超时 × N 条挂死停机 */
+    private static final long SHUTDOWN_FLUSH_DEADLINE_MS = 15_000L;
 
     /** 重试条目：携带已尝试次数 */
     private record RetryEntry(String messageJson, int attempts) {
     }
 
+    private final RocketMQTemplate rocketMQTemplate;
     private final ArrayBlockingQueue<RetryEntry> buffer = new ArrayBlockingQueue<>(BUFFER_CAPACITY);
     private final AtomicLong droppedCount = new AtomicLong();
     private final AtomicLong bufferedCount = new AtomicLong();
@@ -49,7 +56,7 @@ public class AuditLogSender {
 
     public AuditLogSender(@org.springframework.lang.Nullable RocketMQTemplate rocketMQTemplate) {
         this.rocketMQTemplate = rocketMQTemplate;
-        this.retryExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
+        this.retryExecutor = Executors.newSingleThreadScheduledExecutor((Runnable r) -> {
             Thread t = new Thread(r, "audit-log-retry");
             t.setDaemon(true);
             return t;
@@ -93,12 +100,8 @@ public class AuditLogSender {
         if (entry.attempts() >= MAX_RETRY_PER_MESSAGE) {
             // 毒消息封顶丢弃：不再重新入队，避免永久占据有界缓冲挤掉新事件
             long dropped = droppedCount.incrementAndGet();
-            long now = System.currentTimeMillis();
-            long last = lastDropWarnAt.get();
-            if (now - last > 60_000 && lastDropWarnAt.compareAndSet(last, now)) {
-                log.error("审计日志重试超限丢弃: droppedTotal={}, scene={}, attempts={}, error={}",
-                        dropped, scene, entry.attempts(), cause.getMessage());
-            }
+            warnDropThrottled("审计日志重试超限丢弃: droppedTotal={}, scene={}, attempts={}, error={}",
+                    new Object[]{dropped, scene, entry.attempts(), cause.getMessage()});
             return;
         }
         bufferedCount.incrementAndGet();
@@ -107,13 +110,18 @@ public class AuditLogSender {
                     scene, brief, entry.attempts() + 1, buffer.size(), cause.getMessage());
         } else {
             long dropped = droppedCount.incrementAndGet();
-            long now = System.currentTimeMillis();
-            long last = lastDropWarnAt.get();
             // 丢弃告警按 60s 节流，避免缓冲满时刷屏
-            if (now - last > 60_000 && lastDropWarnAt.compareAndSet(last, now)) {
-                log.error("审计日志缓冲已满开始丢弃: droppedTotal={}, scene={}, sample={}",
-                        dropped, scene, brief);
-            }
+            warnDropThrottled("审计日志缓冲已满开始丢弃: droppedTotal={}, scene={}, sample={}",
+                    new Object[]{dropped, scene, brief});
+        }
+    }
+
+    /** 丢弃告警按 DROP_WARN_INTERVAL_MS 节流：同一窗口内仅记录第一条 */
+    private void warnDropThrottled(String pattern, Object[] args) {
+        long now = System.currentTimeMillis();
+        long last = lastDropWarnAt.get();
+        if (now - last > DROP_WARN_INTERVAL_MS && lastDropWarnAt.compareAndSet(last, now)) {
+            log.error(pattern, args);
         }
     }
 
@@ -132,7 +140,7 @@ public class AuditLogSender {
             for (RetryEntry entry : batch) {
                 doSend(entry, "retry", "queued");
             }
-        } catch (Exception e) {
+        } catch (RuntimeException e) {
             log.error("审计重试轮次异常（已隔离，调度继续）: {}", e.getMessage(), e);
         }
     }
@@ -140,7 +148,8 @@ public class AuditLogSender {
     /** 停机单条同步发送：失败仅告警并放弃该条 */
     private void syncSendOnShutdown(RetryEntry entry) {
         try {
-            rocketMQTemplate.syncSend(TOPIC, MessageBuilder.withPayload(entry.messageJson()).build(), 3000);
+            rocketMQTemplate.syncSend(TOPIC, MessageBuilder.withPayload(entry.messageJson()).build(),
+                    SHUTDOWN_SYNC_SEND_TIMEOUT_MS);
         } catch (Exception e) {
             log.error("停机审计日志清刷失败(消息放弃): error={}", e.getMessage());
         }
@@ -155,15 +164,7 @@ public class AuditLogSender {
             if (rocketMQTemplate != null && !buffer.isEmpty()) {
                 List<RetryEntry> batch = new ArrayList<>();
                 buffer.drainTo(batch);
-                // 停机清刷加总时长上限，避免串行 3s 超时 × N 条挂死停机
-                long deadline = System.currentTimeMillis() + 15_000L;
-                for (RetryEntry entry : batch) {
-                    if (System.currentTimeMillis() > deadline) {
-                        log.error("停机审计清刷超时中止，剩余 {} 条放弃", batch.size() - batch.indexOf(entry));
-                        break;
-                    }
-                    syncSendOnShutdown(entry);
-                }
+                flushBatchOnShutdown(batch);
             }
         } catch (Exception e) {
             log.warn("停机审计日志清刷异常: {}", e.getMessage());
@@ -171,6 +172,21 @@ public class AuditLogSender {
         long dropped = droppedCount.get();
         if (dropped > 0) {
             log.warn("AuditLogSender 停机统计: lifetimeDropped={}", dropped);
+        }
+    }
+
+    /**
+     * 停机清刷一批：总时长超 SHUTDOWN_FLUSH_DEADLINE_MS 即中止，剩余条数按未发送条目计算
+     * （与原实现 batch.size() - batch.indexOf(entry) 口径一致）。
+     */
+    private void flushBatchOnShutdown(List<RetryEntry> batch) {
+        long deadline = System.currentTimeMillis() + SHUTDOWN_FLUSH_DEADLINE_MS;
+        for (RetryEntry entry : batch) {
+            if (System.currentTimeMillis() > deadline) {
+                log.error("停机审计清刷超时中止，剩余 {} 条放弃", batch.size() - batch.indexOf(entry));
+                break;
+            }
+            syncSendOnShutdown(entry);
         }
     }
 }

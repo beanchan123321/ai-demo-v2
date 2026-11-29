@@ -52,42 +52,75 @@ public class DatasetFieldSyncService {
         SqlColumnExtractor.ExtractResult extracted = sqlColumnExtractor.extract(sql);
         List<SqlColumnExtractor.SqlColumn> columns = extracted.columns();
         if (columns.isEmpty()) {
-            if (extracted.containsStar()) {
-                log.warn("数据集 SQL 使用通配列（*），无法静态展开完整字段, datasetId={}", table.getId());
-            }
+            logWildcardColumns(table, extracted.containsStar());
             return columns;
         }
         List<DwDatasetField> existing = fieldMapper.selectByTableId(table.getId());
-        // 以 origin_name（SQL 原始列名）为唯一标识判重：name 存的是中文显示名，不能用于匹配
+        List<DwDatasetField> missing = collectMissingFields(table, existing, columns);
+        return persistMissingFields(table, existing, missing, columns);
+    }
+
+    /** S1541 拆分辅助：SQL 使用通配列时记录无法静态展开的告警。 */
+    private void logWildcardColumns(DwDatasetTable table, boolean containsStar) {
+        if (containsStar) {
+            log.warn("数据集 SQL 使用通配列（*），无法静态展开完整字段, datasetId={}", table.getId());
+        }
+    }
+
+    /** S1541 拆分辅助：以 origin_name（SQL 原始列名）为唯一标识判重并构造缺失字段清单。 */
+    private List<DwDatasetField> collectMissingFields(DwDatasetTable table,
+                                                      List<DwDatasetField> existing,
+                                                      List<SqlColumnExtractor.SqlColumn> columns) {
         Set<String> existingKeys = existing.stream()
                 .map(this::fieldKey)
                 .filter(k -> k != null && !k.isBlank())
                 .collect(Collectors.toSet());
         List<DwDatasetField> missing = new ArrayList<>();
-        int nextIndex = existing.stream()
-                .map(DwDatasetField::getColumnIndex)
-                .filter(i -> i != null)
-                .max(Integer::compareTo)
-                .orElse(-1) + 1;
+        int nextIndex = resolveNextColumnIndex(existing);
         for (SqlColumnExtractor.SqlColumn column : columns) {
             String name = column.outputName();
             if (name == null || name.isBlank() || !existingKeys.add(name)) {
                 continue;
             }
-            DwDatasetField field = new DwDatasetField();
-            field.setId(IdUtil.nextId());
-            field.setTableId(table.getId());
-            field.setOriginName(name);
-            // 中文显示名先以列名占位，AI 生成成功后由 updateDisplayNames 回写
-            field.setName(name);
-            field.setType(resolveType(column, existing));
-            field.setDeType(mapDeType(field.getType()));
-            field.setChecked(1);
-            field.setColumnIndex(nextIndex++);
-            // 数值类型默认为度量，其他为维度
-            field.setGroupType((field.getDeType() == 2 || field.getDeType() == 3) ? "q" : "d");
-            missing.add(field);
+            missing.add(buildMissingField(table, column, existing, nextIndex++));
         }
+        return missing;
+    }
+
+    /** S1541 拆分辅助：从已有字段列号推算下一个可用 columnIndex。 */
+    private int resolveNextColumnIndex(List<DwDatasetField> existing) {
+        return existing.stream()
+                .map(DwDatasetField::getColumnIndex)
+                .filter(i -> i != null)
+                .max(Integer::compareTo)
+                .orElse(-1) + 1;
+    }
+
+    /** S1541 拆分辅助：按 SQL 输出列构造待补字段（中文显示名先以列名占位，AI 生成后由 updateDisplayNames 回写）。 */
+    private DwDatasetField buildMissingField(DwDatasetTable table,
+                                             SqlColumnExtractor.SqlColumn column,
+                                             List<DwDatasetField> existing,
+                                             int columnIndex) {
+        String name = column.outputName();
+        DwDatasetField field = new DwDatasetField();
+        field.setId(IdUtil.nextId());
+        field.setTableId(table.getId());
+        field.setOriginName(name);
+        field.setName(name);
+        field.setType(resolveType(column, existing));
+        field.setDeType(mapDeType(field.getType()));
+        field.setChecked(1);
+        field.setColumnIndex(columnIndex);
+        // 数值类型默认为度量，其他为维度
+        field.setGroupType((field.getDeType() == 2 || field.getDeType() == 3) ? "q" : "d");
+        return field;
+    }
+
+    /** S1541 拆分辅助：无缺失记录覆盖日志，有缺失批量落库并记录补全日志。 */
+    private List<SqlColumnExtractor.SqlColumn> persistMissingFields(DwDatasetTable table,
+                                                                   List<DwDatasetField> existing,
+                                                                   List<DwDatasetField> missing,
+                                                                   List<SqlColumnExtractor.SqlColumn> columns) {
         if (missing.isEmpty()) {
             log.info("字段定义已覆盖 SQL 全部输出列, datasetId={}, 字段数={}, 输出列={}",
                     table.getId(), existing.size(), columns.size());
@@ -163,6 +196,15 @@ public class DatasetFieldSyncService {
      * 推断新增字段的 SQL 类型：优先复用已有字段的类型，否则按列名约定推断
      */
     private String resolveType(SqlColumnExtractor.SqlColumn column, List<DwDatasetField> existing) {
+        String existingType = findExistingType(column, existing);
+        if (existingType != null) {
+            return existingType;
+        }
+        return guessTypeByColumnSuffix(column.outputName());
+    }
+
+    /** S1541 拆分辅助：按输出列名/来源列名匹配已有字段，命中且类型非空时复用该类型。 */
+    private String findExistingType(SqlColumnExtractor.SqlColumn column, List<DwDatasetField> existing) {
         for (DwDatasetField f : existing) {
             boolean sameColumn = column.outputName().equals(f.getOriginName())
                     || column.outputName().equals(f.getName())
@@ -171,7 +213,12 @@ public class DatasetFieldSyncService {
                 return f.getType();
             }
         }
-        String name = column.outputName() == null ? "" : column.outputName().toLowerCase();
+        return null;
+    }
+
+    /** S1541 拆分辅助：按列名后缀约定推断类型，未命中时默认 VARCHAR。 */
+    private String guessTypeByColumnSuffix(String outputName) {
+        String name = outputName == null ? "" : outputName.toLowerCase();
         if (name.endsWith("_time") || name.endsWith("_at") || name.endsWith("_date")) {
             return "DATETIME";
         }

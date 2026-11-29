@@ -37,7 +37,7 @@ public class OverviewServiceImpl implements OverviewService {
         return vo;
     }
 
-    private OverviewVO.KpiVO kpi(String key, String label, long value, String suffix) {
+    private static OverviewVO.KpiVO kpi(String key, String label, long value, String suffix) {
         OverviewVO.KpiVO item = new OverviewVO.KpiVO();
         item.setKey(key);
         item.setLabel(label);

@@ -23,17 +23,27 @@ import java.time.Duration;
 @Configuration
 @EnableCaching
 public class BiCacheConfig {
+    /** 默认缓存过期时间（分钟） */
+    private static final long DEFAULT_TTL_MINUTES = 5;
+    /** AI 分析缓存过期时间（分钟） */
+    private static final long AI_ANALYSIS_TTL_MINUTES = 15;
+
+    /**
+    * 处理缓存Manager。
+     *
+    * @return 结果。
+     */
     @Bean
     public CacheManager cacheManager(RedisConnectionFactory connectionFactory) {
         RedisCacheConfiguration defaultConfig = RedisCacheConfiguration.defaultCacheConfig()
-                .entryTtl(Duration.ofMinutes(5))
-                .serializeValuesWith(
-                        RedisSerializationContext.SerializationPair.fromSerializer(new GenericJackson2JsonRedisSerializer()))
+                .entryTtl(Duration.ofMinutes(DEFAULT_TTL_MINUTES))
+                .serializeValuesWith(RedisSerializationContext.SerializationPair
+                        .fromSerializer(new GenericJackson2JsonRedisSerializer()))
                 .disableCachingNullValues();
         RedisCacheConfiguration aiAnalysisConfig = RedisCacheConfiguration.defaultCacheConfig()
-                .entryTtl(Duration.ofMinutes(15))
-                .serializeValuesWith(
-                        RedisSerializationContext.SerializationPair.fromSerializer(new GenericJackson2JsonRedisSerializer()))
+                .entryTtl(Duration.ofMinutes(AI_ANALYSIS_TTL_MINUTES))
+                .serializeValuesWith(RedisSerializationContext.SerializationPair
+                        .fromSerializer(new GenericJackson2JsonRedisSerializer()))
                 .disableCachingNullValues();
         RedisCacheManager manager = RedisCacheManager.builder(connectionFactory)
                 .cacheDefaults(defaultConfig)

@@ -49,11 +49,19 @@ public class ChartDataVO {
         return vo;
     }
     private static int mapDeType(String sqlType) {
-        if (sqlType == null) return 0;
+        if (sqlType == null) {
+            return 0;
+        }
         String upper = sqlType.toUpperCase();
-        if (upper.contains("INT") || upper.contains("BIGINT")) return 2;
-        if (upper.contains("DECIMAL") || upper.contains("FLOAT") || upper.contains("DOUBLE") || upper.contains("NUMERIC")) return 3;
-        if (upper.contains("DATE") || upper.contains("TIME")) return 1;
+        if (upper.contains("INT") || upper.contains("BIGINT")) {
+            return 2;
+        }
+        if (upper.contains("DECIMAL") || upper.contains("FLOAT") || upper.contains("DOUBLE") || upper.contains("NUMERIC")) {
+            return 3;
+        }
+        if (upper.contains("DATE") || upper.contains("TIME")) {
+            return 1;
+        }
         return 0;
     }
 }
