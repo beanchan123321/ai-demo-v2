@@ -275,5 +275,14 @@
     "mode": "conclusion_row",
     "notion_url": "https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e",
     "note": "ADV-153：双端禁用子 Agent，13 单元降级主会话角色指令库；头部口径、规模表行、执行模式结论段、维护规则 TOML→runbook 四处 update_content 命中并回读确认"
+  },
+  {
+    "repo": "agents/registry.json + agents/runbooks/*.md + .agent/skills/drawio-skill/SKILL.md（ADV-155）",
+    "notion": "07 · Agent 体系 工具体系小节",
+    "status": "synced",
+    "synced_at": "2026-11-29T13:05:00+08:00",
+    "mode": "conclusion_row",
+    "notion_url": "https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e",
+    "note": "ADV-155：drawio-skill 全员化（13 单元 registry skills 数组 + runbook Skills 行登记）；工具体系结论行 update_content 命中并回读确认"
   }
 ]

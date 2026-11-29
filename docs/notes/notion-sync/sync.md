@@ -322,3 +322,13 @@ NOT_RUN：Sonar 复扫上传与 51 条消警对比（网页端关 Automatic Anal
 | [07 · Agent 体系](https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e) | 头部「机器配置」改「执行模式」口径；当前规模表机器配置行改无实例化配置；新增「执行模式（2026-11-29 · ADV-153）」结论段（根因+角色切换+任务包前置+两规范核验+保留纪律清单）；维护规则「TOML 变更」改「runbook 变更」 | 成功（update_content 回执 + 回读确认） |
 
 说明：files.json 历史复合条目（ADV-149/151 涉 13 TOML 的行）因 TOML 删除显示 FILE_MISSING 属预期退役，本批登记 ADV-153 复合条目并注记。本批无 NOT_RUN 遗留（Notion 主控在场直接写）。
+
+## 2026-11-29 批次：ADV-155 drawio-skill 全员化（07 分区工具体系行）
+
+背景：Bean 裁决「drawio-skill 应该所有人都要，架构要画项目架构图，开发要画流程图」。13 个执行单元全部登记 drawio-skill（agents/registry.json skills 数组 + agents/runbooks/*.md Skills 行）；AGENTS.md 画图协议改 drawio-skill 口径并补安全基线红线「规则与命令清单见 .agent/rules/security-baseline.md」；批准资产 16 项哈希轮换（counts.skills 9→10、approved_assets 204→205）；verify 1833 项全绿；commit 3555849 推送 origin/main，ADV-155 Jira 已流转完成。
+
+| Notion 页面 | 更新内容 | 结果 |
+| --- | --- | --- |
+| [07 · Agent 体系](https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e) | 工具体系小节追加「画图技能全员化（ADV-155）」结论行：13 单元登记、架构/开发画图分工、diagram-standards 口径、16 项哈希轮换与 verify 证据 | 成功（update_content 回执 + 回读确认） |
+
+本批无 NOT_RUN 遗留。
