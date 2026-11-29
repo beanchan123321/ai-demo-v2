@@ -88,7 +88,7 @@ public class OntologySchemaBuilder {
         Map<String, Object> entityProps = new LinkedHashMap<>();
         entityProps.put("name", Map.of("type", SCHEMA_TYPE_STRING));
         entityProps.put("classCode", Map.of("type", SCHEMA_TYPE_STRING, "enum", classCodes));
-        entityProps.put("aliases", Map.of("type", SCHEMA_TYPE_ARRAY, "items", Map.of("type", SCHEMA_TYPE_STRING)));
+        entityProps.put("aliases", Map.of("type", SCHEMA_TYPE_ARRAY, SCHEMA_ITEMS, Map.of("type", SCHEMA_TYPE_STRING)));
         entityProps.put(SCHEMA_PROPERTIES, Map.of("type", SCHEMA_TYPE_OBJECT, "additionalProperties", true));
 
         Map<String, Object> entityItem = new LinkedHashMap<>();

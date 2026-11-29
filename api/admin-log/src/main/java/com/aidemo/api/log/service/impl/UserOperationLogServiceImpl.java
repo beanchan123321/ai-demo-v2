@@ -139,15 +139,15 @@ public class UserOperationLogServiceImpl implements UserOperationLogService {
                         query, cursorTime, cursorId, batchSize);
                 if (batch == null || batch.isEmpty()) {
                     finished = true;
-                } else {
-                    writeExportBatch(writer, sheet, batch);
-                    UserOperationLog last = batch.get(batch.size() - 1);
-                    cursorTime = last.getCreateTime();
-                    cursorId = last.getId();
-                    exported += batch.size();
-                    if (batch.size() < batchSize) {
-                        finished = true;
-                    }
+                    continue;
+                }
+                writeExportBatch(writer, sheet, batch);
+                UserOperationLog last = batch.get(batch.size() - 1);
+                cursorTime = last.getCreateTime();
+                cursorId = last.getId();
+                exported += batch.size();
+                if (batch.size() < batchSize) {
+                    finished = true;
                 }
             }
             log.info("[export] 导出操作日志完成, 共 {} 条", exported);

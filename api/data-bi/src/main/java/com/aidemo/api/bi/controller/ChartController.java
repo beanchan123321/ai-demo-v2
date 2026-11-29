@@ -347,15 +347,7 @@ public class ChartController {
             for (int c = 0; c < rowData.size(); c++) {
                 Cell cell = row.createCell(c);
                 Object val = rowData.get(c);
-                if (val instanceof Number) {
-                    cell.setCellValue(((Number) val).doubleValue());
-                } else {
-                    if (val != null) {
-                        cell.setCellValue(val.toString());
-                    } else {
-                        cell.setCellValue("");
-                    }
-                }
+                setCellValueOrBlank(cell, val);
             }
         }
     }

@@ -89,8 +89,7 @@ public class KbIngestionOrchestrator {
                 markSyncedAndResetRetry(tenantId, docId, doc);
                 return;
             }
-            DocumentCleaningChain chain = cleaningChain != null ? cleaningChain : new DocumentCleaningChain();
-            String normalizedText = chain.cleanText(rawText);
+            String normalizedText = cleanText(rawText);
             if (!StringUtils.hasText(normalizedText)) {
                 markSyncedAndResetRetry(tenantId, docId, doc);
                 return;
@@ -98,62 +97,22 @@ public class KbIngestionOrchestrator {
 
             // 2. Small-to-Big 自动切片并过滤低质/重复切片，落盘 kb_chunk（含 window_start / window_end）
             IngestionProperties.Ingestion cfg = properties.getIngestion();
-            List<WindowTextChunker.ChunkSlice> rawSlices = chunker.split(
-                    normalizedText, cfg.getChunkSize(), cfg.getChunkOverlap(), cfg.getWindowExpandSize());
-            List<WindowTextChunker.ChunkSlice> slices = chain.filterChunks(rawSlices);
+            List<WindowTextChunker.ChunkSlice> slices = splitAndFilterChunks(normalizedText, cfg);
             chunkMapper.softDeleteByDoc(tenantId, docId, operatorId);
             if (slices.isEmpty()) {
                 markSyncedAndResetRetry(tenantId, docId, doc);
                 return;
             }
 
-            List<KbChunk> savedChunks = new ArrayList<>(slices.size());
-            for (int i = 0; i < slices.size(); i++) {
-                WindowTextChunker.ChunkSlice slice = slices.get(i);
-                KbChunk chunk = new KbChunk();
-                chunk.setId(idGenerator.nextId());
-                chunk.setTenantId(tenantId);
-                chunk.setDocId(docId);
-                chunk.setContent(slice.content());
-                chunk.setWindowContent(slice.windowContent());
-                chunk.setWindowStart(slice.windowStart());
-                chunk.setWindowEnd(slice.windowEnd());
-                chunk.setPageNo(i + 1);
-                chunk.setSyncStatus(STATUS_SYNCED);
-                chunk.setCreatedBy(operatorId);
-                chunk.setUpdatedBy(operatorId);
-                chunkMapper.insert(chunk);
-                savedChunks.add(chunk);
-            }
+            List<KbChunk> savedChunks = persistChunks(tenantId, docId, slices, operatorId);
 
             KbBase kbBase = kbBaseMapper.selectById(tenantId, doc.getKbId());
-            String aclRoles = kbBase != null && kbBase.getAclRoles() != null ? kbBase.getAclRoles() : "";
+            String aclRoles = resolveAclRoles(kbBase);
             long categoryId = doc.getCategoryId() != null ? doc.getCategoryId() : 0L;
 
             // 3. 调用 ai-gateway 对核心块 content 向量化并写入 Milvus（Metadata 含 window_start/end）& ES
-            List<String> contents = savedChunks.stream().map(KbChunk::getContent).toList();
-            AiGatewayClient.EmbeddingResult embedRes = aiGatewayClient.embed(tenantId, BIZ_SCENE_EMBED, contents);
-            List<float[]> vectors = embedRes.getVectors();
-            if (vectors == null || vectors.size() != savedChunks.size()) {
-                throw new IllegalStateException("向量返回数量与切片数不一致");
-            }
-
-            List<VectorStoreWriter.VectorChunkRecord> milvusRecords = new ArrayList<>(savedChunks.size());
-            List<EsStoreWriter.EsChunkDoc> esDocs = new ArrayList<>(savedChunks.size());
-            for (int i = 0; i < savedChunks.size(); i++) {
-                KbChunk chunk = savedChunks.get(i);
-                milvusRecords.add(new VectorStoreWriter.VectorChunkRecord(
-                        chunk.getId(), docId, doc.getKbId(), categoryId,
-                        tenantId, aclRoles, chunk.getWindowContent(),
-                        chunk.getWindowStart() != null ? chunk.getWindowStart() : 0,
-                        chunk.getWindowEnd() != null ? chunk.getWindowEnd() : 0,
-                        vectors.get(i)));
-                esDocs.add(new EsStoreWriter.EsChunkDoc(
-                        chunk.getId(), docId, doc.getKbId(), categoryId,
-                        tenantId, aclRoles, chunk.getContent(), chunk.getWindowContent()));
-            }
-            vectorStoreWriter.upsertChunks(milvusRecords);
-            esStoreWriter.indexChunks(esDocs);
+            List<float[]> vectors = embedChunkContents(tenantId, savedChunks);
+            writeVectorStores(doc, savedChunks, vectors, aclRoles, categoryId);
 
             // 4. 知识图谱防重复抽取：相邻 N 个核心块拼装为不重叠的约 900 字大块再抽三元组
             List<String> entityIds = extractAndWriteGraph(
@@ -166,12 +125,112 @@ public class KbIngestionOrchestrator {
             }
         } catch (RuntimeException ex) {
             log.error("文档四库摄取失败: tenantId={}, docId={}, err={}", tenantId, docId, ex.getMessage(), ex);
-            String errMsg = ex.getMessage() != null && ex.getMessage().length() > 900
-                    ? ex.getMessage().substring(0, 900) : ex.getMessage();
+            String errMsg = truncateErrorMessage(ex.getMessage());
             int retries = doc.getRetryCount() != null ? doc.getRetryCount() : 0;
             documentMapper.updateSyncError(tenantId, docId, "FAILED", retries, errMsg);
             throw ex;
         }
+    }
+
+    /** S1541/S3776 拆分辅助：清洗链兜底 + 清洗正文。 // by [GLM] CHB */
+    private String cleanText(String rawText) {
+        DocumentCleaningChain chain = cleaningChain != null ? cleaningChain : new DocumentCleaningChain();
+        return chain.cleanText(rawText);
+    }
+
+    /** S1541/S3776 拆分辅助：Small-to-Big 切片 + 低质/重复过滤。 // by [GLM] CHB */
+    private List<WindowTextChunker.ChunkSlice> splitAndFilterChunks(String normalizedText,
+                                                                    IngestionProperties.Ingestion cfg) {
+        List<WindowTextChunker.ChunkSlice> rawSlices = chunker.split(
+                normalizedText, cfg.getChunkSize(), cfg.getChunkOverlap(), cfg.getWindowExpandSize());
+        return (cleaningChain != null ? cleaningChain : new DocumentCleaningChain()).filterChunks(rawSlices);
+    }
+
+    /** S1541/S3776 拆分辅助：切片落盘 kb_chunk，返回保存后的实体列表。 // by [GLM] CHB */
+    private List<KbChunk> persistChunks(long tenantId, long docId,
+                                        List<WindowTextChunker.ChunkSlice> slices, long operatorId) {
+        List<KbChunk> savedChunks = new ArrayList<>(slices.size());
+        for (int i = 0; i < slices.size(); i++) {
+            WindowTextChunker.ChunkSlice slice = slices.get(i);
+            KbChunk chunk = newChunk(tenantId, docId, slice, i + 1, operatorId);
+            chunkMapper.insert(chunk);
+            savedChunks.add(chunk);
+        }
+        return savedChunks;
+    }
+
+    /** S1541/S3776 拆分辅助：单切片实体构建（window 元数据沿用切片值）。 // by [GLM] CHB */
+    private KbChunk newChunk(long tenantId, long docId, WindowTextChunker.ChunkSlice slice,
+                             int pageNo, long operatorId) {
+        KbChunk chunk = new KbChunk();
+        chunk.setId(idGenerator.nextId());
+        chunk.setTenantId(tenantId);
+        chunk.setDocId(docId);
+        chunk.setContent(slice.content());
+        chunk.setWindowContent(slice.windowContent());
+        chunk.setWindowStart(slice.windowStart());
+        chunk.setWindowEnd(slice.windowEnd());
+        chunk.setPageNo(pageNo);
+        chunk.setSyncStatus(STATUS_SYNCED);
+        chunk.setCreatedBy(operatorId);
+        chunk.setUpdatedBy(operatorId);
+        return chunk;
+    }
+
+    /** S1541/S3776 拆分辅助：知识库 ACL 角色串（空库/空配置给空串）。 // by [GLM] CHB */
+    private static String resolveAclRoles(KbBase kbBase) {
+        return kbBase != null && kbBase.getAclRoles() != null ? kbBase.getAclRoles() : "";
+    }
+
+    /** S1541/S3776 拆分辅助：核心块向量化，返回数量与切片一致。 // by [GLM] CHB */
+    private List<float[]> embedChunkContents(long tenantId, List<KbChunk> savedChunks) {
+        List<String> contents = savedChunks.stream().map(KbChunk::getContent).toList();
+        AiGatewayClient.EmbeddingResult embedRes = aiGatewayClient.embed(tenantId, BIZ_SCENE_EMBED, contents);
+        List<float[]> vectors = embedRes.getVectors();
+        if (vectors == null || vectors.size() != savedChunks.size()) {
+            throw new IllegalStateException("向量返回数量与切片数不一致");
+        }
+        return vectors;
+    }
+
+    /** S1541/S3776 拆分辅助：Milvus + ES 双库写入记录构建与落库。 // by [GLM] CHB */
+    private void writeVectorStores(KbDocument doc, List<KbChunk> savedChunks, List<float[]> vectors,
+                                   String aclRoles, long categoryId) {
+        long docId = doc.getId();
+        List<VectorStoreWriter.VectorChunkRecord> milvusRecords = new ArrayList<>(savedChunks.size());
+        List<EsStoreWriter.EsChunkDoc> esDocs = new ArrayList<>(savedChunks.size());
+        for (int i = 0; i < savedChunks.size(); i++) {
+            KbChunk chunk = savedChunks.get(i);
+            milvusRecords.add(newMilvusRecord(chunk, doc, categoryId, aclRoles, vectors.get(i)));
+            esDocs.add(newEsDoc(chunk, doc, categoryId, aclRoles));
+        }
+        vectorStoreWriter.upsertChunks(milvusRecords);
+        esStoreWriter.indexChunks(esDocs);
+    }
+
+    /** S1541/S3776 拆分辅助：单条 Milvus 向量记录（window 边界 null 兜底 0）。 // by [GLM] CHB */
+    private static VectorStoreWriter.VectorChunkRecord newMilvusRecord(KbChunk chunk, KbDocument doc,
+                                                                       long categoryId, String aclRoles,
+                                                                       float[] vector) {
+        return new VectorStoreWriter.VectorChunkRecord(
+                chunk.getId(), doc.getId(), doc.getKbId(), categoryId,
+                chunk.getTenantId(), aclRoles, chunk.getWindowContent(),
+                chunk.getWindowStart() != null ? chunk.getWindowStart() : 0,
+                chunk.getWindowEnd() != null ? chunk.getWindowEnd() : 0,
+                vector);
+    }
+
+    /** S1541/S3776 拆分辅助：单条 ES 文档记录。 // by [GLM] CHB */
+    private static EsStoreWriter.EsChunkDoc newEsDoc(KbChunk chunk, KbDocument doc,
+                                                     long categoryId, String aclRoles) {
+        return new EsStoreWriter.EsChunkDoc(
+                chunk.getId(), doc.getId(), doc.getKbId(), categoryId,
+                chunk.getTenantId(), aclRoles, chunk.getContent(), chunk.getWindowContent());
+    }
+
+    /** S1541/S3776 拆分辅助：同步错误信息截断到 900 字符（与列宽对齐）。 // by [GLM] CHB */
+    private static String truncateErrorMessage(String message) {
+        return message != null && message.length() > 900 ? message.substring(0, 900) : message;
     }
 
     /** 成功终态：置 SYNCED，且历史错误残留时清空 retry/error（S1192 收敛重复段落，语义不变） */

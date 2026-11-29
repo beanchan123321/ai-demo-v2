@@ -97,19 +97,25 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
 
             double maxScore = resp.hits().maxScore() != null && resp.hits().maxScore() > 0
                     ? resp.hits().maxScore() : 1.0;
-            List<RetrievalDtos.WikiHit> hits = new ArrayList<>();
-            for (Hit<Map> hit : resp.hits().hits()) {
-                Map<String, Object> src = hit.source();
-                if (src == null) {
-                    continue;
-                }
-                hits.add(toWikiHit(hit, src, maxScore));
-            }
-            return hits;
+            return toWikiHits(resp.hits(), maxScore);
         } catch (IOException ex) {
             log.warn("检索 ES kb_wiki_idx 失败: {}", ex.getMessage());
             return List.of();
         }
+    }
+
+    /** ES 命中转 WikiHit（S1541：自 searchWiki 提取，语义不变） */
+    private static List<RetrievalDtos.WikiHit> toWikiHits(co.elastic.clients.elasticsearch.core.search.HitsMetadata<Map> hitsMeta,
+                                                          double maxScore) {
+        List<RetrievalDtos.WikiHit> hits = new ArrayList<>();
+        for (Hit<Map> hit : hitsMeta.hits()) {
+            Map<String, Object> src = hit.source();
+            if (src == null) {
+                continue;
+            }
+            hits.add(toWikiHit(hit, src, maxScore));
+        }
+        return hits;
     }
 
     /** ES 命中转 WikiHit（S1541：自 searchWiki 提取，语义不变） */
@@ -217,7 +223,7 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
                     .query(q -> q.bool(b -> b
                             .filter(filters)
                             .should(sh -> sh.match(m -> m.field("content").query(query).boost(2.0f)))
-                            .should(sh -> sh.match(m -> m.field("window_content").query(query)))
+                            .should(sh -> sh.match(m -> m.field(FIELD_WINDOW_CONTENT).query(query)))
                             .minimumShouldMatch("1"))), Map.class);
 
             List<RetrievalDtos.ChunkCandidate> list = new ArrayList<>();
@@ -272,26 +278,36 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
                     .outputFields(List.of(FIELD_CHUNK_ID, FIELD_DOC_ID, FIELD_WINDOW_CONTENT, FIELD_WINDOW_START, FIELD_WINDOW_END))
                     .build());
 
-            List<RetrievalDtos.ChunkCandidate> result = new ArrayList<>();
-            if (resp.getSearchResults() != null && !resp.getSearchResults().isEmpty()) {
-                for (SearchResp.SearchResult r : resp.getSearchResults().getFirst()) {
-                    Map<String, Object> entity = r.getEntity();
-                    result.add(new RetrievalDtos.ChunkCandidate(
-                            asLong(entity.get(FIELD_CHUNK_ID), 0L),
-                            asLong(entity.get(FIELD_DOC_ID), 0L),
-                            "",
-                            String.valueOf(entity.getOrDefault(FIELD_WINDOW_CONTENT, "")),
-                            asInt(entity.get(FIELD_WINDOW_START), 0),
-                            asInt(entity.get(FIELD_WINDOW_END), 0),
-                            r.getScore() != null ? r.getScore() : 0.0
-                    ));
-                }
-            }
-            return result;
+            return toVectorCandidates(resp);
         } catch (Exception ex) {
             log.warn("检索 Milvus kb_chunk_vec 失败: {}", ex.getMessage());
             return List.of();
         }
+    }
+
+    /** Milvus ACL 角色过滤表达式（S3776：自 searchVector 提取，语义不变） */
+    private static List<RetrievalDtos.ChunkCandidate> toVectorCandidates(SearchResp resp) {
+        List<RetrievalDtos.ChunkCandidate> result = new ArrayList<>();
+        if (resp.getSearchResults() == null || resp.getSearchResults().isEmpty()) {
+            return result;
+        }
+        for (SearchResp.SearchResult r : resp.getSearchResults().getFirst()) {
+            result.add(toVectorCandidate(r));
+        }
+        return result;
+    }
+
+    /** Milvus 单命中转 ChunkCandidate（S1541：自 searchVector 提取，语义不变） */
+    private static RetrievalDtos.ChunkCandidate toVectorCandidate(SearchResp.SearchResult r) {
+        Map<String, Object> entity = r.getEntity();
+        return new RetrievalDtos.ChunkCandidate(
+                asLongStatic(entity.get(FIELD_CHUNK_ID), 0L),
+                asLongStatic(entity.get(FIELD_DOC_ID), 0L),
+                "",
+                String.valueOf(entity.getOrDefault(FIELD_WINDOW_CONTENT, "")),
+                asIntStatic(entity.get(FIELD_WINDOW_START), 0),
+                asIntStatic(entity.get(FIELD_WINDOW_END), 0),
+                r.getScore() != null ? r.getScore() : 0.0);
     }
 
     /** Milvus ACL 角色过滤表达式（S3776：自 searchVector 提取，语义不变） */

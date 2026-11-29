@@ -931,15 +931,9 @@ public class DatasetServiceImpl implements DatasetService {
         f.setOriginName(fi.getName());
         f.setType(fi.getType());
         f.setComment(fi.getComment());
-        f.setId(existing != null ? existing.getId() : IdUtil.nextId());
-        f.setName(existing != null && existing.getName() != null
-                ? existing.getName() : fi.getName());
-        f.setDeType(existing != null && existing.getDeType() != null
-                ? existing.getDeType() : mapDeType(fi.getType()));
-        f.setChecked(existing != null && existing.getChecked() != null
-                ? existing.getChecked() : 1);
+        applyExistingSettings(f, existing, fi);
         // 新字段按类型推断默认维度/度量；旧字段保留用户设置。
-        f.setGroupType(resolveGroupType(existing != null ? existing.getGroupType() : null,
+        f.setGroupType(resolveGroupType(existing == null ? null : existing.getGroupType(),
                 f.getDeType() == null ? 0 : f.getDeType()));
         f.setExtField(0);
         // 字段长度/主键标记（API 字段映射产物，db/sql 类型为 null） // by [GLM] ZR
@@ -948,6 +942,16 @@ public class DatasetServiceImpl implements DatasetService {
         // API 字段映射的重命名：comment 承载显示名 // by [GLM] ZR（S1541/S1067 拆分辅助）
         maybeApplyApiFieldRename(f, table, fi);
         return f;
+    }
+    /** S1541 拆分辅助：旧物理字段沿用用户设置（ID、显示名、类型设置、启用态），新字段按类型推断。 // by [GLM] CHB */
+    private void applyExistingSettings(DwDatasetField f, DwDatasetField existing, FieldInfo fi) {
+        f.setId(existing != null ? existing.getId() : IdUtil.nextId());
+        f.setName(existing != null && existing.getName() != null
+                ? existing.getName() : fi.getName());
+        f.setDeType(existing != null && existing.getDeType() != null
+                ? existing.getDeType() : mapDeType(fi.getType()));
+        f.setChecked(existing != null && existing.getChecked() != null
+                ? existing.getChecked() : 1);
     }
     /** S1541/S1067 拆分辅助：API 字段 comment 非空且与列名不同时作为显示名重命名。 // by [GLM] CHB */
     private void maybeApplyApiFieldRename(DwDatasetField f, DwDatasetTable table, FieldInfo fi) {

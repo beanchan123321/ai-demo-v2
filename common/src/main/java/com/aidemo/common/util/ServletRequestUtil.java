@@ -229,21 +229,26 @@ public final class ServletRequestUtil {
         for (String header : new String[] {HEADER_XFF, HEADER_PROXY_CLIENT_IP, HEADER_WL_PROXY_CLIENT_IP}) {
             String value = request.getHeader(header);
             if (value != null && !value.isBlank() && !UNKNOWN_PLACEHOLDER.equalsIgnoreCase(value.trim())) {
-                List<String> hops = new ArrayList<>();
-                for (String part : value.split(",")) {
-                    String hop = part.trim();
-                    if (hop.isEmpty() || UNKNOWN_PLACEHOLDER.equalsIgnoreCase(hop)) {
-                        // unknown 占位段（部分代理会把不可定位的跳点写成 unknown）不参与解析
-                        continue;
-                    }
-                    hops.add(hop);
-                }
+                List<String> hops = parseForwardedHops(value);
                 if (!hops.isEmpty()) {
                     return hops;
                 }
             }
         }
         return List.of();
+    }
+
+    /** S134 拆分辅助：按逗号拆分转发链，剔除空段与 unknown 占位段。 // by [GLM] CHB */
+    private static List<String> parseForwardedHops(String value) {
+        List<String> hops = new ArrayList<>();
+        for (String part : value.split(",")) {
+            String hop = part.trim();
+            // unknown 占位段（部分代理会把不可定位的跳点写成 unknown）不参与解析
+            if (!hop.isEmpty() && !UNKNOWN_PLACEHOLDER.equalsIgnoreCase(hop)) {
+                hops.add(hop);
+            }
+        }
+        return hops;
     }
 
     /**

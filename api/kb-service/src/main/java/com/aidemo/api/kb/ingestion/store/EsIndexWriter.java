@@ -74,7 +74,7 @@ public class EsIndexWriter implements EsStoreWriter {
             for (EsChunkDoc doc : docs) {
                 Map<String, Object> body = new LinkedHashMap<>();
                 body.put("chunk_id", doc.chunkId());
-                body.put("doc_id", doc.docId());
+                body.put(FIELD_DOC_ID, doc.docId());
                 body.put("kb_id", doc.kbId());
                 body.put("category_id", doc.categoryId());
                 body.put(FIELD_TENANT_ID, doc.tenantId());
@@ -169,10 +169,10 @@ public class EsIndexWriter implements EsStoreWriter {
             return;
         }
         client.indices().create(c -> c.index(index).mappings(m -> m
-                .properties("tenant_id", p -> p.long_(l -> l))
-                .properties("class_code", p -> p.keyword(k -> k))
-                .properties("canonical_name", p -> p.keyword(k -> k))
-                .properties("aliases", p -> p.keyword(k -> k))));
+                .properties(FIELD_TENANT_ID, p -> p.long_(l -> l))
+                .properties(FIELD_CLASS_CODE, p -> p.keyword(k -> k))
+                .properties(FIELD_CANONICAL_NAME, p -> p.keyword(k -> k))
+                .properties(FIELD_ALIASES, p -> p.keyword(k -> k))));
     }
 
     private ElasticsearchClient getClient() {

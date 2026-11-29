@@ -89,6 +89,29 @@ public final class SecretReencryptTool {
     record Args(String url, String user, String password, String table, String pk,
                 String column, String oldKey, String newKey, String mode, String where,
                 boolean apply) {
+        private static final String OPTION_URL = "url";
+        private static final String OPTION_USER = "user";
+        private static final String OPTION_PASSWORD = "password";
+        private static final String OPTION_TABLE = "table";
+        private static final String OPTION_PK = "pk";
+        private static final String OPTION_COLUMN = "column";
+        private static final String OPTION_OLD_KEY = "oldKey";
+        private static final String OPTION_NEW_KEY = "newKey";
+        private static final String OPTION_MODE = "mode";
+        private static final String OPTION_WHERE = "where";
+
+        /** S1541 拆分辅助：双参选项名→内部键映射（--apply 单独特判，无值选项）。 // by [GLM] CHB */
+        private static final Map<String, String> VALUE_OPTIONS = Map.ofEntries(
+                Map.entry("--url", OPTION_URL),
+                Map.entry("--user", OPTION_USER),
+                Map.entry("--" + OPTION_PASSWORD, OPTION_PASSWORD),
+                Map.entry("--table", OPTION_TABLE),
+                Map.entry("--pk", OPTION_PK),
+                Map.entry("--column", OPTION_COLUMN),
+                Map.entry("--old-key", OPTION_OLD_KEY),
+                Map.entry("--new-key", OPTION_NEW_KEY),
+                Map.entry("--mode", OPTION_MODE),
+                Map.entry("--where", OPTION_WHERE));
         static Args parse(String[] argv) {
             // 可变选项值容器：switch case 收敛到 applyValueOption（S1541 拆分辅助）
             Map<String, String> options = new HashMap<>();
@@ -98,23 +121,16 @@ public final class SecretReencryptTool {
             int idx = 0;
             while (idx < argv.length) {
                 String k = argv[idx];
-                switch (k) {
-                    case "--apply" -> {
-                        apply = true;
-                        idx++;
-                    }
-                    case "--url" -> idx = applyValueOption(options, OPTION_URL, argv, idx);
-                    case "--user" -> idx = applyValueOption(options, OPTION_USER, argv, idx);
-                    case "--password" -> idx = applyValueOption(options, OPTION_PASSWORD, argv, idx);
-                    case "--table" -> idx = applyValueOption(options, OPTION_TABLE, argv, idx);
-                    case "--pk" -> idx = applyValueOption(options, OPTION_PK, argv, idx);
-                    case "--column" -> idx = applyValueOption(options, OPTION_COLUMN, argv, idx);
-                    case "--old-key" -> idx = applyValueOption(options, OPTION_OLD_KEY, argv, idx);
-                    case "--new-key" -> idx = applyValueOption(options, OPTION_NEW_KEY, argv, idx);
-                    case "--mode" -> idx = applyValueOption(options, OPTION_MODE, argv, idx);
-                    case "--where" -> idx = applyValueOption(options, OPTION_WHERE, argv, idx);
-                    default -> throw new IllegalArgumentException("未知参数: " + k);
+                if ("--apply".equals(k)) {
+                    apply = true;
+                    idx++;
+                    continue;
                 }
+                String key = VALUE_OPTIONS.get(k);
+                if (key == null) {
+                    throw new IllegalArgumentException("未知参数: " + k);
+                }
+                idx = applyValueOption(options, key, argv, idx);
             }
             validateArgs(options.get(OPTION_URL), options.get(OPTION_USER), options.get(OPTION_TABLE),
                     options.get(OPTION_PK), options.get(OPTION_COLUMN), options.get(OPTION_OLD_KEY),
@@ -130,17 +146,6 @@ public final class SecretReencryptTool {
             options.put(key, argv[idx + 1]);
             return idx + 2;
         }
-
-        private static final String OPTION_URL = "url";
-        private static final String OPTION_USER = "user";
-        private static final String OPTION_PASSWORD = "password";
-        private static final String OPTION_TABLE = "table";
-        private static final String OPTION_PK = "pk";
-        private static final String OPTION_COLUMN = "column";
-        private static final String OPTION_OLD_KEY = "oldKey";
-        private static final String OPTION_NEW_KEY = "newKey";
-        private static final String OPTION_MODE = "mode";
-        private static final String OPTION_WHERE = "where";
 
         /** S1541 拆分辅助：必填项与取值合法性校验（运维工具保守抽取，文案与校验顺序不变）。 */
         private static void validateArgs(String url, String user, String table, String pk, String column,

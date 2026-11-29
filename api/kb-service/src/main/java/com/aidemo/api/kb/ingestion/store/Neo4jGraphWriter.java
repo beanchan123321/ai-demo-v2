@@ -64,55 +64,67 @@ public class Neo4jGraphWriter implements GraphStoreWriter {
         }
         try (Session session = getDriver().session()) {
             session.executeWrite(tx -> {
-                if (nodes != null) {
-                    for (GraphEntityNode node : nodes) {
-                        tx.run("""
-                                MERGE (n:KbEntity {tenant_id: $tenantId, canonical_name: $name})
-                                ON CREATE SET n.class_code = $classCode,
-                                              n.doc_id = $docId,
-                                              n.chunk_id = $chunkId,
-                                              n.chunk_ids = $chunkIds,
-                                              n.props = $props
-                                ON MATCH SET n.class_code = $classCode,
-                                             n.doc_id = $docId,
-                                             n.chunk_id = $chunkId,
-                                             n.chunk_ids = $chunkIds
-                                """, Map.of(
-                                PARAM_TENANT_ID, node.tenantId(),
-                                "name", node.canonicalName(),
-                                "classCode", node.classCode(),
-                                PARAM_DOC_ID, node.docId(),
-                                PARAM_CHUNK_ID, node.chunkId(),
-                                PARAM_CHUNK_IDS, node.chunkIds() != null ? node.chunkIds() : List.of(node.chunkId()),
-                                "props", node.properties() != null ? node.properties().toString() : "{}"
-                        ));
-                    }
-                }
-                if (edges != null) {
-                    for (GraphRelationEdge edge : edges) {
-                        tx.run("""
-                                MATCH (s:KbEntity {tenant_id: $tenantId, canonical_name: $source})
-                                MATCH (t:KbEntity {tenant_id: $tenantId, canonical_name: $target})
-                                MERGE (s)-[r:KB_REL {
-                                    tenant_id: $tenantId,
-                                    doc_id: $docId,
-                                    chunk_id: $chunkId,
-                                    relation_code: $relCode
-                                }]->(t)
-                                SET r.chunk_ids = $chunkIds
-                                """, Map.of(
-                                PARAM_TENANT_ID, edge.tenantId(),
-                                PARAM_SOURCE, edge.sourceCanonicalName(),
-                                PARAM_TARGET, edge.targetCanonicalName(),
-                                PARAM_DOC_ID, edge.docId(),
-                                PARAM_CHUNK_ID, edge.chunkId(),
-                                PARAM_CHUNK_IDS, edge.chunkIds() != null ? edge.chunkIds() : List.of(edge.chunkId()),
-                                "relCode", edge.relationCode()
-                        ));
-                    }
-                }
+                writeNodes(tx, nodes);
+                writeEdges(tx, edges);
                 return null;
             });
+        }
+    }
+
+    /** S3776 拆分辅助：单事务内批量 MERGE 实体节点（ON CREATE/ON MATCH 语义不变）。 // by [GLM] CHB */
+    private static void writeNodes(org.neo4j.driver.TransactionContext tx, List<GraphEntityNode> nodes) {
+        if (nodes == null) {
+            return;
+        }
+        for (GraphEntityNode node : nodes) {
+            tx.run("""
+                    MERGE (n:KbEntity {tenant_id: $tenantId, canonical_name: $name})
+                    ON CREATE SET n.class_code = $classCode,
+                                  n.doc_id = $docId,
+                                  n.chunk_id = $chunkId,
+                                  n.chunk_ids = $chunkIds,
+                                  n.props = $props
+                    ON MATCH SET n.class_code = $classCode,
+                                 n.doc_id = $docId,
+                                 n.chunk_id = $chunkId,
+                                 n.chunk_ids = $chunkIds
+                    """, Map.of(
+                    PARAM_TENANT_ID, node.tenantId(),
+                    "name", node.canonicalName(),
+                    "classCode", node.classCode(),
+                    PARAM_DOC_ID, node.docId(),
+                    PARAM_CHUNK_ID, node.chunkId(),
+                    PARAM_CHUNK_IDS, node.chunkIds() != null ? node.chunkIds() : List.of(node.chunkId()),
+                    "props", node.properties() != null ? node.properties().toString() : "{}"
+            ));
+        }
+    }
+
+    /** S3776 拆分辅助：单事务内批量 MERGE 关系边。 // by [GLM] CHB */
+    private static void writeEdges(org.neo4j.driver.TransactionContext tx, List<GraphRelationEdge> edges) {
+        if (edges == null) {
+            return;
+        }
+        for (GraphRelationEdge edge : edges) {
+            tx.run("""
+                    MATCH (s:KbEntity {tenant_id: $tenantId, canonical_name: $source})
+                    MATCH (t:KbEntity {tenant_id: $tenantId, canonical_name: $target})
+                    MERGE (s)-[r:KB_REL {
+                        tenant_id: $tenantId,
+                        doc_id: $docId,
+                        chunk_id: $chunkId,
+                        relation_code: $relCode
+                    }]->(t)
+                    SET r.chunk_ids = $chunkIds
+                    """, Map.of(
+                    PARAM_TENANT_ID, edge.tenantId(),
+                    PARAM_SOURCE, edge.sourceCanonicalName(),
+                    PARAM_TARGET, edge.targetCanonicalName(),
+                    PARAM_DOC_ID, edge.docId(),
+                    PARAM_CHUNK_ID, edge.chunkId(),
+                    PARAM_CHUNK_IDS, edge.chunkIds() != null ? edge.chunkIds() : List.of(edge.chunkId()),
+                    "relCode", edge.relationCode()
+            ));
         }
     }
 

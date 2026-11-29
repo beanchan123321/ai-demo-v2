@@ -72,6 +72,11 @@ public class MaterializedTableRefreshService {
     /** ALTER 语句前缀与无界字符串类型常量（S1192） */
     private static final String ALTER_TABLE_PREFIX = "ALTER TABLE `";
     private static final String TYPE_STRING = "STRING";
+    /** 字符/时间文本/二进制族 JDBC 类型集合（统一归无界 STRING）。 // by [GLM] CHB */
+    private static final Set<Integer> STRING_FAMILY_JDBC_TYPES = Set.of(
+            Types.VARCHAR, Types.CHAR, Types.LONGNVARCHAR, Types.NCHAR, Types.LONGVARCHAR,
+            Types.TIME, Types.TIME_WITH_TIMEZONE, Types.BINARY, Types.VARBINARY,
+            Types.LONGVARBINARY, Types.BLOB);
     private static final long DATA_VISIBLE_TIMEOUT_MS = 180_000L;
     /**
      * ADV-152 统一动态标识符白名单（Sonar S2077）：统一委托公共校验器
@@ -529,29 +534,53 @@ public class MaterializedTableRefreshService {
             // 真实长度以 SHOW COLUMNS 的物理列为准（sameType 只加宽不缩短）
             return TYPE_STRING;
         }
-        return switch (md.getColumnType(index)) {
-            case Types.BIGINT -> "BIGINT";
-            case Types.TINYINT, Types.BIT, Types.BOOLEAN -> "TINYINT";
-            case Types.SMALLINT -> "SMALLINT";
-            case Types.INTEGER -> "INT";
-            case Types.FLOAT, Types.REAL -> "FLOAT";
-            case Types.DOUBLE -> "DOUBLE";
-            case Types.NUMERIC, Types.DECIMAL -> {
-                int precision = Math.max(1, Math.min(38, md.getPrecision(index)));
-                int scale = Math.max(0, Math.min(precision, md.getScale(index)));
-                yield "DECIMAL(" + precision + "," + scale + ")";
-            }
-            case Types.DATE -> "DATE";
-            case Types.TIMESTAMP, Types.TIMESTAMP_WITH_TIMEZONE -> "DATETIME";
-            default -> TYPE_STRING;
-        };
+        return dorisTypeFromMetadata(md, index, jdbcType);
     }
-    /** S1541 拆分辅助：字符/时间文本/二进制族 JDBC 类型判定（统一归无界 STRING）。 // by [GLM] CHB */
+    /** S1541 拆分辅助：按 JDBC 元数据映射非字符串族 Doris 类型。 // by [GLM] CHB */
+    private String dorisTypeFromMetadata(ResultSetMetaData md, int index, int jdbcType)
+            throws java.sql.SQLException {
+        if (jdbcType == Types.NUMERIC || jdbcType == Types.DECIMAL) {
+            return decimalDorisType(md, index);
+        }
+        return dorisTypeByCode(jdbcType);
+    }
+    /** S1541 拆分辅助：DECIMAL 精度/标度收敛映射。 // by [GLM] CHB */
+    private static String decimalDorisType(ResultSetMetaData md, int index) throws java.sql.SQLException {
+        int precision = Math.max(1, Math.min(38, md.getPrecision(index)));
+        int scale = Math.max(0, Math.min(precision, md.getScale(index)));
+        return "DECIMAL(" + precision + "," + scale + ")";
+    }
+    /** S1541 拆分辅助：其余整数/浮点/时间类型固定映射。 // by [GLM] CHB */
+    private static String dorisTypeByCode(int jdbcType) {
+        if (jdbcType == Types.BIGINT) {
+            return "BIGINT";
+        }
+        if (jdbcType == Types.TINYINT || jdbcType == Types.BIT || jdbcType == Types.BOOLEAN) {
+            return "TINYINT";
+        }
+        if (jdbcType == Types.SMALLINT) {
+            return "SMALLINT";
+        }
+        if (jdbcType == Types.INTEGER) {
+            return "INT";
+        }
+        if (jdbcType == Types.FLOAT || jdbcType == Types.REAL) {
+            return "FLOAT";
+        }
+        if (jdbcType == Types.DOUBLE) {
+            return "DOUBLE";
+        }
+        if (jdbcType == Types.DATE) {
+            return "DATE";
+        }
+        if (jdbcType == Types.TIMESTAMP || jdbcType == Types.TIMESTAMP_WITH_TIMEZONE) {
+            return "DATETIME";
+        }
+        return TYPE_STRING;
+    }
+    /** S1541+S1067 拆分辅助：字符/时间文本/二进制族 JDBC 类型判定（集合成员测试，统一归无界 STRING）。 // by [GLM] CHB */
     private static boolean isStringFamilyJdbcType(int jdbcType) {
-        return jdbcType == Types.VARCHAR || jdbcType == Types.CHAR || jdbcType == Types.LONGNVARCHAR
-                || jdbcType == Types.NCHAR || jdbcType == Types.LONGVARCHAR || jdbcType == Types.TIME
-                || jdbcType == Types.TIME_WITH_TIMEZONE || jdbcType == Types.BINARY
-                || jdbcType == Types.VARBINARY || jdbcType == Types.LONGVARBINARY || jdbcType == Types.BLOB;
+        return STRING_FAMILY_JDBC_TYPES.contains(jdbcType);
     }
     String normalizeType(String type) {
         if (type == null) {

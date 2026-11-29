@@ -195,6 +195,8 @@ public class SqlParamInjector {
                 } else {
                     return i + 1; // 引号闭合，返回下一扫描位置
                 }
+            } else {
+                // 普通字符：继续扫描（S126 else-if 链收敛）
             }
             i++;
         }
