@@ -262,7 +262,7 @@ py -3 --version
 | 下游 | 代码/配置拥有者修复、AI Test攻击回归、Acceptance风险状态、主控阻断结论 |
 | 依赖 | 威胁模型、数据流、角色矩阵和授权目标；源码/配置/依赖/SBOM/镜像；扫描规则/工具/漏洞库及测试身份 |
 | Workflow | security-audit、quality-check |
-| Skills | security-scan-triage、agent-task-packet、project-context-check、standards-change-proposal |
+| Skills | security-scan-triage、agent-task-packet、project-context-check、standards-change-proposal、drawio-skill |
 
 交接文件：agents/tasks/<task>.json + 本角色第14节具体输出 + 原始报告manifest/缺口清单；接收者先核版本/hash、scope、AC和输出存在，再确认READY。依赖未满足不冒充已验收。
 

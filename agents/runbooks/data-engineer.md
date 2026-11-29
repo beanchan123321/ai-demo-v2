@@ -202,7 +202,8 @@ Maven退出0不代表数据链路验证；查实际模块与测试。字典登�
 | 下游 | Backend同步实现、Frontend BI图表接入、AI Test数据链路验证、Acceptance出口权限验收 |
 | 依赖 | 源库结构、业务指标清单、看板需求、数据字典登记与质量探针证据 |
 | Workflow | architecture-design、feature-development |
-| Skills | agent-task-packet、project-context-check、standards-change-proposal |
+| Skills | agent-task-packet、project-context-check、standards-change-proposal、drawio-skill |
+复杂架构图（系统架构/拓扑/部署/泳道/ER 图）必须按 [diagram-standards.md](../../.agent/rules/diagram-standards.md) 生成合法 `<mxfile>` 存 `docs/diagrams/`，节点间距 ≥ 40px、正交路由。
 
 交接文件：agents/tasks/<task>.json + 本角色第14节具体输出 + 原始报告manifest/缺口清单；接收者先核版本/hash、scope、AC和输出存在，再确认READY。依赖未满足不冒充已验收。
 

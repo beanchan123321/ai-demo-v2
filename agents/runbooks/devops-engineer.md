@@ -256,7 +256,7 @@ Docker/Compose/promtool/外部服务缺失标具体BLOCKED；健康失败停止�
 | 下游 | AI Test可运行环境，Acceptance目标/日志，Documentation实际部署说明，主控发布准备报告 |
 | 依赖 | 制品/摘要、POM/脚本、目标环境与批准；Docker/监控配置、外部依赖/端口；业务验收与回退/备份要求 |
 | Workflow | deployment-verification、documentation-sync |
-| Skills | quality-gate-run、agent-task-packet、project-context-check、standards-change-proposal |
+| Skills | quality-gate-run、agent-task-packet、project-context-check、standards-change-proposal、drawio-skill |
 
 交接文件：agents/tasks/<task>.json + 本角色第14节具体输出 + 原始报告manifest/缺口清单；接收者先核版本/hash、scope、AC和输出存在，再确认READY。依赖未满足不冒充已验收。
 

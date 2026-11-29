@@ -246,7 +246,7 @@ MCP get_screenshot：官方fileKey，实际nodeId和sessionId
 | 下游 | 主控逐AC结论、代码拥有者缺陷复现、Requirements/规范拥有者改进提案 |
 | 依赖 | AC、任务包、源码摘要、实际变更；设计节点/状态、目标环境/角色/数据；原始命令报告、截图/trace、已知风险 |
 | Workflow | responsive-check、quality-check、bug-fixing |
-| Skills | agent-task-packet、quality-gate-run、project-context-check、standards-change-proposal、independent-acceptance |
+| Skills | agent-task-packet、quality-gate-run、project-context-check、standards-change-proposal、independent-acceptance、drawio-skill |
 
 交接文件：agents/tasks/<task>.json + 本角色第14节具体输出 + 原始报告manifest/缺口清单；接收者先核版本/hash、scope、AC和输出存在，再确认READY。依赖未满足不冒充已验收。
 

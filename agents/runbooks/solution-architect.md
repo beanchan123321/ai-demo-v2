@@ -210,7 +210,8 @@ Maven退出0不代表ArchUnit/Failsafe执行；查Surefire实际测试和依赖�
 | 下游 | Backend/Frontend接口与数据契约、Design交互约束、AI Test验证矩阵、DevOps运行方案 |
 | 依赖 | REQ/AC、现有依赖/调用关系和NFR；根POM、配置、数据访问与运行证据；设计约束、安全/部署能力与故障历史 |
 | Workflow | architecture-design、feature-development |
-| Skills | agent-task-packet、project-context-check、standards-change-proposal |
+| Skills | agent-task-packet、project-context-check、standards-change-proposal、drawio-skill |
+复杂架构图（系统架构/拓扑/部署/泳道/ER 图）必须按 [diagram-standards.md](../../.agent/rules/diagram-standards.md) 生成合法 `<mxfile>` 存 `docs/diagrams/`，节点间距 ≥ 40px、正交路由。
 
 交接文件：agents/tasks/<task>.json + 本角色第14节具体输出 + 原始报告manifest/缺口清单；接收者先核版本/hash、scope、AC和输出存在，再确认READY。依赖未满足不冒充已验收。
 

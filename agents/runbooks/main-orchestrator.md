@@ -225,7 +225,7 @@ py -3 .agent/tools/task_packet.py agents/tasks/ADV-12-HEALTH.json agents/tasks/A
 | 下游 | Requirements/Architecture/Design/Backend/Frontend/Code Quality/AI Test/Security/DevOps/Documentation；独立结果交Acceptance |
 | 依赖 | 用户目标、优先级与授权范围；AGENTS、POM、正式质量决策、git现状；共享上下文、任务包、工具快照和各单元原始证据 |
 | Workflow | feature-development、bug-fixing、quality-check、documentation-sync |
-| Skills | agent-task-packet、quality-gate-run、project-context-check、standards-change-proposal |
+| Skills | agent-task-packet、quality-gate-run、project-context-check、standards-change-proposal、drawio-skill |
 
 交接文件：agents/tasks/<task>.json + 本角色第14节具体输出 + 原始报告manifest/缺口清单；接收者先核版本/hash、scope、AC和输出存在，再确认READY。依赖未满足不冒充已验收。
 

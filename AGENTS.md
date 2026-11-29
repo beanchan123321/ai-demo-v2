@@ -23,7 +23,7 @@
 
 1. **需求拆解**：有 Jira-Key 先用 Jira MCP 拉上下文；新需求先落 `docs/prd/<KEY>-<模块名>.md`（背景目标→用户故事→业务规则→异常边界→Given-When-Then 验收标准），经确认后建 Epic/Story；PRD 顶部标 Jira-Key，Issue 描述回填 PRD 路径。
 2. **原型对齐**：有 Figma 链接走 Figma MCP 读图层/Tokens 1:1 还原；无稿先基于现有组件库出可交互原型评审。
-3. **架构图表**：「全局画架构图/反推架构图」先静默 `npx -y repomix --compress -o .tmp/arch-skeleton.xml` 提骨架再分析；时序图/简单状态机/<12 节点流程图用 Mermaid 内嵌；系统架构/拓扑/部署/泳道/ER 图生成合法 `<mxfile>` 存 `docs/diagrams/`（节点间距 ≥ 40px，正交路由）。
+系统架构/拓扑/部署/泳道/ER 图用 drawio-skill 生成合法 `<mxfile>` 存 `docs/diagrams/`（节点间距 ≥ 40px，正交路由）。
 4. **规格开发自审**：接包先确认任务包（`agents/tasks/<task>.json`）写域与 AC，规格/计划先行再编码；单测覆盖全部 AC 与异常边界；完成后自审边界条件、空指针、重复度、命名再进质检。
 5. **门禁与提交**：SonarQube 扫描本次变更，Blocker/Critical 与硬编码密钥必须修复复检；提交信息 `<type>(<Jira-Key>): <简洁中文描述>`，PR 描述含 Jira-Key、架构图变更与自测结果，并流转 Jira 状态。
 
@@ -33,7 +33,7 @@
 
 ## 二、 安全基线与全局红线 (Security & Guardrails)
 
-1. **安全编码基线**：严禁硬编码任何密钥、API Token 或密码（必须走环境变量或配置中心）；所有外部输入参数化查询防 SQL/命令注入；敏感接口校验数据归属防越权访问；前端富文本渲染必须 XSS 过滤。
+1. **安全编码基线**：严禁硬编码任何密钥、API Token 或密码（必须走环境变量或配置中心）；所有外部输入参数化查询防 SQL/命令注入；敏感接口校验数据归属防越权访问；前端富文本渲染必须 XSS 过滤。（规则与命令清单见 `.agent/rules/security-baseline.md`，修改安全门禁前先读 docs/quality/DECISIONS.md）。
 2. **目录与索引隔离**：所有 Repomix 临时快照仅输出 `.tmp/`（已 gitignore），严禁提交 Git 仓库或放入 `docs/`。
 3. **高危操作授权**：数据库破坏性迁移（DROP/TRUNCATE）、生产环境发布、批量删除 Jira Issue、强制推送前必须暂停并显式授权。
 4. **文档一致性与规则自检（快捷指令“审计规则”）**：修改核心接口或 Schema 后同步更新 `docs/` 对应文档；收到“审计规则”自动检查本文件与项目规则的冗余、矛盾、过时项并输出精简建议。

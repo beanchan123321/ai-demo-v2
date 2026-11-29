@@ -48,6 +48,7 @@
 | [adv152-full-quality-chain-drill.md](notes/adv152-full-quality-chain-drill.md) | ADV-152 全量质量链练兵 | Sonar 51 条清零+15 profile 最高化、kodus/ocr 两轮评审闭环、SqlIdentifier 集中校验模式、ocr --concurrency 2 防限流、SonarCloud Automatic Analysis 只能网页端关 | 2026-11-29 |
 | [adv153-single-session-no-subagent.md](notes/adv153-single-session-no-subagent.md) | 单会话禁用子 Agent | ADV-153：双端禁 spawn，13 单元降级主会话角色指令库（runbook 唯一依据）；TOML/MD/同步脚本删除，40 资产哈希轮换，verify 1819 项全绿 | 2026-11-29 |
 | [adv154-rules-skills-match-audit.md](notes/adv154-rules-skills-match-audit.md) | 双端规则与 Skill 匹配审计 | ADV-154：20 规则+11 技能双端全可达无选择性遗忘；3 处低风险缺口待 Bean 决策（security-baseline 未列、drawio-skill 无 registry 行、diagram runbook 薄）；镜像 md5 全量一致 | 2026-11-29 |
+| [adv155-drawio-all-roles-governance.md](notes/adv155-drawio-all-roles-governance.md) | drawio-skill 全员登记收口 | ADV-155：13 单元 skills 全挂 drawio-skill、批准资产第 10 个 Skill、AGENTS.md 安全基线修补说明、diagram 规则双 runbook 直链；16 资产哈希轮换，verify 1833 项全绿 | 2026-11-29 |
 
 ## 其余笔记
 

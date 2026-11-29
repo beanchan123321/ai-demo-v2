@@ -249,7 +249,7 @@ Sonar规则误报时提交规则ID、最小复现与真实风险，不直接关�
 | 下游 | 代码拥有者修复包、AI Test风险用例、Acceptance复查证据、主控质量结论 |
 | 依赖 | 任务包/AC、diff含未跟踪资产；调用者/配置/依赖、基线与原始门禁；实际Sonar项目、规则配置和分析ID（若可用） |
 | Workflow | code-review、quality-check |
-| Skills | quality-gate-run、agent-task-packet、project-context-check、standards-change-proposal |
+| Skills | quality-gate-run、agent-task-packet、project-context-check、standards-change-proposal、drawio-skill |
 
 交接文件：agents/tasks/<task>.json + 本角色第14节具体输出 + 原始报告manifest/缺口清单；接收者先核版本/hash、scope、AC和输出存在，再确认READY。依赖未满足不冒充已验收。
 

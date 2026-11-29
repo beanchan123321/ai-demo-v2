@@ -230,7 +230,7 @@ mvn -s .mvn/settings-v2.xml -q verify
 | 下游 | Frontend可调用API、AI Test环境/数据、Code Quality diff、Acceptance行为证据、Documentation契约变更 |
 | 依赖 | 具体任务包、AC、API/数据契约；相关调用者、Mapper、配置与测试；安全/事务/日志规范和运行依赖 |
 | Workflow | feature-development、bug-fixing |
-| Skills | java-spring-change、agent-task-packet、quality-gate-run、project-context-check、standards-change-proposal |
+| Skills | java-spring-change、agent-task-packet、quality-gate-run、project-context-check、standards-change-proposal、drawio-skill |
 
 交接文件：agents/tasks/<task>.json + 本角色第14节具体输出 + 原始报告manifest/缺口清单；接收者先核版本/hash、scope、AC和输出存在，再确认READY。依赖未满足不冒充已验收。
 

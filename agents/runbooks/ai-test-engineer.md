@@ -268,7 +268,7 @@ Playwright看expected/unexpected/skipped与退出码；Newman看requests/asserti
 | 下游 | 代码拥有者缺陷复现、Acceptance独立矩阵和原始证据、主控验证结论 |
 | 依赖 | AC、状态/权限/边界和影响范围；可运行制品、授权目标/身份/数据；现有测试/配置、历史失败与工具环境 |
 | Workflow | test-generation、bug-fixing、quality-check、responsive-check |
-| Skills | agent-task-packet、quality-gate-run、project-context-check、standards-change-proposal |
+| Skills | agent-task-packet、quality-gate-run、project-context-check、standards-change-proposal、drawio-skill |
 
 交接文件：agents/tasks/<task>.json + 本角色第14节具体输出 + 原始报告manifest/缺口清单；接收者先核版本/hash、scope、AC和输出存在，再确认READY。依赖未满足不冒充已验收。
 

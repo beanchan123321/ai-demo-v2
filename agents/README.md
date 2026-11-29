@@ -4,7 +4,7 @@
 
 项目定位：ai-demo-v2 是**企业智能中枢（Enterprise Intelligence Hub）**——面向企业统一建设数据治理、数据分析、知识管理、AI 决策、智能监控与自动化执行六大能力的综合智能平台；13 个单元共享此 context，唯一定义见根 AGENTS.md「项目定位」段。
 
-入口：[工作契约](CONTRACT.md) · [生效说明](ACTIVATION.md) · [工具手册](tools/MANUAL.md) · [规范资产](../docs/standards/README.md) · [Workflow](../docs/workflows/README.md) · [协作图](../docs/agents/COLLABORATION.md) · [交付报告](../docs/agents/DELIVERY.md) · [批准记录](../docs/agents/approvals/ADV-12-approved.json)。
+入口：[工作契约](CONTRACT.md) · [生效说明](ACTIVATION.md) · [工具手册](tools/MANUAL.md) · [规范资产](../docs/standards/README.md) · [Draw.io 技能](../.agent/skills/drawio-skill/SKILL.md) · [Workflow](../docs/workflows/README.md) · [协作图](../docs/agents/COLLABORATION.md) · [交付报告](../docs/agents/DELIVERY.md) · [批准记录](../docs/agents/approvals/ADV-12-approved.json)。
 
 | 执行单元 | 角色手册（唯一执行依据） | 独立规划 | 规范细则 |
 | --- | --- | --- | --- | --- |

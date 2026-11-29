@@ -43,7 +43,8 @@
       "skills": [
         "agent-task-packet",
         "project-context-check",
-        "standards-change-proposal"
+        "standards-change-proposal",
+        "drawio-skill"
       ],
       "external_skills": [],
       "workflows": [
@@ -97,7 +98,8 @@
       "skills": [
         "agent-task-packet",
         "project-context-check",
-        "standards-change-proposal"
+        "standards-change-proposal",
+        "drawio-skill"
       ],
       "external_skills": [],
       "workflows": [
@@ -157,7 +159,8 @@
       "skills": [
         "agent-task-packet",
         "project-context-check",
-        "standards-change-proposal"
+        "standards-change-proposal",
+        "drawio-skill"
       ],
       "external_skills": [
         "figma:figma-use",
@@ -219,7 +222,8 @@
         "agent-task-packet",
         "quality-gate-run",
         "project-context-check",
-        "standards-change-proposal"
+        "standards-change-proposal",
+        "drawio-skill"
       ],
       "external_skills": [],
       "workflows": [
@@ -276,7 +280,8 @@
         "vue-feature-change",
         "agent-task-packet",
         "project-context-check",
-        "standards-change-proposal"
+        "standards-change-proposal",
+        "drawio-skill"
       ],
       "external_skills": [
         "figma:figma-design-to-code"
@@ -338,7 +343,8 @@
         "quality-gate-run",
         "agent-task-packet",
         "project-context-check",
-        "standards-change-proposal"
+        "standards-change-proposal",
+        "drawio-skill"
       ],
       "external_skills": [
         "code-review"
@@ -407,7 +413,8 @@
         "agent-task-packet",
         "quality-gate-run",
         "project-context-check",
-        "standards-change-proposal"
+        "standards-change-proposal",
+        "drawio-skill"
       ],
       "external_skills": [
         "playwright"
@@ -474,7 +481,8 @@
         "security-scan-triage",
         "agent-task-packet",
         "project-context-check",
-        "standards-change-proposal"
+        "standards-change-proposal",
+        "drawio-skill"
       ],
       "external_skills": [],
       "workflows": [
@@ -540,7 +548,8 @@
         "quality-gate-run",
         "agent-task-packet",
         "project-context-check",
-        "standards-change-proposal"
+        "standards-change-proposal",
+        "drawio-skill"
       ],
       "external_skills": [],
       "workflows": [
@@ -592,7 +601,8 @@
         "agent-task-packet",
         "project-context-check",
         "standards-change-proposal",
-        "documentation-sync"
+        "documentation-sync",
+        "drawio-skill"
       ],
       "external_skills": [
         "ones:ones-wiki-maintenance"
@@ -656,7 +666,8 @@
         "agent-task-packet",
         "quality-gate-run",
         "project-context-check",
-        "standards-change-proposal"
+        "standards-change-proposal",
+        "drawio-skill"
       ],
       "external_skills": [],
       "workflows": [
@@ -712,7 +723,8 @@
         "quality-gate-run",
         "project-context-check",
         "standards-change-proposal",
-        "independent-acceptance"
+        "independent-acceptance",
+        "drawio-skill"
       ],
       "external_skills": [
         "playwright",
@@ -765,7 +777,8 @@
       "skills": [
         "agent-task-packet",
         "project-context-check",
-        "standards-change-proposal"
+        "standards-change-proposal",
+        "drawio-skill"
       ],
       "external_skills": [],
       "workflows": [

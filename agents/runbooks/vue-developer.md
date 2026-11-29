@@ -264,7 +264,7 @@ lint退出0需记录实际匹配文件；当前CSS空输入不证明页面；--l
 | 下游 | AI Test可运行路径/测试ID/数据、Acceptance页面与状态、Design可实现性反馈、Documentation使用说明 |
 | 依赖 | 任务包、官方Figma节点与状态；API契约、认证/租户约束；现有组件/store/令牌和实际npm scripts |
 | Workflow | feature-development、bug-fixing、responsive-check |
-| Skills | vue-feature-change、agent-task-packet、project-context-check、standards-change-proposal |
+| Skills | vue-feature-change、agent-task-packet、project-context-check、standards-change-proposal、drawio-skill |
 
 交接文件：agents/tasks/<task>.json + 本角色第14节具体输出 + 原始报告manifest/缺口清单；接收者先核版本/hash、scope、AC和输出存在，再确认READY。依赖未满足不冒充已验收。
 

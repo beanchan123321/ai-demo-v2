@@ -225,7 +225,7 @@ MCP get_screenshot：fileKey=官方文件，nodeId=实际返回节点
 | 下游 | Frontend节点/组件/令牌/交互，Acceptance视觉和视口矩阵，Documentation交付说明 |
 | 依赖 | REQ、角色流程和AC；官方文件节点、已有变量/组件、真实内容；Frontend能力与设备/可访问性约束 |
 | Workflow | ui-design、responsive-check |
-| Skills | agent-task-packet、project-context-check、standards-change-proposal |
+| Skills | agent-task-packet、project-context-check、standards-change-proposal、drawio-skill |
 
 交接文件：agents/tasks/<task>.json + 本角色第14节具体输出 + 原始报告manifest/缺口清单；接收者先核版本/hash、scope、AC和输出存在，再确认READY。依赖未满足不冒充已验收。
 

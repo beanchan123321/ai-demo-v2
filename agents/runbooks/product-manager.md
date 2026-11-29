@@ -207,7 +207,7 @@ REQ→故事→流程→数据/权限→AC可追踪，关键待决项已批准�
 | 下游 | Architecture方案、Design状态原型、Backend/Frontend任务包、AI Test用例 |
 | 依赖 | 用户目标、当前流程与用户证据；现有实现、角色/资源、限制与正式决策；缺陷、设计/API约束和待决事项 |
 | Workflow | requirement-analysis、feature-development |
-| Skills | agent-task-packet、project-context-check、standards-change-proposal |
+| Skills | agent-task-packet、project-context-check、standards-change-proposal、drawio-skill |
 
 交接文件：agents/tasks/<task>.json + 本角色第14节具体输出 + 原始报告manifest/缺口清单；接收者先核版本/hash、scope、AC和输出存在，再确认READY。依赖未满足不冒充已验收。
 

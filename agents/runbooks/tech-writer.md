@@ -206,7 +206,7 @@ MCP create_page：parentPageID=41ec164a-7ba0-81eb-b830-f120b2292ea5；get_page_d
 | 下游 | 所有单元可执行文档、Notion导航、主控交付材料 |
 | 依赖 | 实际diff、源码/配置、原始运行证据；规范catalog、Agent/工具/Workflow映射；Notion现行内容 |
 | Workflow | documentation-sync |
-| Skills | agent-task-packet、project-context-check、standards-change-proposal、documentation-sync |
+| Skills | agent-task-packet、project-context-check、standards-change-proposal、documentation-sync、drawio-skill |
 
 交接文件：agents/tasks/<task>.json + 本角色第14节具体输出 + 原始报告manifest/缺口清单；接收者先核版本/hash、scope、AC和输出存在，再确认READY。依赖未满足不冒充已验收。
 
