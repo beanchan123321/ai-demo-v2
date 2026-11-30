@@ -6,6 +6,9 @@ import lombok.NoArgsConstructor;
 /**
  * 数据库字段信息
  */
+// S9438 局部抑制：@Data 生成 setter 供 Provider 构建与 Jackson 序列化契约使用，字段构造后仍会被赋值，
+// 加 final 会破坏既有 4 参/全参构造与 setter 用法；Sonar 未识别 Lombok 生成方法。
+@SuppressWarnings("java:S9438")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

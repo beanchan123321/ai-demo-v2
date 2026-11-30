@@ -330,7 +330,7 @@ public class NotificationService {
 
         try {
             Map<String, Object> config = readEmailConfig(configJson);
-            sendEmailWithConfig(config, channel, history, content, recipients);
+            sendEmailWithConfig(config, history, content, recipients);
             return history;
         } catch (Exception e) {
             throw new BusinessException("邮件发送失败：" + e.getMessage());
@@ -347,7 +347,7 @@ public class NotificationService {
     /**
      * 组装 SMTP 发件账号并执行发送（S1774：原三元嵌套拆 if/else，S103 长行拆分）
      */
-    private void sendEmailWithConfig(Map<String, Object> config, NotificationChannel channel,
+    private void sendEmailWithConfig(Map<String, Object> config,
                                      MonitorNotificationHistory history, String content,
                                      List<String> recipients) throws Exception {
         NotificationChannel sendChannel = notificationChannelMapper.selectEnabledEmailSendChannel();
@@ -368,7 +368,7 @@ public class NotificationService {
             throw new IllegalArgumentException(
                     "邮件发送失败：" + com.aidemo.common.util.SecretMask.MASKED_HINT);
         }
-        JavaMailSenderImpl mailSender = buildMailSender(config, sendConfig, username, password, from);
+        JavaMailSenderImpl mailSender = buildMailSender(sendConfig, username, password);
 
         MimeMessage message = mailSender.createMimeMessage();
         MimeMessageHelper helper = new MimeMessageHelper(message, "UTF-8");
@@ -392,8 +392,8 @@ public class NotificationService {
     /**
      * 解析 SMTP 连接参数并构建 JavaMailSender（S1774 三元嵌套拆 if/else；S103/S109 常量化）
      */
-    private JavaMailSenderImpl buildMailSender(Map<String, Object> config, Map<String, Object> sendConfig,
-                                               String username, String password, String from) {
+    private JavaMailSenderImpl buildMailSender(Map<String, Object> sendConfig,
+                                               String username, String password) {
         Object rawHost = sendConfig.getOrDefault("smtpHost", sendConfig.getOrDefault("host", defaultSmtpHost));
         String host = stringValue(rawHost);
         int port = resolveSmtpPort(sendConfig);

@@ -25,6 +25,8 @@ import java.util.Map;
  */
 @Slf4j
 @Component
+// S2143（INFO，Sonar 侧标记 Accepted）：jjwt 0.13 的 issuedAt/expiration 入参固定为 java.util.Date
+// （框架 API 约束，无 java.time 重载），本类内部时间计算已全部使用 Instant，仅在传给 jjwt 时转换为 Date
 public class JwtService {
 
     /** JWT claim 键名（签发与解析两端必须一致） */

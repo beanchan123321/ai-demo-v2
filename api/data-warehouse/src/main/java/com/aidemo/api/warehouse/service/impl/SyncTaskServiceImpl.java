@@ -341,6 +341,9 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         }
     }
     /** Doris 目标表是否存在（SHOW TABLES，与 DESCRIBE 失败区分开） */
+    // S2077 局部抑制：table 由 physicalTargetTable 的 SAFE_IDENTIFIER 白名单校验，库名为内部配置；
+    // SHOW TABLES LIKE 的标识符无法参数化，注入面已由白名单消除。
+    @SuppressWarnings("java:S2077")
     private boolean dorisTableExists(String table) throws java.sql.SQLException {
         try (Connection conn = getDorisConnection(); Statement stmt = conn.createStatement()) {
             stmt.setQueryTimeout(dorisConfig.getQueryTimeout()); // by [GLM] CHB 应用配置超时
@@ -657,7 +660,7 @@ public class SyncTaskServiceImpl implements SyncTaskService {
                 Thread.currentThread().interrupt();
                 log.warn("等待 schema change 生效被中断: table={}", targetTable);
                 return;
-            } catch (Exception e) {
+            } catch (SQLException e) {
                 log.warn("轮询 schema change 状态失败（继续等待）: table={}, error={}", targetTable, e.getMessage());
             }
         }
@@ -666,7 +669,8 @@ public class SyncTaskServiceImpl implements SyncTaskService {
     }
 
     /** S134 拆嵌套：读取当前 DESCRIBE 列结构并判断期望列是否全部生效 */
-    private boolean isSchemaChangeApplied(Statement stmt, String targetTable, Map<String, String> expectedColumns) throws Exception {
+    private boolean isSchemaChangeApplied(Statement stmt, String targetTable, Map<String, String> expectedColumns)
+            throws java.sql.SQLException {
         Map<String, String> current = new LinkedHashMap<>();
         // S2077：targetTable 由调用方经 physicalTargetTable（标识符白名单校验）传入，库名为内部配置
         try (ResultSet rs = stmt.executeQuery(DESCRIBE_PREFIX + dorisConfig.getDatabase() + "`.`" + targetTable + "`")) { // NOSONAR S2077 同上，已核查安全
@@ -803,7 +807,7 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         if (pg) {
             return mapPgTypeToDoris(type, base);
         }
-        String intFamily = mapMysqlIntFamily(type, base);
+        String intFamily = mapMysqlIntFamily(base);
         if (intFamily != null) {
             return intFamily;
         }
@@ -820,7 +824,7 @@ public class SyncTaskServiceImpl implements SyncTaskService {
      * MySQL 整数族映射（S1541 拆分辅助）：命中返回 Doris 类型，未命中返回 null。
      * 无符号整型映射到下一档有符号类型防溢出（与原 switch 逐 case 一致）。
      */
-    private String mapMysqlIntFamily(String type, String base) {
+    private String mapMysqlIntFamily(String base) {
         return switch (base) {
             case DORIS_TYPE_TINYINT -> DORIS_TYPE_TINYINT;
             case "tinyint unsigned" -> DORIS_TYPE_SMALLINT;
@@ -945,6 +949,9 @@ public class SyncTaskServiceImpl implements SyncTaskService {
     /** 提交前清空目标表。CDC 清 staging 表（失败可忽略：UNIQUE KEY 幂等，重灌覆盖）；
      *  批量任务清业务表——失败必须阻断提交：DUPLICATE KEY 表无主键去重，TRUNCATE 失败后
      *  全量 SELECT 追加到旧数据上会把行数翻倍（静默数据错误）。 */
+    // S2077 局部抑制：targetTable 由 physicalTargetTable 的 SAFE_IDENTIFIER 白名单校验，库名为内部配置；
+    // TRUNCATE 的标识符无法参数化，注入面已由白名单消除。
+    @SuppressWarnings("java:S2077")
     private void truncateTargetTable(DwSyncTask task) {
         String targetTable = physicalTargetTable(task);
         boolean cdc = "cdc".equalsIgnoreCase(task.getSyncMode());

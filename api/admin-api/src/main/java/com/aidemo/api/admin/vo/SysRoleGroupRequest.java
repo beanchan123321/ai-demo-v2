@@ -17,6 +17,7 @@ import java.util.List;
  */
 @Data
 @EqualsAndHashCode(callSuper = true)
+@SuppressWarnings("java:S2160") // Lombok @EqualsAndHashCode(callSuper=true) 已生成 equals/hashCode（含父类字段），Sonar 未识别生成方法
 @Schema(description = "角色组请求参数")
 public class SysRoleGroupRequest extends BasePageQuery {
     private static final long serialVersionUID = 1L;

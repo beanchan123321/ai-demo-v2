@@ -89,7 +89,7 @@ public class ChartDataController {
         }
         // by [GLM] CHB S1067：主体一致性与部门一致性拆两个判定，单表达式运算符 ≤3
         if (!isSubjectConsistent(claims, tokenUserId, headerUserId, context)
-                || !isDeptConsistent(claims, claimDeptId, claimDeptIds, context)) {
+                || !isDeptConsistent(claimDeptId, claimDeptIds, context)) {
             throw new com.aidemo.common.exception.BusinessException(403, "数据集上下文令牌校验失败");
         }
     }
@@ -104,7 +104,7 @@ public class ChartDataController {
     }
 
     /** 令牌部门一致性：deptId 相等且 deptIds 列表完全一致 */
-    private static boolean isDeptConsistent(Claims claims, Long claimDeptId, Object claimDeptIds,
+    private static boolean isDeptConsistent(Long claimDeptId, Object claimDeptIds,
                                             DatasetUserContext context) {
         if (!java.util.Objects.equals(claimDeptId, context.getDeptId())) {
             return false;

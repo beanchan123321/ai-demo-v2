@@ -41,11 +41,6 @@ public class TemplateController {
 
     private final TemplateService templateService;
     /** 模板列表。豁免：无参数，保持 GET（契约豁免清单） // by [GLM] CHB URL去ID */
-    /**
-    * 对目标数据 执行列出 操作。
-     *
-    * @return 结果。
-     */
     @Operation(summary = "模板列表")
     @OperationLog(module = "大屏模板", operation = "查询", description = "查询模板列表")
     @GetMapping("/list")
@@ -54,11 +49,6 @@ public class TemplateController {
         return Result.success(templateService.list());
     }
     /** 模板详情。// by [GLM] CHB URL去ID：GET id → POST body IdSo */
-    /**
-    * 对按ID 执行获取 操作。
-     *
-    * @return 结果。
-     */
     @Operation(summary = "模板详情")
     @OperationLog(module = "大屏模板", operation = "查询", description = "查询模板详情")
     @PostMapping("/detail")

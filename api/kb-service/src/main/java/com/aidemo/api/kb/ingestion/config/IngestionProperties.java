@@ -9,6 +9,9 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 /**
  * kb-service Phase 1 异步摄取与四库配置。
  */
+// S9438 局部抑制：@Data 生成 setter 供 Spring @ConfigurationProperties 绑定，字段构造后仍会被赋值，
+// 加 final 会破坏属性绑定；Sonar 未识别 Lombok 生成方法。
+@SuppressWarnings("java:S9438")
 @Data
 @Configuration
 @EnableAsync
@@ -23,6 +26,7 @@ public class IngestionProperties {
     private Es es = new Es();
     private Neo4j neo4j = new Neo4j();
 
+    @SuppressWarnings("java:S9438")
     @Data
     public static class AiGateway {
         private String baseUrl = "http://ai-gateway-service:8093";
@@ -36,6 +40,7 @@ public class IngestionProperties {
         private String chatStrongLogicCode = "chat-strong";
     }
 
+    @SuppressWarnings("java:S9438")
     @Data
     public static class Retrieval {
         private double wikiHitThreshold = 0.78;
@@ -47,6 +52,7 @@ public class IngestionProperties {
         private int finalTopK = 5;
     }
 
+    @SuppressWarnings("java:S9438")
     @Data
     public static class Ingestion {
         private int chunkSize = 300;
@@ -55,6 +61,7 @@ public class IngestionProperties {
         private int kgMergeChunks = 3;
     }
 
+    @SuppressWarnings("java:S9438")
     @Data
     public static class Milvus {
         private boolean enabled = true;
@@ -64,6 +71,7 @@ public class IngestionProperties {
         private int dimension = 1024;
     }
 
+    @SuppressWarnings("java:S9438")
     @Data
     public static class Es {
         private boolean enabled = true;
@@ -75,6 +83,7 @@ public class IngestionProperties {
         private String wikiIndex = "kb_wiki_idx";
     }
 
+    @SuppressWarnings("java:S9438")
     @Data
     public static class Neo4j {
         private boolean enabled = true;

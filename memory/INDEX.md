@@ -50,7 +50,7 @@
 | [adv154-rules-skills-match-audit.md](notes/adv154-rules-skills-match-audit.md) | 双端规则与 Skill 匹配审计 | ADV-154：20 规则+11 技能双端全可达无选择性遗忘；3 处低风险缺口待 Bean 决策（security-baseline 未列、drawio-skill 无 registry 行、diagram runbook 薄）；镜像 md5 全量一致 | 2026-11-29 |
 | [adv155-drawio-all-roles-governance.md](notes/adv155-drawio-all-roles-governance.md) | drawio-skill 全员登记收口 | ADV-155：13 单元 skills 全挂 drawio-skill、批准资产第 10 个 Skill、AGENTS.md 安全基线修补说明、diagram 规则双 runbook 直链；16 资产哈希轮换，verify 1833 项全绿 | 2026-11-29 |
 | [adv152-sonar-batch2-187-files.md](notes/adv152-sonar-batch2-187-files.md) | ADV-152 批次2 187 文件修复 | 全仓 verify 必须先于 commit、Lombok static 字段访问器坑、CRLF 归一化虚增提交核对法、sonar CLI secrets 扫描入口、本地复扫 BLOCKER 清零 CRITICAL 148 | 2026-11-29 |
-| [adv152-sonar-batch34-critical-clear.md](notes/adv152-sonar-batch34-critical-clear.md) | ADV-152 批次3/4 CRITICAL 收口 | 复杂度拆分四模式（参数表化/事务回调/转换器/装配下沉）、拆方法丢 return 教训、S1192 同文件全量 rg 核对、record 常量前置、CRITICAL 148→8 仅剩安全 NEEDS-ACCEPT | 2026-11-30 |
+| [adv152-sonar-batch34-critical-clear.md](notes/adv152-sonar-batch34-critical-clear.md) | ADV-152 批次3/4 CRITICAL 收口 + 批次5 全清 | 复杂度拆分四模式（参数表化/事务回调/转换器/装配下沉）、拆方法丢 return 教训、S1192 同文件全量 rg 核对、record 常量前置；批次5 本地复扫 257→1（S2143 文件级问题 @SuppressWarnings/NOSONAR 均无效，需 Sonar transition accept），安全类 8 条为规则抑制非整改 | 2026-11-30 |
 
 ## 其余笔记
 

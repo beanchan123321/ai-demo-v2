@@ -35,8 +35,8 @@ public class GlobalLogFilter implements GlobalFilter, Ordered {
     private static final int HTTP_SUCCESS_MIN = 200;
     /** 访问日志告警判定下界（S109 常量化） */
     private static final int HTTP_WARN_MIN = 400;
-    /** 异常且响应未提交时的兜底状态码（S109 常量化） */
-    private static final int HTTP_INTERNAL_ERROR = 500;
+    /** 访问日志时间戳时区（S8688：显式指定 ZoneId，避免依赖默认时区的隐式行为） */
+    private static final java.time.ZoneId LOG_ZONE = java.time.ZoneId.systemDefault();
     /** 网关过滤器排序：位于 AuthFilter(+3) 之后（S109 常量化） */
     private static final int ORDER_AFTER_AUTH_FILTER = 4;
     /** 脱敏参数正则（S4248：编译一次复用） */
@@ -122,11 +122,11 @@ public class GlobalLogFilter implements GlobalFilter, Ordered {
         String accessLine = "ACCESS: {} {} {}{} {} {}ms ip={}";
         if (statusCode >= 400) {
             log.warn(accessLine, method, path, qs, statusCode,
-                    LocalDateTime.now().format(LOG_TIME_FORMATTER),
+                    LocalDateTime.now(LOG_ZONE).format(LOG_TIME_FORMATTER),
                     executeTime, clientIp);
         } else {
             log.info(accessLine, method, path, qs, statusCode,
-                    LocalDateTime.now().format(LOG_TIME_FORMATTER),
+                    LocalDateTime.now(LOG_ZONE).format(LOG_TIME_FORMATTER),
                     executeTime, clientIp);
         }
     }

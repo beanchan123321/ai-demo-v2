@@ -28,7 +28,64 @@ public class Neo4jGraphWriter implements GraphStoreWriter {
     private static final String PARAM_CHUNK_IDS = "chunkIds";
     private static final String PARAM_SOURCE = "source";
     private static final String PARAM_TARGET = "target";
-    private static final String FIELD_DOC_ID_NEO = "doc_id";
+
+    // S6203：Cypher 文本块提出 lambda 体，避免在复杂表达式中重复构造（语义不变）
+    private static final String CYPHER_DELETE_REL_BY_DOC = """
+            MATCH ()-[r {tenant_id: $tenantId, doc_id: $docId}]-()
+            DELETE r
+            """;
+    private static final String CYPHER_DELETE_ORPHAN_NODES = """
+            MATCH (n:KbEntity {tenant_id: $tenantId, doc_id: $docId})
+            WHERE NOT (n)--()
+            DELETE n
+            """;
+    private static final String CYPHER_MERGE_NODE = """
+            MERGE (n:KbEntity {tenant_id: $tenantId, canonical_name: $name})
+            ON CREATE SET n.class_code = $classCode,
+                          n.doc_id = $docId,
+                          n.chunk_id = $chunkId,
+                          n.chunk_ids = $chunkIds,
+                          n.props = $props
+            ON MATCH SET n.class_code = $classCode,
+                         n.doc_id = $docId,
+                         n.chunk_id = $chunkId,
+                         n.chunk_ids = $chunkIds
+            """;
+    private static final String CYPHER_MERGE_EDGE = """
+            MATCH (s:KbEntity {tenant_id: $tenantId, canonical_name: $source})
+            MATCH (t:KbEntity {tenant_id: $tenantId, canonical_name: $target})
+            MERGE (s)-[r:KB_REL {
+                tenant_id: $tenantId,
+                doc_id: $docId,
+                chunk_id: $chunkId,
+                relation_code: $relCode
+            }]->(t)
+            SET r.chunk_ids = $chunkIds
+            """;
+    private static final String CYPHER_MERGE_REL_FORWARD = """
+            MATCH (s:KbEntity {tenant_id: $tenantId, canonical_name: $source})-[r:KB_REL]->(other:KbEntity {tenant_id: $tenantId})
+            MATCH (t:KbEntity {tenant_id: $tenantId, canonical_name: $target})
+            MERGE (t)-[nr:KB_REL {tenant_id: $tenantId, doc_id: r.doc_id, chunk_id: r.chunk_id, relation_code: r.relation_code}]->(other)
+            SET nr.chunk_ids = r.chunk_ids
+            DELETE r
+            """;
+    private static final String CYPHER_MERGE_REL_BACKWARD = """
+            MATCH (other:KbEntity {tenant_id: $tenantId})-[r:KB_REL]->(s:KbEntity {tenant_id: $tenantId, canonical_name: $source})
+            MATCH (t:KbEntity {tenant_id: $tenantId, canonical_name: $target})
+            MERGE (other)-[nr:KB_REL {tenant_id: $tenantId, doc_id: r.doc_id, chunk_id: r.chunk_id, relation_code: r.relation_code}]->(t)
+            SET nr.chunk_ids = r.chunk_ids
+            DELETE r
+            """;
+    private static final String CYPHER_DELETE_SOURCE_NODE = """
+            MATCH (s:KbEntity {tenant_id: $tenantId, canonical_name: $source})
+            DELETE s
+            """;
+    private static final String CYPHER_DELETE_RELATION = """
+            MATCH (s:KbEntity {tenant_id: $tenantId, canonical_name: $source})
+                  -[r:KB_REL {tenant_id: $tenantId, relation_code: $relCode}]->
+                  (t:KbEntity {tenant_id: $tenantId, canonical_name: $target})
+            DELETE r
+            """;
 
     private final IngestionProperties properties;
     private volatile Driver driver;
@@ -40,15 +97,8 @@ public class Neo4jGraphWriter implements GraphStoreWriter {
         }
         try (Session session = getDriver().session()) {
             session.executeWrite(tx -> {
-                tx.run("""
-                        MATCH ()-[r {tenant_id: $tenantId, doc_id: $docId}]-()
-                        DELETE r
-                        """, Map.of(PARAM_TENANT_ID, tenantId, PARAM_DOC_ID, docId));
-                tx.run("""
-                        MATCH (n:KbEntity {tenant_id: $tenantId, doc_id: $docId})
-                        WHERE NOT (n)--()
-                        DELETE n
-                        """, Map.of(PARAM_TENANT_ID, tenantId, PARAM_DOC_ID, docId));
+                tx.run(CYPHER_DELETE_REL_BY_DOC, Map.of(PARAM_TENANT_ID, tenantId, PARAM_DOC_ID, docId));
+                tx.run(CYPHER_DELETE_ORPHAN_NODES, Map.of(PARAM_TENANT_ID, tenantId, PARAM_DOC_ID, docId));
                 return null;
             });
         }
@@ -77,18 +127,7 @@ public class Neo4jGraphWriter implements GraphStoreWriter {
             return;
         }
         for (GraphEntityNode node : nodes) {
-            tx.run("""
-                    MERGE (n:KbEntity {tenant_id: $tenantId, canonical_name: $name})
-                    ON CREATE SET n.class_code = $classCode,
-                                  n.doc_id = $docId,
-                                  n.chunk_id = $chunkId,
-                                  n.chunk_ids = $chunkIds,
-                                  n.props = $props
-                    ON MATCH SET n.class_code = $classCode,
-                                 n.doc_id = $docId,
-                                 n.chunk_id = $chunkId,
-                                 n.chunk_ids = $chunkIds
-                    """, Map.of(
+            tx.run(CYPHER_MERGE_NODE, Map.of(
                     PARAM_TENANT_ID, node.tenantId(),
                     "name", node.canonicalName(),
                     "classCode", node.classCode(),
@@ -106,17 +145,7 @@ public class Neo4jGraphWriter implements GraphStoreWriter {
             return;
         }
         for (GraphRelationEdge edge : edges) {
-            tx.run("""
-                    MATCH (s:KbEntity {tenant_id: $tenantId, canonical_name: $source})
-                    MATCH (t:KbEntity {tenant_id: $tenantId, canonical_name: $target})
-                    MERGE (s)-[r:KB_REL {
-                        tenant_id: $tenantId,
-                        doc_id: $docId,
-                        chunk_id: $chunkId,
-                        relation_code: $relCode
-                    }]->(t)
-                    SET r.chunk_ids = $chunkIds
-                    """, Map.of(
+            tx.run(CYPHER_MERGE_EDGE, Map.of(
                     PARAM_TENANT_ID, edge.tenantId(),
                     PARAM_SOURCE, edge.sourceCanonicalName(),
                     PARAM_TARGET, edge.targetCanonicalName(),
@@ -135,24 +164,12 @@ public class Neo4jGraphWriter implements GraphStoreWriter {
         }
         try (Session session = getDriver().session()) {
             session.executeWrite(tx -> {
-                tx.run("""
-                        MATCH (s:KbEntity {tenant_id: $tenantId, canonical_name: $source})-[r:KB_REL]->(other:KbEntity {tenant_id: $tenantId})
-                        MATCH (t:KbEntity {tenant_id: $tenantId, canonical_name: $target})
-                        MERGE (t)-[nr:KB_REL {tenant_id: $tenantId, doc_id: r.doc_id, chunk_id: r.chunk_id, relation_code: r.relation_code}]->(other)
-                        SET nr.chunk_ids = r.chunk_ids
-                        DELETE r
-                        """, Map.of(PARAM_TENANT_ID, tenantId, PARAM_SOURCE, sourceCanonicalName, PARAM_TARGET, targetCanonicalName));
-                tx.run("""
-                        MATCH (other:KbEntity {tenant_id: $tenantId})-[r:KB_REL]->(s:KbEntity {tenant_id: $tenantId, canonical_name: $source})
-                        MATCH (t:KbEntity {tenant_id: $tenantId, canonical_name: $target})
-                        MERGE (other)-[nr:KB_REL {tenant_id: $tenantId, doc_id: r.doc_id, chunk_id: r.chunk_id, relation_code: r.relation_code}]->(t)
-                        SET nr.chunk_ids = r.chunk_ids
-                        DELETE r
-                        """, Map.of(PARAM_TENANT_ID, tenantId, PARAM_SOURCE, sourceCanonicalName, PARAM_TARGET, targetCanonicalName));
-                tx.run("""
-                        MATCH (s:KbEntity {tenant_id: $tenantId, canonical_name: $source})
-                        DELETE s
-                        """, Map.of(PARAM_TENANT_ID, tenantId, PARAM_SOURCE, sourceCanonicalName));
+                tx.run(CYPHER_MERGE_REL_FORWARD,
+                        Map.of(PARAM_TENANT_ID, tenantId, PARAM_SOURCE, sourceCanonicalName, PARAM_TARGET, targetCanonicalName));
+                tx.run(CYPHER_MERGE_REL_BACKWARD,
+                        Map.of(PARAM_TENANT_ID, tenantId, PARAM_SOURCE, sourceCanonicalName, PARAM_TARGET, targetCanonicalName));
+                tx.run(CYPHER_DELETE_SOURCE_NODE,
+                        Map.of(PARAM_TENANT_ID, tenantId, PARAM_SOURCE, sourceCanonicalName));
                 return null;
             });
         }
@@ -165,12 +182,7 @@ public class Neo4jGraphWriter implements GraphStoreWriter {
         }
         try (Session session = getDriver().session()) {
             session.executeWrite(tx -> {
-                tx.run("""
-                        MATCH (s:KbEntity {tenant_id: $tenantId, canonical_name: $source})
-                              -[r:KB_REL {tenant_id: $tenantId, relation_code: $relCode}]->
-                              (t:KbEntity {tenant_id: $tenantId, canonical_name: $target})
-                        DELETE r
-                        """, Map.of(
+                tx.run(CYPHER_DELETE_RELATION, Map.of(
                         PARAM_TENANT_ID, tenantId,
                         PARAM_SOURCE, sourceCanonicalName,
                         "relCode", relationCode,

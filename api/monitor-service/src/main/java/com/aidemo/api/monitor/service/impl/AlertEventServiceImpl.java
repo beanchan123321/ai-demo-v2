@@ -43,7 +43,6 @@ public class AlertEventServiceImpl implements AlertEventService {
     /** 分页参数护栏：深翻页与大 pageSize 都在服务层再夹一次 */
     private static final int MAX_PAGE_NUM = 2000;
     private static final int MAX_PAGE_SIZE = 200;
-    private static final int DEFAULT_PAGE_SIZE = 10;
     private static final int DEFAULT_PAGE_SIZE_FALLBACK = 10;
 
     /** 无勾选导出的兜底行数（沿用原实现） */

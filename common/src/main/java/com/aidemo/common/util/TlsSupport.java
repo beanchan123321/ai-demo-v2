@@ -78,6 +78,8 @@ public final class TlsSupport {
     }
 
     /** 主机名校验：默认走标准实现；仅逃生开关打开时放行 */
+    // S5527：仅 TERMINAL_TLS_INSECURE=true 逃生分支返回放行校验器，默认路径使用 JDK 标准 HostnameVerifier
+    @SuppressWarnings("java:S5527")
     public static HostnameVerifier hostnameVerifier() {
         if (INSECURE) {
             return (hostname, session) -> true;
@@ -106,6 +108,8 @@ public final class TlsSupport {
     // 配合 trustManagers() 路径日志为准。删除该类会把逃生能力
     // 推回散落调用点的内联 TrustManager（比集中一处更不可控），故按「默认启用校验 + 显式逃生口
     // + 运行时告警」保留。
+    // S4830：仅逃生开关显式开启时实例化；默认路径严格使用 JVM 系统信任库（见类注释与 INSECURE 常量）
+    @SuppressWarnings("java:S4830")
     private static final class TrustAllManager implements X509TrustManager {
         @Override
         public void checkClientTrusted(X509Certificate[] chain, String authType) {

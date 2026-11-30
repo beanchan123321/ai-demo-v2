@@ -23,14 +23,9 @@ public interface ChartService {
     List<String> batchSaveCharts(Long panelId, List<ChartSaveRequest> charts,
             List<String> deletedIds, String operatorName);
     /** 获取图表详情 */
-/**
- * 对按ID 执行获取 操作。
- */
     ChartVO getById(Long id);
+
     /** 获取大屏下所有图表 */
-/**
- * 对按大屏ID 执行列出 操作。
- */
     List<ChartVO> listByPanelId(Long panelId);
     /**
      * 删除图表。

@@ -786,7 +786,7 @@ public class PanelServiceImpl implements PanelService {
                     .filter(chartNode -> chartNode.path("id").asLong() == chartId)
                     .findFirst()
                     .map(chartNode -> toFrozenChartVO(chartNode, panelId, chartId))
-                    .filter(vo -> vo != null)
+                    .filter(java.util.Objects::nonNull)
                     .orElse(null);
         } catch (Exception e) {
             log.warn("[getPublishedChartVO] 冻结图表解析失败, panelId={}, chartId={}, 回退实时行", panelId, chartId, e);
@@ -932,7 +932,7 @@ public class PanelServiceImpl implements PanelService {
         // by [Codex] Sonar S9391：存在性循环收敛为流查找，命中首个有权查看的绑定
         return bindingsLoader.apply(scopeIds).stream()
                 .map(binding -> tryHomePanel(binding.getPanelId(), userId, sourcePrefix + binding.getScopeId()))
-                .filter(vo -> vo != null)
+                .filter(java.util.Objects::nonNull)
                 .findFirst()
                 .map(vo -> annotateHomeSource(vo, homeSource, personalPanelId))
                 .orElse(null);

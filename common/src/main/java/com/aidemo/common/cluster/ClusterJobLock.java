@@ -81,7 +81,7 @@ public class ClusterJobLock {
     private static final ExecutorService REDIS_CALL_POOL = new ThreadPoolExecutor(
             2, 2, 60L, TimeUnit.SECONDS,
             new ArrayBlockingQueue<>(16),
-            (r) -> {
+            r -> {
                 Thread t = new Thread(r, "cluster-lock-redis");
                 t.setDaemon(true);
                 return t;

@@ -1,5 +1,6 @@
 // by [GLM] 等保2.0 B2-C3：可逆加密 → 摘要存储，兼容历史明文/ENCv1
 package com.aidemo.api.warehouse.config;
+import com.aidemo.common.util.SecretCrypto;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
@@ -98,7 +99,7 @@ public class PublishedApiTokenMigration implements ApplicationRunner {
             }
             String raw = String.valueOf(row.get("token"));
             try {
-                String plaintext = DatasourceConfigCipher.crypto().isEncrypted(raw)
+                String plaintext = SecretCrypto.isEncrypted(raw)
                         ? DatasourceConfigCipher.crypto().decrypt(raw)
                         : raw;
                 String salt = PublishedApiTokenCodec.newSalt();

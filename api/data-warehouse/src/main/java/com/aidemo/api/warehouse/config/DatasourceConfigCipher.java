@@ -113,7 +113,7 @@ public final class DatasourceConfigCipher {
             JsonNode value = entry.getValue();
             if (value.isTextual() && isSecretKey(entry.getKey())) {
                 String text = value.asText();
-                if (!text.isBlank() && !text.matches("\\*+") && !crypto().isEncrypted(text)) {
+                if (!text.isBlank() && !text.matches("\\*+") && !SecretCrypto.isEncrypted(text)) {
                     return true;
                 }
             }

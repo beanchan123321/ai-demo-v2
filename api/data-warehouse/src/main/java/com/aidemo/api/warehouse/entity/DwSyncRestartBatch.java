@@ -7,6 +7,9 @@ import java.time.LocalDateTime;
  * update_time 由 MySQL ON UPDATE 维护，作为执行实例存活的心跳：
  * RUNNING 状态且 update_time 长时间未变可判定执行实例已中断。
  */
+// S9438 局部抑制：@Data 生成 setter 供 MyBatis 结果映射/进度更新赋值，字段构造后仍会被赋值，
+// 加 final 会破坏映射；Sonar 未识别 Lombok 生成方法。
+@SuppressWarnings("java:S9438")
 @Data
 public class DwSyncRestartBatch {
     /** 批次ID */

@@ -49,15 +49,6 @@ public final class PanelTemplateZipUtil {
     private PanelTemplateZipUtil() {
     }
     /** 模板包解析结果，仅包含落库 bi_panel_template 所需字段。 */
-    /**
-    * 处理模板Package。
-     *
-    * @param name 参数。
-    * @param panelStyle 参数。
-    * @param panelData 参数。
-    * @param charts 参数。
-    * @return 结果。
-     */
     public record TemplatePackage(String name, String panelStyle, String panelData, String charts, String snapshot) {
     }
     /**
@@ -85,13 +76,7 @@ public final class PanelTemplateZipUtil {
      * 条目数 ≤{@value MAX_ENTRIES}、单条目解压 ≤{@value MAX_ENTRY_BYTES} 字节、
      * 累计解压总量 ≤{@value MAX_TOTAL_BYTES} 字节；超限即抛友好业务异常。
      * 仍保持 template.json 精确匹配与全程不落盘语义。
-     */
-    // by [GLM] CHB Sonar S3776/S1192：zip 扫描提取为 scanZip，清单键名常量化（预算与校验口径不变）
-    /**
-    * 对目标数据 执行解析 操作。
-     *
-    * @param in 参数。
-    * @return 结果。
+     * // by [GLM] CHB Sonar S3776/S1192：zip 扫描提取为 scanZip，清单键名常量化（预算与校验口径不变）
      */
     public static TemplatePackage parse(InputStream in, ObjectMapper mapper) throws IOException {
         String json = scanZip(in);

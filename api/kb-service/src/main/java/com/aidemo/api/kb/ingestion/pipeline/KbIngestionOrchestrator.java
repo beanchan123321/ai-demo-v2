@@ -196,7 +196,6 @@ public class KbIngestionOrchestrator {
     /** S1541/S3776 拆分辅助：Milvus + ES 双库写入记录构建与落库。 // by [GLM] CHB */
     private void writeVectorStores(KbDocument doc, List<KbChunk> savedChunks, List<float[]> vectors,
                                    String aclRoles, long categoryId) {
-        long docId = doc.getId();
         List<VectorStoreWriter.VectorChunkRecord> milvusRecords = new ArrayList<>(savedChunks.size());
         List<EsStoreWriter.EsChunkDoc> esDocs = new ArrayList<>(savedChunks.size());
         for (int i = 0; i < savedChunks.size(); i++) {
@@ -255,92 +254,88 @@ public class KbIngestionOrchestrator {
         String systemPrompt = "你是企业知识图谱抽取专家。请严格按以下本体定义和 JSON Schema 从文本中抽取实体和关系：\n"
                 + ontology.promptDescription();
 
-        List<GraphStoreWriter.GraphEntityNode> allNodes = new ArrayList<>();
-        List<GraphStoreWriter.GraphRelationEdge> allEdges = new ArrayList<>();
-        Set<String> canonicalEntities = new LinkedHashSet<>();
+        GraphAccumulator acc = new GraphAccumulator();
+        GraphExtractContext ctx = new GraphExtractContext(tenantId, docId, normalizedText, slices, chunks,
+                systemPrompt, ontology.jsonSchema(), step, acc);
 
         for (int i = 0; i < chunks.size(); i += step) {
-            collectGraphFromBlock(tenantId, docId, normalizedText, slices, chunks,
-                    systemPrompt, ontology.jsonSchema(), i, step, allNodes, allEdges, canonicalEntities);
+            collectGraphFromBlock(ctx, i);
         }
-        graphStoreWriter.writeGraph(allNodes, allEdges);
-        return new ArrayList<>(canonicalEntities);
+        graphStoreWriter.writeGraph(acc.nodes, acc.edges);
+        return new ArrayList<>(acc.canonicalEntities);
+    }
+
+    /** 图谱抽取共享上下文（S107 参数打包）：跨块不变的入参 + 跨块累加器 */
+    private record GraphExtractContext(long tenantId, long docId, String normalizedText,
+                                       List<WindowTextChunker.ChunkSlice> slices, List<KbChunk> chunks,
+                                       String systemPrompt, String jsonSchema, int step,
+                                       GraphAccumulator acc) {}
+
+    /** 图谱抽取累加器：节点/边/规范实体名跨块收集 */
+    private static final class GraphAccumulator {
+        private final List<GraphStoreWriter.GraphEntityNode> nodes = new ArrayList<>();
+        private final List<GraphStoreWriter.GraphRelationEdge> edges = new ArrayList<>();
+        private final Set<String> canonicalEntities = new LinkedHashSet<>();
     }
 
     /** 单个合并块的图谱抽取：调 LLM -> 实体消歧 -> 节点/边收集（S3776：自 extractAndWriteGraph 提取，语义不变） */
-    private void collectGraphFromBlock(long tenantId,
-                                       long docId,
-                                       String normalizedText,
-                                       List<WindowTextChunker.ChunkSlice> slices,
-                                       List<KbChunk> chunks,
-                                       String systemPrompt,
-                                       String jsonSchema,
-                                       int blockIdx,
-                                       int step,
-                                       List<GraphStoreWriter.GraphEntityNode> allNodes,
-                                       List<GraphStoreWriter.GraphRelationEdge> allEdges,
-                                       Set<String> canonicalEntities) {
-        int endIdx = Math.min(chunks.size(), blockIdx + step);
-        int spanStart = slices.get(blockIdx).startOffset();
-        int spanEnd = slices.get(endIdx - 1).endOffset();
-        String mergedBlock = normalizedText.substring(spanStart, spanEnd);
+    private void collectGraphFromBlock(GraphExtractContext ctx, int blockIdx) {
+        int endIdx = Math.min(ctx.chunks().size(), blockIdx + ctx.step());
+        int spanStart = ctx.slices().get(blockIdx).startOffset();
+        int spanEnd = ctx.slices().get(endIdx - 1).endOffset();
+        String mergedBlock = ctx.normalizedText().substring(spanStart, spanEnd);
 
-        List<Long> groupChunkIds = chunks.subList(blockIdx, endIdx).stream()
+        List<Long> groupChunkIds = ctx.chunks().subList(blockIdx, endIdx).stream()
                 .map(KbChunk::getId)
                 .toList();
         long primaryChunkId = groupChunkIds.getFirst();
 
         AiGatewayClient.ChatResult chatRes = aiGatewayClient.chatCompletion(
-                tenantId, BIZ_SCENE_KG, systemPrompt, mergedBlock, 0.0, jsonSchema);
+                ctx.tenantId(), BIZ_SCENE_KG, ctx.systemPrompt(), mergedBlock, 0.0, ctx.jsonSchema());
         if (!StringUtils.hasText(chatRes.getContent())) {
             return;
         }
         GraphExtractResult extracted = objectMapper.readValue(
                 stripJsonFence(chatRes.getContent()), GraphExtractResult.class);
         Map<String, String> nameMapping = new HashMap<>();
-        collectEntities(tenantId, docId, extracted, groupChunkIds, primaryChunkId, nameMapping, allNodes, canonicalEntities);
-        collectRelations(tenantId, docId, extracted, groupChunkIds, primaryChunkId, nameMapping, allEdges);
+        collectEntities(ctx, extracted, groupChunkIds, primaryChunkId, nameMapping);
+        collectRelations(ctx, extracted, groupChunkIds, primaryChunkId, nameMapping);
     }
 
     /** 实体收集：消歧后登记节点与规范名映射（S3776 拆分，语义不变） */
-    private void collectEntities(long tenantId,
-                                 long docId,
+    private void collectEntities(GraphExtractContext ctx,
                                  GraphExtractResult extracted,
                                  List<Long> groupChunkIds,
                                  long primaryChunkId,
-                                 Map<String, String> nameMapping,
-                                 List<GraphStoreWriter.GraphEntityNode> allNodes,
-                                 Set<String> canonicalEntities) {
+                                 Map<String, String> nameMapping) {
         if (extracted.getEntities() == null) {
             return;
         }
         for (GraphExtractResult.EntityItem item : extracted.getEntities()) {
             String canonical = esStoreWriter.resolveCanonicalEntityName(
-                    tenantId, item.getClassCode(), item.getName(), item.getAliases());
+                    ctx.tenantId(), item.getClassCode(), item.getName(), item.getAliases());
             nameMapping.put(item.getName(), canonical);
-            canonicalEntities.add(canonical);
-            allNodes.add(new GraphStoreWriter.GraphEntityNode(
-                    tenantId, docId, primaryChunkId, groupChunkIds,
+            ctx.acc().canonicalEntities.add(canonical);
+            ctx.acc().nodes.add(new GraphStoreWriter.GraphEntityNode(
+                    ctx.tenantId(), ctx.docId(), primaryChunkId, groupChunkIds,
                     item.getClassCode(), canonical, item.getProperties()));
         }
     }
 
     /** 关系收集：源/目标名消歧映射（S3776 拆分，语义不变） */
-    private static void collectRelations(long tenantId,
-                                         long docId,
+    private static void collectRelations(GraphExtractContext ctx,
                                          GraphExtractResult extracted,
                                          List<Long> groupChunkIds,
                                          long primaryChunkId,
-                                         Map<String, String> nameMapping,
-                                         List<GraphStoreWriter.GraphRelationEdge> allEdges) {
+                                         Map<String, String> nameMapping) {
         if (extracted.getRelations() == null) {
             return;
         }
         for (GraphExtractResult.RelationItem rel : extracted.getRelations()) {
             String src = nameMapping.getOrDefault(rel.getSourceName(), rel.getSourceName());
             String tgt = nameMapping.getOrDefault(rel.getTargetName(), rel.getTargetName());
-            allEdges.add(new GraphStoreWriter.GraphRelationEdge(
-                    tenantId, docId, primaryChunkId, groupChunkIds, src, rel.getRelationCode(), tgt));
+            ctx.acc().edges.add(new GraphStoreWriter.GraphRelationEdge(
+                    ctx.tenantId(), ctx.docId(), primaryChunkId, groupChunkIds, src, rel.getRelationCode(), tgt));
         }
     }
 
@@ -350,23 +345,23 @@ public class KbIngestionOrchestrator {
         }
         StringBuilder sb = new StringBuilder();
         for (KbChunk chunk : chunks) {
-            if (!StringUtils.hasText(chunk.getContent())) {
+            String part = chunk.getContent();
+            if (!StringUtils.hasText(part)) {
                 continue;
             }
-            String part = chunk.getContent();
             if (sb.isEmpty()) {
                 sb.append(part);
-                continue;
-            }
-            int maxOverlap = Math.min(80, Math.min(sb.length(), part.length()));
-            int overlap = 0;
-            for (int k = maxOverlap; k >= 5; k--) {
-                if (sb.substring(sb.length() - k).equals(part.substring(0, k))) {
-                    overlap = k;
-                    break;
+            } else {
+                int maxOverlap = Math.min(80, Math.min(sb.length(), part.length()));
+                int overlap = 0;
+                for (int k = maxOverlap; k >= 5; k--) {
+                    if (sb.substring(sb.length() - k).equals(part.substring(0, k))) {
+                        overlap = k;
+                        break;
+                    }
                 }
+                sb.append(part.substring(overlap));
             }
-            sb.append(part.substring(overlap));
         }
         return sb.toString();
     }

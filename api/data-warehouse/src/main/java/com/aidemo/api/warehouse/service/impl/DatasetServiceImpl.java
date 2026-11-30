@@ -7,8 +7,6 @@ import com.aidemo.api.warehouse.config.DorisConfig;
 import com.aidemo.api.warehouse.client.DataBiClient; // by CHB（引用关系改走服务调用，不跨库）
 import com.aidemo.api.warehouse.client.MonitorRefClient; // by CHB（监控侧引用：监控规则/AI 报告任务）
 import com.aidemo.api.warehouse.entity.DwDatasetField;
-import com.aidemo.api.warehouse.vo.DatasetCalcFieldRequest;
-import com.aidemo.api.warehouse.vo.DatasetFieldVO;
 import com.aidemo.api.warehouse.entity.DwDatasetTable;
 import com.aidemo.api.warehouse.entity.DwDatasource;
 import com.aidemo.api.warehouse.entity.DwPublishedApi; // by [GLM] ZR（发布接口引用通道）
@@ -529,7 +527,8 @@ public class DatasetServiceImpl implements DatasetService {
                     pageNum, pageSize, limit));
         }
         if ("sql".equals(type)) {
-            return previewSql(previewSqlBranch(request, ds, provider, config, info, pageNum, pageSize, resolvedContext));
+            return previewSql(previewSqlBranch(
+                    new SqlPreviewBranch(request, ds, provider, config, info, pageNum, pageSize, resolvedContext)));
         }
         if ("api".equals(type)) {
             return previewApiType(request, provider, config, info, limit, pageNum, pageSize);
@@ -545,10 +544,20 @@ public class DatasetServiceImpl implements DatasetService {
         }
         return userContext;
     }
+    /** sql 类型预览分支入参（S107 参数打包） */
+    private record SqlPreviewBranch(DatasetPreviewRequest request, DwDatasource datasource, BiProvider provider,
+                                    String config, String info, int pageNum, int pageSize,
+                                    SqlParamInjector.UserContext userContext) {}
     /** S1541 拆分辅助：sql 类型预览分支上下文（字段清单 + 方言引号）。 // by [GLM] CHB */
-    private SqlPreviewContext previewSqlBranch(DatasetPreviewRequest request, DwDatasource ds, BiProvider provider,
-                                               String config, String info, int pageNum, int pageSize,
-                                               SqlParamInjector.UserContext userContext) {
+    private SqlPreviewContext previewSqlBranch(SqlPreviewBranch branch) {
+        DatasetPreviewRequest request = branch.request();
+        DwDatasource ds = branch.datasource();
+        BiProvider provider = branch.provider();
+        String config = branch.config();
+        String info = branch.info();
+        int pageNum = branch.pageNum();
+        int pageSize = branch.pageSize();
+        SqlParamInjector.UserContext userContext = branch.userContext();
         List<DwDatasetField> dsFields = request.getTableId() != null
                 ? fieldMapper.selectByTableId(request.getTableId()) : List.of();
         // MySQL/Doris 用反引号，PostgreSQL/openGauss 用双引号，否则列名引用会直接语法报错

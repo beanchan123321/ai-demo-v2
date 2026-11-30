@@ -344,34 +344,6 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
         return fallback;
     }
 
-    private long asLong(Object val, long fallback) {
-        if (val instanceof Number n) {
-            return n.longValue();
-        }
-        if (val != null) {
-            try {
-                return Long.parseLong(String.valueOf(val));
-            } catch (NumberFormatException ignored) {
-                return fallback;
-            }
-        }
-        return fallback;
-    }
-
-    private int asInt(Object val, int fallback) {
-        if (val instanceof Number n) {
-            return n.intValue();
-        }
-        if (val != null) {
-            try {
-                return Integer.parseInt(String.valueOf(val));
-            } catch (NumberFormatException ignored) {
-                return fallback;
-            }
-        }
-        return fallback;
-    }
-
     private ElasticsearchClient getEsClient() {
         if (esClient == null) {
             synchronized (this) {

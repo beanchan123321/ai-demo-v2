@@ -36,12 +36,6 @@ public class FavoriteController {
 
     private final FavoriteService favoriteService;
     /** 查询用户收藏列表。豁免：userId 来自网关注入头（非 URL 参数），targetType 非 ID 类筛选，保持 GET（契约豁免清单） // by [GLM] CHB URL去ID */
-    /**
-    * 对目标数据 执行列出 操作。
-     *
-    * @param userId 参数。
-    * @return 结果。
-     */
     @Operation(summary = "查询用户收藏列表")
     @OperationLog(module = "驾驶舱", operation = "查询", description = "查询收藏列表")
     @GetMapping("/list")
@@ -72,12 +66,6 @@ public class FavoriteController {
         return Result.success(resultId);
     }
     /** 检查是否已收藏。// by [GLM] CHB URL去ID：GET targetType+targetId → POST body FavoriteToggleRequest（既有 DTO 复用） */
-    /**
-    * 对目标数据 执行校验 操作。
-     *
-    * @param request 参数。
-    * @return 结果。
-     */
     @Operation(summary = "检查是否已收藏")
     @PostMapping("/check")
     public Result<Boolean> check(

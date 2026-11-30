@@ -78,6 +78,9 @@ public final class TotpUtil {
     }
 
     /** RFC 4226 HMAC-SHA1 动态截断生成 6 位数字 */
+    // S4790：RFC 4226 §5.1 规定 HOTP 计算函数为 HMAC-SHA-1，TOTP（RFC 6238）与 Google Authenticator
+    // 等标准验证器 App 互通必须用 SHA1；160bit 随机密钥 + 30 秒过期 6 位截断码，不依赖 SHA1 抗碰撞性
+    @SuppressWarnings("java:S4790")
     private static int generateCode(byte[] key, long counter) {
         try {
             // 【Sonar S5542 NEEDS-ACCEPT】RFC 4226 第 5.1 节强制规定 HOTP 计算函数为 HMAC-SHA-1：

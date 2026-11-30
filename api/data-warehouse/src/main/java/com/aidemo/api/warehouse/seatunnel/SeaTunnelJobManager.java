@@ -353,7 +353,9 @@ public class SeaTunnelJobManager {
         String password = sourceConfig.path(FIELD_PASSWORD).asText("");
         boolean pgFamily = isPgFamily(dialect);
         int port = sourceConfig.path("port").asInt(pgFamily ? 5432 : 3306);
-        assertBatchSourceValid(hostname, database, username, task, sourceTable(task));
+        // sourceTable(task) 兼具源表名合法性校验副作用，保留调用
+        sourceTable(task);
+        assertBatchSourceValid(hostname, database, username);
         JdbcUrlSanitizer.requireHost(hostname, "host");
         String targetTable = assertBatchTargetTable(task);
         String jdbcUrl = buildBatchJdbcUrl(pgFamily, hostname, port, database);
@@ -380,7 +382,7 @@ public class SeaTunnelJobManager {
     }
 
     /** 批量源数据源基础校验：host/database/username 非空 */
-    private static void assertBatchSourceValid(String hostname, String database, String username, DwSyncTask task, String sourceTable) {
+    private static void assertBatchSourceValid(String hostname, String database, String username) {
         if (hostname.isBlank() || database.isBlank() || username.isBlank()) {
             throw new BusinessException("批量同步数据源缺少 host/database/username 配置");
         }

@@ -10,6 +10,9 @@ import org.springframework.validation.annotation.Validated;
  * Apache Doris OLAP 引擎连接配置
  * Doris 兼容 MySQL 协议，使用 mysql-connector-j 驱动
  */
+// S9438 局部抑制：@Data 生成 setter 供 Spring 属性绑定，字段构造后仍会被赋值，加 final 会破坏绑定；
+// Sonar 未识别 Lombok 生成方法。
+@SuppressWarnings("java:S9438")
 @Data
 @Validated
 @Configuration

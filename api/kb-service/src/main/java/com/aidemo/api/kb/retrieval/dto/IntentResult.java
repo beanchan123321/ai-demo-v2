@@ -9,6 +9,9 @@ import java.util.List;
 /**
  * 意图漏斗结构化输出。
  */
+// S9438 局部抑制：@Data 生成 setter 供 Jackson 反序列化 LLM JSON 输出赋值，字段加 final 会破坏绑定；
+// Sonar 未识别 Lombok 生成方法。
+@SuppressWarnings("java:S9438")
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

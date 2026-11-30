@@ -64,11 +64,11 @@ class ApprovalServiceTest {
         when(target.currentStatus(TENANT, BIZ)).thenReturn(ApprovalStatus.PENDING);
         when(target.casStatus(TENANT, BIZ, ApprovalStatus.PENDING, ApprovalStatus.APPROVED, USER)).thenReturn(true);
 
-        KbApprovalRecord record = service.approve(BizType.DOC, BIZ, "ok");
+        KbApprovalRecord approval = service.approve(BizType.DOC, BIZ, "ok");
 
-        assertEquals("PENDING", record.getFromStatus());
-        assertEquals("APPROVED", record.getToStatus());
-        assertEquals("APPROVE", record.getAction());
+        assertEquals("PENDING", approval.getFromStatus());
+        assertEquals("APPROVED", approval.getToStatus());
+        assertEquals("APPROVE", approval.getAction());
         verify(recordMapper).insert(any(KbApprovalRecord.class));
         ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
         verify(publisher).publishEvent(captor.capture());
@@ -84,9 +84,9 @@ class ApprovalServiceTest {
         when(target.currentStatus(TENANT, BIZ)).thenReturn(ApprovalStatus.REJECTED);
         when(target.casStatus(TENANT, BIZ, ApprovalStatus.REJECTED, ApprovalStatus.PENDING, USER)).thenReturn(true);
 
-        KbApprovalRecord record = service.submit(BizType.DOC, BIZ, null);
+        KbApprovalRecord approval = service.submit(BizType.DOC, BIZ, null);
 
-        assertEquals("PENDING", record.getToStatus());
+        assertEquals("PENDING", approval.getToStatus());
         verify(publisher, never()).publishEvent(any(Object.class));
     }
 
@@ -95,10 +95,10 @@ class ApprovalServiceTest {
         when(target.currentStatus(TENANT, BIZ)).thenReturn(ApprovalStatus.PENDING);
         when(target.casStatus(TENANT, BIZ, ApprovalStatus.PENDING, ApprovalStatus.REJECTED, USER)).thenReturn(true);
 
-        KbApprovalRecord record = service.reject(BizType.DOC, BIZ, "内容不全");
+        KbApprovalRecord approval = service.reject(BizType.DOC, BIZ, "内容不全");
 
-        assertEquals("REJECTED", record.getToStatus());
-        assertEquals("内容不全", record.getComment());
+        assertEquals("REJECTED", approval.getToStatus());
+        assertEquals("内容不全", approval.getComment());
         verify(publisher, never()).publishEvent(any(Object.class));
     }
 

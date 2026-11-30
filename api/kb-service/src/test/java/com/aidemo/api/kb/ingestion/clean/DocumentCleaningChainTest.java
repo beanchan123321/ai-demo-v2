@@ -53,6 +53,31 @@ class DocumentCleaningChainTest {
     }
 
     @Test
+    void layoutCleanerShouldRemoveEnglishAndDashPageNumbers() {
+        LayoutNoiseCleaner cleaner = new LayoutNoiseCleaner();
+
+        String cleaned = cleaner.clean("Page 2 of 5\n- 12 -\n正文内容保留");
+
+        assertFalse(cleaned.contains("Page 2 of 5"));
+        assertFalse(cleaned.contains("- 12 -"));
+        assertTrue(cleaned.contains("正文内容保留"));
+    }
+
+    @Test
+    void piiMaskingShouldMaskAllNamedSecretVariants() {
+        PiiMaskingCleaner cleaner = new PiiMaskingCleaner();
+
+        String cleaned = cleaner.clean(
+                "api_key=abcdefghijk secret_key=qwertyuiopz access_token=1234567890ab app_secret=zzzzzzzzzzzz");
+
+        assertFalse(cleaned.contains("abcdefghijk"));
+        assertFalse(cleaned.contains("qwertyuiopz"));
+        assertFalse(cleaned.contains("1234567890ab"));
+        assertFalse(cleaned.contains("zzzzzzzzzzzz"));
+        assertEquals(4, cleaned.split("\\[SECRET_MASKED]", -1).length - 1);
+    }
+
+    @Test
     void fileSecurityValidatorShouldRejectFakeMagicNumbers() {
         FileSecurityValidator validator = new FileSecurityValidator();
 

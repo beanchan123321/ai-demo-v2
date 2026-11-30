@@ -217,7 +217,7 @@ public class SysUserImportServiceImpl implements SysUserImportService {
                 ? com.aidemo.api.admin.util.PasswordGenerator.generate() : row.getPassword().trim();
     }
 
-    /** 部门/岗位/用户组可选项装配（S1541 收口：从 importOne 拆出） */
+    /** 部门/岗位/用户组/手机号/邮箱可选项装配（S1541 收口：从 importOne 拆出） */
     private static void applyOptionalFields(SysUser user, UserImportRow row) {
         if (row.getDepartmentId() != null) {
             user.setDepartmentId(row.getDepartmentId());
@@ -228,6 +228,9 @@ public class SysUserImportServiceImpl implements SysUserImportService {
         if (row.getGroupIds() != null && !row.getGroupIds().isBlank()) {
             user.setGroupIds(row.getGroupIds().trim());
         }
+        // 手机号/邮箱：非空才校验格式并写入（校验顺序与行级错误文案保持原实现）
+        applyPhone(user, row);
+        applyEmail(user, row);
     }
 
     /** 角色串解析：空白视为未分配角色 */

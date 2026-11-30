@@ -97,6 +97,9 @@ public final class Sm4Util {
      * @param iv 初始化向量（Base64编码的16字节）
      * @return 密文（Base64编码）
      */
+    // S5542：SM4/CBC 为 sm-crypto 前端互通格式锁定模式（GCM 不可用），迁移计划挂 ADV-153，
+    // 风险与边界见下方 encrypt() 内 NEEDS-ACCEPT 说明
+    @SuppressWarnings("java:S5542")
     public static String encrypt(String plaintext, String key, String iv) {
         try {
             byte[] keyBytes = Base64.getDecoder().decode(key);
@@ -131,6 +134,8 @@ public final class Sm4Util {
      * @param requireMac 是否追加 HMAC-SM3 完整性认证码
      * @return 16进制字符串（IV前缀 + 密文 [+ MAC]）
      */
+    // S5542：随机 IV + CBC，requireMac=true 链路叠加 HMAC-SM3（Encrypt-then-MAC），详见方法内说明
+    @SuppressWarnings("java:S5542")
     public static String encryptToIvPrefixedHex(String plaintext, String key, boolean requireMac) {
         try {
             byte[] keyBytes = hexToBytes(key);
@@ -176,6 +181,8 @@ public final class Sm4Util {
      * @param requireMac 是否强制校验 HMAC-SM3 完整性认证码
      * @return 明文
      */
+    // S5542：解密侧与加密侧同格式锁定（CBC），requireMac=true 时先验 HMAC-SM3 再解密，详见方法内说明
+    @SuppressWarnings("java:S5542")
     public static String decryptWithIvPrefix(String ciphertext, String key, boolean requireMac) {
         try {
             // 将16进制密钥字符串转换为字节数组
@@ -334,6 +341,8 @@ public final class Sm4Util {
      * @param iv 初始化向量（Base64编码的16字节）
      * @return 明文
      */
+    // S5542：3 参存量兼容解密入口，仅回读 encrypt() 产出的存量密文，新增链路禁用
+    @SuppressWarnings("java:S5542")
     public static String decrypt(String ciphertext, String key, String iv) {
         try {
             byte[] keyBytes = Base64.getDecoder().decode(key);

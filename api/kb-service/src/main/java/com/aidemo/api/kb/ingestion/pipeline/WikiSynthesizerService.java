@@ -58,8 +58,10 @@ public class WikiSynthesizerService {
             }
             """;
 
-    private static final String PROMPT_CREATE = """
-            你是企业知识库百科编纂专家。请严格依据给定文档核心切片与实体信息，输出 800~1500 字的结构化 Markdown 百科词条（包含概述、核心机制/规则、关联实体与适用边界），不得编造文档未提及的事实。严格按 JSON Schema 返回 title、aliases、summary、changeLog（注明“首次创建词条”）。""";
+    private static final String PROMPT_CREATE =
+            "你是企业知识库百科编纂专家。请严格依据给定文档核心切片与实体信息，输出 800~1500 字的结构化 Markdown 百科词条"
+                    + "（包含概述、核心机制/规则、关联实体与适用边界），不得编造文档未提及的事实。"
+                    + "严格按 JSON Schema 返回 title、aliases、summary、changeLog（注明“首次创建词条”）。";
 
     private static final String PROMPT_MERGE = """
             你是企业知识库百科维护专家。请将“已有词条摘要”与“新文档核心切片”做增量融合：
@@ -223,19 +225,19 @@ public class WikiSynthesizerService {
     }
 
     private void writePendingApprovalRecord(long tenantId, long wikiId, long operatorId) {
-        KbApprovalRecord record = new KbApprovalRecord();
-        record.setId(idGenerator.nextId());
-        record.setTenantId(tenantId);
-        record.setBizType(BizType.WIKI.name());
-        record.setBizId(wikiId);
-        record.setAction(ApprovalAction.SUBMIT.name());
-        record.setFromStatus(ApprovalStatus.DRAFT.name());
-        record.setToStatus(ApprovalStatus.PENDING.name());
-        record.setOperatorId(operatorId);
-        record.setOperatorName("wiki-auto-sync");
-        record.setComment("LLM Wiki 自动合成，等待管理员审批");
-        record.setCreatedBy(operatorId);
-        approvalRecordMapper.insert(record);
+        KbApprovalRecord approval = new KbApprovalRecord();
+        approval.setId(idGenerator.nextId());
+        approval.setTenantId(tenantId);
+        approval.setBizType(BizType.WIKI.name());
+        approval.setBizId(wikiId);
+        approval.setAction(ApprovalAction.SUBMIT.name());
+        approval.setFromStatus(ApprovalStatus.DRAFT.name());
+        approval.setToStatus(ApprovalStatus.PENDING.name());
+        approval.setOperatorId(operatorId);
+        approval.setOperatorName("wiki-auto-sync");
+        approval.setComment("LLM Wiki 自动合成，等待管理员审批");
+        approval.setCreatedBy(operatorId);
+        approvalRecordMapper.insert(approval);
     }
 
     private String appendDocId(String existingJson, long docId) {

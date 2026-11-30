@@ -262,12 +262,12 @@ public class SysDepartmentImportServiceImpl implements SysDepartmentImportServic
     /** 必填/长度/重名/批内重复/类型/联系方式格式校验（任一不通过抛 BusinessException） */
     private static void validateRowBasics(DeptImportRow row, String name, String deptType,
                                    Map<String, SysDepartment> existingByName, Set<String> batchNames) {
-        validateNameAndType(row, name, deptType, existingByName, batchNames);
+        validateNameAndType(name, deptType, existingByName, batchNames);
         validateContacts(row);
     }
 
     /** 名称非空/长度/重名/批内重复/类型合法性校验（S1541 收口：从 validateRowBasics 拆出） */
-    private static void validateNameAndType(DeptImportRow row, String name, String deptType,
+    private static void validateNameAndType(String name, String deptType,
                                      Map<String, SysDepartment> existingByName, Set<String> batchNames) {
         if (name.isEmpty()) {
             throw new BusinessException("部门名称不能为空");

@@ -45,7 +45,7 @@ public class FileSecurityValidator {
     }
 
     /** PDF 魔数校验（S3776/S1541：自 validateMagicNumber 拆分，语义不变） */
-    private void checkPdfMagic(String ext, byte[] bytes) {
+    private void checkPdfMagic(byte[] bytes) {
         if (!startsWith(bytes, new byte[]{'%', 'P', 'D', 'F', '-'})) {
             throw new BusinessException(400, "文件内容与 .pdf 后缀不匹配（魔数校验失败）");
         }
@@ -79,7 +79,7 @@ public class FileSecurityValidator {
 
     private void validateMagicNumber(String ext, byte[] bytes) {
         if (EXT_PDF.equals(ext)) {
-            checkPdfMagic(ext, bytes);
+            checkPdfMagic(bytes);
             return;
         }
         if ("docx".equals(ext) || "xlsx".equals(ext) || "pptx".equals(ext) || EXT_ZIP.equals(ext)) {

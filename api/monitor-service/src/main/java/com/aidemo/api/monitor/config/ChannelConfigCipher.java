@@ -81,7 +81,7 @@ public final class ChannelConfigCipher {
             if (value != null) {
                 String text = String.valueOf(value);
                 // 非 blank/掩码/密文 才加密（S135：守卫合并，判定条件不变）
-                if (!text.isBlank() && !MASK_PATTERN.matcher(text).matches() && !crypto.isEncrypted(text)) {
+                if (!text.isBlank() && !MASK_PATTERN.matcher(text).matches() && !SecretCrypto.isEncrypted(text)) {
                     config.put(key, crypto.encrypt(text));
                     changed = true;
                 }
@@ -109,7 +109,7 @@ public final class ChannelConfigCipher {
             Object value = config.get(key);
             if (value != null) {
                 String text = String.valueOf(value);
-                if (crypto.isEncrypted(text)) {
+                if (SecretCrypto.isEncrypted(text)) {
                     config.put(key, crypto.decrypt(text));
                     changed = true;
                 }
@@ -164,7 +164,8 @@ public final class ChannelConfigCipher {
                         return false;
                     }
                     String text = String.valueOf(value);
-                    return !text.isBlank() && !MASK_PATTERN.matcher(text).matches() && !crypto.isEncrypted(text);
+                    return !text.isBlank() && !MASK_PATTERN.matcher(text).matches()
+                            && !SecretCrypto.isEncrypted(text);
                 })
                 .toList();
     }

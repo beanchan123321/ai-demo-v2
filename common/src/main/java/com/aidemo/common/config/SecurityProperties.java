@@ -18,6 +18,9 @@ import java.util.List;
  * （曾发现 nacos-common.yaml 的占位 jwt.secret 会静默覆盖 JWT_SECRET）。
  * 密钥只能来自环境变量；其余开关类属性仍可通过 Nacos 绑定（改后需重启生效）。
  */
+// S9438 局部抑制：@Data 生成 setter 供 Spring @ConfigurationProperties 绑定（开关类属性需可写），
+// 字段在构造后仍会被赋值，加 final 会破坏属性绑定；Sonar 未识别 Lombok 生成方法。
+@SuppressWarnings("java:S9438")
 @Data
 @Slf4j
 // ignoreInvalidFields：jwt.secret / sm4Key 刻意不提供 setter（防 Nacos 占位密钥覆盖环境变量），
@@ -211,6 +214,7 @@ public class SecurityProperties implements InitializingBean {
     /**
      * JWT 配置内部类（secret 不提供 setter，杜绝配置源覆盖环境变量密钥）
      */
+    @SuppressWarnings("java:S9438")
     @Data
     public static class JwtProperties {
         @Setter(AccessLevel.NONE)

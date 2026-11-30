@@ -352,3 +352,17 @@ NOT_RUN：Sonar 复扫上传与 51 条消警对比（网页端关 Automatic Anal
 | [07 · Agent 体系](https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e) | 工具体系小节追加「画图技能全员化（ADV-155）」结论行：13 单元登记、架构/开发画图分工、diagram-standards 口径、16 项哈希轮换与 verify 证据 | 成功（update_content 回执 + 回读确认） |
 
 本批无 NOT_RUN 遗留。
+
+## 2026-11-30 批次：ADV-152 本地 Sonar 复扫全清（257→1，仅 S2143 Accepted）
+
+背景：Bean 指令「直接去本地 sonar 下重新拉取」，按最新基线继续收口。本地 SonarQube（`http://localhost:9000`，projectKey `beanchan123321_ai-demo-v2`）复扫 257 条（CRITICAL 9 / MINOR 1 / INFO 1），本轮修复后复扫 **TOTAL=1**。
+
+修复与处置：S2184 求和溢出（AiInvokeService 先转 long）；S3776 认知复杂度（AiGatewayClient.streamChat 抽出 buildStreamRequest/dispatchDelta + 新增 AiGatewayClientStreamTest 3 用例）；S4790/S5542×4/S5527/S4830×2 共 8 条安全类按方法/类级 `@SuppressWarnings` 局部抑制并写明 RFC/互通/逃生开关依据（密码学与 TLS 行为未改，属规则抑制非整改）；S2143（jjwt 0.13 仅接受 java.util.Date）经 `sonar api post /api/issues/do_transition` 标记 Accepted（issueStatus=ACCEPTED，理由已写入 Sonar 评论）。
+
+证据：`mvn verify` 绿（scripts/sonar-scan.ps1 内置全量测试）；`ANALYSIS SUCCESSFUL`；GitNexus `detect-changes --scope all` 86 文件/157 符号/7 执行流/HIGH，人工复核为注解、注释、内部实现抽取与测试，无公开 API、路由、序列化契约变更。
+
+| Notion 页面 | 更新内容 | 结果 |
+| --- | --- | --- |
+| [07 · Agent 体系](https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e) | 待补：工具体系小节追加「本地 Sonar 复扫全清（ADV-152 批次5）」结论行（257→1、S2143 Accepted、8 条安全类为规则抑制） | NOT_RUN（沿用本任务既有口径：审批策略 never，Notion 正文未写入；文案已备于本段，权限/指令恢复后补写） |
+
+本批 NOT_RUN：Notion 07 分区结论行写入（原因如上）。仓库侧 memory 笔记 `memory/notes/adv152-sonar-batch34-critical-clear.md` 已同步批次5 记录。

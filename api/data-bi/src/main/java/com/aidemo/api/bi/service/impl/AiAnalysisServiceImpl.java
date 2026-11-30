@@ -15,7 +15,6 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -244,7 +243,7 @@ public class AiAnalysisServiceImpl implements AiAnalysisService {
     }
     /** 地理字段判定（name/originName 含地理关键词，Locale.ROOT 小写后匹配）。 */
     private static boolean hasGeoDimension(List<Map<String, Object>> fields) {
-        return fields.stream().anyMatch((Map<String, Object> f) -> isGeoFieldName(f));
+        return fields.stream().anyMatch(AiAnalysisServiceImpl::isGeoFieldName);
     }
     private static boolean isGeoFieldName(Map<String, Object> field) {
         String name = String.valueOf(field.getOrDefault("name", field.getOrDefault(KEY_ORIGIN_NAME, "")))

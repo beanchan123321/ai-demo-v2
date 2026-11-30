@@ -9,6 +9,9 @@ import lombok.Data;
 /**
  * 新增/更新模型配置请求。
  */
+// S9438 局部抑制：@Data 生成 setter 供 Jackson 反序列化请求体赋值，字段加 final 会破坏绑定；
+// Sonar 未识别 Lombok 生成方法。
+@SuppressWarnings("java:S9438")
 @Data
 public class ModelConfigReq {
 

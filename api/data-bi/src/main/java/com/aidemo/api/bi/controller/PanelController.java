@@ -178,12 +178,6 @@ public class PanelController {
         return Result.success(panelService.listPublishedForUser(requireAuthenticatedUserId(userId)));
     }
     /** 按当前用户授权查看已发布看板。// by [GLM] CHB URL去ID：GET id → POST body IdSo */
-    /**
-    * 处理已发布按ID。
-     *
-    * @param so 参数。
-    * @return 结果。
-     */
     @Operation(summary = "按当前用户授权查看已发布看板")
     @OperationLog(module = "数据大屏", operation = "查看", description = "按授权查看发布大屏")
     @PostMapping("/published")
@@ -1126,6 +1120,7 @@ public class PanelController {
         shareService.unshare(so.getId(), operator(operatorName, username));
         return Result.success();
     }
+    // by CHB
     /**
      * 按数据集查询引用大屏（服务间调用入口，供 data-warehouse 引用关系/删除拦截使用）。
      * 不校验用户身份：仅服务内网调用，只返回 id/name/status。
@@ -1133,10 +1128,6 @@ public class PanelController {
      * @param so 请求体（数据集 ID）
      * @return 引用该数据集的大屏摘要列表
      */
-    // by CHB
-/**
- * 处理refs按数据集。
- */
     @Operation(summary = "按数据集查询引用大屏")
     @PostMapping("/refs/by-dataset")
     public Result<List<Map<String, Object>>> refsByDataset(@Valid @RequestBody DatasetIdSo so) {

@@ -29,23 +29,30 @@ public class ChunkQualityFilter {
         Set<String> seenHashes = new HashSet<>();
         List<WindowTextChunker.ChunkSlice> kept = new ArrayList<>(slices.size());
         for (WindowTextChunker.ChunkSlice slice : slices) {
-            String content = slice.content() == null ? "" : slice.content().trim();
-            if (effectiveLength(content) < MIN_EFFECTIVE_CHARS) {
-                log.debug("丢弃过短切片: len={}", content.length());
-                continue;
+            if (accept(slice, seenHashes)) {
+                kept.add(slice);
             }
-            if (isHighGarbled(content)) {
-                log.warn("丢弃高乱码率切片: len={}", content.length());
-                continue;
-            }
-            String hash = FileSecurityValidator.sha256Hex(content);
-            if (!seenHashes.add(hash)) {
-                log.debug("丢弃重复切片: hash={}", hash);
-                continue;
-            }
-            kept.add(slice);
         }
         return kept;
+    }
+
+    /** 单切片质量判定（S135：原循环内 3 个 continue 收敛为布尔判定，丢弃原因日志与顺序不变） */
+    private static boolean accept(WindowTextChunker.ChunkSlice slice, Set<String> seenHashes) {
+        String content = slice.content() == null ? "" : slice.content().trim();
+        if (effectiveLength(content) < MIN_EFFECTIVE_CHARS) {
+            log.debug("丢弃过短切片: len={}", content.length());
+            return false;
+        }
+        if (isHighGarbled(content)) {
+            log.warn("丢弃高乱码率切片: len={}", content.length());
+            return false;
+        }
+        String hash = FileSecurityValidator.sha256Hex(content);
+        if (!seenHashes.add(hash)) {
+            log.debug("丢弃重复切片: hash={}", hash);
+            return false;
+        }
+        return true;
     }
 
     private static int effectiveLength(String text) {

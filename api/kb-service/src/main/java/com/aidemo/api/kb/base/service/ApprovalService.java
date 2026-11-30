@@ -52,10 +52,10 @@ public class ApprovalService {
     /** 唯一的领域事件发布点：仅审批通过成功后发布 {@link KbApprovedEvent}。 */
     @Transactional(rollbackFor = Exception.class)
     public KbApprovalRecord approve(BizType bizType, long bizId, String comment) {
-        KbApprovalRecord record = transit(bizType, bizId, ApprovalAction.APPROVE, comment);
-        publisher.publishEvent(new KbApprovedEvent(record.getTenantId(), bizType, bizId,
-                record.getOperatorId(), Instant.now()));
-        return record;
+        KbApprovalRecord approval = transit(bizType, bizId, ApprovalAction.APPROVE, comment);
+        publisher.publishEvent(new KbApprovedEvent(approval.getTenantId(), bizType, bizId,
+                approval.getOperatorId(), Instant.now()));
+        return approval;
     }
 
     /** 驳回审批：必须填写意见。 */

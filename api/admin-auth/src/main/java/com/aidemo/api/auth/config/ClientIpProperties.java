@@ -14,6 +14,9 @@ import java.util.List;
  * 默认可信网段 = loopback + RFC1918（10/8、172.16/12、192.168/16）；
  * 生产 K8s 内网关→admin-auth 的调用对端为 Pod/宿主内网地址，天然命中。</p>
  */
+// S9438 局部抑制：@Data 生成 setter 供 Spring 属性绑定，字段构造后仍会被赋值，加 final 会破坏绑定；
+// Sonar 未识别 Lombok 生成方法。
+@SuppressWarnings("java:S9438")
 @Data
 @ConfigurationProperties(prefix = "aidemo.security.client-ip")
 public class ClientIpProperties {
@@ -29,6 +32,7 @@ public class ClientIpProperties {
      * 属性缺省时的 Java 侧兜底；若改为 yaml 注入需要额外条件装配判断，
      * 收益仅是消除 S1313 告警。按任务包口径标注 NEEDS-ACCEPT 保留。
      */
+    @SuppressWarnings("java:S1313")
     private List<String> trustedProxies = List.of(
             "127.0.0.1/32",
             "::1",

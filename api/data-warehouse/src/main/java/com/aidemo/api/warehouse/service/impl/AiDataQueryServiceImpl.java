@@ -33,7 +33,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Date;
 import java.util.function.Function;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
@@ -193,7 +192,7 @@ public class AiDataQueryServiceImpl implements AiDataQueryService {
     }
 
     /** 非聚合且非游标模式下执行 COUNT，其余返回 null */
-    private Long resolveTotalCount(DatasetCtx ctx, String tableExpr, QueryRequest req) throws Exception {
+    private Long resolveTotalCount(DatasetCtx ctx, String tableExpr, QueryRequest req) {
         boolean hasAgg = req.getMetrics() != null && !req.getMetrics().isEmpty();
         boolean hasGroup = req.getGroups() != null && !req.getGroups().isEmpty();
         if (hasAgg || hasGroup || req.getCursor() != null) {

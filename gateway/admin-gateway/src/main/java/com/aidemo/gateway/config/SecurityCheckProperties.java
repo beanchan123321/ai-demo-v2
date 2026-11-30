@@ -13,6 +13,7 @@ import java.util.List;
  */
 //@AI-GEN:2026-11-29 [FIX] by [GLM] CHB ADV-152 Sonar：S3052 冗余布尔默认值移除（boolean 字段默认 false，行为不变）；
 // S9438 经核对为 @ConfigurationProperties + @Data setter 绑定类，加 final 会破坏 Nacos 属性绑定，不适用跳过
+@SuppressWarnings("java:S9438")
 @Data
 @Validated
 @Configuration

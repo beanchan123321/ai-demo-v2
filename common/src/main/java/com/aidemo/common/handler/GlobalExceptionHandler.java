@@ -185,8 +185,7 @@ public class GlobalExceptionHandler {
             log.warn("解析审计 operation 失败，使用兜底值 unhandled", e);
             // 解析失败不影响异常主流程
         }
-        String fallback = "unhandled";
-        return fallback;
+        return "unhandled";
     }
 
     /**

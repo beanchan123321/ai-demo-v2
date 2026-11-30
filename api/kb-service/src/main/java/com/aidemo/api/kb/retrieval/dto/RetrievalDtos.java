@@ -43,6 +43,7 @@ public final class RetrievalDtos {
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
+    @SuppressWarnings("java:S9438")
     public static class RetrievalTrace {
         private String l1Intent;
         private boolean l2Triggered;
@@ -55,6 +56,7 @@ public final class RetrievalDtos {
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
+    @SuppressWarnings("java:S9438")
     public static class RetrievalContext {
         private List<WikiHit> wikiHits = List.of();
         private List<String> graphPaths = List.of();

@@ -19,6 +19,9 @@ import java.util.List;
  *
  * <p>注意：@ConfigurationProperties 不随 Nacos 运行期热刷新 rebind，改开关需重启 admin-api。</p>
  */
+// S9438 局部抑制：@Data 生成 setter 供 Spring 属性绑定，字段构造后仍会被赋值，加 final 会破坏绑定；
+// Sonar 未识别 Lombok 生成方法。
+@SuppressWarnings("java:S9438")
 @Data
 @Validated
 @ConfigurationProperties(prefix = "aidemo.security")

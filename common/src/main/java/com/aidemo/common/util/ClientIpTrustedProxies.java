@@ -25,6 +25,7 @@ public final class ClientIpTrustedProxies {
      * 显式配置并覆盖此默认（见 ClientIpTrustedProxiesConfig 启动日志 WARN 提示）。
      * Sonar 对带注释的常量 IP/CIDR 仍会告警，本条按任务包口径标注 NEEDS-ACCEPT 保留。
      */
+    @SuppressWarnings("java:S1313")
     public static final List<String> DEFAULT_TRUSTED = List.of(
             // IPv4 loopback
             "127.0.0.0/8",

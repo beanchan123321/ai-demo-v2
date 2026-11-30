@@ -16,8 +16,8 @@ public class KbBase extends BaseEntity {
     private String aclUserIds;
     private Boolean autoPublishWiki;
 
-    /** 前端回显/编辑用的组织 ID 列表（非数据库列）。 */
-    private transient List<Long> aclDeptIdList;
-    /** 前端回显/编辑用的用户 ID 列表（非数据库列）。 */
-    private transient List<Long> aclUserIdList;
+    /** 前端回显/编辑用的组织 ID 列表（非数据库列；本类非 Serializable，无需 transient）。 */
+    private List<Long> aclDeptIdList;
+    /** 前端回显/编辑用的用户 ID 列表（非数据库列；本类非 Serializable，无需 transient）。 */
+    private List<Long> aclUserIdList;
 }

@@ -75,10 +75,10 @@ public class WindowIntervalMerger {
 
     /** 单文档合并游标状态（S134 拆分用可变承载） */
     private static final class MergeState {
-        private int curStart;
+        private final int curStart;
         private int curEnd;
-        private StringBuilder curText;
-        private List<Long> curChunkIds;
+        private final StringBuilder curText;
+        private final List<Long> curChunkIds;
 
         private MergeState(int curStart, int curEnd, StringBuilder curText, List<Long> curChunkIds) {
             this.curStart = curStart;

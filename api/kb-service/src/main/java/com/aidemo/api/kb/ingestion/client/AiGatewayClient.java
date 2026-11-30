@@ -182,41 +182,54 @@ public class AiGatewayClient {
         try {
             ChatPayload payload = new ChatPayload(logicCode, systemPrompt, userPrompt, temperature, null);
             String json = new tools.jackson.databind.ObjectMapper().writeValueAsString(payload);
-            java.net.http.HttpRequest.Builder reqBuilder = java.net.http.HttpRequest.newBuilder()
-                    .uri(java.net.URI.create(properties.getAiGateway().getBaseUrl() + "/internal/ai/v1/chat/stream"))
-                    .header("Content-Type", "application/json")
-                    .header("Accept", "text/event-stream")
-                    .header(HEADER_TENANT_ID, String.valueOf(tenantId))
-                    .header(HEADER_CALLER_SERVICE, CALLER_SERVICE_KB)
-                    .header(HEADER_BIZ_SCENE, bizScene);
-            if (StringUtils.hasText(internalToken)) {
-                reqBuilder.header(HEADER_INTERNAL_TOKEN, internalToken);
-            }
-            if (StringUtils.hasText(TraceContext.get())) {
-                reqBuilder.header(TraceContext.TRACE_HEADER, TraceContext.get());
-            }
             java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient();
             java.net.http.HttpResponse<java.util.stream.Stream<String>> response = client.send(
-                    reqBuilder.POST(java.net.http.HttpRequest.BodyPublishers.ofString(json)).build(),
+                    buildStreamRequest(tenantId, bizScene, json),
                     java.net.http.HttpResponse.BodyHandlers.ofLines());
             if (response.statusCode() >= 400) {
                 throw new BusinessException(502, "调用 ai-gateway chat/stream 失败: HTTP " + response.statusCode());
             }
-            response.body().forEach(line -> {
-                if (line != null && line.startsWith("data:")) {
-                    String data = line.substring(5);
-                    if (!data.isEmpty() && data.charAt(0) == ' ') {
-                        data = data.substring(1);
-                    }
-                    if (!data.isEmpty()) {
-                        onDelta.accept(data);
-                    }
-                }
-            });
+            response.body().forEach(line -> dispatchDelta(line, onDelta));
         } catch (BusinessException ex) {
             throw ex;
+        } catch (InterruptedException ex) {
+            // S2142：保留中断信号，交由上层线程池感知取消
+            Thread.currentThread().interrupt();
+            throw new BusinessException(502, "流式调用 ai-gateway 被中断: " + ex.getMessage());
         } catch (Exception ex) {
             throw new BusinessException(502, "流式调用 ai-gateway 失败: " + ex.getMessage());
+        }
+    }
+
+    /** 组装流式调用请求（S3776：从 streamChat 抽出以降低认知复杂度，行为不变） */
+    private java.net.http.HttpRequest buildStreamRequest(long tenantId, String bizScene, String json) {
+        java.net.http.HttpRequest.Builder reqBuilder = java.net.http.HttpRequest.newBuilder()
+                .uri(java.net.URI.create(properties.getAiGateway().getBaseUrl() + "/internal/ai/v1/chat/stream"))
+                .header("Content-Type", "application/json")
+                .header("Accept", "text/event-stream")
+                .header(HEADER_TENANT_ID, String.valueOf(tenantId))
+                .header(HEADER_CALLER_SERVICE, CALLER_SERVICE_KB)
+                .header(HEADER_BIZ_SCENE, bizScene);
+        if (StringUtils.hasText(internalToken)) {
+            reqBuilder.header(HEADER_INTERNAL_TOKEN, internalToken);
+        }
+        if (StringUtils.hasText(TraceContext.get())) {
+            reqBuilder.header(TraceContext.TRACE_HEADER, TraceContext.get());
+        }
+        return reqBuilder.POST(java.net.http.HttpRequest.BodyPublishers.ofString(json)).build();
+    }
+
+    /** 解析单行 SSE 并回调非空 data 段（S3776：从 streamChat 抽出，行为不变） */
+    private static void dispatchDelta(String line, java.util.function.Consumer<String> onDelta) {
+        if (line == null || !line.startsWith("data:")) {
+            return;
+        }
+        String data = line.substring(5);
+        if (!data.isEmpty() && data.charAt(0) == ' ') {
+            data = data.substring(1);
+        }
+        if (!data.isEmpty()) {
+            onDelta.accept(data);
         }
     }
 

@@ -118,8 +118,8 @@ public class AiInvokeService {
                     actualModel, totalTokens, 0, System.currentTimeMillis() - start, STATUS_SUCCESS, null);
             return new EmbeddingResponse(actualModel, vectors, totalTokens);
         } catch (RuntimeException ex) {
-            recordFailure(tenantId, traceId, callerService, bizScene, req.getLogicCode(),
-                    actualModel, start, ex);
+            recordFailure(new AuditContext(tenantId, traceId, callerService, bizScene,
+                    req.getLogicCode(), actualModel, start), ex);
             throw ex;
         }
     }
@@ -167,13 +167,13 @@ public class AiInvokeService {
             return new ChatCompletionResponse(actualModel, safeContent, inputTokens, outputTokens);
         } catch (BusinessException ex) {
             if (!ex.getMessage().contains("护栏")) {
-                recordFailure(tenantId, traceId, callerService, bizScene, req.getLogicCode(),
-                        actualModel, start, ex);
+                recordFailure(new AuditContext(tenantId, traceId, callerService, bizScene,
+                        req.getLogicCode(), actualModel, start), ex);
             }
             throw ex;
         } catch (RuntimeException ex) {
-            recordFailure(tenantId, traceId, callerService, bizScene, req.getLogicCode(),
-                    actualModel, start, ex);
+            recordFailure(new AuditContext(tenantId, traceId, callerService, bizScene,
+                    req.getLogicCode(), actualModel, start), ex);
             throw ex;
         }
     }
@@ -205,8 +205,8 @@ public class AiInvokeService {
 
         return entry.model().stream(prompt)
                 .map(resp -> toDeltaEvent(resp, inputTokens, outputTokens))
-                .doOnComplete(() -> completeStream(tenantId, traceId, callerService, bizScene, req,
-                        actualModel, inputTokens, outputTokens, start))
+                .doOnComplete(() -> completeStream(new StreamCompletion(tenantId, traceId, callerService,
+                        bizScene, req.getLogicCode(), actualModel, inputTokens, outputTokens, start)))
                 .doOnError(err -> usageLogService.recordAsync(
                         tenantId, traceId, callerService, bizScene, req.getLogicCode(),
                         actualModel, 0, 0,
@@ -271,8 +271,8 @@ public class AiInvokeService {
                     actualModel, 0, 0, System.currentTimeMillis() - start, STATUS_SUCCESS, null);
             return new RerankResponse(actualModel, items);
         } catch (RuntimeException ex) {
-            recordFailure(tenantId, traceId, callerService, bizScene, req.getLogicCode(),
-                    actualModel, start, ex);
+            recordFailure(new AuditContext(tenantId, traceId, callerService, bizScene,
+                    req.getLogicCode(), actualModel, start), ex);
             throw ex;
         }
     }
@@ -307,16 +307,21 @@ public class AiInvokeService {
         }
     }
 
-    private void recordFailure(Long tenantId,
-                               String traceId,
-                               String callerService,
-                               String bizScene,
-                               String logicCode,
-                               String actualModel,
-                               long start,
-                               RuntimeException ex) {
-        usageLogService.recordAsync(tenantId, traceId, callerService, bizScene, logicCode,
-                actualModel, 0, 0, System.currentTimeMillis() - start, STATUS_FAILED, ex.getMessage());
+    /** 审计上下文（S107 参数打包）：失败/完成落库所需的调用方信息与起始时间 */
+    private record AuditContext(Long tenantId, String traceId, String callerService,
+                                String bizScene, String logicCode, String actualModel, long start) {
+    }
+
+    /** 流式调用完成审计上下文（S107 参数打包） */
+    private record StreamCompletion(Long tenantId, String traceId, String callerService,
+                                    String bizScene, String logicCode, String actualModel,
+                                    AtomicInteger inputTokens, AtomicInteger outputTokens, long start) {
+    }
+
+    private void recordFailure(AuditContext ctx, RuntimeException ex) {
+        usageLogService.recordAsync(ctx.tenantId(), ctx.traceId(), ctx.callerService(), ctx.bizScene(),
+                ctx.logicCode(), ctx.actualModel(), 0, 0,
+                System.currentTimeMillis() - ctx.start(), STATUS_FAILED, ex.getMessage());
     }
 
     private ServerSentEvent<String> toDeltaEvent(ChatResponse resp,
@@ -340,22 +345,14 @@ public class AiInvokeService {
                 .build();
     }
 
-    private void completeStream(Long tenantId,
-                                String traceId,
-                                String callerService,
-                                String bizScene,
-                                ChatCompletionRequest req,
-                                String actualModel,
-                                AtomicInteger inputTokens,
-                                AtomicInteger outputTokens,
-                                long start) {
-        long totalTokensUsed = inputTokens.get();
-        totalTokensUsed += outputTokens.get();
-        recordTokenUsage(tenantId, totalTokensUsed);
+    private void completeStream(StreamCompletion c) {
+        // S2184：两个 AtomicInteger 相加会先在 int 域求和再扩宽，先转 long 避免溢出
+        long totalTokensUsed = (long) c.inputTokens().get() + c.outputTokens().get();
+        recordTokenUsage(c.tenantId(), totalTokensUsed);
         usageLogService.recordAsync(
-                tenantId, traceId, callerService, bizScene, req.getLogicCode(),
-                actualModel, inputTokens.get(), outputTokens.get(),
-                System.currentTimeMillis() - start, STATUS_SUCCESS, null);
+                c.tenantId(), c.traceId(), c.callerService(), c.bizScene(), c.logicCode(),
+                c.actualModel(), c.inputTokens().get(), c.outputTokens().get(),
+                System.currentTimeMillis() - c.start(), STATUS_SUCCESS, null);
     }
 
     private String sanitize(String text) {

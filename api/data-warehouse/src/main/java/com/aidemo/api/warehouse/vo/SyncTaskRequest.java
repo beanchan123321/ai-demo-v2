@@ -2,6 +2,9 @@ package com.aidemo.api.warehouse.vo;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Data;
+// S9438 局部抑制：@Data 生成 setter 供 Jackson 反序列化请求体赋值，字段加 final 会破坏绑定；
+// Sonar 未识别 Lombok 生成方法。
+@SuppressWarnings("java:S9438")
 @Data
 public class SyncTaskRequest {
     /** 任务ID（编辑接口由请求体传递，创建时为空） */

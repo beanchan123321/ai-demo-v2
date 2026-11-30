@@ -23,6 +23,9 @@ import org.springframework.validation.annotation.Validated;
  * <p>注意：@ConfigurationProperties 在 Nacos 动态刷新下不可靠（AGENTS 9.3），改动后需重启服务。</p>
  */
 // by [GLM] CHB
+// S9438 局部抑制：@Data 生成 setter 供 Spring 属性绑定，字段构造后仍会被赋值，加 final 会破坏绑定；
+// Sonar 未识别 Lombok 生成方法。
+@SuppressWarnings("java:S9438")
 @Data
 @Validated
 @Configuration

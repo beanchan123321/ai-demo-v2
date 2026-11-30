@@ -9,7 +9,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.function.Supplier;
+import java.util.function.LongSupplier;
 
 /**
  * 首页概览聚合实现。
@@ -28,10 +28,14 @@ public class OverviewServiceImpl implements OverviewService {
     public OverviewVO overview() {
         OverviewVO vo = new OverviewVO();
         vo.setKpis(List.of(
-                kpi("users", "平台用户", safeCount("users", sysMicroAppMapper::countOverviewUsers), "人"),
-                kpi("panels", "在线驾驶舱", safeCount("panels", sysMicroAppMapper::countOverviewPanels), "个"),
-                kpi("datasets", "数据资产", safeCount("datasets", sysMicroAppMapper::countOverviewDatasets), "项"),
-                kpi("alerts", "今日告警", safeCount("alerts", sysMicroAppMapper::countOverviewAlerts), "条")
+                kpi("users", "平台用户",
+                        safeCount("users", () -> nullToZero(sysMicroAppMapper.countOverviewUsers())), "人"),
+                kpi("panels", "在线驾驶舱",
+                        safeCount("panels", () -> nullToZero(sysMicroAppMapper.countOverviewPanels())), "个"),
+                kpi("datasets", "数据资产",
+                        safeCount("datasets", () -> nullToZero(sysMicroAppMapper.countOverviewDatasets())), "项"),
+                kpi("alerts", "今日告警",
+                        safeCount("alerts", () -> nullToZero(sysMicroAppMapper.countOverviewAlerts())), "条")
         ));
         vo.setDashboards(loadDashboards());
         return vo;
@@ -46,15 +50,19 @@ public class OverviewServiceImpl implements OverviewService {
         return item;
     }
 
-    /** 单段统计容错：异常或 null 一律记 0，并打 warn 便于定位具体库 */
-    private long safeCount(String metric, Supplier<Long> query) {
+    /** 单段统计容错：异常一律记 0，并打 warn 便于定位具体库 */
+    private long safeCount(String metric, LongSupplier query) {
         try {
-            Long value = query.get();
-            return value != null ? value : 0L;
+            return query.getAsLong();
         } catch (Exception e) {
             log.warn("首页概览统计失败，按 0 处理: metric={}, error={}", metric, e.getMessage());
             return 0L;
         }
+    }
+
+    /** 统计结果可能为 null（聚合空表），统一折算为 0，避免拆箱 NPE */
+    private static long nullToZero(Long value) {
+        return value != null ? value : 0L;
     }
 
     private List<OverviewVO.DashboardVO> loadDashboards() {

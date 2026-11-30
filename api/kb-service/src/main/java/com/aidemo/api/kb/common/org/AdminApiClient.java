@@ -17,6 +17,7 @@ import java.time.Instant;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * admin-api 微服务调用客户端：通过 HTTP 接口获取用户所属组织与部门树，禁止跨库直查 sys_user/sys_department。
@@ -30,7 +31,7 @@ public class AdminApiClient {
     private final RestClient restClient;
     private final String internalToken;
 
-    private volatile List<DeptDto> cachedDepts = List.of();
+    private final AtomicReference<List<DeptDto>> cachedDepts = new AtomicReference<>(List.of());
     private volatile long cacheExpireAt = 0L;
 
     public AdminApiClient(@Value("${kb.admin-api.base-url:http://admin-api:8082}") String baseUrl,
@@ -68,8 +69,9 @@ public class AdminApiClient {
 
     public List<DeptDto> listEnabledDepts() {
         long now = System.currentTimeMillis();
-        if (now < cacheExpireAt && !cachedDepts.isEmpty()) {
-            return cachedDepts;
+        List<DeptDto> snapshot = cachedDepts.get();
+        if (now < cacheExpireAt && !snapshot.isEmpty()) {
+            return snapshot;
         }
         try {
             RestClient.RequestHeadersSpec<?> spec = restClient.get()
@@ -80,14 +82,15 @@ public class AdminApiClient {
             Result<List<DeptDto>> resp = spec.retrieve()
                     .body(new ParameterizedTypeReference<>() {});
             if (resp != null && resp.getCode() == 200 && resp.getData() != null) {
-                cachedDepts = List.copyOf(resp.getData());
+                List<DeptDto> fresh = List.copyOf(resp.getData());
+                cachedDepts.set(fresh);
                 cacheExpireAt = now + DEPT_CACHE_TTL_MS;
-                return cachedDepts;
+                return fresh;
             }
         } catch (Exception ex) {
             log.warn("调用 admin-api 获取部门列表失败: err={}", ex.getMessage());
         }
-        return cachedDepts;
+        return cachedDepts.get();
     }
 
     private String signIdentity(String userId, String ts) {

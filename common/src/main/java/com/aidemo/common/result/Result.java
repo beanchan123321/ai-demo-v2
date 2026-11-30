@@ -9,6 +9,9 @@ import java.io.Serializable;
  * 统一响应结果类
  * @param <T> 数据类型
  */
+// S9438 局部抑制：统一响应体需 Jackson 反序列化/测试构造后 setter 赋值，字段加 final 会破坏该契约；
+// Sonar 未识别 Lombok 生成的 setter。
+@SuppressWarnings("java:S9438")
 @Data
 @NoArgsConstructor
 public class Result<T> implements Serializable {
@@ -110,6 +113,6 @@ public class Result<T> implements Serializable {
      * 判断是否成功
      */
     public boolean isSuccess() {
-        return this.code != null && this.code == CODE_SUCCESS;
+        return CODE_SUCCESS.equals(this.code);
     }
 }

@@ -25,7 +25,7 @@ public final class SqlLogDesensitizer {
      * 值部分保持展开式占有量词，线性匹配。语义与原版等价：只要键名包含敏感词即脱敏。
      */
     private static final Pattern JSON_SECRET = Pattern.compile(
-            "(?i)(\"([A-Za-z0-9_]*+)\"\\s*:\\s*)"
+            "(?i)(\"(\\w*+)\"\\s*:\\s*)"
                     + "\"[^\"\\\\]*+(?:\\\\.[^\"\\\\]*+)*+\"");
 
     /**
@@ -34,7 +34,7 @@ public final class SqlLogDesensitizer {
      * 敏感词包含判定移到 {@link #isSensitiveKeyName(String)}，消除键名交替歧义回溯。
      */
     private static final Pattern MAP_TOSTRING_SECRET = Pattern.compile(
-            "(?i)(\\b([A-Za-z0-9_]*+)=)[^,}\\s]{4,}+");
+            "(?i)(\\b(\\w*+)=)[^,}\\s]{4,}+");
 
     /** URL 查询参数形态的敏感值：?access_token=xxx&key=xxx（词表与 JSON/Map 键名族对齐，AccessKey/apiKey 均命中） */
     private static final Pattern URL_SECRET = Pattern.compile(

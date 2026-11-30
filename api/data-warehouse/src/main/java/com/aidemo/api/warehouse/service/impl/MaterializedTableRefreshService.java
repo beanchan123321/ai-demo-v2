@@ -394,6 +394,7 @@ public class MaterializedTableRefreshService {
         }
         return 0;
     }
+    @SuppressWarnings("java:S2077")
     private List<ColumnDefinition> inspectSelectColumns(Statement stmt, String selectSql) throws java.sql.SQLException {
         // S2077：selectSql 各调用点均来自 extractSelectSql，已过 BiSqlValidator（仅单条 SELECT、禁系统库/危险语法）
         // ADV-152 BLOCKER S3649 防线收口：无论调用链来源（HTTP 配置 extractSelectSql / refreshOne / ensureTableExists /
@@ -672,10 +673,9 @@ public class MaterializedTableRefreshService {
         try {
             // 注意用全限定名：本类已大量使用 java.sql.Statement，避免同名导入冲突
             net.sf.jsqlparser.statement.Statement stmt = CCJSqlParserUtil.parse(stripTrailingSemicolon(sql));
-            if (stmt instanceof Insert insert && insert.getTable() != null) {
-                if (isSafeInsertTarget(insert.getTable().getName())) {
-                    return;
-                }
+            if (stmt instanceof Insert insert && insert.getTable() != null
+                    && isSafeInsertTarget(insert.getTable().getName())) {
+                return;
             }
         } catch (JSQLParserException | net.sf.jsqlparser.parser.TokenMgrException e) {
             log.warn("物化 INSERT 目标解析失败，拒绝执行: error={}, sql={}", e.getMessage(), stripTrailingSemicolon(sql));

@@ -221,6 +221,9 @@ public final class SecretReencryptTool {
             }
         }
         /** 全表扫描重加密：SELECT 逐行读、UPDATE 批量写 // by [GLM] CHB S3776 整块提取 */
+        // S2077 局部抑制：表/主键/列名已在 Args.parse 经 IDENTIFIER（^\w{1,64}$）白名单校验，
+        // 拼接前再经 SqlIdentifier.validate 复核；值部分全部走 PreparedStatement 占位。
+        @SuppressWarnings("java:S2077")
         private void rotateTableRows(Connection conn, String sql, RotateStats stats) throws Exception {
             try (Statement st = conn.createStatement();
                  // S2077：表/主键/列名已在 Args.parse 经 IDENTIFIER（^\w{1,64}$）白名单校验；--where 为运维人员手工输入，值部分用 PreparedStatement 占位
@@ -231,7 +234,7 @@ public final class SecretReencryptTool {
                         "UPDATE `" + com.aidemo.api.warehouse.util.SqlIdentifier.validate(args.table())
                                 + "` SET `" + com.aidemo.api.warehouse.util.SqlIdentifier.validate(args.column())
                                 + "` = ? WHERE `" + com.aidemo.api.warehouse.util.SqlIdentifier.validate(args.pk())
-                                + "` = ?")) { // NOSONAR: 标识符已过白名单校验
+                                + "` = ?")) {
                     while (rs.next()) {
                         rotateRowIfNeeded(conn, rs, ps, stats);
                     }
