@@ -2,7 +2,7 @@
  * 权限检查工具
  * 用于前端按钮级别的权限判断
  */
-import { getUserInfo } from '../utils/authStorage';
+import { getUserInfo } from '../utils/authStorage.js';
 import { ElMessage } from 'element-plus';
 
 /**

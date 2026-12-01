@@ -63,6 +63,26 @@ export const DEFAULT_MICRO_APPS = [
     description: '知识库空间、树形分类、文档切片、审批与本体建模',
     sortOrder: 6,
     status: 1
+  },
+  {
+    appCode: 'agent',
+    appName: '智能体中心',
+    entryUrl: '/micro/agent/remoteEntry.js',
+    routePrefix: '/agent',
+    version: '1.0.0',
+    description: '多智能体编排、声明式 Skill 中心与对话轨迹工作台',
+    sortOrder: 7,
+    status: 1
+  },
+  {
+    appCode: 'ontology',
+    appName: '企业本体中枢',
+    entryUrl: '/micro/ontology/remoteEntry.js',
+    routePrefix: '/ontology',
+    version: '1.0.0',
+    description: '企业本体语义图谱、三绑定治理、业务对象360浏览器与血缘图',
+    sortOrder: 8,
+    status: 1
   }
 ]
 

@@ -1,6 +1,13 @@
 <template>
   <div class="standalone-app">
-    <router-view />
+    <router-view v-slot="{ Component }">
+      <transition
+        name="ai-fade-slide"
+        mode="out-in"
+      >
+        <component :is="Component" />
+      </transition>
+    </router-view>
   </div>
 </template>
 
@@ -8,6 +15,6 @@
 .standalone-app {
   min-height: 100vh;
   padding: 24px;
-  background: var(--surface-page, #f5f7fa);
+  background: var(--ai-bg-page);
 }
 </style>

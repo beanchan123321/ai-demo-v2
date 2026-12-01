@@ -6,26 +6,26 @@ import request from '../../utils/request';
  */
 
 // ---- 知识库空间 ----
-export const getKbBasePage = (params) => request({ url: 'kb/bases', method: 'get', params });
-export const getVisibleSpaceTree = () => request({ url: 'kb/bases/visible-tree', method: 'get' });
-export const getKbBase = (id) => request({ url: `kb/bases/${id}`, method: 'get' });
+export const getKbBasePage = (data) => request({ url: 'kb/bases/list', method: 'post', data: data || {} });
+export const getVisibleSpaceTree = () => request({ url: 'kb/bases/visible-tree', method: 'post', data: {} });
+export const getKbBase = (id) => request({ url: `kb/bases/${id}/detail`, method: 'post', data: {} });
 export const createKbBase = (data) => request({ url: 'kb/bases', method: 'post', data, processing: false });
 export const updateKbBase = (id, data) => request({ url: `kb/bases/${id}/update`, method: 'post', data, processing: false });
 export const deleteKbBase = (id) => request({ url: `kb/bases/${id}/delete`, method: 'post' });
 
 // ---- 文档分类树 ----
-export const getCategoryTree = (kbId) => request({ url: 'kb/categories/tree', method: 'get', params: { kbId } });
+export const getCategoryTree = (kbId) => request({ url: 'kb/categories/tree', method: 'post', data: { kbId } });
 export const createCategory = (data) => request({ url: 'kb/categories', method: 'post', data, processing: false });
 export const updateCategory = (id, data) => request({ url: `kb/categories/${id}/update`, method: 'post', data, processing: false });
 export const deleteCategory = (id) => request({ url: `kb/categories/${id}/delete`, method: 'post' });
 
 // ---- 文档与切片 ----
-export const getDocumentPage = (params) => request({ url: 'kb/documents', method: 'get', params });
+export const getDocumentPage = (data) => request({ url: 'kb/documents/list', method: 'post', data: data || {} });
 export const createDocument = (data) => request({ url: 'kb/documents', method: 'post', data, processing: false });
 export const updateDocument = (id, data) => request({ url: `kb/documents/${id}/update`, method: 'post', data, processing: false });
 export const deleteDocument = (id) => request({ url: `kb/documents/${id}/delete`, method: 'post' });
 
-export const getChunkList = (docId) => request({ url: `kb/documents/${docId}/chunks`, method: 'get' });
+export const getChunkList = (docId) => request({ url: `kb/documents/${docId}/chunks`, method: 'post', data: {} });
 export const autoChunkDocument = (docId, data) =>
   request({ url: `kb/documents/${docId}/auto-chunk`, method: 'post', data, processing: false });
 
@@ -37,24 +37,54 @@ export const approveBiz = (bizType, bizId, comment) =>
 export const rejectBiz = (bizType, bizId, comment) =>
   request({ url: `kb/approvals/${bizType}/${bizId}/reject`, method: 'post', data: { comment } });
 export const getApprovalHistory = (bizType, bizId) =>
-  request({ url: `kb/approvals/${bizType}/${bizId}/history`, method: 'get' });
+  request({ url: `kb/approvals/${bizType}/${bizId}/history`, method: 'post', data: {} });
 
-// ---- 本体建模 ----
-export const getOntClassTree = () => request({ url: 'kb/ontology/classes/tree', method: 'get' });
-export const createOntClass = (data) => request({ url: 'kb/ontology/classes', method: 'post', data, processing: false });
-export const updateOntClass = (id, data) => request({ url: `kb/ontology/classes/${id}/update`, method: 'post', data, processing: false });
-export const deleteOntClass = (id) => request({ url: `kb/ontology/classes/${id}/delete`, method: 'post' });
+// ---- 本体审批树（审批中心使用；本体建模入口已收口至企业本体中枢 /ontology） ----
+export const getOntClassTree = () => request({ url: 'kb/ontology/classes/tree', method: 'post', data: {} });
 
-export const getOntProperties = (classId) => request({ url: `kb/ontology/classes/${classId}/properties`, method: 'get' });
-export const createOntProperty = (classId, data) =>
-  request({ url: `kb/ontology/classes/${classId}/properties`, method: 'post', data, processing: false });
-export const updateOntProperty = (id, data) =>
-  request({ url: `kb/ontology/properties/${id}/update`, method: 'post', data, processing: false });
-export const deleteOntProperty = (id) => request({ url: `kb/ontology/properties/${id}/delete`, method: 'post' });
+// ---- 知识全景洞察（支持 AbortController signal） ----
+export const getInsightsOverview = (data, config = {}) =>
+  request({ url: 'kb/insights/overview', method: 'post', data: data || {}, ...config });
+export const getInsightsCategoryDistribution = (data, config = {}) =>
+  request({ url: 'kb/insights/category-distribution', method: 'post', data: data || {}, ...config });
+export const getInsightsKeywordDistribution = (data, config = {}) =>
+  request({ url: 'kb/insights/keyword-distribution', method: 'post', data: data || {}, ...config });
+export const getInsightsContentDistribution = (data, config = {}) =>
+  request({ url: 'kb/insights/content-distribution', method: 'post', data: data || {}, ...config });
+export const getInsightsTopicGraph = (data, config = {}) =>
+  request({ url: 'kb/insights/topic-graph', method: 'post', data: data || {}, ...config });
 
-export const getOntRelations = (classId) =>
-  request({ url: 'kb/ontology/relations', method: 'get', params: classId ? { classId } : {} });
-export const createOntRelation = (data) => request({ url: 'kb/ontology/relations', method: 'post', data, processing: false });
-export const updateOntRelation = (id, data) =>
-  request({ url: `kb/ontology/relations/${id}/update`, method: 'post', data, processing: false });
-export const deleteOntRelation = (id) => request({ url: `kb/ontology/relations/${id}/delete`, method: 'post' });
+// ---- LLM Wiki 管理 ----
+export const getWikiPageList = (data, config = {}) =>
+  request({ url: 'kb/wiki/pages/list', method: 'post', data: data || {}, ...config });
+export const getWikiPageDetail = (id, config = {}) =>
+  request({ url: `kb/wiki/pages/${id}/detail`, method: 'post', data: {}, ...config });
+export const updateWikiPage = (id, data) =>
+  request({ url: `kb/wiki/pages/${id}/update`, method: 'post', data, processing: false });
+export const resynthesizeWikiPage = (id) =>
+  request({ url: `kb/wiki/pages/${id}/resynthesize`, method: 'post', processing: false });
+export const submitWikiApproval = (id, comment) =>
+  request({ url: `kb/wiki/pages/${id}/submit-approval`, method: 'post', data: { comment }, processing: false });
+
+// ---- RAG 检索命中调试 ----
+export const debugKbRetrieval = (data) =>
+  request({ url: 'kb/retrieval/debug', method: 'post', data, processing: false });
+
+// ---- 文档版本替换与归档 ----
+export const uploadDocument = (formData) =>
+  request({ url: 'kb/documents/upload', method: 'post', data: formData, processing: false });
+export const uploadNewDocVersion = (id, formData) =>
+  request({ url: `kb/documents/${id}/new-version`, method: 'post', data: formData, processing: false });
+export const archiveDocument = (id) =>
+  request({ url: `kb/documents/${id}/archive`, method: 'post', processing: false });
+export const getDocVersions = (id) =>
+  request({ url: `kb/documents/${id}/versions`, method: 'post', data: {} });
+
+// ---- RAG 黄金评测集 ----
+export const listEvalCases = (data) => request({ url: 'kb/eval/cases/list', method: 'post', data });
+export const createEvalCase = (data) => request({ url: 'kb/eval/cases', method: 'post', data, processing: false });
+export const updateEvalCase = (id, data) => request({ url: `kb/eval/cases/${id}/update`, method: 'post', data, processing: false });
+export const deleteEvalCase = (id) => request({ url: `kb/eval/cases/${id}/delete`, method: 'post', processing: false });
+export const runEval = (kbId) => request({ url: 'kb/eval/runs', method: 'post', data: { kbId }, processing: false });
+export const listEvalRuns = (data) => request({ url: 'kb/eval/runs/list', method: 'post', data });
+export const compareEvalRuns = (data) => request({ url: 'kb/eval/runs/compare', method: 'post', data });

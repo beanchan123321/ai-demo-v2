@@ -2,7 +2,7 @@
 id: STD-UI-UX
 status: APPROVED
 content_status: COMPLETE
-version: 1.3.9
+version: 1.4.0
 owner: ui_ux_designer
 ---
 
@@ -84,6 +84,8 @@ Figma 回读截图 + 实现界面独立检查；参考 W3C WCAG2.2，待正式�
 交付证据字段统一见 docs/references/task-contract.md；规则ID→AC→原始报告、工具退出码与未执行依据不可缺。
 
 ## 9. 版本和变更记录
+
+1.4.0 · 2026-12-01 · APPROVED · 数据表格规范升 1.3.0：新增 Priority+ 自适应表格操作列规范，落实断点策略（<1280 外露 1 槽 / 1280~1599 外露 2 槽 / >=1600 外露 3 槽，显式封顶 4）、高危动作沉底隔离、「···」强制 click 触发与行高亮、防无意义折叠兜底、禁嵌套 el-popconfirm 与禁用项 disabledReason Tooltip；统一消费共享组件 `<AiTableActions>` 与纯计算函数 `computeTableActionLayout`，frontend-experience-polish 同步纳入表格抛光必检项。
 
 1.3.4 · 2026-11-23 · APPROVED · 对齐告警详情弹窗统一语义并补齐治理链：数据表格规范升 1.2.4（TABLE-05 排序指示器 16×16/7×4/#64748B/1.5px/三态且与标题垂直居中，TABLE-06 列表表格仅 1px #F1F5F9 横向分隔线、无竖边框）；UI 视觉规范升 1.2.3（VISUAL-16 成功语义文字 #047857、普通表单文字中性色）；页面布局模式规范升 1.3.4（PATTERNS-17 告警详情专用 680 浅色版式，PATTERNS-14 仅适用于日志详情）；规则总数 658。2026-11-23 Bean 会话「告警管理 · 告警详情弹窗这个也是」、创建时间箭头与表格竖边框问题、发送渠道与规则配置文字语义问题，与 Figma 设计规范页同步，未新增批准记录。
 

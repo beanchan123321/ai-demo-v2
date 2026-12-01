@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.kb.eval.mapper.KbEvalMapper">
+
+    <resultMap id="KbEvalCaseMap" type="com.aidemo.api.kb.eval.entity.KbEvalCase">
+        <id column="id" property="id"/>
+        <result column="tenant_id" property="tenantId"/>
+        <result column="kb_id" property="kbId"/>
+        <result column="question" property="question"/>
+        <result column="expected_doc_ids" property="expectedDocIds"/>
+        <result column="expected_keywords" property="expectedKeywords"/>
+        <result column="enabled" property="enabled"/>
+        <result column="created_at" property="createdAt"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <resultMap id="KbEvalRunMap" type="com.aidemo.api.kb.eval.entity.KbEvalRun">
+        <id column="id" property="id"/>
+        <result column="tenant_id" property="tenantId"/>
+        <result column="kb_id" property="kbId"/>
+        <result column="config_snapshot_json" property="configSnapshotJson"/>
+        <result column="total_cases" property="totalCases"/>
+        <result column="hit_rate_at_5" property="hitRateAt5"/>
+        <result column="keyword_hit_rate" property="keywordHitRate"/>
+        <result column="avg_latency_ms" property="avgLatencyMs"/>
+        <result column="detail_json" property="detailJson"/>
+        <result column="created_at" property="createdAt"/>
+    </resultMap>
+
+    <select id="selectCasesByKb" resultMap="KbEvalCaseMap">
+        SELECT id, tenant_id, kb_id, question, expected_doc_ids, expected_keywords, enabled, created_at, updated_at
+        FROM kb_eval_case
+        WHERE tenant_id = #{tenantId} AND kb_id = #{kbId}
+        ORDER BY id DESC
+        LIMIT 200
+    </select>
+
+    <select id="selectEnabledCasesByKb" resultMap="KbEvalCaseMap">
+        SELECT id, tenant_id, kb_id, question, expected_doc_ids, expected_keywords, enabled, created_at, updated_at
+        FROM kb_eval_case
+        WHERE tenant_id = #{tenantId} AND kb_id = #{kbId} AND enabled = 1
+        ORDER BY id ASC
+        LIMIT 200
+    </select>
+
+    <select id="selectCaseById" resultMap="KbEvalCaseMap">
+        SELECT id, tenant_id, kb_id, question, expected_doc_ids, expected_keywords, enabled, created_at, updated_at
+        FROM kb_eval_case
+        WHERE id = #{id} AND tenant_id = #{tenantId}
+    </select>
+
+    <insert id="insertCase" parameterType="com.aidemo.api.kb.eval.entity.KbEvalCase">
+        INSERT INTO kb_eval_case (id, tenant_id, kb_id, question, expected_doc_ids, expected_keywords, enabled)
+        VALUES (#{id}, #{tenantId}, #{kbId}, #{question}, #{expectedDocIds}, #{expectedKeywords}, COALESCE(#{enabled}, 1))
+    </insert>
+
+    <update id="updateCase" parameterType="com.aidemo.api.kb.eval.entity.KbEvalCase">
+        UPDATE kb_eval_case
+        SET question = #{question},
+            expected_doc_ids = #{expectedDocIds},
+            expected_keywords = #{expectedKeywords},
+            enabled = COALESCE(#{enabled}, enabled)
+        WHERE id = #{id} AND tenant_id = #{tenantId}
+    </update>
+
+    <delete id="deleteCase">
+        DELETE FROM kb_eval_case WHERE id = #{id} AND tenant_id = #{tenantId}
+    </delete>
+
+    <insert id="insertRun" parameterType="com.aidemo.api.kb.eval.entity.KbEvalRun">
+        INSERT INTO kb_eval_run (
+            id, tenant_id, kb_id, config_snapshot_json,
+            total_cases, hit_rate_at_5, keyword_hit_rate, avg_latency_ms, detail_json
+        ) VALUES (
+            #{id}, #{tenantId}, #{kbId}, #{configSnapshotJson},
+            #{totalCases}, #{hitRateAt5}, #{keywordHitRate}, #{avgLatencyMs}, #{detailJson}
+        )
+    </insert>
+
+    <select id="selectRunsByKb" resultMap="KbEvalRunMap">
+        SELECT id, tenant_id, kb_id, config_snapshot_json,
+               total_cases, hit_rate_at_5, keyword_hit_rate, avg_latency_ms, detail_json, created_at
+        FROM kb_eval_run
+        WHERE tenant_id = #{tenantId} AND kb_id = #{kbId}
+        ORDER BY created_at DESC, id DESC
+        LIMIT 50
+    </select>
+
+    <select id="selectRunById" resultMap="KbEvalRunMap">
+        SELECT id, tenant_id, kb_id, config_snapshot_json,
+               total_cases, hit_rate_at_5, keyword_hit_rate, avg_latency_ms, detail_json, created_at
+        FROM kb_eval_run
+        WHERE tenant_id = #{tenantId} AND id = #{id}
+    </select>
+
+</mapper>

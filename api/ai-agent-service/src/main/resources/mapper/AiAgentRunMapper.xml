@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.agent.mapper.AiAgentRunMapper">
+
+    <insert id="insertRun">
+        INSERT INTO ai_agent_run (id, tenant_id, user_id, trace_id, agent_id, agent_code, agent_name,
+                                  user_message, final_answer, status, step_count, last_step_no, total_tokens,
+                                  latency_ms, messages_json, checkpoint_json, error_message)
+        VALUES (#{id}, #{tenantId}, #{userId}, #{traceId}, #{agentId}, #{agentCode}, #{agentName},
+                #{userMessage}, #{finalAnswer}, #{status}, #{stepCount}, #{lastStepNo}, #{totalTokens},
+                #{latencyMs}, #{messagesJson}, #{checkpointJson}, #{errorMessage})
+    </insert>
+
+    <update id="updateRun">
+        UPDATE ai_agent_run
+        SET final_answer = #{finalAnswer},
+            status = #{status},
+            step_count = #{stepCount},
+            last_step_no = #{lastStepNo},
+            total_tokens = #{totalTokens},
+            latency_ms = #{latencyMs},
+            messages_json = #{messagesJson},
+            checkpoint_json = #{checkpointJson},
+            error_message = #{errorMessage}
+        WHERE tenant_id = #{tenantId} AND id = #{id}
+    </update>
+
+    <select id="findRunById" resultType="com.aidemo.api.agent.entity.AiAgentRun">
+        SELECT id, tenant_id, user_id, trace_id, agent_id, agent_code, agent_name,
+               user_message, final_answer, status, step_count, last_step_no, total_tokens,
+               latency_ms, messages_json, checkpoint_json, error_message, created_at, updated_at
+        FROM ai_agent_run
+        WHERE tenant_id = #{tenantId} AND id = #{id}
+    </select>
+
+    <select id="listRuns" resultType="com.aidemo.api.agent.entity.AiAgentRun">
+        SELECT id, tenant_id, user_id, trace_id, agent_id, agent_code, agent_name,
+               user_message, final_answer, status, step_count, last_step_no, total_tokens,
+               latency_ms, error_message, created_at, updated_at
+        FROM ai_agent_run
+        WHERE tenant_id = #{tenantId} AND user_id = #{userId}
+        <if test="agentId != null">
+            AND agent_id = #{agentId}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="countRuns" resultType="long">
+        SELECT COUNT(*)
+        FROM ai_agent_run
+        WHERE tenant_id = #{tenantId} AND user_id = #{userId}
+        <if test="agentId != null">
+            AND agent_id = #{agentId}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+    </select>
+
+    <insert id="insertStep">
+        INSERT INTO ai_agent_step (id, tenant_id, run_id, step_no, agent_code, step_type,
+                                   skill_code, tool_code, tool_args_json, args_hash, idempotency_key,
+                                   tool_result_summary, approval_status, approval_comment,
+                                   tokens_used, latency_ms, started_at, finished_at, guardrail_action)
+        VALUES (#{id}, #{tenantId}, #{runId}, #{stepNo}, #{agentCode}, #{stepType},
+                #{skillCode}, #{toolCode}, #{toolArgsJson}, #{argsHash}, #{idempotencyKey},
+                #{toolResultSummary}, #{approvalStatus}, #{approvalComment},
+                #{tokensUsed}, #{latencyMs}, #{startedAt}, #{finishedAt}, #{guardrailAction})
+    </insert>
+
+    <update id="updateStepApproval">
+        UPDATE ai_agent_step
+        SET approval_status = #{approvalStatus},
+            approval_comment = #{approvalComment},
+            tool_result_summary = #{toolResultSummary},
+            latency_ms = #{latencyMs},
+            finished_at = CURRENT_TIMESTAMP(3)
+        WHERE tenant_id = #{tenantId} AND id = #{id}
+    </update>
+
+    <select id="listStepsByRunId" resultType="com.aidemo.api.agent.entity.AiAgentStep">
+        SELECT id, tenant_id, run_id, step_no, agent_code, step_type,
+               skill_code, tool_code, tool_args_json, args_hash, idempotency_key,
+               tool_result_summary, approval_status, approval_comment,
+               tokens_used, latency_ms, started_at, finished_at, guardrail_action, created_at
+        FROM ai_agent_step
+        WHERE tenant_id = #{tenantId} AND run_id = #{runId}
+        ORDER BY step_no ASC, id ASC
+    </select>
+
+    <select id="findPendingStep" resultType="com.aidemo.api.agent.entity.AiAgentStep">
+        SELECT id, tenant_id, run_id, step_no, agent_code, step_type,
+               skill_code, tool_code, tool_args_json, args_hash, idempotency_key,
+               tool_result_summary, approval_status, approval_comment,
+               tokens_used, latency_ms, started_at, finished_at, guardrail_action, created_at
+        FROM ai_agent_step
+        WHERE tenant_id = #{tenantId} AND run_id = #{runId} AND approval_status = 'PENDING'
+        <if test="stepId != null">
+            AND id = #{stepId}
+        </if>
+        ORDER BY step_no DESC
+        LIMIT 1
+    </select>
+
+    <select id="findByIdempotencyKey" resultType="com.aidemo.api.agent.entity.AiAgentStep">
+        SELECT id, tenant_id, run_id, step_no, agent_code, step_type,
+               skill_code, tool_code, tool_args_json, args_hash, idempotency_key,
+               tool_result_summary, approval_status, approval_comment,
+               tokens_used, latency_ms, started_at, finished_at, guardrail_action, created_at
+        FROM ai_agent_step
+        WHERE tenant_id = #{tenantId} AND idempotency_key = #{idempotencyKey}
+        LIMIT 1
+    </select>
+</mapper>

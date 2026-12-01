@@ -50,4 +50,14 @@ public interface KbCategoryMapper {
             WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
             """)
     int softDelete(@Param("tenantId") long tenantId, @Param("id") long id, @Param("userId") long userId);
+
+    @Select("""
+            <script>
+            SELECT * FROM kb_category
+            WHERE tenant_id = #{tenantId} AND deleted = 0
+              AND kb_id IN <foreach collection="kbIds" item="kid" open="(" separator="," close=")">#{kid}</foreach>
+            ORDER BY sort_order, id
+            </script>
+            """)
+    List<KbCategory> selectByKbIds(@Param("tenantId") long tenantId, @Param("kbIds") List<Long> kbIds);
 }

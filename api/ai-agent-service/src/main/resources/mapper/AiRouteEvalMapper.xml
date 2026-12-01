@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.agent.mapper.AiRouteEvalMapper">
+
+    <select id="listCases" resultType="com.aidemo.api.agent.entity.AiRouteEvalCase">
+        SELECT id, tenant_id, question, expected_agent_code, expected_skill_code, expected_tool_code,
+               enabled, created_at, updated_at
+        FROM ai_route_eval_case
+        WHERE tenant_id = #{tenantId}
+        <if test="enabled != null">
+            AND enabled = #{enabled}
+        </if>
+        ORDER BY id DESC
+    </select>
+
+    <insert id="insertCase">
+        INSERT INTO ai_route_eval_case (id, tenant_id, question, expected_agent_code, expected_skill_code, expected_tool_code, enabled)
+        VALUES (#{id}, #{tenantId}, #{question}, #{expectedAgentCode}, #{expectedSkillCode}, #{expectedToolCode}, #{enabled})
+    </insert>
+
+    <delete id="deleteCase">
+        DELETE FROM ai_route_eval_case
+        WHERE tenant_id = #{tenantId} AND id = #{id}
+    </delete>
+
+    <insert id="insertRun">
+        INSERT INTO ai_route_eval_run (id, tenant_id, total_cases, agent_accuracy, skill_accuracy, avg_latency_ms, detail_json)
+        VALUES (#{id}, #{tenantId}, #{totalCases}, #{agentAccuracy}, #{skillAccuracy}, #{avgLatencyMs}, #{detailJson})
+    </insert>
+
+    <select id="listRuns" resultType="com.aidemo.api.agent.entity.AiRouteEvalRun">
+        SELECT id, tenant_id, total_cases, agent_accuracy, skill_accuracy, avg_latency_ms, detail_json, created_at
+        FROM ai_route_eval_run
+        WHERE tenant_id = #{tenantId}
+        ORDER BY id DESC
+        LIMIT #{limit}
+    </select>
+</mapper>

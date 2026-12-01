@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.ontology.mapper.OntRelationMapper">
+
+    <select id="selectAll" resultType="com.aidemo.api.ontology.entity.OntRelation">
+        SELECT id, tenant_id, source_class_id, target_class_id, code, name, aliases_json,
+               deleted, created_by, updated_by, created_at, updated_at
+        FROM ont_relation
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+        <if test="classId != null">
+            AND (source_class_id = #{classId} OR target_class_id = #{classId})
+        </if>
+        ORDER BY id ASC
+    </select>
+
+    <select id="selectAllWithBaseline" resultType="com.aidemo.api.ontology.entity.OntRelation">
+        SELECT id, tenant_id, source_class_id, target_class_id, code, name, aliases_json,
+               deleted, created_by, updated_by, created_at, updated_at
+        FROM ont_relation
+        WHERE (tenant_id = #{tenantId} OR tenant_id = 0) AND deleted = 0
+        ORDER BY tenant_id DESC, id ASC
+    </select>
+
+    <select id="selectById" resultType="com.aidemo.api.ontology.entity.OntRelation">
+        SELECT id, tenant_id, source_class_id, target_class_id, code, name, aliases_json,
+               deleted, created_by, updated_by, created_at, updated_at
+        FROM ont_relation
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+    </select>
+
+    <insert id="insert">
+        INSERT INTO ont_relation (id, tenant_id, source_class_id, target_class_id, code, name, aliases_json,
+                                  deleted, created_by, updated_by)
+        VALUES (#{id}, #{tenantId}, #{sourceClassId}, #{targetClassId}, #{code}, #{name}, #{aliasesJson},
+                0, #{createdBy}, #{updatedBy})
+    </insert>
+
+    <update id="update">
+        UPDATE ont_relation
+        SET source_class_id = #{sourceClassId},
+            target_class_id = #{targetClassId},
+            name = #{name},
+            aliases_json = #{aliasesJson},
+            updated_by = #{updatedBy}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+    </update>
+
+    <update id="softDelete">
+        UPDATE ont_relation
+        SET deleted = id,
+            updated_by = #{updatedBy}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+    </update>
+
+    <update id="softDeleteAllByTenant">
+        UPDATE ont_relation
+        SET deleted = id,
+            updated_by = #{updatedBy}
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+    </update>
+</mapper>

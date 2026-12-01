@@ -1,11 +1,11 @@
 <template>
-  <div class="ai-model-manage">
+  <div class="ai-model-manage tm-page">
     <el-card
       shadow="never"
-      class="toolbar-card"
+      class="toolbar-card tm-card ai-card-tech"
     >
       <div class="toolbar">
-        <div class="filters">
+        <div class="filters filter-bar">
           <el-select
             v-model="query.modelType"
             placeholder="模型类型"
@@ -34,16 +34,27 @@
             @keyup.enter="fetchList"
             @clear="fetchList"
           />
-          <el-button
-            type="primary"
-            @click="fetchList"
-          >
-            查询
-          </el-button>
+          <div class="ai-filter-actions">
+            <el-button
+              class="ai-btn-primary"
+              :icon="Search"
+              @click="fetchList"
+            >
+              搜索
+            </el-button>
+            <el-button
+              class="ai-btn-secondary"
+              :icon="RefreshRight"
+              @click="resetFilters"
+            >
+              重置
+            </el-button>
+          </div>
         </div>
         <el-button
           v-if="canEdit"
-          type="primary"
+          class="ai-btn-primary"
+          :icon="Plus"
           @click="openDialog(null)"
         >
           新增模型配置
@@ -53,19 +64,68 @@
 
     <el-card
       shadow="never"
-      class="table-card"
+      class="table-card tm-card ai-card-tech"
     >
+      <div
+        v-if="loading && !firstLoading"
+        class="ai-topbar-progress"
+      />
+      <el-skeleton
+        v-if="firstLoading"
+        :rows="6"
+        animated
+        class="ai-shimmer"
+      />
+      <el-empty
+        v-else-if="loadError"
+        :description="loadError"
+      >
+        <el-button
+          class="ai-btn-primary"
+          @click="fetchList"
+        >
+          重试加载
+        </el-button>
+      </el-empty>
       <el-table
-        v-loading="loading"
-        :data="rows"
+        v-else
+        :data="pagedRows"
+        max-height="calc(100vh - 280px)"
         border
         stripe
+        class="tm-table ai-table"
+        :class="{ 'ai-table-refreshing': loading }"
       >
+        <template #empty>
+          <el-empty description="暂无 AI 模型配置">
+            <el-button
+              v-if="canEdit"
+              class="ai-btn-primary"
+              @click="openDialog(null)"
+            >
+              新增模型配置
+            </el-button>
+          </el-empty>
+        </template>
         <el-table-column
           prop="logicCode"
           label="逻辑模型编码"
-          min-width="140"
-        />
+          min-width="160"
+        >
+          <template #default="{ row }">
+            <span class="ai-copyable">
+              <span>{{ row.logicCode }}</span>
+              <button
+                type="button"
+                class="ai-copyable__btn"
+                :class="{ 'is-copied': copiedCode === row.logicCode }"
+                @click="copyCode(row.logicCode)"
+              >
+                {{ copiedCode === row.logicCode ? '✓' : '复制' }}
+              </button>
+            </span>
+          </template>
+        </el-table-column>
         <el-table-column
           prop="modelType"
           label="模型类型"
@@ -102,7 +162,11 @@
           prop="timeoutMs"
           label="超时(ms)"
           width="100"
-        />
+        >
+          <template #default="{ row }">
+            <span class="ai-kpi-num">{{ row.timeoutMs }}</span>
+          </template>
+        </el-table-column>
         <el-table-column
           label="状态"
           width="100"
@@ -120,48 +184,69 @@
         </el-table-column>
         <el-table-column
           label="操作"
-          width="140"
+          width="240"
           fixed="right"
           align="center"
         >
           <template #default="{ row }">
-            <el-button
-              v-if="canEdit"
-              link
-              type="primary"
-              @click="openDialog(row)"
-            >
-              编辑
-            </el-button>
-            <el-popconfirm
-              v-if="canEdit"
-              title="确认删除该模型配置吗？"
-              @confirm="onDelete(row)"
-            >
-              <template #reference>
-                <el-button
-                  link
-                  type="danger"
-                >
-                  删除
-                </el-button>
-              </template>
-            </el-popconfirm>
+            <div class="ai-table-actions">
+              <el-button
+                class="ai-btn-ghost"
+                :icon="Connection"
+                :loading="testingId === row.id"
+                @click="onTestModel(row)"
+              >
+                测连
+              </el-button>
+              <el-button
+                v-if="canEdit"
+                class="ai-btn-ghost ai-btn-ghost--primary"
+                @click="openDialog(row)"
+              >
+                编辑
+              </el-button>
+              <el-popconfirm
+                v-if="canEdit"
+                title="确认删除该模型配置吗？"
+                @confirm="onDelete(row)"
+              >
+                <template #reference>
+                  <el-button class="ai-btn-ghost ai-btn-ghost--danger">
+                    删除
+                  </el-button>
+                </template>
+              </el-popconfirm>
+            </div>
           </template>
         </el-table-column>
       </el-table>
+
+      <div class="pagination-wrap">
+        <el-pagination
+          v-model:current-page="query.pageNum"
+          v-model:page-size="query.pageSize"
+          :hide-on-single-page="false"
+          :total="rows.length"
+          :page-sizes="[10, 20, 50]"
+          layout="total, sizes, prev, pager, next"
+        />
+      </div>
     </el-card>
 
     <el-dialog
       v-model="dialogVisible"
       :title="editingId ? '编辑模型配置' : '新增模型配置'"
-      width="560px"
+      class="ai-dialog ai-dialog--md"
+      :close-on-click-modal="false"
+      :close-on-press-escape="false"
+      :before-close="handleCloseDialog"
       destroy-on-close
     >
       <el-form
         ref="formRef"
         :model="form"
         :rules="rules"
+        class="ai-form"
         label-width="110px"
       >
         <el-form-item
@@ -255,15 +340,21 @@
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="dialogVisible = false">
+        <el-button
+          class="ai-btn-secondary"
+          :disabled="submitFlow.saving.value"
+          @click="handleCloseDialog()"
+        >
           取消
         </el-button>
         <el-button
-          type="primary"
-          :loading="saving"
+          class="ai-btn-primary"
+          :class="{ 'is-loading': submitFlow.saving.value }"
+          :loading="submitFlow.saving.value"
+          :disabled="submitFlow.saving.value || !dirtyGuard.isDirty.value"
           @click="submitForm"
         >
-          保存
+          {{ submitFlow.submitLabel.value }}
         </el-button>
       </template>
     </el-dialog>
@@ -271,29 +362,47 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { computed, onMounted, reactive, ref } from 'vue';
+import { Connection, Plus, RefreshRight, Search } from '@element-plus/icons-vue';
 import { hasPermission } from '@web/shared/src/utils/permission';
+import {
+  scrollToFirstFormError,
+  useFormDirtyGuard,
+  useFormSubmitFlow,
+  useKeyboardShortcuts
+} from '@web/shared/utils/formUX';
+import { notifyError, notifySuccess } from '@web/shared/utils/notify';
 import {
   createAiModel,
   deleteAiModel,
   listAiModels,
+  testAiModel,
   toggleAiModelStatus,
   updateAiModel
 } from '@web/shared/src/api/aiGateway/index.js';
 
-const canEdit = computed(() => hasPermission('kb:ai-model:edit'))
-const loading = ref(false)
-const saving = ref(false)
-const rows = ref([])
-const dialogVisible = ref(false)
-const editingId = ref(null)
-const formRef = ref(null)
+const canEdit = computed(() => hasPermission('ai:model:edit') || hasPermission('kb:ai-model:edit'));
+const testingId = ref(null);
+const firstLoading = ref(true);
+const loading = ref(false);
+const loadError = ref('');
+const copiedCode = ref('');
+const rows = ref([]);
+const dialogVisible = ref(false);
+const editingId = ref(null);
+const formRef = ref(null);
 
 const query = reactive({
   modelType: '',
-  keyword: ''
-})
+  keyword: '',
+  pageNum: 1,
+  pageSize: 10
+});
+
+const pagedRows = computed(() => {
+  const start = (query.pageNum - 1) * query.pageSize;
+  return rows.value.slice(start, start + query.pageSize);
+});
 
 const form = reactive({
   logicCode: '',
@@ -304,7 +413,7 @@ const form = reactive({
   apiKey: '',
   timeoutMs: 30000,
   isEnabled: 1
-})
+});
 
 const rules = {
   logicCode: [{ required: true, message: '请输入逻辑编码', trigger: 'blur' }],
@@ -312,87 +421,149 @@ const rules = {
   provider: [{ required: true, message: '请选择协议厂商', trigger: 'change' }],
   baseUrl: [{ required: true, message: '请输入 Base URL', trigger: 'blur' }],
   actualModelName: [{ required: true, message: '请输入实际模型名', trigger: 'blur' }]
-}
+};
+
+const dirtyGuard = useFormDirtyGuard(() => form);
+const submitFlow = useFormSubmitFlow({
+  submit: () => {
+    const payload = { ...form };
+    return editingId.value ? updateAiModel(editingId.value, payload) : createAiModel(payload);
+  },
+  onSuccess: async () => {
+    notifySuccess(editingId.value ? '更新成功' : '创建成功');
+    await fetchList();
+  },
+  onError: (err) => {
+    notifyError(err?.message || '保存失败，请检查配置');
+  },
+  close: () => {
+    dialogVisible.value = false;
+  }
+});
 
 function typeTag(type) {
-  if (type === 'CHAT') return 'primary'
-  if (type === 'EMBEDDING') return 'success'
-  return 'warning'
+  if (type === 'CHAT') return 'primary';
+  if (type === 'EMBEDDING') return 'success';
+  return 'warning';
+}
+
+async function copyCode(code) {
+  if (!code || typeof navigator === 'undefined' || !navigator.clipboard) return;
+  await navigator.clipboard.writeText(code);
+  copiedCode.value = code;
+  setTimeout(() => {
+    if (copiedCode.value === code) copiedCode.value = '';
+  }, 1400);
 }
 
 async function fetchList() {
-  loading.value = true
+  loading.value = true;
+  loadError.value = '';
   try {
     const res = await listAiModels({
       modelType: query.modelType || undefined,
       keyword: query.keyword || undefined
-    })
-    rows.value = res.data || res || []
+    });
+    rows.value = res.data || res || [];
+  } catch (err) {
+    loadError.value = err?.message || '模型配置加载失败，请稍后重试';
   } finally {
-    loading.value = false
+    loading.value = false;
+    firstLoading.value = false;
   }
+}
+
+function resetFilters() {
+  query.modelType = '';
+  query.keyword = '';
+  fetchList();
 }
 
 function openDialog(row) {
   if (row) {
-    editingId.value = row.id
-    form.logicCode = row.logicCode
-    form.modelType = row.modelType
-    form.provider = row.provider
-    form.baseUrl = row.baseUrl
-    form.actualModelName = row.actualModelName
-    form.apiKey = ''
-    form.timeoutMs = row.timeoutMs || 30000
-    form.isEnabled = row.isEnabled ?? 1
+    editingId.value = row.id;
+    form.logicCode = row.logicCode;
+    form.modelType = row.modelType;
+    form.provider = row.provider;
+    form.baseUrl = row.baseUrl;
+    form.actualModelName = row.actualModelName;
+    form.apiKey = '';
+    form.timeoutMs = row.timeoutMs || 30000;
+    form.isEnabled = row.isEnabled ?? 1;
   } else {
-    editingId.value = null
-    form.logicCode = ''
-    form.modelType = 'CHAT'
-    form.provider = 'OPENAI_COMPATIBLE'
-    form.baseUrl = ''
-    form.actualModelName = ''
-    form.apiKey = ''
-    form.timeoutMs = 30000
-    form.isEnabled = 1
+    editingId.value = null;
+    form.logicCode = '';
+    form.modelType = 'CHAT';
+    form.provider = 'OPENAI_COMPATIBLE';
+    form.baseUrl = '';
+    form.actualModelName = '';
+    form.apiKey = '';
+    form.timeoutMs = 30000;
+    form.isEnabled = 1;
   }
-  dialogVisible.value = true
+  dirtyGuard.resetBaseline(form);
+  formRef.value?.clearValidate();
+  dialogVisible.value = true;
+}
+
+function handleCloseDialog(done) {
+  if (submitFlow.saving.value) return;
+  dirtyGuard.confirmDiscard(() => {
+    if (typeof done === 'function') done();
+    else dialogVisible.value = false;
+  });
 }
 
 async function submitForm() {
-  await formRef.value.validate()
-  saving.value = true
   try {
-    const payload = { ...form }
-    if (editingId.value) {
-      await updateAiModel(editingId.value, payload)
-      ElMessage.success('更新成功')
-    } else {
-      await createAiModel(payload)
-      ElMessage.success('创建成功')
-    }
-    dialogVisible.value = false
-    await fetchList()
-  } finally {
-    saving.value = false
+    await formRef.value.validate();
+  } catch {
+    scrollToFirstFormError(formRef.value);
+    return;
   }
+  await submitFlow.run();
 }
 
 async function onToggleStatus(row, val) {
   try {
-    await toggleAiModelStatus(row.id, val)
-    ElMessage.success(val === 1 ? '已启用' : '已停用')
+    await toggleAiModelStatus(row.id, val);
+    notifySuccess(val === 1 ? '已启用' : '已停用');
   } catch {
-    row.isEnabled = val === 1 ? 0 : 1
+    row.isEnabled = val === 1 ? 0 : 1;
+  }
+}
+
+async function onTestModel(row) {
+  if (!row?.id || testingId.value) return;
+  testingId.value = row.id;
+  try {
+    const res = await testAiModel(row.id);
+    const data = res?.data || {};
+    if (data.reachable) {
+      notifySuccess(`连通成功 (${data.latencyMs ?? 0} ms)`);
+    } else {
+      notifyError(data.message || '模型连通性测试失败');
+    }
+  } catch (err) {
+    notifyError(err?.message || '模型连通性测试失败');
+  } finally {
+    testingId.value = null;
   }
 }
 
 async function onDelete(row) {
-  await deleteAiModel(row.id)
-  ElMessage.success('删除成功')
-  await fetchList()
+  await deleteAiModel(row.id);
+  notifySuccess('删除成功');
+  await fetchList();
 }
 
-onMounted(fetchList)
+useKeyboardShortcuts({
+  enabled: () => dialogVisible.value,
+  onSave: () => submitForm(),
+  onEscape: () => handleCloseDialog()
+});
+
+onMounted(fetchList);
 </script>
 
 <style scoped>
@@ -415,5 +586,11 @@ onMounted(fetchList)
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+.pagination-wrap {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
 }
 </style>

@@ -29,5 +29,9 @@
         <module>kb-service</module>
         <!-- ai-gateway-service：AI 模型动态路由网关（Spring AI 2.1） -->
         <module>ai-gateway-service</module>
+        <!-- ai-agent-service：多 Agent + 渐进式 Skill 编排服务 -->
+        <module>ai-agent-service</module>
+        <!-- ontology-service：独立企业本体与三绑定语义中枢 -->
+        <module>ontology-service</module>
     </modules>
 </project>

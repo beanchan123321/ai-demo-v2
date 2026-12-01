@@ -152,7 +152,7 @@
     "synced_at": "2026-11-28T22:46:53+08:00",
     "mode": "index_row",
     "notion_url": "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
-    "note": "ADV-141 欠账补传（ADV-143 清理批次一并执行）：02 分区关键资产索引数据字典行更新为 dict-v1.2.2-20261128 口径（8 业务库 96 张表 + ADV-143 清理 3 张废弃功能表登记），旧路径 docs/data/DATA-DICTIONARY.md 引用清除；回读命中"
+    "note": "added ontology_hub three-binding & snapshot tables"
   },
   {
     "repo": "docs/diagrams/db-er.drawio",
@@ -161,7 +161,7 @@
     "synced_at": "2026-11-28T22:46:53+08:00",
     "mode": "index_row",
     "notion_url": "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
-    "note": "ADV-141 欠账补传（ADV-143 清理批次一并执行）：02 分区关键资产索引新增 ER 图行（46 实体 / 38 条逻辑外键，admin/日志/监控/知识库/AI 网关五域，dw/bi 域 Mermaid 速览见数据字典）；回读命中"
+    "note": "added ai_agent ER nodes & edges"
   },
   {
     "repo": "docs/architecture/data-bi.md",
@@ -302,5 +302,77 @@
     "mode": "conclusion_row",
     "notion_url": "https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e",
     "note": "NOT_RUN：update_content 需审批且本会话审批策略 never，07 分区批次3/4 结论行未写入；结论文案已备于 sync.md，Notion 写权限恢复后按 sync.md 本批段落补写"
+  },
+  {
+    "repo": "docs/prd/ADV-PHASE2-ai-agent-platform.md",
+    "notion": "01 · 产品与需求",
+    "status": "pending",
+    "note": "ai-agent-service Phase 2 PRD (local SSOT)"
+  },
+  {
+    "repo": "docs/architecture/ai-agent-platform/CURRENT.md",
+    "notion": "02 · 架构与决策",
+    "status": "pending",
+    "note": "ai-agent-service architecture & tool contract"
+  },
+  {
+    "repo": "docs/architecture/ADR-ai-platform-ontology-roadmap.md",
+    "notion": "02 · 架构与决策",
+    "status": "pending",
+    "note": "Step 3A ontology-service ADR；2026-12-01 菜单清单已收口本体建模至 /ontology，Notion 正文仍 pending"
+  },
+  {
+    "repo": "docs/architecture/kb-service/CURRENT.md",
+    "notion": "02 · 架构与决策 分区子页《2026-11-29 kb-service 技术开发文档》",
+    "status": "synced",
+    "synced_at": "2026-12-01T11:13:19+08:00",
+    "mode": "index_row",
+    "notion_url": "https://app.notion.com/p/426c164a7ba081169d2fe51271dc9ef8",
+    "note": "2026-12-01 本体建模菜单收口：子页状态 v1.1、前端映射 4 页、版本结论行回读命中"
+  },
+  {
+    "repo": "ops/mysql/migration/20261201-kb-ontology-menu-retire.sql",
+    "notion": "02 · 架构与决策",
+    "status": "synced",
+    "synced_at": "2026-12-01T11:08:36+08:00",
+    "mode": "index_row",
+    "notion_url": "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
+    "note": "关键资产索引新增 kb 菜单收口迁移行；菜单 203 下线与权限码迁移回读命中"
+  },
+  {
+    "repo": "ops/mysql/init/09-kb-menu-seed.sql",
+    "notion": "02 · 架构与决策",
+    "status": "synced",
+    "synced_at": "2026-12-01T11:08:36+08:00",
+    "mode": "index_row",
+    "notion_url": "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
+    "note": "随「kb 菜单收口迁移」索引行登记：新装库菜单 203 下线，306/307/308 权限保留"
+  },
+  {
+    "repo": "ops/mysql/init/14-ontology-menu-seed.sql",
+    "notion": "02 · 架构与决策",
+    "status": "synced",
+    "synced_at": "2026-12-01T11:08:36+08:00",
+    "mode": "index_row",
+    "notion_url": "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
+    "note": "随「kb 菜单收口迁移」索引行登记：权限码 ontology:hub:view，权限 ID 不变"
+  },
+  {
+    "repo": "ops/mysql/init/02-seed-core.sql",
+    "notion": "02 · 架构与决策",
+    "status": "synced",
+    "synced_at": "2026-12-01T11:08:36+08:00",
+    "mode": "index_row",
+    "notion_url": "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
+    "note": "随「kb 菜单收口迁移」索引行登记：基线种子菜单 203 同步下线"
+  },
+  {
+    "repo": "api/kb-service/src/main/java/com/aidemo/api/kb/base/service/KbDocumentService.java",
+    "notion": "02 · 架构与决策",
+    "status": "synced",
+    "synced_at": "2026-12-01T11:55:00+08:00",
+    "mode": "index_row",
+    "notion_url": "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
+    "note": "随「KB 文档上传/归档守卫/版本链」索引行登记：ADV-156 三诉求落地（上传方式、lifecycle 守卫、版本链查询）"
   }
 ]

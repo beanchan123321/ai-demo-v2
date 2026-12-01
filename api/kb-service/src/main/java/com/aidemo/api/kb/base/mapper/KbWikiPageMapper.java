@@ -6,6 +6,8 @@ import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
+import java.util.List;
+
 /**
  * LLM Wiki 词条 Mapper（含乐观锁版本更新与源文档下架标记）。
  */
@@ -76,4 +78,77 @@ public interface KbWikiPageMapper {
     int markNeedReviewByDocId(@Param("tenantId") long tenantId,
                               @Param("docIdPattern") String docIdPattern,
                               @Param("userId") long userId);
+
+    /**
+     * 源文档删除或编辑退回草稿时，软删除关联该 docId 的 Wiki 词条（待下次审批通过后重新合成）。
+     */
+    @Update("""
+            UPDATE kb_wiki_page
+            SET deleted = id, updated_by = #{userId}
+            WHERE tenant_id = #{tenantId}
+              AND deleted = 0
+              AND source_doc_ids LIKE CONCAT('%', #{docIdPattern}, '%')
+            """)
+    int softDeleteByDocId(@Param("tenantId") long tenantId,
+                          @Param("docIdPattern") String docIdPattern,
+                          @Param("userId") long userId);
+
+    @Update("""
+            UPDATE kb_wiki_page
+            SET need_review = #{needReview}, updated_by = #{userId}
+            WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
+            """)
+    int updateNeedReview(@Param("tenantId") long tenantId,
+                         @Param("id") long id,
+                         @Param("needReview") boolean needReview,
+                         @Param("userId") long userId);
+
+    @Select("""
+            <script>
+            SELECT * FROM kb_wiki_page
+            WHERE tenant_id = #{tenantId} AND deleted = 0
+              AND kb_id IN <foreach collection="kbIds" item="kid" open="(" separator="," close=")">#{kid}</foreach>
+            <if test="approvalStatus != null and approvalStatus != ''"> AND approval_status = #{approvalStatus}</if>
+            <if test="keyword != null and keyword != ''">
+              AND (title LIKE CONCAT('%', #{keyword}, '%') OR aliases LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            ORDER BY updated_at DESC, id DESC LIMIT #{offset}, #{size}
+            </script>
+            """)
+    List<KbWikiPage> selectScopedPage(@Param("tenantId") long tenantId,
+                                      @Param("kbIds") List<Long> kbIds,
+                                      @Param("approvalStatus") String approvalStatus,
+                                      @Param("keyword") String keyword,
+                                      @Param("offset") int offset,
+                                      @Param("size") int size);
+
+    @Select("""
+            <script>
+            SELECT COUNT(*) FROM kb_wiki_page
+            WHERE tenant_id = #{tenantId} AND deleted = 0
+              AND kb_id IN <foreach collection="kbIds" item="kid" open="(" separator="," close=")">#{kid}</foreach>
+            <if test="approvalStatus != null and approvalStatus != ''"> AND approval_status = #{approvalStatus}</if>
+            <if test="keyword != null and keyword != ''">
+              AND (title LIKE CONCAT('%', #{keyword}, '%') OR aliases LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            </script>
+            """)
+    long countScoped(@Param("tenantId") long tenantId,
+                     @Param("kbIds") List<Long> kbIds,
+                     @Param("approvalStatus") String approvalStatus,
+                     @Param("keyword") String keyword);
+
+    @Select("""
+            <script>
+            SELECT id, kb_id, category_id, title, aliases, approval_status, source_doc_ids, created_at, updated_at
+            FROM kb_wiki_page
+            WHERE tenant_id = #{tenantId} AND deleted = 0 AND approval_status = 'APPROVED'
+              AND kb_id IN <foreach collection="kbIds" item="kid" open="(" separator="," close=")">#{kid}</foreach>
+            <if test="startTime != null"> AND created_at &gt;= #{startTime}</if>
+            ORDER BY updated_at DESC, id DESC
+            </script>
+            """)
+    List<KbWikiPage> selectInsightWikis(@Param("tenantId") long tenantId,
+                                        @Param("kbIds") List<Long> kbIds,
+                                        @Param("startTime") java.time.LocalDateTime startTime);
 }

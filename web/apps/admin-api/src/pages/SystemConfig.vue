@@ -80,7 +80,7 @@ import { ElMessage } from 'element-plus';
 import { getSystemConfig, saveSystemConfig } from '@web/shared/src/api/systemConfig';
 import { useSystemConfigStore } from '@web/shared/src/store/systemConfig';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
-import defaultLogo from '@web/shared/src/assets/brand/state-grid-logo.png';
+import defaultLogo from '@web/shared/src/assets/brand/ai-hub-logo.svg';
 
 const sysConfigStore = useSystemConfigStore();
 

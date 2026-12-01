@@ -13,6 +13,8 @@ COPY web/apps/data-warehouse/dist /usr/share/nginx/html/micro/data-warehouse
 COPY web/apps/data-bi/dist /usr/share/nginx/html/micro/data-bi
 COPY web/apps/monitor/dist /usr/share/nginx/html/micro/monitor
 COPY web/apps/kb/dist /usr/share/nginx/html/micro/kb
+COPY web/apps/agent/dist /usr/share/nginx/html/micro/agent
+COPY web/apps/ontology/dist /usr/share/nginx/html/micro/ontology
 
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]

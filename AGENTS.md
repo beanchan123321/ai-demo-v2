@@ -71,7 +71,7 @@ ai-demo-v2 的核心定位是**企业智能中枢（Enterprise Intelligence Hub�
 | 前端 | Vue 3 + Vite 8 + Element Plus + Pinia | Vue 3.5.x / Vite 8.0.x / Element Plus 2.13.7 / Pinia 3.0.x |
 | 部署 | Docker Compose（K8s 清单留档不演进） | — |
 
-约定：多模块微服务（2026-11-21 起，ADV-13），根 POM 聚合 `common`、`api/*`、`gateway/admin-gateway`（2026-11-27 新增 kb-service 端口 8092），Sonar 按模块路径扫描；统一 MyBatis 禁 MyBatis-Plus；springdoc/knife4j 默认关闭，网关不路由 API 文档；JaCoCo 下限 1%（仅存量防回归基线，见测试双轨口径）、CycloneDX SBOM、ArchUnit 红线；版本/模块/中间件变更时同步更新本表与根 `pom.xml`。
+约定：多模块微服务（2026-11-21 起，ADV-13），根 POM 聚合 `common`、`api/*`、`gateway/admin-gateway`（2026-11-27 新增 kb-service 端口 8092，2026-11-30 新增 ai-gateway-service 端口 8093、ai-agent-service 端口 8094、ontology-service 端口 8095），Sonar 按模块路径扫描；统一 MyBatis 禁 MyBatis-Plus；springdoc/knife4j 默认关闭，网关不路由 API 文档；JaCoCo 下限 1%（仅存量防回归基线，见测试双轨口径）、CycloneDX SBOM、ArchUnit 红线；版本/模块/中间件变更时同步更新本表与根 `pom.xml`。
 
 ## Project Tracking (Jira)
 

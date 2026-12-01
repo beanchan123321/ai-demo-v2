@@ -11,6 +11,7 @@ import com.aidemo.api.kb.ontology.mapper.OntRelationMapper;
 import com.aidemo.api.kb.ontology.vo.ClassNode;
 import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.id.SnowflakeIdGenerator;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+@Slf4j
 @Service
 public class OntClassService {
 
@@ -61,6 +63,7 @@ public class OntClassService {
         e.setCreatedBy(userId);
         e.setUpdatedBy(userId);
         classMapper.insert(e);
+        log.info("新增本体类: tenantId={}, classId={}, code={}, parentId={}", tenantId, e.getId(), e.getCode(), parentId);
         return e;
     }
 

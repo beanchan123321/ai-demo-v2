@@ -211,6 +211,6 @@ class WikiAutoSyncTest {
         docService.delete(300L);
 
         verify(documentMapper).softDelete(1L, 300L, 88L);
-        verify(wikiPageMapper).markNeedReviewByDocId(1L, "300", 88L);
+        verify(wikiPageMapper).softDeleteByDocId(1L, "300", 88L);
     }
 }

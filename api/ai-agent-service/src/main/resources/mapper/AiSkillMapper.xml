@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.agent.mapper.AiSkillMapper">
+
+    <select id="list" resultType="com.aidemo.api.agent.entity.AiSkill">
+        SELECT id, tenant_id, code, name, description, instructions_md,
+               version, status, visibility, deleted, created_at, updated_at
+        FROM ai_skill
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+        <if test="keyword != null and keyword != ''">
+            AND (code LIKE CONCAT('%', #{keyword}, '%')
+                 OR name LIKE CONCAT('%', #{keyword}, '%')
+                 OR description LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY id DESC
+    </select>
+
+    <select id="findById" resultType="com.aidemo.api.agent.entity.AiSkill">
+        SELECT id, tenant_id, code, name, description, instructions_md,
+               version, status, visibility, deleted, created_at, updated_at
+        FROM ai_skill
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+    </select>
+
+    <select id="findByCode" resultType="com.aidemo.api.agent.entity.AiSkill">
+        SELECT id, tenant_id, code, name, description, instructions_md,
+               version, status, visibility, deleted, created_at, updated_at
+        FROM ai_skill
+        WHERE tenant_id = #{tenantId} AND code = #{code} AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="listPublishedByAgent" resultType="com.aidemo.api.agent.entity.AiSkill">
+        SELECT s.id, s.tenant_id, s.code, s.name, s.description, s.instructions_md,
+               s.version, s.status, s.visibility, s.deleted, s.created_at, s.updated_at
+        FROM ai_skill s
+        INNER JOIN ai_agent_skill_rel r ON r.skill_id = s.id AND r.tenant_id = s.tenant_id
+        WHERE r.tenant_id = #{tenantId}
+          AND r.agent_id = #{agentId}
+          AND s.deleted = 0
+          AND s.status = 'PUBLISHED'
+        ORDER BY s.id ASC
+    </select>
+
+    <insert id="insert">
+        INSERT INTO ai_skill (id, tenant_id, code, name, description, instructions_md,
+                              version, status, visibility, deleted)
+        VALUES (#{id}, #{tenantId}, #{code}, #{name}, #{description}, #{instructionsMd},
+                #{version}, #{status}, #{visibility}, 0)
+    </insert>
+
+    <update id="update">
+        UPDATE ai_skill
+        SET name = #{name},
+            description = #{description},
+            instructions_md = #{instructionsMd},
+            visibility = #{visibility},
+            version = version + 1
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+    </update>
+
+    <update id="publish">
+        UPDATE ai_skill
+        SET status = 'PUBLISHED'
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+    </update>
+
+    <update id="softDelete">
+        UPDATE ai_skill
+        SET deleted = id
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+    </update>
+
+    <select id="listToolCodes" resultType="java.lang.String">
+        SELECT tool_code
+        FROM ai_skill_tool_rel
+        WHERE tenant_id = #{tenantId} AND skill_id = #{skillId}
+        ORDER BY id ASC
+    </select>
+
+    <delete id="deleteToolRels">
+        DELETE FROM ai_skill_tool_rel
+        WHERE tenant_id = #{tenantId} AND skill_id = #{skillId}
+    </delete>
+
+    <insert id="insertToolRel">
+        INSERT INTO ai_skill_tool_rel (id, tenant_id, skill_id, tool_code)
+        VALUES (#{id}, #{tenantId}, #{skillId}, #{toolCode})
+    </insert>
+</mapper>

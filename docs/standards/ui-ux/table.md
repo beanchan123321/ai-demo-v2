@@ -2,7 +2,7 @@
 id: SPEC-UI-TABLE
 status: APPROVED
 content_status: COMPLETE
-version: 1.2.5
+version: 1.3.0
 owner: ui_ux_designer
 ---
 
@@ -45,8 +45,36 @@ Element Plus 2.13.x el-table/pagination 能力优先复用；表格视觉（斑�
 
 1. 设计阶段按字段清单产出列定义表（列名/对齐/宽度策略/格式/空值），评审后再画表格。
 2. 操作列先列权限矩阵再定平铺与「更多」的分配；危险操作统一红色+确认。
+3. 操作列采用 Priority+ 自适应布局：<1280px（含窄容器模式）外露 1 个，1280~1599px 外露 2 个，>=1600px 外露 3 个；`maxVisible` 显式数值封顶 4。优先按 `priority` 降序填满外露槽位，删除/归档/停用等 `danger` 动作默认沉底收入「···」分隔危险区（仅过滤后总动作数 <=2 且槽位足够时可外露）。若折叠区只剩 1 个非高危动作，直接外露并取消「···」，避免无意义折叠。
+4. 操作列统一使用共享组件 `<AiTableActions>` 与纯计算函数 `computeTableActionLayout`；「···」菜单必须 `trigger="click"`，严禁 hover 触发；展开时当前行加 `.is-menu-open` 并向父级抛 `menu-open-change`。禁用项保留显示并通过 `disabledReason` Tooltip 说明，例如「内置规则不可删除」。菜单内按 `flow/manage/danger` 自动分组与分隔，危险项置底标红；禁止在下拉菜单项内嵌套 `el-popconfirm`。
 3. 分页器做成统一封装，全站引用一份配置，避免逐页手拼。
 4. 密集型监控页需要紧凑行高时按域统一批准，不逐页自定。
+
+### Priority+ 自适应表格操作列规范
+
+- 分辨率断点策略：视口 `<1280px` 外露 1 个紧急/主动作，`1280~1599px` 外露 2 个，`>=1600px` 外露 3 个；外露槽位可按 `maxVisible` 显式控制且单行封顶 4 个。`ResizeObserver` 或防抖 `resize` 变化时实时重算，组件以 `action` / `menu-open-change` 事件与父级通信。
+- 高危沉底：`danger === true` 的删除/归档/停用类动作默认进入「···」隔离区（`group: 'danger'` 置底标红）；仅当过滤后总动作数 <=2 且槽位足够时才允许外露。
+- 触发与状态：`···` 强制 `trigger="click"`，严禁 hover 误触；菜单展开时为当前行添加 `.is-menu-open` 高亮并抛出 `menu-open-change`，防止视线迷失。
+- 禁止嵌套确认：下拉菜单项内不得嵌套 `el-popconfirm`；高危确认走行内 `danger` 按钮确认或菜单触发后的确认弹窗。
+- 防无意义折叠：折叠区仅剩 1 个非高危普通动作时直接外露并取消「···」，绝不出现空下拉菜单；权限过滤后无可折叠项时同样隐藏「···」。
+- 组件用法示例：
+
+```vue
+<AiTableActions
+  :actions="rowActions"
+  @action="onRowAction"
+  @menu-open-change="open => onRowMenuOpen(row, open)"
+/>
+```
+
+```js
+const rowActions = [
+  { key: 'detail', label: '详情', priority: 3, handler: row => openDetail(row) },
+  { key: 'edit', label: '编辑', priority: 2, handler: row => openEdit(row) },
+  { key: 'export', label: '导出', priority: 1, group: 'manage' },
+  { key: 'delete', label: '删除', priority: 0, danger: true, disabledReason: '内置规则不可删除', permission: 'system:delete' }
+];
+```
 
 ## 6. 禁止事项、失败及例外
 
@@ -58,11 +86,15 @@ Element Plus 2.13.x el-table/pagination 能力优先复用；表格视觉（斑�
 
 反例：操作列 5 个 link 无间距挤成文字串；触发值列自动布局折行；数字空值显示 0 被误读为零值；末页删除后停留在空页；空值用全角「—」或直接留白；长名称撑破列宽折成三行。「状态」「名称」列也挂排序箭头；行内「详情」是品牌蓝、操作项带浅色底；操作顺序写成「删除→编辑→详情」。
 
+Priority+ 反例：视口 1440px 仍外露 5 个操作；删除项排进外露首槽；`···` 用 hover 触发导致行切换误开；菜单项内嵌套 `el-popconfirm`；折叠区只剩 1 个普通动作仍强制收起形成无意义 `···`；禁用项不保留或无 `disabledReason` 提示。
+
 ## 8. 验证、工具和交付验收
 
 设计交付含列定义表与操作列/批量/分页走查记录；实现验收核对空值、权限渲染、末页回退、条件保留与批量条可见性。工具：repository（代码核对）、figma（节点核对）、playwright（行为实测）。运行证据写 .artifacts/agent-system/<task>/。交付至少包含任务/规范版本、范围、规则 ID→AC→原始证据、未执行依据、风险与复验。
 
 ## 9. 版本、评审及维护
+
+1.3.0 · 2026-12-01 · APPROVED · 新增 Priority+ 自适应表格操作列规范：<1280px 外露 1 槽、1280~1599px 外露 2 槽、>=1600px 外露 3 槽（显式封顶 4），`priority` 降序填槽；高危动作默认沉底「···」危险隔离区（总动作数 <=2 且槽位足够时例外）；折叠区仅剩 1 个非高危动作直接外露并取消「···」；「···」强制 `trigger="click"` 严禁 hover，展开时行加 `.is-menu-open` 并抛 `menu-open-change`；禁用项保留并支持 `disabledReason` Tooltip；菜单项禁嵌套 `el-popconfirm`；统一使用 `<AiTableActions>` / `computeTableActionLayout`。
 
 1.2.4 · 2026-11-23 · APPROVED · SPEC-UI-TABLE-05 补齐排序指示器视觉/对齐/三态口径：统一 16×16 承载、7×4 双向箭头、#64748B/1.5px、与标题垂直居中并 inline 位于文字右侧，禁止所有字段挂排序或箭头换行；SPEC-UI-TABLE-06 明确列表表格只保留 1px #F1F5F9 横向分隔线，左右与上边框为 0，禁止竖向边框与独立竖线容器。2026-11-23 Bean 会话指出创建时间箭头下换行、表格样式不统一且不应有竖边框；Figma 设计规范页已同步，未新增批准记录。
 

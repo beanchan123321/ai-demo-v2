@@ -109,17 +109,18 @@ public class OperationLogAspect {
      * 解析先于首个解引用执行：登录等未标注方法若先解引用会触发 NPE。
      */
     private OperationLog resolveEffectiveLog(ProceedingJoinPoint joinPoint, OperationLog operationLog) {
-        OperationLog effectiveLog = operationLog;
-        if (effectiveLog != null || joinPoint.getTarget() == null) {
-            return effectiveLog;
+        if (joinPoint.getSignature() instanceof MethodSignature sig) {
+            OperationLog methodLog = sig.getMethod().getAnnotation(OperationLog.class);
+            if (methodLog != null) {
+                return methodLog;
+            }
         }
-        org.aspectj.lang.reflect.MethodSignature sig =
-                (org.aspectj.lang.reflect.MethodSignature) joinPoint.getSignature();
-        effectiveLog = sig.getMethod().getAnnotation(OperationLog.class);
-        if (effectiveLog == null) {
-            effectiveLog = joinPoint.getTarget().getClass().getAnnotation(OperationLog.class);
+        if (operationLog != null) {
+            return operationLog;
         }
-        return effectiveLog;
+        return joinPoint.getTarget() != null
+                ? joinPoint.getTarget().getClass().getAnnotation(OperationLog.class)
+                : null;
     }
 
     /** 构建基础日志事件（模块/操作/HTTP 上下文/操作人/请求参数/IP/requestId） */

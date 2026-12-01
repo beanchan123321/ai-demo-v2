@@ -18,6 +18,10 @@ public class KbDocument extends BaseEntity {
     private String syncStatus;
     private Integer retryCount;
     private String errorMsg;
+    private Integer docVersion;
+    private Long supersededBy;
+    private java.time.LocalDateTime effectiveUntil;
+    private String lifecycleStatus;
 
     /** 展示用所属组织名称（非数据库列；本类非 Serializable，无需 transient）。 */
     private String deptName;

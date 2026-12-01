@@ -11,6 +11,7 @@ import com.aidemo.api.kb.common.event.KbApprovedEvent;
 import com.aidemo.api.kb.common.tenant.TenantContext;
 import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.id.SnowflakeIdGenerator;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 
 /** 通用轻量级审批：DOC / ONTOLOGY 共用一套状态机与审批记录。 */
+@Slf4j
 @Service
 public class ApprovalService {
 
@@ -53,6 +55,8 @@ public class ApprovalService {
     @Transactional(rollbackFor = Exception.class)
     public KbApprovalRecord approve(BizType bizType, long bizId, String comment) {
         KbApprovalRecord approval = transit(bizType, bizId, ApprovalAction.APPROVE, comment);
+        log.info("审批通过并发布入库事件: tenantId={}, bizType={}, bizId={}, operatorId={}",
+                approval.getTenantId(), bizType, bizId, approval.getOperatorId());
         publisher.publishEvent(new KbApprovedEvent(approval.getTenantId(), bizType, bizId,
                 approval.getOperatorId(), Instant.now()));
         return approval;
@@ -82,8 +86,12 @@ public class ApprovalService {
         ApprovalStatus from = target.currentStatus(tenantId, bizId);
         ApprovalStatus to = ApprovalStateMachine.next(from, action);
         if (!target.casStatus(tenantId, bizId, from, to, userId)) {
+            log.warn("审批状态并发冲突: tenantId={}, bizType={}, bizId={}, from={}, action={}",
+                    tenantId, bizType, bizId, from, action);
             throw new BusinessException(CONFLICT_STATE, "状态已被其他操作变更，请刷新后重试");
         }
+        log.info("审批状态流转: tenantId={}, bizType={}, bizId={}, from={}, to={}, action={}, userId={}",
+                tenantId, bizType, bizId, from, to, action, userId);
 
         KbApprovalRecord r = new KbApprovalRecord();
         r.setId(idGenerator.nextId());

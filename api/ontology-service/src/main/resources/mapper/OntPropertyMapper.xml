@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.ontology.mapper.OntPropertyMapper">
+
+    <select id="selectByClass" resultType="com.aidemo.api.ontology.entity.OntProperty">
+        SELECT id, tenant_id, class_id, code, name, data_type, is_required,
+               aliases_json, property_kind, metric_formula, deleted, created_by, updated_by, created_at, updated_at
+        FROM ont_property
+        WHERE tenant_id = #{tenantId} AND class_id = #{classId} AND deleted = 0
+        ORDER BY id ASC
+    </select>
+
+    <select id="selectByClassIds" resultType="com.aidemo.api.ontology.entity.OntProperty">
+        SELECT id, tenant_id, class_id, code, name, data_type, is_required,
+               aliases_json, property_kind, metric_formula, deleted, created_by, updated_by, created_at, updated_at
+        FROM ont_property
+        WHERE deleted = 0
+        <if test="classIds != null and classIds.size() > 0">
+            AND class_id IN
+            <foreach collection="classIds" item="cid" open="(" separator="," close=")">
+                #{cid}
+            </foreach>
+        </if>
+        <if test="classIds == null or classIds.size() == 0">
+            AND 1 = 0
+        </if>
+        ORDER BY tenant_id DESC, id ASC
+    </select>
+
+    <select id="selectAllByTenant" resultType="com.aidemo.api.ontology.entity.OntProperty">
+        SELECT id, tenant_id, class_id, code, name, data_type, is_required,
+               aliases_json, property_kind, metric_formula, deleted, created_by, updated_by, created_at, updated_at
+        FROM ont_property
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+        ORDER BY id ASC
+    </select>
+
+    <select id="selectById" resultType="com.aidemo.api.ontology.entity.OntProperty">
+        SELECT id, tenant_id, class_id, code, name, data_type, is_required,
+               aliases_json, property_kind, metric_formula, deleted, created_by, updated_by, created_at, updated_at
+        FROM ont_property
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+    </select>
+
+    <insert id="insert">
+        INSERT INTO ont_property (id, tenant_id, class_id, code, name, data_type, is_required,
+                                  aliases_json, property_kind, metric_formula, deleted, created_by, updated_by)
+        VALUES (#{id}, #{tenantId}, #{classId}, #{code}, #{name}, #{dataType}, #{isRequired},
+                #{aliasesJson}, #{propertyKind}, #{metricFormula}, 0, #{createdBy}, #{updatedBy})
+    </insert>
+
+    <update id="update">
+        UPDATE ont_property
+        SET name = #{name},
+            data_type = #{dataType},
+            is_required = #{isRequired},
+            aliases_json = #{aliasesJson},
+            property_kind = #{propertyKind},
+            metric_formula = #{metricFormula},
+            updated_by = #{updatedBy}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+    </update>
+
+    <update id="softDelete">
+        UPDATE ont_property
+        SET deleted = id,
+            updated_by = #{updatedBy}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+    </update>
+
+    <update id="softDeleteAllByTenant">
+        UPDATE ont_property
+        SET deleted = id,
+            updated_by = #{updatedBy}
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+    </update>
+</mapper>

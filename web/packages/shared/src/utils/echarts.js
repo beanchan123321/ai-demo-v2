@@ -14,7 +14,10 @@ import {
   ScatterChart,
   FunnelChart,
   RadarChart,
-  MapChart
+  MapChart,
+  TreemapChart,
+  SunburstChart,
+  GraphChart
 } from 'echarts/charts';
 import {
   GridComponent,
@@ -41,6 +44,9 @@ echarts.use([
   FunnelChart,
   RadarChart,
   MapChart,
+  TreemapChart,
+  SunburstChart,
+  GraphChart,
   GridComponent,
   TooltipComponent,
   LegendComponent,

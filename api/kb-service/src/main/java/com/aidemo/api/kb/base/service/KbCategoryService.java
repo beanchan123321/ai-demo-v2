@@ -9,6 +9,7 @@ import com.aidemo.api.kb.common.Checks;
 import com.aidemo.api.kb.common.tenant.TenantContext;
 import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.id.SnowflakeIdGenerator;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,6 +18,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+@Slf4j
 @Service
 public class KbCategoryService {
 
@@ -38,7 +40,9 @@ public class KbCategoryService {
     /** 一次查出知识库下全部分类，内存组树（sort_order, id 排序）。 */
     public List<CategoryNode> tree(long kbId) {
         baseService.get(kbId);
-        return buildTree(categoryMapper.selectByKb(TenantContext.tenantId(), kbId));
+        List<CategoryNode> tree = buildTree(categoryMapper.selectByKb(TenantContext.tenantId(), kbId));
+        log.debug("查询分类树: tenantId={}, kbId={}, roots={}", TenantContext.tenantId(), kbId, tree.size());
+        return tree;
     }
 
     static List<CategoryNode> buildTree(List<KbCategory> all) {

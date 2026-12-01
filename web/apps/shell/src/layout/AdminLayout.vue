@@ -940,4 +940,16 @@ function handleCommand(cmd) {
 .layout-aside .sidebar-menu.el-menu--collapse .el-sub-menu__title .el-icon {
   margin-right: 0;
 }
+
+/* 折叠态侧边栏弹出子菜单（teleport 至 body）当前激活项保持主色底+白字，防止白字配白底一片空白 */
+.el-menu--popup .el-menu-item.is-active {
+  background: var(--ai-color-primary);
+  color: var(--ai-text-sidebar-active);
+  border-radius: 6px;
+}
+
+.el-menu--popup .el-menu-item.is-active:hover {
+  background: var(--ai-color-primary-strong);
+  color: var(--ai-text-sidebar-active);
+}
 </style>

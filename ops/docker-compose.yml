@@ -663,8 +663,9 @@ services:
     container_name: ai-v2-data-bi
     restart: unless-stopped
     environment:
-      JAVA_OPTS: "-Xms256m -Xmx1g -XX:+UseZGC -XX:+UseContainerSupport -XX:+ExitOnOutOfMemoryError -Djava.net.preferIPv4Stack=true -Duser.timezone=Asia/Shanghai"
+      JAVA_OPTS: "-Xms256m -Xmx1g -XX:+UseZGC -XX:+UseContainerSupport -XX:+ExitOnOutOfMemoryError -Djava.net.preferIPv4Stack=true -Duser.timezone=Asia/Shanghai -Drocketmq.client.logRoot=/app/logs/rocketmqlogs"
       TZ: Asia/Shanghai
+      LOG_DIR: /app/logs
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
       SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
       SPRING_CLOUD_NACOS_DISCOVERY_USERNAME: nacos
@@ -711,8 +712,9 @@ services:
     container_name: ai-v2-monitor-service
     restart: unless-stopped
     environment:
-      JAVA_OPTS: "-Xms256m -Xmx1g -XX:+UseZGC -XX:+UseContainerSupport -XX:+ExitOnOutOfMemoryError -Djava.net.preferIPv4Stack=true -Duser.timezone=Asia/Shanghai"
+      JAVA_OPTS: "-Xms256m -Xmx1g -XX:+UseZGC -XX:+UseContainerSupport -XX:+ExitOnOutOfMemoryError -Djava.net.preferIPv4Stack=true -Duser.timezone=Asia/Shanghai -Drocketmq.client.logRoot=/app/logs/rocketmqlogs"
       TZ: Asia/Shanghai
+      LOG_DIR: /app/logs
       SERVER_PORT: "8091"
       MONITOR_CHANNEL_SECRET_KEY: ${MONITOR_CHANNEL_SECRET_KEY:?required in ops/.env}
       SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
@@ -761,8 +763,9 @@ services:
     container_name: ai-v2-kb-service
     restart: unless-stopped
     environment:
-      JAVA_OPTS: "-Xms256m -Xmx1g -XX:+UseZGC -XX:+UseContainerSupport -XX:+ExitOnOutOfMemoryError -Djava.net.preferIPv4Stack=true -Duser.timezone=Asia/Shanghai"
+      JAVA_OPTS: "-Xms256m -Xmx1g -XX:+UseZGC -XX:+UseContainerSupport -XX:+ExitOnOutOfMemoryError -Djava.net.preferIPv4Stack=true -Duser.timezone=Asia/Shanghai -Drocketmq.client.logRoot=/app/logs/rocketmqlogs"
       TZ: Asia/Shanghai
+      LOG_DIR: /app/logs
       SERVER_PORT: "8092"
       NACOS_SERVER_ADDR: nacos:8848
       NACOS_USERNAME: nacos
@@ -778,22 +781,33 @@ services:
       KB_DB_NAME: ${KB_DB_NAME:-kb_service}
       MYSQL_USER: ai_kb_user
       MYSQL_PASSWORD: ${MYSQL_KB_PASSWORD:?required in ops/.env}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: "6379"
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?required in ops/.env}
+      ROCKETMQ_NAME_SERVER: rocketmq-namesrv:9876
       AIDEMO_INTERNAL_TOKEN: ${AIDEMO_INTERNAL_TOKEN:?required in ops/.env}
       AI_GATEWAY_URL: http://ai-gateway-service:8093
+      KB_MILVUS_ENABLED: ${KB_MILVUS_ENABLED:-false}
       MILVUS_URI: http://milvus:19530
       MILVUS_TOKEN: ${MILVUS_TOKEN:-}
+      KB_ES_ENABLED: ${KB_ES_ENABLED:-false}
       ES_URIS: http://elasticsearch:9200
       ES_USER: elastic
       ELASTIC_PASSWORD: ${ELASTIC_PASSWORD:?required in ops/.env}
+      KB_NEO4J_ENABLED: ${KB_NEO4J_ENABLED:-false}
       NEO4J_URI: bolt://neo4j:7687
       NEO4J_USER: neo4j
       NEO4J_PASSWORD: ${NEO4J_PASSWORD:-}
     ports:
       - "127.0.0.1:${KB_HOST_PORT:-19092}:8092"   # 仅本地调试入口，API 统一经网关
+    volumes:
+      - ../logs/kb-service:/app/logs
     depends_on:
       nacos:
         condition: service_healthy
       mysql:
+        condition: service_healthy
+      rocketmq-namesrv:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/8092 || exit 1"]
@@ -813,8 +827,9 @@ services:
     container_name: ai-v2-ai-gateway-service
     restart: unless-stopped
     environment:
-      JAVA_OPTS: "-Xms256m -Xmx512m -XX:+UseZGC -XX:+UseContainerSupport -XX:+ExitOnOutOfMemoryError -Djava.net.preferIPv4Stack=true -Duser.timezone=Asia/Shanghai"
+      JAVA_OPTS: "-Xms256m -Xmx512m -XX:+UseZGC -XX:+UseContainerSupport -XX:+ExitOnOutOfMemoryError -Djava.net.preferIPv4Stack=true -Duser.timezone=Asia/Shanghai -Drocketmq.client.logRoot=/app/logs/rocketmqlogs"
       TZ: Asia/Shanghai
+      LOG_DIR: /app/logs
       SERVER_PORT: "8093"
       NACOS_SERVER_ADDR: nacos:8848
       NACOS_USERNAME: nacos
@@ -830,17 +845,123 @@ services:
       AI_GW_DB_NAME: ${AI_GW_DB_NAME:-ai_gateway}
       MYSQL_USER: ai_gw_user
       MYSQL_PASSWORD: ${MYSQL_GW_PASSWORD:?required in ops/.env}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?required in ops/.env}
       AIDEMO_INTERNAL_TOKEN: ${AIDEMO_INTERNAL_TOKEN:?required in ops/.env}
       AI_GATEWAY_AES_KEY: ${AI_GATEWAY_AES_KEY:-}
     ports:
       - "127.0.0.1:${AI_GATEWAY_HOST_PORT:-19093}:8093"
+    volumes:
+      - ../logs/ai-gateway-service:/app/logs
+    depends_on:
+      nacos:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+      rocketmq-namesrv:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/8093 || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    networks: [ai-v2-net]
+
+  # 业务级多 Agent + Skill 编排微服务
+  ai-agent-service:
+    profiles: ["data-stack"]
+    image: ai-v2/ai-agent-service:local
+    build:
+      context: ..
+      dockerfile: ops/docker/Dockerfile.ai-agent-service
+    container_name: ai-v2-ai-agent-service
+    restart: unless-stopped
+    environment:
+      JAVA_OPTS: "-Xms256m -Xmx512m -XX:+UseZGC -XX:+UseContainerSupport -XX:+ExitOnOutOfMemoryError -Djava.net.preferIPv4Stack=true -Duser.timezone=Asia/Shanghai -Drocketmq.client.logRoot=/app/logs/rocketmqlogs"
+      TZ: Asia/Shanghai
+      LOG_DIR: /app/logs
+      SERVER_PORT: "8094"
+      NACOS_SERVER_ADDR: nacos:8848
+      NACOS_USERNAME: nacos
+      NACOS_PASSWORD: ${NACOS_PASSWORD:?required in ops/.env}
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_DISCOVERY_USERNAME: nacos
+      SPRING_CLOUD_NACOS_DISCOVERY_PASSWORD: ${NACOS_PASSWORD:?required in ops/.env}
+      SPRING_CLOUD_NACOS_CONFIG_USERNAME: nacos
+      SPRING_CLOUD_NACOS_CONFIG_PASSWORD: ${NACOS_PASSWORD:?required in ops/.env}
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      AI_AGENT_DB_NAME: ${AI_AGENT_DB_NAME:-ai_agent}
+      MYSQL_USER: ai_agent_user
+      MYSQL_PASSWORD: ${MYSQL_AGENT_PASSWORD:?required in ops/.env}
+      AIDEMO_INTERNAL_TOKEN: ${AIDEMO_INTERNAL_TOKEN:?required in ops/.env}
+      AI_GATEWAY_URL: http://ai-gateway-service:8093
+      KB_SERVICE_URL: http://kb-service:8092
+      MONITOR_SERVICE_URL: http://monitor-service:8091
+    ports:
+      - "127.0.0.1:${AI_AGENT_HOST_PORT:-19095}:8094"
+    volumes:
+      - ../logs/ai-agent-service:/app/logs
+    depends_on:
+      nacos:
+        condition: service_healthy
+      mysql:
+        condition: service_healthy
+      rocketmq-namesrv:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/8094 || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    networks: [ai-v2-net]
+
+  # 独立企业本体语义与三绑定中枢微服务（Step 3A）
+  ontology-service:
+    profiles: ["data-stack"]
+    image: ai-v2/ontology-service:local
+    build:
+      context: ..
+      dockerfile: ops/docker/Dockerfile.ontology-service
+    container_name: ai-v2-ontology-service
+    restart: unless-stopped
+    environment:
+      JAVA_OPTS: "-Xms256m -Xmx512m -XX:+UseZGC -XX:+UseContainerSupport -XX:+ExitOnOutOfMemoryError -Djava.net.preferIPv4Stack=true -Duser.timezone=Asia/Shanghai -Drocketmq.client.logRoot=/app/logs/rocketmqlogs"
+      TZ: Asia/Shanghai
+      LOG_DIR: /app/logs
+      SERVER_PORT: "8095"
+      NACOS_SERVER_ADDR: nacos:8848
+      NACOS_USERNAME: nacos
+      NACOS_PASSWORD: ${NACOS_PASSWORD:?required in ops/.env}
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_CONFIG_SERVER_ADDR: nacos:8848
+      SPRING_CLOUD_NACOS_DISCOVERY_USERNAME: nacos
+      SPRING_CLOUD_NACOS_DISCOVERY_PASSWORD: ${NACOS_PASSWORD:?required in ops/.env}
+      SPRING_CLOUD_NACOS_CONFIG_USERNAME: nacos
+      SPRING_CLOUD_NACOS_CONFIG_PASSWORD: ${NACOS_PASSWORD:?required in ops/.env}
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      ONTOLOGY_DB_NAME: ${ONTOLOGY_DB_NAME:-kb_service}
+      MYSQL_USER: ai_kb_user
+      MYSQL_PASSWORD: ${MYSQL_KB_PASSWORD:?required in ops/.env}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: "6379"
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?required in ops/.env}
+      ROCKETMQ_NAME_SERVER: rocketmq-namesrv:9876
+      AIDEMO_INTERNAL_TOKEN: ${AIDEMO_INTERNAL_TOKEN:?required in ops/.env}
+    ports:
+      - "127.0.0.1:${ONTOLOGY_HOST_PORT:-19096}:8095"
+    volumes:
+      - ../logs/ontology-service:/app/logs
     depends_on:
       nacos:
         condition: service_healthy
       mysql:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/8093 || exit 1"]
+      test: ["CMD", "bash", "-c", "echo > /dev/tcp/127.0.0.1/8095 || exit 1"]
       interval: 15s
       timeout: 10s
       retries: 5

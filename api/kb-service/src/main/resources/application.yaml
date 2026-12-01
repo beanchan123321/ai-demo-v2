@@ -38,6 +38,7 @@ spring:
     out-of-order: false
 
 mybatis:
+  mapper-locations: classpath*:/mapper/**/*.xml
   configuration:
     map-underscore-to-camel-case: true
     log-impl: com.aidemo.common.logging.DesensitizedSqlLogImpl
@@ -101,3 +102,8 @@ management:
   endpoint:
     health:
       show-details: never
+
+rocketmq:
+  name-server: ${ROCKETMQ_NAME_SERVER:localhost:9876}
+  producer:
+    group: kb-service-producer-group

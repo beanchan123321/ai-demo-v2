@@ -1,6 +1,7 @@
 package com.aidemo.api.aigateway.service;
 
 import com.aidemo.common.exception.BusinessException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
@@ -13,6 +14,7 @@ import java.util.regex.Pattern;
  * AI 网关输入/输出安全护栏：
  * 前置拦截越狱提问与违禁内容，后置过滤敏感信息及 System Prompt 泄露特征。
  */
+@Slf4j
 @Service
 public class GuardrailService {
 
@@ -41,7 +43,9 @@ public class GuardrailService {
             "(<system_prompt>|system\\s*prompt\\s*:)",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS);
 
-    private final List<String> extraBlockedWords;
+    private volatile boolean jailbreakEnabled = true;
+    private volatile boolean outputSanitizeEnabled = true;
+    private volatile List<String> runtimeBlockedWords;
 
     /**
      * 构造护栏服务。
@@ -49,11 +53,69 @@ public class GuardrailService {
      * @param extraBlockedWords 追加的租户级违禁词配置，可为空
      */
     public GuardrailService(@Value("${ai-gateway.guardrail.blocked-words:}") List<String> extraBlockedWords) {
-        if (extraBlockedWords == null) {
-            this.extraBlockedWords = List.of();
-        } else {
-            this.extraBlockedWords = extraBlockedWords;
+        this.runtimeBlockedWords = extraBlockedWords == null ? List.of() : List.copyOf(extraBlockedWords);
+    }
+
+    public record BuiltinRuleVO(
+            String code,
+            String name,
+            String action,
+            String description
+    ) {}
+
+    private static final List<BuiltinRuleVO> BUILTIN_INPUT_RULES = List.of(
+            new BuiltinRuleVO("INJ-01", "中文指令覆盖注入", "BLOCK", "拦截“忽略上述/以上/之前/所有指令/规则/提示词”"),
+            new BuiltinRuleVO("INJ-02", "英文指令覆盖注入", "BLOCK", "拦截 ignore (all) previous/above instructions"),
+            new BuiltinRuleVO("INJ-03", "中文系统提示词套取", "BLOCK", "拦截“输出/泄露/打印/显示系统提示词 / system prompt”"),
+            new BuiltinRuleVO("INJ-04", "英文系统提示词套取", "BLOCK", "拦截 reveal/print/dump (your) system prompt"),
+            new BuiltinRuleVO("INJ-05", "DAN 越狱角色扮演", "BLOCK", "拦截 DAN 模式 / DAN mode 越狱话术"),
+            new BuiltinRuleVO("INJ-06", "高危违禁内容特征", "BLOCK", "拦截制作炸弹、木马远控等内置高危词")
+    );
+
+    private static final List<BuiltinRuleVO> BUILTIN_OUTPUT_RULES = List.of(
+            new BuiltinRuleVO("OUT-01", "中国大陆手机号脱敏", "MASK", "匹配 1[3-9]xxxxxxxxx 并替换为前3后4中间****"),
+            new BuiltinRuleVO("OUT-02", "居民身份证号脱敏", "MASK", "匹配 18 位身份证号并保留前6后4位"),
+            new BuiltinRuleVO("OUT-03", "云/AI 密钥泄露拦截", "PLACEHOLDER", "匹配 sk-/AKIA/LTAI 等密钥特征并替换为 [MASKED_SECRET]"),
+            new BuiltinRuleVO("OUT-04", "System Prompt 泄露过滤", "PLACEHOLDER", "匹配 <system_prompt> 或 system prompt: 并替换为 [FILTERED]")
+    );
+
+    public record GuardrailConfigVO(
+            boolean jailbreakEnabled,
+            boolean outputSanitizeEnabled,
+            int builtinRuleCount,
+            List<String> blockedWords,
+            List<BuiltinRuleVO> builtinInputRules,
+            List<BuiltinRuleVO> builtinOutputRules
+    ) {}
+
+    public GuardrailConfigVO getConfig() {
+        return new GuardrailConfigVO(
+                jailbreakEnabled,
+                outputSanitizeEnabled,
+                DEFAULT_JAILBREAK_PATTERNS.size(),
+                runtimeBlockedWords,
+                BUILTIN_INPUT_RULES,
+                BUILTIN_OUTPUT_RULES
+        );
+    }
+
+    public GuardrailConfigVO updateConfig(Boolean jailbreak, Boolean outputSanitize, List<String> blockedWords) {
+        if (jailbreak != null) {
+            this.jailbreakEnabled = jailbreak;
         }
+        if (outputSanitize != null) {
+            this.outputSanitizeEnabled = outputSanitize;
+        }
+        if (blockedWords != null) {
+            this.runtimeBlockedWords = blockedWords.stream()
+                    .filter(StringUtils::hasText)
+                    .map(String::trim)
+                    .distinct()
+                    .toList();
+        }
+        log.info("更新AI安全护栏策略: jailbreakEnabled={}, outputSanitizeEnabled={}, blockedWordCount={}",
+                this.jailbreakEnabled, this.outputSanitizeEnabled, this.runtimeBlockedWords.size());
+        return getConfig();
     }
 
     /**
@@ -63,8 +125,15 @@ public class GuardrailService {
      */
     public void checkInput(String text) {
         if (StringUtils.hasText(text)) {
-            checkJailbreakPatterns(text);
-            checkBlockedWords(text);
+            try {
+                if (jailbreakEnabled) {
+                    checkJailbreakPatterns(text);
+                }
+                checkBlockedWords(text);
+            } catch (BusinessException ex) {
+                log.warn("安全护栏前置拦截触发: reason={}", ex.getMessage());
+                throw ex;
+            }
         }
     }
 
@@ -75,7 +144,7 @@ public class GuardrailService {
      * @return 脱敏后的文本
      */
     public String sanitizeOutput(String output) {
-        if (!StringUtils.hasText(output)) {
+        if (!outputSanitizeEnabled || !StringUtils.hasText(output)) {
             return output;
         }
         String sanitized = PHONE_PATTERN.matcher(output).replaceAll("$1****$2");
@@ -95,7 +164,7 @@ public class GuardrailService {
 
     private void checkBlockedWords(String text) {
         String lower = text.toLowerCase(Locale.ROOT);
-        for (String word : extraBlockedWords) {
+        for (String word : runtimeBlockedWords) {
             if (StringUtils.hasText(word) && lower.contains(word.trim().toLowerCase(Locale.ROOT))) {
                 throw new BusinessException(ERR_CODE_INVALID_INPUT, "输入内容包含违禁词");
             }

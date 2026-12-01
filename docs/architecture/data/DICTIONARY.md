@@ -1135,12 +1135,14 @@ erDiagram
 | 表 | 说明 | 列数 |
 |---|---|---|
 | kb_approval_record | 通用审批记录(只追加) | 15 |
-| kb_base | 知识库空间 | 13 |
+| kb_base | 知识库空间 | 21 |
 | kb_category | 文档分类(树) | 12 |
 | kb_chat_message | 知识库多轮对话消息与反馈 | 11 |
 | kb_chat_session | 知识库多轮对话会话 | 8 |
 | kb_chunk | 文档切片 | 14 |
-| kb_document | 文档主表 | 18 |
+| kb_document | 文档主表 | 22 |
+| kb_eval_case | RAG黄金评测用例表 | 9 |
+| kb_eval_run | RAG黄金评测运行记录表 | 10 |
 | kb_wiki_page | LLM自动生成百科词条 | 18 |
 | ont_class | 本体概念类 | 12 |
 | ont_property | 本体属性 | 12 |
@@ -1181,6 +1183,14 @@ erDiagram
 | acl_dept_ids | varchar(1024) | 否 | NULL | 可见组织ID列表(逗号分隔) |
 | acl_user_ids | varchar(1024) | 否 | NULL | 可见用户ID列表(逗号分隔) |
 | auto_publish_wiki | tinyint(1) | 否 | 0 | Wiki 自动发布开关(1=直接发布 0=待审批) |
+| rag_chunk_size | int | 否 | 300 | 默认切块大小(字符) |
+| rag_chunk_overlap | int | 否 | 40 | 切块重叠长度 |
+| rag_top_k | int | 否 | 5 | 检索返回 TopK |
+| rag_vector_weight | decimal(4,2) | 否 | 0.60 | 向量召回权重 |
+| rag_bm25_weight | decimal(4,2) | 否 | 0.40 | BM25 召回权重 |
+| rag_rerank_enabled | tinyint(1) | 否 | 1 | 是否开启 Rerank 精排 |
+| rag_rerank_threshold | decimal(4,2) | 否 | 0.35 | Rerank 最小阈值 |
+| rag_model_logic_code | varchar(64) | 是 | chat-fast | 关联 AI 网关逻辑模型别名 |
 | deleted | bigint | 否 | 0 | 0=正常，否则=行id |
 | created_by | bigint | 否 | NULL |  |
 | updated_by | bigint | 否 | NULL |  |
@@ -1269,6 +1279,10 @@ erDiagram
 | sync_status | varchar(16) | 否 | 'NONE' | NONE/PENDING/SYNCED/FAILED，Phase 0 未使用 |
 | retry_count | int | 否 | 0 | 四库同步失败补偿重试次数 |
 | error_msg | varchar(1000) | 否 | NULL | 同步异常信息 |
+| doc_version | int | 否 | 1 | 文档版本号(从1递增) |
+| superseded_by | bigint | 是 | NULL | 替代本版本的新版文档ID |
+| effective_until | datetime(3) | 是 | NULL | 可选有效期截止时间 |
+| lifecycle_status | varchar(16) | 否 | 'ACTIVE' | 生命周期状态: ACTIVE/ARCHIVED/EXPIRED |
 | deleted | bigint | 否 | 0 |  |
 | created_by | bigint | 否 | NULL |  |
 | updated_by | bigint | 否 | NULL |  |
@@ -1394,6 +1408,7 @@ erDiagram
 | ai_model_config | 动态AI模型配置 | 13 |
 | ai_tenant_quota | AI网关租户QPS与日Token配额 | 7 |
 | ai_usage_log | AI调用审计日志 | 13 |
+| ai_call_audit | AI调用审计与成本统计(无明文正文) | 15 |
 | flyway_schema_history_ai_gw | ai_gateway 库 Flyway 版本历史 | 10 |
 
 ### 列定义
@@ -1445,6 +1460,56 @@ erDiagram
 | status | varchar(16) | 否 | - | SUCCESS/FAILED |
 | error_msg | varchar(512) | 否 | NULL |  |
 | created_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) |  |
+
+### ai_call_audit — AI调用审计与成本统计(无明文正文)
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - | 主键(雪花) |
+| trace_id | varchar(64) | 是 | NULL | 调用链路 TraceId |
+| tenant_id | bigint | 否 | - | 租户ID |
+| user_id | bigint | 是 | NULL | 调用用户ID |
+| model_alias | varchar(64) | 否 | - | 逻辑模型别名 |
+| call_type | varchar(16) | 否 | 'CHAT' | 调用类型: CHAT/EMBEDDING/RERANK |
+| prompt_tokens | int | 否 | 0 | 输入 Token 数 |
+| completion_tokens | int | 否 | 0 | 输出 Token 数 |
+| total_tokens | int | 否 | 0 | 总 Token 数 |
+| estimated_cost | decimal(12,6) | 否 | 0.000000 | 估算费用(元) |
+| latency_ms | bigint | 否 | 0 | 调用耗时(毫秒) |
+| status | varchar(16) | 否 | 'SUCCESS' | 状态: SUCCESS/ERROR/BLOCKED |
+| guardrail_action | varchar(16) | 否 | 'NONE' | 护栏动作: NONE/MASK/PLACEHOLDER/BLOCK |
+| error_code | varchar(64) | 是 | NULL | 脱敏错误码 |
+| created_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) | 调用时间 |
+
+### kb_eval_case — RAG黄金评测用例表（kb_service）
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - | 主键(雪花) |
+| tenant_id | bigint | 否 | - | 租户ID |
+| kb_id | bigint | 否 | - | 知识库空间ID |
+| question | varchar(1024) | 否 | - | 评测问题 |
+| expected_doc_ids | text | 是 | NULL | 期望命中文档ID列表(JSON数组) |
+| expected_keywords | text | 是 | NULL | 期望命中关键词列表(JSON数组) |
+| enabled | tinyint(1) | 否 | 1 | 是否启用: 1=启用 0=停用 |
+| created_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) | 创建时间 |
+| updated_at | datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) | 否 | - | 更新时间 |
+
+### kb_eval_run — RAG黄金评测运行记录表（kb_service）
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - | 主键(雪花) |
+| tenant_id | bigint | 否 | - | 租户ID |
+| kb_id | bigint | 否 | - | 知识库空间ID |
+| config_snapshot_json | text | 是 | NULL | 当次评测空间RAG参数快照(JSON) |
+| total_cases | int | 否 | 0 | 总用例数 |
+| hit_rate_at_5 | decimal(6,4) | 否 | 0.0000 | Hit Rate@5 (0~1) |
+| keyword_hit_rate | decimal(6,4) | 否 | 0.0000 | 关键词命中率 (0~1) |
+| avg_latency_ms | bigint | 否 | 0 | 平均检索耗时(毫秒) |
+| detail_json | mediumtext | 是 | NULL | 逐条评测详情(JSON) |
+| created_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) | 执行时间 |
+
 ### 引用关系（逻辑外键，ai_gateway）
 
 | 子表.列 | 引用目标 | 关系说明 |
@@ -1457,3 +1522,190 @@ erDiagram
     ai_tenant_quota ||--o{ ai_model_config : "tenant_id"
     ai_tenant_quota ||--o{ ai_usage_log : "tenant_id"
 ```
+
+
+---
+
+## 模块：`ai_agent`（多 Agent + Skill 编排服务，Flyway 历史表：`flyway_schema_history_ai_agent_service`）
+
+### ai_agent — 业务级智能体定义（ai_agent）
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - | 主键(雪花) |
+| tenant_id | bigint | 否 | - | 租户ID |
+| code | varchar(64) | 否 | - | 智能体唯一编码 |
+| name | varchar(64) | 否 | - | 智能体名称 |
+| role_type | varchar(24) | 否 | SPECIALIST | 角色类型: SUPERVISOR/SPECIALIST |
+| description | varchar(512) | 否 | - | 能力描述(供Supervisor路由识别) |
+| system_prompt | text | 否 | - | 系统人设与执行约束Prompt |
+| model_alias | varchar(64) | 否 | chat-default | 逻辑模型别名(走ai-gateway-service) |
+| kb_ids_json | varchar(1024) | 是 | [] | 关联知识空间ID列表(JSON数组) |
+| max_steps | int | 否 | 12 | 最大执行步数(1~20) |
+| enabled | tinyint(1) | 否 | 1 | 是否启用: 1=启用 0=停用 |
+| deleted | bigint | 否 | 0 | 逻辑删除: 0=正常, 删除时置为行ID |
+| created_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) | 创建时间 |
+| updated_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) | 更新时间 |
+
+### ai_skill — 业务技能定义（ai_agent）
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - | 主键(雪花) |
+| tenant_id | bigint | 否 | - | 租户ID |
+| code | varchar(64) | 否 | - | 技能唯一编码 |
+| name | varchar(64) | 否 | - | 技能名称 |
+| description | varchar(512) | 否 | - | 核心触发描述(首轮注入轻目录) |
+| instructions_md | mediumtext | 否 | - | 声明式SOP正文(Markdown) |
+| version | int | 否 | 1 | 版本号 |
+| status | varchar(16) | 否 | DRAFT | 状态: DRAFT/PUBLISHED |
+| visibility | varchar(16) | 否 | TENANT | 可见范围: TENANT/PUBLIC |
+| deleted | bigint | 否 | 0 | 逻辑删除: 0=正常, 删除时置为行ID |
+| created_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) | 创建时间 |
+| updated_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) | 更新时间 |
+
+### ai_tool_registry — 平台工具注册表（ai_agent）
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - | 主键(雪花) |
+| code | varchar(64) | 否 | - | 工具唯一编码 |
+| name | varchar(64) | 否 | - | 工具名称 |
+| description | varchar(512) | 否 | - | 工具功能说明 |
+| target_service | varchar(64) | 否 | - | 目标微服务标识(kb-service/monitor-service) |
+| http_method | varchar(16) | 否 | POST | HTTP请求方法 |
+| endpoint_path | varchar(256) | 否 | - | 目标服务相对路径 |
+| input_schema_json | text | 否 | - | 入参JSON Schema定义 |
+| risk_level | varchar(16) | 否 | READ | 风险等级: READ(自动)/WRITE(需人工确认) |
+| required_perm | varchar(64) | 是 | NULL | 所需用户权限编码(用于权限交集校验) |
+| ontology_class_code | varchar(64) | 是 | NULL | 预留关联本体类编码 |
+| enabled | tinyint(1) | 否 | 1 | 是否启用: 1=启用 0=停用 |
+| created_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) | 创建时间 |
+| updated_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) | 更新时间 |
+
+### ai_agent_skill_rel / ai_skill_tool_rel / ai_agent_tool_rel — 能力绑定关联表（ai_agent）
+
+- `ai_agent_skill_rel`: `id`, `tenant_id`, `agent_id`, `skill_id`, `created_at`
+- `ai_skill_tool_rel`: `id`, `tenant_id`, `skill_id`, `tool_code`, `created_at`
+- `ai_agent_tool_rel`: `id`, `tenant_id`, `agent_id`, `tool_code`, `created_at`
+
+### ai_agent_run — 智能体运行会话记录（ai_agent）
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - | 主键(雪花) |
+| tenant_id | bigint | 否 | - | 租户ID |
+| user_id | bigint | 否 | - | 发起用户ID |
+| trace_id | varchar(64) | 否 | - | 链路TraceId |
+| agent_id | bigint | 否 | - | 入口智能体ID |
+| agent_code | varchar(64) | 否 | - | 入口智能体编码 |
+| agent_name | varchar(64) | 否 | - | 入口智能体名称 |
+| user_message | text | 否 | - | 用户原始问题 |
+| final_answer | mediumtext | 是 | NULL | 最终回复内容 |
+| status | varchar(24) | 否 | RUNNING | RUNNING/WAITING_APPROVAL/COMPLETED/ABORTED/FAILED |
+| step_count | int | 否 | 0 | 已执行步数 |
+| total_tokens | int | 否 | 0 | 累计消耗Token数 |
+| latency_ms | bigint | 否 | 0 | 总耗时(毫秒) |
+| messages_json | mediumtext | 是 | NULL | 断点恢复用对话消息快照(JSON) |
+| error_message | varchar(512) | 是 | NULL | 异常或熔断原因 |
+| created_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) | 创建时间 |
+| updated_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) | 更新时间 |
+
+### ai_agent_step — 智能体执行步骤轨迹（ai_agent）
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - | 主键(雪花) |
+| tenant_id | bigint | 否 | - | 租户ID |
+| run_id | bigint | 否 | - | 运行ID |
+| step_no | int | 否 | - | 步骤序号(从1开始) |
+| agent_code | varchar(64) | 否 | - | 当前执行Agent编码 |
+| step_type | varchar(24) | 否 | - | THINKING/SKILL_LOAD/TOOL_CALL/DELEGATE/FINAL |
+| skill_code | varchar(64) | 是 | NULL | 加载的Skill编码 |
+| tool_code | varchar(64) | 是 | NULL | 调用的Tool编码 |
+| tool_args_json | text | 是 | NULL | 工具入参摘要(JSON) |
+| tool_result_summary | mediumtext | 是 | NULL | 工具出参摘要 |
+| approval_status | varchar(16) | 否 | NONE | NONE/PENDING/APPROVED/REJECTED |
+| approval_comment | varchar(256) | 是 | NULL | 人工审批意见 |
+| tokens_used | int | 否 | 0 | 本步消耗Token |
+| latency_ms | bigint | 否 | 0 | 本步耗时(毫秒) |
+| created_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) | 创建时间 |
+
+```mermaid
+erDiagram
+    ai_agent ||--o{ ai_agent_skill_rel : "agent_id"
+    ai_skill ||--o{ ai_agent_skill_rel : "skill_id"
+    ai_skill ||--o{ ai_skill_tool_rel : "skill_id"
+    ai_tool_registry ||--o{ ai_skill_tool_rel : "tool_code"
+    ai_agent ||--o{ ai_agent_tool_rel : "agent_id"
+    ai_tool_registry ||--o{ ai_agent_tool_rel : "tool_code"
+    ai_agent ||--o{ ai_agent_run : "agent_id"
+    ai_agent_run ||--o{ ai_agent_step : "run_id"
+```
+
+
+### Phase 2.5 增量表与扩列（V2__agent_runtime_hardening.sql）
+
+- `ai_agent` 扩列：`router_model_alias`（默认 `intent-fast`）、`token_budget`（默认 `32000`）
+- `ai_agent_run` 扩列：`checkpoint_json`、`last_step_no`
+- `ai_agent_step` 扩列：`args_hash`、`idempotency_key`（唯一键）、`started_at`、`finished_at`、`guardrail_action`
+- `ai_tool_registry` 扩列：`source_type`（`REST`/`MCP`）、`mcp_server_id`
+
+#### ai_mcp_server — 租户标准 MCP Server 配置（ai_agent）
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - | 主键(雪花) |
+| tenant_id | bigint | 否 | - | 租户ID |
+| code | varchar(64) | 否 | - | MCP Server 唯一编码 |
+| name | varchar(64) | 否 | - | MCP Server 名称 |
+| endpoint_url | varchar(512) | 否 | - | MCP 服务端点URL |
+| transport | varchar(24) | 否 | STREAMABLE_HTTP | SSE / STREAMABLE_HTTP |
+| auth_config_enc | text | 是 | NULL | AES-GCM加密的鉴权Header配置 |
+| enabled | tinyint(1) | 否 | 1 | 是否启用 |
+| last_synced_at | datetime(3) | 是 | NULL | 最近一次同步tools/list时间 |
+
+#### ai_route_eval_case & ai_route_eval_run — 路由回归评测表（ai_agent）
+
+- `ai_route_eval_case`: `id`, `tenant_id`, `question`, `expected_agent_code`, `expected_skill_code`, `expected_tool_code`, `enabled`, `created_at`, `updated_at`
+- `ai_route_eval_run`: `id`, `tenant_id`, `total_cases`, `agent_accuracy`, `skill_accuracy`, `avg_latency_ms`, `detail_json`, `created_at`
+
+
+---
+
+## 模块：`ontology_hub`（独立本体中枢服务 `api/ontology-service`，Flyway 历史表：`flyway_schema_history_ontology_service`）
+
+### 存量本体表增量扩列（平滑接管）
+
+- `ont_class` 增量：`aliases_json`（同义词）、`is_platform_base`（公共基线标识）
+- `ont_property` 增量：`aliases_json`、`property_kind`（`ATTRIBUTE`/`METRIC`）、`metric_formula`（指标口径）
+- `ont_relation` 增量：`aliases_json`
+
+### ont_data_binding — 本体数据绑定表
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - | 主键(雪花) |
+| tenant_id | bigint | 否 | - | 租户ID |
+| class_id | bigint | 否 | - | 关联本体概念类ID |
+| source_service | varchar(64) | 否 | - | 来源微服务 |
+| dataset_or_table | varchar(128) | 否 | - | 数据集或物理表标识 |
+| primary_key_field | varchar(64) | 否 | - | 主键字段名 |
+| display_field | varchar(64) | 否 | - | 展示名称字段名 |
+| field_mapping_json | text | 是 | NULL | 本体属性与物理字段映射(JSON) |
+| row_scope_field | varchar(64) | 是 | NULL | 行级权限隔离字段 |
+| mask_rule_codes_json | varchar(512) | 是 | [] | 关联脱敏规则编码列表(JSON) |
+| drift_status | varchar(16) | 否 | SYNCED | SYNCED/DRIFTED/BROKEN |
+| enabled | tinyint(1) | 否 | 1 | 是否启用 |
+
+### ont_knowledge_binding — 本体知识绑定表
+
+- `id`, `tenant_id`, `class_id`, `target_type` (`KB_SPACE`/`KB_DOCUMENT`/`KB_WIKI`), `target_id`, `binding_weight`, `drift_status`, `enabled`, `created_at`, `updated_at`
+
+### ont_action — 本体行动绑定表
+
+- `id`, `tenant_id`, `class_id`, `action_code`, `action_name`, `aliases_json`, `description`, `target_type` (`TOOL`/`SKILL`), `target_code`, `param_mapping_json`, `required_perm_code`, `require_approval`, `drift_status`, `enabled`, `created_at`, `updated_at`
+
+### ont_version_snapshot — 本体版本快照表
+
+- `id`, `tenant_id`, `version_tag`, `snapshot_json`, `published_by`, `created_at`

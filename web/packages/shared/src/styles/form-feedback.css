@@ -1,0 +1,79 @@
+/* 优雅渐进式表单校验样式（消费 L2 语义令牌，禁止振动，错误提示在文档流内流畅向下撑开） */
+
+.ai-form .el-form-item {
+  margin-bottom: 18px;
+}
+
+/* 柔和错误光环替代刺眼粗红框 */
+.ai-form .el-form-item.is-error .el-input__wrapper,
+.ai-form .el-form-item.is-error .el-textarea__inner,
+.ai-form .el-form-item.is-error .el-select__wrapper {
+  box-shadow: 0 0 0 1px var(--ai-color-danger) inset, var(--ai-glow-danger);
+  transition: box-shadow var(--ai-motion-fast, 150ms) var(--ai-ease-standard, ease);
+}
+
+/* 错误文案在文档流内流畅向下撑开，避免突兀覆盖或留白 */
+.ai-form .el-form-item__error {
+  position: static;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow: hidden;
+  line-height: 18px;
+  padding-top: 4px;
+  color: var(--ai-color-danger);
+}
+
+.ai-form .el-form-item__error::before {
+  content: '!';
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ai-text-on-primary);
+  background: var(--ai-color-danger);
+  flex-shrink: 0;
+}
+
+.ai-form .el-zoom-in-top-enter-active,
+.ai-form .el-zoom-in-top-leave-active {
+  transform-origin: center top;
+  transition:
+    max-height var(--ai-motion-base, 220ms) var(--ai-ease-decelerate, ease),
+    padding-top var(--ai-motion-base, 220ms) var(--ai-ease-decelerate, ease),
+    opacity 180ms ease,
+    transform var(--ai-motion-base, 220ms) var(--ai-ease-decelerate, ease);
+}
+
+.ai-form .el-zoom-in-top-enter-from,
+.ai-form .el-zoom-in-top-leave-to {
+  opacity: 0;
+  max-height: 0;
+  padding-top: 0;
+  transform: translate3d(0, -4px, 0);
+}
+
+.ai-form .el-zoom-in-top-enter-to,
+.ai-form .el-zoom-in-top-leave-from {
+  opacity: 1;
+  max-height: 48px;
+  padding-top: 4px;
+  transform: none;
+}
+
+.ai-form-valid-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ai-color-success);
+  background: color-mix(in srgb, var(--ai-color-success) 14%, transparent);
+}

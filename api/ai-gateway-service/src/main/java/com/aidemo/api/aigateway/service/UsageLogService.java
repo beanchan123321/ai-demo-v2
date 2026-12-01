@@ -3,8 +3,8 @@ package com.aidemo.api.aigateway.service;
 import com.aidemo.api.aigateway.entity.AiUsageLog;
 import com.aidemo.api.aigateway.mapper.AiUsageLogMapper;
 import com.aidemo.common.id.SnowflakeIdGenerator;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
@@ -13,13 +13,27 @@ import org.springframework.stereotype.Service;
  */
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class UsageLogService {
 
     private static final int ERROR_MSG_MAX_LEN = 500;
 
     private final AiUsageLogMapper usageLogMapper;
     private final SnowflakeIdGenerator idGenerator;
+    private final AiCallAuditService callAuditService;
+
+    /** 兼容 2 参构造器（单测/无新审计表场景）。 */
+    public UsageLogService(AiUsageLogMapper usageLogMapper, SnowflakeIdGenerator idGenerator) {
+        this(usageLogMapper, idGenerator, null);
+    }
+
+    @Autowired
+    public UsageLogService(AiUsageLogMapper usageLogMapper,
+                           SnowflakeIdGenerator idGenerator,
+                           @Autowired(required = false) AiCallAuditService callAuditService) {
+        this.usageLogMapper = usageLogMapper;
+        this.idGenerator = idGenerator;
+        this.callAuditService = callAuditService;
+    }
 
     /**
      * 兼容旧调用的异步落盘入口（不带 traceId）。
@@ -92,9 +106,28 @@ public class UsageLogService {
             entry.setStatus(status);
             entry.setErrorMsg(truncate(errorMsg, ERROR_MSG_MAX_LEN));
             usageLogMapper.insert(entry);
+            if (callAuditService != null) {
+                String callType = inferCallType(bizScene, logicCode);
+                String guardrailAction = "BLOCKED".equalsIgnoreCase(status) ? "BLOCK" : "NONE";
+                String errorCode = "SUCCESS".equalsIgnoreCase(status) ? null : truncate(status, 64);
+                callAuditService.recordAuditAsync(
+                        tenantId, null, traceId, logicCode, callType,
+                        inputTokens, outputTokens, latencyMs, status, guardrailAction, errorCode);
+            }
         } catch (RuntimeException ex) {
             log.warn("异步写入 ai_usage_log 失败: {}", ex.getMessage());
         }
+    }
+
+    private static String inferCallType(String bizScene, String logicCode) {
+        String combined = ((bizScene != null ? bizScene : "") + " " + (logicCode != null ? logicCode : "")).toLowerCase();
+        if (combined.contains("embed")) {
+            return "EMBEDDING";
+        }
+        if (combined.contains("rerank")) {
+            return "RERANK";
+        }
+        return "CHAT";
     }
 
     private static String truncate(String text, int maxLen) {

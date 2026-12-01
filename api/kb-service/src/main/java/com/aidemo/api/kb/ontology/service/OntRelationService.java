@@ -7,12 +7,14 @@ import com.aidemo.api.kb.ontology.entity.OntRelation;
 import com.aidemo.api.kb.ontology.mapper.OntRelationMapper;
 import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.id.SnowflakeIdGenerator;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
 /** 关系归属于源 Class：仅源 Class 处于 DRAFT/REJECTED 时可增删改；源/目标 Class 必须存在且同租户。 */
+@Slf4j
 @Service
 public class OntRelationService {
 
@@ -45,6 +47,8 @@ public class OntRelationService {
         e.setCreatedBy(userId);
         e.setUpdatedBy(userId);
         relationMapper.insert(e);
+        log.info("新增本体关系: tenantId={}, relationId={}, code={}, source={}, target={}",
+                e.getTenantId(), e.getId(), e.getCode(), e.getSourceClassId(), e.getTargetClassId());
         return e;
     }
 

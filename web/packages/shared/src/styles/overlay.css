@@ -1,0 +1,91 @@
+/* 弹窗与抽屉交互细化：毛玻璃遮罩、微缩放淡入、粘性头尾、载体分级 */
+
+.ai-overlay-mask,
+.el-overlay {
+  background-color: var(--ai-bg-overlay-mask, rgb(15 23 42 / 36%));
+  backdrop-filter: blur(4px);
+}
+
+/* Dialog 微缩放淡入与粘性头尾 */
+.ai-dialog.el-dialog {
+  border-radius: 12px;
+  border: 1px solid var(--ai-border-card);
+  box-shadow: var(--ai-shadow-elevated);
+  overflow: hidden;
+  animation: ai-dialog-scale-in var(--ai-motion-base, 220ms) var(--ai-ease-decelerate, ease);
+}
+
+.ai-dialog--sm.el-dialog {
+  width: min(480px, calc(100vw - 32px));
+}
+
+.ai-dialog--md.el-dialog {
+  width: min(640px, calc(100vw - 32px));
+}
+
+.ai-dialog--lg.el-dialog {
+  width: min(860px, calc(100vw - 32px));
+}
+
+.ai-dialog.el-dialog .el-dialog__header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin-right: 0;
+  padding: 16px 20px;
+  background: var(--ai-bg-card);
+  border-bottom: 1px solid var(--ai-border-light);
+}
+
+.ai-dialog.el-dialog .el-dialog__body {
+  max-height: min(68vh, 640px);
+  overflow-y: auto;
+  padding: 20px;
+}
+
+.ai-dialog.el-dialog .el-dialog__footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: 12px 20px;
+  background: var(--ai-bg-card);
+  border-top: 1px solid var(--ai-border-light);
+}
+
+/* Drawer 玻璃头部与粘性底部 */
+.ai-drawer.el-drawer .el-drawer__header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin-bottom: 0;
+  padding: 16px 20px;
+  background: var(--ai-bg-glass);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--ai-border-light);
+}
+
+.ai-drawer.el-drawer .el-drawer__body {
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.ai-drawer.el-drawer .el-drawer__footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  padding: 12px 20px;
+  background: var(--ai-bg-card);
+  border-top: 1px solid var(--ai-border-light);
+}
+
+@keyframes ai-dialog-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translate3d(0, 6px, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+}

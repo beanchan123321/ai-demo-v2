@@ -40,6 +40,8 @@ export default defineConfig(({ mode }) => {
         '/micro/data-bi': { target: 'http://localhost:3005', changeOrigin: true },
         '/micro/monitor': { target: 'http://localhost:3006', changeOrigin: true },
         '/micro/kb': { target: 'http://localhost:3007', changeOrigin: true },
+        '/micro/agent': { target: 'http://localhost:3008', changeOrigin: true },
+        '/micro/ontology': { target: 'http://localhost:3009', changeOrigin: true },
         '/api': { target, changeOrigin: false }
       }
     },

@@ -12,9 +12,12 @@ public interface KbDocumentMapper {
 
     @Insert("""
             INSERT INTO kb_document (id, tenant_id, kb_id, category_id, dept_id, title, file_url, file_type, file_hash,
-                   approval_status, sync_status, retry_count, error_msg, created_by, updated_by)
+                   approval_status, sync_status, retry_count, error_msg, doc_version, superseded_by, effective_until, lifecycle_status,
+                   created_by, updated_by)
             VALUES (#{id}, #{tenantId}, #{kbId}, #{categoryId}, #{deptId}, #{title}, #{fileUrl}, #{fileType}, #{fileHash},
-                   #{approvalStatus}, #{syncStatus}, COALESCE(#{retryCount}, 0), #{errorMsg}, #{createdBy}, #{updatedBy})
+                   #{approvalStatus}, #{syncStatus}, COALESCE(#{retryCount}, 0), #{errorMsg},
+                   COALESCE(#{docVersion}, 1), #{supersededBy}, #{effectiveUntil}, COALESCE(#{lifecycleStatus}, 'ACTIVE'),
+                   #{createdBy}, #{updatedBy})
             """)
     int insert(KbDocument e);
 
@@ -178,4 +181,101 @@ public interface KbDocumentMapper {
                      @Param("keyword") String keyword,
                      @Param("currentUserId") long currentUserId,
                      @Param("deptIds") List<Long> deptIds);
+
+    @Select("""
+            <script>
+            SELECT id, kb_id, category_id, title, file_type, approval_status, sync_status, created_at, updated_at
+            FROM kb_document
+            WHERE tenant_id = #{tenantId} AND deleted = 0 AND approval_status = 'APPROVED'
+              AND kb_id IN <foreach collection="kbIds" item="kid" open="(" separator="," close=")">#{kid}</foreach>
+            <if test="startTime != null"> AND created_at &gt;= #{startTime}</if>
+            ORDER BY updated_at DESC, id DESC
+            </script>
+            """)
+    List<KbDocument> selectInsightDocs(@Param("tenantId") long tenantId,
+                                       @Param("kbIds") List<Long> kbIds,
+                                       @Param("startTime") java.time.LocalDateTime startTime);
+
+    @Select("""
+            <script>
+            SELECT id, kb_id, category_id, title, file_type, approval_status, sync_status, updated_at
+            FROM kb_document
+            WHERE tenant_id = #{tenantId} AND deleted = 0
+              AND id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </script>
+            """)
+    List<KbDocument> selectByIds(@Param("tenantId") long tenantId,
+                                 @Param("ids") List<Long> ids);
+
+    @Update("""
+            UPDATE kb_document
+            SET lifecycle_status = #{lifecycleStatus},
+                superseded_by = COALESCE(#{supersededBy}, superseded_by),
+                updated_by = #{userId}
+            WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
+            """)
+    int updateLifecycle(@Param("tenantId") long tenantId,
+                        @Param("id") long id,
+                        @Param("lifecycleStatus") String lifecycleStatus,
+                        @Param("supersededBy") Long supersededBy,
+                        @Param("userId") long userId);
+
+    @Select("""
+            SELECT * FROM kb_document
+            WHERE deleted = 0
+              AND lifecycle_status = 'ACTIVE'
+              AND effective_until IS NOT NULL
+              AND effective_until &lt; NOW()
+            ORDER BY effective_until ASC
+            LIMIT #{limit}
+            """)
+    List<KbDocument> selectExpiredActiveDocs(@Param("limit") int limit);
+
+    @Select("""
+            <script>
+            SELECT id FROM kb_document
+            WHERE tenant_id = #{tenantId} AND deleted = 0
+              AND COALESCE(lifecycle_status, 'ACTIVE') = 'ACTIVE'
+              AND (effective_until IS NULL OR effective_until &gt;= NOW())
+              AND id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            </script>
+            """)
+    List<Long> selectActiveDocIds(@Param("tenantId") long tenantId, @Param("ids") List<Long> ids);
+
+    @Select("""
+            <script>
+            SELECT * FROM kb_document WHERE tenant_id = #{tenantId} AND deleted = 0
+            <if test="kbId != null"> AND kb_id = #{kbId}</if>
+            <if test="categoryId != null"> AND category_id = #{categoryId}</if>
+            <if test="approvalStatus != null and approvalStatus != ''"> AND approval_status = #{approvalStatus}</if>
+            <if test="lifecycleStatus != null and lifecycleStatus != ''"> AND COALESCE(lifecycle_status, 'ACTIVE') = #{lifecycleStatus}</if>
+            <if test="keyword != null and keyword != ''"> AND title LIKE CONCAT('%', #{keyword}, '%')</if>
+            ORDER BY id DESC LIMIT #{offset}, #{size}
+            </script>
+            """)
+    List<KbDocument> selectPageWithLifecycle(@Param("tenantId") long tenantId, @Param("kbId") Long kbId,
+                                             @Param("categoryId") Long categoryId, @Param("approvalStatus") String approvalStatus,
+                                             @Param("lifecycleStatus") String lifecycleStatus,
+                                             @Param("keyword") String keyword, @Param("offset") int offset, @Param("size") int size);
+
+    @Select("""
+            <script>
+            SELECT COUNT(*) FROM kb_document WHERE tenant_id = #{tenantId} AND deleted = 0
+            <if test="kbId != null"> AND kb_id = #{kbId}</if>
+            <if test="categoryId != null"> AND category_id = #{categoryId}</if>
+            <if test="approvalStatus != null and approvalStatus != ''"> AND approval_status = #{approvalStatus}</if>
+            <if test="lifecycleStatus != null and lifecycleStatus != ''"> AND COALESCE(lifecycle_status, 'ACTIVE') = #{lifecycleStatus}</if>
+            <if test="keyword != null and keyword != ''"> AND title LIKE CONCAT('%', #{keyword}, '%')</if>
+            </script>
+            """)
+    long countWithLifecycle(@Param("tenantId") long tenantId, @Param("kbId") Long kbId, @Param("categoryId") Long categoryId,
+                            @Param("approvalStatus") String approvalStatus, @Param("lifecycleStatus") String lifecycleStatus,
+                            @Param("keyword") String keyword);
+
+    /** 查询被指定文档 supersede 的旧版文档（沿版本链向前追溯）。 */
+    @Select("""
+            SELECT * FROM kb_document
+            WHERE tenant_id = #{tenantId} AND deleted = 0 AND superseded_by = #{docId}
+            """)
+    KbDocument selectPredecessorBySuperseded(@Param("tenantId") long tenantId, @Param("docId") long docId);
 }

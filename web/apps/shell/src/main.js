@@ -6,6 +6,7 @@ import 'element-plus/dist/index.css';
 import '@web/shared/src/styles/tokens.css';
 import '@web/shared/src/styles/skins/ocean-blue.scss';
 import '@web/shared/src/styles/terminal-design.css';
+import '@web/shared/styles/experience.css';
 import zhCn from 'element-plus/es/locale/lang/zh-cn';
 import router from './router';
 import App from './App.vue';

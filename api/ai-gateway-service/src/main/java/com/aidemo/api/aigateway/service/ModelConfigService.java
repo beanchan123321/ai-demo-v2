@@ -7,14 +7,19 @@ import com.aidemo.api.aigateway.mapper.AiModelConfigMapper;
 import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.id.SnowflakeIdGenerator;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import java.net.HttpURLConnection;
+import java.net.URI;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 动态模型配置管理服务（增删改查、启停、API Key 加密与脱敏、缓存失效）。
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class ModelConfigService {
@@ -84,6 +89,8 @@ public class ModelConfigService {
         entity.setIsEnabled(resolveEnabledFlag(req.getIsEnabled(), 1));
         modelConfigMapper.insert(entity);
         dynamicModelFactory.evict(tenantId, entity.getLogicCode());
+        log.info("新增动态模型配置: tenantId={}, id={}, logicCode={}, modelType={}, provider={}",
+                tenantId, entity.getId(), entity.getLogicCode(), entity.getModelType(), entity.getProvider());
         return toVO(modelConfigMapper.selectById(entity.getId(), tenantId));
     }
 
@@ -184,6 +191,39 @@ public class ModelConfigService {
             return 1;
         }
         return 0;
+    }
+
+    public Map<String, Object> testConnection(Long tenantId, Long id) {
+        AiModelConfig entity = requireExisting(tenantId, id);
+        if (!Integer.valueOf(1).equals(entity.getIsEnabled())) {
+            throw new BusinessException(ERR_CODE_BAD_REQUEST, "模型已停用，请先启用后再测试连通性");
+        }
+        long start = System.currentTimeMillis();
+        try {
+            String type = entity.getModelType() == null ? "" : entity.getModelType().trim().toUpperCase();
+            if ("EMBEDDING".equals(type)) {
+                var entry = dynamicModelFactory.getEmbeddingModel(tenantId, entity.getLogicCode());
+                entry.model().embed("ping");
+            } else if ("RERANK".equals(type)) {
+                var target = dynamicModelFactory.getRerankTarget(tenantId, entity.getLogicCode());
+                HttpURLConnection conn = (HttpURLConnection) URI.create(target.baseUrl()).toURL().openConnection();
+                conn.setRequestMethod("HEAD");
+                conn.setConnectTimeout(5000);
+                conn.setReadTimeout(5000);
+                conn.connect();
+                conn.disconnect();
+            } else {
+                var entry = dynamicModelFactory.getChatModel(tenantId, entity.getLogicCode());
+                entry.model().call("ping");
+            }
+            long latency = System.currentTimeMillis() - start;
+            return Map.of("reachable", true, "latencyMs", latency, "message", "连通性测试成功");
+        } catch (Exception ex) {
+            long latency = System.currentTimeMillis() - start;
+            String rawMsg = ex.getMessage() != null ? ex.getMessage() : "连接失败";
+            String safeMsg = rawMsg.replaceAll("(sk-[A-Za-z0-9_-]{8,}|Bearer\\s+[A-Za-z0-9._-]+)", "[MASKED]");
+            return Map.of("reachable", false, "latencyMs", latency, "message", safeMsg);
+        }
     }
 
     private ModelConfigVO toVO(AiModelConfig entity) {

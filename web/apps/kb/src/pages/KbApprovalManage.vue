@@ -2,7 +2,7 @@
   <div class="kb-approval-page tm-page">
     <el-card
       shadow="never"
-      class="tm-card"
+      class="tm-card ai-card-tech"
     >
       <el-tabs
         v-model="activeTab"
@@ -12,6 +12,10 @@
           label="文档审批"
           name="DOC"
         >
+          <div
+            v-if="docLoading && !docFirstLoading"
+            class="ai-topbar-progress"
+          />
           <el-form
             :inline="true"
             :model="docQuery"
@@ -55,13 +59,14 @@
             </el-form-item>
             <el-form-item>
               <el-button
-                type="primary"
+                class="ai-btn-primary"
                 :icon="Search"
                 @click="loadDocs"
               >
                 搜索
               </el-button>
               <el-button
+                class="ai-btn-secondary"
                 :icon="RefreshLeft"
                 @click="resetDoc"
               >
@@ -70,11 +75,22 @@
             </el-form-item>
           </el-form>
 
+          <el-skeleton
+            v-if="docFirstLoading"
+            :rows="6"
+            animated
+            class="ai-shimmer"
+          />
           <el-table
-            v-loading="docLoading"
+            v-else
             :data="docs"
-            class="tm-table"
+            max-height="calc(100vh - 330px)"
+            class="tm-table ai-table"
+            :class="{ 'ai-table-refreshing': docLoading }"
           >
+            <template #empty>
+              <el-empty description="暂无待处理的文档审批" />
+            </template>
             <el-table-column
               prop="title"
               label="文档标题"
@@ -110,37 +126,38 @@
               width="180"
             >
               <template #default="{ row }">
-                {{ formatDateTime(row.updatedAt) }}
+                <span class="ai-kpi-num">{{ formatDateTime(row.updatedAt) }}</span>
               </template>
             </el-table-column>
             <el-table-column
               label="操作"
-              width="220"
+              width="230"
               fixed="right"
+              align="center"
             >
               <template #default="{ row }">
-                <el-button
-                  link
-                  @click="openHistory('DOC', row.id)"
-                >
-                  审批记录
-                </el-button>
-                <el-button
-                  v-if="hasPermission('kb:doc:approve') && row.approvalStatus === 'PENDING'"
-                  link
-                  type="primary"
-                  @click="approveItem('DOC', row)"
-                >
-                  通过
-                </el-button>
-                <el-button
-                  v-if="hasPermission('kb:doc:approve') && row.approvalStatus === 'PENDING'"
-                  link
-                  type="warning"
-                  @click="rejectItem('DOC', row)"
-                >
-                  驳回
-                </el-button>
+                <div class="ai-table-actions">
+                  <el-button
+                    class="ai-btn-ghost"
+                    @click="openHistory('DOC', row.id)"
+                  >
+                    审批记录
+                  </el-button>
+                  <el-button
+                    v-if="hasPermission('kb:doc:approve') && row.approvalStatus === 'PENDING'"
+                    class="ai-btn-ghost ai-btn-ghost--primary"
+                    @click="approveItem('DOC', row)"
+                  >
+                    通过
+                  </el-button>
+                  <el-button
+                    v-if="hasPermission('kb:doc:approve') && row.approvalStatus === 'PENDING'"
+                    class="ai-btn-ghost ai-btn-ghost--danger"
+                    @click="rejectItem('DOC', row)"
+                  >
+                    驳回
+                  </el-button>
+                </div>
               </template>
             </el-table-column>
           </el-table>
@@ -149,6 +166,7 @@
             <el-pagination
               v-model:current-page="docQuery.pageNum"
               v-model:page-size="docQuery.pageSize"
+              :hide-on-single-page="false"
               :total="docTotal"
               :page-sizes="[10, 20, 50]"
               layout="total, sizes, prev, pager, next"
@@ -193,6 +211,7 @@
             </el-form-item>
             <el-form-item>
               <el-button
+                class="ai-btn-secondary"
                 :icon="RefreshLeft"
                 @click="loadClasses"
               >
@@ -201,11 +220,26 @@
             </el-form-item>
           </el-form>
 
+          <div
+            v-if="ontLoading && !ontFirstLoading"
+            class="ai-topbar-progress"
+          />
+          <el-skeleton
+            v-if="ontFirstLoading"
+            :rows="6"
+            animated
+            class="ai-shimmer"
+          />
           <el-table
-            v-loading="ontLoading"
-            :data="filteredClasses"
-            class="tm-table"
+            v-else
+            :data="pagedClasses"
+            max-height="calc(100vh - 330px)"
+            class="tm-table ai-table"
+            :class="{ 'ai-table-refreshing': ontLoading }"
           >
+            <template #empty>
+              <el-empty description="暂无待处理的本体审批" />
+            </template>
             <el-table-column
               prop="name"
               label="概念名称"
@@ -238,35 +272,47 @@
             </el-table-column>
             <el-table-column
               label="操作"
-              width="220"
+              width="230"
               fixed="right"
+              align="center"
             >
               <template #default="{ row }">
-                <el-button
-                  link
-                  @click="openHistory('ONTOLOGY', row.id)"
-                >
-                  审批记录
-                </el-button>
-                <el-button
-                  v-if="hasPermission('kb:ontology:approve') && row.approvalStatus === 'PENDING'"
-                  link
-                  type="primary"
-                  @click="approveItem('ONTOLOGY', row)"
-                >
-                  通过
-                </el-button>
-                <el-button
-                  v-if="hasPermission('kb:ontology:approve') && row.approvalStatus === 'PENDING'"
-                  link
-                  type="warning"
-                  @click="rejectItem('ONTOLOGY', row)"
-                >
-                  驳回
-                </el-button>
+                <div class="ai-table-actions">
+                  <el-button
+                    class="ai-btn-ghost"
+                    @click="openHistory('ONTOLOGY', row.id)"
+                  >
+                    审批记录
+                  </el-button>
+                  <el-button
+                    v-if="hasPermission('kb:ontology:approve') && row.approvalStatus === 'PENDING'"
+                    class="ai-btn-ghost ai-btn-ghost--primary"
+                    @click="approveItem('ONTOLOGY', row)"
+                  >
+                    通过
+                  </el-button>
+                  <el-button
+                    v-if="hasPermission('kb:ontology:approve') && row.approvalStatus === 'PENDING'"
+                    class="ai-btn-ghost ai-btn-ghost--danger"
+                    @click="rejectItem('ONTOLOGY', row)"
+                  >
+                    驳回
+                  </el-button>
+                </div>
               </template>
             </el-table-column>
           </el-table>
+
+          <div class="pagination-wrap">
+            <el-pagination
+              v-model:current-page="ontQuery.pageNum"
+              v-model:page-size="ontQuery.pageSize"
+              :hide-on-single-page="false"
+              :total="filteredClasses.length"
+              :page-sizes="[10, 20, 50]"
+              layout="total, sizes, prev, pager, next"
+            />
+          </div>
         </el-tab-pane>
       </el-tabs>
     </el-card>
@@ -280,7 +326,7 @@
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessageBox } from 'element-plus';
 import { RefreshLeft, Search } from '@element-plus/icons-vue';
 import {
   approveBiz,
@@ -291,21 +337,29 @@ import {
 } from '@web/shared/src/api/kb/index.js';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import { hasPermission } from '@web/shared/src/utils/permission';
+import { notifySuccess } from '@web/shared/utils/notify';
 import ApprovalHistoryDialog from '../components/ApprovalHistoryDialog.vue';
 import { statusMeta } from '../utils/status';
 
 const activeTab = ref('DOC');
+const docFirstLoading = ref(true);
 const docLoading = ref(false);
 const docs = ref([]);
 const docTotal = ref(0);
 const docQuery = reactive({ approvalStatus: 'PENDING', keyword: '', pageNum: 1, pageSize: 10 });
 
+const ontFirstLoading = ref(true);
 const ontLoading = ref(false);
 const ontStatus = ref('PENDING');
+const ontQuery = reactive({ pageNum: 1, pageSize: 10 });
 const allClasses = ref([]);
 const filteredClasses = computed(() =>
   ontStatus.value ? allClasses.value.filter((c) => c.approvalStatus === ontStatus.value) : allClasses.value
 );
+const pagedClasses = computed(() => {
+  const start = (ontQuery.pageNum - 1) * ontQuery.pageSize;
+  return filteredClasses.value.slice(start, start + ontQuery.pageSize);
+});
 
 const historyDialog = reactive({ visible: false, list: [] });
 
@@ -314,9 +368,10 @@ async function loadDocs() {
   try {
     const res = await getDocumentPage(docQuery);
     docs.value = res.data?.records || [];
-    docTotal.value = res.data?.total || 0;
+    docTotal.value = Number(res.data?.total || 0);
   } finally {
     docLoading.value = false;
+    docFirstLoading.value = false;
   }
 }
 
@@ -342,6 +397,7 @@ async function loadClasses() {
     allClasses.value = flat;
   } finally {
     ontLoading.value = false;
+    ontFirstLoading.value = false;
   }
 }
 
@@ -352,17 +408,18 @@ function onTabChange(tab) {
 
 async function approveItem(bizType, row) {
   await approveBiz(bizType, row.id, '审批通过');
-  ElMessage.success('已审批通过');
+  notifySuccess('已审批通过');
   if (bizType === 'DOC') loadDocs();
   else loadClasses();
 }
 
 async function rejectItem(bizType, row) {
   const { value } = await ElMessageBox.prompt('请输入驳回原因', '驳回审批', {
-    inputValidator: (v) => (v && v.trim() ? true : '驳回意见不能为空')
+    inputValidator: (v) => (v && v.trim() ? true : '驳回意见不能为空'),
+    closeOnClickModal: false
   });
   await rejectBiz(bizType, row.id, value);
-  ElMessage.success('已驳回');
+  notifySuccess('已驳回');
   if (bizType === 'DOC') loadDocs();
   else loadClasses();
 }
@@ -380,5 +437,26 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.pagination-wrap { display: flex; justify-content: flex-end; margin-top: 16px; }
+.kb-approval-page :deep(.el-tabs__header) {
+  margin-bottom: 16px;
+}
+
+.kb-approval-page :deep(.filter-bar) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.kb-approval-page :deep(.filter-bar .el-form-item) {
+  margin-right: 0;
+  margin-bottom: 0;
+}
+
+.pagination-wrap {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 16px;
+}
 </style>

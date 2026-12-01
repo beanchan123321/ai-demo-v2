@@ -2,12 +2,13 @@
   <el-dialog
     :model-value="modelValue"
     title="审批记录"
-    width="800px"
+    class="ai-dialog ai-dialog--lg"
     @update:model-value="emit('update:modelValue', $event)"
   >
     <el-table
       :data="records"
       border
+      class="ai-table"
       style="width: 100%"
       empty-text="暂无审批记录"
     >
@@ -58,7 +59,7 @@
         align="center"
       >
         <template #default="{ row }">
-          {{ formatDateTime(row.createdAt) }}
+          <span class="ai-kpi-num">{{ formatDateTime(row.createdAt) }}</span>
         </template>
       </el-table-column>
     </el-table>

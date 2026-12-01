@@ -160,7 +160,8 @@
         "agent-task-packet",
         "project-context-check",
         "standards-change-proposal",
-        "drawio-skill"
+        "drawio-skill",
+        "frontend-experience-polish"
       ],
       "external_skills": [
         "figma:figma-use",
@@ -281,7 +282,8 @@
         "agent-task-packet",
         "project-context-check",
         "standards-change-proposal",
-        "drawio-skill"
+        "drawio-skill",
+        "frontend-experience-polish"
       ],
       "external_skills": [
         "figma:figma-design-to-code"

@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.agent.mapper.AiAgentMapper">
+
+    <select id="list" resultType="com.aidemo.api.agent.entity.AiAgent">
+        SELECT id, tenant_id, code, name, role_type, description, system_prompt,
+               model_alias, router_model_alias, kb_ids_json, max_steps, token_budget, enabled, deleted, created_at, updated_at
+        FROM ai_agent
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+        <if test="keyword != null and keyword != ''">
+            AND (code LIKE CONCAT('%', #{keyword}, '%')
+                 OR name LIKE CONCAT('%', #{keyword}, '%')
+                 OR description LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        <if test="roleType != null and roleType != ''">
+            AND role_type = #{roleType}
+        </if>
+        <if test="enabled != null">
+            AND enabled = #{enabled}
+        </if>
+        ORDER BY CASE WHEN role_type = 'SUPERVISOR' THEN 0 ELSE 1 END, id DESC
+    </select>
+
+    <select id="findById" resultType="com.aidemo.api.agent.entity.AiAgent">
+        SELECT id, tenant_id, code, name, role_type, description, system_prompt,
+               model_alias, router_model_alias, kb_ids_json, max_steps, token_budget, enabled, deleted, created_at, updated_at
+        FROM ai_agent
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+    </select>
+
+    <select id="findByCode" resultType="com.aidemo.api.agent.entity.AiAgent">
+        SELECT id, tenant_id, code, name, role_type, description, system_prompt,
+               model_alias, router_model_alias, kb_ids_json, max_steps, token_budget, enabled, deleted, created_at, updated_at
+        FROM ai_agent
+        WHERE tenant_id = #{tenantId} AND code = #{code} AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="listEnabledSpecialists" resultType="com.aidemo.api.agent.entity.AiAgent">
+        SELECT id, tenant_id, code, name, role_type, description, system_prompt,
+               model_alias, router_model_alias, kb_ids_json, max_steps, token_budget, enabled, deleted, created_at, updated_at
+        FROM ai_agent
+        WHERE tenant_id = #{tenantId} AND deleted = 0 AND enabled = 1 AND role_type = 'SPECIALIST'
+        ORDER BY id ASC
+    </select>
+
+    <insert id="insert">
+        INSERT INTO ai_agent (id, tenant_id, code, name, role_type, description, system_prompt,
+                              model_alias, router_model_alias, kb_ids_json, max_steps, token_budget, enabled, deleted)
+        VALUES (#{id}, #{tenantId}, #{code}, #{name}, #{roleType}, #{description}, #{systemPrompt},
+                #{modelAlias}, #{routerModelAlias}, #{kbIdsJson}, #{maxSteps}, #{tokenBudget}, #{enabled}, 0)
+    </insert>
+
+    <update id="update">
+        UPDATE ai_agent
+        SET name = #{name},
+            role_type = #{roleType},
+            description = #{description},
+            system_prompt = #{systemPrompt},
+            model_alias = #{modelAlias},
+            router_model_alias = #{routerModelAlias},
+            kb_ids_json = #{kbIdsJson},
+            max_steps = #{maxSteps},
+            token_budget = #{tokenBudget},
+            enabled = #{enabled}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+    </update>
+
+    <update id="updateEnabled">
+        UPDATE ai_agent
+        SET enabled = #{enabled}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+    </update>
+
+    <update id="softDelete">
+        UPDATE ai_agent
+        SET deleted = id
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+    </update>
+
+    <select id="listSkillIds" resultType="java.lang.Long">
+        SELECT skill_id
+        FROM ai_agent_skill_rel
+        WHERE tenant_id = #{tenantId} AND agent_id = #{agentId}
+        ORDER BY id ASC
+    </select>
+
+    <delete id="deleteSkillRels">
+        DELETE FROM ai_agent_skill_rel
+        WHERE tenant_id = #{tenantId} AND agent_id = #{agentId}
+    </delete>
+
+    <insert id="insertSkillRel">
+        INSERT INTO ai_agent_skill_rel (id, tenant_id, agent_id, skill_id)
+        VALUES (#{id}, #{tenantId}, #{agentId}, #{skillId})
+    </insert>
+
+    <select id="listToolCodes" resultType="java.lang.String">
+        SELECT tool_code
+        FROM ai_agent_tool_rel
+        WHERE tenant_id = #{tenantId} AND agent_id = #{agentId}
+        ORDER BY id ASC
+    </select>
+
+    <delete id="deleteToolRels">
+        DELETE FROM ai_agent_tool_rel
+        WHERE tenant_id = #{tenantId} AND agent_id = #{agentId}
+    </delete>
+
+    <insert id="insertToolRel">
+        INSERT INTO ai_agent_tool_rel (id, tenant_id, agent_id, tool_code)
+        VALUES (#{id}, #{tenantId}, #{agentId}, #{toolCode})
+    </insert>
+</mapper>

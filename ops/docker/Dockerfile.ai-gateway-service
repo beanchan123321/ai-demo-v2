@@ -16,7 +16,8 @@ RUN if command -v useradd >/dev/null 2>&1; then \
     fi
 
 COPY api/ai-gateway-service/target/ai-gateway-service-*.jar /app/app.jar
-RUN chown -R appuser:appgroup /app
+RUN mkdir -p /app/logs/rocketmqlogs /home/appuser/logs/rocketmqlogs \
+    && chown -R appuser:appgroup /app /home/appuser
 
 USER appuser
 EXPOSE 8093

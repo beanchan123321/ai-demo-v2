@@ -93,8 +93,22 @@
   --ai-border-strong: var(--ai-palette-border-strong);
   --ai-shadow-card: 0 2px 12px rgba(177, 192, 204, 0.25);
 
+  /* ── 体验体系 L2 语义令牌（自动随主色/皮肤派生，严禁反指 L3）── */
+  --ai-shadow-elevated: 0 8px 24px color-mix(in srgb, var(--ai-color-primary) 12%, rgb(15 23 42 / 8%));
+  --ai-glow-primary: 0 0 0 3px color-mix(in srgb, var(--ai-color-primary) 18%, transparent);
+  --ai-glow-danger: 0 0 0 3px color-mix(in srgb, var(--ai-color-danger) 18%, transparent);
+  --ai-glow-success: 0 0 0 3px color-mix(in srgb, var(--ai-color-success) 18%, transparent);
+  --ai-border-primary-soft: color-mix(in srgb, var(--ai-color-primary) 35%, var(--ai-border-card));
+  --ai-bg-glass: color-mix(in srgb, var(--ai-bg-card) 82%, transparent);
+  --ai-border-glass: color-mix(in srgb, var(--ai-bg-card) 60%, var(--ai-border-card));
+  --ai-bg-overlay-mask: rgb(15 23 42 / 36%);
+  --ai-bg-danger-soft: color-mix(in srgb, var(--ai-color-danger) 10%, var(--ai-bg-card));
+  --ai-border-danger-soft: color-mix(in srgb, var(--ai-color-danger) 28%, var(--ai-border-card));
+  --ai-shimmer-base: var(--ai-bg-soft);
+  --ai-shimmer-highlight: color-mix(in srgb, var(--ai-bg-card) 78%, transparent);
+
   /* ── 皮肤图片资产（FS-07；各皮肤可覆盖）──────────────────── */
-  --ai-img-logo: url('../assets/brand/state-grid-logo.png');
+  --ai-img-logo: url('../assets/brand/ai-hub-logo.svg');
   --ai-img-login-bg: url('../assets/login/login-background.jpg');
   --ai-img-logo-pad: #ffffff;
 

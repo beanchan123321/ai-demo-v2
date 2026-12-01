@@ -43,20 +43,50 @@ Element Plus 2.13.x 的 loading/skeleton/empty 能力优先复用，不为规范
 
 ## 5. 实施步骤与推荐做法
 
-1. 设计阶段列取数视图与写请求清单，标注三态与加载分层；轮询类先登记豁免。
-2. 状态枚举落收敛映射表，组件只引用表。
-3. 实现按反馈机制约定接入请求层，组件不手动管理反馈实例。
-4. 验收按三态、快慢、并发、后台切换、失败注入路径走查，规则 ID 映射证据。
+1. **4 档分层加载等待**：
+   - ① **首屏 / 详情**：使用 `el-skeleton` + `.ai-shimmer`，**禁用整页 `v-loading` 白遮罩**；
+   - ② **表格翻页 / 筛选**：保留旧数据（容器加 `.ai-table-refreshing` 降透明度至 `0.65`）+ 顶部 `.ai-topbar-progress` 2px 细进度条；
+   - ③ **慢请求（> 1.5s）或导入/同步/AI 任务**：使用 `@web/shared/utils/notify` 的 `createAbortableTask`，超时触发阶段文案 + 可取消按钮（`AbortController`）；
+   - ④ **按钮 / 开关**：仅局部微型 loading（`.ai-btn-primary.is-loading` 锁宽）。
+2. **5 级页面提示（统一出口 `@web/shared/utils/notify`）**：
+   - ① 常规瞬时结果：`notifySuccess` / `notifyWarning` / `notifyError` / `notifyInfo`（封装 `ElMessage`，强制 `grouping: true` 去重防刷屏）；
+   - ② 长期状态 / 降级 / 配置缺失：页面内联 `ElAlert`；
+   - ③ 导出 / 同步等后台长任务：`notifyLongTask`（右下角 `ElNotification`）；
+   - ④ 低风险删除用 `el-popconfirm`，不可逆高危删除用 `confirmDanger`（`ElMessageBox` 明确列明影响对象）；
+   - ⑤ 空态 / 错态 / 无权态：`el-empty` 带图标 + 原因说明 + 主行动按钮（拒绝光秃秃“暂无数据”）。
+3. **AI 流式交互态**：流式输出附 `.ai-stream-cursor` 脉冲光标、`.ai-think-steps` 可折叠检索/思考步骤条、`.ai-btn-stop-stream`“停止生成”按钮与 `.ai-citation-badge` 来源引用微标。
+4. 状态枚举落收敛映射表，组件只引用表；验收按三态、快慢、并发、后台切换、失败注入路径走查。
 
 ## 6. 禁止事项、失败及例外
 
-禁止把异常渲染为空列表；禁止给快请求叠加全局反馈；禁止未登记豁免的轮询；禁止以轻提示作为长期错误唯一载体；禁止前端伪造状态流转。例外记录规则 ID、理由、风险、替代控制、负责人、期限与用户批准来源。
+禁止把异常渲染为空列表；禁止给快请求叠加全局反馈；禁止未登记豁免的轮询；禁止以轻提示作为长期错误唯一载体；禁止前端伪造状态流转；禁止整页 `v-loading` 覆盖骨架屏场景。例外记录规则 ID、理由、风险、替代控制、负责人、期限与用户批准来源。
 
 ## 7. 实施示例与反例
 
-正常：列表查询失败显示错误占位加重试；导出点击后按钮 loading，超时弹「导出中，请稍候」，完成提示含结果去向。
+### 正常实例（Vue 3 + Element Plus）
 
-反例：接口异常时列表显示「暂无数据」；周期轮询触发全屏遮罩闪断；所有按钮反馈均为「处理中，请稍候」。
+```vue
+<div v-if="tableRefreshing" class="ai-topbar-progress" />
+<el-skeleton v-if="firstLoading" :rows="6" animated class="ai-shimmer" />
+<el-table v-else :data="rows" class="ai-table" :class="{ 'ai-table-refreshing': tableRefreshing }" />
+```
+
+```js
+import { notifySuccess, createAbortableTask, confirmDanger } from '@web/shared/utils/notify';
+
+const { promise, abort } = createAbortableTask(
+  signal => api.syncIndex({ signal }),
+  { slowMs: 1500, onSlow: () => { stageText.value = '正在建立向量索引，可取消…'; } }
+);
+await confirmDanger({ targetName: row.name, impact: '将同步删除关联知识切片。' });
+notifySuccess('删除成功');
+```
+
+### 异常或反例
+
+- 接口异常时列表显示光秃秃「暂无数据」，无错误原因与重试按钮；
+- 表格翻页触发全屏 `v-loading` 遮罩闪断；
+- 连续点击触发多条重复 `ElMessage` 刷屏（未开启 `grouping: true`）。
 
 ## 8. 验证、工具和交付验收
 

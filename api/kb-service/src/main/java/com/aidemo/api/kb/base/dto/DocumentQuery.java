@@ -16,5 +16,6 @@ public class DocumentQuery extends BasePageQuery {
     private Long kbId;
     private Long categoryId;
     private String approvalStatus;
+    private String lifecycleStatus;
     private String keyword;
 }

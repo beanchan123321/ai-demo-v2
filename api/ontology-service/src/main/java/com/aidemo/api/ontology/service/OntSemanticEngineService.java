@@ -1,0 +1,511 @@
+package com.aidemo.api.ontology.service;
+
+import com.aidemo.api.ontology.client.OntologyDownstreamClient;
+import com.aidemo.api.ontology.config.OntologyProperties;
+import com.aidemo.api.ontology.config.TenantContext;
+import com.aidemo.api.ontology.dto.OntologyHubDtos;
+import com.aidemo.api.ontology.entity.OntAction;
+import com.aidemo.api.ontology.entity.OntClass;
+import com.aidemo.api.ontology.entity.OntDataBinding;
+import com.aidemo.api.ontology.entity.OntKnowledgeBinding;
+import com.aidemo.api.ontology.entity.OntProperty;
+import com.aidemo.api.ontology.entity.OntRelation;
+import com.aidemo.api.ontology.mapper.OntBindingMapper;
+import com.aidemo.api.ontology.mapper.OntClassMapper;
+import com.aidemo.api.ontology.mapper.OntPropertyMapper;
+import com.aidemo.api.ontology.mapper.OntRelationMapper;
+import com.aidemo.common.exception.BusinessException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
+
+/**
+ * 本体统一语义上下文、受控对象浏览（行级权限下推 + 列级脱敏 + 防 N+1）与动作预演/分派引擎。
+ */
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class OntSemanticEngineService {
+
+    private static final Pattern SAFE_IDENTIFIER = Pattern.compile("^[a-zA-Z0-9_.-]{1,128}$");
+    private static final Set<String> ALLOWED_SOURCE_SERVICES = Set.of("data-warehouse", "monitor-service", "admin-api");
+    private static final int MAX_RELATION_DEPTH = 2;
+
+    private final OntClassMapper classMapper;
+    private final OntPropertyMapper propertyMapper;
+    private final OntRelationMapper relationMapper;
+    private final OntBindingMapper bindingMapper;
+    private final OntologyCacheService cacheService;
+    private final OntologyDownstreamClient downstreamClient;
+    private final OntologyProperties properties;
+    private final ObjectMapper objectMapper;
+
+    public OntologyHubDtos.SemanticContextVO getSemanticContext(String classCode) {
+        long tenantId = TenantContext.tenantId();
+        String normalizedCode = classCode == null ? "" : classCode.trim();
+        OntologyHubDtos.SemanticContextVO cached = cacheService.get(tenantId, normalizedCode);
+        if (cached != null) {
+            return cached;
+        }
+
+        List<OntClass> candidates = classMapper.selectByCodeWithBaseline(tenantId, normalizedCode);
+        if (candidates == null || candidates.isEmpty()) {
+            throw new BusinessException(404, "本体类不存在: " + normalizedCode);
+        }
+        // 租户扩展优先，平台基线（tenant_id=0）合并
+        OntClass primary = candidates.stream()
+                .filter(c -> c.getTenantId() != null && c.getTenantId() == tenantId)
+                .findFirst()
+                .orElse(candidates.getFirst());
+        List<Long> mergedClassIds = candidates.stream().map(OntClass::getId).distinct().toList();
+        Set<String> mergedAliases = new LinkedHashSet<>();
+        for (OntClass c : candidates) {
+            mergedAliases.addAll(parseStringList(c.getAliasesJson()));
+        }
+
+        long timeoutMs = Math.max(300L, properties.getDownstreamTimeoutMs());
+        List<OntProperty> props;
+        List<OntologyHubDtos.RelationHop> relations;
+        List<OntDataBinding> dataBindings;
+        List<OntKnowledgeBinding> kbBindings;
+        List<OntAction> actions;
+
+        try (ExecutorService vte = Executors.newVirtualThreadPerTaskExecutor()) {
+            CompletableFuture<List<OntProperty>> propFuture = CompletableFuture
+                    .supplyAsync(() -> propertyMapper.selectByClassIds(mergedClassIds), vte)
+                    .orTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+                    .exceptionally(ex -> Collections.emptyList());
+
+            CompletableFuture<List<OntologyHubDtos.RelationHop>> relFuture = CompletableFuture
+                    .supplyAsync(() -> resolveTwoHopRelations(tenantId, mergedClassIds), vte)
+                    .orTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+                    .exceptionally(ex -> Collections.emptyList());
+
+            CompletableFuture<List<OntDataBinding>> dataFuture = CompletableFuture
+                    .supplyAsync(() -> filterByClassIds(bindingMapper.listDataBindings(tenantId, null), mergedClassIds), vte)
+                    .orTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+                    .exceptionally(ex -> Collections.emptyList());
+
+            CompletableFuture<List<OntKnowledgeBinding>> kbFuture = CompletableFuture
+                    .supplyAsync(() -> filterByClassIds(bindingMapper.listKnowledgeBindings(tenantId, null), mergedClassIds), vte)
+                    .orTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+                    .exceptionally(ex -> Collections.emptyList());
+
+            CompletableFuture<List<OntAction>> actFuture = CompletableFuture
+                    .supplyAsync(() -> filterByClassIds(bindingMapper.listActions(tenantId, null), mergedClassIds), vte)
+                    .orTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+                    .exceptionally(ex -> Collections.emptyList());
+
+            props = propFuture.join();
+            relations = relFuture.join();
+            dataBindings = dataFuture.join();
+            kbBindings = kbFuture.join();
+            actions = actFuture.join();
+        }
+
+        Map<String, OntProperty> dedupProps = new LinkedHashMap<>();
+        if (props != null) {
+            // tenantId > 0 优先覆盖基线属性
+            for (OntProperty p : props) {
+                dedupProps.putIfAbsent(p.getCode(), p);
+                if (p.getTenantId() != null && p.getTenantId() == tenantId) {
+                    dedupProps.put(p.getCode(), p);
+                }
+            }
+        }
+
+        List<OntologyHubDtos.PropertyItem> attributes = new ArrayList<>();
+        List<OntologyHubDtos.PropertyItem> metrics = new ArrayList<>();
+        for (OntProperty p : dedupProps.values()) {
+            OntologyHubDtos.PropertyItem item = new OntologyHubDtos.PropertyItem(
+                    p.getId(), p.getCode(), p.getName(), p.getDataType(),
+                    p.getPropertyKind(), p.getMetricFormula(),
+                    parseStringList(p.getAliasesJson()), Boolean.TRUE.equals(p.getIsRequired()));
+            if ("METRIC".equalsIgnoreCase(p.getPropertyKind())) {
+                metrics.add(item);
+            } else {
+                attributes.add(item);
+            }
+        }
+
+        List<OntologyHubDtos.DataBindingSummary> dataSummaries = dataBindings.stream()
+                .filter(b -> Boolean.TRUE.equals(b.getEnabled()))
+                .map(b -> new OntologyHubDtos.DataBindingSummary(
+                        b.getId(), b.getSourceService(), b.getDatasetOrTable(),
+                        b.getPrimaryKeyField(), b.getDisplayField(), b.getRowScopeField(),
+                        parseStringList(b.getMaskRuleCodesJson()), b.getDriftStatus()))
+                .toList();
+
+        List<OntologyHubDtos.KnowledgeBindingSummary> kbSummaries = kbBindings.stream()
+                .filter(b -> Boolean.TRUE.equals(b.getEnabled()))
+                .map(b -> new OntologyHubDtos.KnowledgeBindingSummary(
+                        b.getId(), b.getTargetType(), b.getTargetId(),
+                        b.getBindingWeight(), b.getDriftStatus()))
+                .toList();
+
+        List<OntologyHubDtos.ActionSummary> actionSummaries = actions.stream()
+                .filter(a -> Boolean.TRUE.equals(a.getEnabled()))
+                .map(a -> new OntologyHubDtos.ActionSummary(
+                        a.getId(), a.getActionCode(), a.getActionName(),
+                        parseStringList(a.getAliasesJson()), a.getDescription(),
+                        a.getTargetType(), a.getTargetCode(), a.getRequiredPermCode(),
+                        Boolean.TRUE.equals(a.getRequireApproval()), a.getDriftStatus()))
+                .toList();
+
+        OntologyHubDtos.SemanticContextVO vo = new OntologyHubDtos.SemanticContextVO(
+                primary.getId(), primary.getCode(), primary.getName(),
+                Boolean.TRUE.equals(primary.getIsPlatformBase()),
+                List.copyOf(mergedAliases),
+                attributes, metrics, relations,
+                dataSummaries, kbSummaries, actionSummaries,
+                System.currentTimeMillis());
+        cacheService.put(tenantId, normalizedCode, vo);
+        return vo;
+    }
+
+    public OntologyHubDtos.PreviewObjectsVO previewObjects(String classCode, OntologyHubDtos.PreviewObjectsReq req) {
+        TenantContext.Ctx ctx = TenantContext.require();
+        OntologyHubDtos.SemanticContextVO semantic = getSemanticContext(classCode);
+        if (semantic.dataBindings().isEmpty()) {
+            throw new BusinessException(400, "本体类尚未配置有效的数据绑定: " + classCode);
+        }
+
+        OntologyHubDtos.DataBindingSummary binding = selectDataBinding(semantic.dataBindings(), req);
+        if (!ALLOWED_SOURCE_SERVICES.contains(binding.sourceService().toLowerCase())) {
+            throw new BusinessException(400, "非白名单数据源服务: " + binding.sourceService());
+        }
+        if (!SAFE_IDENTIFIER.matcher(binding.datasetOrTable()).matches()) {
+            throw new BusinessException(400, "非法的受控表/数据集标识");
+        }
+
+        // 1. 解析组织行级权限范围并下推为结构化过滤条件（严禁拼接裸 SQL）
+        OntologyDownstreamClient.UserScope scope = downstreamClient.resolveUserOrgScope(ctx);
+        Map<String, Object> rowScopeFilter = new LinkedHashMap<>();
+        rowScopeFilter.put("tenantId", scope.tenantId());
+        rowScopeFilter.put("userId", scope.userId());
+        rowScopeFilter.put("deptIds", scope.deptIds());
+        rowScopeFilter.put("aclRoles", scope.aclRoles());
+        String scopeApplied = "tenant_id=" + scope.tenantId();
+        if (binding.rowScopeField() != null && !binding.rowScopeField().isBlank()) {
+            if (!SAFE_IDENTIFIER.matcher(binding.rowScopeField()).matches()) {
+                throw new BusinessException(400, "非法的行级权限字段名");
+            }
+            rowScopeFilter.put("field", binding.rowScopeField());
+            scopeApplied = binding.rowScopeField() + " in userScope(" + scope.userId() + ")";
+        }
+
+        int pageNum = req != null && req.pageNum() != null ? req.pageNum() : 1;
+        int pageSize = req != null && req.pageSize() != null ? req.pageSize() : 20;
+
+        Map<String, Object> structuredQuery = new LinkedHashMap<>();
+        structuredQuery.put("datasetOrTable", binding.datasetOrTable());
+        structuredQuery.put("primaryKeyField", binding.primaryKeyField());
+        structuredQuery.put("displayField", binding.displayField());
+        structuredQuery.put("keyword", req != null ? req.keyword() : null);
+        structuredQuery.put("filters", req != null && req.filters() != null ? req.filters() : Collections.emptyMap());
+        structuredQuery.put("rowScopeFilter", rowScopeFilter);
+        structuredQuery.put("pageNum", pageNum);
+        structuredQuery.put("pageSize", pageSize);
+
+        OntologyDownstreamClient.ControlledPreviewResult rawResult =
+                downstreamClient.previewControlledObjects(binding.sourceService(), structuredQuery, ctx);
+
+        // 2. 列级脱敏（联动 ai-gateway-service 脱敏规则与数据绑定 maskRuleCodes）
+        List<Map<String, Object>> maskedRecords = rawResult.records().stream()
+                .map(row -> downstreamClient.maskRow(row, binding.maskRuleCodes()))
+                .toList();
+
+        // 3. 关联对象批量展开（防 N+1，限制 max_depth <= 2）
+        Map<String, List<Map<String, Object>>> relatedObjects = new LinkedHashMap<>();
+        boolean expand = req != null && Boolean.TRUE.equals(req.expandRelations());
+        int depth = req != null && req.depth() != null ? Math.min(MAX_RELATION_DEPTH, Math.max(1, req.depth())) : 1;
+        if (expand && !maskedRecords.isEmpty() && !semantic.relations().isEmpty()) {
+            relatedObjects = expandRelatedObjectsBatch(semantic, maskedRecords, binding.primaryKeyField(), depth, ctx);
+        }
+
+        return new OntologyHubDtos.PreviewObjectsVO(
+                semantic.classCode(),
+                binding.sourceService(),
+                binding.datasetOrTable(),
+                scopeApplied,
+                binding.maskRuleCodes(),
+                maskedRecords,
+                relatedObjects,
+                rawResult.total(),
+                rawResult.degraded(),
+                rawResult.reason());
+    }
+
+    public OntologyHubDtos.ActionDryRunVO dryRunAction(String actionCode, OntologyHubDtos.ActionDryRunReq req) {
+        TenantContext.Ctx ctx = TenantContext.require();
+        OntAction action = requireEnabledAction(ctx.tenantId(), actionCode);
+        boolean permitted = hasActionPermission(ctx, action.getRequiredPermCode());
+        List<String> objectIds = req != null && req.objectIds() != null ? req.objectIds() : List.of();
+        Map<String, Object> mappedParams = buildMappedParams(action.getParamMappingJson(), objectIds, req != null ? req.params() : null);
+
+        return new OntologyHubDtos.ActionDryRunVO(
+                action.getActionCode(),
+                action.getActionName(),
+                action.getTargetType(),
+                action.getTargetCode(),
+                permitted,
+                action.getRequiredPermCode(),
+                Boolean.TRUE.equals(action.getRequireApproval()),
+                objectIds,
+                mappedParams);
+    }
+
+    public OntologyHubDtos.ActionDispatchVO dispatchAction(String actionCode, OntologyHubDtos.ActionDispatchReq req) {
+        TenantContext.Ctx ctx = TenantContext.require();
+        OntAction action = requireEnabledAction(ctx.tenantId(), actionCode);
+        if (!hasActionPermission(ctx, action.getRequiredPermCode())) {
+            throw new BusinessException(403, "缺少执行该本体动作所需权限: " + action.getRequiredPermCode());
+        }
+        if (Boolean.TRUE.equals(action.getRequireApproval()) && (req == null || !Boolean.TRUE.equals(req.approved()))) {
+            return new OntologyHubDtos.ActionDispatchVO(
+                    action.getActionCode(),
+                    "PENDING_APPROVAL",
+                    true,
+                    null,
+                    Collections.emptyMap(),
+                    "该动作标记为需人工确认（require_approval=true），请确认后重新提交");
+        }
+        List<String> objectIds = req != null && req.objectIds() != null ? req.objectIds() : List.of();
+        Map<String, Object> mappedParams = buildMappedParams(action.getParamMappingJson(), objectIds, req != null ? req.params() : null);
+        String idempotencyKey = req != null && req.idempotencyKey() != null && !req.idempotencyKey().isBlank()
+                ? req.idempotencyKey()
+                : action.getActionCode() + ":" + UUID.randomUUID();
+
+        Map<String, Object> agentResp = downstreamClient.dispatchAgentAction(
+                action.getTargetType(), action.getTargetCode(), mappedParams, idempotencyKey, ctx);
+        String executionId = agentResp.get("runId") != null ? String.valueOf(agentResp.get("runId")) : idempotencyKey;
+        return new OntologyHubDtos.ActionDispatchVO(
+                action.getActionCode(),
+                "DISPATCHED",
+                Boolean.TRUE.equals(action.getRequireApproval()),
+                executionId,
+                agentResp,
+                "已派发至 ai-agent-service 执行");
+    }
+
+    private Map<String, List<Map<String, Object>>> expandRelatedObjectsBatch(OntologyHubDtos.SemanticContextVO semantic,
+                                                                              List<Map<String, Object>> baseRecords,
+                                                                              String pkField,
+                                                                              int depth,
+                                                                              TenantContext.Ctx ctx) {
+        List<Object> ids = baseRecords.stream()
+                .map(r -> r.get(pkField))
+                .filter(v -> v != null && !String.valueOf(v).isBlank())
+                .distinct()
+                .toList();
+        if (ids.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        List<OntologyHubDtos.RelationHop> targetHops = semantic.relations().stream()
+                .filter(h -> h.hop() <= depth && h.targetClassCode() != null && !h.targetClassCode().equals(semantic.classCode()))
+                .limit(5)
+                .toList();
+        if (targetHops.isEmpty()) {
+            return Collections.emptyMap();
+        }
+
+        Map<String, List<Map<String, Object>>> result = new LinkedHashMap<>();
+        long timeoutMs = Math.max(300L, properties.getDownstreamTimeoutMs());
+        try (ExecutorService vte = Executors.newVirtualThreadPerTaskExecutor()) {
+            List<CompletableFuture<Map.Entry<String, List<Map<String, Object>>>>> futures = targetHops.stream()
+                    .map(hop -> CompletableFuture.supplyAsync(() -> {
+                        try {
+                            OntologyHubDtos.SemanticContextVO targetCtx = getSemanticContext(hop.targetClassCode());
+                            if (targetCtx.dataBindings().isEmpty()) {
+                                return Map.<String, List<Map<String, Object>>>entry(hop.targetClassCode(), List.of());
+                            }
+                            OntologyHubDtos.DataBindingSummary tb = targetCtx.dataBindings().getFirst();
+                            if (!ALLOWED_SOURCE_SERVICES.contains(tb.sourceService().toLowerCase())
+                                    || !SAFE_IDENTIFIER.matcher(tb.datasetOrTable()).matches()) {
+                                return Map.<String, List<Map<String, Object>>>entry(hop.targetClassCode(), List.of());
+                            }
+                            Map<String, Object> batchQuery = Map.of(
+                                    "datasetOrTable", tb.datasetOrTable(),
+                                    "primaryKeyField", tb.primaryKeyField(),
+                                    "batchIds", ids,
+                                    "pageNum", 1,
+                                    "pageSize", 50);
+                            OntologyDownstreamClient.ControlledPreviewResult r =
+                                    downstreamClient.previewControlledObjects(tb.sourceService(), batchQuery, ctx);
+                            List<Map<String, Object>> masked = r.records().stream()
+                                    .map(row -> downstreamClient.maskRow(row, tb.maskRuleCodes()))
+                                    .toList();
+                            return Map.entry(hop.targetClassCode(), masked);
+                        } catch (Exception ex) {
+                            return Map.<String, List<Map<String, Object>>>entry(hop.targetClassCode(), List.of());
+                        }
+                    }, vte).orTimeout(timeoutMs, TimeUnit.MILLISECONDS).exceptionally(ex ->
+                            Map.entry(hop.targetClassCode(), List.of())))
+                    .toList();
+            for (CompletableFuture<Map.Entry<String, List<Map<String, Object>>>> f : futures) {
+                Map.Entry<String, List<Map<String, Object>>> entry = f.join();
+                result.put(entry.getKey(), entry.getValue());
+            }
+        }
+        return result;
+    }
+
+    private List<OntologyHubDtos.RelationHop> resolveTwoHopRelations(long tenantId, List<Long> rootClassIds) {
+        List<OntClass> allClasses = classMapper.selectAllWithBaseline(tenantId);
+        Map<Long, String> idToCode = new HashMap<>();
+        if (allClasses != null) {
+            for (OntClass c : allClasses) {
+                idToCode.put(c.getId(), c.getCode());
+            }
+        }
+        List<OntRelation> allRelations = relationMapper.selectAllWithBaseline(tenantId);
+        if (allRelations == null || allRelations.isEmpty()) {
+            return List.of();
+        }
+
+        List<OntologyHubDtos.RelationHop> hops = new ArrayList<>();
+        Set<Long> visited = new HashSet<>(rootClassIds);
+        Deque<long[]> queue = new ArrayDeque<>();
+        for (Long rootId : rootClassIds) {
+            queue.add(new long[]{rootId, 1L});
+        }
+        Set<Long> seenEdge = new HashSet<>();
+        while (!queue.isEmpty()) {
+            long[] cur = queue.poll();
+            long currentId = cur[0];
+            int hop = (int) cur[1];
+            if (hop > MAX_RELATION_DEPTH) {
+                continue;
+            }
+            for (OntRelation r : allRelations) {
+                boolean isOut = r.getSourceClassId() != null && r.getSourceClassId() == currentId;
+                boolean isIn = r.getTargetClassId() != null && r.getTargetClassId() == currentId;
+                if (!isOut && !isIn) {
+                    continue;
+                }
+                if (!seenEdge.add(r.getId())) {
+                    continue;
+                }
+                long neighborId = isOut ? r.getTargetClassId() : r.getSourceClassId();
+                hops.add(new OntologyHubDtos.RelationHop(
+                        hop, r.getCode(), r.getName(),
+                        isOut ? "OUT" : "IN",
+                        r.getSourceClassId(), idToCode.getOrDefault(r.getSourceClassId(), ""),
+                        r.getTargetClassId(), idToCode.getOrDefault(r.getTargetClassId(), ""),
+                        parseStringList(r.getAliasesJson())));
+                if (hop < MAX_RELATION_DEPTH && visited.add(neighborId)) {
+                    queue.add(new long[]{neighborId, hop + 1L});
+                }
+            }
+        }
+        return hops;
+    }
+
+    private OntAction requireEnabledAction(long tenantId, String actionCode) {
+        OntAction action = bindingMapper.findActionByCode(tenantId, actionCode);
+        if (action == null || !Boolean.TRUE.equals(action.getEnabled())) {
+            throw new BusinessException(404, "本体动作不存在或已停用: " + actionCode);
+        }
+        return action;
+    }
+
+    private boolean hasActionPermission(TenantContext.Ctx ctx, String requiredPermCode) {
+        if (requiredPermCode == null || requiredPermCode.isBlank()) {
+            return true;
+        }
+        Set<String> roles = ctx.aclRoles();
+        if (roles == null || roles.isEmpty()) {
+            return false;
+        }
+        return roles.contains(requiredPermCode)
+                || roles.contains("ADMIN")
+                || roles.contains("SUPER_ADMIN");
+    }
+
+    private Map<String, Object> buildMappedParams(String paramMappingJson,
+                                                  List<String> objectIds,
+                                                  Map<String, Object> inputParams) {
+        Map<String, Object> mapped = new LinkedHashMap<>();
+        if (objectIds != null && !objectIds.isEmpty()) {
+            mapped.put("objectIds", objectIds);
+        }
+        Map<String, Object> safeInput = inputParams == null ? Collections.emptyMap() : inputParams;
+        if (paramMappingJson != null && !paramMappingJson.isBlank()) {
+            try {
+                Map<String, String> mapping = objectMapper.readValue(paramMappingJson, new TypeReference<>() {});
+                for (Map.Entry<String, String> entry : mapping.entrySet()) {
+                    if (safeInput.containsKey(entry.getKey())) {
+                        mapped.put(entry.getValue(), safeInput.get(entry.getKey()));
+                    }
+                }
+            } catch (Exception ignored) {
+                // fallback to direct params
+            }
+        }
+        for (Map.Entry<String, Object> entry : safeInput.entrySet()) {
+            mapped.putIfAbsent(entry.getKey(), entry.getValue());
+        }
+        return mapped;
+    }
+
+    private OntologyHubDtos.DataBindingSummary selectDataBinding(List<OntologyHubDtos.DataBindingSummary> bindings,
+                                                                 OntologyHubDtos.PreviewObjectsReq req) {
+        if (req != null && req.dataBindingId() != null) {
+            return bindings.stream()
+                    .filter(b -> b.id().equals(req.dataBindingId()))
+                    .findFirst()
+                    .orElseThrow(() -> new BusinessException(404, "指定数据绑定不存在"));
+        }
+        return bindings.getFirst();
+    }
+
+    private <T> List<T> filterByClassIds(List<T> items, List<Long> classIds) {
+        if (items == null || items.isEmpty()) {
+            return Collections.emptyList();
+        }
+        Set<Long> set = new HashSet<>(classIds);
+        return items.stream().filter(item -> {
+            if (item instanceof OntDataBinding d) {
+                return set.contains(d.getClassId());
+            }
+            if (item instanceof OntKnowledgeBinding k) {
+                return set.contains(k.getClassId());
+            }
+            if (item instanceof OntAction a) {
+                return set.contains(a.getClassId());
+            }
+            return false;
+        }).toList();
+    }
+
+    private List<String> parseStringList(String json) {
+        if (json == null || json.isBlank()) {
+            return List.of();
+        }
+        try {
+            return objectMapper.readValue(json, new TypeReference<>() {});
+        } catch (Exception ex) {
+            return List.of();
+        }
+    }
+}

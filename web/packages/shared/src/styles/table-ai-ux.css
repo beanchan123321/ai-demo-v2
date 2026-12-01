@@ -1,0 +1,230 @@
+/* 高频表格交互 & AI 流式交互样式（全量消费 L2 语义令牌） */
+
+/* 1. 表格行 hover 柔和提亮与过渡 */
+.ai-table.el-table .el-table__row {
+  transition: background-color var(--ai-motion-fast, 150ms) var(--ai-ease-standard, ease);
+}
+
+.ai-table.el-table .el-table__row:hover > td.el-table__cell {
+  background-color: var(--ai-bg-table-hover);
+}
+
+/* 表格翻页/筛选保留旧数据柔和过渡（禁用整页白遮罩） */
+.ai-table-refreshing {
+  opacity: 0.65;
+  pointer-events: none;
+  transition: opacity var(--ai-motion-fast, 150ms) var(--ai-ease-standard, ease);
+}
+
+/* 2. 操作列收口容器（清除 EP .el-button + .el-button 默认 margin-left 导致与 dropdown/popconfirm 间距不一致） */
+.ai-table-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+
+.ai-table-actions .el-button + .el-button,
+.ai-table-actions .el-dropdown + .el-button,
+.ai-table-actions .el-button + .el-dropdown {
+  margin-left: 0;
+}
+
+.ai-table-actions .ai-btn-ghost {
+  padding: 4px 8px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.ai-table-actions.is-menu-open {
+  position: relative;
+}
+
+.ai-table-actions__more {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ai-table-actions__menu {
+  border-radius: 10px;
+  background: var(--ai-bg-glass);
+  border: 1px solid var(--ai-border-light);
+  box-shadow: var(--ai-shadow-elevated);
+}
+
+.ai-table-actions__menu .el-dropdown-menu__item {
+  margin: 2px 6px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  color: var(--ai-text-body);
+  transition:
+    background-color var(--ai-motion-fast, 150ms) ease,
+    color var(--ai-motion-fast, 150ms) ease;
+}
+
+.ai-table-actions__menu .el-dropdown-menu__item:hover:not(.is-disabled) {
+  background: var(--ai-bg-hover);
+  color: var(--ai-text-primary);
+}
+
+.ai-table-actions__menu .el-dropdown-menu__item.is-danger {
+  color: var(--ai-color-danger);
+}
+
+.ai-table-actions__separator {
+  height: 1px;
+  margin: 4px 10px;
+  background: var(--ai-border-light);
+}
+
+/* 3. 底部浮动批量操作栏 */
+.ai-batch-bar {
+  position: sticky;
+  bottom: 16px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 18px;
+  border-radius: 12px;
+  background: var(--ai-bg-glass);
+  backdrop-filter: blur(12px) saturate(140%);
+  border: 1px solid var(--ai-border-primary-soft);
+  box-shadow: var(--ai-shadow-elevated);
+}
+
+/* 4. 已选筛选条件胶囊与一键重置 */
+.ai-filter-chips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ai-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--ai-color-primary-strong);
+  background: var(--ai-color-primary-bg);
+  border: 1px solid var(--ai-border-primary-soft);
+}
+
+/* 5. ID / 编码悬浮一键复制 */
+.ai-copyable {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.ai-copyable__btn {
+  opacity: 0;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 12px;
+  color: var(--ai-text-muted);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition:
+    opacity var(--ai-motion-fast, 150ms) ease,
+    color var(--ai-motion-fast, 150ms) ease,
+    background-color var(--ai-motion-fast, 150ms) ease;
+}
+
+.ai-copyable:hover .ai-copyable__btn,
+.ai-copyable:focus-within .ai-copyable__btn,
+.ai-copyable__btn.is-copied {
+  opacity: 1;
+}
+
+.ai-copyable__btn.is-copied {
+  color: var(--ai-color-success);
+  background: color-mix(in srgb, var(--ai-color-success) 12%, transparent);
+}
+
+/* 6. AI 流式交互：脉冲光标、检索/思考步骤条、停止生成、来源引用微标 */
+.ai-stream-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  border-radius: 1px;
+  background: var(--ai-color-primary);
+  animation: ai-stream-blink 1s steps(2, start) infinite;
+}
+
+@keyframes ai-stream-blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.15; }
+}
+
+.ai-think-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--ai-text-body);
+  background: var(--ai-bg-faint);
+  border: 1px solid var(--ai-border-light);
+}
+
+.ai-think-steps__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ai-btn-stop-stream {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ai-color-danger);
+  background: var(--ai-bg-danger-soft);
+  border: 1px solid var(--ai-border-danger-soft);
+  cursor: pointer;
+  transition:
+    background-color var(--ai-motion-fast, 150ms) ease,
+    color var(--ai-motion-fast, 150ms) ease;
+}
+
+.ai-btn-stop-stream:hover {
+  color: var(--ai-text-on-primary);
+  background: var(--ai-color-danger);
+}
+
+.ai-citation-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  margin: 0 2px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ai-color-primary-strong);
+  background: var(--ai-color-primary-bg);
+  border: 1px solid var(--ai-border-primary-soft);
+  cursor: pointer;
+  vertical-align: super;
+  transition: background-color var(--ai-motion-fast, 150ms) ease;
+}
+
+.ai-citation-badge:hover {
+  background: var(--ai-color-primary-bg-light);
+}

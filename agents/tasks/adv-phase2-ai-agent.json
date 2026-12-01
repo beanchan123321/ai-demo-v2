@@ -1,0 +1,57 @@
+{
+  "task_id": "ADV-PHASE2-AI-AGENT",
+  "title": "企业智能中枢 AI 架构演进第二步：多 Agent + Skill 编排服务与前端微应用",
+  "status": "in_progress",
+  "execution_mode": "single_session_sequential",
+  "spec_version": "v2",
+  "units": [
+    "product_manager",
+    "solution_architect",
+    "data_engineer",
+    "java_developer",
+    "vue_developer",
+    "devops_engineer",
+    "security_engineer",
+    "acceptance"
+  ],
+  "write_scopes": {
+    "product_manager": ["docs/prd/ADV-PHASE2-ai-agent-platform.md"],
+    "solution_architect": ["docs/architecture/ai-agent-platform/CURRENT.md"],
+    "data_engineer": [
+      "api/ai-agent-service/src/main/resources/db/migration/V1__init_ai_agent_schema.sql",
+      "ops/mysql/init/04-users.sh",
+      "ops/mysql/init/12-ai-agent.sql",
+      "ops/mysql/init/13-ai-agent-menu-seed.sql",
+      "docs/architecture/data/DICTIONARY.md",
+      "docs/diagrams/db-er.drawio",
+      "docs/notes/notion-sync/files.json"
+    ],
+    "java_developer": [
+      "api/pom.xml",
+      "api/ai-agent-service/**",
+      "gateway/admin-gateway/src/main/resources/application.yaml"
+    ],
+    "vue_developer": [
+      "web/package.json",
+      "web/apps/shell/vite.config.js",
+      "web/packages/shared/src/api/agent/**",
+      "web/apps/agent/**"
+    ],
+    "devops_engineer": [
+      "ops/docker/Dockerfile.ai-agent-service",
+      "ops/docker-compose.yml",
+      "sonar-project.properties",
+      "AGENTS.md"
+    ]
+  },
+  "acceptance_criteria": [
+    "AC-1: ai-agent-service 独立模块接入 api/pom.xml、8094 端口、gateway /api/agent/** 路由及 Flyway 独立历史表 flyway_schema_history_ai_agent_service",
+    "AC-2: 模型推理全部走 ai-gateway-service /internal/ai/v1/**，禁止直连外部 LLM 或保存 API Key",
+    "AC-3: 渐进式 Skill 加载（首轮仅注入 name+description 目录，命中后通过 load_skill 拉取 instructions_md 并解锁绑定 Tool）",
+    "AC-4: Supervisor 路由协作与 max_steps 熔断（默认 12 上限 20）、单次工具超时与 Token 预算控制",
+    "AC-5: WRITE 类工具强制挂起状态机并推送 approval_required 事件，用户确认后恢复执行，拒绝则中止",
+    "AC-6: 跨服务 Tool 调用透传 X-Tenant-Id/X-User-Id/X-User-Ts/X-User-Sig/X-Acl-Roles，执行权限取用户权限与 Agent 白名单交集",
+    "AC-7: 前端 web/apps/agent 微应用包含 AgentManage、SkillManage、AgentWorkbench，遵循 @web/shared 三层皮肤与同心圆角规范",
+    "AC-8: 后端单测、前端 lint/build、verify_agents.py 与 gitnexus detect-changes 全部验证通过"
+  ]
+}

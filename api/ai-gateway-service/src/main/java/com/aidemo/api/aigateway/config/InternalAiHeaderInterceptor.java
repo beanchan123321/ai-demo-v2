@@ -3,6 +3,7 @@ package com.aidemo.api.aigateway.config;
 import com.aidemo.common.exception.BusinessException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -10,6 +11,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 /**
  * 内部 AI 调用请求头校验拦截器：强制校验 X-Tenant-Id、X-Caller-Service、X-Biz-Scene。
  */
+@Slf4j
 @Component
 public class InternalAiHeaderInterceptor implements HandlerInterceptor {
 
@@ -24,19 +26,23 @@ public class InternalAiHeaderInterceptor implements HandlerInterceptor {
         String tenantId = request.getHeader(HEADER_TENANT_ID);
 
         if (!StringUtils.hasText(tenantId)) {
+            log.warn("内部AI调用缺少必填请求头: header={}, uri={}", HEADER_TENANT_ID, request.getRequestURI());
             throw new BusinessException(ERR_CODE_BAD_REQUEST, "缺少必填请求头: " + HEADER_TENANT_ID);
         }
         try {
             Long.parseLong(tenantId.trim());
         } catch (NumberFormatException ex) {
+            log.warn("内部AI调用 X-Tenant-Id 格式非法: uri={}", request.getRequestURI());
             throw new BusinessException(ERR_CODE_BAD_REQUEST, "请求头 X-Tenant-Id 格式非法");
         }
         String callerService = request.getHeader(HEADER_CALLER_SERVICE);
         if (!StringUtils.hasText(callerService)) {
+            log.warn("内部AI调用缺少必填请求头: header={}, uri={}", HEADER_CALLER_SERVICE, request.getRequestURI());
             throw new BusinessException(ERR_CODE_BAD_REQUEST, "缺少必填请求头: " + HEADER_CALLER_SERVICE);
         }
         String bizScene = request.getHeader(HEADER_BIZ_SCENE);
         if (!StringUtils.hasText(bizScene)) {
+            log.warn("内部AI调用缺少必填请求头: header={}, uri={}", HEADER_BIZ_SCENE, request.getRequestURI());
             throw new BusinessException(ERR_CODE_BAD_REQUEST, "缺少必填请求头: " + HEADER_BIZ_SCENE);
         }
         return true;

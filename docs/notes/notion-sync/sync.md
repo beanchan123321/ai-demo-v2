@@ -366,3 +366,47 @@ NOT_RUN：Sonar 复扫上传与 51 条消警对比（网页端关 Automatic Anal
 | [07 · Agent 体系](https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e) | 待补：工具体系小节追加「本地 Sonar 复扫全清（ADV-152 批次5）」结论行（257→1、S2143 Accepted、8 条安全类为规则抑制） | NOT_RUN（沿用本任务既有口径：审批策略 never，Notion 正文未写入；文案已备于本段，权限/指令恢复后补写） |
 
 本批 NOT_RUN：Notion 07 分区结论行写入（原因如上）。仓库侧 memory 笔记 `memory/notes/adv152-sonar-batch34-critical-clear.md` 已同步批次5 记录。
+
+
+## 2026-11-30 批次：企业智能中枢 AI 架构演进 · 第一步（边界收口与本体零耦合）
+
+背景：落盘 `docs/architecture/ADR-ai-platform-ontology-roadmap.md`；`ai-gateway-service` 收口 AI 设置（模型连通性测试、护栏策略、租户配额统计）；`kb-service` 落盘 Flyway `V9__kb_base_rag_config.sql`（`kb_base` 新增 8 个 `rag_*` 策略字段）、`POST /api/kb/retrieval/debug` 与 `OntologyBoundaryArchTest`（ArchUnit 禁反向耦合）；前端分家一级菜单「AI 设置」与「知识库」（含 `10-ai-settings-menu-seed.sql`），同步 `DICTIONARY.md` 与 `db-er.drawio`。
+
+| Notion 页面 | 更新内容 | 结果 |
+| --- | --- | --- |
+| [02 · 技术架构](https://app.notion.com/p/41ec164a7ba081ebb830f120b2292ea5) | 待补：登记 `ADR-ai-platform-ontology-roadmap.md`（ai-gateway-service / kb-service / ontology 零耦合边界 + ai-agent-service 权限交集契约） | NOT_RUN（本会话未调用 Notion MCP 写正文，待同步窗口补写） |
+| [02 · 数据字典与表归属](https://app.notion.com/p/41ec164a7ba081ebb830f120b2292ea5) | 待补：登记 `kb_base` 新增 `rag_*` 8 列（`V9__kb_base_rag_config.sql`）与菜单种子 `10-ai-settings-menu-seed.sql` | NOT_RUN（本会话未调用 Notion MCP 写正文，待同步窗口补写） |
+
+本批 NOT_RUN：Notion 02 分区架构与数据字典索引补写（原因同上）。
+
+
+## 2026-11-30 批次：企业级 AI 生产增强三件套（调用审计成本看板 / 文档版本归档 / RAG 黄金评测集）
+
+背景：落盘 `V3__ai_call_audit.sql`、`V10__kb_doc_version_and_eval.sql`，同步 `DICTIONARY.md`（含 `ADV-12-approved.json` 哈希轮换）与 `db-er.drawio`；实现 `ai-gateway-service` 异步无明文审计与成本看板、`kb-service` 文档版本替换/过期补偿归档与 RAG 过滤、`kb-service` 黄金评测集与回归对比；前端新增 `AiAuditDashboard.vue`、`KbEvalManage.vue` 并升级 `KbDocumentManage.vue`（含 `10-ai-settings-menu-seed.sql` 菜单权限）。
+
+| Notion 页面 | 更新内容 | 结果 |
+| --- | --- | --- |
+| [02 · 数据字典与表归属](https://app.notion.com/p/41ec164a7ba081ebb830f120b2292ea5) | 待补：登记 `ai_call_audit`、`kb_document` 版本/生命周期 4 列、`kb_eval_case`、`kb_eval_run` | NOT_RUN（本会话未调用 Notion MCP 写正文，待同步窗口补写） |
+
+本批 NOT_RUN：Notion 02 分区数据字典增量登记（原因同上）。
+
+## 2026-12-01 批次：知识库「本体建模」菜单收口至企业本体中枢（第一步）
+
+背景：本体建模已全量迁移至企业本体中枢 `/ontology`；kb 菜单为死入口。第一步只收口前端菜单、种子与文档，不动 kb 后端本体接口与本体审批流。存量库迁移脚本 `ops/mysql/migration/20261201-kb-ontology-menu-retire.sql` 保留菜单 ID 并下线 203 菜单；本体中枢页面权限码由 `kb:ontology:view` 改为 `ontology:hub:view`，权限 ID 不变。
+
+| Notion 页面 | 更新内容 | 结果 |
+| --- | --- | --- |
+| [02 · 架构与决策](https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798) | 关键资产索引新增「kb 菜单收口迁移」行（菜单 203 下线、ontology:hub:view 权限码迁移与 kb 审批流保留口径） | 成功（update_content 回执 + 回读确认） |
+| [2026-11-29 kb-service 技术开发文档](https://app.notion.com/p/426c164a7ba081169d2fe51271dc9ef8) | 状态行升 v1.1；第 10 节前端映射改 4 页并注明收口至 `/ontology`；版本表新增 v1.1 结论行 | 成功（update_content 回执 + 回读确认） |
+
+本批 Notion 02 分区已按「主控代登记索引/结论行」完成；kb-service 正文 SSOT 在仓库 docs/architecture/kb-service/CURRENT.md。
+
+## 2026-12-01 批次：KB 文档上传/归档守卫/版本链（ADV-156）
+
+背景：用户三诉求落地——新建文档弹窗支持文件上传（魔数+SHA-256 校验）、lifecycle 非 ACTIVE 禁止编辑/删除/上传新版（后端 409 守卫 + 前端按钮隐藏）、`GET /kb/documents/{id}/versions` 版本链双向追溯查询 + 前端版本链抽屉。
+
+| Notion 页面 | 更新内容 | 结果 |
+| --- | --- | --- |
+| [02 · 架构与决策](https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798) | 关键资产索引新增「KB 文档上传/归档守卫/版本链」行（ADV-156 三诉求与验证结论） | 成功（update_content 回执） |
+
+本批 Notion 02 分区已按「主控代登记索引行」完成；kb-service 正文 SSOT 在仓库。

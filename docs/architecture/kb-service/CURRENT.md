@@ -45,10 +45,11 @@ compose 服务名 `kb-service`（profile data-stack，镜像 ai-v2/kb-service:lo
 
 ## 7. 前端映射
 
-微应用 `web/apps/kb`，路由 5 页：kb/bases（知识库空间）、kb/documents（文档管理）、kb/ontology（本体建模）、kb/approvals（审批中心）、kb/ai-models（AI 模型配置，消费 @web/shared/src/api/aiGateway）；权限码 kb:base/doc/ontology/approval/ai-model:view 对齐 ops/mysql/init/09-kb-menu-seed.sql。
+微应用 `web/apps/kb`，路由 4 页：kb/bases（知识库空间）、kb/documents（文档管理）、kb/approvals（审批中心）、kb/ai-models（AI 模型配置，消费 @web/shared/src/api/aiGateway）；本体建模入口已于 2026-12-01 收口至企业本体中枢 `/ontology`，kb 内仅保留本体审批流。权限码 kb:base/doc/ontology/approval/ai-model:view 对齐 ops/mysql/init/09-kb-menu-seed.sql。
 
 ## 8. 版本记录
 
 | 版本 | 日期 | 说明 | 责任人 | 批准来源 |
 | --- | --- | --- | --- | --- |
 | v1.0 | 2026-11-29 | ADV-147 建档：按代码实态反推（7 Controller/33 端点/11 业务表/Flyway V1~V8/前端 5 页）；对应拆分决策 ADR-005 | solution_architect（主控代执行） | Bean 2026-11-29「待建都要建」指令 |
+| v1.1 | 2026-12-01 | 前端映射 5 页→4 页：本体建模菜单收口至企业本体中枢 `/ontology`；kb 后端本体接口与本体审批流不变 | solution_architect（主控代执行） | Bean 2026-12-01「先执行第一步」指令 |

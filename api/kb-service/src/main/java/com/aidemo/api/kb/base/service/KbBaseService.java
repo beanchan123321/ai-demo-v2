@@ -14,12 +14,14 @@ import com.aidemo.api.kb.common.tenant.TenantContext;
 import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.id.SnowflakeIdGenerator;
 import com.aidemo.common.result.PageResult;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+@Slf4j
 @Service
 public class KbBaseService {
 
@@ -52,6 +54,8 @@ public class KbBaseService {
         e.setCreatedBy(userId);
         e.setUpdatedBy(userId);
         baseMapper.insert(e);
+        log.info("新增知识库空间: tenantId={}, kbId={}, name={}, userId={}",
+                e.getTenantId(), e.getId(), e.getName(), userId);
         return enrichAclLists(e);
     }
 
@@ -61,6 +65,8 @@ public class KbBaseService {
         fill(e, req);
         e.setUpdatedBy(TenantContext.userId());
         baseMapper.update(e);
+        log.info("更新知识库空间: tenantId={}, kbId={}, ragTopK={}, rerank={}",
+                e.getTenantId(), e.getId(), e.getRagTopK(), e.getRagRerankEnabled());
         return enrichAclLists(e);
     }
 
@@ -75,6 +81,7 @@ public class KbBaseService {
             throw new BusinessException(409, "知识库下存在文档，禁止删除");
         }
         baseMapper.softDelete(tenantId, id, TenantContext.userId());
+        log.info("删除知识库空间: tenantId={}, kbId={}, userId={}", tenantId, id, TenantContext.userId());
     }
 
     public KbBase get(long id) {
@@ -104,6 +111,10 @@ public class KbBaseService {
 
     public List<Long> visibleBaseIds(long tenantId) {
         return listVisibleBases(tenantId, null).stream().map(KbBase::getId).toList();
+    }
+
+    public List<KbBase> visibleBases(long tenantId) {
+        return listVisibleBases(tenantId, null);
     }
 
     public List<VisibleSpaceTreeNode> visibleTree() {
@@ -150,5 +161,22 @@ public class KbBaseService {
         e.setAclRoles(req.aclRoles());
         e.setAclDeptIds(OrgScopeService.joinIds(req.aclDeptIds()));
         e.setAclUserIds(OrgScopeService.joinIds(req.aclUserIds()));
+        e.setRagChunkSize(clampInt(req.ragChunkSize(), 300, 100, 2000));
+        e.setRagChunkOverlap(clampInt(req.ragChunkOverlap(), 40, 0, 500));
+        e.setRagTopK(clampInt(req.ragTopK(), 5, 1, 20));
+        e.setRagVectorWeight(clampDouble(req.ragVectorWeight(), 0.60, 0.0, 1.0));
+        e.setRagBm25Weight(clampDouble(req.ragBm25Weight(), 0.40, 0.0, 1.0));
+        e.setRagRerankEnabled(req.ragRerankEnabled() != null ? req.ragRerankEnabled() : Boolean.TRUE);
+        e.setRagRerankThreshold(clampDouble(req.ragRerankThreshold(), 0.35, 0.0, 1.0));
+        e.setRagModelLogicCode(req.ragModelLogicCode() != null && !req.ragModelLogicCode().isBlank()
+                ? req.ragModelLogicCode().trim() : "chat-fast");
+    }
+
+    private static int clampInt(Integer val, int def, int min, int max) {
+        return val == null ? def : Math.max(min, Math.min(val, max));
+    }
+
+    private static double clampDouble(Double val, double def, double min, double max) {
+        return val == null ? def : Math.max(min, Math.min(val, max));
     }
 }

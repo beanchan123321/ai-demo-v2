@@ -1,0 +1,65 @@
+server:
+  port: ${SERVER_PORT:8095}
+
+spring:
+  application:
+    name: ontology-service
+  nacos:
+    server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
+    username: ${NACOS_USERNAME:}
+    password: ${NACOS_PASSWORD:}
+  config:
+    import:
+      - optional:nacos:ontology-service.yaml
+      - optional:nacos:nacos-common.yaml
+  cloud:
+    nacos:
+      discovery:
+        server-addr: ${NACOS_SERVER_ADDR:localhost:8848}
+        username: ${NACOS_USERNAME:}
+        password: ${NACOS_PASSWORD:}
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://${MYSQL_HOST:localhost}:${MYSQL_PORT:3306}/${ONTOLOGY_DB_NAME:kb_service}?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: ${MYSQL_USER:ai_kb_user}
+    password: "${MYSQL_PASSWORD:}"
+  flyway:
+    enabled: ${FLYWAY_ENABLED:true}
+    locations: classpath:db/migration
+    table: flyway_schema_history_ontology_service
+    baseline-on-migrate: true
+    baseline-version: 0
+    baseline-description: baseline-existing-ontology-schema
+    validate-on-migrate: true
+    clean-disabled: true
+    out-of-order: false
+
+mybatis:
+  mapper-locations: classpath*:/mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+    log-impl: com.aidemo.common.logging.DesensitizedSqlLogImpl
+
+aidemo:
+  internal-token: ${AIDEMO_INTERNAL_TOKEN:}
+
+ontology:
+  default-tenant-id: ${ONTOLOGY_DEFAULT_TENANT_ID:1}
+  data-warehouse-url: ${DATA_WAREHOUSE_URL:http://data-warehouse:8084}
+  monitor-service-url: ${MONITOR_SERVICE_URL:http://monitor-service:8091}
+  kb-service-url: ${KB_SERVICE_URL:http://kb-service:8092}
+  ai-gateway-url: ${AI_GATEWAY_URL:http://ai-gateway-service:8093}
+  ai-agent-service-url: ${AI_AGENT_SERVICE_URL:http://ai-agent-service:8094}
+  admin-api-url: ${ADMIN_API_URL:http://admin-api:8081}
+  cache-local-ttl-seconds: 30
+  cache-redis-ttl-seconds: 300
+  downstream-timeout-ms: 1500
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      show-details: never

@@ -1,0 +1,276 @@
+/* 5 形态按钮体系（全量消费 L2 语义令牌，显式覆写 Element Plus 按钮变量防止 hover 失真与外框残留） */
+
+.ai-btn-primary,
+.ai-btn-glow,
+.ai-btn-secondary,
+.ai-btn-ghost,
+.ai-btn-danger-soft,
+.ai-btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 500;
+  border-radius: 6px;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    transform var(--ai-motion-fast, 150ms) var(--ai-ease-standard, ease),
+    box-shadow var(--ai-motion-fast, 150ms) var(--ai-ease-standard, ease),
+    background-color var(--ai-motion-fast, 150ms) var(--ai-ease-standard, ease),
+    border-color var(--ai-motion-fast, 150ms) var(--ai-ease-standard, ease),
+    color var(--ai-motion-fast, 150ms) var(--ai-ease-standard, ease),
+    opacity var(--ai-motion-fast, 150ms) var(--ai-ease-standard, ease);
+}
+
+/* 1. 主行动按钮（微渐变 + 柔光上浮 + active 微压 + loading 锁宽） */
+.ai-btn-primary,
+.ai-btn-glow {
+  min-width: 72px;
+
+  --el-button-text-color: var(--ai-text-on-primary);
+  --el-button-bg-color: var(--ai-color-primary);
+  --el-button-border-color: var(--ai-color-primary);
+  --el-button-hover-text-color: var(--ai-text-on-primary);
+  --el-button-hover-bg-color: var(--ai-color-primary-strong);
+  --el-button-hover-border-color: var(--ai-color-primary-strong);
+  --el-button-active-text-color: var(--ai-text-on-primary);
+  --el-button-active-bg-color: var(--ai-color-primary-strong);
+  --el-button-active-border-color: var(--ai-color-primary-strong);
+
+  color: var(--ai-text-on-primary);
+  border: 1px solid var(--ai-color-primary);
+  background: linear-gradient(
+    135deg,
+    var(--ai-color-primary),
+    var(--ai-color-primary-strong)
+  );
+}
+
+.ai-btn-primary:hover:not(:disabled, .is-disabled, .is-loading),
+.ai-btn-glow:hover:not(:disabled, .is-disabled, .is-loading) {
+  color: var(--ai-text-on-primary);
+  background: linear-gradient(
+    135deg,
+    var(--ai-color-primary-strong),
+    var(--ai-color-primary-strong)
+  );
+  border-color: var(--ai-color-primary-strong);
+  transform: translate3d(0, -1px, 0);
+  box-shadow: var(--ai-shadow-elevated);
+}
+
+.ai-btn-glow:hover:not(:disabled, .is-disabled, .is-loading) {
+  box-shadow:
+    var(--ai-glow-primary),
+    var(--ai-shadow-elevated);
+}
+
+.ai-btn-primary:active:not(:disabled, .is-disabled),
+.ai-btn-glow:active:not(:disabled, .is-disabled),
+.ai-btn-secondary:active:not(:disabled, .is-disabled),
+.ai-btn-danger-soft:active:not(:disabled, .is-disabled),
+.ai-btn-icon:active:not(:disabled, .is-disabled) {
+  transform: scale(0.98);
+}
+
+.ai-btn-primary.is-loading,
+.ai-btn-glow.is-loading {
+  min-width: 96px;
+  opacity: 0.88;
+  cursor: wait;
+}
+
+/* 2. 次行动按钮（柔和浅底 + 精细描边 + hover 边框提亮） */
+.ai-btn-secondary {
+  min-width: 72px;
+
+  --el-button-text-color: var(--ai-text-primary);
+  --el-button-bg-color: var(--ai-bg-card);
+  --el-button-border-color: var(--ai-border-control);
+  --el-button-hover-text-color: var(--ai-color-primary);
+  --el-button-hover-bg-color: var(--ai-bg-hover);
+  --el-button-hover-border-color: var(--ai-border-primary-soft);
+
+  color: var(--ai-text-primary);
+  background: var(--ai-bg-card);
+  border: 1px solid var(--ai-border-control);
+}
+
+.ai-btn-secondary:hover:not(:disabled, .is-disabled) {
+  color: var(--ai-color-primary);
+  border-color: var(--ai-border-primary-soft);
+  background: var(--ai-bg-hover);
+}
+
+/* 3. 列表/行内幽灵操作按钮（默认无框文字，hover 仅柔和微背景，绝不出现外框线） */
+.ai-btn-ghost {
+  min-width: auto;
+  height: auto;
+  padding: 4px 8px;
+  border-radius: 6px;
+
+  --el-button-text-color: var(--ai-text-body);
+  --el-button-bg-color: transparent;
+  --el-button-border-color: transparent;
+  --el-button-hover-text-color: var(--ai-text-primary);
+  --el-button-hover-bg-color: var(--ai-bg-soft);
+  --el-button-hover-border-color: transparent;
+  --el-button-active-text-color: var(--ai-text-primary);
+  --el-button-active-bg-color: var(--ai-bg-soft);
+  --el-button-active-border-color: transparent;
+  --el-button-outline-color: transparent;
+
+  color: var(--ai-text-body);
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  outline: none;
+}
+
+.ai-btn-ghost:hover:not(:disabled, .is-disabled),
+.ai-btn-ghost:focus:not(:disabled, .is-disabled),
+.ai-btn-ghost:focus-visible:not(:disabled, .is-disabled),
+.ai-btn-ghost:active:not(:disabled, .is-disabled) {
+  border: none;
+  box-shadow: none;
+  outline: none;
+}
+
+.ai-btn-ghost:hover:not(:disabled, .is-disabled) {
+  background: var(--ai-bg-soft);
+  color: var(--ai-text-primary);
+}
+
+.ai-btn-ghost--primary {
+  --el-button-text-color: var(--ai-color-primary);
+  --el-button-hover-text-color: var(--ai-color-primary-strong);
+  --el-button-hover-bg-color: var(--ai-color-primary-bg);
+  --el-button-active-text-color: var(--ai-color-primary-strong);
+  --el-button-active-bg-color: var(--ai-color-primary-bg);
+
+  color: var(--ai-color-primary);
+}
+
+.ai-btn-ghost--primary:hover:not(:disabled, .is-disabled) {
+  background: var(--ai-color-primary-bg);
+  color: var(--ai-color-primary-strong);
+}
+
+.ai-btn-ghost--danger {
+  --el-button-text-color: var(--ai-color-danger);
+  --el-button-hover-text-color: var(--ai-color-danger-strong);
+  --el-button-hover-bg-color: var(--ai-bg-danger-soft);
+  --el-button-active-text-color: var(--ai-color-danger-strong);
+  --el-button-active-bg-color: var(--ai-bg-danger-soft);
+
+  color: var(--ai-color-danger);
+}
+
+.ai-btn-ghost--danger:hover:not(:disabled, .is-disabled) {
+  background: var(--ai-bg-danger-soft);
+  color: var(--ai-color-danger-strong);
+}
+
+/* 4. 柔和危险按钮（独立删除按钮：默认浅红低侵扰，hover 切换高对比实心红） */
+.ai-btn-danger-soft {
+  min-width: 72px;
+
+  --el-button-text-color: var(--ai-color-danger);
+  --el-button-bg-color: var(--ai-bg-danger-soft);
+  --el-button-border-color: var(--ai-border-danger-soft);
+  --el-button-hover-text-color: var(--ai-text-on-primary);
+  --el-button-hover-bg-color: var(--ai-color-danger);
+  --el-button-hover-border-color: var(--ai-color-danger);
+
+  color: var(--ai-color-danger);
+  background: var(--ai-bg-danger-soft);
+  border: 1px solid var(--ai-border-danger-soft);
+}
+
+.ai-btn-danger-soft:hover:not(:disabled, .is-disabled) {
+  color: var(--ai-text-on-primary);
+  background: var(--ai-color-danger);
+  border-color: var(--ai-color-danger);
+}
+
+/* 5. 工具栏图标微反馈按钮 */
+.ai-btn-icon {
+  min-width: 32px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 8px;
+  color: var(--ai-text-body);
+  background: transparent;
+  border: 1px solid transparent;
+}
+
+.ai-btn-icon:hover:not(:disabled, .is-disabled) {
+  color: var(--ai-color-primary);
+  background: var(--ai-bg-soft);
+  border-color: var(--ai-border-light);
+}
+
+/* 分段切换器 */
+.ai-segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--ai-bg-soft);
+  border: 1px solid var(--ai-border-light);
+}
+
+.ai-segmented__item {
+  position: relative;
+  padding: 5px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ai-text-body);
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  transition:
+    color var(--ai-motion-fast, 150ms) var(--ai-ease-standard, ease),
+    background-color var(--ai-motion-fast, 150ms) var(--ai-ease-standard, ease),
+    box-shadow var(--ai-motion-fast, 150ms) var(--ai-ease-standard, ease);
+}
+
+.ai-segmented__item:hover:not(.is-active) {
+  color: var(--ai-text-primary);
+}
+
+.ai-segmented__item.is-active {
+  color: var(--ai-color-primary);
+  background: var(--ai-bg-card);
+  box-shadow: 0 1px 3px rgb(15 23 42 / 8%);
+}
+
+/* 6. 标准刷新按钮连贯旋转动画（配合 useRefreshSpin 保证至少转满一圈 360deg） */
+@keyframes ai-refresh-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ai-btn-refresh.is-spinning .el-icon {
+  animation: ai-refresh-spin 0.6s linear infinite;
+}
+
+/* 7. 搜索栏/工具栏按钮组：统一 8px 间距，覆盖 Element Plus 默认 margin-left: 12px */
+.ai-filter-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ai-filter-actions .el-button + .el-button {
+  margin-left: 0;
+}

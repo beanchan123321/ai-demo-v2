@@ -8,12 +8,14 @@ import com.aidemo.api.kb.ontology.entity.OntProperty;
 import com.aidemo.api.kb.ontology.mapper.OntPropertyMapper;
 import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.id.SnowflakeIdGenerator;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
 /** 属性随所属 Class 的审批状态：仅 DRAFT/REJECTED 的 Class 可增删改属性。 */
+@Slf4j
 @Service
 public class OntPropertyService {
 
@@ -44,6 +46,7 @@ public class OntPropertyService {
         e.setCreatedBy(userId);
         e.setUpdatedBy(userId);
         propertyMapper.insert(e);
+        log.info("新增本体属性: tenantId={}, classId={}, propId={}, code={}", e.getTenantId(), classId, e.getId(), e.getCode());
         return e;
     }
 

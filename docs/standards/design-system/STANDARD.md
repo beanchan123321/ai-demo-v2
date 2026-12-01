@@ -41,6 +41,12 @@ Figma Variables / Element Plus token 与组件。此总则提供跨条款应用�
 
 任务包读取与执行流程见 agents/CONTRACT.md 与 docs/references/task-contract.md；开工前固定范围、版本、环境、责任和AC。
 
+### 全站共享视觉与交互体验底座（`@web/shared`）
+
+1. **三层多皮肤令牌纪律（`styles/tokens.css`）**：L1 基础色板（`--ai-palette-*`）只写字面色 → L2 语义令牌（`--ai-*`）消费 L1 → L3（`--el-*`）消费 L2；严禁循环引用或硬编码颜色破坏 `ocean-blue` / `national-green` / `html.dark` 换肤。
+2. **克制科技感视觉层次（`styles/effects.css`）**：卡片悬停微抬升与顶部 1px 微光边线 `.ai-card-tech`、克制玻璃拟态 `.ai-panel-glass`、等宽数字防抖 `.ai-kpi-num`、柔和呼吸状态点 `.ai-status-pulse`、顶部 2px 细进度条 `.ai-topbar-progress`。
+3. **5 形态按钮体系（`styles/buttons.css`）**：主行动微渐变 `.ai-btn-primary` / `.ai-btn-glow`、次行动 `.ai-btn-secondary`、幽灵胶囊 `.ai-btn-ghost`（替代表格裸文字操作）、柔和危险 `.ai-btn-danger-soft`、图标按钮 `.ai-btn-icon` 与分段切换 `.ai-segmented`（全量消费 L2 令牌）。
+
 独立细则：
 
 - [Design Tokens](design-tokens.md)：8条规则，ui_ux_designer，ui-design
@@ -52,9 +58,17 @@ Figma Variables / Element Plus token 与组件。此总则提供跨条款应用�
 
 ## 7. 实施示例与失败例
 
-正常：--el-color-primary 来自已批准主题映射；设计草案不能随意改全站色值。
+正常：`--el-color-primary` 与 `.ai-btn-primary` / `.ai-card-tech` 均通过 L2 语义令牌派生；表格操作列使用 `.ai-btn-ghost`。
 
-反例：只建立文档或报告“完成”却无输入、实现文件、实际命令与失败证据；这不能满足本领域验收。
+```vue
+<div class="ai-card-tech">
+  <span class="ai-status-pulse" />
+  <span class="ai-kpi-num">{{ count }}</span>
+  <button class="ai-btn-ghost" @click="onEdit">编辑</button>
+</div>
+```
+
+反例：在业务组件里直接写死 `#2563eb` 或 `--ai-palette-blue-500`，或把表格操作写为无边界裸文字链接；只建立文档却无实现与验证证据。
 
 ## 8. 工具、验证和证据
 

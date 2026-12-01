@@ -8,8 +8,17 @@
     ".": "./src/index.js",
     "./src": "./src/index.js",
     "./src/*": "./src/*",
+    "./utils/formUX": "./src/utils/formUX.js",
+    "./utils/notify": "./src/utils/notify.js",
+    "./utils/tableActions": "./src/utils/tableActions.js",
     "./styles/tokens.css": "./src/styles/tokens.css",
-    "./styles/effects.css": "./src/styles/effects.css"
+    "./styles/effects.css": "./src/styles/effects.css",
+    "./styles/motion.css": "./src/styles/motion.css",
+    "./styles/buttons.css": "./src/styles/buttons.css",
+    "./styles/form-feedback.css": "./src/styles/form-feedback.css",
+    "./styles/overlay.css": "./src/styles/overlay.css",
+    "./styles/table-ai-ux.css": "./src/styles/table-ai-ux.css",
+    "./styles/experience.css": "./src/styles/experience.css"
   },
   "dependencies": {
     "axios": "^1.15.2",

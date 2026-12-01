@@ -1,0 +1,134 @@
+/* 统一动效 Tokens、Vue Transition 过渡类、无障碍降级与全局焦点环 */
+
+:root {
+  --ai-motion-fast: 150ms;
+  --ai-motion-base: 220ms;
+  --ai-motion-slow: 320ms;
+  --ai-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ai-ease-decelerate: cubic-bezier(0, 0, 0.2, 1);
+}
+
+/* 1. 路由 / Tab / 微应用切换：6px 微位移淡入 */
+.ai-fade-slide-enter-active,
+.ai-fade-slide-leave-active {
+  transition:
+    opacity var(--ai-motion-base) var(--ai-ease-standard),
+    transform var(--ai-motion-base) var(--ai-ease-standard);
+  will-change: transform, opacity;
+}
+
+.ai-fade-slide-enter-from {
+  opacity: 0;
+  transform: translate3d(0, 6px, 0);
+}
+
+.ai-fade-slide-leave-to {
+  opacity: 0;
+  transform: translate3d(0, -4px, 0);
+}
+
+/* 2. 筛选 / 高级区平滑展开（仅用 transform/opacity 避免重排抖动） */
+.ai-collapse-enter-active,
+.ai-collapse-leave-active {
+  transition:
+    opacity var(--ai-motion-base) var(--ai-ease-decelerate),
+    transform var(--ai-motion-base) var(--ai-ease-decelerate);
+  transform-origin: top center;
+}
+
+.ai-collapse-enter-from,
+.ai-collapse-leave-to {
+  opacity: 0;
+  transform: translate3d(0, -6px, 0) scaleY(0.96);
+}
+
+/* 3. 列表项增删（配合 TransitionGroup） */
+.ai-list-move,
+.ai-list-enter-active,
+.ai-list-leave-active {
+  transition:
+    opacity var(--ai-motion-base) var(--ai-ease-standard),
+    transform var(--ai-motion-base) var(--ai-ease-standard);
+}
+
+.ai-list-enter-from,
+.ai-list-leave-to {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
+}
+
+.ai-list-leave-active {
+  position: absolute;
+}
+
+/* 4. 骨架屏扫光（仅对伪元素 transform 做动画） */
+.ai-shimmer {
+  position: relative;
+  overflow: hidden;
+  background: var(--ai-shimmer-base, var(--ai-bg-soft));
+}
+
+.ai-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translate3d(-100%, 0, 0);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--ai-shimmer-highlight, rgb(255 255 255 / 72%)),
+    transparent
+  );
+  animation: ai-shimmer-sweep 1.4s var(--ai-ease-standard) infinite;
+  pointer-events: none;
+}
+
+@keyframes ai-shimmer-sweep {
+  to {
+    transform: translate3d(100%, 0, 0);
+  }
+}
+
+/* 5. 底部批量操作栏滑入 */
+.ai-float-up-enter-active,
+.ai-float-up-leave-active {
+  transition:
+    opacity var(--ai-motion-base) var(--ai-ease-decelerate),
+    transform var(--ai-motion-base) var(--ai-ease-decelerate);
+}
+
+.ai-float-up-enter-from,
+.ai-float-up-leave-to {
+  opacity: 0;
+  transform: translate3d(0, 16px, 0);
+}
+
+/* 全局焦点环收敛：按钮点击不留残留外框，输入控件由自身 wrapper 承载 */
+:where(button, a, input, select, textarea, [tabindex]):focus {
+  outline: none;
+}
+
+.el-button:focus,
+.el-button:focus-visible {
+  outline: none;
+}
+
+.el-input__inner:focus,
+.el-input__inner:focus-visible,
+.el-textarea__inner:focus,
+.el-textarea__inner:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+/* 全局无障碍动效降级 */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia';
 import { getPublicConfig } from '../api/systemConfig';
 import { formatDateTime } from '../utils/formatDate';
-import defaultLogo from '../assets/brand/state-grid-logo.png';
+import defaultLogo from '../assets/brand/ai-hub-logo.svg';
 
 /** 硬编码兜底值：公开配置接口不可用时系统仍可展示（降级策略） */
 export const SYSTEM_DEFAULTS = {

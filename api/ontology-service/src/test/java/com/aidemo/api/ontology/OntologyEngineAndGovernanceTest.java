@@ -1,0 +1,301 @@
+package com.aidemo.api.ontology;
+
+import com.aidemo.api.ontology.client.OntologyDownstreamClient;
+import com.aidemo.api.ontology.config.OntologyProperties;
+import com.aidemo.api.ontology.config.TenantContext;
+import com.aidemo.api.ontology.dto.OntologyHubDtos;
+import com.aidemo.api.ontology.entity.OntAction;
+import com.aidemo.api.ontology.entity.OntClass;
+import com.aidemo.api.ontology.entity.OntDataBinding;
+import com.aidemo.api.ontology.entity.OntKnowledgeBinding;
+import com.aidemo.api.ontology.entity.OntProperty;
+import com.aidemo.api.ontology.entity.OntRelation;
+import com.aidemo.api.ontology.entity.OntVersionSnapshot;
+import com.aidemo.api.ontology.mapper.OntBindingMapper;
+import com.aidemo.api.ontology.mapper.OntClassMapper;
+import com.aidemo.api.ontology.mapper.OntPropertyMapper;
+import com.aidemo.api.ontology.mapper.OntRelationMapper;
+import com.aidemo.api.ontology.service.OntGovernanceService;
+import com.aidemo.api.ontology.service.OntSemanticEngineService;
+import com.aidemo.api.ontology.service.OntologyCacheService;
+import com.aidemo.api.ontology.service.OntologyEventPublisher;
+import com.aidemo.common.exception.BusinessException;
+import com.aidemo.common.id.SnowflakeIdGenerator;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.apache.rocketmq.spring.core.RocketMQTemplate;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class OntologyEngineAndGovernanceTest {
+
+    @Mock
+    private OntClassMapper classMapper;
+    @Mock
+    private OntPropertyMapper propertyMapper;
+    @Mock
+    private OntRelationMapper relationMapper;
+    @Mock
+    private OntBindingMapper bindingMapper;
+    @Mock
+    private OntologyDownstreamClient downstreamClient;
+    @Mock
+    private RocketMQTemplate rocketMQTemplate;
+
+    private OntologyProperties properties;
+    private OntologyCacheService cacheService;
+    private OntologyEventPublisher eventPublisher;
+    private OntSemanticEngineService semanticEngineService;
+    private OntGovernanceService governanceService;
+    private ObjectMapper objectMapper;
+
+    @BeforeEach
+    void setUp() {
+        objectMapper = new ObjectMapper();
+        properties = new OntologyProperties();
+        cacheService = new OntologyCacheService(properties, objectMapper);
+        eventPublisher = new OntologyEventPublisher(cacheService, objectMapper);
+        eventPublisher.setRocketMQTemplate(rocketMQTemplate);
+        semanticEngineService = new OntSemanticEngineService(
+                classMapper, propertyMapper, relationMapper, bindingMapper,
+                cacheService, downstreamClient, properties, objectMapper);
+        governanceService = new OntGovernanceService(
+                classMapper, propertyMapper, relationMapper, bindingMapper,
+                semanticEngineService, downstreamClient, eventPublisher,
+                properties, new SnowflakeIdGenerator(1, 1), objectMapper);
+        TenantContext.set(new TenantContext.Ctx(1L, 1001L, Set.of("ops:restart")));
+    }
+
+    @AfterEach
+    void tearDown() {
+        TenantContext.clear();
+    }
+
+    @Test
+    void semanticContextShouldMergePlatformBaselineAndTenantExtension() {
+        OntClass baseline = new OntClass();
+        baseline.setId(10L);
+        baseline.setTenantId(0L);
+        baseline.setCode("order");
+        baseline.setName("订单");
+        baseline.setIsPlatformBase(true);
+        baseline.setAliasesJson("[\"Order\",\"销售订单\"]");
+
+        OntClass tenantExt = new OntClass();
+        tenantExt.setId(11L);
+        tenantExt.setTenantId(1L);
+        tenantExt.setCode("order");
+        tenantExt.setName("企业订单");
+        tenantExt.setIsPlatformBase(false);
+        tenantExt.setAliasesJson("[\"客户订单\"]");
+
+        OntProperty attr = new OntProperty();
+        attr.setId(101L);
+        attr.setTenantId(1L);
+        attr.setClassId(11L);
+        attr.setCode("order_no");
+        attr.setName("订单号");
+        attr.setDataType("STRING");
+        attr.setPropertyKind("ATTRIBUTE");
+        attr.setAliasesJson("[\"单号\"]");
+
+        OntProperty metric = new OntProperty();
+        metric.setId(102L);
+        metric.setTenantId(0L);
+        metric.setClassId(10L);
+        metric.setCode("gmv");
+        metric.setName("成交额");
+        metric.setDataType("DECIMAL");
+        metric.setPropertyKind("METRIC");
+        metric.setMetricFormula("SUM(amount)");
+
+        OntRelation rel = new OntRelation();
+        rel.setId(201L);
+        rel.setTenantId(1L);
+        rel.setSourceClassId(11L);
+        rel.setTargetClassId(12L);
+        rel.setCode("belongs_to");
+        rel.setName("归属客户");
+
+        when(classMapper.selectByCodeWithBaseline(1L, "order")).thenReturn(List.of(tenantExt, baseline));
+        when(classMapper.selectAllWithBaseline(1L)).thenReturn(List.of(tenantExt, baseline));
+        when(propertyMapper.selectByClassIds(any())).thenReturn(List.of(attr, metric));
+        when(relationMapper.selectAllWithBaseline(1L)).thenReturn(List.of(rel));
+        when(bindingMapper.listDataBindings(1L, null)).thenReturn(List.of());
+        when(bindingMapper.listKnowledgeBindings(1L, null)).thenReturn(List.of());
+        when(bindingMapper.listActions(1L, null)).thenReturn(List.of());
+
+        OntologyHubDtos.SemanticContextVO ctx = semanticEngineService.getSemanticContext("order");
+        assertEquals("企业订单", ctx.className());
+        assertTrue(ctx.aliases().containsAll(List.of("Order", "销售订单", "客户订单")));
+        assertEquals(1, ctx.attributes().size());
+        assertEquals(1, ctx.metrics().size());
+        assertEquals("SUM(amount)", ctx.metrics().getFirst().metricFormula());
+        assertEquals(1, ctx.relations().size());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void previewObjectsShouldPushRowScopeAndMaskColumnsAndExpandBatch() {
+        OntClass order = new OntClass();
+        order.setId(11L);
+        order.setTenantId(1L);
+        order.setCode("order");
+        order.setName("订单");
+
+        OntDataBinding db = new OntDataBinding();
+        db.setId(301L);
+        db.setTenantId(1L);
+        db.setClassId(11L);
+        db.setSourceService("data-warehouse");
+        db.setDatasetOrTable("dw_order");
+        db.setPrimaryKeyField("order_id");
+        db.setDisplayField("order_no");
+        db.setRowScopeField("dept_id");
+        db.setMaskRuleCodesJson("[\"PHONE\",\"SECRET\"]");
+        db.setEnabled(true);
+
+        when(classMapper.selectByCodeWithBaseline(1L, "order")).thenReturn(List.of(order));
+        when(classMapper.selectAllWithBaseline(1L)).thenReturn(List.of(order));
+        when(propertyMapper.selectByClassIds(any())).thenReturn(List.of());
+        when(relationMapper.selectAllWithBaseline(1L)).thenReturn(List.of());
+        when(bindingMapper.listDataBindings(1L, null)).thenReturn(List.of(db));
+        when(bindingMapper.listKnowledgeBindings(1L, null)).thenReturn(List.of());
+        when(bindingMapper.listActions(1L, null)).thenReturn(List.of());
+
+        when(downstreamClient.resolveUserOrgScope(any()))
+                .thenReturn(new OntologyDownstreamClient.UserScope(1L, 1001L, List.of(10L, 20L), Set.of("ops:restart")));
+        when(downstreamClient.previewControlledObjects(eq("data-warehouse"), any(), any()))
+                .thenReturn(new OntologyDownstreamClient.ControlledPreviewResult(
+                        List.of(Map.of("order_id", "O-1", "contact_phone", "13812345678", "api_secret", "sk-secret123")),
+                        1L, false, null));
+        when(downstreamClient.maskRow(any(), any())).thenCallRealMethod();
+
+        OntologyHubDtos.PreviewObjectsVO preview = semanticEngineService.previewObjects(
+                "order", new OntologyHubDtos.PreviewObjectsReq(null, "O-1", null, false, 1, 1, 20));
+
+        assertFalse(preview.degraded());
+        assertEquals(1, preview.records().size());
+        assertEquals("138****5678", preview.records().getFirst().get("contact_phone"));
+        assertEquals("[MASKED_SECRET]", preview.records().getFirst().get("api_secret"));
+
+        ArgumentCaptor<Map<String, Object>> queryCaptor = ArgumentCaptor.forClass(Map.class);
+        verify(downstreamClient).previewControlledObjects(eq("data-warehouse"), queryCaptor.capture(), any());
+        Map<String, Object> pushedFilter = (Map<String, Object>) queryCaptor.getValue().get("rowScopeFilter");
+        assertEquals("dept_id", pushedFilter.get("field"));
+        assertEquals(List.of(10L, 20L), pushedFilter.get("deptIds"));
+    }
+
+    @Test
+    void dryRunAndDispatchShouldEnforcePermissionAndApprovalGate() {
+        OntAction action = new OntAction();
+        action.setId(401L);
+        action.setTenantId(1L);
+        action.setClassId(11L);
+        action.setActionCode("restart_node");
+        action.setActionName("重启节点");
+        action.setTargetType("TOOL");
+        action.setTargetCode("node_restart_tool");
+        action.setParamMappingJson("{\"node\":\"nodeId\"}");
+        action.setRequiredPermCode("ops:restart");
+        action.setRequireApproval(true);
+        action.setEnabled(true);
+
+        when(bindingMapper.findActionByCode(1L, "restart_node")).thenReturn(action);
+
+        OntologyHubDtos.ActionDryRunVO dryRun = semanticEngineService.dryRunAction(
+                "restart_node", new OntologyHubDtos.ActionDryRunReq(List.of("N-1"), Map.of("node", "node-01")));
+        assertTrue(dryRun.permitted());
+        assertTrue(dryRun.requireApproval());
+        assertEquals("node-01", dryRun.mappedParams().get("nodeId"));
+
+        // 未确认时必须返回 PENDING_APPROVAL
+        OntologyHubDtos.ActionDispatchVO pending = semanticEngineService.dispatchAction(
+                "restart_node", new OntologyHubDtos.ActionDispatchReq(List.of("N-1"), Map.of("node", "node-01"), false, null));
+        assertEquals("PENDING_APPROVAL", pending.status());
+
+        // 确认后转发 ai-agent-service
+        when(downstreamClient.dispatchAgentAction(eq("TOOL"), eq("node_restart_tool"), any(), anyString(), any()))
+                .thenReturn(Map.of("runId", "run-999", "status", "RUNNING"));
+        OntologyHubDtos.ActionDispatchVO dispatched = semanticEngineService.dispatchAction(
+                "restart_node", new OntologyHubDtos.ActionDispatchReq(List.of("N-1"), Map.of("node", "node-01"), true, "idem-1"));
+        assertEquals("DISPATCHED", dispatched.status());
+        assertEquals("run-999", dispatched.executionId());
+
+        // 无权限用户应被 403 拒绝
+        TenantContext.set(new TenantContext.Ctx(1L, 2002L, Set.of("kb:view")));
+        BusinessException ex = assertThrows(BusinessException.class, () ->
+                semanticEngineService.dispatchAction("restart_node",
+                        new OntologyHubDtos.ActionDispatchReq(List.of("N-1"), Map.of(), true, null)));
+        assertEquals(403, ex.getCode());
+    }
+
+    @Test
+    void driftCheckAndSnapshotRollbackShouldWorkAndPublishRocketMqEvent() throws Exception {
+        OntDataBinding db = new OntDataBinding();
+        db.setId(301L);
+        db.setTenantId(1L);
+        db.setClassId(11L);
+        db.setSourceService("data-warehouse");
+        db.setDatasetOrTable("missing_table");
+        db.setPrimaryKeyField("id");
+        db.setDisplayField("name");
+
+        OntKnowledgeBinding kb = new OntKnowledgeBinding();
+        kb.setId(302L);
+        kb.setTenantId(1L);
+        kb.setClassId(11L);
+        kb.setTargetType("KB_DOCUMENT");
+        kb.setTargetId(999L);
+        kb.setBindingWeight(BigDecimal.valueOf(2.0));
+
+        when(bindingMapper.listDataBindings(1L, null)).thenReturn(List.of(db));
+        when(bindingMapper.listKnowledgeBindings(1L, null)).thenReturn(List.of(kb));
+        when(bindingMapper.listActions(1L, null)).thenReturn(List.of());
+        when(downstreamClient.fetchTableColumns(eq("data-warehouse"), eq("missing_table"), any()))
+                .thenReturn(List.of());
+        when(downstreamClient.checkKnowledgeAssetExists(eq("KB_DOCUMENT"), eq(999L), any()))
+                .thenReturn(false);
+
+        OntologyHubDtos.DriftCheckVO drift = governanceService.driftCheck(new OntologyHubDtos.DriftCheckReq(null));
+        assertEquals(2, drift.totalChecked());
+        assertEquals(2, drift.driftedCount());
+        verify(bindingMapper).updateDataBindingDrift(1L, 301L, "DRIFTED");
+        verify(bindingMapper).updateKnowledgeBindingDrift(1L, 302L, "DRIFTED");
+
+        // 快照发布与回滚应广播 RocketMQ 事件
+        OntVersionSnapshot snap = new OntVersionSnapshot();
+        snap.setId(501L);
+        snap.setTenantId(1L);
+        snap.setVersionTag("v1.0.0");
+        snap.setSnapshotJson("{\"classes\":[],\"properties\":[],\"relations\":[],\"dataBindings\":[],\"knowledgeBindings\":[],\"actions\":[]}");
+        when(bindingMapper.findSnapshotById(1L, 501L)).thenReturn(snap);
+
+        OntVersionSnapshot rolled = governanceService.rollbackSnapshot(501L);
+        assertNotNull(rolled);
+        verify(rocketMQTemplate, atLeastOnce()).convertAndSend(eq(OntologyEventPublisher.ONTOLOGY_CHANGED_TOPIC), anyString());
+    }
+}

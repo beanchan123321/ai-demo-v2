@@ -39,4 +39,32 @@ public interface KbChunkMapper {
             WHERE doc_id = #{docId} AND tenant_id = #{tenantId} AND deleted = 0
             """)
     int softDeleteByDoc(@Param("tenantId") long tenantId, @Param("docId") long docId, @Param("userId") long userId);
+
+    @Select("""
+            <script>
+            SELECT COUNT(*) FROM kb_chunk c
+            INNER JOIN kb_document d ON c.doc_id = d.id AND d.tenant_id = c.tenant_id AND d.deleted = 0 AND d.approval_status = 'APPROVED'
+            WHERE c.tenant_id = #{tenantId} AND c.deleted = 0
+              AND d.kb_id IN <foreach collection="kbIds" item="kid" open="(" separator="," close=")">#{kid}</foreach>
+            <if test="startTime != null"> AND d.created_at &gt;= #{startTime}</if>
+            </script>
+            """)
+    long countByKbIds(@Param("tenantId") long tenantId,
+                      @Param("kbIds") List<Long> kbIds,
+                      @Param("startTime") java.time.LocalDateTime startTime);
+
+    @Select("""
+            <script>
+            SELECT d.id AS docId, COUNT(c.id) AS chunkCount
+            FROM kb_document d
+            LEFT JOIN kb_chunk c ON c.doc_id = d.id AND c.tenant_id = d.tenant_id AND c.deleted = 0
+            WHERE d.tenant_id = #{tenantId} AND d.deleted = 0 AND d.approval_status = 'APPROVED'
+              AND d.kb_id IN <foreach collection="kbIds" item="kid" open="(" separator="," close=")">#{kid}</foreach>
+            <if test="startTime != null"> AND d.created_at &gt;= #{startTime}</if>
+            GROUP BY d.id
+            </script>
+            """)
+    List<java.util.Map<String, Object>> selectDocChunkCounts(@Param("tenantId") long tenantId,
+                                                             @Param("kbIds") List<Long> kbIds,
+                                                             @Param("startTime") java.time.LocalDateTime startTime);
 }

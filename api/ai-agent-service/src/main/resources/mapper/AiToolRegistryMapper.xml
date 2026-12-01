@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.agent.mapper.AiToolRegistryMapper">
+
+    <select id="list" resultType="com.aidemo.api.agent.entity.AiToolRegistry">
+        SELECT id, code, name, description, target_service, http_method, endpoint_path,
+               input_schema_json, risk_level, required_perm, ontology_class_code,
+               source_type, mcp_server_id, enabled, created_at, updated_at
+        FROM ai_tool_registry
+        WHERE 1 = 1
+        <if test="targetService != null and targetService != ''">
+            AND target_service = #{targetService}
+        </if>
+        <if test="riskLevel != null and riskLevel != ''">
+            AND risk_level = #{riskLevel}
+        </if>
+        <if test="enabled != null">
+            AND enabled = #{enabled}
+        </if>
+        ORDER BY id ASC
+    </select>
+
+    <select id="findByCode" resultType="com.aidemo.api.agent.entity.AiToolRegistry">
+        SELECT id, code, name, description, target_service, http_method, endpoint_path,
+               input_schema_json, risk_level, required_perm, ontology_class_code,
+               source_type, mcp_server_id, enabled, created_at, updated_at
+        FROM ai_tool_registry
+        WHERE code = #{code}
+        LIMIT 1
+    </select>
+
+    <select id="findById" resultType="com.aidemo.api.agent.entity.AiToolRegistry">
+        SELECT id, code, name, description, target_service, http_method, endpoint_path,
+               input_schema_json, risk_level, required_perm, ontology_class_code,
+               source_type, mcp_server_id, enabled, created_at, updated_at
+        FROM ai_tool_registry
+        WHERE id = #{id}
+    </select>
+
+    <select id="listByCodes" resultType="com.aidemo.api.agent.entity.AiToolRegistry">
+        SELECT id, code, name, description, target_service, http_method, endpoint_path,
+               input_schema_json, risk_level, required_perm, ontology_class_code,
+               source_type, mcp_server_id, enabled, created_at, updated_at
+        FROM ai_tool_registry
+        WHERE enabled = 1
+        <choose>
+            <when test="codes != null and codes.size() > 0">
+                AND code IN
+                <foreach collection="codes" item="c" open="(" separator="," close=")">
+                    #{c}
+                </foreach>
+            </when>
+            <otherwise>
+                AND 1 = 0
+            </otherwise>
+        </choose>
+        ORDER BY id ASC
+    </select>
+
+    <update id="updateEnabled">
+        UPDATE ai_tool_registry
+        SET enabled = #{enabled}
+        WHERE id = #{id}
+    </update>
+
+    <insert id="upsertMcpTool">
+        INSERT INTO ai_tool_registry (id, code, name, description, target_service, http_method, endpoint_path,
+                                      input_schema_json, risk_level, required_perm, ontology_class_code,
+                                      source_type, mcp_server_id, enabled)
+        VALUES (#{id}, #{code}, #{name}, #{description}, #{targetService}, #{httpMethod}, #{endpointPath},
+                #{inputSchemaJson}, #{riskLevel}, #{requiredPerm}, #{ontologyClassCode},
+                #{sourceType}, #{mcpServerId}, #{enabled})
+        ON DUPLICATE KEY UPDATE
+            name = VALUES(name),
+            description = VALUES(description),
+            input_schema_json = VALUES(input_schema_json),
+            endpoint_path = VALUES(endpoint_path)
+    </insert>
+</mapper>

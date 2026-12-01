@@ -5,3 +5,7 @@ export * from './utils/validators';
 export * from './utils/formatDate';
 export * from './utils/errorCode';
 export * from './utils/processing';
+export * from './utils/formUX';
+export * from './utils/notify';
+export { computeTableActionLayout } from './utils/tableActions';
+export { default as AiTableActions } from './components/AiTableActions.vue';

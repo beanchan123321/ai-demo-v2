@@ -42,10 +42,12 @@ owner: ui_ux_designer
 ## 5. 实施步骤与推荐做法
 
 1. 读取本规范对应输入及相关实现，用rg定位调用者和配置；检查版本、授权环境和本任务适用规则。
-2. 列动作与状态转换，补慢网络和重复输入
-3. 标注弹层焦点、错误定位和取消/重试
-4. 用键盘及失败注入走查每个分支
-5. 将规则ID映射到检查结果、实际文件和原始证据，交未参与实现者复核；不适用规则说明原因和依据。
+2. **统一动效与焦点**：引入 `@web/shared/styles/motion.css`，使用 `--ai-motion-fast (150ms)` / `--ai-motion-base (220ms)` / `--ai-motion-slow (320ms)` 与 `--ai-ease-standard` / `--ai-ease-decelerate`，仅对 `transform` / `opacity` 做动画；使用 `<Transition name="ai-fade-slide">`、`ai-collapse`、`ai-list`、`ai-float-up`；全站生效 `prefers-reduced-motion: reduce` 与 `:focus-visible` 柔光焦点环。
+3. **优雅渐进式表单校验**：表单容器加 `.ai-form`，输入中不暴力飘红（仅实时字数/格式/密码强度提示），`blur` 或提交时校验，重新输入即刻消错；错误态使用柔和光环（`box-shadow: 0 0 0 3px ...`），**禁止振动**，错误提示在文档流内流畅向下撑开，关键字段通过加 `.is-valid`；提交失败调用 `scrollToFirstFormError(formRef.value)` 滚动聚焦首个错误项。
+4. **弹窗与抽屉分级**：`<= 6` 字段简短表单或强确认使用 `el-dialog`（`.ai-dialog.ai-dialog--sm` 480px / `--md` 640px / `--lg` 860px）；复杂配置、长表单或详情预览使用右侧 `el-drawer`（`.ai-drawer`）；毛玻璃遮罩 `backdrop-filter: blur(4px)` + 头部/底部 `sticky`；表单弹窗默认 `:close-on-click-modal="false"`，结合 `useFormDirtyGuard` 防误关丢稿。
+5. **保存闭环与键盘效率**：使用 `useFormSubmitFlow` 与 `useKeyboardShortcuts`：未改动置灰或轻提示；提交中按钮锁宽并展示“保存中…”同时锁定表单；成功短暂展示 `✓ 已保存`（约 300ms）后优雅关闭并局部刷新；**失败严禁清空表单**；支持 `Ctrl/Cmd + S` 保存、筛选栏 `Enter` 直查、`Esc` 关闭非脏只读弹层。
+6. **高频表格交互**：表格加 `.ai-table`，操作列最多外露 2~3 个 `.ai-btn-ghost` 其余收进“更多”下拉；勾选行滑入底部 `.ai-batch-bar`；筛选区配合 `.ai-filter-chips` + 一键重置 + URL 参数同步；ID/编码字段使用 `.ai-copyable` 悬浮一键复制。
+7. 用键盘及失败注入走查每个分支，将规则ID映射到检查结果、实际文件和原始证据，交未参与实现者复核；不适用规则说明原因和依据。
 
 ## 6. 禁止事项、失败及例外
 
@@ -53,13 +55,31 @@ owner: ui_ux_designer
 
 ## 7. 实施示例与反例
 
-### 正常实例
+### 正常实例（Vue 3 + Element Plus）
 
-保存按钮loading时禁重复提交，失败后仍显示输入与字段错误；弹窗关闭把焦点送回“编辑”按钮。
+```vue
+<el-dialog v-model="visible" class="ai-dialog ai-dialog--md" :close-on-click-modal="false" :before-close="handleClose">
+  <el-form ref="formRef" :model="form" :rules="rules" class="ai-form" label-width="96px">
+    <el-form-item label="编码" prop="code" :class="{ 'is-valid': codeValid }">
+      <el-input v-model="form.code" />
+    </el-form-item>
+  </el-form>
+  <template #footer>
+    <button class="ai-btn-secondary" @click="handleClose">取消</button>
+    <button class="ai-btn-primary" :class="{ 'is-loading': saving }" :disabled="saving || !isDirty" @click="onSave">
+      {{ submitLabel }}
+    </button>
+  </template>
+</el-dialog>
+```
+
+保存按钮loading时禁重复提交，失败后仍显示输入与字段错误并调用 `scrollToFirstFormError(formRef.value)`；弹窗关闭把焦点送回“编辑”按钮。
 
 ### 异常或反例
 
-保存失败却关闭弹窗显示成功，或打开弹窗后焦点仍在背景删除按钮。
+- 保存失败却关闭弹窗或清空用户输入；
+- 打开弹窗未设 `:close-on-click-modal="false"`，有未保存改动时误点遮罩直接丢稿；
+- 输入第一个字符就全表单飘红，或使用整行粗红框导致布局剧烈跳动。
 
 ## 8. 验证、工具和交付验收
 

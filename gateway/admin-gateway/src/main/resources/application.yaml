@@ -58,6 +58,16 @@ spring:
               uri: lb://ai-gateway-service
               predicates:
                 - Path=/api/ai-gateway/**
+            # 多 Agent + Skill 编排服务 ai-agent-service
+            - id: ai-agent-service
+              uri: lb://ai-agent-service
+              predicates:
+                - Path=/api/agent/**
+            # 企业本体语义中枢 ontology-service
+            - id: ontology-service
+              uri: lb://ontology-service
+              predicates:
+                - Path=/api/ontology/**
             # 数据分析 BI 服务（Phase 3）
             - id: data-bi
               uri: lb://data-bi

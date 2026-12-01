@@ -17,7 +17,9 @@ owner: ui_ux_designer
 | 适用场景 | 必读细则路径 | 核心关注点 |
 | --- | --- | --- |
 | 交互动作设计 | `docs/standards/interaction/interaction-design.md` | 触发到取消的完整定义 |
-| 状态与反馈 | `docs/standards/interaction/state-feedback.md` | 加载空异常三态与反馈分层 |
+| 状态与反馈 | `docs/standards/interaction/state-feedback.md` | 4 档加载等待、5 级页面提示与 AI 流式交互 |
+
+> 共享底座：`@web/shared/styles/experience.css`（含 `motion.css`、`effects.css`、`buttons.css`、`form-feedback.css`、`overlay.css`、`table-ai-ux.css`）及 `@web/shared/utils/formUX`、`@web/shared/utils/notify`。抛光流水线见 `.agent/skills/frontend-experience-polish/SKILL.md`。
 
 ## 2. 适用技术栈与事实源
 

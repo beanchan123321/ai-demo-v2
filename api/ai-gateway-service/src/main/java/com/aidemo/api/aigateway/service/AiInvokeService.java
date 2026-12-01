@@ -8,6 +8,7 @@ import com.aidemo.api.aigateway.dto.RerankRequest;
 import com.aidemo.api.aigateway.dto.RerankResponse;
 import com.aidemo.api.aigateway.entity.AiModelConfig;
 import com.aidemo.common.exception.BusinessException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
@@ -36,6 +37,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * 内部 AI 统一调用服务：集成护栏拦截、租户配额熔断、TraceId 透传与用量审计。
  */
+@Slf4j
 @Service
 public class AiInvokeService {
 
@@ -114,10 +116,15 @@ public class AiInvokeService {
             }
             int totalTokens = totalTokensOf(embedUsage);
             recordTokenUsage(tenantId, totalTokens);
+            long latencyMs = System.currentTimeMillis() - start;
             usageLogService.recordAsync(tenantId, traceId, callerService, bizScene, req.getLogicCode(),
-                    actualModel, totalTokens, 0, System.currentTimeMillis() - start, STATUS_SUCCESS, null);
+                    actualModel, totalTokens, 0, latencyMs, STATUS_SUCCESS, null);
+            log.info("AI Embedding 调用完成: tenantId={}, traceId={}, logicCode={}, model={}, tokens={}, latencyMs={}",
+                    tenantId, traceId, req.getLogicCode(), actualModel, totalTokens, latencyMs);
             return new EmbeddingResponse(actualModel, vectors, totalTokens);
         } catch (RuntimeException ex) {
+            log.warn("AI Embedding 调用失败: tenantId={}, traceId={}, logicCode={}, err={}",
+                    tenantId, traceId, req.getLogicCode(), ex.getMessage());
             recordFailure(new AuditContext(tenantId, traceId, callerService, bizScene,
                     req.getLogicCode(), actualModel, start), ex);
             throw ex;
@@ -162,16 +169,23 @@ public class AiInvokeService {
             long totalTokensUsed = inputTokens;
             totalTokensUsed += outputTokens;
             recordTokenUsage(tenantId, totalTokensUsed);
+            long latencyMs = System.currentTimeMillis() - start;
             usageLogService.recordAsync(tenantId, traceId, callerService, bizScene, req.getLogicCode(),
-                    actualModel, inputTokens, outputTokens, System.currentTimeMillis() - start, STATUS_SUCCESS, null);
+                    actualModel, inputTokens, outputTokens, latencyMs, STATUS_SUCCESS, null);
+            log.info("AI Chat 调用完成: tenantId={}, traceId={}, logicCode={}, model={}, inTokens={}, outTokens={}, latencyMs={}",
+                    tenantId, traceId, req.getLogicCode(), actualModel, inputTokens, outputTokens, latencyMs);
             return new ChatCompletionResponse(actualModel, safeContent, inputTokens, outputTokens);
         } catch (BusinessException ex) {
+            log.warn("AI Chat 业务阻断: tenantId={}, traceId={}, logicCode={}, reason={}",
+                    tenantId, traceId, req.getLogicCode(), ex.getMessage());
             if (!ex.getMessage().contains("护栏")) {
                 recordFailure(new AuditContext(tenantId, traceId, callerService, bizScene,
                         req.getLogicCode(), actualModel, start), ex);
             }
             throw ex;
         } catch (RuntimeException ex) {
+            log.error("AI Chat 调用异常: tenantId={}, traceId={}, logicCode={}",
+                    tenantId, traceId, req.getLogicCode(), ex);
             recordFailure(new AuditContext(tenantId, traceId, callerService, bizScene,
                     req.getLogicCode(), actualModel, start), ex);
             throw ex;

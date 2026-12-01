@@ -5,8 +5,8 @@
   "type": "module",
   "description": "ai-demo-v2 工程质量基线：样式规范检查（Stylelint）",
   "scripts": {
-    "lint:css": "stylelint \"src/**/*.{css,scss,vue}\" --allow-empty-input",
-    "lint:css:fix": "stylelint \"src/**/*.{css,scss,vue}\" --fix --allow-empty-input",
+    "lint:css": "stylelint \"web/{apps,packages}/**/*.{css,scss,vue}\" --allow-empty-input",
+    "lint:css:fix": "stylelint \"web/{apps,packages}/**/*.{css,scss,vue}\" --fix --allow-empty-input",
     "lint:js": "eslint . --max-warnings 0",
     "lint": "npm run lint:js && npm run lint:css",
     "test:e2e": "playwright test -c quality/playwright/playwright.config.js",

@@ -10,6 +10,7 @@ import com.aidemo.api.kb.ingestion.chunk.WindowTextChunker;
 import com.aidemo.api.kb.ingestion.config.IngestionProperties;
 import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.id.SnowflakeIdGenerator;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +23,7 @@ import java.util.stream.Collectors;
 /**
  * 切片服务：全面采用后端配置驱动的 Small-to-Big 自动切片（取消手工切片与用户调参）。
  */
+@Slf4j
 @Service
 public class KbChunkService {
 
@@ -49,7 +51,9 @@ public class KbChunkService {
 
     public List<KbChunk> list(long docId) {
         documentService.get(docId);
-        return chunkMapper.selectByDoc(TenantContext.tenantId(), docId);
+        List<KbChunk> chunks = chunkMapper.selectByDoc(TenantContext.tenantId(), docId);
+        log.debug("查询文档切片: tenantId={}, docId={}, count={}", TenantContext.tenantId(), docId, chunks.size());
+        return chunks;
     }
 
     @Transactional(rollbackFor = Exception.class)

@@ -15,7 +15,7 @@
         "approved_by": "Bean",
         "approved_at": "2026-11-21T00:00:00.000Z",
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
-        "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
+        "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新；2026-12-01 Priority+ 自适应表格操作列批次（数据表格规范升 1.3.0：断点槽位、高危沉底、click 触发、防无意义折叠、AiTableActions）",
         "record": "docs/agents/approvals/ADV-12-approved.json",
         "sha256": "bcf87f1cb000e27af0b0a636151d0f81fe6e29d6254ec54312037a79c6cbd03d",
         "previous_sha256": "f033c00ec16a64aef6eba933808712ecb3174ed88084f13a552f03cb04500067"
@@ -334,7 +334,7 @@
       "domain": "ui-ux",
       "title": "UI/UX",
       "status": "APPROVED",
-      "version": "1.3.9",
+      "version": "1.4.0",
       "owner": "ui_ux_designer",
       "file": "docs/standards/ui-ux/STANDARD.md",
       "approval": {
@@ -344,8 +344,8 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "23a7dcd6ecec00a7e2f2ffa867639fde5d6d158374bbf29219a62de5ef6cac85",
-        "previous_sha256": "9c4c2b0619a9877f8a289af42afa48122a30251079c80f2474c4758e91b501db"
+        "sha256": "05b3590808aa07525fc10543f13e6cba783c2d7502d5c4fad39e3269d6b3feaf",
+        "previous_sha256": "23a7dcd6ecec00a7e2f2ffa867639fde5d6d158374bbf29219a62de5ef6cac85"
       },
       "sources": [
         "AGENTS.md",
@@ -424,6 +424,12 @@
           "status": "APPROVED",
           "date": "2026-11-23",
           "note": "2026-11-23 Bean 会话确认告警详情弹窗按日志详情的统一语义整改：数据表格规范升 1.2.4（TABLE-05 排序指示器 System/Sortable header 16×16/7×4/#64748B/1.5px/三态、TABLE-06 列表表格仅 1px #F1F5F9 横向分隔线且无竖边框）；UI 视觉规范升 1.2.3（VISUAL-16 成功语义文字 #047857、普通表单文字中性色）；页面布局模式规范升 1.3.4（PATTERNS-17 告警详情专用 680 浅色版式：KPI→四列参数表→单张浅色通知报文卡，页脚复制告警详情/关闭）；规则总数 658；来源为 Bean 会话指示与 Figma 设计规范页，未新增批准记录"
+        },
+        {
+          "version": "1.4.0",
+          "status": "APPROVED",
+          "date": "2026-12-01",
+          "note": "2026-12-01 Priority+ 自适应表格操作列批次：数据表格规范升 1.3.0（<1280 外露 1 槽 / 1280~1599 外露 2 槽 / >=1600 外露 3 槽、显式封顶 4；priority 降序填槽；高危动作沉底隔离区；折叠区仅剩 1 个非高危动作直接外露取消折叠；··· 强制 click 触发、行加 .is-menu-open 并抛 menu-open-change；禁用项保留 disabledReason Tooltip；禁嵌套 el-popconfirm；统一 AiTableActions/computeTableActionLayout）；frontend-experience-polish 纳入表格抛光必检项；来源为 Bean 会话指示与共享组件落地验证"
         }
       ],
       "content_status": "COMPLETE",
@@ -451,8 +457,8 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "a527153b21ca71d7acb99506c0b731cb4ef711c355be0438303b9356141eae8f",
-        "previous_sha256": "a578c758f852a2eab468b0c1d1b6d5be708e22c369177c9b551b572728d1f624"
+        "sha256": "e2ff262435bd2222b43cb7b0b2513ca9958274dde3830931cdc30ff437f31fb0",
+        "previous_sha256": "a527153b21ca71d7acb99506c0b731cb4ef711c355be0438303b9356141eae8f"
       },
       "sources": [
         "AGENTS.md",
@@ -501,8 +507,8 @@
         "source": "本会话用户明确指令：你决定就好，记得把两份最重要的安全规范和excel也同步去V2；还有新增data_engineer，另一个线程正在生成数据字典，这个新agent也一起管理",
         "scope": "v1文档吸收落库：6份规范与data-warehouse新领域；安全面资产同步；新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "3eaa2324e4aa05031692f0e8d11b0d0b2f0b48f1a39fb9e34ec4d499f26700c6",
-        "previous_sha256": "2070d78cfd5ceabb3b8b94845ead3b8449c79b27e87b89d18466e69919d1220b"
+        "sha256": "ba9215a64a994ecf6c328fce031c644d4d9da176cda29302756c83361870f04b",
+        "previous_sha256": "3eaa2324e4aa05031692f0e8d11b0d0b2f0b48f1a39fb9e34ec4d499f26700c6"
       },
       "sources": [
         "AGENTS.md",

@@ -678,6 +678,7 @@ onBeforeUnmount(() => {
 
 .login-form :deep(.el-input__wrapper:hover) {
   border-color: #cbd5e1;
+  box-shadow: none;
 }
 
 .login-form :deep(.el-input__wrapper.is-focus) {
@@ -689,6 +690,8 @@ onBeforeUnmount(() => {
   height: calc(50px * var(--ui-scale));
   font-size: max(13px, calc(14px * var(--ui-scale)));
   color: var(--ink-900, #0f172a);
+  outline: none;
+  box-shadow: none;
 }
 
 .login-form :deep(.el-input__inner::placeholder) {

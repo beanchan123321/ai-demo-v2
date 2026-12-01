@@ -1,7 +1,9 @@
 package com.aidemo.api.kb.retrieval.pipeline;
 
+import com.aidemo.api.kb.base.mapper.KbDocumentMapper;
 import com.aidemo.api.kb.ingestion.client.AiGatewayClient;
 import com.aidemo.api.kb.ingestion.config.IngestionProperties;
+import com.aidemo.api.kb.ontology.client.OntologyClient;
 import com.aidemo.api.kb.retrieval.dto.IntentResult;
 import com.aidemo.api.kb.retrieval.dto.RetrievalDtos;
 import com.aidemo.api.kb.retrieval.intent.IntentFunnelService;
@@ -9,10 +11,12 @@ import com.aidemo.api.kb.retrieval.merge.WindowIntervalMerger;
 import com.aidemo.api.kb.retrieval.store.RetrievalStoreClient;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -38,6 +42,18 @@ public class KbRetrievalService {
     private final AiGatewayClient aiGatewayClient;
     private final WindowIntervalMerger intervalMerger;
     private final IngestionProperties properties;
+    private KbDocumentMapper documentMapper;
+    private OntologyClient ontologyClient;
+
+    @Autowired(required = false)
+    public void setDocumentMapper(KbDocumentMapper documentMapper) {
+        this.documentMapper = documentMapper;
+    }
+
+    @Autowired(required = false)
+    public void setOntologyClient(OntologyClient ontologyClient) {
+        this.ontologyClient = ontologyClient;
+    }
 
     public RetrievalDtos.RetrievalContext retrieve(long tenantId,
                                                    Set<String> aclRoles,
@@ -54,12 +70,17 @@ public class KbRetrievalService {
         if (intent.getL1Intent() == IntentResult.L1Intent.CHITCHAT) {
             trace.setL2Triggered(false);
             trace.setChatModel(chatModelFast());
+            log.info("RAG 检索闲聊短路: tenantId={}, kbId={}", tenantId, kbId);
             return ctx;
         }
         trace.setL2Triggered(true);
 
         String effectiveQuery = resolveEffectiveQuery(intent, query);
         List<Long> effectiveCats = resolveEffectiveCategories(categoryIds, intent);
+        OntologyBoostContext ontBoost = resolveOntologyBoost(tenantId, kbId, intent);
+        if (!ontBoost.expandedAliases().isEmpty()) {
+            effectiveQuery = effectiveQuery + " " + String.join(" ", ontBoost.expandedAliases());
+        }
 
         // 2. 第一梯队并发：ES kb_wiki_idx + Neo4j 1~2 跳子图
         TierOneResult tierOne = runTierOne(tenantId, aclRoles, kbId, effectiveCats, effectiveQuery, intent);
@@ -75,6 +96,7 @@ public class KbRetrievalService {
             trace.setVectorFallback(false);
             trace.setRerankTriggered(false);
             trace.setChatModel(chatModelFast());
+            log.info("RAG 检索 Wiki 高分短路: tenantId={}, kbId={}, wikiHits={}", tenantId, kbId, wikiHits.size());
             return ctx;
         }
 
@@ -85,8 +107,10 @@ public class KbRetrievalService {
         List<RetrievalDtos.ChunkCandidate> bm25List = tierTwo.bm25List();
         List<RetrievalDtos.ChunkCandidate> vecList = tierTwo.vecList();
 
-        // 5. 轻量 RRF 融合去重
-        List<RetrievalDtos.ChunkCandidate> rrfCandidates = fuseRrf(bm25List, vecList, cfg.getRrfK());
+        // 5. 轻量 RRF 融合去重 + 过滤非现行文档 + 本体知识绑定加权（ont_knowledge_binding）
+        List<RetrievalDtos.ChunkCandidate> rrfCandidates = applyOntologyKnowledgeBoost(
+                filterActiveCandidates(tenantId, fuseRrf(bm25List, vecList, cfg.getRrfK())),
+                ontBoost);
 
         // 6. 按需 Rerank 判定
         List<RetrievalDtos.ChunkCandidate> finalCandidates = rrfCandidates;
@@ -103,13 +127,91 @@ public class KbRetrievalService {
         // 7. 窗口区间合并（按 doc_id 分组，利用 window_start / window_end 去重）
         ctx.setMergedPassages(intervalMerger.merge(finalCandidates));
         trace.setChatModel(properties.getAiGateway().getChatStrongLogicCode());
+        log.info("RAG 检索完成: tenantId={}, kbId={}, bm25={}, vec={}, activeRrf={}, rerank={}, merged={}",
+                tenantId, kbId, bm25List.size(), vecList.size(), rrfCandidates.size(),
+                trace.isRerankTriggered(), ctx.getMergedPassages().size());
         return ctx;
+    }
+
+    /** 过滤已归档或已过期文档的候选切片，仅保留 lifecycle_status = ACTIVE 的现行文档。 */
+    private List<RetrievalDtos.ChunkCandidate> filterActiveCandidates(
+            long tenantId, List<RetrievalDtos.ChunkCandidate> candidates) {
+        if (documentMapper == null || candidates == null || candidates.isEmpty()) {
+            return candidates;
+        }
+        List<Long> docIds = candidates.stream()
+                .map(RetrievalDtos.ChunkCandidate::docId)
+                .filter(id -> id > 0)
+                .distinct()
+                .toList();
+        if (docIds.isEmpty()) {
+            return candidates;
+        }
+        List<Long> activeIds = documentMapper.selectActiveDocIds(tenantId, docIds);
+        if (activeIds == null) {
+            return List.of();
+        }
+        Set<Long> activeSet = new HashSet<>(activeIds);
+        return candidates.stream()
+                .filter(c -> activeSet.contains(c.docId()))
+                .toList();
     }
 
     /** 意图改写优先，回退原始查询 */
     private static String resolveEffectiveQuery(IntentResult intent, String query) {
         return intent.getRewrittenQuery() != null && !intent.getRewrittenQuery().isBlank()
                 ? intent.getRewrittenQuery() : query;
+    }
+
+    private record OntologyBoostContext(List<String> expandedAliases, Map<Long, Double> docWeights, double spaceBoost) {}
+
+    private OntologyBoostContext resolveOntologyBoost(long tenantId, Long kbId, IntentResult intent) {
+        if (ontologyClient == null || intent.getEntities() == null || intent.getEntities().isEmpty()) {
+            return new OntologyBoostContext(List.of(), Map.of(), 1.0d);
+        }
+        List<String> aliases = new ArrayList<>();
+        Map<Long, Double> docWeights = new LinkedHashMap<>();
+        double spaceBoost = 1.0d;
+        for (String entity : intent.getEntities().stream().limit(3).toList()) {
+            OntologyClient.SemanticContextRef ref = ontologyClient.resolveSemanticContext(tenantId, entity);
+            if (ref == null) {
+                continue;
+            }
+            for (String alias : ref.aliases()) {
+                if (aliases.size() < 5 && !aliases.contains(alias)) {
+                    aliases.add(alias);
+                }
+            }
+            for (OntologyClient.KnowledgeBindingRef kb : ref.knowledgeBindings()) {
+                if ("KB_DOCUMENT".equalsIgnoreCase(kb.targetType()) && kb.targetId() != null) {
+                    docWeights.merge(kb.targetId(), Math.max(1.0d, kb.bindingWeight()), Math::max);
+                } else if ("KB_SPACE".equalsIgnoreCase(kb.targetType())
+                        && kbId != null && kbId.equals(kb.targetId())) {
+                    spaceBoost = Math.max(spaceBoost, Math.max(1.0d, kb.bindingWeight()));
+                }
+            }
+        }
+        return new OntologyBoostContext(aliases, docWeights, spaceBoost);
+    }
+
+    private List<RetrievalDtos.ChunkCandidate> applyOntologyKnowledgeBoost(
+            List<RetrievalDtos.ChunkCandidate> candidates, OntologyBoostContext boost) {
+        if (candidates == null || candidates.isEmpty()
+                || (boost.docWeights().isEmpty() && boost.spaceBoost() <= 1.0d)) {
+            return candidates;
+        }
+        return candidates.stream()
+                .map(c -> {
+                    double factor = boost.spaceBoost() * boost.docWeights().getOrDefault(c.docId(), 1.0d);
+                    if (factor <= 1.0d) {
+                        return c;
+                    }
+                    return new RetrievalDtos.ChunkCandidate(
+                            c.chunkId(), c.docId(), c.content(), c.windowContent(),
+                            c.windowStart(), c.windowEnd(), c.score() * factor);
+                })
+                .sorted(Comparator.comparingDouble(RetrievalDtos.ChunkCandidate::score).reversed())
+                .toList();
     }
 
     /** 显式类目优先，回退意图识别类目 */

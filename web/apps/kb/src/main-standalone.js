@@ -5,6 +5,7 @@ import zhCn from 'element-plus/es/locale/lang/zh-cn';
 import 'element-plus/dist/index.css';
 import '@web/shared/src/styles/tokens.css';
 import '@web/shared/src/styles/terminal-design.css';
+import '@web/shared/styles/experience.css';
 
 import App from './App.vue';
 import routesDef from './routes';
