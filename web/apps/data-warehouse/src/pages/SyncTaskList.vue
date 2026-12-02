@@ -39,11 +39,12 @@
           <el-icon><Plus /></el-icon>新建同步任务
         </el-button>
         <el-button
+          :icon="VideoPlay"
           :loading="restartAllLoading"
           @click="handleRestartAllCdc"
           v-if="hasPermission('warehouse:sync:manage')"
         >
-          <el-icon><VideoPlay /></el-icon>重启全部 CDC
+          重启全部 CDC
         </el-button>
       </div>
 
