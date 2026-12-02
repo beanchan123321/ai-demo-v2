@@ -147,3 +147,11 @@ Git写操作需要用户明确授权；Bean 已于 2026-11-22 授权主控与项
 
 运行器写.artifacts/agent-system/runs/<run>/manifest.json及逐命令stdout/stderr，含退出码、耗时、输入SHA256和未运行项；默认target报告复制到.artifacts归档，不改框架配置。缺工具或授权为BLOCKED，不能计PASS。
 
+## GitNexus 图谱命令（由根 AGENTS.md 下沉）
+
+- **索引刷新**：`npm run graph:analyze` 或 `node .gitnexus/run.cjs analyze --index-only`（正常由 `.git/hooks/post-commit` 自动刷新）。
+- **改前影响分析**：MCP `impact({target: "symbolName", direction: "upstream"})` 或 CLI `node .gitnexus/run.cjs impact "symbolName" --direction upstream --repo .`（亦可通过 `scripts/gitnexus.ps1` 调用 `context` / `impact`）。
+- **改后变更检测**：MCP `detect_changes({scope: "all"})` 或 CLI `node .gitnexus/run.cjs detect-changes --scope all --repo .`（回归对比可用 `scope: "compare", base_ref: "main"`）；`partial: true` 或 `truncated: true` 必须重跑，不得视作通过。
+- **概念/符号/污点查询**：`query({search_query: "concept"})`、`context({name: "symbolName"})`、安全污点 `explain({target: "fileOrSymbol"})`；`risk: UNKNOWN` 须用文本检索二次确认调用方，不得直接放行；HIGH/CRITICAL 风险须显式警告且不得豁免；重命名符号用 `rename`。
+- **图谱资源 URI**：`gitnexus://repo/ai-demo-v2/context`、`/clusters`、`/processes`、`/process/{name}`。
+

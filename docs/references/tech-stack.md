@@ -11,6 +11,7 @@
 | 向量库 | Milvus（服务端 / Java SDK） | 2.4.17 / 2.6.28 |
 | 数据访问 | 原生 MyBatis（**禁止** MyBatis-Plus） | 4.1.0 |
 | 数据库 | MySQL | 8.4.8 |
+| 数据库迁移 | Flyway（全连库模块标配，独立历史表 `flyway_schema_history_<module>`，表归属 SSOT） | Boot BOM 管理 |
 | 缓存 | Redis | 7.4 |
 | 配置/注册 | Nacos | 3.1.1 |
 | 消息 | RocketMQ | 5.3.4 |
@@ -25,4 +26,4 @@
 - 架构红线：ArchUnit；SBOM：CycloneDX。
 - 接口文档：springdoc/knife4j 保留但默认关闭，网关不保留 `/v3/api-docs`、`/doc.html`。
 - 可观测性：`spring-boot-starter-actuator` + `micrometer-registry-prometheus`，抓取路径 `/actuator/prometheus`。
-- 工程形态：多模块微服务（2026-11-21 起，ADV-13）；源码在各模块 `src/main/java` 下（`com.aidemo.common`、`com.aidemo.api.admin`、`com.aidemo.api.auth`、`com.aidemo.api.log`、`com.aidemo.gateway`），启动类为各模块 `*Application` 类。
+- 工程形态：多模块微服务（2026-11-21 起，ADV-13）；根 POM 聚合 `common`、`api/*`、`gateway/admin-gateway`（含 `kb-service` 8092、`ai-gateway-service` 8093、`ai-agent-service` 8094、`ontology-service` 8095），Sonar 按模块路径扫描，启动类为各模块 `*Application` 类。
