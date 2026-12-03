@@ -10,7 +10,7 @@
 | AI | Spring AI（OpenAI 兼容协议接 DashScope） | 2.1.0 |
 | 向量库 | Milvus（服务端 / Java SDK） | 2.4.17 / 2.6.28 |
 | 数据访问 | 原生 MyBatis（**禁止** MyBatis-Plus） | 4.1.0 |
-| 数据库 | MySQL | 8.4.8 |
+| 数据库 | MySQL | 8.4.13 |
 | 数据库迁移 | Flyway（全连库模块标配，独立历史表 `flyway_schema_history_<module>`，表归属 SSOT） | Boot BOM 管理 |
 | 缓存 | Redis | 7.4 |
 | 配置/注册 | Nacos | 3.1.1 |
