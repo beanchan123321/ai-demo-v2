@@ -43,7 +43,7 @@
             AND group_id = #{groupId}
         </if>
         <if test="keyword != null and keyword != ''">
-            AND name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\'
+            AND name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
         </if>
         ORDER BY create_time DESC
         LIMIT #{offset}, #{pageSize}
@@ -57,7 +57,7 @@
             AND group_id = #{groupId}
         </if>
         <if test="keyword != null and keyword != ''">
-            AND name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\'
+            AND name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
         </if>
     </select>
 

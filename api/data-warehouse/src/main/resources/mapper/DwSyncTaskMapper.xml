@@ -20,6 +20,7 @@
         <result column="error_message" property="errorMessage"/>
         <result column="incremental_column" property="incrementalColumn"/>
         <result column="last_watermark" property="lastWatermark"/>
+        <result column="exclude_columns" property="excludeColumns"/>
         <result column="create_by" property="createBy"/>
         <result column="create_time" property="createTime"/>
         <result column="update_time" property="updateTime"/>
@@ -28,9 +29,9 @@
 
     <insert id="insert">
         INSERT INTO dw_sync_task (id, name, source_datasource_id, source_table, target_table,
-            sync_mode, cron_expression, seatunnel_job_id, status, create_by, create_time, update_time, deleted)
+            sync_mode, cron_expression, exclude_columns, seatunnel_job_id, status, create_by, create_time, update_time, deleted)
         VALUES (#{id}, #{name}, #{sourceDatasourceId}, #{sourceTable}, #{targetTable},
-            #{syncMode}, #{cronExpression}, #{seatunnelJobId}, #{status}, #{createBy}, NOW(), NOW(), 0)
+            #{syncMode}, #{cronExpression}, #{excludeColumns}, #{seatunnelJobId}, #{status}, #{createBy}, NOW(), NOW(), 0)
     </insert>
 
     <update id="update">
@@ -43,6 +44,7 @@
             <if test="syncMode != null">sync_mode = #{syncMode},</if>
             <!--// by [GLM] CHB cron 支持清空：定时(batch)切回 CDC 时前端不再提交 cron 字段 （Service 收到 null），守卫跳过会残留旧 cron；本语句仅编辑流程调用（启停走 updateStatus） -->
             cron_expression = #{cronExpression},
+            exclude_columns = #{excludeColumns},
             update_time = NOW()
         </set>
         WHERE id = #{id} AND deleted = 0
@@ -67,7 +69,7 @@
     <select id="selectList" resultMap="BaseResultMap">
         SELECT * FROM dw_sync_task WHERE deleted = 0
         <if test="keyword != null and keyword != ''">
-            AND name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\'
+            AND name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
         </if>
         ORDER BY create_time DESC
         LIMIT #{offset}, #{limit}
@@ -76,7 +78,7 @@
     <select id="countList" resultType="int">
         SELECT COUNT(*) FROM dw_sync_task WHERE deleted = 0
         <if test="keyword != null and keyword != ''">
-            AND name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\'
+            AND name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
         </if>
     </select>
 
@@ -101,14 +103,14 @@
     <select id="selectAllCdcTasks" resultMap="BaseResultMap">
         SELECT id, name, source_datasource_id, source_table, target_table, sync_mode, cron_expression,
                seatunnel_job_id, status, last_sync_time, sync_count, error_message, incremental_column,
-               last_watermark, create_by, create_time, update_time, deleted
+               last_watermark, exclude_columns, create_by, create_time, update_time, deleted
         FROM dw_sync_task WHERE deleted = 0 AND sync_mode = 'cdc'
     </select>
 
     <select id="selectBatchTasksWithCron" resultMap="BaseResultMap">
         SELECT id, name, source_datasource_id, source_table, target_table, sync_mode, cron_expression,
                seatunnel_job_id, status, last_sync_time, sync_count, error_message, incremental_column,
-               last_watermark, create_by, create_time, update_time, deleted
+               last_watermark, exclude_columns, create_by, create_time, update_time, deleted
         FROM dw_sync_task
         WHERE deleted = 0 AND sync_mode = 'batch'
         AND cron_expression IS NOT NULL AND cron_expression != ''

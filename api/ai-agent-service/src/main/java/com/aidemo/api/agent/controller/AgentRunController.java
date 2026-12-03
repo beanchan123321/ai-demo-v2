@@ -14,12 +14,14 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
+import java.util.Map;
 
 @OperationLog(module = "智能体工作台", operation = "多Agent编排执行")
 @RestController
@@ -70,5 +72,13 @@ public class AgentRunController {
     @PostMapping("/steps")
     public Result<List<AiAgentStep>> steps(@Valid @RequestBody AgentDtos.RunStepsReq req) {
         return Result.success(orchestratorService.listSteps(req.runId()));
+    }
+
+    @OperationLog(module = "智能体工作台", operation = "分派本体Action", description = "接收Ontology Action调度并委托PlatformToolExecutor幂等执行")
+    @PostMapping("/dispatch-action")
+    public Result<Map<String, Object>> dispatchAction(
+            @RequestHeader(value = "X-Idempotency-Key", required = false) String idempotencyKey,
+            @Valid @RequestBody AgentDtos.DispatchActionReq req) {
+        return Result.success(orchestratorService.dispatchAction(req, idempotencyKey));
     }
 }

@@ -3,6 +3,7 @@ package com.aidemo.api.kb.ingestion.controller;
 import com.aidemo.api.kb.base.entity.KbDocument;
 import com.aidemo.api.kb.base.mapper.KbDocumentMapper;
 import com.aidemo.api.kb.common.tenant.TenantContext;
+import com.aidemo.api.kb.ingestion.pipeline.EmbeddingBlueGreenService;
 import com.aidemo.api.kb.ingestion.pipeline.KbIngestionOrchestrator;
 import com.aidemo.api.kb.ingestion.store.EsStoreWriter;
 import com.aidemo.api.kb.ingestion.store.GraphStoreWriter;
@@ -12,6 +13,8 @@ import com.aidemo.common.result.Result;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -34,6 +37,18 @@ public class KbGovernanceController {
     private final KbIngestionOrchestrator orchestrator;
     private final GraphStoreWriter graphStoreWriter;
     private final EsStoreWriter esStoreWriter;
+    private EmbeddingBlueGreenService blueGreenService;
+
+    @Autowired(required = false)
+    public void setBlueGreenService(EmbeddingBlueGreenService blueGreenService) {
+        this.blueGreenService = blueGreenService;
+    }
+
+    public record BlueGreenReq(
+            Long kbId,
+            @NotBlank(message = "targetModelVersion 不能为空") String targetModelVersion,
+            @NotBlank(message = "targetCollection 不能为空") String targetCollection
+    ) {}
 
     public record EntityMergeReq(
             @NotBlank(message = "源实体标准名不能为空") String sourceCanonicalName,
@@ -97,5 +112,33 @@ public class KbGovernanceController {
         graphStoreWriter.deleteRelation(
                 tenantId, req.sourceCanonicalName(), req.relationCode(), req.targetCanonicalName());
         return Result.success();
+    }
+
+    @OperationLog(module = "知识库治理", operation = "Embedding蓝绿重建", description = "创建目标版本Milvus集合并全量重刷向量")
+    @PostMapping("/embedding/blue-green/rebuild")
+    public Result<EmbeddingBlueGreenService.BlueGreenStatus> rebuildBlueGreen(@Valid @RequestBody BlueGreenReq req) {
+        if (blueGreenService == null) {
+            throw new BusinessException(503, "蓝绿升级服务未就绪");
+        }
+        return Result.success(blueGreenService.rebuildTargetCollection(
+                TenantContext.tenantId(), req.kbId(), req.targetModelVersion(), req.targetCollection()));
+    }
+
+    @OperationLog(module = "知识库治理", operation = "Embedding蓝绿切流", description = "校验新集合后切换在线向量集合")
+    @PostMapping("/embedding/blue-green/switch")
+    public Result<EmbeddingBlueGreenService.BlueGreenStatus> switchBlueGreen(@Valid @RequestBody BlueGreenReq req) {
+        if (blueGreenService == null) {
+            throw new BusinessException(503, "蓝绿升级服务未就绪");
+        }
+        return Result.success(blueGreenService.verifyAndSwitch(req.targetModelVersion(), req.targetCollection()));
+    }
+
+    @OperationLog(module = "知识库治理", operation = "查询Embedding蓝绿状态", description = "查询当前在线集合与蓝绿重建状态")
+    @GetMapping("/embedding/blue-green/status")
+    public Result<EmbeddingBlueGreenService.BlueGreenStatus> blueGreenStatus() {
+        if (blueGreenService == null) {
+            throw new BusinessException(503, "蓝绿升级服务未就绪");
+        }
+        return Result.success(blueGreenService.currentStatus());
     }
 }

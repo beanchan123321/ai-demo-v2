@@ -70,6 +70,9 @@ public class KbChunkService {
                     .collect(Collectors.joining("\n"));
         }
         if (!StringUtils.hasText(rawText)) {
+            rawText = doc.getContentText();
+        }
+        if (!StringUtils.hasText(rawText)) {
             throw new BusinessException(400, "请先输入或上传需要切片的文档正文");
         }
 

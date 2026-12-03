@@ -77,10 +77,11 @@ public class ChunkQualityFilter {
         return !isAllowedSymbol(c);
     }
 
-    /** 允许保留的自由符号（与原字面量白名单一致） */
+    /** 允许保留的自由符号（与原字面量白名单一致，补充 Markdown 表格/引用符号） */
     private static boolean isAllowedSymbol(char c) {
         return c == '-' || c == '_' || c == '/' || c == ':'
-                || c == '.' || c == '#' || c == '*' || c == '`';
+                || c == '.' || c == '#' || c == '*' || c == '`'
+                || c == '|' || c == '>';
     }
 
     private static boolean isHighGarbled(String text) {

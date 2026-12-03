@@ -140,13 +140,29 @@ class OntologyEngineAndGovernanceTest {
         rel.setCode("belongs_to");
         rel.setName("归属客户");
 
+        OntAction act = new OntAction();
+        act.setId(402L);
+        act.setTenantId(1L);
+        act.setClassId(11L);
+        act.setActionCode("admin_user_toggle_status");
+        act.setActionName("停用账号");
+        act.setAliasesJson("[\"禁用账号\"]");
+        act.setDescription("停用用户账号");
+        act.setTargetType("TOOL");
+        act.setTargetCode("admin_user_toggle_status");
+        act.setRiskLevel("HIGH");
+        act.setRequiresConfirmation(true);
+        act.setConfusableWith("[\"user_offboarding\"]");
+        act.setRequiredSlots("[\"userId\",\"status\"]");
+        act.setEnabled(true);
+
         when(classMapper.selectByCodeWithBaseline(1L, "order")).thenReturn(List.of(tenantExt, baseline));
         when(classMapper.selectAllWithBaseline(1L)).thenReturn(List.of(tenantExt, baseline));
         when(propertyMapper.selectByClassIds(any())).thenReturn(List.of(attr, metric));
         when(relationMapper.selectAllWithBaseline(1L)).thenReturn(List.of(rel));
         when(bindingMapper.listDataBindings(1L, null)).thenReturn(List.of());
         when(bindingMapper.listKnowledgeBindings(1L, null)).thenReturn(List.of());
-        when(bindingMapper.listActions(1L, null)).thenReturn(List.of());
+        when(bindingMapper.listActions(1L, null)).thenReturn(List.of(act));
 
         OntologyHubDtos.SemanticContextVO ctx = semanticEngineService.getSemanticContext("order");
         assertEquals("企业订单", ctx.className());
@@ -155,6 +171,11 @@ class OntologyEngineAndGovernanceTest {
         assertEquals(1, ctx.metrics().size());
         assertEquals("SUM(amount)", ctx.metrics().getFirst().metricFormula());
         assertEquals(1, ctx.relations().size());
+        assertEquals(1, ctx.actions().size());
+        assertEquals("HIGH", ctx.actions().getFirst().riskLevel());
+        assertTrue(ctx.actions().getFirst().requiresConfirmation());
+        assertEquals(List.of("user_offboarding"), ctx.actions().getFirst().confusableWith());
+        assertEquals(List.of("userId", "status"), ctx.actions().getFirst().requiredSlots());
     }
 
     @Test
@@ -237,11 +258,13 @@ class OntologyEngineAndGovernanceTest {
                 "restart_node", new OntologyHubDtos.ActionDispatchReq(List.of("N-1"), Map.of("node", "node-01"), false, null));
         assertEquals("PENDING_APPROVAL", pending.status());
 
-        // 确认后转发 ai-agent-service
+        // 服务端审批确认后携带 approvalTicketId 转发 ai-agent-service
+        semanticEngineService.approveActionTicket(pending.executionId());
         when(downstreamClient.dispatchAgentAction(eq("TOOL"), eq("node_restart_tool"), any(), anyString(), any()))
                 .thenReturn(Map.of("runId", "run-999", "status", "RUNNING"));
         OntologyHubDtos.ActionDispatchVO dispatched = semanticEngineService.dispatchAction(
-                "restart_node", new OntologyHubDtos.ActionDispatchReq(List.of("N-1"), Map.of("node", "node-01"), true, "idem-1"));
+                "restart_node", new OntologyHubDtos.ActionDispatchReq(
+                        List.of("N-1"), Map.of("node", "node-01"), true, "idem-1", pending.executionId()));
         assertEquals("DISPATCHED", dispatched.status());
         assertEquals("run-999", dispatched.executionId());
 

@@ -60,7 +60,7 @@
         SELECT <include refid="Base_Column_List"/>
         FROM sys_user WHERE deleted = 0
         <if test="username != null and username != ''">
-            AND username LIKE CONCAT('%', #{username}, '%') ESCAPE '\'
+            AND username LIKE CONCAT('%', #{username}, '%') ESCAPE '\\'
         </if>
         <if test="status != null">
             AND status = #{status}
@@ -75,7 +75,7 @@
         SELECT <include refid="Base_Column_List"/>
         FROM sys_user WHERE deleted = 0
         <if test="username != null and username != ''">
-            AND username LIKE CONCAT('%', #{username}, '%') ESCAPE '\'
+            AND username LIKE CONCAT('%', #{username}, '%') ESCAPE '\\'
         </if>
         <if test="status != null">
             AND status = #{status}
@@ -91,7 +91,7 @@
         SELECT COUNT(*)
         FROM sys_user WHERE deleted = 0
         <if test="username != null and username != ''">
-            AND username LIKE CONCAT('%', #{username}, '%') ESCAPE '\'
+            AND username LIKE CONCAT('%', #{username}, '%') ESCAPE '\\'
         </if>
         <if test="status != null">
             AND status = #{status}

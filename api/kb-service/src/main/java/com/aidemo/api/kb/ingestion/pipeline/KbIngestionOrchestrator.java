@@ -7,12 +7,17 @@ import com.aidemo.api.kb.base.mapper.KbBaseMapper;
 import com.aidemo.api.kb.base.mapper.KbChunkMapper;
 import com.aidemo.api.kb.base.mapper.KbDocumentMapper;
 import com.aidemo.api.kb.common.event.KbIngestionCompletedEvent;
+import com.aidemo.api.kb.ingestion.chunk.MarkdownStructureChunker;
 import com.aidemo.api.kb.ingestion.chunk.WindowTextChunker;
+import com.aidemo.api.kb.ingestion.clean.ContentDensityEvaluator;
 import com.aidemo.api.kb.ingestion.clean.DocumentCleaningChain;
 import com.aidemo.api.kb.ingestion.client.AiGatewayClient;
 import com.aidemo.api.kb.ingestion.config.IngestionProperties;
 import com.aidemo.api.kb.ingestion.graph.GraphExtractResult;
 import com.aidemo.api.kb.ingestion.graph.OntologySchemaBuilder;
+import com.aidemo.api.kb.ingestion.parser.DocumentParserRouter;
+import com.aidemo.api.kb.ingestion.parser.ParseContext;
+import com.aidemo.api.kb.ingestion.parser.ParsedDocument;
 import com.aidemo.api.kb.ingestion.store.EsStoreWriter;
 import com.aidemo.api.kb.ingestion.store.GraphStoreWriter;
 import com.aidemo.api.kb.ingestion.store.VectorStoreWriter;
@@ -25,6 +30,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import tools.jackson.databind.ObjectMapper;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -64,16 +70,47 @@ public class KbIngestionOrchestrator {
     private ApplicationEventPublisher eventPublisher;
     @Autowired(required = false)
     private DocumentCleaningChain cleaningChain = new DocumentCleaningChain();
+    @Autowired(required = false)
+    private DocumentParserRouter parserRouter;
+    @Autowired(required = false)
+    private MarkdownStructureChunker markdownStructureChunker;
 
     public void ingestApprovedDocument(long tenantId, long docId, long operatorId) {
+        ingestApprovedDocument(tenantId, docId, operatorId, null);
+    }
+
+    public void ingestApprovedDocument(long tenantId, long docId, long operatorId, byte[] rawBytes) {
         KbDocument doc = documentMapper.selectById(tenantId, docId);
         if (doc == null) {
             log.warn("文档不存在或已删除，跳过摄取: tenantId={}, docId={}", tenantId, docId);
             return;
         }
-        List<KbChunk> existingChunks = chunkMapper.selectByDoc(tenantId, docId);
-        String rawText = reconstructTextWithoutOverlap(existingChunks);
+        String rawText;
+        if (rawBytes != null && rawBytes.length > 0 && parserRouter != null) {
+            ParsedDocument parsed = parserRouter.parse(
+                    rawBytes,
+                    ParseContext.of(tenantId, doc.getFileUrl(), doc.getFileType(), doc.getTitle(), false));
+            rawText = parsed.markdownContent();
+        } else {
+            List<KbChunk> existingChunks = chunkMapper.selectByDoc(tenantId, docId);
+            rawText = reconstructTextWithoutOverlap(existingChunks);
+            if (!StringUtils.hasText(rawText) && StringUtils.hasText(doc.getContentText())) {
+                rawText = normalizeInlineContent(tenantId, doc);
+            }
+        }
         ingestText(tenantId, doc, rawText, operatorId);
+    }
+
+    private String normalizeInlineContent(long tenantId, KbDocument doc) {
+        String contentText = doc.getContentText();
+        if (parserRouter != null && StringUtils.hasText(doc.getFileType())
+                && ("csv".equalsIgnoreCase(doc.getFileType()) || "json".equalsIgnoreCase(doc.getFileType()))) {
+            return parserRouter.parse(
+                    contentText.getBytes(StandardCharsets.UTF_8),
+                    ParseContext.of(tenantId, doc.getFileUrl(), doc.getFileType(), doc.getTitle(), false))
+                    .markdownContent();
+        }
+        return contentText;
     }
 
     public void ingestText(long tenantId, KbDocument doc, String rawText, long operatorId) {
@@ -95,33 +132,68 @@ public class KbIngestionOrchestrator {
                 return;
             }
 
+            // 1.1 计算 SimHash 指纹与文档信息密度分级（纯设备清单/原始日志/低密度数据表跳过图谱与Wiki合成）
+            DocumentCleaningChain chain = cleaningChain != null ? cleaningChain : new DocumentCleaningChain();
+            long simhash = chain.computeSimHash(normalizedText);
+            ContentDensityEvaluator.DensityResult density = chain.evaluateContentDensity(doc.getTitle(), normalizedText);
+            doc.setSimhash(simhash != 0L ? simhash : null);
+            doc.setContentDensity(density.level().name());
+            documentMapper.updateSimHashAndDensity(tenantId, docId, doc.getSimhash(), doc.getContentDensity());
+
+            // 1.2 外文核心文档（非低密度）自动生成中文摘要索引，弥合跨语言检索断层（#22）
+            if (!density.skipGraphAndWiki() && isMostlyForeignLanguage(normalizedText)) {
+                String summaryZh = generateForeignSummaryZh(tenantId, doc.getTitle(), normalizedText);
+                if (StringUtils.hasText(summaryZh)) {
+                    doc.setSummaryZh(summaryZh);
+                    documentMapper.updateSummaryZh(tenantId, docId, summaryZh);
+                    normalizedText = "[中文摘要索引] " + summaryZh + "\n\n" + normalizedText;
+                }
+            }
+
             // 2. Small-to-Big 自动切片并过滤低质/重复切片，落盘 kb_chunk（含 window_start / window_end）
             IngestionProperties.Ingestion cfg = properties.getIngestion();
-            List<WindowTextChunker.ChunkSlice> slices = splitAndFilterChunks(normalizedText, cfg);
+            List<WindowTextChunker.ChunkSlice> slices = splitAndFilterChunks(normalizedText, doc.getTitle(), cfg);
             chunkMapper.softDeleteByDoc(tenantId, docId, operatorId);
             if (slices.isEmpty()) {
                 markSyncedAndResetRetry(tenantId, docId, doc);
                 return;
             }
 
-            List<KbChunk> savedChunks = persistChunks(tenantId, docId, slices, operatorId);
+            List<KbChunk> savedChunks = persistChunks(tenantId, doc, slices, operatorId);
 
             KbBase kbBase = kbBaseMapper.selectById(tenantId, doc.getKbId());
             String aclRoles = resolveAclRoles(kbBase);
             long categoryId = doc.getCategoryId() != null ? doc.getCategoryId() : 0L;
+            String orgScope = resolveOrgScope(doc);
+            if (!StringUtils.hasText(doc.getOrgScope())) {
+                doc.setOrgScope(orgScope);
+            }
+            if (!StringUtils.hasText(doc.getVisibleRoles())) {
+                doc.setVisibleRoles(aclRoles);
+            }
 
-            // 3. 调用 ai-gateway 对核心块 content 向量化并写入 Milvus（Metadata 含 window_start/end）& ES
-            List<float[]> vectors = embedChunkContents(tenantId, savedChunks);
+            // 3. 调用 ai-gateway 对核心块 content（附带文档标题语义）向量化并写入 Milvus（Metadata 含 window_start/end）& ES
+            List<float[]> vectors = embedChunkContents(tenantId, doc.getTitle(), savedChunks);
             writeVectorStores(doc, savedChunks, vectors, aclRoles, categoryId);
 
-            // 4. 知识图谱防重复抽取：相邻 N 个核心块拼装为不重叠的约 900 字大块再抽三元组
-            List<String> entityIds = extractAndWriteGraph(
-                    tenantId, docId, normalizedText, slices, savedChunks, cfg.getKgMergeChunks());
+            // 4. 知识图谱防重复抽取：低密度/清单/日志文档跳过图谱与Wiki合成，仅建基础向量/ES索引
+            List<String> entityIds = List.of();
+            if (density.skipGraphAndWiki()) {
+                log.info("低密度/结构化清单/原始日志文档跳过 Neo4j 图谱抽取（成本治理）: tenantId={}, docId={}, category={}, reason={}",
+                        tenantId, docId, density.category(), density.reason());
+            } else {
+                entityIds = extractAndWriteGraph(
+                        tenantId, docId, normalizedText, slices, savedChunks, cfg.getKgMergeChunks());
+            }
+
+            // 5. 新版生效自动将同 biz_entity 旧版标记为 DEPRECATED 并同步更新 Milvus/ES 状态
+            deprecatePreviousVersionsByBizEntity(doc, operatorId);
 
             markSyncedAndResetRetry(tenantId, docId, doc);
             if (eventPublisher != null) {
                 eventPublisher.publishEvent(new KbIngestionCompletedEvent(
-                        tenantId, doc.getKbId(), docId, doc.getTitle(), entityIds, operatorId, Instant.now()));
+                        tenantId, doc.getKbId(), docId, doc.getTitle(), entityIds, operatorId, Instant.now(),
+                        density.skipGraphAndWiki()));
             }
         } catch (RuntimeException ex) {
             log.error("文档四库摄取失败: tenantId={}, docId={}, err={}", tenantId, docId, ex.getMessage(), ex);
@@ -138,21 +210,35 @@ public class KbIngestionOrchestrator {
         return chain.cleanText(rawText);
     }
 
-    /** S1541/S3776 拆分辅助：Small-to-Big 切片 + 低质/重复过滤。 // by [GLM] CHB */
+    /** S1541/S3776 拆分辅助：Small-to-Big 切片（结构感知优先，支持配置降级窗口切片） + 低质/重复过滤。 */
     private List<WindowTextChunker.ChunkSlice> splitAndFilterChunks(String normalizedText,
+                                                                    String docTitle,
                                                                     IngestionProperties.Ingestion cfg) {
-        List<WindowTextChunker.ChunkSlice> rawSlices = chunker.split(
-                normalizedText, cfg.getChunkSize(), cfg.getChunkOverlap(), cfg.getWindowExpandSize());
+        IngestionProperties.Chunk chunkCfg = properties.getChunk();
+        List<WindowTextChunker.ChunkSlice> rawSlices;
+        if (chunkCfg == null || chunkCfg.getStrategy() == IngestionProperties.ChunkStrategy.MARKDOWN_STRUCTURE) {
+            MarkdownStructureChunker structChunker = markdownStructureChunker != null
+                    ? markdownStructureChunker
+                    : new MarkdownStructureChunker(chunker);
+            boolean injectBreadcrumb = chunkCfg == null || chunkCfg.isInjectBreadcrumb();
+            boolean preserveTableHeader = chunkCfg == null || chunkCfg.isPreserveTableHeader();
+            rawSlices = structChunker.split(normalizedText, docTitle, new MarkdownStructureChunker.Options(
+                    cfg.getChunkSize(), cfg.getChunkOverlap(), cfg.getWindowExpandSize(),
+                    injectBreadcrumb, preserveTableHeader));
+        } else {
+            rawSlices = chunker.split(
+                    normalizedText, cfg.getChunkSize(), cfg.getChunkOverlap(), cfg.getWindowExpandSize());
+        }
         return (cleaningChain != null ? cleaningChain : new DocumentCleaningChain()).filterChunks(rawSlices);
     }
 
     /** S1541/S3776 拆分辅助：切片落盘 kb_chunk，返回保存后的实体列表。 // by [GLM] CHB */
-    private List<KbChunk> persistChunks(long tenantId, long docId,
+    private List<KbChunk> persistChunks(long tenantId, KbDocument doc,
                                         List<WindowTextChunker.ChunkSlice> slices, long operatorId) {
         List<KbChunk> savedChunks = new ArrayList<>(slices.size());
         for (int i = 0; i < slices.size(); i++) {
             WindowTextChunker.ChunkSlice slice = slices.get(i);
-            KbChunk chunk = newChunk(tenantId, docId, slice, i + 1, operatorId);
+            KbChunk chunk = newChunk(tenantId, doc, slice, i + 1, operatorId);
             chunkMapper.insert(chunk);
             savedChunks.add(chunk);
         }
@@ -160,17 +246,26 @@ public class KbIngestionOrchestrator {
     }
 
     /** S1541/S3776 拆分辅助：单切片实体构建（window 元数据沿用切片值）。 // by [GLM] CHB */
-    private KbChunk newChunk(long tenantId, long docId, WindowTextChunker.ChunkSlice slice,
+    private KbChunk newChunk(long tenantId, KbDocument doc, WindowTextChunker.ChunkSlice slice,
                              int pageNo, long operatorId) {
         KbChunk chunk = new KbChunk();
         chunk.setId(idGenerator.nextId());
         chunk.setTenantId(tenantId);
-        chunk.setDocId(docId);
+        chunk.setDocId(doc.getId());
         chunk.setContent(slice.content());
         chunk.setWindowContent(slice.windowContent());
         chunk.setWindowStart(slice.windowStart());
         chunk.setWindowEnd(slice.windowEnd());
         chunk.setPageNo(pageNo);
+        chunk.setTags(doc.getTags());
+        chunk.setBizEntity(doc.getBizEntity());
+        chunk.setDocVersion(doc.getDocVersion() != null ? doc.getDocVersion() : 1);
+        chunk.setDocStatus(StringUtils.hasText(doc.getDocStatus()) ? doc.getDocStatus() : "ACTIVE");
+        chunk.setOrgScope(resolveOrgScope(doc));
+        chunk.setVisibleRoles(doc.getVisibleRoles());
+        chunk.setAuthorityScore(doc.getAuthorityScore() != null ? doc.getAuthorityScore() : 1.0);
+        chunk.setEmbeddingModelVersion(StringUtils.hasText(doc.getEmbeddingModelVersion())
+                ? doc.getEmbeddingModelVersion() : "v1");
         chunk.setSyncStatus(STATUS_SYNCED);
         chunk.setCreatedBy(operatorId);
         chunk.setUpdatedBy(operatorId);
@@ -182,9 +277,12 @@ public class KbIngestionOrchestrator {
         return kbBase != null && kbBase.getAclRoles() != null ? kbBase.getAclRoles() : "";
     }
 
-    /** S1541/S3776 拆分辅助：核心块向量化，返回数量与切片一致。 // by [GLM] CHB */
-    private List<float[]> embedChunkContents(long tenantId, List<KbChunk> savedChunks) {
-        List<String> contents = savedChunks.stream().map(KbChunk::getContent).toList();
+    /** S1541/S3776 拆分辅助：核心块向量化（附带文档标题上下文），返回数量与切片一致。 // by [GLM] CHB */
+    private List<float[]> embedChunkContents(long tenantId, String docTitle, List<KbChunk> savedChunks) {
+        String titlePrefix = StringUtils.hasText(docTitle) ? docTitle.trim() + "\n" : "";
+        List<String> contents = savedChunks.stream()
+                .map(c -> titlePrefix.isEmpty() ? c.getContent() : titlePrefix + c.getContent())
+                .toList();
         AiGatewayClient.EmbeddingResult embedRes = aiGatewayClient.embed(tenantId, BIZ_SCENE_EMBED, contents);
         List<float[]> vectors = embedRes.getVectors();
         if (vectors == null || vectors.size() != savedChunks.size()) {
@@ -211,20 +309,79 @@ public class KbIngestionOrchestrator {
     private static VectorStoreWriter.VectorChunkRecord newMilvusRecord(KbChunk chunk, KbDocument doc,
                                                                        long categoryId, String aclRoles,
                                                                        float[] vector) {
+        String effectiveRoles = StringUtils.hasText(doc.getVisibleRoles()) ? doc.getVisibleRoles() : aclRoles;
         return new VectorStoreWriter.VectorChunkRecord(
                 chunk.getId(), doc.getId(), doc.getKbId(), categoryId,
                 chunk.getTenantId(), aclRoles, chunk.getWindowContent(),
                 chunk.getWindowStart() != null ? chunk.getWindowStart() : 0,
                 chunk.getWindowEnd() != null ? chunk.getWindowEnd() : 0,
-                vector);
+                vector,
+                doc.getTitle() != null ? doc.getTitle() : "",
+                doc.getTags() != null ? doc.getTags() : "",
+                doc.getBizEntity() != null ? doc.getBizEntity() : "",
+                doc.getDocVersion() != null ? doc.getDocVersion() : 1,
+                doc.getEffectiveDate() != null ? doc.getEffectiveDate().toString() : "",
+                StringUtils.hasText(doc.getDocStatus()) ? doc.getDocStatus() : "ACTIVE",
+                resolveOrgScope(doc),
+                effectiveRoles != null ? effectiveRoles : "",
+                doc.getAuthorityScore() != null ? doc.getAuthorityScore() : 1.0,
+                StringUtils.hasText(doc.getEmbeddingModelVersion()) ? doc.getEmbeddingModelVersion() : "v1");
     }
 
     /** S1541/S3776 拆分辅助：单条 ES 文档记录。 // by [GLM] CHB */
     private static EsStoreWriter.EsChunkDoc newEsDoc(KbChunk chunk, KbDocument doc,
                                                      long categoryId, String aclRoles) {
+        String title = doc.getTitle() != null ? doc.getTitle() : "";
+        String effectiveRoles = StringUtils.hasText(doc.getVisibleRoles()) ? doc.getVisibleRoles() : aclRoles;
         return new EsStoreWriter.EsChunkDoc(
                 chunk.getId(), doc.getId(), doc.getKbId(), categoryId,
-                chunk.getTenantId(), aclRoles, chunk.getContent(), chunk.getWindowContent());
+                chunk.getTenantId(), aclRoles, title, chunk.getContent(), chunk.getWindowContent(),
+                doc.getTags() != null ? doc.getTags() : "",
+                doc.getBizEntity() != null ? doc.getBizEntity() : "",
+                doc.getDocVersion() != null ? doc.getDocVersion() : 1,
+                doc.getEffectiveDate() != null ? doc.getEffectiveDate().toString() : "",
+                StringUtils.hasText(doc.getDocStatus()) ? doc.getDocStatus() : "ACTIVE",
+                resolveOrgScope(doc),
+                effectiveRoles != null ? effectiveRoles : "",
+                doc.getAuthorityScore() != null ? doc.getAuthorityScore() : 1.0,
+                StringUtils.hasText(doc.getEmbeddingModelVersion()) ? doc.getEmbeddingModelVersion() : "v1");
+    }
+
+    private void deprecatePreviousVersionsByBizEntity(KbDocument newDoc, long operatorId) {
+        if (!StringUtils.hasText(newDoc.getBizEntity())) {
+            return;
+        }
+        List<KbDocument> oldDocs = documentMapper.selectActiveByBizEntity(
+                newDoc.getTenantId(), newDoc.getKbId(), newDoc.getBizEntity().trim(), newDoc.getId());
+        if (oldDocs == null || oldDocs.isEmpty()) {
+            return;
+        }
+        for (KbDocument oldDoc : oldDocs) {
+            documentMapper.deprecateOldVersion(newDoc.getTenantId(), oldDoc.getId(), newDoc.getId(), operatorId);
+            chunkMapper.updateDocStatusByDoc(newDoc.getTenantId(), oldDoc.getId(), "DEPRECATED", operatorId);
+            vectorStoreWriter.updateDocStatus(newDoc.getTenantId(), oldDoc.getId(), "DEPRECATED");
+            esStoreWriter.updateDocStatus(newDoc.getTenantId(), oldDoc.getId(), "DEPRECATED");
+            log.info("新版文档生效，自动下线同实体旧版: tenantId={}, bizEntity={}, oldDocId={}, newDocId={}",
+                    newDoc.getTenantId(), newDoc.getBizEntity(), oldDoc.getId(), newDoc.getId());
+        }
+    }
+
+    private static String resolveOrgScope(KbDocument doc) {
+        if (StringUtils.hasText(doc.getOrgScope())) {
+            return doc.getOrgScope().trim();
+        }
+        Set<String> depts = new LinkedHashSet<>();
+        if (doc.getDeptId() != null && doc.getDeptId() > 0) {
+            depts.add(String.valueOf(doc.getDeptId()));
+        }
+        if ("SELECTED_DEPTS".equalsIgnoreCase(doc.getShareType()) && StringUtils.hasText(doc.getAclDeptIds())) {
+            for (String part : doc.getAclDeptIds().split(",")) {
+                if (StringUtils.hasText(part)) {
+                    depts.add(part.trim());
+                }
+            }
+        }
+        return String.join(",", depts);
     }
 
     /** S1541/S3776 拆分辅助：同步错误信息截断到 900 字符（与列宽对齐）。 // by [GLM] CHB */
@@ -378,5 +535,37 @@ public class KbIngestionOrchestrator {
             }
         }
         return s.trim();
+    }
+
+    private static boolean isMostlyForeignLanguage(String text) {
+        if (!StringUtils.hasText(text) || text.length() < 80) {
+            return false;
+        }
+        int asciiLetters = 0;
+        int cjkChars = 0;
+        int sampleLen = Math.min(text.length(), 2000);
+        for (int i = 0; i < sampleLen; i++) {
+            char c = text.charAt(i);
+            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) {
+                asciiLetters++;
+            } else if (c >= '\u4e00' && c <= '\u9fff') {
+                cjkChars++;
+            }
+        }
+        return asciiLetters >= 40 && cjkChars * 5 < asciiLetters;
+    }
+
+    private String generateForeignSummaryZh(long tenantId, String docTitle, String text) {
+        try {
+            String snippet = text.length() > 2000 ? text.substring(0, 2000) : text;
+            AiGatewayClient.ChatResult res = aiGatewayClient.chatCompletion(
+                    tenantId, "kb-foreign-summary", properties.getAiGateway().getChatFastLogicCode(),
+                    "请用简洁中文总结以下外文文档的核心主题、关键实体与适用规则（120字以内），用于跨语言检索索引。",
+                    "标题: " + (docTitle != null ? docTitle : "") + "\n" + snippet, 0.0, null);
+            return res != null && StringUtils.hasText(res.getContent()) ? res.getContent().trim() : null;
+        } catch (Exception ex) {
+            log.debug("外文文档中文摘要生成失败（已跳过）: err={}", ex.getMessage());
+            return null;
+        }
     }
 }

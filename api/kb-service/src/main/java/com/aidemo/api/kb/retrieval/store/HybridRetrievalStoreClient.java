@@ -51,6 +51,11 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
     private static final String FIELD_WINDOW_START = "window_start";
     private static final String FIELD_WINDOW_END = "window_end";
     private static final String FIELD_VECTOR = "vector";
+    private static final String FIELD_DOC_STATUS = "doc_status";
+    private static final String FIELD_ORG_SCOPE = "org_scope";
+    private static final String FIELD_VISIBLE_ROLES = "visible_roles";
+    private static final String FIELD_BIZ_ENTITY = "biz_entity";
+    private static final String STATUS_ACTIVE = "ACTIVE";
 
     private final IngestionProperties properties;
     private volatile ElasticsearchClient esClient;
@@ -58,10 +63,21 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
     private volatile Driver neo4jDriver;
 
     @Override
+    public List<RetrievalDtos.WikiHit> searchWiki(long tenantId,
+                                                  Set<String> aclRoles,
+                                                  Long kbId,
+                                                  List<Long> categoryIds,
+                                                  String query,
+                                                  int topK) {
+        return searchWiki(tenantId, aclRoles, kbId, null, categoryIds, query, topK);
+    }
+
+    @Override
     @SuppressWarnings("unchecked")
     public List<RetrievalDtos.WikiHit> searchWiki(long tenantId,
                                                   Set<String> aclRoles,
                                                   Long kbId,
+                                                  List<Long> kbIds,
                                                   List<Long> categoryIds,
                                                   String query,
                                                   int topK) {
@@ -79,6 +95,9 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
             filters.add(Query.of(q -> q.term(t -> t.field(FIELD_TENANT_ID).value(tenantId))));
             if (kbId != null) {
                 filters.add(Query.of(q -> q.term(t -> t.field(FIELD_KB_ID).value(kbId))));
+            } else if (kbIds != null && !kbIds.isEmpty()) {
+                filters.add(Query.of(q -> q.terms(t -> t.field(FIELD_KB_ID).terms(v -> v.value(
+                        kbIds.stream().map(FieldValue::of).toList())))));
             }
             if (categoryIds != null && !categoryIds.isEmpty()) {
                 filters.add(Query.of(q -> q.terms(t -> t.field(FIELD_CATEGORY_ID).terms(v -> v.value(
@@ -128,25 +147,61 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
         return new RetrievalDtos.WikiHit(wikiId, title, summary, normalized);
     }
 
-    /** BM25 查询前置过滤条件构建（S1541/S3776：自 searchBm25 提取，语义不变） */
-    private static List<Query> buildChunkFilters(long tenantId, Long kbId, List<Long> categoryIds, Set<String> aclRoles) {
+    /** BM25 查询前置过滤条件构建（强制 tenant_id + doc_status=ACTIVE + org_scope/visible_roles + 可选 biz_entity） */
+    public static List<Query> buildChunkFilters(long tenantId, Long kbId, List<Long> kbIds,
+                                         List<Long> categoryIds, List<Long> docIds,
+                                         Set<String> aclRoles, RetrievalDtos.PreFilter preFilter) {
         List<Query> filters = new ArrayList<>();
         filters.add(Query.of(q -> q.term(t -> t.field(FIELD_TENANT_ID).value(tenantId))));
+        filters.add(Query.of(q -> q.term(t -> t.field(FIELD_DOC_STATUS).value(STATUS_ACTIVE))));
         if (kbId != null) {
             filters.add(Query.of(q -> q.term(t -> t.field(FIELD_KB_ID).value(kbId))));
+        } else if (kbIds != null && !kbIds.isEmpty()) {
+            filters.add(Query.of(q -> q.terms(t -> t.field(FIELD_KB_ID).terms(v -> v.value(
+                    kbIds.stream().map(FieldValue::of).toList())))));
         }
         if (categoryIds != null && !categoryIds.isEmpty()) {
             filters.add(Query.of(q -> q.terms(t -> t.field(FIELD_CATEGORY_ID).terms(v -> v.value(
                     categoryIds.stream().map(FieldValue::of).toList())))));
         }
-        if (aclRoles != null && !aclRoles.isEmpty()) {
+        if (docIds != null && !docIds.isEmpty() && docIds.size() <= 2000) {
+            filters.add(Query.of(q -> q.terms(t -> t.field(FIELD_DOC_ID).terms(v -> v.value(
+                    docIds.stream().map(FieldValue::of).toList())))));
+        }
+        Set<String> mergedRoles = mergeRoles(aclRoles, preFilter != null ? preFilter.visibleRoles() : null);
+        if (!mergedRoles.isEmpty()) {
             filters.add(Query.of(q -> q.bool(ab -> ab
                     .should(sh -> sh.term(t -> t.field("acl_roles").value("")))
                     .should(sh -> sh.terms(t -> t.field("acl_roles").terms(v -> v.value(
-                            aclRoles.stream().map(FieldValue::of).toList()))))
+                            mergedRoles.stream().map(FieldValue::of).toList()))))
+                    .should(sh -> sh.terms(t -> t.field(FIELD_VISIBLE_ROLES).terms(v -> v.value(
+                            mergedRoles.stream().map(FieldValue::of).toList()))))
                     .minimumShouldMatch("1"))));
         }
+        if (preFilter != null && preFilter.orgScope() != null && !preFilter.orgScope().isEmpty()) {
+            filters.add(Query.of(q -> q.bool(ob -> ob
+                    .should(sh -> sh.bool(nb -> nb.mustNot(mn -> mn.exists(e -> e.field(FIELD_ORG_SCOPE)))))
+                    .should(sh -> sh.term(t -> t.field(FIELD_ORG_SCOPE).value("")))
+                    .should(sh -> sh.terms(t -> t.field(FIELD_ORG_SCOPE).terms(v -> v.value(
+                            preFilter.orgScope().stream().map(FieldValue::of).toList()))))
+                    .minimumShouldMatch("1"))));
+        }
+        if (preFilter != null && StringUtils.hasText(preFilter.bizEntity())) {
+            String entityVal = preFilter.bizEntity().trim();
+            filters.add(Query.of(q -> q.term(t -> t.field(FIELD_BIZ_ENTITY).value(entityVal))));
+        }
         return filters;
+    }
+
+    private static Set<String> mergeRoles(Set<String> aclRoles, Set<String> visibleRoles) {
+        Set<String> merged = new java.util.LinkedHashSet<>();
+        if (aclRoles != null) {
+            aclRoles.stream().filter(StringUtils::hasText).map(String::trim).forEach(merged::add);
+        }
+        if (visibleRoles != null) {
+            visibleRoles.stream().filter(StringUtils::hasText).map(String::trim).forEach(merged::add);
+        }
+        return merged;
     }
 
     /** ES 命中转 ChunkCandidate（S1541：自 searchBm25 提取，语义不变） */
@@ -198,11 +253,37 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
     }
 
     @Override
-    @SuppressWarnings("unchecked")
     public List<RetrievalDtos.ChunkCandidate> searchBm25(long tenantId,
                                                          Set<String> aclRoles,
                                                          Long kbId,
                                                          List<Long> categoryIds,
+                                                         String query,
+                                                         int topK) {
+        return searchBm25(tenantId, aclRoles, kbId, null, categoryIds, null, query, topK);
+    }
+
+    @Override
+    public List<RetrievalDtos.ChunkCandidate> searchBm25(long tenantId,
+                                                         Set<String> aclRoles,
+                                                         Long kbId,
+                                                         List<Long> kbIds,
+                                                         List<Long> categoryIds,
+                                                         List<Long> docIds,
+                                                         String query,
+                                                         int topK) {
+        return searchBm25(tenantId, aclRoles, kbId, kbIds, categoryIds, docIds,
+                RetrievalDtos.PreFilter.empty(), query, topK);
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public List<RetrievalDtos.ChunkCandidate> searchBm25(long tenantId,
+                                                         Set<String> aclRoles,
+                                                         Long kbId,
+                                                         List<Long> kbIds,
+                                                         List<Long> categoryIds,
+                                                         List<Long> docIds,
+                                                         RetrievalDtos.PreFilter preFilter,
                                                          String query,
                                                          int topK) {
         requireTenant(tenantId);
@@ -215,13 +296,17 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
             if (!client.indices().exists(e -> e.index(chunkIndex)).value()) {
                 return List.of();
             }
-            List<Query> filters = buildChunkFilters(tenantId, kbId, categoryIds, aclRoles);
+            List<Query> filters = buildChunkFilters(tenantId, kbId, kbIds, categoryIds, docIds, aclRoles, preFilter);
+            float titleBoost = preFilter != null && preFilter.titleBoostOnFallback() ? 5.0f : 3.0f;
+            float tagsBoost = preFilter != null && preFilter.titleBoostOnFallback() ? 4.0f : 3.0f;
 
             SearchResponse<Map> resp = client.search(s -> s
                     .index(chunkIndex)
                     .size(topK)
                     .query(q -> q.bool(b -> b
                             .filter(filters)
+                            .should(sh -> sh.match(m -> m.field("title").query(query).boost(titleBoost)))
+                            .should(sh -> sh.match(m -> m.field("tags").query(query).boost(tagsBoost)))
                             .should(sh -> sh.match(m -> m.field("content").query(query).boost(2.0f)))
                             .should(sh -> sh.match(m -> m.field(FIELD_WINDOW_CONTENT).query(query)))
                             .minimumShouldMatch("1"))), Map.class);
@@ -248,6 +333,32 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
                                                            List<Long> categoryIds,
                                                            float[] queryVector,
                                                            int topK) {
+        return searchVector(tenantId, aclRoles, kbId, null, categoryIds, null, queryVector, topK);
+    }
+
+    @Override
+    public List<RetrievalDtos.ChunkCandidate> searchVector(long tenantId,
+                                                           Set<String> aclRoles,
+                                                           Long kbId,
+                                                           List<Long> kbIds,
+                                                           List<Long> categoryIds,
+                                                           List<Long> docIds,
+                                                           float[] queryVector,
+                                                           int topK) {
+        return searchVector(tenantId, aclRoles, kbId, kbIds, categoryIds, docIds,
+                RetrievalDtos.PreFilter.empty(), queryVector, topK);
+    }
+
+    @Override
+    public List<RetrievalDtos.ChunkCandidate> searchVector(long tenantId,
+                                                           Set<String> aclRoles,
+                                                           Long kbId,
+                                                           List<Long> kbIds,
+                                                           List<Long> categoryIds,
+                                                           List<Long> docIds,
+                                                           RetrievalDtos.PreFilter preFilter,
+                                                           float[] queryVector,
+                                                           int topK) {
         requireTenant(tenantId);
         if (!properties.getMilvus().isEnabled() || queryVector == null || queryVector.length == 0) {
             return List.of();
@@ -258,22 +369,13 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
             if (!Boolean.TRUE.equals(milvus.hasCollection(HasCollectionReq.builder().collectionName(collection).build()))) {
                 return List.of();
             }
-            StringBuilder filter = new StringBuilder("tenant_id == ").append(tenantId);
-            if (kbId != null) {
-                filter.append(" && kb_id == ").append(kbId);
-            }
-            if (categoryIds != null && !categoryIds.isEmpty()) {
-                filter.append(" && category_id in ").append(categoryIds);
-            }
-            if (aclRoles != null && !aclRoles.isEmpty()) {
-                filter.append(buildAclRoleFilter(aclRoles));
-            }
+            String filter = buildMilvusFilter(tenantId, kbId, kbIds, categoryIds, docIds, aclRoles, preFilter);
 
             SearchResp resp = milvus.search(SearchReq.builder()
                     .collectionName(collection)
                     .annsField(FIELD_VECTOR)
                     .data(List.of(new FloatVec(queryVector)))
-                    .filter(filter.toString())
+                    .filter(filter)
                     .topK(topK)
                     .outputFields(List.of(FIELD_CHUNK_ID, FIELD_DOC_ID, FIELD_WINDOW_CONTENT, FIELD_WINDOW_START, FIELD_WINDOW_END))
                     .build());
@@ -283,6 +385,50 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
             log.warn("检索 Milvus kb_chunk_vec 失败: {}", ex.getMessage());
             return List.of();
         }
+    }
+
+    /** 构建 Milvus 标量前置硬过滤表达式（强制 tenant_id + doc_status=ACTIVE + org_scope/visible_roles + 可选 biz_entity） */
+    public static String buildMilvusFilter(long tenantId, Long kbId, List<Long> kbIds, List<Long> categoryIds,
+                                    List<Long> docIds, Set<String> aclRoles, RetrievalDtos.PreFilter preFilter) {
+        StringBuilder filter = new StringBuilder("tenant_id == ").append(tenantId)
+                .append(" && doc_status == \"").append(STATUS_ACTIVE).append("\"");
+        if (kbId != null) {
+            filter.append(" && kb_id == ").append(kbId);
+        } else if (kbIds != null && !kbIds.isEmpty()) {
+            filter.append(" && kb_id in ").append(kbIds);
+        }
+        if (categoryIds != null && !categoryIds.isEmpty()) {
+            filter.append(" && category_id in ").append(categoryIds);
+        }
+        if (docIds != null && !docIds.isEmpty() && docIds.size() <= 2000) {
+            filter.append(" && doc_id in ").append(docIds);
+        }
+        Set<String> mergedRoles = mergeRoles(aclRoles, preFilter != null ? preFilter.visibleRoles() : null);
+        if (!mergedRoles.isEmpty()) {
+            filter.append(buildAclRoleFilter(mergedRoles));
+        }
+        if (preFilter != null && preFilter.orgScope() != null && !preFilter.orgScope().isEmpty()) {
+            filter.append(buildOrgScopeFilter(preFilter.orgScope()));
+        }
+        if (preFilter != null && StringUtils.hasText(preFilter.bizEntity())) {
+            filter.append(" && biz_entity == \"").append(escapeMilvusStr(preFilter.bizEntity().trim())).append("\"");
+        }
+        return filter.toString();
+    }
+
+    private static String buildOrgScopeFilter(Set<String> orgScope) {
+        StringBuilder orgExpr = new StringBuilder(" && (org_scope == \"\"");
+        for (String org : orgScope) {
+            if (StringUtils.hasText(org)) {
+                orgExpr.append(" || org_scope like \"%").append(escapeMilvusStr(org.trim())).append("%\"");
+            }
+        }
+        orgExpr.append(")");
+        return orgExpr.toString();
+    }
+
+    private static String escapeMilvusStr(String raw) {
+        return raw.replace("\\", "").replace("\"", "");
     }
 
     /** Milvus ACL 角色过滤表达式（S3776：自 searchVector 提取，语义不变） */
@@ -310,12 +456,14 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
                 r.getScore() != null ? r.getScore() : 0.0);
     }
 
-    /** Milvus ACL 角色过滤表达式（S3776：自 searchVector 提取，语义不变） */
+    /** Milvus ACL 角色过滤表达式（同时兼容 acl_roles 与 visible_roles 标量字段） */
     private static String buildAclRoleFilter(Set<String> aclRoles) {
-        StringBuilder roleExpr = new StringBuilder(" && (acl_roles == \"\"");
+        StringBuilder roleExpr = new StringBuilder(" && (acl_roles == \"\" || visible_roles == \"\"");
         for (String role : aclRoles) {
             if (StringUtils.hasText(role)) {
-                roleExpr.append(" || acl_roles like \"%").append(role.replace("\"", "")).append("%\"");
+                String safeRole = escapeMilvusStr(role.trim());
+                roleExpr.append(" || acl_roles like \"%").append(safeRole).append("%\"")
+                        .append(" || visible_roles like \"%").append(safeRole).append("%\"");
             }
         }
         roleExpr.append(")");

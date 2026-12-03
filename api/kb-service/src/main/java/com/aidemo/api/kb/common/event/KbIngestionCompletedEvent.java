@@ -13,5 +13,19 @@ public record KbIngestionCompletedEvent(
         String docTitle,
         List<String> entityIds,
         Long operatorId,
-        Instant occurredAt
-) {}
+        Instant occurredAt,
+        boolean skipWikiSynthesis
+) {
+    /** 向后兼容 7 参构造器（默认触发 Wiki 合成）。 */
+    public KbIngestionCompletedEvent(
+            Long tenantId,
+            Long kbId,
+            Long docId,
+            String docTitle,
+            List<String> entityIds,
+            Long operatorId,
+            Instant occurredAt
+    ) {
+        this(tenantId, kbId, docId, docTitle, entityIds, operatorId, occurredAt, false);
+    }
+}

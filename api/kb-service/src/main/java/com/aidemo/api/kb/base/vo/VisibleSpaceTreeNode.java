@@ -9,5 +9,10 @@ public record VisibleSpaceTreeNode(
         Long id,
         String name,
         String description,
-        List<CategoryNode> categories
-) {}
+        List<CategoryNode> categories,
+        List<Long> aclDeptIdList
+) {
+    public VisibleSpaceTreeNode(Long id, String name, String description, List<CategoryNode> categories) {
+        this(id, name, description, categories, List.of());
+    }
+}

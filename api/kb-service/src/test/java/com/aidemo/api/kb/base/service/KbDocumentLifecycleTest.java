@@ -182,11 +182,19 @@ class KbDocumentLifecycleTest {
         oldDoc.setId(100L);
         oldDoc.setTenantId(1L);
         oldDoc.setKbId(20L);
+        oldDoc.setCategoryId(10L);
         oldDoc.setTitle("制度V1");
         oldDoc.setApprovalStatus("DRAFT");
         oldDoc.setDocVersion(1);
         oldDoc.setLifecycleStatus("ACTIVE");
 
+        com.aidemo.api.kb.base.entity.KbBase base = new com.aidemo.api.kb.base.entity.KbBase();
+        base.setId(20L);
+        when(baseService.get(20L)).thenReturn(base);
+        com.aidemo.api.kb.base.entity.KbCategory cat = new com.aidemo.api.kb.base.entity.KbCategory();
+        cat.setId(10L);
+        cat.setKbId(20L);
+        when(categoryService.get(10L)).thenReturn(cat);
         when(documentMapper.selectById(1L, 100L)).thenReturn(oldDoc);
         when(idGenerator.nextId()).thenReturn(200L);
 

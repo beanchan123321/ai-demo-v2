@@ -77,7 +77,7 @@
         </if>
         <!--AI-GEN:2026-10-14 [NEW] by [GLM] ZR（规则名称模糊筛选）-->
         <if test="ruleName != null and ruleName != ''">
-            AND rule_name LIKE CONCAT('%', #{ruleName}, '%') ESCAPE '\'
+            AND rule_name LIKE CONCAT('%', #{ruleName}, '%') ESCAPE '\\'
         </if>
         <if test="channelType != null and channelType != ''">
             AND channel_type = #{channelType}
@@ -99,7 +99,7 @@
                 AND rule_id = #{ruleId}
             </if>
             <if test="ruleName != null and ruleName != ''">
-                AND rule_name LIKE CONCAT('%', #{ruleName}, '%') ESCAPE '\'
+                AND rule_name LIKE CONCAT('%', #{ruleName}, '%') ESCAPE '\\'
             </if>
             <if test="channelType != null and channelType != ''">
                 AND channel_type = #{channelType}

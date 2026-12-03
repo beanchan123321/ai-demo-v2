@@ -42,7 +42,7 @@
     <sql id="listWhere">
         <where>
             <if test="keyword != null and keyword != ''">
-                AND job_name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\'
+                AND job_name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
             </if>
             <if test="status != null and status != ''">
                 AND status = #{status}

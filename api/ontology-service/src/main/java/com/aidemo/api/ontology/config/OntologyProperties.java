@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 @Data
 @Component
 @ConfigurationProperties(prefix = "ontology")
+@SuppressWarnings("java:S9438")
 public class OntologyProperties {
 
     private long defaultTenantId = 1L;

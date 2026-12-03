@@ -14,6 +14,7 @@ public class KbBase extends BaseEntity {
     private String aclRoles;
     private String aclDeptIds;
     private String aclUserIds;
+    private String securityLevel;
     private Boolean autoPublishWiki;
     private Integer ragChunkSize;
     private Integer ragChunkOverlap;

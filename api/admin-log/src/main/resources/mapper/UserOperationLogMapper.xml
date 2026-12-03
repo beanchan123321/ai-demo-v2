@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!-- 列表 deferred join + create_time,id 稳定排序；COUNT 有界；导出改 keyset 分批且不含 TEXT -->
 <!-- SEC-018/N5：写入与详情补 request_id（网关 X-Request-Id 串链），列表保持瘦列 -->
+<!-- 2026-12-03：补齐 is_audit / risk_level / resource_type / resource_id / before_value / after_value / trace_id -->
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
         "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.aidemo.api.log.mapper.UserOperationLogMapper">
@@ -11,10 +12,22 @@
             AND module = #{query.module}
         </if>
         <if test="query.operatorName != null and query.operatorName != ''">
-            AND operator_name LIKE CONCAT('%', #{query.operatorName}, '%') ESCAPE '\'
+            AND operator_name LIKE CONCAT('%', #{query.operatorName}, '%') ESCAPE '\\'
         </if>
         <if test="query.status != null">
             AND status = #{query.status}
+        </if>
+        <if test="query.isAudit != null">
+            AND is_audit = #{query.isAudit}
+        </if>
+        <if test="query.riskLevel != null and query.riskLevel != ''">
+            AND risk_level = #{query.riskLevel}
+        </if>
+        <if test="query.resourceType != null and query.resourceType != ''">
+            AND resource_type = #{query.resourceType}
+        </if>
+        <if test="query.traceId != null and query.traceId != ''">
+            AND trace_id = #{query.traceId}
         </if>
         <if test="query.startTime != null and query.startTime != ''">
             AND create_time &gt;= #{query.startTime}
@@ -24,9 +37,9 @@
         </if>
         <!-- 关键词只落在非 TEXT 列上（request_params/error_msg 不参与，避免大字段 LIKE 全扫） -->
         <if test="query.keyword != null and query.keyword != ''">
-            AND (operation LIKE CONCAT('%', #{query.keyword}, '%') ESCAPE '\'
-                 OR description LIKE CONCAT('%', #{query.keyword}, '%') ESCAPE '\'
-                 OR request_uri LIKE CONCAT('%', #{query.keyword}, '%') ESCAPE '\')
+            AND (operation LIKE CONCAT('%', #{query.keyword}, '%') ESCAPE '\\'
+                 OR description LIKE CONCAT('%', #{query.keyword}, '%') ESCAPE '\\'
+                 OR request_uri LIKE CONCAT('%', #{query.keyword}, '%') ESCAPE '\\')
         </if>
     </sql>
 
@@ -41,11 +54,16 @@
         INSERT INTO user_operation_log (
             id, message_id, module, operation, description, http_method, request_uri,
             request_params, execution_time, status, error_msg,
-            operator_id, operator_name, ip, request_id, create_time
+            operator_id, operator_name, ip, request_id,
+            is_audit, risk_level, resource_type, resource_id, before_value, after_value, trace_id,
+            create_time
         ) VALUES (
             #{id}, #{messageId}, #{module}, #{operation}, #{description}, #{httpMethod}, #{requestUri},
             #{requestParams}, #{executionTime}, #{status}, #{errorMsg},
-            #{operatorId}, #{operatorName}, #{ip}, #{requestId}, #{createTime}
+            #{operatorId}, #{operatorName}, #{ip}, #{requestId},
+            COALESCE(#{isAudit}, 0), COALESCE(#{riskLevel}, 'LOW'), #{resourceType}, #{resourceId},
+            #{beforeValue}, #{afterValue}, #{traceId},
+            #{createTime}
         )
         ON DUPLICATE KEY UPDATE id = id
     </insert>
@@ -54,13 +72,18 @@
         INSERT INTO user_operation_log (
             id, message_id, module, operation, description, http_method, request_uri,
             request_params, execution_time, status, error_msg,
-            operator_id, operator_name, ip, request_id, create_time
+            operator_id, operator_name, ip, request_id,
+            is_audit, risk_level, resource_type, resource_id, before_value, after_value, trace_id,
+            create_time
         ) VALUES
         <foreach collection="items" item="item" separator=",">
             (
                 #{item.id}, #{item.messageId}, #{item.module}, #{item.operation}, #{item.description}, #{item.httpMethod}, #{item.requestUri},
                 #{item.requestParams}, #{item.executionTime}, #{item.status}, #{item.errorMsg},
-                #{item.operatorId}, #{item.operatorName}, #{item.ip}, #{item.requestId}, #{item.createTime}
+                #{item.operatorId}, #{item.operatorName}, #{item.ip}, #{item.requestId},
+                COALESCE(#{item.isAudit}, 0), COALESCE(#{item.riskLevel}, 'LOW'), #{item.resourceType}, #{item.resourceId},
+                #{item.beforeValue}, #{item.afterValue}, #{item.traceId},
+                #{item.createTime}
             )
         </foreach>
         ON DUPLICATE KEY UPDATE id = id
@@ -73,7 +96,9 @@
     <select id="selectPage" resultType="com.aidemo.api.log.entity.UserOperationLog">
         SELECT l.id, l.message_id, l.module, l.operation, l.description, l.http_method, l.request_uri,
                l.execution_time, l.status,
-               l.operator_id, l.operator_name, l.ip, l.create_time
+               l.operator_id, l.operator_name, l.ip,
+               l.is_audit, l.risk_level, l.resource_type, l.resource_id, l.trace_id,
+               l.create_time
         FROM user_operation_log l
         INNER JOIN (
             SELECT id
@@ -85,23 +110,27 @@
         ORDER BY l.create_time DESC, l.id DESC
     </select>
 
-    <!-- // 详情：按 id 取全列（含 TEXT 大字段），供详情弹窗 -->
+    <!-- 详情：按 id 取全列（含 TEXT 大字段），供详情弹窗 -->
     <select id="selectDetailById" resultType="com.aidemo.api.log.entity.UserOperationLog">
         SELECT id, message_id, module, operation, description, http_method, request_uri,
                request_params, execution_time, status, error_msg,
-               operator_id, operator_name, ip, request_id, create_time
+               operator_id, operator_name, ip, request_id,
+               is_audit, risk_level, resource_type, resource_id, before_value, after_value, trace_id,
+               create_time
         FROM user_operation_log
         WHERE id = #{id}
     </select>
 
     <!--
       导出：keyset 游标分批（create_time,id 降序），每批由 Service 流式写 Excel；
-      不取 request_params/error_msg TEXT 大字段，避免万行导出把大字段全量驻留堆内。
+      不取 request_params/error_msg/before_value/after_value TEXT 大字段，避免万行导出把大字段全量驻留堆内。
     -->
     <select id="selectExportBatch" resultType="com.aidemo.api.log.entity.UserOperationLog">
         SELECT id, message_id, module, operation, description, http_method, request_uri,
                execution_time, status,
-               operator_id, operator_name, ip, create_time
+               operator_id, operator_name, ip,
+               is_audit, risk_level, resource_type, resource_id, trace_id,
+               create_time
         FROM user_operation_log
         <where>
             <include refid="filterConditions"/>

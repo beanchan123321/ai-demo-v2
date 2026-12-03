@@ -67,8 +67,12 @@ class KbDocumentServiceTest {
     @Test
     void createForcesDraftAndTenantFromContext() {
         when(baseService.get(5L)).thenReturn(new KbBase());
+        KbCategory cat = new KbCategory();
+        cat.setId(10L);
+        cat.setKbId(5L);
+        when(categoryService.get(10L)).thenReturn(cat);
 
-        KbDocument created = service.create(new DocumentReq(5L, null, "标题", "http://f", "pdf"));
+        KbDocument created = service.create(new DocumentReq(5L, 10L, "标题", "http://f", "pdf"));
 
         assertEquals("DRAFT", created.getApprovalStatus());
         assertEquals("NONE", created.getSyncStatus());
@@ -91,13 +95,19 @@ class KbDocumentServiceTest {
 
     @Test
     void updateAllowedForDraftRejectedAndApprovedResetsToDraft() {
+        when(baseService.get(5L)).thenReturn(new KbBase());
+        KbCategory cat = new KbCategory();
+        cat.setId(10L);
+        cat.setKbId(5L);
+        when(categoryService.get(10L)).thenReturn(cat);
+
         when(documentMapper.selectById(T, 1)).thenReturn(doc(1, "REJECTED"));
-        KbDocument updated = service.update(1, new DocumentReq(null, null, "新标题", null, null));
+        KbDocument updated = service.update(1, new DocumentReq(null, 10L, "新标题", null, null));
         assertEquals("新标题", updated.getTitle());
         assertEquals("REJECTED", updated.getApprovalStatus());
 
         when(documentMapper.selectById(T, 2)).thenReturn(doc(2, "APPROVED"));
-        KbDocument reset = service.update(2, new DocumentReq(null, null, "再编辑", null, null));
+        KbDocument reset = service.update(2, new DocumentReq(null, 10L, "再编辑", null, null));
         assertEquals("DRAFT", reset.getApprovalStatus());
         verify(documentMapper, org.mockito.Mockito.times(2)).update(any());
     }

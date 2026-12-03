@@ -1,4 +1,5 @@
 // SEC-018/N5：实体补充 requestId 字段（request_id varchar(64)）供网关↔服务审计串链
+// 2026-12-03：补齐等保审计最小字段超集（源头单写，数仓清洗派生 dwd_admin_audit_log）
 package com.aidemo.api.log.entity;
 
 import lombok.Data;
@@ -55,6 +56,27 @@ public class UserOperationLog {
 
     /** 网关请求ID（X-Request-Id） */
     private String requestId;
+
+    /** 是否属于等保审计事件 (0:否, 1:是) */
+    private Integer isAudit;
+
+    /** 风险等级 (LOW / MEDIUM / HIGH) */
+    private String riskLevel;
+
+    /** 操作对象类型 (如 SYS_USER / SYS_ROLE / SYS_CONFIG) */
+    private String resourceType;
+
+    /** 操作对象主键或业务标识 */
+    private String resourceId;
+
+    /** 变更前关键快照（已脱敏） */
+    private String beforeValue;
+
+    /** 变更后关键快照（已脱敏） */
+    private String afterValue;
+
+    /** 全链路追踪ID */
+    private String traceId;
 
     /** 创建时间 */
     private LocalDateTime createTime;

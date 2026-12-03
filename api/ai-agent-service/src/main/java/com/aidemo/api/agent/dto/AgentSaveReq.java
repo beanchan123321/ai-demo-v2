@@ -8,6 +8,7 @@ import lombok.Data;
 import java.util.List;
 
 @Data
+@SuppressWarnings("java:S9438")
 public class AgentSaveReq {
     private Long id;
 

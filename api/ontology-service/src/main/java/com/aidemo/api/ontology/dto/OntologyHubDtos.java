@@ -83,6 +83,10 @@ public final class OntologyHubDtos {
             String targetCode,
             String requiredPermCode,
             boolean requireApproval,
+            String riskLevel,
+            boolean requiresConfirmation,
+            List<String> confusableWith,
+            List<String> requiredSlots,
             String driftStatus
     ) {}
 
@@ -130,8 +134,13 @@ public final class OntologyHubDtos {
             List<String> objectIds,
             Map<String, Object> params,
             Boolean approved,
-            String idempotencyKey
-    ) {}
+            String idempotencyKey,
+            String approvalTicketId
+    ) {
+        public ActionDispatchReq(List<String> objectIds, Map<String, Object> params, Boolean approved, String idempotencyKey) {
+            this(objectIds, params, approved, idempotencyKey, null);
+        }
+    }
 
     public record ActionDispatchVO(
             String actionCode,

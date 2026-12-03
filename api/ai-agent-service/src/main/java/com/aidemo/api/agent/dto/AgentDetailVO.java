@@ -8,6 +8,7 @@ import java.util.List;
 
 @Data
 @EqualsAndHashCode(callSuper = true)
+@SuppressWarnings("java:S2160")
 public class AgentDetailVO extends AiAgent {
     private List<Long> kbIds;
     private List<Long> skillIds;

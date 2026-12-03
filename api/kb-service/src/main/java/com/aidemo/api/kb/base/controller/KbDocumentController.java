@@ -44,11 +44,14 @@ public class KbDocumentController {
     public Result<KbDocument> upload(@RequestParam long kbId,
                                      @RequestParam(required = false) Long categoryId,
                                      @RequestParam(required = false) Long deptId,
+                                     @RequestParam(required = false) String shareType,
+                                     @RequestParam(required = false) List<Long> aclDeptIds,
                                      @RequestParam(required = false) String title,
                                      @RequestParam(defaultValue = "false") boolean overwrite,
                                      @RequestPart("file") MultipartFile file) throws IOException {
         return Result.success(documentService.upload(
-                kbId, categoryId, deptId, title, file.getOriginalFilename(), file.getBytes(), overwrite));
+                kbId, categoryId, deptId, shareType, aclDeptIds, title,
+                file.getOriginalFilename(), file.getBytes(), overwrite));
     }
 
     @OperationLog(module = "知识库文档", operation = "新增文档", description = "创建知识库文档元数据")
@@ -99,13 +102,15 @@ public class KbDocumentController {
     public Result<KbDocument> newVersion(@PathVariable long id,
                                          @RequestParam(required = false) Long categoryId,
                                          @RequestParam(required = false) Long deptId,
+                                         @RequestParam(required = false) String shareType,
+                                         @RequestParam(required = false) List<Long> aclDeptIds,
                                          @RequestParam(required = false) String title,
                                          @RequestParam(required = false) String effectiveUntil,
                                          @RequestPart("file") MultipartFile file) throws IOException {
         java.time.LocalDateTime until = (effectiveUntil != null && !effectiveUntil.isBlank())
                 ? java.time.LocalDateTime.parse(effectiveUntil.trim()) : null;
         return Result.success(documentService.newVersion(
-                id, categoryId, deptId, title, file.getOriginalFilename(), file.getBytes(), until));
+                id, categoryId, deptId, shareType, aclDeptIds, title, file.getOriginalFilename(), file.getBytes(), until));
     }
 
     @OperationLog(module = "知识库文档", operation = "归档下线文档", description = "将文档置为归档状态并移除向量/全文索引")

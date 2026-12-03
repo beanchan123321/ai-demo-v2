@@ -183,6 +183,30 @@ public class TokenService {
     }
 
     /**
+     * 对外提供用户有效权限列表（按角色与角色组聚合去重后的最终权限）
+     */
+    public List<SysPermission> listUserPermissions(Long userId) {
+        return userId == null ? Collections.emptyList() : getUserPermissions(userId);
+    }
+
+    /**
+     * 查询菜单ID到菜单名称映射（供权限按功能模块分组展示）
+     */
+    public Map<Long, String> getMenuNameMap() {
+        List<com.aidemo.api.admin.entity.SysMenu> menus = sysMenuMapper.selectList();
+        if (menus == null || menus.isEmpty()) {
+            return Collections.emptyMap();
+        }
+        Map<Long, String> map = new HashMap<>();
+        for (var m : menus) {
+            if (m != null && m.getId() != null && m.getMenuName() != null) {
+                map.put(m.getId(), m.getMenuName());
+            }
+        }
+        return map;
+    }
+
+    /**
      * 根据用户ID查询其所有角色的菜单路径（一次查询）
      */
     private List<String> getUserMenuPaths(Long userId) {

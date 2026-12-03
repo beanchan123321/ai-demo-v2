@@ -127,38 +127,27 @@ public class DatasetServiceImpl implements DatasetService {
      */
     @org.springframework.beans.factory.annotation.Value("${warehouse.ref-check.fail-open:false}")
     private boolean refCheckFailOpen;
-    private volatile JdbcTemplate dorisJdbcTemplate;
+
+    private com.aidemo.api.warehouse.config.DorisReadOnlyJdbcClient sharedDorisJdbcClient;
+    private final java.util.concurrent.atomic.AtomicReference<com.aidemo.api.warehouse.config.DorisReadOnlyJdbcClient> fallbackDorisJdbcClient =
+            new java.util.concurrent.atomic.AtomicReference<>();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSharedDorisJdbcClient(com.aidemo.api.warehouse.config.DorisReadOnlyJdbcClient sharedDorisJdbcClient) {
+        this.sharedDorisJdbcClient = sharedDorisJdbcClient;
+    }
+
     private JdbcTemplate getDorisJdbcTemplate() {
-        if (dorisJdbcTemplate == null) {
-            synchronized (this) {
-                if (dorisJdbcTemplate == null) {
-                    try {
-                        DruidDataSource ds = new DruidDataSource();
-                        ds.setUrl(dorisConfig.getJdbcUrl());
-                        ds.setUsername(dorisConfig.getUsername());
-                        ds.setPassword(dorisConfig.getPassword());
-                        ds.setDriverClassName("com.mysql.cj.jdbc.Driver");
-                        ds.setMaxActive(5);
-                        ds.setInitialSize(1);
-                        ds.setMinIdle(1);
-                        ds.setValidationQuery("SELECT 1");
-                        ds.setTestWhileIdle(true);
-                        ds.init();
-                        log.info("DatasetService Doris JDBC 连接池初始化完成");
-                        JdbcTemplate tpl = new JdbcTemplate(ds);
-                        // 【等保2.0 B3-5】查询级超时：BI 预览/图表 SQL 由用户提供，缺超时会让
-                        // 慢查询一直占住连接（连接池只有 5 个），形成拒绝服务面。
-                        tpl.setQueryTimeout(30);
-                        dorisJdbcTemplate = tpl;
-                    } catch (Exception e) {
-                        log.error("DatasetService Doris JDBC 连接池初始化失败", e);
-                        // by [GLM] CHB SEC-025：对外固定文案，原始异常落日志
-                        throw new BusinessException("Doris 连接池初始化失败，请检查 Doris 配置或联系管理员", e);
-                    }
-                }
-            }
+        if (sharedDorisJdbcClient != null) {
+            return sharedDorisJdbcClient.getJdbcTemplate();
         }
-        return dorisJdbcTemplate;
+        com.aidemo.api.warehouse.config.DorisReadOnlyJdbcClient cached = fallbackDorisJdbcClient.get();
+        if (cached == null) {
+            com.aidemo.api.warehouse.config.DorisReadOnlyJdbcClient created =
+                    new com.aidemo.api.warehouse.config.DorisReadOnlyJdbcClient(dorisConfig);
+            cached = fallbackDorisJdbcClient.compareAndSet(null, created) ? created : fallbackDorisJdbcClient.get();
+        }
+        return cached.getJdbcTemplate();
     }
     /**
      * 分页查询数据集

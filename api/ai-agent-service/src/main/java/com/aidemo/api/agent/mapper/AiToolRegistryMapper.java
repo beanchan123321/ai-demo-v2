@@ -21,5 +21,9 @@ public interface AiToolRegistryMapper {
 
     int updateEnabled(@Param("id") long id, @Param("enabled") boolean enabled);
 
+    int insertRestTool(AiToolRegistry tool);
+
+    int updateRestTool(AiToolRegistry tool);
+
     int upsertMcpTool(AiToolRegistry tool);
 }

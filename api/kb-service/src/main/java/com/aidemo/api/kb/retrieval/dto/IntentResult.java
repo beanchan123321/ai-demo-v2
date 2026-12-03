@@ -27,4 +27,7 @@ public class IntentResult {
     private List<Long> categoryIds = List.of();
     private boolean needGraph;
     private boolean needDetail;
+    private List<String> subQueries = List.of();
+    private boolean needRealtimeData;
+    private String routeTarget = "KB";
 }

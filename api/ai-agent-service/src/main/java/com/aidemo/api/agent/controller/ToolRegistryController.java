@@ -34,4 +34,10 @@ public class ToolRegistryController {
         toolService.toggle(req.id(), req.enabled());
         return Result.success();
     }
+
+    @OperationLog(module = "平台工具注册", operation = "保存平台工具", description = "新增或编辑受控 REST 平台工具")
+    @PostMapping("/save")
+    public Result<AiToolRegistry> save(@Valid @RequestBody AgentDtos.ToolSaveReq req) {
+        return Result.success(toolService.save(req));
+    }
 }

@@ -1,5 +1,6 @@
 package com.aidemo.api.ontology.controller;
 
+import com.aidemo.api.ontology.config.OntologyPermissionChecker;
 import com.aidemo.api.ontology.dto.OntologyDtos;
 import com.aidemo.api.ontology.dto.OntologyHubDtos;
 import com.aidemo.api.ontology.entity.OntAction;
@@ -9,6 +10,7 @@ import com.aidemo.api.ontology.entity.OntKnowledgeBinding;
 import com.aidemo.api.ontology.entity.OntProperty;
 import com.aidemo.api.ontology.entity.OntRelation;
 import com.aidemo.api.ontology.entity.OntVersionSnapshot;
+import com.aidemo.api.ontology.service.ApprovalTicketService;
 import com.aidemo.api.ontology.service.OntBindingService;
 import com.aidemo.api.ontology.service.OntGovernanceService;
 import com.aidemo.api.ontology.service.OntModelService;
@@ -37,6 +39,7 @@ public class OntologyHubController {
     private final OntBindingService bindingService;
     private final OntSemanticEngineService semanticEngineService;
     private final OntGovernanceService governanceService;
+    private final OntologyPermissionChecker permissionChecker;
 
     // ---- Class ----
     @OperationLog(module = "企业本体中枢", operation = "查询本体类树", description = "查询租户本体概念类树形结构")
@@ -54,18 +57,21 @@ public class OntologyHubController {
     @OperationLog(module = "企业本体中枢", operation = "新增本体类", description = "创建新的本体概念类")
     @PostMapping("/classes/create")
     public Result<OntClass> createClass(@Valid @RequestBody OntologyDtos.ClassReq req) {
+        permissionChecker.require(OntologyPermissionChecker.PERM_MODEL_EDIT);
         return Result.success(modelService.createClass(req));
     }
 
     @OperationLog(module = "企业本体中枢", operation = "更新本体类", description = "更新本体概念类及同义词")
     @PostMapping("/classes/update")
     public Result<OntClass> updateClass(@Valid @RequestBody OntologyDtos.ClassReq req) {
+        permissionChecker.require(OntologyPermissionChecker.PERM_MODEL_EDIT);
         return Result.success(modelService.updateClass(req));
     }
 
     @OperationLog(module = "企业本体中枢", operation = "删除本体类", description = "逻辑删除指定本体概念类")
     @PostMapping("/classes/delete")
     public Result<Void> deleteClass(@Valid @RequestBody OntologyDtos.IdReq req) {
+        permissionChecker.require(OntologyPermissionChecker.PERM_MODEL_EDIT);
         modelService.deleteClass(req.id());
         return Result.success();
     }
@@ -80,18 +86,21 @@ public class OntologyHubController {
     @OperationLog(module = "企业本体中枢", operation = "新增本体属性", description = "为本体类添加属性或指标定义")
     @PostMapping("/properties/create")
     public Result<OntProperty> createProperty(@Valid @RequestBody OntologyDtos.PropertyReq req) {
+        permissionChecker.require(OntologyPermissionChecker.PERM_MODEL_EDIT);
         return Result.success(modelService.createProperty(req));
     }
 
     @OperationLog(module = "企业本体中枢", operation = "更新本体属性", description = "更新本体属性或指标公式")
     @PostMapping("/properties/update")
     public Result<OntProperty> updateProperty(@Valid @RequestBody OntologyDtos.PropertyReq req) {
+        permissionChecker.require(OntologyPermissionChecker.PERM_MODEL_EDIT);
         return Result.success(modelService.updateProperty(req));
     }
 
     @OperationLog(module = "企业本体中枢", operation = "删除本体属性", description = "逻辑删除本体属性")
     @PostMapping("/properties/delete")
     public Result<Void> deleteProperty(@Valid @RequestBody OntologyDtos.IdReq req) {
+        permissionChecker.require(OntologyPermissionChecker.PERM_MODEL_EDIT);
         modelService.deleteProperty(req.id());
         return Result.success();
     }
@@ -106,12 +115,14 @@ public class OntologyHubController {
     @OperationLog(module = "企业本体中枢", operation = "新增本体关系", description = "创建本体概念关系")
     @PostMapping("/relations/create")
     public Result<OntRelation> createRelation(@Valid @RequestBody OntologyDtos.RelationReq req) {
+        permissionChecker.require(OntologyPermissionChecker.PERM_MODEL_EDIT);
         return Result.success(modelService.createRelation(req));
     }
 
     @OperationLog(module = "企业本体中枢", operation = "删除本体关系", description = "逻辑删除本体概念关系")
     @PostMapping("/relations/delete")
     public Result<Void> deleteRelation(@Valid @RequestBody OntologyDtos.IdReq req) {
+        permissionChecker.require(OntologyPermissionChecker.PERM_MODEL_EDIT);
         modelService.deleteRelation(req.id());
         return Result.success();
     }
@@ -126,12 +137,14 @@ public class OntologyHubController {
     @OperationLog(module = "企业本体中枢", operation = "保存数据绑定", description = "新增或更新本体数据绑定与行级脱敏配置")
     @PostMapping("/bindings/data/save")
     public Result<OntDataBinding> saveDataBinding(@Valid @RequestBody OntologyDtos.DataBindingReq req) {
+        permissionChecker.require(OntologyPermissionChecker.PERM_BINDING_MANAGE);
         return Result.success(bindingService.saveDataBinding(req));
     }
 
     @OperationLog(module = "企业本体中枢", operation = "删除数据绑定", description = "删除指定的本体数据绑定")
     @PostMapping("/bindings/data/delete")
     public Result<Void> deleteDataBinding(@Valid @RequestBody OntologyDtos.IdReq req) {
+        permissionChecker.require(OntologyPermissionChecker.PERM_BINDING_MANAGE);
         bindingService.deleteDataBinding(req.id());
         return Result.success();
     }
@@ -146,12 +159,14 @@ public class OntologyHubController {
     @OperationLog(module = "企业本体中枢", operation = "保存知识绑定", description = "新增或更新本体知识绑定")
     @PostMapping("/bindings/knowledge/save")
     public Result<OntKnowledgeBinding> saveKnowledgeBinding(@Valid @RequestBody OntologyDtos.KnowledgeBindingReq req) {
+        permissionChecker.require(OntologyPermissionChecker.PERM_BINDING_MANAGE);
         return Result.success(bindingService.saveKnowledgeBinding(req));
     }
 
     @OperationLog(module = "企业本体中枢", operation = "删除知识绑定", description = "删除指定的本体知识绑定")
     @PostMapping("/bindings/knowledge/delete")
     public Result<Void> deleteKnowledgeBinding(@Valid @RequestBody OntologyDtos.IdReq req) {
+        permissionChecker.require(OntologyPermissionChecker.PERM_BINDING_MANAGE);
         bindingService.deleteKnowledgeBinding(req.id());
         return Result.success();
     }
@@ -166,12 +181,14 @@ public class OntologyHubController {
     @OperationLog(module = "企业本体中枢", operation = "保存行动绑定", description = "新增或更新本体行动绑定及权限审批护栏")
     @PostMapping("/actions/save")
     public Result<OntAction> saveAction(@Valid @RequestBody OntologyDtos.ActionReq req) {
+        permissionChecker.require(OntologyPermissionChecker.PERM_BINDING_MANAGE);
         return Result.success(bindingService.saveAction(req));
     }
 
     @OperationLog(module = "企业本体中枢", operation = "删除行动绑定", description = "删除指定的本体行动绑定")
     @PostMapping("/actions/delete")
     public Result<Void> deleteAction(@Valid @RequestBody OntologyDtos.IdReq req) {
+        permissionChecker.require(OntologyPermissionChecker.PERM_BINDING_MANAGE);
         bindingService.deleteAction(req.id());
         return Result.success();
     }
@@ -207,10 +224,18 @@ public class OntologyHubController {
         return Result.success(semanticEngineService.dispatchAction(actionCode, req));
     }
 
+    @OperationLog(module = "企业本体中枢", operation = "动作审批确认", description = "批准高危本体动作一次性审批票据")
+    @PostMapping("/actions/approval/{ticketId}/approve")
+    public Result<ApprovalTicketService.TicketRecord> approveActionTicket(@PathVariable("ticketId") String ticketId) {
+        permissionChecker.require(OntologyPermissionChecker.PERM_ACTION_APPROVE);
+        return Result.success(semanticEngineService.approveActionTicket(ticketId));
+    }
+
     @OperationLog(module = "企业本体中枢", operation = "漂移检测", description = "并发检测数据/知识/动作三绑定与物理资产一致性")
     @PostMapping("/drift-check")
     public Result<OntologyHubDtos.DriftCheckVO> driftCheck(
             @RequestBody(required = false) OntologyHubDtos.DriftCheckReq req) {
+        permissionChecker.require(OntologyPermissionChecker.PERM_BINDING_MANAGE);
         return Result.success(governanceService.driftCheck(req));
     }
 
@@ -224,6 +249,7 @@ public class OntologyHubController {
     @PostMapping("/reverse-draft")
     public Result<OntologyHubDtos.ReverseDraftVO> reverseDraft(
             @Valid @RequestBody OntologyHubDtos.ReverseDraftReq req) {
+        permissionChecker.require(OntologyPermissionChecker.PERM_MODEL_EDIT);
         return Result.success(governanceService.reverseDraft(req));
     }
 
@@ -231,6 +257,7 @@ public class OntologyHubController {
     @PostMapping("/snapshots/publish")
     public Result<OntVersionSnapshot> publishSnapshot(
             @Valid @RequestBody OntologyHubDtos.PublishSnapshotReq req) {
+        permissionChecker.require(OntologyPermissionChecker.PERM_SNAPSHOT_PUBLISH);
         return Result.success(governanceService.publishSnapshot(req));
     }
 
@@ -243,6 +270,7 @@ public class OntologyHubController {
     @OperationLog(module = "企业本体中枢", operation = "回滚本体版本快照", description = "回滚至指定版本快照并广播 RocketMQ 刷新事件")
     @PostMapping("/snapshots/{id}/rollback")
     public Result<OntVersionSnapshot> rollbackSnapshot(@PathVariable("id") long id) {
+        permissionChecker.require(OntologyPermissionChecker.PERM_SNAPSHOT_PUBLISH);
         return Result.success(governanceService.rollbackSnapshot(id));
     }
 }

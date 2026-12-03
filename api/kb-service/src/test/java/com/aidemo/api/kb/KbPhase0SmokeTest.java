@@ -138,7 +138,7 @@ class KbPhase0SmokeTest {
         mvc.perform(post("/api/kb/documents")
                         .header("X-User-Id", BEAN2_ID)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"kbId\":5,\"title\":\"架构手册\",\"fileType\":\"md\"}"))
+                        .content("{\"kbId\":5,\"categoryId\":10,\"title\":\"架构手册\",\"fileType\":\"md\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(200))
                 .andExpect(jsonPath("$.data.approvalStatus").value("DRAFT"));

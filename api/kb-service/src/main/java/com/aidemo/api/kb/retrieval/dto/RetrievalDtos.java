@@ -40,6 +40,24 @@ public final class RetrievalDtos {
             int windowEnd
     ) {}
 
+    public record PreFilter(
+            java.util.Set<String> orgScope,
+            java.util.Set<String> visibleRoles,
+            String bizEntity,
+            boolean titleBoostOnFallback
+    ) {
+        public static PreFilter empty() {
+            return new PreFilter(java.util.Set.of(), java.util.Set.of(), null, false);
+        }
+    }
+
+    public record DocAuthorityMeta(
+            long docId,
+            String title,
+            Long deptId,
+            double authorityScore
+    ) {}
+
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
@@ -51,6 +69,18 @@ public final class RetrievalDtos {
         private boolean vectorFallback;
         private boolean rerankTriggered;
         private String chatModel;
+        private boolean entityFilterFallback;
+        private String appliedPreFilter;
+        private boolean semanticCacheHit;
+        private boolean rejected;
+        private boolean needClarify;
+        private String routeTarget = "KB";
+        private List<String> subQueries = List.of();
+        private boolean conflictDetected;
+        private String rewrittenQuery;
+        private String pathMode = "AGENTIC_PARALLEL";
+        private long retrievalLatencyMs;
+        private String recallSummary;
     }
 
     @Data
@@ -61,6 +91,8 @@ public final class RetrievalDtos {
         private List<WikiHit> wikiHits = List.of();
         private List<String> graphPaths = List.of();
         private List<MergedPassage> mergedPassages = List.of();
+        private List<String> clarifyTopics = List.of();
+        private List<DocAuthorityMeta> docMetas = List.of();
         private RetrievalTrace trace = new RetrievalTrace();
     }
 }

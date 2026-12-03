@@ -5,6 +5,8 @@ import com.aidemo.api.agent.client.PlatformToolExecutor;
 import com.aidemo.api.agent.config.AiAgentProperties;
 import com.aidemo.api.agent.config.TenantContext;
 import com.aidemo.api.agent.dto.AgentDtos;
+import com.aidemo.api.agent.dto.PendingAction;
+import com.aidemo.api.agent.dto.QueryRewriteResult;
 import com.aidemo.api.agent.entity.AiAgent;
 import com.aidemo.api.agent.entity.AiAgentRun;
 import com.aidemo.api.agent.entity.AiAgentStep;
@@ -15,6 +17,8 @@ import com.aidemo.api.agent.mapper.AiAgentRunMapper;
 import com.aidemo.api.agent.mapper.AiSkillMapper;
 import com.aidemo.api.agent.mapper.AiToolRegistryMapper;
 import com.aidemo.api.agent.service.AgentOrchestratorService;
+import com.aidemo.api.agent.service.AgentQueryRewriteService;
+import com.aidemo.api.agent.service.PendingActionStore;
 import com.aidemo.api.agent.service.ToolResultTrimmer;
 import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.id.SnowflakeIdGenerator;
@@ -354,5 +358,215 @@ class AgentOrchestratorServiceTest {
         AiAgentRun branch = service.replayRun(201L, 1);
         assertEquals("COMPLETED", branch.getStatus());
         assertFalse(branch.getId().equals(201L));
+    }
+
+    @Test
+    void dispatchSkillActionShouldEnforcePublishedSkillAndToolPermissions() {
+        AiSkill skill = new AiSkill();
+        skill.setId(88L);
+        skill.setCode("admin-role-audit-sop");
+        skill.setName("角色合规巡检 SOP");
+        skill.setStatus("PUBLISHED");
+        skill.setInstructionsMd("# 巡检步骤\n1. 查询角色详情");
+
+        AiToolRegistry readTool = new AiToolRegistry();
+        readTool.setCode("admin_role_detail");
+        readTool.setRiskLevel("READ");
+        readTool.setRequiredPerm("kb:retrieval:debug");
+        readTool.setEnabled(true);
+
+        when(skillMapper.findByCode(1L, "admin-role-audit-sop")).thenReturn(skill);
+        when(skillMapper.listToolCodes(1L, 88L)).thenReturn(List.of("admin_role_detail"));
+        when(toolMapper.listByCodes(List.of("admin_role_detail"))).thenReturn(List.of(readTool));
+        org.mockito.Mockito.doReturn(new PlatformToolExecutor.ExecutionOutcome("{\"role\":\"SYS_ADMIN\"}", false, false))
+                .when(toolExecutor).executeWithOutcome(eq(readTool), any(), any(), anyString(), eq("skill-idem-1"));
+
+        java.util.Map<String, Object> res = service.dispatchAction(
+                new AgentDtos.DispatchActionReq("SKILL", "admin-role-audit-sop", java.util.Map.of("id", 1L)),
+                "skill-idem-1");
+
+        assertEquals("COMPLETED", res.get("status"));
+        assertEquals("admin-role-audit-sop", res.get("skillCode"));
+
+        // 未绑定到 Skill 的 toolCode 禁止调用
+        BusinessException ex = assertThrows(BusinessException.class, () ->
+                service.dispatchAction(
+                        new AgentDtos.DispatchActionReq("SKILL", "admin-role-audit-sop", java.util.Map.of("toolCode", "unbound_tool")),
+                        "skill-idem-2"));
+        assertEquals(403, ex.getCode());
+    }
+
+    @Test
+    void finalAnswerObjectNodeShouldNotLeakRawReactEnvelope() {
+        AiAgent agent = sampleAgent(4);
+        when(skillMapper.listPublishedByAgent(1L, 10L)).thenReturn(List.of());
+        when(agentMapper.listToolCodes(1L, 10L)).thenReturn(List.of());
+        when(aiGatewayClient.chat(eq(1L), anyString(), anyString(), anyString(), anyString(), anyString(), any()))
+                .thenReturn(new AiGatewayClient.ChatResult(
+                        "qwen",
+                        "{\"thought\":\"查询完成\",\"action\":\"FINAL_ANSWER\",\"finalAnswer\":{\"count\":2,\"status\":\"ok\"}}",
+                        10, 12));
+
+        AiAgentRun run = new AiAgentRun();
+        run.setId(501L);
+        run.setTenantId(1L);
+        run.setUserId(100L);
+        run.setAgentId(10L);
+        run.setTraceId("trace-501");
+        run.setUserMessage("统计状态");
+
+        service.executeLoop(run, agent, null, TenantContext.require(), null, new AtomicBoolean(false), null);
+
+        assertEquals("COMPLETED", run.getStatus());
+        assertFalse(run.getFinalAnswer().contains("\"thought\""));
+        assertTrue(run.getFinalAnswer().contains("\"count\" : 2") || run.getFinalAnswer().contains("\"count\": 2"));
+    }
+
+    @Test
+    void missingFinalAnswerShouldFallbackToThoughtInsteadOfRawJson() {
+        AiAgent agent = sampleAgent(4);
+        when(skillMapper.listPublishedByAgent(1L, 10L)).thenReturn(List.of());
+        when(agentMapper.listToolCodes(1L, 10L)).thenReturn(List.of());
+        when(aiGatewayClient.chat(eq(1L), anyString(), anyString(), anyString(), anyString(), anyString(), any()))
+                .thenReturn(new AiGatewayClient.ChatResult(
+                        "qwen",
+                        "{\"thought\":\"请先指定需要查询的知识库名称\",\"action\":\"ASK_USER\"}",
+                        8, 10));
+
+        AiAgentRun run = new AiAgentRun();
+        run.setId(502L);
+        run.setTenantId(1L);
+        run.setUserId(100L);
+        run.setAgentId(10L);
+        run.setTraceId("trace-502");
+        run.setUserMessage("帮我查一下");
+
+        service.executeLoop(run, agent, null, TenantContext.require(), null, new AtomicBoolean(false), null);
+
+        assertEquals("COMPLETED", run.getStatus());
+        assertEquals("请先指定需要查询的知识库名称", run.getFinalAnswer());
+    }
+
+    @Test
+    void shouldPassRewrittenQueryToSupervisorWhilePreservingRawQuery() {
+        PendingActionStore pendingStore = org.mockito.Mockito.mock(PendingActionStore.class);
+        AgentQueryRewriteService rewriteService = org.mockito.Mockito.mock(AgentQueryRewriteService.class);
+        AiAgentProperties props = new AiAgentProperties();
+        ObjectMapper om = new ObjectMapper();
+        AgentOrchestratorService orchWithRewrite = new AgentOrchestratorService(
+                agentMapper, skillMapper, toolMapper, runMapper,
+                aiGatewayClient, toolExecutor, new ToolResultTrimmer(om), props,
+                new SnowflakeIdGenerator(1, 1), om, pendingStore, rewriteService);
+
+        AiAgent sup = sampleAgent(4);
+        sup.setRoleType("SUPERVISOR");
+        sup.setCode("enterprise-supervisor");
+
+        when(pendingStore.get("sess-rw-1")).thenReturn(java.util.Optional.empty());
+        when(skillMapper.listPublishedByAgent(1L, 10L)).thenReturn(List.of());
+        when(agentMapper.listToolCodes(1L, 10L)).thenReturn(List.of());
+        when(rewriteService.rewrite(eq("sess-rw-1"), any(), eq("他的报销规范是什么？"), eq(1L), eq("trace-601")))
+                .thenReturn(new QueryRewriteResult(
+                        "查询研发部员工张三的报销审批规范", QueryRewriteResult.DomainIntent.KB_QA, 0.93, false, List.of()));
+        when(aiGatewayClient.chat(eq(1L), eq("trace-601"), eq("agent-orchestration"), anyString(), anyString(), anyString(), any()))
+                .thenReturn(new AiGatewayClient.ChatResult("qwen", "{\"thought\":\"ok\",\"action\":\"FINAL_ANSWER\",\"finalAnswer\":\"已查到张三报销规范\"}", 10, 10));
+
+        AiAgentRun run = new AiAgentRun();
+        run.setId(601L);
+        run.setTenantId(1L);
+        run.setUserId(100L);
+        run.setAgentId(10L);
+        run.setTraceId("trace-601");
+        run.setUserMessage("他的报销规范是什么？");
+
+        AgentDtos.ChatTurnResponse resp = orchWithRewrite.executeTurn(
+                run, sup, 1L, "sess-rw-1", TenantContext.require(), null, new AtomicBoolean(false));
+
+        assertEquals(AgentDtos.ResponseType.ANSWER, resp.responseType());
+        assertEquals("他的报销规范是什么？", run.getUserMessage());
+        ArgumentCaptor<String> userMsgCaptor = ArgumentCaptor.forClass(String.class);
+        verify(aiGatewayClient).chat(eq(1L), eq("trace-601"), eq("agent-orchestration"), anyString(), anyString(), userMsgCaptor.capture(), any());
+        assertTrue(userMsgCaptor.getValue().contains("查询研发部员工张三的报销审批规范"));
+    }
+
+    @Test
+    void lowConfidenceRewriteShouldTriggerClarifyAndSkipSupervisor() {
+        PendingActionStore pendingStore = org.mockito.Mockito.mock(PendingActionStore.class);
+        AgentQueryRewriteService rewriteService = org.mockito.Mockito.mock(AgentQueryRewriteService.class);
+        AiAgentProperties props = new AiAgentProperties();
+        ObjectMapper om = new ObjectMapper();
+        AgentOrchestratorService orchWithRewrite = new AgentOrchestratorService(
+                agentMapper, skillMapper, toolMapper, runMapper,
+                aiGatewayClient, toolExecutor, new ToolResultTrimmer(om), props,
+                new SnowflakeIdGenerator(1, 1), om, pendingStore, rewriteService);
+
+        AiAgent sup = sampleAgent(4);
+        sup.setRoleType("SUPERVISOR");
+
+        when(pendingStore.get("sess-rw-2")).thenReturn(java.util.Optional.empty());
+        when(rewriteService.rewrite(eq("sess-rw-2"), any(), eq("帮我处理张三账号"), eq(1L), eq("trace-602")))
+                .thenReturn(new QueryRewriteResult(
+                        "帮我处理张三账号", QueryRewriteResult.DomainIntent.AMBIGUOUS, 0.52, true,
+                        List.of("停用张三账号", "办理张三离职回收")));
+
+        AiAgentRun run = new AiAgentRun();
+        run.setId(602L);
+        run.setTenantId(1L);
+        run.setUserId(100L);
+        run.setAgentId(10L);
+        run.setTraceId("trace-602");
+        run.setUserMessage("帮我处理张三账号");
+
+        AgentDtos.ChatTurnResponse resp = orchWithRewrite.executeTurn(
+                run, sup, null, "sess-rw-2", TenantContext.require(), null, new AtomicBoolean(false));
+
+        assertEquals(AgentDtos.ResponseType.CLARIFY, resp.responseType());
+        assertEquals(3, resp.actionPayload().options().size());
+        assertEquals("OTHER", resp.actionPayload().options().get(2).id());
+        verify(pendingStore).save(eq("sess-rw-2"), any(PendingAction.class));
+        verify(aiGatewayClient, never()).chat(any(Long.class), anyString(), eq("agent-orchestration"), anyString(), anyString(), anyString(), any());
+    }
+
+    @Test
+    void pendingConfirmShouldBypassQueryRewriteAndResumeDirectly() {
+        PendingActionStore pendingStore = org.mockito.Mockito.mock(PendingActionStore.class);
+        AgentQueryRewriteService rewriteService = org.mockito.Mockito.mock(AgentQueryRewriteService.class);
+        AiAgentProperties props = new AiAgentProperties();
+        ObjectMapper om = new ObjectMapper();
+        AgentOrchestratorService orchWithRewrite = new AgentOrchestratorService(
+                agentMapper, skillMapper, toolMapper, runMapper,
+                aiGatewayClient, toolExecutor, new ToolResultTrimmer(om), props,
+                new SnowflakeIdGenerator(1, 1), om, pendingStore, rewriteService);
+
+        AiAgent sup = sampleAgent(4);
+        sup.setRoleType("SUPERVISOR");
+        PendingAction pending = new PendingAction(
+                PendingAction.Type.CONFIRM, "admin-ops-specialist", "admin_user_toggle_status", "停用账号",
+                "zhangsan", java.util.Map.of("userId", 42), null, "确认停用?", "无法登录", System.currentTimeMillis());
+
+        when(pendingStore.get("sess-rw-3")).thenReturn(java.util.Optional.of(pending));
+        AiAgent sp = sampleAgent(4);
+        sp.setCode("admin-ops-specialist");
+        when(agentMapper.findByCode(1L, "admin-ops-specialist")).thenReturn(sp);
+        when(skillMapper.listPublishedByAgent(1L, 10L)).thenReturn(List.of());
+        when(agentMapper.listToolCodes(1L, 10L)).thenReturn(List.of());
+        when(aiGatewayClient.chat(eq(1L), anyString(), eq("agent-delegate"), anyString(), anyString(), anyString(), any()))
+                .thenReturn(new AiGatewayClient.ChatResult("qwen", "{\"thought\":\"ok\",\"action\":\"FINAL_ANSWER\",\"finalAnswer\":\"已执行停用\"}", 8, 8));
+
+        AiAgentRun run = new AiAgentRun();
+        run.setId(603L);
+        run.setTenantId(1L);
+        run.setUserId(100L);
+        run.setAgentId(10L);
+        run.setTraceId("trace-603");
+        run.setUserMessage("确认");
+
+        AgentDtos.ChatTurnResponse resp = orchWithRewrite.executeTurn(
+                run, sup, null, "sess-rw-3", TenantContext.require(), null, new AtomicBoolean(false));
+
+        assertEquals(AgentDtos.ResponseType.ANSWER, resp.responseType());
+        assertEquals("已执行停用", resp.answer());
+        verify(pendingStore).delete("sess-rw-3");
+        verify(rewriteService, never()).rewrite(anyString(), any(), anyString(), any(Long.class), anyString());
     }
 }

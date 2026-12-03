@@ -45,12 +45,12 @@ aidemo:
 
 ontology:
   default-tenant-id: ${ONTOLOGY_DEFAULT_TENANT_ID:1}
-  data-warehouse-url: ${DATA_WAREHOUSE_URL:http://data-warehouse:8084}
+  data-warehouse-url: ${DATA_WAREHOUSE_URL:http://data-warehouse:9087}
   monitor-service-url: ${MONITOR_SERVICE_URL:http://monitor-service:8091}
   kb-service-url: ${KB_SERVICE_URL:http://kb-service:8092}
   ai-gateway-url: ${AI_GATEWAY_URL:http://ai-gateway-service:8093}
   ai-agent-service-url: ${AI_AGENT_SERVICE_URL:http://ai-agent-service:8094}
-  admin-api-url: ${ADMIN_API_URL:http://admin-api:8081}
+  admin-api-url: ${ADMIN_API_URL:http://admin-api:8082}
   cache-local-ttl-seconds: 30
   cache-redis-ttl-seconds: 300
   downstream-timeout-ms: 1500

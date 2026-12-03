@@ -1,6 +1,7 @@
 package com.aidemo.api.warehouse.vo;
 import lombok.Data;
 import java.time.LocalDateTime;
+import java.util.List;
 @Data
 public class SyncTaskVO {
     private Long id;
@@ -16,5 +17,6 @@ public class SyncTaskVO {
     private LocalDateTime lastSyncTime;
     private Long syncCount;
     private String errorMessage;
+    private List<String> excludeColumns;
     private LocalDateTime createTime;
 }

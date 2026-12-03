@@ -81,33 +81,27 @@ public class AiDataQueryServiceImpl implements AiDataQueryService {
     private final BiSqlValidator biSqlValidator;
     private final ObjectMapper objectMapper;
     private final DorisConfig dorisConfig;
-    private volatile JdbcTemplate dorisJdbcTemplate;
+
+    private com.aidemo.api.warehouse.config.DorisReadOnlyJdbcClient sharedDorisJdbcClient;
+    private final java.util.concurrent.atomic.AtomicReference<com.aidemo.api.warehouse.config.DorisReadOnlyJdbcClient> fallbackDorisJdbcClient =
+            new java.util.concurrent.atomic.AtomicReference<>();
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSharedDorisJdbcClient(com.aidemo.api.warehouse.config.DorisReadOnlyJdbcClient sharedDorisJdbcClient) {
+        this.sharedDorisJdbcClient = sharedDorisJdbcClient;
+    }
+
     private JdbcTemplate getDorisJdbcTemplate() {
-        if (dorisJdbcTemplate == null) {
-            synchronized (this) {
-                if (dorisJdbcTemplate == null) {
-                    try {
-                        DruidDataSource ds = new DruidDataSource();
-                        ds.setUrl(dorisConfig.getJdbcUrl());
-                        ds.setUsername(dorisConfig.getUsername());
-                        ds.setPassword(dorisConfig.getPassword());
-                        ds.setDriverClassName("com.mysql.cj.jdbc.Driver");
-                        ds.setMaxActive(5);
-                        ds.setInitialSize(1);
-                        ds.setMinIdle(1);
-                        ds.setValidationQuery("SELECT 1");
-                        ds.setTestWhileIdle(true);
-                        ds.init();
-                        log.info("AiDataQueryService Doris JDBC 连接池初始化完成");
-                        dorisJdbcTemplate = new JdbcTemplate(ds);
-                    } catch (Exception e) {
-                        log.error("AiDataQueryService Doris JDBC 连接池初始化失败", e);
-                        throw new BusinessException("Doris 连接池初始化失败: " + e.getMessage(), e);
-                    }
-                }
-            }
+        if (sharedDorisJdbcClient != null) {
+            return sharedDorisJdbcClient.getJdbcTemplate();
         }
-        return dorisJdbcTemplate;
+        com.aidemo.api.warehouse.config.DorisReadOnlyJdbcClient cached = fallbackDorisJdbcClient.get();
+        if (cached == null) {
+            com.aidemo.api.warehouse.config.DorisReadOnlyJdbcClient created =
+                    new com.aidemo.api.warehouse.config.DorisReadOnlyJdbcClient(dorisConfig);
+            cached = fallbackDorisJdbcClient.compareAndSet(null, created) ? created : fallbackDorisJdbcClient.get();
+        }
+        return cached.getJdbcTemplate();
     }
     // ═══════════════════════════════════════════════════
     // 统一查询入口
@@ -404,6 +398,7 @@ public class AiDataQueryServiceImpl implements AiDataQueryService {
             case "is null" -> col + " IS NULL";
             case "is not null" -> col + " IS NOT NULL";
             case "in" -> buildInCondition(col, val);
+            case "in_or_null" -> buildInOrNullCondition(col, val);
             case "between" -> buildBetweenCondition(col, String.valueOf(val), f);
             case "like" -> col + " LIKE '%" + escape(String.valueOf(val)) + "%'";
             case "=", "!=", "<>", ">", "<", ">=", "<=" -> buildComparisonCondition(col, op, val);
@@ -420,6 +415,12 @@ public class AiDataQueryServiceImpl implements AiDataQueryService {
                 .map(v -> "'" + escape(String.valueOf(v)) + "'")
                 .collect(Collectors.joining(", "));
         return col + " IN (" + inVals + ")";
+    }
+
+    /** IN 或 NULL 条件：用于允许全局/通用记录（dept_id IS NULL）的行级范围过滤。 */
+    private String buildInOrNullCondition(String col, Object val) {
+        String inCond = buildInCondition(col, val);
+        return inCond == null ? col + " IS NULL" : "(" + inCond + " OR " + col + " IS NULL)";
     }
 
     /** BETWEEN 条件：两端均非空才生成，否则返回 null（S1541 拆分辅助）。 */

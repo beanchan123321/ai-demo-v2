@@ -111,6 +111,7 @@
     <select id="listActions" resultType="com.aidemo.api.ontology.entity.OntAction">
         SELECT id, tenant_id, class_id, action_code, action_name, aliases_json, description,
                target_type, target_code, param_mapping_json, required_perm_code, require_approval,
+               risk_level, requires_confirmation, confusable_with, required_slots,
                drift_status, enabled, created_at, updated_at
         FROM ont_action
         WHERE tenant_id = #{tenantId}
@@ -123,6 +124,7 @@
     <select id="findAction" resultType="com.aidemo.api.ontology.entity.OntAction">
         SELECT id, tenant_id, class_id, action_code, action_name, aliases_json, description,
                target_type, target_code, param_mapping_json, required_perm_code, require_approval,
+               risk_level, requires_confirmation, confusable_with, required_slots,
                drift_status, enabled, created_at, updated_at
         FROM ont_action
         WHERE tenant_id = #{tenantId} AND id = #{id}
@@ -131,6 +133,7 @@
     <select id="findActionByCode" resultType="com.aidemo.api.ontology.entity.OntAction">
         SELECT id, tenant_id, class_id, action_code, action_name, aliases_json, description,
                target_type, target_code, param_mapping_json, required_perm_code, require_approval,
+               risk_level, requires_confirmation, confusable_with, required_slots,
                drift_status, enabled, created_at, updated_at
         FROM ont_action
         WHERE tenant_id = #{tenantId} AND action_code = #{actionCode}
@@ -139,9 +142,11 @@
     <insert id="insertAction">
         INSERT INTO ont_action (id, tenant_id, class_id, action_code, action_name, aliases_json, description,
                                 target_type, target_code, param_mapping_json, required_perm_code, require_approval,
+                                risk_level, requires_confirmation, confusable_with, required_slots,
                                 drift_status, enabled)
         VALUES (#{id}, #{tenantId}, #{classId}, #{actionCode}, #{actionName}, #{aliasesJson}, #{description},
                 #{targetType}, #{targetCode}, #{paramMappingJson}, #{requiredPermCode}, #{requireApproval},
+                #{riskLevel}, #{requiresConfirmation}, #{confusableWith}, #{requiredSlots},
                 #{driftStatus}, #{enabled})
     </insert>
 
@@ -155,6 +160,10 @@
             param_mapping_json = #{paramMappingJson},
             required_perm_code = #{requiredPermCode},
             require_approval = #{requireApproval},
+            risk_level = #{riskLevel},
+            requires_confirmation = #{requiresConfirmation},
+            confusable_with = #{confusableWith},
+            required_slots = #{requiredSlots},
             enabled = #{enabled}
         WHERE tenant_id = #{tenantId} AND id = #{id}
     </update>

@@ -64,6 +64,30 @@
         WHERE id = #{id}
     </update>
 
+    <insert id="insertRestTool">
+        INSERT INTO ai_tool_registry (id, code, name, description, target_service, http_method, endpoint_path,
+                                      input_schema_json, risk_level, required_perm, ontology_class_code,
+                                      source_type, enabled)
+        VALUES (#{id}, #{code}, #{name}, #{description}, #{targetService}, #{httpMethod}, #{endpointPath},
+                #{inputSchemaJson}, #{riskLevel}, #{requiredPerm}, #{ontologyClassCode},
+                #{sourceType}, #{enabled})
+    </insert>
+
+    <update id="updateRestTool">
+        UPDATE ai_tool_registry
+        SET name = #{name},
+            description = #{description},
+            target_service = #{targetService},
+            http_method = #{httpMethod},
+            endpoint_path = #{endpointPath},
+            input_schema_json = #{inputSchemaJson},
+            risk_level = #{riskLevel},
+            required_perm = #{requiredPerm},
+            ontology_class_code = #{ontologyClassCode},
+            enabled = #{enabled}
+        WHERE id = #{id}
+    </update>
+
     <insert id="upsertMcpTool">
         INSERT INTO ai_tool_registry (id, code, name, description, target_service, http_method, endpoint_path,
                                       input_schema_json, risk_level, required_perm, ontology_class_code,

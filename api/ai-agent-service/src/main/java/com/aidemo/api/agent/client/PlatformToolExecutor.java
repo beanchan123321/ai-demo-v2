@@ -7,6 +7,7 @@ import com.aidemo.api.agent.service.McpSyncService;
 import com.aidemo.api.agent.service.ToolResultTrimmer;
 import com.aidemo.common.auth.InternalAuthToken;
 import com.aidemo.common.exception.BusinessException;
+import com.aidemo.common.util.ServletRequestUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -55,14 +56,24 @@ public class PlatformToolExecutor {
                                                TenantContext.Ctx ctx, String traceId, String idempotencyKey) {
         try {
             String raw;
-            if (ontologyToolClient != null && "ontology_resolve_context".equals(tool.getCode())) {
-                raw = ontologyToolClient.resolveContext(args, ctx);
-            } else if (ontologyToolClient != null && "ontology_list_actions".equals(tool.getCode())) {
-                raw = ontologyToolClient.listActions(args, ctx);
-            } else if ("MCP".equalsIgnoreCase(tool.getSourceType())) {
-                raw = mcpSyncService.callMcpTool(tool, args, ctx.tenantId());
+            if (ontologyToolClient != null) {
+                raw = switch (tool.getCode()) {
+                    case "ontology_resolve_context" -> ontologyToolClient.resolveContext(args, ctx);
+                    case "ontology_list_actions" -> ontologyToolClient.listActions(args, ctx);
+                    case "ontology_preview_objects" -> ontologyToolClient.previewObjects(args, ctx);
+                    case "ontology_action_dry_run" -> ontologyToolClient.dryRunAction(args, ctx);
+                    case "ontology_action_dispatch" -> ontologyToolClient.dispatchAction(args, ctx, idempotencyKey);
+                    default -> null;
+                };
             } else {
-                raw = callRestTool(tool, args, ctx, traceId, idempotencyKey);
+                raw = null;
+            }
+            if (raw == null) {
+                if ("MCP".equalsIgnoreCase(tool.getSourceType())) {
+                    raw = mcpSyncService.callMcpTool(tool, args, ctx.tenantId());
+                } else {
+                    raw = callRestTool(tool, args, ctx, traceId, idempotencyKey);
+                }
             }
             ToolResultTrimmer.TrimResult trimmed = trimmer.trim(raw);
             return new ExecutionOutcome(trimmed.content(), trimmed.trimmed(), false);
@@ -89,21 +100,24 @@ public class PlatformToolExecutor {
 
         long ts = System.currentTimeMillis() / 1000L;
         String userIdStr = String.valueOf(ctx.userId());
+        String tenantIdStr = String.valueOf(ctx.tenantId());
         String tsStr = String.valueOf(ts);
-        String sig = signIdentity(InternalAuthToken.get(), userIdStr, tsStr);
-        String rolesHeader = ctx.aclRoles() == null ? "" : String.join(",", ctx.aclRoles());
+        String token = InternalAuthToken.get();
+        String sig = signIdentity(token, userIdStr, tsStr);
+        String tenantSig = ServletRequestUtil.signTenant(token, userIdStr, tenantIdStr, tsStr);
 
         Map<String, Object> body = args == null ? new LinkedHashMap<>() : new LinkedHashMap<>(args);
         RestClient.RequestBodySpec spec = platformRestClient.post()
                 .uri(url)
                 .contentType(MediaType.APPLICATION_JSON)
-                .header("X-Tenant-Id", String.valueOf(ctx.tenantId()))
+                .header("X-Tenant-Id", tenantIdStr)
+                .header("X-Tenant-Sig", tenantSig)
                 .header("X-User-Id", userIdStr)
+                .header("X-Operator-Id", userIdStr)
                 .header("X-User-Ts", tsStr)
                 .header("X-User-Sig", sig)
-                .header("X-Acl-Roles", rolesHeader)
                 .header("X-Trace-Id", traceId == null ? "" : traceId)
-                .header("X-Internal-Token", InternalAuthToken.get());
+                .header("X-Internal-Token", token);
 
         if (idempotencyKey != null && !idempotencyKey.isBlank()) {
             spec.header("X-Idempotency-Key", idempotencyKey);
@@ -116,6 +130,7 @@ public class PlatformToolExecutor {
             case "kb-service" -> properties.getKbServiceUrl();
             case "monitor-service" -> properties.getMonitorServiceUrl();
             case "ai-gateway-service" -> properties.getAiGatewayUrl();
+            case "admin-api" -> properties.getAdminApiUrl();
             default -> throw new BusinessException(400, "未知工具目标服务: " + targetService);
         };
     }

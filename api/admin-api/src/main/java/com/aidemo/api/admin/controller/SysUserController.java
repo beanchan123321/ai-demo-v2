@@ -90,7 +90,7 @@ public class SysUserController {
         return ids.stream().map(String::valueOf).collect(Collectors.joining(","));
     }
 
-    @OperationLog(module = "用户管理", operation = "登录", description = "用户登录")
+    @OperationLog(module = "用户管理", operation = "登录", description = "用户登录", isAudit = true, riskLevel = "MEDIUM", resourceType = "SYS_USER")
     @Operation(summary = "用户登录")
     @PostMapping("/login")
     public Result<LoginVO> login(@Valid @RequestBody SysUserLoginRequest loginRequest,
@@ -284,6 +284,124 @@ public class SysUserController {
         return Result.success(vo);
     }
 
+    @OperationLog(module = "用户管理", operation = "查询用户权限概览", description = "按用户名或ID查询所属部门、角色名称、角色组与分模块功能权限（不含内部ID）")
+    @Operation(summary = "查询用户权限概览")
+    @PostMapping("/access-summary")
+    public Result<java.util.Map<String, Object>> accessSummary(@RequestBody java.util.Map<String, Object> req,
+                                                               HttpServletRequest httpRequest) {
+        requireButtonPermission(httpRequest, "user:view");
+        SysUser user = resolveTargetUser(req);
+        if (user == null) {
+            return Result.error(MSG_USER_NOT_FOUND);
+        }
+
+        String departmentName = resolveDepartmentName(user.getDepartmentId());
+        List<String> roles = resolveRoleNames(user.getId());
+        List<String> roleGroups = resolveRoleGroupNames(user.getId());
+        List<com.aidemo.api.admin.entity.SysPermission> perms = tokenService.listUserPermissions(user.getId());
+        java.util.Map<Long, String> menuNames = tokenService.getMenuNameMap();
+
+        java.util.Map<String, java.util.Set<String>> grouped = new java.util.LinkedHashMap<>();
+        java.util.Set<String> distinctPerms = new java.util.LinkedHashSet<>();
+        for (var p : perms) {
+            if (p == null) {
+                continue;
+            }
+            String permName = hasText(p.getPermName()) ? p.getPermName().trim() : p.getPermCode();
+            if (!hasText(permName) || !distinctPerms.add(permName)) {
+                continue;
+            }
+            String module = p.getMenuId() != null ? menuNames.getOrDefault(p.getMenuId(), "其他功能") : "其他功能";
+            grouped.computeIfAbsent(module, k -> new java.util.LinkedHashSet<>()).add(permName);
+        }
+
+        List<java.util.Map<String, Object>> permissionModules = new java.util.ArrayList<>();
+        for (var entry : grouped.entrySet()) {
+            java.util.Map<String, Object> mod = new java.util.LinkedHashMap<>();
+            mod.put("module", entry.getKey());
+            mod.put("permissions", new java.util.ArrayList<>(entry.getValue()));
+            permissionModules.add(mod);
+        }
+
+        java.util.Map<String, Object> out = new java.util.LinkedHashMap<>();
+        out.put("username", user.getUsername());
+        out.put("realName", hasText(user.getRealName()) ? user.getRealName() : user.getUsername());
+        out.put("status", Integer.valueOf(1).equals(user.getStatus()) ? "正常" : "禁用");
+        out.put("departmentName", departmentName);
+        out.put("roles", roles);
+        out.put("roleGroups", roleGroups);
+        out.put("totalPermissionCount", distinctPerms.size());
+        out.put("permissionModules", permissionModules);
+        return Result.success(out);
+    }
+
+    private SysUser resolveTargetUser(java.util.Map<String, Object> req) {
+        if (req == null) {
+            return null;
+        }
+        Object rawId = req.get("id");
+        if (rawId != null && !String.valueOf(rawId).isBlank()) {
+            try {
+                return sysUserService.getById(Long.parseLong(String.valueOf(rawId).trim()));
+            } catch (NumberFormatException ignored) {
+                return null;
+            }
+        }
+        Object rawUsername = req.get("username");
+        if (rawUsername != null && !String.valueOf(rawUsername).isBlank()) {
+            return sysUserService.getByUsername(String.valueOf(rawUsername).trim());
+        }
+        return null;
+    }
+
+    private String resolveDepartmentName(Long departmentId) {
+        if (departmentId == null) {
+            return "未分配部门";
+        }
+        var dept = sysDepartmentService.getById(departmentId);
+        return dept != null && hasText(dept.getName()) ? dept.getName() : "未分配部门";
+    }
+
+    private List<String> resolveRoleNames(Long userId) {
+        String csv = sysUserService.getRoleIdsCsv(userId);
+        if (!hasText(csv)) {
+            return java.util.Collections.emptyList();
+        }
+        List<String> names = new java.util.ArrayList<>();
+        for (String part : csv.split(",")) {
+            if (!hasText(part)) {
+                continue;
+            }
+            try {
+                var role = sysRoleService.getById(Long.parseLong(part.trim()));
+                if (role != null && hasText(role.getRoleName())) {
+                    names.add(role.getRoleName());
+                }
+            } catch (NumberFormatException ignored) {
+                // ignore malformed id
+            }
+        }
+        return names;
+    }
+
+    private List<String> resolveRoleGroupNames(Long userId) {
+        List<Long> groupIds = sysRoleGroupService.getUserGroupIds(userId);
+        if (groupIds == null || groupIds.isEmpty()) {
+            return java.util.Collections.emptyList();
+        }
+        List<String> names = new java.util.ArrayList<>();
+        for (Long gid : groupIds) {
+            if (gid == null) {
+                continue;
+            }
+            var group = sysRoleGroupService.getById(gid);
+            if (group != null && hasText(group.getGroupName())) {
+                names.add(group.getGroupName());
+            }
+        }
+        return names;
+    }
+
     /** // SEC-010：139****1111 掩码 */
     private static String maskPhone(String phone) {
         if (phone == null || phone.length() < 7) {
@@ -379,7 +497,7 @@ public class SysUserController {
         return success ? Result.success() : Result.error("更新失败");
     }
 
-    @OperationLog(module = "用户管理", operation = "删除用户", description = "删除用户")
+    @OperationLog(module = "用户管理", operation = "删除用户", description = "删除用户", isAudit = true, riskLevel = "HIGH", resourceType = "SYS_USER")
     @Operation(summary = "删除用户")
     @PostMapping("/delete")
     public Result<Void> delete(@Valid @RequestBody com.aidemo.api.admin.vo.IdSo body, HttpServletRequest httpRequest) {
@@ -706,7 +824,7 @@ public class SysUserController {
         return success ? Result.success() : Result.error("修改密码失败");
     }
 
-    @OperationLog(module = "用户管理", operation = "重置密码", description = "重置密码(管理员操作，系统生成)")
+    @OperationLog(module = "用户管理", operation = "重置密码", description = "重置密码(管理员操作，系统生成)", isAudit = true, riskLevel = "HIGH", resourceType = "SYS_USER")
     @Operation(summary = "重置密码(管理员操作，系统生成)", description = "后端生成强随机密码并加密落库，明文仅在本次响应返回一次，供管理员弹窗展示给用户")
     @PostMapping("/reset-password")
     public Result<String> resetPassword(
@@ -731,7 +849,7 @@ public class SysUserController {
         return Result.success(generatedPassword);
     }
 
-    @OperationLog(module = "用户管理", operation = "修改用户状态", description = "启用/禁用用户")
+    @OperationLog(module = "用户管理", operation = "修改用户状态", description = "启用/禁用用户", isAudit = true, riskLevel = "MEDIUM", resourceType = "SYS_USER")
     @Operation(summary = "启用/禁用用户")
     @PostMapping("/status")
     public Result<Void> updateStatus(

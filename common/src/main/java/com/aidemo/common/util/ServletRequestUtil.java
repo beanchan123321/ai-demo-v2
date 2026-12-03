@@ -1,6 +1,7 @@
 package com.aidemo.common.util;
 
 import com.aidemo.common.auth.InternalAuthToken;
+import com.aidemo.common.exception.BusinessException;
 import jakarta.servlet.http.HttpServletRequest;
 
 import java.nio.charset.StandardCharsets;
@@ -33,6 +34,8 @@ public final class ServletRequestUtil {
     private static final String OPERATOR_ID_HEADER = "X-Operator-Id";
     private static final String SIG_HEADER = "X-User-Sig";
     private static final String TS_HEADER = "X-User-Ts";
+    private static final String TENANT_ID_HEADER = "X-Tenant-Id";
+    private static final String TENANT_SIG_HEADER = "X-Tenant-Sig";
 
     /** 签名有效期：与网关时钟偏差容忍 5 分钟 */
     private static final long MAX_SKEW_SECONDS = 300L;
@@ -125,19 +128,79 @@ public final class ServletRequestUtil {
 
     /** 校验网关签名与时间窗 */
     private static boolean isTrusted(HttpServletRequest request, String userId) {
+        return isSignatureValid(request, userId + ":" + trimHeader(request, TS_HEADER),
+                request.getHeader(SIG_HEADER));
+    }
+
+    /**
+     * 解析并验签租户 ID（防内网直连篡改 X-Tenant-Id 越权）：
+     * 未传时返回 defaultTenantId；显式传入时校验正整数与 X-Tenant-Sig（HMAC-SHA256(userId:tenantId:ts, internalToken)）。
+     */
+    public static long getTrustedTenantId(HttpServletRequest request, long defaultTenantId) {
+        if (request == null) {
+            return defaultTenantId;
+        }
+        String rawTenant = request.getHeader(TENANT_ID_HEADER);
+        if (rawTenant == null || rawTenant.isBlank()) {
+            return defaultTenantId;
+        }
+        long tenantId;
+        try {
+            tenantId = Long.parseLong(rawTenant.trim());
+        } catch (NumberFormatException e) {
+            throw new BusinessException(400, "X-Tenant-Id 非法");
+        }
+        if (tenantId <= 0) {
+            throw new BusinessException(400, "X-Tenant-Id 非法");
+        }
         if (InternalAuthToken.isExplicitlyDisabled()) {
-            // 运维显式关闭内部鉴权（仅本地单服务调试），保持旧行为，启动日志已 WARN
+            return tenantId;
+        }
+        String subject = resolveSubject(request);
+        if (subject == null) {
+            throw new BusinessException(401, "租户身份签名无效");
+        }
+        String ts = trimHeader(request, TS_HEADER);
+        String payload = subject + ":" + tenantId + ":" + ts;
+        if (!isSignatureValid(request, payload, request.getHeader(TENANT_SIG_HEADER))) {
+            throw new BusinessException(401, "租户身份签名无效");
+        }
+        return tenantId;
+    }
+
+    /** 计算租户身份签名：HMAC-SHA256(userId + ":" + tenantId + ":" + ts, internalToken) */
+    public static String signTenant(String internalToken, String userId, String tenantId, String ts) {
+        if (internalToken == null || internalToken.isBlank()) {
+            return "";
+        }
+        return hmacHex(userId + ":" + tenantId + ":" + ts, internalToken);
+    }
+
+    private static String resolveSubject(HttpServletRequest request) {
+        String operatorId = request.getHeader(OPERATOR_ID_HEADER);
+        if (operatorId != null && !operatorId.isBlank()) {
+            return operatorId.trim();
+        }
+        String userId = request.getHeader(USER_ID_HEADER);
+        return userId != null && !userId.isBlank() ? userId.trim() : null;
+    }
+
+    private static String trimHeader(HttpServletRequest request, String name) {
+        String val = request.getHeader(name);
+        return val == null ? "" : val.trim();
+    }
+
+    private static boolean isSignatureValid(HttpServletRequest request, String payload, String sig) {
+        if (InternalAuthToken.isExplicitlyDisabled()) {
             return true;
         }
         String token = InternalAuthToken.get();
         if (token.isEmpty()) {
-            // fail-closed：令牌未配置时不得采信任何身份头
             LOG.warning("[ServletRequestUtil] 内部令牌未配置，拒绝采信身份头：path="
                     + request.getRequestURI());
             return false;
         }
         String ts = request.getHeader(TS_HEADER);
-        String sig = request.getHeader(SIG_HEADER);
         if (ts == null || sig == null || sig.isBlank()) {
             return false;
         }
@@ -151,7 +214,7 @@ public final class ServletRequestUtil {
         if (Math.abs(now - timestamp) > MAX_SKEW_SECONDS) {
             return false;
         }
-        String expected = hmacHex(userId + ":" + ts.trim(), token);
+        String expected = hmacHex(payload, token);
         return MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8),
                 sig.trim().toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8));
     }

@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.kb.base.mapper.KbWikiPageMapper">
+
+    <insert id="insert" parameterType="com.aidemo.api.kb.base.entity.KbWikiPage">
+        INSERT INTO kb_wiki_page (
+            id, tenant_id, kb_id, category_id, title, aliases, summary, source_doc_ids, entity_ids,
+            approval_status, version, last_change_log, need_review, created_by, updated_by
+        ) VALUES (
+            #{id}, #{tenantId}, #{kbId}, #{categoryId}, #{title}, #{aliases}, #{summary}, #{sourceDocIds}, #{entityIds},
+            #{approvalStatus}, #{version}, #{lastChangeLog}, #{needReview}, #{createdBy}, #{updatedBy}
+        )
+    </insert>
+
+    <select id="selectById" resultType="com.aidemo.api.kb.base.entity.KbWikiPage">
+        SELECT * FROM kb_wiki_page
+        WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
+    </select>
+
+    <select id="selectByIds" resultType="com.aidemo.api.kb.base.entity.KbWikiPage">
+        SELECT * FROM kb_wiki_page
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+          AND id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
+    <select id="selectByTitle" resultType="com.aidemo.api.kb.base.entity.KbWikiPage">
+        SELECT * FROM kb_wiki_page
+        WHERE tenant_id = #{tenantId} AND kb_id = #{kbId} AND title = #{title} AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <update id="updateWithVersion" parameterType="com.aidemo.api.kb.base.entity.KbWikiPage">
+        UPDATE kb_wiki_page
+        SET title = #{title},
+            aliases = #{aliases},
+            summary = #{summary},
+            source_doc_ids = #{sourceDocIds},
+            entity_ids = #{entityIds},
+            approval_status = #{approvalStatus},
+            last_change_log = #{lastChangeLog},
+            need_review = #{needReview},
+            version = version + 1,
+            updated_by = #{updatedBy}
+        WHERE id = #{id} AND tenant_id = #{tenantId} AND version = #{version} AND deleted = 0
+    </update>
+
+    <select id="selectApprovalStatus" resultType="java.lang.String">
+        SELECT approval_status FROM kb_wiki_page
+        WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
+    </select>
+
+    <update id="casApprovalStatus">
+        UPDATE kb_wiki_page
+        SET approval_status = #{to},
+            updated_by = #{userId}
+        WHERE id = #{id} AND tenant_id = #{tenantId} AND approval_status = #{from} AND deleted = 0
+    </update>
+
+    <update id="markNeedReviewByDocId">
+        UPDATE kb_wiki_page
+        SET need_review = 1,
+            updated_by = #{userId}
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND source_doc_ids LIKE CONCAT('%', #{docIdPattern}, '%')
+    </update>
+
+    <update id="softDeleteByDocId">
+        UPDATE kb_wiki_page
+        SET deleted = id,
+            updated_by = #{userId}
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND source_doc_ids LIKE CONCAT('%', #{docIdPattern}, '%')
+    </update>
+
+    <update id="updateNeedReview">
+        UPDATE kb_wiki_page
+        SET need_review = #{needReview},
+            updated_by = #{userId}
+        WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
+    </update>
+
+    <select id="selectScopedPage" resultType="com.aidemo.api.kb.base.entity.KbWikiPage">
+        SELECT * FROM kb_wiki_page
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+          AND kb_id IN <foreach collection="kbIds" item="kid" open="(" separator="," close=")">#{kid}</foreach>
+        <if test="approvalStatus != null and approvalStatus != ''"> AND approval_status = #{approvalStatus}</if>
+        <if test="keyword != null and keyword != ''">
+            AND (title LIKE CONCAT('%', #{keyword}, '%') OR aliases LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY updated_at DESC, id DESC LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countScoped" resultType="long">
+        SELECT COUNT(*) FROM kb_wiki_page
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+          AND kb_id IN <foreach collection="kbIds" item="kid" open="(" separator="," close=")">#{kid}</foreach>
+        <if test="approvalStatus != null and approvalStatus != ''"> AND approval_status = #{approvalStatus}</if>
+        <if test="keyword != null and keyword != ''">
+            AND (title LIKE CONCAT('%', #{keyword}, '%') OR aliases LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+    </select>
+
+    <select id="selectInsightWikis" resultType="com.aidemo.api.kb.base.entity.KbWikiPage">
+        SELECT id, kb_id, category_id, title, aliases, approval_status, source_doc_ids, created_at, updated_at
+        FROM kb_wiki_page
+        WHERE tenant_id = #{tenantId} AND deleted = 0 AND approval_status = 'APPROVED'
+          AND kb_id IN <foreach collection="kbIds" item="kid" open="(" separator="," close=")">#{kid}</foreach>
+        <if test="startTime != null"> AND created_at &gt;= #{startTime}</if>
+        ORDER BY updated_at DESC, id DESC
+    </select>
+
+</mapper>

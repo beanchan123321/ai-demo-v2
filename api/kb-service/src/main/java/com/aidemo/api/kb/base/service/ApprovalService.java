@@ -21,7 +21,7 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 
-/** 通用轻量级审批：DOC / ONTOLOGY 共用一套状态机与审批记录。 */
+/** 通用轻量级审批：DOC / WIKI 共用一套状态机与审批记录。 */
 @Slf4j
 @Service
 public class ApprovalService {
@@ -74,7 +74,9 @@ public class ApprovalService {
     /** 查询业务对象的审批历史记录。 */
     public List<KbApprovalRecord> history(BizType bizType, long bizId) {
         long tenantId = TenantContext.tenantId();
-        target(bizType).currentStatus(tenantId, bizId);
+        ApprovalTarget target = target(bizType);
+        target.currentStatus(tenantId, bizId);
+        target.assertReadable(tenantId, bizId);
         return recordMapper.selectByBiz(tenantId, bizType.name(), bizId);
     }
 
@@ -84,6 +86,7 @@ public class ApprovalService {
         ApprovalTarget target = target(bizType);
 
         ApprovalStatus from = target.currentStatus(tenantId, bizId);
+        target.assertOperable(tenantId, bizId);
         ApprovalStatus to = ApprovalStateMachine.next(from, action);
         if (!target.casStatus(tenantId, bizId, from, to, userId)) {
             log.warn("审批状态并发冲突: tenantId={}, bizType={}, bizId={}, from={}, action={}",

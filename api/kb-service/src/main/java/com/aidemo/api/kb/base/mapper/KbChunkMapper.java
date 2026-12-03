@@ -11,10 +11,24 @@ import java.util.List;
 public interface KbChunkMapper {
 
     @Insert("""
-            INSERT INTO kb_chunk (id, tenant_id, doc_id, content, window_content, window_start, window_end, page_no, sync_status, created_by, updated_by)
-            VALUES (#{id}, #{tenantId}, #{docId}, #{content}, #{windowContent}, #{windowStart}, #{windowEnd}, #{pageNo}, #{syncStatus}, #{createdBy}, #{updatedBy})
+            INSERT INTO kb_chunk (id, tenant_id, doc_id, content, window_content, window_start, window_end, page_no,
+                                  tags, biz_entity, doc_version, doc_status, org_scope, visible_roles, authority_score,
+                                  embedding_model_version, sync_status, created_by, updated_by)
+            VALUES (#{id}, #{tenantId}, #{docId}, #{content}, #{windowContent}, #{windowStart}, #{windowEnd}, #{pageNo},
+                    #{tags}, #{bizEntity}, COALESCE(#{docVersion}, 1), COALESCE(#{docStatus}, 'ACTIVE'),
+                    #{orgScope}, #{visibleRoles}, COALESCE(#{authorityScore}, 1.00),
+                    COALESCE(#{embeddingModelVersion}, 'v1'), #{syncStatus}, #{createdBy}, #{updatedBy})
             """)
     int insert(KbChunk e);
+
+    @Update("""
+            UPDATE kb_chunk SET doc_status = #{docStatus}, updated_by = #{userId}
+            WHERE doc_id = #{docId} AND tenant_id = #{tenantId} AND deleted = 0
+            """)
+    int updateDocStatusByDoc(@Param("tenantId") long tenantId,
+                             @Param("docId") long docId,
+                             @Param("docStatus") String docStatus,
+                             @Param("userId") long userId);
 
     @Select("SELECT * FROM kb_chunk WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0")
     KbChunk selectById(@Param("tenantId") long tenantId, @Param("id") long id);
@@ -67,4 +81,40 @@ public interface KbChunkMapper {
     List<java.util.Map<String, Object>> selectDocChunkCounts(@Param("tenantId") long tenantId,
                                                              @Param("kbIds") List<Long> kbIds,
                                                              @Param("startTime") java.time.LocalDateTime startTime);
+
+    @Select("""
+            <script>
+            SELECT c.*
+            FROM kb_chunk c
+            INNER JOIN kb_document d ON c.doc_id = d.id AND d.tenant_id = c.tenant_id AND d.deleted = 0
+            INNER JOIN kb_base b ON d.kb_id = b.id AND b.tenant_id = d.tenant_id AND b.deleted = 0
+            WHERE c.tenant_id = #{tenantId} AND c.deleted = 0
+              AND d.approval_status = 'APPROVED'
+              AND COALESCE(d.lifecycle_status, 'ACTIVE') = 'ACTIVE'
+              AND (d.effective_until IS NULL OR d.effective_until &gt;= NOW())
+              AND LOCATE(#{titleQuery}, d.title) &gt; 0
+              AND c.id = (
+                  SELECT MIN(c2.id) FROM kb_chunk c2
+                  WHERE c2.tenant_id = c.tenant_id AND c2.doc_id = c.doc_id AND c2.deleted = 0
+              )
+            <if test="kbId != null"> AND d.kb_id = #{kbId}</if>
+            <if test="categoryIds != null and !categoryIds.isEmpty()">
+              AND d.category_id IN <foreach collection="categoryIds" item="cid" open="(" separator="," close=")">#{cid}</foreach>
+            </if>
+            <if test="aclRoles != null and !aclRoles.isEmpty()">
+              AND (b.acl_roles IS NULL OR b.acl_roles = '' OR
+                <foreach collection="aclRoles" item="role" open="(" separator=" OR " close=")">
+                  FIND_IN_SET(#{role}, b.acl_roles) &gt; 0
+                </foreach>
+              )
+            </if>
+            ORDER BY CASE WHEN d.title = #{titleQuery} THEN 0 ELSE 1 END, d.id DESC
+            LIMIT 5
+            </script>
+            """)
+    List<KbChunk> selectTitleMatchedFirstChunks(@Param("tenantId") long tenantId,
+                                                @Param("kbId") Long kbId,
+                                                @Param("categoryIds") List<Long> categoryIds,
+                                                @Param("aclRoles") java.util.Set<String> aclRoles,
+                                                @Param("titleQuery") String titleQuery);
 }

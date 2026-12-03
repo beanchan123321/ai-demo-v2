@@ -891,6 +891,12 @@ public class MaterializedTableRefreshService {
     private String getDorisConfig() {
         DwDatasource ds = datasourceMapper.selectById(DORIS_DATASOURCE_ID);
         if (ds == null) {
+            List<DwDatasource> dorisList = datasourceMapper.selectList("doris", null, 0, 1);
+            if (dorisList != null && !dorisList.isEmpty()) {
+                ds = dorisList.get(0);
+            }
+        }
+        if (ds == null) {
             throw new BusinessException("Doris 数据源不存在：id=" + DORIS_DATASOURCE_ID);
         }
         return ds.getConfiguration();

@@ -40,4 +40,9 @@ public interface SysDepartmentService {
      * 删除部门（逻辑删除，有子部门时不允许删除）
      */
     boolean removeById(Long id);
+
+    /**
+     * 查询用户可见部门 ID 列表（超管返回全部部门，普通用户返回所属部门及其下级部门）
+     */
+    List<Long> getVisibleDepartmentIds(Long userId);
 }

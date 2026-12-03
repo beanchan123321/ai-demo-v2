@@ -60,6 +60,9 @@ public class DwSyncTask {
     
     /** 上次同步水位线，时间戳或最大ID值 */
     private String lastWatermark;
+
+    /** 排除同步列名（逗号分隔，空表示全列同步） */
+    private String excludeColumns;
     
     /** 创建人 */
     private Long createBy;

@@ -1,0 +1,72 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-178",
+  "from": "controller",
+  "to": "backend_developer",
+  "execution_mode": "STANDARD",
+  "goal": "存量后端变更集中入库：把 ADV-158/159/160/162/165/174-177 与 LOCAL-20261201~20261203 系列已完成、但长期滞留在工作区的后端改动按写域一次性提交，不改动代码逻辑",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "git status --porcelain 中 api/**、common/**、gateway/** 路径",
+      "expected": "全部进入本次提交，提交后该写域无残留未提交改动"
+    },
+    {
+      "id": "AC-2",
+      "input": "pre-commit 执行 .codex/hooks/phase0_guard.mjs --git",
+      "expected": "退出码 0，Phase 0 层级绑定校验通过"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/**",
+      "common/**",
+      "gateway/**",
+      "agents/tasks/ADV-178.json"
+    ],
+    "forbidden": [
+      "ops/**",
+      "web/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/backend-standards.md",
+    "agents/tasks/ADV-158.json",
+    "agents/tasks/LOCAL-20261203-AUDIT-LOG-MERGE.json"
+  ],
+  "verify": [
+    "phase0-guard",
+    "git-diff-review"
+  ],
+  "workflow": "java-spring-change",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/**",
+    "common/**",
+    "gateway/**"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": "",
+    "task_key": "ADV-178",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-04",
+    "verification": [
+      "who_am_i",
+      "jql"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING"
+}

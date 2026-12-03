@@ -151,29 +151,45 @@ class OrgScopeAndAclTest {
         KbDocumentMapper docMapper = mock(KbDocumentMapper.class);
         KbChunkMapper chunkMapper = mock(KbChunkMapper.class);
         KbCategoryService categoryService = mock(KbCategoryService.class);
+        com.aidemo.api.kb.base.entity.KbCategory cat = new com.aidemo.api.kb.base.entity.KbCategory();
+        cat.setId(501L);
+        cat.setKbId(1001L);
+        when(categoryService.get(501L)).thenReturn(cat);
 
         KbDocumentService docService = new KbDocumentService(
                 docMapper, chunkMapper, baseService, categoryService, new SnowflakeIdGenerator(1, 1));
         docService.setOrgScopeService(scopeService);
 
-        // 1. 创建文档自动绑定当前用户所属组织 10L
-        KbDocument created = docService.create(new DocumentReq(1001L, null, "技术规范", "a.md", "md"));
-        assertEquals(10L, created.getDeptId());
+        // 0. 未绑定分类拒绝创建
+        BusinessException missingCatEx = assertThrows(BusinessException.class, () ->
+                docService.create(new DocumentReq(1001L, null, "无分类", "a.md", "md")));
+        assertEquals(400, missingCatEx.getCode());
 
-        // 2. 查看下级组织 (11L) 文档允许，但修改/删除下级组织文档被拒绝 (403)
+        // 1. 创建文档自动绑定当前用户所属组织 10L，默认 SELF_DEPT
+        KbDocument created = docService.create(new DocumentReq(1001L, 501L, "技术规范", "a.md", "md"));
+        assertEquals(10L, created.getDeptId());
+        assertEquals("SELF_DEPT", created.getShareType());
+
+        // 2. 仅本单位 (SELF_DEPT) 时，其他单位 (11L) 不可读；被分享单位 (SELECTED_DEPTS 含 10L) 可读但不可写 (403)
         KbDocument childDeptDoc = new KbDocument();
         childDeptDoc.setId(3001L);
         childDeptDoc.setKbId(1001L);
         childDeptDoc.setDeptId(11L);
+        childDeptDoc.setShareType("SELF_DEPT");
         childDeptDoc.setApprovalStatus("DRAFT");
         childDeptDoc.setCreatedBy(888L);
         when(docMapper.selectById(1L, 3001L)).thenReturn(childDeptDoc);
+        BusinessException unsharedEx = assertThrows(BusinessException.class, () -> docService.get(3001L));
+        assertEquals(403, unsharedEx.getCode());
+
+        childDeptDoc.setShareType("SELECTED_DEPTS");
+        childDeptDoc.setAclDeptIds("10");
         KbDocument loaded = docService.get(3001L);
         assertEquals("AI平台组", loaded.getDeptName());
         assertFalse(Boolean.TRUE.equals(loaded.getWritable()));
 
         BusinessException updateChildEx = assertThrows(BusinessException.class, () ->
-                docService.update(3001L, new DocumentReq(1001L, null, "越权修改", "a.md", "md")));
+                docService.update(3001L, new DocumentReq(1001L, 501L, "越权修改", "a.md", "md")));
         assertEquals(403, updateChildEx.getCode());
         BusinessException deleteChildEx = assertThrows(BusinessException.class, () ->
                 docService.delete(3001L));
@@ -183,11 +199,13 @@ class OrgScopeAndAclTest {
         KbDocument sameDeptDoc = new KbDocument();
         sameDeptDoc.setId(3003L);
         sameDeptDoc.setKbId(1001L);
+        sameDeptDoc.setCategoryId(501L);
         sameDeptDoc.setDeptId(10L);
+        sameDeptDoc.setShareType("SELF_DEPT");
         sameDeptDoc.setApprovalStatus("DRAFT");
         sameDeptDoc.setCreatedBy(888L);
         when(docMapper.selectById(1L, 3003L)).thenReturn(sameDeptDoc);
-        KbDocument updatedSameDept = docService.update(3003L, new DocumentReq(1001L, null, "同单位修改", "a.md", "md"));
+        KbDocument updatedSameDept = docService.update(3003L, new DocumentReq(1001L, 501L, "同单位修改", "a.md", "md"));
         assertEquals("同单位修改", updatedSameDept.getTitle());
         docService.delete(3003L);
         verify(docMapper).softDelete(1L, 3003L, 200L);
@@ -197,21 +215,52 @@ class OrgScopeAndAclTest {
         salesDoc.setId(3002L);
         salesDoc.setKbId(1001L);
         salesDoc.setDeptId(20L);
+        salesDoc.setShareType("SELF_DEPT");
         salesDoc.setCreatedBy(888L);
         when(docMapper.selectById(1L, 3002L)).thenReturn(salesDoc);
         BusinessException ex = assertThrows(BusinessException.class, () -> docService.get(3002L));
         assertEquals(403, ex.getCode());
 
-        // 4. 分页查询强制传入 currentUserId=200L 与 subtreeDeptIds=[10L, 11L]
+        // 4. 分页查询强制传入 currentUserId=200L 与 currentDeptId=10L
         when(docMapper.selectScopedPage(eq(1L), eq(List.of(1001L)), anyList(), isNull(), isNull(),
-                eq(200L), argThat(list -> list.containsAll(List.of(10L, 11L)) && !list.contains(20L)),
-                eq(0), eq(10))).thenReturn(List.of(childDeptDoc));
+                eq(200L), eq(10L), eq(0), eq(10))).thenReturn(List.of(childDeptDoc));
         when(docMapper.countScoped(eq(1L), eq(List.of(1001L)), anyList(), isNull(), isNull(),
-                eq(200L), anyList())).thenReturn(1L);
+                eq(200L), eq(10L))).thenReturn(1L);
 
         DocumentQuery q = new DocumentQuery();
         q.setKbId(1001L);
         var res = docService.page(q);
         assertEquals(1, res.getTotal());
+    }
+
+    @Test
+    void joinTableAclDeptIdListShouldTakePrecedenceOverCsv() {
+        AdminApiClient adminClient = mock(AdminApiClient.class);
+        AdminApiClient.UserProfileDto profile = new AdminApiClient.UserProfileDto();
+        profile.setId(200L);
+        profile.setDepartmentId(10L);
+        when(adminClient.getUserProfile(200L)).thenReturn(profile);
+        when(adminClient.listEnabledDepts()).thenReturn(sampleDepts());
+        OrgScopeService scopeService = new OrgScopeService(adminClient);
+        OrgScopeService.UserOrgScope scope = scopeService.resolveScope(200L, Set.of());
+
+        KbBase base = new KbBase();
+        base.setId(1001L);
+        base.setCreatedBy(999L);
+        base.setAclDeptIds("999"); // CSV 不含 10L
+        base.setAclDeptIdList(List.of(10L)); // 中间表含 10L
+        assertTrue(scopeService.isBaseVisible(base, scope));
+
+        KbDocument doc = new KbDocument();
+        doc.setId(2001L);
+        doc.setDeptId(20L);
+        doc.setCreatedBy(999L);
+        doc.setShareType("SELECTED_DEPTS");
+        doc.setAclDeptIds("999"); // CSV 不含 10L
+        doc.setAclDeptIdList(List.of(10L)); // 中间表含 10L
+        assertTrue(scopeService.isDocReadable(doc, scope));
+
+        doc.setAclDeptIdList(List.of(30L)); // 中间表不含 10L
+        assertFalse(scopeService.isDocReadable(doc, scope));
     }
 }

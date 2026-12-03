@@ -118,7 +118,8 @@ public class RouteEvalService {
                 JsonNode node = objectMapper.readTree(res.content());
                 actualAgent = node.path("agentCode").asText("");
                 actualSkill = node.path("skillCode").asText("");
-            } catch (Exception ignored) {
+            } catch (Exception ex) {
+                log.debug("解析路由评测结果失败，按空值统计: {}", ex.getMessage());
             }
 
             boolean agentMatch = c.getExpectedAgentCode().equals(actualAgent);

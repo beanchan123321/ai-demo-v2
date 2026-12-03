@@ -2,7 +2,12 @@
 package com.aidemo.api.admin.service.impl;
 
 import com.aidemo.api.admin.entity.SysDepartment;
+import com.aidemo.api.admin.entity.SysRole;
+import com.aidemo.api.admin.entity.SysUser;
 import com.aidemo.api.admin.mapper.SysDepartmentMapper;
+import com.aidemo.api.admin.mapper.SysRoleMapper;
+import com.aidemo.api.admin.mapper.SysUserMapper;
+import com.aidemo.api.admin.mapper.SysUserRoleMapper;
 import com.aidemo.api.admin.service.SysDepartmentService;
 import com.aidemo.api.admin.vo.SysDepartmentRequest;
 import com.aidemo.common.exception.BusinessException;
@@ -14,9 +19,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.LinkedHashMap;
+import java.util.Objects;
+import java.util.Set;
 import java.util.stream.Collectors;
 import com.aidemo.common.util.TimeZones;
 import com.aidemo.common.util.SqlLikeEscape;
@@ -30,6 +41,9 @@ import com.aidemo.common.util.SqlLikeEscape;
 public class SysDepartmentServiceImpl implements SysDepartmentService {
 
     private final SysDepartmentMapper departmentMapper;
+    private final SysUserMapper userMapper;
+    private final SysUserRoleMapper userRoleMapper;
+    private final SysRoleMapper roleMapper;
 
     @Override
     public List<Map<String, Object>> getDepartmentTree() {
@@ -120,6 +134,67 @@ public class SysDepartmentServiceImpl implements SysDepartmentService {
         boolean success = departmentMapper.deleteById(id) > 0;
         log.info("删除部门结果: {}", success);
         return success;
+    }
+
+    @Override
+    public List<Long> getVisibleDepartmentIds(Long userId) {
+        if (userId == null || userId <= 0) {
+            return List.of();
+        }
+        SysUser user = userMapper.selectById(userId);
+        if (user == null) {
+            return List.of();
+        }
+        List<SysDepartment> allDepts = departmentMapper.selectAll();
+        if (allDepts == null || allDepts.isEmpty()) {
+            return List.of();
+        }
+        if (isSuperAdmin(userId)) {
+            return allDepts.stream()
+                    .map(SysDepartment::getId)
+                    .filter(Objects::nonNull)
+                    .toList();
+        }
+        Long rootDeptId = user.getDepartmentId();
+        if (rootDeptId == null || rootDeptId <= 0) {
+            return List.of();
+        }
+        return collectDescendantDepartments(allDepts, rootDeptId);
+    }
+
+    private List<Long> collectDescendantDepartments(List<SysDepartment> allDepts, Long rootDeptId) {
+        Map<Long, List<Long>> childrenByParent = new LinkedHashMap<>();
+        for (SysDepartment dept : allDepts) {
+            if (dept.getId() != null && dept.getParentId() != null) {
+                childrenByParent.computeIfAbsent(dept.getParentId(), k -> new ArrayList<>()).add(dept.getId());
+            }
+        }
+        Set<Long> visible = new LinkedHashSet<>();
+        Deque<Long> queue = new ArrayDeque<>();
+        queue.add(rootDeptId);
+        while (!queue.isEmpty()) {
+            Long current = queue.poll();
+            if (visible.add(current)) {
+                List<Long> children = childrenByParent.get(current);
+                if (children != null) {
+                    queue.addAll(children);
+                }
+            }
+        }
+        return new ArrayList<>(visible);
+    }
+
+    private boolean isSuperAdmin(Long userId) {
+        if (userId == 1L) {
+            return true;
+        }
+        List<Long> roleIds = userRoleMapper.selectRoleIdsByUserId(userId);
+        if (roleIds == null || roleIds.isEmpty()) {
+            return false;
+        }
+        List<SysRole> roles = roleMapper.selectByIds(roleIds);
+        return roles != null && roles.stream()
+                .anyMatch(r -> "SUPER_ADMIN".equalsIgnoreCase(r.getRoleCode()));
     }
 
     /**

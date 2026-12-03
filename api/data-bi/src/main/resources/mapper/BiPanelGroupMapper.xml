@@ -62,7 +62,7 @@
         FROM bi_panel_group
         WHERE pid = #{pid} AND deleted = 0
         <if test="keyword != null and keyword != ''">
-            AND name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\'
+            AND name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
         </if>
         ORDER BY node_type ASC, create_time DESC
     </select>
@@ -73,7 +73,7 @@
         FROM bi_panel_group
         WHERE deleted = 0
         <if test="keyword != null and keyword != ''">
-            AND name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\'
+            AND name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
         </if>
         ORDER BY node_type ASC, create_time DESC
     </select>
@@ -122,7 +122,7 @@
             )
           )
         <if test="keyword != null and keyword != ''">
-            AND p.name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\'
+            AND p.name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
         </if>
         ORDER BY p.node_type ASC, p.create_time DESC
     </select>

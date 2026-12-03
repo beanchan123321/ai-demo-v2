@@ -33,6 +33,7 @@ import java.util.regex.Pattern;
 public class OntologyDownstreamClient {
 
     private static final String HMAC_ALGORITHM = "HmacSHA256";
+    private static final String KEY_TARGET_TYPE = "targetType";
     private static final Pattern PHONE_PATTERN = Pattern.compile("(?<!\\d)(1[3-9]\\d)\\d{4}(\\d{4})(?!\\d)");
     private static final Pattern ID_CARD_PATTERN = Pattern.compile("(?<!\\d)(\\d{6})\\d{8}(\\d{3}[0-9Xx])(?!\\d)");
     private static final Pattern API_KEY_PATTERN = Pattern.compile("(sk-[a-zA-Z0-9_-]{8,}|Bearer\\s+[a-zA-Z0-9._-]{16,})");
@@ -109,7 +110,7 @@ public class OntologyDownstreamClient {
                                                      String idempotencyKey,
                                                      TenantContext.Ctx ctx) {
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("targetType", targetType);
+        body.put(KEY_TARGET_TYPE, targetType);
         body.put("targetCode", targetCode);
         body.put("params", mappedParams == null ? Collections.emptyMap() : mappedParams);
         Map<String, Object> resp = postJson(
@@ -170,7 +171,7 @@ public class OntologyDownstreamClient {
         try {
             Map<String, Object> resp = postJson(
                     properties.getKbServiceUrl() + "/internal/kb/asset-exists",
-                    Map.of("targetType", targetType, "targetId", targetId),
+                    Map.of(KEY_TARGET_TYPE, targetType, "targetId", targetId),
                     ctx,
                     null);
             if (resp != null && resp.get("data") instanceof Boolean exists) {
@@ -190,7 +191,7 @@ public class OntologyDownstreamClient {
         try {
             Map<String, Object> resp = postJson(
                     properties.getAiAgentServiceUrl() + "/internal/agent/target-enabled",
-                    Map.of("targetType", targetType, "targetCode", targetCode),
+                    Map.of(KEY_TARGET_TYPE, targetType, "targetCode", targetCode),
                     ctx,
                     null);
             if (resp != null && resp.get("data") instanceof Boolean enabled) {
@@ -264,19 +265,28 @@ public class OntologyDownstreamClient {
     private Map<String, Object> postJson(String url, Object body, TenantContext.Ctx ctx, String idempotencyKey) {
         long ts = System.currentTimeMillis() / 1000L;
         String userIdStr = String.valueOf(ctx.userId());
+        String tenantIdStr = String.valueOf(ctx.tenantId());
         String tsStr = String.valueOf(ts);
-        String sig = signIdentity(InternalAuthToken.get(), userIdStr, tsStr);
-        String rolesHeader = ctx.aclRoles() == null ? "" : String.join(",", ctx.aclRoles());
+        String token = InternalAuthToken.get();
+        String sig = signIdentity(token, userIdStr, tsStr);
+        String tenantSig = com.aidemo.common.util.ServletRequestUtil.signTenant(token, userIdStr, tenantIdStr, tsStr);
 
         RestClient.RequestBodySpec spec = restClient.post()
                 .uri(url)
                 .contentType(MediaType.APPLICATION_JSON)
-                .header("X-Tenant-Id", String.valueOf(ctx.tenantId()))
+                .header("X-Tenant-Id", tenantIdStr)
+                .header("X-Tenant-Sig", tenantSig)
                 .header("X-User-Id", userIdStr)
+                .header("X-Operator-Id", userIdStr)
                 .header("X-User-Ts", tsStr)
                 .header("X-User-Sig", sig)
-                .header("X-Acl-Roles", rolesHeader)
-                .header("X-Internal-Token", InternalAuthToken.get());
+                .header("X-Internal-Token", token);
+        if (ctx.operatorName() != null && !ctx.operatorName().isBlank()) {
+            spec.header("X-Operator-Name", ctx.operatorName());
+        }
+        if (ctx.requestId() != null && !ctx.requestId().isBlank()) {
+            spec.header("X-Request-Id", ctx.requestId());
+        }
         if (idempotencyKey != null && !idempotencyKey.isBlank()) {
             spec.header("X-Idempotency-Key", idempotencyKey);
         }

@@ -70,7 +70,7 @@ public class TotpController {
         return Result.success(totpService.bind(userId, username));
     }
 
-    @OperationLog(module = "用户管理", operation = "启用双因素认证", description = "启用双因素认证")
+    @OperationLog(module = "用户管理", operation = "启用双因素认证", description = "启用双因素认证", isAudit = true, riskLevel = "HIGH", resourceType = "SYS_USER")
     @Operation(summary = "启用双因素（校验动态码后生效）")
     @PostMapping("/enable")
     public Result<Void> enable(@RequestHeader(value = "X-User-Id", required = false) String userIdHeader,
@@ -79,7 +79,7 @@ public class TotpController {
         return Result.success();
     }
 
-    @OperationLog(module = "用户管理", operation = "停用双因素认证", description = "停用双因素认证")
+    @OperationLog(module = "用户管理", operation = "停用双因素认证", description = "停用双因素认证", isAudit = true, riskLevel = "HIGH", resourceType = "SYS_USER")
     @Operation(summary = "停用双因素（需当前动态码）")
     @PostMapping("/disable")
     public Result<Void> disable(@RequestHeader(value = "X-User-Id", required = false) String userIdHeader,

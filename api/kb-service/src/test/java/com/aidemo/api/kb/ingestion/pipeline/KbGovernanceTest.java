@@ -36,6 +36,10 @@ class KbGovernanceTest {
         KbChunkMapper chunkMapper = mock(KbChunkMapper.class);
         KbBaseService baseService = mock(KbBaseService.class);
         KbCategoryService categoryService = mock(KbCategoryService.class);
+        com.aidemo.api.kb.base.entity.KbCategory cat = new com.aidemo.api.kb.base.entity.KbCategory();
+        cat.setId(10L);
+        cat.setKbId(100L);
+        when(categoryService.get(10L)).thenReturn(cat);
         when(baseService.get(100L)).thenReturn(new KbBase());
 
         byte[] content = "企业智能中枢知识库文档内容".getBytes(StandardCharsets.UTF_8);
@@ -51,10 +55,10 @@ class KbGovernanceTest {
                 docMapper, chunkMapper, baseService, categoryService, new SnowflakeIdGenerator(1, 1));
 
         BusinessException ex = assertThrows(BusinessException.class, () ->
-                service.upload(100L, null, "doc.md", "doc.md", content, false));
+                service.upload(100L, 10L, "doc.md", "doc.md", content, false));
         assertEquals(409, ex.getCode());
 
-        KbDocument updated = service.upload(100L, null, "new-title.md", "doc.md", content, true);
+        KbDocument updated = service.upload(100L, 10L, "new-title.md", "doc.md", content, true);
         assertEquals(999L, updated.getId());
         assertEquals("new-title.md", updated.getTitle());
         verify(docMapper).update(existing);

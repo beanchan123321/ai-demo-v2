@@ -11,10 +11,10 @@
             AND module = #{query.module}
         </if>
         <if test="query.operatorName != null and query.operatorName != ''">
-            AND operator_name LIKE CONCAT('%', #{query.operatorName}, '%') ESCAPE '\'
+            AND operator_name LIKE CONCAT('%', #{query.operatorName}, '%') ESCAPE '\\'
         </if>
         <if test="query.exceptionType != null and query.exceptionType != ''">
-            AND exception_type LIKE CONCAT('%', #{query.exceptionType}, '%') ESCAPE '\'
+            AND exception_type LIKE CONCAT('%', #{query.exceptionType}, '%') ESCAPE '\\'
         </if>
         <if test="query.startTime != null and query.startTime != ''">
             AND create_time &gt;= #{query.startTime}
@@ -27,10 +27,10 @@
           对其 LIKE '%x%' 会逐行读大字段；异常内容检索走详情弹窗。
         -->
         <if test="query.keyword != null and query.keyword != ''">
-            AND (operation LIKE CONCAT('%', #{query.keyword}, '%') ESCAPE '\'
-                 OR description LIKE CONCAT('%', #{query.keyword}, '%') ESCAPE '\'
-                 OR request_uri LIKE CONCAT('%', #{query.keyword}, '%') ESCAPE '\'
-                 OR exception_type LIKE CONCAT('%', #{query.keyword}, '%') ESCAPE '\')
+            AND (operation LIKE CONCAT('%', #{query.keyword}, '%') ESCAPE '\\'
+                 OR description LIKE CONCAT('%', #{query.keyword}, '%') ESCAPE '\\'
+                 OR request_uri LIKE CONCAT('%', #{query.keyword}, '%') ESCAPE '\\'
+                 OR exception_type LIKE CONCAT('%', #{query.keyword}, '%') ESCAPE '\\')
         </if>
     </sql>
 

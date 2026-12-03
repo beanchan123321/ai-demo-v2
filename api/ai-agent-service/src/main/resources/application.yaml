@@ -48,6 +48,7 @@ ai-agent:
   ai-gateway-url: ${AI_GATEWAY_URL:http://ai-gateway-service:8093}
   kb-service-url: ${KB_SERVICE_URL:http://kb-service:8092}
   monitor-service-url: ${MONITOR_SERVICE_URL:http://monitor-service:8091}
+  admin-api-url: ${ADMIN_API_URL:http://admin-api:8082}
   token-budget-per-run: ${AI_AGENT_TOKEN_BUDGET:32000}
   tool-timeout-ms: ${AI_AGENT_TOOL_TIMEOUT_MS:15000}
 

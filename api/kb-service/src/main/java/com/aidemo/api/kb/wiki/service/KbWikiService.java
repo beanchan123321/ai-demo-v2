@@ -4,6 +4,7 @@ import com.aidemo.api.kb.base.entity.KbApprovalRecord;
 import com.aidemo.api.kb.base.entity.KbBase;
 import com.aidemo.api.kb.base.entity.KbDocument;
 import com.aidemo.api.kb.base.entity.KbWikiPage;
+import com.aidemo.api.kb.base.mapper.KbAclDeptMapper;
 import com.aidemo.api.kb.base.mapper.KbDocumentMapper;
 import com.aidemo.api.kb.base.mapper.KbWikiPageMapper;
 import com.aidemo.api.kb.base.service.ApprovalService;
@@ -11,6 +12,7 @@ import com.aidemo.api.kb.base.service.KbBaseService;
 import com.aidemo.api.kb.common.Checks;
 import com.aidemo.api.kb.common.approval.ApprovalStatus;
 import com.aidemo.api.kb.common.approval.BizType;
+import com.aidemo.api.kb.common.org.OrgScopeService;
 import com.aidemo.api.kb.common.tenant.TenantContext;
 import com.aidemo.api.kb.ingestion.store.WikiEsWriter;
 import com.aidemo.api.kb.wiki.dto.WikiPageUpdateReq;
@@ -19,6 +21,7 @@ import com.aidemo.api.kb.wiki.vo.KbWikiPageVO;
 import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.result.PageResult;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -39,6 +42,7 @@ import java.util.stream.Collectors;
 public class KbWikiService {
 
     private static final int MAX_PAGE_SIZE = 100;
+    private static final String WIKI_ENTITY_NAME = "Wiki 词条";
 
     private final KbWikiPageMapper wikiPageMapper;
     private final KbDocumentMapper documentMapper;
@@ -47,6 +51,18 @@ public class KbWikiService {
     private final WikiEsWriter wikiEsWriter;
     private final KbWikiAsyncTrigger asyncTrigger;
     private final ObjectMapper objectMapper;
+    private OrgScopeService orgScopeService;
+    private KbAclDeptMapper aclDeptMapper;
+
+    @Autowired(required = false)
+    public void setOrgScopeService(OrgScopeService orgScopeService) {
+        this.orgScopeService = orgScopeService;
+    }
+
+    @Autowired(required = false)
+    public void setAclDeptMapper(KbAclDeptMapper aclDeptMapper) {
+        this.aclDeptMapper = aclDeptMapper;
+    }
 
     public KbWikiService(KbWikiPageMapper wikiPageMapper,
                          KbDocumentMapper documentMapper,
@@ -85,8 +101,9 @@ public class KbWikiService {
         List<KbWikiPage> rows = wikiPageMapper.selectScopedPage(
                 tenantId, kbIds, normalizedStatus, trimmedKeyword, offset, safeSize);
         long total = wikiPageMapper.countScoped(tenantId, kbIds, normalizedStatus, trimmedKeyword);
+        List<KbWikiPage> visibleRows = filterReadableWikis(tenantId, rows);
 
-        List<KbWikiPageVO> vos = rows.stream()
+        List<KbWikiPageVO> vos = visibleRows.stream()
                 .map(w -> new KbWikiPageVO(
                         w.getId(),
                         w.getKbId(),
@@ -102,18 +119,20 @@ public class KbWikiService {
                         w.getUpdatedAt()
                 ))
                 .toList();
-        return PageResult.of(vos, total, safePage, safeSize);
+        return PageResult.of(vos, visibleRows.size() < rows.size() ? visibleRows.size() : total, safePage, safeSize);
     }
 
     public KbWikiDetailVO detail(long id) {
         long tenantId = TenantContext.tenantId();
-        KbWikiPage page = Checks.found(wikiPageMapper.selectById(tenantId, id), "Wiki 词条");
+        KbWikiPage page = Checks.found(wikiPageMapper.selectById(tenantId, id), WIKI_ENTITY_NAME);
         KbBase base = kbBaseService.get(page.getKbId());
 
         List<Long> sourceDocIds = parseLongList(page.getSourceDocIds());
-        List<KbWikiDetailVO.SourceDocItem> sourceDocs = sourceDocIds.isEmpty()
+        List<KbDocument> rawDocs = sourceDocIds.isEmpty()
                 ? List.of()
-                : documentMapper.selectByIds(tenantId, sourceDocIds).stream()
+                : documentMapper.selectByIds(tenantId, sourceDocIds);
+        assertWikiDocsReadable(tenantId, rawDocs);
+        List<KbWikiDetailVO.SourceDocItem> sourceDocs = rawDocs.stream()
                         .map(d -> new KbWikiDetailVO.SourceDocItem(
                                 d.getId(), d.getKbId(), d.getTitle(), d.getFileType(),
                                 d.getApprovalStatus(), d.getSyncStatus()))
@@ -126,7 +145,7 @@ public class KbWikiService {
     public KbWikiDetailVO update(long id, WikiPageUpdateReq req) {
         long tenantId = TenantContext.tenantId();
         long userId = TenantContext.userId();
-        KbWikiPage existing = Checks.found(wikiPageMapper.selectById(tenantId, id), "Wiki 词条");
+        KbWikiPage existing = Checks.found(wikiPageMapper.selectById(tenantId, id), WIKI_ENTITY_NAME);
         kbBaseService.get(existing.getKbId());
 
         existing.setTitle(req.getTitle().trim());
@@ -157,7 +176,7 @@ public class KbWikiService {
     public Map<String, Object> resynthesize(long id) {
         long tenantId = TenantContext.tenantId();
         long userId = TenantContext.userId();
-        KbWikiPage existing = Checks.found(wikiPageMapper.selectById(tenantId, id), "Wiki 词条");
+        KbWikiPage existing = Checks.found(wikiPageMapper.selectById(tenantId, id), WIKI_ENTITY_NAME);
         kbBaseService.get(existing.getKbId());
 
         List<Long> sourceDocIds = parseLongList(existing.getSourceDocIds());
@@ -177,7 +196,7 @@ public class KbWikiService {
     @Transactional(rollbackFor = Exception.class)
     public KbApprovalRecord submitApproval(long id, String comment) {
         long tenantId = TenantContext.tenantId();
-        KbWikiPage existing = Checks.found(wikiPageMapper.selectById(tenantId, id), "Wiki 词条");
+        KbWikiPage existing = Checks.found(wikiPageMapper.selectById(tenantId, id), WIKI_ENTITY_NAME);
         kbBaseService.get(existing.getKbId());
         return approvalService.submit(BizType.WIKI, id, comment);
     }
@@ -199,6 +218,68 @@ public class KbWikiService {
                 page.getCreatedAt(),
                 page.getUpdatedAt()
         );
+    }
+
+    private List<KbWikiPage> filterReadableWikis(long tenantId, List<KbWikiPage> rows) {
+        if (orgScopeService == null || TenantContext.get() == null || rows.isEmpty()) {
+            return rows;
+        }
+        List<Long> allDocIds = rows.stream()
+                .flatMap(w -> parseLongList(w.getSourceDocIds()).stream())
+                .distinct()
+                .toList();
+        if (allDocIds.isEmpty()) {
+            return rows;
+        }
+        List<KbDocument> docs = documentMapper.selectByIds(tenantId, allDocIds);
+        hydrateDocAclDepts(tenantId, docs);
+        Map<Long, KbDocument> docMap = docs.stream()
+                .collect(Collectors.toMap(KbDocument::getId, d -> d, (a, b) -> a));
+        OrgScopeService.UserOrgScope scope = orgScopeService.resolveScope(
+                TenantContext.userId(), TenantContext.aclRoles());
+        return rows.stream()
+                .filter(w -> {
+                    List<Long> sids = parseLongList(w.getSourceDocIds());
+                    for (Long docId : sids) {
+                        KbDocument doc = docMap.get(docId);
+                        if (doc != null && !orgScopeService.isDocReadable(doc, scope)) {
+                            return false;
+                        }
+                    }
+                    return true;
+                })
+                .toList();
+    }
+
+    private void assertWikiDocsReadable(long tenantId, List<KbDocument> docs) {
+        if (orgScopeService == null || TenantContext.get() == null || docs.isEmpty()) {
+            return;
+        }
+        hydrateDocAclDepts(tenantId, docs);
+        OrgScopeService.UserOrgScope scope = orgScopeService.resolveScope(
+                TenantContext.userId(), TenantContext.aclRoles());
+        for (KbDocument doc : docs) {
+            if (!orgScopeService.isDocReadable(doc, scope)) {
+                throw new BusinessException(403, "无权访问该 Wiki 词条关联的受限文档");
+            }
+        }
+    }
+
+    private void hydrateDocAclDepts(long tenantId, List<KbDocument> docs) {
+        if (aclDeptMapper == null || docs.isEmpty()) {
+            return;
+        }
+        List<Long> docIds = docs.stream().map(KbDocument::getId).toList();
+        List<KbAclDeptMapper.TargetDeptPair> pairs = aclDeptMapper.selectDocAclPairs(tenantId, docIds);
+        if (pairs == null || pairs.isEmpty()) {
+            return;
+        }
+        Map<Long, List<Long>> map = pairs.stream().collect(Collectors.groupingBy(
+                KbAclDeptMapper.TargetDeptPair::targetId,
+                Collectors.mapping(KbAclDeptMapper.TargetDeptPair::deptId, Collectors.toList())));
+        for (KbDocument doc : docs) {
+            doc.setAclDeptIdList(map.getOrDefault(doc.getId(), List.of()));
+        }
     }
 
     private List<String> parseStringList(String json) {

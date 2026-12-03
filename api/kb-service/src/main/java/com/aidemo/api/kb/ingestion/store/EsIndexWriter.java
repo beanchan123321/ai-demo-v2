@@ -1,9 +1,11 @@
 package com.aidemo.api.kb.ingestion.store;
 
 import co.elastic.clients.elasticsearch.ElasticsearchClient;
+import co.elastic.clients.elasticsearch._types.Script;
 import co.elastic.clients.elasticsearch.core.BulkRequest;
 import co.elastic.clients.elasticsearch.core.SearchResponse;
 import co.elastic.clients.elasticsearch.core.search.Hit;
+import co.elastic.clients.json.JsonData;
 import com.aidemo.api.kb.ingestion.config.IngestionProperties;
 import jakarta.annotation.PreDestroy;
 import lombok.RequiredArgsConstructor;
@@ -22,19 +24,28 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Elasticsearch 索引写入实现：kb_chunk_idx（BM25）与 kg_entity_alias_idx（实体消歧）。
+ * Elasticsearch 索引写入实现：kb_chunk_idx（BM25 + 元数据过滤）与 kg_entity_alias_idx（实体消歧）。
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class EsIndexWriter implements EsStoreWriter {
 
-    // Sonar S1192：重复字段名提取常量
     private static final String FIELD_TENANT_ID = "tenant_id";
     private static final String FIELD_DOC_ID = "doc_id";
     private static final String FIELD_CLASS_CODE = "class_code";
     private static final String FIELD_CANONICAL_NAME = "canonical_name";
     private static final String FIELD_ALIASES = "aliases";
+    private static final String FIELD_TITLE = "title";
+    private static final String FIELD_TAGS = "tags";
+    private static final String FIELD_BIZ_ENTITY = "biz_entity";
+    private static final String FIELD_DOC_VERSION = "doc_version";
+    private static final String FIELD_EFFECTIVE_DATE = "effective_date";
+    private static final String FIELD_DOC_STATUS = "doc_status";
+    private static final String FIELD_ORG_SCOPE = "org_scope";
+    private static final String FIELD_VISIBLE_ROLES = "visible_roles";
+    private static final String FIELD_AUTHORITY_SCORE = "authority_score";
+    private static final String FIELD_EMBEDDING_MODEL_VERSION = "embedding_model_version";
 
     private final IngestionProperties properties;
     private volatile ElasticsearchClient esClient;
@@ -70,17 +81,10 @@ public class EsIndexWriter implements EsStoreWriter {
         try {
             ElasticsearchClient client = getClient();
             ensureChunkIndex(client, chunkIndex);
-            BulkRequest.Builder bulk = new BulkRequest.Builder().refresh(co.elastic.clients.elasticsearch._types.Refresh.True);
+            BulkRequest.Builder bulk = new BulkRequest.Builder()
+                    .refresh(co.elastic.clients.elasticsearch._types.Refresh.True);
             for (EsChunkDoc doc : docs) {
-                Map<String, Object> body = new LinkedHashMap<>();
-                body.put("chunk_id", doc.chunkId());
-                body.put(FIELD_DOC_ID, doc.docId());
-                body.put("kb_id", doc.kbId());
-                body.put("category_id", doc.categoryId());
-                body.put(FIELD_TENANT_ID, doc.tenantId());
-                body.put("acl_roles", doc.aclRoles() != null ? doc.aclRoles() : "");
-                body.put("content", doc.content());
-                body.put("window_content", doc.windowContent());
+                Map<String, Object> body = toEsBody(doc);
                 bulk.operations(op -> op.index(idx -> idx
                         .index(chunkIndex)
                         .id(String.valueOf(doc.chunkId()))
@@ -89,6 +93,69 @@ public class EsIndexWriter implements EsStoreWriter {
             client.bulk(bulk.build());
         } catch (IOException ex) {
             throw new IllegalStateException("写入 ES kb_chunk_idx 失败: " + ex.getMessage(), ex);
+        }
+    }
+
+    @Override
+    public void updateDocStatus(long tenantId, long docId, String docStatus) {
+        if (!properties.getEs().isEnabled() || !StringUtils.hasText(docStatus)) {
+            return;
+        }
+        String chunkIndex = properties.getEs().getChunkIndex();
+        try {
+            ElasticsearchClient client = getClient();
+            if (!indexExists(client, chunkIndex)) {
+                return;
+            }
+            client.updateByQuery(u -> u
+                    .index(chunkIndex)
+                    .refresh(true)
+                    .query(q -> q.bool(b -> b
+                            .filter(f -> f.term(t -> t.field(FIELD_TENANT_ID).value(tenantId)))
+                            .filter(f -> f.term(t -> t.field(FIELD_DOC_ID).value(docId)))))
+                    .script(Script.of(s -> s
+                            .source(ss -> ss.scriptString("ctx._source.doc_status = params.status"))
+                            .params("status", JsonData.of(docStatus)))));
+        } catch (IOException ex) {
+            log.warn("ES 更新 doc_status 失败，降级删除旧版分块以防串台: tenantId={}, docId={}, err={}",
+                    tenantId, docId, ex.getMessage());
+            deleteByDoc(tenantId, docId);
+        }
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public Set<Long> listIndexedDocIds(long tenantId, int limit) {
+        if (!properties.getEs().isEnabled()) {
+            return Set.of();
+        }
+        String chunkIndex = properties.getEs().getChunkIndex();
+        try {
+            ElasticsearchClient client = getClient();
+            if (!indexExists(client, chunkIndex)) {
+                return Set.of();
+            }
+            SearchResponse<Map> resp = client.search(s -> s
+                    .index(chunkIndex)
+                    .size(Math.max(1, Math.min(limit, 5000)))
+                    .source(src -> src.filter(f -> f.includes(FIELD_DOC_ID)))
+                    .query(q -> q.term(t -> t.field(FIELD_TENANT_ID).value(tenantId))), Map.class);
+            Set<Long> docIds = new LinkedHashSet<>();
+            for (Hit<Map> hit : resp.hits().hits()) {
+                Map<String, Object> src = hit.source();
+                if (src != null && src.get(FIELD_DOC_ID) != null) {
+                    Object val = src.get(FIELD_DOC_ID);
+                    if (val instanceof Number n) {
+                        docIds.add(n.longValue());
+                    } else {
+                        docIds.add(Long.parseLong(String.valueOf(val)));
+                    }
+                }
+            }
+            return docIds;
+        } catch (IOException ex) {
+            log.warn("ES 列举 doc_id 失败: tenantId={}, err={}", tenantId, ex.getMessage());
+            return Set.of();
         }
     }
 
@@ -145,6 +212,41 @@ public class EsIndexWriter implements EsStoreWriter {
         }
     }
 
+    private static Map<String, Object> toEsBody(EsChunkDoc doc) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("chunk_id", doc.chunkId());
+        body.put(FIELD_DOC_ID, doc.docId());
+        body.put("kb_id", doc.kbId());
+        body.put("category_id", doc.categoryId());
+        body.put(FIELD_TENANT_ID, doc.tenantId());
+        body.put("acl_roles", doc.aclRoles() != null ? doc.aclRoles() : "");
+        body.put(FIELD_TITLE, doc.title() != null ? doc.title() : "");
+        body.put("content", doc.content());
+        body.put("window_content", doc.windowContent());
+        body.put(FIELD_TAGS, splitCsv(doc.tags()));
+        body.put(FIELD_BIZ_ENTITY, doc.bizEntity() != null ? doc.bizEntity() : "");
+        body.put(FIELD_DOC_VERSION, doc.docVersion() > 0 ? doc.docVersion() : 1);
+        body.put(FIELD_EFFECTIVE_DATE, doc.effectiveDate() != null ? doc.effectiveDate() : "");
+        body.put(FIELD_DOC_STATUS, StringUtils.hasText(doc.docStatus()) ? doc.docStatus() : "ACTIVE");
+        body.put(FIELD_ORG_SCOPE, splitCsv(doc.orgScope()));
+        body.put(FIELD_VISIBLE_ROLES, splitCsv(doc.visibleRoles()));
+        body.put(FIELD_AUTHORITY_SCORE, doc.authorityScore() > 0 ? doc.authorityScore() : 1.0);
+        body.put(FIELD_EMBEDDING_MODEL_VERSION,
+                StringUtils.hasText(doc.embeddingModelVersion()) ? doc.embeddingModelVersion() : "v1");
+        return body;
+    }
+
+    private static List<String> splitCsv(String raw) {
+        if (!StringUtils.hasText(raw)) {
+            return List.of();
+        }
+        return Arrays.stream(raw.split(","))
+                .map(String::trim)
+                .filter(StringUtils::hasText)
+                .distinct()
+                .toList();
+    }
+
     private boolean indexExists(ElasticsearchClient client, String index) throws IOException {
         return client.indices().exists(e -> e.index(index)).value();
     }
@@ -160,8 +262,18 @@ public class EsIndexWriter implements EsStoreWriter {
                 .properties("category_id", p -> p.long_(l -> l))
                 .properties(FIELD_TENANT_ID, p -> p.long_(l -> l))
                 .properties("acl_roles", p -> p.keyword(k -> k))
+                .properties(FIELD_TITLE, p -> p.text(t -> t.fields("keyword", f -> f.keyword(k -> k))))
                 .properties("content", p -> p.text(t -> t))
-                .properties("window_content", p -> p.text(t -> t))));
+                .properties("window_content", p -> p.text(t -> t))
+                .properties(FIELD_TAGS, p -> p.text(t -> t.fields("keyword", f -> f.keyword(k -> k))))
+                .properties(FIELD_BIZ_ENTITY, p -> p.keyword(k -> k))
+                .properties(FIELD_DOC_VERSION, p -> p.integer(i -> i))
+                .properties(FIELD_EFFECTIVE_DATE, p -> p.keyword(k -> k))
+                .properties(FIELD_DOC_STATUS, p -> p.keyword(k -> k))
+                .properties(FIELD_ORG_SCOPE, p -> p.keyword(k -> k))
+                .properties(FIELD_VISIBLE_ROLES, p -> p.keyword(k -> k))
+                .properties(FIELD_AUTHORITY_SCORE, p -> p.double_(d -> d))
+                .properties(FIELD_EMBEDDING_MODEL_VERSION, p -> p.keyword(k -> k))));
     }
 
     private synchronized void ensureAliasIndex(ElasticsearchClient client, String index) throws IOException {

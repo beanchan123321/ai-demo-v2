@@ -55,7 +55,7 @@
         FROM sys_dept
         WHERE deleted = 0
         <if test="name != null and name != ''">
-            AND name LIKE CONCAT('%', #{name}, '%') ESCAPE '\'
+            AND name LIKE CONCAT('%', #{name}, '%') ESCAPE '\\'
         </if>
         <if test="status != null">
             AND status = #{status}

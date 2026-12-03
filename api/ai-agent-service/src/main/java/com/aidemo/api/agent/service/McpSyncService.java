@@ -56,6 +56,10 @@ public class McpSyncService {
         return list;
     }
 
+    private static final String FIELD_RESULT = "result";
+    private static final String FIELD_TOOLS = "tools";
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+
     public AiMcpServer save(McpServerReq req) {
         long tenantId = TenantContext.require().tenantId();
         if (req.code() == null || req.code().isBlank() || req.endpointUrl() == null || req.endpointUrl().isBlank()) {
@@ -66,21 +70,7 @@ public class McpSyncService {
                 ? encrypt(req.authHeaderJson()) : null;
 
         if (req.id() != null) {
-            AiMcpServer existing = mcpMapper.findById(tenantId, req.id());
-            if (existing == null) {
-                throw new BusinessException(404, "MCP Server 不存在");
-            }
-            existing.setName(req.name() != null ? req.name().trim() : existing.getName());
-            existing.setEndpointUrl(req.endpointUrl().trim());
-            existing.setTransport(transport);
-            if (encAuth != null) {
-                existing.setAuthConfigEnc(encAuth);
-            }
-            existing.setEnabled(req.enabled() == null || req.enabled());
-            mcpMapper.update(existing);
-            existing.setAuthConfigEnc(null);
-            log.info("更新 MCP Server: tenantId={}, id={}, code={}", tenantId, existing.getId(), existing.getCode());
-            return existing;
+            return updateExistingServer(tenantId, req, transport, encAuth);
         }
 
         if (mcpMapper.findByCode(tenantId, req.code().trim()) != null) {
@@ -99,6 +89,26 @@ public class McpSyncService {
         entity.setAuthConfigEnc(null);
         log.info("注册 MCP Server: tenantId={}, id={}, code={}", tenantId, entity.getId(), entity.getCode());
         return entity;
+    }
+
+    private AiMcpServer updateExistingServer(long tenantId, McpServerReq req, String transport, String encAuth) {
+        AiMcpServer existing = mcpMapper.findById(tenantId, req.id());
+        if (existing == null) {
+            throw new BusinessException(404, "MCP Server 不存在");
+        }
+        if (req.name() != null) {
+            existing.setName(req.name().trim());
+        }
+        existing.setEndpointUrl(req.endpointUrl().trim());
+        existing.setTransport(transport);
+        if (encAuth != null) {
+            existing.setAuthConfigEnc(encAuth);
+        }
+        existing.setEnabled(req.enabled() == null || req.enabled());
+        mcpMapper.update(existing);
+        existing.setAuthConfigEnc(null);
+        log.info("更新 MCP Server: tenantId={}, id={}, code={}", tenantId, existing.getId(), existing.getCode());
+        return existing;
     }
 
     public void delete(long id) {
@@ -176,11 +186,11 @@ public class McpSyncService {
             applyAuthHeaders(spec, server);
             String body = spec.body(rpc).retrieve().body(String.class);
             JsonNode root = objectMapper.readTree(body == null ? "{}" : body);
-            if (root.has("result") && root.get("result").has("tools")) {
-                return root.get("result").get("tools");
+            if (root.has(FIELD_RESULT) && root.get(FIELD_RESULT).has(FIELD_TOOLS)) {
+                return root.get(FIELD_RESULT).get(FIELD_TOOLS);
             }
-            if (root.has("tools")) {
-                return root.get("tools");
+            if (root.has(FIELD_TOOLS)) {
+                return root.get(FIELD_TOOLS);
             }
             return objectMapper.createArrayNode();
         } catch (Exception ex) {
@@ -203,7 +213,7 @@ public class McpSyncService {
         }
     }
 
-    private byte[] deriveAesKey() throws Exception {
+    private byte[] deriveAesKey() throws java.security.NoSuchAlgorithmException {
         String raw = InternalAuthToken.isConfigured() ? InternalAuthToken.get() : "ai-agent-local-dev-key";
         return MessageDigest.getInstance("SHA-256").digest(raw.getBytes(StandardCharsets.UTF_8));
     }
@@ -211,7 +221,7 @@ public class McpSyncService {
     private String encrypt(String plain) {
         try {
             byte[] iv = new byte[GCM_IV_LEN];
-            new SecureRandom().nextBytes(iv);
+            SECURE_RANDOM.nextBytes(iv);
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(Cipher.ENCRYPT_MODE, new SecretKeySpec(deriveAesKey(), "AES"), new GCMParameterSpec(GCM_TAG_BITS, iv));
             byte[] enc = cipher.doFinal(plain.getBytes(StandardCharsets.UTF_8));
@@ -224,7 +234,7 @@ public class McpSyncService {
         }
     }
 
-    private String decrypt(String cipherText) throws Exception {
+    private String decrypt(String cipherText) throws java.security.GeneralSecurityException {
         byte[] combined = Base64.getDecoder().decode(cipherText);
         byte[] iv = Arrays.copyOfRange(combined, 0, GCM_IV_LEN);
         byte[] enc = Arrays.copyOfRange(combined, GCM_IV_LEN, combined.length);

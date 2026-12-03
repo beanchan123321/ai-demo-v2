@@ -45,6 +45,12 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class OntGovernanceService {
 
+    private static final String STATUS_UNKNOWN = "UNKNOWN";
+    private static final String STATUS_DRIFTED = "DRIFTED";
+    private static final String STATUS_SYNCED = "SYNCED";
+    private static final String KIND_KNOWLEDGE = "KNOWLEDGE";
+    private static final String KIND_ACTION = "ACTION";
+
     private final OntClassMapper classMapper;
     private final OntPropertyMapper propertyMapper;
     private final OntRelationMapper relationMapper;
@@ -74,19 +80,19 @@ public class OntGovernanceService {
                 futures.add(CompletableFuture.supplyAsync(() -> checkDataBinding(tenantId, db, ctx), vte)
                         .orTimeout(timeoutMs, TimeUnit.MILLISECONDS)
                         .exceptionally(ex -> new OntologyHubDtos.DriftItem(
-                                "DATA", db.getId(), db.getClassId(), db.getDatasetOrTable(), "UNKNOWN", "检查超时")));
+                                "DATA", db.getId(), db.getClassId(), db.getDatasetOrTable(), STATUS_UNKNOWN, "检查超时")));
             }
             for (OntKnowledgeBinding kb : kbBindings) {
                 futures.add(CompletableFuture.supplyAsync(() -> checkKnowledgeBinding(tenantId, kb, ctx), vte)
                         .orTimeout(timeoutMs, TimeUnit.MILLISECONDS)
                         .exceptionally(ex -> new OntologyHubDtos.DriftItem(
-                                "KNOWLEDGE", kb.getId(), kb.getClassId(), kb.getTargetType() + ":" + kb.getTargetId(), "UNKNOWN", "检查超时")));
+                                KIND_KNOWLEDGE, kb.getId(), kb.getClassId(), kb.getTargetType() + ":" + kb.getTargetId(), STATUS_UNKNOWN, "检查超时")));
             }
             for (OntAction act : actions) {
                 futures.add(CompletableFuture.supplyAsync(() -> checkActionBinding(tenantId, act, ctx), vte)
                         .orTimeout(timeoutMs, TimeUnit.MILLISECONDS)
                         .exceptionally(ex -> new OntologyHubDtos.DriftItem(
-                                "ACTION", act.getId(), act.getClassId(), act.getActionCode(), "UNKNOWN", "检查超时")));
+                                KIND_ACTION, act.getId(), act.getClassId(), act.getActionCode(), STATUS_UNKNOWN, "检查超时")));
             }
 
             for (CompletableFuture<OntologyHubDtos.DriftItem> f : futures) {
@@ -94,8 +100,8 @@ public class OntGovernanceService {
             }
         }
 
-        int drifted = (int) items.stream().filter(i -> "DRIFTED".equals(i.status())).count();
-        int degraded = (int) items.stream().filter(i -> "UNKNOWN".equals(i.status())).count();
+        int drifted = (int) items.stream().filter(i -> STATUS_DRIFTED.equals(i.status())).count();
+        int degraded = (int) items.stream().filter(i -> STATUS_UNKNOWN.equals(i.status())).count();
         if (drifted > 0) {
             eventPublisher.publishChanged(tenantId, null, "DRIFT_DETECTED", null);
         }
@@ -157,41 +163,17 @@ public class OntGovernanceService {
         String pk = req.primaryKeyField();
         String display = req.displayField();
         Map<String, String> fieldMapping = new LinkedHashMap<>();
-        int propCount = 0;
-
         for (OntologyHubDtos.ColumnMeta col : columns) {
             if (col.columnName() == null || col.columnName().isBlank()) {
                 continue;
             }
-            if ((pk == null || pk.isBlank()) && Boolean.TRUE.equals(col.primaryKey())) {
-                pk = col.columnName();
-            }
-            if ((display == null || display.isBlank()) && col.columnName().toLowerCase(Locale.ROOT).contains("name")) {
-                display = col.columnName();
-            }
-            OntProperty p = new OntProperty();
-            p.setId(idGenerator.nextId());
-            p.setTenantId(tenantId);
-            p.setClassId(ontClass.getId());
-            p.setCode(col.columnName().trim());
-            p.setName(col.comment() != null && !col.comment().isBlank() ? col.comment().trim() : col.columnName().trim());
-            p.setDataType(mapSqlType(col.dataType()));
-            p.setIsRequired(!Boolean.TRUE.equals(col.nullable()));
-            p.setAliasesJson("[]");
-            p.setPropertyKind("ATTRIBUTE");
-            p.setCreatedBy(userId);
-            p.setUpdatedBy(userId);
-            propertyMapper.insert(p);
-            fieldMapping.put(p.getCode(), col.columnName().trim());
-            propCount++;
+            pk = resolvePrimaryKeyCandidate(pk, col);
+            display = resolveDisplayCandidate(display, col);
+            createDraftProperty(tenantId, userId, ontClass.getId(), col, fieldMapping);
         }
 
-        if (pk == null || pk.isBlank()) {
-            pk = "id";
-        }
-        if (display == null || display.isBlank()) {
-            display = pk;
-        }
+        pk = (pk == null || pk.isBlank()) ? "id" : pk;
+        display = (display == null || display.isBlank()) ? pk : display;
 
         OntDataBinding binding = new OntDataBinding();
         binding.setId(idGenerator.nextId());
@@ -204,13 +186,47 @@ public class OntGovernanceService {
         binding.setFieldMappingJson(writeJson(fieldMapping));
         binding.setRowScopeField(req.rowScopeField());
         binding.setMaskRuleCodesJson("[]");
-        binding.setDriftStatus("SYNCED");
+        binding.setDriftStatus(STATUS_SYNCED);
         binding.setEnabled(true);
         bindingMapper.insertDataBinding(binding);
 
+        int propCount = fieldMapping.size();
         log.info("反向生成本体草稿: tenantId={}, classCode={}, props={}, table={}",
                 tenantId, classCode, propCount, req.datasetOrTable());
         return new OntologyHubDtos.ReverseDraftVO(ontClass.getId(), classCode, className, propCount, binding.getId());
+    }
+
+    private static String resolvePrimaryKeyCandidate(String current, OntologyHubDtos.ColumnMeta col) {
+        if ((current == null || current.isBlank()) && Boolean.TRUE.equals(col.primaryKey())) {
+            return col.columnName();
+        }
+        return current;
+    }
+
+    private static String resolveDisplayCandidate(String current, OntologyHubDtos.ColumnMeta col) {
+        if ((current == null || current.isBlank()) && col.columnName().toLowerCase(Locale.ROOT).contains("name")) {
+            return col.columnName();
+        }
+        return current;
+    }
+
+    private void createDraftProperty(long tenantId, long userId, long classId,
+                                     OntologyHubDtos.ColumnMeta col, Map<String, String> fieldMapping) {
+        String colName = col.columnName().trim();
+        OntProperty p = new OntProperty();
+        p.setId(idGenerator.nextId());
+        p.setTenantId(tenantId);
+        p.setClassId(classId);
+        p.setCode(colName);
+        p.setName(col.comment() != null && !col.comment().isBlank() ? col.comment().trim() : colName);
+        p.setDataType(mapSqlType(col.dataType()));
+        p.setIsRequired(!Boolean.TRUE.equals(col.nullable()));
+        p.setAliasesJson("[]");
+        p.setPropertyKind("ATTRIBUTE");
+        p.setCreatedBy(userId);
+        p.setUpdatedBy(userId);
+        propertyMapper.insert(p);
+        fieldMapping.put(p.getCode(), colName);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -258,102 +274,105 @@ public class OntGovernanceService {
         }
 
         // 清空当前租户数据并恢复快照
-        bindingMapper.deleteAllActionsByTenant(tenantId);
-        bindingMapper.deleteAllKnowledgeBindingsByTenant(tenantId);
-        bindingMapper.deleteAllDataBindingsByTenant(tenantId);
-        relationMapper.softDeleteAllByTenant(tenantId, userId);
-        propertyMapper.softDeleteAllByTenant(tenantId, userId);
-        classMapper.softDeleteAllByTenant(tenantId, userId);
-
-        if (payload.classes() != null) {
-            for (OntClass c : payload.classes()) {
-                c.setId(idGenerator.nextId());
-                c.setTenantId(tenantId);
-                c.setUpdatedBy(userId);
-                classMapper.insert(c);
-            }
-        }
-        if (payload.properties() != null) {
-            for (OntProperty p : payload.properties()) {
-                p.setId(idGenerator.nextId());
-                p.setTenantId(tenantId);
-                p.setUpdatedBy(userId);
-                propertyMapper.insert(p);
-            }
-        }
-        if (payload.relations() != null) {
-            for (OntRelation r : payload.relations()) {
-                r.setId(idGenerator.nextId());
-                r.setTenantId(tenantId);
-                r.setUpdatedBy(userId);
-                relationMapper.insert(r);
-            }
-        }
-        if (payload.dataBindings() != null) {
-            for (OntDataBinding db : payload.dataBindings()) {
-                db.setId(idGenerator.nextId());
-                db.setTenantId(tenantId);
-                bindingMapper.insertDataBinding(db);
-            }
-        }
-        if (payload.knowledgeBindings() != null) {
-            for (OntKnowledgeBinding kb : payload.knowledgeBindings()) {
-                kb.setId(idGenerator.nextId());
-                kb.setTenantId(tenantId);
-                bindingMapper.insertKnowledgeBinding(kb);
-            }
-        }
-        if (payload.actions() != null) {
-            for (OntAction act : payload.actions()) {
-                act.setId(idGenerator.nextId());
-                act.setTenantId(tenantId);
-                bindingMapper.insertAction(act);
-            }
-        }
+        clearTenantOntologyData(tenantId, userId);
+        restoreSnapshotClassesAndProps(tenantId, userId, payload);
+        restoreSnapshotBindings(tenantId, payload);
 
         eventPublisher.publishChanged(tenantId, null, "ROLLED_BACK", snapshot.getVersionTag());
         log.info("本体已回滚至快照: tenantId={}, snapshotId={}, tag={}", tenantId, snapshotId, snapshot.getVersionTag());
         return snapshot;
     }
 
+    private void clearTenantOntologyData(long tenantId, long userId) {
+        bindingMapper.deleteAllActionsByTenant(tenantId);
+        bindingMapper.deleteAllKnowledgeBindingsByTenant(tenantId);
+        bindingMapper.deleteAllDataBindingsByTenant(tenantId);
+        relationMapper.softDeleteAllByTenant(tenantId, userId);
+        propertyMapper.softDeleteAllByTenant(tenantId, userId);
+        classMapper.softDeleteAllByTenant(tenantId, userId);
+    }
+
+    private void restoreSnapshotClassesAndProps(long tenantId, long userId, SnapshotPayload payload) {
+        for (OntClass c : safeList(payload.classes())) {
+            c.setId(idGenerator.nextId());
+            c.setTenantId(tenantId);
+            c.setUpdatedBy(userId);
+            classMapper.insert(c);
+        }
+        for (OntProperty p : safeList(payload.properties())) {
+            p.setId(idGenerator.nextId());
+            p.setTenantId(tenantId);
+            p.setUpdatedBy(userId);
+            propertyMapper.insert(p);
+        }
+        for (OntRelation r : safeList(payload.relations())) {
+            r.setId(idGenerator.nextId());
+            r.setTenantId(tenantId);
+            r.setUpdatedBy(userId);
+            relationMapper.insert(r);
+        }
+    }
+
+    private void restoreSnapshotBindings(long tenantId, SnapshotPayload payload) {
+        for (OntDataBinding db : safeList(payload.dataBindings())) {
+            db.setId(idGenerator.nextId());
+            db.setTenantId(tenantId);
+            bindingMapper.insertDataBinding(db);
+        }
+        for (OntKnowledgeBinding kb : safeList(payload.knowledgeBindings())) {
+            kb.setId(idGenerator.nextId());
+            kb.setTenantId(tenantId);
+            bindingMapper.insertKnowledgeBinding(kb);
+        }
+        for (OntAction act : safeList(payload.actions())) {
+            act.setId(idGenerator.nextId());
+            act.setTenantId(tenantId);
+            bindingMapper.insertAction(act);
+        }
+    }
+
+    private static <T> List<T> safeList(List<T> list) {
+        return list == null ? List.of() : list;
+    }
+
     private OntologyHubDtos.DriftItem checkDataBinding(long tenantId, OntDataBinding db, TenantContext.Ctx ctx) {
         List<OntologyHubDtos.ColumnMeta> cols = downstreamClient.fetchTableColumns(
                 db.getSourceService(), db.getDatasetOrTable(), ctx);
         if (cols == null) {
-            return new OntologyHubDtos.DriftItem("DATA", db.getId(), db.getClassId(), db.getDatasetOrTable(), "UNKNOWN", "下游数据源不可达");
+            return new OntologyHubDtos.DriftItem("DATA", db.getId(), db.getClassId(), db.getDatasetOrTable(), STATUS_UNKNOWN, "下游数据源不可达");
         }
         if (cols.isEmpty()) {
-            bindingMapper.updateDataBindingDrift(tenantId, db.getId(), "DRIFTED");
-            return new OntologyHubDtos.DriftItem("DATA", db.getId(), db.getClassId(), db.getDatasetOrTable(), "DRIFTED", "物理表或数据集不存在");
+            bindingMapper.updateDataBindingDrift(tenantId, db.getId(), STATUS_DRIFTED);
+            return new OntologyHubDtos.DriftItem("DATA", db.getId(), db.getClassId(), db.getDatasetOrTable(), STATUS_DRIFTED, "物理表或数据集不存在");
         }
         Set<String> colNames = cols.stream().map(OntologyHubDtos.ColumnMeta::columnName).collect(Collectors.toSet());
         if (!colNames.contains(db.getPrimaryKeyField()) || !colNames.contains(db.getDisplayField())) {
-            bindingMapper.updateDataBindingDrift(tenantId, db.getId(), "DRIFTED");
-            return new OntologyHubDtos.DriftItem("DATA", db.getId(), db.getClassId(), db.getDatasetOrTable(), "DRIFTED", "主键或展示字段在物理表中已缺失");
+            bindingMapper.updateDataBindingDrift(tenantId, db.getId(), STATUS_DRIFTED);
+            return new OntologyHubDtos.DriftItem("DATA", db.getId(), db.getClassId(), db.getDatasetOrTable(), STATUS_DRIFTED, "主键或展示字段在物理表中已缺失");
         }
-        bindingMapper.updateDataBindingDrift(tenantId, db.getId(), "SYNCED");
-        return new OntologyHubDtos.DriftItem("DATA", db.getId(), db.getClassId(), db.getDatasetOrTable(), "SYNCED", "字段校验通过");
+        bindingMapper.updateDataBindingDrift(tenantId, db.getId(), STATUS_SYNCED);
+        return new OntologyHubDtos.DriftItem("DATA", db.getId(), db.getClassId(), db.getDatasetOrTable(), STATUS_SYNCED, "字段校验通过");
     }
 
     private OntologyHubDtos.DriftItem checkKnowledgeBinding(long tenantId, OntKnowledgeBinding kb, TenantContext.Ctx ctx) {
         Boolean exists = downstreamClient.checkKnowledgeAssetExists(kb.getTargetType(), kb.getTargetId(), ctx);
         if (exists == null) {
-            return new OntologyHubDtos.DriftItem("KNOWLEDGE", kb.getId(), kb.getClassId(), kb.getTargetType() + ":" + kb.getTargetId(), "UNKNOWN", "kb-service 不可达");
+            return new OntologyHubDtos.DriftItem(KIND_KNOWLEDGE, kb.getId(), kb.getClassId(), kb.getTargetType() + ":" + kb.getTargetId(), STATUS_UNKNOWN, "kb-service 不可达");
         }
-        String status = exists ? "SYNCED" : "DRIFTED";
+        String status = exists ? STATUS_SYNCED : STATUS_DRIFTED;
         bindingMapper.updateKnowledgeBindingDrift(tenantId, kb.getId(), status);
-        return new OntologyHubDtos.DriftItem("KNOWLEDGE", kb.getId(), kb.getClassId(),
+        return new OntologyHubDtos.DriftItem(KIND_KNOWLEDGE, kb.getId(), kb.getClassId(),
                 kb.getTargetType() + ":" + kb.getTargetId(), status, exists ? "知识资产有效" : "关联文档/Wiki已删除或归档");
     }
 
     private OntologyHubDtos.DriftItem checkActionBinding(long tenantId, OntAction act, TenantContext.Ctx ctx) {
         Boolean enabled = downstreamClient.checkAgentTargetEnabled(act.getTargetType(), act.getTargetCode(), ctx);
         if (enabled == null) {
-            return new OntologyHubDtos.DriftItem("ACTION", act.getId(), act.getClassId(), act.getActionCode(), "UNKNOWN", "ai-agent-service 不可达");
+            return new OntologyHubDtos.DriftItem(KIND_ACTION, act.getId(), act.getClassId(), act.getActionCode(), STATUS_UNKNOWN, "ai-agent-service 不可达");
         }
-        String status = enabled ? "SYNCED" : "DRIFTED";
+        String status = enabled ? STATUS_SYNCED : STATUS_DRIFTED;
         bindingMapper.updateActionDrift(tenantId, act.getId(), status);
-        return new OntologyHubDtos.DriftItem("ACTION", act.getId(), act.getClassId(),
+        return new OntologyHubDtos.DriftItem(KIND_ACTION, act.getId(), act.getClassId(),
                 act.getActionCode(), status, enabled ? "Tool/Skill 可用" : "关联 Tool/Skill 已停用或不存在");
     }
 
@@ -366,7 +385,7 @@ public class OntGovernanceService {
     }
 
     private static String toCamelOrCode(String table) {
-        return table == null ? "draft_class" : table.trim().replaceAll("[^a-zA-Z0-9_]", "_");
+        return table == null ? "draft_class" : table.trim().replaceAll("\\W", "_");
     }
 
     private static String mapSqlType(String sqlType) {

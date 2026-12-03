@@ -32,6 +32,11 @@ public class WikiAutoSyncListener {
         if (event == null) {
             return;
         }
+        if (event.skipWikiSynthesis()) {
+            log.info("低密度/清单/日志文档跳过 LLM Wiki 合成（成本治理）: tenantId={}, docId={}",
+                    event.tenantId(), event.docId());
+            return;
+        }
         log.info("收到文档入库完成事件，触发 Wiki 自动合成: tenantId={}, docId={}", event.tenantId(), event.docId());
         wikiSynthesizerService.synthesizeAndSync(event);
     }

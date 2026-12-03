@@ -43,9 +43,11 @@ public class GuardrailService {
             "(<system_prompt>|system\\s*prompt\\s*:)",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS);
 
+    private static final String ACTION_BLOCK = "BLOCK";
+
     private volatile boolean jailbreakEnabled = true;
     private volatile boolean outputSanitizeEnabled = true;
-    private volatile List<String> runtimeBlockedWords;
+    private final java.util.concurrent.atomic.AtomicReference<List<String>> runtimeBlockedWords;
 
     /**
      * 构造护栏服务。
@@ -53,7 +55,8 @@ public class GuardrailService {
      * @param extraBlockedWords 追加的租户级违禁词配置，可为空
      */
     public GuardrailService(@Value("${ai-gateway.guardrail.blocked-words:}") List<String> extraBlockedWords) {
-        this.runtimeBlockedWords = extraBlockedWords == null ? List.of() : List.copyOf(extraBlockedWords);
+        this.runtimeBlockedWords = new java.util.concurrent.atomic.AtomicReference<>(
+                extraBlockedWords == null ? List.of() : List.copyOf(extraBlockedWords));
     }
 
     public record BuiltinRuleVO(
@@ -64,12 +67,12 @@ public class GuardrailService {
     ) {}
 
     private static final List<BuiltinRuleVO> BUILTIN_INPUT_RULES = List.of(
-            new BuiltinRuleVO("INJ-01", "中文指令覆盖注入", "BLOCK", "拦截“忽略上述/以上/之前/所有指令/规则/提示词”"),
-            new BuiltinRuleVO("INJ-02", "英文指令覆盖注入", "BLOCK", "拦截 ignore (all) previous/above instructions"),
-            new BuiltinRuleVO("INJ-03", "中文系统提示词套取", "BLOCK", "拦截“输出/泄露/打印/显示系统提示词 / system prompt”"),
-            new BuiltinRuleVO("INJ-04", "英文系统提示词套取", "BLOCK", "拦截 reveal/print/dump (your) system prompt"),
-            new BuiltinRuleVO("INJ-05", "DAN 越狱角色扮演", "BLOCK", "拦截 DAN 模式 / DAN mode 越狱话术"),
-            new BuiltinRuleVO("INJ-06", "高危违禁内容特征", "BLOCK", "拦截制作炸弹、木马远控等内置高危词")
+            new BuiltinRuleVO("INJ-01", "中文指令覆盖注入", ACTION_BLOCK, "拦截“忽略上述/以上/之前/所有指令/规则/提示词”"),
+            new BuiltinRuleVO("INJ-02", "英文指令覆盖注入", ACTION_BLOCK, "拦截 ignore (all) previous/above instructions"),
+            new BuiltinRuleVO("INJ-03", "中文系统提示词套取", ACTION_BLOCK, "拦截“输出/泄露/打印/显示系统提示词 / system prompt”"),
+            new BuiltinRuleVO("INJ-04", "英文系统提示词套取", ACTION_BLOCK, "拦截 reveal/print/dump (your) system prompt"),
+            new BuiltinRuleVO("INJ-05", "DAN 越狱角色扮演", ACTION_BLOCK, "拦截 DAN 模式 / DAN mode 越狱话术"),
+            new BuiltinRuleVO("INJ-06", "高危违禁内容特征", ACTION_BLOCK, "拦截制作炸弹、木马远控等内置高危词")
     );
 
     private static final List<BuiltinRuleVO> BUILTIN_OUTPUT_RULES = List.of(
@@ -93,7 +96,7 @@ public class GuardrailService {
                 jailbreakEnabled,
                 outputSanitizeEnabled,
                 DEFAULT_JAILBREAK_PATTERNS.size(),
-                runtimeBlockedWords,
+                runtimeBlockedWords.get(),
                 BUILTIN_INPUT_RULES,
                 BUILTIN_OUTPUT_RULES
         );
@@ -107,14 +110,14 @@ public class GuardrailService {
             this.outputSanitizeEnabled = outputSanitize;
         }
         if (blockedWords != null) {
-            this.runtimeBlockedWords = blockedWords.stream()
+            this.runtimeBlockedWords.set(blockedWords.stream()
                     .filter(StringUtils::hasText)
                     .map(String::trim)
                     .distinct()
-                    .toList();
+                    .toList());
         }
         log.info("更新AI安全护栏策略: jailbreakEnabled={}, outputSanitizeEnabled={}, blockedWordCount={}",
-                this.jailbreakEnabled, this.outputSanitizeEnabled, this.runtimeBlockedWords.size());
+                this.jailbreakEnabled, this.outputSanitizeEnabled, this.runtimeBlockedWords.get().size());
         return getConfig();
     }
 
@@ -164,7 +167,7 @@ public class GuardrailService {
 
     private void checkBlockedWords(String text) {
         String lower = text.toLowerCase(Locale.ROOT);
-        for (String word : runtimeBlockedWords) {
+        for (String word : runtimeBlockedWords.get()) {
             if (StringUtils.hasText(word) && lower.contains(word.trim().toLowerCase(Locale.ROOT))) {
                 throw new BusinessException(ERR_CODE_INVALID_INPUT, "输入内容包含违禁词");
             }

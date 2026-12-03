@@ -4,6 +4,7 @@ import com.aidemo.api.kb.base.dto.DocumentQuery;
 import com.aidemo.api.kb.base.dto.DocumentReq;
 import com.aidemo.api.kb.base.entity.KbCategory;
 import com.aidemo.api.kb.base.entity.KbDocument;
+import com.aidemo.api.kb.base.mapper.KbAclDeptMapper;
 import com.aidemo.api.kb.base.mapper.KbCategoryMapper;
 import com.aidemo.api.kb.base.mapper.KbChunkMapper;
 import com.aidemo.api.kb.base.mapper.KbDocumentMapper;
@@ -13,6 +14,9 @@ import com.aidemo.api.kb.common.approval.ApprovalStatus;
 import com.aidemo.api.kb.common.org.OrgScopeService;
 import com.aidemo.api.kb.common.tenant.TenantContext;
 import com.aidemo.api.kb.ingestion.clean.FileSecurityValidator;
+import com.aidemo.api.kb.ingestion.clean.SimHashDeduplicator;
+import com.aidemo.api.kb.ingestion.parser.DocumentParserRouter;
+import com.aidemo.api.kb.ingestion.parser.ParseContext;
 import com.aidemo.api.kb.ingestion.store.EsStoreWriter;
 import com.aidemo.api.kb.ingestion.store.GraphStoreWriter;
 import com.aidemo.api.kb.ingestion.store.VectorStoreWriter;
@@ -33,6 +37,8 @@ import java.util.List;
 @Service
 public class KbDocumentService {
 
+    private static final String LIFECYCLE_ARCHIVED = "ARCHIVED";
+
     private final KbDocumentMapper documentMapper;
     private final KbChunkMapper chunkMapper;
     private final KbBaseService baseService;
@@ -43,8 +49,11 @@ public class KbDocumentService {
     private EsStoreWriter esStoreWriter;
     private GraphStoreWriter graphStoreWriter;
     private FileSecurityValidator fileSecurityValidator = new FileSecurityValidator();
+    private SimHashDeduplicator simHashDeduplicator = new SimHashDeduplicator();
+    private DocumentParserRouter parserRouter;
     private OrgScopeService orgScopeService;
     private KbCategoryMapper categoryMapper;
+    private KbAclDeptMapper aclDeptMapper;
 
     public KbDocumentService(KbDocumentMapper documentMapper, KbChunkMapper chunkMapper,
                              KbBaseService baseService, KbCategoryService categoryService,
@@ -54,6 +63,11 @@ public class KbDocumentService {
         this.baseService = baseService;
         this.categoryService = categoryService;
         this.idGenerator = idGenerator;
+    }
+
+    @Autowired(required = false)
+    public void setAclDeptMapper(KbAclDeptMapper aclDeptMapper) {
+        this.aclDeptMapper = aclDeptMapper;
     }
 
     @Autowired(required = false)
@@ -84,6 +98,18 @@ public class KbDocumentService {
     }
 
     @Autowired(required = false)
+    public void setSimHashDeduplicator(SimHashDeduplicator simHashDeduplicator) {
+        if (simHashDeduplicator != null) {
+            this.simHashDeduplicator = simHashDeduplicator;
+        }
+    }
+
+    @Autowired(required = false)
+    public void setParserRouter(DocumentParserRouter parserRouter) {
+        this.parserRouter = parserRouter;
+    }
+
+    @Autowired(required = false)
     public void setOrgScopeService(OrgScopeService orgScopeService) {
         this.orgScopeService = orgScopeService;
     }
@@ -105,14 +131,25 @@ public class KbDocumentService {
     @Transactional(rollbackFor = Exception.class)
     public KbDocument upload(long kbId, Long categoryId, Long deptId, String title, String filename,
                              byte[] bytes, boolean overwrite) {
+        return upload(kbId, categoryId, deptId, "SELF_DEPT", null, title, filename, bytes, overwrite);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public KbDocument upload(long kbId, Long categoryId, Long deptId, String shareType, List<Long> aclDeptIds,
+                             String title, String filename, byte[] bytes, boolean overwrite) {
         long tenantId = TenantContext.tenantId();
         long userId = TenantContext.userId();
-        baseService.get(kbId);
-        assertCategory(categoryId, kbId);
+        com.aidemo.api.kb.base.entity.KbBase base = baseService.get(kbId);
+        assertCategoryRequired(categoryId, kbId);
         Long resolvedDeptId = resolveWritableDeptId(deptId);
+        ShareConfig shareCfg = resolveShareConfig(base, shareType, aclDeptIds);
 
         String hash = fileSecurityValidator.validateAndHash(filename, bytes);
         KbDocument existing = documentMapper.selectByFileHash(tenantId, kbId, hash);
+        Long computedSimHash = computeSimHashSafely(tenantId, filename, title, bytes);
+        if (existing == null && !overwrite) {
+            assertNoNearDuplicate(tenantId, kbId, null, computedSimHash);
+        }
         if (existing != null) {
             if (!overwrite) {
                 throw new BusinessException(409, "同知识库已存在相同文件（docId=" + existing.getId() + "），如需覆盖请传 overwrite=true");
@@ -122,6 +159,7 @@ public class KbDocumentService {
             assertDocumentContentEditable(existing);
             existing.setCategoryId(categoryId);
             existing.setDeptId(resolvedDeptId != null ? resolvedDeptId : existing.getDeptId());
+            applyShareFields(existing, shareCfg);
             if (title != null && !title.isBlank()) {
                 existing.setTitle(title.trim());
             }
@@ -133,6 +171,7 @@ public class KbDocumentService {
                 markRelatedWikiNeedReview(tenantId, existing.getId(), userId);
             }
             documentMapper.update(existing);
+            saveDocAclDepts(tenantId, existing.getId(), shareCfg.deptIds());
             return existing;
         }
 
@@ -142,17 +181,65 @@ public class KbDocumentService {
         e.setKbId(kbId);
         e.setCategoryId(categoryId);
         e.setDeptId(resolvedDeptId);
+        applyShareFields(e, shareCfg);
         e.setTitle(title != null && !title.isBlank() ? title.trim() : filename);
         e.setFileUrl("upload://" + hash);
         e.setFileType(extractExt(filename));
         e.setFileHash(hash);
+        e.setSimhash(computedSimHash);
         e.setApprovalStatus(ApprovalStatus.DRAFT.name());
         e.setSyncStatus("NONE");
         e.setRetryCount(0);
         e.setCreatedBy(userId);
         e.setUpdatedBy(userId);
         documentMapper.insert(e);
+        saveDocAclDepts(tenantId, e.getId(), shareCfg.deptIds());
         return e;
+    }
+
+    private Long computeSimHashSafely(long tenantId, String filename, String title, byte[] bytes) {
+        if (bytes == null || bytes.length == 0 || simHashDeduplicator == null) {
+            return null;
+        }
+        try {
+            String text;
+            if (parserRouter != null) {
+                text = parserRouter.parse(bytes, ParseContext.of(tenantId, filename, null, title, false))
+                        .markdownContent();
+            } else {
+                String ext = extractExt(filename);
+                if (!"txt".equals(ext) && !"md".equals(ext) && !"markdown".equals(ext)
+                        && !"csv".equals(ext) && !"json".equals(ext)) {
+                    return null;
+                }
+                text = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
+            }
+            long hash = simHashDeduplicator.computeSimHash(text);
+            return hash != 0L ? hash : null;
+        } catch (Exception ex) {
+            log.debug("上传阶段计算 SimHash 跳过: filename={}, err={}", filename, ex.getMessage());
+            return null;
+        }
+    }
+
+    private void assertNoNearDuplicate(long tenantId, long kbId, Long excludeDocId, Long candidateSimHash) {
+        if (candidateSimHash == null || candidateSimHash == 0L || simHashDeduplicator == null) {
+            return;
+        }
+        List<KbDocument> existing = documentMapper.selectSimHashesByKb(tenantId, kbId, excludeDocId);
+        if (existing == null || existing.isEmpty()) {
+            return;
+        }
+        List<SimHashDeduplicator.DocFingerprint> fps = existing.stream()
+                .map(d -> new SimHashDeduplicator.DocFingerprint(d.getId(), d.getTitle(), d.getSimhash()))
+                .toList();
+        SimHashDeduplicator.DocFingerprint dup = simHashDeduplicator.findNearDuplicate(
+                candidateSimHash, fps, SimHashDeduplicator.DEFAULT_MAX_HAMMING_DISTANCE);
+        if (dup != null) {
+            throw new BusinessException(409,
+                    "检测到近似重复文档（docId=" + dup.docId() + ", title=" + dup.title()
+                            + "），请勿改名或转格式重复上传，如需替换请传 overwrite=true");
+        }
     }
 
     private static String extractExt(String filename) {
@@ -169,20 +256,28 @@ public class KbDocumentService {
             throw new BusinessException(400, "kbId 不能为空");
         }
         long userId = TenantContext.userId();
-        baseService.get(req.kbId());
-        assertCategory(req.categoryId(), req.kbId());
+        com.aidemo.api.kb.base.entity.KbBase base = baseService.get(req.kbId());
+        assertCategoryRequired(req.categoryId(), req.kbId());
+        ShareConfig shareCfg = resolveShareConfig(base, req.shareType(), req.aclDeptIds());
 
         KbDocument e = new KbDocument();
         e.setId(idGenerator.nextId());
         e.setTenantId(TenantContext.tenantId());
         e.setKbId(req.kbId());
         fill(e, req);
+        if (e.getContentText() != null && !e.getContentText().isBlank()) {
+            long sim = simHashDeduplicator.computeSimHash(e.getContentText());
+            e.setSimhash(sim != 0L ? sim : null);
+            assertNoNearDuplicate(e.getTenantId(), req.kbId(), null, e.getSimhash());
+        }
+        applyShareFields(e, shareCfg);
         e.setDeptId(resolveWritableDeptId(req.deptId()));
         e.setApprovalStatus(ApprovalStatus.DRAFT.name());
         e.setSyncStatus("NONE");
         e.setCreatedBy(userId);
         e.setUpdatedBy(userId);
         documentMapper.insert(e);
+        saveDocAclDepts(e.getTenantId(), e.getId(), shareCfg.deptIds());
         return e;
     }
 
@@ -192,8 +287,11 @@ public class KbDocumentService {
         ApprovalStatus status = ApprovalStatus.of(e.getApprovalStatus());
         status.assertDocMutable();
         assertDocumentContentEditable(e);
-        assertCategory(req.categoryId(), e.getKbId());
+        com.aidemo.api.kb.base.entity.KbBase base = baseService.get(e.getKbId());
+        assertCategoryRequired(req.categoryId(), e.getKbId());
+        ShareConfig shareCfg = resolveShareConfig(base, req.shareType(), req.aclDeptIds());
         fill(e, req);
+        applyShareFields(e, shareCfg);
         if (req.deptId() != null) {
             e.setDeptId(resolveWritableDeptId(req.deptId()));
         }
@@ -203,6 +301,7 @@ public class KbDocumentService {
         }
         e.setUpdatedBy(TenantContext.userId());
         documentMapper.update(e);
+        saveDocAclDepts(TenantContext.tenantId(), id, shareCfg.deptIds());
         return e;
     }
 
@@ -213,9 +312,13 @@ public class KbDocumentService {
         assertDocumentContentEditable(e);
         long tenantId = TenantContext.tenantId();
         long userId = TenantContext.userId();
+        // 先删 Milvus / ES / Neo4j 与关联 Wiki，再软删 MySQL 切片与文档，防止外部库残留幽灵数据
+        markRelatedWikiNeedReview(tenantId, id, userId);
+        if (aclDeptMapper != null) {
+            aclDeptMapper.deleteByDoc(tenantId, id);
+        }
         chunkMapper.softDeleteByDoc(tenantId, id, userId);
         documentMapper.softDelete(tenantId, id, userId);
-        markRelatedWikiNeedReview(tenantId, id, userId);
     }
 
     /** 已通过文档在切片变更时同步退回草稿。 */
@@ -235,19 +338,32 @@ public class KbDocumentService {
     @Transactional(rollbackFor = Exception.class)
     public KbDocument newVersion(long oldDocId, Long categoryId, Long deptId, String title,
                                  String filename, byte[] bytes, java.time.LocalDateTime effectiveUntil) {
+        return newVersion(oldDocId, categoryId, deptId, null, null, title, filename, bytes, effectiveUntil);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public KbDocument newVersion(long oldDocId, Long categoryId, Long deptId, String shareType, List<Long> aclDeptIds,
+                                 String title, String filename, byte[] bytes, java.time.LocalDateTime effectiveUntil) {
         long tenantId = TenantContext.tenantId();
         long userId = TenantContext.userId();
         KbDocument oldDoc = getForWrite(oldDocId);
         ApprovalStatus.of(oldDoc.getApprovalStatus()).assertDocMutable();
         assertDocumentContentEditable(oldDoc);
+        Long targetCategoryId = categoryId != null ? categoryId : oldDoc.getCategoryId();
+        com.aidemo.api.kb.base.entity.KbBase base = baseService.get(oldDoc.getKbId());
+        assertCategoryRequired(targetCategoryId, oldDoc.getKbId());
+        String effectiveShareType = shareType != null && !shareType.isBlank() ? shareType : oldDoc.getShareType();
+        List<Long> effectiveAclDepts = aclDeptIds != null ? aclDeptIds : resolveDocDeptIds(tenantId, oldDoc);
+        ShareConfig shareCfg = resolveShareConfig(base, effectiveShareType, effectiveAclDepts);
         String hash = fileSecurityValidator.validateAndHash(filename, bytes);
 
         KbDocument newDoc = new KbDocument();
         newDoc.setId(idGenerator.nextId());
         newDoc.setTenantId(tenantId);
         newDoc.setKbId(oldDoc.getKbId());
-        newDoc.setCategoryId(categoryId != null ? categoryId : oldDoc.getCategoryId());
+        newDoc.setCategoryId(targetCategoryId);
         newDoc.setDeptId(deptId != null ? resolveWritableDeptId(deptId) : oldDoc.getDeptId());
+        applyShareFields(newDoc, shareCfg);
         newDoc.setTitle(title != null && !title.isBlank() ? title.trim() : oldDoc.getTitle());
         newDoc.setFileUrl("/upload/" + hash + "/" + filename);
         newDoc.setFileType(extractExtension(filename));
@@ -262,43 +378,46 @@ public class KbDocumentService {
         newDoc.setCreatedBy(userId);
         newDoc.setUpdatedBy(userId);
         documentMapper.insert(newDoc);
+        saveDocAclDepts(tenantId, newDoc.getId(), shareCfg.deptIds());
 
-        documentMapper.updateLifecycle(tenantId, oldDocId, "ARCHIVED", newDoc.getId(), userId);
-        chunkMapper.softDeleteByDoc(tenantId, oldDocId, userId);
+        // 先清理 Milvus/ES/Neo4j，再更新 MySQL 状态与软删切片
         markRelatedWikiNeedReview(tenantId, oldDocId, userId);
+        documentMapper.updateLifecycle(tenantId, oldDocId, LIFECYCLE_ARCHIVED, newDoc.getId(), userId);
+        chunkMapper.softDeleteByDoc(tenantId, oldDocId, userId);
         log.info("文档版本替换完成: tenantId={}, oldDocId={}, newDocId={}, version=v{}",
                 tenantId, oldDocId, newDoc.getId(), nextVer);
         return newDoc;
     }
 
     /**
-     * 手动归档下线文档：置为 ARCHIVED，删除切片并清理 Milvus/ES/Neo4j 索引与关联 Wiki。
+     * 手动归档下线文档：置为 ARCHIVED，先清理 Milvus/ES/Neo4j 索引与关联 Wiki，再软删 MySQL 切片。
      */
     @Transactional(rollbackFor = Exception.class)
     public KbDocument archive(long id) {
         long tenantId = TenantContext.tenantId();
         long userId = TenantContext.userId();
         KbDocument doc = getForWrite(id);
-        if ("ARCHIVED".equals(doc.getLifecycleStatus())) {
+        if (LIFECYCLE_ARCHIVED.equals(doc.getLifecycleStatus())) {
             log.info("文档已处于归档状态，跳过重复归档: tenantId={}, docId={}, userId={}", tenantId, id, userId);
             return doc;
         }
-        documentMapper.updateLifecycle(tenantId, id, "ARCHIVED", null, userId);
-        chunkMapper.softDeleteByDoc(tenantId, id, userId);
         markRelatedWikiNeedReview(tenantId, id, userId);
-        doc.setLifecycleStatus("ARCHIVED");
+        documentMapper.updateLifecycle(tenantId, id, LIFECYCLE_ARCHIVED, null, userId);
+        chunkMapper.softDeleteByDoc(tenantId, id, userId);
+        doc.setLifecycleStatus(LIFECYCLE_ARCHIVED);
+        doc.setDocStatus("DEPRECATED");
         log.info("文档已归档下线并清理索引: tenantId={}, docId={}, userId={}", tenantId, id, userId);
         return doc;
     }
 
     /**
-     * 定时任务兜底过期文档下线：置为 EXPIRED 并清理外部索引与切片。
+     * 定时任务兜底过期文档下线：置为 EXPIRED 并先清理外部索引再软删切片。
      */
     @Transactional(rollbackFor = Exception.class)
     public void expireDocument(long tenantId, long docId, long userId) {
+        markRelatedWikiNeedReview(tenantId, docId, userId);
         documentMapper.updateLifecycle(tenantId, docId, "EXPIRED", null, userId);
         chunkMapper.softDeleteByDoc(tenantId, docId, userId);
-        markRelatedWikiNeedReview(tenantId, docId, userId);
     }
 
     private static String extractExtension(String filename) {
@@ -341,7 +460,7 @@ public class KbDocumentService {
         if (lifecycle == null || lifecycle.isBlank() || "ACTIVE".equals(lifecycle)) {
             return;
         }
-        String stateLabel = "ARCHIVED".equals(lifecycle) ? "归档" : "过期";
+        String stateLabel = LIFECYCLE_ARCHIVED.equals(lifecycle) ? "归档" : "过期";
         throw new BusinessException(409, "文档已" + stateLabel + "，不允许编辑、删除或上传新版");
     }
 
@@ -398,12 +517,13 @@ public class KbDocumentService {
 
     public KbDocument get(long id) {
         KbDocument doc = Checks.found(documentMapper.selectById(TenantContext.tenantId(), id), "文档");
+        doc.setAclDeptIdList(resolveDocDeptIds(TenantContext.tenantId(), doc));
         if (orgScopeService != null) {
             baseService.get(doc.getKbId());
             OrgScopeService.UserOrgScope scope = orgScopeService.resolveScope(
                     TenantContext.userId(), TenantContext.aclRoles());
             if (!orgScopeService.isDocReadable(doc, scope)) {
-                throw new BusinessException(403, "无权访问该文档（仅限本人或本组织及下级组织文档）");
+                throw new BusinessException(403, "无权访问该文档（仅限本人或本组织及分享单位文档）");
             }
             enrichOrgMeta(doc, scope);
         }
@@ -444,15 +564,14 @@ public class KbDocumentService {
         List<Long> categoryIds = resolveCategorySubtree(tenantId, q.getKbId(), q.getCategoryId());
         OrgScopeService.UserOrgScope scope = orgScopeService.resolveScope(
                 TenantContext.userId(), TenantContext.aclRoles());
-        List<Long> deptIds = new ArrayList<>(scope.subtreeDeptIds());
 
         List<KbDocument> records = documentMapper.selectScopedPage(
                 tenantId, kbIds, categoryIds, q.getApprovalStatus(), q.getKeyword(),
-                scope.userId(), deptIds, offset, q.getPageSize());
-        records.forEach(d -> enrichOrgMeta(d, scope));
+                scope.userId(), scope.deptId(), offset, q.getPageSize());
+        enrichOrgMetaBatch(tenantId, records, scope);
         long total = documentMapper.countScoped(
                 tenantId, kbIds, categoryIds, q.getApprovalStatus(), q.getKeyword(),
-                scope.userId(), deptIds);
+                scope.userId(), scope.deptId());
         return PageResult.of(records, total, q.getPageNum(), q.getPageSize());
     }
 
@@ -504,12 +623,70 @@ public class KbDocumentService {
         if (doc.getDeptId() != null && scope.deptNameMap() != null) {
             doc.setDeptName(scope.deptNameMap().get(doc.getDeptId()));
         }
+        if (doc.getAclDeptIdList() == null) {
+            doc.setAclDeptIdList(resolveDocDeptIds(doc.getTenantId() != null ? doc.getTenantId() : TenantContext.tenantId(), doc));
+        }
         doc.setWritable(orgScopeService.isDocWritable(doc, scope));
     }
 
-    private void assertCategory(Long categoryId, long kbId) {
-        if (categoryId == null) {
+    private void enrichOrgMetaBatch(long tenantId, List<KbDocument> docs, OrgScopeService.UserOrgScope scope) {
+        if (docs == null || docs.isEmpty()) {
             return;
+        }
+        java.util.Map<Long, List<Long>> deptMap = new java.util.HashMap<>();
+        if (aclDeptMapper != null) {
+            List<Long> ids = docs.stream().map(KbDocument::getId).toList();
+            List<KbAclDeptMapper.TargetDeptPair> pairs = aclDeptMapper.selectDocAclPairs(tenantId, ids);
+            if (pairs != null) {
+                for (var p : pairs) {
+                    deptMap.computeIfAbsent(p.targetId(), k -> new ArrayList<>()).add(p.deptId());
+                }
+            }
+        }
+        for (KbDocument doc : docs) {
+            List<Long> depts = deptMap.get(doc.getId());
+            doc.setAclDeptIdList(depts != null && !depts.isEmpty()
+                    ? depts : OrgScopeService.parseIdList(doc.getAclDeptIds()));
+            enrichOrgMeta(doc, scope);
+        }
+    }
+
+    private List<Long> resolveDocDeptIds(long tenantId, KbDocument doc) {
+        if (aclDeptMapper != null && doc.getId() != null) {
+            List<Long> depts = aclDeptMapper.selectDocDeptIds(tenantId, doc.getId());
+            if (depts != null && !depts.isEmpty()) {
+                return depts;
+            }
+        }
+        return OrgScopeService.parseIdList(doc.getAclDeptIds());
+    }
+
+    private void saveDocAclDepts(long tenantId, long docId, List<Long> deptIds) {
+        if (aclDeptMapper == null) {
+            return;
+        }
+        aclDeptMapper.deleteByDoc(tenantId, docId);
+        if (deptIds == null || deptIds.isEmpty()) {
+            return;
+        }
+        for (int i = 0; i < deptIds.size(); i += 500) {
+            List<Long> slice = deptIds.subList(i, Math.min(i + 500, deptIds.size()));
+            List<KbAclDeptMapper.AclDeptRow> rows = slice.stream()
+                    .map(did -> new KbAclDeptMapper.AclDeptRow(idGenerator.nextId(), tenantId, docId, did))
+                    .toList();
+            aclDeptMapper.batchInsertDoc(rows);
+        }
+    }
+
+    private void applyShareFields(KbDocument doc, ShareConfig shareCfg) {
+        doc.setShareType(shareCfg.shareType());
+        doc.setAclDeptIds(aclDeptMapper != null ? null : OrgScopeService.joinIds(shareCfg.deptIds()));
+        doc.setAclDeptIdList(shareCfg.deptIds());
+    }
+
+    private void assertCategoryRequired(Long categoryId, long kbId) {
+        if (categoryId == null || categoryId <= 0) {
+            throw new BusinessException(400, "文档必须绑定所属分类");
         }
         KbCategory c = categoryService.get(categoryId);
         if (!c.getKbId().equals(kbId)) {
@@ -517,10 +694,51 @@ public class KbDocumentService {
         }
     }
 
+    private record ShareConfig(String shareType, List<Long> deptIds) {}
+
+    private static ShareConfig resolveShareConfig(com.aidemo.api.kb.base.entity.KbBase base,
+                                                  String rawShareType,
+                                                  List<Long> rawAclDeptIds) {
+        String shareType = (rawShareType != null && "SELECTED_DEPTS".equalsIgnoreCase(rawShareType.trim()))
+                ? "SELECTED_DEPTS" : "SELF_DEPT";
+        if (!"SELECTED_DEPTS".equals(shareType)) {
+            return new ShareConfig("SELF_DEPT", List.of());
+        }
+        java.util.Set<Long> spaceAllowed = (base.getAclDeptIdList() != null && !base.getAclDeptIdList().isEmpty())
+                ? new java.util.LinkedHashSet<>(base.getAclDeptIdList())
+                : OrgScopeService.parseIdSet(base.getAclDeptIds());
+        List<Long> cleaned = new ArrayList<>();
+        if (rawAclDeptIds != null) {
+            for (Long id : rawAclDeptIds) {
+                if (id != null && id > 0) {
+                    if (!spaceAllowed.isEmpty() && !spaceAllowed.contains(id)) {
+                        throw new BusinessException(400, "分享单位必须在所属知识空间可见单位范围内");
+                    }
+                    if (!cleaned.contains(id)) {
+                        cleaned.add(id);
+                    }
+                }
+            }
+        }
+        if (cleaned.isEmpty()) {
+            return new ShareConfig("SELF_DEPT", List.of());
+        }
+        return new ShareConfig("SELECTED_DEPTS", cleaned);
+    }
+
     private static void fill(KbDocument e, DocumentReq req) {
         e.setCategoryId(req.categoryId());
         e.setTitle(req.title());
-        e.setFileUrl(req.fileUrl());
-        e.setFileType(req.fileType());
+        if (req.contentText() != null && !req.contentText().isBlank()) {
+            String trimmed = req.contentText().trim();
+            e.setContentText(trimmed);
+            String hash = FileSecurityValidator.sha256Hex(trimmed);
+            e.setFileHash(hash);
+            e.setFileUrl(req.fileUrl() != null && !req.fileUrl().isBlank() ? req.fileUrl() : "inline://" + hash);
+            e.setFileType(req.fileType() != null && !req.fileType().isBlank() ? req.fileType().trim().toLowerCase() : "md");
+        } else {
+            e.setFileUrl(req.fileUrl());
+            e.setFileType(req.fileType());
+        }
     }
 }

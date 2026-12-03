@@ -55,6 +55,14 @@ public final class TruncateUtil {
     public static final int STACK_TRACE_MAX = 16000;
     /** 死信表 fail_reason 列宽 */
     public static final int FAIL_REASON_MAX = 1000;
+    /** risk_level 列宽 */
+    public static final int RISK_LEVEL_MAX = 16;
+    /** resource_type / resource_id / trace_id 列宽 */
+    public static final int RESOURCE_TYPE_MAX = 64;
+    public static final int RESOURCE_ID_MAX = 64;
+    public static final int TRACE_ID_MAX = 64;
+    /** before_value / after_value 快照截断上限 */
+    public static final int SNAPSHOT_MAX = 8000;
 
     private TruncateUtil() {
     }

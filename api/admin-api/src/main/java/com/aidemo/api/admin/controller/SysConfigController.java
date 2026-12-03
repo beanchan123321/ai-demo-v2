@@ -60,7 +60,7 @@ public class SysConfigController {
     }
 
     /** 批量保存（按钮级二次校验 + 操作审计） */
-    @OperationLog(module = "系统配置", operation = "编辑", description = "保存系统名称/版本/版权等配置")
+    @OperationLog(module = "系统配置", operation = "编辑", description = "保存系统名称/版本/版权等配置", isAudit = true, riskLevel = "HIGH", resourceType = "SYS_CONFIG")
     // PUT→POST：网关 11.1 起默认方法白名单不含 PUT（与全仓 URL去ID 的 POST 风格一致）
     @PostMapping
     public Result<Void> save(@RequestBody Map<String, String> values, HttpServletRequest request) {
@@ -77,7 +77,7 @@ public class SysConfigController {
      * 整体 JSON 化，MultipartFile#getBytes() 会把图片内容以 base64 写进操作日志；Servlet 请求对象在切面中
      * 被排除，这样既保留操作审计，又不把文件内容落到日志。文件缺失/为空由 Service 统一按 400 拒绝。</p>
      */
-    @OperationLog(module = "系统配置", operation = "编辑", description = "上传系统 Logo")
+    @OperationLog(module = "系统配置", operation = "编辑", description = "上传系统 Logo", isAudit = true, riskLevel = "MEDIUM", resourceType = "SYS_CONFIG")
     @PostMapping("/logo")
     public Result<Map<String, String>> uploadLogo(MultipartHttpServletRequest request) {
         Long operatorId = buttonPermissionChecker.require(request, "sys-config:edit");

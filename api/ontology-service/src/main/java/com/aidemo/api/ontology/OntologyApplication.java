@@ -1,5 +1,6 @@
 package com.aidemo.api.ontology;
 
+import com.aidemo.common.aspect.OperationLogAspect;
 import com.aidemo.common.auth.InternalAuthTokenConfig;
 import com.aidemo.common.filter.InternalAuthFilterConfig;
 import com.aidemo.common.handler.GlobalExceptionHandler;
@@ -14,7 +15,8 @@ import org.springframework.context.annotation.Import;
  */
 @SpringBootApplication
 @Import({GlobalExceptionHandler.class, SnowflakeIdConfig.class,
-        InternalAuthTokenConfig.class, InternalAuthFilterConfig.class})
+        InternalAuthTokenConfig.class, InternalAuthFilterConfig.class,
+        OperationLogAspect.class})
 @MapperScan("com.aidemo.api.ontology.mapper")
 public class OntologyApplication {
 

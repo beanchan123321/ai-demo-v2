@@ -141,7 +141,7 @@ public class OrgScopeService {
         if (isCreatorVisible(base, scope)) {
             return true;
         }
-        Set<Long> allowedDepts = parseIdSet(base.getAclDeptIds());
+        Set<Long> allowedDepts = resolveDeptSet(base.getAclDeptIdList(), base.getAclDeptIds());
         Set<Long> allowedUsers = parseIdSet(base.getAclUserIds());
         Set<String> allowedRoles = parseRoleSet(base.getAclRoles());
         if (isTenantPublic(allowedDepts, allowedUsers, allowedRoles)) {
@@ -184,7 +184,10 @@ public class OrgScopeService {
     }
 
     /**
-     * 文章可见性判定：仅本人创建的文章，或所属组织在本人本级及下级组织内的文章可见。
+     * 文章可见性判定：
+     * 1. 创建人始终可见；
+     * 2. 本单位（直属部门相同）始终可见；
+     * 3. 分享类型为 SELECTED_DEPTS 时，被分享单位成员可见（只读）。
      */
     public boolean isDocReadable(KbDocument doc, UserOrgScope scope) {
         if (doc == null || scope == null) {
@@ -193,7 +196,21 @@ public class OrgScopeService {
         if (doc.getCreatedBy() != null && doc.getCreatedBy() == scope.userId()) {
             return true;
         }
-        return doc.getDeptId() != null && scope.subtreeDeptIds().contains(doc.getDeptId());
+        if (doc.getDeptId() != null && scope.deptId() != null && doc.getDeptId().equals(scope.deptId())) {
+            return true;
+        }
+        if ("SELECTED_DEPTS".equalsIgnoreCase(doc.getShareType()) && scope.deptId() != null) {
+            Set<Long> sharedDepts = resolveDeptSet(doc.getAclDeptIdList(), doc.getAclDeptIds());
+            return sharedDepts.contains(scope.deptId());
+        }
+        return false;
+    }
+
+    private static Set<Long> resolveDeptSet(List<Long> idList, String csv) {
+        if (idList != null && !idList.isEmpty()) {
+            return new LinkedHashSet<>(idList);
+        }
+        return parseIdSet(csv);
     }
 
     /**

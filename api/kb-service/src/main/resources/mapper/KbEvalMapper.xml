@@ -7,6 +7,8 @@
         <id column="id" property="id"/>
         <result column="tenant_id" property="tenantId"/>
         <result column="kb_id" property="kbId"/>
+        <result column="scenario_code" property="scenarioCode"/>
+        <result column="source_trace_id" property="sourceTraceId"/>
         <result column="question" property="question"/>
         <result column="expected_doc_ids" property="expectedDocIds"/>
         <result column="expected_keywords" property="expectedKeywords"/>
@@ -29,7 +31,7 @@
     </resultMap>
 
     <select id="selectCasesByKb" resultMap="KbEvalCaseMap">
-        SELECT id, tenant_id, kb_id, question, expected_doc_ids, expected_keywords, enabled, created_at, updated_at
+        SELECT id, tenant_id, kb_id, scenario_code, source_trace_id, question, expected_doc_ids, expected_keywords, enabled, created_at, updated_at
         FROM kb_eval_case
         WHERE tenant_id = #{tenantId} AND kb_id = #{kbId}
         ORDER BY id DESC
@@ -37,7 +39,7 @@
     </select>
 
     <select id="selectEnabledCasesByKb" resultMap="KbEvalCaseMap">
-        SELECT id, tenant_id, kb_id, question, expected_doc_ids, expected_keywords, enabled, created_at, updated_at
+        SELECT id, tenant_id, kb_id, scenario_code, source_trace_id, question, expected_doc_ids, expected_keywords, enabled, created_at, updated_at
         FROM kb_eval_case
         WHERE tenant_id = #{tenantId} AND kb_id = #{kbId} AND enabled = 1
         ORDER BY id ASC
@@ -45,14 +47,14 @@
     </select>
 
     <select id="selectCaseById" resultMap="KbEvalCaseMap">
-        SELECT id, tenant_id, kb_id, question, expected_doc_ids, expected_keywords, enabled, created_at, updated_at
+        SELECT id, tenant_id, kb_id, scenario_code, source_trace_id, question, expected_doc_ids, expected_keywords, enabled, created_at, updated_at
         FROM kb_eval_case
         WHERE id = #{id} AND tenant_id = #{tenantId}
     </select>
 
     <insert id="insertCase" parameterType="com.aidemo.api.kb.eval.entity.KbEvalCase">
-        INSERT INTO kb_eval_case (id, tenant_id, kb_id, question, expected_doc_ids, expected_keywords, enabled)
-        VALUES (#{id}, #{tenantId}, #{kbId}, #{question}, #{expectedDocIds}, #{expectedKeywords}, COALESCE(#{enabled}, 1))
+        INSERT INTO kb_eval_case (id, tenant_id, kb_id, scenario_code, source_trace_id, question, expected_doc_ids, expected_keywords, enabled)
+        VALUES (#{id}, #{tenantId}, #{kbId}, #{scenarioCode}, #{sourceTraceId}, #{question}, #{expectedDocIds}, #{expectedKeywords}, COALESCE(#{enabled}, 1))
     </insert>
 
     <update id="updateCase" parameterType="com.aidemo.api.kb.eval.entity.KbEvalCase">

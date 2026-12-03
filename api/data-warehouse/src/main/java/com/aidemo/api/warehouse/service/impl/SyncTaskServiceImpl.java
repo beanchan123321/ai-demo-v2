@@ -144,6 +144,7 @@ public class SyncTaskServiceImpl implements SyncTaskService {
     public Long create(SyncTaskRequest request, Long operatorId) {
         log.info("[create] 开始创建同步任务, name={}, syncMode={}", request.getName(), request.getSyncMode());
         validateBatchCron(request);
+        validateForbiddenSourceTable(request.getSourceTable());
         validateSyncSourceDatasource(request.getSourceDatasourceId());
         DwSyncTask task = new DwSyncTask();
         task.setId(IdUtil.nextId());
@@ -153,6 +154,7 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         task.setTargetTable(request.getTargetTable());
         task.setSyncMode(request.getSyncMode());
         task.setCronExpression(request.getCronExpression());
+        task.setExcludeColumns(serializeExcludeColumns(request.getExcludeColumns()));
         task.setStatus(STATUS_STOPPED);
         task.setCreateBy(operatorId);
         syncTaskMapper.insert(task);
@@ -200,6 +202,7 @@ public class SyncTaskServiceImpl implements SyncTaskService {
     public void update(Long id, SyncTaskRequest request) {
         log.info("[update] 开始更新同步任务, id={}, name={}", id, request.getName());
         validateBatchCron(request);
+        validateForbiddenSourceTable(request.getSourceTable());
         validateSyncSourceDatasource(request.getSourceDatasourceId());
         DwSyncTask task = syncTaskMapper.selectById(id);
         if (task == null) {
@@ -211,6 +214,7 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         task.setTargetTable(request.getTargetTable());
         task.setSyncMode(request.getSyncMode());
         task.setCronExpression(request.getCronExpression());
+        task.setExcludeColumns(serializeExcludeColumns(request.getExcludeColumns()));
         syncTaskMapper.update(task);
         log.info("修改同步任务：id={}, name={}", id, task.getName());
         // 保存后自动重新同步（先停旧作业再按新配置启动，含表结构变化检查）。
@@ -312,7 +316,8 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             if (dorisTableExists(targetTable)) {
                 return;
             }
-            Map<String, String> sourceColumns = readSourceColumns(dialect, host, port, database, task.getSourceTable(), username, password);
+            Map<String, String> sourceColumns = filterExcludedColumns(
+                    readSourceColumns(dialect, host, port, database, task.getSourceTable(), username, password), task);
             if (sourceColumns.isEmpty()) {
                 log.warn("源表结构不可读，无法自动创建 Doris 目标表: task={}, source={}.{}", task.getId(), database, task.getSourceTable());
                 return;
@@ -405,7 +410,8 @@ public class SyncTaskServiceImpl implements SyncTaskService {
                 return;
             }
             String targetTable = physicalTargetTable(task);
-            Map<String, String> sourceColumns = readSourceColumns(dialect, host, port, database, task.getSourceTable(), username, password);
+            Map<String, String> sourceColumns = filterExcludedColumns(
+                    readSourceColumns(dialect, host, port, database, task.getSourceTable(), username, password), task);
             // PG 系列名区分大小写（Debezium 按原名发出），Doris 侧需保留原大小写比对；
             // MySQL 历史行为统一小写
             Map<String, String> dorisColumns = readDorisColumns(targetTable, !"pg".equals(dialectFamily(dialect)));
@@ -1302,6 +1308,7 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         vo.setLastSyncTime(task.getLastSyncTime());
         vo.setSyncCount(task.getSyncCount());
         vo.setErrorMessage(task.getErrorMessage());
+        vo.setExcludeColumns(parseExcludeColumns(task));
         vo.setCreateTime(task.getCreateTime());
         // 填充数据源名称（单实体路径保持逐条查询：详情/创建后返回等低频场景）
         if (task.getSourceDatasourceId() != null) {
@@ -1333,6 +1340,7 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         vo.setLastSyncTime(task.getLastSyncTime());
         vo.setSyncCount(task.getSyncCount());
         vo.setErrorMessage(task.getErrorMessage());
+        vo.setExcludeColumns(parseExcludeColumns(task));
         vo.setCreateTime(task.getCreateTime());
         return vo;
     }
@@ -1358,5 +1366,70 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             log.warn("批量查询数据源名称失败: {}", e.getMessage());
             return Map.of();
         }
+    }
+
+    /** 严禁同步密码历史表，防止历史凭据外泄进数仓 */
+    private static void validateForbiddenSourceTable(String sourceTable) {
+        if (sourceTable == null) {
+            return;
+        }
+        String normalized = sourceTable.trim().toLowerCase();
+        int dotIdx = normalized.lastIndexOf('.');
+        String tableOnly = dotIdx >= 0 ? normalized.substring(dotIdx + 1) : normalized;
+        if ("sys_user_password_history".equals(tableOnly)) {
+            throw new BusinessException("出于安全基线要求，禁止同步 sys_user_password_history 表");
+        }
+    }
+
+    /** 规范化并校验排除列名列表，序列化为逗号分隔串（空列表返回 null） */
+    static String serializeExcludeColumns(List<String> excludeColumns) {
+        if (excludeColumns == null || excludeColumns.isEmpty()) {
+            return null;
+        }
+        LinkedHashSet<String> normalized = new LinkedHashSet<>();
+        for (String col : excludeColumns) {
+            if (col == null || col.isBlank()) {
+                continue;
+            }
+            String lower = col.trim().toLowerCase();
+            if (!SAFE_IDENTIFIER.matcher(lower).matches()) {
+                throw new BusinessException("排除列名非法（仅允许字母、数字、下划线、$）：" + col);
+            }
+            normalized.add(lower);
+        }
+        return normalized.isEmpty() ? null : String.join(",", normalized);
+    }
+
+    static List<String> parseExcludeColumns(DwSyncTask task) {
+        if (task == null || task.getExcludeColumns() == null || task.getExcludeColumns().isBlank()) {
+            return List.of();
+        }
+        LinkedHashSet<String> cols = new LinkedHashSet<>();
+        for (String part : task.getExcludeColumns().split(",")) {
+            String trimmed = part.trim().toLowerCase();
+            if (!trimmed.isEmpty()) {
+                cols.add(trimmed);
+            }
+        }
+        return List.copyOf(cols);
+    }
+
+    /** 按任务 excludeColumns 过滤源表列映射（大小写不敏感） */
+    static Map<String, String> filterExcludedColumns(Map<String, String> sourceColumns, DwSyncTask task) {
+        if (sourceColumns == null || sourceColumns.isEmpty()) {
+            return sourceColumns;
+        }
+        List<String> excluded = parseExcludeColumns(task);
+        if (excluded.isEmpty()) {
+            return sourceColumns;
+        }
+        Set<String> excludedSet = new LinkedHashSet<>(excluded);
+        Map<String, String> filtered = new LinkedHashMap<>();
+        for (Map.Entry<String, String> entry : sourceColumns.entrySet()) {
+            if (!excludedSet.contains(entry.getKey().toLowerCase())) {
+                filtered.put(entry.getKey(), entry.getValue());
+            }
+        }
+        return filtered;
     }
 }

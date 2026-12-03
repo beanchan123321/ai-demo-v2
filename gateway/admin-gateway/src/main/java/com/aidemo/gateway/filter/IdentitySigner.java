@@ -40,4 +40,9 @@ final class IdentitySigner {
             return "";
         }
     }
+
+    /** 计算租户签名：HMAC-SHA256(userId + ":" + tenantId + ":" + ts, internalToken) */
+    static String signTenant(String internalToken, String userId, String tenantId, String ts) {
+        return com.aidemo.common.util.ServletRequestUtil.signTenant(internalToken, userId, tenantId, ts);
+    }
 }

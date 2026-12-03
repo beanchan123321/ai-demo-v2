@@ -6,6 +6,7 @@ import lombok.Data;
 import java.util.List;
 
 @Data
+@SuppressWarnings("java:S9438")
 public class SkillSaveReq {
     private Long id;
 

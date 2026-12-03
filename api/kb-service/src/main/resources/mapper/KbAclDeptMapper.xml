@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.kb.base.mapper.KbAclDeptMapper">
+
+    <select id="selectBaseDeptIds" resultType="java.lang.Long">
+        SELECT dept_id
+        FROM kb_base_acl_dept
+        WHERE tenant_id = #{tenantId}
+          AND kb_id = #{kbId}
+        ORDER BY id ASC
+    </select>
+
+    <select id="selectBaseAclPairs"
+            resultType="com.aidemo.api.kb.base.mapper.KbAclDeptMapper$TargetDeptPair">
+        SELECT kb_id AS targetId, dept_id AS deptId
+        FROM kb_base_acl_dept
+        WHERE tenant_id = #{tenantId}
+          AND kb_id IN
+        <foreach collection="kbIds" item="kid" open="(" separator="," close=")">#{kid}</foreach>
+        ORDER BY id ASC
+    </select>
+
+    <delete id="deleteByBase">
+        DELETE FROM kb_base_acl_dept
+        WHERE tenant_id = #{tenantId}
+          AND kb_id = #{kbId}
+    </delete>
+
+    <insert id="batchInsertBase">
+        INSERT IGNORE INTO kb_base_acl_dept (id, tenant_id, kb_id, dept_id) VALUES
+        <foreach collection="rows" item="r" separator=",">
+            (#{r.id}, #{r.tenantId}, #{r.targetId}, #{r.deptId})
+        </foreach>
+    </insert>
+
+    <select id="selectDocDeptIds" resultType="java.lang.Long">
+        SELECT dept_id
+        FROM kb_document_acl_dept
+        WHERE tenant_id = #{tenantId}
+          AND doc_id = #{docId}
+        ORDER BY id ASC
+    </select>
+
+    <select id="selectDocAclPairs"
+            resultType="com.aidemo.api.kb.base.mapper.KbAclDeptMapper$TargetDeptPair">
+        SELECT doc_id AS targetId, dept_id AS deptId
+        FROM kb_document_acl_dept
+        WHERE tenant_id = #{tenantId}
+          AND doc_id IN
+        <foreach collection="docIds" item="did" open="(" separator="," close=")">#{did}</foreach>
+        ORDER BY id ASC
+    </select>
+
+    <delete id="deleteByDoc">
+        DELETE FROM kb_document_acl_dept
+        WHERE tenant_id = #{tenantId}
+          AND doc_id = #{docId}
+    </delete>
+
+    <insert id="batchInsertDoc">
+        INSERT IGNORE INTO kb_document_acl_dept (id, tenant_id, doc_id, dept_id) VALUES
+        <foreach collection="rows" item="r" separator=",">
+            (#{r.id}, #{r.tenantId}, #{r.targetId}, #{r.deptId})
+        </foreach>
+    </insert>
+
+    <delete id="pruneDocAclNotIn">
+        DELETE dad FROM kb_document_acl_dept dad
+        INNER JOIN kb_document d ON dad.doc_id = d.id AND dad.tenant_id = d.tenant_id
+        WHERE d.tenant_id = #{tenantId}
+          AND d.kb_id = #{kbId}
+          AND d.deleted = 0
+          AND dad.dept_id NOT IN
+        <foreach collection="allowedDeptIds" item="did" open="(" separator="," close=")">#{did}</foreach>
+    </delete>
+
+    <update id="resetEmptyShareTypeToSelf">
+        UPDATE kb_document d
+        SET d.share_type = 'SELF_DEPT',
+            d.updated_by = #{userId}
+        WHERE d.tenant_id = #{tenantId}
+          AND d.kb_id = #{kbId}
+          AND d.deleted = 0
+          AND d.share_type = 'SELECTED_DEPTS'
+          AND NOT EXISTS (
+              SELECT 1 FROM kb_document_acl_dept dad
+              WHERE dad.tenant_id = d.tenant_id AND dad.doc_id = d.id
+          )
+    </update>
+
+</mapper>

@@ -91,6 +91,9 @@ public class AuthFilter implements GlobalFilter, Ordered {
 
     private final String internalToken; // 等保服务间鉴权
 
+    @org.springframework.beans.factory.annotation.Value("${gateway.default-tenant-id:1}")
+    private String defaultTenantId = "1";
+
     public AuthFilter(AuthProperties authProperties,
                       ObjectMapper objectMapper,
                       @org.springframework.cloud.client.loadbalancer.LoadBalanced WebClient.Builder webClientBuilder,
@@ -159,8 +162,9 @@ public class AuthFilter implements GlobalFilter, Ordered {
                     headers.remove("X-User-Ts");
                     headers.remove("X-Operator-Name");
                     headers.remove("X-Username");
-                    // 租户/角色头由服务端决定，客户端伪造一律剥离（kb-service 取默认租户）
+                    // 租户/角色头由服务端决定，客户端伪造一律剥离
                     headers.remove("X-Tenant-Id");
+                    headers.remove("X-Tenant-Sig");
                     headers.remove("X-Acl-Roles");
                 }))
                 .build();
@@ -299,8 +303,11 @@ public class AuthFilter implements GlobalFilter, Ordered {
                     // 【等保2.0】身份头签名：下游可据此判断 X-User-Id 确由网关签发，
                     // 防止内网直连伪造身份（详见 ServletRequestUtil.getOperatorId）
                     String ts = String.valueOf(System.currentTimeMillis() / MILLIS_PER_SECOND);
+                    String tenantIdStr = (defaultTenantId == null || defaultTenantId.isBlank()) ? "1" : defaultTenantId.trim();
+                    headers.set("X-Tenant-Id", tenantIdStr);
                     headers.set("X-User-Ts", ts);
                     headers.set("X-User-Sig", signIdentity(userIdStr, ts));
+                    headers.set("X-Tenant-Sig", IdentitySigner.signTenant(internalToken, userIdStr, tenantIdStr, ts));
                 }))
                 .build();
         return Mono.just(modifiedExchange);

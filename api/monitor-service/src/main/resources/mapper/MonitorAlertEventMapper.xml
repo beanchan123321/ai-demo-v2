@@ -65,8 +65,8 @@
         FROM monitor_alert_event
         WHERE deleted = 0
         <if test="keyword != null and keyword != ''">
-            AND (rule_name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\'
-                 OR metric_name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\')
+            AND (rule_name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
+                 OR metric_name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\')
         </if>
         <if test="alertType != null and alertType != ''">
             AND alert_type = #{alertType}
@@ -92,8 +92,8 @@
             FROM monitor_alert_event
             WHERE deleted = 0
             <if test="keyword != null and keyword != ''">
-                AND (rule_name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\'
-                     OR metric_name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\')
+                AND (rule_name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
+                     OR metric_name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\')
             </if>
             <if test="alertType != null and alertType != ''">
                 AND alert_type = #{alertType}

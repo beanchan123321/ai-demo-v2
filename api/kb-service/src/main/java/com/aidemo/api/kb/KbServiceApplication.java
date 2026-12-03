@@ -20,7 +20,12 @@ import org.springframework.context.annotation.Import;
 @Import({GlobalExceptionHandler.class, SnowflakeIdConfig.class,
         InternalAuthTokenConfig.class, InternalAuthFilterConfig.class,
         OperationLogAspect.class})
-@MapperScan({"com.aidemo.api.kb.base.mapper", "com.aidemo.api.kb.ontology.mapper", "com.aidemo.api.kb.eval.mapper"})
+@MapperScan({
+        "com.aidemo.api.kb.base.mapper",
+        "com.aidemo.api.kb.ontology.mapper",
+        "com.aidemo.api.kb.eval.mapper",
+        "com.aidemo.api.kb.internal.mapper"
+})
 public class KbServiceApplication {
 
     @Bean

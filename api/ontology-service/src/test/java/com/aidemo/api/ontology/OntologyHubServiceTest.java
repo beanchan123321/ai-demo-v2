@@ -118,12 +118,33 @@ class OntologyHubServiceTest {
         when(bindingMapper.findAction(any(Long.class), any(Long.class))).thenAnswer(inv -> {
             OntAction act = new OntAction();
             act.setActionCode("query_customer");
+            act.setRiskLevel("LOW");
+            act.setRequiresConfirmation(false);
             return act;
         });
         OntAction act = bindingService.saveAction(new OntologyDtos.ActionReq(
                 null, 10L, "query_customer", "查询客户", "[]", "查询客户详情",
-                "TOOL", "kb_hybrid_search", "{}", "kb:doc:view", false, true));
+                "TOOL", "kb_hybrid_search", "{}", "kb:doc:view", false,
+                null, null, null, null, true));
         assertEquals("query_customer", act.getActionCode());
+        assertEquals("LOW", act.getRiskLevel());
+        assertEquals(Boolean.FALSE, act.getRequiresConfirmation());
+
+        OntAction existingHigh = new OntAction();
+        existingHigh.setId(88L);
+        existingHigh.setTenantId(1L);
+        existingHigh.setClassId(10L);
+        existingHigh.setActionCode("admin_user_toggle_status");
+        when(bindingMapper.findAction(1L, 88L)).thenReturn(existingHigh);
+        when(bindingMapper.updateAction(any())).thenReturn(1);
+        OntAction updatedHigh = bindingService.saveAction(new OntologyDtos.ActionReq(
+                88L, 10L, "admin_user_toggle_status", "停用账号", "[\"禁用账号\"]", "停用指定用户账号",
+                "TOOL", "admin_user_toggle_status", "{}", "user:status", true,
+                "high", true, "[\"user_offboarding\"]", "[\"userId\",\"status\"]", true));
+        assertEquals("HIGH", updatedHigh.getRiskLevel());
+        assertEquals(Boolean.TRUE, updatedHigh.getRequiresConfirmation());
+        assertEquals("[\"user_offboarding\"]", updatedHigh.getConfusableWith());
+        assertEquals("[\"userId\",\"status\"]", updatedHigh.getRequiredSlots());
 
         // 跨租户拦截
         TenantContext.set(new TenantContext.Ctx(2L, 200L));

@@ -1,13 +1,19 @@
 package com.aidemo.api.ontology.config;
 
+import com.aidemo.common.exception.BusinessException;
+
 import java.util.Collections;
 import java.util.Set;
 
 public final class TenantContext {
 
-    public record Ctx(long tenantId, long userId, Set<String> aclRoles) {
+    public record Ctx(long tenantId, long userId, Set<String> aclRoles, String operatorName, String requestId) {
         public Ctx(long tenantId, long userId) {
-            this(tenantId, userId, Collections.emptySet());
+            this(tenantId, userId, Collections.emptySet(), null, null);
+        }
+
+        public Ctx(long tenantId, long userId, Set<String> aclRoles) {
+            this(tenantId, userId, aclRoles, null, null);
         }
     }
 
@@ -22,7 +28,10 @@ public final class TenantContext {
 
     public static Ctx require() {
         Ctx ctx = HOLDER.get();
-        return ctx == null ? new Ctx(1L, 0L, Collections.emptySet()) : ctx;
+        if (ctx == null) {
+            throw new BusinessException(401, "缺少租户或操作人上下文");
+        }
+        return ctx;
     }
 
     public static long tenantId() {

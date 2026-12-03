@@ -19,8 +19,7 @@ import com.aidemo.common.util.TimeZones;
 
 /**
  * 日志保留策略定时任务
- * 每天凌晨分批删除超过保留期的流水日志，防止日志表无限膨胀；
- * admin_audit_log 为等保审计哈希链表，不参与清理。
+ * 每天凌晨分批删除超过保留期的流水日志，防止日志表无限膨胀。
  * 保留天数通过 Nacos 配置 log.retention-days 控制（<=0 表示禁用清理）
  */
 @Slf4j

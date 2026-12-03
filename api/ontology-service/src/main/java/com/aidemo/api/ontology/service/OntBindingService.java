@@ -25,9 +25,21 @@ import java.util.List;
 @RequiredArgsConstructor
 public class OntBindingService {
 
+    private static final String STATUS_SYNCED = "SYNCED";
+    private static final String TARGET_SKILL = "SKILL";
+
     private final OntBindingMapper bindingMapper;
     private final OntClassMapper classMapper;
     private final SnowflakeIdGenerator idGenerator;
+
+    private static boolean isExplicitReadOnlyAction(String actionCode) {
+        if (actionCode == null) {
+            return false;
+        }
+        String lower = actionCode.trim().toLowerCase();
+        return lower.startsWith("read_") || lower.startsWith("get_")
+                || lower.startsWith("list_") || lower.startsWith("query_");
+    }
 
     private void requireClass(long tenantId, long classId) {
         if (classMapper.selectById(tenantId, classId) == null) {
@@ -71,7 +83,7 @@ public class OntBindingService {
         item.setFieldMappingJson(req.fieldMappingJson());
         item.setRowScopeField(req.rowScopeField());
         item.setMaskRuleCodesJson(req.maskRuleCodesJson() != null ? req.maskRuleCodesJson() : "[]");
-        item.setDriftStatus("SYNCED");
+        item.setDriftStatus(STATUS_SYNCED);
         item.setEnabled(req.enabled() == null || req.enabled());
         bindingMapper.insertDataBinding(item);
         log.info("新增本体数据绑定: tenantId={}, classId={}, table={}", tenantId, req.classId(), item.getDatasetOrTable());
@@ -112,7 +124,7 @@ public class OntBindingService {
         item.setTargetType(req.targetType().trim());
         item.setTargetId(req.targetId());
         item.setBindingWeight(req.bindingWeight() != null ? req.bindingWeight() : BigDecimal.ONE);
-        item.setDriftStatus("SYNCED");
+        item.setDriftStatus(STATUS_SYNCED);
         item.setEnabled(req.enabled() == null || req.enabled());
         bindingMapper.insertKnowledgeBinding(item);
         log.info("新增本体知识绑定: tenantId={}, classId={}, targetType={}, targetId={}",
@@ -135,22 +147,13 @@ public class OntBindingService {
     public OntAction saveAction(OntologyDtos.ActionReq req) {
         long tenantId = TenantContext.tenantId();
         requireClass(tenantId, req.classId());
+        String permCode = req.requiredPermCode() == null ? null : req.requiredPermCode().trim();
+        if ((permCode == null || permCode.isEmpty())
+                && (Boolean.TRUE.equals(req.requireApproval()) || !isExplicitReadOnlyAction(req.actionCode()))) {
+            throw new BusinessException(400, "高危或非只读本体动作必须配置 requiredPermCode");
+        }
         if (req.id() != null) {
-            OntAction existing = bindingMapper.findAction(tenantId, req.id());
-            if (existing == null) {
-                throw new BusinessException(404, "行动绑定不存在");
-            }
-            existing.setActionName(req.actionName().trim());
-            existing.setAliasesJson(req.aliasesJson() != null ? req.aliasesJson() : "[]");
-            existing.setDescription(req.description().trim());
-            existing.setTargetType("SKILL".equalsIgnoreCase(req.targetType()) ? "SKILL" : "TOOL");
-            existing.setTargetCode(req.targetCode().trim());
-            existing.setParamMappingJson(req.paramMappingJson());
-            existing.setRequiredPermCode(req.requiredPermCode());
-            existing.setRequireApproval(Boolean.TRUE.equals(req.requireApproval()));
-            existing.setEnabled(req.enabled() == null || req.enabled());
-            bindingMapper.updateAction(existing);
-            return bindingMapper.findAction(tenantId, existing.getId());
+            return updateExistingAction(tenantId, req);
         }
         OntAction item = new OntAction();
         item.setId(idGenerator.nextId());
@@ -160,17 +163,51 @@ public class OntBindingService {
         item.setActionName(req.actionName().trim());
         item.setAliasesJson(req.aliasesJson() != null ? req.aliasesJson() : "[]");
         item.setDescription(req.description().trim());
-        item.setTargetType("SKILL".equalsIgnoreCase(req.targetType()) ? "SKILL" : "TOOL");
+        item.setTargetType(TARGET_SKILL.equalsIgnoreCase(req.targetType()) ? TARGET_SKILL : "TOOL");
         item.setTargetCode(req.targetCode().trim());
         item.setParamMappingJson(req.paramMappingJson());
         item.setRequiredPermCode(req.requiredPermCode());
         item.setRequireApproval(Boolean.TRUE.equals(req.requireApproval()));
-        item.setDriftStatus("SYNCED");
+        item.setRiskLevel(normalizeRiskLevel(req.riskLevel()));
+        item.setRequiresConfirmation(Boolean.TRUE.equals(req.requiresConfirmation()));
+        item.setConfusableWith(req.confusableWith());
+        item.setRequiredSlots(req.requiredSlots());
+        item.setDriftStatus(STATUS_SYNCED);
         item.setEnabled(req.enabled() == null || req.enabled());
         bindingMapper.insertAction(item);
         log.info("新增本体行动绑定: tenantId={}, classId={}, actionCode={}",
                 tenantId, req.classId(), item.getActionCode());
         return bindingMapper.findAction(tenantId, item.getId());
+    }
+
+    private OntAction updateExistingAction(long tenantId, OntologyDtos.ActionReq req) {
+        OntAction existing = bindingMapper.findAction(tenantId, req.id());
+        if (existing == null) {
+            throw new BusinessException(404, "行动绑定不存在");
+        }
+        existing.setActionName(req.actionName().trim());
+        existing.setAliasesJson(req.aliasesJson() != null ? req.aliasesJson() : "[]");
+        existing.setDescription(req.description().trim());
+        existing.setTargetType(TARGET_SKILL.equalsIgnoreCase(req.targetType()) ? TARGET_SKILL : "TOOL");
+        existing.setTargetCode(req.targetCode().trim());
+        existing.setParamMappingJson(req.paramMappingJson());
+        existing.setRequiredPermCode(req.requiredPermCode());
+        existing.setRequireApproval(Boolean.TRUE.equals(req.requireApproval()));
+        existing.setRiskLevel(normalizeRiskLevel(req.riskLevel()));
+        existing.setRequiresConfirmation(Boolean.TRUE.equals(req.requiresConfirmation()));
+        existing.setConfusableWith(req.confusableWith());
+        existing.setRequiredSlots(req.requiredSlots());
+        existing.setEnabled(req.enabled() == null || req.enabled());
+        bindingMapper.updateAction(existing);
+        return bindingMapper.findAction(tenantId, existing.getId());
+    }
+
+    private String normalizeRiskLevel(String riskLevel) {
+        if (riskLevel == null || riskLevel.isBlank()) {
+            return "LOW";
+        }
+        String upper = riskLevel.trim().toUpperCase();
+        return ("HIGH".equals(upper) || "MEDIUM".equals(upper)) ? upper : "LOW";
     }
 
     public void deleteAction(long id) {

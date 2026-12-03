@@ -228,7 +228,7 @@ public class SysRoleController {
         return Result.success(menuIds);
     }
 
-    @OperationLog(module = "角色管理", operation = "分配角色菜单", description = "分配角色菜单")
+    @OperationLog(module = "角色管理", operation = "分配角色菜单", description = "分配角色菜单", isAudit = true, riskLevel = "HIGH", resourceType = "SYS_ROLE")
     @Operation(summary = "分配角色菜单")
     @PostMapping("/menus")
     public Result<Void> assignMenus(@Valid @RequestBody SysRoleMenuAssignRequest body, HttpServletRequest httpRequest) {
@@ -259,7 +259,7 @@ public class SysRoleController {
         return Result.success(permissionIds);
     }
 
-    @OperationLog(module = "角色管理", operation = "分配角色权限", description = "分配角色权限")
+    @OperationLog(module = "角色管理", operation = "分配角色权限", description = "分配角色权限", isAudit = true, riskLevel = "HIGH", resourceType = "SYS_ROLE")
     @Operation(summary = "分配角色权限")
     @PostMapping("/permissions")
     public Result<Void> assignPermissions(@Valid @RequestBody SysRolePermissionAssignRequest body,

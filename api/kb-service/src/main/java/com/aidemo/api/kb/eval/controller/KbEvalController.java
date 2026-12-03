@@ -1,13 +1,16 @@
 package com.aidemo.api.kb.eval.controller;
 
+import com.aidemo.api.kb.common.tenant.TenantContext;
 import com.aidemo.api.kb.eval.entity.KbEvalCase;
 import com.aidemo.api.kb.eval.entity.KbEvalRun;
 import com.aidemo.api.kb.eval.service.KbEvalService;
+import com.aidemo.api.kb.retrieval.trace.KbRagTraceService;
 import com.aidemo.common.annotation.OperationLog;
 import com.aidemo.common.result.Result;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.Setter;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -31,6 +34,43 @@ import java.util.Map;
 public class KbEvalController {
 
     private final KbEvalService evalService;
+    private KbRagTraceService ragTraceService;
+
+    @Autowired(required = false)
+    public void setRagTraceService(KbRagTraceService ragTraceService) {
+        this.ragTraceService = ragTraceService;
+    }
+
+    @OperationLog(module = "知识库评测", operation = "从Trace沉淀用例", description = "点踩后一键将trace_id沉淀为RAG回归评测用例")
+    @PostMapping("/cases/from-trace")
+    public Result<KbEvalCase> createCaseFromTrace(@RequestBody TraceToCaseReq req) {
+        return Result.success(evalService.createCaseFromTrace(
+                req.getKbId(), req.getTraceId(), req.getExpectedDocIds(), req.getExpectedKeywords()));
+    }
+
+    @OperationLog(module = "知识库评测", operation = "初始化25类标准评测集", description = "一键生成覆盖25类RAG核心场景的标准回归评测集")
+    @PostMapping("/cases/seed-25")
+    public Result<List<KbEvalCase>> seedStandard25(@RequestBody EvalRunReq req) {
+        return Result.success(evalService.seedStandard25Scenarios(req.getKbId()));
+    }
+
+    @OperationLog(module = "知识库评测", operation = "查询RAG全链路Trace", description = "按traceId查询检索与生成全链路观测详情")
+    @GetMapping("/traces/{traceId}")
+    public Result<Map<String, Object>> getTrace(@PathVariable String traceId) {
+        if (ragTraceService == null) {
+            return Result.success(null);
+        }
+        return Result.success(ragTraceService.getByTraceId(TenantContext.tenantId(), traceId));
+    }
+
+    @OperationLog(module = "知识库评测", operation = "查询最近RAG Trace列表", description = "查询最近问答全链路观测列表")
+    @GetMapping("/traces")
+    public Result<List<Map<String, Object>>> listTraces(@RequestParam(defaultValue = "20") int limit) {
+        if (ragTraceService == null) {
+            return Result.success(List.of());
+        }
+        return Result.success(ragTraceService.listRecent(TenantContext.tenantId(), limit));
+    }
 
     @OperationLog(module = "知识库评测", operation = "查询评测用例", description = "查询指定知识库的RAG黄金评测用例")
     @PostMapping("/cases/list")
@@ -98,5 +138,14 @@ public class KbEvalController {
     public static class EvalCompareReq {
         private long baseRunId;
         private long targetRunId;
+    }
+
+    @Getter
+    @Setter
+    public static class TraceToCaseReq {
+        private long kbId;
+        private String traceId;
+        private List<Long> expectedDocIds;
+        private List<String> expectedKeywords;
     }
 }

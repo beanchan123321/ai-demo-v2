@@ -60,15 +60,19 @@ public class OntologyClient {
         String ts = String.valueOf(System.currentTimeMillis() / 1000L);
         String sig = sign(InternalAuthToken.get(), String.valueOf(userId), ts);
         try {
-            Map<String, Object> resp = restClient.post()
+            RestClient.RequestBodySpec spec = restClient.post()
                     .uri(ontologyServiceUrl + "/api/ontology/classes/tree")
                     .contentType(MediaType.APPLICATION_JSON)
                     .header("X-Tenant-Id", String.valueOf(tenantId))
                     .header("X-User-Id", String.valueOf(userId))
+                    .header("X-Operator-Id", String.valueOf(userId))
                     .header("X-User-Ts", ts)
                     .header("X-User-Sig", sig)
-                    .header("X-Internal-Token", InternalAuthToken.get())
-                    .body(Collections.emptyMap())
+                    .header("X-Internal-Token", InternalAuthToken.get());
+            if (ctx != null && ctx.operatorName() != null && !ctx.operatorName().isBlank()) {
+                spec.header("X-Operator-Name", ctx.operatorName());
+            }
+            Map<String, Object> resp = spec.body(Collections.emptyMap())
                     .retrieve()
                     .body(new ParameterizedTypeReference<>() {});
             if (resp != null && resp.get("data") instanceof List<?> list) {
@@ -97,14 +101,18 @@ public class OntologyClient {
         String ts = String.valueOf(System.currentTimeMillis() / 1000L);
         String sig = sign(InternalAuthToken.get(), String.valueOf(userId), ts);
         try {
-            Map<String, Object> resp = restClient.get()
+            RestClient.RequestHeadersSpec<?> spec = restClient.get()
                     .uri(ontologyServiceUrl + "/api/ontology/classes/{code}/semantic-context", classCode.trim())
                     .header("X-Tenant-Id", String.valueOf(tenantId))
                     .header("X-User-Id", String.valueOf(userId))
+                    .header("X-Operator-Id", String.valueOf(userId))
                     .header("X-User-Ts", ts)
                     .header("X-User-Sig", sig)
-                    .header("X-Internal-Token", InternalAuthToken.get())
-                    .retrieve()
+                    .header("X-Internal-Token", InternalAuthToken.get());
+            if (ctx != null && ctx.operatorName() != null && !ctx.operatorName().isBlank()) {
+                spec.header("X-Operator-Name", ctx.operatorName());
+            }
+            Map<String, Object> resp = spec.retrieve()
                     .body(new ParameterizedTypeReference<>() {});
             if (resp != null && resp.get("data") instanceof Map<?, ?> data) {
                 SemanticContextRef ref = parseSemanticContext(data);
@@ -129,22 +137,29 @@ public class OntologyClient {
         List<String> aliases = data.get("aliases") instanceof List<?> list
                 ? list.stream().map(String::valueOf).toList()
                 : List.of();
-        List<KnowledgeBindingRef> kbRefs = List.of();
-        if (data.get("knowledgeBindings") instanceof List<?> kbList) {
-            kbRefs = kbList.stream()
-                    .filter(Map.class::isInstance)
-                    .map(item -> {
-                        Map<?, ?> m = (Map<?, ?>) item;
-                        String targetType = m.get("targetType") != null ? String.valueOf(m.get("targetType")) : "";
-                        Long targetId = m.get("targetId") instanceof Number n ? n.longValue() : 0L;
-                        double weight = m.get("bindingWeight") instanceof BigDecimal bd
-                                ? bd.doubleValue()
-                                : (m.get("bindingWeight") instanceof Number n ? n.doubleValue() : 1.0d);
-                        return new KnowledgeBindingRef(targetType, targetId, weight);
-                    })
-                    .toList();
-        }
+        List<KnowledgeBindingRef> kbRefs = data.get("knowledgeBindings") instanceof List<?> kbList
+                ? kbList.stream()
+                        .filter(Map.class::isInstance)
+                        .map(item -> toKnowledgeBindingRef((Map<?, ?>) item))
+                        .toList()
+                : List.of();
         return new SemanticContextRef(code, name, aliases, kbRefs);
+    }
+
+    private KnowledgeBindingRef toKnowledgeBindingRef(Map<?, ?> m) {
+        String targetType = m.get("targetType") != null ? String.valueOf(m.get("targetType")) : "";
+        Long targetId = m.get("targetId") instanceof Number n ? n.longValue() : 0L;
+        return new KnowledgeBindingRef(targetType, targetId, parseBindingWeight(m.get("bindingWeight")));
+    }
+
+    private double parseBindingWeight(Object raw) {
+        if (raw instanceof BigDecimal bd) {
+            return bd.doubleValue();
+        }
+        if (raw instanceof Number n) {
+            return n.doubleValue();
+        }
+        return 1.0d;
     }
 
     private String sign(String token, String userId, String ts) {

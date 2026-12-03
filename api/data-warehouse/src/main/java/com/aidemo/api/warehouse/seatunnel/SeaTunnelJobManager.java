@@ -62,6 +62,7 @@ public class SeaTunnelJobManager {
     private static final String MODE_STREAMING = "STREAMING";
     private static final String NODE_SOURCE = "source";
     private static final String FIELD_PLUGIN_NAME = "plugin_name";
+    private static final String FIELD_PLUGIN_INPUT = "plugin_input";
     private static final String FIELD_PLUGIN_OUTPUT = "plugin_output";
     private static final String PLUGIN_OUTPUT_CDC = "cdc_source";
     private static final String PLUGIN_OUTPUT_BATCH = "batch_source";
@@ -130,6 +131,13 @@ public class SeaTunnelJobManager {
             throw new BusinessException("构建 CDC 同步作业失败: " + e.getMessage(), e);
         }
     }
+    /** 按数据源类型分发作业构建；包级可见供单测直验配置生成 */
+    ObjectNode buildJobConfig(DwSyncTask task, JsonNode sourceConfig, String dialect) {
+        return "cdc".equals(task.getSyncMode())
+                ? buildCdcJobConfig(task, sourceConfig, dialect)
+                : buildJdbcBatchJobConfig(task, sourceConfig, dialect);
+    }
+
     /** 按数据源类型分发 CDC 作业构建；未识别类型按 MySQL 处理（历史行为） */
     private ObjectNode buildCdcJobConfig(DwSyncTask task, JsonNode sourceConfig, String dialect) {
         return switch (dialect) {
@@ -188,7 +196,7 @@ public class SeaTunnelJobManager {
         // （含孤儿作业未释放的 reader），消除两个作业撞号导致的 MySQL 1236。
         mysqlCdc.put("server-id", allocateReplicationServerId(task, hostname, port, username, password));
         mysqlCdc.put(FIELD_PLUGIN_OUTPUT, PLUGIN_OUTPUT_CDC);
-        appendDorisCdcSink(root, "mysql_cdc_" + task.getId(), targetTable);
+        appendDorisCdcSink(root, task, "mysql_cdc_" + task.getId(), targetTable);
         return root;
     }
     /**
@@ -196,12 +204,12 @@ public class SeaTunnelJobManager {
      * 2PC 的 pre-commit 阶段在 FE→BE 307 重定向时偶发失败（connector 已知问题），
      * 导致整个 CDC 作业 FAILED。关闭 2PC：Stream Load 按 label 幂等 + 快照重放兜底，语义足够。
      */
-    private void appendDorisCdcSink(ObjectNode root, String labelPrefix, String targetTable) {
-        root.putArray("transform");
+    private void appendDorisCdcSink(ObjectNode root, DwSyncTask task, String labelPrefix, String targetTable) {
+        String sinkInput = appendTransformAndResolveSinkInput(root, task, PLUGIN_OUTPUT_CDC);
         ArrayNode sinks = root.putArray("sink");
         ObjectNode dorisSink = sinks.addObject();
         dorisSink.put(FIELD_PLUGIN_NAME, "Doris");
-        dorisSink.put("plugin_input", PLUGIN_OUTPUT_CDC);
+        dorisSink.put(FIELD_PLUGIN_INPUT, sinkInput);
         String dorisHost = java.net.URI.create(dorisConfig.getJdbcUrl().replaceFirst("^jdbc:", "")).getHost();
         String streamLoadHost = System.getenv().getOrDefault("DORIS_STREAM_LOAD_BE_HOST", dorisHost);
         dorisSink.put("fenodes", streamLoadHost + ":8030");
@@ -268,7 +276,7 @@ public class SeaTunnelJobManager {
         pgCdc.put("startup.mode", "initial");
         pgCdc.put("server-time-zone", "Asia/Shanghai");
         pgCdc.put(FIELD_PLUGIN_OUTPUT, PLUGIN_OUTPUT_CDC);
-        appendDorisCdcSink(root, "cdc_" + task.getId(), targetTable);
+        appendDorisCdcSink(root, task, "cdc_" + task.getId(), targetTable);
         return root;
     }
     /**
@@ -367,7 +375,6 @@ public class SeaTunnelJobManager {
         ObjectNode root = objectMapper.createObjectNode();
         appendBatchEnv(root);
         appendBatchSource(root, pgFamily, jdbcUrl, username, password, database, sourceTable(task));
-        root.putArray("transform");
         appendBatchSink(root, task, targetTable);
         return root;
     }
@@ -436,12 +443,46 @@ public class SeaTunnelJobManager {
         jdbcSource.put(FIELD_PLUGIN_OUTPUT, PLUGIN_OUTPUT_BATCH);
     }
 
+    /** 配置排除列 Filter transform（如有），并返回 Sink 应消费的 plugin_input 名称 */
+    private String appendTransformAndResolveSinkInput(ObjectNode root, DwSyncTask task, String sourceOutput) {
+        ArrayNode transforms = root.putArray("transform");
+        java.util.List<String> excluded = parseExcludeFields(task.getExcludeColumns());
+        if (excluded.isEmpty()) {
+            return sourceOutput;
+        }
+        String filteredOutput = sourceOutput + "_filtered";
+        ObjectNode filterNode = transforms.addObject();
+        filterNode.put(FIELD_PLUGIN_NAME, "Filter");
+        filterNode.put(FIELD_PLUGIN_INPUT, sourceOutput);
+        filterNode.put(FIELD_PLUGIN_OUTPUT, filteredOutput);
+        ArrayNode excludeArray = filterNode.putArray("exclude_fields");
+        for (String col : excluded) {
+            excludeArray.add(col);
+        }
+        return filteredOutput;
+    }
+
+    private static java.util.List<String> parseExcludeFields(String excludeColumns) {
+        if (excludeColumns == null || excludeColumns.isBlank()) {
+            return java.util.List.of();
+        }
+        java.util.LinkedHashSet<String> cols = new java.util.LinkedHashSet<>();
+        for (String part : excludeColumns.split(",")) {
+            String trimmed = part.trim();
+            if (!trimmed.isEmpty()) {
+                cols.add(trimmed);
+            }
+        }
+        return java.util.List.copyOf(cols);
+    }
+
     /** sink 节点：Doris Stream Load，连接参数与 CDC 路径同源（DorisConfig + 环境变量覆盖） */
     private void appendBatchSink(ObjectNode root, DwSyncTask task, String targetTable) {
+        String sinkInput = appendTransformAndResolveSinkInput(root, task, PLUGIN_OUTPUT_BATCH);
         ArrayNode sinkArray = root.putArray("sink");
         ObjectNode dorisSink = sinkArray.addObject();
         dorisSink.put(FIELD_PLUGIN_NAME, "Doris");
-        dorisSink.put("plugin_input", PLUGIN_OUTPUT_BATCH);
+        dorisSink.put(FIELD_PLUGIN_INPUT, sinkInput);
         String dorisHost = java.net.URI.create(dorisConfig.getJdbcUrl().replaceFirst("^jdbc:", "")).getHost();
         String streamLoadHost = System.getenv().getOrDefault("DORIS_STREAM_LOAD_BE_HOST", dorisHost);
         dorisSink.put("fenodes", streamLoadHost + ":8030");

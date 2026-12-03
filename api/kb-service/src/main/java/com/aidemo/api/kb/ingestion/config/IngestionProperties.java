@@ -21,7 +21,10 @@ public class IngestionProperties {
 
     private AiGateway aiGateway = new AiGateway();
     private Ingestion ingestion = new Ingestion();
+    private Parser parser = new Parser();
+    private Chunk chunk = new Chunk();
     private Retrieval retrieval = new Retrieval();
+    private Cache cache = new Cache();
     private Milvus milvus = new Milvus();
     private Es es = new Es();
     private Neo4j neo4j = new Neo4j();
@@ -50,6 +53,19 @@ public class IngestionProperties {
         private int vectorTopK = 10;
         private int bm25TopK = 10;
         private int finalTopK = 5;
+        private int maxPromptPassages = 8;
+        private double rerankThreshold = 0.35;
+        private double mmrLambda = 0.70;
+        private double ambiguityEntropyThreshold = 1.45;
+        private long tierTimeoutMs = 3000L;
+    }
+
+    @SuppressWarnings("java:S9438")
+    @Data
+    public static class Cache {
+        private boolean enabled = false;
+        private long ttlSeconds = 300L;
+        private int maxEntries = 1000;
     }
 
     @SuppressWarnings("java:S9438")
@@ -61,6 +77,35 @@ public class IngestionProperties {
         private int kgMergeChunks = 3;
     }
 
+    public enum ParserMode {
+        LOCAL_ONLY,
+        EXTERNAL_OCR,
+        VLM_FALLBACK
+    }
+
+    public enum ChunkStrategy {
+        MARKDOWN_STRUCTURE,
+        WINDOW_FALLBACK
+    }
+
+    @SuppressWarnings("java:S9438")
+    @Data
+    public static class Parser {
+        private ParserMode mode = ParserMode.LOCAL_ONLY;
+        private String externalUrl = "";
+        private long timeoutMs = 30000L;
+        private int pdfMinCharsPerPage = 80;
+        private String vlmLogicCode = "chat-strong";
+    }
+
+    @SuppressWarnings("java:S9438")
+    @Data
+    public static class Chunk {
+        private ChunkStrategy strategy = ChunkStrategy.MARKDOWN_STRUCTURE;
+        private boolean injectBreadcrumb = true;
+        private boolean preserveTableHeader = true;
+    }
+
     @SuppressWarnings("java:S9438")
     @Data
     public static class Milvus {
@@ -69,6 +114,8 @@ public class IngestionProperties {
         private String token = "";
         private String collection = "kb_chunk_vec";
         private int dimension = 1024;
+        private String activeModelVersion = "v1";
+        private boolean strictModelVersionGuard = true;
     }
 
     @SuppressWarnings("java:S9438")

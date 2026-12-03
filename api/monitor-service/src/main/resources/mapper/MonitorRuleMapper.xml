@@ -72,11 +72,11 @@
         FROM monitor_rule
         WHERE deleted = 0
         <if test="name != null and name != ''">
-            AND name LIKE CONCAT('%', #{name}, '%') ESCAPE '\'
+            AND name LIKE CONCAT('%', #{name}, '%') ESCAPE '\\'
         </if>
         <if test="keyword != null and keyword != ''">
-            AND (name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\'
-                 OR description LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\')
+            AND (name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
+                 OR description LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\')
         </if>
         <if test="alertType != null and alertType != ''">
             AND alert_type = #{alertType}
@@ -100,12 +100,12 @@
         FROM monitor_rule
         WHERE deleted = 0
         <if test="name != null and name != ''">
-            AND name LIKE CONCAT('%', #{name}, '%') ESCAPE '\'
+            AND name LIKE CONCAT('%', #{name}, '%') ESCAPE '\\'
         </if>
         <!--AI-GEN:2026-10-14 [NEW] by [GLM] ZR（keyword 匹配名称/描述，alertType 类型过滤）-->
         <if test="keyword != null and keyword != ''">
-            AND (name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\'
-                 OR description LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\')
+            AND (name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
+                 OR description LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\')
         </if>
         <if test="alertType != null and alertType != ''">
             AND alert_type = #{alertType}

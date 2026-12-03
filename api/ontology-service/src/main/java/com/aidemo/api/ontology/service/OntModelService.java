@@ -26,6 +26,8 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class OntModelService {
 
+    private static final String KIND_METRIC = "METRIC";
+
     private final OntClassMapper classMapper;
     private final OntPropertyMapper propertyMapper;
     private final OntRelationMapper relationMapper;
@@ -125,7 +127,7 @@ public class OntModelService {
         p.setDataType(req.dataType().trim());
         p.setIsRequired(Boolean.TRUE.equals(req.isRequired()));
         p.setAliasesJson(req.aliasesJson() != null ? req.aliasesJson() : "[]");
-        p.setPropertyKind("METRIC".equalsIgnoreCase(req.propertyKind()) ? "METRIC" : "ATTRIBUTE");
+        p.setPropertyKind(KIND_METRIC.equalsIgnoreCase(req.propertyKind()) ? KIND_METRIC : "ATTRIBUTE");
         p.setMetricFormula(req.metricFormula());
         p.setCreatedBy(TenantContext.userId());
         p.setUpdatedBy(TenantContext.userId());
@@ -148,7 +150,7 @@ public class OntModelService {
         existing.setDataType(req.dataType().trim());
         existing.setIsRequired(Boolean.TRUE.equals(req.isRequired()));
         existing.setAliasesJson(req.aliasesJson() != null ? req.aliasesJson() : "[]");
-        existing.setPropertyKind("METRIC".equalsIgnoreCase(req.propertyKind()) ? "METRIC" : "ATTRIBUTE");
+        existing.setPropertyKind(KIND_METRIC.equalsIgnoreCase(req.propertyKind()) ? KIND_METRIC : "ATTRIBUTE");
         existing.setMetricFormula(req.metricFormula());
         existing.setUpdatedBy(TenantContext.userId());
         propertyMapper.update(existing);

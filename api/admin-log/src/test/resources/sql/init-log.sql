@@ -19,10 +19,19 @@ CREATE TABLE IF NOT EXISTS user_operation_log (
   operator_name varchar(50) DEFAULT NULL,
   ip varchar(50) DEFAULT NULL,
   request_id varchar(64) DEFAULT NULL COMMENT '网关请求ID',
+  is_audit tinyint(1) NOT NULL DEFAULT 0 COMMENT '是否属于等保审计事件(0:否,1:是)',
+  risk_level varchar(16) NOT NULL DEFAULT 'LOW' COMMENT '风险等级(LOW/MEDIUM/HIGH)',
+  resource_type varchar(64) DEFAULT NULL COMMENT '操作对象类型',
+  resource_id varchar(64) DEFAULT NULL COMMENT '操作对象主键或业务标识',
+  before_value text DEFAULT NULL COMMENT '变更前关键快照(已脱敏)',
+  after_value text DEFAULT NULL COMMENT '变更后关键快照(已脱敏)',
+  trace_id varchar(64) DEFAULT NULL COMMENT '全链路追踪ID',
   create_time datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uk_message_id (message_id),
-  KEY idx_request_id (request_id)
+  KEY idx_request_id (request_id),
+  KEY idx_is_audit_create_time (is_audit, create_time),
+  KEY idx_trace_id (trace_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS access_audit_log (
@@ -65,27 +74,22 @@ CREATE TABLE IF NOT EXISTS operation_exception_log (
   operator_name varchar(50) DEFAULT NULL,
   ip varchar(50) DEFAULT NULL,
   request_id varchar(64) DEFAULT NULL COMMENT '网关请求ID',
+  is_audit tinyint(1) NOT NULL DEFAULT 0 COMMENT '是否属于等保审计事件(0:否,1:是)',
+  risk_level varchar(16) NOT NULL DEFAULT 'LOW' COMMENT '风险等级(LOW/MEDIUM/HIGH)',
+  resource_type varchar(64) DEFAULT NULL COMMENT '操作对象类型',
+  resource_id varchar(64) DEFAULT NULL COMMENT '操作对象主键或业务标识',
+  before_value text DEFAULT NULL COMMENT '变更前关键快照(已脱敏)',
+  after_value text DEFAULT NULL COMMENT '变更后关键快照(已脱敏)',
+  trace_id varchar(64) DEFAULT NULL COMMENT '全链路追踪ID',
   create_time datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (id),
   UNIQUE KEY uk_message_id (message_id),
-  KEY idx_request_id (request_id)
+  KEY idx_request_id (request_id),
+  KEY idx_is_audit_create_time (is_audit, create_time),
+  KEY idx_trace_id (trace_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
-CREATE TABLE IF NOT EXISTS admin_audit_log (
-  id bigint(20) NOT NULL,
-  user_id bigint(20) DEFAULT NULL,
-  username varchar(100) DEFAULT NULL,
-  action varchar(50) NOT NULL,
-  resource varchar(200) DEFAULT NULL,
-  ip_address varchar(100) DEFAULT NULL,
-  user_agent varchar(500) DEFAULT NULL,
-  request_body text DEFAULT NULL,
-  response_code int DEFAULT NULL,
-  timestamp datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  prev_hash varchar(64) NOT NULL,
-  current_hash varchar(64) NOT NULL,
-  PRIMARY KEY (id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Note: admin_audit_log 已于 2026-12-03 下线清理。
 
 CREATE TABLE IF NOT EXISTS log_dead_letter (
   id bigint(20) NOT NULL,

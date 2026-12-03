@@ -88,6 +88,7 @@ class KbIngestionOrchestratorTest {
         doc.setTenantId(tenantId);
         doc.setKbId(10L);
         doc.setCategoryId(20L);
+        doc.setTitle("企业智能中枢架构设计");
 
         // 约 140 字文本，chunkSize=60/overlap=10 时会切成 3 个核心块
         KbChunk oldChunk = new KbChunk();
@@ -173,6 +174,12 @@ class KbIngestionOrchestratorTest {
         assertEquals(3, vecCaptor.getValue().size());
         assertEquals(0, vecCaptor.getValue().getFirst().windowStart());
         assertTrue(vecCaptor.getValue().getFirst().windowEnd() > 0);
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<EsStoreWriter.EsChunkDoc>> esCaptor = ArgumentCaptor.forClass(List.class);
+        verify(esStoreWriter).indexChunks(esCaptor.capture());
+        assertEquals(3, esCaptor.getValue().size());
+        assertEquals("企业智能中枢架构设计", esCaptor.getValue().getFirst().title());
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<GraphStoreWriter.GraphRelationEdge>> edgeCaptor = ArgumentCaptor.forClass(List.class);

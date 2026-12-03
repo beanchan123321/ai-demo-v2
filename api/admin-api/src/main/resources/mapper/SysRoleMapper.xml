@@ -47,7 +47,7 @@
         SELECT <include refid="Base_Column_List"/>
         FROM sys_role WHERE deleted = 0
         <if test="roleName != null and roleName != ''">
-            AND role_name LIKE CONCAT('%', #{roleName}, '%') ESCAPE '\'
+            AND role_name LIKE CONCAT('%', #{roleName}, '%') ESCAPE '\\'
         </if>
         ORDER BY sort_order ASC
     </select>
@@ -56,7 +56,7 @@
         SELECT <include refid="Base_Column_List"/>
         FROM sys_role WHERE deleted = 0
         <if test="roleName != null and roleName != ''">
-            AND role_name LIKE CONCAT('%', #{roleName}, '%') ESCAPE '\'
+            AND role_name LIKE CONCAT('%', #{roleName}, '%') ESCAPE '\\'
         </if>
         <if test="deptId != null">
             AND dept_id = #{deptId}
@@ -69,7 +69,7 @@
         SELECT COUNT(*)
         FROM sys_role WHERE deleted = 0
         <if test="roleName != null and roleName != ''">
-            AND role_name LIKE CONCAT('%', #{roleName}, '%') ESCAPE '\'
+            AND role_name LIKE CONCAT('%', #{roleName}, '%') ESCAPE '\\'
         </if>
         <if test="deptId != null">
             AND dept_id = #{deptId}

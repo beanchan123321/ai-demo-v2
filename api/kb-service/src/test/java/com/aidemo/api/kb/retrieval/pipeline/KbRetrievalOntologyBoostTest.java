@@ -61,7 +61,7 @@ class KbRetrievalOntologyBoostTest {
         when(storeClient.searchWiki(anyLong(), any(), any(), any(), any(), anyInt())).thenReturn(List.of());
         when(storeClient.queryGraphPaths(anyLong(), anyList(), anyInt())).thenReturn(List.of());
         // docId=100 原始排名第 1，docId=200 原始排名第 2 但绑定权重 5.0 应反超
-        when(storeClient.searchBm25(eq(1L), any(), any(), any(), contains("销售单"), anyInt())).thenReturn(List.of(
+        when(storeClient.searchBm25(eq(1L), any(), any(), any(), any(), any(), any(), contains("销售单"), anyInt())).thenReturn(List.of(
                 new RetrievalDtos.ChunkCandidate(1L, 100L, "doc100", "doc100", 0, 10, 1.0),
                 new RetrievalDtos.ChunkCandidate(2L, 200L, "doc200", "doc200", 0, 10, 0.9)));
         when(aiGatewayClient.embed(anyLong(), any(), anyList())).thenReturn(new AiGatewayClient.EmbeddingResult());

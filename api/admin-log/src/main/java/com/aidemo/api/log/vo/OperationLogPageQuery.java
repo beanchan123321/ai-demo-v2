@@ -25,4 +25,8 @@ public class OperationLogPageQuery extends BasePageQuery {
     private String startTime;
     private String endTime;
     private String keyword;
+    private Integer isAudit;
+    private String riskLevel;
+    private String resourceType;
+    private String traceId;
 }

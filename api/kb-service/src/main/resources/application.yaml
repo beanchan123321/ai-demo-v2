@@ -74,6 +74,16 @@ kb:
     chunk-overlap: ${KB_CHUNK_OVERLAP:40}
     window-expand-size: ${KB_WINDOW_EXPAND_SIZE:300}
     kg-merge-chunks: ${KB_KG_MERGE_CHUNKS:3}
+  parser:
+    mode: ${KB_PARSER_MODE:LOCAL_ONLY}
+    external-url: ${KB_PARSER_EXTERNAL_URL:}
+    timeout-ms: ${KB_PARSER_TIMEOUT_MS:30000}
+    pdf-min-chars-per-page: ${KB_PARSER_PDF_MIN_CHARS_PER_PAGE:80}
+    vlm-logic-code: ${KB_PARSER_VLM_LOGIC_CODE:chat-strong}
+  chunk:
+    strategy: ${KB_CHUNK_STRATEGY:MARKDOWN_STRUCTURE}
+    inject-breadcrumb: ${KB_CHUNK_INJECT_BREADCRUMB:true}
+    preserve-table-header: ${KB_CHUNK_PRESERVE_TABLE_HEADER:true}
   milvus:
     enabled: ${KB_MILVUS_ENABLED:true}
     uri: ${MILVUS_URI:http://localhost:19530}

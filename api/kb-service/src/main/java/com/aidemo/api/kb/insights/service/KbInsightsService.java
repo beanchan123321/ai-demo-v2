@@ -25,6 +25,7 @@ import org.springframework.util.StringUtils;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.temporal.WeekFields;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -98,7 +99,7 @@ public class KbInsightsService {
                 .count();
 
         Set<Long> coveredCatIds = new HashSet<>();
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = LocalDateTime.now(ZoneId.systemDefault());
         LocalDateTime d7 = now.minusDays(7);
         LocalDateTime d30 = now.minusDays(30);
         long recent7d = 0;
@@ -147,23 +148,14 @@ public class KbInsightsService {
         Map<Long, List<KbDocument>> docsByKb = new HashMap<>();
         Map<Long, Long> directDocCount = new HashMap<>();
         Map<Long, LocalDateTime> directLastUpdated = new HashMap<>();
-        for (KbDocument doc : docs) {
-            docsByKb.computeIfAbsent(doc.getKbId(), k -> new ArrayList<>()).add(doc);
-            if (doc.getCategoryId() != null) {
-                directDocCount.merge(doc.getCategoryId(), 1L, Long::sum);
-                LocalDateTime t = doc.getUpdatedAt() != null ? doc.getUpdatedAt() : doc.getCreatedAt();
-                if (t != null) {
-                    directLastUpdated.merge(doc.getCategoryId(), t, (a, b) -> a.isAfter(b) ? a : b);
-                }
-            }
-        }
+        indexDocsByCategory(docs, docsByKb, directDocCount, directLastUpdated);
 
         Map<Long, List<KbCategory>> catsByKb = new HashMap<>();
         for (KbCategory cat : categories) {
             catsByKb.computeIfAbsent(cat.getKbId(), k -> new ArrayList<>()).add(cat);
         }
 
-        LocalDateTime staleThreshold = LocalDateTime.now().minusDays(STALE_DAYS);
+        LocalDateTime staleThreshold = LocalDateTime.now(ZoneId.systemDefault()).minusDays(STALE_DAYS);
         List<CategoryDistributionVO.SpaceCategoryItem> items = new ArrayList<>();
         for (KbBase base : bases) {
             List<KbDocument> kbDocs = docsByKb.getOrDefault(base.getId(), List.of());
@@ -174,6 +166,23 @@ public class KbInsightsService {
                     base.getId(), base.getName(), kbDocs.size(), tree));
         }
         return new CategoryDistributionVO(items);
+    }
+
+    private void indexDocsByCategory(List<KbDocument> docs,
+                                     Map<Long, List<KbDocument>> docsByKb,
+                                     Map<Long, Long> directDocCount,
+                                     Map<Long, LocalDateTime> directLastUpdated) {
+        for (KbDocument doc : docs) {
+            docsByKb.computeIfAbsent(doc.getKbId(), k -> new ArrayList<>()).add(doc);
+            if (doc.getCategoryId() == null) {
+                continue;
+            }
+            directDocCount.merge(doc.getCategoryId(), 1L, Long::sum);
+            LocalDateTime t = doc.getUpdatedAt() != null ? doc.getUpdatedAt() : doc.getCreatedAt();
+            if (t != null) {
+                directLastUpdated.merge(doc.getCategoryId(), t, (a, b) -> a.isAfter(b) ? a : b);
+            }
+        }
     }
 
     public KeywordDistributionVO keywordDistribution(Long kbId, Integer days, Integer topN) {
@@ -188,7 +197,7 @@ public class KbInsightsService {
 
         if (isEsAvailable()) {
             try {
-                List<KeywordDistributionVO.KeywordItem> esItems = queryKeywordsFromEs(tenantId, kbIds, limit);
+                List<KeywordDistributionVO.KeywordItem> esItems = queryKeywordsFromEs(tenantId, limit);
                 if (!esItems.isEmpty()) {
                     return new KeywordDistributionVO("ES", esItems);
                 }
@@ -216,42 +225,8 @@ public class KbInsightsService {
         Map<String, Long> approvalMap = new LinkedHashMap<>();
         Map<String, Long> syncMap = new LinkedHashMap<>();
         Map<String, Long> weeklyMap = new TreeMap<>();
-        WeekFields wf = WeekFields.ISO;
-
-        for (KbDocument doc : docs) {
-            String ft = StringUtils.hasText(doc.getFileType()) ? doc.getFileType().trim().toUpperCase(Locale.ROOT) : "UNKNOWN";
-            fileTypeMap.merge(ft, 1L, Long::sum);
-
-            String ap = StringUtils.hasText(doc.getApprovalStatus()) ? doc.getApprovalStatus() : "DRAFT";
-            approvalMap.merge(ap, 1L, Long::sum);
-
-            String sy = StringUtils.hasText(doc.getSyncStatus()) ? doc.getSyncStatus() : "PENDING";
-            syncMap.merge(sy, 1L, Long::sum);
-
-            if (doc.getCreatedAt() != null) {
-                LocalDate d = doc.getCreatedAt().toLocalDate();
-                String weekKey = d.get(wf.weekBasedYear()) + "-W" + String.format("%02d", d.get(wf.weekOfWeekBasedYear()));
-                weeklyMap.merge(weekKey, 1L, Long::sum);
-            }
-        }
-
-        Map<String, Long> densityBuckets = new LinkedHashMap<>();
-        densityBuckets.put("0 (未切片)", 0L);
-        densityBuckets.put("1~10 片", 0L);
-        densityBuckets.put("11~30 片", 0L);
-        densityBuckets.put("31+ 片", 0L);
-        for (Map<String, Object> row : chunkMapper.selectDocChunkCounts(tenantId, kbIds, startTime)) {
-            long cnt = row.get("chunkCount") instanceof Number n ? n.longValue() : 0L;
-            if (cnt == 0) {
-                densityBuckets.merge("0 (未切片)", 1L, Long::sum);
-            } else if (cnt <= 10) {
-                densityBuckets.merge("1~10 片", 1L, Long::sum);
-            } else if (cnt <= 30) {
-                densityBuckets.merge("11~30 片", 1L, Long::sum);
-            } else {
-                densityBuckets.merge("31+ 片", 1L, Long::sum);
-            }
-        }
+        aggregateDocDistributions(docs, fileTypeMap, approvalMap, syncMap, weeklyMap);
+        Map<String, Long> densityBuckets = buildDensityBuckets(tenantId, kbIds, startTime);
 
         return new ContentDistributionVO(
                 toBuckets(fileTypeMap),
@@ -262,6 +237,50 @@ public class KbInsightsService {
                         .map(e -> new ContentDistributionVO.PeriodTrend(e.getKey(), e.getValue()))
                         .toList()
         );
+    }
+
+    private void aggregateDocDistributions(List<KbDocument> docs,
+                                           Map<String, Long> fileTypeMap,
+                                           Map<String, Long> approvalMap,
+                                           Map<String, Long> syncMap,
+                                           Map<String, Long> weeklyMap) {
+        WeekFields wf = WeekFields.ISO;
+        for (KbDocument doc : docs) {
+            String ft = StringUtils.hasText(doc.getFileType()) ? doc.getFileType().trim().toUpperCase(Locale.ROOT) : "UNKNOWN";
+            fileTypeMap.merge(ft, 1L, Long::sum);
+            String ap = StringUtils.hasText(doc.getApprovalStatus()) ? doc.getApprovalStatus() : "DRAFT";
+            approvalMap.merge(ap, 1L, Long::sum);
+            String sy = StringUtils.hasText(doc.getSyncStatus()) ? doc.getSyncStatus() : "PENDING";
+            syncMap.merge(sy, 1L, Long::sum);
+            if (doc.getCreatedAt() != null) {
+                LocalDate d = doc.getCreatedAt().toLocalDate();
+                String weekKey = d.get(wf.weekBasedYear()) + "-W" + String.format("%02d", d.get(wf.weekOfWeekBasedYear()));
+                weeklyMap.merge(weekKey, 1L, Long::sum);
+            }
+        }
+    }
+
+    private Map<String, Long> buildDensityBuckets(long tenantId, List<Long> kbIds, LocalDateTime startTime) {
+        Map<String, Long> densityBuckets = new LinkedHashMap<>();
+        densityBuckets.put("0 (未切片)", 0L);
+        densityBuckets.put("1~10 片", 0L);
+        densityBuckets.put("11~30 片", 0L);
+        densityBuckets.put("31+ 片", 0L);
+        for (Map<String, Object> row : chunkMapper.selectDocChunkCounts(tenantId, kbIds, startTime)) {
+            long cnt = row.get("chunkCount") instanceof Number n ? n.longValue() : 0L;
+            densityBuckets.merge(resolveDensityLabel(cnt), 1L, Long::sum);
+        }
+        return densityBuckets;
+    }
+
+    private String resolveDensityLabel(long cnt) {
+        if (cnt == 0) {
+            return "0 (未切片)";
+        }
+        if (cnt <= 10) {
+            return "1~10 片";
+        }
+        return cnt <= 30 ? "11~30 片" : "31+ 片";
     }
 
     public TopicGraphVO topicGraph(Long kbId, Integer days, Integer maxNodes) {
@@ -282,54 +301,76 @@ public class KbInsightsService {
         List<TopicGraphVO.GraphNode> nodes = new ArrayList<>();
         Set<String> nodeIds = new HashSet<>();
         List<TopicGraphVO.GraphLink> links = new ArrayList<>();
-        boolean truncated = false;
-
         int catQuota = Math.min(20, limit / 3);
+        int kwQuota = Math.min(catQuota + 25, limit - catQuota);
+
+        boolean truncated = addCategoryNodes(categories, catQuota, nodes, nodeIds);
+        truncated |= addKeywordNodes(keywords, Math.min(nodes.size() + 25, kwQuota), nodes, nodeIds);
+        truncated |= addWikiNodes(wikis, limit, nodes, nodeIds);
+        truncated |= addDocNodes(docs, limit, nodes, nodeIds);
+
+        linkDocumentsToGraph(docs, nodeIds, links);
+        linkWikisToGraph(wikis, nodeIds, links);
+        return new TopicGraphVO(truncated, nodes, links);
+    }
+
+    private boolean addCategoryNodes(List<KbCategory> categories, int quota,
+                                     List<TopicGraphVO.GraphNode> nodes, Set<String> nodeIds) {
         for (KbCategory cat : categories) {
-            if (nodes.size() >= catQuota) {
-                truncated = true;
-                break;
+            if (nodes.size() >= quota) {
+                return true;
             }
             String nid = "cat-" + cat.getId();
             if (nodeIds.add(nid)) {
                 nodes.add(new TopicGraphVO.GraphNode(nid, cat.getName(), "CATEGORY", 18, cat.getKbId(), cat.getId()));
             }
         }
+        return false;
+    }
 
-        int kwQuota = Math.min(nodes.size() + 25, limit - Math.min(20, limit / 3));
+    private boolean addKeywordNodes(List<KeywordDistributionVO.KeywordItem> keywords, int quota,
+                                    List<TopicGraphVO.GraphNode> nodes, Set<String> nodeIds) {
         for (KeywordDistributionVO.KeywordItem kw : keywords) {
-            if (nodes.size() >= kwQuota) {
-                truncated = true;
-                break;
+            if (nodes.size() >= quota) {
+                return true;
             }
             String nid = "kw-" + kw.keyword();
             if (nodeIds.add(nid)) {
                 nodes.add(new TopicGraphVO.GraphNode(nid, kw.keyword(), "KEYWORD", Math.max(12, kw.weight() * 4), null, null));
             }
         }
+        return false;
+    }
 
+    private boolean addWikiNodes(List<KbWikiPage> wikis, int limit,
+                                 List<TopicGraphVO.GraphNode> nodes, Set<String> nodeIds) {
         for (KbWikiPage wiki : wikis) {
             if (nodes.size() >= limit) {
-                truncated = true;
-                break;
+                return true;
             }
             String nid = "wiki-" + wiki.getId();
             if (nodeIds.add(nid)) {
                 nodes.add(new TopicGraphVO.GraphNode(nid, wiki.getTitle(), "WIKI", 20, wiki.getKbId(), wiki.getId()));
             }
         }
+        return false;
+    }
 
+    private boolean addDocNodes(List<KbDocument> docs, int limit,
+                                List<TopicGraphVO.GraphNode> nodes, Set<String> nodeIds) {
         for (KbDocument doc : docs) {
             if (nodes.size() >= limit) {
-                truncated = true;
-                break;
+                return true;
             }
             String nid = "doc-" + doc.getId();
             if (nodeIds.add(nid)) {
                 nodes.add(new TopicGraphVO.GraphNode(nid, doc.getTitle(), "DOC", 14, doc.getKbId(), doc.getId()));
             }
         }
+        return false;
+    }
 
+    private void linkDocumentsToGraph(List<KbDocument> docs, Set<String> nodeIds, List<TopicGraphVO.GraphLink> links) {
         for (KbDocument doc : docs) {
             String docNodeId = "doc-" + doc.getId();
             if (!nodeIds.contains(docNodeId)) {
@@ -348,7 +389,9 @@ public class KbInsightsService {
                 }
             }
         }
+    }
 
+    private void linkWikisToGraph(List<KbWikiPage> wikis, Set<String> nodeIds, List<TopicGraphVO.GraphLink> links) {
         for (KbWikiPage wiki : wikis) {
             String wikiNodeId = "wiki-" + wiki.getId();
             if (!nodeIds.contains(wikiNodeId)) {
@@ -361,8 +404,6 @@ public class KbInsightsService {
                 }
             }
         }
-
-        return new TopicGraphVO(truncated, nodes, links);
     }
 
     private List<KbBase> resolveAuthorizedBases(long tenantId, Long kbId) {
@@ -377,14 +418,14 @@ public class KbInsightsService {
             return null;
         }
         int bounded = Math.max(1, Math.min(days, 3650));
-        return LocalDateTime.now().minusDays(bounded);
+        return LocalDateTime.now(ZoneId.systemDefault()).minusDays(bounded);
     }
 
     private boolean isEsAvailable() {
         return ingestionProperties.getEs().isEnabled() && esClientProvider.getIfAvailable() != null;
     }
 
-    protected List<KeywordDistributionVO.KeywordItem> queryKeywordsFromEs(long tenantId, List<Long> kbIds, int limit) throws Exception {
+    protected List<KeywordDistributionVO.KeywordItem> queryKeywordsFromEs(long tenantId, int limit) throws Exception {
         ElasticsearchClient client = esClientProvider.getIfAvailable();
         if (client == null) {
             return List.of();
@@ -537,7 +578,7 @@ public class KbInsightsService {
                                                                  List<KbWikiPage> wikis,
                                                                  int windowDays) {
         int daysCount = Math.max(7, Math.min(windowDays, 30));
-        LocalDate today = LocalDate.now();
+        LocalDate today = LocalDate.now(ZoneId.systemDefault());
         Map<LocalDate, long[]> counts = new LinkedHashMap<>();
         for (int i = daysCount - 1; i >= 0; i--) {
             counts.put(today.minusDays(i), new long[]{0L, 0L});

@@ -64,7 +64,7 @@ public class SkillManageService {
         entity.setInstructionsMd(req.getInstructionsMd());
         entity.setVersion(1);
         entity.setStatus("DRAFT");
-        entity.setVisibility("PUBLIC".equalsIgnoreCase(req.getVisibility()) ? "PUBLIC" : "TENANT");
+        entity.setVisibility(VISIBILITY_PUBLIC.equalsIgnoreCase(req.getVisibility()) ? VISIBILITY_PUBLIC : "TENANT");
         skillMapper.insert(entity);
         syncToolRels(tenantId, entity.getId(), req.getToolCodes());
         log.info("创建业务Skill: tenantId={}, id={}, code={}", tenantId, entity.getId(), entity.getCode());
@@ -84,7 +84,7 @@ public class SkillManageService {
         existing.setName(req.getName().trim());
         existing.setDescription(req.getDescription().trim());
         existing.setInstructionsMd(req.getInstructionsMd());
-        existing.setVisibility("PUBLIC".equalsIgnoreCase(req.getVisibility()) ? "PUBLIC" : "TENANT");
+        existing.setVisibility(VISIBILITY_PUBLIC.equalsIgnoreCase(req.getVisibility()) ? VISIBILITY_PUBLIC : "TENANT");
         skillMapper.update(existing);
         syncToolRels(tenantId, existing.getId(), req.getToolCodes());
         log.info("更新业务Skill: tenantId={}, id={}, code={}", tenantId, existing.getId(), existing.getCode());
@@ -160,31 +160,44 @@ public class SkillManageService {
         if (body.isEmpty()) {
             throw new BusinessException(400, "SKILL.md 正文不能为空");
         }
-        Map<String, String> meta = new LinkedHashMap<>();
-        for (String line : frontmatter.split("\n")) {
-            int colon = line.indexOf(':');
-            if (colon > 0) {
-                String k = line.substring(0, colon).trim().toLowerCase();
-                String v = line.substring(colon + 1).trim();
-                if ((v.startsWith("\"") && v.endsWith("\"")) || (v.startsWith("'") && v.endsWith("'"))) {
-                    v = v.substring(1, v.length() - 1);
-                }
-                meta.put(k, v);
-            }
-        }
+        Map<String, String> meta = parseFrontmatter(frontmatter);
         String name = meta.getOrDefault("name", "");
         String description = meta.getOrDefault("description", "");
-        String code = meta.getOrDefault("code", name.toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", ""));
+        String code = meta.getOrDefault("code", name.toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("(^-)|(-$)", ""));
         if (name.isBlank() || description.isBlank() || code.isBlank()) {
             throw new BusinessException(400, "SKILL.md frontmatter 必须包含 name 与 description");
         }
-        List<String> tools = new ArrayList<>();
-        String toolsRaw = meta.getOrDefault("tools", "");
-        if (!toolsRaw.isBlank()) {
-            String cleaned = toolsRaw.replace("[", "").replace("]", "");
-            Arrays.stream(cleaned.split(",")).map(String::trim).filter(s -> !s.isEmpty()).forEach(tools::add);
-        }
+        List<String> tools = parseToolsList(meta.getOrDefault("tools", ""));
         return new ParsedSkillMd(code, name, description, tools, body);
+    }
+
+    private static final String VISIBILITY_PUBLIC = "PUBLIC";
+
+    private static Map<String, String> parseFrontmatter(String frontmatter) {
+        Map<String, String> meta = new LinkedHashMap<>();
+        for (String line : frontmatter.split("\n")) {
+            int colon = line.indexOf(':');
+            if (colon <= 0) {
+                continue;
+            }
+            String k = line.substring(0, colon).trim().toLowerCase();
+            String v = line.substring(colon + 1).trim();
+            if ((v.startsWith("\"") && v.endsWith("\"")) || (v.startsWith("'") && v.endsWith("'"))) {
+                v = v.substring(1, v.length() - 1);
+            }
+            meta.put(k, v);
+        }
+        return meta;
+    }
+
+    private static List<String> parseToolsList(String toolsRaw) {
+        List<String> tools = new ArrayList<>();
+        if (toolsRaw.isBlank()) {
+            return tools;
+        }
+        String cleaned = toolsRaw.replace("[", "").replace("]", "");
+        Arrays.stream(cleaned.split(",")).map(String::trim).filter(s -> !s.isEmpty()).forEach(tools::add);
+        return tools;
     }
 
     private void syncToolRels(long tenantId, long skillId, List<String> toolCodes) {

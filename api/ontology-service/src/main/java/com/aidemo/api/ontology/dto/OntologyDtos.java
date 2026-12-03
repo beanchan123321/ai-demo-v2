@@ -76,8 +76,29 @@ public final class OntologyDtos {
             String paramMappingJson,
             String requiredPermCode,
             Boolean requireApproval,
+            String riskLevel,
+            Boolean requiresConfirmation,
+            String confusableWith,
+            String requiredSlots,
             Boolean enabled
-    ) {}
+    ) {
+        public ActionReq(
+                Long id,
+                Long classId,
+                String actionCode,
+                String actionName,
+                String aliasesJson,
+                String description,
+                String targetType,
+                String targetCode,
+                String paramMappingJson,
+                String requiredPermCode,
+                Boolean requireApproval,
+                Boolean enabled) {
+            this(id, classId, actionCode, actionName, aliasesJson, description, targetType, targetCode,
+                    paramMappingJson, requiredPermCode, requireApproval, null, null, null, null, enabled);
+        }
+    }
 
     public record BindingQueryReq(Long classId) {}
 }

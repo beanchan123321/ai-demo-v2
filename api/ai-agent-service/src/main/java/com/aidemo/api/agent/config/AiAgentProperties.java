@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 @Data
 @Component
 @ConfigurationProperties(prefix = "ai-agent")
+@SuppressWarnings("java:S9438")
 public class AiAgentProperties {
 
     private long defaultTenantId = 1L;
@@ -17,6 +18,9 @@ public class AiAgentProperties {
     private String kbServiceUrl = "http://kb-service:8092";
     private String monitorServiceUrl = "http://monitor-service:8091";
     private String ontologyServiceUrl = "http://ontology-service:8095";
+    private String adminApiUrl = "http://admin-api:8082";
     private int tokenBudgetPerRun = 32000;
     private int toolTimeoutMs = 15000;
+    private String rewriteModelAlias = "intent-fast";
+    private double rewriteConfidenceThreshold = 0.7;
 }

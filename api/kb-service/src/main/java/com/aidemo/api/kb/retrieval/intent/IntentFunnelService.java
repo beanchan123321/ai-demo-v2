@@ -29,6 +29,10 @@ public class IntentFunnelService {
     private static final Set<String> CHITCHAT_KEYWORDS = Set.of(
             "你好", "您好", "嗨", "hi", "hello", "谢谢", "感谢", "再见", "拜拜", "你是谁"
     );
+    private static final java.util.regex.Pattern COMPARE_OR_AGG_PATTERN = java.util.regex.Pattern.compile(
+            "(对比|比较|区别|差异|汇总|统计|分别|所有|全部)");
+    private static final java.util.regex.Pattern REALTIME_OR_CALC_PATTERN = java.util.regex.Pattern.compile(
+            "(我的(?:当前|本月|今年|实时|剩余)|实时(?:数据|余额|库存|订单)|计算|求和|平均值|税后|折算|总计)");
 
     private static final String L1_SCHEMA = """
             {
@@ -123,6 +127,7 @@ public class IntentFunnelService {
                 intent.setCategoryIds(out.getCategoryIds() != null ? out.getCategoryIds() : List.of());
                 intent.setNeedGraph(out.isNeedGraph());
                 intent.setNeedDetail(out.isNeedDetail());
+                enrichRoutingAndSubQueries(intent, query);
                 return intent;
             }
         } catch (Exception ex) {
@@ -132,7 +137,43 @@ public class IntentFunnelService {
         fallback.setL1Intent(l1);
         fallback.setRewrittenQuery(query);
         fallback.setNeedDetail(l1 == IntentResult.L1Intent.COMPLEX_QA);
+        enrichRoutingAndSubQueries(fallback, query);
         return fallback;
+    }
+
+    /** 补全横向对比/全局汇总子查询拆解与实时计算路由识别（#2、#7、#21）。 */
+    private static void enrichRoutingAndSubQueries(IntentResult intent, String rawQuery) {
+        String base = StringUtils.hasText(intent.getRewrittenQuery()) ? intent.getRewrittenQuery() : rawQuery;
+        if (!StringUtils.hasText(base)) {
+            return;
+        }
+        if (REALTIME_OR_CALC_PATTERN.matcher(base).find()) {
+            intent.setNeedRealtimeData(true);
+            intent.setRouteTarget(base.contains("计算") || base.contains("求和") || base.contains("平均")
+                    ? "CALC_TOOL" : "ONTOLOGY_DW");
+        }
+        if (COMPARE_OR_AGG_PATTERN.matcher(base).find()) {
+            intent.setNeedGraph(true);
+            if (!"CALC_TOOL".equals(intent.getRouteTarget()) && !"ONTOLOGY_DW".equals(intent.getRouteTarget())) {
+                intent.setRouteTarget("WIKI_GRAPH");
+            }
+            if (intent.getSubQueries() == null || intent.getSubQueries().isEmpty()) {
+                intent.setSubQueries(splitComparisonSubQueries(base));
+            }
+        }
+    }
+
+    private static List<String> splitComparisonSubQueries(String query) {
+        String cleaned = query.replaceAll("(?:有什么区别|怎么对比|区别是什么|的差异|对比|比较|分别)", " ").trim();
+        String[] parts = cleaned.split("[与和及、,，/]+");
+        List<String> subs = new java.util.ArrayList<>();
+        for (String p : parts) {
+            String t = p.trim();
+            if (t.length() >= 2 && subs.size() < 4) {
+                subs.add(t);
+            }
+        }
+        return subs.size() >= 2 ? subs : List.of(query);
     }
 
     private String stripJsonFence(String raw) {

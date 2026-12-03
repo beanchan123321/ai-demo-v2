@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -57,9 +58,13 @@ public class AiCallAuditService {
         }
     }
 
+    private static final String TYPE_RERANK = "RERANK";
+    private static final String STATUS_BLOCKED = "BLOCKED";
+
     /**
      * 构造审计记录（无明文 Prompt/正文），供同步测试与异步写入共用。
      */
+    @SuppressWarnings("java:S107")
     public AiCallAudit buildAuditEntry(Long tenantId,
                                        Long userId,
                                        String traceId,
@@ -104,7 +109,7 @@ public class AiCallAuditService {
         if ("EMBEDDING".equals(callType) || alias.contains("embed")) {
             return perThousandCost(promptTokens, "0.0007").setScale(6, RoundingMode.HALF_UP);
         }
-        if ("RERANK".equals(callType) || alias.contains("rerank")) {
+        if (TYPE_RERANK.equals(callType) || alias.contains("rerank")) {
             return perThousandCost(promptTokens, "0.0010").setScale(6, RoundingMode.HALF_UP);
         }
         if (alias.contains("strong") || alias.contains("max") || alias.contains("gpt-4")) {
@@ -122,7 +127,7 @@ public class AiCallAuditService {
      */
     public Map<String, Object> overview(Long tenantId, Integer days) {
         int safeDays = clampDays(days);
-        LocalDateTime since = LocalDateTime.now().minusDays(safeDays);
+        LocalDateTime since = LocalDateTime.now(ZoneId.systemDefault()).minusDays(safeDays);
         Map<String, Object> summary = auditMapper.selectOverview(tenantId, since);
         long totalCalls = toLong(summary != null ? summary.get("totalCalls") : null);
         long totalTokens = toLong(summary != null ? summary.get("totalTokens") : null);
@@ -167,7 +172,7 @@ public class AiCallAuditService {
         int safePage = page == null || page < 1 ? 1 : page;
         int safeSize = size == null || size < 1 ? 20 : Math.min(size, MAX_PAGE_SIZE);
         int offset = (safePage - 1) * safeSize;
-        LocalDateTime since = LocalDateTime.now().minusDays(safeDays);
+        LocalDateTime since = LocalDateTime.now(ZoneId.systemDefault()).minusDays(safeDays);
         String cleanStatus = status != null && !status.isBlank() ? status.trim().toUpperCase(Locale.ROOT) : null;
         String cleanAlias = modelAlias != null && !modelAlias.isBlank() ? modelAlias.trim() : null;
 
@@ -217,8 +222,8 @@ public class AiCallAuditService {
         if (up.contains("EMBED")) {
             return "EMBEDDING";
         }
-        if (up.contains("RERANK")) {
-            return "RERANK";
+        if (up.contains(TYPE_RERANK)) {
+            return TYPE_RERANK;
         }
         return "CHAT";
     }
@@ -231,8 +236,8 @@ public class AiCallAuditService {
         if ("FAILED".equals(up) || "ERROR".equals(up)) {
             return "ERROR";
         }
-        if ("BLOCKED".equals(up)) {
-            return "BLOCKED";
+        if (STATUS_BLOCKED.equals(up)) {
+            return STATUS_BLOCKED;
         }
         return "SUCCESS";
     }
@@ -241,7 +246,7 @@ public class AiCallAuditService {
         if (guardrailAction != null && !guardrailAction.isBlank()) {
             return guardrailAction.trim().toUpperCase(Locale.ROOT);
         }
-        return "BLOCKED".equals(status) ? "BLOCK" : "NONE";
+        return STATUS_BLOCKED.equals(status) ? "BLOCK" : "NONE";
     }
 
     private static long toLong(Object val) {
