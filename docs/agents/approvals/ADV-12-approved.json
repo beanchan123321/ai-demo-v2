@@ -32,6 +32,7 @@
     "Bean 2026-11-23：还有需求也要改ones上管理好"
   ],
   "scope": "12个Agent设计、执行手册、共享规范、Skills和Workflow及Git本地提交授权机制；2026-11-21 扩展：v1文档吸收落库（6份规范与data-warehouse新领域）、安全面资产同步（Excel源文件、依赖基线CSV、速查版）、新增data_engineer执行单元（13单元），数据字典归其管辖；校验基线与批准记录同步更新；2026-11-21 数据字典治理扩展：新增 SPEC-DATA-DICTIONARY（1项8条），批准记录 ADV-12-APPROVAL-20261121-DICT；2026-11-21 设计缺口收编扩展：新增 SPEC-UI-PAGE-PATTERNS/SPEC-UI-TABLE/SPEC-UI-ACCESSIBILITY（3项20条），批准记录 ADV-12-APPROVAL-20261121-DSG；2026-11-21 路由治理扩展：新增 SPEC-ROUTING-MATRIX（1项4条），修订 SPEC-AGENT-DISPATCH-01 并升版1.1.0，新增 route-audit 审计命令（批准记录 ADV-12-APPROVAL-20261121-ROUTE）；2026-11-21 任务管理受托人扩展：SPEC-TASK-MANAGEMENT 升版1.1.0 新增 SPEC-TASK-MANAGEMENT-09（ADV工单必须显式设置受托人，未指派时默认创建者），批准记录 ADV-12-APPROVAL-20261121-TM09；2026-11-21 push 授权扩展：git_authorization 受控放行 git push [origin main]（授权记录须含 push 操作与 remote/branch 匹配，force/refspec/选项全拒；Bean 授权原话「剩余的事你也做吧」），同步扩展 record_git_authorization --push；2026-11-21 全员Jira-first扩展：SPEC-TASK-MANAGEMENT 升版1.2.0 新增 SPEC-TASK-MANAGEMENT-10（13个执行单元与主控开工前必建/挂ADV大型工作与具体任務，工单key入任务包/交付记录），批准记录 ADV-12-TM10；2026-11-21 v1 吸收第二轮扩展（批准记录 ADV-12-APPROVAL-20261121-R2）：新增 SPEC-ARCH-INTEGRATION-GOVERNANCE（15条）/SPEC-PERFORMANCE-TESTING（8条）/SPEC-SECURITY-GOVERNANCE（3条）/SPEC-RELEASE-CONFIG-MANAGEMENT（11条，RC-01~06 源 ADV-32、RC-07~11 源 ADV-44 增补节合并）/SPEC-BUSINESS-ANALYSIS（4条）/SPEC-DOMAIN-MODELING（3条）/SPEC-RBAC-ENGINEERING（3条）/SPEC-API-DOC-RELEASE-NOTES（3条）/SPEC-DESIGN-CHARTING（7条），SPEC-DATA-WAREHOUSE 与 SPEC-INTERACTION-STATE-FEEDBACK 增补升版 1.1.0（ADV-29 两提案并入，正文哈希待正文单元完成后由主控补算），catalog/index/README 同步；2026-11-22 扩展：Bean 指示移除全部 PreToolUse Hook 拦截——.codex/hooks.json 清空为空配置（保留结构以便恢复），AGENTS.md 与 agents/registry.json 的 Hook 相关描述同步改写为 Agent 自律执行；Jira 侧 14 个单元归口 Epic（ADV-74~87）有任务即常驻「进行中」。2026-11-22 定位扩展：Bean 给定项目定位——企业智能中枢（Enterprise Intelligence Hub），六大能力为数据治理、数据分析、知识管理、AI 决策、智能监控、自动化执行；AGENTS.md 新增「项目定位」段，agents/CONTRACT.md 新增 0.1 定位锚点，docs/agents/SHARED-CONTEXT.md 与 agents/README.md 注入同一口径并核对接入任务检查，13 份 .codex/agents/*.toml 注入定位行，上述批准资产哈希刷新（旧值进 previous_sha256）。；2026-11-22 工具链整合扩展（ADV-127）：Bean 指示参考 V1 工具链（含代码图谱）按实际情况整合到本项目并给不同执行单元赋能——新增 security-gates（GW-SEC/ast-grep/Semgrep 门禁，security/gates/）与 gitnexus（scripts/gitnexus.ps1 封装）两个工具条目，新增 security-gates-gwsec 与 gitnexus-detect-changes 两个固定命令，semgrep 条目接通 security/gates 规则与基线，solution_architect/java_developer/vue_developer/code_reviewer/ai_test_engineer/security_engineer 与 main_orchestrator 工具列表扩展，MANUAL.md 21→23 项，批准资产哈希刷新（旧值进 previous_sha256）。；2026-11-22 DW/BI 迁移批治理同步（ADV-84/ADV-115 收口）：DICTIONARY.md 增设 dw/bi 静态维护段（29 表）、SPEC-DATA-WAREHOUSE 升版 1.2.0（Doris/SeaTunnel 已采用口径，无条款增删）、gen-dict-md.ps1 静态段保留逻辑，；2026-11-22 建单先检查扩展（ADV-12-APPROVAL-20261122-TM11）：SPEC-TASK-MANAGEMENT 升版1.3.0 新增 SPEC-TASK-MANAGEMENT-11 单元归口路由检查（建单先查归口Epic：devops→ADV-83、tech_writer→ADV-84、无归口暂挂 ADV-87，任务必须带 unit-<unit_id> 标签与显式受托人，不得新建重复大型工作；重复 Epic ADV-124 关闭留痕），proposal 见 docs/agents/main-orchestrator/proposals/20261122-tm11-epic-route-check.md，task-management.md/catalog.json/index.json 三资产哈希轮换。；2026-11-22 ONES迁移扩展：项目追踪与Wiki由Jira/Notion迁移至ONES（projectID=JVjXfvOqG2jpNYn4、Wiki spaceID=WpG1JNn6），Bean原话「jira和notion经常掉线，使用ones去管理吧，项目管理和wiki刚好可以替换」「大型任务、任务我在ones创建了」→「应该是大型工作，我说错了」「可以把jira的大型工作放到模块里边」「每个模块的负责人就刚好是对应的agent」；追踪口径=大型工作+任务，13个执行单元各建常驻单元大型工作（ADV-1~ADV-13）作归口父单，SPEC-TASK-MANAGEMENT升1.4.0改ONES-first，18个领域总则/79个规范/工具注册表/Workflow/AGENTS.md/CONTRACT及各单元手册中活口径jira/notion引用改ONES，历史记录保留；本记录218个绑定资产中78个因迁移改写轮换SHA256；2026-11-22 模块方案修订：Bean 指令「不要用模块，用大型任务」——取消模块挂载与 field054 口径，单元工单统一挂对应单元大型工作，AGENTS.md/CONTRACT/工具注册/26份runbook+plan/memory 同步改写，哈希再次轮换；2026-11-23 全流程ONES/Figma连接扩展（LOCAL-20261123-ONES-FIGMA）：SPEC-TASK-MANAGEMENT升1.5.0新增TM-12需求单（WQ4M52L8父单ADV-2）与需求迭代记录、TM-13缺陷单（AAHyEVgz）监管修复闭环；契约3.4.0新增1.1全流程连接锚点；13单元TOML+runbook同步（清除单元模块残留口径）、figma全员可读（工具注册表13单元）、三Workflow（requirement-analysis/bug-fixing/feature-development）升1.1.0注入需求单/缺陷单动作；校验器规则数639→641；本批改动资产哈希轮换（旧值进previous_sha256）；2026-11-23 日志管理整页骨架扩展（ADV-104）：ui-ux 领域升 1.2.2——新增 SPEC-UI-PAGE-PATTERNS-11 列表页整页骨架统一（侧栏248/Header64/内容列1608 五块标准尺寸+弹窗背景复用当页列表最新设计）、SPEC-UI-TABLE-06 行高40px/单行省略不撑高/弹窗克隆层归一，validate_design 规则总数648→649，六资产哈希轮换（旧值进previous_sha256）；2026-11-23 Figma 设计规范对齐扩展：Bean 裁决「两边冲突按 Figma 设计规范执行」——ui-ux 领域升 1.3.0，UI 视觉规范升 1.2.1（SPEC-UI-VISUAL-15 操作语义与按钮分层令牌；SPEC-UI-VISUAL-13 输入类控件统一白底+1px #CBD5E1、筛选输入 32-r4、智能搜索 44-r8、禁止 #E2E8F0 与双层描边），页面布局模式规范升 1.3.0（改写 03 搜索/重置紧跟筛选组左对齐 16px、搜索主色实底；新增 12 时间范围控件 292×32、13 只读日志页仅导出、14 详情弹窗版式 800 宽含操作日志 800×618 与异常日志 800×844、15 Figma 冲突裁决与语义唯一），数据表格规范升 1.2.3（TABLE-05 仅时间类字段显示排序控件、TABLE-01 固定详情→编辑→删除与三色语义），组件库规范升 1.1.0（新增 SPEC-COMPONENT-LIBRARY-09 可复用交互组件清单）；validate_design 规则总数649→655，八资产哈希轮换（README/ui-visual/page-patterns/table/component-library/ui-ux STANDARD/catalog/index，旧值进previous_sha256）；2026-11-27 根目录治理收口（Bean 授权）：清理 web-v1/ 与临时垃圾目录，合并 .agents/→.agent/、references/→docs/references/、security/gates/→quality/security/、THEORY.MD→docs/notes/THEORY.MD，同步轮换 catalog.json 与批准资产 SHA256。2026-11-28 双端兼容改造（Bean 指令）：13 个 Codex Agent TOML 注入必读专业规范直达路径并生成 .agent/agents/*.md Antigravity 原生子代理（sync_antigravity_agents.py），新增 .agent/rules/*.md 规范自动触发入口，AGENTS.md 解除 GEMINI.md 软链并瘦身至 16KB 内（删除 GEMINI.md），validate_design source_roots 对齐 .agent 与 docs/references；相关 15 资产哈希轮换。；2026-11-28 规范治理批次（Bean 授权）：口径纠偏（多模块微服务/web/apps前端工作区/Boot4.2.0）、治理样板指针化去重、18总则细则速查路由表、5高频领域正反例代码、规则计数 655→658；相关 79 资产哈希轮换。；2026-11-28 规范瘦身批次（Bean 授权）：v1 断开口径同步（AGENTS.md 删除 Reference Sources）、Sec9 版本历史收敛（15 文件）、9 资产哈希轮换。；2026-11-28 全领域精修批次（Bean 授权）：AGENTS.md 实体化与主链路收口、13 Agent 两级必读与红线、18 总则路由表重写、plans/runbooks 归档与口径修正、.agent/tools/sync_codex_skills.py 新增（Skills 双端镜像）。；2026-11-28 ADV-141（Bean 授权）：数据库拆库四步闭环（DDL/字典/ER图/Notion）、长任务清单登记Jira、字典SSOT收口与ER图定稿、3 Agent TOML 红线扩展；相关 8 资产哈希轮换。；2026-11-28 ADV-142：Flyway 独立历史表与表归属 SSOT 规范升版（STD-DATABASE 1.1.0、SPEC-DATABASE-DESIGN 1.1.0），批准摘要与哈希同步轮换（Bean 授权）；2026-11-28 ADV-143（Bean 授权）：init 基线补齐 12-data-bi.sql / 13-data-warehouse.sql（运行库 mysqldump 导出），bi 域 3 张登记未建表标注「运行库未建，登记保留」，04-users.sh 权限补齐（ai_user_log DDL 权限、ai_user 对 data_bi/data_warehouse 授权），DICTIONARY.md 升 dict-v1.2.1-20261128 并哈希轮换；2026-11-28 ADV-143 清理批次（Bean 确认）：DICTIONARY.md 删除 bi 域 3 张废弃功能残留登记（ADV-131/132/135 已删功能）、补 dw/bi Mermaid 速览、init 路径引用修正 06a/06b、ER 图注记改五域实际口径，升 dict-v1.2.2-20261128 并哈希轮换；2026-11-28 图谱强制步骤批次（Bean 指令修复架构/编码单元不读图谱缺口）：solution_architect/java_developer/vue_developer/code_reviewer/ai_test_engineer 的 TOML 与 runbook 注入 GitNexus 开工 context/impact 与收尾 detect-changes 强制步骤，AGENTS.md 委派红线同步注入图谱口径，agents/registry.json java_developer 补挂 gitnexus 工具，12 资产哈希轮换（旧值进 previous_sha256）。；2026-11-28 ADV-144（Bean 指令）：需求/产品文档同步红线治理批次——新增 .agent/rules/requirements-product-sync.md（model_decision 触发）、AGENTS.md 全局红线补第 6 条（Notion 需求文档/产品文档 V1.0.1 强制核对 + product_manager 唯一写者 + NOT_RUN 台账）、.codex/agents/product-manager.toml 执行步骤补第 7 条文档同步红线，；2026-11-28 ADV-146（Bean 指令）：技术架构文档同步红线治理批次——新增 .agent/rules/architecture-tech-doc-sync.md（model_decision 触发）、AGENTS.md 全局红线补第 7 条（Notion 02 分区服务级技术开发文档 + docs/architecture/<task>/ 双层强制核对 + solution_architect 唯一写者 + NOT_RUN 台账）、.codex/agents/solution-architect.toml 执行步骤补第 6 条文档同步红线（原第 6 步顺延为第 7 步），批准资产哈希轮换（旧值进 previous_sha256）。；2026-11-28 ADV-148（Bean 指令）：Notion 同步红线统一治理批次——所有 agent 干完活不更新 Notion 的根因治理，新增全单元统一规则口径（.agent/rules/notion-doc-sync.md 分区×写者归属 + NOT_RUN 降级 + 台账三件套，规则正文不进批准资产），AGENTS.md 全局红线补第 8 条（Notion 同步红线），13 个 .codex/agents/*.toml 注入第 6 条 Notion 同步红线义务（锚点「任务追踪：」行前，product-manager/solution-architect 后续条目顺延，与 ADV-144/146 编号链兼容），sync_antigravity_agents.py 重新生成 13 个 .agent/agents/*.md，批准资产哈希轮换 14 条（AGENTS.md + 13 TOML，旧值进 previous_sha256）。；2026-11-28 ADV-144 收尾补轮换（Bean 常态治理授权）：ADV-144 kodus/ocr 工具注册批次遗留的 agents/tools/MANUAL.md 与 agents/tools/registry.json 两条批准资产哈希补轮换（旧值进 previous_sha256），由 ADV-148 verify 失败证据触发。；2026-11-28 ADV-149（Bean 指令）：kodus/ocr 代码审查工具分配到 Agent 工作规范——agents/registry.json 五角色补挂工具（code_reviewer/security_engineer/main_orchestrator+kodus，java_developer/vue_developer+ocr），6 个 .codex/agents/*.toml 工具行注入三层分工口径（kodus PR/commit级、ocr 本地diff自审、Sonar静态门禁），5 个 runbook 工具表同步，11 批准资产哈希轮换（旧值进 previous_sha256）。；2026-11-29 ADV-151（Bean 指令）：V1 测试工具链移植——testgen（EvoLLM 混合单测生成，源 V1 quality-platform/testgen，LLM 网关=zcode glm-5.3-flash）接入 agents/tools/registry.json+MANUAL，分配 ai_test_engineer/java_developer（agents/registry.json+2 TOML+2 runbook），静态 ast-grep 与 JMeter 经核查 v2 已就绪不重复接入，7 批准资产哈希轮换（旧值进 previous_sha256）,counts.tools 23→24。；2026-11-29 ADV-153（Bean 指令）：双端禁用子 Agent（多 Agent 并发压垮 LLM 网关、Antigravity 子 Agent 4 倍计费），13 执行单元降级为主会话按 SPEC-ROUTING-MATRIX 归属后切换的角色指令库，唯一执行依据 agents/runbooks/<unit>.md；删除 .codex/agents/*.toml、.agent/agents/*.md 与 .agent/tools/sync_antigravity_agents.py，registry/tools registry/AGENT-MATRIX/ACTIVATION/校验器及规范引用同步收口，SPEC-AGENT-DISPATCH 升1.2.0、SPEC-ROUTING-MATRIX 升1.1.0、STD-ORCHESTRATION 升1.2.5；40 批准资产哈希轮换（旧值进 previous_sha256），13 个 TOML 资产条目移除。；2026-11-29 ADV-155（Bean 指令）：drawio-skill 全员图表技能治理——13 个单元 skills 数组统一补挂 drawio-skill（架构画项目架构图、开发画流程图），批准资产新增第 10 个 Skill（.agent/skills/drawio-skill/SKILL.md）；AGENTS.md 画图协议段改写为 drawio-skill 口径并补安全基线规则说明；solution_architect / data_engineer 手册补 diagram-standards.md 直链；AGENTS.md / registry.json / 13 runbook 哈希轮换（旧值进 previous_sha256），counts.skills 9→10、approved_assets 204→205。；2026-11-30 建设全站企业级流畅交互与科技感体验体系及 frontend-experience-polish Skill；2026-12-01 Priority+ 自适应表格操作列批次（Bean 指示）：数据表格规范升 1.3.0（断点槽位、高危沉底、click 触发、防无意义折叠、AiTableActions），UI/UX 总则升 1.4.0，frontend-experience-polish 补表格抛光必检项，批准记录与 catalog/index 哈希轮换",
+  "scope_addendum": "2026-12-03 ADV-157（Bean 指令「固化 Phase 0 Jira 任务前置门禁（规范 + Schema + Hook 硬拦截）」）：SPEC-TASK-MANAGEMENT 升 1.7.0 新增 SPEC-TASK-MANAGEMENT-14；AGENTS.md 新增 Phase 0 三段式硬门禁；agents/task-packet.schema.json 增 phase0 约束（业务写域 api/common/gateway/web/ops 或 cross_role=true 必填，ADV 与 LOCAL 双路径）；.agent/tools/agent_core.py 增 phase0 校验；新增 .codex/hooks/phase0_guard.mjs（PreToolUse 与 pre-commit --git 双入口）、.agent/tools/install_phase0_hook.ps1、.agent/tools/phase0_guard.test.mjs、.agent/tools/phase0_guard_test.py；.codex/hooks.json 仅注册 apply_patch/Edit/Write 匹配；validate_design.py 增 Hook/Schema 静态检查；规则数 658→659、批准资产 206→211，旧值进 previous_sha256。另修复 2026-12-02 提交 ece8b88（AGENTS.md 瘦身）遗留的批准哈希：docs/references/commands.md 新增 GitNexus 命令段后未轮换，本次按已提交内容补轮换（旧值进 previous_sha256）。",
   "prior_status": "PLAN_REVIEW / REVIEW",
   "effective": "IMMEDIATE_LOCAL_CONTRACT_AND_STANDARDS",
   "runtime_loading": "SINGLE_SESSION_ROLE_SWITCH",
@@ -63,9 +64,9 @@
     "workflows": 12,
     "specifications": 79,
     "domain_standards": 18,
-    "rules": 658,
+    "rules": 659,
     "tools": 24,
-    "approved_assets": 206
+    "approved_assets": 211
   },
   "assets": [
     {
@@ -145,8 +146,8 @@
     },
     {
       "file": ".agent/tools/validate_design.py",
-      "sha256": "b2366e6a5f8fedfdf432bd0f74a4c70dcd53e4eb72e2b10365a745951ddef59c",
-      "previous_sha256": "2e3f9e1978171ec7e1601bc3f5185769d71ab6d8ccb47d519ddfb70fb5844f06"
+      "sha256": "2ed41b97fecbd1eea062f0ed2ed22d79b7d3ee60f83c0c4a3be9fbfe8f5d5ef4",
+      "previous_sha256": "b2366e6a5f8fedfdf432bd0f74a4c70dcd53e4eb72e2b10365a745951ddef59c"
     },
     {
       "file": ".agent/tools/verify_agents.py",
@@ -155,8 +156,8 @@
     },
     {
       "file": ".codex/hooks.json",
-      "sha256": "6f9eade97be95e847f9a83ebc647f6417c31f5d64dc5b4ce6e2cac402faf5bff",
-      "previous_sha256": null
+      "sha256": "9db3f444a9ea879ce31499f082f063f26ed56881550c59d9b5ee30d60db9c221",
+      "previous_sha256": "6f9eade97be95e847f9a83ebc647f6417c31f5d64dc5b4ce6e2cac402faf5bff"
     },
     {
       "file": ".codex/hooks/policy_guard.mjs",
@@ -165,8 +166,8 @@
     },
     {
       "file": "AGENTS.md",
-      "sha256": "fe2de425a93c7bd78c2197e37b68bba2f09d303240031267797e4950445c189a",
-      "previous_sha256": "f708aed9d1073e7c2c26694a4829a0317cfd26865a6c42a47827f5584e7f8dec"
+      "sha256": "4ac16ae1c9db37298b6bbb91333a407c26a94c3359386c1bb8e61a9cb66c2a54",
+      "previous_sha256": "fe2de425a93c7bd78c2197e37b68bba2f09d303240031267797e4950445c189a"
     },
     {
       "file": "docs/notes/THEORY.MD",
@@ -260,8 +261,8 @@
     },
     {
       "file": "agents/task-packet.schema.json",
-      "sha256": "546c01baeaea367a7848fd78a7a4ea88074a732ca61a21c98493e5abd7d00b00",
-      "previous_sha256": "791976021f987bbe2f57a3a3cc6f56c2b558d22aa291aaaf426b7844e8c9b055"
+      "sha256": "b15173e2f2cd7adcd1cc07835f088253a993113dc20fd746a770dc842f91229a",
+      "previous_sha256": "546c01baeaea367a7848fd78a7a4ea88074a732ca61a21c98493e5abd7d00b00"
     },
     {
       "file": "agents/tools/MANUAL.md",
@@ -445,8 +446,8 @@
     },
     {
       "file": "docs/standards/README.md",
-      "sha256": "c5f29caeb9c4f569d17ab1d852cf0d3d4e54ed1f96ad543a41f94e25d6205309",
-      "previous_sha256": "aaaf3daa9de87839fa408bae5413d0d635651f39d8009c1d055a6850dad286cf"
+      "sha256": "e077413a55bac8bdaaf76d80c358cd210440e8574be9c57649d9b704f0b07054",
+      "previous_sha256": "c5f29caeb9c4f569d17ab1d852cf0d3d4e54ed1f96ad543a41f94e25d6205309"
     },
     {
       "file": "docs/standards/acceptance/STANDARD.md",
@@ -535,8 +536,8 @@
     },
     {
       "file": "docs/standards/catalog.json",
-      "sha256": "3735f3552c7b7a58b219c93df801bada736ed94865dfa21b58ddd508f7647480",
-      "previous_sha256": "1cef63ad628c770964577a8a28e8ba541b9f0b14a27e4b7f8e1593e2280e97c8"
+      "sha256": "c1bafa67e8d90ba605d463abd2713aa4f85f36f02743c93d6d177d9a5de6cede",
+      "previous_sha256": "3735f3552c7b7a58b219c93df801bada736ed94865dfa21b58ddd508f7647480"
     },
     {
       "file": "docs/standards/data-warehouse/STANDARD.md",
@@ -680,8 +681,8 @@
     },
     {
       "file": "docs/standards/index.json",
-      "sha256": "97fd9efd16ee76640ac1e8e9d848a2c7ece4993d41452a778119975306696b37",
-      "previous_sha256": "84c23dd742da7d8d2a3ce6a3632328fefeecf40ab383b8ef576f77086a8c9af1"
+      "sha256": "178381ac2150eb0939c75c7774249308c2f4119f278b57910a8b45f588e3c5b1",
+      "previous_sha256": "97fd9efd16ee76640ac1e8e9d848a2c7ece4993d41452a778119975306696b37"
     },
     {
       "file": "docs/standards/interaction/STANDARD.md",
@@ -715,8 +716,8 @@
     },
     {
       "file": "docs/standards/orchestration/task-management.md",
-      "sha256": "471da697649aceb9774760e27f78c12e3b44c34c31b3e544c297f97bf5e39ffd",
-      "previous_sha256": "406344c6e7bfb5bcee29fbd855574dba283db8a70a8a0e8789b9210da578531c"
+      "sha256": "376eab1f3005716bc2c5154ad3440cebd1637cca14ec9a96e1af8983a160c831",
+      "previous_sha256": "471da697649aceb9774760e27f78c12e3b44c34c31b3e544c297f97bf5e39ffd"
     },
     {
       "file": "docs/standards/orchestration/workflow-management.md",
@@ -1025,8 +1026,8 @@
     },
     {
       "file": "docs/references/commands.md",
-      "sha256": "23a113bfe4e629afc6458092acf608b7fef0fd7a67c36a11330835dc2307c6c1",
-      "previous_sha256": "866e46c7c2c5807598cc8d3c9e797c9de425ca24fa69a2524ab5a17aa8fb6258"
+      "sha256": "f1c4da1363d78dd282bd31a7565c916f44f44f14b707d86e357b12b6ae9fbe66",
+      "previous_sha256": "23a113bfe4e629afc6458092acf608b7fef0fd7a67c36a11330835dc2307c6c1"
     },
     {
       "file": "docs/references/task-contract.md",
@@ -1096,10 +1097,35 @@
       "file": ".agent/skills/frontend-experience-polish/SKILL.md",
       "sha256": "604f19262eeb48c63aa8a7ccfe2209312c811890d4388806eccd64e510bfde85",
       "previous_sha256": "4d07462d44ff18ddec6aed7b35f4745d185f5c7c98af0205fdcbc89025dba1ca"
+    },
+    {
+      "file": ".agent/tools/agent_core.py",
+      "sha256": "85d6361523d476837f3a076a6dad1768309c315c30767b0bcbc12876c3c16ea9",
+      "previous_sha256": null
+    },
+    {
+      "file": ".codex/hooks/phase0_guard.mjs",
+      "sha256": "7f7d016e6c53098814e6948e601b0114b1a40330c8c4e37e279e0c478d1796bb",
+      "previous_sha256": null
+    },
+    {
+      "file": ".agent/tools/install_phase0_hook.ps1",
+      "sha256": "9bc2cfeb09bb4c25695d5b2fb79c53b675f1529a929f825a069714a5ad735acc",
+      "previous_sha256": null
+    },
+    {
+      "file": ".agent/tools/phase0_guard.test.mjs",
+      "sha256": "6ae1a020bfbac8dbb3df1a38684142d02cdf6cf7c33896f32c63be5014683e1a",
+      "previous_sha256": null
+    },
+    {
+      "file": ".agent/tools/phase0_guard_test.py",
+      "sha256": "8fac176d833518cdf777597d35a39a37ad4411d2509ecfae09c6faa4e37b05b5",
+      "previous_sha256": null
     }
   ],
   "integrity_note": "用户明确授权的本地可追踪记录，不是签名证书；以UTF-8文本CRLF归一化为LF后计算摘要，兼容Git行尾转换。不包含审批自身与结果报告，避免循环。后续实质修改按新DRAFT统一审核。",
-  "updated_at": "2026-12-01T00:00:00Z",
+  "updated_at": "2026-12-03T00:00:00Z",
   "digest_basis": "SHA256 of UTF-8 text; CRLF normalized to LF (Git Windows text checkout/staging)",
   "round2_pending_hashes": []
 }

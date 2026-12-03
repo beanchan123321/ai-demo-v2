@@ -330,7 +330,7 @@
       "domain": "orchestration",
       "status": "APPROVED",
       "content_status": "COMPLETE",
-      "version": "1.6.0",
+      "version": "1.7.0",
       "file": "docs/standards/orchestration/task-management.md",
       "workflow": "feature-development",
       "rules": [
@@ -411,6 +411,12 @@
           "requirement": "测试/评审/验收验出的bug必须建/挂Jira / Notion缺陷单（类型缺陷AAHyEVgz，受托人=修复归属单元账号，父单=对应单元大型工作）监管修复闭环：开工流转「修复中/进行中」，修复完成待回归说明证据，复验通过流转「完成」；禁止只用口头或文档记录bug。",
           "verification": "缺陷单key可打开、受托人与修复归属一致；状态流转记录与回归证据对应；复验通过前缺陷单不流转完成。",
           "level": "MUST"
+        },
+        {
+          "id": "SPEC-TASK-MANAGEMENT-14",
+          "requirement": "Phase 0 硬门禁：任务包 `scope.write` 命中业务写域（`api/**`、`common/**`、`gateway/**`、`web/**`、`ops/**`）或声明 `cross_role: true` 时，修改业务代码前必须写入 `phase0`：Jira 路径使用真实 `ADV-<正整数>`，`status=IN_PROGRESS`，`assignee` 非空，`verification` 同时含 `who_am_i` 与 `jql`，并记录 `parent_key` 与 `duplicate_check`；Jira 不可达时仅允许 `LOCAL-<YYYYMMDD>-<SLUG>` 且 `verification` 含 `jira_unreachable`、`sync_todo` 非空。缺失、伪造、非进行中或空受托人一律拒绝；纯治理/文档/Schema/Hook 修改不得误拦截。",
+          "verification": "`task_packet.py` 对业务写域缺 `phase0` 返回非0；`.codex/hooks/phase0_guard.mjs` 对业务路径无有效证据返回 deny；正负向测试覆盖 ADV/LOCAL/伪造/非进行中/空受托人。",
+          "level": "MUST"
         }
       ],
       "approval": {
@@ -418,10 +424,10 @@
         "approved_by": "Bean",
         "approved_at": "2026-11-22T00:00:00.000Z",
         "source": "本会话用户明确指令：为什么这些jira没有创建在ADV83，自己创建一个ADV124，要遵守规则；要解决这个问题，以后不要再犯，形成先检查的规则",
-        "scope": "SPEC-TASK-MANAGEMENT 升1.3.0新增TM-11单元归口路由检查（建单先检查归口Epic/查重/受托人/unit标签）；规范正文、catalog、index、批准记录同步；重复Epic ADV-124关闭留痕；2026-11-23 全流程Jira / Notion监管（Bean指令）：升1.5.0新增SPEC-TASK-MANAGEMENT-12需求单与迭代记录、SPEC-TASK-MANAGEMENT-13缺陷监管，规范正文/catalog/index/批准记录同步；2026-11-28 ADV-141（Bean 指令）升1.6.0：SPEC-TASK-MANAGEMENT-10 并入长任务列任务清单登记Jira义务（上下文压缩/交接以清单为准）",
+        "scope": "SPEC-TASK-MANAGEMENT 升1.3.0新增TM-11单元归口路由检查（建单先检查归口Epic/查重/受托人/unit标签）；规范正文、catalog、index、批准记录同步；重复Epic ADV-124关闭留痕；2026-11-23 全流程Jira / Notion监管（Bean指令）：升1.5.0新增SPEC-TASK-MANAGEMENT-12需求单与迭代记录、SPEC-TASK-MANAGEMENT-13缺陷监管，规范正文/catalog/index/批准记录同步；2026-11-28 ADV-141（Bean 指令）升1.6.0：SPEC-TASK-MANAGEMENT-10 并入长任务列任务清单登记Jira义务（上下文压缩/交接以清单为准）；2026-12-03 ADV-157（Bean 指令）升1.7.0：新增SPEC-TASK-MANAGEMENT-14 Phase 0硬门禁，Schema/校验器/Hook同步",
         "record": "docs/agents/approvals/ADV-12-approved.json",
-        "sha256": "471da697649aceb9774760e27f78c12e3b44c34c31b3e544c297f97bf5e39ffd",
-        "previous_sha256": "406344c6e7bfb5bcee29fbd855574dba283db8a70a8a0e8789b9210da578531c"
+        "sha256": "376eab1f3005716bc2c5154ad3440cebd1637cca14ec9a96e1af8983a160c831",
+        "previous_sha256": "471da697649aceb9774760e27f78c12e3b44c34c31b3e544c297f97bf5e39ffd"
       },
       "commands": [
         "system-verify"

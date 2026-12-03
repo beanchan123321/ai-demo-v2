@@ -1,0 +1,106 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-157-PHASE0-GATE",
+  "from": "controller",
+  "to": "main_orchestrator",
+  "execution_mode": "STANDARD",
+  "goal": "固化 Phase 0 Jira 任务前置门禁：规范、任务包 Schema、校验器与 PreToolUse/pre-commit Hook 硬拦截业务写域在未建单、未流转进行中或受托人为空时的修改",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "AGENTS.md 与 docs/standards/orchestration/task-management.md",
+      "expected": "Phase 0 三段式（who_am_i 验权 → project = ADV JQL 查重 → 建单/绑单并流转进行中）写入根入口与 TM-14，LOCAL 兜底仅限 Jira 不可达且须保留 sync_todo"
+    },
+    {
+      "id": "AC-2",
+      "input": "agents/task-packet.schema.json 与 .agent/tools/agent_core.py",
+      "expected": "业务写域 api/common/gateway/web/ops 或 cross_role=true 的任务包缺失、伪造、非 IN_PROGRESS、空受托人 phase0 时校验返回非0"
+    },
+    {
+      "id": "AC-3",
+      "input": ".codex/hooks/phase0_guard.mjs 与 .codex/hooks.json",
+      "expected": "PreToolUse 对 apply_patch/Edit/Write 命中业务路径且无有效 phase0 证据时返回 permissionDecision=deny，纯文档/治理路径放行；pre-commit --git 对暂存业务文件同样拦截"
+    },
+    {
+      "id": "AC-4",
+      "input": "Node 与 Python 正负向测试、design-verify 静态校验",
+      "expected": "phase0_guard.test.mjs 10 项与 phase0_guard_test.py 11 项全部通过；design-verify 仅剩本批之外的既有基线项"
+    }
+  ],
+  "scope": {
+    "write": [
+      "AGENTS.md",
+      "agents/task-packet.schema.json",
+      "agents/tasks/ADV-157-PHASE0-GATE.json",
+      ".agent/tools/agent_core.py",
+      ".agent/tools/validate_design.py",
+      ".agent/tools/install_phase0_hook.ps1",
+      ".agent/tools/phase0_guard.test.mjs",
+      ".agent/tools/phase0_guard_test.py",
+      "docs/standards/orchestration/task-management.md",
+      "docs/standards/catalog.json",
+      "docs/standards/index.json",
+      "docs/standards/README.md",
+      "docs/agents/approvals/ADV-12-approved.json"
+    ],
+    "forbidden": [
+      "api/**",
+      "common/**",
+      "gateway/**",
+      "web/**",
+      "ops/**"
+    ]
+  },
+  "protected_changes": [
+    ".codex/hooks.json",
+    ".codex/hooks/phase0_guard.mjs"
+  ],
+  "protected_change_reason": "Bean 在 ADV-157 明确要求 Hook 硬拦截；registry.protected 要求受保护文件单独批准，本批以该指令为批准来源，未纳入 scope.write 以免绕过保护校验",
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/mandatory-delegation.md",
+    ".agent/rules/orchestration-standards.md",
+    "docs/standards/orchestration/task-management.md",
+    "agents/task-packet.schema.json"
+  ],
+  "verify": [
+    "design-verify"
+  ],
+  "workflow": "documentation-sync",
+  "standards": [
+    {
+      "id": "STD-ORCHESTRATION",
+      "version": "1.2.5",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-DOCUMENTATION",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "AGENTS.md",
+    "docs/standards/orchestration/task-management.md",
+    "agents/task-packet.schema.json",
+    ".agent/tools/agent_core.py",
+    "docs/agents/approvals/ADV-12-approved.json"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "issue_key": "ADV-157",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-03",
+    "verification": [
+      "who_am_i",
+      "jql"
+    ],
+    "parent_key": "ADV-74",
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "evidence_note": "phase0.status 为开工授权时的 Jira 快照；实现与验证完成后以 Jira ADV-157 的完成状态和交付评论为准，任务包保持 RUNNING 以免 phase0 任务包在 PASS 后继续授权业务写入",
+  "status": "RUNNING"
+}

@@ -11,15 +11,24 @@
 
 ## 3. 绝对红线（Hard Constraints）
 - **单会话与写域**：禁 spawn 子 Agent / `invoke_subagent`；按 `agents/runbooks/<unit>.md` 单线程切换角色并严守写域；跨 ≥2 写域先落 `agents/tasks/<task>.json`；作者与复核者不得同产物既写又验（`mandatory-delegation.md`）。
+
+### Phase 0：Jira 任务前置门禁（硬拦截，不可跳过）
+
+凡涉及业务写域（`api/**`、`common/**`、`gateway/**`、`web/**`、`ops/**`）或跨角色变更，**修改任何业务代码前必须先完成 Phase 0**：
+
+1. 调用 `mcp-atlassian`（`who_am_i` 验权 + JQL 在 `project = ADV` 查重）。
+2. 无现成单号时必须先建单（显式设置受托人，未指定默认创建者本人），禁止直接改代码；仅当 Jira 不可达/离线时允许 `LOCAL-<YYYYMMDD>-<SLUG>` 兜底并标注待补建，严禁编造 `ADV-xxx`。
+3. 开工前把工单流转「进行中」，并在任务包 `phase0` 中记录 `provider / issue_key / status / assignee / verified_at / verification`；Schema、`task_packet.py` 与 Hook 会拒绝缺失、伪造或非 `IN_PROGRESS` 的业务写操作。
+
 - **安全与授权**：禁硬编码密钥/Token；参数化防注入；校验归属防越权；富文本须 XSS 过滤（`security-baseline.md`）。常态 `git add/commit/push/merge` 已授权；**删文件、DROP/TRUNCATE、生产发布/改数、强推须显式授权**。
 - **闭环与同步**：改表须 Flyway/DDL + 同步 `DICTIONARY.md`、`db-er.drawio`、Notion；功能/架构变更须核对需求/产品/架构文档及 Notion 三件套；Repomix 快照仅落 `.tmp/`。
 - **测试与门禁**：JaCoCo 1% 仅存量下限，新增/修改核心逻辑须补正常/边界/异常单测；Sonar Blocker/Critical 零阻断才提交。
 
 <!-- gitnexus:start -->
-- **GitNexus 图谱红线**（命令见 [commands.md](docs/references/commands.md)）：
-  1. 改前必跑 `impact` 查影响面；`rename` 替代文本替换。
-  2. 提交前必跑 `detect-changes -Scope all`（`partial`/`truncated` 须重跑）。
-  3. **HIGH / CRITICAL / UNKNOWN** 不得静默放行（`UNKNOWN` 须文本检索确认）。
+- **GitNexus 图谱红线**（仅 `api/common/gateway/web/ops` 代码；文档/治理/配置/hook/schema 豁免，见 [commands.md](docs/references/commands.md)）：
+  1. 改业务代码前跑 `impact`；重命名用 `rename`。
+  2. 代码提交前跑 `detect-changes -Scope all`（`partial`/`truncated` 至多重试1次，否则改 `git diff`）。
+  3. **HIGH/CRITICAL/UNKNOWN** 禁静默放行（`UNKNOWN` 文本确认）。
 <!-- gitnexus:end -->
 
 ## 4. 专项规范与文档索引（`.agent/rules/`）

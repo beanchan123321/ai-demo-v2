@@ -114,6 +114,160 @@
     },
     "independent_reviewer": {
       "type": "string"
+    },
+    "cross_role": {
+      "type": "boolean",
+      "default": false
+    },
+    "phase0": {
+      "type": "object",
+      "required": [
+        "provider",
+        "issue_key",
+        "status",
+        "assignee",
+        "verified_at",
+        "verification"
+      ],
+      "properties": {
+        "provider": {
+          "enum": ["jira", "local"]
+        },
+        "issue_key": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "const": "IN_PROGRESS"
+        },
+        "assignee": {
+          "type": "string",
+          "minLength": 1
+        },
+        "verified_at": {
+          "type": "string",
+          "minLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[T ][0-9:.+Z-]+)?$"
+        },
+        "verification": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "parent_key": {
+          "type": "string"
+        },
+        "duplicate_check": {
+          "type": "string"
+        },
+        "sync_todo": {
+          "type": "string"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "provider": {
+                "const": "jira"
+              }
+            },
+            "required": ["provider"]
+          },
+          "then": {
+            "required": ["parent_key", "duplicate_check"],
+            "properties": {
+              "issue_key": {
+                "pattern": "^ADV-[1-9][0-9]*$"
+              },
+              "parent_key": {
+                "pattern": "^ADV-[1-9][0-9]*$"
+              },
+              "duplicate_check": {
+                "enum": ["NO_DUPLICATE", "EXISTING_ISSUE"]
+              },
+              "verification": {
+                "allOf": [
+                  {
+                    "contains": {
+                      "const": "who_am_i"
+                    }
+                  },
+                  {
+                    "contains": {
+                      "const": "jql"
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "provider": {
+                "const": "local"
+              }
+            },
+            "required": ["provider"]
+          },
+          "then": {
+            "required": ["sync_todo"],
+            "properties": {
+              "issue_key": {
+                "pattern": "^LOCAL-[0-9]{8}-[A-Za-z0-9-]+$"
+              },
+              "sync_todo": {
+                "minLength": 1
+              },
+              "verification": {
+                "contains": {
+                  "const": "jira_unreachable"
+                }
+              }
+            }
+          }
+        }
+      ]
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "scope": {
+            "properties": {
+              "write": {
+                "contains": {
+                  "type": "string",
+                  "pattern": "^(api|common|gateway|web|ops)/"
+                }
+              }
+            },
+            "required": ["write"]
+          }
+        },
+        "required": ["scope"]
+      },
+      "then": {
+        "required": ["phase0"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "cross_role": {
+            "const": true
+          }
+        },
+        "required": ["cross_role"]
+      },
+      "then": {
+        "required": ["phase0"]
+      }
+    }
+  ]
 }

@@ -920,6 +920,13 @@
           "date": "2026-11-29",
           "note": "单会话执行：SPEC-AGENT-DISPATCH升1.2.0（禁spawn）与SPEC-ROUTING-MATRIX升1.1.0（角色切换），ADV-153（Bean 2026-11-29 指令）",
           "approval_id": "ADV-153"
+        },
+        {
+          "version": "1.7.0",
+          "status": "APPROVED",
+          "date": "2026-12-03",
+          "note": "Phase 0 硬门禁：SPEC-TASK-MANAGEMENT 升 1.7.0 新增 TM-14，业务写域/跨角色变更须先完成 Jira 验权、JQL 查重、建单绑单并流转进行中（ADV-157，Bean 2026-12-03 指令）",
+          "approval_id": "ADV-157"
         }
       ],
       "status": "APPROVED",

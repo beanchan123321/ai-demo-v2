@@ -10,6 +10,11 @@ from pathlib import Path, PurePosixPath
 ROOT = Path(__file__).resolve().parents[2]
 STATES = {"READY", "RUNNING", "PASS", "FAIL", "BLOCKED", "NOT_APPLICABLE", "NEEDS_REVIEW"}
 EXECUTION_MODES = {"QUICK", "STANDARD", "FULL"}
+BUSINESS_WRITE_PATTERNS = ("api/**", "common/**", "gateway/**", "web/**", "ops/**")
+PHASE0_ACTIVE_STATES = {"READY", "RUNNING"}
+ADV_ISSUE = re.compile(r"ADV-[1-9][0-9]*")
+LOCAL_ISSUE = re.compile(r"LOCAL-[0-9]{8}-[A-Za-z0-9-]+")
+VERIFIED_AT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[T ][0-9:.+Z-]+)?")
 
 
 def read_json(relative: str, root: Path = ROOT):
@@ -54,6 +59,67 @@ def matches(value: str, pattern: str) -> bool:
         if i < len(parts) - 1:
             out.append("/")
     return re.fullmatch("".join(out), value) is not None
+
+
+def is_business_write(value: str) -> bool:
+    """True when a path falls in the five business write domains."""
+    return isinstance(value, str) and any(matches(value, p) for p in BUSINESS_WRITE_PATTERNS)
+
+
+def requires_phase0(packet: dict) -> bool:
+    """Business write scope or an explicit cross-role change needs Phase 0 evidence."""
+    if not isinstance(packet, dict):
+        return False
+    scope = packet.get("scope")
+    write = scope.get("write") if isinstance(scope, dict) else None
+    if isinstance(write, list) and any(is_business_write(p) for p in write):
+        return True
+    return packet.get("cross_role") is True
+
+
+def validate_phase0(phase0: dict) -> list[str]:
+    """Validate the Phase 0 block shared by Jira and LOCAL fallback paths."""
+    if not isinstance(phase0, dict):
+        return ["phase0 must be an object"]
+    errors: list[str] = []
+    provider = phase0.get("provider")
+    if provider not in ("jira", "local"):
+        errors.append("phase0.provider must be jira or local")
+    for key in ("issue_key", "assignee"):
+        value = phase0.get(key)
+        if not isinstance(value, str) or not value.strip():
+            errors.append(f"phase0.{key} must be nonempty")
+    if phase0.get("status") != "IN_PROGRESS":
+        errors.append("phase0.status must be IN_PROGRESS")
+    verified_at = phase0.get("verified_at")
+    if not isinstance(verified_at, str) or not VERIFIED_AT.fullmatch(verified_at.strip()):
+        errors.append("phase0.verified_at must be an ISO-8601 date or timestamp")
+    verification = phase0.get("verification")
+    if not isinstance(verification, list) or not verification or not all(
+            isinstance(v, str) and v.strip() for v in verification):
+        errors.append("phase0.verification must be a nonempty string list")
+        verification = []
+    issue_key = phase0.get("issue_key")
+    if provider == "jira":
+        if not isinstance(issue_key, str) or not ADV_ISSUE.fullmatch(issue_key):
+            errors.append("phase0.issue_key must be a real ADV-<positive integer>")
+        parent = phase0.get("parent_key")
+        if not isinstance(parent, str) or not ADV_ISSUE.fullmatch(parent):
+            errors.append("phase0.parent_key must be a real ADV-<positive integer>")
+        if phase0.get("duplicate_check") not in ("NO_DUPLICATE", "EXISTING_ISSUE"):
+            errors.append("phase0.duplicate_check must be NO_DUPLICATE or EXISTING_ISSUE")
+        for item in ("who_am_i", "jql"):
+            if item not in verification:
+                errors.append("phase0.verification must include " + item)
+    elif provider == "local":
+        if not isinstance(issue_key, str) or not LOCAL_ISSUE.fullmatch(issue_key):
+            errors.append("phase0.issue_key must be LOCAL-<YYYYMMDD>-<SLUG>")
+        if "jira_unreachable" not in verification:
+            errors.append("phase0.verification must include jira_unreachable")
+        sync_todo = phase0.get("sync_todo")
+        if not isinstance(sync_todo, str) or not sync_todo.strip():
+            errors.append("phase0.sync_todo must describe the Jira backfill")
+    return errors
 
 
 def validate_packet(packet: dict, root: Path = ROOT) -> list[str]:
@@ -152,6 +218,14 @@ def validate_packet(packet: dict, root: Path = ROOT) -> list[str]:
         errors.append("independent_reviewer must be a different registered unit")
     if packet.get("status", "READY") not in STATES:
         errors.append("invalid task state")
+    if requires_phase0(packet):
+        if packet.get("status", "READY") not in PHASE0_ACTIVE_STATES:
+            errors.append("phase0 task packet must stay READY or RUNNING while work is authorized")
+        phase0 = packet.get("phase0")
+        if phase0 is None:
+            errors.append("phase0 is required for business write scope or cross_role changes")
+        else:
+            errors.extend(validate_phase0(phase0))
     return errors
 
 

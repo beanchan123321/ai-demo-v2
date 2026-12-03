@@ -59,7 +59,7 @@ def main() -> int:
         check("approved registries", all(x.get("status") == "APPROVED"
               for x in (registry, tools, plans, catalog, domains, workflows)))
         check("requested specification coverage", len(specs) == 79 and len(domains["standards"]) == 18
-              and sum(len(s["rules"]) for s in specs.values()) == 658)
+              and sum(len(s["rules"]) for s in specs.values()) == 659)
         check("unique tools and commands", len(tool_ids) == len(tools["tools"])
               and len(command_ids) == len(tools["commands"]))
         check("workflow and plan coverage", len(workflow_ids) == 12 and len(plans["agents"]) == 13
@@ -138,6 +138,18 @@ def main() -> int:
 
         errors = validate_packet(load("agents/tasks/ADV-12-DESIGN.json"))
         check("current design task packet", not errors, errors)
+        hooks_config = load(".codex/hooks.json")
+        pre_tool = hooks_config.get("hooks", {}).get("PreToolUse", [])
+        check("phase0 guard registered", (ROOT / ".codex/hooks/phase0_guard.mjs").is_file()
+              and any(all(token in entry.get("matcher", "") for token in ("apply_patch", "Edit", "Write"))
+                      and any(".codex/hooks/phase0_guard.mjs" in hook.get("command", "")
+                              for hook in entry.get("hooks", []))
+                      for entry in pre_tool)
+              and "--git" in read(".codex/hooks/phase0_guard.mjs"))
+        packet_schema = load("agents/task-packet.schema.json")
+        check("phase0 schema gate", "phase0" in packet_schema.get("properties", {})
+              and any("phase0" in branch.get("then", {}).get("required", [])
+                      for branch in packet_schema.get("allOf", [])))
         source_roots = ["agents", ".agent", "docs/agents", "docs/standards", "docs/workflows", "docs/references", ".codex"]
         md_files = [ROOT / "AGENTS.md", ROOT / "docs/notes/THEORY.MD"]
         parsed = {"markdown": 0, "json": 0, "python": 0}

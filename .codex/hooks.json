@@ -1,4 +1,19 @@
 {
-  "description": "ai-demo-v2 安全守卫：2026-11-22 Bean 指示移除全部 PreToolUse 拦截（Git 授权校验、路径白名单、删除禁令不再由 Hook 强制）。安全要求仍有效但改为 Agent 自律执行：Git 写操作需用户明确授权、不提交密钥、v1 仓库只读、破坏性操作需单独确认。此文件保留空配置维持结构，可随时按需恢复。",
-  "hooks": {}
+  "description": "ai-demo-v2 Phase 0 任务前置门禁（ADV-157）：仅对 apply_patch/Edit/Write 注册 phase0_guard，业务写域（api/common/gateway/web/ops）缺少有效 phase0 任务包时拒绝写入；Git 提交由 .agent/tools/install_phase0_hook.ps1 安装的 pre-commit 调用同一守卫。2026-11-22 Bean 移除的 Git 授权、路径白名单、删除禁令等广泛拦截不再恢复，安全要求仍由 Agent 自律执行。",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "^(apply_patch|Edit|Write)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/phase0_guard.mjs\"",
+            "command_windows": "node \"$(git rev-parse --show-toplevel)/.codex/hooks/phase0_guard.mjs\"",
+            "timeout": 20,
+            "statusMessage": "校验 Phase 0 Jira 任务前置门禁"
+          }
+        ]
+      }
+    ]
+  }
 }
