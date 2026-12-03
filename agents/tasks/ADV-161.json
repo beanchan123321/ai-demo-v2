@@ -1,0 +1,110 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-161",
+  "from": "controller",
+  "to": "main_orchestrator",
+  "execution_mode": "STANDARD",
+  "goal": "升级 Phase 0 Jira 门禁为强制 Epic → Story → 执行 Task 层级绑定：规范、Schema、校验器与 Hook 拒绝孤立 Story，并要求 agents/tasks/.active-task.json 指向当前执行任务",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "AGENTS.md 与 agents/runbooks/main-orchestrator.md",
+      "expected": "Phase 0 建单规则要求先用 JQL `project = ADV AND issuetype = Epic` 定位大型工作；需求/特性/跨写域重构须在 epic_key 下建/挂 Story 再按写域拆执行 Task，纯技术单写域任务可直接 Epic+Task；并按执行 task_key 逐一切换流转，写入 agents/tasks/.active-task.json"
+    },
+    {
+      "id": "AC-2",
+      "input": "agents/task-packet.schema.json 与 .agent/tools/agent_core.py",
+      "expected": "phase0 必填 epic_key 与 task_key，story_key 允许 null；task_key 不得等于 epic_key 或 story_key；业务写域任务包还须 active 指针层级一致且 status 为 In Progress，否则校验返回非0"
+    },
+    {
+      "id": "AC-3",
+      "input": ".codex/hooks/phase0_guard.mjs 与 .codex/hooks/policy_guard.mjs",
+      "expected": "PreToolUse 对 api/common/gateway/web/ops 写入在缺 epic_key/task_key、task_key=story_key、active 指针缺失或状态非进行中时返回 permissionDecision=deny；policy_guard 作为兼容入口委托同一守卫，不保留第二套策略；pre-commit --git 同样拦截"
+    },
+    {
+      "id": "AC-4",
+      "input": "Node 与 Python 正负向测试、design-verify 静态校验",
+      "expected": "phase0_guard.test.mjs / policy_guard.test.mjs / phase0_guard_test.py 覆盖孤立 Story、纯技术 Epic+Task、三级合法、active 缺失或错误与 LOCAL 兜底并全部通过；design-verify 仅剩本批之外的既有基线项"
+    }
+  ],
+  "scope": {
+    "write": [
+      "AGENTS.md",
+      "agents/runbooks/main-orchestrator.md",
+      "agents/task-packet.schema.json",
+      "agents/tasks/ADV-161.json",
+      "agents/tasks/ADV-12-DESIGN.json",
+      ".agent/tools/agent_core.py",
+      ".agent/tools/validate_design.py",
+      ".agent/tools/phase0_guard.test.mjs",
+      ".agent/tools/phase0_guard_test.py",
+      ".agent/tools/policy_guard.test.mjs",
+      "docs/standards/orchestration/task-management.md",
+      "docs/standards/orchestration/STANDARD.md",
+      "docs/standards/catalog.json",
+      "docs/standards/index.json",
+      "docs/standards/README.md",
+      "docs/agents/approvals/ADV-12-approved.json"
+    ],
+    "forbidden": [
+      "api/**",
+      "common/**",
+      "gateway/**",
+      "web/**",
+      "ops/**"
+    ]
+  },
+  "protected_changes": [
+    ".codex/hooks/phase0_guard.mjs",
+    ".codex/hooks/policy_guard.mjs"
+  ],
+  "protected_change_reason": "Bean 在 ADV-161 明确要求升级 Phase 0 Hook 硬拦截孤立 Story；registry.protected 要求受保护文件单独批准，本批以该指令为批准来源，未纳入 scope.write 以免绕过保护校验",
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/mandatory-delegation.md",
+    ".agent/rules/orchestration-standards.md",
+    "docs/standards/orchestration/task-management.md",
+    "agents/task-packet.schema.json"
+  ],
+  "verify": [
+    "design-verify"
+  ],
+  "workflow": "documentation-sync",
+  "standards": [
+    {
+      "id": "STD-ORCHESTRATION",
+      "version": "1.2.6",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-DOCUMENTATION",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "AGENTS.md",
+    "docs/standards/orchestration/task-management.md",
+    "agents/task-packet.schema.json",
+    ".agent/tools/agent_core.py",
+    "docs/agents/approvals/ADV-12-approved.json"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-74",
+    "story_key": null,
+    "task_key": "ADV-161",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-03",
+    "verification": [
+      "who_am_i",
+      "jql"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "evidence_note": "phase0.status 为开工授权时的 Jira 快照；实现与验证完成后以 Jira ADV-161 的完成状态和交付评论为准，任务包保持 RUNNING 以免 phase0 任务包在 PASS 后继续授权业务写入。本任务为治理资产维护（无业务写域路径），story_key 为空属 TM-15 允许的纯技术单写域形态，epic_key=ADV-74 为主控调度归口大型工作",
+  "status": "RUNNING"
+}

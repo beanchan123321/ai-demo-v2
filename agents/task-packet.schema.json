@@ -123,7 +123,8 @@
       "type": "object",
       "required": [
         "provider",
-        "issue_key",
+        "epic_key",
+        "task_key",
         "status",
         "assignee",
         "verified_at",
@@ -133,9 +134,24 @@
         "provider": {
           "enum": ["jira", "local"]
         },
+        "epic_key": {
+          "type": "string",
+          "minLength": 1,
+          "description": "大型工作 Epic 单号；先 JQL 定位，无匹配先建 Epic 或暂停询问用户"
+        },
+        "story_key": {
+          "type": ["string", "null"],
+          "description": "需求/特性 Story 单号；纯技术单写域任务可留空，但不得等于 task_key 或 epic_key"
+        },
+        "task_key": {
+          "type": "string",
+          "minLength": 1,
+          "description": "实际执行任务 Task/Sub-task 单号；不得等于 epic_key 或 story_key"
+        },
         "issue_key": {
           "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "description": "兼容字段：如保留须等于 task_key"
         },
         "status": {
           "const": "IN_PROGRESS"
@@ -177,8 +193,25 @@
             "required": ["provider"]
           },
           "then": {
-            "required": ["parent_key", "duplicate_check"],
+            "required": ["duplicate_check"],
             "properties": {
+              "epic_key": {
+                "pattern": "^ADV-[1-9][0-9]*$"
+              },
+              "story_key": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^ADV-[1-9][0-9]*$"
+                  }
+                ]
+              },
+              "task_key": {
+                "pattern": "^ADV-[1-9][0-9]*$"
+              },
               "issue_key": {
                 "pattern": "^ADV-[1-9][0-9]*$"
               },
@@ -217,6 +250,23 @@
           "then": {
             "required": ["sync_todo"],
             "properties": {
+              "epic_key": {
+                "pattern": "^LOCAL-[0-9]{8}-[A-Za-z0-9-]+$"
+              },
+              "story_key": {
+                "anyOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^LOCAL-[0-9]{8}-[A-Za-z0-9-]+$"
+                  }
+                ]
+              },
+              "task_key": {
+                "pattern": "^LOCAL-[0-9]{8}-[A-Za-z0-9-]+$"
+              },
               "issue_key": {
                 "pattern": "^LOCAL-[0-9]{8}-[A-Za-z0-9-]+$"
               },

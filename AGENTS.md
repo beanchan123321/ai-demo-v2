@@ -12,13 +12,17 @@
 ## 3. 绝对红线（Hard Constraints）
 - **单会话与写域**：禁 spawn 子 Agent / `invoke_subagent`；按 `agents/runbooks/<unit>.md` 单线程切换角色并严守写域；跨 ≥2 写域先落 `agents/tasks/<task>.json`；作者与复核者不得同产物既写又验（`mandatory-delegation.md`）。
 
-### Phase 0：Jira 任务前置门禁（硬拦截，不可跳过）
+### Phase 0：Jira 任务前置门禁（Epic → Story → 执行 Task，硬拦截，不可跳过）
 
-凡涉及业务写域（`api/**`、`common/**`、`gateway/**`、`web/**`、`ops/**`）或跨角色变更，**修改任何业务代码前必须先完成 Phase 0**：
+凡涉及业务写域（`api/**`、`common/**`、`gateway/**`、`web/**`、`ops/**`）或跨角色变更，**修改任何业务代码前必须先完成 Phase 0 层级绑定**：
 
-1. 调用 `mcp-atlassian`（`who_am_i` 验权 + JQL 在 `project = ADV` 查重）。
-2. 无现成单号时必须先建单（显式设置受托人，未指定默认创建者本人），禁止直接改代码；仅当 Jira 不可达/离线时允许 `LOCAL-<YYYYMMDD>-<SLUG>` 兜底并标注待补建，严禁编造 `ADV-xxx`。
-3. 开工前把工单流转「进行中」，并在任务包 `phase0` 中记录 `provider / issue_key / status / assignee / verified_at / verification`；Schema、`task_packet.py` 与 Hook 会拒绝缺失、伪造或非 `IN_PROGRESS` 的业务写操作。
+1. **验权与查重**：调用 `mcp-atlassian`（`who_am_i` 验权 + JQL 在 `project = ADV` 查重）。
+2. **先定位大型工作（Epic）**：用 JQL `project = ADV AND issuetype = Epic` 检索现有 Epic，按归属模块/执行单元匹配 `epic_key`（需求类默认对齐需求归口 Epic 或对应业务 Epic）。确无匹配时必须先新建 Epic 或暂停询问用户，禁止自建重复大型工作。
+3. **禁止只建 Story 不建执行任务**：需求/特性/跨写域重构先在 `epic_key` 下建/挂 `Story`（`parent = <epic_key>`），再按写域（后端、数仓、前端、文档/测试等）拆分执行 `Task`/`Sub-task`（`parent = <story_key>`）。纯技术/单写域小任务可直接建 `Task`（`parent = <epic_key>`），此时 `story_key` 可空，但 `epic_key` 与 `task_key` 必填，且 `task_key` 不得等于 `epic_key` 或 `story_key`。
+4. **按执行任务流转并登记 active 指针**：开工前把当前 `task_key`（及其 `story_key`）流转「进行中」，任务包 `phase0` 记录 `provider / epic_key / story_key / task_key / status=IN_PROGRESS / assignee / verified_at / verification`（Jira 另需 `duplicate_check`），并写 `agents/tasks/.active-task.json`（`epic_key / story_key / task_key / status="In Progress"`）。每完成一个写域任务先回写证据并流转 `Done`，再切换下一个 `task_key`；全部子任务完成后流转 `story_key` 至 `Done` 并清理 `.active-task.json`。
+5. **离线兜底**：仅当 Jira 不可达/离线时允许 `LOCAL-<YYYYMMDD>-<SLUG>`，并标注 `jira_unreachable` + `sync_todo`，严禁编造 `ADV-xxx`。
+
+Schema、`task_packet.py` 与 `.codex/hooks/phase0_guard.mjs` 会拒绝缺失 Epic/Task 绑定、孤立 Story（`task_key == story_key`）、非 `IN_PROGRESS`、active 指针缺失或层级不一致的业务写操作。
 
 - **安全与授权**：禁硬编码密钥/Token；参数化防注入；校验归属防越权；富文本须 XSS 过滤（`security-baseline.md`）。常态 `git add/commit/push/merge` 已授权；**删文件、DROP/TRUNCATE、生产发布/改数、强推须显式授权**。
 - **闭环与同步**：改表须 Flyway/DDL + 同步 `DICTIONARY.md`、`db-er.drawio`、Notion；功能/架构变更须核对需求/产品/架构文档及 Notion 三件套；Repomix 快照仅落 `.tmp/`。

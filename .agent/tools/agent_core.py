@@ -12,6 +12,8 @@ STATES = {"READY", "RUNNING", "PASS", "FAIL", "BLOCKED", "NOT_APPLICABLE", "NEED
 EXECUTION_MODES = {"QUICK", "STANDARD", "FULL"}
 BUSINESS_WRITE_PATTERNS = ("api/**", "common/**", "gateway/**", "web/**", "ops/**")
 PHASE0_ACTIVE_STATES = {"READY", "RUNNING"}
+ACTIVE_TASK_PATH = "agents/tasks/.active-task.json"
+IN_PROGRESS_STATES = {"In Progress", "IN_PROGRESS"}
 ADV_ISSUE = re.compile(r"ADV-[1-9][0-9]*")
 LOCAL_ISSUE = re.compile(r"LOCAL-[0-9]{8}-[A-Za-z0-9-]+")
 VERIFIED_AT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[T ][0-9:.+Z-]+)?")
@@ -77,6 +79,64 @@ def requires_phase0(packet: dict) -> bool:
     return packet.get("cross_role") is True
 
 
+def issue_key_valid(provider: str, value) -> bool:
+    """ADV-<positive integer> for Jira; LOCAL-<YYYYMMDD>-<SLUG> only when offline."""
+    if not isinstance(value, str) or not value.strip():
+        return False
+    pattern = LOCAL_ISSUE if provider == "local" else ADV_ISSUE
+    return pattern.fullmatch(value) is not None
+
+
+def validate_hierarchy(record: dict, provider: str, prefix: str = "phase0.") -> list[str]:
+    """Epic -> optional Story -> execution Task; shared by packets and .active-task.json."""
+    errors: list[str] = []
+    epic = record.get("epic_key")
+    task = record.get("task_key")
+    story = record.get("story_key")
+    has_story = story is not None and str(story).strip() != ""
+    label = "LOCAL-<YYYYMMDD>-<SLUG>" if provider == "local" else "真实 ADV-<正整数>"
+    if not issue_key_valid(provider, epic):
+        errors.append(prefix + "epic_key must be " + label + " (locate or create the Epic first)")
+    if not issue_key_valid(provider, task):
+        errors.append(prefix + "task_key must be " + label
+                      + " (split an execution task; a Story alone is not enough)")
+    if has_story and not issue_key_valid(provider, story):
+        errors.append(prefix + "story_key must be " + label + " or empty")
+    if issue_key_valid(provider, epic) and issue_key_valid(provider, task) and task == epic:
+        errors.append(prefix + "task_key must differ from epic_key")
+    if has_story and issue_key_valid(provider, story):
+        if story == task:
+            errors.append(prefix + "task_key must differ from story_key (do not use a Story as the task)")
+        if story == epic:
+            errors.append(prefix + "story_key must differ from epic_key")
+    return errors
+
+
+def validate_active_task(phase0: dict, root: Path = ROOT) -> list[str]:
+    """The runtime pointer must name the same in-progress execution task as the packet."""
+    file = root / ACTIVE_TASK_PATH
+    if not file.is_file():
+        return [ACTIVE_TASK_PATH + " is required: record the in-progress epic_key/story_key/task_key"]
+    try:
+        data = json.loads(file.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return [ACTIVE_TASK_PATH + " is not valid JSON"]
+    if not isinstance(data, dict):
+        return [ACTIVE_TASK_PATH + " must be a JSON object"]
+    errors = validate_hierarchy(data, phase0.get("provider"), ACTIVE_TASK_PATH + " ")
+    if str(data.get("status", "")).strip() not in IN_PROGRESS_STATES:
+        errors.append(ACTIVE_TASK_PATH + ' status must be "In Progress"')
+    if data.get("epic_key") != phase0.get("epic_key"):
+        errors.append("active epic_key differs from phase0.epic_key")
+    if data.get("task_key") != phase0.get("task_key"):
+        errors.append("active task_key differs from phase0.task_key")
+    active_story = "" if data.get("story_key") is None else str(data.get("story_key"))
+    packet_story = "" if phase0.get("story_key") is None else str(phase0.get("story_key"))
+    if active_story != packet_story:
+        errors.append("active story_key differs from phase0.story_key")
+    return errors
+
+
 def validate_phase0(phase0: dict) -> list[str]:
     """Validate the Phase 0 block shared by Jira and LOCAL fallback paths."""
     if not isinstance(phase0, dict):
@@ -85,10 +145,9 @@ def validate_phase0(phase0: dict) -> list[str]:
     provider = phase0.get("provider")
     if provider not in ("jira", "local"):
         errors.append("phase0.provider must be jira or local")
-    for key in ("issue_key", "assignee"):
-        value = phase0.get(key)
-        if not isinstance(value, str) or not value.strip():
-            errors.append(f"phase0.{key} must be nonempty")
+    assignee = phase0.get("assignee")
+    if not isinstance(assignee, str) or not assignee.strip():
+        errors.append("phase0.assignee must be nonempty")
     if phase0.get("status") != "IN_PROGRESS":
         errors.append("phase0.status must be IN_PROGRESS")
     verified_at = phase0.get("verified_at")
@@ -99,21 +158,23 @@ def validate_phase0(phase0: dict) -> list[str]:
             isinstance(v, str) and v.strip() for v in verification):
         errors.append("phase0.verification must be a nonempty string list")
         verification = []
-    issue_key = phase0.get("issue_key")
+    errors.extend(validate_hierarchy(phase0, provider))
+    legacy_issue = phase0.get("issue_key")
+    if legacy_issue is not None and str(legacy_issue).strip() != "" and legacy_issue != phase0.get("task_key"):
+        errors.append("phase0.issue_key is deprecated; when kept it must equal task_key")
+    parent = phase0.get("parent_key")
+    if parent is not None and str(parent).strip() != "":
+        allowed = [value for value in (phase0.get("epic_key"), phase0.get("story_key"))
+                   if isinstance(value, str) and value.strip()]
+        if parent not in allowed:
+            errors.append("phase0.parent_key must equal epic_key or story_key")
     if provider == "jira":
-        if not isinstance(issue_key, str) or not ADV_ISSUE.fullmatch(issue_key):
-            errors.append("phase0.issue_key must be a real ADV-<positive integer>")
-        parent = phase0.get("parent_key")
-        if not isinstance(parent, str) or not ADV_ISSUE.fullmatch(parent):
-            errors.append("phase0.parent_key must be a real ADV-<positive integer>")
         if phase0.get("duplicate_check") not in ("NO_DUPLICATE", "EXISTING_ISSUE"):
             errors.append("phase0.duplicate_check must be NO_DUPLICATE or EXISTING_ISSUE")
         for item in ("who_am_i", "jql"):
             if item not in verification:
                 errors.append("phase0.verification must include " + item)
     elif provider == "local":
-        if not isinstance(issue_key, str) or not LOCAL_ISSUE.fullmatch(issue_key):
-            errors.append("phase0.issue_key must be LOCAL-<YYYYMMDD>-<SLUG>")
         if "jira_unreachable" not in verification:
             errors.append("phase0.verification must include jira_unreachable")
         sync_todo = phase0.get("sync_todo")
@@ -226,6 +287,8 @@ def validate_packet(packet: dict, root: Path = ROOT) -> list[str]:
             errors.append("phase0 is required for business write scope or cross_role changes")
         else:
             errors.extend(validate_phase0(phase0))
+            if any(is_business_write(p) for p in scope["write"]):
+                errors.extend(validate_active_task(phase0, root))
     return errors
 
 

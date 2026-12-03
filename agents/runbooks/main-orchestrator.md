@@ -47,7 +47,7 @@ Bean已明确批准并要求生效。本文为本角色唯一执行依据（主�
 - 明确业务待决项/AC/依赖和独立验收者
 - 核对同目录写锁及工具真实可用性
 
-任务追踪：开工前先在Jira（mcp-atlassian，project=ADV）建立/挂接ADV工单（先查重，归口到对应单元大型工作，具体任務写父单=该单元大型工作）；实际开工流转「进行中」，完成流转「完成」；受托人显式设置，未指定时默认创建者本人；需求类变更按SPEC-TASK-MANAGEMENT-12建/挂需求单（父单=ADV-2）并维护需求迭代记录；缺陷按SPEC-TASK-MANAGEMENT-13建/挂缺陷单（AAHyEVgz）监管修复闭环。
+任务追踪：开工前先在Jira（mcp-atlassian，project=ADV）完成Phase 0层级绑定——先`who_am_i`验权并JQL查重，再用`project = ADV AND issuetype = Epic`定位大型工作`epic_key`（无匹配先建Epic或暂停询问用户）；需求/特性/跨写域重构在`epic_key`下建/挂`Story`（parent=epic_key），再按写域拆出执行`Task`/`Sub-task`（parent=story_key）；纯技术/单写域小任务可直接建`Task`（parent=epic_key，story_key可空）。`task_key`不得等于`epic_key`或`story_key`，禁止只建Story不建执行任务。开工前把当前`task_key`（及`story_key`）流转「进行中」并写`agents/tasks/.active-task.json`（epic_key/story_key/task_key/status="In Progress"）；每完成一个写域任务先回写证据并流转Done，再切换下一个task_key，全部完成后流转story_key至Done并清理active指针；受托人显式设置，未指定时默认创建者本人；需求类变更按SPEC-TASK-MANAGEMENT-12建/挂需求单并维护需求迭代记录；缺陷按SPEC-TASK-MANAGEMENT-13建/挂缺陷单（AAHyEVgz）监管修复闭环；完整层级门禁见SPEC-TASK-MANAGEMENT-15。
 
 共同检查：先读AGENTS.md、根POM、package/lock、docs/quality/DECISIONS.md及任务相关现有文件；读取git status/diff保护未提交改动；查任务依赖、当前规范适用范围/版本/状态/SHA256/批准凭据、工具实际状态与目录锁。输出preflight记录：输入路径/摘要、环境、缺口、可执行范围、验收方法。
 

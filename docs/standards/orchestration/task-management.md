@@ -2,7 +2,7 @@
 id: SPEC-TASK-MANAGEMENT
 status: APPROVED
 content_status: COMPLETE
-version: 1.7.0
+version: 1.8.0
 owner: main_orchestrator
 ---
 
@@ -12,7 +12,7 @@ owner: main_orchestrator
 
 ## 1. 目的和适用范围
 
-任务标识、范围、AC、状态、变更和跟踪。触发：新任务、需求变化、阻塞或交接。责任单元：main_orchestrator；协作范围见agents/registry.json，规范责任不自动授予业务文件写权。2026-11-21起按SPEC-TASK-MANAGEMENT-10执行全员任务追踪义务，2026-11-22迁移后为Jira / Notion-first，13个执行单元与主控一致执行；2026-11-23起按SPEC-TASK-MANAGEMENT-12/13把需求单与缺陷单纳入全流程Jira / Notion监管；2026-12-03起按SPEC-TASK-MANAGEMENT-14执行Phase 0硬门禁（ADV-157）。
+任务标识、范围、AC、状态、变更和跟踪。触发：新任务、需求变化、阻塞或交接。责任单元：main_orchestrator；协作范围见agents/registry.json，规范责任不自动授予业务文件写权。2026-11-21起按SPEC-TASK-MANAGEMENT-10执行全员任务追踪义务，2026-11-22迁移后为Jira / Notion-first，13个执行单元与主控一致执行；2026-11-23起按SPEC-TASK-MANAGEMENT-12/13把需求单与缺陷单纳入全流程Jira / Notion监管；2026-12-03起按SPEC-TASK-MANAGEMENT-14执行Phase 0硬门禁（ADV-157），并按SPEC-TASK-MANAGEMENT-15强制Epic → Story → 执行Task层级绑定（ADV-161）。
 
 输入：用户指令、Jira / Notion ADV历史、实际项目文件和规范索引。
 
@@ -44,6 +44,7 @@ owner: main_orchestrator
 | SPEC-TASK-MANAGEMENT-12 | MUST | 需求类变更（新增/修改需求、验收标准或范围变化）必须建/挂Jira / Notion需求单（类型需求WQ4M52L8，父单=ADV-2需求归口，受托人显式，默认创建者本人），并维护需求迭代记录docs/requirements/iterations/<task>/iteration.md；迭代记录与需求单key互相引用，记录变更原因、影响范围、AC变化与批准来源。 | 需求单key可打开且parent=ADV-2；迭代记录文件存在且含需求单key；无需求单开工视为违规。 |
 | SPEC-TASK-MANAGEMENT-13 | MUST | 测试/评审/验收验出的bug必须建/挂Jira / Notion缺陷单（类型缺陷AAHyEVgz，受托人=修复归属单元账号，父单=对应单元大型工作）监管修复闭环：开工流转「修复中/进行中」，修复完成待回归说明证据，复验通过流转「完成」；禁止只用口头或文档记录bug。 | 缺陷单key可打开、受托人与修复归属一致；状态流转记录与回归证据对应；复验通过前缺陷单不流转完成。 |
 | SPEC-TASK-MANAGEMENT-14 | MUST | Phase 0 硬门禁：任务包 `scope.write` 命中业务写域（`api/**`、`common/**`、`gateway/**`、`web/**`、`ops/**`）或声明 `cross_role: true` 时，修改业务代码前必须写入 `phase0`：Jira 路径使用真实 `ADV-<正整数>`，`status=IN_PROGRESS`，`assignee` 非空，`verification` 同时含 `who_am_i` 与 `jql`，并记录 `parent_key` 与 `duplicate_check`；Jira 不可达时仅允许 `LOCAL-<YYYYMMDD>-<SLUG>` 且 `verification` 含 `jira_unreachable`、`sync_todo` 非空。缺失、伪造、非进行中或空受托人一律拒绝；纯治理/文档/Schema/Hook 修改不得误拦截。 | `task_packet.py` 对业务写域缺 `phase0` 返回非0；`.codex/hooks/phase0_guard.mjs` 对业务路径无有效证据返回 deny；正负向测试覆盖 ADV/LOCAL/伪造/非进行中/空受托人。 |
+| SPEC-TASK-MANAGEMENT-15 | MUST | Phase 0 层级绑定：业务写域或跨角色变更开工前必须先定位大型工作Epic（JQL `project = ADV AND issuetype = Epic`，按归属模块/执行单元匹配，需求类默认对齐需求归口Epic或对应业务Epic），确无匹配先建Epic或暂停询问用户；需求/特性/跨写域重构须在`epic_key`下建/挂`Story`（parent=epic_key），再按写域拆分执行`Task`/`Sub-task`（parent=story_key）；纯技术/单写域小任务可直接建`Task`（parent=epic_key），`story_key`可空但`epic_key`与`task_key`必填；`task_key`不得等于`epic_key`或`story_key`。开工前把当前`task_key`（及`story_key`）流转进行中并写入`agents/tasks/.active-task.json`（epic_key/story_key/task_key/status="In Progress"）；每完成一个写域任务先回写证据并流转Done再切换下一个`task_key`，全部完成后流转`story_key`至Done并清理`.active-task.json`。 | `task_packet.py`与`.codex/hooks/phase0_guard.mjs`拒绝缺`epic_key`/`task_key`、`task_key=epic_key`或`task_key=story_key`、active指针缺失/状态非进行中/层级不一致；Node与Python正负向测试覆盖孤立Story、纯技术Epic+Task、三级合法与LOCAL兜底。 |
 
 ## 5. 实施步骤与推荐做法
 
@@ -55,7 +56,7 @@ owner: main_orchestrator
 
 ## 6. 禁止事项、失败及例外
 
-关键输入缺失用BLOCKED；外部追踪不可用先本地落包并保留LOCAL号与同步待办，不编造工单号/状态。无ADV单据直接开工、交付后补假单据、只在本地记录不建单均违反SPEC-TASK-MANAGEMENT-10；工单key缺失或不可打开的交付按NEEDS_REVIEW处理。受托人必须显式可追踪：无明确指派时按SPEC-TASK-MANAGEMENT-09默认当前创建者，不允许无主工单。业务写域缺 `phase0`、伪造 `ADV-xxx`、工单未流转 `IN_PROGRESS` 或受托人为空，违反SPEC-TASK-MANAGEMENT-14；`LOCAL-` 兜底必须保留 `sync_todo`，Jira 恢复后补建真实 ADV 并回填。不得删断言、降门槛或伪造批准变绿；例外与授权流程见 agents/CONTRACT.md 与 docs/quality/DECISIONS.md，未批准维持原规则。
+关键输入缺失用BLOCKED；外部追踪不可用先本地落包并保留LOCAL号与同步待办，不编造工单号/状态。无ADV单据直接开工、交付后补假单据、只在本地记录不建单均违反SPEC-TASK-MANAGEMENT-10；工单key缺失或不可打开的交付按NEEDS_REVIEW处理。受托人必须显式可追踪：无明确指派时按SPEC-TASK-MANAGEMENT-09默认当前创建者，不允许无主工单。业务写域缺 `phase0`、伪造 `ADV-xxx`、工单未流转 `IN_PROGRESS` 或受托人为空，违反SPEC-TASK-MANAGEMENT-14；`LOCAL-` 兜底必须保留 `sync_todo`，Jira 恢复后补建真实 ADV 并回填。只建孤立 Story 就开工、`task_key` 与 `story_key` 或 `epic_key` 相同、缺少 `epic_key` 绑定、`agents/tasks/.active-task.json` 缺失或与任务包层级不一致，违反SPEC-TASK-MANAGEMENT-15；不得把 Story 直接当执行任务糊弄过关。不得删断言、降门槛或伪造批准变绿；例外与授权流程见 agents/CONTRACT.md 与 docs/quality/DECISIONS.md，未批准维持原规则。
 
 ## 7. 实施示例与反例
 
@@ -63,11 +64,11 @@ owner: main_orchestrator
 
 ADV-12-HEALTH的AC指定200/UP成功、401/404失败，并列出实际smoke文件和回归命令。
 
-业务写域任务包在 `phase0` 中记录 `provider=jira`、`issue_key=ADV-157`、`status=IN_PROGRESS`、`assignee=beanchan`、`verification=["who_am_i","jql"]`、`parent_key=ADV-74`、`duplicate_check=NO_DUPLICATE`，Hook 对 `api/**` 修改放行；Jira 不可达时改用 `LOCAL-20261203-EXAMPLE`，`verification=["jira_unreachable"]` 且 `sync_todo` 写明补建计划。
+业务写域任务包在 `phase0` 中记录 `provider=jira`、`epic_key=ADV-74`、`story_key=ADV-160`、`task_key=ADV-161`、`status=IN_PROGRESS`、`assignee=beanchan`、`verification=["who_am_i","jql"]`、`duplicate_check=NO_DUPLICATE`，并在 `agents/tasks/.active-task.json` 写入同一 `epic_key/story_key/task_key` 与 `status="In Progress"`，Hook 对 `api/**` 修改放行；纯技术单写域任务可省略 `story_key`（`epic_key`+`task_key` 必填）。Jira 不可达时改用 `LOCAL-20261203-EXAMPLE`，`verification=["jira_unreachable"]` 且 `sync_todo` 写明补建计划。
 
 ### 异常或反例
 
-一项“完成知识平台所有能力”任务没有文件范围或AC，或者将失败任务改成完成以满足计划；创建ADV工单时不设置受托人留空，或以“之后再指派”为由交付无主单据，违反SPEC-TASK-MANAGEMENT-09。执行单元接到任务后不建/不挂ADV单据就修改交付文件，或交付记录里写了一个Jira / Notion查不到的工单号，违反SPEC-TASK-MANAGEMENT-10。任务包写入 `api/**` 却没有 `phase0`，或用 `ADV-0`、`ADV-abc` 等伪造单号，或 `status=DONE`、`assignee=""` 仍尝试改业务代码，违反SPEC-TASK-MANAGEMENT-14。
+一项“完成知识平台所有能力”任务没有文件范围或AC，或者将失败任务改成完成以满足计划；创建ADV工单时不设置受托人留空，或以“之后再指派”为由交付无主单据，违反SPEC-TASK-MANAGEMENT-09。执行单元接到任务后不建/不挂ADV单据就修改交付文件，或交付记录里写了一个Jira / Notion查不到的工单号，违反SPEC-TASK-MANAGEMENT-10。任务包写入 `api/**` 却没有 `phase0`，或用 `ADV-0`、`ADV-abc` 等伪造单号，或 `status=DONE`、`assignee=""` 仍尝试改业务代码，违反SPEC-TASK-MANAGEMENT-14。只建一个 Story 就写 `phase0`（`task_key` 等于 `story_key` 或 `epic_key`）、跳过 Epic 直接建孤立任务、或 `.active-task.json` 指向另一个任务，违反SPEC-TASK-MANAGEMENT-15。
 
 ## 8. 验证、工具和交付验收
 
@@ -80,6 +81,8 @@ ADV-12-HEALTH的AC指定200/UP成功、401/404失败，并列出实际smoke文�
 Workflow 与原始报告要求见 docs/workflows/ 与 agents/CONTRACT.md；首败与修复后复跑结果映射规则ID。
 
 ## 9. 版本、评审及维护
+
+1.8.0 · 2026-12-03 · APPROVED · Bean 明确指令「升级 Phase 0 Jira 门禁，强制大型工作(Epic) → Story → 执行任务(Task/Sub-task) 层级绑定」（ADV-161）；新增 SPEC-TASK-MANAGEMENT-15，禁止只建 Story 不建执行任务，要求定位/新建 Epic、按写域拆分执行 Task、维护 `agents/tasks/.active-task.json` 并按执行任务流转状态；Hook、Schema、校验器与正负向测试同步。
 
 1.7.0 · 2026-12-03 · APPROVED · Bean 明确指令「固化 Phase 0 Jira 任务前置门禁（规范 + Schema + Hook 硬拦截）」（ADV-157）；新增 SPEC-TASK-MANAGEMENT-14，业务写域/跨角色变更须先完成 Jira 验权、JQL 查重、建单绑单并流转进行中，`LOCAL-` 兜底须保留同步待办。
 

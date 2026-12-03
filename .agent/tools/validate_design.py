@@ -59,7 +59,7 @@ def main() -> int:
         check("approved registries", all(x.get("status") == "APPROVED"
               for x in (registry, tools, plans, catalog, domains, workflows)))
         check("requested specification coverage", len(specs) == 79 and len(domains["standards"]) == 18
-              and sum(len(s["rules"]) for s in specs.values()) == 659)
+              and sum(len(s["rules"]) for s in specs.values()) == 660)
         check("unique tools and commands", len(tool_ids) == len(tools["tools"])
               and len(command_ids) == len(tools["commands"]))
         check("workflow and plan coverage", len(workflow_ids) == 12 and len(plans["agents"]) == 13
@@ -147,9 +147,15 @@ def main() -> int:
                       for entry in pre_tool)
               and "--git" in read(".codex/hooks/phase0_guard.mjs"))
         packet_schema = load("agents/task-packet.schema.json")
+        phase0_schema = packet_schema.get("properties", {}).get("phase0", {})
         check("phase0 schema gate", "phase0" in packet_schema.get("properties", {})
+              and {"epic_key", "task_key"} <= set(phase0_schema.get("required", []))
               and any("phase0" in branch.get("then", {}).get("required", [])
                       for branch in packet_schema.get("allOf", [])))
+        guard_body = read(".codex/hooks/phase0_guard.mjs")
+        check("phase0 hierarchy gate",
+              "SPEC-TASK-MANAGEMENT-15" in {rule.get("id") for s in specs.values() for rule in s.get("rules", [])}
+              and all(token in guard_body for token in ("epic_key", "task_key", "story_key", "validateActiveTask")))
         source_roots = ["agents", ".agent", "docs/agents", "docs/standards", "docs/workflows", "docs/references", ".codex"]
         md_files = [ROOT / "AGENTS.md", ROOT / "docs/notes/THEORY.MD"]
         parsed = {"markdown": 0, "json": 0, "python": 0}

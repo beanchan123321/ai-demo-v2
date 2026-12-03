@@ -2,7 +2,7 @@
 id: STD-ORCHESTRATION
 status: APPROVED
 content_status: COMPLETE
-version: 1.2.5
+version: 1.2.6
 owner: main_orchestrator
 ---
 
@@ -58,7 +58,7 @@ owner: main_orchestrator
 
 - [Agent 调度规范](agent-dispatch.md)：8条规则，main_orchestrator，feature-development
 - [路由矩阵规范](routing-matrix.md)：4条规则，main_orchestrator，feature-development
-- [任务管理规范](task-management.md)：12条规则，main_orchestrator，feature-development
+- [任务管理规范](task-management.md)：15条规则，main_orchestrator，feature-development
 - [工作流规范](workflow-management.md)：8条规则，main_orchestrator，feature-development
 - [交付验收规范](delivery-acceptance.md)：8条规则，main_orchestrator，feature-development
 
@@ -80,6 +80,6 @@ system-verify/system-tests。调用方法、版本探测、许可证和失败语
 
 ## 9. 版本和变更记录
 
-0.1.0 DRAFT为原始总则；1.0.0于2026-11-20完成细则并获Bean明确批准，状态APPROVED；1.2.0于2026-11-23随任务管理规范1.5.0同步TM-12/TM-13全流程Jira / Notion监管细则。批准记录与SHA256见 docs/agents/approvals/ADV-12-approved.json；后续变更遵循../LIFECYCLE.md。
+0.1.0 DRAFT为原始总则；1.0.0于2026-11-20完成细则并获Bean明确批准，状态APPROVED；1.2.0于2026-11-23随任务管理规范1.5.0同步TM-12/TM-13全流程Jira / Notion监管细则；1.2.6于2026-12-03随任务管理规范1.8.0同步TM-15 Epic → Story → 执行Task层级绑定与细则规则计数（15条）。批准记录与SHA256见 docs/agents/approvals/ADV-12-approved.json；后续变更遵循../LIFECYCLE.md。
 
 
