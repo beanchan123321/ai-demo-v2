@@ -73,7 +73,7 @@
     "epic_key": "ADV-86",
     "story_key": "ADV-169",
     "task_key": "ADV-170",
-    "status": "IN_PROGRESS",
+    "status": "DONE",
     "assignee": "beanchan",
     "verified_at": "2026-12-03",
     "verification": [
@@ -82,5 +82,5 @@
     ],
     "duplicate_check": "NO_DUPLICATE"
   },
-  "status": "RUNNING"
+  "status": "DONE"
 }
