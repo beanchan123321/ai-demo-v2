@@ -733,7 +733,8 @@ public class SyncTaskServiceImpl implements SyncTaskService {
                 ? "jdbc:postgresql://" + host + ":" + port + "/" + database + "?connectTimeout=5&socketTimeout=30"
                 // // by [GLM] CHB 元数据读取补 connect/socket 超时（源库不可达不得挂死）
                 : "jdbc:mysql://" + host + ":" + port + "/" + database
-                + "?useUnicode=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=Asia/Shanghai&connectTimeout=5000&socketTimeout=30000";
+                // ADV-170：MySQL 8.4 caching_sha2_password 冷缓存需要 allowPublicKeyRetrieval
+                + "?useUnicode=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&connectTimeout=5000&socketTimeout=30000";
         try (Connection conn = DriverManager.getConnection(url, username, password)) {
             DatabaseMetaData meta = conn.getMetaData();
             // PG 驱动的 catalog 参数无效，schema 限定 public（与表列表的数据源范围一致）
@@ -759,7 +760,8 @@ public class SyncTaskServiceImpl implements SyncTaskService {
                 ? "jdbc:postgresql://" + host + ":" + port + "/" + database + "?connectTimeout=5&socketTimeout=30"
                 // // by [GLM] CHB 主键读取补 connect/socket 超时
                 : "jdbc:mysql://" + host + ":" + port + "/" + database
-                + "?useUnicode=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=Asia/Shanghai&connectTimeout=5000&socketTimeout=30000";
+                // ADV-170：同上，主键读取同样需要 allowPublicKeyRetrieval
+                + "?useUnicode=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&connectTimeout=5000&socketTimeout=30000";
         try (Connection conn = DriverManager.getConnection(url, username, password)) {
             DatabaseMetaData meta = conn.getMetaData();
             try (ResultSet rs = meta.getPrimaryKeys(pg ? null : database, pg ? "public" : null, table)) {

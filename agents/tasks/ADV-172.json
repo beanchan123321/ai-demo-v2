@@ -1,0 +1,94 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-172",
+  "from": "controller",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "为 SeaTunnel MySQL-CDC 与源表元数据读取的 JDBC 连接串补齐 allowPublicKeyRetrieval/useSSL 参数，消除 MySQL 8.4 caching_sha2_password 冷缓存下的 Public Key Retrieval 失败。",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/seatunnel/SeaTunnelJobManager.java",
+      "expected": "MySQL-CDC base-url、SHOW REPLICAS 直连串、批量 JDBC URL 均包含 useSSL=false 与 allowPublicKeyRetrieval=true"
+    },
+    {
+      "id": "AC-2",
+      "input": "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/seatunnel/CdcSyncJobBuilder.java",
+      "expected": "HOCON 模板 base-url 同步补齐同等参数，与运行期构建保持一致"
+    },
+    {
+      "id": "AC-3",
+      "input": "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/service/impl/SyncTaskServiceImpl.java",
+      "expected": "readSourceColumns / readSourcePrimaryKeys 的 MySQL JDBC URL 包含 allowPublicKeyRetrieval=true"
+    },
+    {
+      "id": "AC-4",
+      "input": "mvn -o -pl api/data-warehouse -am package -DskipTests",
+      "expected": "构建通过，产出 data-warehouse-1.0-SNAPSHOT.jar"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/seatunnel/SeaTunnelJobManager.java",
+      "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/seatunnel/CdcSyncJobBuilder.java",
+      "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/service/impl/SyncTaskServiceImpl.java"
+    ],
+    "forbidden": [
+      "web/**",
+      "gateway/**",
+      "ops/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/backend-standards.md",
+    ".agent/rules/security-baseline.md",
+    ".agent/rules/mandatory-delegation.md",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/seatunnel/SeaTunnelJobManager.java",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/seatunnel/CdcSyncJobBuilder.java"
+  ],
+  "verify": [
+    "java-compile",
+    "gitnexus-detect-changes"
+  ],
+  "workflow": "bug-fixing",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-SECURITY",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-DATABASE",
+      "version": "1.1.0",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/seatunnel/SeaTunnelJobManager.java",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/seatunnel/CdcSyncJobBuilder.java",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/service/impl/SyncTaskServiceImpl.java"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-86",
+    "story_key": "ADV-169",
+    "task_key": "ADV-172",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-03",
+    "verification": [
+      "who_am_i",
+      "jql"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING"
+}

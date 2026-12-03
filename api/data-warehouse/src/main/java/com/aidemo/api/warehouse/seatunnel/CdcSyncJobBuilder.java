@@ -26,7 +26,7 @@ public class CdcSyncJobBuilder {
                     table-names = ["${source.database}.%s"]
                     username = "${source.username}"
                     password = "${source.password}"
-                    base-url = "jdbc:mysql://${source.hostname}:${source.port:3306}/${source.database}"
+                    base-url = "jdbc:mysql://${source.hostname}:${source.port:3306}/${source.database}?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true"
                     startup.mode = "initial"
                 }
                 

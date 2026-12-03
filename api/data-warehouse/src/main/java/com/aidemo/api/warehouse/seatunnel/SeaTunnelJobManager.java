@@ -172,7 +172,11 @@ public class SeaTunnelJobManager {
         ArrayNode sources = root.putArray(NODE_SOURCE);
         ObjectNode mysqlCdc = sources.addObject();
         mysqlCdc.put(FIELD_PLUGIN_NAME, "MySQL-CDC");
-        mysqlCdc.put("base-url", JDBC_MYSQL_PREFIX + hostname + ":" + port + "/" + database);
+        // ADV-170：MySQL 8.4 默认 caching_sha2_password，服务端密码缓存为冷时 Debezium
+        // 首次握手需要 RSA 公钥；缺少 allowPublicKeyRetrieval 会直接报
+        // "Public Key Retrieval is not allowed" 并让作业 FAILED。与 MysqlProvider 保持一致。
+        mysqlCdc.put("base-url", JDBC_MYSQL_PREFIX + hostname + ":" + port + "/" + database
+                + "?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true");
         mysqlCdc.put("hostname", hostname);
         mysqlCdc.put("port", port);
         mysqlCdc.putArray("database-names").add(database);
@@ -310,7 +314,8 @@ public class SeaTunnelJobManager {
      */
     private java.util.Set<Long> readUsedReplicaServerIds(String hostname, int port, String username, String password) {
         String url = JDBC_MYSQL_PREFIX + hostname + ":" + port
-                + "?useSSL=false&serverTimezone=Asia/Shanghai&connectTimeout=2000&socketTimeout=3000";
+                + "?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true"
+                + "&connectTimeout=2000&socketTimeout=3000";
         try (java.sql.Connection conn = java.sql.DriverManager.getConnection(url, username, password);
              java.sql.Statement stmt = conn.createStatement()) {
             java.util.Set<Long> used = readReplicaServerIds(stmt);
@@ -403,7 +408,8 @@ public class SeaTunnelJobManager {
             return JDBC_PG_PREFIX + hostname + ":" + port + "/" + database + "?currentSchema=public";
         }
         return JDBC_MYSQL_PREFIX + hostname + ":" + port + "/" + database
-                + "?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai";
+                + "?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Shanghai"
+                + "&useSSL=false&allowPublicKeyRetrieval=true";
     }
 
     /** env 节点：BATCH 模式并行度 1 */
