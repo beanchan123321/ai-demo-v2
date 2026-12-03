@@ -1,0 +1,86 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-170",
+  "from": "controller",
+  "to": "data_engineer",
+  "execution_mode": "STANDARD",
+  "goal": "为 CDC 专用账号补授 MySQL 全局复制权限，恢复 SeaTunnel MySQL-CDC 对 SHOW BINARY LOG STATUS 的可用性，并同步 ops 初始化脚本基线。",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "ops/mysql/init/04-users.sh",
+      "expected": "ai_kb_user / ai_gw_user / ai_agent_user 增加 GRANT RELOAD, SHOW DATABASES, REPLICATION SLAVE, REPLICATION CLIENT ON *.*，与运行库授权一致"
+    },
+    {
+      "id": "AC-2",
+      "input": "ai-v2-mysql 运行实例",
+      "expected": "三个账号执行 SHOW BINARY LOG STATUS 返回结果集，不再出现 Access denied"
+    },
+    {
+      "id": "AC-3",
+      "input": "data_warehouse.dw_sync_task",
+      "expected": "原 9 个 error 状态 CDC 任务重新提交后进入 running，SeaTunnel 作业无权限类失败"
+    }
+  ],
+  "scope": {
+    "write": [
+      "ops/mysql/init/04-users.sh"
+    ],
+    "forbidden": [
+      "api/**",
+      "web/**",
+      "gateway/**",
+      "common/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/devops-standards.md",
+    ".agent/rules/security-baseline.md",
+    ".agent/rules/mandatory-delegation.md",
+    "ops/mysql/init/04-users.sh",
+    "ops/seatunnel/jobs/cdc_user_operation_log.conf",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/seatunnel/SeaTunnelJobManager.java"
+  ],
+  "verify": [
+    "system-verify"
+  ],
+  "workflow": "deployment-verification",
+  "standards": [
+    {
+      "id": "STD-DEPLOYMENT",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-SECURITY",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-DATABASE",
+      "version": "1.1.0",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "ops/mysql/init/04-users.sh"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-86",
+    "story_key": "ADV-169",
+    "task_key": "ADV-170",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-03",
+    "verification": [
+      "who_am_i",
+      "jql"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING"
+}
