@@ -11,9 +11,13 @@ USE sys_user;
 UPDATE `sys_menu`
 SET `component` = NULL,
     `status` = 0,
-    `visible` = 0
+    `visible` = 0,
+    `deleted` = 1
 WHERE `id` = 2026112700000000203
   AND `deleted` = 0;
+
+DELETE FROM `sys_role_menu`
+WHERE `menu_id` = 2026112700000000203;
 
 UPDATE `sys_permission`
 SET `perm_code` = 'ontology:hub:view'

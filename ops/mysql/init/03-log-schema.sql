@@ -59,33 +59,7 @@ CREATE TABLE `access_audit_log` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='越权日志表';
 /*!40101 SET character_set_client = @saved_cs_client */;
 
---
--- Table structure for table `admin_audit_log`
---
-
-DROP TABLE IF EXISTS `admin_audit_log`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!50503 SET character_set_client = utf8mb4 */;
-CREATE TABLE `admin_audit_log` (
-  `id` bigint NOT NULL COMMENT '主键ID (雪花ID)',
-  `user_id` bigint DEFAULT NULL COMMENT '操作用户ID',
-  `username` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '操作用户名',
-  `action` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '操作类型 (LOGIN/LOGOUT/CREATE/UPDATE/DELETE/PERMISSION_CHANGE等)',
-  `resource` varchar(200) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '操作资源 (如用户管理、角色管理等)',
-  `ip_address` varchar(100) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '操作IP地址',
-  `user_agent` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '用户代理',
-  `request_body` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT '请求体摘要',
-  `response_code` int DEFAULT NULL COMMENT '响应状态码',
-  `timestamp` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '操作时间',
-  `prev_hash` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '上一条审计日志的SHA-256哈希值 (首条为GENESIS)',
-  `current_hash` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '当前记录的SHA-256哈希值',
-  PRIMARY KEY (`id`),
-  KEY `idx_username` (`username`),
-  KEY `idx_action` (`action`),
-  KEY `idx_timestamp` (`timestamp`),
-  KEY `idx_user_id` (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='审计日志表 - 防篡改哈希链 (等保2.0三级安全审计)';
-/*!40101 SET character_set_client = @saved_cs_client */;
+-- Note: `admin_audit_log` 已于 2026-12-03 下线清理，等保审计由 `user_operation_log` 经数仓派生 `dwd_admin_audit_log` 承担。
 
 --
 -- Table structure for table `log_dead_letter`
@@ -189,6 +163,13 @@ CREATE TABLE `user_operation_log` (
   `operator_name` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '操作人用户名',
   `ip` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '请求IP',
   `request_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '网关请求ID',
+  `is_audit` tinyint(1) NOT NULL DEFAULT '0' COMMENT '是否属于等保审计事件(0:否,1:是)',
+  `risk_level` varchar(16) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'LOW' COMMENT '风险等级(LOW/MEDIUM/HIGH)',
+  `resource_type` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '操作对象类型(如SYS_USER/SYS_ROLE/SYS_CONFIG)',
+  `resource_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '操作对象主键或业务标识',
+  `before_value` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT '变更前关键快照(已脱敏)',
+  `after_value` text CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci COMMENT '变更后关键快照(已脱敏)',
+  `trace_id` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '全链路追踪ID',
   `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_message_id` (`message_id`),
@@ -198,7 +179,11 @@ CREATE TABLE `user_operation_log` (
   KEY `idx_module_create_time` (`module`,`create_time`),
   KEY `idx_status_create_time_id` (`status`,`create_time`,`id`),
   KEY `idx_module_create_time_id` (`module`,`create_time`,`id`),
-  KEY `idx_request_id` (`request_id`)
+  KEY `idx_request_id` (`request_id`),
+  KEY `idx_is_audit_create_time` (`is_audit`,`create_time`),
+  KEY `idx_risk_level` (`risk_level`),
+  KEY `idx_resource_type_id` (`resource_type`,`resource_id`),
+  KEY `idx_trace_id` (`trace_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='用户操作日志表';
 /*!40101 SET character_set_client = @saved_cs_client */;
 /*!40103 SET TIME_ZONE=@OLD_TIME_ZONE */;

@@ -353,9 +353,14 @@ services:
     hostname: doris-be
     restart: unless-stopped
     privileged: true
+    # 重启或 WSL2 复位后 sysctl-init 不会重跑，privileged 下由 BE 启动前自保 vm.max_map_count；
+    # .wslconfig 启用了 64GB swap 防 OOM，跳过 start_be.sh 的 swap 预检而不全局 swapoff
+    entrypoint: ["bash", "-c", "sysctl -w vm.max_map_count=2000000 && sed -i 's/\\[\\[ \"\\$(swapon -s | wc -l)\" -gt 1 \\]\\]/false/' /opt/apache-doris/be/bin/start_be.sh && exec bash entry_point.sh"]
     environment:
       FE_SERVERS: fe1:172.30.0.100:9030
       BE_ADDR: 172.30.0.101:9060
+      # FE root@% 设密后镜像自带 mysql -uroot 无 -p 会报 1045 阻塞 ~400s；经 MYSQL_PWD 透传
+      MYSQL_PWD: ${DORIS_PASSWORD:-}
       TZ: Asia/Shanghai
     ports:
       - "127.0.0.1:${DORIS_BE_HTTP_HOST_PORT:-18040}:8040"
@@ -786,6 +791,8 @@ services:
       SPRING_DATA_REDIS_PORT: "6379"
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?required in ops/.env}
       ROCKETMQ_NAME_SERVER: rocketmq-namesrv:9876
+      DATA_WAREHOUSE_URL: http://data-warehouse:9087
+      ADMIN_API_URL: http://admin-api:8082
       AIDEMO_INTERNAL_TOKEN: ${AIDEMO_INTERNAL_TOKEN:?required in ops/.env}
       AI_GATEWAY_URL: http://ai-gateway-service:8093
       KB_MILVUS_ENABLED: ${KB_MILVUS_ENABLED:-false}
@@ -896,10 +903,14 @@ services:
       AI_AGENT_DB_NAME: ${AI_AGENT_DB_NAME:-ai_agent}
       MYSQL_USER: ai_agent_user
       MYSQL_PASSWORD: ${MYSQL_AGENT_PASSWORD:?required in ops/.env}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: "6379"
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?required in ops/.env}
       AIDEMO_INTERNAL_TOKEN: ${AIDEMO_INTERNAL_TOKEN:?required in ops/.env}
       AI_GATEWAY_URL: http://ai-gateway-service:8093
       KB_SERVICE_URL: http://kb-service:8092
       MONITOR_SERVICE_URL: http://monitor-service:8091
+      ADMIN_API_URL: http://admin-api:8082
     ports:
       - "127.0.0.1:${AI_AGENT_HOST_PORT:-19095}:8094"
     volumes:
@@ -951,6 +962,8 @@ services:
       SPRING_DATA_REDIS_PORT: "6379"
       SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?required in ops/.env}
       ROCKETMQ_NAME_SERVER: rocketmq-namesrv:9876
+      DATA_WAREHOUSE_URL: http://data-warehouse:9087
+      ADMIN_API_URL: http://admin-api:8082
       AIDEMO_INTERNAL_TOKEN: ${AIDEMO_INTERNAL_TOKEN:?required in ops/.env}
     ports:
       - "127.0.0.1:${ONTOLOGY_HOST_PORT:-19096}:8095"

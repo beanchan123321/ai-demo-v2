@@ -1,7 +1,7 @@
 -- =====================================================================
 -- 09-kb-menu-seed.sql
 -- 注册 kb 微应用、知识库菜单（文档管理与审批中心拆分为独立菜单与权限），并分配给超级管理员(1)、SYS_ADMIN(202) 与 COCKPIT_USER(362805734833913857)
--- 2026-12-01 本体建模菜单收口：本体建模已迁移企业本体中枢（/ontology），kb 内仅保留本体审批流
+-- 2026-12-01 本体建模菜单收口：本体建模已迁移企业本体中枢（/ontology），kb 内彻底移除本体建模菜单与本体审批入口
 -- 幂等：可重复执行
 -- =====================================================================
 SET NAMES utf8mb4;
@@ -32,9 +32,17 @@ INSERT INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `co
 SELECT 2026112700000000202, 2026112700000000200, '文档管理', 1, '/kb/documents', 'kb/KbDocumentManage', 'Document', 2, 1, 1, 0
 WHERE NOT EXISTS (SELECT 1 FROM `sys_menu` WHERE `id` = 2026112700000000202);
 
-INSERT INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `component`, `icon`, `sort_order`, `status`, `visible`, `deleted`)
-SELECT 2026112700000000203, 2026112700000000200, '本体建模', 1, '/kb/ontology', NULL, 'Share', 3, 0, 0, 0
-WHERE NOT EXISTS (SELECT 1 FROM `sys_menu` WHERE `id` = 2026112700000000203);
+-- 清理历史遗留的「本体建模」菜单（2026112700000000203）及其角色关联
+UPDATE `sys_menu`
+SET `component` = NULL,
+    `status` = 0,
+    `visible` = 0,
+    `deleted` = 1
+WHERE `id` = 2026112700000000203
+  AND `deleted` = 0;
+
+DELETE FROM `sys_role_menu`
+WHERE `menu_id` = 2026112700000000203;
 
 INSERT INTO `sys_menu` (`id`, `parent_id`, `menu_name`, `menu_type`, `path`, `component`, `icon`, `sort_order`, `status`, `visible`, `deleted`)
 SELECT 2026112700000000204, 2026112700000000200, '审批中心', 1, '/kb/approvals', 'kb/KbApprovalManage', 'Stamp', 4, 1, 1, 0
@@ -86,7 +94,7 @@ SELECT 2026112700000000308, 2026112700000000204, '本体审批', 'kb:ontology:ap
 WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `perm_code` = 'kb:ontology:approve');
 
 INSERT INTO `sys_permission` (`id`, `menu_id`, `perm_name`, `perm_code`, `perm_type`, `api_path`, `description`, `status`, `deleted`)
-SELECT 2026112700000000309, 2026112700000000204, '审批中心查看', 'kb:approval:view', 0, '/api/kb/approvals/**', '查看待审批文档与本体列表', 1, 0
+SELECT 2026112700000000309, 2026112700000000204, '审批中心查看', 'kb:approval:view', 0, '/api/kb/approvals/**', '查看待审批文档列表', 1, 0
 WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `perm_code` = 'kb:approval:view');
 
 INSERT INTO `sys_permission` (`id`, `menu_id`, `perm_name`, `perm_code`, `perm_type`, `api_path`, `description`, `status`, `deleted`)
