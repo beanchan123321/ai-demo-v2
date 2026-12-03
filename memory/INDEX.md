@@ -49,10 +49,12 @@
 | [adv153-single-session-no-subagent.md](notes/adv153-single-session-no-subagent.md) | 单会话禁用子 Agent | ADV-153：双端禁 spawn，13 单元降级主会话角色指令库（runbook 唯一依据）；TOML/MD/同步脚本删除，40 资产哈希轮换，verify 1819 项全绿 | 2026-11-29 |
 | [adv154-rules-skills-match-audit.md](notes/adv154-rules-skills-match-audit.md) | 双端规则与 Skill 匹配审计 | ADV-154：20 规则+11 技能双端全可达无选择性遗忘；3 处低风险缺口待 Bean 决策（security-baseline 未列、drawio-skill 无 registry 行、diagram runbook 薄）；镜像 md5 全量一致 | 2026-11-29 |
 | [adv155-drawio-all-roles-governance.md](notes/adv155-drawio-all-roles-governance.md) | drawio-skill 全员登记收口 | ADV-155：13 单元 skills 全挂 drawio-skill、批准资产第 10 个 Skill、AGENTS.md 安全基线修补说明、diagram 规则双 runbook 直链；16 资产哈希轮换，verify 1833 项全绿 | 2026-11-29 |
+| [adv161-phase0-hierarchy.md](notes/adv161-phase0-hierarchy.md) | Phase 0 层级绑定门禁 | ADV-161：Epic → Story → 执行 Task 强制绑定，拒绝孤立 Story 与 `task_key==epic_key`，active 指针须同层级；phase0_guard 为唯一注册 Hook，policy_guard 仅兼容委托 | 2026-12-03 |
 | [adv152-sonar-batch2-187-files.md](notes/adv152-sonar-batch2-187-files.md) | ADV-152 批次2 187 文件修复 | 全仓 verify 必须先于 commit、Lombok static 字段访问器坑、CRLF 归一化虚增提交核对法、sonar CLI secrets 扫描入口、本地复扫 BLOCKER 清零 CRITICAL 148 | 2026-11-29 |
 | [adv152-sonar-batch34-critical-clear.md](notes/adv152-sonar-batch34-critical-clear.md) | ADV-152 批次3/4 CRITICAL 收口 + 批次5 全清 | 复杂度拆分四模式（参数表化/事务回调/转换器/装配下沉）、拆方法丢 return 教训、S1192 同文件全量 rg 核对、record 常量前置；批次5 本地复扫 257→1（S2143 文件级问题 @SuppressWarnings/NOSONAR 均无效，需 Sonar transition accept），安全类 8 条为规则抑制非整改 | 2026-11-30 |
 | [kb-dev-guardrails.md](notes/kb-dev-guardrails.md) | KB 前后端开发与体验红线 | 禁 URL 暴露雪花 ID（改用 navContext）、搜索栏 Search+Reset+8px 间距、useRefreshSpin 整圈刷新、OperationLog+logback 必接、退回草稿清产物、check-kb-standards.py 静态门禁；归档守卫四入口全覆盖、版本链双向追溯（ADV-156） | 2026-12-01 |
 | [kb-data-cleanup.md](notes/kb-data-cleanup.md) | KB 基础数据四存储清零 | MySQL 业务表、ES、Milvus、Neo4j 已统一清理并复核，保留表结构与迁移历史 | 2026-12-01 |
+| [dw-doris-cleanup.md](notes/dw-doris-cleanup.md) | 数据仓与 Doris 清零重建 | MySQL data_warehouse 业务表 TRUNCATE+Doris 删卷重建；WSL2 需 swapoff -a 且重设 root 密码与 workload group | 2026-12-01 |
 
 ## 其余笔记
 
