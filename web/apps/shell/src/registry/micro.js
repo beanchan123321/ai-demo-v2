@@ -6,7 +6,7 @@
  */
 import { registerRemotes, loadRemote } from '@module-federation/enhanced/runtime';
 import { defineAsyncComponent, reactive } from 'vue';
-import { ElMessage } from 'element-plus';
+import { notifyWarning } from '@web/shared/utils/notify';
 import { fetchEnabledMicroApps } from '@web/shared/src/microRegistry';
 
 /** 已加载微应用（首页状态卡与菜单过滤使用） */
@@ -47,7 +47,7 @@ export function setupMicroModules(router) {
       modules = await fetchEnabledMicroApps();
     } catch (error) {
       console.error('[micro] 微应用清单加载失败:', error);
-      ElMessage.warning('微应用清单加载失败，仅可访问主框架功能');
+      notifyWarning('微应用清单加载失败，仅可访问主框架功能');
       return loadedModules;
     }
 

@@ -17,13 +17,6 @@
           </el-input>
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" @click="loadData"
-            ><el-icon><Search /></el-icon>搜索</el-button>
-        </el-form-item>
-        <el-form-item>
-          <el-button @click="handleReset"><el-icon><RefreshLeft /></el-icon>重置</el-button>
-        </el-form-item>
-        <el-form-item>
           
           <el-select v-model="sortField" filterable aria-label="排序字段" style="width: 130px">
             <el-option label="创建时间" value="createTime" />
@@ -155,7 +148,7 @@
     </div>
 
     <!-- 新建弹窗 -->
-    <el-dialog v-model="createVisible" title="新建驾驶舱" width="420px" :close-on-click-modal="false">
+    <el-drawer v-model="createVisible" title="新建驾驶舱" size="min(92vw, 420px)" :close-on-click-modal="false" class="ai-drawer">
       
       <el-form @submit.prevent :model="createForm" label-width="100px">
         <el-form-item label="驾驶舱名称" required>
@@ -190,7 +183,7 @@
         <el-button @click="createVisible = false">取消</el-button>
         <el-button type="primary" @click="submitCreate" :loading="creating">创建</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     
     <PublishScopeDialog
@@ -201,7 +194,7 @@
     />
 
     
-    <el-dialog v-model="homeVisible" title="设为首页驾驶舱" width="520px" :close-on-click-modal="false">
+    <el-drawer v-model="homeVisible" title="设为首页驾驶舱" size="min(92vw, 520px)" :close-on-click-modal="false" class="ai-drawer">
       <el-form @submit.prevent label-width="100px">
         <el-form-item label="生效范围">
           
@@ -240,7 +233,7 @@
         <el-button @click="homeVisible = false">取消</el-button>
         <el-button type="primary" :loading="homeSaving" @click="submitHomeScope">确认设置</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     
     <PanelDetailDialog
@@ -256,9 +249,10 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue';
+import { ref, reactive, computed, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessageBox } from 'element-plus';
+import { notifySuccess, notifyError, notifyWarning } from '@web/shared/utils/notify';
 import {
   getPanelTree,
   savePanel,
@@ -454,17 +448,17 @@ const createBlankSnapshot = (width, height) => {
 
 const submitCreate = async () => {
   if (!createForm.name.trim()) {
-    return ElMessage.warning('请输入大屏名称');
+    return notifyWarning('请输入大屏名称');
   }
   // 从模板创建：以模板新增副本（不影响源模板），成功后进编辑器
   if (createMode.value === 'template') {
     if (!createTemplateId.value) {
-      return ElMessage.warning('请选择模板');
+      return notifyWarning('请选择模板');
     }
     creating.value = true;
     try {
       const res = await useTemplate(createTemplateId.value, { panelName: createForm.name });
-      ElMessage.success('已从模板创建，正在打开编辑器');
+      notifySuccess('已从模板创建，正在打开编辑器');
       createVisible.value = false;
       loadData();
       if (res.data?.id) {
@@ -487,7 +481,7 @@ const submitCreate = async () => {
       panelStyle: JSON.stringify({ width: w, height: h, backgroundColor: '#131e3a', theme: 'dark' }),
       snapshot: createBlankSnapshot(w, h)
     });
-    ElMessage.success('创建成功');
+    notifySuccess('创建成功');
     createVisible.value = false;
     loadData();
   } catch (e) {
@@ -500,7 +494,7 @@ const submitCreate = async () => {
 const handleEdit = item => {
   if (!ensurePermission('bi:panel:edit')) return;
   if (item?.canEdit === false) {
-    ElMessage.warning('仅驾驶舱创建者可编辑该驾驶舱');
+    notifyWarning('仅驾驶舱创建者可编辑该驾驶舱');
     return;
   }
   router.push(`/bi/dashboard/editor/${item.id}`);
@@ -518,17 +512,17 @@ const openPublishDialog = item => {
 
 const onPanelPublished = () => {
   loadData();
-  ElMessage.success('发布成功');
+  notifySuccess('发布成功');
 };
 
 const submitHomeScope = async () => {
   if (!homePanel.value) return;
   if (homeForm.scopeType === 'ROLE_GROUP' && !homeForm.scopeId) {
-    ElMessage.warning('请选择角色组');
+    notifyWarning('请选择角色组');
     return;
   }
   if (homeForm.scopeType === 'ROLE' && !homeForm.scopeId) {
-    ElMessage.warning('请选择角色');
+    notifyWarning('请选择角色');
     return;
   }
   homeSaving.value = true;
@@ -541,7 +535,7 @@ const submitHomeScope = async () => {
     // 作用域标签映射（原嵌套三元提取为映射表，Sonar S3358）
     const HOME_SCOPE_LABELS = { GLOBAL: '全局', ROLE_GROUP: '角色组', ROLE: '角色' };
     const label = HOME_SCOPE_LABELS[homeForm.scopeType] || '个人';
-    ElMessage.success(`已设为${label}首页驾驶舱`);
+    notifySuccess(`已设为${label}首页驾驶舱`);
     homeVisible.value = false;
   } catch (e) {
     console.error(e);
@@ -571,7 +565,7 @@ const commandDelete = async item => {
   try {
     await runWithCardLoading(item, async () => {
       await deletePanel(item.id);
-      ElMessage.success('删除成功');
+      notifySuccess('删除成功');
       loadData();
     });
   } catch (e) {
@@ -589,11 +583,11 @@ const commandExportTemplate = async item => {
       link.download = `${item.name}-模板.zip`;
       link.click();
       window.URL.revokeObjectURL(url);
-      ElMessage.success('模板已导出');
+      notifySuccess('模板已导出');
     });
   } catch (e) {
     console.error(e);
-    ElMessage.error('导出失败');
+    notifyError('导出失败');
   }
 };
 
@@ -628,7 +622,7 @@ const commandUnpublish = async item => {
   try {
     await runWithCardLoading(item, async () => {
       await unpublishPanel(item.id);
-      ElMessage.success('已取消发布');
+      notifySuccess('已取消发布');
       loadData();
     });
   } catch (e) {
@@ -640,7 +634,7 @@ const commandSetMyHome = async item => {
   try {
     await runWithCardLoading(item, async () => {
       await setPanelHomeScope(item.id, { scopeType: 'USER' });
-      ElMessage.success(`已将「${item.name}」设为我的首页`);
+      notifySuccess(`已将「${item.name}」设为我的首页`);
       loadCurrentHomeId();
     });
   } catch (e) {
@@ -655,9 +649,9 @@ const commandUnsetMyHome = async item => {
       await loadCurrentHomeId();
       if (currentHomeId.value === String(item.id)) {
         const label = homeSourceLabel(currentHomeSource.value);
-        ElMessage.warning(`已取消我的首页；该驾驶舱同时是${label || '系统'}首页，首页展示保持不变`);
+        notifyWarning(`已取消我的首页；该驾驶舱同时是${label || '系统'}首页，首页展示保持不变`);
       } else {
-        ElMessage.success('已取消我的首页');
+        notifySuccess('已取消我的首页');
       }
     });
   } catch (e) {
@@ -670,7 +664,7 @@ const commandSetDefault = async item => {
   try {
     await runWithCardLoading(item, async () => {
       await setPanelDefault(item.id);
-      ElMessage.success(`已将「${item.name}」设为系统内置`);
+      notifySuccess(`已将「${item.name}」设为系统内置`);
       loadData();
     });
   } catch (e) {
@@ -684,7 +678,7 @@ const commandUnsetDefault = async item => {
   try {
     await runWithCardLoading(item, async () => {
       await unsetPanelDefault(item.id);
-      ElMessage.success('已取消系统内置');
+      notifySuccess('已取消系统内置');
       loadData();
     });
   } catch (e) {
@@ -707,6 +701,12 @@ const handleCommand = async (cmd, item) => {
   const handler = commandMap[cmd];
   if (handler) await handler(item);
 };
+
+let _autoFilterTimer = null;
+watch(() => [keyword.value, sortField.value], () => {
+  if (_autoFilterTimer) clearTimeout(_autoFilterTimer);
+  _autoFilterTimer = setTimeout(() => loadData(), 300);
+});
 </script>
 
 <style scoped>

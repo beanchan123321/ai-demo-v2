@@ -1,56 +1,43 @@
 <template>
-  <div class="ai-model-manage tm-page">
-    <el-card
-      shadow="never"
-      class="toolbar-card tm-card ai-card-tech"
+  <AiPageShell class="ai-model-manage">
+    <AiFilterBar
+      :model="query"
+      @search="fetchList"
+      @reset="resetFilters"
     >
-      <div class="toolbar">
-        <div class="filters filter-bar">
-          <el-select
-            v-model="query.modelType"
-            placeholder="模型类型"
-            clearable
-            style="width: 150px"
-            @change="fetchList"
-          >
-            <el-option
-              label="对话 (CHAT)"
-              value="CHAT"
-            />
-            <el-option
-              label="向量 (EMBEDDING)"
-              value="EMBEDDING"
-            />
-            <el-option
-              label="重排 (RERANK)"
-              value="RERANK"
-            />
-          </el-select>
-          <el-input
-            v-model="query.keyword"
-            placeholder="搜索逻辑编码 / 实际模型名"
-            clearable
-            style="width: 240px"
-            @keyup.enter="fetchList"
-            @clear="fetchList"
+      <el-form-item>
+        <el-select
+          v-model="query.modelType"
+          placeholder="模型类型"
+          clearable
+          style="width: 150px"
+          @change="fetchList"
+        >
+          <el-option
+            label="对话 (CHAT)"
+            value="CHAT"
           />
-          <div class="ai-filter-actions">
-            <el-button
-              class="ai-btn-primary"
-              :icon="Search"
-              @click="fetchList"
-            >
-              搜索
-            </el-button>
-            <el-button
-              class="ai-btn-secondary"
-              :icon="RefreshRight"
-              @click="resetFilters"
-            >
-              重置
-            </el-button>
-          </div>
-        </div>
+          <el-option
+            label="向量 (EMBEDDING)"
+            value="EMBEDDING"
+          />
+          <el-option
+            label="重排 (RERANK)"
+            value="RERANK"
+          />
+        </el-select>
+      </el-form-item>
+      <el-form-item>
+        <el-input
+          v-model="query.keyword"
+          placeholder="搜索逻辑编码 / 实际模型名"
+          clearable
+          style="width: 240px"
+          @keyup.enter="fetchList"
+          @clear="fetchList"
+        />
+      </el-form-item>
+      <template #actions>
         <el-button
           v-if="canEdit"
           class="ai-btn-primary"
@@ -59,54 +46,33 @@
         >
           新增模型配置
         </el-button>
-      </div>
-    </el-card>
+      </template>
+    </AiFilterBar>
 
-    <el-card
-      shadow="never"
-      class="table-card tm-card ai-card-tech"
+    <AiProTable
+      v-model:page-num="query.pageNum"
+      v-model:page-size="query.pageSize"
+      :data="pagedRows"
+      :loading="loading"
+      :first-loading="firstLoading"
+      :load-error="loadError"
+      :total="rows.length"
+      empty-text="暂无 AI 模型配置"
+      :row-actions="getModelRowActions"
+      :actions-width="230"
+      border
+      stripe
+      @retry="fetchList"
     >
-      <div
-        v-if="loading && !firstLoading"
-        class="ai-topbar-progress"
-      />
-      <el-skeleton
-        v-if="firstLoading"
-        :rows="6"
-        animated
-        class="ai-shimmer"
-      />
-      <el-empty
-        v-else-if="loadError"
-        :description="loadError"
-      >
+      <template #empty-actions>
         <el-button
+          v-if="canEdit"
           class="ai-btn-primary"
-          @click="fetchList"
+          @click="openDialog(null)"
         >
-          重试加载
+          新增模型配置
         </el-button>
-      </el-empty>
-      <el-table
-        v-else
-        :data="pagedRows"
-        max-height="calc(100vh - 280px)"
-        border
-        stripe
-        class="tm-table ai-table"
-        :class="{ 'ai-table-refreshing': loading }"
-      >
-        <template #empty>
-          <el-empty description="暂无 AI 模型配置">
-            <el-button
-              v-if="canEdit"
-              class="ai-btn-primary"
-              @click="openDialog(null)"
-            >
-              新增模型配置
-            </el-button>
-          </el-empty>
-        </template>
+      </template>
         <el-table-column
           prop="logicCode"
           label="逻辑模型编码"
@@ -182,61 +148,13 @@
             />
           </template>
         </el-table-column>
-        <el-table-column
-          label="操作"
-          width="240"
-          fixed="right"
-          align="center"
-        >
-          <template #default="{ row }">
-            <div class="ai-table-actions">
-              <el-button
-                class="ai-btn-ghost"
-                :icon="Connection"
-                :loading="testingId === row.id"
-                @click="onTestModel(row)"
-              >
-                测连
-              </el-button>
-              <el-button
-                v-if="canEdit"
-                class="ai-btn-ghost ai-btn-ghost--primary"
-                @click="openDialog(row)"
-              >
-                编辑
-              </el-button>
-              <el-popconfirm
-                v-if="canEdit"
-                title="确认删除该模型配置吗？"
-                @confirm="onDelete(row)"
-              >
-                <template #reference>
-                  <el-button class="ai-btn-ghost ai-btn-ghost--danger">
-                    删除
-                  </el-button>
-                </template>
-              </el-popconfirm>
-            </div>
-          </template>
-        </el-table-column>
-      </el-table>
+    </AiProTable>
 
-      <div class="pagination-wrap">
-        <el-pagination
-          v-model:current-page="query.pageNum"
-          v-model:page-size="query.pageSize"
-          :hide-on-single-page="false"
-          :total="rows.length"
-          :page-sizes="[10, 20, 50]"
-          layout="total, sizes, prev, pager, next"
-        />
-      </div>
-    </el-card>
-
-    <el-dialog
+    <el-drawer
       v-model="dialogVisible"
       :title="editingId ? '编辑模型配置' : '新增模型配置'"
-      class="ai-dialog ai-dialog--md"
+      class="ai-drawer"
+      size="580px"
       :close-on-click-modal="false"
       :close-on-press-escape="false"
       :before-close="handleCloseDialog"
@@ -357,13 +275,14 @@
           {{ submitFlow.submitLabel.value }}
         </el-button>
       </template>
-    </el-dialog>
-  </div>
+    </el-drawer>
+  </AiPageShell>
 </template>
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
-import { Connection, Plus, RefreshRight, Search } from '@element-plus/icons-vue';
+import { Connection, Plus } from '@element-plus/icons-vue';
+import { AiFilterBar, AiPageShell, AiProTable } from '@web/shared';
 import { hasPermission } from '@web/shared/src/utils/permission';
 import {
   scrollToFirstFormError,
@@ -371,7 +290,7 @@ import {
   useFormSubmitFlow,
   useKeyboardShortcuts
 } from '@web/shared/utils/formUX';
-import { notifyError, notifySuccess } from '@web/shared/utils/notify';
+import { confirmDanger, notifyError, notifySuccess } from '@web/shared/utils/notify';
 import {
   createAiModel,
   deleteAiModel,
@@ -552,9 +471,32 @@ async function onTestModel(row) {
 }
 
 async function onDelete(row) {
+  try {
+    await confirmDanger({
+      title: '删除模型配置',
+      targetName: row.logicCode,
+      impact: '删除后关联该逻辑编码的路由与服务将不可用。'
+    });
+  } catch (err) {
+    if (err === 'cancel' || err === 'close') return;
+    throw err;
+  }
   await deleteAiModel(row.id);
   notifySuccess('删除成功');
   await fetchList();
+}
+
+function getModelRowActions(row) {
+  const actions = [
+    { key: 'test', label: '测连', icon: Connection, loading: testingId.value === row.id, handler: () => onTestModel(row) }
+  ];
+  if (canEdit.value) {
+    actions.push(
+      { key: 'edit', label: '编辑', handler: () => openDialog(row) },
+      { key: 'delete', label: '删除', danger: true, handler: () => onDelete(row) }
+    );
+  }
+  return actions;
 }
 
 useKeyboardShortcuts({

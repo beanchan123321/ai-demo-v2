@@ -102,7 +102,7 @@
 
 <script setup>
 import { ref, watch, onMounted, onBeforeUnmount } from 'vue';
-import { ElMessage } from 'element-plus';
+import { notifySuccess } from '@web/shared/utils/notify';
 import { useRouter } from 'vue-router';
 import { getMyPublishedPanels, getHomePanel, setPanelHomeScope } from '@web/shared/src/api/bi';
 import PanelCanvasRenderer from '../components/dashboard/PanelCanvasRenderer.vue';
@@ -184,7 +184,7 @@ const handleSetHome = async panel => {
   setHomeLoadingId.value = String(panel.id);
   try {
     await setPanelHomeScope(panel.id, { scopeType: 'USER' });
-    ElMessage.success(`已将「${panel.name}」设为首页`);
+    notifySuccess(`已将「${panel.name}」设为首页`);
     currentHomeId.value = String(panel.id);
     await loadPublishedPanels();
   } catch (e) {

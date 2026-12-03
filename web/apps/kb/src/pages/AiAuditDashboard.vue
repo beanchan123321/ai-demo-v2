@@ -1,5 +1,5 @@
 <template>
-  <div class="ai-page tm-page">
+  <AiPageShell class="ai-audit-page">
     <el-card
       shadow="never"
       class="toolbar-card tm-card ai-card-tech"
@@ -148,29 +148,21 @@
               placeholder="按模型别名筛选"
               clearable
               style="width: 190px"
-              @keyup.enter="onSearchLogs"
+              @input="onSearchLogs"
+              @clear="onSearchLogs"
             />
-            <el-button
-              type="primary"
-              class="ai-btn-primary"
-              @click="onSearchLogs"
-            >
-              搜索
-            </el-button>
-            <el-button
-              class="ai-btn-ghost"
-              @click="resetLogs"
-            >
-              重置
-            </el-button>
           </div>
         </div>
 
+        <div
+          v-if="logsLoading"
+          class="ai-topbar-progress"
+        />
         <el-table
-          v-loading="logsLoading"
           :data="logs"
           stripe
-          class="audit-table"
+          class="tm-table ai-table audit-table"
+          :class="{ 'ai-table-refreshing': logsLoading }"
         >
           <el-table-column
             label="TraceID"
@@ -290,12 +282,13 @@
         </div>
       </el-card>
     </template>
-  </div>
+  </AiPageShell>
 </template>
 
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
-import { Refresh } from '@element-plus/icons-vue';
+import { Refresh, RefreshLeft, Search } from '@element-plus/icons-vue';
+import { AiPageShell } from '@web/shared';
 import { getAiAuditLogs, getAiAuditOverview } from '@web/shared/src/api/aiGateway/index.js';
 import { echarts } from '@web/shared/src/utils/echarts';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
@@ -462,7 +455,7 @@ onBeforeUnmount(() => {
 <style scoped>
 .audit-skeleton {
   padding: 20px;
-  border-radius: 14px;
+  border-radius: var(--ai-radius-card, 0);
   background: var(--ai-bg-card);
   border: 1px solid var(--ai-border-light);
 }
@@ -476,7 +469,7 @@ onBeforeUnmount(() => {
 
 .kpi-card {
   padding: 16px 18px;
-  border-radius: 14px;
+  border-radius: var(--ai-radius-card, 0);
   background: var(--ai-bg-card);
   border: 1px solid var(--ai-border-light);
 }
@@ -507,9 +500,19 @@ onBeforeUnmount(() => {
 }
 
 .ai-panel {
-  border-radius: 14px;
+  border-radius: var(--ai-radius-card, 0);
   border: 1px solid var(--ai-border-light);
   background: var(--ai-bg-card);
+}
+
+@media (width <= 1200px) {
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .charts-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .chart-box {
@@ -546,7 +549,7 @@ onBeforeUnmount(() => {
 
 .status-pill.is-active {
   background: var(--ai-color-primary);
-  color: #fff;
+  color: var(--ai-text-on-primary);
   border-color: var(--ai-color-primary);
 }
 

@@ -1,5 +1,5 @@
 <template>
-  <div class="ai-page tm-page">
+  <AiPageShell class="kb-eval-page">
     <el-card
       shadow="never"
       class="toolbar-card tm-card ai-card-tech"
@@ -36,6 +36,7 @@
           <el-button
             type="primary"
             class="ai-btn-primary"
+            :icon="VideoPlay"
             :loading="running"
             :disabled="!selectedKbId || cases.length === 0"
             @click="onRunEval"
@@ -54,95 +55,112 @@
     />
 
     <template v-else>
-      <el-card
-        shadow="never"
-        class="ai-panel eval-section"
+      <AiProTable
+        :data="cases"
+        :show-pagination="false"
+        :row-actions="getCaseRowActions"
+        :actions-width="150"
+        empty-text="暂无评测用例"
+        stripe
+        class="eval-section"
       >
-        <template #header>
+        <template #toolbar>
           <div class="section-head">
             <span>黄金评测用例（{{ cases.length }}）</span>
-            <el-button
-              type="primary"
-              size="small"
-              class="ai-btn-primary"
-              :disabled="!selectedKbId"
-              @click="openCaseDialog()"
-            >
-              新增用例
-            </el-button>
+            <div class="ai-filter-actions">
+              <el-button
+                size="small"
+                class="ai-btn-secondary"
+                :disabled="!selectedKbId"
+                :loading="seeding25"
+                @click="onSeed25"
+              >
+                初始化 25 类标准集
+              </el-button>
+              <el-button
+                size="small"
+                class="ai-btn-secondary"
+                :disabled="!selectedKbId"
+                @click="openTraceDialog"
+              >
+                从 Trace 沉淀用例
+              </el-button>
+              <el-button
+                type="primary"
+                size="small"
+                class="ai-btn-primary"
+                :icon="Plus"
+                :disabled="!selectedKbId"
+                @click="openCaseDialog()"
+              >
+                新增用例
+              </el-button>
+            </div>
           </div>
         </template>
-
-        <el-table
-          :data="cases"
-          stripe
+        <el-table-column
+          prop="scenarioCode"
+          label="场景编码"
+          width="170"
+          show-overflow-tooltip
         >
-          <el-table-column
-            prop="question"
-            label="评测问题"
-            min-width="260"
-            show-overflow-tooltip
-          />
-          <el-table-column
-            label="期望命中文档 ID"
-            min-width="180"
-          >
-            <template #default="{ row }">
-              <span class="ai-kpi-num">{{ row.expectedDocIds || '[]' }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column
-            label="期望关键词"
-            min-width="180"
-          >
-            <template #default="{ row }">
-              <span>{{ row.expectedKeywords || '[]' }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column
-            label="状态"
-            width="90"
-            align="center"
-          >
-            <template #default="{ row }">
-              <el-tag
-                size="small"
-                :type="row.enabled ? 'success' : 'info'"
-              >
-                {{ row.enabled ? '启用' : '停用' }}
-              </el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column
-            label="操作"
-            width="150"
-            align="center"
-          >
-            <template #default="{ row }">
-              <div class="ai-table-actions">
-                <el-button
-                  class="ai-btn-ghost ai-btn-ghost--primary"
-                  @click="openCaseDialog(row)"
-                >
-                  编辑
-                </el-button>
-                <el-button
-                  class="ai-btn-ghost ai-btn-ghost--danger"
-                  @click="onDeleteCase(row)"
-                >
-                  删除
-                </el-button>
-              </div>
-            </template>
-          </el-table-column>
-        </el-table>
-      </el-card>
+          <template #default="{ row }">
+            <el-tag
+              v-if="row.scenarioCode"
+              size="small"
+              effect="plain"
+            >
+              {{ row.scenarioCode }}
+            </el-tag>
+            <span v-else>-</span>
+          </template>
+        </el-table-column>
+        <el-table-column
+          prop="question"
+          label="评测问题"
+          min-width="260"
+          show-overflow-tooltip
+        />
+        <el-table-column
+          label="期望命中文档 ID"
+          min-width="180"
+        >
+          <template #default="{ row }">
+            <span class="ai-kpi-num">{{ row.expectedDocIds || '[]' }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column
+          label="期望关键词"
+          min-width="180"
+        >
+          <template #default="{ row }">
+            <span>{{ row.expectedKeywords || '[]' }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column
+          label="状态"
+          width="90"
+          align="center"
+        >
+          <template #default="{ row }">
+            <el-tag
+              size="small"
+              :type="row.enabled ? 'success' : 'info'"
+            >
+              {{ row.enabled ? '启用' : '停用' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+      </AiProTable>
 
-      <el-card
-        shadow="never"
-        class="ai-panel"
+      <AiProTable
+        :data="runs"
+        :show-pagination="false"
+        empty-text="暂无历史评测记录"
+        stripe
+        @selection-change="onSelectionChange"
       >
-        <template #header>
+        <template #toolbar>
           <div class="section-head">
             <span>历史评测记录（勾选任意两次进行回归对比）</span>
             <el-button
@@ -156,89 +174,85 @@
             </el-button>
           </div>
         </template>
-
-        <el-table
-          :data="runs"
-          stripe
-          @selection-change="onSelectionChange"
+        <el-table-column
+          type="selection"
+          width="48"
+        />
+        <el-table-column
+          prop="id"
+          label="运行 ID"
+          width="185"
         >
-          <el-table-column
-            type="selection"
-            width="48"
-          />
-          <el-table-column
-            prop="id"
-            label="运行 ID"
-            width="185"
-          >
-            <template #default="{ row }">
-              <span class="ai-kpi-num">{{ row.id }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column
-            label="用例数"
-            width="85"
-            align="center"
-          >
-            <template #default="{ row }">
-              <span class="ai-kpi-num">{{ row.totalCases }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column
-            label="Hit Rate@5"
-            width="125"
-            align="right"
-          >
-            <template #default="{ row }">
-              <span class="ai-kpi-num">{{ formatPercent(row.hitRateAt5) }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column
-            label="关键词命中率"
-            width="125"
-            align="right"
-          >
-            <template #default="{ row }">
-              <span class="ai-kpi-num">{{ formatPercent(row.keywordHitRate) }}</span>
-            </template>
-          </el-table-column>
-          <el-table-column
-            label="平均耗时"
-            width="110"
-            align="right"
-          >
-            <template #default="{ row }">
-              <span class="ai-kpi-num">{{ row.avgLatencyMs }} ms</span>
-            </template>
-          </el-table-column>
-          <el-table-column
-            prop="configSnapshotJson"
-            label="参数快照"
-            min-width="240"
-            show-overflow-tooltip
-          />
-          <el-table-column
-            prop="createdAt"
-            label="执行时间"
-            width="175"
-          >
-            <template #default="{ row }">
-              <span class="ai-kpi-num">{{ formatDateTime(row.createdAt) }}</span>
-            </template>
-          </el-table-column>
-        </el-table>
-      </el-card>
+          <template #default="{ row }">
+            <span class="ai-kpi-num">{{ row.id }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column
+          label="用例数"
+          width="85"
+          align="center"
+        >
+          <template #default="{ row }">
+            <span class="ai-kpi-num">{{ row.totalCases }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column
+          label="Hit Rate@5"
+          width="125"
+          align="right"
+        >
+          <template #default="{ row }">
+            <span class="ai-kpi-num">{{ formatPercent(row.hitRateAt5) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column
+          label="关键词命中率"
+          width="125"
+          align="right"
+        >
+          <template #default="{ row }">
+            <span class="ai-kpi-num">{{ formatPercent(row.keywordHitRate) }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column
+          label="平均耗时"
+          width="110"
+          align="right"
+        >
+          <template #default="{ row }">
+            <span class="ai-kpi-num">{{ row.avgLatencyMs }} ms</span>
+          </template>
+        </el-table-column>
+        <el-table-column
+          prop="configSnapshotJson"
+          label="参数快照"
+          min-width="240"
+          show-overflow-tooltip
+        />
+        <el-table-column
+          prop="createdAt"
+          label="执行时间"
+          width="175"
+        >
+          <template #default="{ row }">
+            <span class="ai-kpi-num">{{ formatDateTime(row.createdAt) }}</span>
+          </template>
+        </el-table-column>
+      </AiProTable>
     </template>
 
-    <el-dialog
+    <AiFormDrawer
       v-model="caseDialog.visible"
       :title="caseDialog.id ? '编辑评测用例' : '新增评测用例'"
-      width="520px"
+      size="540px"
+      :saving="savingCase"
+      @submit="saveCase"
     >
       <el-form
         ref="caseFormRef"
         :model="caseDialog.form"
         :rules="caseRules"
+        class="ai-form"
         label-width="110px"
       >
         <el-form-item
@@ -268,23 +282,38 @@
           <el-switch v-model="caseDialog.form.enabled" />
         </el-form-item>
       </el-form>
-      <template #footer>
-        <el-button
-          class="ai-btn-ghost"
-          @click="caseDialog.visible = false"
-        >
-          取消
-        </el-button>
-        <el-button
-          type="primary"
-          class="ai-btn-primary"
-          :loading="savingCase"
-          @click="saveCase"
-        >
-          保存
-        </el-button>
-      </template>
-    </el-dialog>
+    </AiFormDrawer>
+
+    <AiFormDrawer
+      v-model="traceDialog.visible"
+      title="从 Trace 沉淀回归用例"
+      :loading="savingTraceCase"
+      @confirm="saveTraceCase"
+    >
+      <el-form
+        label-position="top"
+        :model="traceDialog.form"
+      >
+        <el-form-item label="Trace ID">
+          <el-input
+            v-model="traceDialog.form.traceId"
+            placeholder="输入点踩问答返回的 traceId"
+          />
+        </el-form-item>
+        <el-form-item label="期望文档 ID（可选）">
+          <el-input
+            v-model="traceDialog.form.expectedDocIdsText"
+            placeholder="多个 ID 用英文逗号分隔"
+          />
+        </el-form-item>
+        <el-form-item label="期望关键词（可选）">
+          <el-input
+            v-model="traceDialog.form.expectedKeywordsText"
+            placeholder="多个关键词用英文逗号分隔"
+          />
+        </el-form-item>
+      </el-form>
+    </AiFormDrawer>
 
     <el-drawer
       v-model="compareDrawer.visible"
@@ -348,13 +377,13 @@
         </el-descriptions>
       </div>
     </el-drawer>
-  </div>
+  </AiPageShell>
 </template>
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue';
-import { ElNotification } from 'element-plus';
-import { Refresh } from '@element-plus/icons-vue';
+import { Plus, Refresh, VideoPlay } from '@element-plus/icons-vue';
+import { AiFormDrawer, AiPageShell, AiProTable } from '@web/shared';
 import {
   compareEvalRuns,
   createEvalCase,
@@ -366,8 +395,9 @@ import {
   updateEvalCase
 } from '@web/shared/src/api/kb/index.js';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
+import request from '@web/shared/src/utils/request';
 import { useRefreshSpin } from '@web/shared/utils/formUX';
-import { confirmDanger, notifySuccess } from '@web/shared/utils/notify';
+import { confirmDanger, notifyLongTask, notifySuccess } from '@web/shared/utils/notify';
 
 const bases = ref([]);
 const selectedKbId = ref(null);
@@ -377,8 +407,19 @@ const selectedRuns = ref([]);
 const loading = ref(false);
 const running = ref(false);
 const savingCase = ref(false);
+const seeding25 = ref(false);
+const savingTraceCase = ref(false);
 const ready = ref(false);
 const caseFormRef = ref(null);
+
+const traceDialog = reactive({
+  visible: false,
+  form: {
+    traceId: '',
+    expectedDocIdsText: '',
+    expectedKeywordsText: ''
+  }
+});
 
 const { spinning, trigger: triggerSpin } = useRefreshSpin();
 
@@ -464,6 +505,49 @@ function parseJsonArray(raw) {
   }
 }
 
+function openTraceDialog() {
+  traceDialog.form = { traceId: '', expectedDocIdsText: '', expectedKeywordsText: '' };
+  traceDialog.visible = true;
+}
+
+async function saveTraceCase() {
+  if (!traceDialog.form.traceId.trim()) return;
+  savingTraceCase.value = true;
+  try {
+    await request({
+      url: 'kb/eval/cases/from-trace',
+      method: 'post',
+      data: {
+        kbId: selectedKbId.value,
+        traceId: traceDialog.form.traceId.trim(),
+        expectedDocIds: parseList(traceDialog.form.expectedDocIdsText).map(Number).filter((n) => !Number.isNaN(n)),
+        expectedKeywords: parseList(traceDialog.form.expectedKeywordsText)
+      }
+    });
+    notifySuccess('已从 Trace 沉淀为回归用例');
+    traceDialog.visible = false;
+    await loadAll();
+  } finally {
+    savingTraceCase.value = false;
+  }
+}
+
+async function onSeed25() {
+  seeding25.value = true;
+  try {
+    const res = await request({
+      url: 'kb/eval/cases/seed-25',
+      method: 'post',
+      data: { kbId: selectedKbId.value }
+    });
+    const added = Array.isArray(res?.data) ? res.data.length : 0;
+    notifySuccess(`已初始化 25 类标准回归用例（本次新增 ${added} 条）`);
+    await loadAll();
+  } finally {
+    seeding25.value = false;
+  }
+}
+
 function openCaseDialog(row) {
   caseDialog.id = row?.id || null;
   const docIds = parseJsonArray(row?.expectedDocIds);
@@ -503,10 +587,22 @@ async function saveCase() {
 }
 
 async function onDeleteCase(row) {
-  await confirmDanger({ title: '删除评测用例', targetName: row.question });
+  try {
+    await confirmDanger({ title: '删除评测用例', targetName: row.question });
+  } catch (err) {
+    if (err === 'cancel' || err === 'close') return;
+    throw err;
+  }
   await deleteEvalCase(row.id);
   notifySuccess('已删除');
   await loadAll();
+}
+
+function getCaseRowActions(row) {
+  return [
+    { key: 'edit', label: '编辑', handler: () => openCaseDialog(row) },
+    { key: 'delete', label: '删除', danger: true, handler: () => onDeleteCase(row) }
+  ];
 }
 
 async function onRunEval() {
@@ -514,7 +610,7 @@ async function onRunEval() {
   try {
     const res = await runEval(selectedKbId.value);
     const run = res.data || {};
-    ElNotification({
+    notifyLongTask({
       title: 'RAG 黄金评测完成',
       message: `Hit Rate@5: ${formatPercent(run.hitRateAt5)} · 关键词命中: ${formatPercent(run.keywordHitRate)} · 平均耗时: ${run.avgLatencyMs} ms`,
       type: 'success'

@@ -34,26 +34,16 @@
         <el-form-item label="关键词">
           <el-input v-model="queryForm.keyword" clearable placeholder="操作/描述/URI" style="width: 240px" />
         </el-form-item>
-        <el-form-item>
-          <el-button
-            type="primary"
-            :icon="Search"
-            @click="
-              queryForm.pageNum = 1;
-              loadData();
-            "
-            >搜索</el-button>
-          <el-button :icon="RefreshLeft" @click="resetQuery">重置</el-button>
-          
-          <el-button :icon="Download" :loading="exporting" @click="handleExport" v-if="hasPermission('log:operation:export')"
-            >导出</el-button>
+        <el-form-item v-if="hasPermission('log:operation:export')">
+          <el-button :icon="Download" :loading="exporting" @click="handleExport">导出</el-button>
         </el-form-item>
       </el-form>
     </el-card>
 
     <!-- 表格 -->
-    <el-card shadow="never" class="table-card tm-card">
-      <el-table :data="tableData" v-loading="loading" class="tm-table">
+    <el-card shadow="never" class="table-card tm-card ai-card-tech">
+      <div v-if="loading" class="ai-topbar-progress" />
+      <el-table :data="tableData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }">
         <template #empty><el-empty description="暂无操作日志" :image-size="80" /></template>
         <el-table-column prop="module" label="模块" width="130" />
         <el-table-column prop="operation" label="操作" width="160" />
@@ -100,7 +90,7 @@
     </el-card>
 
     <!-- 详情弹窗 -->
-    <el-dialog v-model="detailVisible" title="操作日志详情" width="650px">
+    <el-drawer v-model="detailVisible" title="操作日志详情" size="min(92vw, 650px)" class="ai-drawer">
       
       <el-descriptions :column="2" border class="log-detail-desc" v-if="currentRow" v-loading="detailLoading">
         <el-descriptions-item label="模块">{{ currentRow.module }}</el-descriptions-item>
@@ -125,13 +115,13 @@
           <span style="color: var(--el-color-danger)">{{ currentRow.errorMsg }}</span>
         </el-descriptions-item>
       </el-descriptions>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue';
-import { ElMessage } from 'element-plus';
+import { ref, reactive, onMounted, watch } from 'vue';
+import { notifySuccess } from '@web/shared/utils/notify';
 import { Search, RefreshLeft, Download, Calendar } from '@element-plus/icons-vue';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import { hasPermission } from '@web/shared/src/utils/permission';
@@ -212,7 +202,7 @@ async function handleExport() {
     a.click();
     a.remove();
     window.URL.revokeObjectURL(url);
-    ElMessage.success('导出成功');
+    notifySuccess('导出成功');
   } catch (e) {
     console.error(e);
   } finally {
@@ -236,6 +226,12 @@ async function showDetail(row) {
   }
 }
 
+let _filterTimer = null;
+watch([() => JSON.stringify({ ...queryForm, pageNum: 0, pageSize: 0 }), dateRange], () => {
+  if (_filterTimer) clearTimeout(_filterTimer);
+  _filterTimer = setTimeout(() => { queryForm.pageNum = 1; loadData(); }, 300);
+});
+
 onMounted(() => loadData());
 </script>
 
@@ -246,9 +242,11 @@ onMounted(() => loadData());
   table-layout: fixed;
   width: 100%;
 }
+
 .log-detail-desc :deep(.el-descriptions__label) {
   width: 110px;
 }
+
 .log-detail-desc :deep(.el-descriptions__cell) {
   word-break: break-all;
   overflow-wrap: anywhere;

@@ -280,7 +280,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { notifySuccess, notifyError, notifyWarning } from '@web/shared/utils/notify'
 import { setToken, setUserInfo, getUserInfo } from '@web/shared/src/utils/authStorage'
 import { getCaptcha, login, loginTotp } from '@web/shared/src/api/user'
 import { getPublicConfig } from '@web/shared/src/api/systemConfig'
@@ -430,7 +430,7 @@ async function submit() {
   try {
     const valid = await formRef.value.validate().catch(() => false)
     if (!valid) {
-      ElMessage.warning('请填写完整的登录信息')
+      notifyWarning('请填写完整的登录信息')
       return
     }
     attempted = true
@@ -459,7 +459,7 @@ async function submit() {
 async function submitTotp() {
   if (loading.value) return
   if (!/^\d{6}$/.test(totpCode.value)) {
-    ElMessage.warning('请输入 6 位动态码')
+    notifyWarning('请输入 6 位动态码')
     return
   }
   loading.value = true
@@ -491,7 +491,7 @@ function applyLogin(data) {
   }
   setUserInfo(user)
   localStorage.setItem('ai-demo-last-user', form.username.trim())
-  ElMessage.success(`欢迎回来，${user.realName || form.username}`)
+  notifySuccess(`欢迎回来，${user.realName || form.username}`)
   // 回首页落在 dashboard
   router.replace(route.query.redirect || '/dashboard')
 }

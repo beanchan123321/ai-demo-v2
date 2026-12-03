@@ -8,11 +8,15 @@
 
 /* Dialog 微缩放淡入与粘性头尾 */
 .ai-dialog.el-dialog {
-  border-radius: 12px;
+  border-radius: var(--ai-radius-card, 0);
   border: 1px solid var(--ai-border-card);
   box-shadow: var(--ai-shadow-elevated);
   overflow: hidden;
   animation: ai-dialog-scale-in var(--ai-motion-base, 220ms) var(--ai-ease-decelerate, ease);
+}
+
+.ai-drawer.el-drawer {
+  max-width: 96vw;
 }
 
 .ai-dialog--sm.el-dialog {

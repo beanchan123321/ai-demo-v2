@@ -16,14 +16,10 @@
           />
         </el-form-item>
         <el-form-item label="权限类型">
-          <el-select filterable v-model="searchForm.permType" placeholder="请选择" clearable style="width: 200px">
+          <el-select filterable v-model="searchForm.permType" placeholder="请选择" clearable style="width: 200px" @change="handleSearch">
             <el-option label="页面权限" :value="0" />
             <el-option label="按钮权限" :value="1" />
           </el-select>
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" :icon="Search" @click="handleSearch">搜索</el-button>
-          <el-button :icon="RefreshLeft" @click="handleReset">重置</el-button>
         </el-form-item>
       </el-form>
     </el-card>
@@ -35,7 +31,8 @@
       </div>
 
       <!-- Table -->
-      <el-table :data="permissionList" v-loading="loading" class="tm-table">
+      <div v-if="loading" class="ai-topbar-progress" />
+      <el-table :data="permissionList" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }">
         <template #empty><el-empty description="暂无数据" :image-size="80" /></template>
         <el-table-column prop="permName" label="权限名称" min-width="120" />
         <el-table-column prop="permCode" label="权限标识" min-width="150" />
@@ -58,7 +55,7 @@
             <el-tag v-else type="danger">禁用</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="180" align="center" fixed="right" class-name="tm-op-cell">
+        <el-table-column label="操作" width="130" align="center" fixed="right" class-name="tm-op-cell">
           <template #default="{ row }">
             
             <el-button link type="primary" :disabled="!!rowAction" @click="handleEdit(row)" v-if="hasPermission('permission:edit')"
@@ -91,13 +88,12 @@
     </el-card>
 
     <!-- Add/Edit Dialog -->
-    <el-dialog
+    <el-drawer
       v-model="dialogVisible"
-      :title="dialogType === 'add' ? '新增权限' : '编辑权限'"
-      width="500px"
+      :title="dialogType === 'add' ? '新增权限' : '编辑权限'" size="min(92vw, 500px)"
       destroy-on-close
       @close="handleDialogClose"
-    >
+     class="ai-drawer">
       <el-form @submit.prevent ref="formRef" :model="formData" :rules="formRules" label-width="100px">
         <el-form-item label="所属菜单" prop="menuId">
           <el-tree-select
@@ -147,15 +143,16 @@
         <el-button @click="dialogVisible = false">取消</el-button>
         <el-button type="primary" :loading="submitLoading" @click="handleSubmit">确定</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue';
+import { ref, reactive, computed, onMounted, watch } from 'vue';
 import { getPermissionPage, createPermission, updatePermission, deletePermission } from '@web/shared/src/api/permission';
 import { getMenuTree } from '@web/shared/src/api/menu';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessageBox } from 'element-plus';
+import { notifySuccess } from '@web/shared/utils/notify';
 import { Search, RefreshLeft, Plus } from '@element-plus/icons-vue';
 import { hasPermission, ensurePermission } from '@web/shared/src/utils/permission';
 
@@ -376,7 +373,7 @@ const handleDelete = row => {
       rowAction.value = 'del:' + row.id;
       try {
         await deletePermission(row.id);
-        ElMessage.success('删除成功');
+        notifySuccess('删除成功');
         loadPermissionPage();
       } catch (error) {
         console.error('Failed to delete permission:', error);
@@ -407,10 +404,10 @@ const handleSubmit = async () => {
       };
       if (dialogType.value === 'add') {
         await createPermission(data);
-        ElMessage.success('新增成功');
+        notifySuccess('新增成功');
       } else {
         await updatePermission(editingId.value, data);
-        ElMessage.success('编辑成功');
+        notifySuccess('编辑成功');
       }
       dialogVisible.value = false;
       loadPermissionPage();
@@ -432,6 +429,12 @@ const handleDialogClose = () => {
 onMounted(() => {
   loadMenuTree();
   loadPermissionPage();
+});
+
+let _autoFilterTimer = null;
+watch(() => [searchForm.menuId, searchForm.permType], () => {
+  if (_autoFilterTimer) clearTimeout(_autoFilterTimer);
+  _autoFilterTimer = setTimeout(() => handleSearch(), 300);
 });
 </script>
 

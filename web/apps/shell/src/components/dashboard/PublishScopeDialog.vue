@@ -1,5 +1,5 @@
 <template>
-  <el-dialog v-model="visible" title="发布驾驶舱" width="520px" :close-on-click-modal="false">
+  <el-drawer v-model="visible" title="发布驾驶舱" size="min(92vw, 520px)" :close-on-click-modal="false" class="ai-drawer">
     <el-form @submit.prevent label-width="100px">
       <el-form-item label="发布范围">
         <el-radio-group v-model="publishForm.scope" @change="handleScopeChange">
@@ -92,12 +92,12 @@
       <el-button @click="visible = false">取消</el-button>
       <el-button type="primary" :loading="publishing" @click="submitPublish">确认发布</el-button>
     </template>
-  </el-dialog>
+  </el-drawer>
 </template>
 
 <script setup>
 import { ref, reactive, computed, watch } from 'vue';
-import { ElMessage } from 'element-plus';
+import { notifyError, notifyWarning } from '@web/shared/utils/notify';
 import { publishPanel } from '@web/shared/src/api/bi';
 import { getRoleGroupList } from '@web/shared/src/api/roleGroup';
 import { getRoleList } from '@web/shared/src/api/role';
@@ -171,7 +171,7 @@ const searchPublishUsers = (query = '') => {
     } catch (e) {
       if (requestId === publishUsersRequestId) {
         console.error(e);
-        ElMessage.error('加载用户列表失败');
+        notifyError('加载用户列表失败');
       }
     } finally {
       if (requestId === publishUsersRequestId) publishUsersLoading.value = false;
@@ -186,15 +186,15 @@ const handleScopeChange = scope => {
 const submitPublish = async () => {
   if (!props.panelId) return;
   if (publishForm.scope === 'SELECTED' && publishForm.targetUserIds.length === 0) {
-    ElMessage.warning('指定用户发布时至少选择一位用户');
+    notifyWarning('指定用户发布时至少选择一位用户');
     return;
   }
   if (publishForm.scope === 'ROLE' && publishForm.targetRoleIds.length === 0) {
-    ElMessage.warning('指定角色发布时至少选择一个角色');
+    notifyWarning('指定角色发布时至少选择一个角色');
     return;
   }
   if (publishForm.scope === 'ROLE_GROUP' && publishForm.targetRoleGroupIds.length === 0) {
-    ElMessage.warning('指定角色组发布时至少选择一个角色组');
+    notifyWarning('指定角色组发布时至少选择一个角色组');
     return;
   }
   publishing.value = true;

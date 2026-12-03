@@ -1,5 +1,5 @@
 <template>
-  <div class="ai-settings-page tm-page">
+  <AiPageShell class="ai-settings-page">
     <!-- 顶部栏 -->
     <el-card
       shadow="never"
@@ -329,12 +329,13 @@
         />
       </el-card>
     </template>
-  </div>
+  </AiPageShell>
 </template>
 
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { Check, Plus, Refresh } from '@element-plus/icons-vue';
+import { AiPageShell } from '@web/shared';
 import { hasPermission } from '@web/shared/src/utils/permission';
 import echarts from '@web/shared/src/utils/echarts';
 import { useFormSubmitFlow, useRefreshSpin } from '@web/shared/utils/formUX';
@@ -529,7 +530,13 @@ onBeforeUnmount(() => {
 }
 
 .panel-card {
-  border-radius: 14px;
+  border-radius: var(--ai-radius-card, 0);
+}
+
+@media (width <= 1100px) {
+  .settings-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .panel-header {

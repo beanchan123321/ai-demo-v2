@@ -1,11 +1,10 @@
 <template>
-  <el-dialog
+  <el-drawer
     :model-value="modelValue"
-    title="双因素认证（TOTP）"
-    width="420px"
+    title="双因素认证（TOTP）" size="min(92vw, 420px)"
     @update:model-value="$emit('update:modelValue', $event)"
     @open="loadStatus"
-  >
+   class="ai-drawer">
     <!-- 已启用：可停用 -->
     <template v-if="enabled && !binding">
       <el-alert
@@ -55,13 +54,13 @@
       />
       <el-button type="primary" style="margin-top: 16px" :loading="loading" @click="bind">开始绑定</el-button>
     </template>
-  </el-dialog>
+  </el-drawer>
 </template>
 
 <script setup>
 import { ref } from 'vue';
 import QRCode from 'qrcode';
-import { ElMessage } from 'element-plus';
+import { notifySuccess, notifyError, notifyWarning } from '@web/shared/utils/notify';
 import { totpStatus, totpBind, totpEnable, totpDisable } from '@web/shared/src/api/user';
 
 defineProps({ modelValue: Boolean });
@@ -94,7 +93,7 @@ async function bind() {
     binding.value = true;
     code.value = '';
   } catch (e) {
-    ElMessage.error(e?.message || '绑定失败');
+    notifyError(e?.message || '绑定失败');
   } finally {
     loading.value = false;
   }
@@ -102,18 +101,18 @@ async function bind() {
 
 async function enable() {
   if (!/^\d{6}$/.test(code.value)) {
-    ElMessage.warning('请输入 6 位动态码');
+    notifyWarning('请输入 6 位动态码');
     return;
   }
   loading.value = true;
   try {
     await totpEnable(code.value);
-    ElMessage.success('双因素认证已启用');
+    notifySuccess('双因素认证已启用');
     enabled.value = true;
     binding.value = false;
     code.value = '';
   } catch (e) {
-    ElMessage.error(e?.message || '动态码错误');
+    notifyError(e?.message || '动态码错误');
   } finally {
     loading.value = false;
   }
@@ -121,17 +120,17 @@ async function enable() {
 
 async function disable() {
   if (!/^\d{6}$/.test(code.value)) {
-    ElMessage.warning('请输入当前动态码以确认停用');
+    notifyWarning('请输入当前动态码以确认停用');
     return;
   }
   loading.value = true;
   try {
     await totpDisable(code.value);
-    ElMessage.success('双因素认证已停用');
+    notifySuccess('双因素认证已停用');
     enabled.value = false;
     code.value = '';
   } catch (e) {
-    ElMessage.error(e?.message || '动态码错误');
+    notifyError(e?.message || '动态码错误');
   } finally {
     loading.value = false;
   }

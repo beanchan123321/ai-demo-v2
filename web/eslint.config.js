@@ -23,5 +23,23 @@ export default [
       'vue/multi-word-component-names': 'off',
       'vue/no-v-html': 'warn'
     }
+  },
+  {
+    // ADV-159 门禁：业务微应用禁止裸调 ElMessage / ElNotification，统一走 @web/shared/utils/notify
+    files: ['apps/**/*.{js,mjs,vue}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'element-plus',
+              importNames: ['ElMessage', 'ElNotification'],
+              message: '禁止直接引入 ElMessage / ElNotification，请统一使用 @web/shared/utils/notify。'
+            }
+          ]
+        }
+      ]
+    }
   }
 ]

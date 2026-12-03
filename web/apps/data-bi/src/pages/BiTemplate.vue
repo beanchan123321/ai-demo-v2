@@ -26,9 +26,6 @@
           ></template>
         </el-input>
         
-        <el-button type="primary" style="margin-right: 12px" @click="filterTemplates">
-          <el-icon><Search /></el-icon>搜索
-        </el-button>
         <el-button type="primary" @click="openCreateDialog" v-if="hasPermission('bi:template:save')">
           <el-icon><Plus /></el-icon>新建模板
         </el-button>
@@ -105,7 +102,7 @@
     </div>
 
     <!-- 新建模板弹窗 -->
-    <el-dialog v-model="showCreateDialog" title="从大屏创建模板" width="480px">
+    <el-drawer v-model="showCreateDialog" title="从大屏创建模板" size="min(92vw, 480px)" class="ai-drawer">
       <el-form @submit.prevent label-width="80px" size="small">
         <el-form-item label="模板名称">
           <el-input v-model="newTemplate.name" placeholder="输入模板名称" maxlength="128" show-word-limit />
@@ -126,10 +123,10 @@
         <el-button @click="showCreateDialog = false">取消</el-button>
         <el-button type="primary" @click="handleCreate" :loading="creating">创建</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     <!-- 应用模板弹窗 -->
-    <el-dialog v-model="showApplyDialog" title="应用模板" width="480px">
+    <el-drawer v-model="showApplyDialog" title="应用模板" size="min(92vw, 480px)" class="ai-drawer">
       <el-form @submit.prevent label-width="80px" size="small">
         <el-form-item label="模板">
           <el-input :model-value="applyingTemplate?.name" disabled />
@@ -145,10 +142,10 @@
         <el-button v-if="hasPermission('bi:template:apply')" type="primary" @click="confirmApply" :loading="applying"
           >应用</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     
-    <el-dialog v-model="showImportDialog" title="导入模板" width="480px" :close-on-click-modal="false">
+    <el-drawer v-model="showImportDialog" title="导入模板" size="min(92vw, 480px)" :close-on-click-modal="false" class="ai-drawer">
       <el-form @submit.prevent label-width="80px" size="small">
         
         <el-form-item label="模板分类">
@@ -179,10 +176,10 @@
         <el-button type="primary" :loading="importing" :disabled="!importFile" @click="confirmImport"
           >确认导入</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     
-    <el-dialog v-model="showUseDialog" title="使用模板新建大屏" width="480px">
+    <el-drawer v-model="showUseDialog" title="使用模板新建大屏" size="min(92vw, 480px)" class="ai-drawer">
       <el-form @submit.prevent label-width="80px" size="small">
         <el-form-item label="模板">
           <el-input :model-value="usingTemplate?.name" disabled />
@@ -201,15 +198,14 @@
         <el-button @click="showUseDialog = false">取消</el-button>
         <el-button type="primary" :loading="using" @click="confirmUse">创建大屏</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     
-    <el-dialog
+    <el-drawer
       v-model="showDetailDialog"
-      :title="`模板详情 - ${detailTemplate?.name || ''}`"
-      width="760px"
+      :title="`模板详情 - ${detailTemplate?.name || ''}`" size="min(92vw, 760px)"
       destroy-on-close
-    >
+     class="ai-drawer">
       <div class="detail-body">
         <div class="detail-snapshot-stage">
           <img
@@ -271,13 +267,14 @@
           <el-button @click="showDetailDialog = false">关闭</el-button>
         </div>
       </template>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 
 <script setup>
 import { ref, onMounted, computed } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessageBox } from 'element-plus';
+import { notifySuccess, notifyError, notifyWarning } from '@web/shared/utils/notify';
 import { useRouter } from 'vue-router';
 import { Search, Upload, UploadFilled, ArrowUp, ArrowDown } from '@element-plus/icons-vue';
 import {
@@ -389,8 +386,8 @@ const getPreviewStyle = tpl => {
 };
 
 const handleCreate = async () => {
-  if (!newTemplate.value.name.trim()) return ElMessage.warning('请输入模板名称');
-  if (!newTemplate.value.sourcePanelId) return ElMessage.warning('请选择来源大屏');
+  if (!newTemplate.value.name.trim()) return notifyWarning('请输入模板名称');
+  if (!newTemplate.value.sourcePanelId) return notifyWarning('请选择来源大屏');
   creating.value = true;
   try {
     await saveTemplate({
@@ -399,14 +396,14 @@ const handleCreate = async () => {
       sourcePanelId: newTemplate.value.sourcePanelId,
       category: newTemplate.value.category || null
     });
-    ElMessage.success('模板创建成功');
+    notifySuccess('模板创建成功');
     showCreateDialog.value = false;
     newTemplate.value = { name: '', sourcePanelId: null, category: null };
     await loadTemplates();
   } catch (e) {
     console.warn('[bi-template] 模板创建失败', e);
     // 创建失败仅提示（拦截器已输出错误详情），弹窗保留已填模板信息
-    ElMessage.error('创建失败');
+    notifyError('创建失败');
   } finally {
     creating.value = false;
   }
@@ -453,7 +450,7 @@ const openTemplateDetail = async tpl => {
     // 403（含网关 HTTP 403）= 当前用户非模板创建者：按要求静默隐藏，不打扰用户
     const forbidden = e?.code === 403 || e?.response?.status === 403;
     if (!forbidden) {
-      ElMessage.error(e?.message || '使用记录加载失败');
+      notifyError(e?.message || '使用记录加载失败');
     }
   } finally {
     detailUsagesLoading.value = false;
@@ -471,7 +468,7 @@ const handleImportFileChange = file => {
 
 const confirmImport = async () => {
   if (!importFile.value) {
-    ElMessage.warning('请先选择模板 zip 文件');
+    notifyWarning('请先选择模板 zip 文件');
     return;
   }
   importing.value = true;
@@ -480,7 +477,7 @@ const confirmImport = async () => {
     fd.append('file', importFile.value);
     fd.append('category', importCategory.value || '');
     const res = await importTemplate(fd);
-    ElMessage.success(`模板「${res.data?.name || ''}」导入成功`);
+    notifySuccess(`模板「${res.data?.name || ''}」导入成功`);
     showImportDialog.value = false;
     importFile.value = null;
     importCategory.value = '';
@@ -518,7 +515,7 @@ const confirmUse = async () => {
       panelName: useForm.value.panelName || null
     });
     const newId = res.data?.id;
-    ElMessage.success('大屏已创建，正在打开编辑器');
+    notifySuccess('大屏已创建，正在打开编辑器');
     showUseDialog.value = false;
     if (newId) {
       // 当前页跳转进入设计器
@@ -532,16 +529,16 @@ const confirmUse = async () => {
 };
 
 const confirmApply = async () => {
-  if (!targetPanelId.value) return ElMessage.warning('请选择目标大屏');
+  if (!targetPanelId.value) return notifyWarning('请选择目标大屏');
   applying.value = true;
   try {
     await applyTemplate(applyingTemplate.value.id, targetPanelId.value);
-    ElMessage.success('模板已应用');
+    notifySuccess('模板已应用');
     showApplyDialog.value = false;
   } catch (e) {
     console.warn('[bi-template] 模板应用失败', e);
     // 应用失败仅提示（拦截器已输出错误详情），目标面板保持未应用状态
-    ElMessage.error('应用失败');
+    notifyError('应用失败');
   } finally {
     applying.value = false;
   }
@@ -559,7 +556,7 @@ const handleDelete = async tpl => {
   try {
     await deleteTemplate(tpl.id);
     templates.value = templates.value.filter(t => t.id !== tpl.id);
-    ElMessage.success('已删除');
+    notifySuccess('已删除');
   } catch (e) {
     console.error(e);
   } finally {

@@ -15,6 +15,7 @@
       >
         <el-button
           class="ai-btn-ghost"
+          :class="buttonToneClass(item)"
           :disabled="true"
           :loading="!!item.loading"
           @click="emitAction(item)"
@@ -26,6 +27,7 @@
       <el-button
         v-else
         class="ai-btn-ghost"
+        :class="buttonToneClass(item)"
         :disabled="!!item.disabled"
         :loading="!!item.loading"
         @click="emitAction(item)"
@@ -42,11 +44,11 @@
       @visible-change="onVisibleChange"
     >
       <el-button
-        class="ai-btn-ghost ai-table-actions__more"
+        class="ai-btn-ghost ai-btn-ghost--primary ai-table-actions__more"
         aria-haspopup="menu"
         :aria-expanded="menuOpen"
       >
-        <span aria-hidden="true">···</span>
+        <span>更多</span>
       </el-button>
       <template #dropdown>
         <el-dropdown-menu>
@@ -117,6 +119,16 @@ const itemIndex = computed(() => new Map(
 
 function keyOf(item) {
   return item?.key ?? item?.id ?? item?.label ?? item?.handler?.name ?? '';
+}
+
+const MUTABLE_ACTION_RE = /^(编辑|修改|更新|通过|提交|上传|新建|新增|分配|设置|绑定|启用|停用|发布|同步|测连|测试|保存|重置|导出|导入|回滚|配置|处理|标记|解锁|重跑|启动|停止)/;
+
+function buttonToneClass(item) {
+  if (item?.danger || item?.tone === 'danger') return 'ai-btn-ghost--danger';
+  if (item?.tone === 'primary' || item?.editable === true || MUTABLE_ACTION_RE.test(String(item?.label || '').trim())) {
+    return 'ai-btn-ghost--primary';
+  }
+  return '';
 }
 
 function onCommand(key) {

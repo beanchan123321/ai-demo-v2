@@ -98,26 +98,25 @@
       <el-empty v-else description="该大屏暂无图表" />
     </div>
     <!-- 密码输入弹窗 -->
-    <el-dialog
+    <el-drawer
       v-model="showPwdDialog"
-      title="请输入访问密码"
-      width="360px"
+      title="请输入访问密码" size="min(92vw, 360px)"
       :close-on-click-modal="false"
       :close-on-press-escape="false"
       :show-close="false"
-    >
+     class="ai-drawer">
       <el-input v-model="password" type="password" placeholder="输入密码" show-password @keyup.enter="loadByLink" />
       <template #footer>
         <el-button type="primary" @click="loadByLink">确认</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
+import { notifySuccess, notifyError, notifyInfo } from '@web/shared/utils/notify';
 import echarts from '@web/shared/src/utils/echarts';
 import {
   getLinkedChartData,
@@ -332,7 +331,7 @@ const fetchChartsInitialData = async pendingLinkage => {
     }
   }
   if (pendingLinkage.length > 0 && !linkageMatched) {
-    ElMessage.info('联动过滤未命中本面板任何图表的维度字段');
+    notifyInfo('联动过滤未命中本面板任何图表的维度字段');
   }
 };
 
@@ -370,10 +369,10 @@ const loadByLink = async () => {
       if (!showPwdDialog.value) {
         showPwdDialog.value = true;
       } else {
-        ElMessage.error('密码错误');
+        notifyError('密码错误');
       }
     } else {
-      ElMessage.error('加载失败: ' + (e?.response?.data?.message || e.message));
+      notifyError('加载失败: ' + (e?.response?.data?.message || e.message));
     }
   } finally {
     pageLoading.value = false;
@@ -509,7 +508,7 @@ const handleLinkageClick = async (sourceChart, params, linkages) => {
     refetchTarget: refetchChart,
     logTag: '[ViewPanel]'
   });
-  if (crossApplied) ElMessage.success('已设置联动过滤，跳转后将自动应用');
+  if (crossApplied) notifySuccess('已设置联动过滤，跳转后将自动应用');
 };
 
 const handleJumpClick = (params, jConfig, chartLinkages = []) => {
@@ -529,7 +528,7 @@ const clearLinkageFilter = (chart, index) => {
 };
 
 const handleDrillClick = async (chart, params) => {
-  const step = advanceDrill(chart, params, () => ElMessage.info('已到达最深层级'));
+  const step = advanceDrill(chart, params, () => notifyInfo('已到达最深层级'));
   if (!step) return;
   await queryDrillLevel(chart, step.drills);
 };
@@ -551,7 +550,7 @@ const queryDrillLevel = async (chart, drills) => {
     renderChart(chart);
   } catch (e) {
     console.error('[ViewPanel] drill failed', e);
-    ElMessage.error('下钻查询失败');
+    notifyError('下钻查询失败');
   }
 };
 
@@ -579,7 +578,7 @@ const toggleFullscreen = async () => {
     }
   } catch (err) {
     console.error('Fullscreen error:', err);
-    ElMessage.error('全屏模式不支持或已被拒绝');
+    notifyError('全屏模式不支持或已被拒绝');
   }
 };
 

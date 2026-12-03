@@ -1,11 +1,10 @@
 <template>
-  <el-dialog
+  <el-drawer
     :model-value="modelValue"
     @update:model-value="$emit('update:modelValue', $event)"
-    title="分享驾驶舱"
-    width="560px"
+    title="分享驾驶舱" size="min(92vw, 560px)"
     append-to-body
-  >
+   class="ai-drawer">
     <el-tabs v-model="activeTab">
       <!-- 公开链接 -->
       <el-tab-pane label="公开链接" name="link">
@@ -134,12 +133,12 @@
         </div>
       </el-tab-pane>
     </el-tabs>
-  </el-dialog>
+  </el-drawer>
 </template>
 
 <script setup>
 import { ref, computed, watch } from 'vue';
-import { ElMessage } from 'element-plus';
+import { notifySuccess, notifyError, notifyWarning } from '@web/shared/utils/notify';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import { copyText } from '@web/shared/src/utils/clipboard';
 import { getOrCreateLink, getLink, getPanelShares, sharePanel, unsharePanel } from '@web/shared/src/api/bi';
@@ -249,11 +248,11 @@ const loadData = async () => {
 const ensurePwdValid = () => {
   if (!linkPwdEnabled.value) return true;
   if (!linkPwd.value && !linkData.value?.pwdSet) {
-    ElMessage.warning('请先设置访问密码（至少 8 位）');
+    notifyWarning('请先设置访问密码（至少 8 位）');
     return false;
   }
   if (linkPwd.value && linkPwd.value.length < 8) {
-    ElMessage.warning('访问密码至少 8 位');
+    notifyWarning('访问密码至少 8 位');
     return false;
   }
   return true;
@@ -275,7 +274,7 @@ const toggleLink = async () => {
       expireDays: linkExpireDays.value
     });
     linkData.value = res.data;
-    ElMessage.success(linkEnabled.value ? '公开链接已启用' : '公开链接已关闭');
+    notifySuccess(linkEnabled.value ? '公开链接已启用' : '公开链接已关闭');
   } catch (e) {
     console.error(e);
   } finally {
@@ -295,7 +294,7 @@ const updateLink = async () => {
     });
     linkData.value = res.data;
     linkPwd.value = '';
-    ElMessage.success('链接设置已更新');
+    notifySuccess('链接设置已更新');
   } catch (e) {
     console.error(e);
   } finally {
@@ -306,10 +305,10 @@ const updateLink = async () => {
 const copyLink = async () => {
   try {
     await copyText(fullLinkUrl.value);
-    ElMessage.success('链接已复制');
+    notifySuccess('链接已复制');
   } catch (e) {
     console.error(e);
-    ElMessage.warning('复制失败，请手动复制');
+    notifyWarning('复制失败，请手动复制');
   }
 };
 
@@ -319,7 +318,7 @@ const doShare = async targetType => {
   sharing.value = true;
   try {
     await sharePanel({ panelId: props.panelId, targetType, targetIds: ids });
-    ElMessage.success('分享成功');
+    notifySuccess('分享成功');
     if (targetType === 'user') selectedUserIds.value = [];
     else selectedRoleIds.value = [];
     // 刷新列表
@@ -332,7 +331,7 @@ const doShare = async targetType => {
     }
   } catch (e) {
     console.error(e);
-    ElMessage.error('分享失败');
+    notifyError('分享失败');
   } finally {
     sharing.value = false;
   }
@@ -343,7 +342,7 @@ const doUnshare = async id => {
   try {
     await unsharePanel(id);
     shareList.value = shareList.value.filter(s => s.id !== id);
-    ElMessage.success('已取消分享');
+    notifySuccess('已取消分享');
   } catch (e) {
     console.error(e);
   } finally {

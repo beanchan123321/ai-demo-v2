@@ -2617,9 +2617,10 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue';
+import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick, watch, toRaw } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessageBox } from 'element-plus';
+import { notifySuccess, notifyError, notifyWarning, notifyInfo } from '@web/shared/utils/notify';
 import echarts from '@web/shared/src/utils/echarts';
 import html2canvas from 'html2canvas';
 import {
@@ -3093,7 +3094,7 @@ const addComponent = (type, dropEvent = null) => {
   resolveChartsAgainstComponents();
   activeComponentIdx.value = panelComponents.value.length - 1;
   activeChartId.value = null;
-  ElMessage.success(`已添加${comp.name}`);
+  notifySuccess(`已添加${comp.name}`);
 };
 
 const onComponentDragStart = (ev, type) => {
@@ -3164,7 +3165,7 @@ const detachChartFromTab = chart => {
   const abs = getChartLayout(chart);
   chart._layout = { x: abs.x, y: abs.y, width: abs.width, height: abs.height };
   activeChartId.value = chart.id;
-  ElMessage.success('已移出容器');
+  notifySuccess('已移出容器');
 };
 
 const removeComponent = idx => {
@@ -3375,21 +3376,21 @@ const handleComponentVideoUpload = ev => {
   const file = ev.target.files && ev.target.files[0];
   if (!file || !activeComponent.value) return;
   if (!isWhitelistedVideo(file)) {
-    ElMessage.warning('仅支持 mp4/webm/ogg 视频文件');
+    notifyWarning('仅支持 mp4/webm/ogg 视频文件');
     ev.target.value = '';
     return;
   }
   if (file.size > 100 * 1024 * 1024) {
-    ElMessage.warning('视频文件不能超过 100MB');
+    notifyWarning('视频文件不能超过 100MB');
     ev.target.value = '';
     return;
   }
   const reader = new FileReader();
   reader.onload = () => {
     activeComponent.value.props.url = String(reader.result || '');
-    ElMessage.success('视频已载入，保存看板后生效');
+    notifySuccess('视频已载入，保存看板后生效');
   };
-  reader.onerror = () => ElMessage.error('视频读取失败');
+  reader.onerror = () => notifyError('视频读取失败');
   reader.readAsDataURL(file);
 };
 
@@ -3397,7 +3398,7 @@ const handleComponentImageUpload = async ev => {
   const file = ev.target.files && ev.target.files[0];
   if (!file || !activeComponent.value) return;
   if (!isWhitelistedImage(file)) {
-    ElMessage.warning('仅支持 png/jpg/jpeg/gif/bmp/webp/ico 图片');
+    notifyWarning('仅支持 png/jpg/jpeg/gif/bmp/webp/ico 图片');
     ev.target.value = '';
     return;
   }
@@ -3405,9 +3406,9 @@ const handleComponentImageUpload = async ev => {
     const dataUrl = await readImageFile(file);
     const { dataUrl: finalUrl, compressed } = await compressImageForDashboard(file, dataUrl);
     activeComponent.value.props.src = finalUrl;
-    ElMessage.success(compressed ? '大图已自动压缩（最长边 1920px）' : '图片已载入');
+    notifySuccess(compressed ? '大图已自动压缩（最长边 1920px）' : '图片已载入');
   } catch (e) {
-    ElMessage.error(e?.message || '图片读取失败');
+    notifyError(e?.message || '图片读取失败');
   }
   ev.target.value = '';
 };
@@ -3416,18 +3417,18 @@ const handleBackgroundImageUpload = async uploadFile => {
   const file = uploadFile?.raw;
   if (!file) return;
   if (!isWhitelistedImage(file)) {
-    ElMessage.warning('背景图仅支持 png/jpg/jpeg/gif/bmp/webp/ico');
+    notifyWarning('背景图仅支持 png/jpg/jpeg/gif/bmp/webp/ico');
     return;
   }
   try {
     const dataUrl = await readImageFile(file);
     const { dataUrl: finalUrl, compressed } = await compressImageForDashboard(file, dataUrl);
     globalStyle.backgroundImage = finalUrl;
-    ElMessage.success(
+    notifySuccess(
       compressed ? '背景图已自动压缩（最长边 1920px），保存看板后生效' : '背景图片已载入，保存看板后生效'
     );
   } catch (e) {
-    ElMessage.error(e?.message || '背景图片读取失败');
+    notifyError(e?.message || '背景图片读取失败');
   }
 };
 
@@ -3436,7 +3437,7 @@ const handleLabelBgUpload = async uploadFile => {
   const file = uploadFile?.raw;
   if (!file) return;
   if (!isWhitelistedImage(file)) {
-    ElMessage.warning('背景图仅支持 png/jpg/jpeg/gif/bmp/webp/ico');
+    notifyWarning('背景图仅支持 png/jpg/jpeg/gif/bmp/webp/ico');
     return;
   }
   try {
@@ -3444,9 +3445,9 @@ const handleLabelBgUpload = async uploadFile => {
     const { dataUrl: finalUrl, compressed } = await compressImageForDashboard(file, dataUrl);
     setCustomAttr('bgImage', finalUrl);
     onStyleChange();
-    ElMessage.success(compressed ? '背景图已自动压缩（最长边 1920px）' : '背景图片已载入');
+    notifySuccess(compressed ? '背景图已自动压缩（最长边 1920px）' : '背景图片已载入');
   } catch (e) {
-    ElMessage.error(e?.message || '背景图片读取失败');
+    notifyError(e?.message || '背景图片读取失败');
   }
 };
 
@@ -3576,9 +3577,9 @@ const applyCanvasPreset = preset => {
   if (config && config.width) {
     globalStyle.width = config.width;
     globalStyle.height = config.height;
-    ElMessage.success(`已切换到 ${config.label} 预设 (${config.width}×${config.height})`);
+    notifySuccess(`已切换到 ${config.label} 预设 (${config.width}×${config.height})`);
   } else if (preset === 'custom') {
-    ElMessage.info('自定义模式：请在画布样式中手动设置尺寸');
+    notifyInfo('自定义模式：请在画布样式中手动设置尺寸');
   }
 };
 
@@ -3734,10 +3735,10 @@ const copyCurrentUrl = async () => {
 
   try {
     await copyText(fullUrl);
-    ElMessage.success('链接已复制到剪贴板');
+    notifySuccess('链接已复制到剪贴板');
   } catch (e) {
     console.error(e);
-    ElMessage.error('复制失败，请手动复制');
+    notifyError('复制失败，请手动复制');
   }
 };
 
@@ -3970,7 +3971,7 @@ const loadPanel = async () => {
     const panel = res.data;
     // 路由守卫只认权限码拦不住有码无归属的用户（如 bean2），URL 直达在此兜底
     if (panel.canEdit === false) {
-      ElMessage.warning('仅驾驶舱创建者可编辑该驾驶舱');
+      notifyWarning('仅驾驶舱创建者可编辑该驾驶舱');
       router.replace('/bi/dashboard');
       return false;
     }
@@ -3989,7 +3990,7 @@ const loadPanel = async () => {
     }
   } catch (e) {
     console.error(e);
-    ElMessage.error('加载大屏失败');
+    notifyError('加载大屏失败');
   } finally {
     editorLoading.value = false;
   }
@@ -4041,7 +4042,7 @@ const choosePickerDataset = async ds => {
     const chart = target.chart || activeChart.value;
     if (!chart) {
       showDatasetPicker.value = false;
-      ElMessage.warning('请先选择图表');
+      notifyWarning('请先选择图表');
       return;
     }
     chart.tableId = String(ds.id);
@@ -4149,7 +4150,7 @@ const addChartByType = async (chartType, dropEvent = null) => {
       const tabLabel =
         ((tabComp && tabComp.props && tabComp.props.tabs) || []).find(tb => tb.key === tabHit.tabKey)?.label ||
         tabHit.tabKey;
-      ElMessage.success(
+      notifySuccess(
         `已放入容器「${tabComp?.props?.titleConfig?.text || tabComp?.name || 'Tab容器'}」· 页签「${tabLabel}」`
       );
     }
@@ -4169,7 +4170,7 @@ const addChartByType = async (chartType, dropEvent = null) => {
     nextTick(() => {
       setTimeout(() => chartInstances[chartId]?.resize(), 350);
     });
-    ElMessage.success('图表已添加');
+    notifySuccess('图表已添加');
   } catch (e) {
     console.error(e);
   } finally {
@@ -4399,7 +4400,7 @@ const removeChart = async chart => {
       activeChartId.value = remaining.length > 0 ? remaining[0].id : null;
     }
     disposeChartInstance(chart.id);
-    ElMessage.success('已删除（保存后生效）');
+    notifySuccess('已删除（保存后生效）');
   } catch (e) {
     if (e !== 'cancel') console.error(e);
   }
@@ -4583,7 +4584,7 @@ const applyGlobalStyle = () => {
 
 const fetchChartData = async () => {
   if (!activeChart.value || !activeChart.value.tableId) {
-    return ElMessage.warning('请先选择数据集');
+    return notifyWarning('请先选择数据集');
   }
   loadingData.value = true;
   try {
@@ -4603,7 +4604,7 @@ const fetchChartData = async () => {
     renderChart(activeChart.value);
   } catch (e) {
     console.error(e);
-    ElMessage.error('查询数据失败');
+    notifyError('查询数据失败');
   } finally {
     loadingData.value = false;
   }
@@ -4766,7 +4767,7 @@ const handleCapture = async () => {
   try {
     const dataUrl = await createPanelSnapshot(2.0, 0.92);
     if (!dataUrl) {
-      ElMessage.warning('截图生成失败，请重试');
+      notifyWarning('截图生成失败，请重试');
       return;
     }
     const link = document.createElement('a');
@@ -4775,10 +4776,10 @@ const handleCapture = async () => {
     document.body.appendChild(link);
     link.click();
     link.remove();
-    ElMessage.success('截图已下载');
+    notifySuccess('截图已下载');
   } catch (e) {
     console.error(e);
-    ElMessage.error('截图失败：' + (e?.message || '未知错误'));
+    notifyError('截图失败：' + (e?.message || '未知错误'));
   }
 };
 
@@ -4805,10 +4806,10 @@ const confirmRename = async () => {
     await renamePanel(panelId.value, { name });
     panelName.value = name;
     renamingName.value = false;
-    ElMessage.success('已保存');
+    notifySuccess('已保存');
   } catch (e) {
     console.error(e);
-    ElMessage.error('改名失败，请重试');
+    notifyError('改名失败，请重试');
     renameDraft.value = panelName.value; // 恢复原标题，保留输入态便于重试
   } finally {
     renamingSaving.value = false;
@@ -4834,7 +4835,7 @@ const handlePublishFromEditor = async () => {
 const onPublished = payload => {
   panelStatus.value = 'published';
   if (payload && payload.scope) currentPublishScope.value = payload.scope;
-  ElMessage.success('发布成功，可在驾驶舱管理查看最新内容');
+  notifySuccess('发布成功，可在驾驶舱管理查看最新内容');
 };
 
 const handleSave = async () => {
@@ -4907,14 +4908,14 @@ const handleSave = async () => {
     }
 
     if (snapshot) {
-      ElMessage.success('保存成功，预览快照已更新');
+      notifySuccess('保存成功，预览快照已更新');
     } else {
-      ElMessage.warning('看板配置已保存，但快照生成失败；再次保存可重试');
+      notifyWarning('看板配置已保存，但快照生成失败；再次保存可重试');
     }
     return true;
   } catch (e) {
     console.error(e);
-    ElMessage.error('保存失败');
+    notifyError('保存失败');
   } finally {
     saving.value = false;
   }
@@ -4931,7 +4932,7 @@ const handleSaveAsTemplate = () => {
 };
 
 const confirmSaveTemplate = async () => {
-  if (!templateName.value.trim()) return ElMessage.warning('请输入模板名称');
+  if (!templateName.value.trim()) return notifyWarning('请输入模板名称');
   savingTemplate.value = true;
   try {
     await saveTemplate({
@@ -4949,11 +4950,11 @@ const confirmSaveTemplate = async () => {
         }))
       )
     });
-    ElMessage.success('模板保存成功');
+    notifySuccess('模板保存成功');
     showTemplateDialog.value = false;
   } catch (e) {
     console.error(e);
-    ElMessage.error('保存模板失败');
+    notifyError('保存模板失败');
   } finally {
     savingTemplate.value = false;
   }
@@ -5164,7 +5165,7 @@ const saveAllFilters = async () => {
     return !getFilterFieldCompatibility(flt).valid;
   });
   if (invalidFilter) {
-    ElMessage.warning(`${invalidFilter.label || '过滤组件'}：请检查数据集、绑定字段及过滤器类型是否匹配`);
+    notifyWarning(`${invalidFilter.label || '过滤组件'}：请检查数据集、绑定字段及过滤器类型是否匹配`);
     return;
   }
   savingFilters.value = true;
@@ -5186,12 +5187,12 @@ const saveAllFilters = async () => {
         required: flt.required ? 1 : 0
       });
     }
-    ElMessage.success('过滤组件已保存');
+    notifySuccess('过滤组件已保存');
     await loadPanelOptions();
     showFilterDialog.value = false;
   } catch (e) {
     console.error(e);
-    ElMessage.error('保存过滤组件失败');
+    notifyError('保存过滤组件失败');
   } finally {
     savingFilters.value = false;
   }
@@ -5285,7 +5286,7 @@ const applyCanvasFiltersToComponent = (comp, conds) => {
 const applyCanvasDrillTrigger = (comp, evt) => {
   const target = charts.value.find(c => String(c.id) === String(evt.chartId));
   if (!target) {
-    ElMessage.warning('目标图表不存在或已删除');
+    notifyWarning('目标图表不存在或已删除');
     return;
   }
   handleDrillWithConfig(target, { name: evt.value }, [{ field: evt.field, label: evt.label, order: 0 }]);
@@ -5314,9 +5315,9 @@ const applyPanelFilters = () => {
     comp._panelFilters = buildPanelFiltersForDataset(comp.props.datasetId, warnings);
   });
 
-  if (warnings.size > 0) ElMessage.warning([...warnings].join('；'));
+  if (warnings.size > 0) notifyWarning([...warnings].join('；'));
   if (unmatched.length > 0) {
-    ElMessage.info(
+    notifyInfo(
       `${unmatched.map(flt => flt.label || '过滤组件').join('、')}未应用：看板中没有绑定相同数据集的图表或组件`
     );
   }
@@ -5385,7 +5386,7 @@ const fetchChartDataForChart = async (chart, extraFilters = []) => {
 // ═══════════════════════════════════════════════
 
 const handleExportChart = async chart => {
-  if (!chart.tableId) return ElMessage.warning('图表未绑定数据集');
+  if (!chart.tableId) return notifyWarning('图表未绑定数据集');
   exportingChartId.value = String(chart.id);
   try {
     const blob = await exportChartExcel(chart.id, {
@@ -5402,10 +5403,10 @@ const handleExportChart = async chart => {
     a.download = (chart.title || chart.name || '图表数据') + '.xlsx';
     a.click();
     window.URL.revokeObjectURL(url);
-    ElMessage.success('导出成功');
+    notifySuccess('导出成功');
   } catch (e) {
     console.error(e);
-    ElMessage.error('导出失败');
+    notifyError('导出失败');
   } finally {
     exportingChartId.value = null;
   }
@@ -5497,11 +5498,11 @@ const cloneChart = async sourceChart => {
     fitCanvasToCharts();
     activeChartId.value = cloned.id;
     selectChart(cloned);
-    ElMessage.success('图表克隆成功');
+    notifySuccess('图表克隆成功');
     nextTick(() => renderChart(cloned));
   } catch (e) {
     console.error(e);
-    ElMessage.error('图表克隆失败');
+    notifyError('图表克隆失败');
   } finally {
     cloningId.value = null;
   }
@@ -5596,7 +5597,7 @@ const applyCrossPanelLinkage = (lk, params) => {
       filterValue
     }
   ]);
-  ElMessage.success('已设置联动过滤，跳转后将自动应用');
+  notifySuccess('已设置联动过滤，跳转后将自动应用');
 };
 
 /**
@@ -5617,7 +5618,7 @@ const applyPendingLinkageFilters = () => {
     chart._linkageFilters = hits;
     fetchChartDataForChart(chart, Array.isArray(chart._panelFilters) ? chart._panelFilters : []);
   });
-  if (matched === 0) ElMessage.info('联动过滤未命中本面板任何图表的维度字段');
+  if (matched === 0) notifyInfo('联动过滤未命中本面板任何图表的维度字段');
 };
 
 const clearLinkageFilter = (chart, index) => {
@@ -5674,7 +5675,7 @@ const handleDrillWithConfig = async (chart, params, drills) => {
   const sortedDrills = [...drills].sort((a, b) => (a.order || 0) - (b.order || 0));
   const currentLevel = drillPath.value.length;
   if (currentLevel >= sortedDrills.length) {
-    ElMessage.info('已到达最深层级');
+    notifyInfo('已到达最深层级');
     return;
   }
 
@@ -5730,7 +5731,7 @@ const handleDrillWithConfig = async (chart, params, drills) => {
     renderChart(chart);
   } catch (e) {
     console.error(e);
-    ElMessage.error('下钻查询失败');
+    notifyError('下钻查询失败');
   }
 };
 
@@ -5817,7 +5818,7 @@ const applyAdvancedConfig = () => {
   if (activeChart.value._data) {
     nextTick(() => renderChart(activeChart.value));
   }
-  ElMessage.success('高级配置已应用');
+  notifySuccess('高级配置已应用');
 };
 
 onMounted(async () => {

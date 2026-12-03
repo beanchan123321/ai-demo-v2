@@ -53,12 +53,6 @@
               @keyup.enter="handleSearch"
             />
           </el-form-item>
-          <el-form-item>
-            <el-button type="primary" @click="handleSearch"
-              ><el-icon><Search /></el-icon>搜索</el-button>
-            <el-button @click="handleReset"
-              ><el-icon><RefreshLeft /></el-icon>重置</el-button>
-          </el-form-item>
         </el-form>
       </el-card>
 
@@ -75,7 +69,8 @@
         </div>
 
         <!-- 表格 -->
-        <el-table :data="tableData" v-loading="loading" class="tm-table">
+        <div v-if="loading" class="ai-topbar-progress" />
+        <el-table :data="tableData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }">
           <template #empty><el-empty description="暂无数据集" :image-size="80" /></template>
           <el-table-column prop="name" label="名称" min-width="160" show-overflow-tooltip>
             <template #default="{ row }">
@@ -110,31 +105,9 @@
             :formatter="row => formatDateTime(row.createTime)"
           />
           
-          <el-table-column label="操作" width="480" fixed="right" align="center" class-name="tm-op-cell">
+          <el-table-column label="操作" :width="actionColumnWidth" fixed="right" align="center" class-name="tm-op-cell">
             <template #default="{ row }">
-              <el-button link @click="handlePreview(row)">预览</el-button>
-              
-              <el-button link @click="openApiDialog(row)" v-if="hasPermission('warehouse:api:manage')"
-                >发布接口</el-button>
-              <el-button link @click="handleShowFields(row)">字段</el-button>
-              
-              
-              <el-button link :loading="refsLoadingId === row.id" @click="handleShowRefs(row)">引用关系</el-button>
-              <el-button link @click="handleShowAi(row)" v-if="hasPermission('bi:ai:intelligence')">AI 智能</el-button>
-              <el-button
-                link
-                :disabled="deletingDatasetId === row.id"
-                @click="handleEditDataset(row)"
-                v-if="hasPermission('bi:dataset:edit') || hasPermission('warehouse:dataset:manage')"
-                >编辑</el-button>
-              
-              <el-button
-                link
-                type="danger"
-                :loading="deletingDatasetId === row.id"
-                @click="handleDeleteDataset(row)"
-                v-if="hasPermission('bi:dataset:delete') || hasPermission('warehouse:dataset:manage')"
-                >删除</el-button>
+              <AiTableActions :actions="getRowActions(row)" />
             </template>
           </el-table-column>
         </el-table>
@@ -156,12 +129,11 @@
     </div>
 
     <!-- 分组弹窗 -->
-    <el-dialog
+    <el-drawer
       v-model="groupDialogVisible"
-      :title="isEditGroup ? '编辑分组' : '新增分组'"
-      width="420px"
+      :title="isEditGroup ? '编辑分组' : '新增分组'" size="min(92vw, 420px)"
       destroy-on-close
-    >
+     class="ai-drawer">
       <el-form @submit.prevent ref="groupFormRef" :model="groupForm" :rules="groupRules" label-width="80px">
         <el-form-item label="分组名称" prop="name">
           <el-input v-model="groupForm.name" placeholder="请输入分组名称" maxlength="100" show-word-limit />
@@ -182,16 +154,15 @@
         <el-button @click="groupDialogVisible = false">取消</el-button>
         <el-button type="primary" :loading="groupSubmitLoading" @click="handleSubmitGroup">确定</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     <!-- 创建数据集弹窗 -->
-    <el-dialog
+    <el-drawer
       v-model="datasetDialogVisible"
-      :title="isEditDs ? '编辑数据集' : '新建数据集'"
-      width="640px"
+      :title="isEditDs ? '编辑数据集' : '新建数据集'" size="min(92vw, 640px)"
       destroy-on-close
       @closed="resetDatasetForm"
-    >
+     class="ai-drawer">
       <el-form
         @submit.prevent
         ref="dsFormRef"
@@ -457,7 +428,7 @@
         <el-button @click="datasetDialogVisible = false">取消</el-button>
         <el-button type="primary" :loading="dsSubmitLoading" @click="handleSubmitDataset">确定</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     <!-- 字段管理抽屉 -->
     
@@ -554,12 +525,11 @@
 
     
     <!-- 计算字段弹窗：左表达式编辑 / 中字段引用 / 右函数参考 -->
-    <el-dialog
+    <el-drawer
       v-model="calcDialogVisible"
-      :title="calcForm.id ? '编辑计算字段' : '新建计算字段'"
-      width="920px"
+      :title="calcForm.id ? '编辑计算字段' : '新建计算字段'" size="min(92vw, 920px)"
       destroy-on-close
-    >
+     class="ai-drawer">
       <el-form @submit.prevent label-width="80px" size="small">
         <el-form-item label="字段名称">
           <el-input
@@ -666,14 +636,15 @@
         <el-button @click="calcDialogVisible = false">取 消</el-button>
         <el-button type="primary" :loading="calcSaving" @click="handleSaveCalcField">保存</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     <!-- 数据预览弹窗 -->
     <el-dialog
       v-model="previewDialogVisible"
       :title="`数据集预览 - ${previewCurrentRow?.name || ''}`"
-      width="80%"
+      width="min(92vw, 1080px)"
       destroy-on-close
+      class="ai-dialog"
     >
       
       <el-tabs v-model="previewActiveTab">
@@ -931,7 +902,7 @@
     </el-drawer>
 
     <!-- 生成AI配置弹窗 -->
-    <el-dialog v-model="generateConfigDialogVisible" title="AI 生成数据集配置" width="560px" destroy-on-close>
+    <el-drawer v-model="generateConfigDialogVisible" title="AI 生成数据集配置" size="min(92vw, 560px)" destroy-on-close class="ai-drawer">
       <el-alert
         type="info"
         :closable="false"
@@ -953,15 +924,14 @@
         <el-button @click="generateConfigDialogVisible = false">取消</el-button>
         <el-button type="primary" :loading="generateConfigLoading" @click="handleGenerateConfig"> 开始生成 </el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     
-    <el-dialog
+    <el-drawer
       v-model="apiDialogVisible"
-      :title="`发布接口 - ${apiDialogRow?.name || ''}`"
-      width="640px"
+      :title="`发布接口 - ${apiDialogRow?.name || ''}`" size="min(92vw, 640px)"
       destroy-on-close
-    >
+     class="ai-drawer">
       <!-- 已发布视图 -->
       <template v-if="apiRecord">
         <el-descriptions :column="1" border size="small">
@@ -1058,11 +1028,11 @@
             >发布</el-button>
         </template>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     
     
-    <el-dialog v-model="refsVisible" :title="`引用关系 - ${refsData.name || ''}`" width="640px">
+    <el-dialog v-model="refsVisible" :title="`引用关系 - ${refsData.name || ''}`" width="min(92vw, 720px)" class="ai-dialog">
       <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px">
         <el-divider content-position="left" style="flex: 1; margin: 0"
           >被以下数据大屏引用（{{ (refPanels || []).length }}）</el-divider
@@ -1138,7 +1108,7 @@
     </el-dialog>
 
     
-    <el-dialog v-model="paramsPromptVisible" title="请输入参数值" width="420px" :close-on-click-modal="false">
+    <el-drawer v-model="paramsPromptVisible" title="请输入参数值" size="min(92vw, 420px)" :close-on-click-modal="false" class="ai-drawer">
       <el-form @submit.prevent label-width="120px" size="small">
         <el-form-item v-for="p in paramsPromptItems" :key="p.name" :label="p.name">
           <el-input
@@ -1151,15 +1121,62 @@
         <el-button @click="paramsPromptVisible = false">取消</el-button>
         <el-button type="primary" @click="confirmParamsPrompt">执行查询</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 
 <script setup>
 import { useRoute } from 'vue-router';
-import { ref, reactive, onMounted, computed } from 'vue';
+import { ref, reactive, onMounted, computed, watch } from 'vue';
 import { Plus, Edit, Delete, Search, Refresh, RefreshLeft, MagicStick, Loading } from '@element-plus/icons-vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessageBox } from 'element-plus';
+import { AiTableActions, computeTableActionColumnWidth } from '@web/shared';
+
+const actionColumnWidth = computed(() => computeTableActionColumnWidth(tableData.value, getRowActions));
+import { notifySuccess, notifyError, notifyWarning, notifyInfo } from '@web/shared/utils/notify';
+
+function getRowActions(row) {
+  return [
+    { key: 'preview', label: '预览', handler: () => handlePreview(row) },
+    { key: 'fields', label: '字段', handler: () => handleShowFields(row) },
+    {
+      key: 'edit',
+      label: '编辑',
+      tone: 'primary',
+      visible: hasPermission('bi:dataset:edit') || hasPermission('warehouse:dataset:manage'),
+      disabled: deletingDatasetId.value === row.id,
+      handler: () => handleEditDataset(row)
+    },
+    {
+      key: 'publishApi',
+      label: '发布接口',
+      tone: 'primary',
+      visible: hasPermission('warehouse:api:manage'),
+      handler: () => openApiDialog(row)
+    },
+    {
+      key: 'refs',
+      label: '引用关系',
+      loading: refsLoadingId.value === row.id,
+      handler: () => handleShowRefs(row)
+    },
+    {
+      key: 'ai',
+      label: 'AI 智能',
+      tone: 'primary',
+      visible: hasPermission('bi:ai:intelligence'),
+      handler: () => handleShowAi(row)
+    },
+    {
+      key: 'delete',
+      label: '删除',
+      danger: true,
+      visible: hasPermission('bi:dataset:delete') || hasPermission('warehouse:dataset:manage'),
+      loading: deletingDatasetId.value === row.id,
+      handler: () => handleDeleteDataset(row)
+    }
+  ];
+}
 import { hasPermission, ensurePermission } from '@web/shared/src/utils/permission';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import { copyText } from '@web/shared/src/utils/clipboard';
@@ -1304,7 +1321,7 @@ function handleDeleteGroup(data) {
       deletingGroupId.value = data.id;
       try {
         await deleteDatasetGroup(data.id);
-        ElMessage.success('删除成功');
+        notifySuccess('删除成功');
         loadGroupTree();
         if (selectedGroupId.value === data.id) {
           selectedGroupId.value = null;
@@ -1330,7 +1347,7 @@ async function handleSubmitGroup() {
     } else {
       await createDatasetGroup({ name: groupForm.name, pid: groupForm.pid });
     }
-    ElMessage.success(isEditGroup.value ? '更新成功' : '创建成功');
+    notifySuccess(isEditGroup.value ? '更新成功' : '创建成功');
     groupDialogVisible.value = false;
     loadGroupTree();
   } catch (e) {
@@ -1432,7 +1449,7 @@ const handleCopyField = async row => {
   copyingFieldId.value = row.id;
   try {
     const res = await copyField(currentDsId.value, row.id);
-    ElMessage.success(`已复制为「${(res.data && res.data.name) || row.name + '_copy'}」`);
+    notifySuccess(`已复制为「${(res.data && res.data.name) || row.name + '_copy'}」`);
     fieldsLoading.value = true;
     try {
       const r = await getDatasetFields(currentDsId.value);
@@ -1457,7 +1474,7 @@ function handleDeleteDataset(row) {
       deletingDatasetId.value = row.id;
       try {
         await deleteDataset(row.id);
-        ElMessage.success('删除成功');
+        notifySuccess('删除成功');
         fetchDatasets();
       } catch (e) {
         console.error(e);
@@ -1612,7 +1629,7 @@ function parseSqlParams() {
   const names = [...new Set([...(dsSqlContent.value || '').matchAll(/\$\{(\w+)\}/g)].map(m => m[1]))];
   if (!names.length) {
     dsParams.value = [];
-    ElMessage.info('SQL 中未发现 ${param} 占位符');
+    notifyInfo('SQL 中未发现 ${param} 占位符');
     return;
   }
   const old = Object.fromEntries(dsParams.value.map(p => [p.name, p]));
@@ -1627,7 +1644,7 @@ function parseSqlParams() {
         systemKey: 'CURRENT_USER_ID'
       }
   );
-  ElMessage.success(`已解析出 ${names.length} 个参数，请配置类型/作用域/值来源`);
+  notifySuccess(`已解析出 ${names.length} 个参数，请配置类型/作用域/值来源`);
 }
 // 仅编辑时生效参数的运行值收集（预览时填写）
 const paramsPromptVisible = ref(false);
@@ -1644,7 +1661,7 @@ function collectEditorParams(infoJson) {
 }
 function handlePreviewSql() {
   if (!dsForm.datasourceId || !dsSqlContent.value) {
-    ElMessage.warning('请先选择数据源并输入 SQL');
+    notifyWarning('请先选择数据源并输入 SQL');
     return;
   }
   const editors = dsParams.value.filter(p => p.scope === 'editor');
@@ -1697,15 +1714,15 @@ async function handleSubmitDataset() {
   const valid = await dsFormRef.value.validate().catch(() => false);
   if (!valid) return;
   if (dsForm.type === 'db' && !dsTableName.value) {
-    ElMessage.warning('请选择数据表');
+    notifyWarning('请选择数据表');
     return;
   }
   if (dsForm.type === 'sql' && !dsSqlContent.value) {
-    ElMessage.warning('请输入 SQL');
+    notifyWarning('请输入 SQL');
     return;
   }
   if (dsForm.type === 'api' && !(apiDefinitions.value || []).length) {
-    ElMessage.warning('当前数据源未加载到任何 API 定义，请先确认数据源配置');
+    notifyWarning('当前数据源未加载到任何 API 定义，请先确认数据源配置');
     return;
   }
   dsSubmitLoading.value = true;
@@ -1719,10 +1736,10 @@ async function handleSubmitDataset() {
     };
     if (isEditDs.value) {
       await updateDataset(editingDsId.value, data);
-      ElMessage.success('更新成功');
+      notifySuccess('更新成功');
     } else {
       await createDataset(data);
-      ElMessage.success('创建成功，字段已自动提取');
+      notifySuccess('创建成功，字段已自动提取');
     }
     datasetDialogVisible.value = false;
     fetchDatasets();
@@ -1826,7 +1843,7 @@ async function handleSaveCalcField() {
     }
   } catch (e) {
     console.error('保存计算字段失败:', e);
-    ElMessage.error('计算字段保存失败：' + (e?.message || '请检查表达式'));
+    notifyError('计算字段保存失败：' + (e?.message || '请检查表达式'));
   } finally {
     calcSaving.value = false;
   }
@@ -1874,7 +1891,7 @@ async function handleSaveFields() {
       isPrimary: f.isPrimary ?? 0
     }));
     await batchEditDatasetFields({ fields });
-    ElMessage.success('保存成功');
+    notifySuccess('保存成功');
   } catch (e) {
     console.error(e);
   } finally {
@@ -1930,7 +1947,7 @@ const openApiDialog = async row => {
 const handlePublishApi = async () => {
   if (!ensurePermission('warehouse:api:manage')) return;
   if (!apiForm.value.name?.trim()) {
-    ElMessage.warning('请输入接口名称');
+    notifyWarning('请输入接口名称');
     return;
   }
   apiPublishing.value = true;
@@ -1942,7 +1959,7 @@ const handlePublishApi = async () => {
       status: 1
     });
     apiRecord.value = res.data;
-    ElMessage.success('接口已发布');
+    notifySuccess('接口已发布');
   } catch (e) {
     console.error(e);
   } finally {
@@ -1962,7 +1979,7 @@ const toggleApiStatus = async () => {
     const res = await updatePublishedApi(apiRecord.value.id, { status: next });
     // 启停响应是脱敏实体（plaintextToken 为空），显式保留本次会话里尚未用掉的一次性令牌
     apiRecord.value = { ...apiRecord.value, ...res.data, plaintextToken: apiRecord.value.plaintextToken };
-    ElMessage.success(next === 1 ? '接口已启用' : '接口已停用');
+    notifySuccess(next === 1 ? '接口已启用' : '接口已停用');
   } catch (e) {
     console.error(e);
   } finally {
@@ -1982,7 +1999,7 @@ const handleRefreshToken = async () => {
     refreshingToken.value = true;
     const res = await refreshApiToken(apiRecord.value.id);
     apiRecord.value = res.data;
-    ElMessage.success('Token 已刷新');
+    notifySuccess('Token 已刷新');
   } catch (e) {
     if (e !== 'cancel') console.error(e);
   } finally {
@@ -2000,7 +2017,7 @@ const handleDeleteApi = async () => {
     deletingApi.value = true;
     await deletePublishedApi(apiRecord.value.id);
     apiRecord.value = null;
-    ElMessage.success('接口已删除');
+    notifySuccess('接口已删除');
   } catch (e) {
     if (e !== 'cancel') console.error(e);
   } finally {
@@ -2011,9 +2028,9 @@ const handleDeleteApi = async () => {
 const copyApiUrl = async () => {
   try {
     await copyText(apiCallUrl.value);
-    ElMessage.success('调用地址已复制');
+    notifySuccess('调用地址已复制');
   } catch {
-    ElMessage.warning('复制失败，请手动选择复制');
+    notifyWarning('复制失败，请手动选择复制');
   }
 };
 
@@ -2114,10 +2131,10 @@ async function handleExportPreviewExcel() {
     link.click();
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    ElMessage.success(`已导出 ${previewDialogData.value?.total || 0} 条记录`);
+    notifySuccess(`已导出 ${previewDialogData.value?.total || 0} 条记录`);
   } catch (e) {
     console.error('导出数据集预览 Excel 失败:', e);
-    ElMessage.error(e?.message || '导出 Excel 失败');
+    notifyError(e?.message || '导出 Excel 失败');
   } finally {
     previewExporting.value = false;
   }
@@ -2278,7 +2295,7 @@ async function handleSaveDigest() {
   aiDigestSaving.value = true;
   try {
     await saveDatasetDigest({ ...aiDigest });
-    ElMessage.success('摘要保存成功');
+    notifySuccess('摘要保存成功');
   } catch (e) {
     console.error(e);
   } finally {
@@ -2309,7 +2326,7 @@ async function handleInitFieldMetas() {
         description: ''
       };
     });
-    ElMessage.success(`已从字段定义生成 ${aiFieldMetas.value.length} 条元数据`);
+    notifySuccess(`已从字段定义生成 ${aiFieldMetas.value.length} 条元数据`);
   } catch (e) {
     console.error(e);
   } finally {
@@ -2321,7 +2338,7 @@ async function handleSaveSchema() {
   aiSchemaSaving.value = true;
   try {
     await saveDatasetSchemaMeta(aiFieldMetas.value);
-    ElMessage.success('字段元数据保存成功');
+    notifySuccess('字段元数据保存成功');
   } catch (e) {
     console.error(e);
   } finally {
@@ -2340,7 +2357,7 @@ async function handleSaveRecommend() {
       recommendedTimeField: aiRecommend.recommendedTimeField || '',
       sampleQueries: toJsonString(aiRecommend.sampleQueries)
     });
-    ElMessage.success('推荐配置保存成功');
+    notifySuccess('推荐配置保存成功');
   } catch (e) {
     console.error(e);
   } finally {
@@ -2390,17 +2407,17 @@ async function handleGenerateConfig() {
       aiRecommend.sampleQueries = formatJsonField(data.recommend.sampleQueries);
     }
 
-    ElMessage.success('AI 配置生成成功，已自动填充');
+    notifySuccess('AI 配置生成成功，已自动填充');
     generateConfigDialogVisible.value = false;
 
     // 自动保存
     await handleSaveDigest();
     await handleSaveSchema();
     await handleSaveRecommend();
-    ElMessage.success('配置已自动保存');
+    notifySuccess('配置已自动保存');
   } catch (e) {
     console.error(e);
-    ElMessage.error('AI 配置生成失败: ' + (e.message || '未知错误'));
+    notifyError('AI 配置生成失败: ' + (e.message || '未知错误'));
   } finally {
     generateConfigLoading.value = false;
   }
@@ -2418,9 +2435,15 @@ onMounted(() => {
       dsForm.type = 'db';
       dsTableName.value = String(route.query.table);
       loadDbParamFieldOptions();
-      ElMessage.success(`已预选数据表「${route.query.table}」，请完善数据集名称与分组`);
+      notifySuccess(`已预选数据表「${route.query.table}」，请完善数据集名称与分组`);
     });
   }
+});
+
+let _autoFilterTimer = null;
+watch(() => searchForm.keyword, () => {
+  if (_autoFilterTimer) clearTimeout(_autoFilterTimer);
+  _autoFilterTimer = setTimeout(() => handleSearch(), 300);
 });
 </script>
 

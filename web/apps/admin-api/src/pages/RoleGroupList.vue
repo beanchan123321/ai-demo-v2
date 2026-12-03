@@ -23,14 +23,6 @@
             style="width: 200px"
           />
         </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="handleSearch">
-            <el-icon><Search /></el-icon>搜索
-          </el-button>
-          <el-button @click="handleReset">
-            <el-icon><RefreshLeft /></el-icon>重置
-          </el-button>
-        </el-form-item>
       </el-form>
     </el-card>
 
@@ -51,11 +43,12 @@
         </el-button>
       </div>
 
+      <div v-if="loading" class="ai-topbar-progress" />
       <el-table
-        v-loading="loading"
         :data="tableData"
         row-key="id"
-        class="tm-table"
+        class="tm-table ai-table"
+        :class="{ 'ai-table-refreshing': loading }"
         @selection-change="handleSelectionChange"
       >
         <el-table-column type="selection" width="50" align="center" />
@@ -82,33 +75,9 @@
         />
         
         
-        <el-table-column label="操作" width="260" align="center" fixed="right" class-name="tm-op-cell">
+        <el-table-column label="操作" :width="actionColumnWidth" align="center" fixed="right" class-name="tm-op-cell">
           <template #default="{ row }">
-            
-            <el-button
-              link
-              :loading="rowAction === 'detail:' + row.id"
-              :disabled="!!rowAction && rowAction !== 'detail:' + row.id"
-              @click="handleShowDetail(row)"
-              v-if="hasPermission('role-group:view')"
-              >查看</el-button>
-            <el-button link type="primary" :disabled="!!rowAction" @click="handleEdit(row)" v-if="hasPermission('role-group:edit')"
-              >编辑</el-button>
-            
-            <el-button
-              link
-              :disabled="!!rowAction"
-              @click="openHomePanelDialog(row)"
-              v-if="hasPermission('role-group:home-panel')"
-              >首页驾驶舱</el-button>
-            <el-button
-              type="danger"
-              link
-              :loading="rowAction === 'del:' + row.id"
-              :disabled="!!rowAction && rowAction !== 'del:' + row.id"
-              @click="handleDelete(row)"
-              v-if="hasPermission('role-group:delete')"
-              >删除</el-button>
+            <AiTableActions :actions="getRowActions(row)" />
           </template>
         </el-table-column>
       </el-table>
@@ -132,7 +101,7 @@
     </el-card>
 
     <!-- New / Edit Dialog -->
-    <el-dialog v-model="formDialogVisible" :title="formDialogTitle" width="560px" destroy-on-close @closed="resetForm">
+    <el-drawer v-model="formDialogVisible" :title="formDialogTitle" size="min(92vw, 560px)" destroy-on-close @closed="resetForm" class="ai-drawer">
       <el-form @submit.prevent ref="formRef" :model="formData" :rules="formRules" label-width="90px">
         <el-form-item label="组名称" prop="groupName">
           <el-input v-model="formData.groupName" placeholder="请输入角色组名称" />
@@ -199,11 +168,11 @@
         <el-button @click="formDialogVisible = false">取 消</el-button>
         <el-button type="primary" :loading="formSubmitting" @click="handleSubmit">确定</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     <!-- View Dialog -->
     
-    <el-dialog v-model="detailVisible" title="角色组详情" width="680px" destroy-on-close>
+    <el-drawer v-model="detailVisible" title="角色组详情" size="min(92vw, 680px)" destroy-on-close class="ai-drawer">
       <el-descriptions v-loading="detailLoading" :column="2" border size="small">
         <el-descriptions-item label="角色组名称">{{ detailData?.groupName }}</el-descriptions-item>
         <el-descriptions-item label="角色组编码">{{ detailData?.groupCode || '—' }}</el-descriptions-item>
@@ -239,15 +208,14 @@
           </template>
         </el-table-column>
       </el-table>
-    </el-dialog>
+    </el-drawer>
 
     
-    <el-dialog
+    <el-drawer
       v-model="homePanelVisible"
-      :title="`首页驾驶舱 - ${homePanelGroup?.groupName || ''}`"
-      width="560px"
+      :title="`首页驾驶舱 - ${homePanelGroup?.groupName || ''}`" size="min(92vw, 560px)"
       destroy-on-close
-    >
+     class="ai-drawer">
       <el-form @submit.prevent label-width="100px">
         <el-form-item label="当前绑定">
           <span v-if="homePanelBinding">{{ homePanelBinding.panelName || homePanelBinding.panelId }}</span>
@@ -268,12 +236,12 @@
         <el-button @click="homePanelVisible = false">取消</el-button>
         <el-button type="primary" :loading="homePanelSaving" @click="saveGroupHomePanel">保存</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, watch } from 'vue';
+import { computed, ref, reactive, onMounted, onBeforeUnmount, watch } from 'vue';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import { Search, RefreshLeft, Plus, Delete } from '@element-plus/icons-vue';
 import {
@@ -287,7 +255,49 @@ import {
 import { getRoleMenus, getRoleList } from '@web/shared/src/api/role';
 import { getMenuTree } from '@web/shared/src/api/menu';
 import { getDeptTree } from '@web/shared/src/api/department';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessageBox } from 'element-plus';
+import { AiTableActions, computeTableActionColumnWidth } from '@web/shared';
+
+const actionColumnWidth = computed(() => computeTableActionColumnWidth(tableData.value, getRowActions));
+import { notifySuccess, notifyError, notifyWarning } from '@web/shared/utils/notify';
+
+function getRowActions(row) {
+  return [
+    {
+      key: 'detail',
+      label: '查看',
+      visible: hasPermission('role-group:view'),
+      loading: rowAction.value === 'detail:' + row.id,
+      disabled: !!rowAction.value && rowAction.value !== 'detail:' + row.id,
+      handler: () => handleShowDetail(row)
+    },
+    {
+      key: 'edit',
+      label: '编辑',
+      tone: 'primary',
+      visible: hasPermission('role-group:edit'),
+      disabled: !!rowAction.value,
+      handler: () => handleEdit(row)
+    },
+    {
+      key: 'homePanel',
+      label: '首页驾驶舱',
+      tone: 'primary',
+      visible: hasPermission('role-group:home-panel'),
+      disabled: !!rowAction.value,
+      handler: () => openHomePanelDialog(row)
+    },
+    {
+      key: 'delete',
+      label: '删除',
+      danger: true,
+      visible: hasPermission('role-group:delete'),
+      loading: rowAction.value === 'del:' + row.id,
+      disabled: !!rowAction.value && rowAction.value !== 'del:' + row.id,
+      handler: () => handleDelete(row)
+    }
+  ];
+}
 import { hasPermission, ensurePermission } from '@web/shared/src/utils/permission';
 import { getPanelTree, listHomeScopes, setPanelHomeScope, deleteHomeScope } from '@web/shared/src/api/bi';
 
@@ -372,12 +382,22 @@ const handleSearch = () => {
   fetchData();
 };
 
-const handleReset = () => {
-  searchForm.keyword = '';
-  searchForm.deptId = undefined;
-  pageNum.value = 1;
-  fetchData();
-};
+let filterTimer = null;
+watch(
+  () => ({ ...searchForm }),
+  () => {
+    clearTimeout(filterTimer);
+    filterTimer = setTimeout(() => {
+      pageNum.value = 1;
+      fetchData();
+    }, 300);
+  },
+  { deep: true }
+);
+
+onBeforeUnmount(() => {
+  clearTimeout(filterTimer);
+});
 
 const handleSelectionChange = selection => {
   selectedIds.value = selection.map(item => item.id);
@@ -439,7 +459,7 @@ async function refreshPermPreview() {
   } catch (e) {
     if (seq !== permPreviewSeq) return;
     console.error('权限预览加载失败:', e);
-    ElMessage.warning('权限预览加载失败，请稍后重试'); // 不再静默：此前只有 console.error，用户面对空白树无从判断
+    notifyWarning('权限预览加载失败，请稍后重试'); // 不再静默：此前只有 console.error，用户面对空白树无从判断
     permPreviewTree.value = [];
   } finally {
     if (seq === permPreviewSeq) {
@@ -537,10 +557,10 @@ const handleSubmit = async () => {
     };
     if (editingId.value) {
       await updateRoleGroup(editingId.value, payload);
-      ElMessage.success('更新成功');
+      notifySuccess('更新成功');
     } else {
       await createRoleGroup(payload);
-      ElMessage.success('新增成功');
+      notifySuccess('新增成功');
     }
     formDialogVisible.value = false;
     fetchData();
@@ -589,7 +609,7 @@ const handleDelete = row => {
       rowAction.value = 'del:' + row.id;
       try {
         await deleteRoleGroup(row.id);
-        ElMessage.success('删除成功');
+        notifySuccess('删除成功');
         fetchData();
       } finally {
         rowAction.value = '';
@@ -615,7 +635,7 @@ const handleBatchDelete = () => {
       batchDeleting.value = true;
       try {
         await batchDeleteRoleGroups(selectedIds.value);
-        ElMessage.success('删除成功');
+        notifySuccess('删除成功');
         fetchData();
       } finally {
         batchDeleting.value = false;
@@ -657,13 +677,13 @@ const openHomePanelDialog = async row => {
     publishedPanels.value = flattenPanels(panelRes.data).filter(p => p.status === 'published');
   } catch (e) {
     console.error(e);
-    ElMessage.error('加载首页驾驶舱配置失败');
+    notifyError('加载首页驾驶舱配置失败');
   }
 };
 
 const saveGroupHomePanel = async () => {
   if (!homePanelPanelId.value) {
-    ElMessage.warning('请选择大屏');
+    notifyWarning('请选择大屏');
     return;
   }
   homePanelSaving.value = true;
@@ -672,7 +692,7 @@ const saveGroupHomePanel = async () => {
       scopeType: 'ROLE_GROUP',
       scopeId: String(homePanelGroup.value.id)
     });
-    ElMessage.success('角色组首页驾驶舱已设置');
+    notifySuccess('角色组首页驾驶舱已设置');
     homePanelVisible.value = false;
   } catch (e) {
     console.error(e);
@@ -685,7 +705,7 @@ const clearGroupHomePanel = async () => {
   homePanelSaving.value = true;
   try {
     await deleteHomeScope('ROLE_GROUP', homePanelGroup.value.id);
-    ElMessage.success('已解除绑定，组内用户回退上级首页');
+    notifySuccess('已解除绑定，组内用户回退上级首页');
     homePanelVisible.value = false;
   } catch (e) {
     console.error(e);
@@ -712,15 +732,17 @@ onMounted(() => {
   max-height: 260px;
   overflow: auto;
 }
+
 .perm-preview-tip {
   font-size: 12px;
   color: var(--ai-text-secondary);
   margin-bottom: 6px;
 }
+
 .detail-section-title {
   margin: 14px 0 8px;
   font-weight: 600;
   font-size: 13px;
-  color: #606266;
+  color: var(--ai-text-regular);
 }
 </style>

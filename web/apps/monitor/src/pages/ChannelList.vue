@@ -19,7 +19,8 @@
         <el-button type="primary" icon="Plus" @click="handleCreate" v-if="hasPermission('monitor:channel:add')"
           >新建{{ activeTab === 'SEND' ? '发送' : '接收' }}渠道</el-button>
       </div>
-      <el-table :data="channelList" v-loading="loading" class="tm-table">
+      <div v-if="loading" class="ai-topbar-progress" />
+      <el-table :data="channelList" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }">
         <el-table-column prop="name" label="渠道名称" min-width="150" />
 
         <el-table-column label="类型" width="120">
@@ -51,7 +52,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" width="300" fixed="right" class-name="tm-op-cell">
+        <el-table-column label="操作" width="210" fixed="right" class-name="tm-op-cell">
           <template #default="{ row }">
             
             <el-button
@@ -89,7 +90,7 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="600px">
+    <el-drawer v-model="dialogVisible" :title="dialogTitle" size="min(92vw, 600px)" class="ai-drawer">
       <el-form @submit.prevent ref="formRef" :model="form" :rules="rules" label-width="100px">
         <el-form-item label="渠道名称" prop="name">
           <el-input v-model="form.name" placeholder="例如：生产环境短信通道" maxlength="100" show-word-limit />
@@ -186,13 +187,14 @@
         <el-button @click="dialogVisible = false">取消</el-button>
         <el-button type="primary" :loading="submitLoading" @click="submitForm">保存</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, onMounted } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessageBox } from 'element-plus';
+import { notifySuccess, notifyError, notifyWarning } from '@web/shared/utils/notify';
 import {
   getChannelPage,
   createChannel,
@@ -279,7 +281,7 @@ async function loadChannels() {
   } catch (error) {
     console.warn('[ChannelList] 渠道列表加载失败', error);
     // 列表加载失败仅向用户提示（request 拦截器已输出错误详情），无需中断页面
-    ElMessage.error('获取渠道列表失败');
+    notifyError('获取渠道列表失败');
   } finally {
     loading.value = false;
   }
@@ -317,7 +319,7 @@ function fillSystemMessageConfig(row) {
       form.targetUserIds = ids.map(String);
       form.channelRole = 'RECEIVE';
     } catch {
-      ElMessage.warning('系统消息渠道配置格式异常，请重新保存');
+      notifyWarning('系统消息渠道配置格式异常，请重新保存');
     }
   }
 }
@@ -338,7 +340,7 @@ function fillEmailConfig(row) {
     } catch (e) {
       console.warn('[ChannelList] 渠道配置解析失败', e);
       // 配置解析失败仅提示用户重新保存，表单保留其余已回填字段
-      ElMessage.warning('邮箱渠道配置格式异常，请重新保存');
+      notifyWarning('邮箱渠道配置格式异常，请重新保存');
     }
   }
 }
@@ -355,12 +357,12 @@ function handleDelete(row) {
       rowAction.value = 'del:' + row.id;
       try {
         await deleteChannel(row.id);
-        ElMessage.success('删除成功');
+        notifySuccess('删除成功');
         loadChannels();
       } catch (error) {
         console.warn('[ChannelList] 渠道删除失败', error);
         // 删除失败仅提示（拦截器已输出错误详情），列表保持原状
-        ElMessage.error('删除失败');
+        notifyError('删除失败');
       } finally {
         rowAction.value = '';
       }
@@ -376,12 +378,12 @@ async function handleToggleEnabled(row) {
   toggleLoading.value = row.id;
   try {
     await toggleChannel(row.id, row.enabled === 1 ? 0 : 1);
-    ElMessage.success('状态已更新');
+    notifySuccess('状态已更新');
   } catch (error) {
     console.warn('[ChannelList] 渠道启停更新失败', error);
     // 更新失败回滚开关展示值并提示；异常已由拦截器统一记录，无需再抛
     row.enabled = row.enabled === 1 ? 0 : 1;
-    ElMessage.error('更新失败');
+    notifyError('更新失败');
   } finally {
     toggleLoading.value = '';
   }
@@ -398,9 +400,9 @@ function handleTest(row) {
     rowAction.value = 'test:' + row.id;
     try {
       const result = await testChannelConnection(row.id);
-      ElMessage.success(result.data || '测试成功');
+      notifySuccess(result.data || '测试成功');
     } catch (error) {
-      ElMessage.error(error.message || '测试失败');
+      notifyError(error.message || '测试失败');
     } finally {
       rowAction.value = '';
     }
@@ -498,16 +500,16 @@ function submitForm() {
 
       if (form.id) {
         await updateChannel(form.id, submitData);
-        ElMessage.success('更新成功');
+        notifySuccess('更新成功');
       } else {
         await createChannel(submitData);
-        ElMessage.success('创建成功');
+        notifySuccess('创建成功');
       }
 
       dialogVisible.value = false;
       loadChannels();
     } catch (error) {
-      ElMessage.error(error.message || '操作失败');
+      notifyError(error.message || '操作失败');
     } finally {
       submitLoading.value = false;
     }

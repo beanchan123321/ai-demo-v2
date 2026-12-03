@@ -69,7 +69,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue';
-import { ElMessage } from 'element-plus';
+import { notifyWarning } from '@web/shared/utils/notify';
 import { getDatasetFields, getDatasetById } from '@web/shared/src/api/warehouse';
 
 const props = defineProps({
@@ -202,7 +202,7 @@ const targetChart = computed(() => props.targetChart);
 const triggerDrill = () => {
   const field = levelOptions.value[drillLevel.value]?.field;
   if (!field || drillValue.value === '') {
-    ElMessage.warning('请填写层级值');
+    notifyWarning('请填写层级值');
     return;
   }
   emit('drill-trigger', {

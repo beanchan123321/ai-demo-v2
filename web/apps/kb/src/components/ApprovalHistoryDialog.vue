@@ -1,8 +1,9 @@
 <template>
-  <el-dialog
+  <el-drawer
     :model-value="modelValue"
     title="审批记录"
-    class="ai-dialog ai-dialog--lg"
+    class="ai-drawer"
+    size="720px"
     @update:model-value="emit('update:modelValue', $event)"
   >
     <el-table
@@ -63,7 +64,7 @@
         </template>
       </el-table-column>
     </el-table>
-  </el-dialog>
+  </el-drawer>
 </template>
 
 <script setup>

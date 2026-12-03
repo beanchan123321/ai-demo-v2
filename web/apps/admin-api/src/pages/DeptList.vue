@@ -144,7 +144,7 @@
     </el-row>
 
     <!-- 新增/编辑单位对话框 -->
-    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="500px" destroy-on-close>
+    <el-drawer v-model="dialogVisible" :title="dialogTitle" size="min(92vw, 500px)" destroy-on-close class="ai-drawer">
       <el-form @submit.prevent ref="formRef" :model="form" :rules="rules" label-width="100px">
         <el-form-item label="上级组织">
           <el-tree-select
@@ -197,16 +197,15 @@
         <el-button @click="dialogVisible = false">取消</el-button>
         <el-button type="primary" @click="submitForm" :loading="submitLoading">确定</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     
-    <el-dialog
+    <el-drawer
       v-model="importDialogVisible"
-      title="批量导入组织"
-      width="560px"
+      title="批量导入组织" size="min(92vw, 560px)"
       destroy-on-close
       @closed="resetImportDialog"
-    >
+     class="ai-drawer">
       <el-alert
         title="请先下载导入模板，按模板格式填写后上传（.xlsx）。每行独立校验：失败行跳过并提示原因，不影响其他行。「上级单位名称」可填写同文件中的其他单位，自动解析父子层级"
         type="info"
@@ -245,7 +244,7 @@
           <el-table-column prop="reason" label="失败原因" min-width="200" show-overflow-tooltip />
         </el-table>
       </template>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 
@@ -253,7 +252,8 @@
 import { ref, onMounted, watch } from 'vue';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import { Plus, Edit, Delete, Upload, Download } from '@element-plus/icons-vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessageBox } from 'element-plus';
+import { notifySuccess, notifyError } from '@web/shared/utils/notify';
 import {
   getDeptTree,
   createDept,
@@ -301,7 +301,7 @@ const handleDownloadTemplate = async () => {
     URL.revokeObjectURL(url);
   } catch (e) {
     console.error('下载模板失败:', e);
-    ElMessage.error('下载模板失败');
+    notifyError('下载模板失败');
   }
 };
 
@@ -315,12 +315,12 @@ const handleImport = async () => {
     const res = await importDepts(formData);
     importResult.value = res.data;
     if (res.data?.fail === 0) {
-      ElMessage.success(`导入成功：共 ${res.data.total} 行`);
+      notifySuccess(`导入成功：共 ${res.data.total} 行`);
     }
     await loadTree();
   } catch (e) {
     console.error('导入失败:', e);
-    ElMessage.error(e?.message || '导入失败');
+    notifyError(e?.message || '导入失败');
   } finally {
     importing.value = false;
   }
@@ -468,18 +468,18 @@ const handleDelete = async data => {
     rowAction.value = 'del:' + data.id;
     const res = await deleteDept(data.id);
     if (res.code === 200) {
-      ElMessage.success('删除成功');
+      notifySuccess('删除成功');
       if (selectedDept.value?.id === data.id) {
         selectedDept.value = null;
         deptUsers.value = [];
       }
       loadTree();
     } else {
-      ElMessage.error(res.message || '删除失败');
+      notifyError(res.message || '删除失败');
     }
   } catch (e) {
     if (e !== 'cancel') {
-      ElMessage.error(e?.message || '删除失败');
+      notifyError(e?.message || '删除失败');
     }
   } finally {
     rowAction.value = '';
@@ -504,14 +504,14 @@ const submitForm = async () => {
       res = await createDept(submitData);
     }
     if (res.code === 200) {
-      ElMessage.success(isEdit.value ? '更新成功' : '新增成功');
+      notifySuccess(isEdit.value ? '更新成功' : '新增成功');
       dialogVisible.value = false;
       loadTree();
     } else {
-      ElMessage.error(res.message || '操作失败');
+      notifyError(res.message || '操作失败');
     }
   } catch (e) {
-    ElMessage.error('操作失败');
+    notifyError('操作失败');
     console.error(e);
   } finally {
     submitLoading.value = false;

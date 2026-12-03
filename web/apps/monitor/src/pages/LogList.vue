@@ -25,7 +25,8 @@
         <div><span class="status-dot"></span><span>运行明细</span></div>
         <el-tag v-if="route.query.ruleId" effect="plain" type="info">规则 ID：{{ route.query.ruleId }}</el-tag>
       </div>
-      <el-table :data="records" v-loading="loading" class="tm-table">
+      <div v-if="loading" class="ai-topbar-progress" />
+      <el-table :data="records" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }">
         <el-table-column prop="ruleName" label="规则名称" min-width="180" />
         <el-table-column prop="runTime" label="执行时间" width="180" />
         <el-table-column prop="status" label="执行状态" width="120">
@@ -109,15 +110,17 @@ onMounted(loadRecords);
   justify-content: space-between;
   padding: 24px 28px;
   border: 1px solid var(--ai-border-light);
-  border-radius: 14px;
+  border-radius: var(--ai-radius-card, 0);
   background: linear-gradient(120deg, var(--ai-bg-card) 0%, var(--ai-color-primary-bg) 100%);
-  box-shadow: 0 6px 20px rgba(30, 70, 120, 0.05);
+  box-shadow: var(--ai-shadow-card);
 }
+
 .hero-leading {
   display: flex;
   align-items: center;
   gap: 18px;
 }
+
 .back-button {
   height: 36px;
   padding: 0 12px;
@@ -125,15 +128,18 @@ onMounted(loadRecords);
   font-weight: 600;
   border-radius: 8px;
 }
+
 .back-button:hover {
   color: var(--ai-color-primary-strong);
   background: var(--ai-color-primary-bg-light);
 }
+
 .hero-divider {
   width: 1px;
   height: 46px;
   background: var(--ai-border-card);
 }
+
 .eyebrow {
   margin-bottom: 6px;
   color: var(--ai-text-muted);
@@ -141,21 +147,25 @@ onMounted(loadRecords);
   letter-spacing: 1.5px;
   font-weight: 700;
 }
+
 h2 {
   margin: 0;
   color: var(--ai-text-ink);
   font-size: 22px;
   line-height: 1.3;
 }
+
 .rule-name {
   margin-left: 10px;
   color: var(--ai-color-primary);
 }
+
 .hero-bar p {
   margin: 5px 0 0;
   color: var(--ai-text-faint);
   font-size: 13px;
 }
+
 .hero-stat {
   display: flex;
   align-items: baseline;
@@ -165,16 +175,20 @@ h2 {
   border-radius: 10px;
   background: var(--ai-color-primary-bg-light);
 }
+
 .hero-stat strong {
   color: var(--ai-color-primary);
   font-size: 24px;
 }
+
 .hero-stat span {
   font-size: 12px;
 }
+
 .log-card {
-  border-radius: 12px;
+  border-radius: var(--ai-radius-card, 0);
 }
+
 .table-heading {
   display: flex;
   align-items: center;
@@ -184,11 +198,13 @@ h2 {
   font-size: 15px;
   font-weight: 700;
 }
+
 .table-heading > div {
   display: flex;
   align-items: center;
   gap: 8px;
 }
+
 .status-dot {
   width: 8px;
   height: 8px;
@@ -196,6 +212,7 @@ h2 {
   background: var(--ai-color-success);
   box-shadow: 0 0 0 4px var(--ai-color-primary-bg-light);
 }
+
 :deep(.el-empty) {
   padding: 50px 0 60px;
 }

@@ -1,15 +1,15 @@
 <template>
-  <div class="ont-page">
+  <div class="ont-page tm-page">
     <header class="ont-header ont-card">
       <div>
         <h2 class="ont-title">本体类与关系图谱</h2>
         <p class="ont-subtitle">统一管理平台公共基线与租户扩展概念、指标口径及三绑定</p>
       </div>
       <div class="ont-actions">
-        <el-button class="ai-btn-secondary" @click="openSnapshotDrawer">
+        <el-button class="ai-btn-secondary" :icon="Camera" @click="openSnapshotDrawer">
           发布快照与回滚
         </el-button>
-        <el-button class="ai-btn-primary" @click="openClassDialog(null)">
+        <el-button class="ai-btn-primary" :icon="Plus" @click="openClassDialog(null)">
           新建本体类
         </el-button>
       </div>
@@ -172,7 +172,7 @@
     </div>
 
     <!-- 新增/编辑本体类弹窗 -->
-    <el-dialog v-model="classDialogVisible" :title="classForm.id ? '编辑本体类' : '新建本体类'" width="480px">
+    <el-drawer v-model="classDialogVisible" :title="classForm.id ? '编辑本体类' : '新建本体类'" size="min(92vw, 480px)" class="ai-drawer">
       <el-form ref="classFormRef" :model="classForm" :rules="classRules" label-width="96px">
         <el-form-item label="类编码" prop="code">
           <el-input v-model="classForm.code" :disabled="Boolean(classForm.id)" placeholder="如 order" />
@@ -191,10 +191,10 @@
         <el-button class="ai-btn-secondary" @click="classDialogVisible = false">取消</el-button>
         <el-button class="ai-btn-primary" :loading="saving" @click="submitClass">保存</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     <!-- 新增/编辑属性与指标弹窗 -->
-    <el-dialog v-model="propDialogVisible" :title="propForm.id ? '编辑属性/指标' : '新增属性/指标'" width="500px">
+    <el-drawer v-model="propDialogVisible" :title="propForm.id ? '编辑属性/指标' : '新增属性/指标'" size="min(92vw, 500px)" class="ai-drawer">
       <el-form ref="propFormRef" :model="propForm" :rules="propRules" label-width="96px">
         <el-form-item label="属性编码" prop="code">
           <el-input v-model="propForm.code" :disabled="Boolean(propForm.id)" />
@@ -221,10 +221,10 @@
         <el-button class="ai-btn-secondary" @click="propDialogVisible = false">取消</el-button>
         <el-button class="ai-btn-primary" :loading="saving" @click="submitProp">保存</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     <!-- 关系弹窗 -->
-    <el-dialog v-model="relDialogVisible" title="新增本体关系" width="460px">
+    <el-drawer v-model="relDialogVisible" title="新增本体关系" size="min(92vw, 460px)" class="ai-drawer">
       <el-form :model="relForm" label-width="96px">
         <el-form-item label="源概念类">
           <el-select v-model="relForm.sourceClassId" style="width: 100%">
@@ -247,10 +247,10 @@
         <el-button class="ai-btn-secondary" @click="relDialogVisible = false">取消</el-button>
         <el-button class="ai-btn-primary" @click="submitRelation">创建</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     <!-- 数据/知识/动作绑定弹窗 -->
-    <el-dialog v-model="dataDialogVisible" title="新增数据绑定" width="480px">
+    <el-drawer v-model="dataDialogVisible" title="新增数据绑定" size="min(92vw, 480px)" class="ai-drawer">
       <el-form :model="dataForm" label-width="96px">
         <el-form-item label="来源服务">
           <el-select v-model="dataForm.sourceService" style="width: 100%">
@@ -268,9 +268,9 @@
         <el-button class="ai-btn-secondary" @click="dataDialogVisible = false">取消</el-button>
         <el-button class="ai-btn-primary" @click="submitDataBinding">保存</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
-    <el-dialog v-model="kbDialogVisible" title="新增知识绑定" width="440px">
+    <el-drawer v-model="kbDialogVisible" title="新增知识绑定" size="min(92vw, 440px)" class="ai-drawer">
       <el-form :model="kbForm" label-width="90px">
         <el-form-item label="目标类型">
           <el-select v-model="kbForm.targetType" style="width: 100%">
@@ -286,9 +286,9 @@
         <el-button class="ai-btn-secondary" @click="kbDialogVisible = false">取消</el-button>
         <el-button class="ai-btn-primary" @click="submitKbBinding">保存</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
-    <el-dialog v-model="actionDialogVisible" title="新增可执行动作" width="480px">
+    <el-drawer v-model="actionDialogVisible" title="新增可执行动作" size="min(92vw, 480px)" class="ai-drawer">
       <el-form :model="actionForm" label-width="96px">
         <el-form-item label="动作编码"><el-input v-model="actionForm.actionCode" /></el-form-item>
         <el-form-item label="动作名称"><el-input v-model="actionForm.actionName" /></el-form-item>
@@ -306,7 +306,7 @@
         <el-button class="ai-btn-secondary" @click="actionDialogVisible = false">取消</el-button>
         <el-button class="ai-btn-primary" @click="submitAction">保存</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     <!-- 发布快照与回滚抽屉 -->
     <el-drawer v-model="snapshotDrawerVisible" title="本体版本快照与回滚" size="480px" class="ont-drawer">
@@ -330,6 +330,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { ElMessageBox } from 'element-plus';
+import { Camera, Plus } from '@element-plus/icons-vue';
 import echarts from '@web/shared/src/utils/echarts';
 import { notifyError, notifySuccess } from '@web/shared/utils/notify';
 import { scrollToFirstFormError } from '@web/shared/utils/formUX';
@@ -684,7 +685,12 @@ async function publishSnapshot() {
 }
 
 async function rollbackSnapshot(row) {
-  await ElMessageBox.confirm(`确认回滚至快照 ${row.versionTag}？`, '版本回滚确认', { type: 'warning' });
+  try {
+    await ElMessageBox.confirm(`确认回滚至快照 ${row.versionTag}？`, '版本回滚确认', { type: 'warning' });
+  } catch (err) {
+    if (err === 'cancel' || err === 'close') return;
+    throw err;
+  }
   await rollbackOntSnapshot(row.id);
   notifySuccess(`已回滚至 ${row.versionTag}`);
   snapshotDrawerVisible.value = false;
@@ -708,7 +714,7 @@ onBeforeUnmount(() => {
 .ont-card {
   background: var(--ai-bg-card);
   border: 1px solid var(--ai-border-card);
-  border-radius: 14px;
+  border-radius: var(--ai-radius-card, 0);
   padding: 16px;
   box-shadow: var(--ai-shadow-card);
 }
@@ -819,7 +825,7 @@ onBeforeUnmount(() => {
   padding: 48px 0;
 }
 
-@media (max-width: 1200px) {
+@media (width <= 1200px) {
   .ont-workspace {
     grid-template-columns: 1fr;
   }

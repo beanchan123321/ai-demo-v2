@@ -35,11 +35,6 @@
             <el-option label="已读" :value="1" />
           </el-select>
         </el-form-item>
-
-        <el-form-item>
-          <el-button type="primary" :icon="Search" @click="handleSearch">搜索</el-button>
-          <el-button :icon="RefreshLeft" @click="handleReset">重置</el-button>
-        </el-form-item>
       </el-form>
     </el-card>
 
@@ -67,11 +62,12 @@
         </el-button>
       </div>
 
+      <div v-if="loading" class="ai-topbar-progress" />
       <el-table
         :data="eventList"
-        class="tm-table"
+        class="tm-table ai-table"
+        :class="{ 'ai-table-refreshing': loading }"
         row-key="id"
-        v-loading="loading"
         @selection-change="handleSelectionChange"
       >
         <el-table-column type="selection" width="46" />
@@ -139,7 +135,7 @@
           <template #default="{ row }">{{ formatTime(row.triggerTime) }}</template>
         </el-table-column>
 
-        <el-table-column label="操作" width="170" fixed="right" class-name="tm-op-cell">
+        <el-table-column label="操作" width="210" fixed="right" class-name="tm-op-cell">
           <template #default="{ row }">
             
             <el-button link :disabled="!!rowAction" @click="handleViewDetail(row)">详情</el-button>
@@ -175,7 +171,7 @@
     </el-card>
 
     <!-- 详情弹窗 -->
-    <el-dialog v-model="detailVisible" title="告警详情" width="860px">
+    <el-drawer v-model="detailVisible" title="告警详情" size="min(92vw, 860px)" class="ai-drawer">
       <el-descriptions v-if="detailData" :column="2" border>
         <el-descriptions-item label="规则名称">{{ detailData.ruleName }}</el-descriptions-item>
         <el-descriptions-item label="类型">
@@ -229,14 +225,15 @@
       <div v-if="!detailLoading && !detailNotifications.length" class="empty-notifications">
         该告警无关联通知记录（纯站内通知或未配置邮箱渠道）
       </div>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue';
+import { ref, reactive, onMounted, watch } from 'vue';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessageBox } from 'element-plus';
+import { notifySuccess, notifyError } from '@web/shared/utils/notify';
 import { Search, RefreshLeft, Delete, Download } from '@element-plus/icons-vue';
 import {
   getAlertEventPage,
@@ -286,7 +283,7 @@ async function loadEvents() {
   } catch (error) {
     console.warn('[AlertEventList] 告警列表加载失败', error);
     // 列表加载失败仅向用户提示（request 拦截器已输出错误详情），无需中断页面
-    ElMessage.error('获取告警列表失败');
+    notifyError('获取告警列表失败');
   } finally {
     loading.value = false;
   }
@@ -358,7 +355,7 @@ async function handleViewDetail(row) {
   } catch (error) {
     console.warn('[AlertEventList] 告警详情加载失败', error);
     // 详情加载失败仅提示（拦截器已输出错误详情），弹窗保留已回显行数据
-    ElMessage.error('获取告警详情失败');
+    notifyError('获取告警详情失败');
   } finally {
     detailLoading.value = false;
   }
@@ -368,11 +365,11 @@ async function handleMarkRead(row) {
   try {
     await markAlertEventRead(row.id);
     row.siteRead = 1;
-    ElMessage.success('已标记为已读');
+    notifySuccess('已标记为已读');
   } catch (error) {
     console.warn('[AlertEventList] 标记已读失败', error);
     // 标记失败仅提示（拦截器已输出错误详情），行状态保持未读
-    ElMessage.error('标记失败');
+    notifyError('标记失败');
   }
 }
 
@@ -388,12 +385,12 @@ function handleDelete(row) {
       rowAction.value = 'del:' + row.id;
       try {
         await deleteAlertEvent(row.id);
-        ElMessage.success('删除成功');
+        notifySuccess('删除成功');
         loadEvents();
       } catch (error) {
         console.warn('[AlertEventList] 告警删除失败', error);
         // 删除失败仅提示（拦截器已输出错误详情），列表保持原状
-        ElMessage.error('删除失败');
+        notifyError('删除失败');
       } finally {
         rowAction.value = '';
       }
@@ -415,12 +412,12 @@ function handleBatchDelete() {
       batchDeleting.value = true;
       try {
         await batchDeleteAlertEvents(selectedIds.value.map(String));
-        ElMessage.success('批量删除成功');
+        notifySuccess('批量删除成功');
         loadEvents();
       } catch (error) {
         console.warn('[AlertEventList] 告警批量删除失败', error);
         // 批量删除失败仅提示（拦截器已输出错误详情），列表保持原状
-        ElMessage.error('批量删除失败');
+        notifyError('批量删除失败');
       } finally {
         batchDeleting.value = false;
       }
@@ -451,11 +448,11 @@ async function handleExport() {
     link.download = `告警管理_${new Date().toISOString().slice(0, 10)}.xlsx`;
     link.click();
     window.URL.revokeObjectURL(url);
-    ElMessage.success('导出成功');
+    notifySuccess('导出成功');
   } catch (error) {
     console.warn('[AlertEventList] 告警导出失败', error);
     // 导出失败仅提示（拦截器已输出错误详情），loading 由 finally 复位
-    ElMessage.error('导出失败');
+    notifyError('导出失败');
   } finally {
     exporting.value = false;
   }
@@ -463,6 +460,12 @@ async function handleExport() {
 
 onMounted(() => {
   loadEvents();
+});
+
+let _autoFilterTimer = null;
+watch(() => [queryForm.keyword, queryForm.alertType, queryForm.alertLevel, queryForm.siteRead], () => {
+  if (_autoFilterTimer) clearTimeout(_autoFilterTimer);
+  _autoFilterTimer = setTimeout(() => handleSearch(), 300);
 });
 </script>
 

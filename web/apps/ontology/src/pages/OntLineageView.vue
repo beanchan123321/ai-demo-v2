@@ -1,13 +1,13 @@
 <template>
-  <div class="ont-page">
+  <div class="ont-page tm-page">
     <header class="ont-header ont-card">
       <div>
         <h2 class="ont-title">全局语义血缘图</h2>
         <p class="ont-subtitle">只读全链路血缘（物理库表 → OntClass → KB/Wiki &amp; Agent Action），点击节点高亮上下游链路</p>
       </div>
       <div class="ont-actions">
-        <el-button class="ai-btn-secondary" @click="resetHighlight">重置高亮</el-button>
-        <el-button class="ai-btn-primary" :loading="loading" @click="loadLineage">刷新血缘</el-button>
+        <el-button class="ai-btn-secondary" :icon="RefreshLeft" @click="resetHighlight">重置高亮</el-button>
+        <el-button class="ai-btn-primary" :icon="Refresh" :loading="loading" @click="loadLineage">刷新血缘</el-button>
       </div>
     </header>
 
@@ -26,6 +26,7 @@
 
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { Refresh, RefreshLeft } from '@element-plus/icons-vue';
 import echarts from '@web/shared/src/utils/echarts';
 import { notifyError } from '@web/shared/utils/notify';
 import {
@@ -39,9 +40,11 @@ const loading = ref(false);
 const chartRef = ref(null);
 const activeNodeInfo = ref(null);
 let chartInstance = null;
+let resizeObserver = null;
 
 let rawNodes = [];
 let rawLinks = [];
+let currentHighlightId = null;
 
 const CATEGORIES = [
   { name: '物理库表' },
@@ -62,6 +65,31 @@ function flattenTree(tree) {
   return out;
 }
 
+function layoutColumns(columns, width, height) {
+  const nonEmptyCols = columns.filter((col) => col.length > 0);
+  if (nonEmptyCols.length === 0) return;
+
+  const padX = Math.max(120, Math.round(width * 0.14));
+  const usableW = Math.max(240, width - padX * 2);
+  const topPad = 68;
+  const bottomPad = 48;
+  const usableH = Math.max(240, height - topPad - bottomPad);
+
+  nonEmptyCols.forEach((col, colIdx) => {
+    const x = nonEmptyCols.length === 1
+      ? Math.round(width / 2)
+      : Math.round(padX + (usableW * colIdx) / (nonEmptyCols.length - 1));
+    const count = col.length;
+    const stepY = count <= 1 ? 0 : Math.min(110, Math.floor(usableH / count));
+    const totalH = (count - 1) * stepY;
+    const startY = Math.round(topPad + (usableH - totalH) / 2);
+    col.forEach((node, rowIdx) => {
+      node.x = x;
+      node.y = startY + rowIdx * stepY;
+    });
+  });
+}
+
 async function loadLineage() {
   loading.value = true;
   try {
@@ -79,58 +107,61 @@ async function loadLineage() {
 
     const nodeMap = new Map();
     const links = [];
+    const colData = [];
+    const colClass = [];
+    const colRight = [];
 
-    classes.forEach((c, idx) => {
-      nodeMap.set(`cls:${c.id}`, {
+    classes.forEach((c) => {
+      const node = {
         id: `cls:${c.id}`,
         name: `${c.name} (${c.code})`,
         category: 1,
-        x: 420,
-        y: 80 + idx * 90,
-        symbolSize: 42
-      });
+        symbolSize: 44
+      };
+      nodeMap.set(node.id, node);
+      colClass.push(node);
     });
 
-    dataBindings.forEach((db, idx) => {
+    dataBindings.forEach((db) => {
       const nid = `db:${db.id}`;
-      nodeMap.set(nid, {
+      const node = {
         id: nid,
         name: `${db.sourceService}.${db.datasetOrTable}`,
         category: 0,
-        x: 100,
-        y: 80 + idx * 75,
-        symbolSize: 32
-      });
+        symbolSize: 34
+      };
+      nodeMap.set(nid, node);
+      colData.push(node);
       if (nodeMap.has(`cls:${db.classId}`)) {
         links.push({ source: nid, target: `cls:${db.classId}` });
       }
     });
 
-    kbBindings.forEach((kb, idx) => {
+    kbBindings.forEach((kb) => {
       const nid = `kb:${kb.id}`;
-      nodeMap.set(nid, {
+      const node = {
         id: nid,
         name: `${kb.targetType} #${kb.targetId}`,
         category: 2,
-        x: 760,
-        y: 60 + idx * 65,
-        symbolSize: 30
-      });
+        symbolSize: 32
+      };
+      nodeMap.set(nid, node);
+      colRight.push(node);
       if (nodeMap.has(`cls:${kb.classId}`)) {
         links.push({ source: `cls:${kb.classId}`, target: nid });
       }
     });
 
-    actions.forEach((act, idx) => {
+    actions.forEach((act) => {
       const nid = `act:${act.id}`;
-      nodeMap.set(nid, {
+      const node = {
         id: nid,
         name: `${act.actionName} (${act.targetCode})`,
         category: 3,
-        x: 760,
-        y: 360 + idx * 65,
-        symbolSize: 30
-      });
+        symbolSize: 32
+      };
+      nodeMap.set(nid, node);
+      colRight.push(node);
       if (nodeMap.has(`cls:${act.classId}`)) {
         links.push({ source: `cls:${act.classId}`, target: nid });
       }
@@ -138,7 +169,11 @@ async function loadLineage() {
 
     rawNodes = Array.from(nodeMap.values());
     rawLinks = links;
+    loading.value = false;
     await nextTick();
+    const w = chartRef.value?.clientWidth || 960;
+    const h = chartRef.value?.clientHeight || 600;
+    layoutColumns([colData, colClass, colRight], w, h);
     renderChart(null);
   } catch (err) {
     notifyError(err?.message || '加载血缘图谱失败');
@@ -161,6 +196,7 @@ function collectChainNodes(startId) {
 
 function renderChart(highlightId) {
   if (!chartRef.value) return;
+  currentHighlightId = highlightId;
   if (!chartInstance) {
     chartInstance = echarts.init(chartRef.value);
     chartInstance.on('click', (params) => {
@@ -168,6 +204,16 @@ function renderChart(highlightId) {
         renderChart(params.data.id);
       }
     });
+    if (typeof ResizeObserver !== 'undefined') {
+      resizeObserver = new ResizeObserver(() => {
+        if (chartInstance && chartRef.value && chartRef.value.clientWidth > 0) {
+          chartInstance.resize();
+        }
+      });
+      resizeObserver.observe(chartRef.value);
+    }
+  } else if (chartRef.value.clientWidth > 0) {
+    chartInstance.resize();
   }
 
   const connectedSet = highlightId ? collectChainNodes(highlightId) : null;
@@ -203,17 +249,25 @@ function renderChart(highlightId) {
 
   chartInstance.setOption({
     tooltip: {},
-    legend: [{ data: CATEGORIES.map((c) => c.name) }],
+    legend: [{ top: 12, data: CATEGORIES.map((c) => c.name) }],
     series: [{
       type: 'graph',
       layout: 'none',
       roam: true,
+      left: 'center',
+      top: 52,
+      width: '92%',
+      height: '86%',
       categories: CATEGORIES,
       edgeSymbol: ['none', 'arrow'],
+      label: {
+        width: 220,
+        overflow: 'truncate'
+      },
       data: nodes,
       links
     }]
-  });
+  }, true);
 }
 
 function resetHighlight() {
@@ -222,6 +276,8 @@ function resetHighlight() {
 
 onMounted(loadLineage);
 onBeforeUnmount(() => {
+  resizeObserver?.disconnect();
+  resizeObserver = null;
   chartInstance?.dispose();
   chartInstance = null;
 });
@@ -237,7 +293,7 @@ onBeforeUnmount(() => {
 .ont-card {
   background: var(--ai-bg-card);
   border: 1px solid var(--ai-border-card);
-  border-radius: 14px;
+  border-radius: var(--ai-radius-card, 0);
   padding: 16px;
   box-shadow: var(--ai-shadow-card);
 }

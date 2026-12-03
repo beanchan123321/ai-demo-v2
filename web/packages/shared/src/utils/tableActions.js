@@ -28,13 +28,12 @@ function canUse(item) {
 
 function resolveSlots(maxVisible, viewportWidth) {
   if (maxVisible === 'auto') {
-    if (viewportWidth < 1280) return 1;
-    if (viewportWidth >= 1600) return 3;
-    return 2;
+    if (viewportWidth < 1280) return 2;
+    return 3;
   }
   const value = Number(maxVisible);
   if (!Number.isFinite(value)) return resolveSlots('auto', viewportWidth);
-  return Math.min(4, Math.max(1, Math.floor(value)));
+  return Math.min(3, Math.max(1, Math.floor(value)));
 }
 
 function groupOverflow(items) {
@@ -77,7 +76,7 @@ export function computeTableActionLayout(actions, {
   const visible = [];
   const overflow = [];
   const dangerExposed = danger.length > 0
-    && usable.length <= 2
+    && usable.length <= 3
     && slots >= usable.length;
 
   if (dangerExposed) {
@@ -98,4 +97,61 @@ export function computeTableActionLayout(actions, {
     hasMenu: overflow.length > 0,
     slots
   };
+}
+
+function estimateLabelWidth(label) {
+  let px = 0;
+  for (const ch of String(label || '')) {
+    px += /[^\x00-\xff]/.test(ch) ? 13.5 : 8;
+  }
+  return Math.ceil(px);
+}
+
+function resolveOptions(options = {}) {
+  if (options.viewportWidth !== undefined) return options;
+  const viewportWidth = typeof window !== 'undefined' && Number.isFinite(window.innerWidth)
+    ? window.innerWidth
+    : 1280;
+  return { ...options, viewportWidth };
+}
+
+/**
+ * 按可见操作按钮字数与图标动态计算操作列宽度，避免列宽过大或过窄。
+ *
+ * @param {Array<Object>} actions
+ * @param {{ viewportWidth?: number, maxVisible?: number | 'auto' }} [options]
+ * @returns {number}
+ */
+export function computeActionColumnWidth(actions, options = {}) {
+  const layout = computeTableActionLayout(actions, resolveOptions(options));
+  if (layout.visible.length === 0 && !layout.hasMenu) return 88;
+  let width = 28; // 单元格左右内边距
+  layout.visible.forEach((item, idx) => {
+    width += estimateLabelWidth(item?.label) + (item?.icon ? 20 : 0) + 18;
+    if (idx > 0) width += 6;
+  });
+  if (layout.hasMenu) {
+    width += (layout.visible.length > 0 ? 6 : 0) + 52;
+  }
+  return Math.max(88, Math.min(340, Math.ceil(width)));
+}
+
+/**
+ * 按当前表格行集合动态计算整列操作列的最大合适宽度。
+ *
+ * @param {Array<Object>} rows
+ * @param {(row: Object) => Array<Object>} getActions
+ * @param {{ viewportWidth?: number, maxVisible?: number | 'auto', emptyWidth?: number }} [options]
+ * @returns {number}
+ */
+export function computeTableActionColumnWidth(rows, getActions, options = {}) {
+  const list = Array.isArray(rows) ? rows : [];
+  if (list.length === 0) return options.emptyWidth ?? 140;
+  let maxWidth = 88;
+  for (const row of list) {
+    const actions = typeof getActions === 'function' ? getActions(row) : [];
+    const w = computeActionColumnWidth(actions, options);
+    if (w > maxWidth) maxWidth = w;
+  }
+  return maxWidth;
 }

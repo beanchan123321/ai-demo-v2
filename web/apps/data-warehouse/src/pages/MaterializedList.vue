@@ -14,7 +14,8 @@
         </el-button>
       </div>
 
-      <el-table :data="tableData" v-loading="loading" class="tm-table">
+      <div v-if="loading" class="ai-topbar-progress" />
+      <el-table :data="tableData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }">
         <template #empty><el-empty description="暂无物化表配置" :image-size="80" /></template>
         <el-table-column type="index" label="序号" width="70" align="center" />
         <el-table-column prop="sortOrder" label="刷新顺序" width="90" align="center" />
@@ -42,7 +43,7 @@
             </el-tooltip>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="200" fixed="right" align="center" class-name="tm-op-cell">
+        <el-table-column label="操作" width="185" fixed="right" align="center" class-name="tm-op-cell">
           <template #default="{ row }">
             
             <el-button
@@ -72,7 +73,7 @@
     </el-card>
 
     <!-- 新增/编辑弹窗 -->
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑物化表' : '新增物化表'" width="700px" destroy-on-close>
+    <el-drawer v-model="dialogVisible" :title="isEdit ? '编辑物化表' : '新增物化表'" size="min(92vw, 700px)" destroy-on-close class="ai-drawer">
       <el-form @submit.prevent ref="formRef" :model="form" :rules="rules" label-width="100px" label-position="top">
         <el-form-item label="表名" prop="tableName">
           <el-input
@@ -117,14 +118,15 @@
           isEdit ? '保存' : '创建'
         }}</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue';
 import { Plus, Refresh } from '@element-plus/icons-vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessageBox } from 'element-plus';
+import { notifySuccess } from '@web/shared/utils/notify';
 import {
   getMaterializedConfigList,
   addMaterializedConfig,
@@ -161,7 +163,7 @@ async function handleRefreshAll() {
     const summary = Object.entries(results)
       .map(([k, v]) => `${k}: ${v}`)
       .join('\n');
-    ElMessage.success('物化表刷新完成');
+    notifySuccess('物化表刷新完成');
     ElMessageBox.alert(summary, '刷新结果', { confirmButtonText: '确定' });
   } catch (e) {
     console.error(e);
@@ -175,7 +177,7 @@ async function handleRefreshOne(row) {
   row._refreshing = true;
   try {
     const res = await refreshOneMaterialized(row.tableName);
-    ElMessage.success(res.data || '刷新完成');
+    notifySuccess(res.data || '刷新完成');
   } catch (e) {
     console.error(e);
   } finally {
@@ -280,10 +282,10 @@ async function handleSubmit() {
   try {
     if (isEdit.value) {
       await updateMaterializedConfig({ id: editingId.value, ...form });
-      ElMessage.success('修改成功');
+      notifySuccess('修改成功');
     } else {
       await addMaterializedConfig(form);
-      ElMessage.success('创建成功');
+      notifySuccess('创建成功');
     }
     dialogVisible.value = false;
     fetchData();
@@ -303,7 +305,7 @@ async function handleToggle(row) {
   togglingMap[row.id] = true;
   try {
     await updateMaterializedConfig({ id: row.id, enabled: row.enabled });
-    ElMessage.success(row.enabled ? '已启用' : '已禁用');
+    notifySuccess(row.enabled ? '已启用' : '已禁用');
   } catch (e) {
     console.error(e);
   } finally {
@@ -321,7 +323,7 @@ function handleDelete(row) {
       deletingId.value = row.id;
       try {
         await deleteMaterializedConfig(row.id);
-        ElMessage.success('删除成功');
+        notifySuccess('删除成功');
         fetchData();
       } catch (e) {
         console.error(e);

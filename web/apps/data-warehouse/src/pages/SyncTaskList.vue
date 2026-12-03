@@ -21,14 +21,6 @@
             <el-option label="异常" value="error" />
           </el-select>
         </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="handleSearch">
-            <el-icon><Search /></el-icon>搜索
-          </el-button>
-          <el-button @click="handleReset">
-            <el-icon><RefreshLeft /></el-icon>重置
-          </el-button>
-        </el-form-item>
       </el-form>
     </el-card>
 
@@ -48,7 +40,8 @@
         </el-button>
       </div>
 
-      <el-table :data="filteredData" v-loading="loading" class="tm-table" :row-class-name="syncRowClassName">
+      <div v-if="loading" class="ai-topbar-progress" />
+      <el-table :data="filteredData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }" :row-class-name="syncRowClassName">
         <template #empty><el-empty description="暂无同步任务" :image-size="80" /></template>
         <el-table-column prop="name" label="任务名称" min-width="160" show-overflow-tooltip />
         <el-table-column prop="sourceDatasourceName" label="数据源" min-width="120" show-overflow-tooltip />
@@ -91,7 +84,7 @@
           width="170"
           :formatter="row => formatDateTime(row.lastSyncTime)"
         />
-        <el-table-column label="操作" width="300" fixed="right" align="center" class-name="tm-op-cell">
+        <el-table-column label="操作" width="130" fixed="right" align="center" class-name="tm-op-cell">
           <template #default="{ row }">
             
             <el-button link type="primary" :disabled="deletingId === row.id" @click="handleEdit(row)" v-if="hasPermission('warehouse:sync:manage')"
@@ -122,13 +115,12 @@
     </el-card>
 
     <!-- 新建/编辑同步任务弹窗 -->
-    <el-dialog
+    <el-drawer
       v-model="createDialogVisible"
-      :title="isEditMode ? '编辑同步任务' : '新建同步任务'"
-      width="600px"
+      :title="isEditMode ? '编辑同步任务' : '新建同步任务'" size="min(92vw, 600px)"
       destroy-on-close
       @closed="resetCreateForm"
-    >
+     class="ai-drawer">
       <el-form
         @submit.prevent
         ref="createFormRef"
@@ -198,14 +190,15 @@
           isEditMode ? '保存' : '创建'
         }}</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, onUnmounted } from 'vue';
+import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue';
 import { Search, RefreshLeft, Plus, VideoPlay, Loading } from '@element-plus/icons-vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessageBox } from 'element-plus';
+import { notifySuccess, notifyError, notifyWarning, notifyInfo } from '@web/shared/utils/notify';
 import {
   getSyncTaskPage,
   createSyncTask,
@@ -287,12 +280,23 @@ function handleSearch() {
   pageParams.pageNum = 1;
   fetchData();
 }
-function handleReset() {
-  searchForm.keyword = '';
-  searchForm.status = undefined;
-  pageParams.pageNum = 1;
-  fetchData();
-}
+
+let filterTimer = null;
+watch(
+  () => ({ ...searchForm }),
+  () => {
+    clearTimeout(filterTimer);
+    filterTimer = setTimeout(() => {
+      pageParams.pageNum = 1;
+      fetchData();
+    }, 300);
+  },
+  { deep: true }
+);
+
+onUnmounted(() => {
+  clearTimeout(filterTimer);
+});
 function handleCurrentChange(v) {
   pageParams.pageNum = v;
   fetchData();
@@ -447,10 +451,10 @@ async function handleCreateOrUpdate() {
     };
     if (isEditMode.value) {
       await updateSyncTask(editingId.value, payload);
-      ElMessage.success('同步任务已保存，并自动按新配置重新同步（含表结构变化检查）');
+      notifySuccess('同步任务已保存，并自动按新配置重新同步（含表结构变化检查）');
     } else {
       await createSyncTask(payload);
-      ElMessage.success('同步任务创建成功');
+      notifySuccess('同步任务创建成功');
     }
     createDialogVisible.value = false;
     fetchData();
@@ -470,11 +474,11 @@ async function handleRestartAllCdc() {
     const res = await restartAllCdcTasks();
     const batchId = res.data?.batchId;
     if (!batchId) throw new Error('服务未返回批次编号');
-    ElMessage.info(`CDC 批量重启已提交，批次 ${batchId}；页面将自动跟踪进度`);
+    notifyInfo(`CDC 批量重启已提交，批次 ${batchId}；页面将自动跟踪进度`);
     await pollCdcRestartBatch(batchId);
   } catch (e) {
     console.error(e);
-    ElMessage.error(e.response?.data?.message || '提交 CDC 重启批次失败');
+    notifyError(e.response?.data?.message || '提交 CDC 重启批次失败');
     restartAllLoading.value = false;
   }
 }
@@ -487,15 +491,15 @@ async function pollCdcRestartBatch(batchId) {
     if (['SUCCEEDED', 'COMPLETED_WITH_ERRORS', 'FAILED'].includes(batch.status)) {
       restartAllLoading.value = false;
       const msg = `CDC 批次${batch.status === 'SUCCEEDED' ? '完成' : '结束但有异常'}：成功 ${batch.started || 0}/${batch.total || 0}，失败 ${batch.failed || 0}`;
-      if (batch.failed > 0) ElMessage.warning(`${msg}；请查看任务列表错误信息`);
-      else ElMessage.success(msg);
+      if (batch.failed > 0) notifyWarning(`${msg}；请查看任务列表错误信息`);
+      else notifySuccess(msg);
       return;
     }
     cdcBatchTimer = setTimeout(() => pollCdcRestartBatch(batchId), 3000);
   } catch (e) {
     console.error(e);
     restartAllLoading.value = false;
-    ElMessage.error('无法继续查询 CDC 批次状态；请通过任务列表核对各任务状态');
+    notifyError('无法继续查询 CDC 批次状态；请通过任务列表核对各任务状态');
   }
 }
 
@@ -517,10 +521,10 @@ async function handleToggleTask(row, next) {
   try {
     if (next) {
       await startSyncTask(row.id);
-      ElMessage.success('同步任务已启动');
+      notifySuccess('同步任务已启动');
     } else {
       await stopSyncTask(row.id);
-      ElMessage.success('同步任务已停止');
+      notifySuccess('同步任务已停止');
     }
   } catch (e) {
     console.error(e);
@@ -545,7 +549,7 @@ function handleDelete(row) {
       deletingId.value = row.id;
       try {
         await deleteSyncTask(row.id);
-        ElMessage.success('删除成功');
+        notifySuccess('删除成功');
         fetchData();
       } catch (e) {
         console.error(e);

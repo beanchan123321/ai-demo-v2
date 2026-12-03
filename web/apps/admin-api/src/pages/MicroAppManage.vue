@@ -39,10 +39,6 @@
             <el-option label="停用" :value="0" />
           </el-select>
         </el-form-item>
-        <el-form-item>
-          <el-button type="primary" :loading="loading" @click="handleSearch">查询</el-button>
-          <el-button @click="handleReset">重置</el-button>
-        </el-form-item>
       </el-form>
     </el-card>
 
@@ -59,12 +55,14 @@
       </template>
     </el-alert>
 
-    <el-card class="table-card" shadow="never">
+    <el-card class="table-card tm-card ai-card-tech" shadow="never">
+      <div v-if="loading" class="ai-topbar-progress" />
       <el-table
-        v-loading="loading"
         :data="list"
         row-key="id"
         stripe
+        class="tm-table ai-table"
+        :class="{ 'ai-table-refreshing': loading }"
         @sort-change="onSortChange"
       >
         <el-table-column prop="appName" label="应用名称" min-width="150" show-overflow-tooltip>
@@ -141,13 +139,12 @@
       />
     </el-card>
 
-    <el-dialog
+    <el-drawer
       v-model="formVisible"
-      :title="isEdit ? '编辑微应用' : '注册微应用'"
-      width="600px"
+      :title="isEdit ? '编辑微应用' : '注册微应用'" size="min(92vw, 600px)"
       :close-on-click-modal="false"
       @closed="resetForm"
-    >
+     class="ai-drawer">
       <el-form ref="formRef" :model="form" :rules="formRules" label-width="96px" @submit.prevent>
         <el-form-item label="appCode" prop="appCode">
           <el-input
@@ -197,13 +194,14 @@
         <el-button :disabled="submitting" @click="formVisible = false">取消</el-button>
         <el-button type="primary" :loading="submitting" @click="submitForm">确定</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import { ElMessageBox } from 'element-plus';
+import { notifySuccess, notifyWarning } from '@web/shared/utils/notify';
 import { CopyDocument, Plus } from '@element-plus/icons-vue';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import { hasPermission } from '@web/shared/src/utils/permission';
@@ -279,7 +277,7 @@ async function toggleStatus(row, next) {
   busy.action = 'status';
   try {
     await updateMicroAppStatus(row.id, target);
-    ElMessage.success('微应用已' + label);
+    notifySuccess('微应用已' + label);
     await refresh();
   } finally {
     busy.id = '';
@@ -298,7 +296,7 @@ async function removeApp(row) {
   busy.action = 'delete';
   try {
     await deleteMicroApp(row.id);
-    ElMessage.success('微应用已删除');
+    notifySuccess('微应用已删除');
     await refresh();
   } finally {
     busy.id = '';
@@ -309,9 +307,9 @@ async function removeApp(row) {
 async function copyEntry(text) {
   try {
     await navigator.clipboard.writeText(text);
-    ElMessage.success('入口地址已复制');
+    notifySuccess('入口地址已复制');
   } catch {
-    ElMessage.warning('当前浏览器不支持自动复制，请手动选择复制');
+    notifyWarning('当前浏览器不支持自动复制，请手动选择复制');
   }
 }
 
@@ -417,10 +415,10 @@ async function submitForm() {
     };
     if (isEdit.value) {
       await updateMicroApp(form.id, payload);
-      ElMessage.success('微应用已更新');
+      notifySuccess('微应用已更新');
     } else {
       await saveMicroApp(payload);
-      ElMessage.success('微应用已注册');
+      notifySuccess('微应用已注册');
     }
     formVisible.value = false;
     await refresh();
@@ -431,6 +429,15 @@ async function submitForm() {
 
 onMounted(() => {
   refresh();
+});
+
+let _autoFilterTimer = null;
+watch(() => [query.keyword, query.status], () => {
+  if (_autoFilterTimer) clearTimeout(_autoFilterTimer);
+  _autoFilterTimer = setTimeout(() => refresh(true), 300);
+});
+onBeforeUnmount(() => {
+  if (_autoFilterTimer) clearTimeout(_autoFilterTimer);
 });
 </script>
 
@@ -443,15 +450,6 @@ onMounted(() => {
 
 .error-alert {
   margin-bottom: 0;
-}
-
-.table-card :deep(.el-table .el-table__cell) {
-  padding: 8px 0;
-}
-
-.table-card :deep(.el-table .cell) {
-  padding-left: 8px;
-  padding-right: 8px;
 }
 
 .table-pagination {
@@ -474,10 +472,6 @@ onMounted(() => {
   align-items: center;
   gap: 4px;
   min-width: 0;
-}
-
-.entry-cell :deep(.el-button) {
-  height: 22px;
 }
 
 .entry-text {

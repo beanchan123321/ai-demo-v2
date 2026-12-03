@@ -25,23 +25,13 @@
         <el-form-item label="关键词">
           <el-input v-model="queryForm.keyword" clearable placeholder="URI/用户名/权限/IP" style="width: 240px" />
         </el-form-item>
-        <el-form-item>
-          <el-button
-            type="primary"
-            :icon="Search"
-            @click="
-              queryForm.pageNum = 1;
-              loadData();
-            "
-            >搜索</el-button>
-          <el-button :icon="RefreshLeft" @click="resetQuery">重置</el-button>
-        </el-form-item>
       </el-form>
     </el-card>
 
     <!-- 表格 -->
-    <el-card shadow="never" class="table-card tm-card">
-      <el-table :data="tableData" v-loading="loading" class="tm-table">
+    <el-card shadow="never" class="table-card tm-card ai-card-tech">
+      <div v-if="loading" class="ai-topbar-progress" />
+      <el-table :data="tableData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }">
         <template #empty><el-empty description="暂无访问审计记录" :image-size="80" /></template>
         <el-table-column prop="userId" label="用户ID" width="180" />
         <el-table-column prop="username" label="用户名" width="130">
@@ -79,7 +69,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue';
+import { ref, reactive, onMounted, watch } from 'vue';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import { Search, RefreshLeft, Calendar } from '@element-plus/icons-vue';
 import { getAccessAuditLogPage } from '@web/shared/src/api/log';
@@ -136,6 +126,12 @@ function resetQuery() {
   dateRange.value = null;
   loadData();
 }
+
+let _filterTimer = null;
+watch([() => JSON.stringify({ ...queryForm, pageNum: 0, pageSize: 0 }), dateRange], () => {
+  if (_filterTimer) clearTimeout(_filterTimer);
+  _filterTimer = setTimeout(() => { queryForm.pageNum = 1; loadData(); }, 300);
+});
 
 onMounted(() => loadData());
 </script>

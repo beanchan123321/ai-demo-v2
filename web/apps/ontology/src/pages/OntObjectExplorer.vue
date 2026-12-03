@@ -1,5 +1,5 @@
 <template>
-  <div class="ont-page">
+  <div class="ont-page tm-page">
     <header class="ont-header ont-card">
       <div>
         <h2 class="ont-title">业务对象 360° 浏览器</h2>
@@ -10,7 +10,7 @@
           <el-option v-for="c in flatClasses" :key="c.code" :label="`${c.name} (${c.code})`" :value="c.code" />
         </el-select>
         <el-input v-model="keyword" placeholder="关键词检索对象" clearable style="width: 220px" @keyup.enter="loadObjects" />
-        <el-button class="ai-btn-primary" :loading="loading" @click="loadObjects">检索对象</el-button>
+        <el-button class="ai-btn-primary" :icon="Search" :loading="loading" @click="loadObjects">检索对象</el-button>
       </div>
     </header>
 
@@ -137,6 +137,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { Search } from '@element-plus/icons-vue';
 import { notifyError, notifyInfo, notifySuccess } from '@web/shared/utils/notify';
 import {
   dispatchOntAction,
@@ -276,7 +277,7 @@ onMounted(init);
 .ont-card {
   background: var(--ai-bg-card);
   border: 1px solid var(--ai-border-card);
-  border-radius: 14px;
+  border-radius: var(--ai-radius-card, 0);
   padding: 16px;
   box-shadow: var(--ai-shadow-card);
 }

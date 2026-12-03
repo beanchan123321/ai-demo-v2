@@ -3,7 +3,7 @@
  * 守卫职责：登录态校验 -> 微应用路由注册 -> 强制改密拦截 -> 路由级权限拦截（meta.perm）。
  */
 import { createRouter, createWebHistory } from 'vue-router';
-import { ElMessage } from 'element-plus';
+import { notifyWarning } from '@web/shared/utils/notify';
 import { getToken, clearAuth, getMustChangePwd, isTokenExpired } from '@web/shared/src/utils/authStorage';
 import { hasPermission } from '@web/shared/src/utils/permission';
 import { useSystemConfigStore } from '@web/shared/src/store/systemConfig';
@@ -96,7 +96,7 @@ router.beforeEach(async (to) => {
       if (to.fullPath !== lastPermRejectPath || now - lastPermRejectAt > 3000) {
         lastPermRejectPath = to.fullPath;
         lastPermRejectAt = now;
-        ElMessage.warning('没有操作权限');
+        notifyWarning('没有操作权限');
       }
       return '/dashboard';
     }

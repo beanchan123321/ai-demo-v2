@@ -1,5 +1,5 @@
 <template>
-  <div class="agent-manage-page">
+  <div class="agent-manage-page tm-page">
     <div class="page-head ai-card-tech">
       <div>
         <h2 class="page-title">智能体管理</h2>
@@ -58,10 +58,6 @@
         <el-option label="Supervisor 主控" value="SUPERVISOR" />
         <el-option label="专职智能体" value="SPECIALIST" />
       </el-select>
-      <div class="ai-filter-actions">
-        <el-button type="primary" @click="loadData">搜索</el-button>
-        <el-button @click="resetFilters">重置</el-button>
-      </div>
     </div>
 
     <el-skeleton v-if="loading" :rows="6" animated class="ai-card-tech skeleton-wrap" />
@@ -121,7 +117,7 @@
               <el-switch :model-value="row.enabled" @change="(val) => handleToggle(row, val)" />
             </template>
           </el-table-column>
-          <el-table-column label="操作" width="160" align="center" fixed="right">
+          <el-table-column label="操作" width="130" align="center" fixed="right">
             <template #default="{ row }">
               <el-button link type="primary" @click="openEditor(row)">编辑</el-button>
               <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
@@ -233,8 +229,9 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { onMounted, reactive, ref, watch } from 'vue';
+import { ElMessageBox } from 'element-plus';
+import { notifySuccess } from '@web/shared/utils/notify';
 import { Plus, Refresh } from '@element-plus/icons-vue';
 import {
   listAgents,
@@ -370,10 +367,10 @@ async function handleSave() {
   try {
     if (form.id) {
       await updateAgent({ ...form });
-      ElMessage.success('智能体已更新');
+      notifySuccess('智能体已更新');
     } else {
       await createAgent({ ...form });
-      ElMessage.success('智能体已创建');
+      notifySuccess('智能体已创建');
     }
     drawerVisible.value = false;
     await loadData();
@@ -385,15 +382,29 @@ async function handleSave() {
 async function handleToggle(row, val) {
   await toggleAgent(row.id, val);
   row.enabled = val;
-  ElMessage.success(val ? '已启用' : '已停用');
+  notifySuccess(val ? '已启用' : '已停用');
 }
 
 async function handleDelete(row) {
-  await ElMessageBox.confirm(`确认删除智能体「${row.name}」吗？`, '删除确认', { type: 'warning' });
+  try {
+    await ElMessageBox.confirm(`确认删除智能体「${row.name}」吗？`, '删除确认', { type: 'warning' });
+  } catch (err) {
+    if (err === 'cancel' || err === 'close') return;
+    throw err;
+  }
   await deleteAgent(row.id);
-  ElMessage.success('已删除');
+  notifySuccess('已删除');
   await loadData();
 }
+
+let filterTimer = null;
+watch(
+  () => [filters.keyword, filters.roleType],
+  () => {
+    if (filterTimer) clearTimeout(filterTimer);
+    filterTimer = setTimeout(() => loadData(), 300);
+  }
+);
 
 onMounted(() => {
   loadOptions();
@@ -413,7 +424,7 @@ onMounted(() => {
   justify-content: space-between;
   align-items: center;
   padding: 16px 20px;
-  border-radius: 14px;
+  border-radius: var(--ai-radius-card, 0);
   flex-wrap: wrap;
   gap: 12px;
 }
@@ -458,7 +469,7 @@ onMounted(() => {
 
 .seg-btn.active {
   background: var(--ai-primary);
-  color: #fff;
+  color: var(--ai-text-on-primary);
 }
 
 .filter-bar {
@@ -466,7 +477,7 @@ onMounted(() => {
   align-items: center;
   gap: 10px;
   padding: 12px 16px;
-  border-radius: 14px;
+  border-radius: var(--ai-radius-card, 0);
   flex-wrap: wrap;
 }
 
@@ -483,7 +494,7 @@ onMounted(() => {
 
 .agent-card {
   padding: 18px;
-  border-radius: 14px;
+  border-radius: var(--ai-radius-card, 0);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -509,12 +520,12 @@ onMounted(() => {
 }
 
 .role-badge.is-sup {
-  background: rgba(245, 158, 11, 0.16);
-  color: #d97706;
+  background: color-mix(in srgb, var(--ai-color-warning-strong) 16%, transparent);
+  color: var(--ai-color-warning-strong);
 }
 
 .role-badge.is-spec {
-  background: rgba(59, 130, 246, 0.14);
+  background: color-mix(in srgb, var(--ai-color-primary) 14%, transparent);
   color: var(--ai-primary);
 }
 
@@ -564,6 +575,6 @@ onMounted(() => {
 .table-wrap,
 .skeleton-wrap {
   padding: 16px;
-  border-radius: 14px;
+  border-radius: var(--ai-radius-card, 0);
 }
 </style>

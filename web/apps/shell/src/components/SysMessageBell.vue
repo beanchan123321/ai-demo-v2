@@ -42,7 +42,7 @@
       </div>
     </el-popover>
 
-    <el-dialog v-model="detailVisible" :title="detailData?.title || '消息详情'" width="560px" append-to-body>
+    <el-drawer v-model="detailVisible" :title="detailData?.title || '消息详情'" size="min(92vw, 560px)" append-to-body class="ai-drawer">
       <el-descriptions v-if="detailData" :column="2" border size="small">
         <el-descriptions-item label="类型">
           <el-tag :type="detailData.msgType === 'ALARM' ? 'danger' : 'info'" size="small">
@@ -59,7 +59,7 @@
       <template #footer>
         <el-button @click="detailVisible = false">关闭</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 
@@ -67,7 +67,7 @@
 import { ref, onMounted, onBeforeUnmount } from 'vue';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import { useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
+import { notifySuccess, notifyError } from '@web/shared/utils/notify';
 import { Bell } from '@element-plus/icons-vue';
 import { getMyMessages, getUnreadCount, markMessageRead, markAllMessagesRead } from '@web/shared/src/api/systemMessage';
 import { messageSourceLabel } from '@web/shared/src/utils/messageSource';
@@ -118,11 +118,11 @@ async function openMessage(message) {
 async function markAllRead() {
   try {
     await markAllMessagesRead();
-    ElMessage.success('已全部标记为已读');
+    notifySuccess('已全部标记为已读');
     // 订阅回调统一刷新未读数与最近消息
     emitMessagesChanged();
   } catch (error) {
-    ElMessage.error(error.message || '操作失败');
+    notifyError(error.message || '操作失败');
   }
 }
 

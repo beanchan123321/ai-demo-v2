@@ -25,14 +25,6 @@
             @keyup.enter="handleSearch"
           />
         </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="handleSearch">
-            <el-icon><Search /></el-icon>搜索
-          </el-button>
-          <el-button @click="handleReset">
-            <el-icon><RefreshLeft /></el-icon>重置
-          </el-button>
-        </el-form-item>
       </el-form>
     </el-card>
 
@@ -49,7 +41,8 @@
       </div>
 
       <!-- 表格 -->
-      <el-table :data="tableData" v-loading="loading" class="tm-table" table-layout="fixed">
+      <div v-if="loading" class="ai-topbar-progress" />
+      <el-table :data="tableData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }" table-layout="fixed">
         <template #empty><el-empty description="暂无数据源" :image-size="80" /></template>
         <el-table-column prop="name" label="名称" width="220" show-overflow-tooltip>
           <template #default="{ row }">
@@ -132,55 +125,15 @@
           width="170"
           :formatter="row => formatDateTime(row.createTime)"
         />
-        <el-table-column label="操作" width="450" fixed="right" align="center" class-name="tm-op-cell">
+        <el-table-column label="操作" :width="actionColumnWidth" fixed="right" align="center" class-name="tm-op-cell">
           <template #default="{ row }">
-            <el-button link type="primary" @click="handleEdit(row)" v-if="hasPermission('warehouse:datasource:manage')"
-              >编辑</el-button>
-            
-            
-            
-            <el-button link :loading="detailLoadingId === row.id" @click="handleDetail(row)">引用关系</el-button>
-            
-            <el-button
-              link
-              :loading="copyingId === row.id"
-              :disabled="testingId === row.id || deletingId === row.id"
-              @click="handleCopy(row)"
-              v-if="hasPermission('warehouse:datasource:manage')"
-              >复制</el-button>
-            <el-button
-              link
-              :loading="testingId === row.id"
-              :disabled="copyingId === row.id || deletingId === row.id"
-              @click="handleValidate(row)"
-              v-if="hasPermission('warehouse:datasource:manage')"
-              >测试</el-button>
-            
-            <el-button
-              link
-              @click="handleShowTables(row)"
-              v-if="
-                row.type === 'mysql' ||
-                row.type === 'postgresql' ||
-                row.type === 'opengauss' ||
-                row.type === 'doris' ||
-                row.type === 'api'
-              "
-              >数据表</el-button>
-            <el-button
-              link
-              type="danger"
-              :loading="deletingId === row.id"
-              :disabled="copyingId === row.id || testingId === row.id"
-              @click="handleDelete(row)"
-              v-if="hasPermission('warehouse:datasource:manage')"
-              >删除</el-button>
+            <AiTableActions :actions="getRowActions(row)" />
           </template>
         </el-table-column>
       </el-table>
 
       
-      <el-dialog v-model="detailVisible" :title="`引用关系 - ${detailData.name || ''}`" width="640px">
+      <el-dialog v-model="detailVisible" :title="`引用关系 - ${detailData.name || ''}`" width="min(92vw, 720px)" class="ai-dialog">
         
         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px">
           <el-divider content-position="left" style="flex: 1; margin: 0"
@@ -265,13 +218,12 @@
     </el-drawer>
 
     <!-- Excel 导入弹窗 -->
-    <el-dialog
+    <el-drawer
       v-model="excelDialogVisible"
-      title="Excel 文件导入"
-      width="500px"
+      title="Excel 文件导入" size="min(92vw, 500px)"
       destroy-on-close
       @closed="resetExcelForm"
-    >
+     class="ai-drawer">
       <el-alert
         type="info"
         :closable="false"
@@ -322,13 +274,13 @@
         <el-button @click="excelDialogVisible = false">取消</el-button>
         <el-button type="primary" :loading="excelImporting" @click="handleExcelImport">导入</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 
 <script setup>
 import { useRouter } from 'vue-router';
-import { ref, reactive, onMounted } from 'vue';
+import { computed, ref, reactive, onMounted, onBeforeUnmount, watch } from 'vue';
 import { Search, Refresh, RefreshLeft, Plus, Coin, Link, Grid, Upload, Download } from '@element-plus/icons-vue';
 import {
   getDatasourcePage,
@@ -342,7 +294,63 @@ import {
   getDatasetGroupTree,
   getDatasourceDetail
 } from '@web/shared/src/api/warehouse';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessageBox } from 'element-plus';
+import { AiTableActions, computeTableActionColumnWidth } from '@web/shared';
+
+const actionColumnWidth = computed(() => computeTableActionColumnWidth(tableData.value, getRowActions));
+import { notifySuccess, notifyError, notifyWarning } from '@web/shared/utils/notify';
+
+function getRowActions(row) {
+  const hasTables = ['mysql', 'postgresql', 'opengauss', 'doris', 'api'].includes(row.type);
+  return [
+    {
+      key: 'detail',
+      label: '引用关系',
+      loading: detailLoadingId.value === row.id,
+      handler: () => handleDetail(row)
+    },
+    {
+      key: 'tables',
+      label: '数据表',
+      visible: hasTables,
+      handler: () => handleShowTables(row)
+    },
+    {
+      key: 'edit',
+      label: '编辑',
+      tone: 'primary',
+      visible: hasPermission('warehouse:datasource:manage'),
+      handler: () => handleEdit(row)
+    },
+    {
+      key: 'copy',
+      label: '复制',
+      tone: 'primary',
+      visible: hasPermission('warehouse:datasource:manage'),
+      loading: copyingId.value === row.id,
+      disabled: testingId.value === row.id || deletingId.value === row.id,
+      handler: () => handleCopy(row)
+    },
+    {
+      key: 'validate',
+      label: '测试',
+      tone: 'primary',
+      visible: hasPermission('warehouse:datasource:manage'),
+      loading: testingId.value === row.id,
+      disabled: copyingId.value === row.id || deletingId.value === row.id,
+      handler: () => handleValidate(row)
+    },
+    {
+      key: 'delete',
+      label: '删除',
+      danger: true,
+      visible: hasPermission('warehouse:datasource:manage'),
+      loading: deletingId.value === row.id,
+      disabled: copyingId.value === row.id || testingId.value === row.id,
+      handler: () => handleDelete(row)
+    }
+  ];
+}
 import { hasPermission, ensurePermission } from '@web/shared/src/utils/permission';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import DatasourceForm from './components/DatasourceForm.vue';
@@ -408,13 +416,22 @@ const handleSearch = () => {
   fetchData();
 };
 
-// 重置
-const handleReset = () => {
-  searchForm.type = undefined;
-  searchForm.keyword = '';
-  pageParams.pageNum = 1;
-  fetchData();
-};
+let filterTimer = null;
+watch(
+  () => ({ ...searchForm }),
+  () => {
+    clearTimeout(filterTimer);
+    filterTimer = setTimeout(() => {
+      pageParams.pageNum = 1;
+      fetchData();
+    }, 300);
+  },
+  { deep: true }
+);
+
+onBeforeUnmount(() => {
+  clearTimeout(filterTimer);
+});
 
 // 分页
 const handleCurrentChange = val => {
@@ -449,11 +466,11 @@ const handleCopy = async row => {
   copyingId.value = row.id;
   try {
     await copyDatasource(row.id);
-    ElMessage.success('复制成功，如需改名请在列表中编辑副本');
+    notifySuccess('复制成功，如需改名请在列表中编辑副本');
     fetchData();
   } catch (e) {
     console.error(e);
-    ElMessage.error('复制失败');
+    notifyError('复制失败');
   } finally {
     copyingId.value = null;
   }
@@ -511,7 +528,7 @@ const handleDelete = row => {
       deletingId.value = row.id;
       try {
         await deleteDatasource(row.id);
-        ElMessage.success('删除成功');
+        notifySuccess('删除成功');
         fetchData();
       } catch (e) {
         console.error('Delete failed', e);
@@ -530,14 +547,14 @@ const handleValidate = async row => {
     const res = await validateDatasourceById(row.id);
     const result = res.data;
     if (result && result.success) {
-      ElMessage.success(`连接成功${result.version ? '（' + result.version + '）' : ''}`);
+      notifySuccess(`连接成功${result.version ? '（' + result.version + '）' : ''}`);
     } else {
-      ElMessage.error(result?.message || '连接失败');
+      notifyError(result?.message || '连接失败');
     }
   } catch (e) {
     console.warn('[datasource] 数据源连接测试失败', e);
     // 连接测试失败仅提示（拦截器已输出错误详情），行级 testing 状态由 finally 复位
-    ElMessage.error('连接测试失败');
+    notifyError('连接测试失败');
   } finally {
     testingId.value = null;
   }
@@ -558,7 +575,7 @@ const handleShowTables = async row => {
   } catch (e) {
     console.warn('[datasource] 数据源表列表加载失败', e);
     // 表列表加载失败仅提示并清空展示，数据源本身不受影响
-    ElMessage.error('获取表列表失败');
+    notifyError('获取表列表失败');
     tablesData.value = [];
   } finally {
     tablesLoading.value = false;
@@ -580,7 +597,7 @@ const handleTableClick = async row => {
   } catch (e) {
     console.warn('[datasource] 数据源字段列表加载失败', e);
     // 字段列表加载失败仅提示并清空展示，数据源本身不受影响
-    ElMessage.error('获取字段列表失败');
+    notifyError('获取字段列表失败');
     fieldsData.value = [];
   } finally {
     fieldsLoading.value = false;
@@ -633,7 +650,7 @@ async function handleDownloadTemplate() {
     URL.revokeObjectURL(url);
   } catch (e) {
     console.error(e);
-    ElMessage.error('模板下载失败');
+    notifyError('模板下载失败');
   } finally {
     templateDownloading.value = false;
   }
@@ -647,23 +664,23 @@ const openExcelDialog = () => {
 async function handleExcelImport() {
   if (!ensurePermission('warehouse:datasource:manage')) return;
   if (!excelForm.name) {
-    ElMessage.warning('请输入数据集名称');
+    notifyWarning('请输入数据集名称');
     return;
   }
   if (!excelForm.file) {
-    ElMessage.warning('请选择 Excel 文件');
+    notifyWarning('请选择 Excel 文件');
     return;
   }
   excelImporting.value = true;
   try {
     const res = await importExcel(excelForm.file, excelForm.name, excelForm.groupId);
     const data = res.data || {};
-    ElMessage.success(`导入成功：${data.rowCount || 0} 行数据，${data.fieldCount || 0} 个字段`);
+    notifySuccess(`导入成功：${data.rowCount || 0} 行数据，${data.fieldCount || 0} 个字段`);
     excelDialogVisible.value = false;
     fetchData();
   } catch (e) {
     console.error(e);
-    ElMessage.error('Excel 导入失败');
+    notifyError('Excel 导入失败');
   } finally {
     excelImporting.value = false;
   }

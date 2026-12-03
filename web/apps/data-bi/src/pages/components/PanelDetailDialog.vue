@@ -1,11 +1,10 @@
 <template>
-  <el-dialog
+  <el-drawer
     v-model="visible"
-    :title="`驾驶舱详情 - ${panel?.name || ''}`"
-    width="860px"
+    :title="`驾驶舱详情 - ${panel?.name || ''}`" size="min(92vw, 860px)"
     :close-on-click-modal="false"
     destroy-on-close
-    class="panel-detail-dialog"
+    class="ai-drawer panel-detail-dialog"
   >
     <div class="detail-body" v-loading="loading">
       <!-- 快照预览区 -->
@@ -148,7 +147,7 @@
 
     
     <PanelPreviewDialog :panel="previewPanel" @update:panel="previewPanel = $event" />
-  </el-dialog>
+  </el-drawer>
 </template>
 
 <script setup>
@@ -189,7 +188,8 @@ const loadPublishInfo = async panelId => {
 import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { hasPermission, ensurePermission } from '@web/shared/src/utils/permission';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessageBox } from 'element-plus';
+import { notifySuccess, notifyError, notifyWarning } from '@web/shared/utils/notify';
 import {
   deletePanel,
   exportPanelTemplate,
@@ -271,7 +271,7 @@ const loadDetail = async () => {
   } catch (e) {
     if (seq !== detailSeq) return; // 过期请求的失败不弹错、不清理新面板的 loading
     console.error(e);
-    ElMessage.error('加载驾驶舱详情失败');
+    notifyError('加载驾驶舱详情失败');
   } finally {
     if (seq === detailSeq) loading.value = false;
   }
@@ -342,13 +342,13 @@ const handleRendered = async () => {
       await updatePanel(props.panel.id, { snapshot: dataUrl });
       snapshot.value = dataUrl;
       emit('updated');
-      ElMessage.success('快照已更新');
+      notifySuccess('快照已更新');
     } else {
-      ElMessage.warning('快照生成失败，请重试');
+      notifyWarning('快照生成失败，请重试');
     }
   } catch (e) {
     console.error(e);
-    ElMessage.error('快照生成失败：' + (e?.message || '未知错误'));
+    notifyError('快照生成失败：' + (e?.message || '未知错误'));
   } finally {
     snapshotting.value = false;
   }
@@ -378,7 +378,7 @@ const handleToggleDefault = async () => {
       await unsetPanelDefault(props.panel.id);
     }
     isDefaultPanel.value = next;
-    ElMessage.success(next ? '已设为系统内置' : '已取消系统内置');
+    notifySuccess(next ? '已设为系统内置' : '已取消系统内置');
     emit('updated');
   } catch (e) {
     console.error(e);
@@ -399,10 +399,10 @@ const handleExportTemplate = async () => {
     link.click();
     link.remove();
     window.URL.revokeObjectURL(url);
-    ElMessage.success('模板压缩包已导出，可在【模板管理】页导入使用');
+    notifySuccess('模板压缩包已导出，可在【模板管理】页导入使用');
   } catch (e) {
     console.error(e);
-    ElMessage.error('模板导出失败');
+    notifyError('模板导出失败');
   } finally {
     exporting.value = false;
   }
@@ -415,7 +415,7 @@ const handlePreview = () => {
 const handleToggleMyHome = async () => {
   if (!props.panel?.id || myHomeSetting.value) return;
   if (isMyHome.value && !myUserId.value) {
-    ElMessage.warning('未获取到当前用户信息，无法解除');
+    notifyWarning('未获取到当前用户信息，无法解除');
     return;
   }
   myHomeSetting.value = true;
@@ -425,14 +425,14 @@ const handleToggleMyHome = async () => {
       await loadMyHomeState();
       if (effectiveHomeId.value === String(props.panel.id)) {
         const label = homeSourceLabel(effectiveHomeSource.value);
-        ElMessage.warning(`已取消我的首页；该驾驶舱同时是${label || '系统'}首页，首页展示保持不变`);
+        notifyWarning(`已取消我的首页；该驾驶舱同时是${label || '系统'}首页，首页展示保持不变`);
       } else {
-        ElMessage.success('已取消我的首页');
+        notifySuccess('已取消我的首页');
       }
     } else {
       await setPanelHomeScope(props.panel.id, { scopeType: 'USER' });
       await loadMyHomeState();
-      ElMessage.success(`已将「${props.panel.name || ''}」设为我的首页`);
+      notifySuccess(`已将「${props.panel.name || ''}」设为我的首页`);
     }
     emit('updated');
   } catch (e) {
@@ -455,7 +455,7 @@ const handleDelete = async () => {
   deleting.value = true;
   try {
     await deletePanel(props.panel.id);
-    ElMessage.success('删除成功');
+    notifySuccess('删除成功');
     visible.value = false;
     emit('deleted');
   } catch (e) {
@@ -468,7 +468,7 @@ const handleDelete = async () => {
 const handleEdit = () => {
   if (!ensurePermission('bi:panel:edit')) return;
   if (canEdit.value === false) {
-    ElMessage.warning('仅驾驶舱创建者可编辑该驾驶舱');
+    notifyWarning('仅驾驶舱创建者可编辑该驾驶舱');
     return;
   }
   router.push(`/bi/dashboard/editor/${props.panel.id}`);

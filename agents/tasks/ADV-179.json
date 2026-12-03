@@ -1,0 +1,70 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-179",
+  "from": "controller",
+  "to": "vue_developer",
+  "execution_mode": "STANDARD",
+  "goal": "存量前端变更集中入库：把 ADV-158/159/160/162 与 LOCAL-20261202-WEB-AGENT-CHAT-UX 等已完成、但长期滞留在工作区的 web 改动一次性提交，不改动代码逻辑",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "git status --porcelain 中 web/** 路径",
+      "expected": "全部进入本次提交，提交后 web 写域无残留未提交改动"
+    },
+    {
+      "id": "AC-2",
+      "input": "pre-commit 执行 .codex/hooks/phase0_guard.mjs --git",
+      "expected": "退出码 0，Phase 0 层级绑定校验通过"
+    }
+  ],
+  "scope": {
+    "write": [
+      "web/**",
+      "agents/tasks/ADV-179.json"
+    ],
+    "forbidden": [
+      "api/**",
+      "common/**",
+      "gateway/**",
+      "ops/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/frontend-standards.md",
+    "agents/tasks/ADV-158.json",
+    "agents/tasks/LOCAL-20261202-WEB-AGENT-CHAT-UX.json"
+  ],
+  "verify": [
+    "phase0-guard",
+    "git-diff-review"
+  ],
+  "workflow": "vue-feature-change",
+  "standards": [
+    {
+      "id": "STD-FRONTEND",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "web/**"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-79",
+    "story_key": "",
+    "task_key": "ADV-179",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-04",
+    "verification": [
+      "who_am_i",
+      "jql"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING"
+}

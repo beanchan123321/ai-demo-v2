@@ -9,14 +9,12 @@
           </el-select>
         </el-form-item>
         <el-form-item label="类型">
-          <el-select v-model="queryForm.msgType" placeholder="全部" clearable style="width: 130px">
+          <el-select v-model="queryForm.msgType" placeholder="全部" clearable style="width: 130px" @change="handleSearch">
             <el-option label="监控告警" value="ALARM" />
             <el-option label="通知" value="NOTICE" />
           </el-select>
         </el-form-item>
         <el-form-item>
-          <el-button type="primary" :icon="Search" @click="handleSearch">搜索</el-button>
-          <el-button :icon="RefreshLeft" @click="handleReset">重置</el-button>
           <el-button :icon="Finished" @click="handleMarkAllRead" :disabled="unreadCount === 0">全部已读</el-button>
           <!-- 危险操作与列表页视觉基线保持一致：danger + plain + 图标，无数据/无勾选时禁用 -->
           <el-button
@@ -42,12 +40,13 @@
       </el-form>
     </el-card>
 
-    <el-card shadow="never" class="tm-card">
+    <el-card shadow="never" class="tm-card ai-card-tech">
+      <div v-if="loading" class="ai-topbar-progress" />
       <el-table
         ref="tableRef"
         :data="messageList"
-        class="tm-table"
-        v-loading="loading"
+        class="tm-table ai-table"
+        :class="{ 'ai-table-refreshing': loading }"
         row-key="id"
         @row-click="handleRowClick"
         @selection-change="handleSelectionChange"
@@ -96,7 +95,7 @@
         </el-table-column>
 
         <!-- 行内操作与列表页基线一致：查看=主色文字按钮，删除=danger 文字按钮；@click.stop 避免触发行点击打开详情 -->
-        <el-table-column label="操作" width="150" align="right" class-name="tm-op-cell">
+        <el-table-column label="操作" width="130" align="right" class-name="tm-op-cell">
           <template #default="{ row }">
             <el-button link @click.stop="handleView(row)">查看</el-button>
             <el-button
@@ -126,7 +125,7 @@
       </div>
     </el-card>
 
-    <el-dialog v-model="detailVisible" :title="detailData?.title || '消息详情'" width="640px">
+    <el-drawer v-model="detailVisible" :title="detailData?.title || '消息详情'" size="min(92vw, 640px)" class="ai-drawer">
       <el-descriptions v-if="detailData" :column="2" border>
         <el-descriptions-item label="类型">
           <el-tag :type="detailData.msgType === 'ALARM' ? 'danger' : 'info'" size="small">
@@ -145,15 +144,16 @@
       <template #footer>
         <el-button @click="detailVisible = false">关闭</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, onBeforeUnmount } from 'vue';
+import { ref, reactive, onMounted, onBeforeUnmount, watch } from 'vue';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import { Search, RefreshLeft, Finished, Delete, Brush } from '@element-plus/icons-vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessageBox } from 'element-plus';
+import { notifySuccess, notifyError, notifyWarning } from '@web/shared/utils/notify';
 import { useRoute } from 'vue-router';
 import {
   getMyMessages,
@@ -208,7 +208,7 @@ async function loadMessages() {
   } catch (error) {
     console.warn('[SysMessage] 系统消息加载失败', error);
     // 消息列表加载失败仅提示（拦截器已输出错误详情），无需中断页面
-    ElMessage.error('获取系统消息失败');
+    notifyError('获取系统消息失败');
   } finally {
     loading.value = false;
   }
@@ -255,11 +255,11 @@ function handleMarkAllRead() {
     .then(async () => {
       try {
         await markAllMessagesRead();
-        ElMessage.success('已全部标记为已读');
+        notifySuccess('已全部标记为已读');
         loadMessages();
         notifyMessagesChanged();
       } catch (error) {
-        ElMessage.error(error.message || '操作失败');
+        notifyError(error.message || '操作失败');
       }
     })
     .catch(() => {});
@@ -292,7 +292,7 @@ async function handleBatchDelete() {
   if (!ensurePermission('sys-message:delete')) return;
   const ids = selection.value.map(row => row.id);
   if (!ids.length) {
-    ElMessage.warning('请先选择要删除的消息');
+    notifyWarning('请先选择要删除的消息');
     return;
   }
   ElMessageBox.confirm(`确认删除选中的 ${ids.length} 条消息吗？该操作不可恢复。`, '删除消息', {
@@ -303,10 +303,10 @@ async function handleBatchDelete() {
     .then(async () => {
       try {
         await deleteMessages(ids);
-        ElMessage.success('删除成功');
+        notifySuccess('删除成功');
         await reloadAfterRemove();
       } catch (error) {
-        ElMessage.error(error.message || '删除失败');
+        notifyError(error.message || '删除失败');
       }
     })
     .catch(() => {});
@@ -323,10 +323,10 @@ async function handleRowDelete(row) {
     .then(async () => {
       try {
         await deleteMessages([row.id]);
-        ElMessage.success('删除成功');
+        notifySuccess('删除成功');
         await reloadAfterRemove();
       } catch (error) {
-        ElMessage.error(error.message || '删除失败');
+        notifyError(error.message || '删除失败');
       }
     })
     .catch(() => {});
@@ -344,11 +344,11 @@ async function handleClearAll() {
       clearing.value = true;
       try {
         await clearMessages();
-        ElMessage.success('已清空全部消息');
+        notifySuccess('已清空全部消息');
         pageNum.value = 1;
         await reloadAfterRemove();
       } catch (error) {
-        ElMessage.error(error.message || '清空失败');
+        notifyError(error.message || '清空失败');
       } finally {
         clearing.value = false;
       }
@@ -385,6 +385,12 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   if (unsubscribeMessagesChanged) unsubscribeMessagesChanged();
+});
+
+let _autoFilterTimer = null;
+watch(() => [queryForm.readFlag, queryForm.msgType], () => {
+  if (_autoFilterTimer) clearTimeout(_autoFilterTimer);
+  _autoFilterTimer = setTimeout(() => handleSearch(), 300);
 });
 </script>
 

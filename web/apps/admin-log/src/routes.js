@@ -19,6 +19,12 @@ export default {
       component: './AccessAuditLog',
       meta: { title: '访问审计' }
     },
+    {
+      path: 'log/security-audit',
+      name: 'admin-log-SecurityAuditLog',
+      component: './SecurityAuditLog',
+      meta: { title: '安全审计日志' }
+    },
     { path: '/log', redirect: 'log/operation' },
   ]
 }

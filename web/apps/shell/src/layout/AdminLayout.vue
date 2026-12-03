@@ -145,7 +145,7 @@
     <ProfileDialog v-model="profileDialogVisible" />
 
     
-    <el-dialog v-model="cockpitDialogVisible" title="设置个人驾驶舱" width="480px">
+    <el-drawer v-model="cockpitDialogVisible" title="设置个人驾驶舱" size="min(92vw, 480px)" class="ai-drawer">
       
       <el-alert
         v-if="cockpitEffectiveHint"
@@ -175,10 +175,10 @@
         <el-button type="primary" :loading="cockpitSaving" @click="saveCockpit" :disabled="cockpitSelection === null"
           >保存</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     <!-- 修改密码弹窗 -->
-    <el-dialog v-model="pwdDialogVisible" title="修改密码" width="420px">
+    <el-drawer v-model="pwdDialogVisible" title="修改密码" size="min(92vw, 420px)" class="ai-drawer">
       <el-form @submit.prevent ref="pwdFormRef" :model="pwdForm" :rules="pwdRules" label-width="90px">
         <el-form-item label="旧密码" prop="oldPassword">
           <el-input v-model="pwdForm.oldPassword" type="password" show-password />
@@ -194,12 +194,12 @@
         <el-button @click="pwdDialogVisible = false">取消</el-button>
         <el-button type="primary" :loading="pwdLoading" @click="submitPassword">确定</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
     
     <TotpDialog v-model="totpDialogVisible" />
 
     <!-- 多皮肤规范 §5：外观切换（即时生效；持久化在 store/skin.js，FS-11） -->
-    <el-dialog v-model="skinDialogVisible" title="外观设置" width="360px">
+    <el-drawer v-model="skinDialogVisible" title="外观设置" size="min(92vw, 360px)" class="ai-drawer">
       <el-radio-group :model-value="skinStore.skinId" @change="id => skinStore.setSkin(id)" class="skin-radio-list">
         
         <el-radio v-for="s in skinStore.SKINS" :key="s.id" :value="s.id" class="skin-radio-item">
@@ -209,10 +209,10 @@
       <template #footer>
         <el-button type="primary" @click="skinDialogVisible = false">完成</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     
-    <el-dialog v-model="aboutVisible" title="关于系统" width="420px">
+    <el-drawer v-model="aboutVisible" title="关于系统" size="min(92vw, 420px)" class="ai-drawer">
       <div class="about-body">
         <div class="about-name">{{ sysConfigStore.fullName }}</div>
         <div class="about-row">
@@ -232,7 +232,7 @@
       <template #footer>
         <el-button type="primary" @click="aboutVisible = false">知道了</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
   </el-container>
 </template>
 
@@ -245,7 +245,7 @@ import { useSystemConfigStore } from '@web/shared/src/store/systemConfig';
 import { changePassword } from '@web/shared/src/api/user-manage';
 import { getCurrentMenu } from '@web/shared/src/api/menu';
 import { getMyPublishedPanels, getHomePanel, setPanelHomeScope, deleteHomeScope } from '@web/shared/src/api/bi';
-import { ElMessage } from 'element-plus';
+import { notifySuccess, notifyWarning } from '@web/shared/utils/notify';
 import SidebarMenuItem from '../components/SidebarMenuItem.vue';
 // 个人信息弹窗（查看/验密/编辑）
 import ProfileDialog from '../components/ProfileDialog.vue';
@@ -500,7 +500,7 @@ async function submitPassword() {
   if (!valid) return;
   const uid = userStore.userInfo?.id;
   if (!uid) {
-    ElMessage.warning('登录信息缺失，请重新登录后再修改密码');
+    notifyWarning('登录信息缺失，请重新登录后再修改密码');
     userStore.logout();
     return;
   }
@@ -510,7 +510,7 @@ async function submitPassword() {
       oldPassword: pwdForm.oldPassword,
       newPassword: pwdForm.newPassword
     });
-    ElMessage.success('密码修改成功，请重新登录');
+    notifySuccess('密码修改成功，请重新登录');
     pwdDialogVisible.value = false;
     userStore.logout();
   } catch (e) {
@@ -575,10 +575,10 @@ async function saveCockpit() {
     if (cockpitSelection.value === '') {
       const uid = userStore.userInfo?.id;
       if (uid) await deleteHomeScope('USER', uid);
-      ElMessage.success('已取消个人驾驶舱设置');
+      notifySuccess('已取消个人驾驶舱设置');
     } else {
       await setPanelHomeScope(cockpitSelection.value, { scopeType: 'USER' });
-      ElMessage.success('个人驾驶舱设置成功，返回首页即可查看');
+      notifySuccess('个人驾驶舱设置成功，返回首页即可查看');
     }
     window.dispatchEvent(new CustomEvent('bi:home-changed'));
     cockpitDialogVisible.value = false;

@@ -7,5 +7,15 @@ export * from './utils/errorCode';
 export * from './utils/processing';
 export * from './utils/formUX';
 export * from './utils/notify';
-export { computeTableActionLayout } from './utils/tableActions';
+export {
+  computeTableActionLayout,
+  computeActionColumnWidth,
+  computeTableActionColumnWidth
+} from './utils/tableActions';
 export { default as AiTableActions } from './components/AiTableActions.vue';
+export { default as PageHeader } from './components/PageHeader.vue';
+export { default as AiPageShell } from './components/AiPageShell.vue';
+export { default as AiFilterBar } from './components/AiFilterBar.vue';
+export { default as AiProTable } from './components/AiProTable.vue';
+export { default as AiFormDrawer } from './components/AiFormDrawer.vue';
+export { default as AiFormDialog } from './components/AiFormDialog.vue';

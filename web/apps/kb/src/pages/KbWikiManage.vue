@@ -1,216 +1,161 @@
 <template>
-  <div class="kb-wiki-page tm-page">
-    <!-- 顶部筛选条 -->
-    <el-card
-      shadow="never"
-      class="toolbar-card tm-card ai-card-tech"
+  <AiPageShell class="kb-wiki-page">
+    <AiFilterBar
+      :model="query"
+      @search="onSearch"
+      @reset="onReset"
     >
-      <div class="wiki-toolbar">
-        <div class="wiki-toolbar__left filter-bar">
-          <el-select
-            v-model="query.kbId"
-            placeholder="全部可见空间"
-            clearable
-            style="width: 200px"
-            @change="onSearch"
-          >
-            <el-option
-              v-for="sp in spaceList"
-              :key="String(sp.id)"
-              :label="sp.name"
-              :value="String(sp.id)"
-            />
-          </el-select>
-
-          <div class="ai-segmented">
-            <button
-              v-for="st in statusTabs"
-              :key="st.value"
-              type="button"
-              class="ai-segmented__item"
-              :class="{ 'is-active': query.approvalStatus === st.value }"
-              @click="selectStatus(st.value)"
-            >
-              {{ st.label }}
-            </button>
-          </div>
-
-          <el-input
-            v-model="query.keyword"
-            placeholder="搜索词条标题或别名"
-            clearable
-            style="width: 220px"
-            @keyup.enter="onSearch"
+      <el-form-item>
+        <el-select
+          v-model="query.kbId"
+          placeholder="全部可见空间"
+          clearable
+          style="width: 200px"
+          @change="onSearch"
+        >
+          <el-option
+            v-for="sp in spaceList"
+            :key="String(sp.id)"
+            :label="sp.name"
+            :value="String(sp.id)"
           />
-          <div class="ai-filter-actions">
-            <el-button
-              class="ai-btn-primary"
-              :icon="Search"
-              @click="onSearch"
-            >
-              搜索
-            </el-button>
-            <el-button
-              class="ai-btn-secondary"
-              :icon="RefreshRight"
-              @click="onReset"
-            >
-              重置
-            </el-button>
-          </div>
-        </div>
-        <div class="wiki-toolbar__right">
-          <el-button
-            class="ai-btn-secondary ai-btn-refresh"
-            :class="{ 'is-spinning': refreshSpinning }"
-            :icon="Refresh"
-            @click="onRefreshList"
+        </el-select>
+      </el-form-item>
+
+      <el-form-item>
+        <div class="ai-segmented">
+          <button
+            v-for="st in statusTabs"
+            :key="st.value"
+            type="button"
+            class="ai-segmented__item"
+            :class="{ 'is-active': query.approvalStatus === st.value }"
+            @click="selectStatus(st.value)"
           >
-            刷新列表
-          </el-button>
+            {{ st.label }}
+          </button>
         </div>
-      </div>
-    </el-card>
+      </el-form-item>
 
-    <!-- 列表卡片 -->
-    <el-card
-      shadow="never"
-      class="table-card tm-card ai-card-tech"
+      <el-form-item>
+        <el-input
+          v-model="query.keyword"
+          placeholder="搜索词条标题或别名"
+          clearable
+          style="width: 220px"
+          @keyup.enter="onSearch"
+        />
+      </el-form-item>
+
+      <template #actions>
+        <el-button
+          class="ai-btn-secondary ai-btn-refresh"
+          :class="{ 'is-spinning': refreshSpinning }"
+          :icon="Refresh"
+          @click="onRefreshList"
+        >
+          刷新列表
+        </el-button>
+      </template>
+    </AiFilterBar>
+
+    <AiProTable
+      v-model:page-num="query.pageNum"
+      v-model:page-size="query.pageSize"
+      :data="rows"
+      :loading="loading"
+      :first-loading="initialLoading"
+      :total="total"
+      empty-text="暂无符合条件的 LLM Wiki 词条"
+      :row-actions="getWikiRowActions"
+      :actions-width="120"
+      border
+      @row-dblclick="(row) => openDrawer(row.id)"
+      @page-change="loadList"
     >
-      <div
-        v-if="loading"
-        class="ai-loading-bar"
-      />
-      <el-skeleton
-        v-if="initialLoading"
-        animated
-        :rows="7"
-        class="ai-shimmer"
-      />
-      <el-table
-        v-else
-        :data="rows"
-        border
-        class="ai-table"
-        style="width: 100%"
-        empty-text="暂无符合条件的 LLM Wiki 词条"
-        @row-dblclick="(row) => openDrawer(row.id)"
+      <el-table-column
+        prop="title"
+        label="词条标题"
+        min-width="200"
+        show-overflow-tooltip
       >
-        <el-table-column
-          prop="title"
-          label="词条标题"
-          min-width="200"
-          show-overflow-tooltip
-        >
-          <template #default="{ row }">
-            <div class="wiki-title-cell">
-              <span class="wiki-title-cell__text">{{ row.title }}</span>
-              <el-tag
-                v-if="row.needReview"
-                size="small"
-                type="warning"
-                effect="light"
-              >
-                待复核
-              </el-tag>
-            </div>
-          </template>
-        </el-table-column>
-
-        <el-table-column
-          prop="kbName"
-          label="所属空间"
-          width="150"
-          show-overflow-tooltip
-        />
-
-        <el-table-column
-          label="别名"
-          min-width="180"
-          show-overflow-tooltip
-        >
-          <template #default="{ row }">
-            <span>{{ row.aliases?.length ? row.aliases.join('、') : '-' }}</span>
-          </template>
-        </el-table-column>
-
-        <el-table-column
-          label="版本"
-          width="80"
-          align="center"
-        >
-          <template #default="{ row }">
-            <span class="ai-kpi-num">v{{ row.version ?? 1 }}</span>
-          </template>
-        </el-table-column>
-
-        <el-table-column
-          label="来源文档"
-          width="96"
-          align="center"
-        >
-          <template #default="{ row }">
-            <span class="ai-kpi-num">{{ row.sourceDocCount ?? 0 }} 篇</span>
-          </template>
-        </el-table-column>
-
-        <el-table-column
-          label="审批状态"
-          width="104"
-          align="center"
-        >
-          <template #default="{ row }">
+        <template #default="{ row }">
+          <div class="wiki-title-cell">
+            <span class="wiki-title-cell__text">{{ row.title }}</span>
             <el-tag
+              v-if="row.needReview"
               size="small"
-              :type="approvalTagType(row.approvalStatus)"
+              type="warning"
+              effect="light"
             >
-              {{ approvalLabel(row.approvalStatus) }}
+              待复核
             </el-tag>
-          </template>
-        </el-table-column>
+          </div>
+        </template>
+      </el-table-column>
 
-        <el-table-column
-          label="更新时间"
-          width="165"
-          align="center"
-        >
-          <template #default="{ row }">
-            <span class="ai-kpi-num">{{ formatDateTime(row.updatedAt) }}</span>
-          </template>
-        </el-table-column>
+      <el-table-column
+        prop="kbName"
+        label="所属空间"
+        width="150"
+        show-overflow-tooltip
+      />
 
-        <el-table-column
-          label="操作"
-          width="120"
-          fixed="right"
-          align="center"
-        >
-          <template #default="{ row }">
-            <div class="table-actions">
-              <el-button
-                class="ai-btn-ghost ai-btn-ghost--primary"
-                size="small"
-                @click="openDrawer(row.id)"
-              >
-                编辑详情
-              </el-button>
-            </div>
-          </template>
-        </el-table-column>
-      </el-table>
+      <el-table-column
+        label="别名"
+        min-width="180"
+        show-overflow-tooltip
+      >
+        <template #default="{ row }">
+          <span>{{ row.aliases?.length ? row.aliases.join('、') : '-' }}</span>
+        </template>
+      </el-table-column>
 
-      <div class="pagination-wrap">
-        <el-pagination
-          v-model:current-page="query.pageNum"
-          v-model:page-size="query.pageSize"
-          :total="total"
-          :page-sizes="[10, 20, 50]"
-          layout="total, sizes, prev, pager, next"
-          @current-change="loadList"
-          @size-change="onSearch"
-        />
-      </div>
-    </el-card>
+      <el-table-column
+        label="版本"
+        width="80"
+        align="center"
+      >
+        <template #default="{ row }">
+          <span class="ai-kpi-num">v{{ row.version ?? 1 }}</span>
+        </template>
+      </el-table-column>
+
+      <el-table-column
+        label="来源文档"
+        width="96"
+        align="center"
+      >
+        <template #default="{ row }">
+          <span class="ai-kpi-num">{{ row.sourceDocCount ?? 0 }} 篇</span>
+        </template>
+      </el-table-column>
+
+      <el-table-column
+        label="审批状态"
+        width="104"
+        align="center"
+      >
+        <template #default="{ row }">
+          <el-tag
+            size="small"
+            :type="approvalTagType(row.approvalStatus)"
+          >
+            {{ approvalLabel(row.approvalStatus) }}
+          </el-tag>
+        </template>
+      </el-table-column>
+
+      <el-table-column
+        label="更新时间"
+        width="165"
+        align="center"
+      >
+        <template #default="{ row }">
+          <span class="ai-kpi-num">{{ formatDateTime(row.updatedAt) }}</span>
+        </template>
+      </el-table-column>
+    </AiProTable>
 
     <!-- 右侧词条详情与双栏 Markdown 编辑抽屉 -->
     <el-drawer
@@ -400,15 +345,18 @@
       v-model="historyDialog.visible"
       :records="historyDialog.records"
     />
-  </div>
+  </AiPageShell>
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { Refresh, RefreshRight, Search } from '@element-plus/icons-vue';
+import { Refresh } from '@element-plus/icons-vue';
 import { consumeKbNavContext, setKbNavContext } from '../utils/navContext';
 import {
+  AiFilterBar,
+  AiPageShell,
+  AiProTable,
   formatDateTime,
   useFormDirtyGuard,
   useFormSubmitFlow,
@@ -598,6 +546,10 @@ const selectStatus = (val) => {
   query.approvalStatus = val;
   onSearch();
 };
+
+const getWikiRowActions = (row) => [
+  { key: 'edit', label: '编辑详情', handler: () => openDrawer(row.id) }
+];
 
 const onSearch = () => {
   query.pageNum = 1;

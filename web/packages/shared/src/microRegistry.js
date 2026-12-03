@@ -60,7 +60,7 @@ export const DEFAULT_MICRO_APPS = [
     entryUrl: '/micro/kb/remoteEntry.js',
     routePrefix: '/kb',
     version: '1.0.0',
-    description: '知识库空间、树形分类、文档切片、审批与本体建模',
+    description: '知识库空间、树形分类、文档切片与审批中心',
     sortOrder: 6,
     status: 1
   },

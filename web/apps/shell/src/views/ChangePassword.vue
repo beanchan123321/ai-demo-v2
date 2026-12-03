@@ -35,7 +35,7 @@
 
 <script setup>
 import { ref, reactive } from 'vue';
-import { ElMessage } from 'element-plus';
+import { notifySuccess, notifyError } from '@web/shared/utils/notify';
 import { WarningFilled } from '@element-plus/icons-vue';
 import { changePassword } from '@web/shared/src/api/user-manage';
 import { useUserStore } from '@web/shared/src/store/user';
@@ -77,11 +77,11 @@ async function handleChange() {
         oldPassword: form.oldPassword,
         newPassword: form.newPassword
       });
-      ElMessage.success('密码修改成功，请使用新密码重新登录');
+      notifySuccess('密码修改成功，请使用新密码重新登录');
       setMustChangePwd(false);
       userStore.logout();
     } catch (e) {
-      ElMessage.error(e?.message || '修改失败');
+      notifyError(e?.message || '修改失败');
     } finally {
       loading.value = false;
     }

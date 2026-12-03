@@ -199,7 +199,7 @@
   overflow: hidden;
   background: var(--ai-bg-card);
   border: 1px solid var(--ai-border-card);
-  border-radius: 12px;
+  border-radius: var(--ai-radius-card, 0);
   transition:
     transform var(--ai-motion-base, 220ms) var(--ai-ease-standard, cubic-bezier(0.2, 0, 0, 1)),
     box-shadow var(--ai-motion-base, 220ms) var(--ai-ease-standard, cubic-bezier(0.2, 0, 0, 1)),

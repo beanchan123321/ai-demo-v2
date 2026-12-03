@@ -1,5 +1,5 @@
 <template>
-  <div class="kb-rag-debug-page tm-page">
+  <AiPageShell class="kb-rag-debug-page">
     <!-- 顶部调试控制台 -->
     <el-card
       shadow="never"
@@ -204,12 +204,13 @@
         </div>
       </div>
     </el-card>
-  </div>
+  </AiPageShell>
 </template>
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue';
 import { RefreshRight, Search } from '@element-plus/icons-vue';
+import { AiPageShell } from '@web/shared';
 import { scrollToFirstFormError } from '@web/shared/utils/formUX';
 import { notifyError } from '@web/shared/utils/notify';
 import { debugKbRetrieval, getKbBase, getVisibleSpaceTree } from '@web/shared/src/api/kb/index.js';

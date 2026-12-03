@@ -1,42 +1,20 @@
 <template>
-  <div class="kb-space-page tm-page">
-    <el-card
-      shadow="never"
-      class="toolbar-card tm-card ai-card-tech"
+  <AiPageShell class="kb-space-page">
+    <AiFilterBar
+      :model="query"
+      @search="onSearch"
+      @reset="resetSearch"
     >
-      <div class="toolbar-row">
-        <el-form
-          :inline="true"
-          :model="query"
-          class="filter-bar filter-bar--form"
-          @submit.prevent
-        >
-          <el-form-item label="关键字">
-            <el-input
-              v-model="query.keyword"
-              placeholder="知识库名称"
-              clearable
-              style="width: 220px"
-              @keyup.enter="onSearch"
-            />
-          </el-form-item>
-          <el-form-item>
-            <el-button
-              class="ai-btn-primary"
-              :icon="Search"
-              @click="onSearch"
-            >
-              搜索
-            </el-button>
-            <el-button
-              class="ai-btn-secondary"
-              :icon="RefreshLeft"
-              @click="resetSearch"
-            >
-              重置
-            </el-button>
-          </el-form-item>
-        </el-form>
+      <el-form-item label="关键字">
+        <el-input
+          v-model="query.keyword"
+          placeholder="知识库名称"
+          clearable
+          style="width: 220px"
+          @keyup.enter="onSearch"
+        />
+      </el-form-item>
+      <template #actions>
         <el-button
           v-if="hasPermission('kb:base:edit')"
           class="ai-btn-primary"
@@ -45,162 +23,96 @@
         >
           新建知识库
         </el-button>
-      </div>
-      <Transition name="ai-collapse">
-        <div
-          v-if="query.keyword"
-          class="ai-filter-chips filter-chips-row"
-        >
-          <span class="ai-filter-chip">
-            关键字：{{ query.keyword }}
-            <el-button
-              link
-              size="small"
-              @click="resetSearch"
-            >×</el-button>
-          </span>
-        </div>
-      </Transition>
-    </el-card>
+      </template>
+      <template
+        v-if="query.keyword"
+        #chips
+      >
+        <span class="ai-filter-chip">
+          关键字：{{ query.keyword }}
+          <el-button
+            link
+            size="small"
+            @click="resetSearch"
+          >×</el-button>
+        </span>
+      </template>
+    </AiFilterBar>
 
-    <el-card
-      shadow="never"
-      class="table-card tm-card ai-card-tech"
+    <AiProTable
+      v-model:page-num="query.pageNum"
+      v-model:page-size="query.pageSize"
+      :data="bases"
+      :loading="loading"
+      :first-loading="firstLoading"
+      :load-error="loadError"
+      :total="total"
+      empty-text="暂无符合条件的知识库空间"
+      :row-actions="getBaseRowActions"
+      @retry="loadBases"
+      @page-change="loadBases"
     >
-      <div
-        v-if="loading && !firstLoading"
-        class="ai-topbar-progress"
-      />
-
-      <el-skeleton
-        v-if="firstLoading"
-        :rows="6"
-        animated
-        class="ai-shimmer"
-      />
-      <el-empty
-        v-else-if="loadError"
-        :description="loadError"
-      >
+      <template #empty-actions>
         <el-button
+          v-if="hasPermission('kb:base:edit')"
           class="ai-btn-primary"
-          @click="loadBases"
+          @click="openBaseDialog()"
         >
-          重试加载
+          新建知识库
         </el-button>
-      </el-empty>
-      <el-table
-        v-else
-        :data="bases"
-        max-height="calc(100vh - 280px)"
-        class="tm-table ai-table"
-        :class="{ 'ai-table-refreshing': loading }"
+      </template>
+      <el-table-column
+        prop="name"
+        label="知识库名称"
+        min-width="160"
+        show-overflow-tooltip
+      />
+      <el-table-column
+        prop="description"
+        label="描述"
+        min-width="220"
+        show-overflow-tooltip
       >
-        <template #empty>
-          <el-empty description="暂无符合条件的知识库空间">
-            <el-button
-              v-if="hasPermission('kb:base:edit')"
-              class="ai-btn-primary"
-              @click="openBaseDialog()"
-            >
-              新建知识库
-            </el-button>
-          </el-empty>
+        <template #default="{ row }">
+          {{ row.description || '-' }}
         </template>
-        <el-table-column
-          prop="name"
-          label="知识库名称"
-          min-width="160"
-          show-overflow-tooltip
-        />
-        <el-table-column
-          prop="description"
-          label="描述"
-          min-width="220"
-          show-overflow-tooltip
-        >
-          <template #default="{ row }">
-            {{ row.description || '-' }}
-          </template>
-        </el-table-column>
-        <el-table-column
-          label="可见范围"
-          min-width="200"
-          show-overflow-tooltip
-        >
-          <template #default="{ row }">
-            {{ formatVisibility(row) }}
-          </template>
-        </el-table-column>
-        <el-table-column
-          prop="updatedAt"
-          label="更新时间"
-          width="180"
-        >
-          <template #default="{ row }">
-            <span class="ai-kpi-num">{{ formatDateTime(row.updatedAt) }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column
-          label="操作"
-          width="230"
-          fixed="right"
-          align="center"
-        >
-          <template #default="{ row }">
-            <div class="ai-table-actions">
-              <el-button
-                class="ai-btn-ghost"
-                @click="openCategories(row)"
-              >
-                分类树
-              </el-button>
-              <el-button
-                v-if="hasPermission('kb:base:edit')"
-                class="ai-btn-ghost ai-btn-ghost--primary"
-                @click="openBaseDialog(row)"
-              >
-                编辑
-              </el-button>
-              <el-button
-                v-if="hasPermission('kb:base:edit')"
-                class="ai-btn-ghost ai-btn-ghost--danger"
-                @click="removeBase(row)"
-              >
-                删除
-              </el-button>
-            </div>
-          </template>
-        </el-table-column>
-      </el-table>
+      </el-table-column>
+      <el-table-column
+        label="可见范围"
+        min-width="200"
+        show-overflow-tooltip
+      >
+        <template #default="{ row }">
+          {{ formatVisibility(row) }}
+        </template>
+      </el-table-column>
+      <el-table-column
+        prop="updatedAt"
+        label="更新时间"
+        width="180"
+      >
+        <template #default="{ row }">
+          <span class="ai-kpi-num">{{ formatDateTime(row.updatedAt) }}</span>
+        </template>
+      </el-table-column>
+    </AiProTable>
 
-      <div class="pagination-wrap">
-        <el-pagination
-          v-model:current-page="query.pageNum"
-          v-model:page-size="query.pageSize"
-          :hide-on-single-page="false"
-          :total="total"
-          :page-sizes="[10, 20, 50]"
-          layout="total, sizes, prev, pager, next"
-          @change="loadBases"
-        />
-      </div>
-    </el-card>
-
-    <el-dialog
+    <AiFormDrawer
       v-model="baseDialog.visible"
       :title="baseDialog.id ? '编辑知识库' : '新建知识库'"
-      class="ai-dialog ai-dialog--md"
-      :close-on-click-modal="false"
-      :close-on-press-escape="false"
-      :before-close="handleCloseBaseDialog"
+      size="md"
+      :saving="baseSubmit.saving.value"
+      :saved="baseSubmit.saved.value"
+      :submit-disabled="!baseDirty.isDirty.value"
+      :dirty-guard="baseDirty"
+      @submit="saveBase"
     >
       <el-form
         ref="baseFormRef"
         :model="baseDialog.form"
         :rules="baseRules"
-        class="ai-form"
-        label-width="92px"
+        class="ai-form kb-space-form"
+        label-width="124px"
       >
         <el-form-item
           label="名称"
@@ -227,18 +139,49 @@
           label="可见组织"
           prop="aclDeptIds"
         >
-          <el-tree-select
-            v-model="baseDialog.form.aclDeptIds"
-            :data="deptTree"
-            :props="{ label: 'name', value: 'id', children: 'children' }"
-            multiple
-            check-strictly
-            show-checkbox
-            clearable
-            filterable
-            placeholder="留空不按组织限制"
-            style="width: 100%"
-          />
+          <div
+            class="dept-picker-field"
+            @click="openDeptPicker"
+          >
+            <div class="dept-picker-tags">
+              <template v-if="baseDialog.form.aclDeptIds.length">
+                <el-tag
+                  v-for="deptId in baseDialog.form.aclDeptIds"
+                  :key="deptId"
+                  size="small"
+                  closable
+                  @close.stop="removeSelectedDept(deptId)"
+                >
+                  {{ deptNameMap[deptId] || `#${deptId}` }}
+                </el-tag>
+              </template>
+              <span
+                v-else
+                class="dept-picker-placeholder"
+              >
+                留空不按组织限制
+              </span>
+            </div>
+            <div class="dept-picker-actions">
+              <el-button
+                v-if="baseDialog.form.aclDeptIds.length"
+                size="small"
+                link
+                type="info"
+                @click.stop="baseDialog.form.aclDeptIds = []"
+              >
+                清空
+              </el-button>
+              <el-button
+                size="small"
+                link
+                type="primary"
+                @click.stop="openDeptPicker"
+              >
+                选择组织
+              </el-button>
+            </div>
+          </div>
         </el-form-item>
         <el-form-item
           label="可见人员"
@@ -260,17 +203,10 @@
             />
           </el-select>
         </el-form-item>
-        <el-form-item
-          label="访问角色"
-          prop="aclRoles"
+        <el-divider
+          content-position="left"
+          class="kb-space-divider"
         >
-          <el-input
-            v-model="baseDialog.form.aclRoles"
-            placeholder="可选，逗号分隔角色码"
-            maxlength="512"
-          />
-        </el-form-item>
-        <el-divider content-position="left">
           RAG 切块与检索策略（仅关联逻辑别名，不存密钥）
         </el-divider>
         <div class="rag-config-grid">
@@ -331,35 +267,205 @@
             />
           </el-form-item>
         </div>
-        <div class="rag-config-grid">
-          <el-form-item label="关联网关模型别名">
-            <el-input
-              v-model="baseDialog.form.ragModelLogicCode"
-              placeholder="如 chat-fast"
-              maxlength="64"
-            />
-          </el-form-item>
-          <el-form-item label="启用 Rerank 精排">
-            <el-switch v-model="baseDialog.form.ragRerankEnabled" />
-          </el-form-item>
-        </div>
+        <el-form-item label="关联网关模型别名">
+          <el-select
+            v-model="baseDialog.form.ragModelLogicCode"
+            filterable
+            clearable
+            :loading="modelLoading"
+            placeholder="请选择网关模型别名"
+            style="width: 100%"
+          >
+            <el-option
+              v-for="m in modelOptions"
+              :key="m.logicCode"
+              :label="m.actualModelName ? `${m.logicCode} (${m.actualModelName})` : m.logicCode"
+              :value="m.logicCode"
+            >
+              <div class="model-option-row">
+                <span>{{ m.logicCode }}</span>
+                <span class="model-option-meta">
+                  {{ [m.actualModelName, m.provider].filter(Boolean).join(' · ') }}
+                </span>
+              </div>
+            </el-option>
+          </el-select>
+        </el-form-item>
+        <el-form-item label="启用 Rerank 精排">
+          <el-switch v-model="baseDialog.form.ragRerankEnabled" />
+        </el-form-item>
       </el-form>
+    </AiFormDrawer>
+
+    <el-dialog
+      v-model="deptPicker.visible"
+      title="选择可见组织"
+      width="780px"
+      class="ai-dialog dept-picker-dialog"
+      append-to-body
+      :close-on-click-modal="false"
+    >
+      <div class="dept-picker-mode-bar">
+        <div class="dept-mode-switch">
+          <button
+            type="button"
+            class="dept-mode-btn"
+            :class="{ 'is-active': deptPicker.mode === 'self' }"
+            @click="deptPicker.mode = 'self'"
+          >
+            仅选当前单位
+          </button>
+          <button
+            type="button"
+            class="dept-mode-btn"
+            :class="{ 'is-active': deptPicker.mode === 'subtree' }"
+            @click="deptPicker.mode = 'subtree'"
+          >
+            当前单位及所有子单位
+          </button>
+        </div>
+        <span class="dept-picker-mode-hint">
+          {{ deptPicker.mode === 'subtree' ? '勾选或取消节点时，同步包含或移除其全部下级单位' : '仅勾选或取消当前点击的单个单位' }}
+        </span>
+      </div>
+
+      <div class="dept-picker-split">
+        <div class="dept-picker-pane">
+          <div class="dept-picker-pane-header">
+            <el-input
+              v-model="deptPicker.keyword"
+              placeholder="搜索单位/部门名称…"
+              clearable
+              size="small"
+              :prefix-icon="Search"
+            />
+            <div class="dept-picker-tree-tools">
+              <el-button
+                size="small"
+                link
+                @click="toggleExpandAllDepts(true)"
+              >
+                展开全部
+              </el-button>
+              <el-button
+                size="small"
+                link
+                @click="toggleExpandAllDepts(false)"
+              >
+                收起全部
+              </el-button>
+            </div>
+          </div>
+          <div class="dept-picker-pane-body">
+            <el-empty
+              v-if="!deptTree.length"
+              description="暂无组织数据"
+              :image-size="56"
+            />
+            <el-tree
+              v-else
+              ref="deptPickerTreeRef"
+              :data="deptTree"
+              node-key="id"
+              show-checkbox
+              check-strictly
+              :default-expanded-keys="deptDefaultExpandedKeys"
+              :filter-node-method="filterDeptNode"
+              :props="{ label: 'name', children: 'children' }"
+              class="dept-picker-tree"
+              @check="onDeptPickerCheck"
+            >
+              <template #default="{ node, data }">
+                <div class="dept-tree-node">
+                  <div class="dept-tree-node-main">
+                    <el-icon class="dept-tree-icon">
+                      <OfficeBuilding />
+                    </el-icon>
+                    <span class="dept-tree-label">{{ node.label }}</span>
+                  </div>
+                  <span
+                    v-if="data.children?.length"
+                    class="dept-tree-children-count"
+                  >
+                    {{ data.children.length }} 子级
+                  </span>
+                </div>
+              </template>
+            </el-tree>
+          </div>
+        </div>
+
+        <div class="dept-picker-pane dept-picker-pane--selected">
+          <div class="dept-picker-pane-header dept-picker-pane-header--selected">
+            <span class="dept-picker-selected-title">
+              已选单位
+              <el-tag
+                size="small"
+                round
+                type="primary"
+              >
+                {{ deptPicker.checkedIds.length }}
+              </el-tag>
+            </span>
+            <el-button
+              v-if="deptPicker.checkedIds.length"
+              size="small"
+              link
+              type="danger"
+              @click="clearDeptPickerSelection"
+            >
+              清空
+            </el-button>
+          </div>
+          <div class="dept-picker-pane-body">
+            <div
+              v-if="!deptPicker.checkedIds.length"
+              class="dept-picker-empty"
+            >
+              <span>暂未选择组织</span>
+              <span class="dept-picker-empty-sub">留空表示不按组织限制</span>
+            </div>
+            <div
+              v-else
+              class="dept-selected-list"
+            >
+              <div
+                v-for="id in deptPicker.checkedIds"
+                :key="id"
+                class="dept-selected-item"
+              >
+                <div class="dept-selected-item-name">
+                  <el-icon class="dept-tree-icon">
+                    <OfficeBuilding />
+                  </el-icon>
+                  <span>{{ deptNameMap[id] || `#${id}` }}</span>
+                </div>
+                <el-button
+                  link
+                  size="small"
+                  class="dept-selected-remove"
+                  @click="removeDeptPickerId(id)"
+                >
+                  ×
+                </el-button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <template #footer>
         <el-button
           class="ai-btn-secondary"
-          :disabled="baseSubmit.saving.value"
-          @click="handleCloseBaseDialog()"
+          @click="deptPicker.visible = false"
         >
           取消
         </el-button>
         <el-button
           class="ai-btn-primary"
-          :class="{ 'is-loading': baseSubmit.saving.value }"
-          :loading="baseSubmit.saving.value"
-          :disabled="baseSubmit.saving.value || !baseDirty.isDirty.value"
-          @click="saveBase"
+          @click="confirmDeptPicker"
         >
-          {{ baseSubmit.submitLabel.value }}
+          确定（{{ deptPicker.checkedIds.length }}）
         </el-button>
       </template>
     </el-dialog>
@@ -461,13 +567,15 @@
       </div>
     </el-drawer>
 
-    <el-dialog
+    <AiFormDialog
       v-model="catDialog.visible"
       :title="catDialog.id ? '编辑分类' : '新增分类'"
-      class="ai-dialog ai-dialog--sm"
-      :close-on-click-modal="false"
-      :close-on-press-escape="false"
-      :before-close="handleCloseCatDialog"
+      width="sm"
+      :saving="catSubmit.saving.value"
+      :saved="catSubmit.saved.value"
+      :submit-disabled="!catDirty.isDirty.value"
+      :dirty-guard="catDirty"
+      @submit="saveCat"
     >
       <el-form
         ref="catFormRef"
@@ -497,31 +605,20 @@
           />
         </el-form-item>
       </el-form>
-      <template #footer>
-        <el-button
-          class="ai-btn-secondary"
-          :disabled="catSubmit.saving.value"
-          @click="handleCloseCatDialog()"
-        >
-          取消
-        </el-button>
-        <el-button
-          class="ai-btn-primary"
-          :class="{ 'is-loading': catSubmit.saving.value }"
-          :loading="catSubmit.saving.value"
-          :disabled="catSubmit.saving.value || !catDirty.isDirty.value"
-          @click="saveCat"
-        >
-          {{ catSubmit.submitLabel.value }}
-        </el-button>
-      </template>
-    </el-dialog>
-  </div>
+    </AiFormDialog>
+  </AiPageShell>
 </template>
 
 <script setup>
-import { onMounted, reactive, ref, watch } from 'vue';
-import { Document, FolderOpened, Plus, RefreshLeft, Search } from '@element-plus/icons-vue';
+import { nextTick, onMounted, reactive, ref, watch } from 'vue';
+import { Document, FolderOpened, OfficeBuilding, Plus, Search } from '@element-plus/icons-vue';
+import {
+  AiFilterBar,
+  AiFormDialog,
+  AiFormDrawer,
+  AiPageShell,
+  AiProTable
+} from '@web/shared';
 import {
   createCategory,
   createKbBase,
@@ -532,6 +629,7 @@ import {
   updateCategory,
   updateKbBase
 } from '@web/shared/src/api/kb/index.js';
+import { listAiModels } from '@web/shared/src/api/aiGateway/index.js';
 import { getDeptTree } from '@web/shared/src/api/department.js';
 import { getUserPage } from '@web/shared/src/api/user-manage.js';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
@@ -551,8 +649,18 @@ const bases = ref([]);
 const total = ref(0);
 const deptTree = ref([]);
 const deptNameMap = ref({});
+const deptDefaultExpandedKeys = ref([]);
+const deptPickerTreeRef = ref();
+const deptPicker = reactive({
+  visible: false,
+  keyword: '',
+  mode: 'subtree',
+  checkedIds: []
+});
 const userOptions = ref([]);
 const userNameMap = ref({});
+const modelOptions = ref([]);
+const modelLoading = ref(false);
 const query = reactive({ keyword: '', pageNum: 1, pageSize: 10 });
 
 const baseFormRef = ref();
@@ -659,7 +767,7 @@ function openBaseDialog(row) {
   baseDialog.form = {
     name: row?.name || '',
     description: row?.description || '',
-    aclRoles: row?.aclRoles || '',
+    aclRoles: '',
     aclDeptIds: row?.aclDeptIdList ? [...row.aclDeptIdList] : [],
     aclUserIds: row?.aclUserIdList ? [...row.aclUserIdList] : [],
     ragChunkSize: row?.ragChunkSize ?? 300,
@@ -669,8 +777,12 @@ function openBaseDialog(row) {
     ragBm25Weight: row?.ragBm25Weight ?? 0.4,
     ragRerankEnabled: row?.ragRerankEnabled !== false,
     ragRerankThreshold: row?.ragRerankThreshold ?? 0.35,
-    ragModelLogicCode: row?.ragModelLogicCode || 'chat-fast'
+    ragModelLogicCode: row?.ragModelLogicCode || ''
   };
+  if (!baseDialog.id && !baseDialog.form.ragModelLogicCode && modelOptions.value.length) {
+    const preferred = modelOptions.value.find((m) => m.logicCode === 'chat-fast') || modelOptions.value[0];
+    baseDialog.form.ragModelLogicCode = preferred.logicCode;
+  }
   baseDirty.resetBaseline(baseDialog.form);
   baseFormRef.value?.clearValidate();
   baseDialog.visible = true;
@@ -694,9 +806,6 @@ function formatVisibility(row) {
     const names = row.aclUserIdList.map((id) => userNameMap.value[id] || `#${id}`);
     parts.push(`人员: ${names.join('、')}`);
   }
-  if (row.aclRoles) {
-    parts.push(`角色: ${row.aclRoles}`);
-  }
   return parts.length ? parts.join(' | ') : '租户内公开';
 }
 
@@ -707,10 +816,98 @@ function indexDeptNames(nodes, map) {
   }
 }
 
+function collectSubtreeIds(node, acc = []) {
+  if (!node) return acc;
+  if (node.id != null) acc.push(node.id);
+  for (const child of node.children || []) {
+    collectSubtreeIds(child, acc);
+  }
+  return acc;
+}
+
+watch(
+  () => deptPicker.keyword,
+  (val) => {
+    deptPickerTreeRef.value?.filter(val);
+  }
+);
+
+function filterDeptNode(value, data) {
+  if (!value) return true;
+  return String(data.name || '').toLowerCase().includes(value.trim().toLowerCase());
+}
+
+async function openDeptPicker() {
+  deptPicker.keyword = '';
+  deptPicker.checkedIds = [...(baseDialog.form.aclDeptIds || [])];
+  deptPicker.visible = true;
+  await nextTick();
+  deptPickerTreeRef.value?.setCheckedKeys(deptPicker.checkedIds);
+}
+
+function onDeptPickerCheck(node, checkedInfo) {
+  const checkedSet = new Set(checkedInfo.checkedKeys || []);
+  if (deptPicker.mode === 'subtree') {
+    const subtreeIds = collectSubtreeIds(node);
+    const isNowChecked = checkedSet.has(node.id);
+    const nextSet = new Set(deptPicker.checkedIds);
+    for (const id of subtreeIds) {
+      if (isNowChecked) nextSet.add(id);
+      else nextSet.delete(id);
+    }
+    deptPicker.checkedIds = Array.from(nextSet);
+    deptPickerTreeRef.value?.setCheckedKeys(deptPicker.checkedIds);
+    return;
+  }
+  deptPicker.checkedIds = Array.from(checkedSet);
+}
+
+function toggleExpandAllDepts(expand) {
+  const store = deptPickerTreeRef.value?.store;
+  if (!store?.nodesMap) return;
+  Object.values(store.nodesMap).forEach((treeNode) => {
+    treeNode.expanded = expand;
+  });
+}
+
+function clearDeptPickerSelection() {
+  deptPicker.checkedIds = [];
+  deptPickerTreeRef.value?.setCheckedKeys([]);
+}
+
+function removeDeptPickerId(id) {
+  deptPicker.checkedIds = deptPicker.checkedIds.filter((item) => String(item) !== String(id));
+  deptPickerTreeRef.value?.setCheckedKeys(deptPicker.checkedIds);
+}
+
+function confirmDeptPicker() {
+  baseDialog.form.aclDeptIds = [...deptPicker.checkedIds];
+  deptPicker.visible = false;
+}
+
+function removeSelectedDept(id) {
+  baseDialog.form.aclDeptIds = baseDialog.form.aclDeptIds.filter((item) => String(item) !== String(id));
+}
+
+async function loadModelOptions() {
+  modelLoading.value = true;
+  try {
+    const res = await listAiModels({ modelType: 'CHAT' });
+    const list = Array.isArray(res.data) ? res.data : [];
+    const enabledList = list.filter((m) => m.isEnabled !== 0);
+    modelOptions.value = enabledList.length ? enabledList : list;
+  } catch {
+    modelOptions.value = [];
+  } finally {
+    modelLoading.value = false;
+  }
+}
+
 async function loadOrgAndUserOptions() {
   try {
     const deptRes = await getDeptTree();
     deptTree.value = deptRes.data || [];
+    deptDefaultExpandedKeys.value = (deptTree.value || []).map((n) => n.id).filter((id) => id != null);
     const map = {};
     indexDeptNames(deptTree.value, map);
     deptNameMap.value = map;
@@ -741,14 +938,32 @@ async function saveBase() {
 }
 
 async function removeBase(row) {
-  await confirmDanger({
-    title: '删除知识库确认',
-    targetName: row.name,
-    impact: '删除后该知识库下分类与文档将不可恢复，请谨慎操作。'
-  });
+  try {
+    await confirmDanger({
+      title: '删除知识库确认',
+      targetName: row.name,
+      impact: '删除后该知识库下分类与文档将不可恢复，请谨慎操作。'
+    });
+  } catch (err) {
+    if (err === 'cancel' || err === 'close') return;
+    throw err;
+  }
   await deleteKbBase(row.id);
   notifySuccess('已删除');
   loadBases();
+}
+
+function getBaseRowActions(row) {
+  const actions = [
+    { key: 'categories', label: '分类树', handler: () => openCategories(row) }
+  ];
+  if (hasPermission('kb:base:edit')) {
+    actions.push(
+      { key: 'edit', label: '编辑', handler: () => openBaseDialog(row) },
+      { key: 'delete', label: '删除', danger: true, handler: () => removeBase(row) }
+    );
+  }
+  return actions;
 }
 
 async function openCategories(row) {
@@ -799,11 +1014,16 @@ async function saveCat() {
 }
 
 async function removeCat(node) {
-  await confirmDanger({
-    title: '删除分类确认',
-    targetName: node.name,
-    impact: '存在子分类或文档时将被拒绝。'
-  });
+  try {
+    await confirmDanger({
+      title: '删除分类确认',
+      targetName: node.name,
+      impact: '存在子分类或文档时将被拒绝。'
+    });
+  } catch (err) {
+    if (err === 'cancel' || err === 'close') return;
+    throw err;
+  }
   await deleteCategory(node.id);
   notifySuccess('已删除');
   await refreshCategories();
@@ -822,35 +1042,24 @@ useKeyboardShortcuts({
 });
 
 onMounted(async () => {
-  await Promise.all([loadOrgAndUserOptions(), loadBases()]);
+  await Promise.all([loadOrgAndUserOptions(), loadModelOptions(), loadBases()]);
 });
 </script>
 
 <style scoped>
-.toolbar-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.toolbar-row :deep(.el-form-item) {
-  margin-bottom: 0;
-}
-
-.filter-chips-row { margin-top: 8px; }
-
-.pagination-wrap {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 16px;
-}
-
 .rag-config-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0 12px;
+  gap: 0 16px;
+}
+
+.kb-space-form :deep(.el-form-item__label) {
+  white-space: nowrap;
+}
+
+.kb-space-divider :deep(.el-divider__text) {
+  white-space: nowrap;
+  font-size: 13px;
 }
 
 .cat-drawer-toolbar {
@@ -933,5 +1142,298 @@ onMounted(async () => {
   align-items: center;
   gap: 2px;
   flex-shrink: 0;
+}
+
+.dept-picker-field {
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 10px 3px 11px;
+  border-radius: var(--el-border-radius-base, 4px);
+  border: 1px solid var(--el-border-color);
+  background: var(--el-fill-color-blank);
+  min-height: 32px;
+  line-height: 1.4;
+  cursor: pointer;
+  transition: border-color 0.2s ease;
+}
+
+.dept-picker-field:hover {
+  border-color: var(--el-border-color-hover);
+}
+
+.dept-picker-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  padding: 1px 0;
+}
+
+.dept-picker-placeholder {
+  font-size: 13px;
+  color: var(--el-text-color-placeholder);
+  line-height: 24px;
+}
+
+.dept-picker-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.dept-picker-mode-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 12px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  background: var(--ai-bg-faint);
+  border: 1px solid var(--ai-border-light);
+  flex-wrap: wrap;
+}
+
+.dept-mode-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 8px;
+  background: var(--el-fill-color-light);
+  border: 1px solid var(--el-border-color-lighter);
+  flex-shrink: 0;
+}
+
+.dept-mode-btn {
+  appearance: none;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--el-text-color-regular);
+  font-size: 13px;
+  line-height: 1;
+  padding: 7px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.dept-mode-btn:hover {
+  color: var(--el-color-primary);
+}
+
+.dept-mode-btn.is-active {
+  background: var(--el-color-primary);
+  color: var(--ai-text-on-primary);
+  font-weight: 500;
+  box-shadow: var(--ai-shadow-card);
+}
+
+.dept-picker-mode-hint {
+  font-size: 12px;
+  color: var(--ai-text-muted);
+}
+
+.dept-picker-split {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 12px;
+  height: 380px;
+}
+
+.dept-picker-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 10px;
+  border: 1px solid var(--ai-border-light);
+  background: var(--ai-bg-faint);
+  overflow: hidden;
+}
+
+.dept-picker-pane--selected {
+  background: var(--el-fill-color-blank);
+}
+
+.dept-picker-pane-header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid var(--ai-border-light);
+  background: var(--el-fill-color-blank);
+}
+
+.dept-picker-pane-header--selected {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+}
+
+.dept-picker-tree-tools {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.dept-picker-selected-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ai-text-primary);
+}
+
+.dept-picker-pane-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 8px;
+}
+
+.dept-picker-tree {
+  background: transparent;
+}
+
+.dept-picker-tree :deep(.el-tree-node__content) {
+  height: 34px;
+  border-radius: 6px;
+  padding-right: 6px;
+  transition: background-color var(--ai-motion-fast, 150ms) ease;
+}
+
+.dept-picker-tree :deep(.el-tree-node__content:hover) {
+  background: var(--ai-bg-hover);
+}
+
+.dept-tree-node {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.dept-tree-node-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+}
+
+.dept-tree-icon {
+  font-size: 14px;
+  color: var(--ai-color-primary);
+  flex-shrink: 0;
+}
+
+.dept-tree-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--ai-text-primary);
+}
+
+.dept-tree-children-count {
+  font-size: 11px;
+  color: var(--ai-text-muted);
+  background: var(--ai-bg-soft);
+  padding: 1px 6px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.dept-picker-empty {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--ai-text-muted);
+  font-size: 13px;
+}
+
+.dept-picker-empty-sub {
+  font-size: 12px;
+  opacity: 0.75;
+}
+
+.dept-selected-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dept-selected-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--ai-bg-faint);
+  border: 1px solid var(--ai-border-light);
+  transition: border-color var(--ai-motion-fast, 150ms) ease;
+}
+
+.dept-selected-item:hover {
+  border-color: var(--ai-color-primary);
+}
+
+.dept-selected-item-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--ai-text-primary);
+}
+
+.dept-selected-item-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dept-selected-remove {
+  font-size: 16px;
+  line-height: 1;
+  color: var(--ai-text-muted);
+  padding: 0 4px;
+}
+
+.dept-selected-remove:hover {
+  color: var(--el-color-danger);
+}
+
+.model-option-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+}
+
+.model-option-meta {
+  font-size: 12px;
+  color: var(--ai-text-muted);
 }
 </style>

@@ -24,16 +24,12 @@
             <el-option label="失败" value="FAILED" />
           </el-select>
         </el-form-item>
-
-        <el-form-item>
-          <el-button type="primary" :icon="Search" @click="handleSearch">搜索</el-button>
-          <el-button :icon="RefreshLeft" @click="handleReset">重置</el-button>
-        </el-form-item>
       </el-form>
     </el-card>
 
-    <el-card shadow="never" class="table-card tm-card">
-      <el-table :data="historyList" v-loading="loading" class="tm-table">
+    <el-card shadow="never" class="table-card tm-card ai-card-tech">
+      <div v-if="loading" class="ai-topbar-progress" />
+      <el-table :data="historyList" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }">
         <el-table-column prop="id" label="ID" width="190" />
 
         <el-table-column prop="ruleName" label="规则名称" min-width="150" />
@@ -77,7 +73,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" width="200" fixed="right" class-name="tm-op-cell">
+        <el-table-column label="操作" width="80" fixed="right" class-name="tm-op-cell">
           <template #default="{ row }">
             <el-button link @click="handleViewDetail(row)">详情</el-button>
           </template>
@@ -102,7 +98,7 @@
     </el-card>
 
     <!-- 详情弹窗 -->
-    <el-dialog v-model="detailVisible" title="告警详情" width="800px">
+    <el-drawer v-model="detailVisible" title="告警详情" size="min(92vw, 800px)" class="ai-drawer">
       <el-descriptions v-if="currentDetail" :column="2" border>
         <el-descriptions-item label="规则 ID">{{ currentDetail.ruleId }}</el-descriptions-item>
         <el-descriptions-item label="规则名称">{{ currentDetail.ruleName }}</el-descriptions-item>
@@ -132,16 +128,16 @@
           {{ currentDetail.errorMessage }}
         </el-descriptions-item>
       </el-descriptions>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue';
+import { ref, reactive, onMounted, watch } from 'vue';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import { Search, RefreshLeft } from '@element-plus/icons-vue';
 import { useRoute } from 'vue-router';
-import { ElMessage } from 'element-plus';
+import { notifyError } from '@web/shared/utils/notify';
 import { getHistoryPage } from '@web/shared/src/api/monitor/index.js';
 
 const route = useRoute();
@@ -174,7 +170,7 @@ async function loadHistory() {
   } catch (error) {
     console.warn('[HistoryList] 历史记录加载失败', error);
     // 历史记录加载失败仅提示（拦截器已输出错误详情），无需中断页面
-    ElMessage.error('获取历史记录失败');
+    notifyError('获取历史记录失败');
   } finally {
     loading.value = false;
   }
@@ -223,6 +219,12 @@ function getStatusLabel(status) {
 
 onMounted(() => {
   loadHistory();
+});
+
+let _autoFilterTimer = null;
+watch(() => [queryForm.ruleName, queryForm.channelType, queryForm.sendStatus], () => {
+  if (_autoFilterTimer) clearTimeout(_autoFilterTimer);
+  _autoFilterTimer = setTimeout(() => handleSearch(), 300);
 });
 </script>
 

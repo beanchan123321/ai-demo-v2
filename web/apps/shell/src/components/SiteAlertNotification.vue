@@ -21,7 +21,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import { useRouter } from 'vue-router';
-import { ElNotification } from 'element-plus';
+import { notifyLongTask } from '@web/shared/utils/notify';
 import { WarningFilled } from '@element-plus/icons-vue';
 import { getUnreadAlertEvents, markAlertEventRead } from '@web/shared/src/api/monitor/index.js';
 import { hasAnyPermissionPrefix, hasApiAccess } from '@web/shared/src/utils/permission';
@@ -101,7 +101,7 @@ async function pollUnread() {
 
 function showPopup(event) {
   const positionMap = { TOP_RIGHT: 'top-right', BOTTOM_RIGHT: 'bottom-right', CENTER: 'top-right', TOP: 'top-right' };
-  ElNotification({
+  notifyLongTask({
     title: `告警：${event.ruleName}`,
     dangerouslyUseHTMLString: false,
     message: `${eventText(event)}\n${formatTime(event.triggerTime)}`,

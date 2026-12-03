@@ -76,7 +76,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted } from 'vue';
-import { ElMessage } from 'element-plus';
+import { notifySuccess, notifyError } from '@web/shared/utils/notify';
 import { getSystemConfig, saveSystemConfig } from '@web/shared/src/api/systemConfig';
 import { useSystemConfigStore } from '@web/shared/src/store/systemConfig';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
@@ -106,24 +106,24 @@ function handleLogoChange(uploadFile) {
   const raw = uploadFile?.raw;
   if (!raw) return;
   if (!LOGO_TYPES.has(raw.type)) {
-    ElMessage.error('Logo 仅支持 PNG/JPEG/WebP/GIF 图片');
+    notifyError('Logo 仅支持 PNG/JPEG/WebP/GIF 图片');
     return;
   }
   if (raw.size > LOGO_MAX_BYTES) {
-    ElMessage.error('Logo 图片不能超过 100KB');
+    notifyError('Logo 图片不能超过 100KB');
     return;
   }
   const reader = new FileReader();
   reader.onload = () => {
     form['system.logo'] = String(reader.result || '');
   };
-  reader.onerror = () => ElMessage.error('读取图片失败，请重试');
+  reader.onerror = () => notifyError('读取图片失败，请重试');
   reader.readAsDataURL(raw);
 }
 
 function resetLogo() {
   form['system.logo'] = '';
-  ElMessage.success('已重置为默认 Logo，保存后生效');
+  notifySuccess('已重置为默认 Logo，保存后生效');
 }
 
 const rules = {
@@ -160,7 +160,7 @@ async function handleSave() {
       values[k] = form[k];
     });
     await saveSystemConfig(values);
-    ElMessage.success('保存成功');
+    notifySuccess('保存成功');
     // 2026-11-16 保存后立即重拉公开配置：侧栏左上角名称/浏览器标题无需刷新登录即可生效
     await sysConfigStore.reload();
     load();
@@ -178,38 +178,45 @@ onMounted(load);
 .page-container {
   padding: 4px;
 }
+
 .card-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
 }
+
 .header-tip {
   font-size: 12px;
   color: var(--ai-text-secondary);
 }
+
 .logo-editor {
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
+
 .logo-preview {
   width: 64px;
   height: 64px;
   object-fit: contain;
   padding: 4px;
-  background: #ffffff;
+  background: var(--ai-bg-card);
   border: 1px solid var(--ai-border-light);
   border-radius: 6px;
 }
+
 .logo-controls {
   display: flex;
   align-items: center;
   gap: 8px;
 }
+
 .logo-tip {
   font-size: 12px;
   color: var(--ai-text-secondary);
 }
+
 .build-tip {
   margin-top: 10px;
   font-size: 12px;

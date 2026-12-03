@@ -12,14 +12,15 @@
       </div>
 
       <!-- Tree Table -->
+      <div v-if="loading" class="ai-topbar-progress" />
       <el-table
         ref="tableRef"
-        v-loading="loading"
         :data="menuTree"
         row-key="id"
         :tree-props="{ children: 'children' }"
         :default-expand-all="expandAll"
-        class="tm-table"
+        class="tm-table ai-table"
+        :class="{ 'ai-table-refreshing': loading }"
       >
         <el-table-column prop="menuName" label="菜单名称" min-width="180" />
         <el-table-column prop="icon" label="图标" width="100" align="center">
@@ -49,7 +50,7 @@
             <el-tag v-else-if="row.visible === 1" type="success">显示</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="260" align="center" fixed="right" class-name="tm-op-cell">
+        <el-table-column label="操作" width="210" align="center" fixed="right" class-name="tm-op-cell">
           <template #default="{ row }">
             
             <el-button link :disabled="!!rowAction" @click="handleAddChild(row)" v-if="hasPermission('menu:add')"
@@ -70,7 +71,7 @@
     </el-card>
 
     <!-- Add/Edit Dialog -->
-    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="700px" @close="handleDialogClose">
+    <el-drawer v-model="dialogVisible" :title="dialogTitle" size="min(92vw, 700px)" @close="handleDialogClose" class="ai-drawer">
       <el-tabs v-model="activeTab">
         <!-- 基本信息 Tab -->
         <el-tab-pane label="基本信息" name="basic">
@@ -161,16 +162,15 @@
         <el-button @click="dialogVisible = false">取消</el-button>
         <el-button type="primary" :loading="submitLoading" @click="handleSubmit">确定</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     <!-- Button Permission Sub-Dialog -->
-    <el-dialog
+    <el-drawer
       v-model="buttonDialogVisible"
-      :title="buttonDialogTitle"
-      width="500px"
+      :title="buttonDialogTitle" size="min(92vw, 500px)"
       destroy-on-close
       @close="handleButtonDialogClose"
-    >
+     class="ai-drawer">
       <el-form @submit.prevent ref="buttonFormRef" :model="buttonForm" :rules="buttonFormRules" label-width="100px">
         <el-form-item label="按钮名称" prop="permName">
           <el-input v-model="buttonForm.permName" placeholder="请输入按钮名称" />
@@ -192,7 +192,7 @@
         <el-button @click="buttonDialogVisible = false">取消</el-button>
         <el-button type="primary" :loading="buttonSubmitLoading" @click="handleButtonSubmit">确定</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 
@@ -209,7 +209,8 @@ import {
   updatePermission,
   deletePermission
 } from '@web/shared/src/api/menu';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessageBox } from 'element-plus';
+import { notifySuccess, notifyError } from '@web/shared/utils/notify';
 import { hasPermission, ensurePermission } from '@web/shared/src/utils/permission';
 
 // Table state
@@ -342,7 +343,7 @@ const loadMenuTree = async () => {
   } catch (error) {
     console.warn('[MenuList] 菜单树加载失败', error);
     // 菜单树加载失败仅提示（request 拦截器已输出错误详情），页面其余区域不受影响
-    ElMessage.error('加载菜单树失败');
+    notifyError('加载菜单树失败');
   } finally {
     loading.value = false;
   }
@@ -426,11 +427,11 @@ const handleDelete = async row => {
     // PRG-08 删除按钮行级转圈：确认弹窗关闭后转圈（豁免全局遮罩）
     rowAction.value = 'del:' + row.id;
     await deleteMenu(row.id);
-    ElMessage.success('删除成功');
+    notifySuccess('删除成功');
     await loadMenuTree();
   } catch (error) {
     if (error !== 'cancel') {
-      ElMessage.error(error?.message || '删除失败');
+      notifyError(error?.message || '删除失败');
     }
   } finally {
     rowAction.value = '';
@@ -464,17 +465,17 @@ const handleSubmit = async () => {
       };
       if (isEdit.value && editId.value) {
         await updateMenu(editId.value, payload);
-        ElMessage.success('更新成功');
+        notifySuccess('更新成功');
       } else {
         await createMenu(payload);
-        ElMessage.success('创建成功');
+        notifySuccess('创建成功');
       }
       dialogVisible.value = false;
       await loadMenuTree();
     } catch (error) {
       console.warn('[MenuList] 菜单保存失败', error);
       // 保存失败仅提示（拦截器已输出错误详情），弹窗保留当前编辑内容
-      ElMessage.error(isEdit.value ? '更新失败' : '创建失败');
+      notifyError(isEdit.value ? '更新失败' : '创建失败');
     } finally {
       submitLoading.value = false;
     }
@@ -491,7 +492,7 @@ const loadButtons = async () => {
   } catch (error) {
     console.warn('[MenuList] 按钮列表加载失败', error);
     // 按钮列表加载失败仅提示，菜单树保持已加载数据
-    ElMessage.error('加载按钮列表失败');
+    notifyError('加载按钮列表失败');
   } finally {
     buttonLoading.value = false;
   }
@@ -542,11 +543,11 @@ const handleDeleteButton = async row => {
     // PRG-08 删除按钮行级转圈：确认弹窗关闭后转圈（豁免全局遮罩）
     rowAction.value = 'btnDel:' + row.id;
     await deletePermission(row.id);
-    ElMessage.success('删除成功');
+    notifySuccess('删除成功');
     await loadButtons();
   } catch (error) {
     if (error !== 'cancel') {
-      ElMessage.error(error?.message || '删除失败');
+      notifyError(error?.message || '删除失败');
     }
   } finally {
     rowAction.value = '';
@@ -570,17 +571,17 @@ const handleButtonSubmit = async () => {
       };
       if (isEditButton.value && editButtonId.value) {
         await updatePermission(editButtonId.value, data);
-        ElMessage.success('更新成功');
+        notifySuccess('更新成功');
       } else {
         await createPermission(data);
-        ElMessage.success('创建成功');
+        notifySuccess('创建成功');
       }
       buttonDialogVisible.value = false;
       await loadButtons();
     } catch (error) {
       console.warn('[MenuList] 按钮保存失败', error);
       // 保存失败仅提示（拦截器已输出错误详情），弹窗保留当前编辑内容
-      ElMessage.error(isEditButton.value ? '更新失败' : '创建失败');
+      notifyError(isEditButton.value ? '更新失败' : '创建失败');
     } finally {
       buttonSubmitLoading.value = false;
     }

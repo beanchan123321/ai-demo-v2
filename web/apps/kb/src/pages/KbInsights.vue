@@ -1,5 +1,5 @@
 <template>
-  <div class="kb-insights-page tm-page">
+  <AiPageShell class="kb-insights-page">
     <!-- 顶部筛选条 -->
     <el-card
       shadow="never"
@@ -42,22 +42,6 @@
             >
               {{ opt.label }}
             </button>
-          </div>
-          <div class="ai-filter-actions">
-            <el-button
-              class="ai-btn-primary"
-              :icon="Search"
-              @click="onSearch"
-            >
-              搜索
-            </el-button>
-            <el-button
-              class="ai-btn-secondary"
-              :icon="RefreshRight"
-              @click="onReset"
-            >
-              重置
-            </el-button>
           </div>
         </div>
         <div class="insights-toolbar__right">
@@ -345,14 +329,14 @@
         </div>
       </template>
     </el-drawer>
-  </div>
+  </AiPageShell>
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { Refresh, RefreshRight, Search } from '@element-plus/icons-vue';
-import { useRefreshSpin } from '@web/shared';
+import { AiPageShell, useRefreshSpin } from '@web/shared';
 import echarts from '@web/shared/src/utils/echarts';
 import { setKbNavContext } from '../utils/navContext';
 import {
@@ -481,15 +465,21 @@ const readThemeTokens = () => {
   };
 };
 
-const onSearch = () => {
-  loadAll();
-};
+let filterTimer = null;
+watch(
+  () => ({ ...filters }),
+  () => {
+    clearTimeout(filterTimer);
+    filterTimer = setTimeout(() => {
+      loadAll();
+    }, 300);
+  },
+  { deep: true }
+);
 
-const onReset = () => {
-  filters.kbId = '';
-  filters.days = 30;
-  loadAll();
-};
+onBeforeUnmount(() => {
+  clearTimeout(filterTimer);
+});
 
 const loadSpaces = async () => {
   try {

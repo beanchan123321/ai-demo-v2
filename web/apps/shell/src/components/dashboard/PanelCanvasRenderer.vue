@@ -113,7 +113,7 @@
  */
 import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick } from 'vue';
 import { useRouter } from 'vue-router';
-import { ElMessage } from 'element-plus';
+import { notifySuccess, notifyError } from '@web/shared/utils/notify';
 import echarts from '@web/shared/src/utils/echarts';
 import html2canvas from 'html2canvas';
 import { getChartData } from '@web/shared/src/api/bi';
@@ -371,7 +371,7 @@ const handleLinkageClick = async (sourceChart, params, linkages) => {
     },
     logTag: '[PanelCanvasRenderer]'
   });
-  if (crossApplied) ElMessage.success('已设置联动过滤，跳转后将自动应用');
+  if (crossApplied) notifySuccess('已设置联动过滤，跳转后将自动应用');
 };
 
 const handleJumpClick = (params, jConfig, chartLinkages = []) => {
@@ -543,7 +543,7 @@ const fetchAllChartData = async () => {
           chart._unavailable = true;
         } else {
           console.error('[PanelCanvasRenderer] 图表数据加载失败:', chart.name, e);
-          ElMessage.error(`${chart.title || chart.name || '图表'}：${errMsg || '数据加载失败'}`);
+          notifyError(`${chart.title || chart.name || '图表'}：${errMsg || '数据加载失败'}`);
         }
       }
     }

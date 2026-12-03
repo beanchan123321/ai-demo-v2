@@ -22,7 +22,7 @@
  * 由 PanelCanvasRenderer 内部走 /bi/chart/data（同首页驾驶舱取数链路）。
  */
 import { computed, ref, watch } from 'vue';
-import { ElMessage } from 'element-plus';
+import { notifyError } from '@web/shared/utils/notify';
 import { getPanelById } from '@web/shared/src/api/bi';
 import PanelCanvasRenderer from './PanelCanvasRenderer.vue';
 
@@ -51,7 +51,7 @@ const load = async () => {
     panelData.value = res.data;
   } catch (e) {
     console.error(e);
-    ElMessage.error('加载驾驶舱预览失败');
+    notifyError('加载驾驶舱预览失败');
   } finally {
     loading.value = false;
   }

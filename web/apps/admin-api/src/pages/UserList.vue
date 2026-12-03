@@ -23,14 +23,6 @@
             style="width: 200px"
           />
         </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="handleSearch">
-            <el-icon><Search /></el-icon>搜索
-          </el-button>
-          <el-button @click="handleReset">
-            <el-icon><RefreshLeft /></el-icon>重置
-          </el-button>
-        </el-form-item>
       </el-form>
     </el-card>
 
@@ -56,11 +48,12 @@
       </div>
 
       <!-- Table -->
+      <div v-if="loading" class="ai-topbar-progress" />
       <el-table
         ref="tableRef"
         :data="tableData"
-        v-loading="loading"
-        class="tm-table"
+        class="tm-table ai-table"
+        :class="{ 'ai-table-refreshing': loading }"
         row-key="id"
         @selection-change="handleSelectionChange"
       >
@@ -111,42 +104,9 @@
           min-width="170"
           :formatter="row => formatDateTime(row.createTime)"
         />
-        <el-table-column label="操作" width="340" fixed="right" align="center" class-name="tm-op-cell">
+        <el-table-column label="操作" :width="actionColumnWidth" fixed="right" align="center" class-name="tm-op-cell">
           <template #default="{ row }">
-            
-            <el-button link :disabled="!!rowAction" @click="handleShowDetail(row)">详情</el-button>
-            <el-button
-              link
-              type="primary"
-              :loading="rowAction === 'edit:' + row.id"
-              :disabled="!!rowAction && rowAction !== 'edit:' + row.id"
-              @click="handleEdit(row)"
-              v-if="hasPermission('user:edit')"
-              >编辑</el-button>
-            <el-button
-              link
-              type="danger"
-              :loading="rowAction === 'del:' + row.id"
-              :disabled="!!rowAction && rowAction !== 'del:' + row.id"
-              @click="handleDelete(row)"
-              v-if="hasPermission('user:delete')"
-              >删除</el-button>
-            <el-button
-              link
-              :disabled="!!rowAction"
-              @click="handleResetPwd(row)"
-              v-if="hasPermission('user:reset-password')"
-              >重置密码</el-button>
-            <el-button
-              link
-              :type="row.status === 1 ? 'danger' : ''"
-              :loading="rowAction === 'status:' + row.id"
-              :disabled="!!rowAction && rowAction !== 'status:' + row.id"
-              @click="handleToggleStatus(row)"
-              v-if="hasPermission('user:status')"
-            >
-              {{ row.status === 1 ? '禁用' : '启用' }}
-            </el-button>
+            <AiTableActions :actions="getRowActions(row)" />
           </template>
         </el-table-column>
       </el-table>
@@ -168,7 +128,7 @@
 
     
     <!-- 用户详情弹窗 -->
-    <el-dialog v-model="detailVisible" title="用户详情" width="560px" destroy-on-close>
+    <el-drawer v-model="detailVisible" title="用户详情" size="min(92vw, 560px)" destroy-on-close class="ai-drawer">
       <el-descriptions :column="2" border size="small">
         <el-descriptions-item label="用户名">{{ detailUser?.username }}</el-descriptions-item>
         <el-descriptions-item label="真实姓名">{{ detailUser?.realName || '—' }}</el-descriptions-item>
@@ -192,17 +152,16 @@
           formatDateTime(detailUser?.createTime) || '—'
         }}</el-descriptions-item>
       </el-descriptions>
-    </el-dialog>
+    </el-drawer>
 
     
     <!-- 批量导入弹窗 -->
-    <el-dialog
+    <el-drawer
       v-model="importDialogVisible"
-      title="批量导入用户"
-      width="560px"
+      title="批量导入用户" size="min(92vw, 560px)"
       destroy-on-close
       @closed="resetImportDialog"
-    >
+     class="ai-drawer">
       <el-alert
         title="请先下载导入模板，按模板格式填写后上传（.xlsx）。每行独立校验：失败行跳过并提示原因，不影响其他行。未填密码时系统生成随机初始密码（导入结果中查看，首登强制修改）"
         type="info"
@@ -249,16 +208,15 @@
           <el-table-column prop="reason" label="失败原因" min-width="200" show-overflow-tooltip />
         </el-table>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     <!-- Add/Edit Dialog -->
-    <el-dialog
+    <el-drawer
       v-model="dialogVisible"
-      :title="isEdit ? '编辑用户' : '新增用户'"
-      width="500px"
+      :title="isEdit ? '编辑用户' : '新增用户'" size="min(92vw, 500px)"
       destroy-on-close
       @closed="resetForm"
-    >
+     class="ai-drawer">
       <el-form @submit.prevent ref="formRef" :model="formData" :rules="formRules" label-width="90px">
         <el-form-item label="用户名" prop="username">
           <el-input v-model="formData.username" placeholder="请输入用户名" :disabled="isEdit" />
@@ -344,10 +302,10 @@
         <el-button @click="dialogVisible = false">取消</el-button>
         <el-button type="primary" :loading="submitLoading" @click="handleSubmit"> 确定 </el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     
-    <el-dialog v-model="resetPwdVisible" title="重置密码" width="420px" destroy-on-close>
+    <el-drawer v-model="resetPwdVisible" title="重置密码" size="min(92vw, 420px)" destroy-on-close class="ai-drawer">
       <el-alert type="warning" :closable="false" show-icon class="reset-pwd-tip">
         <p>系统将为用户 <b>{{ resetPwdUserName }}</b> 生成 <b>12 位强随机密码</b>（含大小写字母、数字、特殊字符）。</p>
         <p>重置后该用户当前密码立即失效，且下次登录须先修改密码。</p>
@@ -356,10 +314,10 @@
         <el-button @click="resetPwdVisible = false">取消</el-button>
         <el-button type="primary" :loading="resetPwdLoading" @click="submitResetPwd"> 生成并重置 </el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     <!-- Reset Password Result Dialog：生成密码一次性展示 -->
-    <el-dialog v-model="resetPwdResultVisible" title="密码重置成功" width="460px" destroy-on-close @close="resetPwdResult = ''">
+    <el-drawer v-model="resetPwdResultVisible" title="密码重置成功" size="min(92vw, 460px)" destroy-on-close @close="resetPwdResult = ''" class="ai-drawer">
       <el-alert type="error" :closable="false" show-icon>
         <p>请立即复制并告知该用户新密码，<b>关闭本窗口后将无法再次查看</b>。</p>
       </el-alert>
@@ -371,12 +329,12 @@
       <template #footer>
         <el-button type="primary" @click="resetPwdResultVisible = false">我已保存</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue';
+import { computed, ref, reactive, onMounted, onBeforeUnmount, watch } from 'vue';
 import { Search, RefreshLeft, Plus, Upload, Download } from '@element-plus/icons-vue';
 import {
   getUserPage,
@@ -394,7 +352,58 @@ import { getMyPublishedPanels, setPanelHomeScope } from '@web/shared/src/api/bi'
 import { getRoleList } from '@web/shared/src/api/role';
 import { getRoleGroupList } from '@web/shared/src/api/roleGroup';
 import { getDeptTree } from '@web/shared/src/api/department';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessageBox } from 'element-plus';
+import { AiTableActions, computeTableActionColumnWidth } from '@web/shared';
+
+const actionColumnWidth = computed(() => computeTableActionColumnWidth(tableData.value, getRowActions));
+import { notifySuccess, notifyError, notifyWarning } from '@web/shared/utils/notify';
+
+function getRowActions(row) {
+  return [
+    {
+      key: 'detail',
+      label: '详情',
+      disabled: !!rowAction.value,
+      handler: () => handleShowDetail(row)
+    },
+    {
+      key: 'edit',
+      label: '编辑',
+      tone: 'primary',
+      visible: hasPermission('user:edit'),
+      loading: rowAction.value === 'edit:' + row.id,
+      disabled: !!rowAction.value && rowAction.value !== 'edit:' + row.id,
+      handler: () => handleEdit(row)
+    },
+    {
+      key: 'resetPwd',
+      label: '重置密码',
+      tone: 'primary',
+      visible: hasPermission('user:reset-password'),
+      disabled: !!rowAction.value,
+      handler: () => handleResetPwd(row)
+    },
+    {
+      key: 'toggleStatus',
+      label: row.status === 1 ? '禁用' : '启用',
+      danger: row.status === 1,
+      tone: row.status === 1 ? 'danger' : 'primary',
+      visible: hasPermission('user:status'),
+      loading: rowAction.value === 'status:' + row.id,
+      disabled: !!rowAction.value && rowAction.value !== 'status:' + row.id,
+      handler: () => handleToggleStatus(row)
+    },
+    {
+      key: 'delete',
+      label: '删除',
+      danger: true,
+      visible: hasPermission('user:delete'),
+      loading: rowAction.value === 'del:' + row.id,
+      disabled: !!rowAction.value && rowAction.value !== 'del:' + row.id,
+      handler: () => handleDelete(row)
+    }
+  ];
+}
 import { hasPermission, ensurePermission } from '@web/shared/src/utils/permission';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import { PASSWORD_PATTERN } from '@web/shared/src/utils/validators';
@@ -656,7 +665,7 @@ const handleDownloadTemplate = async () => {
     URL.revokeObjectURL(url);
   } catch (e) {
     console.error('下载模板失败:', e);
-    ElMessage.error('下载模板失败');
+    notifyError('下载模板失败');
   }
 };
 
@@ -675,12 +684,12 @@ const handleImport = async () => {
     const res = await importUsers(formData);
     importResult.value = res.data;
     if (res.data?.fail === 0) {
-      ElMessage.success(`导入成功：共 ${res.data.total} 行`);
+      notifySuccess(`导入成功：共 ${res.data.total} 行`);
     }
     fetchData();
   } catch (e) {
     console.error('导入失败:', e);
-    ElMessage.error(e?.message || '导入失败');
+    notifyError(e?.message || '导入失败');
   } finally {
     importing.value = false;
   }
@@ -715,14 +724,22 @@ const handleSearch = () => {
   fetchData();
 };
 
-// Reset
-const handleReset = () => {
-  searchForm.username = '';
-  searchForm.status = undefined;
-  searchForm.departmentId = undefined;
-  pageParams.pageNum = 1;
-  fetchData();
-};
+let filterTimer = null;
+watch(
+  () => ({ ...searchForm }),
+  () => {
+    clearTimeout(filterTimer);
+    filterTimer = setTimeout(() => {
+      pageParams.pageNum = 1;
+      fetchData();
+    }, 300);
+  },
+  { deep: true }
+);
+
+onBeforeUnmount(() => {
+  clearTimeout(filterTimer);
+});
 
 // Pagination
 const handleCurrentChange = val => {
@@ -778,9 +795,9 @@ const handleExport = async () => {
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
-    ElMessage.success(ids.length ? `已导出 ${ids.length} 条勾选用户` : '已按当前搜索条件导出全部用户');
+    notifySuccess(ids.length ? `已导出 ${ids.length} 条勾选用户` : '已按当前搜索条件导出全部用户');
   } catch (e) {
-    ElMessage.error(e?.message || '导出失败');
+    notifyError(e?.message || '导出失败');
   } finally {
     exporting.value = false;
   }
@@ -875,7 +892,7 @@ const handleSubmit = async () => {
         departmentId: formData.departmentId || null,
         post: formData.post || null
       });
-      ElMessage.success('更新成功');
+      notifySuccess('更新成功');
     } else {
       const res = await createUser({
         username: formData.username,
@@ -898,13 +915,13 @@ const handleSubmit = async () => {
           console.error('默认驾驶舱设置失败:', e);
         }
       }
-      ElMessage.success('创建成功');
+      notifySuccess('创建成功');
     }
     dialogVisible.value = false;
     fetchData();
   } catch (e) {
     console.error('Submit failed', e);
-    ElMessage.error(e?.message || '提交失败');
+    notifyError(e?.message || '提交失败');
   } finally {
     submitLoading.value = false;
   }
@@ -923,7 +940,7 @@ const handleDelete = row => {
       rowAction.value = 'del:' + row.id;
       try {
         await deleteUser(row.id);
-        ElMessage.success('删除成功');
+        notifySuccess('删除成功');
         fetchData();
       } catch (e) {
         console.error('Delete failed', e);
@@ -960,9 +977,9 @@ const submitResetPwd = async () => {
 const copyGeneratedPwd = async () => {
   try {
     await navigator.clipboard.writeText(resetPwdResult.value);
-    ElMessage.success('已复制到剪贴板');
+    notifySuccess('已复制到剪贴板');
   } catch {
-    ElMessage.warning('复制失败，请手动选择复制');
+    notifyWarning('复制失败，请手动选择复制');
   }
 };
 
@@ -981,7 +998,7 @@ const handleToggleStatus = row => {
       rowAction.value = 'status:' + row.id;
       try {
         await updateStatus(row.id, { status: newStatus });
-        ElMessage.success(`${actionText}成功`);
+        notifySuccess(`${actionText}成功`);
         fetchData();
       } catch (e) {
         console.error('Toggle status failed', e);
@@ -1008,6 +1025,7 @@ onMounted(() => {
   margin: 2px 0;
   line-height: 1.6;
 }
+
 .reset-pwd-result {
   display: flex;
   align-items: center;
@@ -1015,10 +1033,11 @@ onMounted(() => {
   gap: 12px;
   margin: 14px 0;
   padding: 12px 16px;
-  background: var(--el-fill-color-light, #f5f7fa);
-  border: 1px dashed var(--el-border-color, #dcdfe6);
+  background: var(--el-fill-color-light);
+  border: 1px dashed var(--el-border-color);
   border-radius: 6px;
 }
+
 .reset-pwd-value {
   font-family: 'Courier New', monospace;
   font-size: 18px;
@@ -1027,9 +1046,10 @@ onMounted(() => {
   word-break: break-all;
   user-select: all;
 }
+
 .reset-pwd-note {
   margin: 0;
   font-size: 12px;
-  color: var(--el-text-color-secondary, #909399);
+  color: var(--el-text-color-secondary);
 }
 </style>

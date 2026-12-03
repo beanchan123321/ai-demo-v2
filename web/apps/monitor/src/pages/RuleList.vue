@@ -21,21 +21,17 @@
             <el-option label="禁用" :value="0" />
           </el-select>
         </el-form-item>
-
-        <el-form-item>
-          <el-button type="primary" :icon="Search" @click="handleSearch">搜索</el-button>
-          <el-button :icon="RefreshLeft" @click="handleReset">重置</el-button>
-        </el-form-item>
       </el-form>
     </el-card>
 
     <!-- 数据表格 -->
-    <el-card shadow="never" class="table-card tm-card">
+    <el-card shadow="never" class="table-card tm-card ai-card-tech">
       <div class="toolbar">
         <el-button type="primary" :icon="Plus" @click="handleCreate" v-if="hasPermission('monitor:rule:add')"
           >新建规则</el-button>
       </div>
-      <el-table :data="ruleList" class="tm-table" v-loading="loading">
+      <div v-if="loading" class="ai-topbar-progress" />
+      <el-table :data="ruleList" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }">
         <el-table-column prop="name" label="规则名称" min-width="130" show-overflow-tooltip />
 
         
@@ -118,37 +114,9 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="操作" width="440" fixed="right" class-name="tm-op-cell">
+        <el-table-column label="操作" :width="actionColumnWidth" fixed="right" align="center" class-name="tm-op-cell">
           <template #default="{ row }">
-            
-            
-            <el-button link :disabled="!!rowAction" @click="handleViewDetail(row)">详情</el-button>
-            <el-button link type="primary" :disabled="!!rowAction" @click="handleEdit(row)" v-if="hasPermission('monitor:rule:edit')"
-              >编辑</el-button>
-            <el-button
-              link
-              :loading="rowAction === 'exec:' + row.id"
-              :disabled="!!rowAction && rowAction !== 'exec:' + row.id"
-              @click="handleExecuteNow(row)"
-              v-if="hasPermission('monitor:rule:execute')"
-              >立即执行</el-button>
-            <el-button link :disabled="!!rowAction" @click="handleViewRecords(row)">执行记录</el-button>
-            <el-button
-              link
-              :loading="rowAction === 'resetNtf:' + row.id"
-              :disabled="!!rowAction && rowAction !== 'resetNtf:' + row.id"
-              @click="handleResetNotificationCount(row)"
-              v-if="hasPermission('monitor:rule:edit')"
-              >重置通知次数</el-button>
-            
-            <el-button
-              link
-              type="danger"
-              :loading="rowAction === 'del:' + row.id"
-              :disabled="!!rowAction && rowAction !== 'del:' + row.id"
-              @click="handleDelete(row)"
-              v-if="hasPermission('monitor:rule:delete') && row.systemPreset !== 1"
-              >删除</el-button>
+            <AiTableActions :actions="getRowActions(row)" />
           </template>
         </el-table-column>
       </el-table>
@@ -169,7 +137,7 @@
     </el-card>
 
     <!-- 新建/编辑对话框 -->
-    <el-dialog v-model="dialogVisible" :title="dialogTitle" width="700px" @close="resetForm">
+    <el-drawer v-model="dialogVisible" :title="dialogTitle" size="min(92vw, 700px)" @close="resetForm" class="ai-drawer">
       <el-form @submit.prevent ref="formRef" :model="form" :rules="rules" label-width="130px">
         <el-form-item label="规则名称" prop="name">
           <el-input v-model="form.name" placeholder="请输入规则名称" maxlength="100" show-word-limit />
@@ -495,10 +463,10 @@
         <el-button @click="dialogVisible = false">取消</el-button>
         <el-button type="primary" :loading="submitLoading" @click="submitForm">保存</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     
-    <el-dialog v-model="detailVisible" title="告警规则详情" width="760px">
+    <el-drawer v-model="detailVisible" title="告警规则详情" size="min(92vw, 760px)" class="ai-drawer">
       <el-descriptions v-if="detailData" :column="2" border>
         <el-descriptions-item label="规则名称">{{ detailData.name }}</el-descriptions-item>
         <el-descriptions-item label="类型">
@@ -568,15 +536,71 @@
           v-if="hasPermission('monitor:rule:edit')"
           >编辑</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, toRaw } from 'vue';
+import { ref, reactive, computed, onMounted, toRaw, watch } from 'vue';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import { useRouter } from 'vue-router';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessageBox } from 'element-plus';
+import { AiTableActions, computeTableActionColumnWidth } from '@web/shared';
+
+const actionColumnWidth = computed(() => computeTableActionColumnWidth(ruleList.value, getRowActions));
+import { notifySuccess, notifyError, notifyWarning } from '@web/shared/utils/notify';
+
+function getRowActions(row) {
+  return [
+    {
+      key: 'detail',
+      label: '详情',
+      disabled: !!rowAction.value,
+      handler: () => handleViewDetail(row)
+    },
+    {
+      key: 'records',
+      label: '执行记录',
+      disabled: !!rowAction.value,
+      handler: () => handleViewRecords(row)
+    },
+    {
+      key: 'edit',
+      label: '编辑',
+      tone: 'primary',
+      visible: hasPermission('monitor:rule:edit'),
+      disabled: !!rowAction.value,
+      handler: () => handleEdit(row)
+    },
+    {
+      key: 'exec',
+      label: '立即执行',
+      tone: 'primary',
+      visible: hasPermission('monitor:rule:execute'),
+      loading: rowAction.value === 'exec:' + row.id,
+      disabled: !!rowAction.value && rowAction.value !== 'exec:' + row.id,
+      handler: () => handleExecuteNow(row)
+    },
+    {
+      key: 'resetNtf',
+      label: '重置通知次数',
+      tone: 'primary',
+      visible: hasPermission('monitor:rule:edit'),
+      loading: rowAction.value === 'resetNtf:' + row.id,
+      disabled: !!rowAction.value && rowAction.value !== 'resetNtf:' + row.id,
+      handler: () => handleResetNotificationCount(row)
+    },
+    {
+      key: 'delete',
+      label: '删除',
+      danger: true,
+      visible: hasPermission('monitor:rule:delete') && row.systemPreset !== 1,
+      loading: rowAction.value === 'del:' + row.id,
+      disabled: !!rowAction.value && rowAction.value !== 'del:' + row.id,
+      handler: () => handleDelete(row)
+    }
+  ];
+}
 import { Plus, Delete, CircleCheck, Warning, QuestionFilled, Search, RefreshLeft } from '@element-plus/icons-vue';
 import {
   getRulePage,
@@ -757,7 +781,7 @@ async function loadRules() {
   } catch (error) {
     console.warn('[RuleList] 规则列表加载失败', error);
     // 列表加载失败仅向用户提示（request 拦截器已输出错误详情），无需中断页面
-    ElMessage.error('获取规则列表失败');
+    notifyError('获取规则列表失败');
   } finally {
     loading.value = false;
   }
@@ -799,7 +823,7 @@ function handleEdit(row) {
     // 数据集已删除或不在当前列表：保留原 ID，不猜测替换，由用户重新选择
     form.datasetId = row.datasetId;
     form.datasetTableName = row.datasetTableName || '';
-    ElMessage.warning('原数据集不在可选列表中（可能已删除），请重新选择数据集后再保存');
+    notifyWarning('原数据集不在可选列表中（可能已删除），请重新选择数据集后再保存');
   }
   // 执行用户缺省为当前登录用户
   form.execUserId = row.execUserId || userStore.userInfo?.id || null;
@@ -844,10 +868,10 @@ async function handleResetNotificationCount(row) {
     // PRG-08 重置通知次数按钮行级转圈：确认弹窗关闭后转圈（豁免全局遮罩）
     rowAction.value = 'resetNtf:' + row.id;
     await resetRuleNotificationCount(row.id);
-    ElMessage.success('通知统计次数已重置');
+    notifySuccess('通知统计次数已重置');
     loadRules();
   } catch (error) {
-    if (error !== 'cancel' && error !== 'close') ElMessage.error('重置失败');
+    if (error !== 'cancel' && error !== 'close') notifyError('重置失败');
   } finally {
     rowAction.value = '';
   }
@@ -865,12 +889,12 @@ function handleDelete(row) {
       rowAction.value = 'del:' + row.id;
       try {
         await deleteRule(row.id);
-        ElMessage.success('删除成功');
+        notifySuccess('删除成功');
         loadRules();
       } catch (error) {
         console.warn('[RuleList] 规则删除失败', error);
         // 删除失败仅提示（拦截器已 toast 具体原因），删除失败后列表保持原状
-        ElMessage.error('删除失败');
+        notifyError('删除失败');
       } finally {
         rowAction.value = '';
       }
@@ -886,12 +910,12 @@ async function handleToggleEnabled(row) {
   toggleLoading.value = row.id;
   try {
     await toggleRule(row.id, row.enabled === 1 ? 0 : 1);
-    ElMessage.success('状态已更新');
+    notifySuccess('状态已更新');
   } catch (error) {
     console.warn('[RuleList] 规则启停更新失败', error);
     // 更新失败回滚开关展示值并提示；异常已由拦截器统一记录，无需再抛
     row.enabled = row.enabled === 1 ? 0 : 1;
-    ElMessage.error('更新失败');
+    notifyError('更新失败');
   } finally {
     toggleLoading.value = '';
   }
@@ -983,16 +1007,16 @@ function submitForm() {
 
       if (form.id) {
         await updateRule(form.id, submitData);
-        ElMessage.success('更新成功');
+        notifySuccess('更新成功');
       } else {
         await createRule(submitData);
-        ElMessage.success('创建成功');
+        notifySuccess('创建成功');
       }
 
       dialogVisible.value = false;
       loadRules();
     } catch (error) {
-      ElMessage.error(error.message || '操作失败');
+      notifyError(error.message || '操作失败');
     } finally {
       submitLoading.value = false;
     }
@@ -1164,7 +1188,7 @@ async function handleDatasetChange(datasetId) {
     datasetFields.value = res.data || [];
   } catch {
     datasetFields.value = [];
-    ElMessage.warning('数据集字段加载失败，请稍后重试');
+    notifyWarning('数据集字段加载失败，请稍后重试');
   } finally {
     fieldOptionsLoading.value = false;
   }
@@ -1187,9 +1211,9 @@ async function handleExecuteNow(row) {
       rowAction.value = 'exec:' + row.id;
       try {
         await executeRule(row.id);
-        ElMessage.success('规则已执行，通知历史已生成');
+        notifySuccess('规则已执行，通知历史已生成');
       } catch (error) {
-        ElMessage.error(error.message || '执行失败');
+        notifyError(error.message || '执行失败');
       } finally {
         rowAction.value = '';
       }
@@ -1216,7 +1240,7 @@ async function loadDatasets() {
   } catch (error) {
     console.warn('[RuleList] 数据集下拉加载失败', error);
     // 下拉选项加载失败仅提示，页面主体（规则列表）不受影响
-    ElMessage.error('获取数据仓库数据集失败');
+    notifyError('获取数据仓库数据集失败');
   } finally {
     datasetOptionsLoading.value = false;
   }
@@ -1240,7 +1264,7 @@ async function loadChannels() {
   } catch (error) {
     console.warn('[RuleList] 通知渠道下拉加载失败', error);
     // 下拉选项加载失败仅提示，页面主体（规则列表）不受影响
-    ElMessage.error('获取通知渠道失败');
+    notifyError('获取通知渠道失败');
   } finally {
     channelOptionsLoading.value = false;
   }
@@ -1250,6 +1274,12 @@ onMounted(() => {
   loadDatasets();
   loadChannels();
   loadRules();
+});
+
+let _autoFilterTimer = null;
+watch(() => [queryForm.keyword, queryForm.alertType, queryForm.enabled], () => {
+  if (_autoFilterTimer) clearTimeout(_autoFilterTimer);
+  _autoFilterTimer = setTimeout(() => handleSearch(), 300);
 });
 </script>
 

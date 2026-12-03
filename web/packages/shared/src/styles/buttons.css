@@ -1,5 +1,18 @@
 /* 5 形态按钮体系（全量消费 L2 语义令牌，显式覆写 Element Plus 按钮变量防止 hover 失真与外框残留） */
 
+/* 全站统一按钮图标与文字间距（消除 Element Plus 默认 margin-left 与 flex gap 叠加导致的 12px/6px 不一致） */
+.el-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.el-button > [class*='el-icon'] + span,
+.el-button > span + [class*='el-icon'] {
+  margin-left: 0;
+}
+
 .ai-btn-primary,
 .ai-btn-glow,
 .ai-btn-secondary,

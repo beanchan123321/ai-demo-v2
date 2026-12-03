@@ -1,5 +1,6 @@
 import request from '../../utils/request';
 import { getToken } from '../../utils/authStorage';
+import { encryptRequestConfig } from '../../utils/sm4';
 
 /**
  * 多 Agent + Skill 编排服务（ai-agent-service）统一 API 封装。
@@ -28,6 +29,7 @@ export const deleteSkill = (id) => unwrap(request.post('/agent/skills/delete', {
 // ---- 平台工具注册表 ----
 export const listTools = (data) => unwrap(request.post('/agent/tools/list', data || {}));
 export const toggleTool = (id, enabled) => unwrap(request.post('/agent/tools/toggle', { id, enabled }, { processing: false }));
+export const saveTool = (data) => unwrap(request.post('/agent/tools/save', data, { processing: false }));
 
 // ---- 运行会话、审批与轨迹 ----
 export const listAgentRuns = (data) => unwrap(request.post('/agent/runs/list', data || {}));
@@ -52,19 +54,26 @@ export const listRouteEvalRuns = () => unwrap(request.post('/agent/eval/runs/lis
 
 /**
  * 发起多 Agent SSE 流式对话。
- * @param {object} payload { agentId, message, kbId? }
+ * @param {object} payload { agentId, message, kbId?, sessionId? }
  * @param {{ onEvent?: (event: string, data: any) => void, signal?: AbortSignal }} handlers
  */
 export async function streamAgentRun(payload, { onEvent, signal } = {}) {
   const token = getToken();
-  const headers = { 'Content-Type': 'application/json', Accept: 'text/event-stream' };
+  const fetchConfig = {
+    method: 'POST',
+    url: '/agent/runs/stream',
+    headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+    data: payload
+  };
   if (token) {
-    headers.Authorization = `Bearer ${token}`;
+    fetchConfig.headers.Authorization = `Bearer ${token}`;
   }
+  encryptRequestConfig(fetchConfig);
+  const body = typeof fetchConfig.data === 'string' ? fetchConfig.data : JSON.stringify(fetchConfig.data);
   const response = await fetch('/api/agent/runs/stream', {
     method: 'POST',
-    headers,
-    body: JSON.stringify(payload),
+    headers: fetchConfig.headers,
+    body,
     signal
   });
   if (!response.ok || !response.body) {

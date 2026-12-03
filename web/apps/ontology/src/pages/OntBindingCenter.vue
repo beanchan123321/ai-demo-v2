@@ -1,15 +1,15 @@
 <template>
-  <div class="ont-page">
+  <div class="ont-page tm-page">
     <header class="ont-header ont-card">
       <div>
         <h2 class="ont-title">绑定治理与体检中心</h2>
         <p class="ont-subtitle">全量三绑定健康度巡检、漂移告警处置、数仓反向导入与行列权限配置</p>
       </div>
       <div class="ont-actions">
-        <el-button class="ai-btn-secondary" @click="openReverseDialog">
+        <el-button class="ai-btn-secondary" :icon="Upload" @click="openReverseDialog">
           从数仓表反向导入草稿
         </el-button>
-        <el-button class="ai-btn-glow" :loading="checking" @click="handleDriftCheck">
+        <el-button class="ai-btn-glow" :icon="Checked" :loading="checking" @click="handleDriftCheck">
           一键体检
         </el-button>
       </div>
@@ -53,16 +53,26 @@
             <el-table-column prop="datasetOrTable" label="物理表/数据集" min-width="150" />
             <el-table-column prop="rowScopeField" label="行级权限字段" width="130" />
             <el-table-column prop="maskRuleCodesJson" label="列级脱敏规则" min-width="140" />
-            <el-table-column label="漂移状态" width="110">
+            <el-table-column label="漂移状态" min-width="180">
               <template #default="{ row }">
-                <span class="ont-pill" :class="`is-${(row.driftStatus || 'SYNCED').toLowerCase()}`">
-                  {{ row.driftStatus || 'SYNCED' }}
-                </span>
+                <div class="drift-cell">
+                  <span class="ont-pill" :class="`is-${(row.driftStatus || 'SYNCED').toLowerCase()}`">
+                    {{ row.driftStatus || 'SYNCED' }}
+                  </span>
+                  <span v-if="getDriftReason('DATA', row.id)" class="drift-reason">
+                    {{ getDriftReason('DATA', row.id) }}
+                  </span>
+                </div>
               </template>
             </el-table-column>
-            <el-table-column label="配置" width="120">
+            <el-table-column label="操作" width="160" align="center">
               <template #default="{ row }">
                 <el-button link type="primary" size="small" @click="openMappingEditor(row)">映射与脱敏</el-button>
+                <el-popconfirm title="确认解除该数据绑定？" @confirm="handleDeleteBinding('DATA', row.id)">
+                  <template #reference>
+                    <el-button link type="danger" size="small">解绑</el-button>
+                  </template>
+                </el-popconfirm>
               </template>
             </el-table-column>
           </el-table>
@@ -74,7 +84,27 @@
             <el-table-column prop="targetType" label="目标类型" width="130" />
             <el-table-column prop="targetId" label="目标资产ID" min-width="150" />
             <el-table-column prop="bindingWeight" label="权重" width="90" />
-            <el-table-column prop="driftStatus" label="漂移状态" width="110" />
+            <el-table-column label="漂移状态" min-width="180">
+              <template #default="{ row }">
+                <div class="drift-cell">
+                  <span class="ont-pill" :class="`is-${(row.driftStatus || 'SYNCED').toLowerCase()}`">
+                    {{ row.driftStatus || 'SYNCED' }}
+                  </span>
+                  <span v-if="getDriftReason('KNOWLEDGE', row.id)" class="drift-reason">
+                    {{ getDriftReason('KNOWLEDGE', row.id) }}
+                  </span>
+                </div>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="100" align="center">
+              <template #default="{ row }">
+                <el-popconfirm title="确认解除该知识绑定？" @confirm="handleDeleteBinding('KNOWLEDGE', row.id)">
+                  <template #reference>
+                    <el-button link type="danger" size="small">解绑</el-button>
+                  </template>
+                </el-popconfirm>
+              </template>
+            </el-table-column>
           </el-table>
         </el-tab-pane>
 
@@ -85,14 +115,34 @@
             <el-table-column prop="targetType" label="目标类型" width="90" />
             <el-table-column prop="targetCode" label="Tool/Skill 编码" min-width="140" />
             <el-table-column prop="requiredPermCode" label="权限码" width="130" />
-            <el-table-column prop="driftStatus" label="漂移状态" width="110" />
+            <el-table-column label="漂移状态" min-width="180">
+              <template #default="{ row }">
+                <div class="drift-cell">
+                  <span class="ont-pill" :class="`is-${(row.driftStatus || 'SYNCED').toLowerCase()}`">
+                    {{ row.driftStatus || 'SYNCED' }}
+                  </span>
+                  <span v-if="getDriftReason('ACTION', row.id)" class="drift-reason">
+                    {{ getDriftReason('ACTION', row.id) }}
+                  </span>
+                </div>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="100" align="center">
+              <template #default="{ row }">
+                <el-popconfirm title="确认解除该动作绑定？" @confirm="handleDeleteBinding('ACTION', row.id)">
+                  <template #reference>
+                    <el-button link type="danger" size="small">解绑</el-button>
+                  </template>
+                </el-popconfirm>
+              </template>
+            </el-table-column>
           </el-table>
         </el-tab-pane>
       </el-tabs>
     </section>
 
     <!-- 反向导入草稿向导弹窗 -->
-    <el-dialog v-model="reverseVisible" title="从数仓表反向导入本体草稿" width="600px">
+    <el-drawer v-model="reverseVisible" title="从数仓表反向导入本体草稿" size="min(92vw, 600px)" class="ai-drawer">
       <el-form ref="reverseFormRef" :model="reverseForm" :rules="reverseRules" label-width="108px">
         <el-form-item label="来源服务" prop="sourceService">
           <el-select v-model="reverseForm.sourceService" style="width: 100%">
@@ -127,10 +177,10 @@
         <el-button class="ai-btn-secondary" @click="reverseVisible = false">取消</el-button>
         <el-button class="ai-btn-primary" :loading="submitting" @click="submitReverseDraft">生成草稿</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     <!-- 可视化字段映射与行/列权限弹窗 -->
-    <el-dialog v-model="mappingVisible" title="可视化字段映射与行列权限配置" width="520px">
+    <el-drawer v-model="mappingVisible" title="可视化字段映射与行列权限配置" size="min(92vw, 520px)" class="ai-drawer">
       <el-form :model="mappingForm" label-width="112px">
         <el-form-item label="行级权限字段">
           <el-input v-model="mappingForm.rowScopeField" placeholder="如 dept_id / owner_id" />
@@ -151,14 +201,18 @@
         <el-button class="ai-btn-secondary" @click="mappingVisible = false">取消</el-button>
         <el-button class="ai-btn-primary" :loading="submitting" @click="saveMapping">保存配置</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue';
+import { Checked, Upload } from '@element-plus/icons-vue';
 import { notifyError, notifySuccess, notifyWarning } from '@web/shared/utils/notify';
 import {
+  deleteDataBinding,
+  deleteKnowledgeBinding,
+  deleteOntAction,
   listDataBindings,
   listKnowledgeBindings,
   listOntActions,
@@ -176,6 +230,7 @@ const dataBindings = ref([]);
 const kbBindings = ref([]);
 const actions = ref([]);
 const lastDegradedCount = ref(0);
+const driftReasonMap = ref({});
 
 const reverseVisible = ref(false);
 const reverseFormRef = ref(null);
@@ -224,12 +279,23 @@ async function loadBindings() {
   }
 }
 
+function getDriftReason(kind, id) {
+  return driftReasonMap.value[`${kind}:${id}`] || '';
+}
+
 async function handleDriftCheck() {
   checking.value = true;
   try {
     const res = await runDriftCheck(null);
     const report = res.data;
     lastDegradedCount.value = report?.degradedCount || 0;
+    const nextReasons = {};
+    for (const item of report?.items || []) {
+      if (item?.kind && item?.bindingId != null && item?.reason && item?.status !== 'SYNCED') {
+        nextReasons[`${item.kind}:${item.bindingId}`] = item.reason;
+      }
+    }
+    driftReasonMap.value = nextReasons;
     if ((report?.driftedCount || 0) > 0) {
       notifyWarning(`体检完成：发现 ${report.driftedCount} 项漂移`);
     } else {
@@ -240,6 +306,22 @@ async function handleDriftCheck() {
     notifyError(err?.message || '漂移体检失败');
   } finally {
     checking.value = false;
+  }
+}
+
+async function handleDeleteBinding(kind, id) {
+  try {
+    if (kind === 'DATA') {
+      await deleteDataBinding(id);
+    } else if (kind === 'KNOWLEDGE') {
+      await deleteKnowledgeBinding(id);
+    } else if (kind === 'ACTION') {
+      await deleteOntAction(id);
+    }
+    notifySuccess('已解除绑定');
+    await loadBindings();
+  } catch (err) {
+    notifyError(err?.message || '解除绑定失败');
   }
 }
 
@@ -324,7 +406,7 @@ onMounted(loadBindings);
 .ont-card {
   background: var(--ai-bg-card);
   border: 1px solid var(--ai-border-card);
-  border-radius: 14px;
+  border-radius: var(--ai-radius-card, 0);
   padding: 16px;
   box-shadow: var(--ai-shadow-card);
 }
@@ -402,6 +484,23 @@ onMounted(loadBindings);
 .ont-pill.is-synced {
   background: var(--ai-color-primary-bg);
   color: var(--ai-color-primary);
+}
+
+.ont-pill.is-unknown {
+  background: var(--ai-bg-soft);
+  color: var(--ai-color-warning-strong);
+}
+
+.drift-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.drift-reason {
+  font-size: 12px;
+  color: var(--ai-text-secondary);
 }
 
 .col-editor {

@@ -1,5 +1,5 @@
 <template>
-  <div class="skill-manage-page">
+  <div class="skill-manage-page tm-page">
     <div class="page-head ai-card-tech">
       <div>
         <h2 class="page-title">技能中心（Skills）</h2>
@@ -33,10 +33,6 @@
         <el-option label="已发布" value="PUBLISHED" />
         <el-option label="草稿" value="DRAFT" />
       </el-select>
-      <div class="ai-filter-actions">
-        <el-button type="primary" @click="loadData">搜索</el-button>
-        <el-button @click="resetFilters">重置</el-button>
-      </div>
     </div>
 
     <el-skeleton v-if="loading" :rows="6" animated class="ai-card-tech table-wrap" />
@@ -61,19 +57,9 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="240" align="center" fixed="right">
+        <el-table-column label="操作" :width="actionColumnWidth" align="center" fixed="right">
           <template #default="{ row }">
-            <el-button link type="primary" @click="openEditor(row)">编辑</el-button>
-            <el-button
-              v-if="row.status !== 'PUBLISHED'"
-              link
-              type="success"
-              @click="handlePublish(row)"
-            >
-              发布
-            </el-button>
-            <el-button link @click="handleExport(row)">导出</el-button>
-            <el-button link type="danger" @click="handleDelete(row)">删除</el-button>
+            <AiTableActions :actions="getRowActions(row)" />
           </template>
         </el-table-column>
       </el-table>
@@ -137,7 +123,7 @@
     </el-drawer>
 
     <!-- 导入 SKILL.md 弹窗 -->
-    <el-dialog v-model="importVisible" title="导入标准 SKILL.md" width="640px">
+    <el-drawer v-model="importVisible" title="导入标准 SKILL.md" size="min(92vw, 640px)" class="ai-drawer">
       <el-input
         v-model="importText"
         type="textarea"
@@ -148,22 +134,35 @@
         <el-button @click="importVisible = false">取消</el-button>
         <el-button type="primary" :loading="importing" @click="handleImport">解析并导入</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     <!-- 导出预览弹窗 -->
-    <el-dialog v-model="exportVisible" title="导出 SKILL.md" width="640px">
+    <el-drawer v-model="exportVisible" title="导出 SKILL.md" size="min(92vw, 640px)" class="ai-drawer">
       <el-input v-model="exportText" type="textarea" :rows="12" readonly />
       <template #footer>
         <el-button @click="exportVisible = false">关闭</el-button>
         <el-button type="primary" @click="copyExport">复制全文</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue';
-import { ElMessage, ElMessageBox, ElNotification } from 'element-plus';
+import { computed, onMounted, reactive, ref, watch } from 'vue';
+import { ElMessageBox } from 'element-plus';
+import { AiTableActions, computeTableActionColumnWidth } from '@web/shared';
+
+const actionColumnWidth = computed(() => computeTableActionColumnWidth(list.value, getRowActions));
+import { notifyLongTask, notifySuccess, notifyWarning } from '@web/shared/utils/notify';
+
+function getRowActions(row) {
+  return [
+    { key: 'edit', label: '编辑', tone: 'primary', handler: () => openEditor(row) },
+    { key: 'publish', label: '发布', tone: 'primary', visible: row.status !== 'PUBLISHED', handler: () => handlePublish(row) },
+    { key: 'export', label: '导出', tone: 'primary', handler: () => handleExport(row) },
+    { key: 'delete', label: '删除', danger: true, handler: () => handleDelete(row) }
+  ];
+}
 import { Plus, Refresh, Upload } from '@element-plus/icons-vue';
 import {
   listSkills,
@@ -268,10 +267,10 @@ async function handleSave() {
   try {
     if (form.id) {
       await updateSkill({ ...form });
-      ElMessage.success('技能已更新');
+      notifySuccess('技能已更新');
     } else {
       await createSkill({ ...form });
-      ElMessage.success('技能草稿已创建');
+      notifySuccess('技能草稿已创建');
     }
     drawerVisible.value = false;
     await loadData();
@@ -282,19 +281,19 @@ async function handleSave() {
 
 async function handlePublish(row) {
   await publishSkill(row.id);
-  ElNotification.success({ title: '技能已发布', message: `「${row.name}」已可被 Agent 渐进式加载` });
+  notifyLongTask({ type: 'success', title: '技能已发布', message: `「${row.name}」已可被 Agent 渐进式加载` });
   await loadData();
 }
 
 async function handleImport() {
   if (!importText.value.trim()) {
-    ElMessage.warning('请粘贴 SKILL.md 内容');
+    notifyWarning('请粘贴 SKILL.md 内容');
     return;
   }
   importing.value = true;
   try {
     await importSkillMd(importText.value);
-    ElMessage.success('SKILL.md 导入成功');
+    notifySuccess('SKILL.md 导入成功');
     importVisible.value = false;
     importText.value = '';
     await loadData();
@@ -311,15 +310,29 @@ async function handleExport(row) {
 
 async function copyExport() {
   await navigator.clipboard.writeText(exportText.value);
-  ElMessage.success('已复制到剪贴板');
+  notifySuccess('已复制到剪贴板');
 }
 
 async function handleDelete(row) {
-  await ElMessageBox.confirm(`确认删除技能「${row.name}」吗？`, '删除确认', { type: 'warning' });
+  try {
+    await ElMessageBox.confirm(`确认删除技能「${row.name}」吗？`, '删除确认', { type: 'warning' });
+  } catch (err) {
+    if (err === 'cancel' || err === 'close') return;
+    throw err;
+  }
   await deleteSkill(row.id);
-  ElMessage.success('已删除');
+  notifySuccess('已删除');
   await loadData();
 }
+
+let filterTimer = null;
+watch(
+  () => [filters.keyword, filters.status],
+  () => {
+    if (filterTimer) clearTimeout(filterTimer);
+    filterTimer = setTimeout(() => loadData(), 300);
+  }
+);
 
 onMounted(loadData);
 </script>
@@ -336,7 +349,7 @@ onMounted(loadData);
   justify-content: space-between;
   align-items: center;
   padding: 16px 20px;
-  border-radius: 14px;
+  border-radius: var(--ai-radius-card, 0);
   flex-wrap: wrap;
   gap: 12px;
 }
@@ -366,13 +379,13 @@ onMounted(loadData);
   align-items: center;
   gap: 10px;
   padding: 12px 16px;
-  border-radius: 14px;
+  border-radius: var(--ai-radius-card, 0);
   flex-wrap: wrap;
 }
 
 .table-wrap {
   padding: 16px;
-  border-radius: 14px;
+  border-radius: var(--ai-radius-card, 0);
 }
 
 .single-line-cell {

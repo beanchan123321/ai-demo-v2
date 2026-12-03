@@ -91,6 +91,10 @@
   --ai-border-light: var(--ai-palette-border-light);
   --ai-border-divider: var(--ai-palette-divider);
   --ai-border-strong: var(--ai-palette-border-strong);
+  --ai-radius-card: 0px;
+  --ai-font-size-base: 14px;
+  --ai-font-size-sm: 12px;
+  --ai-font-size-lg: 16px;
   --ai-shadow-card: 0 2px 12px rgba(177, 192, 204, 0.25);
 
   /* ── 体验体系 L2 语义令牌（自动随主色/皮肤派生，严禁反指 L3）── */

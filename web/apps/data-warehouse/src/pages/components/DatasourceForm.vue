@@ -630,7 +630,7 @@ UI；后端调度器保留但无 UI 入口后不再有新增 schedule
 <script setup>
 import { ref, reactive, computed, watch } from 'vue';
 import { Coin, Link, Delete, Plus, Connection } from '@element-plus/icons-vue';
-import { ElMessage } from 'element-plus';
+import { notifySuccess, notifyError, notifyWarning } from '@web/shared/utils/notify';
 import { validateDatasource, createDatasource, updateDatasource, apiTestAll, apiStructure } from '@web/shared/src/api/warehouse';
 
 const props = defineProps({
@@ -1124,13 +1124,13 @@ async function handleTestConnection() {
     const result = res.data;
     if (result && result.success) {
       testPassed.value = true;
-      ElMessage.success(`连接成功${result.version ? '，版本: ' + result.version : ''}`);
+      notifySuccess(`连接成功${result.version ? '，版本: ' + result.version : ''}`);
     } else {
       testPassed.value = false;
-      ElMessage.error(result?.message || '连接失败');
+      notifyError(result?.message || '连接失败');
     }
   } catch (e) {
-    ElMessage.error('连接测试失败: ' + (e?.message || '未知错误'));
+    notifyError('连接测试失败: ' + (e?.message || '未知错误'));
   } finally {
     testLoading.value = false;
   }
@@ -1146,7 +1146,7 @@ const testAllResults = ref([]);
 
 async function handleViewStructure(index) {
   if (!props.isEdit || !props.editData?.id) {
-    ElMessage.warning('请先保存数据源后再查看数据结构');
+    notifyWarning('请先保存数据源后再查看数据结构');
     return;
   }
   structureApiName.value = apiConfig.apiDefinitions[index]?.name || `API 定义 #${index + 1}`;
@@ -1162,7 +1162,7 @@ async function handleViewStructure(index) {
       structureJson.value = raw;
     }
   } catch (e) {
-    ElMessage.error('获取数据结构失败: ' + (e?.message || '未知错误'));
+    notifyError('获取数据结构失败: ' + (e?.message || '未知错误'));
     structureDialogVisible.value = false;
   } finally {
     structureLoading.value = false;
@@ -1171,7 +1171,7 @@ async function handleViewStructure(index) {
 
 async function handleTestAllLink() {
   if (!props.isEdit || !props.editData?.id) {
-    ElMessage.warning('请先保存数据源后再逐表测试；未保存时可使用底部「测试连接」验证首个 API');
+    notifyWarning('请先保存数据源后再逐表测试；未保存时可使用底部「测试连接」验证首个 API');
     return;
   }
   testAllLoading.value = true;
@@ -1180,7 +1180,7 @@ async function handleTestAllLink() {
     testAllResults.value = res.data || [];
     testAllDialogVisible.value = true;
   } catch (e) {
-    ElMessage.error('批量测试失败: ' + (e?.message || '未知错误'));
+    notifyError('批量测试失败: ' + (e?.message || '未知错误'));
   } finally {
     testAllLoading.value = false;
   }
@@ -1198,15 +1198,15 @@ async function handleSubmit() {
     const data = buildSubmitData();
     if (props.isEdit && props.editData?.id) {
       await updateDatasource(props.editData.id, data);
-      ElMessage.success('更新成功');
+      notifySuccess('更新成功');
     } else {
       await createDatasource(data);
-      ElMessage.success('创建成功');
+      notifySuccess('创建成功');
     }
     visible.value = false;
     emit('success');
   } catch (e) {
-    ElMessage.error(e?.message || '提交失败');
+    notifyError(e?.message || '提交失败');
   } finally {
     submitLoading.value = false;
   }

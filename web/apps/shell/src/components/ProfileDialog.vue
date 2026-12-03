@@ -1,12 +1,11 @@
 <!-- 个人信息弹窗：查看（含性别行）→ 密码校验 → 编辑（姓名/手机号/邮箱/性别）三步态；手机→邮箱→性别 顺序两态统一 -->
 <template>
-  <el-dialog
+  <el-drawer
     :model-value="modelValue"
-    title="个人信息"
-    width="460px"
+    title="个人信息" size="min(92vw, 460px)"
     @update:model-value="onVisibleChange"
     @open="onOpen"
-  >
+   class="ai-drawer">
     <!-- 查看态 -->
     <el-descriptions v-if="mode === 'view'" :column="1" border size="small">
       <el-descriptions-item label="用户名">{{ displayUser.username || '-' }}</el-descriptions-item>
@@ -89,12 +88,12 @@
         <el-button type="primary" :loading="saving" @click="submitEdit">保存</el-button>
       </template>
     </template>
-  </el-dialog>
+  </el-drawer>
 </template>
 
 <script setup>
 import { computed, nextTick, ref } from 'vue';
-import { ElMessage } from 'element-plus';
+import { notifySuccess } from '@web/shared/utils/notify';
 import { useUserStore } from '@web/shared/src/store/user';
 import { getMyProfile, verifyProfilePassword, updateMyProfile } from '@web/shared/src/api/user-manage';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
@@ -259,7 +258,7 @@ async function submitEdit() {
       if (latest[key] !== undefined) patch[key] = latest[key];
     });
     userStore.updateUserProfile(patch);
-    ElMessage.success('个人信息已更新');
+    notifySuccess('个人信息已更新');
     mode.value = 'view';
   } catch (e) {
     console.error('保存个人信息失败:', e);

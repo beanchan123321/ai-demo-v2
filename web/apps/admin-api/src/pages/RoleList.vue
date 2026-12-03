@@ -23,14 +23,6 @@
             style="width: 200px"
           />
         </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="handleSearch">
-            <el-icon><Search /></el-icon>搜索
-          </el-button>
-          <el-button @click="handleReset">
-            <el-icon><RefreshLeft /></el-icon>重置
-          </el-button>
-        </el-form-item>
       </el-form>
     </el-card>
 
@@ -42,7 +34,8 @@
         </el-button>
       </div>
 
-      <el-table v-loading="loading" :data="tableData" class="tm-table">
+      <div v-if="loading" class="ai-topbar-progress" />
+      <el-table :data="tableData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }">
         <el-table-column prop="roleName" label="角色名称" min-width="120" />
         <el-table-column prop="roleCode" label="角色编码" min-width="120" />
         <el-table-column prop="deptId" label="所属单位" min-width="120">
@@ -64,36 +57,9 @@
           min-width="170"
           :formatter="row => formatDateTime(row.createTime)"
         />
-        <el-table-column label="操作" width="480" align="center" fixed="right" class-name="tm-op-cell">
+        <el-table-column label="操作" :width="actionColumnWidth" align="center" fixed="right" class-name="tm-op-cell">
           <template #default="{ row }">
-            
-            <el-button
-              link
-              :loading="rowAction === 'detail:' + row.id"
-              :disabled="!!rowAction && rowAction !== 'detail:' + row.id"
-              @click="handleShowDetail(row)"
-              v-if="hasPermission('role:view')"
-              >详情</el-button>
-            <el-button link type="primary" :disabled="!!rowAction" @click="handleEdit(row)" v-if="hasPermission('role:edit')"
-              >编辑</el-button>
-            <el-button
-              type="danger"
-              link
-              :loading="rowAction === 'del:' + row.id"
-              :disabled="!!rowAction && rowAction !== 'del:' + row.id"
-              @click="handleDelete(row)"
-              v-if="hasPermission('role:delete')"
-              >删除</el-button>
-            <el-button link :disabled="!!rowAction" @click="handleAssignMenus(row)" v-if="hasPermission('role:assign-menu')"
-              >分配菜单</el-button>
-            <el-button
-              link
-              :disabled="!!rowAction"
-              @click="handleAssignPermissions(row)"
-              v-if="hasPermission('role:assign-permission')"
-              >分配权限</el-button>
-            <el-button link :disabled="!!rowAction" @click="handleAssignUsers(row)" v-if="hasPermission('role:assign-user')"
-              >分配用户</el-button>
+            <AiTableActions :actions="getRowActions(row)" />
           </template>
         </el-table-column>
       </el-table>
@@ -118,7 +84,7 @@
 
     
     <!-- 角色详情弹窗 -->
-    <el-dialog v-model="detailVisible" title="角色详情" width="560px" destroy-on-close>
+    <el-drawer v-model="detailVisible" title="角色详情" size="min(92vw, 560px)" destroy-on-close class="ai-drawer">
       <el-descriptions :column="2" border size="small">
         <el-descriptions-item label="角色名称">{{ detailRole?.roleName }}</el-descriptions-item>
         <el-descriptions-item label="角色编码">{{ detailRole?.roleCode }}</el-descriptions-item>
@@ -137,10 +103,10 @@
         <el-descriptions-item label="已分配权限数">{{ detailRole?.permissionCount ?? 0 }}</el-descriptions-item>
         <el-descriptions-item label="描述" :span="2">{{ detailRole?.description || '—' }}</el-descriptions-item>
       </el-descriptions>
-    </el-dialog>
+    </el-drawer>
 
     <!-- Add / Edit Dialog -->
-    <el-dialog v-model="formDialogVisible" :title="formDialogTitle" width="500px" destroy-on-close @closed="resetForm">
+    <el-drawer v-model="formDialogVisible" :title="formDialogTitle" size="min(92vw, 500px)" destroy-on-close @closed="resetForm" class="ai-drawer">
       <el-form @submit.prevent ref="formRef" :model="formData" :rules="formRules" label-width="90px">
         <el-form-item label="角色名称" prop="roleName">
           <el-input v-model="formData.roleName" placeholder="请输入角色名称" />
@@ -183,10 +149,10 @@
         <el-button @click="formDialogVisible = false">取 消</el-button>
         <el-button type="primary" :loading="formSubmitting" @click="handleSubmit">确定</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     <!-- Assign Menus Dialog -->
-    <el-dialog v-model="menuDialogVisible" title="分配菜单" width="500px" destroy-on-close>
+    <el-drawer v-model="menuDialogVisible" title="分配菜单" size="min(92vw, 500px)" destroy-on-close class="ai-drawer">
       <el-tree
         ref="menuTreeRef"
         v-loading="menuTreeLoading"
@@ -201,16 +167,15 @@
         <el-button @click="menuDialogVisible = false">取 消</el-button>
         <el-button type="primary" :loading="menuSubmitting" @click="handleSaveMenus">确定</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     <!-- Assign Permissions Dialog -->
-    <el-dialog
+    <el-drawer
       v-model="permDialogVisible"
-      title="分配权限"
-      width="700px"
+      title="分配权限" size="min(92vw, 700px)"
       destroy-on-close
       @opened="loadAssignPermissions"
-    >
+     class="ai-drawer">
       <div style="margin-bottom: 12px">
         <el-select v-model="permFilterMenuId" placeholder="请选择" clearable style="width: 220px">
           <el-option v-for="item in permMenuOptions" :key="item.id" :label="item.menuName" :value="item.id" />
@@ -255,16 +220,15 @@
           @click="handleSavePermissions"
           >确定</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
 
     <!-- Assign Users Dialog -->
-    <el-dialog
+    <el-drawer
       v-model="userDialogVisible"
-      title="分配用户"
-      width="600px"
+      title="分配用户" size="min(92vw, 600px)"
       destroy-on-close
       @opened="handleUserDialogOpened"
-    >
+     class="ai-drawer">
       <el-table
         ref="userTableRef"
         v-loading="userLoading"
@@ -283,12 +247,12 @@
         <el-button @click="userDialogVisible = false">取 消</el-button>
         <el-button type="primary" :loading="userSubmitting" @click="handleSaveUsers">确定</el-button>
       </template>
-    </el-dialog>
+    </el-drawer>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted, nextTick } from 'vue';
+import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import { Search, RefreshLeft, Plus } from '@element-plus/icons-vue';
 import {
@@ -309,7 +273,65 @@ import { getMenuTree } from '@web/shared/src/api/menu';
 import { getPermissionPage } from '@web/shared/src/api/permission';
 import { getUserPage } from '@web/shared/src/api/user-manage';
 import { fetchAllPages } from '@web/shared/src/utils/fetchAllPages';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessageBox } from 'element-plus';
+import { AiTableActions, computeTableActionColumnWidth } from '@web/shared';
+
+const actionColumnWidth = computed(() => computeTableActionColumnWidth(tableData.value, getRowActions));
+import { notifySuccess, notifyError, notifyWarning } from '@web/shared/utils/notify';
+
+function getRowActions(row) {
+  return [
+    {
+      key: 'detail',
+      label: '详情',
+      visible: hasPermission('role:view'),
+      loading: rowAction.value === 'detail:' + row.id,
+      disabled: !!rowAction.value && rowAction.value !== 'detail:' + row.id,
+      handler: () => handleShowDetail(row)
+    },
+    {
+      key: 'edit',
+      label: '编辑',
+      tone: 'primary',
+      visible: hasPermission('role:edit'),
+      disabled: !!rowAction.value,
+      handler: () => handleEdit(row)
+    },
+    {
+      key: 'assignMenus',
+      label: '分配菜单',
+      tone: 'primary',
+      visible: hasPermission('role:assign-menu'),
+      disabled: !!rowAction.value,
+      handler: () => handleAssignMenus(row)
+    },
+    {
+      key: 'assignPerms',
+      label: '分配权限',
+      tone: 'primary',
+      visible: hasPermission('role:assign-permission'),
+      disabled: !!rowAction.value,
+      handler: () => handleAssignPermissions(row)
+    },
+    {
+      key: 'assignUsers',
+      label: '分配用户',
+      tone: 'primary',
+      visible: hasPermission('role:assign-user'),
+      disabled: !!rowAction.value,
+      handler: () => handleAssignUsers(row)
+    },
+    {
+      key: 'delete',
+      label: '删除',
+      danger: true,
+      visible: hasPermission('role:delete'),
+      loading: rowAction.value === 'del:' + row.id,
+      disabled: !!rowAction.value && rowAction.value !== 'del:' + row.id,
+      handler: () => handleDelete(row)
+    }
+  ];
+}
 import { hasPermission, ensurePermission } from '@web/shared/src/utils/permission';
 
 // ======================== Search ========================
@@ -378,12 +400,22 @@ const handleSearch = () => {
   fetchData();
 };
 
-const handleReset = () => {
-  searchForm.roleName = '';
-  searchForm.deptId = undefined;
-  pageNum.value = 1;
-  fetchData();
-};
+let filterTimer = null;
+watch(
+  () => ({ ...searchForm }),
+  () => {
+    clearTimeout(filterTimer);
+    filterTimer = setTimeout(() => {
+      pageNum.value = 1;
+      fetchData();
+    }, 300);
+  },
+  { deep: true }
+);
+
+onBeforeUnmount(() => {
+  clearTimeout(filterTimer);
+});
 
 // ======================== Detail Dialog ========================
 const detailVisible = ref(false);
@@ -523,10 +555,10 @@ const handleSubmit = async () => {
     };
     if (editingId.value) {
       await updateRole(editingId.value, payload);
-      ElMessage.success('更新成功');
+      notifySuccess('更新成功');
     } else {
       await createRole(payload);
-      ElMessage.success('新增成功');
+      notifySuccess('新增成功');
     }
     formDialogVisible.value = false;
     fetchData();
@@ -548,7 +580,7 @@ const handleDelete = row => {
       rowAction.value = 'del:' + row.id;
       try {
         await deleteRole(row.id);
-        ElMessage.success('删除成功');
+        notifySuccess('删除成功');
         fetchData();
       } finally {
         rowAction.value = '';
@@ -639,7 +671,7 @@ const syncPermissionsFromMenus = async (roleId, savedMenuIds) => {
     }
   } catch (e) {
     console.error('菜单-权限联动失败', e);
-    ElMessage.warning('菜单已保存，但按钮权限联动失败，可在「分配权限」中手动勾选');
+    notifyWarning('菜单已保存，但按钮权限联动失败，可在「分配权限」中手动勾选');
   }
 };
 
@@ -668,7 +700,7 @@ const handleSaveMenus = async () => {
     if (linkPermissions) {
       await syncPermissionsFromMenus(currentMenuRoleId.value, checkedKeys);
     }
-    ElMessage.success('菜单分配成功');
+    notifySuccess('菜单分配成功');
     menuDialogVisible.value = false;
   } finally {
     menuSubmitting.value = false;
@@ -794,7 +826,7 @@ const loadAssignPermissions = async () => {
     permMenuOptions.value = [];
     selectedPermIds.value = [];
     console.error('加载角色权限数据失败', e);
-    ElMessage.error('权限数据加载失败，请关闭弹窗后重试');
+    notifyError('权限数据加载失败，请关闭弹窗后重试');
   } finally {
     permLoading.value = false;
   }
@@ -845,7 +877,7 @@ const handleUserDialogOpened = async () => {
     const assignedRes = await getRoleUsers(currentUserRoleId.value);
     const assignedIds = assignedRes.data || [];
     if (!assignedIds.length) {
-      ElMessage.warning('未查询到该角色已分配的用户：若与实际不符请勿保存，保存会清空该角色的用户授权');
+      notifyWarning('未查询到该角色已分配的用户：若与实际不符请勿保存，保存会清空该角色的用户授权');
     }
     selectedUserIds.value = [...assignedIds];
 
@@ -864,7 +896,7 @@ const handleUserDialogOpened = async () => {
   } catch (e) {
     userLoadFailed.value = true;
     console.error('加载角色用户数据失败', e);
-    ElMessage.error('用户授权数据加载失败，请关闭弹窗后重试');
+    notifyError('用户授权数据加载失败，请关闭弹窗后重试');
   } finally {
     userLoading.value = false;
   }
@@ -876,13 +908,13 @@ const handleUserSelectionChange = selection => {
 
 const handleSaveUsers = async () => {
   if (userLoadFailed.value) {
-    ElMessage.error('用户授权数据未加载完成，无法保存，请关闭弹窗后重试');
+    notifyError('用户授权数据未加载完成，无法保存，请关闭弹窗后重试');
     return;
   }
   userSubmitting.value = true;
   try {
     await assignRoleUsers(currentUserRoleId.value, { userIds: selectedUserIds.value });
-    ElMessage.success('用户分配成功');
+    notifySuccess('用户分配成功');
     userDialogVisible.value = false;
   } finally {
     userSubmitting.value = false;

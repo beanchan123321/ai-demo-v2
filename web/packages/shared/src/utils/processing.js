@@ -1,6 +1,6 @@
 // + 修正 monitor/alert-event/read 死条目（api 层 url 无前导斜杠，带斜杠登记永不命中）；configHistory 与
 // ai/schema 因子串会误伤 rollback/schema/save 写接口，改走 api 层 processing:false 单点豁免
-import { ElLoading } from 'element-plus';
+// 全局处理中状态管理：不再使用整页 ElLoading 遮罩（改由各页面顶部进度条/骨架屏/按钮态承载）
 
 // 触发特效的 HTTP 方法。注意：URL去ID 改造后大量查询也走 POST，故 POST 不代表"写"——
 // 周期轮询/自动触发的 POST 必须登记进 PROCESSING_SKIP_URLS，否则页面会被周期性冻住
@@ -98,20 +98,9 @@ let pendingCount = 0;
 let showTimer = null;
 let loadingInstance = null;
 
-/** 请求发出：计数 +1，超过 SHOW_DELAY_MS 仍有未完成请求才真正弹遮罩 */
-export function beginProcessing(text) {
+/** 请求发出：已由各页面 .ai-topbar-progress / 骨架屏 / 按钮 loading 承担反馈，不再弹出全局整页遮罩 */
+export function beginProcessing() {
   pendingCount += 1;
-  if (showTimer) return;
-  showTimer = setTimeout(() => {
-    showTimer = null;
-    if (pendingCount > 0 && !loadingInstance) {
-      loadingInstance = ElLoading.service({
-        lock: true,
-        text: text || '处理中，请稍候…',
-        background: 'rgba(0, 0, 0, 0.35)'
-      });
-    }
-  }, SHOW_DELAY_MS);
 }
 
 /** 请求结束：计数 -1，归零即关遮罩（未到延迟期的直接取消定时器，不闪） */

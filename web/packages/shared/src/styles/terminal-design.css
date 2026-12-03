@@ -40,7 +40,7 @@
 .tm-page .tm-card,
 .tm-list .tm-card {
   border: 1px solid var(--ai-border-card);
-  border-radius: 12px;
+  border-radius: var(--ai-radius-card, 0);
   background: var(--ai-bg-card);
   box-shadow: none;
 }
@@ -65,7 +65,7 @@
 /* 表格：行高 40、表头 12px 中粗、卡片描边；表头不做圆角（表格容器保持直角） */
 .tm-page .tm-table.el-table,
 .tm-list .tm-table.el-table {
-  font-size: 14px;
+  font-size: var(--ai-font-size-base, 14px);
 }
 
 .tm-page .tm-table.el-table th.el-table__cell,
@@ -73,9 +73,26 @@
   height: 40px;
   padding: 0;
   background: var(--ai-bg-table-header);
-  font-size: 12px;
+  font-size: var(--ai-font-size-sm, 12px);
   font-weight: 500;
   color: var(--ai-text-table);
+}
+
+/* PC 分辨率自适应字体大小 */
+@media (max-width: 1366px) {
+  :root {
+    --ai-font-size-base: 13px;
+    --ai-font-size-sm: 12px;
+    --ai-font-size-lg: 15px;
+  }
+}
+
+@media (min-width: 1920px) {
+  :root {
+    --ai-font-size-base: 15px;
+    --ai-font-size-sm: 13px;
+    --ai-font-size-lg: 17px;
+  }
 }
 
 .tm-page .tm-table.el-table td.el-table__cell,

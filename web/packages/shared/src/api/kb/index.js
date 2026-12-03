@@ -39,9 +39,6 @@ export const rejectBiz = (bizType, bizId, comment) =>
 export const getApprovalHistory = (bizType, bizId) =>
   request({ url: `kb/approvals/${bizType}/${bizId}/history`, method: 'post', data: {} });
 
-// ---- 本体审批树（审批中心使用；本体建模入口已收口至企业本体中枢 /ontology） ----
-export const getOntClassTree = () => request({ url: 'kb/ontology/classes/tree', method: 'post', data: {} });
-
 // ---- 知识全景洞察（支持 AbortController signal） ----
 export const getInsightsOverview = (data, config = {}) =>
   request({ url: 'kb/insights/overview', method: 'post', data: data || {}, ...config });

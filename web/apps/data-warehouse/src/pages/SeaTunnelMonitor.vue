@@ -59,20 +59,13 @@
             <el-option label="已取消" value="CANCELED" />
           </el-select>
         </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="handleSearch">
-            <el-icon><Search /></el-icon>搜索
-          </el-button>
-          <el-button @click="handleReset">
-            <el-icon><RefreshLeft /></el-icon>重置
-          </el-button>
-        </el-form-item>
       </el-form>
     </el-card>
 
     <!-- 表格 -->
-    <el-card shadow="never" class="table-card tm-card">
-      <el-table :data="tableData" v-loading="loading" class="tm-table" :row-class-name="jobRowClassName">
+    <el-card shadow="never" class="table-card tm-card ai-card-tech">
+      <div v-if="loading" class="ai-topbar-progress" />
+      <el-table :data="tableData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }" :row-class-name="jobRowClassName">
         <template #empty><el-empty description="暂无 SeaTunnel 任务" :image-size="80" /></template>
         
         <el-table-column prop="jobId" label="Job ID" width="210" show-overflow-tooltip />
@@ -95,7 +88,7 @@
           width="170"
           :formatter="row => formatDateTime(row.startTime)"
         />
-        <el-table-column label="操作" width="180" fixed="right" align="center" class-name="tm-op-cell">
+        <el-table-column label="操作" width="130" fixed="right" align="center" class-name="tm-op-cell">
           <template #default="{ row }">
             
             <el-button
@@ -133,9 +126,10 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue';
+import { ref, reactive, onMounted, onBeforeUnmount, watch } from 'vue';
 import { Search, RefreshLeft, InfoFilled } from '@element-plus/icons-vue';
-import { ElMessage, ElMessageBox } from 'element-plus';
+import { ElMessageBox } from 'element-plus';
+import { notifySuccess, notifyWarning } from '@web/shared/utils/notify';
 import { getSeaTunnelJobs, stopSeaTunnelJob, restartSeaTunnelJob, getSyncTaskPage } from '@web/shared/src/api/warehouse';
 import { buildRestartMessage, RESTART_MESSAGE_DURATION, isRestartable, isStoppable } from '../utils/restartFeedback';
 import { jobStatusLabel, jobTypeLabel } from '../utils/jobStatusText';
@@ -189,12 +183,23 @@ function handleSearch() {
   pageParams.pageNum = 1;
   fetchData();
 }
-function handleReset() {
-  searchForm.keyword = '';
-  searchForm.status = undefined;
-  pageParams.pageNum = 1;
-  fetchData();
-}
+
+let filterTimer = null;
+watch(
+  () => ({ ...searchForm }),
+  () => {
+    clearTimeout(filterTimer);
+    filterTimer = setTimeout(() => {
+      pageParams.pageNum = 1;
+      fetchData();
+    }, 300);
+  },
+  { deep: true }
+);
+
+onBeforeUnmount(() => {
+  clearTimeout(filterTimer);
+});
 function handleCurrentChange(v) {
   pageParams.pageNum = v;
   fetchData();
@@ -215,7 +220,7 @@ async function handleStop(row) {
       stopLoading.value = row.jobId;
       try {
         await stopSeaTunnelJob(row.jobId);
-        ElMessage.success('任务已停止');
+        notifySuccess('任务已停止');
         fetchData();
       } catch (e) {
         console.error(e);
@@ -268,9 +273,9 @@ async function handleRestart(row) {
         pageParams.pageNum = 1;
         markHighlight(res?.data?.newJobId);
         if (msg.type === 'success') {
-          ElMessage.success({ message: msg.text, duration: RESTART_MESSAGE_DURATION });
+          notifySuccess({ message: msg.text, duration: RESTART_MESSAGE_DURATION });
         } else {
-          ElMessage.warning({ message: msg.text, duration: RESTART_MESSAGE_DURATION });
+          notifyWarning({ message: msg.text, duration: RESTART_MESSAGE_DURATION });
         }
         fetchData();
         fetchCdcStats();
