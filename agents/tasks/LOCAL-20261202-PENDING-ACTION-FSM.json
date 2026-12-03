@@ -1,0 +1,61 @@
+{
+  "schema_version": 2,
+  "task_id": "LOCAL-20261202-PENDING-ACTION-FSM",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "在 ai-agent-service 引入 Redis PendingAction 挂起/恢复状态机与响应协议升级（ANSWER/CLARIFY/CONFIRM_REQUIRED），支持多轮澄清、高危确认、取消与新话题切换",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "PendingAction + PendingActionStore",
+      "expected": "基于 StringRedisTemplate 存储 chat:pending:{sessionId}，TTL 5 分钟，包含 type/targetAgent/actionCode/slots/candidates/summary/createdAt"
+    },
+    {
+      "id": "AC-2",
+      "input": "AgentDtos 响应协议升级",
+      "expected": "向后兼容新增 responseType (ANSWER/CLARIFY/CONFIRM_REQUIRED) 与 actionPayload (CLARIFY 最多 2 业务项 + 1 固定 OTHER；CONFIRM_REQUIRED 含 actionCode/actionName/target/params/impact)"
+    },
+    {
+      "id": "AC-3",
+      "input": "AgentOrchestratorService Resume 与 Interrupt 拦截",
+      "expected": "入口拦截支持 CONFIRM确认/取消/CLARIFY选业务项/CLARIFY选其他(不猜直接引导)/切换新话题；出口拦截写入 PendingAction 并返回对应 responseType 与 actionPayload；不改工具调用内部循环与前端"
+    },
+    {
+      "id": "AC-4",
+      "input": "mvn -pl api/ai-agent-service -am test + GitNexus detect-changes",
+      "expected": "新增单测覆盖高危挂起->确认、挂起->取消、澄清->选业务项、澄清->选其他、切换新话题、TTL 过期，全量单测通过"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/ai-agent-service/src/main/java/**",
+      "api/ai-agent-service/src/test/java/**",
+      "docs/notes/notion-sync/**"
+    ],
+    "forbidden": [
+      "web/**",
+      "pom.xml",
+      "api/ontology-service/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    "docs/standards/backend/STANDARD.md",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/dto/AgentDtos.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java"
+  ],
+  "verify": [
+    "mvn -pl api/ai-agent-service -am test",
+    "scripts/gitnexus.ps1 detect-changes -Scope all"
+  ],
+  "workflow": "java-spring-change",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "status": "PASS"
+}

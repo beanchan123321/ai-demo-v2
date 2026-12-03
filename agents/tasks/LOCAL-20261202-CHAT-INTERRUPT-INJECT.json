@@ -1,0 +1,61 @@
+{
+  "schema_version": 2,
+  "task_id": "LOCAL-20261202-CHAT-INTERRUPT-INJECT",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "实现聊天执行期用户打断补充输入：ChatInterruptManager（Redis 运行态与打断队列）、入口分流 QUEUED_SUPPLEMENT、工具调用后及最终输出前注入重推理（上限 3 次）与 supplement_applied 事件",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "ChatInterruptManager",
+      "expected": "管理 chat:running:{sessionId}（TTL 防死锁）与 chat:interrupt:{sessionId}（Redis List），提供 markRunning/isRunning/clearRunning/pushSupplement/drainSupplements"
+    },
+    {
+      "id": "AC-2",
+      "input": "AgentOrchestratorService.streamRun / executeTurn 入口分流",
+      "expected": "isRunning(sessionId)==true 时不开启并行推理，pushSupplement 后立即返回 QUEUED_SUPPLEMENT；finally 确保 clearRunning"
+    },
+    {
+      "id": "AC-3",
+      "input": "AgentOrchestratorService Post-Tool 与 Pre-Final 注入",
+      "expected": "工具调用/委派完成后及最终输出前调用 drainSupplements，非空时合并注入 [用户在工具执行期间的补充输入]： 并推送 supplement_applied，触发二次推理（最多 3 次）"
+    },
+    {
+      "id": "AC-4",
+      "input": "ChatInterruptInjectTest + mvn -pl api/ai-agent-service -am test",
+      "expected": "模拟工具耗时期间并发 pushSupplement，验证注入上下文、二次推理及 finally 释放运行态标记；禁止修改前端代码"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/ai-agent-service/src/main/java/**",
+      "api/ai-agent-service/src/test/java/**",
+      "docs/notes/notion-sync/**"
+    ],
+    "forbidden": [
+      "web/**",
+      "api/kb-service/**",
+      "api/ontology-service/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    "docs/standards/backend/STANDARD.md",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java"
+  ],
+  "verify": [
+    "mvn -pl api/ai-agent-service -am test",
+    "scripts/gitnexus.ps1 detect-changes -Scope all"
+  ],
+  "workflow": "java-spring-change",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "status": "PASS"
+}

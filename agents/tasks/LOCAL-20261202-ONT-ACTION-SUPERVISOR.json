@@ -1,0 +1,66 @@
+{
+  "schema_version": 2,
+  "task_id": "LOCAL-20261202-ONT-ACTION-SUPERVISOR",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "扩展 Ontology Action 元数据（risk_level/requires_confirmation/confusable_with/required_slots）并升级 Supervisor 主控 4 步流水线 Prompt（意图消歧、易混校验、HITL 二次确认、专家委派）",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "api/ontology-service/src/main/resources/db/migration/V2__20261202_ont_action_disambiguation_metadata.sql",
+      "expected": "幂等为 ont_action 补充 risk_level/requires_confirmation/confusable_with/required_slots 4 列并初始化高危写操作与停用账号/离职回收易混对"
+    },
+    {
+      "id": "AC-2",
+      "input": "OntAction / OntologyDtos.ActionReq / OntologyHubDtos.ActionSummary / OntBindingMapper.xml / OntBindingService / OntSemanticEngineService",
+      "expected": "ontology_list_actions 与 semantic-context 返回值均包含 riskLevel、requiresConfirmation、confusableWith、requiredSlots"
+    },
+    {
+      "id": "AC-3",
+      "input": "api/ai-agent-service/src/main/resources/db/migration/V8__20261202_upgrade_supervisor_prompt.sql",
+      "expected": "升级 enterprise-supervisor system_prompt 为 4 步流水线（意图解析与本体对齐、清晰度与易混校验限 3 项、高危写操作 HITL 确认、专家委派与 [用户补充输入] 重评估）"
+    },
+    {
+      "id": "AC-4",
+      "input": "docs/architecture/data/DICTIONARY.md + mvn test + GitNexus detect-changes",
+      "expected": "数据字典同步 ont_action 新列，不改前端/状态机/工具调用框架，ontology-service 与 ai-agent-service 编译单测全过"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/ontology-service/src/main/java/**",
+      "api/ontology-service/src/main/resources/mapper/**",
+      "api/ontology-service/src/main/resources/db/migration/**",
+      "api/ontology-service/src/test/java/**",
+      "api/ai-agent-service/src/main/resources/db/migration/**",
+      "api/ai-agent-service/src/test/java/**",
+      "docs/architecture/data/DICTIONARY.md",
+      "docs/notes/notion-sync/**"
+    ],
+    "forbidden": [
+      "web/**",
+      "pom.xml",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    "docs/standards/backend/STANDARD.md",
+    "api/ontology-service/src/main/java/com/aidemo/api/ontology/entity/OntAction.java",
+    "api/ai-agent-service/src/main/resources/db/migration/V1__init_ai_agent_schema.sql"
+  ],
+  "verify": [
+    "mvn -pl api/ontology-service,api/ai-agent-service -am test",
+    "scripts/gitnexus.ps1 detect-changes -Scope all"
+  ],
+  "workflow": "java-spring-change",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "status": "PASS"
+}

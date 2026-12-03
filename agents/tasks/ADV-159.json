@@ -1,0 +1,100 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-159",
+  "from": "controller",
+  "to": "main_orchestrator",
+  "execution_mode": "STANDARD",
+  "goal": "以 /kb/bases (KbSpaceManage.vue) 为黄金样板，沉淀 @web/shared 标准页面壳组件、配置 ESLint/Stylelint 硬门禁并固化 Agent 前端规范",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "web/packages/shared/src/components/",
+      "expected": "沉淀并导出 AiPageShell.vue、AiFilterBar.vue、AiProTable.vue、AiFormDrawer.vue、AiFormDialog.vue，复用 PageHeader 与 AiTableActions"
+    },
+    {
+      "id": "AC-2",
+      "input": "web/apps/kb/src/pages/KbSpaceManage.vue",
+      "expected": "回迁消费 @web/shared 标准壳组件，视觉与交互 100% 保持一致、零回归"
+    },
+    {
+      "id": "AC-3",
+      "input": ".stylelintrc.json、web/eslint.config.js、.github/workflows/quality.yml",
+      "expected": "配置禁止硬编码色值、限制 :deep(.el-*) 覆写与禁止裸调 ElMessage/ElNotification 门禁（存量旧页 override 过渡，新增/修改强制拦截）"
+    },
+    {
+      "id": "AC-4",
+      "input": ".agent/rules/frontend-standards.md、.agent/skills/vue-feature-change/SKILL.md、.agent/skills/frontend-experience-polish/SKILL.md",
+      "expected": "固化 KbSpaceManage.vue 为全站唯一 Golden Reference，禁止从零手写 el-card+el-table+el-pagination 样板结构"
+    },
+    {
+      "id": "AC-5",
+      "input": "ESLint + Stylelint + @web/kb build + verify_agents.py + GitNexus detect-changes",
+      "expected": "全部通过，无高危断链"
+    }
+  ],
+  "scope": {
+    "write": [
+      "web/packages/shared/**",
+      "web/apps/kb/src/pages/KbSpaceManage.vue",
+      "web/eslint.config.js",
+      ".stylelintrc.json",
+      ".github/workflows/quality.yml",
+      ".agent/rules/frontend-standards.md",
+      ".agent/skills/vue-feature-change/SKILL.md",
+      ".agent/skills/frontend-experience-polish/SKILL.md",
+      "agents/tasks/ADV-159.json",
+      "agents/tasks/.active-task.json"
+    ],
+    "forbidden": [
+      "api/**",
+      "common/**",
+      "gateway/**",
+      "ops/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/frontend-standards.md",
+    "web/apps/kb/src/pages/KbSpaceManage.vue",
+    "web/packages/shared/src/components/PageHeader.vue",
+    "web/packages/shared/src/components/AiTableActions.vue",
+    "web/packages/shared/src/styles/tokens.css",
+    "web/packages/shared/src/styles/experience.css"
+  ],
+  "verify": [
+    "lint",
+    "build",
+    "verify-agents"
+  ],
+  "workflow": "vue-feature-change",
+  "standards": [
+    {
+      "id": "STD-FRONTEND",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "web/packages/shared/src/components/AiPageShell.vue",
+    "web/packages/shared/src/components/AiFilterBar.vue",
+    "web/packages/shared/src/components/AiProTable.vue",
+    "web/packages/shared/src/components/AiFormDrawer.vue",
+    "web/packages/shared/src/components/AiFormDialog.vue",
+    "web/apps/kb/src/pages/KbSpaceManage.vue"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "issue_key": "ADV-159",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-03",
+    "verification": [
+      "who_am_i",
+      "jql"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING"
+}

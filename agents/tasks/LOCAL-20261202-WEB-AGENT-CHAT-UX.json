@@ -1,0 +1,61 @@
+{
+  "schema_version": 2,
+  "task_id": "LOCAL-20261202-WEB-AGENT-CHAT-UX",
+  "from": "main_orchestrator",
+  "to": "vue_developer",
+  "execution_mode": "STANDARD",
+  "goal": "前端聊天界面适配 CLARIFY(2+1)、CONFIRM_REQUIRED 白底极简高危确认卡片及生成期打断补充输入（QUEUED_SUPPLEMENT / supplement_applied）",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "web/apps/agent/src/types/chat.ts",
+      "expected": "兼容 responseType(ANSWER/CLARIFY/CONFIRM_REQUIRED)、actionPayload、QUEUED_SUPPLEMENT，历史消息缺省按 ANSWER 处理"
+    },
+    {
+      "id": "AC-2",
+      "input": "AgentWorkbench.vue CLARIFY(2+1) 与 CONFIRM_REQUIRED 卡片",
+      "expected": "CLARIFY 前 2 业务项点击发送并锁定，第 3 项 OTHER 弱化次按钮点击锁定并聚焦输入框切 placeholder；CONFIRM_REQUIRED 白底细边框展示动作/目标/参数/影响，确认/取消发送并锁定状态"
+    },
+    {
+      "id": "AC-3",
+      "input": "AgentWorkbench.vue 生成期打断补充输入",
+      "expected": "生成期间不禁用输入框与发送按钮（文案切为补充发送），不中断 SSE 发起补充请求，立即渲染补充气泡与状态标签并在 supplement_applied 时更新"
+    },
+    {
+      "id": "AC-4",
+      "input": "npm run lint + vite build",
+      "expected": "ESLint / Stylelint 与 @web/agent build 零报错通过"
+    }
+  ],
+  "scope": {
+    "write": [
+      "web/apps/agent/src/**",
+      "web/apps/agent/tests/**",
+      "web/packages/shared/src/api/agent/**"
+    ],
+    "forbidden": [
+      "api/**",
+      "common/**",
+      "ops/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    "docs/standards/frontend/STANDARD.md",
+    "web/apps/agent/src/pages/AgentWorkbench.vue",
+    "web/packages/shared/src/api/agent/index.js"
+  ],
+  "verify": [
+    "npm run lint",
+    "npm --workspace=@web/agent run build"
+  ],
+  "workflow": "vue-feature-change",
+  "standards": [
+    {
+      "id": "STD-FRONTEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "status": "PASS"
+}

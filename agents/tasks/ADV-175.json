@@ -1,0 +1,89 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-175",
+  "from": "controller",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "阶段 P1：多格式智能解析、结构感知切分与入库成本治理——补齐 VLM Mermaid+步骤说明与降级告警、否定词/条件句完整性保护、SimHash/MinHash 近似文档去重检测与内容密度分级（跳过低密度图谱/Wiki 抽取）。",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "ExternalLayoutParser, PdfDocumentParser, OfficeDocumentParser, PlainTextMarkdownParser",
+      "expected": "VLM 将扫描件与流程图转写为 Mermaid + 步骤说明，外置不可用自动降级并告警"
+    },
+    {
+      "id": "AC-2",
+      "input": "MarkdownStructureChunker",
+      "expected": "按 #~###### 注入面包屑，优先段落聚合至 chunkSize 并保护条件句/否定句与主句在同段或同窗，代码块与表格不截断且超长表格分片补全表头"
+    },
+    {
+      "id": "AC-3",
+      "input": "DocumentCleaningChain, SimHashDeduplicator, ContentDensityEvaluator, KbIngestionOrchestrator, WikiAutoSyncListener",
+      "expected": "SimHash/MinHash 近似文档去重拦截改名/转格式副本；低密度/纯设备清单/原始日志跳过 Neo4j 图谱抽取与 LLM Wiki 合成"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/kb-service/src/main/java/com/aidemo/api/kb/ingestion/**",
+      "api/kb-service/src/main/java/com/aidemo/api/kb/base/**",
+      "api/kb-service/src/main/resources/**",
+      "api/kb-service/src/test/java/com/aidemo/api/kb/**",
+      "docs/architecture/kb-service/**",
+      "docs/architecture/data/**",
+      "agents/tasks/ADV-175.json",
+      "agents/tasks/.active-task.json"
+    ],
+    "forbidden": [
+      "web/**",
+      "gateway/**",
+      "ops/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/backend-standards.md",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/ingestion/parser/ExternalLayoutParser.java",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/ingestion/chunk/MarkdownStructureChunker.java",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/ingestion/clean/DocumentCleaningChain.java",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/ingestion/pipeline/KbIngestionOrchestrator.java"
+  ],
+  "verify": [
+    "java-compile",
+    "java-verify"
+  ],
+  "workflow": "java-spring-change",
+  "standards": [
+    {
+      "id": "SPEC-JAVA-CODING",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/kb-service/src/main/java/com/aidemo/api/kb/ingestion/parser/ExternalLayoutParser.java",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/ingestion/chunk/MarkdownStructureChunker.java",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/ingestion/clean/DocumentCleaningChain.java",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/ingestion/clean/SimHashDeduplicator.java",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/ingestion/clean/ContentDensityEvaluator.java",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/ingestion/pipeline/KbIngestionOrchestrator.java"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-128",
+    "story_key": "ADV-173",
+    "task_key": "ADV-175",
+    "subtasks": ["ADV-174", "ADV-175", "ADV-176", "ADV-177"],
+    "status": "DONE",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-03",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "gitnexus_impact"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "PASS"
+}

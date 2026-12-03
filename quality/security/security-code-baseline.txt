@@ -15,7 +15,6 @@ GW-SQLI-SANDWICH|api/kb-service/src/main/java/com/aidemo/api/kb/ingestion/store/
 GW-SQLI-SANDWICH|api/monitor-service/src/main/java/com/aidemo/api/monitor/consumer/MonitorAlertEventConsumer.java|1
 GW-SQLI-SANDWICH|api/monitor-service/src/main/java/com/aidemo/api/monitor/service/impl/NotificationChannelServiceImpl.java|1
 GW-SQLI-SANDWICH|common/src/main/java/com/aidemo/common/cluster/ClusterJobLock.java|1
-GW-SELECT-STAR|api/admin-log/src/main/resources/mapper/AdminAuditLogMapper.xml|3
 GW-SELECT-STAR|api/data-bi/src/main/resources/mapper/BiUserFavoriteMapper.xml|2
 GW-SELECT-STAR|api/data-warehouse/src/main/resources/mapper/DwDatasetDigestMapper.xml|1
 GW-SELECT-STAR|api/data-warehouse/src/main/resources/mapper/DwDatasetFieldMetaMapper.xml|1

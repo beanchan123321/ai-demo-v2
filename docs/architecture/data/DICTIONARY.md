@@ -433,7 +433,7 @@ docker cp ai-mysql:/tmp/dict-rows.txt .artifacts/mysql-export/dict-rows.txt
 | dw_materialized_table | Doris 物化表刷新配置 | 9 |
 | dw_seatunnel_job | SeaTunnel 作业执行记录 | 12 |
 | dw_sync_restart_batch | CDC 批量重启批次进度（多实例共享） | 13 |
-| dw_sync_task | 同步任务（CDC/批量，水位与作业 ID 登记） | 18 |
+| dw_sync_task | 同步任务（CDC/批量，水位与作业 ID 登记） | 19 |
 
 ```mermaid
 erDiagram
@@ -765,6 +765,7 @@ erDiagram
 | error_message | text | 是 |  | — | 最近错误信息 |
 | incremental_column | varchar(100) | 是 |  | — | 增量同步依据列名（update_time/create_time/id） |
 | last_watermark | varchar(100) | 是 |  | — | 上次同步水位线（时间戳或最大ID） |
+| exclude_columns | varchar(1000) | 是 |  | — | 排除同步列名(逗号分隔) |
 | create_by | varchar(50) | 是 |  | — | 创建人用户名 |
 | create_time | datetime | 是 |  | CURRENT_TIMESTAMP | 创建时间 |
 | update_time | datetime | 是 |  | CURRENT_TIMESTAMP | 更新时间；自动更新 |
@@ -1136,11 +1137,13 @@ erDiagram
 |---|---|---|
 | kb_approval_record | 通用审批记录(只追加) | 15 |
 | kb_base | 知识库空间 | 21 |
+| kb_base_acl_dept | 知识空间可见组织中间表 | 5 |
 | kb_category | 文档分类(树) | 12 |
 | kb_chat_message | 知识库多轮对话消息与反馈 | 11 |
 | kb_chat_session | 知识库多轮对话会话 | 8 |
 | kb_chunk | 文档切片 | 14 |
-| kb_document | 文档主表 | 22 |
+| kb_document | 文档主表 | 25 |
+| kb_document_acl_dept | 文档可见组织中间表 | 5 |
 | kb_eval_case | RAG黄金评测用例表 | 9 |
 | kb_eval_run | RAG黄金评测运行记录表 | 10 |
 | kb_wiki_page | LLM自动生成百科词条 | 18 |
@@ -1182,6 +1185,7 @@ erDiagram
 | acl_roles | varchar(512) | 否 | NULL | 可访问角色，逗号分隔，空=租户内公开 |
 | acl_dept_ids | varchar(1024) | 否 | NULL | 可见组织ID列表(逗号分隔) |
 | acl_user_ids | varchar(1024) | 否 | NULL | 可见用户ID列表(逗号分隔) |
+| security_level | varchar(16) | 否 | 'NORMAL' | 密级/隔离级别: NORMAL/HIGH/STRICT |
 | auto_publish_wiki | tinyint(1) | 否 | 0 | Wiki 自动发布开关(1=直接发布 0=待审批) |
 | rag_chunk_size | int | 否 | 300 | 默认切块大小(字符) |
 | rag_chunk_overlap | int | 否 | 40 | 切块重叠长度 |
@@ -1255,6 +1259,14 @@ erDiagram
 | window_start | int | 否 | NULL | window_content 在原文中的起始字符偏移 |
 | window_end | int | 否 | NULL | window_content 在原文中的结束字符偏移 |
 | page_no | int | 否 | NULL |  |
+| tags | varchar(512) | 是 | NULL | 标签快照 |
+| biz_entity | varchar(128) | 是 | NULL | 业务实体/岗位标识快照 |
+| doc_version | int | 否 | 1 | 所属文档版本号 |
+| doc_status | varchar(16) | 否 | 'ACTIVE' | 切片检索状态: ACTIVE/DEPRECATED |
+| org_scope | varchar(512) | 是 | NULL | 组织可见范围快照 |
+| visible_roles | varchar(512) | 是 | NULL | 可见角色快照 |
+| authority_score | decimal(4,2) | 否 | 1.00 | 权威度权重 |
+| embedding_model_version | varchar(64) | 否 | 'v1' | Embedding模型版本 |
 | sync_status | varchar(16) | 否 | 'NONE' |  |
 | deleted | bigint | 否 | 0 |  |
 | created_by | bigint | 否 | NULL |  |
@@ -1271,23 +1283,86 @@ erDiagram
 | kb_id | bigint | 否 | - |  |
 | category_id | bigint | 否 | NULL |  |
 | dept_id | bigint | 否 | NULL | 所属组织(部门)ID |
+| share_type | varchar(32) | 否 | 'SELF_DEPT' | 分享类型: SELF_DEPT(仅本单位)/SELECTED_DEPTS(选择单位) |
+| acl_dept_ids | varchar(1024) | 是 | NULL | 可见组织ID兼容列(已迁移至 kb_document_acl_dept) |
 | title | varchar(256) | 否 | - |  |
+| tags | varchar(512) | 是 | NULL | 文档标签(逗号分隔) |
+| biz_entity | varchar(128) | 是 | NULL | 业务实体/岗位标识(用于前置硬过滤与版本替换) |
 | file_url | varchar(1024) | 否 | NULL |  |
 | file_type | varchar(32) | 否 | NULL |  |
 | file_hash | varchar(64) | 否 | NULL | 文件 SHA-256 哈希 |
+| simhash | bigint | 是 | NULL | 正文64位SimHash指纹(用于近似去重) |
+| content_text | mediumtext | 是 | NULL | 手工输入文档正文内容 |
 | approval_status | varchar(16) | 否 | 'DRAFT' | DRAFT/PENDING/APPROVED/REJECTED |
 | sync_status | varchar(16) | 否 | 'NONE' | NONE/PENDING/SYNCED/FAILED，Phase 0 未使用 |
 | retry_count | int | 否 | 0 | 四库同步失败补偿重试次数 |
 | error_msg | varchar(1000) | 否 | NULL | 同步异常信息 |
 | doc_version | int | 否 | 1 | 文档版本号(从1递增) |
+| effective_date | datetime(3) | 是 | NULL | 生效日期 |
 | superseded_by | bigint | 是 | NULL | 替代本版本的新版文档ID |
 | effective_until | datetime(3) | 是 | NULL | 可选有效期截止时间 |
 | lifecycle_status | varchar(16) | 否 | 'ACTIVE' | 生命周期状态: ACTIVE/ARCHIVED/EXPIRED |
+| doc_status | varchar(16) | 否 | 'ACTIVE' | 文档检索状态: ACTIVE/DEPRECATED |
+| org_scope | varchar(512) | 是 | NULL | 组织可见范围快照 |
+| visible_roles | varchar(512) | 是 | NULL | 可见角色快照 |
+| authority_score | decimal(4,2) | 否 | 1.00 | 权威度权重(0.00~10.00) |
+| embedding_model_version | varchar(64) | 否 | 'v1' | Embedding模型版本 |
+| content_density | varchar(16) | 否 | 'NORMAL' | 信息密度级别: HIGH/NORMAL/LOW |
+| summary_zh | text | 是 | NULL | 外文核心文档中文摘要索引 |
 | deleted | bigint | 否 | 0 |  |
 | created_by | bigint | 否 | NULL |  |
 | updated_by | bigint | 否 | NULL |  |
 | created_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) |  |
 | updated_at | datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) | 否 | - |  |
+
+### kb_base_acl_dept — 知识空间可见组织中间表
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - | 主键(雪花) |
+| tenant_id | bigint | 否 | - | 租户ID |
+| kb_id | bigint | 否 | - | 知识空间ID |
+| dept_id | bigint | 否 | - | 授权可见部门ID |
+| created_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) | 创建时间 |
+
+### kb_document_acl_dept — 文档可见组织中间表
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - | 主键(雪花) |
+| tenant_id | bigint | 否 | - | 租户ID |
+| doc_id | bigint | 否 | - | 文档ID |
+| dept_id | bigint | 否 | - | 授权可见部门ID |
+| created_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) | 创建时间 |
+
+### kb_knowledge_gap — RAG知识缺口记录表
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - | 主键(雪花) |
+| tenant_id | bigint | 否 | - | 租户ID |
+| kb_id | bigint | 是 | NULL | 知识空间ID |
+| query_text | varchar(1024) | 否 | - | 用户原始问句 |
+| rewritten_query | varchar(1024) | 是 | NULL | 改写后问句 |
+| top_score | decimal(6,4) | 否 | 0.0000 | 最高Rerank分数 |
+| threshold | decimal(6,4) | 否 | 0.3500 | 拒答阈值 |
+| hit_count | int | 否 | 1 | 累计提问次数 |
+| resolved | tinyint(1) | 否 | 0 | 是否已解决: 0=未解决 1=已解决 |
+| created_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) |  |
+| updated_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) |  |
+
+### kb_synonym — 企业同义词与黑话映射表
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - | 主键(雪花) |
+| tenant_id | bigint | 否 | - | 租户ID |
+| kb_id | bigint | 是 | NULL | 可选绑定空间ID(NULL=租户全局) |
+| term | varchar(128) | 否 | - | 标准词/黑话词条 |
+| synonyms | varchar(1024) | 否 | - | 同义词/简称列表(逗号分隔) |
+| deleted | bigint | 否 | 0 |  |
+| created_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) |  |
+| updated_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) |  |
 
 ### kb_wiki_page — LLM自动生成百科词条
 
@@ -1370,6 +1445,8 @@ erDiagram
 | kb_category.parent_id | kb_category.id | 分类树自关联，0=根 |
 | kb_document.kb_id | kb_base.id | 文档归属知识库 |
 | kb_document.category_id | kb_category.id | 文档归属分类 |
+| kb_base_acl_dept.kb_id | kb_base.id | 知识空间授权可见组织关联 |
+| kb_document_acl_dept.doc_id | kb_document.id | 文档授权可见组织关联 |
 | kb_chunk.doc_id | kb_document.id | 切片归属文档 |
 | kb_wiki_page.kb_id | kb_base.id | 词条归属知识库 |
 | kb_wiki_page.category_id | kb_category.id | 词条归属分类 |
@@ -1387,7 +1464,9 @@ erDiagram
     kb_base ||--o{ kb_category : "kb_id"
     kb_category ||--o{ kb_category : "parent_id"
     kb_base ||--o{ kb_document : "kb_id"
+    kb_base ||--o{ kb_base_acl_dept : "kb_id"
     kb_category ||--o{ kb_document : "category_id"
+    kb_document ||--o{ kb_document_acl_dept : "doc_id"
     kb_document ||--o{ kb_chunk : "doc_id"
     kb_base ||--o{ kb_wiki_page : "kb_id"
     kb_category ||--o{ kb_wiki_page : "category_id"
@@ -1488,12 +1567,35 @@ erDiagram
 | id | bigint | 否 | - | 主键(雪花) |
 | tenant_id | bigint | 否 | - | 租户ID |
 | kb_id | bigint | 否 | - | 知识库空间ID |
+| scenario_code | varchar(64) | 是 | NULL | 25类回归场景编码 |
+| source_trace_id | varchar(64) | 是 | NULL | 来源Trace ID(点踩沉淀) |
 | question | varchar(1024) | 否 | - | 评测问题 |
 | expected_doc_ids | text | 是 | NULL | 期望命中文档ID列表(JSON数组) |
 | expected_keywords | text | 是 | NULL | 期望命中关键词列表(JSON数组) |
 | enabled | tinyint(1) | 否 | 1 | 是否启用: 1=启用 0=停用 |
 | created_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) | 创建时间 |
 | updated_at | datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3) | 否 | - | 更新时间 |
+
+### kb_rag_trace — RAG全链路可观测Trace表
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - | 主键(雪花) |
+| tenant_id | bigint | 否 | - | 租户ID |
+| trace_id | varchar(64) | 否 | - | 全链路Trace ID |
+| session_id | bigint | 是 | NULL | 会话ID |
+| kb_id | bigint | 是 | NULL | 知识空间ID |
+| user_id | bigint | 是 | NULL | 用户ID |
+| raw_query | varchar(1024) | 否 | - | 原始问句 |
+| rewritten_query | varchar(1024) | 是 | NULL | 改写后问句 |
+| pre_filter_json | text | 是 | NULL | 前置硬过滤条件 |
+| recall_detail_json | mediumtext | 是 | NULL | 多路召回Top-K及分数 |
+| rerank_detail_json | mediumtext | 是 | NULL | Rerank后列表与阈值判定 |
+| prompt_summary | text | 是 | NULL | 最终Prompt摘要 |
+| route_target | varchar(32) | 否 | 'KB' | 路由目标 |
+| path_mode | varchar(32) | 否 | 'AGENTIC_PARALLEL' | 快慢路径模式 |
+| latency_ms | bigint | 否 | 0 | 检索耗时(毫秒) |
+| created_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) |  |
 
 ### kb_eval_run — RAG黄金评测运行记录表（kb_service）
 
@@ -1704,8 +1806,30 @@ erDiagram
 
 ### ont_action — 本体行动绑定表
 
-- `id`, `tenant_id`, `class_id`, `action_code`, `action_name`, `aliases_json`, `description`, `target_type` (`TOOL`/`SKILL`), `target_code`, `param_mapping_json`, `required_perm_code`, `require_approval`, `drift_status`, `enabled`, `created_at`, `updated_at`
+- `id`, `tenant_id`, `class_id`, `action_code`, `action_name`, `aliases_json`, `description`, `target_type` (`TOOL`/`SKILL`), `target_code`, `param_mapping_json`, `required_perm_code`, `require_approval`, `risk_level` (`LOW`/`MEDIUM`/`HIGH`), `requires_confirmation` (`0`/`1`), `confusable_with` (JSON 数组，易混 `action_code`), `required_slots` (JSON 数组，必填槽位), `drift_status`, `enabled`, `created_at`, `updated_at`
 
 ### ont_version_snapshot — 本体版本快照表
 
 - `id`, `tenant_id`, `version_tag`, `snapshot_json`, `published_by`, `created_at`
+
+
+---
+
+## 日志域统一与数仓等保审计派生（2026-12-03）
+
+### sys_user_log.user_operation_log 增量列（Flyway V2__20261203_unify_operation_audit_log.sql）
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| is_audit | tinyint(1) | 否 | 0 | 是否属于等保审计事件（0=否, 1=是） |
+| risk_level | varchar(16) | 否 | LOW | 风险等级（LOW / MEDIUM / HIGH） |
+| resource_type | varchar(64) | 是 | NULL | 操作对象类型（如 SYS_USER / SYS_ROLE / SYS_CONFIG） |
+| resource_id | varchar(64) | 是 | NULL | 操作对象主键或业务标识 |
+| before_value | text | 是 | NULL | 变更前关键快照（已脱敏） |
+| after_value | text | 是 | NULL | 变更后关键快照（已脱敏） |
+| trace_id | varchar(64) | 是 | NULL | 全链路追踪 ID |
+
+### 等保审计派生表（Doris DWD：`datahub.dwd_admin_audit_log`）
+
+- 等保审计由 `user_operation_log` 源头单写，经 SeaTunnel CDC (`ops/seatunnel/jobs/cdc_user_operation_log.conf`) → Doris ODS (`datahub.cdc_user_operation_log`) → Doris DWD (`datahub.dwd_admin_audit_log`，`DUPLICATE KEY`，按 `event_time` 按天动态分区留存 185 天，只读隔离) 清洗派生。
+- 原 MySQL 独立审计表已于 2026-12-03 全链路下线清理（`ops/mysql/init/03-log-schema.sql` 现为 5 张活跃表）。

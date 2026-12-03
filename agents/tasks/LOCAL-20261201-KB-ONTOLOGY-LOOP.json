@@ -1,0 +1,64 @@
+{
+  "schema_version": 2,
+  "task_id": "LOCAL-20261201-KB-ONTOLOGY-LOOP",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "打通 kb-service 知识绑定主链路 + 轻量元数据入仓建模 + 治理 Action 闭环（kb-service 内部校验端点 -> data-warehouse CDC/ADS/数据集 -> ai-agent-service Flyway 工具注册 -> ontology-service 三绑定与快照发布 -> 全链路验收）",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "api/kb-service POST /internal/kb/asset-exists",
+      "expected": "按 targetType (KB_SPACE|KB_DOCUMENT|KB_WIKI) 与 targetId 校验是否存在且未逻辑删除（SQL 在 MyBatis XML 中），强制 X-Internal-Token 与 HMAC 身份签名校验"
+    },
+    {
+      "id": "AC-2",
+      "input": "data-warehouse 原生接口（数据源/CDC/ADS/数据集）",
+      "expected": "创建 kb_service 5 个 CDC 任务（kb_wiki_page 排除 summary 列，禁止同步 kb_chunk/kb_chat_session/kb_chat_message），创建 3 张 ADS 表并注册至 02_知识资产域 数据集及状态枚举字典"
+    },
+    {
+      "id": "AC-3",
+      "input": "api/ai-agent-service Flyway V6 迁移脚本",
+      "expected": "对齐 kb_hybrid_search/kb_wiki_lookup/kb_wiki_resynthesize，新增 6 个 KB 治理工具，停用旧 kb-service 本体树工具 ontology_class_list"
+    },
+    {
+      "id": "AC-4",
+      "input": "ontology-service 原生接口",
+      "expected": "完成 KnowledgeBase/Document/WikiPage Data 绑定与关系建模、User/Role Knowledge 绑定、9 个 KB Action 绑定并发布快照；drift-check 三类绑定全量 SYNCED，semantic-context/preview-objects/Action 闭环验收通过"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/kb-service/src/main/java/com/aidemo/api/kb/internal/**",
+      "api/kb-service/src/main/java/com/aidemo/api/kb/base/mapper/**",
+      "api/kb-service/src/main/resources/mapper/**",
+      "api/kb-service/src/test/java/com/aidemo/api/kb/**",
+      "api/ai-agent-service/src/main/resources/db/migration/V6__register_kb_governance_tools.sql",
+      "docs/architecture/data/DICTIONARY.md",
+      "docs/notes/notion-sync/sync.md"
+    ],
+    "forbidden": [
+      "web/**",
+      "pom.xml",
+      "ops/mysql/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    "docs/standards/backend/STANDARD.md",
+    "api/ontology-service/src/main/java/com/aidemo/api/ontology/client/OntologyDownstreamClient.java"
+  ],
+  "verify": [
+    "mvn -pl api/kb-service -am test",
+    "scripts/gitnexus.ps1 detect-changes -Scope all"
+  ],
+  "workflow": "java-spring-change",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "status": "PASS"
+}

@@ -31,7 +31,7 @@ owner: java_developer
 | 规则ID | 级别 | 执行要求 | 核验方法 |
 | --- | --- | --- | --- |
 | SPEC-DATA-ACCESS-01 | MUST | 统一原生MyBatis，不混用MyBatis-Plus扩展或自造ORM | POM与import检查 |
-| SPEC-DATA-ACCESS-02 | MUST | 值参数使用#{...}绑定，动态表/列/排序仅允许可信白名单 | 恶意SQL输入负例 |
+| SPEC-DATA-ACCESS-02 | MUST | 值参数使用#{...}绑定，动态表/列/排序仅允许可信白名单；MySQL 模糊查询 `LIKE` 转义符必须写成双反斜杠 `ESCAPE '\\'`（严禁单反斜杠 `ESCAPE '\'` 导致 MySQL 解析为未闭合字符串） | 恶意SQL输入负例与模糊查询 SQL 语法检查 |
 | SPEC-DATA-ACCESS-03 | MUST | 查询选择明确字段，分页有上限及稳定排序 | 分页边界/排序重复性测试 |
 | SPEC-DATA-ACCESS-04 | MUST | 每次租户资源访问绑定可信tenantId及对象归属，不信任请求传来的归属 | 跨租户读写均拒绝且无副作用 |
 | SPEC-DATA-ACCESS-05 | MUST | 避免循环N+1访问，批量操作有分批上限和事务边界 | SQL次数与批量边界检查 |

@@ -1,0 +1,67 @@
+{
+  "execution_mode": "STANDARD",
+  "schema_version": 2,
+  "task_id": "LOCAL-20261201-ROLEGROUP-18ACTIONS",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "goal": "补齐 RoleGroup ADS 物化表/数据集/本体建模与 3 条关系，兼容 dept_id IS NULL 行级过滤，注册 18 个 Admin 平台工具并完成 5 个本体类全量 Action 绑定、快照发布与端到端闭环验收",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "RoleGroup ADS 物化表 ads_ont_role_group、数据集与 Ontology 类/属性/关系建模",
+      "expected": "ads_ont_role_group 过滤 deleted=0 且刷新有数据；数据集归入 01_组织与权限域/权限模型 含中文元数据与 status 枚举；RoleGroup 本体类及 3 条关系落库，preview-objects 兼容 dept_id IS NULL 通用角色组"
+    },
+    {
+      "id": "AC-2",
+      "input": "Flyway V5__20261201_register_remaining_admin_tools.sql 注册其余 16 个 Admin 工具",
+      "expected": "ai_tool_registry 合计 18 个 admin-api 工具（User 3、Department 4、Role 5、RoleGroup 4、Permission 2），input_schema_json 与 admin-api VO 严格对齐"
+    },
+    {
+      "id": "AC-3",
+      "input": "Ontology 绑定 18 个 Action 并发布快照",
+      "expected": "READ 类 requireApproval=false，MEDIUM/HIGH 写类 requireApproval=true，drift-check 全部 DATA 与 18 个 ACTION 均为 SYNCED"
+    },
+    {
+      "id": "AC-4",
+      "input": "跨对象 Action 闭环抽测与规范收口",
+      "expected": "User/RoleGroup preview-objects 符合行级隔离与脱敏；toggle_user_status / assign_role_users / update_role_group 均通过 403 拦截 -> 审批 -> 写回 -> 重放拒绝 -> CDC 回流；单测与 GitNexus 复核通过"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/**",
+      "api/data-warehouse/src/test/java/com/aidemo/api/warehouse/**",
+      "api/ai-agent-service/src/main/resources/db/migration/V5__20261201_register_remaining_admin_tools.sql",
+      "docs/notes/notion-sync/**",
+      "agents/tasks/LOCAL-20261201-ROLEGROUP-18ACTIONS.json"
+    ],
+    "forbidden": [
+      "api/kb-service/**",
+      "api/ai-agent-service/src/main/resources/db/migration/V4__register_admin_tools.sql"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/backend-standards.md",
+    ".agent/rules/security-baseline.md",
+    ".agent/rules/db-schema-sync.md",
+    ".agent/rules/notion-doc-sync.md"
+  ],
+  "verify": [
+    "mvn test -pl api/data-warehouse,api/ai-agent-service",
+    "powershell -ExecutionPolicy Bypass -File scripts/gitnexus.ps1 detect-changes -Scope all"
+  ],
+  "workflow": "docs/workflows/feature-delivery.json",
+  "standards": [
+    "docs/standards/backend/STANDARD.md",
+    "docs/standards/data-warehouse/STANDARD.md",
+    "docs/standards/security/STANDARD.md"
+  ],
+  "outputs": [
+    "agents/tasks/LOCAL-20261201-ROLEGROUP-18ACTIONS.json",
+    "api/ai-agent-service/src/main/resources/db/migration/V5__20261201_register_remaining_admin_tools.sql",
+    "docs/notes/notion-sync/files.json",
+    "docs/notes/notion-sync/sync.md"
+  ],
+  "independent_reviewer": "acceptance"
+}

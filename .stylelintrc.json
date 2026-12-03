@@ -3,6 +3,19 @@
   "rules": {
     "selector-class-pattern": null,
     "custom-property-pattern": null,
-    "no-descending-specificity": null
-  }
+    "no-descending-specificity": null,
+    "color-no-hex": true,
+    "function-disallowed-list": ["rgb", "rgba", "hsl", "hsla"],
+    "selector-disallowed-list": ["/:deep\\([^)]*\\.el-(button|table|card)/"]
+  },
+  "overrides": [
+    {
+      "files": ["web/packages/shared/src/styles/**/*.{css,scss}"],
+      "rules": {
+        "color-no-hex": null,
+        "function-disallowed-list": null,
+        "selector-disallowed-list": null
+      }
+    }
+  ]
 }

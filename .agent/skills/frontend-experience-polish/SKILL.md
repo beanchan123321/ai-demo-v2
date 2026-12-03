@@ -7,6 +7,8 @@ description: 全站企业级流畅交互与科技感体验抛光流水线。触�
 
 用于对 `ai-demo-v2` 的 Vue 3 + Element Plus 微应用页面进行企业级流畅交互与克制科技感抛光，统一消费 `@web/shared` 共享体验底座，严守三层多皮肤令牌红线（L1 字面色 → L2 `--ai-*` → L3 `--el-*`）。
 
+- **黄金样板对照**：所有列表/管理页抛光前必须先对照 `web/apps/kb/src/pages/KbSpaceManage.vue`（`/kb/bases`），确认页面已切换至 `AiPageShell`、`AiFilterBar`、`AiProTable`、`AiFormDrawer`/`AiFormDialog`，且符合 `--ai-radius-card: 0px` 直角规范及 ESLint/Stylelint 硬门禁。
+
 ## 8 步前端抛光流水线
 
 1. **科技感视觉分层**

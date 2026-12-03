@@ -1,0 +1,67 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-158",
+  "from": "controller",
+  "to": "vue_developer",
+  "execution_mode": "STANDARD",
+  "goal": "修复 /kb/bases (KbSpaceManage.vue) 删除确认弹窗按 ESC 报错及数据块圆角问题，与导航、菜单统一为直角风格",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "在 /kb/bases 点击删除知识库或删除分类，弹出确认框后按 ESC 或点击取消",
+      "expected": "弹窗正常关闭，不触发未捕获 Promise 异常，不执行删除接口"
+    },
+    {
+      "id": "AC-2",
+      "input": "打开 /kb/bases 页面查看筛选栏与数据表格卡片",
+      "expected": "toolbar-card 与 table-card 为直角（border-radius: 0），与顶部导航和左侧菜单风格统一"
+    }
+  ],
+  "scope": {
+    "write": [
+      "web/apps/kb/src/pages/KbSpaceManage.vue",
+      "agents/tasks/ADV-158.json"
+    ],
+    "forbidden": [
+      "api/**",
+      "common/**",
+      "gateway/**",
+      "ops/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/frontend-standards.md",
+    "web/apps/kb/src/pages/KbSpaceManage.vue"
+  ],
+  "verify": [
+    "lint",
+    "build"
+  ],
+  "workflow": "vue-feature-change",
+  "standards": [
+    {
+      "id": "STD-FRONTEND",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "web/apps/kb/src/pages/KbSpaceManage.vue"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "issue_key": "ADV-158",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-03",
+    "verification": [
+      "who_am_i",
+      "jql"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING"
+}

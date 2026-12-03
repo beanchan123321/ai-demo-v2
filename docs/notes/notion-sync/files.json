@@ -1,378 +1,423 @@
 [
-  {
-    "repo": "docs/data/DATA-DICTIONARY.md",
-    "notion": "02 · 架构与决策",
-    "status": "synced",
-    "synced_at": "2026-11-21T11:50:00+08:00"
-  },
-  {
-    "repo": "docs/standards/security/code-security.md",
-    "notion": "05 · 安全与合规",
-    "status": "synced",
-    "synced_at": "2026-11-21T11:50:00+08:00"
-  },
-  {
-    "repo": "docs/standards/security/project-security.md",
-    "notion": "05 · 安全与合规",
-    "status": "synced",
-    "synced_at": "2026-11-21T11:50:00+08:00"
-  },
-  {
-    "repo": "docs/standards/data-warehouse/data-warehouse.md",
-    "notion": "02 · 架构与决策",
-    "status": "synced",
-    "synced_at": "2026-11-21T11:50:00+08:00"
-  },
-  {
-    "repo": "docs/agents/design-system-gap/context.md",
-    "notion": "03 · 体验与设计",
-    "status": "synced",
-    "synced_at": "2026-11-21T11:50:00+08:00"
-  },
-  {
-    "repo": "docs/agents/design-system-gap/proposals/ADV-12-SC-005-ui-page-patterns.md",
-    "notion": "03 · 体验与设计",
-    "status": "synced",
-    "synced_at": "2026-11-21T11:50:00+08:00"
-  },
-  {
-    "repo": "docs/agents/design-system-gap/proposals/ADV-12-SC-006-ui-table.md",
-    "notion": "03 · 体验与设计",
-    "status": "synced",
-    "synced_at": "2026-11-21T11:50:00+08:00"
-  },
-  {
-    "repo": "docs/agents/design-system-gap/proposals/ADV-12-SC-007-ui-accessibility.md",
-    "notion": "03 · 体验与设计",
-    "status": "synced",
-    "synced_at": "2026-11-21T11:50:00+08:00"
-  },
-  {
-    "repo": "docs/agents/v1-admin-docs/drafts/tech-admin-api.md",
-    "notion": "02 · 架构与决策",
-    "status": "synced",
-    "synced_at": "2026-11-22T16:09:45+08:00",
-    "mode": "full_body"
-  },
-  {
-    "repo": "docs/agents/v1-admin-docs/drafts/tech-admin-auth.md",
-    "notion": "02 · 架构与决策",
-    "status": "synced",
-    "synced_at": "2026-11-21T18:25:00+08:00",
-    "mode": "full_body"
-  },
-  {
-    "repo": "docs/agents/v1-admin-docs/drafts/tech-admin-log.md",
-    "notion": "02 · 架构与决策",
-    "status": "synced",
-    "synced_at": "2026-11-21T18:25:00+08:00",
-    "mode": "full_body"
-  },
-  {
-    "repo": "docs/agents/v1-admin-docs/drafts/tech-admin-gateway.md",
-    "notion": "02 · 架构与决策",
-    "status": "synced",
-    "synced_at": "2026-11-22T16:09:45+08:00",
-    "mode": "full_body"
-  },
-  {
-    "repo": "docs/agents/v1-admin-docs/drafts/tech-common.md",
-    "notion": "02 · 架构与决策",
-    "status": "synced",
-    "synced_at": "2026-11-21T18:25:00+08:00",
-    "mode": "full_body"
-  },
-  {
-    "repo": "docs/agents/v1-admin-docs/drafts/requirements.md",
-    "notion": "01 · 产品与需求",
-    "status": "synced",
-    "synced_at": "2026-11-22T12:35:30+08:00",
-    "mode": "full_body"
-  },
-  {
-    "repo": "docs/agents/v1-admin-docs/drafts/product-scheme.md",
-    "notion": "01 · 产品与需求",
-    "status": "synced",
-    "synced_at": "2026-11-22T12:55:36+08:00",
-    "mode": "full_body"
-  },
-  {
-    "repo": "docs/agents/v1-admin-docs/ADV-45-ac-acceptance-checklist.xlsx",
-    "notion": "01 · 产品与需求",
-    "status": "synced",
-    "synced_at": "2026-11-22T00:05:00+08:00",
-    "mode": "reference"
-  },
-  {
-    "repo": "docs/agents/v1-admin-docs/acceptance-adv45.md",
-    "notion": "01 · 产品与需求（验收依据记录）",
-    "status": "repo_only",
-    "synced_at": "2026-11-21T23:45:00+08:00",
-    "mode": "ledger"
-  },
-  {
-    "repo": ".codex/agents/（13 单元配置 + runbooks + registry）",
-    "notion": "07 · Agent 体系（主页 + 6 子页）",
-    "status": "synced",
-    "synced_at": "2026-11-22T00:25:00+08:00",
-    "mode": "agent_system"
-  },
-  {
-    "repo": "docs/architecture/data-warehouse-and-bi.md",
-    "notion": "ai-demo-v2 项目页 → 04 · 工程与质量 分区子页《数据仓与BI看板 V1→V2 迁移方案》",
-    "status": "synced",
-    "synced_at": "2026-11-22T18:27:22+08:00",
-    "mode": "full_body",
-    "notion_url": "https://app.notion.com/p/420c164a7ba081ed8615cdba10a00617",
-    "hierarchy": "04 · 工程与质量 分区子页（Bean 2026-11-22 手动归位确认）",
-    "note": "ADV-115 补传完成（2026-11-22 18:27 +08:00，检索 0 失败，全文子页创建成功，回读抽验命中）；归位由 Bean 2026-11-22 手动完成（页面 ID 不变 420c164a-7ba0-81ed-8615-cdba10a00617）"
-  },
-  {
-    "repo": "docs/product/PRODUCT-SCHEME-DATA-PLATFORM.md",
-    "notion": "01 · 产品与需求 分区子页《数据仓与BI看板 V1→V2 迁移 · 产品方案》",
-    "status": "synced",
-    "synced_at": "2026-11-22T20:08:00+08:00",
-    "mode": "full_body",
-    "notion_url": "https://app.notion.com/p/420c164a7ba08127aeb5dd84ccbd98dd",
-    "note": "ADV-111 全文发布（PROD-DATA-PLATFORM v1.0，231 行），回读抽验命中（标题/文档码/版本头/三分离性质行）"
-  },
-  {
-    "repo": "docs/requirements/DATA-PLATFORM-REQUIREMENTS.md",
-    "notion": "01 · 产品与需求 分区子页《数据仓与BI看板 V1→V2 迁移 · 需求文档》",
-    "status": "synced",
-    "synced_at": "2026-11-22T20:08:00+08:00",
-    "mode": "full_body",
-    "notion_url": "https://app.notion.com/p/420c164a7ba08101999ae5aad70dbec2",
-    "note": "ADV-111 全文发布（REQ-DATA-PLATFORM v1.0，323 行），回读抽验命中（标题/文档码/版本头/§1/REQ-01/追踪矩阵/变更记录）"
-  },
-  {
-    "repo": "docs/architecture/data/DICTIONARY.md",
-    "notion": "02 · 架构与决策",
-    "status": "synced",
-    "synced_at": "2026-11-28T22:46:53+08:00",
-    "mode": "index_row",
-    "notion_url": "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
-    "note": "added ontology_hub three-binding & snapshot tables"
-  },
-  {
-    "repo": "docs/diagrams/db-er.drawio",
-    "notion": "02 · 架构与决策",
-    "status": "synced",
-    "synced_at": "2026-11-28T22:46:53+08:00",
-    "mode": "index_row",
-    "notion_url": "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
-    "note": "added ai_agent ER nodes & edges"
-  },
-  {
-    "repo": "docs/architecture/data-bi.md",
-    "notion": "02 · 架构与决策 分区子页《2026-11-22 data-bi 技术开发文档》",
-    "status": "synced",
-    "synced_at": "2026-11-28T22:46:14+08:00",
-    "mode": "full_body",
-    "notion_url": "https://app.notion.com/p/425c164a7ba081759cb4fe1c86355ac0",
-    "note": "ADV-143 清理批次：整页替换为 v1.1（6 Controller / 56 端点 / 13 张 bi_* 表，会议看板与行列权限改已移除注记）；回读抽验版本头、端点合计、变更记录 v1.1 行命中"
-  },
-  {
-    "repo": ".agent/rules/notion-doc-sync.md",
-    "notion": "02 · 架构与决策（文档同步闭环规则行）",
-    "status": "synced",
-    "synced_at": "2026-11-28T23:05:00+08:00",
-    "mode": "index_row",
-    "note": "ADV-148 新增统一 Notion 同步红线规则；02 分区第四条规则行已由并行代理完成并回读确认"
-  },
-  {
-    "repo": ".codex/agents/*.toml（13 单元 Notion 同步红线注入）",
-    "notion": "07 · Agent 体系（仅导航口径）",
-    "status": "repo_only",
-    "synced_at": "2026-11-28T23:00:00+08:00",
-    "mode": "ledger",
-    "note": "ADV-148 13 TOML 注入属机器配置；Notion 07 分区仅维护单元数量与链接，按 guides/notion-sync-guide.md 第 2 节不复制正文，本批无正文同步目标"
-  },
-  {
-    "repo": "agents/registry.json + 6 .codex/agents/*.toml + 5 runbooks（ADV-149 kodus/ocr 分配）",
-    "notion": "07 · Agent 体系（工具体系结论行）",
-    "status": "synced",
-    "synced_at": "2026-11-29T00:14:00+08:00",
-    "mode": "index_row",
-    "note": "ADV-149 三层分工结论行已写入 07 分区主页并回读确认（维护规则前新增「工具体系（2026-11-28 · ADV-149）」段）"
-  },
-  {
-    "repo": "agents/tools/registry.json + agents/tools/MANUAL.md + agents/registry.json + 2 .codex/agents/*.toml + 2 runbooks（ADV-151 testgen 接入）",
-    "notion": "07 · Agent 体系（工具体系结论行）",
-    "status": "synced",
-    "synced_at": "2026-11-29T01:10:00+08:00",
-    "mode": "index_row",
-    "note": "ADV-151 testgen 接入行追加到 07 分区工具体系段并回读确认（V1 testgen 移植 + ai_test_engineer/java_developer 分配 + ast-grep/JMeter 已就绪不重复）"
-  },
-  {
-    "repo": "docs/architecture/ADR-005-three-domain-service-split.md",
-    "notion": "02 · 架构与决策",
-    "status": "synced",
-    "synced_at": "2026-11-29T02:30:00+08:00",
-    "mode": "index_row",
-    "notion_url": "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
-    "note": "ADV-147：ADR 索引补 ADR-005 行（三域服务拆分，追溯登记）+ 关键资产索引新增 ADR-005 行；回读命中"
-  },
-  {
-    "repo": "docs/architecture/kb-service/CURRENT.md",
-    "notion": "02 · 架构与决策 分区子页《2026-11-29 kb-service 技术开发文档》",
-    "status": "synced",
-    "synced_at": "2026-11-29T02:30:00+08:00",
-    "mode": "index_row",
-    "notion_url": "https://app.notion.com/p/426c164a7ba081169d2fe51271dc9ef8",
-    "note": "ADV-147 建档：02 分区模块表「待建」换子页链接+v1.0 状态；正文以仓库 CURRENT.md 为 SSOT（7 Controller/33 端点/11 业务表）；回读命中"
-  },
-  {
-    "repo": "docs/architecture/monitor-service/CURRENT.md",
-    "notion": "02 · 架构与决策 分区子页《2026-11-29 monitor-service 技术开发文档》",
-    "status": "synced",
-    "synced_at": "2026-11-29T02:30:00+08:00",
-    "mode": "index_row",
-    "notion_url": "https://app.notion.com/p/426c164a7ba081bdb04fc219fc11af2c",
-    "note": "ADV-147 建档：02 分区模块表「待建」换子页链接+v1.0 状态；正文以仓库 CURRENT.md 为 SSOT（8 Controller/30 端点/7 业务表）；回读命中"
-  },
-  {
-    "repo": "docs/architecture/ai-gateway-service/CURRENT.md",
-    "notion": "02 · 架构与决策 分区子页《2026-11-29 ai-gateway-service 技术开发文档》",
-    "status": "synced",
-    "synced_at": "2026-11-29T02:30:00+08:00",
-    "mode": "index_row",
-    "notion_url": "https://app.notion.com/p/426c164a7ba0812fa835ff70de44fc0b",
-    "note": "ADV-147 建档：02 分区模块表「待建」换子页链接+v1.0 状态；正文以仓库 CURRENT.md 为 SSOT（2 Controller/7 端点/3 业务表）；回读命中"
-  },
-  {
-    "repo": "agents/tools/registry.json",
-    "notion": "07 · Agent 体系 工具体系小节",
-    "status": "synced",
-    "synced_at": "2026-11-29T08:40:00+08:00",
-    "mode": "conclusion_row",
-    "notion_url": "https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e",
-    "note": "ADV-152 练兵收口：全量质量链结论行（Sonar 15 profile 最高化+51 条清零、kodus 23 文件 0 问题、ocr 两轮 20 findings、verify+GW-SEC 绿）；细目以仓库 MANUAL/registry 为准；回读命中"
-  },
-  {
-    "repo": "agents/tools/MANUAL.md",
-    "notion": "07 · Agent 体系 工具体系小节",
-    "status": "synced",
-    "synced_at": "2026-11-29T08:40:00+08:00",
-    "mode": "conclusion_row",
-    "notion_url": "https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e",
-    "note": "ADV-152 练兵收口，与 agents/tools/registry.json 同批登记；回读命中"
-  },
-  {
-    "repo": ".artifacts/agent-system/adv152/run1/main_orchestrator/coverage-gap.md",
-    "notion": "07 · Agent 体系 工具体系小节",
-    "status": "linked_only",
-    "synced_at": "2026-11-29T08:40:00+08:00",
-    "mode": "reference_link",
-    "notion_url": "https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e",
-    "note": "覆盖率 33.2%→90% 差距与分批路线在 Notion 行内引用仓库路径（.artifacts 为本地产物不入库，仅登记指针）"
-  },
-  {
-    "repo": "agents/runbooks/*.md（13 单元唯一执行依据）+ agents/registry.json + .agent/tools/validate_design.py + docs/standards/orchestration/*（ADV-153）",
-    "notion": "07 · Agent 体系（执行模式结论行 + 规模表机器配置行 + 头部执行模式口径）",
-    "status": "synced",
-    "synced_at": "2026-11-29T12:50:00+08:00",
-    "mode": "conclusion_row",
-    "notion_url": "https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e",
-    "note": "ADV-153：双端禁用子 Agent，13 单元降级主会话角色指令库；头部口径、规模表行、执行模式结论段、维护规则 TOML→runbook 四处 update_content 命中并回读确认"
-  },
-  {
-    "repo": "agents/registry.json + agents/runbooks/*.md + .agent/skills/drawio-skill/SKILL.md（ADV-155）",
-    "notion": "07 · Agent 体系 工具体系小节",
-    "status": "synced",
-    "synced_at": "2026-11-29T13:05:00+08:00",
-    "mode": "conclusion_row",
-    "notion_url": "https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e",
-    "note": "ADV-155：drawio-skill 全员化（13 单元 registry skills 数组 + runbook Skills 行登记）；工具体系结论行 update_content 命中并回读确认"
-  },
-  {
-    "repo": "api/** + gateway/**（ADV-152 批次2 · 187 文件 Sonar 修复，commit aa4c62c + 热修 2cf6b4f）+ docs/quality/TOOLCHAIN.md + memory/notes/adv152-sonar-batch2-187-files.md",
-    "notion": "07 · Agent 体系 工具体系小节",
-    "status": "synced",
-    "synced_at": "2026-11-29T23:58:00+08:00",
-    "mode": "conclusion_row",
-    "notion_url": "https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e",
-    "note": "批次2 结论行 update_content 命中；Jira ADV-152 评论 10081；复扫 BLOCKER 0/CRITICAL 148（批次3 目标）"
-  },
-  {
-    "repo": "api/** + common/**（ADV-152 批次3/4 · Sonar CRITICAL 148→8，commit a793a4c + 9f73d08 + 60e1724）+ memory/notes/adv152-sonar-batch34-critical-clear.md",
-    "notion": "07 · Agent 体系 工具体系小节",
-    "status": "not_run",
-    "synced_at": "2026-11-30T00:05:00+08:00",
-    "mode": "conclusion_row",
-    "notion_url": "https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e",
-    "note": "NOT_RUN：update_content 需审批且本会话审批策略 never，07 分区批次3/4 结论行未写入；结论文案已备于 sync.md，Notion 写权限恢复后按 sync.md 本批段落补写"
-  },
-  {
-    "repo": "docs/prd/ADV-PHASE2-ai-agent-platform.md",
-    "notion": "01 · 产品与需求",
-    "status": "pending",
-    "note": "ai-agent-service Phase 2 PRD (local SSOT)"
-  },
-  {
-    "repo": "docs/architecture/ai-agent-platform/CURRENT.md",
-    "notion": "02 · 架构与决策",
-    "status": "pending",
-    "note": "ai-agent-service architecture & tool contract"
-  },
-  {
-    "repo": "docs/architecture/ADR-ai-platform-ontology-roadmap.md",
-    "notion": "02 · 架构与决策",
-    "status": "pending",
-    "note": "Step 3A ontology-service ADR；2026-12-01 菜单清单已收口本体建模至 /ontology，Notion 正文仍 pending"
-  },
-  {
-    "repo": "docs/architecture/kb-service/CURRENT.md",
-    "notion": "02 · 架构与决策 分区子页《2026-11-29 kb-service 技术开发文档》",
-    "status": "synced",
-    "synced_at": "2026-12-01T11:13:19+08:00",
-    "mode": "index_row",
-    "notion_url": "https://app.notion.com/p/426c164a7ba081169d2fe51271dc9ef8",
-    "note": "2026-12-01 本体建模菜单收口：子页状态 v1.1、前端映射 4 页、版本结论行回读命中"
-  },
-  {
-    "repo": "ops/mysql/migration/20261201-kb-ontology-menu-retire.sql",
-    "notion": "02 · 架构与决策",
-    "status": "synced",
-    "synced_at": "2026-12-01T11:08:36+08:00",
-    "mode": "index_row",
-    "notion_url": "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
-    "note": "关键资产索引新增 kb 菜单收口迁移行；菜单 203 下线与权限码迁移回读命中"
-  },
-  {
-    "repo": "ops/mysql/init/09-kb-menu-seed.sql",
-    "notion": "02 · 架构与决策",
-    "status": "synced",
-    "synced_at": "2026-12-01T11:08:36+08:00",
-    "mode": "index_row",
-    "notion_url": "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
-    "note": "随「kb 菜单收口迁移」索引行登记：新装库菜单 203 下线，306/307/308 权限保留"
-  },
-  {
-    "repo": "ops/mysql/init/14-ontology-menu-seed.sql",
-    "notion": "02 · 架构与决策",
-    "status": "synced",
-    "synced_at": "2026-12-01T11:08:36+08:00",
-    "mode": "index_row",
-    "notion_url": "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
-    "note": "随「kb 菜单收口迁移」索引行登记：权限码 ontology:hub:view，权限 ID 不变"
-  },
-  {
-    "repo": "ops/mysql/init/02-seed-core.sql",
-    "notion": "02 · 架构与决策",
-    "status": "synced",
-    "synced_at": "2026-12-01T11:08:36+08:00",
-    "mode": "index_row",
-    "notion_url": "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
-    "note": "随「kb 菜单收口迁移」索引行登记：基线种子菜单 203 同步下线"
-  },
-  {
-    "repo": "api/kb-service/src/main/java/com/aidemo/api/kb/base/service/KbDocumentService.java",
-    "notion": "02 · 架构与决策",
-    "status": "synced",
-    "synced_at": "2026-12-01T11:55:00+08:00",
-    "mode": "index_row",
-    "notion_url": "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
-    "note": "随「KB 文档上传/归档守卫/版本链」索引行登记：ADV-156 三诉求落地（上传方式、lifecycle 守卫、版本链查询）"
-  }
+    {
+        "repo":  "docs/data/DATA-DICTIONARY.md",
+        "notion":  "02 · 架构与决策",
+        "status":  "synced",
+        "synced_at":  "2026-11-21T11:50:00+08:00"
+    },
+    {
+        "repo":  "docs/standards/security/code-security.md",
+        "notion":  "05 · 安全与合规",
+        "status":  "synced",
+        "synced_at":  "2026-11-21T11:50:00+08:00"
+    },
+    {
+        "repo":  "docs/standards/security/project-security.md",
+        "notion":  "05 · 安全与合规",
+        "status":  "synced",
+        "synced_at":  "2026-11-21T11:50:00+08:00"
+    },
+    {
+        "repo":  "docs/standards/data-warehouse/data-warehouse.md",
+        "notion":  "02 · 架构与决策",
+        "status":  "synced",
+        "synced_at":  "2026-11-21T11:50:00+08:00"
+    },
+    {
+        "repo":  "docs/agents/design-system-gap/context.md",
+        "notion":  "03 · 体验与设计",
+        "status":  "synced",
+        "synced_at":  "2026-11-21T11:50:00+08:00"
+    },
+    {
+        "repo":  "docs/agents/design-system-gap/proposals/ADV-12-SC-005-ui-page-patterns.md",
+        "notion":  "03 · 体验与设计",
+        "status":  "synced",
+        "synced_at":  "2026-11-21T11:50:00+08:00"
+    },
+    {
+        "repo":  "docs/agents/design-system-gap/proposals/ADV-12-SC-006-ui-table.md",
+        "notion":  "03 · 体验与设计",
+        "status":  "synced",
+        "synced_at":  "2026-11-21T11:50:00+08:00"
+    },
+    {
+        "repo":  "docs/agents/design-system-gap/proposals/ADV-12-SC-007-ui-accessibility.md",
+        "notion":  "03 · 体验与设计",
+        "status":  "synced",
+        "synced_at":  "2026-11-21T11:50:00+08:00"
+    },
+    {
+        "repo":  "docs/agents/v1-admin-docs/drafts/tech-admin-api.md",
+        "notion":  "02 · 架构与决策",
+        "status":  "synced",
+        "synced_at":  "2026-11-22T16:09:45+08:00",
+        "mode":  "full_body"
+    },
+    {
+        "repo":  "docs/agents/v1-admin-docs/drafts/tech-admin-auth.md",
+        "notion":  "02 · 架构与决策",
+        "status":  "synced",
+        "synced_at":  "2026-11-21T18:25:00+08:00",
+        "mode":  "full_body"
+    },
+    {
+        "repo":  "docs/agents/v1-admin-docs/drafts/tech-admin-log.md",
+        "notion":  "02 · 架构与决策",
+        "status":  "synced",
+        "synced_at":  "2026-11-21T18:25:00+08:00",
+        "mode":  "full_body"
+    },
+    {
+        "repo":  "docs/agents/v1-admin-docs/drafts/tech-admin-gateway.md",
+        "notion":  "02 · 架构与决策",
+        "status":  "synced",
+        "synced_at":  "2026-11-22T16:09:45+08:00",
+        "mode":  "full_body"
+    },
+    {
+        "repo":  "docs/agents/v1-admin-docs/drafts/tech-common.md",
+        "notion":  "02 · 架构与决策",
+        "status":  "synced",
+        "synced_at":  "2026-11-21T18:25:00+08:00",
+        "mode":  "full_body"
+    },
+    {
+        "repo":  "docs/agents/v1-admin-docs/drafts/requirements.md",
+        "notion":  "01 · 产品与需求",
+        "status":  "synced",
+        "synced_at":  "2026-11-22T12:35:30+08:00",
+        "mode":  "full_body"
+    },
+    {
+        "repo":  "docs/agents/v1-admin-docs/drafts/product-scheme.md",
+        "notion":  "01 · 产品与需求",
+        "status":  "synced",
+        "synced_at":  "2026-11-22T12:55:36+08:00",
+        "mode":  "full_body"
+    },
+    {
+        "repo":  "docs/agents/v1-admin-docs/ADV-45-ac-acceptance-checklist.xlsx",
+        "notion":  "01 · 产品与需求",
+        "status":  "synced",
+        "synced_at":  "2026-11-22T00:05:00+08:00",
+        "mode":  "reference"
+    },
+    {
+        "repo":  "docs/agents/v1-admin-docs/acceptance-adv45.md",
+        "notion":  "01 · 产品与需求（验收依据记录）",
+        "status":  "repo_only",
+        "synced_at":  "2026-11-21T23:45:00+08:00",
+        "mode":  "ledger"
+    },
+    {
+        "repo":  ".codex/agents/（13 单元配置 + runbooks + registry）",
+        "notion":  "07 · Agent 体系（主页 + 6 子页）",
+        "status":  "synced",
+        "synced_at":  "2026-11-22T00:25:00+08:00",
+        "mode":  "agent_system"
+    },
+    {
+        "repo":  "docs/architecture/data-warehouse-and-bi.md",
+        "notion":  "ai-demo-v2 项目页 → 04 · 工程与质量 分区子页《数据仓与BI看板 V1→V2 迁移方案》",
+        "status":  "synced",
+        "synced_at":  "2026-11-22T18:27:22+08:00",
+        "mode":  "full_body",
+        "notion_url":  "https://app.notion.com/p/420c164a7ba081ed8615cdba10a00617",
+        "hierarchy":  "04 · 工程与质量 分区子页（Bean 2026-11-22 手动归位确认）",
+        "note":  "ADV-115 补传完成（2026-11-22 18:27 +08:00，检索 0 失败，全文子页创建成功，回读抽验命中）；归位由 Bean 2026-11-22 手动完成（页面 ID 不变 420c164a-7ba0-81ed-8615-cdba10a00617）"
+    },
+    {
+        "repo":  "docs/product/PRODUCT-SCHEME-DATA-PLATFORM.md",
+        "notion":  "01 · 产品与需求 分区子页《数据仓与BI看板 V1→V2 迁移 · 产品方案》",
+        "status":  "synced",
+        "synced_at":  "2026-11-22T20:08:00+08:00",
+        "mode":  "full_body",
+        "notion_url":  "https://app.notion.com/p/420c164a7ba08127aeb5dd84ccbd98dd",
+        "note":  "ADV-111 全文发布（PROD-DATA-PLATFORM v1.0，231 行），回读抽验命中（标题/文档码/版本头/三分离性质行）"
+    },
+    {
+        "repo":  "docs/requirements/DATA-PLATFORM-REQUIREMENTS.md",
+        "notion":  "01 · 产品与需求 分区子页《数据仓与BI看板 V1→V2 迁移 · 需求文档》",
+        "status":  "synced",
+        "synced_at":  "2026-11-22T20:08:00+08:00",
+        "mode":  "full_body",
+        "notion_url":  "https://app.notion.com/p/420c164a7ba08101999ae5aad70dbec2",
+        "note":  "ADV-111 全文发布（REQ-DATA-PLATFORM v1.0，323 行），回读抽验命中（标题/文档码/版本头/§1/REQ-01/追踪矩阵/变更记录）"
+    },
+    {
+        "repo":  "docs/architecture/data/DICTIONARY.md",
+        "notion":  "02 · 架构与决策",
+        "status":  "synced",
+        "synced_at":  "2026-11-28T22:46:53+08:00",
+        "mode":  "index_row",
+        "notion_url":  "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
+        "note":  "added ontology_hub three-binding \u0026 snapshot tables"
+    },
+    {
+        "repo":  "docs/diagrams/db-er.drawio",
+        "notion":  "02 · 架构与决策",
+        "status":  "synced",
+        "synced_at":  "2026-11-28T22:46:53+08:00",
+        "mode":  "index_row",
+        "notion_url":  "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
+        "note":  "added ai_agent ER nodes \u0026 edges"
+    },
+    {
+        "repo":  "docs/architecture/data-bi.md",
+        "notion":  "02 · 架构与决策 分区子页《2026-11-22 data-bi 技术开发文档》",
+        "status":  "synced",
+        "synced_at":  "2026-11-28T22:46:14+08:00",
+        "mode":  "full_body",
+        "notion_url":  "https://app.notion.com/p/425c164a7ba081759cb4fe1c86355ac0",
+        "note":  "ADV-143 清理批次：整页替换为 v1.1（6 Controller / 56 端点 / 13 张 bi_* 表，会议看板与行列权限改已移除注记）；回读抽验版本头、端点合计、变更记录 v1.1 行命中"
+    },
+    {
+        "repo":  ".agent/rules/notion-doc-sync.md",
+        "notion":  "02 · 架构与决策（文档同步闭环规则行）",
+        "status":  "synced",
+        "synced_at":  "2026-11-28T23:05:00+08:00",
+        "mode":  "index_row",
+        "note":  "ADV-148 新增统一 Notion 同步红线规则；02 分区第四条规则行已由并行代理完成并回读确认"
+    },
+    {
+        "repo":  ".codex/agents/*.toml（13 单元 Notion 同步红线注入）",
+        "notion":  "07 · Agent 体系（仅导航口径）",
+        "status":  "repo_only",
+        "synced_at":  "2026-11-28T23:00:00+08:00",
+        "mode":  "ledger",
+        "note":  "ADV-148 13 TOML 注入属机器配置；Notion 07 分区仅维护单元数量与链接，按 guides/notion-sync-guide.md 第 2 节不复制正文，本批无正文同步目标"
+    },
+    {
+        "repo":  "agents/registry.json + 6 .codex/agents/*.toml + 5 runbooks（ADV-149 kodus/ocr 分配）",
+        "notion":  "07 · Agent 体系（工具体系结论行）",
+        "status":  "synced",
+        "synced_at":  "2026-11-29T00:14:00+08:00",
+        "mode":  "index_row",
+        "note":  "ADV-149 三层分工结论行已写入 07 分区主页并回读确认（维护规则前新增「工具体系（2026-11-28 · ADV-149）」段）"
+    },
+    {
+        "repo":  "agents/tools/registry.json + agents/tools/MANUAL.md + agents/registry.json + 2 .codex/agents/*.toml + 2 runbooks（ADV-151 testgen 接入）",
+        "notion":  "07 · Agent 体系（工具体系结论行）",
+        "status":  "synced",
+        "synced_at":  "2026-11-29T01:10:00+08:00",
+        "mode":  "index_row",
+        "note":  "ADV-151 testgen 接入行追加到 07 分区工具体系段并回读确认（V1 testgen 移植 + ai_test_engineer/java_developer 分配 + ast-grep/JMeter 已就绪不重复）"
+    },
+    {
+        "repo":  "docs/architecture/ADR-005-three-domain-service-split.md",
+        "notion":  "02 · 架构与决策",
+        "status":  "synced",
+        "synced_at":  "2026-11-29T02:30:00+08:00",
+        "mode":  "index_row",
+        "notion_url":  "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
+        "note":  "ADV-147：ADR 索引补 ADR-005 行（三域服务拆分，追溯登记）+ 关键资产索引新增 ADR-005 行；回读命中"
+    },
+    {
+        "repo":  "docs/architecture/kb-service/CURRENT.md",
+        "notion":  "02 · 架构与决策 分区子页《2026-11-29 kb-service 技术开发文档》",
+        "status":  "synced",
+        "synced_at":  "2026-11-29T02:30:00+08:00",
+        "mode":  "index_row",
+        "notion_url":  "https://app.notion.com/p/426c164a7ba081169d2fe51271dc9ef8",
+        "note":  "ADV-147 建档：02 分区模块表「待建」换子页链接+v1.0 状态；正文以仓库 CURRENT.md 为 SSOT（7 Controller/33 端点/11 业务表）；回读命中"
+    },
+    {
+        "repo":  "docs/architecture/monitor-service/CURRENT.md",
+        "notion":  "02 · 架构与决策 分区子页《2026-11-29 monitor-service 技术开发文档》",
+        "status":  "synced",
+        "synced_at":  "2026-11-29T02:30:00+08:00",
+        "mode":  "index_row",
+        "notion_url":  "https://app.notion.com/p/426c164a7ba081bdb04fc219fc11af2c",
+        "note":  "ADV-147 建档：02 分区模块表「待建」换子页链接+v1.0 状态；正文以仓库 CURRENT.md 为 SSOT（8 Controller/30 端点/7 业务表）；回读命中"
+    },
+    {
+        "repo":  "docs/architecture/ai-gateway-service/CURRENT.md",
+        "notion":  "02 · 架构与决策 分区子页《2026-11-29 ai-gateway-service 技术开发文档》",
+        "status":  "synced",
+        "synced_at":  "2026-11-29T02:30:00+08:00",
+        "mode":  "index_row",
+        "notion_url":  "https://app.notion.com/p/426c164a7ba0812fa835ff70de44fc0b",
+        "note":  "ADV-147 建档：02 分区模块表「待建」换子页链接+v1.0 状态；正文以仓库 CURRENT.md 为 SSOT（2 Controller/7 端点/3 业务表）；回读命中"
+    },
+    {
+        "repo":  "agents/tools/registry.json",
+        "notion":  "07 · Agent 体系 工具体系小节",
+        "status":  "synced",
+        "synced_at":  "2026-11-29T08:40:00+08:00",
+        "mode":  "conclusion_row",
+        "notion_url":  "https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e",
+        "note":  "ADV-152 练兵收口：全量质量链结论行（Sonar 15 profile 最高化+51 条清零、kodus 23 文件 0 问题、ocr 两轮 20 findings、verify+GW-SEC 绿）；细目以仓库 MANUAL/registry 为准；回读命中"
+    },
+    {
+        "repo":  "agents/tools/MANUAL.md",
+        "notion":  "07 · Agent 体系 工具体系小节",
+        "status":  "synced",
+        "synced_at":  "2026-11-29T08:40:00+08:00",
+        "mode":  "conclusion_row",
+        "notion_url":  "https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e",
+        "note":  "ADV-152 练兵收口，与 agents/tools/registry.json 同批登记；回读命中"
+    },
+    {
+        "repo":  ".artifacts/agent-system/adv152/run1/main_orchestrator/coverage-gap.md",
+        "notion":  "07 · Agent 体系 工具体系小节",
+        "status":  "linked_only",
+        "synced_at":  "2026-11-29T08:40:00+08:00",
+        "mode":  "reference_link",
+        "notion_url":  "https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e",
+        "note":  "覆盖率 33.2%→90% 差距与分批路线在 Notion 行内引用仓库路径（.artifacts 为本地产物不入库，仅登记指针）"
+    },
+    {
+        "repo":  "agents/runbooks/*.md（13 单元唯一执行依据）+ agents/registry.json + .agent/tools/validate_design.py + docs/standards/orchestration/*（ADV-153）",
+        "notion":  "07 · Agent 体系（执行模式结论行 + 规模表机器配置行 + 头部执行模式口径）",
+        "status":  "synced",
+        "synced_at":  "2026-11-29T12:50:00+08:00",
+        "mode":  "conclusion_row",
+        "notion_url":  "https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e",
+        "note":  "ADV-153：双端禁用子 Agent，13 单元降级主会话角色指令库；头部口径、规模表行、执行模式结论段、维护规则 TOML→runbook 四处 update_content 命中并回读确认"
+    },
+    {
+        "repo":  "agents/registry.json + agents/runbooks/*.md + .agent/skills/drawio-skill/SKILL.md（ADV-155）",
+        "notion":  "07 · Agent 体系 工具体系小节",
+        "status":  "synced",
+        "synced_at":  "2026-11-29T13:05:00+08:00",
+        "mode":  "conclusion_row",
+        "notion_url":  "https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e",
+        "note":  "ADV-155：drawio-skill 全员化（13 单元 registry skills 数组 + runbook Skills 行登记）；工具体系结论行 update_content 命中并回读确认"
+    },
+    {
+        "repo":  "api/** + gateway/**（ADV-152 批次2 · 187 文件 Sonar 修复，commit aa4c62c + 热修 2cf6b4f）+ docs/quality/TOOLCHAIN.md + memory/notes/adv152-sonar-batch2-187-files.md",
+        "notion":  "07 · Agent 体系 工具体系小节",
+        "status":  "synced",
+        "synced_at":  "2026-11-29T23:58:00+08:00",
+        "mode":  "conclusion_row",
+        "notion_url":  "https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e",
+        "note":  "批次2 结论行 update_content 命中；Jira ADV-152 评论 10081；复扫 BLOCKER 0/CRITICAL 148（批次3 目标）"
+    },
+    {
+        "repo":  "api/** + common/**（ADV-152 批次3/4 · Sonar CRITICAL 148→8，commit a793a4c + 9f73d08 + 60e1724）+ memory/notes/adv152-sonar-batch34-critical-clear.md",
+        "notion":  "07 · Agent 体系 工具体系小节",
+        "status":  "not_run",
+        "synced_at":  "2026-11-30T00:05:00+08:00",
+        "mode":  "conclusion_row",
+        "notion_url":  "https://app.notion.com/p/41ec164a7ba08186a669c38fd349bf3e",
+        "note":  "NOT_RUN：update_content 需审批且本会话审批策略 never，07 分区批次3/4 结论行未写入；结论文案已备于 sync.md，Notion 写权限恢复后按 sync.md 本批段落补写"
+    },
+    {
+        "repo":  "docs/prd/ADV-PHASE2-ai-agent-platform.md",
+        "notion":  "01 · 产品与需求",
+        "status":  "pending",
+        "note":  "ai-agent-service Phase 2 PRD (local SSOT)"
+    },
+    {
+        "repo":  "docs/architecture/ai-agent-platform/CURRENT.md",
+        "notion":  "02 · 架构与决策",
+        "status":  "pending",
+        "note":  "ai-agent-service architecture \u0026 tool contract"
+    },
+    {
+        "repo":  "docs/architecture/ADR-ai-platform-ontology-roadmap.md",
+        "notion":  "02 · 架构与决策",
+        "status":  "pending",
+        "note":  "Step 3A ontology-service ADR；2026-12-01 菜单清单已收口本体建模至 /ontology，Notion 正文仍 pending"
+    },
+    {
+        "repo":  "docs/architecture/kb-service/CURRENT.md",
+        "notion":  "02 · 架构与决策 分区子页《2026-11-29 kb-service 技术开发文档》",
+        "status":  "synced",
+        "synced_at":  "2026-12-01T11:13:19+08:00",
+        "mode":  "index_row",
+        "notion_url":  "https://app.notion.com/p/426c164a7ba081169d2fe51271dc9ef8",
+        "note":  "2026-12-01 本体建模菜单收口：子页状态 v1.1、前端映射 4 页、版本结论行回读命中"
+    },
+    {
+        "repo":  "ops/mysql/migration/20261201-kb-ontology-menu-retire.sql",
+        "notion":  "02 · 架构与决策",
+        "status":  "synced",
+        "synced_at":  "2026-12-01T11:08:36+08:00",
+        "mode":  "index_row",
+        "notion_url":  "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
+        "note":  "关键资产索引新增 kb 菜单收口迁移行；菜单 203 下线与权限码迁移回读命中"
+    },
+    {
+        "repo":  "ops/mysql/init/09-kb-menu-seed.sql",
+        "notion":  "02 · 架构与决策",
+        "status":  "synced",
+        "synced_at":  "2026-12-01T11:08:36+08:00",
+        "mode":  "index_row",
+        "notion_url":  "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
+        "note":  "随「kb 菜单收口迁移」索引行登记：新装库菜单 203 下线，306/307/308 权限保留"
+    },
+    {
+        "repo":  "ops/mysql/init/14-ontology-menu-seed.sql",
+        "notion":  "02 · 架构与决策",
+        "status":  "synced",
+        "synced_at":  "2026-12-01T11:08:36+08:00",
+        "mode":  "index_row",
+        "notion_url":  "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
+        "note":  "随「kb 菜单收口迁移」索引行登记：权限码 ontology:hub:view，权限 ID 不变"
+    },
+    {
+        "repo":  "ops/mysql/init/02-seed-core.sql",
+        "notion":  "02 · 架构与决策",
+        "status":  "synced",
+        "synced_at":  "2026-12-01T11:08:36+08:00",
+        "mode":  "index_row",
+        "notion_url":  "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
+        "note":  "随「kb 菜单收口迁移」索引行登记：基线种子菜单 203 同步下线"
+    },
+    {
+        "repo":  "api/kb-service/src/main/java/com/aidemo/api/kb/base/service/KbDocumentService.java",
+        "notion":  "02 · 架构与决策",
+        "status":  "synced",
+        "synced_at":  "2026-12-01T11:55:00+08:00",
+        "mode":  "index_row",
+        "notion_url":  "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
+        "note":  "随「KB 文档上传/归档守卫/版本链」索引行登记：ADV-156 三诉求落地（上传方式、lifecycle 守卫、版本链查询）"
+    },
+    {
+        "repo":  "api/data-warehouse/src/main/resources/db/migration/V2__sync_task_exclude_columns.sql",
+        "notion":  "02 · 数据字典与表归属",
+        "status":  "not_run",
+        "synced_at":  "2026-12-01T18:30:00+08:00",
+        "mode":  "pending_sync",
+        "notion_url":  "https://app.notion.com/p/41ec164a7ba081ebb830f120b2292ea5",
+        "note":  "NOT_RUN：待补 dw_sync_task.exclude_columns 列与 DICTIONARY.md 同步登记"
+    },
+    {
+        "repo":  "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/controller/InternalOntologyController.java",
+        "notion":  "02 · 架构与决策",
+        "status":  "not_run",
+        "synced_at":  "2026-12-01T18:30:00+08:00",
+        "mode":  "pending_sync",
+        "notion_url":  "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
+        "note":  "NOT_RUN：待补 ODS(cdc_*)-\u003eADS(ads_ont_*)-\u003e数据集-\u003eOntology 薄适配层(/internal/ontology/*)架构说明"
+    },
+    {
+        "repo":  "api/admin-api/src/main/java/com/aidemo/api/admin/controller/InternalOrgController.java",
+        "notion":  "02 · 架构与决策",
+        "status":  "not_run",
+        "synced_at":  "2026-12-01T18:30:00+08:00",
+        "mode":  "pending_sync",
+        "notion_url":  "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
+        "note":  "NOT_RUN：待补 /internal/org/user-scope、Redis 实时权限快照、X-Tenant-Sig 与 Action 审批写回闭环索引行"
+    },
+    {
+        "repo":  "api/ai-agent-service/src/main/resources/db/migration/V4__register_admin_tools.sql",
+        "notion":  "02 · 架构与决策",
+        "status":  "not_run",
+        "synced_at":  "2026-12-01T18:30:00+08:00",
+        "mode":  "pending_sync",
+        "notion_url":  "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
+        "note":  "NOT_RUN：待补 admin_user_detail / admin_user_toggle_status 平台工具注册与 dispatch-action 衔接记录"
+    },
+    {
+        "repo":  "api/ai-agent-service/src/main/resources/db/migration/V5__20261201_register_remaining_admin_tools.sql",
+        "notion":  "02 · 架构与决策",
+        "status":  "not_run",
+        "synced_at":  "2026-12-01T18:50:00+08:00",
+        "mode":  "pending_sync",
+        "notion_url":  "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
+        "note":  "NOT_RUN：待补 RoleGroup 本体建模与 18 个 Admin 平台工具闭环索引行"
+    }
 ]

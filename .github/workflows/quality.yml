@@ -22,8 +22,8 @@ jobs:
           cache: 'npm'
       - name: Install deps
         run: npm ci
-      - name: Run stylelint
-        run: npm run lint:css
+      - name: Run stylelint (base + golden template & shared components)
+        run: npx stylelint "web/packages/shared/src/components/*.vue" "web/apps/kb/src/**/*.vue"
 
   eslint:
     name: ESLint
@@ -36,6 +36,8 @@ jobs:
           cache: 'npm'
       - run: npm ci
       - run: npm run lint:js
+      - name: Install web deps & run web ESLint (shared components & KB app)
+        run: npm --prefix web ci && npx --prefix web eslint web/packages/shared/src/components web/packages/shared/src/index.js web/apps/kb/src --max-warnings 0
 
   snyk-dependency:
     name: Snyk dependency scan

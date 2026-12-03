@@ -1,0 +1,84 @@
+{
+  "execution_mode": "STANDARD",
+  "schema_version": 2,
+  "task_id": "LOCAL-20261201-ONTOLOGY-RBAC-E2E",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "goal": "打通 ODS(cdc_*) -> 数仓物化表(ads_ont_*) -> 数据集 -> Ontology 本体建模与行级隔离，以及网关/服务间 Redis 实时权限与租户签名加固、Ontology <-> ai-agent-service <-> admin-api Action 审批写回与 CDC 回流全链路闭环",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "data-warehouse SeaTunnel 同步配置 exclude_columns 与 /internal/ontology/* 内部薄适配层",
+      "expected": "敏感列(password/totp_secret)被排除在 Doris cdc_* 表之外；/internal/ontology/table-columns 与 /preview-objects 复用 DatasetService/AiDataQueryService 正常响应"
+    },
+    {
+      "id": "AC-2",
+      "input": "网关/common/ontology-service/ai-agent-service 身份与权限加固",
+      "expected": "淘汰 X-Acl-Roles 头信任，统一读取 Redis auth:permissions:{userId} 快照；X-Tenant-Id 强制校验 X-Tenant-Sig；Ontology 管理写接口校验按钮权限且关联展开继承主查询行级部门过滤"
+    },
+    {
+      "id": "AC-3",
+      "input": "admin-api /internal/org/user-scope 与 ai-agent-service Action 衔接",
+      "expected": "admin-api 返回用户所属及下级部门 ID 列表；ai-agent-service 接入 admin-api 路由、/internal/agent/target-enabled、/api/agent/runs/dispatch-action 幂等执行及 Flyway V4 工具注册"
+    },
+    {
+      "id": "AC-4",
+      "input": "端到端验证(drift-check / preview-objects / Action 审批写回与 CDC 回流)",
+      "expected": "7项绑定全部 SYNCED；无权限账号 403 拦截；有权限账号触发 PENDING_APPROVAL -> approve -> dispatch 更新 MySQL 并经 SeaTunnel CDC 回流 Doris；单测与独立复核全部通过"
+    }
+  ],
+  "scope": {
+    "write": [
+      "common/src/main/java/com/aidemo/common/**",
+      "common/src/test/java/com/aidemo/common/**",
+      "gateway/admin-gateway/src/main/java/com/aidemo/gateway/**",
+      "api/admin-api/src/main/java/com/aidemo/api/admin/**",
+      "api/admin-api/src/test/java/com/aidemo/api/admin/**",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/**",
+      "api/ai-agent-service/src/main/resources/**",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/**",
+      "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/**",
+      "api/data-warehouse/src/main/resources/**",
+      "api/data-warehouse/src/test/java/com/aidemo/api/warehouse/**",
+      "api/ontology-service/src/main/java/com/aidemo/api/ontology/**",
+      "api/ontology-service/src/main/resources/**",
+      "api/ontology-service/src/test/java/com/aidemo/api/ontology/**",
+      "web/apps/ontology/src/**",
+      "ops/mysql/init/06b-data-warehouse.sql",
+      "ops/docker-compose.yml",
+      "ops/doris/be.conf",
+      "docs/architecture/data/DICTIONARY.md",
+      "docs/notes/notion-sync/**",
+      "memory/**"
+    ],
+    "forbidden": [
+      "api/kb-service/**",
+      "ops/mysql/migration/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/backend-standards.md",
+    ".agent/rules/security-baseline.md",
+    ".agent/rules/db-schema-sync.md",
+    ".agent/rules/data-warehouse-standards.md",
+    ".agent/rules/notion-doc-sync.md"
+  ],
+  "verify": [
+    "mvn test -pl common,gateway/admin-gateway,api/admin-api,api/ai-agent-service,api/data-warehouse,api/ontology-service",
+    "node .gitnexus/run.cjs detect-changes --scope all --repo ."
+  ],
+  "workflow": "docs/workflows/feature-delivery.json",
+  "standards": [
+    "docs/standards/backend/STANDARD.md",
+    "docs/standards/security/STANDARD.md",
+    "docs/standards/data-warehouse/STANDARD.md"
+  ],
+  "outputs": [
+    "agents/tasks/LOCAL-20261201-ONTOLOGY-RBAC-E2E.json",
+    "docs/architecture/data/DICTIONARY.md",
+    "docs/notes/notion-sync/files.json",
+    "docs/notes/notion-sync/sync.md"
+  ],
+  "independent_reviewer": "acceptance"
+}

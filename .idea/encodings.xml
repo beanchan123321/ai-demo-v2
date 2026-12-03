@@ -4,11 +4,13 @@
     <file url="file://$PROJECT_DIR$/api/admin-api/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/api/admin-auth/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/api/admin-log/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/api/ai-agent-service/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/api/ai-gateway-service/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/api/data-bi/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/api/data-warehouse/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/api/kb-service/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/api/monitor-service/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/api/ontology-service/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/api/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/api/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/common/src/main/java" charset="UTF-8" />

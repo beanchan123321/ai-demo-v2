@@ -1,0 +1,62 @@
+{
+  "schema_version": 2,
+  "task_id": "LOCAL-20261201-AGENT-OBS-DW",
+  "from": "main_orchestrator",
+  "to": "data_engineer",
+  "execution_mode": "STANDARD",
+  "goal": "将 ai-agent-service 轻量运行可观测指标接入数仓 03_平台可观测域（严格列排除 CDC -> ads_obs_* 物化表 -> 03_平台可观测域数据集与枚举字典 -> 只读观测本体 AgentRunMetric/AgentStepAudit -> 聚合与预览验收）",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "data-warehouse 原生 CDC 接口 (ai_agent_run, ai_agent_step, ai_route_eval_run)",
+      "expected": "使用 excludeColumns 严格排除 user_message/final_answer/messages_json/checkpoint_json/tool_args_json/tool_result_summary/detail_json，Doris DESCRIBE 确认无大文本/隐私列且行数一致"
+    },
+    {
+      "id": "AC-2",
+      "input": "MaterializedTableController + DatasetGroupController + DatasetController + AiDataQueryController",
+      "expected": "创建 ads_obs_agent_run / ads_obs_agent_step_audit / ads_obs_route_eval，建 03_平台可观测域 二级目录并注册 3 个数据集及 status/step_type/approval_status/guardrail_action 枚举字典"
+    },
+    {
+      "id": "AC-3",
+      "input": "OntologyHubController",
+      "expected": "新增只读观测类 AgentRunMetric 与 AgentStepAudit（rowScopeField=tenant_id，严禁绑定任何写 Action），发布快照并 drift-check=SYNCED"
+    },
+    {
+      "id": "AC-4",
+      "input": "ai/query 分组聚合 + AgentRunMetric/preview-objects + 规则补充",
+      "expected": "聚合查询与租户隔离预览通过且无正文/敏感字段，更新 .agent/rules/data-warehouse-standards.md，完成 GitNexus detect-changes 与 notion-doc-sync"
+    }
+  ],
+  "scope": {
+    "write": [
+      ".agent/rules/data-warehouse-standards.md",
+      "docs/notes/notion-sync/sync.md"
+    ],
+    "forbidden": [
+      "web/**",
+      "pom.xml",
+      "api/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/data-warehouse-standards.md",
+    ".agent/rules/security-baseline.md"
+  ],
+  "verify": [
+    "Doris DESCRIBE & row counts",
+    "POST /api/warehouse/ai/query",
+    "POST /api/ontology/drift-check",
+    "POST /api/ontology/classes/AgentRunMetric/preview-objects",
+    "scripts/gitnexus.ps1 detect-changes -Scope all"
+  ],
+  "workflow": "java-spring-change",
+  "standards": [
+    {
+      "id": "STD-DATA-WAREHOUSE",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    }
+  ],
+  "status": "PASS"
+}

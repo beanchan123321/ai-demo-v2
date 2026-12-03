@@ -24,7 +24,7 @@ trigger: always_on
 
 1. 执行前按 SPEC-ROUTING-MATRIX 把交付文件归属唯一责任单元；跨 ≥2 个写域的任务先拆子任务清单、落任务包（`agents/tasks/<task>.json`），单线程按依赖顺序切换对应角色手册完成，同目录同一时刻仅一个角色在写。
 2. 切换角色时按 `agents/runbooks/<unit>.md` 执行：读对应 `docs/standards/<domain>/STANDARD.md` 总则再动交付文件；工具、红线与 Jira/Notion 义务随手册生效。
-3. 架构 / 编码 / 评审 / 测试类变更的图谱红线：开工先经 `scripts/gitnexus.ps1` 的 `context` / `impact` 查调用链与影响面，并把结论写入交付记录（索引未同步先 `npm run graph:analyze`，正常由 `.git/hooks/post-commit` 自动刷新）；收尾提交前必须运行 `detect-changes -Scope all` 并记录风险结论，HIGH / CRITICAL / UNKNOWN 不得静默放行。
+3. 业务代码与调用链变更（`api/`、`common/`、`gateway/`、`web/`、`ops/` 下实现代码）的图谱红线：开工先经 `scripts/gitnexus.ps1` 的 `context` / `impact` 查调用链与影响面，并把结论写入交付记录（索引未同步先 `npm run graph:analyze`，正常由 `.git/hooks/post-commit` 自动刷新）；收尾提交前运行 `detect-changes -Scope all` 并记录风险结论（`partial`/`truncated` 最多重跑 1 次，仍异常则改用 `git diff` 核验），HIGH / CRITICAL / UNKNOWN 不得静默放行。**豁免**：纯文档（`docs/`、`memory/`）、治理资产（`AGENTS.md`、`.agent/`、`agents/`、`.codex/`）、配置模板、hook 脚本、schema 及 `.gitignore` 修改不触发 `impact` 与 `detect-changes`。
 4. 作者自测之外，交付前必须由未参与该产物的复核角色（`acceptance` 或 `code_reviewer` 手册口径）做独立复核；同一会话先后切换的作者与复核者必须对应不同交付产物，不得对同一产物既写又验。
 5. 治理与文档小修（`AGENTS.md`、`.agent/**`、治理类 docs）可由主会话直接处理。
 

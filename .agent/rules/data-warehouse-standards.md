@@ -13,3 +13,8 @@ description: 当任务涉及数据仓库建模、数据字典、ETL、指标口�
 
 - [数据仓库](../../docs/standards/data-warehouse/data-warehouse.md)
 - [数据字典](../../docs/standards/data-warehouse/data-dictionary.md)
+
+## 架构约束
+
+- **Ontology 分层绑定红线**：严格遵循「**ADS 物化表（`ads_ont_*` / `ads_obs_*`）→ 数据集分类与元数据治理 → Ontology 绑定 `ds:<datasetId>`**」三层链路。Ontology（`OntDataBinding`）仅允许通过 `ds:<datasetId>` 绑定已完成分类归档、字段中文语义与敏感/枚举元数据治理的数仓 ADS 层物化表（`ads_ont_*` / `ads_obs_*`），严禁直连 `cdc_*` / `*_cdc_data` 贴源表或绕过数据集层裸绑物理表。
+- **可观测与 AI 元数据列排除红线**：同步智能体/网关/知识库运行可观测表（`ai_agent_run`、`ai_agent_step`、`ai_route_eval_run`、`kb_wiki_page`、`kb_document` 等）进 Doris 时，**必须**通过 `excludeColumns` 排除全部对话正文、Prompt、入出参载荷及大文本列（`user_message`、`final_answer`、`messages_json`、`checkpoint_json`、`tool_args_json`、`tool_result_summary`、`detail_json`、`summary`、`content_text`），并**严禁**同步 `ai_mcp_server`、`ai_model_config`、`ai_agent`、`ai_skill`、`kb_chunk`、`kb_chat_*` 等含密钥、Prompt 或切片正文的表；只读观测本体（如 `AgentRunMetric`、`AgentStepAudit`）严禁绑定任何写类型 `OntAction`。

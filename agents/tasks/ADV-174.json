@@ -1,0 +1,102 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-174",
+  "from": "controller",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "阶段 P0：安全防越权、防串台与数据一致性——补齐结构化元数据底座（Flyway+Milvus+ES）、检索前置硬过滤与实体降级兜底、四库一致性清理与对账、间接提示词注入强隔离及语义缓存权限分区。",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "V13__kb_rag_governance_metadata.sql, KbDocument, KbChunk, MilvusVectorWriter, EsIndexWriter",
+      "expected": "补齐 tags/biz_entity/doc_version/effective_date/doc_status/org_scope/visible_roles/authority_score/embedding_model_version 并同步写入 Milvus/ES；新版审批生效自动将同 biz_entity 旧版标记 DEPRECATED 并同步更新 Milvus/ES"
+    },
+    {
+      "id": "AC-2",
+      "input": "HybridRetrievalStoreClient, KbRetrievalService",
+      "expected": "检索前置硬过滤强制包含 tenant_id + org_scope/visible_roles + doc_status=ACTIVE；支持目标实体前置硬过滤并在零命中时自动降级为无实体过滤+标题/标签强加权"
+    },
+    {
+      "id": "AC-3",
+      "input": "KbDocumentService, KbSyncCompensationJob, PromptInjectionCleaner, KbChatService, KbSemanticCacheService",
+      "expected": "删除/下架先删 Milvus/ES/Neo4j 再软删 MySQL；补偿任务定期对账清理孤儿切片；<retrieved_context> 强隔离防间接注入；语义缓存按 tenant_id+permission_hash 分区且高密级/强隔离库禁用"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/kb-service/src/main/java/com/aidemo/api/kb/**",
+      "api/kb-service/src/main/resources/**",
+      "api/kb-service/src/test/java/com/aidemo/api/kb/**",
+      "docs/architecture/kb-service/**",
+      "docs/data/**",
+      "agents/tasks/ADV-174.json",
+      "agents/tasks/.active-task.json"
+    ],
+    "forbidden": [
+      "web/**",
+      "gateway/**",
+      "ops/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/backend-standards.md",
+    ".agent/rules/security-baseline.md",
+    ".agent/rules/db-schema-sync.md",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/retrieval/store/HybridRetrievalStoreClient.java",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/retrieval/pipeline/KbRetrievalService.java",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/chat/service/KbChatService.java",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/ingestion/pipeline/KbIngestionOrchestrator.java",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/ingestion/pipeline/KbSyncCompensationJob.java"
+  ],
+  "verify": [
+    "java-compile",
+    "java-verify"
+  ],
+  "workflow": "java-spring-change",
+  "standards": [
+    {
+      "id": "SPEC-JAVA-CODING",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    },
+    {
+      "id": "SPEC-SECURITY-GOVERNANCE",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    },
+    {
+      "id": "SPEC-DATABASE-DESIGN",
+      "version": "1.1.0",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/kb-service/src/main/resources/db/migration/V13__kb_rag_governance_metadata.sql",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/ingestion/store/MilvusVectorWriter.java",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/ingestion/store/EsIndexWriter.java",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/retrieval/store/HybridRetrievalStoreClient.java",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/retrieval/pipeline/KbRetrievalService.java",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/chat/service/KbChatService.java",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/retrieval/cache/KbSemanticCacheService.java"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-128",
+    "story_key": "ADV-173",
+    "task_key": "ADV-174",
+    "subtasks": ["ADV-174", "ADV-175", "ADV-176", "ADV-177"],
+    "status": "DONE",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-03",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "gitnexus_impact"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "PASS"
+}

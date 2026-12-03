@@ -1,0 +1,80 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-162",
+  "from": "controller",
+  "to": "vue_developer",
+  "execution_mode": "STANDARD",
+  "goal": "按 ADV-159/ADV-160 黄金样板标准，统一整改全站其余全部微应用页面（边框/按钮/字号/多分辨率/操作列/颜色），解除 ESLint 过渡豁免并全量构建部署",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "共享底座样式与壳组件",
+      "expected": "terminal-design.css / effects.css / overlay.css / AiFormDrawer / AiFormDialog 统一 --ai-radius-card: 0px、响应式宽度与字体规范"
+    },
+    {
+      "id": "AC-2",
+      "input": "admin-api、admin-log、agent、monitor、ontology、data-warehouse、data-bi、shell 业务页面",
+      "expected": "统一边框/圆角、操作栏有图标表单无图标、统一字号、多分辨率兼容、操作列收口（AiTableActions）、全量消费 --ai-* 颜色令牌"
+    },
+    {
+      "id": "AC-3",
+      "input": "web/eslint.config.js、ESLint、Stylelint、全量 build 与 ai-v2-web 容器",
+      "expected": "解除 apps/** 裸调 ElMessage/ElNotification 豁免，全量微应用构建通过，ai-v2-web 容器重建上线"
+    }
+  ],
+  "scope": {
+    "write": [
+      "web/packages/shared/**",
+      "web/apps/**",
+      "web/eslint.config.js",
+      ".stylelintrc.json",
+      ".github/workflows/quality.yml",
+      "agents/tasks/ADV-162.json",
+      "agents/tasks/.active-task.json"
+    ],
+    "forbidden": [
+      "api/**",
+      "common/**",
+      "gateway/**",
+      "ops/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/frontend-standards.md",
+    "web/apps/kb/src/pages/KbSpaceManage.vue"
+  ],
+  "verify": [
+    "lint",
+    "build"
+  ],
+  "workflow": "vue-feature-change",
+  "standards": [
+    {
+      "id": "STD-FRONTEND",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "web/packages/shared/src/styles/terminal-design.css",
+    "web/packages/shared/src/styles/effects.css",
+    "web/packages/shared/src/styles/overlay.css",
+    "web/eslint.config.js"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "issue_key": "ADV-162",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-03",
+    "verification": [
+      "who_am_i",
+      "jql"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING"
+}

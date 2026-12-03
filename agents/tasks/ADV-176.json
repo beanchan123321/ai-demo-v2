@@ -1,0 +1,86 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-176",
+  "from": "controller",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "阶段 P2：意图路由、精排去重与生成防幻觉——升级 CoreferenceResolver 与 IntentFunnelService（同义词/子查询/实时计算路由/歧义澄清）、KbRetrievalService（title/tags^3.0、MMR 去重、Rerank 阈值拒答+知识缺口、Top 5~8 首尾排列、交叉引用与外文中文摘要索引）、KbChatService（防串台/否定词强约束、authority_score 冲突并列展示、切片级精确引用与一致性核验）。",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "CoreferenceResolver, IntentFunnelService, QuerySynonymService",
+      "expected": "检索前强制多轮指代消解；维护企业同义词/简称映射扩展；支持横向对比/全局汇总拆分子查询、实时数据/计算路由标识、主题熵过高反问澄清"
+    },
+    {
+      "id": "AC-2",
+      "input": "KbRetrievalService, MmrReranker, KnowledgeGapService",
+      "expected": "title/tags^3.0 加权；MMR 去重防副本霸屏；低于 Rerank 阈值触发严格拒答并记录知识缺口表；Top 5~8 首尾高分排列防中间迷失；交叉引用自动附带目标块；外文核心文档生成中文摘要索引"
+    },
+    {
+      "id": "AC-3",
+      "input": "KbChatService",
+      "expected": "System Prompt 防串台与逐字核对否定/例外条款；多份生效文档数值/规则冲突依据 authority_score 提示权威来源或并列展示；强制切片级精确引用与轻量一致性核验"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/kb-service/src/main/java/com/aidemo/api/kb/**",
+      "api/kb-service/src/main/resources/**",
+      "api/kb-service/src/test/java/com/aidemo/api/kb/**",
+      "docs/architecture/kb-service/**",
+      "docs/architecture/data/**",
+      "agents/tasks/ADV-176.json",
+      "agents/tasks/.active-task.json"
+    ],
+    "forbidden": [
+      "web/**",
+      "gateway/**",
+      "ops/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/backend-standards.md",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/retrieval/intent/IntentFunnelService.java",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/chat/service/CoreferenceResolver.java",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/retrieval/pipeline/KbRetrievalService.java",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/chat/service/KbChatService.java"
+  ],
+  "verify": [
+    "java-compile",
+    "java-verify"
+  ],
+  "workflow": "java-spring-change",
+  "standards": [
+    {
+      "id": "SPEC-JAVA-CODING",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/kb-service/src/main/resources/db/migration/V15__kb_knowledge_gap_and_synonym.sql",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/retrieval/intent/IntentFunnelService.java",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/retrieval/pipeline/KbRetrievalService.java",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/chat/service/KbChatService.java"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-128",
+    "story_key": "ADV-173",
+    "task_key": "ADV-176",
+    "subtasks": ["ADV-174", "ADV-175", "ADV-176", "ADV-177"],
+    "status": "DONE",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-03",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "gitnexus_impact"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "PASS"
+}

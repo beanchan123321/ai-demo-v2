@@ -1,0 +1,61 @@
+{
+  "schema_version": 2,
+  "task_id": "LOCAL-20261202-QUERY-REWRITE-INTENT",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "在 ai-agent-service 接入前置 Query Rewrite 与轻量意图识别（QueryRewriteResult + AgentQueryRewriteService），衔接 PendingActionStore 实现低置信度/歧义快速 CLARIFY 及指代消解透传",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "QueryRewriteResult + AiAgentProperties",
+      "expected": "包含 rewrittenQuery/domainIntent(ADMIN_OPS|KB_QA|MONITOR_TRIAGE|CHITCHAT|AMBIGUOUS)/confidence/ambiguous/candidateOptions(<=2)；AiAgentProperties 支持 rewriteModelAlias 与 rewriteConfidenceThreshold"
+    },
+    {
+      "id": "AC-2",
+      "input": "AgentQueryRewriteService",
+      "expected": "复用 AiGatewayClient(bizScene=agent-query-rewrite, intent-fast) + JSON Schema；支持单轮快速放行与纯闲聊标记；异常/超时/解析失败平滑降级返回原始 query(ambiguous=false, confidence=1.0)"
+    },
+    {
+      "id": "AC-3",
+      "input": "AgentOrchestratorService.executeTurn",
+      "expected": "严格位于 PendingAction Resume 拦截之后、Supervisor 之前；分支 A 高歧义/低置信度直接写 PendingActionStore 返回 CLARIFY(2+1)；分支 B 透传 rewrittenQuery 给 Supervisor/子智能体同时保留 rawQuery"
+    },
+    {
+      "id": "AC-4",
+      "input": "AgentQueryRewriteServiceTest + AgentOrchestratorServiceTest + mvn -pl api/ai-agent-service test",
+      "expected": "覆盖多轮指代消解透传、低置信度触发 CLARIFY、挂起态优先 Resume 不误改写、网关超时降级、首轮空历史 5 类场景；禁止修改 kb-service 与前端"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/ai-agent-service/src/main/java/**",
+      "api/ai-agent-service/src/test/java/**",
+      "docs/notes/notion-sync/**"
+    ],
+    "forbidden": [
+      "api/kb-service/**",
+      "web/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    "docs/standards/backend/STANDARD.md",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/chat/service/CoreferenceResolver.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java"
+  ],
+  "verify": [
+    "mvn -pl api/ai-agent-service test",
+    "scripts/gitnexus.ps1 detect-changes -Scope all"
+  ],
+  "workflow": "java-spring-change",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "status": "PASS"
+}

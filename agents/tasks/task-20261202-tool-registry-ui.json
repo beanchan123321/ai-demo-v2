@@ -1,0 +1,32 @@
+{
+  "taskId": "task-20261202-tool-registry-ui",
+  "title": "平台工具注册表（Tools）配置管理接口与前端页面实现",
+  "specVersion": "v2",
+  "owner": "main_orchestrator",
+  "writeDomains": [
+    {
+      "unit": "java_developer",
+      "paths": [
+        "api/ai-agent-service/src/main/java/com/aidemo/api/agent/dto/AgentDtos.java",
+        "api/ai-agent-service/src/main/java/com/aidemo/api/agent/mapper/AiToolRegistryMapper.java",
+        "api/ai-agent-service/src/main/resources/mapper/AiToolRegistryMapper.xml",
+        "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/ToolRegistryService.java",
+        "api/ai-agent-service/src/main/java/com/aidemo/api/agent/controller/ToolRegistryController.java",
+        "api/ai-agent-service/src/test/java/com/aidemo/api/agent/ToolRegistryServiceTest.java"
+      ]
+    },
+    {
+      "unit": "vue_developer",
+      "paths": [
+        "web/packages/shared/src/api/agent/index.js",
+        "web/apps/agent/src/pages/McpAndRouteEval.vue"
+      ]
+    }
+  ],
+  "acceptanceCriteria": [
+    "POST /api/agent/tools/save 支持新增/编辑 REST 工具并校验服务白名单、HTTP 方法、路径前缀、JSON Schema 合法性及内置本体工具只读保护、HIGH 风险防降级保护",
+    "ToolRegistryServiceTest 覆盖新增、更新、白名单拦截、内置工具拦截、HIGH 风险防降级拦截",
+    "前端 McpAndRouteEval.vue 新增「平台工具管理」Tab，展示全量工具（REST/MCP/内置）、筛选、启停开关、Schema 预览与新增/编辑 REST 工具弹窗",
+    "mvn -pl api/ai-agent-service -am package 与 npm --prefix web/apps/agent run build 及 eslint 均通过"
+  ]
+}

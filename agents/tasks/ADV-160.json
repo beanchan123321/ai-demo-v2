@@ -1,0 +1,85 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-160",
+  "from": "controller",
+  "to": "vue_developer",
+  "execution_mode": "STANDARD",
+  "goal": "按 ADV-159 黄金样板与 @web/shared 标准壳组件规范，统一整改知识库（web/apps/kb/src/pages/Kb*.vue）全部页面，并清除 kb ESLint 过渡豁免",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "KbDocumentManage.vue、KbApprovalManage.vue、KbEvalManage.vue、KbWikiManage.vue",
+      "expected": "切换消费 AiPageShell、AiFilterBar、AiProTable、AiFormDrawer/AiFormDialog，统一直角卡片与 AiTableActions 操作列收口"
+    },
+    {
+      "id": "AC-2",
+      "input": "KbRagDebug.vue、KbInsights.vue",
+      "expected": "切换消费 AiPageShell，卡片直角与令牌一致"
+    },
+    {
+      "id": "AC-3",
+      "input": "web/apps/kb/src/**/*.vue",
+      "expected": "清除裸调 ElMessage/ElNotification、修复 confirmDanger 取消/ESC 未捕获异常、消除硬编码色值与 :deep(.el-*) 覆写"
+    },
+    {
+      "id": "AC-4",
+      "input": "ESLint + Stylelint + @web/kb build + ai-v2-web 容器部署",
+      "expected": "web/apps/kb 全量通过 ESLint (--max-warnings 0)、Stylelint 与 vite build，ai-v2-web 容器重建上线"
+    }
+  ],
+  "scope": {
+    "write": [
+      "web/apps/kb/src/pages/*.vue",
+      "web/eslint.config.js",
+      ".github/workflows/quality.yml",
+      "agents/tasks/ADV-160.json",
+      "agents/tasks/.active-task.json"
+    ],
+    "forbidden": [
+      "api/**",
+      "common/**",
+      "gateway/**",
+      "ops/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/frontend-standards.md",
+    "web/apps/kb/src/pages/KbSpaceManage.vue"
+  ],
+  "verify": [
+    "lint",
+    "build"
+  ],
+  "workflow": "vue-feature-change",
+  "standards": [
+    {
+      "id": "STD-FRONTEND",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "web/apps/kb/src/pages/KbDocumentManage.vue",
+    "web/apps/kb/src/pages/KbApprovalManage.vue",
+    "web/apps/kb/src/pages/KbEvalManage.vue",
+    "web/apps/kb/src/pages/KbWikiManage.vue",
+    "web/apps/kb/src/pages/KbRagDebug.vue",
+    "web/apps/kb/src/pages/KbInsights.vue"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "issue_key": "ADV-160",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-03",
+    "verification": [
+      "who_am_i",
+      "jql"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING"
+}

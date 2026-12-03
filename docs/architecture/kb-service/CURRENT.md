@@ -28,7 +28,13 @@
 
 ## 4. 配置要点
 
-端口 `${SERVER_PORT:8092}`；运行配置由 Nacos 承载（config import `kb-service.yaml` + `nacos-common.yaml`），本地仅保留引导与兜底：数据源 `${KB_DB_NAME:kb_service}`（凭据走环境变量）；`aidemo.internal-token` 服务间鉴权；`kb.tenant.default-id=1`（网关剥离入站租户头）；`kb.ai-gateway.*` 指向 ai-gateway-service:8093 并声明 8 个 logic code（embed-default / extract-json / wiki-synthesizer / intent-fast / intent-router / rerank-default / chat-fast / chat-strong）；检索参数（wiki-hit-threshold 0.78、rrf-k 60、vector/bm25 top-k 10、final-top-k 5、rerank-min-candidates 5）；ingestion chunk 300/overlap 40/window 300；Milvus 集合 `kb_chunk_vec`（`KB_MILVUS_ENABLED` 可关）。
+端口 `${SERVER_PORT:8092}`；运行配置由 Nacos 承载（config import `kb-service.yaml` + `nacos-common.yaml`），本地仅保留引导与兜底：数据源 `${KB_DB_NAME:kb_service}`（凭据走环境变量）；`aidemo.internal-token` 服务间鉴权；`kb.tenant.default-id=1`（网关剥离入站租户头）；`kb.ai-gateway.*` 指向 ai-gateway-service:8093 并声明 8 个 logic code（embed-default / extract-json / wiki-synthesizer / intent-fast / intent-router / rerank-default / chat-fast / chat-strong）；检索参数（wiki-hit-threshold 0.78、rrf-k 60、vector/bm25 top-k 10、final-top-k 5、rerank-min-candidates 5）；ingestion chunk 300/overlap 40/window 300；多格式解析路由 `kb.parser.*`（`mode=LOCAL_ONLY|EXTERNAL_OCR|VLM_FALLBACK`、`external-url`、`timeout-ms=30000`、`pdf-min-chars-per-page=80`、`vlm-logic-code=chat-strong`）与结构感知切片 `kb.chunk.*`（`strategy=MARKDOWN_STRUCTURE|WINDOW_FALLBACK`、`inject-breadcrumb=true`、`preserve-table-header=true`）；Milvus 集合 `kb_chunk_vec`（`KB_MILVUS_ENABLED` 可关）。
+
+### 4.1 审批摄取链路（ADV-165）
+
+1. **多格式解析路由（`DocumentParserRouter`）**：`PlainTextMarkdownParser`（txt/md/markdown/csv/json）、`OfficeDocumentParser`（POI 解析 docx Heading 1~6 与表格 / xlsx 按 Sheet 转 Markdown 表格 / pptx）、`PdfDocumentParser`（PDFBox 3.0.5 文本层密度检测，低密度/扫描件路由至 `ExternalLayoutParser`）、`ExternalLayoutParser`（MinerU/Docling HTTP 或 `AiGatewayClient` VLM 兜底，外置失败自动降级本地并标记 `degraded=true`）。
+2. **结构感知清洗与切片**：`DocumentCleaningChain`（噪声/PII/防注入）→ `MarkdownStructureChunker`（`#`~`######` 标题栈面包屑 `[文档标题 > H1 > H2 > ...]\n`、段落聚合与句末软截断、代码块/表格原子保护及超长表格按行拆分自动补全表头与分隔线、Small-to-Big 900 字窗口与精确 `windowStart`/`windowEnd` 偏移量），支持 `WINDOW_FALLBACK` 退回 `WindowTextChunker`。
+3. **四库写入**：MySQL（`kb_chunk`）+ Milvus + Elasticsearch + Neo4j（3 块合并抽图谱）。
 
 ## 5. 依赖与失败边界
 
@@ -53,3 +59,8 @@ compose 服务名 `kb-service`（profile data-stack，镜像 ai-v2/kb-service:lo
 | --- | --- | --- | --- | --- |
 | v1.0 | 2026-11-29 | ADV-147 建档：按代码实态反推（7 Controller/33 端点/11 业务表/Flyway V1~V8/前端 5 页）；对应拆分决策 ADR-005 | solution_architect（主控代执行） | Bean 2026-11-29「待建都要建」指令 |
 | v1.1 | 2026-12-01 | 前端映射 5 页→4 页：本体建模菜单收口至企业本体中枢 `/ontology`；kb 后端本体接口与本体审批流不变 | solution_architect（主控代执行） | Bean 2026-12-01「先执行第一步」指令 |
+| v1.2 | 2026-12-03 | ADV-165 摄取链路升级：新增多格式解析路由（DocumentParserRouter + POI/PDFBox/External OCR+VLM）与 MarkdownStructureChunker | solution_architect / tech_writer | ADV-165 |
+| v1.3 | 2026-12-03 | ADV-174 (P0) 安全与一致性治理：V13 统一元数据底座、Milvus/ES 前置硬过滤与实体降级兜底、四库清理顺序与孤儿对账、`<retrieved_context>` 强隔离防注入、权限分区语义缓存 | java_developer / security_engineer | ADV-174 |
+| v1.4 | 2026-12-03 | ADV-175 (P1) 智能解析与成本治理：VLM Mermaid+步骤说明提示词、条件句/否定句粘连切分保护、V14 SimHash 近似去重拦截与 ContentDensityEvaluator 低密度跳过图谱/Wiki 合成 | java_developer | ADV-175 |
+| v1.5 | 2026-12-03 | ADV-176 (P2) 意图路由、精排去重与防幻觉：QuerySynonymService 同义词扩展、对比子查询拆解与实时计算路由、MMR 去重与 Lost-in-the-Middle 首尾排列、Rerank 阈值拒答+V15 知识缺口表、歧义熵澄清、交叉引用扩展、外文中文摘要索引、冲突口径并列展示与切片引用一致性核验 | java_developer | ADV-176 |
+| v1.6 | 2026-12-03 | ADV-177 (P3) 并行加速、蓝绿升级与可观测闭环：FAST/AGENTIC_PARALLEL 快慢路径与超时控制、EmbeddingBlueGreenService 双集合蓝绿重建切流与版本防混写、V16 kb_rag_trace 全链路持久化、点踩一键沉淀 KbEvalCase 与 25 类标准回归评测集 | java_developer / vue_developer / ai_test_engineer | ADV-177 |

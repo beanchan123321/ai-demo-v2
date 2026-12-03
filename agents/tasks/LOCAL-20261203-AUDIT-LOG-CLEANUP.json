@@ -1,0 +1,78 @@
+{
+  "schema_version": 2,
+  "task_id": "LOCAL-20261203-AUDIT-LOG-CLEANUP",
+  "from": "main_orchestrator",
+  "to": "data_engineer",
+  "execution_mode": "STANDARD",
+  "goal": "全链路清理原 AdminAuditLog 下游残留（MySQL 初始化/测试 DDL、admin-log 废弃类、扫描基线、ER 图与数据字典），保留统一操作日志与 Doris dwd_admin_audit_log 新链路",
+  "jira_status": "NOT_RUN: mcp-atlassian 未注册于当前会话 MCP 工具链",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "全仓检索 admin_audit_log / AdminAuditLog / cdc_admin_audit_log",
+      "expected": "活跃代码、初始化 DDL、测试 DDL、扫描基线与 ER 图已无原 AdminAuditLog 残留（仅保留历史归档文档与 Flyway 历史注释）"
+    },
+    {
+      "id": "AC-2",
+      "input": "Doris 实库清理 SQL",
+      "expected": "输出待人工确认的 DROP TABLE IF EXISTS 清单，不擅自连库执行破坏性 DDL"
+    },
+    {
+      "id": "AC-3",
+      "input": "后端编译单测 + 前端 lint/build + GitNexus detect-changes",
+      "expected": "common/admin-log/data-warehouse 测试通过，前端 eslint/stylelint/build 通过，无断链"
+    }
+  ],
+  "scope": {
+    "write": [
+      "ops/mysql/init/03-log-schema.sql",
+      "api/admin-log/**",
+      "quality/security/security-code-baseline.txt",
+      "docs/diagrams/db-er.drawio",
+      "docs/architecture/data/DICTIONARY.md"
+    ],
+    "forbidden": [
+      "pom.xml",
+      ".codex/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/mandatory-delegation.md",
+    ".agent/rules/db-schema-sync.md",
+    ".agent/rules/data-warehouse-standards.md",
+    ".agent/rules/documentation-standards.md"
+  ],
+  "verify": [
+    "mvn -s .mvn/settings-v2.xml -pl common,api/admin-log,api/data-warehouse test",
+    "npm run lint:js",
+    "npm --prefix web/apps/admin-log run build",
+    "scripts/gitnexus.ps1 detect-changes -Scope all"
+  ],
+  "workflow": "java-spring-change",
+  "standards": [
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-DATA-WAREHOUSE",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-DOCUMENTATION",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "ops/mysql/init/03-log-schema.sql",
+    "quality/security/security-code-baseline.txt",
+    "docs/diagrams/db-er.drawio",
+    "docs/architecture/data/DICTIONARY.md"
+  ],
+  "independent_reviewer": "acceptance",
+  "status": "PASS"
+}

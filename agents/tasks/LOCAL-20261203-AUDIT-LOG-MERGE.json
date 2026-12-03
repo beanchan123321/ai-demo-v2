@@ -1,0 +1,90 @@
+{
+  "schema_version": 2,
+  "task_id": "LOCAL-20261203-AUDIT-LOG-MERGE",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "合并操作日志与 AdminAuditLog：源头单写 user_operation_log + SeaTunnel CDC 同步 Doris ODS + DWD 层清洗派生 dwd_admin_audit_log（TTL >= 180天）+ 数仓数据集暴露 + 前端安全审计日志切换",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "高危管理操作（登录/权限/角色/配置/用户状态/密码重置/批量导入导出/删除）",
+      "expected": "仅在 user_operation_log 写入 1 条记录，is_audit=1，risk_level/resource_type/resource_id/before_value/after_value/trace_id 完整且敏感字段已脱敏"
+    },
+    {
+      "id": "AC-2",
+      "input": "UserOperationLogConsumer 与旧 AdminAuditLog 写入路径",
+      "expected": "移除 AdminAuditLog 双写与独立写入逻辑，admin_audit_log 标记 deprecated 且暂不物理 DROP"
+    },
+    {
+      "id": "AC-3",
+      "input": "SeaTunnel CDC + Doris ODS/DWD",
+      "expected": "user_operation_log_cdc_data -> dwd_admin_audit_log（DUPLICATE KEY，按 event_time 按天动态分区，TTL >= 180 天，权限隔离），并在数仓微服务注册语义数据集与查询接口"
+    },
+    {
+      "id": "AC-4",
+      "input": "前端 admin-log 安全审计日志页面",
+      "expected": "支持时间范围/操作人/风险等级/资源类型/结果状态/TraceId 筛选并查询数仓审计数据集，清理旧 AdminAuditLog 死代码"
+    },
+    {
+      "id": "AC-5",
+      "input": "SSOT 文档与质量门禁",
+      "expected": "同步 DICTIONARY.md、03-log-schema.sql、db-er.drawio 与架构文档；后端编译单测、前端 lint/build、GitNexus detect-changes 通过"
+    }
+  ],
+  "scope": {
+    "write": [
+      "common/**",
+      "api/admin-log/**",
+      "api/admin-api/**",
+      "api/admin-auth/**",
+      "api/data-warehouse/**",
+      "ops/mysql/**",
+      "ops/doris/**",
+      "web/**",
+      "docs/**"
+    ],
+    "forbidden": [
+      "pom.xml",
+      ".codex/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/mandatory-delegation.md",
+    ".agent/rules/security-baseline.md",
+    ".agent/rules/db-schema-sync.md",
+    ".agent/rules/data-warehouse-standards.md",
+    ".agent/rules/documentation-standards.md"
+  ],
+  "verify": [
+    "mvn -s .mvn/settings-v2.xml -pl common,api/admin-log,api/admin-api,api/admin-auth,api/data-warehouse test",
+    "npm run lint:js",
+    "scripts/gitnexus.ps1 detect-changes -Scope all"
+  ],
+  "workflow": "java-spring-change",
+  "standards": [
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-DATA-WAREHOUSE",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-DOCUMENTATION",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/admin-log/src/main/resources/db/migration/V2__20261203_unify_operation_audit_log.sql",
+    "ops/doris/dwd_admin_audit_log.sql",
+    "web/apps/admin-log/src/pages/SecurityAuditLog.vue"
+  ],
+  "independent_reviewer": "acceptance",
+  "status": "PASS"
+}

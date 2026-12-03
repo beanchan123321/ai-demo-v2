@@ -17,8 +17,8 @@ owner: data_engineer
 
 | 层 | 存储 | 表 | 说明 |
 |---|---|---|---|
-| ods 贴源层 | Doris datahub 库 | 业务源表同名 *_cdc_data（UNIQUE KEY 模型） | SeaTunnel CDC 产物，表清单随源库同步作业登记，不在本字典逐表展开 |
-| dwd/dws | Doris | 按分析主题建模（v2 接入时登记） | 现状分析多经 mat 层物化表完成，中间层随新指标接入补建 |
+| ods 贴源层 | Doris datahub 库 | 业务源表同名 *_cdc_data（UNIQUE KEY 模型）及 `cdc_user_operation_log` | SeaTunnel CDC 产物，表清单随源库同步作业登记，不在本字典逐表展开 |
+| dwd/dws | Doris | `dwd_admin_audit_log`（DUPLICATE KEY，按 `event_time` 按天动态分区 185 天，只读隔离） | 2026-12-03 起从 `cdc_user_operation_log` 过滤 `is_audit=1` 清洗派生，替代原 MySQL `admin_audit_log` 双写 |
 | mat/ads 应用物化层 | Doris | mat_* 物化表（如 mat_meeting_info / mat_meeting_participant_info / mat_meeting_board_detail 等） | 刷新 SQL 登记于 MySQL data_warehouse.dw_materialized_table.refresh_sql，定时 INSERT...SELECT 重灌 |
 | 元数据/配置层 | MySQL | data_warehouse 13 张 dw_* 表 + data_bi 16 张 bi_* 表 | 本字典登记对象；不含业务明细数据 |
 

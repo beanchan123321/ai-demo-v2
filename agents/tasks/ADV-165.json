@@ -1,0 +1,90 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-165",
+  "from": "controller",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "升级 kb-service 审批摄取链路：建立多格式智能解析路由（PlainText/Office/PDF/External OCR+VLM 降级）与 Markdown 结构感知切分（标题层级面包屑、表格/代码块原子保护、Small-to-Big 窗口兼容），并完成编排器接入、单测覆盖与文档同步。",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "api/kb-service/src/main/java/com/aidemo/api/kb/ingestion/parser/**",
+      "expected": "实现 DocumentParser、ParsedDocument、ParseContext、DocumentParserRouter（含降级兜底）、PlainTextMarkdownParser、OfficeDocumentParser、PdfDocumentParser、ExternalLayoutParser（MinerU/Docling HTTP + AiGatewayClient VLM 兜底）"
+    },
+    {
+      "id": "AC-2",
+      "input": "api/kb-service/src/main/java/com/aidemo/api/kb/ingestion/chunk/MarkdownStructureChunker.java",
+      "expected": "实现标题层级切分+面包屑注入、段落优先+句末软截断、表格/代码块原子保护（超长表格按行拆分补表头与分隔线）、Small-to-Big 900字窗口与精确 windowStart/windowEnd 偏移量兼容"
+    },
+    {
+      "id": "AC-3",
+      "input": "IngestionProperties、KbIngestionOrchestrator、单测与架构文档",
+      "expected": "完成配置化接入、向后兼容、路由与切分单测全通过、Sonar/GitNexus 门禁无阻断并同步 kb-service 摄取架构文档"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/kb-service/pom.xml",
+      "api/kb-service/src/main/java/com/aidemo/api/kb/ingestion/**",
+      "api/kb-service/src/main/resources/**",
+      "api/kb-service/src/test/java/com/aidemo/api/kb/ingestion/**",
+      "docs/architecture/kb-service/**",
+      "agents/tasks/ADV-165.json",
+      "agents/tasks/.active-task.json"
+    ],
+    "forbidden": [
+      "web/**",
+      "gateway/**",
+      "ops/**",
+      "common/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/backend-standards.md",
+    ".agent/rules/architecture-api-db-standards.md",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/ingestion/pipeline/KbIngestionOrchestrator.java",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/ingestion/chunk/WindowTextChunker.java"
+  ],
+  "verify": [
+    "java-compile",
+    "java-verify"
+  ],
+  "workflow": "java-spring-change",
+  "standards": [
+    {
+      "id": "SPEC-JAVA-CODING",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    },
+    {
+      "id": "SPEC-SYSTEM-ARCHITECTURE",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/kb-service/src/main/java/com/aidemo/api/kb/ingestion/parser/DocumentParserRouter.java",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/ingestion/chunk/MarkdownStructureChunker.java",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/ingestion/pipeline/KbIngestionOrchestrator.java",
+    "api/kb-service/src/main/java/com/aidemo/api/kb/ingestion/config/IngestionProperties.java"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-128",
+    "story_key": "ADV-165",
+    "task_key": "ADV-166",
+    "subtasks": ["ADV-166", "ADV-167", "ADV-168"],
+    "status": "DONE",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-03",
+    "verification": [
+      "who_am_i",
+      "jql"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "PASS"
+}

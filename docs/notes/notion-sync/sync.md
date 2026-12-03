@@ -410,3 +410,120 @@ NOT_RUN：Sonar 复扫上传与 51 条消警对比（网页端关 Automatic Anal
 | [02 · 架构与决策](https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798) | 关键资产索引新增「KB 文档上传/归档守卫/版本链」行（ADV-156 三诉求与验证结论） | 成功（update_content 回执） |
 
 本批 Notion 02 分区已按「主控代登记索引行」完成；kb-service 正文 SSOT 在仓库。
+
+## 2026-12-01 批次：RBAC 数仓物化、安全基座加固与 Ontology↔Agent↔Admin Action 闭环（LOCAL-20261201-ONTOLOGY-RBAC-E2E）
+
+背景：完成 `ODS(cdc_*) -> ADS(ads_ont_*) -> 数据集 -> Ontology` 分层建模与 `InternalOntologyController`（`/internal/ontology/table-columns`、`/preview-objects`）；`dw_sync_task` 新增 `exclude_columns`（`V2__sync_task_exclude_columns.sql`）过滤敏感列；网关/`common`/`ontology-service`/`ai-agent-service` 淘汰 `X-Acl-Roles` 改读 Redis 实时权限快照并强制 `X-Tenant-Sig`；打通 `admin-api` `/internal/org/user-scope`、`ai-agent-service` `/internal/agent/target-enabled` 与 `/api/agent/runs/dispatch-action`（含 `V4__register_admin_tools.sql`）与 Ontology Action 审批写回及 CDC 回流。
+
+| Notion 页面 | 目标 PageId / 待补内容 | 结果 |
+| --- | --- | --- |
+| [02 · 数据字典与表归属](https://app.notion.com/p/41ec164a7ba081ebb830f120b2292ea5) | `41ec164a7ba081ebb830f120b2292ea5`：待补 `dw_sync_task.exclude_columns`（19 列）及 `V4__register_admin_tools.sql` 种子说明 | NOT_RUN（本会话未调用 Notion MCP，待同步窗口补写） |
+| [02 · 架构与决策](https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798) | `41ec164a7ba081b68f0af0e5d9c5a798`：待补 `data-warehouse` 列排除与薄适配层、Redis+`X-Tenant-Sig` 安全加固、Ontology↔Agent↔Admin Action 闭环索引行；缺口上报：`docs/architecture/ontology-service/CURRENT.md` 尚待 `solution_architect` 独立建档，产品需求口径待 `product_manager` 补齐 | NOT_RUN（本会话未调用 Notion MCP，待同步窗口补写） |
+
+本批 NOT_RUN：Notion 02 分区架构与数据字典索引补写（原因：本会话仅做规范补账与本地复核，未调用 Notion MCP）。
+
+## 2026-12-01 批次：补齐 RoleGroup 本体建模与 5 类 18 个 Admin Action 全量闭环（LOCAL-20261201-ROLEGROUP-18ACTIONS）
+
+背景：新增 `ads_ont_role_group` 物化表与数据集（`ds:386105124314939392`），扩展 `data-warehouse` `AiDataQueryServiceImpl`/`InternalOntologyController` 支持 `in_or_null`（兼容 `dept_id IS NULL` 通用角色组）；新增 `RoleGroup` 本体类及 3 条关系；Flyway `V5__20261201_register_remaining_admin_tools.sql` 补齐 16 个平台工具（合计 18 个），完成 5 本体类 × 18 Action 绑定与 `v1.2.0-rolegroup-18actions` 快照发布，修复 `ontology-service` `ADMIN_API_URL` 端口（`8081 -> 8082`）并通过 24 项 `drift-check` 与跨对象闭环验收。
+
+| Notion 页面 | 目标 PageId / 待补内容 | 结果 |
+| --- | --- | --- |
+| [02 · 数据字典与表归属](https://app.notion.com/p/41ec164a7ba081ebb830f120b2292ea5) | `41ec164a7ba081ebb830f120b2292ea5`：待补 `V5__20261201_register_remaining_admin_tools.sql`（16 个工具种子）说明 | NOT_RUN（本会话未调用 Notion MCP，待同步窗口补写） |
+| [02 · 架构与决策](https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798) | `41ec164a7ba081b68f0af0e5d9c5a798`：待补 `RoleGroup` 本体建模、`in_or_null` 行级过滤与 5 类 18 Action 闭环索引行 | NOT_RUN（本会话未调用 Notion MCP，待同步窗口补写） |
+
+本批 NOT_RUN：Notion 02 分区索引补写（原因：本会话仅做规范补账与本地复核，未调用 Notion MCP）。
+
+## 2026-12-01 批次：KB 组织权限中间表（V11/V12）与 RAG 三通道权限绑定（LOCAL-20261201-KB-ACL-RAG）
+
+背景：新增 `kb_base_acl_dept` / `kb_document_acl_dept` 中间表替代大部门数 CSV 瓶颈（`V12__kb_acl_dept_join_tables.sql`），补充 `kb_document` `share_type`/`acl_dept_ids`/`content_text`（`V11`）数据字典与 ER 图，并将 `kb-service` MyBatis SQL 全量收口至 `mapper/*.xml`；RAG 召回（ES `kb_wiki_idx` / `kb_chunk_idx` + Milvus `kb_chunk_vec` + LLM Wiki `source_doc_ids`）全部绑定空间与文档可见性权限。
+
+| Notion 页面 | 目标 PageId / 待补内容 | 结果 |
+| --- | --- | --- |
+| [02 · 数据字典与表归属](https://app.notion.com/p/41ec164a7ba081ebb830f120b2292ea5) | `41ec164a7ba081ebb830f120b2292ea5`：待补 `kb_base_acl_dept` / `kb_document_acl_dept` 与 `kb_document` V11/V12 索引行 | NOT_RUN（本会话未调用 Notion MCP，待同步窗口补写） |
+| [02 · 架构与决策](https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798) | `41ec164a7ba081b68f0af0e5d9c5a798`：待补 `kb-service` 中间表与 RAG 三通道权限绑定结论行 | NOT_RUN（本会话未调用 Notion MCP，待同步窗口补写） |
+
+本批 NOT_RUN：Notion 02 分区索引补写（原因：本会话未调用 Notion MCP）。
+
+## 2026-12-01 批次：平台可观测指标入仓（03_平台可观测域）与只读观测本体（LOCAL-20261201-AGENT-OBS-DW）
+
+背景：注册 `agent-mysql` / `gateway-mysql` 数据源并启动 `cdc_ai_agent_run`、`cdc_ai_agent_step`、`cdc_ai_route_eval_run`、`cdc_ai_call_audit` 4 个 CDC 任务（严格 `excludeColumns` 排除所有对话正文、Prompt 与入出参载荷，禁同步 `ai_mcp_server`/`ai_model_config`/`ai_agent`/`ai_skill`）；创建 `ads_obs_agent_run`、`ads_obs_agent_step_audit`、`ads_obs_route_eval`、`ads_obs_gateway_audit` 4 张 ADS 表并归入 `03_平台可观测域` 数据集及完整状态枚举字典；挂载只读观测本体 `AgentRunMetric` 与 `AgentStepAudit`（`rowScopeField="tenant_id"`，零写 Action）并发布快照 `v1.5.0-obs-readonly`；同步补充 `.agent/rules/data-warehouse-standards.md`。
+
+| Notion 页面 | 目标 PageId / 待补内容 | 结果 |
+| --- | --- | --- |
+| [02 · 数据字典与表归属](https://app.notion.com/p/41ec164a7ba081ebb830f120b2292ea5) | `41ec164a7ba081ebb830f120b2292ea5`：待补 `03_平台可观测域` 4 张 `ads_obs_*` 表及列排除规范说明 | NOT_RUN（本会话未调用 Notion MCP，待同步窗口补写） |
+| [02 · 架构与决策](https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798) | `41ec164a7ba081b68f0af0e5d9c5a798`：待补可观测入仓与只读观测本体架构结论行 | NOT_RUN（本会话未调用 Notion MCP，待同步窗口补写） |
+
+本批 NOT_RUN：Notion 02 分区索引补写（原因：本会话未调用 Notion MCP）。
+
+## 2026-12-01 批次：Agent ↔ Ontology ↔ Skill/Tool 运行时闭环（LOCAL-20261201-AGENT-ONTOLOGY-LOOP）
+
+背景：对齐 `OntologyToolClient` HMAC 签名头（`X-Tenant-Sig` + `X-User-Sig`）并在 `OntologyToolClient` / `PlatformToolExecutor` 新增 `ontology_preview_objects`、`ontology_action_dry_run`、`ontology_action_dispatch`；新增 `V7__register_ontology_runtime_tools.sql`（严禁注册审批通过/签发票据工具）；完善 `AgentOrchestratorService` `SKILL` 分派；创建并发布 `admin-user-offboarding-sop` 与 `admin-role-audit-sop`，绑定为 `User.user_offboarding` 与 `Role.role_compliance_audit` 并发布快照 `v1.4.0-agent-ontology-loop`；配置 `admin-ops-specialist`、更新 `enterprise-supervisor` 并新增 4 条路由评测用例。
+
+| Notion 页面 | 目标 PageId / 待补内容 | 结果 |
+| --- | --- | --- |
+| [02 · 数据字典与表归属](https://app.notion.com/p/41ec164a7ba081ebb830f120b2292ea5) | `41ec164a7ba081ebb830f120b2292ea5`：待补 `V7__register_ontology_runtime_tools.sql`（3 个本体运行时工具）说明 | NOT_RUN（本会话未调用 Notion MCP，待同步窗口补写） |
+| [02 · 架构与决策](https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798) | `41ec164a7ba081b68f0af0e5d9c5a798`：待补 `Agent ↔ Ontology ↔ Skill/Tool` 运行时闭环与防自提权护栏结论行 | NOT_RUN（本会话未调用 Notion MCP，待同步窗口补写） |
+
+本批 NOT_RUN：Notion 02 分区索引补写（原因：本会话未调用 Notion MCP）。
+
+## 2026-12-01 批次：平台可观测指标入仓（03_平台可观测域）与只读观测本体（LOCAL-20261201-AGENT-OBS-DW）
+
+背景：注册 `agent-mysql` / `gateway-mysql` 数据源并启动 `cdc_ai_agent_run`、`cdc_ai_agent_step`、`cdc_ai_route_eval_run`、`cdc_ai_call_audit` 4 个 CDC 任务（严格 `excludeColumns` 排除所有对话正文、Prompt 与入出参载荷，禁同步 `ai_mcp_server`/`ai_model_config`/`ai_agent`/`ai_skill`）；创建 `ads_obs_agent_run`、`ads_obs_agent_step_audit`、`ads_obs_route_eval`、`ads_obs_gateway_audit` 4 张 ADS 表并归入 `03_平台可观测域` 数据集及完整状态枚举字典；挂载只读观测本体 `AgentRunMetric` 与 `AgentStepAudit`（`rowScopeField="tenant_id"`，零写 Action）并发布快照 `v1.5.0-obs-readonly`；同步补充 `.agent/rules/data-warehouse-standards.md`。
+
+| Notion 页面 | 目标 PageId / 待补内容 | 结果 |
+| --- | --- | --- |
+| [02 · 数据字典与表归属](https://app.notion.com/p/41ec164a7ba081ebb830f120b2292ea5) | `41ec164a7ba081ebb830f120b2292ea5`：待补 `03_平台可观测域` 4 张 `ads_obs_*` 表及列排除规范说明 | NOT_RUN（本会话未调用 Notion MCP，待同步窗口补写） |
+| [02 · 架构与决策](https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798) | `41ec164a7ba081b68f0af0e5d9c5a798`：待补可观测入仓与只读观测本体架构结论行 | NOT_RUN（本会话未调用 Notion MCP，待同步窗口补写） |
+
+本批 NOT_RUN：Notion 02 分区索引补写（原因：本会话未调用 Notion MCP）。
+
+## 2026-12-01 批次：KB 知识绑定主链路 + 轻量元数据入仓建模 + 治理 Action 闭环（LOCAL-20261201-KB-ONTOLOGY-LOOP）
+
+背景：在 `kb-service` 新增 `POST /internal/kb/asset-exists`（`KbInternalAssetMapper.xml`，强制 `X-Internal-Token` + HMAC 身份签名校验）；在 `data-warehouse` 注册 `kb-mysql` 数据源与 5 个 CDC 任务（`kb_wiki_page` 排除 `summary`、`kb_document` 排除 `content_text`、禁同步 `kb_chunk`/`kb_chat_*`），创建 `ads_ont_kb_base`/`ads_ont_kb_document`/`ads_ont_kb_wiki_page` 3 张 ADS 表及 `02_知识资产域` 数据集与枚举字典；`ai-agent-service` 新增 `V6__register_kb_governance_tools.sql` 补齐 6 个 KB 治理工具并停用旧 `ontology_class_list`；`ontology-service` 完成 `KnowledgeBase`/`Document`/`WikiPage` Data+Knowledge+Action 三绑定并发布 `v1.3.0-kb-three-bindings` 快照。
+
+| Notion 页面 | 目标 PageId / 待补内容 | 结果 |
+| --- | --- | --- |
+| [02 · 数据字典与表归属](https://app.notion.com/p/41ec164a7ba081ebb830f120b2292ea5) | `41ec164a7ba081ebb830f120b2292ea5`：待补 `V6__register_kb_governance_tools.sql` 与 `ads_ont_kb_*` 3 张 ADS 表说明 | NOT_RUN（本会话未调用 Notion MCP，待同步窗口补写） |
+| [02 · 架构与决策](https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798) | `41ec164a7ba081b68f0af0e5d9c5a798`：待补 `kb-service` 知识绑定主链路、轻量元数据入仓与治理 Action 闭环结论行 | NOT_RUN（本会话未调用 Notion MCP，待同步窗口补写） |
+
+本批 NOT_RUN：Notion 02 分区索引补写（原因：本会话未调用 Notion MCP）。
+
+## 2026-12-02 批次：扩展 Ontology Action 元数据并升级 Supervisor 主控 Prompt（LOCAL-20261202-ONT-ACTION-SUPERVISOR）
+
+背景：`ontology-service` 新增 `V2__20261202_ont_action_disambiguation_metadata.sql` 为 `ont_action` 补充 `risk_level`、`requires_confirmation`、`confusable_with`、`required_slots` 并初始化高危写操作与停用账号/离职回收易混对，同步更新 `OntAction`、`OntologyDtos.ActionReq`、`OntologyHubDtos.ActionSummary`、`OntBindingMapper.xml`、`OntBindingService`、`OntSemanticEngineService` 及 `DICTIONARY.md`；`ai-agent-service` 新增 `V8__20261202_upgrade_supervisor_prompt.sql` 升级 `enterprise-supervisor` 4 步流水线 Prompt。
+
+| Notion 页面 | 目标 PageId / 待补内容 | 结果 |
+| --- | --- | --- |
+| [02 · 数据字典与表归属](https://app.notion.com/p/41ec164a7ba081ebb830f120b2292ea5) | `41ec164a7ba081ebb830f120b2292ea5`：待补 `ont_action` 新增 `risk_level` / `requires_confirmation` / `confusable_with` / `required_slots` 4 列说明 | NOT_RUN（本会话未调用 Notion MCP，待同步窗口补写） |
+
+本批 NOT_RUN：Notion 02 分区索引补写（原因：本会话未调用 Notion MCP）。
+
+## 2026-12-01 批次：Agent ↔ Ontology ↔ Skill/Tool 运行时闭环（LOCAL-20261201-AGENT-ONTOLOGY-LOOP）
+
+背景：对齐 `OntologyToolClient` HMAC 签名头（`X-Tenant-Sig` + `X-User-Sig`）并在 `OntologyToolClient` / `PlatformToolExecutor` 新增 `ontology_preview_objects`、`ontology_action_dry_run`、`ontology_action_dispatch`；新增 `V7__register_ontology_runtime_tools.sql`（严禁注册审批通过/签发票据工具）；完善 `AgentOrchestratorService` `SKILL` 分派；创建并发布 `admin-user-offboarding-sop` 与 `admin-role-audit-sop`，绑定为 `User.user_offboarding` 与 `Role.role_compliance_audit` 并发布快照 `v1.4.0-agent-ontology-loop`；配置 `admin-ops-specialist`、更新 `enterprise-supervisor` 并新增 4 条路由评测用例。
+
+| Notion 页面 | 目标 PageId / 待补内容 | 结果 |
+| --- | --- | --- |
+| [02 · 数据字典与表归属](https://app.notion.com/p/41ec164a7ba081ebb830f120b2292ea5) | `41ec164a7ba081ebb830f120b2292ea5`：待补 `V7__register_ontology_runtime_tools.sql`（3 个本体运行时工具）说明 | NOT_RUN（本会话未调用 Notion MCP，待同步窗口补写） |
+| [02 · 架构与决策](https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798) | `41ec164a7ba081b68f0af0e5d9c5a798`：待补 `Agent ↔ Ontology ↔ Skill/Tool` 运行时闭环与防自提权护栏结论行 | NOT_RUN（本会话未调用 Notion MCP，待同步窗口补写） |
+
+本批 NOT_RUN：Notion 02 分区索引补写（原因：本会话未调用 Notion MCP）。
+
+## 2026-12-01 批次：平台可观测指标入仓（03_平台可观测域）与只读观测本体（LOCAL-20261201-AGENT-OBS-DW）
+
+背景：注册 `agent-mysql` / `gateway-mysql` 数据源并启动 `cdc_ai_agent_run`、`cdc_ai_agent_step`、`cdc_ai_route_eval_run`、`cdc_ai_call_audit` 4 个 CDC 任务（严格 `excludeColumns` 排除所有对话正文、Prompt 与入出参载荷，禁同步 `ai_mcp_server`/`ai_model_config`/`ai_agent`/`ai_skill`）；创建 `ads_obs_agent_run`、`ads_obs_agent_step_audit`、`ads_obs_route_eval`、`ads_obs_gateway_audit` 4 张 ADS 表并归入 `03_平台可观测域` 数据集及完整状态枚举字典；挂载只读观测本体 `AgentRunMetric` 与 `AgentStepAudit`（`rowScopeField="tenant_id"`，零写 Action）并发布快照 `v1.5.0-obs-readonly`；同步补充 `.agent/rules/data-warehouse-standards.md`。
+
+| Notion 页面 | 目标 PageId / 待补内容 | 结果 |
+| --- | --- | --- |
+| [02 · 数据字典与表归属](https://app.notion.com/p/41ec164a7ba081ebb830f120b2292ea5) | `41ec164a7ba081ebb830f120b2292ea5`：待补 `03_平台可观测域` 4 张 `ads_obs_*` 表及列排除规范说明 | NOT_RUN（本会话未调用 Notion MCP，待同步窗口补写） |
+本批 NOT_RUN：Notion 02 分区索引补写（原因：本会话未调用 Notion MCP）。
+
+## 2026-12-02 批次：扩展 Ontology Action 元数据并升级 Supervisor 主控 Prompt（LOCAL-20261202-ONT-ACTION-SUPERVISOR）
+
+背景：`ontology-service` 新增 `V2__20261202_ont_action_disambiguation_metadata.sql` 为 `ont_action` 补充 `risk_level`、`requires_confirmation`、`confusable_with`、`required_slots` 并初始化高危写操作与停用账号/离职回收易混对，同步更新 `OntAction`、`OntologyDtos.ActionReq`、`OntologyHubDtos.ActionSummary`、`OntBindingMapper.xml`、`OntBindingService`、`OntSemanticEngineService` 及 `DICTIONARY.md`；`ai-agent-service` 新增 `V8__20261202_upgrade_supervisor_prompt.sql` 升级 `enterprise-supervisor` 4 步流水线 Prompt。
+
+| Notion 页面 | 目标 PageId / 待补内容 | 结果 |
+| --- | --- | --- |
+| [02 · 数据字典与表归属](https://app.notion.com/p/41ec164a7ba081ebb830f120b2292ea5) | `41ec164a7ba081ebb830f120b2292ea5`：待补 `ont_action` 新增 `risk_level` / `requires_confirmation` / `confusable_with` / `required_slots` 4 列说明 | NOT_RUN（本会话未调用 Notion MCP，待同步窗口补写） |
+
+本批 NOT_RUN：Notion 02 分区索引补写（原因：本会话未调用 Notion MCP）。
