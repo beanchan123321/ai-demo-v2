@@ -1,0 +1,96 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-190-DATA",
+  "from": "main_orchestrator",
+  "to": "data_engineer",
+  "execution_mode": "STANDARD",
+  "goal": "同步数据字典与数仓模型文档，记录等保安全审计语义数据集和刷新登记已物理移除、Doris DWD 与 CDC 清洗链路保留。",
+  "acceptance": [
+    {
+      "id": "AC-190-3-DB",
+      "input": "本地 docker MySQL data_warehouse 运行库",
+      "expected": "目标数据集、字段、AI 元数据、专属分组、刷新登记计数均为 0；活跃数据集 21 条；BI 图表/过滤、本体绑定、监控规则引用均为 0，并有查询证据。"
+    },
+    {
+      "id": "AC-190-4-DW",
+      "input": "DICTIONARY.md 与 dw-bi-migration/MODEL.md",
+      "expected": "字典升至 dict-v1.2.3-20261204，明确记录数据集与刷新登记移除、Doris datahub.dwd_admin_audit_log 与 CDC/清洗链路保留；db-er.drawio 无该节点保持不改。"
+    }
+  ],
+  "scope": {
+    "write": [
+      "docs/architecture/data/DICTIONARY.md",
+      "docs/architecture/data/dw-bi-migration/MODEL.md"
+    ],
+    "forbidden": [
+      "api/**",
+      "web/**",
+      "ops/**",
+      "docs/diagrams/db-er.drawio"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    "memory/INDEX.md",
+    "docs/agents/ADV-190/context.md",
+    ".agent/rules/mandatory-delegation.md",
+    ".agent/rules/data-warehouse-standards.md",
+    ".agent/rules/db-schema-sync.md",
+    "agents/runbooks/data-engineer.md",
+    "docs/standards/data-warehouse/STANDARD.md",
+    "docs/standards/data-warehouse/data-dictionary.md",
+    "docs/standards/database/STANDARD.md",
+    "api/data-warehouse/src/main/resources/db/migration/V6__20261204_remove_audit_log_dataset.sql"
+  ],
+  "verify": [
+    "system-verify"
+  ],
+  "workflow": "documentation-sync",
+  "standards": [
+    {
+      "id": "STD-DATA-WAREHOUSE",
+      "version": "1.0.3",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-DATABASE",
+      "version": "1.1.0",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "docs/architecture/data/DICTIONARY.md",
+    "docs/architecture/data/dw-bi-migration/MODEL.md"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-86",
+    "story_key": "ADV-188",
+    "task_key": "ADV-190",
+    "issue_key": "ADV-190",
+    "parent_key": "ADV-188",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-04",
+    "verification": [
+      "who_am_i",
+      "jql"
+    ],
+    "duplicate_check": "EXISTING_ISSUE"
+  },
+  "self_check": {
+    "performed_by": "author_session",
+    "performed_at": "2026-12-04",
+    "evidence": ".artifacts/agent-system/ADV-190/evidence/validation.md",
+    "commands": {
+      "database-counts": "PASS 目标数据集/字段/AI 元数据/分组/刷新登记均为 0，活跃数据集 21",
+      "flyway-state": "V1-V5 已登记，V6 未执行（服务下次启动应用）",
+      "verify-agents": "FAIL 9 项，其中 DICTIONARY 批准摘要由本次修改触发"
+    },
+    "independent_acceptance": "NOT_RUN",
+    "note": "作者即实现者，按 mandatory-delegation 第 4 条不得自签验收。"
+  },
+  "status": "RUNNING"
+}

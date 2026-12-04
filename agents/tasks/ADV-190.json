@@ -1,0 +1,128 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-190",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "物理移除等保安全审计语义数据集的目录元数据，并删除 data-warehouse 中只为该数据集服务的 Controller/Service/VO/单测，保留 Doris 表、user_operation_log 与 CDC/清洗链路。",
+  "acceptance": [
+    {
+      "id": "AC-190-1",
+      "input": "目标数据集 2026120300000001001、字段与 AI 元数据、专属分组 2026120300000001000、刷新登记 2026120300000001010",
+      "expected": "新增幂等 V6 Flyway 迁移，按固定主键/数据集 ID/物化表名物理删除目标数据集、字段与 AI 元数据、专属空分组和刷新登记；其他数据集与刷新登记不受影响，可重复执行。"
+    },
+    {
+      "id": "AC-190-2-BE",
+      "input": "data-warehouse 专用查询实现 AuditLogDatasetController/Service/ServiceImpl/PageQuery/RecordVO 及其单测",
+      "expected": "上述源文件不再存在，模块内无残留引用，Maven 编译通过；其他数仓数据集查询能力不受影响。"
+    },
+    {
+      "id": "AC-190-3-BE",
+      "input": "api/** 活动源码定向检索 AuditLogDataset、AuditLogPageQuery、AuditLogRecordVO、warehouse/audit-logs",
+      "expected": "检索无命中；GitNexus 变更风险有证据说明，HIGH/CRITICAL/UNKNOWN 需文本检索解释。"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/data-warehouse/src/main/resources/db/migration/V6__20261204_remove_audit_log_dataset.sql",
+      "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/controller/AuditLogDatasetController.java",
+      "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/service/AuditLogDatasetService.java",
+      "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/service/impl/AuditLogDatasetServiceImpl.java",
+      "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/vo/AuditLogPageQuery.java",
+      "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/vo/AuditLogRecordVO.java",
+      "api/data-warehouse/src/test/java/com/aidemo/api/warehouse/service/impl/AuditLogDatasetServiceImplTest.java"
+    ],
+    "forbidden": [
+      "api/ai-agent-service/**",
+      "api/ontology-service/**",
+      "api/admin-log/**",
+      "api/data-warehouse/src/main/resources/db/migration/V2__sync_task_exclude_columns.sql",
+      "api/data-warehouse/src/main/resources/db/migration/V3__20261203_audit_log_cdc_and_dataset.sql",
+      "api/data-warehouse/src/main/resources/db/migration/V4__20261204_dw_meta_ads_datasets.sql",
+      "api/data-warehouse/src/main/resources/db/migration/V5__20261204_backfill_all_dataset_ai_intelligence.sql",
+      "web/**",
+      "ops/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    "memory/INDEX.md",
+    "docs/agents/ADV-190/context.md",
+    ".agent/rules/mandatory-delegation.md",
+    ".agent/rules/backend-standards.md",
+    ".agent/rules/db-schema-sync.md",
+    ".agent/rules/data-warehouse-standards.md",
+    "agents/runbooks/java-developer.md",
+    "docs/standards/backend/STANDARD.md",
+    "docs/standards/database/STANDARD.md",
+    "docs/standards/data-warehouse/STANDARD.md",
+    "api/data-warehouse/src/main/resources/db/migration/V3__20261203_audit_log_cdc_and_dataset.sql",
+    "api/data-warehouse/src/main/resources/db/migration/V4__20261204_dw_meta_ads_datasets.sql",
+    "api/data-warehouse/src/main/resources/db/migration/V5__20261204_backfill_all_dataset_ai_intelligence.sql",
+    "docs/architecture/data/DICTIONARY.md"
+  ],
+  "verify": [
+    "java-compile",
+    "gitnexus-detect-changes",
+    "system-verify"
+  ],
+  "workflow": "bug-fixing",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-DATABASE",
+      "version": "1.1.0",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-DATA-WAREHOUSE",
+      "version": "1.0.3",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/data-warehouse/src/main/resources/db/migration/V6__20261204_remove_audit_log_dataset.sql",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/controller/AuditLogDatasetController.java",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/service/AuditLogDatasetService.java",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/service/impl/AuditLogDatasetServiceImpl.java",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/vo/AuditLogPageQuery.java",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/vo/AuditLogRecordVO.java",
+    "api/data-warehouse/src/test/java/com/aidemo/api/warehouse/service/impl/AuditLogDatasetServiceImplTest.java"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-86",
+    "story_key": "ADV-188",
+    "task_key": "ADV-190",
+    "issue_key": "ADV-190",
+    "parent_key": "ADV-188",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-04",
+    "verification": [
+      "who_am_i",
+      "jql"
+    ],
+    "duplicate_check": "EXISTING_ISSUE"
+  },
+  "self_check": {
+    "performed_by": "author_session",
+    "performed_at": "2026-12-04",
+    "evidence": ".artifacts/agent-system/ADV-190/evidence/validation.md",
+    "commands": {
+      "mvn-compile": "PASS exit=0",
+      "source-search": "PASS 零命中",
+      "gitnexus-detect-changes": "CRITICAL 聚合工作区（含其他任务）；本任务 impact=LOW/epistemic=exact",
+      "verify-agents": "FAIL 9 项，其中 DICTIONARY 批准摘要由本次修改触发"
+    },
+    "independent_acceptance": "NOT_RUN",
+    "note": "作者即实现者，按 mandatory-delegation 第 4 条不得自签验收；ADV-190 保持进行中待 acceptance 复核。"
+  },
+  "status": "RUNNING"
+}

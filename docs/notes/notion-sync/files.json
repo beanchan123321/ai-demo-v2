@@ -149,10 +149,10 @@
         "repo":  "docs/architecture/data/DICTIONARY.md",
         "notion":  "02 · 架构与决策",
         "status":  "synced",
-        "synced_at":  "2026-11-28T22:46:53+08:00",
+        "synced_at":  "2026-12-04T18:18:26+08:00",
         "mode":  "index_row",
         "notion_url":  "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
-        "note":  "added ontology_hub three-binding \u0026 snapshot tables"
+        "note":  "ADV-190：数据字典升至 dict-v1.2.3-20261204，移除等保审计语义数据集与专属刷新登记，保留 Doris DWD/CDC/清洗链路；02 分区索引行回读命中"
     },
     {
         "repo":  "docs/diagrams/db-er.drawio",

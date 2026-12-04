@@ -26,15 +26,3 @@ export function exportOperationLogs(params) {
   return request({ url: '/log/operation/export', method: 'get', params, responseType: 'blob' });
 }
 
-// 安全审计日志（数仓 Doris dwd_admin_audit_log 只读数据集接口）
-export function getSecurityAuditLogPage(data) {
-  return request({ url: '/warehouse/audit-logs/page', method: 'post', data });
-}
-
-export function getSecurityAuditLogDetail(id) {
-  return request({ url: '/warehouse/audit-logs/detail', method: 'post', data: { id } });
-}
-
-export function getSecurityAuditLogMeta() {
-  return request({ url: '/warehouse/audit-logs/meta', method: 'get' });
-}

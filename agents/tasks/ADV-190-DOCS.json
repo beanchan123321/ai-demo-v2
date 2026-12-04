@@ -1,0 +1,83 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-190-DOCS",
+  "from": "main_orchestrator",
+  "to": "tech_writer",
+  "execution_mode": "STANDARD",
+  "goal": "记录 Notion 02 分区索引同步结果与本次数据字典版本变更，保持仓库台账可追溯。",
+  "acceptance": [
+    {
+      "id": "AC-190-4-DOC",
+      "input": "docs/notes/notion-sync/files.json 与 sync.md",
+      "expected": "台账记录 ADV-190 批次、dict-v1.2.3-20261204 索引更新、Notion 02 回读成功，并如实标注 V6 尚未由 Flyway 执行。"
+    }
+  ],
+  "scope": {
+    "write": [
+      "docs/notes/notion-sync/files.json",
+      "docs/notes/notion-sync/sync.md"
+    ],
+    "forbidden": [
+      "api/**",
+      "web/**",
+      "ops/**",
+      "docs/architecture/data/DICTIONARY.md"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    "memory/INDEX.md",
+    "docs/agents/ADV-190/context.md",
+    ".agent/rules/mandatory-delegation.md",
+    ".agent/rules/notion-doc-sync.md",
+    "agents/runbooks/tech-writer.md",
+    "docs/guides/notion-sync-guide.md",
+    "docs/standards/documentation/STANDARD.md",
+    "docs/architecture/data/DICTIONARY.md"
+  ],
+  "verify": [
+    "system-verify"
+  ],
+  "workflow": "documentation-sync",
+  "standards": [
+    {
+      "id": "STD-DOCUMENTATION",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "docs/notes/notion-sync/files.json",
+    "docs/notes/notion-sync/sync.md"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-86",
+    "story_key": "ADV-188",
+    "task_key": "ADV-190",
+    "issue_key": "ADV-190",
+    "parent_key": "ADV-188",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-04",
+    "verification": [
+      "who_am_i",
+      "jql"
+    ],
+    "duplicate_check": "EXISTING_ISSUE"
+  },
+  "self_check": {
+    "performed_by": "author_session",
+    "performed_at": "2026-12-04",
+    "evidence": ".artifacts/agent-system/ADV-190/evidence/validation.md",
+    "commands": {
+      "notion-readback": "PASS 02 分区索引行回读命中 dict-v1.2.3-20261204",
+      "ledger": "files.json / sync.md 已记录 ADV-190 批次与 V6 未执行事实"
+    },
+    "independent_acceptance": "NOT_RUN",
+    "note": "作者即实现者，按 mandatory-delegation 第 4 条不得自签验收。"
+  },
+  "status": "RUNNING"
+}

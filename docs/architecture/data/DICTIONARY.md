@@ -1,6 +1,6 @@
 # ai-demo-v2 数据字典（全项目 SSOT，按微服务分库）
 
-> 字典版本：dict-v1.2.2-20261128 · 登记规范：SPEC-DATA-DICTIONARY（docs/standards/data-warehouse/data-dictionary.md）· 管辖：data_engineer。
+> 字典版本：dict-v1.2.3-20261204 · 登记规范：SPEC-DATA-DICTIONARY（docs/standards/data-warehouse/data-dictionary.md）· 管辖：data_engineer。
 > 覆盖范围（2026-11-28 ADV-141 拆库口径）：admin 平台库 sys_user 17 表、日志库 sys_user_log 6 表（历史段落）、监控库 monitor_db 7 表、知识库 kb_service 12 表（含 Flyway 历史表）、AI 网关库 ai_gateway 4 表、数仓 data_warehouse 13 表、BI data_bi 13 表（运行库实建）。
 > 每个微服务库独立 MySQL Schema，跨库不共享表；数据库变更须走 docs/diagrams/db-er.drawio 与 Notion 同步闭环（见 .agent/rules/db-schema-sync.md）。
 > v1 全库无 FOREIGN KEY，引用关系为经全量孤儿校验的逻辑外键；v2 初始化包见 ops/mysql/init/。
@@ -111,6 +111,7 @@ erDiagram
 | 2026-11-28 | dict-v1.2.0-20261128 | ADV-141 微服务拆库：monitor_rule 迁出 sys_user 至 monitor_db（sys_user 17 表，sys_micro_app 补登；init/01 清理 monitor_rule 遗留块）；新增 monitor_db/kb_service/ai_gateway 三域段及各域引用关系与 Mermaid 速览；ER 图 docs/diagrams/db-er.drawio 定稿（46 表 / 38 条逻辑外键，Draw.io 分域，Graphviz dot 排版） | Bean 指令（数据库拆开按微服务、知识库和 AI 网关专用库、四步闭环） |
 | 2026-11-28 | dict-v1.2.1-20261128 | ADV-143：补齐 init 基线 12-data-bi.sql / 13-data-warehouse.sql（运行库 mysqldump 导出，各 15 张含 Flyway 历史与 job_slot）；bi 域 3 张登记未建表（bi_field_permission / bi_meeting_board_setting / bi_row_permission）标注「运行库未建，登记保留」；04-users.sh 补 ai_user_log DDL 权限与 ai_user 对 data_bi / data_warehouse 授权；注明 07-demo-data 与 12/13 字典序顺序缺口 | Bean 指令（表放错库治理、init 基线补齐、程序连对库） |
 | 2026-11-28 | dict-v1.2.2-20261128 | ADV-143 清理批次：删除 bi 域 3 张废弃功能残留登记（bi_field_permission / bi_meeting_board_setting / bi_row_permission；ADV-131/132/135 已删功能，代码零引用、运行库未建、ER 图无此表）；补 dw/bi 两域 Mermaid erDiagram 速览；init 基线路径引用修正为 06a/06b；ER 图注记澄清为五域实际覆盖口径（46 实体 / 38 条逻辑外键） | Bean 确认（废弃功能登记清理，随 ADV-143 治理收尾） |
+| 2026-12-04 | dict-v1.2.3-20261204 | ADV-190：物理移除 data_warehouse 语义数据集 `2026120300000001001`、其字段与 AI 元数据、空分组 `2026120300000001000` 及刷新登记 `2026120300000001010`；Notion 字典索引更新；保留 Doris DWD、SeaTunnel CDC 与清洗 SQL；ER 图无该元数据实体变更 | Bean 指令「不用备份，直接清理」；Jira ADV-190 |
 
 ## 列定义
 
@@ -413,7 +414,7 @@ docker cp ai-mysql:/tmp/dict-rows.txt .artifacts/mysql-export/dict-rows.txt
 
 > 来源：V1 生产库 DDL 迁移基线（2026-11-22），非在线导出。表清单取 V1 DDL 迁移链终态：mysql/init/zz-add-data-bi.sql（bi_* 基线）、migration/migrate-bi-to-warehouse.sql + migrate-materialized-table.sql + add-dw-* / add-bi-* / sync-restart-batch-20261022 / v6.1 / v6.3 / v6.4 / ai_data_intelligence / b2-c3 / zz-100 / 20261113-a2-drop-legacy-bi-tables（v1 仓库 mysql/ 目录）；实体类辅助核对（BiChartView 等）。
 > 本章节为静态维护段：scripts/gen-dict-md.ps1 只再生 admin 段（表清单/引用关系/列定义/数据质量审计），本段不进脚本管道，dw/bi 表不来自在线导出 dict-rows.txt；结构变更由 data_engineer 按 DDL 迁移链手工维护（先改本段再改实现，SPEC-DATA-WAREHOUSE-14）；脚本重生成时按 STATIC-SECTION-START 标记原样保留本段。分层/血缘/同步/指标见 docs/architecture/data/dw-bi-migration/（MODEL/SYNC/METRIC）。
-> 覆盖：data_warehouse 13 张 dw_* 表 + data_bi 16 张 bi_* 表，共 29 张。旧表 bi_datasource / bi_dataset_group / bi_dataset_table / bi_dataset_field 已被 20261113-a2-drop-legacy-bi-tables.sql 删除，不登记。
+> 覆盖：data_warehouse 13 张 dw_* 表 + data_bi 16 张 bi_* 表，共 29 张。dw_* 为元数据表数量；ADV-190 已从目录移除等保审计语义数据集及专属刷新登记，Doris DWD 表仍保留。旧表 bi_datasource / bi_dataset_group / bi_dataset_table / bi_dataset_field 已被 20261113-a2-drop-legacy-bi-tables.sql 删除，不登记。
 > 两库均无 FOREIGN KEY，下列引用关系均为经代码与孤儿校验确认的逻辑外键（SPEC-DATA-DICTIONARY-06）。
 
 ## dw 数据仓域（data_warehouse 库，13 张）
@@ -553,6 +554,7 @@ erDiagram
 |---|---|---|
 | 2026-11-22 | 新增本章节：登记 data_warehouse 13 张 dw_* + data_bi 16 张 bi_* 表（V1 DDL 迁移链终态，非在线导出）；补引用关系/多态引用/弱引用/数据分级标记 | Bean 2026-11-22 指令（Doris/SeaTunnel 沿用 + 数据字典处理好），ADV-86 |
 | 2026-11-28 | ADV-143：init 基线补齐 12-data-bi.sql / 13-data-warehouse.sql（运行库导出，各 15 张）；bi 域 3 张登记未建表标注；覆盖范围行同步改「13 表实建 + 3 登记保留」 | Bean 指令（表放错库治理、init 基线补齐） |
+| 2026-12-04 | ADV-190：物理移除目录型数据集 `2026120300000001001`、其专属空分组和 `dwd_admin_audit_log` 刷新登记；BI/本体/监控关联为 0；Doris DWD、CDC 与清洗链路保留；ER 图无该语义数据集节点 | Bean 指令「不用备份，直接清理」 |
 | 2026-11-28 | ADV-143：删除 bi_field_permission / bi_meeting_board_setting / bi_row_permission 三张废弃功能残留登记（ADV-131/132 移除会议看板、ADV-135 移除 BI 行/列级权限，代码零引用、运行库未建、ER 图无此表）；补 dw/bi 两域 Mermaid erDiagram 速览；init 基线路径引用修正为 06a/06b；ER 图注记改为五域实际覆盖口径（46 实体 / 38 边） | Bean 确认（废弃功能随删除清理字典登记） |
 
 ## 列定义

@@ -527,3 +527,13 @@ NOT_RUN：Sonar 复扫上传与 51 条消警对比（网页端关 Automatic Anal
 | [02 · 数据字典与表归属](https://app.notion.com/p/41ec164a7ba081ebb830f120b2292ea5) | `41ec164a7ba081ebb830f120b2292ea5`：待补 `ont_action` 新增 `risk_level` / `requires_confirmation` / `confusable_with` / `required_slots` 4 列说明 | NOT_RUN（本会话未调用 Notion MCP，待同步窗口补写） |
 
 本批 NOT_RUN：Notion 02 分区索引补写（原因：本会话未调用 Notion MCP）。
+
+## 2026-12-04 批次：物理移除等保安全审计语义数据集与专用查询（ADV-190）
+
+背景：按 Bean 明确指令「不用备份，直接清理」，物理移除 data_warehouse 目录中「等保安全审计日志 (dwd_admin_audit_log)」数据集 `2026120300000001001`、其字段与 AI 元数据、专属空分组 `2026120300000001000` 及刷新登记 `2026120300000001010`；新增幂等 Flyway `V6__20261204_remove_audit_log_dataset.sql`。删除 data-warehouse 专用 AuditLogDatasetController / Service / VO / 测试与 admin-log「安全审计日志」页面、路由、前端 API 包装；操作/异常/访问审计日志能力保留。Doris `datahub.dwd_admin_audit_log`、`user_operation_log`、SeaTunnel CDC 与 DWD 清洗 SQL 保留。运行库计数：目标数据集/字段/摘要/推荐/字段元数据/关联/发布 API/刷新登记均为 0，活跃数据集 21 条；data_bi 图表与过滤、kb_service 本体绑定、monitor_db 监控规则引用均为 0。
+
+| Notion 页面 | 目标 PageId / 待补内容 | 结果 |
+| --- | --- | --- |
+| [02 · 架构与决策](https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798) | `41ec164a7ba081b68f0af0e5d9c5a798`：数据字典索引行更新为 dict-v1.2.3-20261204，注明 ADV-190 移除语义数据集与刷新登记、保留 Doris DWD/CDC/清洗链路 | 成功（2026-12-04 18:18 +08:00 回读命中） |
+
+说明：`flyway_schema_history_data_warehouse` 当前仅登记 V1–V5，V6 尚未执行；服务下次启动将应用该幂等迁移。`db-er.drawio` 无该语义数据集节点，保持不变。

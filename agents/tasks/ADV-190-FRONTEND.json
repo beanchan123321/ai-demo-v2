@@ -1,0 +1,94 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-190-FRONTEND",
+  "from": "main_orchestrator",
+  "to": "vue_developer",
+  "execution_mode": "STANDARD",
+  "goal": "删除 admin-log 安全审计日志页面及其路由和专用 API 包装，保留其他操作、异常、访问审计页面与通用日志能力。",
+  "acceptance": [
+    {
+      "id": "AC-190-2-FE",
+      "input": "SecurityAuditLog.vue、log/security-audit 路由、/warehouse/audit-logs/* API 包装",
+      "expected": "页面文件、路由与 API 包装全部移除；admin-log 其他路由与 shared 包其他 API 不受影响，ESLint 通过。"
+    },
+    {
+      "id": "AC-190-3-FE",
+      "input": "web/** 活动源码定向检索 SecurityAuditLog、warehouse/audit-logs",
+      "expected": "检索无命中，无悬空导入或失效路由引用。"
+    }
+  ],
+  "scope": {
+    "write": [
+      "web/apps/admin-log/src/pages/SecurityAuditLog.vue",
+      "web/apps/admin-log/src/routes.js",
+      "web/packages/shared/src/api/log.js"
+    ],
+    "forbidden": [
+      "api/**",
+      "ops/**",
+      "web/apps/admin-log/src/pages/OperationLog.vue",
+      "web/apps/admin-log/src/pages/ExceptionLog.vue",
+      "web/apps/admin-log/src/pages/AccessAuditLog.vue"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    "memory/INDEX.md",
+    "docs/agents/ADV-190/context.md",
+    ".agent/rules/mandatory-delegation.md",
+    ".agent/rules/frontend-standards.md",
+    "agents/runbooks/vue-developer.md",
+    "docs/standards/frontend/STANDARD.md",
+    "web/apps/admin-log/src/routes.js",
+    "web/packages/shared/src/api/log.js"
+  ],
+  "verify": [
+    "lint-js",
+    "gitnexus-detect-changes",
+    "system-verify"
+  ],
+  "workflow": "bug-fixing",
+  "standards": [
+    {
+      "id": "STD-FRONTEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "web/apps/admin-log/src/pages/SecurityAuditLog.vue",
+    "web/apps/admin-log/src/routes.js",
+    "web/packages/shared/src/api/log.js"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-86",
+    "story_key": "ADV-188",
+    "task_key": "ADV-190",
+    "issue_key": "ADV-190",
+    "parent_key": "ADV-188",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-04",
+    "verification": [
+      "who_am_i",
+      "jql"
+    ],
+    "duplicate_check": "EXISTING_ISSUE"
+  },
+  "self_check": {
+    "performed_by": "author_session",
+    "performed_at": "2026-12-04",
+    "evidence": ".artifacts/agent-system/ADV-190/evidence/validation.md",
+    "commands": {
+      "eslint-scoped": "PASS exit=0（routes.js、api/log.js）",
+      "lint:js-full": "FAIL 仅命中 .tmp/phase0-coverage.mjs（gitignore:82，未纳入版本控制）",
+      "source-search": "PASS SecurityAuditLog / warehouse/audit-logs 零命中"
+    },
+    "independent_acceptance": "NOT_RUN",
+    "note": "作者即实现者，按 mandatory-delegation 第 4 条不得自签验收。"
+  },
+  "status": "RUNNING"
+}
