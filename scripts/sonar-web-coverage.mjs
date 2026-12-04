@@ -16,13 +16,17 @@ export const TEST_ROOTS = [
 // 递归收集 *.spec.js；目录不存在时返回空数组（前端工作区允许缺省测试目录）
 export function collectSpecFiles(rootDir, dir) {
   const absolute = resolve(rootDir, dir);
-  if (!existsSync(absolute)) return [];
+  if (!existsSync(absolute)) {
+    return [];
+  }
   const result = [];
   for (const entry of readdirSync(absolute)) {
     const full = join(absolute, entry);
-    if (statSync(full).isDirectory()) {
+    const isDirectory = statSync(full).isDirectory();
+    if (isDirectory) {
       result.push(...collectSpecFiles(rootDir, relative(rootDir, full)));
-    } else if (entry.endsWith('.spec.js')) {
+    }
+    if (!isDirectory && entry.endsWith('.spec.js')) {
       result.push(full);
     }
   }
@@ -35,8 +39,8 @@ export function normalizeLcov(text) {
 }
 
 // 直接写标准流：扫描器在 CI 里运行，避免被 S106（禁止 console）判定为问题
-const writeStdout = (message) => process.stdout.write(`${message}\n`);
-const writeStderr = (message) => process.stderr.write(`${message}\n`);
+const writeStdout = message => process.stdout.write(`${message}\n`);
+const writeStderr = message => process.stderr.write(`${message}\n`);
 
 // 运行前端测试并落 lcov；runner/log 可注入，便于单测覆盖失败与成功分支
 export function runWebCoverage({
