@@ -80,7 +80,10 @@ public final class OntologyDtos {
             Boolean requiresConfirmation,
             String confusableWith,
             String requiredSlots,
-            Boolean enabled
+            Boolean enabled,
+            String targetService,
+            String httpMethod,
+            String endpointPath
     ) {
         public ActionReq(
                 Long id,
@@ -96,7 +99,30 @@ public final class OntologyDtos {
                 Boolean requireApproval,
                 Boolean enabled) {
             this(id, classId, actionCode, actionName, aliasesJson, description, targetType, targetCode,
-                    paramMappingJson, requiredPermCode, requireApproval, null, null, null, null, enabled);
+                    paramMappingJson, requiredPermCode, requireApproval, null, null, null, null, enabled,
+                    null, null, null);
+        }
+
+        public ActionReq(
+                Long id,
+                Long classId,
+                String actionCode,
+                String actionName,
+                String aliasesJson,
+                String description,
+                String targetType,
+                String targetCode,
+                String paramMappingJson,
+                String requiredPermCode,
+                Boolean requireApproval,
+                String riskLevel,
+                Boolean requiresConfirmation,
+                String confusableWith,
+                String requiredSlots,
+                Boolean enabled) {
+            this(id, classId, actionCode, actionName, aliasesJson, description, targetType, targetCode,
+                    paramMappingJson, requiredPermCode, requireApproval, riskLevel, requiresConfirmation,
+                    confusableWith, requiredSlots, enabled, null, null, null);
         }
     }
 

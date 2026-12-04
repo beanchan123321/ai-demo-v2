@@ -208,15 +208,78 @@ public class OntSemanticEngineService {
                         a.getDriftStatus()))
                 .toList();
 
+        OntologyHubDtos.DatasetIntelligenceVO datasetIntelligence = resolveDatasetIntelligence(dataSummaries, ctx);
+
         OntologyHubDtos.SemanticContextVO vo = new OntologyHubDtos.SemanticContextVO(
                 primary.getId(), primary.getCode(), primary.getName(),
                 Boolean.TRUE.equals(primary.getIsPlatformBase()),
                 List.copyOf(mergedAliases),
                 attributes, metrics, relations,
                 dataSummaries, kbSummaries, actionSummaries,
-                System.currentTimeMillis());
+                System.currentTimeMillis(),
+                datasetIntelligence);
         cacheService.put(tenantId, normalizedCode, vo);
         return vo;
+    }
+
+    private OntologyHubDtos.DatasetIntelligenceVO resolveDatasetIntelligence(
+            List<OntologyHubDtos.DataBindingSummary> dataSummaries, TenantContext.Ctx ctx) {
+        if (dataSummaries == null || dataSummaries.isEmpty()) {
+            return null;
+        }
+        for (OntologyHubDtos.DataBindingSummary binding : dataSummaries) {
+            if (!"data-warehouse".equalsIgnoreCase(binding.sourceService())) {
+                continue;
+            }
+            Map<String, Object> raw = downstreamClient.fetchDatasetIntelligence(
+                    binding.sourceService(), binding.datasetOrTable(), ctx);
+            if (raw == null || raw.isEmpty()) {
+                continue;
+            }
+            Long datasetId = raw.get("datasetId") instanceof Number n ? n.longValue() : null;
+            @SuppressWarnings("unchecked")
+            Map<String, Object> digest = raw.get("digest") instanceof Map<?, ?> d ? (Map<String, Object>) d : Map.of();
+            @SuppressWarnings("unchecked")
+            Map<String, Object> recommend = raw.get("recommend") instanceof Map<?, ?> r ? (Map<String, Object>) r : Map.of();
+            List<OntologyHubDtos.FieldMetaSummary> fieldMetas = extractFieldMetas(raw.get("fieldMetas"));
+            return new OntologyHubDtos.DatasetIntelligenceVO(
+                    datasetId,
+                    asText(digest.get("summary")),
+                    asText(digest.get("timeRange")),
+                    asText(digest.get("updateFrequency")),
+                    asText(digest.get("dataDomain")),
+                    parseStringList(asText(recommend.get("recommendedFilters"))),
+                    parseStringList(asText(recommend.get("recommendedDimensions"))),
+                    parseStringList(asText(recommend.get("recommendedMetrics"))),
+                    asText(recommend.get("recommendedTimeField")),
+                    fieldMetas);
+        }
+        return null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<OntologyHubDtos.FieldMetaSummary> extractFieldMetas(Object raw) {
+        if (!(raw instanceof List<?> list)) {
+            return List.of();
+        }
+        List<OntologyHubDtos.FieldMetaSummary> out = new ArrayList<>();
+        for (Object item : list) {
+            if (!(item instanceof Map<?, ?> m)) {
+                continue;
+            }
+            out.add(new OntologyHubDtos.FieldMetaSummary(
+                    asText(m.get("fieldName")),
+                    asText(m.get("displayName")),
+                    asText(m.get("enumValues")),
+                    Integer.valueOf(1).equals(m.get("isSensitive")) || Boolean.TRUE.equals(m.get("isSensitive")),
+                    Integer.valueOf(1).equals(m.get("isIndexed")) || Boolean.TRUE.equals(m.get("isIndexed")),
+                    asText(m.get("description"))));
+        }
+        return out;
+    }
+
+    private static String asText(Object val) {
+        return val == null ? null : String.valueOf(val);
     }
 
     public OntologyHubDtos.PreviewObjectsVO previewObjects(String classCode, OntologyHubDtos.PreviewObjectsReq req) {
@@ -248,6 +311,18 @@ public class OntSemanticEngineService {
         structuredQuery.put("displayField", binding.displayField());
         structuredQuery.put("keyword", req != null ? req.keyword() : null);
         structuredQuery.put("filters", req != null && req.filters() != null ? req.filters() : Collections.emptyMap());
+        if (req != null && req.filterSpecs() != null && !req.filterSpecs().isEmpty()) {
+            structuredQuery.put("filterSpecs", req.filterSpecs());
+        }
+        if (req != null && req.groups() != null && !req.groups().isEmpty()) {
+            structuredQuery.put("groups", req.groups());
+        }
+        if (req != null && req.metrics() != null && !req.metrics().isEmpty()) {
+            structuredQuery.put("metrics", req.metrics());
+        }
+        if (req != null && req.orders() != null && !req.orders().isEmpty()) {
+            structuredQuery.put("orders", req.orders());
+        }
         structuredQuery.put("rowScopeFilter", rowScopeFilter);
         structuredQuery.put("pageNum", pageNum);
         structuredQuery.put("pageSize", pageSize);
@@ -260,9 +335,11 @@ public class OntSemanticEngineService {
                 .map(row -> downstreamClient.maskRow(row, binding.maskRuleCodes()))
                 .toList();
 
-        // 3. 关联对象批量展开（防 N+1，限制 max_depth <= 2）
+        // 3. 关联对象批量展开（防 N+1，限制 max_depth <= 2；分组聚合模式不展开关联）
         Map<String, List<Map<String, Object>>> relatedObjects = new LinkedHashMap<>();
-        boolean expand = req != null && Boolean.TRUE.equals(req.expandRelations());
+        boolean isAggregated = req != null && ((req.groups() != null && !req.groups().isEmpty())
+                || (req.metrics() != null && !req.metrics().isEmpty()));
+        boolean expand = !isAggregated && req != null && Boolean.TRUE.equals(req.expandRelations());
         int depth = req != null && req.depth() != null ? Math.min(MAX_RELATION_DEPTH, Math.max(1, req.depth())) : 1;
         if (expand && !maskedRecords.isEmpty() && !semantic.relations().isEmpty()) {
             relatedObjects = expandRelatedObjectsBatch(
@@ -336,6 +413,26 @@ public class OntSemanticEngineService {
         String idempotencyKey = req != null && req.idempotencyKey() != null && !req.idempotencyKey().isBlank()
                 ? req.idempotencyKey()
                 : action.getActionCode() + ":" + UUID.randomUUID();
+
+        boolean hasDirectEndpoint = "TOOL".equalsIgnoreCase(action.getTargetType())
+                && action.getTargetService() != null && !action.getTargetService().isBlank()
+                && action.getEndpointPath() != null && !action.getEndpointPath().isBlank();
+        if (hasDirectEndpoint) {
+            Map<String, Object> directResp = downstreamClient.dispatchDirectRestAction(
+                    action.getTargetService(),
+                    action.getHttpMethod(),
+                    action.getEndpointPath(),
+                    mappedParams,
+                    idempotencyKey,
+                    ctx);
+            return new OntologyHubDtos.ActionDispatchVO(
+                    action.getActionCode(),
+                    "DISPATCHED",
+                    Boolean.TRUE.equals(action.getRequireApproval()),
+                    idempotencyKey,
+                    Map.of("status", "COMPLETED", "result", directResp),
+                    "已直连下游服务执行: " + action.getTargetService());
+        }
 
         Map<String, Object> agentResp = downstreamClient.dispatchAgentAction(
                 action.getTargetType(), action.getTargetCode(), mappedParams, idempotencyKey, ctx);

@@ -110,7 +110,8 @@
     <!-- Action Binding -->
     <select id="listActions" resultType="com.aidemo.api.ontology.entity.OntAction">
         SELECT id, tenant_id, class_id, action_code, action_name, aliases_json, description,
-               target_type, target_code, param_mapping_json, required_perm_code, require_approval,
+               target_type, target_code, target_service, http_method, endpoint_path,
+               param_mapping_json, required_perm_code, require_approval,
                risk_level, requires_confirmation, confusable_with, required_slots,
                drift_status, enabled, created_at, updated_at
         FROM ont_action
@@ -123,7 +124,8 @@
 
     <select id="findAction" resultType="com.aidemo.api.ontology.entity.OntAction">
         SELECT id, tenant_id, class_id, action_code, action_name, aliases_json, description,
-               target_type, target_code, param_mapping_json, required_perm_code, require_approval,
+               target_type, target_code, target_service, http_method, endpoint_path,
+               param_mapping_json, required_perm_code, require_approval,
                risk_level, requires_confirmation, confusable_with, required_slots,
                drift_status, enabled, created_at, updated_at
         FROM ont_action
@@ -132,7 +134,8 @@
 
     <select id="findActionByCode" resultType="com.aidemo.api.ontology.entity.OntAction">
         SELECT id, tenant_id, class_id, action_code, action_name, aliases_json, description,
-               target_type, target_code, param_mapping_json, required_perm_code, require_approval,
+               target_type, target_code, target_service, http_method, endpoint_path,
+               param_mapping_json, required_perm_code, require_approval,
                risk_level, requires_confirmation, confusable_with, required_slots,
                drift_status, enabled, created_at, updated_at
         FROM ont_action
@@ -141,11 +144,13 @@
 
     <insert id="insertAction">
         INSERT INTO ont_action (id, tenant_id, class_id, action_code, action_name, aliases_json, description,
-                                target_type, target_code, param_mapping_json, required_perm_code, require_approval,
+                                target_type, target_code, target_service, http_method, endpoint_path,
+                                param_mapping_json, required_perm_code, require_approval,
                                 risk_level, requires_confirmation, confusable_with, required_slots,
                                 drift_status, enabled)
         VALUES (#{id}, #{tenantId}, #{classId}, #{actionCode}, #{actionName}, #{aliasesJson}, #{description},
-                #{targetType}, #{targetCode}, #{paramMappingJson}, #{requiredPermCode}, #{requireApproval},
+                #{targetType}, #{targetCode}, #{targetService}, #{httpMethod}, #{endpointPath},
+                #{paramMappingJson}, #{requiredPermCode}, #{requireApproval},
                 #{riskLevel}, #{requiresConfirmation}, #{confusableWith}, #{requiredSlots},
                 #{driftStatus}, #{enabled})
     </insert>
@@ -157,6 +162,9 @@
             description = #{description},
             target_type = #{targetType},
             target_code = #{targetCode},
+            target_service = #{targetService},
+            http_method = #{httpMethod},
+            endpoint_path = #{endpointPath},
             param_mapping_json = #{paramMappingJson},
             required_perm_code = #{requiredPermCode},
             require_approval = #{requireApproval},

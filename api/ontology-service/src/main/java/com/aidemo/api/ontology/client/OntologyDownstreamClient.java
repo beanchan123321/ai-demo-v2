@@ -10,6 +10,7 @@ import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -104,6 +105,113 @@ public class OntologyDownstreamClient {
         }
     }
 
+    public boolean isSupportedDirectService(String targetService) {
+        return resolveServiceBaseUrl(targetService) != null;
+    }
+
+    /**
+     * 直连下游微服务执行 TOOL 类型本体动作（不再经 ai-agent-service 中转，彻底解耦循环依赖）。
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> dispatchDirectRestAction(String targetService,
+                                                        String httpMethod,
+                                                        String endpointPath,
+                                                        Map<String, Object> mappedParams,
+                                                        String idempotencyKey,
+                                                        TenantContext.Ctx ctx) {
+        String baseUrl = resolveServiceBaseUrl(targetService);
+        if (baseUrl == null) {
+            throw new IllegalArgumentException("不支持的本体动作目标服务: " + targetService);
+        }
+        Map<String, Object> safeParams = mappedParams == null ? Collections.emptyMap() : mappedParams;
+        String resolvedPath = resolvePathParams(endpointPath, safeParams);
+        String url = baseUrl + resolvedPath;
+
+        long ts = System.currentTimeMillis() / 1000L;
+        String userIdStr = String.valueOf(ctx.userId());
+        String tenantIdStr = String.valueOf(ctx.tenantId());
+        String tsStr = String.valueOf(ts);
+        String token = InternalAuthToken.get();
+        String sig = signIdentity(token, userIdStr, tsStr);
+        String tenantSig = com.aidemo.common.util.ServletRequestUtil.signTenant(token, userIdStr, tenantIdStr, tsStr);
+
+        if ("GET".equalsIgnoreCase(httpMethod)) {
+            UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(url);
+            String rawPath = endpointPath == null ? "" : endpointPath;
+            for (Map.Entry<String, Object> entry : safeParams.entrySet()) {
+                if (entry.getValue() != null && !rawPath.contains("{" + entry.getKey() + "}")) {
+                    builder.queryParam(entry.getKey(), entry.getValue());
+                }
+            }
+            RestClient.RequestHeadersSpec<?> spec = restClient.get()
+                    .uri(builder.build().toUriString())
+                    .header("X-Tenant-Id", tenantIdStr)
+                    .header("X-Tenant-Sig", tenantSig)
+                    .header("X-User-Id", userIdStr)
+                    .header("X-Operator-Id", userIdStr)
+                    .header("X-User-Ts", tsStr)
+                    .header("X-User-Sig", sig)
+                    .header("X-Internal-Token", token);
+            applyOptionalHeaders(spec, ctx, idempotencyKey);
+            Map<String, Object> resp = spec.retrieve().body(new ParameterizedTypeReference<>() {});
+            return resp == null ? Collections.emptyMap() : resp;
+        }
+
+        RestClient.RequestBodySpec spec = restClient.post()
+                .uri(url)
+                .contentType(MediaType.APPLICATION_JSON)
+                .header("X-Tenant-Id", tenantIdStr)
+                .header("X-Tenant-Sig", tenantSig)
+                .header("X-User-Id", userIdStr)
+                .header("X-Operator-Id", userIdStr)
+                .header("X-User-Ts", tsStr)
+                .header("X-User-Sig", sig)
+                .header("X-Internal-Token", token);
+        applyOptionalHeaders(spec, ctx, idempotencyKey);
+        Map<String, Object> resp = spec.body(safeParams).retrieve().body(new ParameterizedTypeReference<>() {});
+        return resp == null ? Collections.emptyMap() : resp;
+    }
+
+    private void applyOptionalHeaders(RestClient.RequestHeadersSpec<?> spec, TenantContext.Ctx ctx, String idempotencyKey) {
+        if (ctx.operatorName() != null && !ctx.operatorName().isBlank()) {
+            spec.header("X-Operator-Name", ctx.operatorName());
+        }
+        if (ctx.requestId() != null && !ctx.requestId().isBlank()) {
+            spec.header("X-Request-Id", ctx.requestId());
+        }
+        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+            spec.header("X-Idempotency-Key", idempotencyKey);
+        }
+    }
+
+    private String resolvePathParams(String path, Map<String, Object> params) {
+        if (path == null || !path.contains("{") || params == null) {
+            return path;
+        }
+        String resolved = path;
+        for (Map.Entry<String, Object> entry : params.entrySet()) {
+            String placeholder = "{" + entry.getKey() + "}";
+            if (resolved.contains(placeholder) && entry.getValue() != null) {
+                resolved = resolved.replace(placeholder, String.valueOf(entry.getValue()));
+            }
+        }
+        return resolved;
+    }
+
+    private String resolveServiceBaseUrl(String targetService) {
+        if (targetService == null) {
+            return null;
+        }
+        return switch (targetService.trim().toLowerCase()) {
+            case "data-warehouse" -> properties.getDataWarehouseUrl();
+            case "monitor-service" -> properties.getMonitorServiceUrl();
+            case "admin-api" -> properties.getAdminApiUrl();
+            case "kb-service" -> properties.getKbServiceUrl();
+            case "ai-gateway-service" -> properties.getAiGatewayUrl();
+            default -> null;
+        };
+    }
+
     public Map<String, Object> dispatchAgentAction(String targetType,
                                                      String targetCode,
                                                      Map<String, Object> mappedParams,
@@ -124,6 +232,32 @@ public class OntologyDownstreamClient {
             return cast;
         }
         return resp == null ? Collections.emptyMap() : resp;
+    }
+
+    /**
+     * 获取数仓数据集 AI 智能元数据（摘要/推荐过滤/分组维度/指标/字段语义）；仅 data-warehouse 支持，不可达时降级返回 null。
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> fetchDatasetIntelligence(String sourceService,
+                                                        String datasetOrTable,
+                                                        TenantContext.Ctx ctx) {
+        if (!"data-warehouse".equalsIgnoreCase(sourceService) || datasetOrTable == null || !datasetOrTable.startsWith("ds:")) {
+            return null;
+        }
+        try {
+            Map<String, Object> resp = postJson(
+                    properties.getDataWarehouseUrl() + "/internal/ontology/dataset-intelligence",
+                    Map.of("datasetOrTable", datasetOrTable),
+                    ctx,
+                    null);
+            if (resp != null && resp.get("data") instanceof Map<?, ?> data) {
+                return (Map<String, Object>) data;
+            }
+            return null;
+        } catch (Exception ex) {
+            log.debug("获取数据集AI智能元数据失败（降级为null）: dataset={}, err={}", datasetOrTable, ex.getMessage());
+            return null;
+        }
     }
 
     /**

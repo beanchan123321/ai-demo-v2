@@ -15,6 +15,9 @@ public class OntAction {
     private String description;
     private String targetType;
     private String targetCode;
+    private String targetService;
+    private String httpMethod;
+    private String endpointPath;
     private String paramMappingJson;
     private String requiredPermCode;
     private Boolean requireApproval;

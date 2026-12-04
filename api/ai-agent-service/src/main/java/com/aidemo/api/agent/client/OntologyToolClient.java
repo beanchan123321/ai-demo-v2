@@ -92,7 +92,9 @@ public class OntologyToolClient {
         }
         Map<String, Object> body = new LinkedHashMap<>();
         if (args != null) {
-            for (String field : new String[]{"keyword", "filters", "expandRelations", "pageNum", "pageSize"}) {
+            for (String field : new String[]{
+                    "keyword", "filters", "filterSpecs", "groups", "metrics", "orders",
+                    "expandRelations", "pageNum", "pageSize"}) {
                 if (args.containsKey(field) && args.get(field) != null) {
                     body.put(field, args.get(field));
                 }

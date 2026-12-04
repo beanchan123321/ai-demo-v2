@@ -19,6 +19,7 @@ public class AiAgentProperties {
     private String monitorServiceUrl = "http://monitor-service:8091";
     private String ontologyServiceUrl = "http://ontology-service:8095";
     private String adminApiUrl = "http://admin-api:8082";
+    private String dataWarehouseUrl = "http://data-warehouse:9087";
     private int tokenBudgetPerRun = 32000;
     private int toolTimeoutMs = 15000;
     private String rewriteModelAlias = "intent-fast";

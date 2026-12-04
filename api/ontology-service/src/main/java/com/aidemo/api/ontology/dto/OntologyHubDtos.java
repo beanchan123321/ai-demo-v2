@@ -28,7 +28,47 @@ public final class OntologyHubDtos {
             List<DataBindingSummary> dataBindings,
             List<KnowledgeBindingSummary> knowledgeBindings,
             List<ActionSummary> actions,
-            long generatedAtEpochMs
+            long generatedAtEpochMs,
+            DatasetIntelligenceVO datasetIntelligence
+    ) {
+        public SemanticContextVO(
+                Long classId,
+                String classCode,
+                String className,
+                Boolean isPlatformBase,
+                List<String> aliases,
+                List<PropertyItem> attributes,
+                List<PropertyItem> metrics,
+                List<RelationHop> relations,
+                List<DataBindingSummary> dataBindings,
+                List<KnowledgeBindingSummary> knowledgeBindings,
+                List<ActionSummary> actions,
+                long generatedAtEpochMs) {
+            this(classId, classCode, className, isPlatformBase, aliases, attributes, metrics,
+                    relations, dataBindings, knowledgeBindings, actions, generatedAtEpochMs, null);
+        }
+    }
+
+    public record DatasetIntelligenceVO(
+            Long datasetId,
+            String summary,
+            String timeRange,
+            String updateFrequency,
+            String dataDomain,
+            List<String> recommendedFilters,
+            List<String> recommendedDimensions,
+            List<String> recommendedMetrics,
+            String recommendedTimeField,
+            List<FieldMetaSummary> fieldMetas
+    ) {}
+
+    public record FieldMetaSummary(
+            String fieldName,
+            String displayName,
+            String enumValues,
+            boolean sensitive,
+            boolean indexed,
+            String description
     ) {}
 
     public record PropertyItem(
@@ -97,8 +137,24 @@ public final class OntologyHubDtos {
             Boolean expandRelations,
             @Min(1) @Max(2) Integer depth,
             @Min(1) @Max(100) Integer pageNum,
-            @Min(1) @Max(100) Integer pageSize
-    ) {}
+            @Min(1) @Max(100) Integer pageSize,
+            List<Map<String, Object>> filterSpecs,
+            List<Map<String, Object>> groups,
+            List<Map<String, Object>> metrics,
+            List<Map<String, Object>> orders
+    ) {
+        public PreviewObjectsReq(
+                Long dataBindingId,
+                String keyword,
+                Map<String, Object> filters,
+                Boolean expandRelations,
+                Integer depth,
+                Integer pageNum,
+                Integer pageSize) {
+            this(dataBindingId, keyword, filters, expandRelations, depth, pageNum, pageSize,
+                    null, null, null, null);
+        }
+    }
 
     public record PreviewObjectsVO(
             String classCode,

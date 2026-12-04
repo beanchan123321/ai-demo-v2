@@ -165,6 +165,9 @@ public class OntBindingService {
         item.setDescription(req.description().trim());
         item.setTargetType(TARGET_SKILL.equalsIgnoreCase(req.targetType()) ? TARGET_SKILL : "TOOL");
         item.setTargetCode(req.targetCode().trim());
+        item.setTargetService(req.targetService() != null ? req.targetService().trim() : null);
+        item.setHttpMethod(req.httpMethod() != null && !req.httpMethod().isBlank() ? req.httpMethod().trim().toUpperCase() : "POST");
+        item.setEndpointPath(req.endpointPath() != null ? req.endpointPath().trim() : null);
         item.setParamMappingJson(req.paramMappingJson());
         item.setRequiredPermCode(req.requiredPermCode());
         item.setRequireApproval(Boolean.TRUE.equals(req.requireApproval()));
@@ -190,6 +193,15 @@ public class OntBindingService {
         existing.setDescription(req.description().trim());
         existing.setTargetType(TARGET_SKILL.equalsIgnoreCase(req.targetType()) ? TARGET_SKILL : "TOOL");
         existing.setTargetCode(req.targetCode().trim());
+        if (req.targetService() != null) {
+            existing.setTargetService(req.targetService().trim());
+        }
+        if (req.httpMethod() != null && !req.httpMethod().isBlank()) {
+            existing.setHttpMethod(req.httpMethod().trim().toUpperCase());
+        }
+        if (req.endpointPath() != null) {
+            existing.setEndpointPath(req.endpointPath().trim());
+        }
         existing.setParamMappingJson(req.paramMappingJson());
         existing.setRequiredPermCode(req.requiredPermCode());
         existing.setRequireApproval(Boolean.TRUE.equals(req.requireApproval()));

@@ -138,4 +138,51 @@ class InternalOntologyControllerTest {
         verify(aiDataQueryService).query(captor.capture());
         assertEquals("in_or_null", captor.getValue().getFilters().get(0).getOp());
     }
+
+    @Test
+    @DisplayName("previewObjects 支持 groups / metrics / orders / filterSpecs 透传")
+    void previewObjectsSupportsGroupByMetricsAndFilterSpecs() {
+        QueryResponse qr = new QueryResponse();
+        qr.setData(List.of(Map.of("status", "running", "cnt", 29)));
+        qr.setTotal(1L);
+        when(aiDataQueryService.query(any(QueryRequest.class))).thenReturn(qr);
+
+        Result<Map<String, Object>> res = controller.previewObjects(Map.of(
+                "datasetOrTable", "ds:404",
+                "filterSpecs", List.of(Map.of("field", "sync_mode", "op", "in", "value", List.of("cdc"))),
+                "groups", List.of(Map.of("field", "status")),
+                "metrics", List.of(Map.of("function", "COUNT", "alias", "cnt")),
+                "orders", List.of(Map.of("field", "cnt", "direction", "desc")),
+                "pageNum", 1,
+                "pageSize", 20
+        ));
+
+        assertTrue(res.isSuccess());
+        ArgumentCaptor<QueryRequest> captor = ArgumentCaptor.forClass(QueryRequest.class);
+        verify(aiDataQueryService).query(captor.capture());
+        QueryRequest q = captor.getValue();
+        assertEquals(1, q.getFilters().size());
+        assertEquals("in", q.getFilters().get(0).getOp());
+        assertEquals("status", q.getGroups().get(0).getField());
+        assertEquals("COUNT", q.getMetrics().get(0).getFunction());
+        assertEquals("desc", q.getOrders().get(0).getDirection());
+    }
+
+    @Test
+    @DisplayName("datasetIntelligence 返回数据集摘要、推荐与字段元数据")
+    void datasetIntelligenceReturnsDigestRecommendAndMetas() {
+        var digest = new com.aidemo.api.warehouse.entity.DwDatasetDigest();
+        digest.setSummary("同步任务摘要");
+        var rec = new com.aidemo.api.warehouse.entity.DwDatasetRecommend();
+        rec.setRecommendedDimensions("[\"status\"]");
+        when(dataIntelligenceService.getDigest(404L)).thenReturn(digest);
+        when(dataIntelligenceService.getRecommend(404L)).thenReturn(rec);
+        when(dataIntelligenceService.getFieldMetas(404L)).thenReturn(List.of());
+
+        Result<Map<String, Object>> res = controller.datasetIntelligence(Map.of("datasetOrTable", "ds:404"));
+        assertTrue(res.isSuccess());
+        assertEquals(404L, res.getData().get("datasetId"));
+        assertEquals(digest, res.getData().get("digest"));
+        assertEquals(rec, res.getData().get("recommend"));
+    }
 }

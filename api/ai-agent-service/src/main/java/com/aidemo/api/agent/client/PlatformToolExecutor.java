@@ -14,6 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -107,6 +108,30 @@ public class PlatformToolExecutor {
         String tenantSig = ServletRequestUtil.signTenant(token, userIdStr, tenantIdStr, tsStr);
 
         Map<String, Object> body = args == null ? new LinkedHashMap<>() : new LinkedHashMap<>(args);
+        if ("GET".equalsIgnoreCase(tool.getHttpMethod())) {
+            UriComponentsBuilder builder = UriComponentsBuilder.fromUriString(url);
+            String rawPath = tool.getEndpointPath() == null ? "" : tool.getEndpointPath();
+            for (Map.Entry<String, Object> entry : body.entrySet()) {
+                if (entry.getValue() != null && !rawPath.contains("{" + entry.getKey() + "}")) {
+                    builder.queryParam(entry.getKey(), entry.getValue());
+                }
+            }
+            RestClient.RequestHeadersSpec<?> getSpec = platformRestClient.get()
+                    .uri(builder.build().toUriString())
+                    .header("X-Tenant-Id", tenantIdStr)
+                    .header("X-Tenant-Sig", tenantSig)
+                    .header("X-User-Id", userIdStr)
+                    .header("X-Operator-Id", userIdStr)
+                    .header("X-User-Ts", tsStr)
+                    .header("X-User-Sig", sig)
+                    .header("X-Trace-Id", traceId == null ? "" : traceId)
+                    .header("X-Internal-Token", token);
+            if (idempotencyKey != null && !idempotencyKey.isBlank()) {
+                getSpec.header("X-Idempotency-Key", idempotencyKey);
+            }
+            return getSpec.retrieve().body(String.class);
+        }
+
         RestClient.RequestBodySpec spec = platformRestClient.post()
                 .uri(url)
                 .contentType(MediaType.APPLICATION_JSON)
@@ -131,6 +156,7 @@ public class PlatformToolExecutor {
             case "monitor-service" -> properties.getMonitorServiceUrl();
             case "ai-gateway-service" -> properties.getAiGatewayUrl();
             case "admin-api" -> properties.getAdminApiUrl();
+            case "data-warehouse" -> properties.getDataWarehouseUrl();
             default -> throw new BusinessException(400, "未知工具目标服务: " + targetService);
         };
     }

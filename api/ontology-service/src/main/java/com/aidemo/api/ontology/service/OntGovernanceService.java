@@ -366,6 +366,16 @@ public class OntGovernanceService {
     }
 
     private OntologyHubDtos.DriftItem checkActionBinding(long tenantId, OntAction act, TenantContext.Ctx ctx) {
+        if ("TOOL".equalsIgnoreCase(act.getTargetType())
+                && act.getTargetService() != null && !act.getTargetService().isBlank()
+                && act.getEndpointPath() != null && !act.getEndpointPath().isBlank()) {
+            boolean supported = downstreamClient.isSupportedDirectService(act.getTargetService());
+            String status = supported ? STATUS_SYNCED : STATUS_DRIFTED;
+            bindingMapper.updateActionDrift(tenantId, act.getId(), status);
+            return new OntologyHubDtos.DriftItem(KIND_ACTION, act.getId(), act.getClassId(),
+                    act.getActionCode(), status,
+                    supported ? "直连微服务端点可用: " + act.getTargetService() : "不支持的目标服务: " + act.getTargetService());
+        }
         Boolean enabled = downstreamClient.checkAgentTargetEnabled(act.getTargetType(), act.getTargetCode(), ctx);
         if (enabled == null) {
             return new OntologyHubDtos.DriftItem(KIND_ACTION, act.getId(), act.getClassId(), act.getActionCode(), STATUS_UNKNOWN, "ai-agent-service 不可达");
