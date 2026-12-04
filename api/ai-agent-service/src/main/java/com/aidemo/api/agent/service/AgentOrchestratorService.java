@@ -59,6 +59,13 @@ public class AgentOrchestratorService {
 
     private static final int MAX_STEPS_HARD_CAP = 20;
     private static final int DEFAULT_MAX_STEPS = 12;
+    private static final int MAX_SUB_SPECIALIST_TOOL_CALLS = 8;
+    private static final Set<String> DW_READ_ACTION_CODES = Set.of(
+            "dw_dataset_list", "dw_dataset_fields", "dw_dataset_digest",
+            "dw_dataset_schema", "dw_dataset_recommend", "dw_dataset_query");
+    private static final Set<String> DW_ONTOLOGY_TOOL_CODES = Set.of(
+            "ontology_resolve_context", "ontology_list_actions", "ontology_preview_objects",
+            "ontology_action_dry_run", "ontology_action_dispatch");
     private static final long SSE_TIMEOUT_MS = 180_000L;
     private static final int REPEAT_LOOP_LIMIT = 2;
 
@@ -1277,33 +1284,453 @@ public class AgentOrchestratorService {
         StringBuilder subSys = new StringBuilder(specialist.getSystemPrompt());
         if (!skills.isEmpty()) {
             subSys.append("\n\nPublished Skills:\n");
-            skills.forEach(s -> subSys.append("- ").append(s.getCode()).append(": ").append(s.getDescription()).append('\n'));
+            skills.forEach(s -> {
+                subSys.append("\n## ").append(s.getCode()).append("\n")
+                        .append(s.getDescription()).append('\n');
+                if (s.getInstructionsMd() != null && !s.getInstructionsMd().isBlank()) {
+                    subSys.append(s.getInstructionsMd()).append('\n');
+                }
+            });
         }
-        subSys.append("\nAvailable Read Tools: ");
-        tools.stream().filter(t -> "READ".equalsIgnoreCase(t.getRiskLevel()))
-                .forEach(t -> subSys.append(t.getCode()).append('(').append(t.getDescription()).append("); "));
+        subSys.append("\nAvailable Tools (all routed & authorized via Ontology):\n");
+        tools.stream().filter(t -> isSubSpecialistTool(t, specialist.getCode()))
+                .forEach(t -> subSys.append("- ").append(t.getCode()).append('(').append(t.getDescription())
+                        .append(") | schema=").append(t.getInputSchemaJson()).append('\n'));
+        if ("dw-data-specialist".equals(specialist.getCode())) {
+            subSys.append("\n数据集查询强制流程：未提供 datasetId 时，先通过 ontology_action_dispatch(actionCode=dw_dataset_list) "
+                    + "或 ontology_preview_objects(classCode=DwDataset) 发现当前用户可见的数据集；询问总数时直接读取清单的 total，"
+                    + "无需选择单个数据集。按日期、指标或异常状态统计时，先依据数据集名称/摘要选择唯一匹配项，再读取推荐字段/字段语义，"
+                    + "最后执行聚合查询。不得跳过发现步骤，不得以缺少内部 datasetId 为由让用户提供 ID；若多个数据集都匹配，"
+                    + "请展示业务名称并询问用户选哪一个；若没有匹配的数据集，明确说明未找到并请用户补充业务范围。"
+                    + "工具结果会在后续步骤中提供，必须据此继续推理；只根据工具真实结果作答。\n");
+        }
 
-        AiGatewayClient.ChatResult first = aiGatewayClient.chat(
-                ctx.tenantId(), UUID.randomUUID().toString(), "agent-delegate",
-                specialist.getModelAlias(), subSys.toString(),
-                "Subtask: " + task + (kbId != null ? " (kbId=" + kbId + ")" : ""), REACT_JSON_SCHEMA);
-        JsonNode node = parseDecision(first.content());
-        String act = normalizeAction(node.path(K_ACTION).asText());
-        if (ACTION_CALL_TOOL.equals(act)) {
-            String toolCode = node.path(K_TOOL_CODE).asText("");
-            AiToolRegistry tool = tools.stream().filter(t -> t.getCode().equals(toolCode) && "READ".equalsIgnoreCase(t.getRiskLevel())).findFirst().orElse(null);
-            if (tool != null) {
-                Map<String, Object> args = objectMapper.convertValue(node.path(K_TOOL_ARGS), new TypeReference<>() {});
-                String toolOut = toolExecutor.execute(tool, args, ctx, "sub-" + specialist.getCode());
-                AiGatewayClient.ChatResult summary = aiGatewayClient.chat(
-                        ctx.tenantId(), UUID.randomUUID().toString(), "agent-delegate-summary",
-                        specialist.getModelAlias(), specialist.getSystemPrompt(),
-                        "Task: " + task + "\nTool[" + toolCode + "] Output: " + toolOut + "\n请直接给出简洁汇总。", null);
-                return summary.content();
+        String traceId = UUID.randomUUID().toString();
+        StringBuilder subtaskContext = new StringBuilder("Subtask: ").append(task);
+        if (kbId != null) {
+            subtaskContext.append(" (kbId=").append(kbId).append(')');
+        }
+        boolean successfulAggregateQuery = false;
+        boolean latestDwReadFailed = false;
+        String latestDwReadError = "";
+        Set<String> visibleDatasetIds = Collections.emptySet();
+
+        if ("dw-data-specialist".equals(specialist.getCode())) {
+            AiToolRegistry dispatchTool = tools.stream()
+                    .filter(t -> "ontology_action_dispatch".equals(t.getCode()))
+                    .filter(t -> isSubSpecialistTool(t, specialist.getCode()))
+                    .findFirst().orElse(null);
+            if (dispatchTool == null) {
+                return "当前账号没有访问数仓数据集清单的权限，暂时无法完成查询。";
+            }
+            Map<String, Object> discoveryArgs = Map.of(
+                    "actionCode", "dw_dataset_list",
+                    "params", Map.of("pageNum", 1, "pageSize", 100));
+            String discoveryResult = toolExecutor.execute(
+                    dispatchTool, discoveryArgs, ctx, "sub-" + specialist.getCode());
+            if (isSubSpecialistToolFailure(discoveryResult)) {
+                return "读取当前可见的数据集清单失败，暂时无法完成查询。请稍后重试；本次没有生成统计结果。";
+            }
+            visibleDatasetIds = extractVisibleDatasetIds(discoveryResult);
+            subtaskContext.append("\n\n强制预检：系统已成功读取当前可见的数据集清单。只可基于以下实际结果继续：\n")
+                    .append(truncate(discoveryResult, 12000));
+            if (isDatasetCountQuestion(task)) {
+                Long total = findLongField(parseToolResult(discoveryResult), "total");
+                if (total != null) {
+                    return "当前可见的数据集共 " + total + " 个。";
+                }
+                return "已读取数据集清单，但响应中没有可验证的总数，因此无法给出可靠数量。";
             }
         }
-        String fallback = node.path("thought").asText("");
-        return node.path(K_FINAL_ANSWER).asText(fallback.isBlank() ? "子智能体未能完成工具执行，请重试或换个问法。" : fallback);
+
+        int configuredSteps = specialist.getMaxSteps() != null ? specialist.getMaxSteps() : DEFAULT_MAX_STEPS;
+        int maxToolCalls = Math.min(Math.max(configuredSteps, 1), MAX_SUB_SPECIALIST_TOOL_CALLS);
+        int toolCalls = 0;
+
+        while (true) {
+            AiGatewayClient.ChatResult result = aiGatewayClient.chat(
+                    ctx.tenantId(), traceId, "agent-delegate",
+                    specialist.getModelAlias(), subSys.toString(), subtaskContext.toString(), REACT_JSON_SCHEMA);
+            JsonNode node = parseDecision(result.content());
+            String action = normalizeAction(node.path(K_ACTION).asText());
+            if (ACTION_CALL_TOOL.equals(action)) {
+                if (toolCalls >= maxToolCalls) {
+                    return summarizeSubSpecialistAtLimit(specialist, ctx.tenantId(), traceId, subSys.toString(),
+                            subtaskContext.toString(), task, successfulAggregateQuery,
+                            latestDwReadFailed, latestDwReadError);
+                }
+
+                String toolCode = node.path(K_TOOL_CODE).asText("");
+                AiToolRegistry tool = tools.stream()
+                        .filter(t -> t.getCode().equals(toolCode) && isSubSpecialistTool(t, specialist.getCode()))
+                        .findFirst().orElse(null);
+                Map<String, Object> args = objectMapper.convertValue(node.path(K_TOOL_ARGS), new TypeReference<>() {});
+                if (args == null) {
+                    args = Collections.emptyMap();
+                }
+
+                String validationError = tool == null
+                        ? "请求的工具不在当前智能体的授权工具列表中。请仅使用系统提示中列出的工具。"
+                        : validateSubSpecialistToolArgs(specialist.getCode(), toolCode, args, visibleDatasetIds);
+                String toolOut = validationError != null
+                        ? "{\"status\":\"INVALID_ARGUMENT\",\"message\":" + toJson(validationError) + "}"
+                        : toolExecutor.execute(tool, args, ctx, "sub-" + specialist.getCode());
+                toolCalls++;
+                if ("dw-data-specialist".equals(specialist.getCode())
+                        && "ontology_action_dispatch".equals(toolCode)) {
+                    String actionCode = String.valueOf(args.getOrDefault("actionCode", "")).trim();
+                    boolean failed = isSubSpecialistToolFailure(toolOut);
+                    if (DW_READ_ACTION_CODES.contains(actionCode)) {
+                        latestDwReadFailed = failed;
+                        latestDwReadError = failed ? summarizeToolFailure(toolOut) : "";
+                    }
+                    if ("dw_dataset_query".equals(actionCode)) {
+                        boolean hasAggregateResult = !failed && hasDwAggregateResult(toolOut);
+                        latestDwReadFailed = !hasAggregateResult;
+                        latestDwReadError = hasAggregateResult ? ""
+                                : failed ? summarizeToolFailure(toolOut) : "查询响应未包含可验证的聚合结果";
+                        if (hasAggregateResult) {
+                            successfulAggregateQuery = true;
+                        }
+                    }
+                } else if ("dw-data-specialist".equals(specialist.getCode())
+                        && "ontology_preview_objects".equals(toolCode)) {
+                    boolean failed = isSubSpecialistToolFailure(toolOut);
+                    latestDwReadFailed = failed;
+                    latestDwReadError = failed ? summarizeToolFailure(toolOut) : "";
+                    if (!failed && isAggregatePreviewArgs(args) && hasDwAggregateResult(toolOut)) {
+                        successfulAggregateQuery = true;
+                    }
+                }
+                subtaskContext.append("\n\nTool[").append(toolCode).append("] result:\n")
+                        .append(truncate(toolOut, 4000));
+                continue;
+            }
+
+            String answer = node.path(K_FINAL_ANSWER).asText("");
+            if (!answer.isBlank()) {
+                if ("dw-data-specialist".equals(specialist.getCode())) {
+                    if ("ASK_USER".equals(action)) {
+                        return answer;
+                    }
+                    if (isDateBasedExceptionCountQuestion(task) && !successfulAggregateQuery) {
+                        return latestDwReadFailed
+                                ? "异常数据查询未成功（" + latestDwReadError + "），因此不能确认数量。本次没有返回 0 条作为查询结果。"
+                                : "尚未取得异常数据的成功聚合查询结果，因此不能确认数量。本次没有生成统计数字。";
+                    }
+                    if (latestDwReadFailed) {
+                        return "最近一次数仓查询未成功（" + latestDwReadError
+                                + "），因此不能把模型生成的数字当作查询结果。请重试或缩小查询范围。";
+                    }
+                }
+                return answer;
+            }
+            String fallback = node.path("thought").asText("");
+            return fallback.isBlank() ? "子智能体未能完成工具执行，请重试或换个问法。" : fallback;
+        }
+    }
+
+    private String summarizeSubSpecialistAtLimit(AiAgent specialist, long tenantId, String traceId,
+                                                  String systemPrompt, String context, String task,
+                                                  boolean successfulAggregateQuery, boolean latestDwReadFailed,
+                                                  String latestDwReadError) {
+        String boundedPrompt = context + "\n\n本次工具调用已达到安全上限。请只基于上方已返回的工具结果回答用户；"
+                + "若证据不足，请明确说明还缺少什么信息，不要再请求调用工具，也不要猜测数据。";
+        AiGatewayClient.ChatResult result = aiGatewayClient.chat(
+                tenantId, traceId, "agent-delegate-summary",
+                specialist.getModelAlias(), systemPrompt, boundedPrompt, REACT_JSON_SCHEMA);
+        JsonNode decision = parseDecision(result.content());
+        String answer = decision.path(K_FINAL_ANSWER).asText("");
+        if (!answer.isBlank()) {
+            if ("dw-data-specialist".equals(specialist.getCode())) {
+                if (isDateBasedExceptionCountQuestion(task) && !successfulAggregateQuery) {
+                    return latestDwReadFailed
+                            ? "异常数据查询未成功（" + latestDwReadError + "），因此不能确认数量。本次没有返回 0 条作为查询结果。"
+                            : "查询步骤已达到安全上限，且尚未取得异常数据的成功聚合查询结果，因此不能确认数量。";
+                }
+                if (latestDwReadFailed) {
+                    return "最近一次数仓查询未成功（" + latestDwReadError
+                            + "），因此不能把模型生成的数字当作查询结果。请重试或缩小查询范围。";
+                }
+            }
+            return answer;
+        }
+        return "查询步骤已达到安全上限，尚无法基于已取得的数据得出可靠结果。请缩小查询范围后重试。";
+    }
+
+    private String validateSubSpecialistToolArgs(String specialistCode, String toolCode,
+                                                 Map<String, Object> args, Set<String> visibleDatasetIds) {
+        if ("ontology_preview_objects".equals(toolCode)
+                && !"dw-data-specialist".equals(specialistCode)
+                && String.valueOf(args.getOrDefault("classCode", "")).isBlank()) {
+            return "ontology_preview_objects 缺少 classCode。请提供已知本体类编码后再调用。";
+        }
+        if ("ontology_preview_objects".equals(toolCode)
+                && "dw-data-specialist".equals(specialistCode)
+                && String.valueOf(args.getOrDefault("classCode", "")).isBlank()) {
+            return "ontology_preview_objects 缺少 classCode。数仓查询请先使用系统提供的数据集清单，并优先通过 dw_dataset_query 执行聚合。";
+        }
+        if ("ontology_action_dispatch".equals(toolCode)) {
+            String actionCode = String.valueOf(args.getOrDefault("actionCode", "")).trim();
+            if ("dw-data-specialist".equals(specialistCode) && !DW_READ_ACTION_CODES.contains(actionCode)) {
+                return "数仓专家仅允许经本体执行已登记的数据集只读查询动作。";
+            }
+            if ("dw_dataset_query".equals(actionCode) && !hasDatasetId(actionParams(args))) {
+                return "dw_dataset_query 缺少 datasetId。请先通过 dw_dataset_list 或 ontology_preview_objects(classCode=DwDataset)"
+                        + "发现当前用户可见的数据集，再选择匹配的数据集继续查询；不要要求用户提供内部 datasetId。";
+            }
+            if (Set.of("dw_dataset_fields", "dw_dataset_digest", "dw_dataset_schema", "dw_dataset_recommend")
+                    .contains(actionCode) && !hasDatasetId(actionParams(args))) {
+                return actionCode + " 缺少 datasetId。请先发现当前用户可见的数据集并匹配业务名称后继续。";
+            }
+            if (Set.of("dw_dataset_query", "dw_dataset_fields", "dw_dataset_digest", "dw_dataset_schema",
+                    "dw_dataset_recommend").contains(actionCode)
+                    && !isVisibleDatasetId(actionParams(args), visibleDatasetIds)) {
+                return actionCode + " 的 datasetId 不在本次已发现的当前用户可见数据集清单中。"
+                        + "请从清单选择数据集，或先澄清业务范围；本次未执行该数据集操作。";
+            }
+        }
+        if ("dw_ai_query".equals(toolCode) || "dw_ai_recommend".equals(toolCode)
+                || "dw_ai_schema".equals(toolCode) || "dw_ai_digest".equals(toolCode)) {
+            if (!hasDatasetId(args)) {
+                return toolCode + " 缺少 datasetId。请先发现当前用户可见的数据集并选择匹配项后继续。";
+            }
+            if (!isVisibleDatasetId(args, visibleDatasetIds)) {
+                return toolCode + " 的 datasetId 不在本次已发现的当前用户可见数据集清单中。"
+                        + "请从清单选择数据集，或先澄清业务范围；本次未执行该数据集操作。";
+            }
+        }
+        return null;
+    }
+
+    private Set<String> extractVisibleDatasetIds(String datasetListResult) {
+        JsonNode records = findFieldNode(parseToolResult(datasetListResult), "records");
+        if (records == null || !records.isArray()) {
+            return Collections.emptySet();
+        }
+        Set<String> visibleIds = new LinkedHashSet<>();
+        for (JsonNode record : records) {
+            JsonNode id = record.path("id");
+            if (id.isIntegralNumber() && id.canConvertToLong() && id.longValue() > 0) {
+                visibleIds.add(String.valueOf(id.longValue()));
+            } else if (id.isTextual() && !id.asText().isBlank()) {
+                String normalizedId = normalizeDatasetId(id.asText());
+                if (normalizedId != null) {
+                    visibleIds.add(normalizedId);
+                }
+            }
+        }
+        return Collections.unmodifiableSet(visibleIds);
+    }
+
+    private boolean isVisibleDatasetId(Map<?, ?> args, Set<String> visibleDatasetIds) {
+        return visibleDatasetIds.contains(normalizeDatasetId(args.get("datasetId")));
+    }
+
+    private String normalizeDatasetId(Object rawDatasetId) {
+        if (rawDatasetId == null) {
+            return null;
+        }
+        String value = String.valueOf(rawDatasetId).trim();
+        if (value.isEmpty() || !value.chars().allMatch(Character::isDigit)) {
+            return null;
+        }
+        try {
+            long numericId = Long.parseLong(value);
+            return numericId > 0 ? String.valueOf(numericId) : null;
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
+    private boolean isAggregatePreviewArgs(Map<String, Object> args) {
+        Object classCode = args.get("classCode");
+        Object metrics = args.get("metrics");
+        return classCode != null && !String.valueOf(classCode).isBlank()
+                && metrics instanceof List<?> metricList && !metricList.isEmpty();
+    }
+
+    private boolean hasDwAggregateResult(String toolResult) {
+        if (isSubSpecialistToolFailure(toolResult)) {
+            return false;
+        }
+        JsonNode root = parseToolResult(toolResult);
+        JsonNode records = findFieldNode(root, "records");
+        return (records != null && records.isArray()) || findLongField(root, "total") != null;
+    }
+
+    private JsonNode findFieldNode(JsonNode node, String fieldName) {
+        if (node == null || node.isMissingNode() || node.isNull()) {
+            return null;
+        }
+        JsonNode value = node.get(fieldName);
+        if (value != null) {
+            return value;
+        }
+        if (node.isContainerNode()) {
+            for (JsonNode child : node) {
+                JsonNode found = findFieldNode(child, fieldName);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    private JsonNode parseToolResult(String toolResult) {
+        try {
+            return objectMapper.readTree(toolResult == null ? "{}" : toolResult);
+        } catch (Exception ignored) {
+            return objectMapper.createObjectNode();
+        }
+    }
+
+    private Long findLongField(JsonNode node, String fieldName) {
+        if (node == null || node.isMissingNode() || node.isNull()) {
+            return null;
+        }
+        JsonNode value = node.get(fieldName);
+        if (value != null && value.isNumber() && value.canConvertToLong()) {
+            return value.longValue();
+        }
+        if (value != null && value.isTextual()) {
+            try {
+                return Long.parseLong(value.asText());
+            } catch (NumberFormatException ignored) {
+                // Continue searching nested response envelopes.
+            }
+        }
+        if (node.isContainerNode()) {
+            for (JsonNode child : node) {
+                Long found = findLongField(child, fieldName);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    private boolean isSubSpecialistToolFailure(String toolResult) {
+        JsonNode root = parseToolResult(toolResult);
+        if (!root.isObject()) {
+            return true;
+        }
+        return containsToolFailure(root);
+    }
+
+    private boolean containsToolFailure(JsonNode node) {
+        if (node == null || node.isNull() || node.isMissingNode()) {
+            return false;
+        }
+        if (node.isObject()) {
+            String status = node.path("status").asText("").trim().toUpperCase();
+            if (Set.of("INVALID_ARGUMENT", "UNAVAILABLE", "ERROR", "FAILED", "FAILURE", "DEGRADED")
+                    .contains(status)) {
+                return true;
+            }
+            if (node.path("degraded").asBoolean(false)) {
+                return true;
+            }
+            JsonNode error = node.get("error");
+            if (error != null && !error.isNull() && !error.asText("").isBlank()) {
+                return true;
+            }
+            JsonNode code = node.get("code");
+            if (code != null && code.isNumber() && code.intValue() != 200) {
+                return true;
+            }
+            var fields = node.fields();
+            while (fields.hasNext()) {
+                if (containsToolFailure(fields.next().getValue())) {
+                    return true;
+                }
+            }
+        } else if (node.isArray()) {
+            for (JsonNode child : node) {
+                if (containsToolFailure(child)) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    private String summarizeToolFailure(String toolResult) {
+        JsonNode root = parseToolResult(toolResult);
+        String message = findTextField(root, "message");
+        if (message.isBlank()) {
+            message = findTextField(root, "error");
+        }
+        if (message.isBlank()) {
+            message = findTextField(root, "degradeReason");
+        }
+        return message.isBlank() ? "下游工具返回失败状态" : truncate(message, 240);
+    }
+
+    private String findTextField(JsonNode node, String fieldName) {
+        if (node == null || node.isMissingNode() || node.isNull()) {
+            return "";
+        }
+        JsonNode value = node.get(fieldName);
+        if (value != null && value.isTextual() && !value.asText().isBlank()) {
+            return value.asText();
+        }
+        if (node.isContainerNode()) {
+            for (JsonNode child : node) {
+                String found = findTextField(child, fieldName);
+                if (!found.isBlank()) {
+                    return found;
+                }
+            }
+        }
+        return "";
+    }
+
+    private boolean isDatasetCountQuestion(String task) {
+        if (task == null || !(task.contains("数据集") || task.toLowerCase().contains("dataset"))) {
+            return false;
+        }
+        return task.contains("多少") || task.contains("总数") || task.contains("几个")
+                || task.contains("数量") || task.contains("几条") || task.contains("总共");
+    }
+
+    private boolean isDateBasedExceptionCountQuestion(String task) {
+        if (task == null || !task.contains("异常")) {
+            return false;
+        }
+        return task.matches("(?s).*(?:\\d{1,2}月\\d{1,2}日|\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}|今天|昨天|前天|本周|上周).*" )
+                && (task.contains("多少") || task.contains("数量") || task.contains("几条")
+                || task.contains("统计") || task.contains("总数"));
+    }
+
+    private Map<?, ?> actionParams(Map<String, Object> args) {
+        Object params = args.get("params");
+        return params instanceof Map<?, ?> paramMap ? paramMap : args;
+    }
+
+    private boolean hasDatasetId(Map<?, ?> args) {
+        Object datasetId = args.get("datasetId");
+        if (datasetId instanceof Number number) {
+            return number.longValue() > 0;
+        }
+        return datasetId instanceof String value && !value.isBlank();
+    }
+
+    private static boolean isSubSpecialistTool(AiToolRegistry tool, String specialistCode) {
+        if (tool == null) {
+            return false;
+        }
+        if ("dw-data-specialist".equals(specialistCode)) {
+            return DW_ONTOLOGY_TOOL_CODES.contains(tool.getCode())
+                    && ("READ".equalsIgnoreCase(tool.getRiskLevel())
+                    || "ontology_action_dispatch".equals(tool.getCode()));
+        }
+        // ontology_action_dispatch is HIGH risk. Only the data-warehouse specialist
+        // gets the explicit read-action exception above; other specialists remain
+        // restricted to READ tools and must not inherit the dispatch capability.
+        return "READ".equalsIgnoreCase(tool.getRiskLevel());
     }
 
     private record ToolCallSpec(String toolCode, Map<String, Object> args) {}

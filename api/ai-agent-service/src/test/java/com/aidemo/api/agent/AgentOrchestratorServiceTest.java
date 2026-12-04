@@ -490,6 +490,347 @@ class AgentOrchestratorServiceTest {
     }
 
     @Test
+    void dwDatasetCountShouldUseVisibleDatasetTotalWithoutRequestingDatasetId() {
+        DwTestContext context = prepareDwDelegate("总共有多少个数据集", 4,
+                "{\"code\":200,\"data\":{\"total\":3,\"records\":["
+                        + "{\"id\":\"42\",\"name\":\"异常日志\"},"
+                        + "{\"id\":\"43\",\"name\":\"业务记录\"},"
+                        + "{\"id\":\"44\",\"name\":\"指标汇总\"}]}}", List.of());
+        stubSupervisorUsingDelegateResult("总共有多少个数据集");
+        when(toolExecutor.execute(any(), any(), any(), anyString()))
+                .thenReturn(context.datasetListResult());
+
+        AgentDtos.ChatTurnResponse response = executeDwQuestion(context, "总共有多少个数据集");
+
+        assertTrue(response.answer().contains("当前可见的数据集共 3 个"), response.answer());
+        verify(toolExecutor).execute(eq(context.dispatchTool()), any(), any(), anyString());
+        verify(aiGatewayClient, never()).chat(eq(1L), anyString(), eq("agent-delegate"), anyString(), anyString(), anyString(), any());
+        verify(toolExecutor, never()).execute(eq(context.dispatchTool()), org.mockito.ArgumentMatchers.argThat(args ->
+                "dw_dataset_query".equals(args.get("actionCode"))), any(), anyString());
+    }
+
+    @Test
+    void dwSpecialistShouldInjectSkillAndFeedToolResultsIntoLaterModelTurns() {
+        AiSkill skill = new AiSkill();
+        skill.setId(21L);
+        skill.setCode("dw-dataset-analytics-sop");
+        skill.setDescription("先发现数据集，再读取字段语义并执行统计");
+        skill.setInstructionsMd("SOP_SENTINEL: 先查推荐字段，再执行聚合。");
+        DwTestContext context = prepareDwDelegate("12月3日有多少异常数据", 5,
+                "{\"code\":200,\"data\":{\"total\":1,\"records\":[{\"id\":\"42\",\"name\":\"异常日志\"}]}}",
+                List.of(skill));
+        when(skillMapper.listToolCodes(1L, 21L)).thenReturn(List.of("ontology_action_dispatch"));
+        stubSupervisorUsingDelegateResult("12月3日有多少异常数据");
+        when(aiGatewayClient.chat(eq(1L), anyString(), eq("agent-delegate"), anyString(), anyString(), anyString(), any()))
+                .thenReturn(chat("{\"thought\":\"读取推荐字段\",\"action\":\"CALL_TOOL\",\"toolCode\":\"ontology_action_dispatch\","
+                        + "\"toolArgs\":{\"actionCode\":\"dw_dataset_recommend\",\"params\":{\"datasetId\":42}}}"))
+                .thenReturn(chat("{\"thought\":\"按推荐字段统计\",\"action\":\"CALL_TOOL\",\"toolCode\":\"ontology_action_dispatch\","
+                        + "\"toolArgs\":{\"actionCode\":\"dw_dataset_query\",\"params\":{\"datasetId\":42,\"metrics\":[{\"field\":\"id\",\"agg\":\"count\"}],\"filters\":[{\"field\":\"log_date\",\"op\":\"=\",\"value\":\"2026-12-03\"}]}}}"))
+                .thenReturn(chat("{\"thought\":\"完成\",\"action\":\"FINAL_ANSWER\",\"finalAnswer\":\"12月3日异常数据3条\"}"));
+        when(toolExecutor.execute(eq(context.dispatchTool()), any(), any(), anyString())).thenAnswer(invocation -> {
+            java.util.Map<String, Object> args = invocation.getArgument(1);
+            String actionCode = String.valueOf(args.get("actionCode"));
+            return switch (actionCode) {
+                case "dw_dataset_list" -> context.datasetListResult();
+                case "dw_dataset_recommend" -> "{\"code\":200,\"data\":{\"recommendedMetrics\":[\"id\"],\"dateField\":\"log_date\"}}";
+                case "dw_dataset_query" -> "{\"code\":200,\"data\":{\"total\":3,\"records\":[{\"count\":3}]}}";
+                default -> "{\"code\":400,\"message\":\"unexpected action\"}";
+            };
+        });
+
+        AgentDtos.ChatTurnResponse response = executeDwQuestion(context, "12月3日有多少异常数据");
+
+        assertTrue(response.answer().contains("12月3日异常数据3条"), response.answer());
+        ArgumentCaptor<String> systemPrompts = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<String> userPrompts = ArgumentCaptor.forClass(String.class);
+        verify(aiGatewayClient, org.mockito.Mockito.times(3)).chat(eq(1L), anyString(), eq("agent-delegate"),
+                anyString(), systemPrompts.capture(), userPrompts.capture(), any());
+        ArgumentCaptor<String> supervisorPrompts = ArgumentCaptor.forClass(String.class);
+        verify(aiGatewayClient, org.mockito.Mockito.times(2)).chat(eq(1L), anyString(),
+                eq("agent-orchestration"), anyString(), anyString(), supervisorPrompts.capture(), any());
+        assertTrue(supervisorPrompts.getAllValues().get(1).contains("DELEGATE[dw-data-specialist] RESULT:"));
+        assertTrue(supervisorPrompts.getAllValues().get(1).contains("12月3日异常数据3条"));
+        assertTrue(systemPrompts.getAllValues().get(0).contains("dw-dataset-analytics-sop"));
+        assertTrue(systemPrompts.getAllValues().get(0).contains(skill.getDescription()));
+        assertTrue(systemPrompts.getAllValues().get(0).contains(skill.getInstructionsMd()));
+        assertTrue(userPrompts.getAllValues().get(1).contains("recommendedMetrics"));
+        assertTrue(userPrompts.getAllValues().get(2).contains("\"count\":3"));
+    }
+
+    @Test
+    void dwSpecialistShouldAcceptSuccessfulOntologyAggregatePreviewAsCountEvidence() {
+        DwTestContext context = prepareDwDelegate("12月3日有多少异常数据", 4,
+                "{\"code\":200,\"data\":{\"total\":1,\"records\":[{\"id\":\"42\",\"name\":\"异常日志\"}]}}", List.of());
+        stubSupervisorUsingDelegateResult("12月3日有多少异常数据");
+        when(aiGatewayClient.chat(eq(1L), anyString(), eq("agent-delegate"), anyString(), anyString(), anyString(), any()))
+                .thenReturn(chat("{\"thought\":\"按本体语义聚合\",\"action\":\"CALL_TOOL\",\"toolCode\":\"ontology_preview_objects\","
+                        + "\"toolArgs\":{\"classCode\":\"DwDataset\",\"groups\":[],\"metrics\":[{\"field\":\"id\",\"agg\":\"count\"}],"
+                        + "\"filterSpecs\":[{\"field\":\"log_date\",\"operator\":\"=\",\"value\":\"2026-12-03\"}]}}"))
+                .thenReturn(chat("{\"thought\":\"完成\",\"action\":\"FINAL_ANSWER\",\"finalAnswer\":\"12月3日异常数据3条\"}"));
+        when(toolExecutor.execute(eq(context.dispatchTool()), any(), any(), anyString())).thenReturn(context.datasetListResult());
+        when(toolExecutor.execute(eq(context.previewTool()), any(), any(), anyString()))
+                .thenReturn("{\"code\":200,\"data\":{\"total\":1,\"records\":[{\"count\":3}]}}");
+
+        AgentDtos.ChatTurnResponse response = executeDwQuestion(context, "12月3日有多少异常数据");
+
+        assertTrue(response.answer().contains("12月3日异常数据3条"), response.answer());
+        verify(toolExecutor).execute(eq(context.previewTool()), org.mockito.ArgumentMatchers.argThat(args ->
+                args.containsKey("metrics") && args.containsKey("filterSpecs")), any(), anyString());
+        ArgumentCaptor<String> supervisorPrompts = ArgumentCaptor.forClass(String.class);
+        verify(aiGatewayClient, org.mockito.Mockito.times(2)).chat(eq(1L), anyString(),
+                eq("agent-orchestration"), anyString(), anyString(), supervisorPrompts.capture(), any());
+        assertTrue(supervisorPrompts.getAllValues().get(1).contains("12月3日异常数据3条"));
+    }
+
+    @Test
+    void dwSpecialistShouldNotReturnModelZeroWhenNoAggregateQuerySucceeded() {
+        DwTestContext context = prepareDwDelegate("12月3日有多少异常数据", 4,
+                "{\"code\":200,\"data\":{\"total\":1,\"records\":[{\"id\":\"42\",\"name\":\"异常日志\"}]}}", List.of());
+        stubSupervisorUsingDelegateResult("12月3日有多少异常数据");
+        when(aiGatewayClient.chat(eq(1L), anyString(), eq("agent-delegate"), anyString(), anyString(), anyString(), any()))
+                .thenReturn(chat("{\"thought\":\"查询异常日志\",\"action\":\"CALL_TOOL\",\"toolCode\":\"ontology_action_dispatch\","
+                        + "\"toolArgs\":{\"actionCode\":\"dw_dataset_query\",\"params\":{\"datasetId\":42,\"metrics\":[{\"field\":\"id\",\"agg\":\"count\"}]}}}"))
+                .thenReturn(chat("{\"thought\":\"返回模型猜测\",\"action\":\"FINAL_ANSWER\",\"finalAnswer\":\"0条\"}"));
+        when(toolExecutor.execute(eq(context.dispatchTool()), any(), any(), anyString())).thenAnswer(invocation -> {
+            java.util.Map<String, Object> args = invocation.getArgument(1);
+            return "dw_dataset_list".equals(args.get("actionCode"))
+                    ? context.datasetListResult()
+                    : "{\"code\":500,\"message\":\"查询服务暂不可用\"}";
+        });
+
+        AgentDtos.ChatTurnResponse response = executeDwQuestion(context, "12月3日有多少异常数据");
+
+        assertFalse(response.answer().contains("0条"));
+        assertTrue(response.answer().contains("未成功") || response.answer().contains("不能确认数量"));
+    }
+
+    @Test
+    void dwSpecialistShouldRejectDatasetIdOutsideVisibleDatasetList() {
+        DwTestContext context = prepareDwDelegate("12月3日有多少异常数据", 4,
+                "{\"code\":200,\"data\":{\"total\":1,\"records\":[{\"id\":\"42\",\"name\":\"异常日志\"}]}}", List.of());
+        stubSupervisorUsingDelegateResult("12月3日有多少异常数据");
+        when(aiGatewayClient.chat(eq(1L), anyString(), eq("agent-delegate"), anyString(), anyString(), anyString(), any()))
+                .thenReturn(chat("{\"thought\":\"尝试统计\",\"action\":\"CALL_TOOL\",\"toolCode\":\"ontology_action_dispatch\""
+                        + ",\"toolArgs\":{\"actionCode\":\"dw_dataset_query\",\"params\":{\"datasetId\":999,"
+                        + "\"metrics\":[{\"field\":\"id\",\"agg\":\"count\"}]}}}"))
+                .thenReturn(chat("{\"thought\":\"给出模型推测\",\"action\":\"FINAL_ANSWER\",\"finalAnswer\":\"3条\"}"));
+        when(toolExecutor.execute(eq(context.dispatchTool()), any(), any(), anyString()))
+                .thenReturn(context.datasetListResult());
+
+        AgentDtos.ChatTurnResponse response = executeDwQuestion(context, "12月3日有多少异常数据");
+
+        assertFalse(response.answer().contains("3条"));
+        assertTrue(response.answer().contains("未成功") || response.answer().contains("不能确认数量"));
+        verify(toolExecutor, org.mockito.Mockito.times(1)).execute(eq(context.dispatchTool()), any(), any(), anyString());
+    }
+
+    @Test
+    void dwSpecialistShouldRejectPreviewWithoutClassCodeAndNotReportZero() {
+        DwTestContext context = prepareDwDelegate("12月3日有多少异常数据", 4,
+                "{\"code\":200,\"data\":{\"total\":1,\"records\":[{\"id\":\"42\",\"name\":\"异常日志\"}]}}", List.of());
+        stubSupervisorUsingDelegateResult("12月3日有多少异常数据");
+        when(aiGatewayClient.chat(eq(1L), anyString(), eq("agent-delegate"), anyString(), anyString(), anyString(), any()))
+                .thenReturn(chat("{\"thought\":\"缺少本体类参数\",\"action\":\"CALL_TOOL\",\"toolCode\":\"ontology_preview_objects\","
+                        + "\"toolArgs\":{\"metrics\":[{\"field\":\"id\",\"agg\":\"count\"}],"
+                        + "\"filterSpecs\":[{\"field\":\"log_date\",\"operator\":\"=\",\"value\":\"2026-12-03\"}]}}"))
+                .thenReturn(chat("{\"thought\":\"猜测无记录\",\"action\":\"FINAL_ANSWER\",\"finalAnswer\":\"0条\"}"));
+        when(toolExecutor.execute(eq(context.dispatchTool()), any(), any(), anyString())).thenReturn(context.datasetListResult());
+
+        AgentDtos.ChatTurnResponse response = executeDwQuestion(context, "12月3日有多少异常数据");
+
+        assertFalse(response.answer().contains("0条"));
+        assertTrue(response.answer().contains("未成功") || response.answer().contains("不能确认数量"));
+        verify(toolExecutor, never()).execute(eq(context.previewTool()), any(), any(), anyString());
+    }
+
+    @Test
+    void dwSpecialistShouldClarifyWhenQueryDoesNotSelectAVisibleDataset() {
+        DwTestContext context = prepareDwDelegate("12月3日有多少异常数据", 4,
+                "{\"code\":200,\"data\":{\"total\":2,\"records\":["
+                        + "{\"id\":\"42\",\"name\":\"异常日志\"},{\"id\":\"43\",\"name\":\"告警日志\"}]}}", List.of());
+        stubSupervisorUsingDelegateResult("12月3日有多少异常数据");
+        when(aiGatewayClient.chat(eq(1L), anyString(), eq("agent-delegate"), anyString(), anyString(), anyString(), any()))
+                .thenReturn(chat("{\"thought\":\"尚未选定数据集\",\"action\":\"CALL_TOOL\",\"toolCode\":\"ontology_action_dispatch\","
+                        + "\"toolArgs\":{\"actionCode\":\"dw_dataset_query\",\"params\":{\"metrics\":[{\"field\":\"id\",\"agg\":\"count\"}]}}}"))
+                .thenReturn(chat("{\"thought\":\"请用户选择业务数据集\",\"action\":\"ASK_USER\","
+                        + "\"finalAnswer\":\"请问您要统计“异常日志”还是“告警日志”？\"}"));
+        when(toolExecutor.execute(eq(context.dispatchTool()), any(), any(), anyString())).thenReturn(context.datasetListResult());
+
+        AgentDtos.ChatTurnResponse response = executeDwQuestion(context, "12月3日有多少异常数据");
+
+        assertTrue(response.answer().contains("异常日志") && response.answer().contains("告警日志"));
+        verify(toolExecutor, never()).execute(eq(context.dispatchTool()), org.mockito.ArgumentMatchers.argThat(args ->
+                "dw_dataset_query".equals(args.get("actionCode"))), any(), anyString());
+    }
+
+    @Test
+    void dwSpecialistShouldNotTrustSummaryModelAfterToolCallLimit() {
+        DwTestContext context = prepareDwDelegate("12月3日有多少异常数据", 1,
+                "{\"code\":200,\"data\":{\"total\":1,\"records\":[{\"id\":\"42\",\"name\":\"异常日志\"}]}}", List.of());
+        stubSupervisorUsingDelegateResult("12月3日有多少异常数据");
+        when(aiGatewayClient.chat(eq(1L), anyString(), eq("agent-delegate"), anyString(), anyString(), anyString(), any()))
+                .thenReturn(chat("{\"thought\":\"读取字段推荐\",\"action\":\"CALL_TOOL\",\"toolCode\":\"ontology_action_dispatch\","
+                        + "\"toolArgs\":{\"actionCode\":\"dw_dataset_recommend\",\"params\":{\"datasetId\":42}}}"))
+                .thenReturn(chat("{\"thought\":\"还要继续查询\",\"action\":\"CALL_TOOL\",\"toolCode\":\"ontology_action_dispatch\","
+                        + "\"toolArgs\":{\"actionCode\":\"dw_dataset_query\",\"params\":{\"datasetId\":42,\"metrics\":[{\"field\":\"id\",\"agg\":\"count\"}]}}}"));
+        when(aiGatewayClient.chat(eq(1L), anyString(), eq("agent-delegate-summary"), anyString(), anyString(), anyString(), any()))
+                .thenReturn(chat("{\"thought\":\"猜测\",\"action\":\"FINAL_ANSWER\",\"finalAnswer\":\"0条\"}"));
+        when(toolExecutor.execute(eq(context.dispatchTool()), any(), any(), anyString())).thenAnswer(invocation -> {
+            java.util.Map<String, Object> args = invocation.getArgument(1);
+            return "dw_dataset_list".equals(args.get("actionCode"))
+                    ? context.datasetListResult()
+                    : "{\"code\":200,\"data\":{\"recommendedMetrics\":[\"id\"]}}";
+        });
+
+        AgentDtos.ChatTurnResponse response = executeDwQuestion(context, "12月3日有多少异常数据");
+
+        assertFalse(response.answer().contains("0条"));
+        assertTrue(response.answer().contains("不能确认数量") || response.answer().contains("尚无法"));
+    }
+
+    @Test
+    void ordinarySpecialistShouldNotReceiveHighRiskOntologyDispatchTool() {
+        AiAgent supervisor = sampleAgent(5);
+        supervisor.setCode("enterprise-supervisor");
+        supervisor.setRoleType("SUPERVISOR");
+        AiAgent specialist = sampleAgent(4);
+        specialist.setId(11L);
+        specialist.setCode("kb-qa");
+
+        AiToolRegistry dispatchTool = new AiToolRegistry();
+        dispatchTool.setCode("ontology_action_dispatch");
+        dispatchTool.setName("本体动作执行");
+        dispatchTool.setDescription("执行经授权的本体动作");
+        dispatchTool.setRiskLevel("HIGH");
+        dispatchTool.setRequiredPerm("kb:ontology:view");
+        dispatchTool.setInputSchemaJson("{}");
+        dispatchTool.setEnabled(true);
+
+        TenantContext.set(new TenantContext.Ctx(1L, 100L, "bean", Set.of("kb:ontology:view")));
+        when(agentMapper.findByCode(1L, "kb-qa")).thenReturn(specialist);
+        when(agentMapper.listEnabledSpecialists(1L)).thenReturn(List.of(specialist));
+        when(agentMapper.listToolCodes(1L, supervisor.getId())).thenReturn(List.of());
+        when(agentMapper.listToolCodes(1L, specialist.getId())).thenReturn(List.of("ontology_action_dispatch"));
+        when(skillMapper.listPublishedByAgent(1L, supervisor.getId())).thenReturn(List.of());
+        when(skillMapper.listPublishedByAgent(1L, specialist.getId())).thenReturn(List.of());
+        when(toolMapper.listByCodes(List.of("ontology_action_dispatch"))).thenReturn(List.of(dispatchTool));
+        when(aiGatewayClient.chat(eq(1L), anyString(), eq("agent-orchestration"), anyString(),
+                anyString(), anyString(), any()))
+                .thenReturn(chat("{\"thought\":\"委派知识专家\",\"action\":\"DELEGATE\","
+                        + "\"delegateAgentCode\":\"kb-qa\",\"delegateTask\":\"查询知识\"}"))
+                .thenAnswer(invocation -> {
+                    String history = invocation.getArgument(5);
+                    assertTrue(history.contains("当前专职智能体没有已授权的只读工具"), history);
+                    return chat("{\"thought\":\"完成\",\"action\":\"FINAL_ANSWER\",\"finalAnswer\":\"已完成\"}");
+                });
+        when(aiGatewayClient.chat(eq(1L), anyString(), eq("agent-delegate"), anyString(),
+                anyString(), anyString(), any()))
+                .thenReturn(chat("{\"thought\":\"没有可用只读工具\",\"action\":\"FINAL_ANSWER\","
+                        + "\"finalAnswer\":\"当前专职智能体没有已授权的只读工具\"}"));
+
+        AiAgentRun run = new AiAgentRun();
+        run.setId(891L);
+        run.setTenantId(1L);
+        run.setUserId(100L);
+        run.setAgentId(supervisor.getId());
+        run.setAgentCode(supervisor.getCode());
+        run.setTraceId("trace-high-risk-delegate");
+        run.setUserMessage("查询知识");
+        run.setStepCount(0);
+        run.setTotalTokens(0);
+
+        AgentDtos.ChatTurnResponse response = service.executeTurn(run, supervisor, null, "session-high-risk-delegate",
+                TenantContext.require(), null, new AtomicBoolean(false));
+
+        assertEquals(AgentDtos.ResponseType.ANSWER, response.responseType());
+        assertEquals("已完成", response.answer());
+        verify(toolExecutor, never()).execute(eq(dispatchTool), any(), any(), anyString());
+        ArgumentCaptor<String> delegatedSystemPrompt = ArgumentCaptor.forClass(String.class);
+        verify(aiGatewayClient).chat(eq(1L), anyString(), eq("agent-delegate"), anyString(),
+                delegatedSystemPrompt.capture(), anyString(), any());
+        assertFalse(delegatedSystemPrompt.getValue().contains("ontology_action_dispatch"));
+    }
+
+    private DwTestContext prepareDwDelegate(String question, int maxSteps, String datasetListResult, List<AiSkill> skills) {
+        AiAgent supervisor = sampleAgent(5);
+        supervisor.setCode("enterprise-supervisor");
+        supervisor.setRoleType("SUPERVISOR");
+        AiAgent specialist = sampleAgent(maxSteps);
+        specialist.setId(11L);
+        specialist.setCode("dw-data-specialist");
+        specialist.setName("数仓分析专家");
+        specialist.setDescription("查询数仓数据");
+        AiToolRegistry dispatchTool = new AiToolRegistry();
+        dispatchTool.setCode("ontology_action_dispatch");
+        dispatchTool.setName("本体动作执行");
+        dispatchTool.setDescription("执行经授权的本体动作");
+        dispatchTool.setRiskLevel("READ");
+        dispatchTool.setInputSchemaJson("{}");
+        dispatchTool.setEnabled(true);
+        AiToolRegistry previewTool = new AiToolRegistry();
+        previewTool.setCode("ontology_preview_objects");
+        previewTool.setName("本体对象查询");
+        previewTool.setDescription("按字段语义执行受控聚合查询");
+        previewTool.setRiskLevel("READ");
+        previewTool.setInputSchemaJson("{}");
+        previewTool.setEnabled(true);
+
+        when(agentMapper.findByCode(1L, "dw-data-specialist")).thenReturn(specialist);
+        when(agentMapper.listEnabledSpecialists(1L)).thenReturn(List.of(specialist));
+        when(agentMapper.listToolCodes(1L, 10L)).thenReturn(List.of());
+        when(agentMapper.listToolCodes(1L, 11L)).thenReturn(List.of("ontology_action_dispatch", "ontology_preview_objects"));
+        when(skillMapper.listPublishedByAgent(1L, 10L)).thenReturn(List.of());
+        when(skillMapper.listPublishedByAgent(1L, 11L)).thenReturn(skills);
+        when(toolMapper.listByCodes(org.mockito.ArgumentMatchers.argThat(codes -> codes != null
+                && codes.contains("ontology_action_dispatch") && codes.contains("ontology_preview_objects"))))
+                .thenReturn(List.of(dispatchTool, previewTool));
+        return new DwTestContext(supervisor, specialist, dispatchTool, previewTool, datasetListResult, question);
+    }
+
+    private AgentDtos.ChatTurnResponse executeDwQuestion(DwTestContext context, String question) {
+        AiAgentRun run = new AiAgentRun();
+        run.setId(890L);
+        run.setTenantId(1L);
+        run.setUserId(100L);
+        run.setAgentId(context.supervisor().getId());
+        run.setAgentCode(context.supervisor().getCode());
+        run.setTraceId("trace-dw-" + Math.abs(question.hashCode()));
+        run.setUserMessage(question);
+        run.setStepCount(0);
+        run.setTotalTokens(0);
+        return service.executeTurn(run, context.supervisor(), null, "session-dw", TenantContext.require(), null,
+                new AtomicBoolean(false));
+    }
+
+    private void stubSupervisorUsingDelegateResult(String task) {
+        String delegateDecision = "{\"thought\":\"委派数仓专家\",\"action\":\"DELEGATE\","
+                + "\"delegateAgentCode\":\"dw-data-specialist\",\"delegateTask\":\"" + task + "\"}";
+        when(aiGatewayClient.chat(eq(1L), anyString(), eq("agent-orchestration"), anyString(),
+                anyString(), anyString(), any()))
+                .thenReturn(chat(delegateDecision))
+                .thenAnswer(invocation -> {
+                    String history = invocation.getArgument(5);
+                    String marker = "DELEGATE[dw-data-specialist] RESULT:";
+                    int markerIndex = history.lastIndexOf(marker);
+                    String delegateResult = markerIndex < 0
+                            ? "未读取到数仓专职 Agent 的结果。"
+                            : history.substring(markerIndex + marker.length()).trim();
+                    var decision = new com.fasterxml.jackson.databind.ObjectMapper().createObjectNode();
+                    decision.put("thought", "依据数仓专职 Agent 的结果回答");
+                    decision.put("action", "FINAL_ANSWER");
+                    decision.put("finalAnswer", "数仓专职 Agent 返回：" + delegateResult);
+                    return chat(decision.toString());
+                });
+    }
+
+    private AiGatewayClient.ChatResult chat(String content) {
+        return new AiGatewayClient.ChatResult("qwen", content, 10, 10);
+    }
+
+    private record DwTestContext(AiAgent supervisor, AiAgent specialist, AiToolRegistry dispatchTool,
+                                 AiToolRegistry previewTool, String datasetListResult, String question) {}
+
+    @Test
     void lowConfidenceRewriteShouldTriggerClarifyAndSkipSupervisor() {
         PendingActionStore pendingStore = org.mockito.Mockito.mock(PendingActionStore.class);
         AgentQueryRewriteService rewriteService = org.mockito.Mockito.mock(AgentQueryRewriteService.class);
