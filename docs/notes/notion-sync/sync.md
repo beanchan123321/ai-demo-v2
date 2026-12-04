@@ -536,4 +536,4 @@ NOT_RUN：Sonar 复扫上传与 51 条消警对比（网页端关 Automatic Anal
 | --- | --- | --- |
 | [02 · 架构与决策](https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798) | `41ec164a7ba081b68f0af0e5d9c5a798`：数据字典索引行更新为 dict-v1.2.3-20261204，注明 ADV-190 移除语义数据集与刷新登记、保留 Doris DWD/CDC/清洗链路 | 成功（2026-12-04 18:18 +08:00 回读命中） |
 
-说明：`flyway_schema_history_data_warehouse` 当前仅登记 V1–V5，V6 尚未执行；服务下次启动将应用该幂等迁移。`db-er.drawio` 无该语义数据集节点，保持不变。
+说明：`flyway_schema_history_data_warehouse` 已于 2026-12-04 20:13 由 Flyway 应用至 v6（`20261204 remove audit log dataset`，执行 62ms，validate 6 个迁移通过）；同一脚本重放两次均 `0 rows affected`，应用后活跃数据集 21、目标审计数据集 0。`db-er.drawio` 无该语义数据集节点，保持不变。
