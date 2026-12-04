@@ -1835,3 +1835,20 @@ erDiagram
 
 - 等保审计由 `user_operation_log` 源头单写，经 SeaTunnel CDC (`ops/seatunnel/jobs/cdc_user_operation_log.conf`) → Doris ODS (`datahub.cdc_user_operation_log`) → Doris DWD (`datahub.dwd_admin_audit_log`，`DUPLICATE KEY`，按 `event_time` 按天动态分区留存 185 天，只读隔离) 清洗派生。
 - 原 MySQL 独立审计表已于 2026-12-03 全链路下线清理（`ops/mysql/init/03-log-schema.sql` 现为 5 张活跃表）。
+
+## 数仓元数据域 ADS 与 Ontology 建模（2026-12-04，ADV-181）
+
+- 参照 `admin` 域 `ADS -> 数据集 -> Ontology` 三层链路：
+  - **Doris DDL**：`ops/doris/ads_ont_dw_meta.sql`（`datahub` 库新增 5 张 ADS 表：`ads_ont_dw_datasource`、`ads_ont_dw_dataset`、`ads_ont_dw_sync_task`、`ads_ont_dw_materialized_table`、`ads_ont_dw_published_api`）。
+  - **data-warehouse Flyway**：`V4__20261204_dw_meta_ads_datasets.sql` 注册 `dw-mysql` 数据源、6 个 `cdc_dw_*` CDC 任务（`exclude_columns` 剔除 `configuration` / `info` / `error_message` / `refresh_sql` / `token,token_hash,token_salt`）、5 个物化刷新配置与 `05_数仓元数据域` 数据集（`ds:2026120400000002101`~`2105`）。
+  - **ontology-service Flyway**：`V3__20261204_dw_ontology_seed.sql` 建模 5 个概念类（`DwDatasource` / `DwDataset` / `DwSyncTask` / `DwMaterializedTable` / `DwPublishedApi`）、45 个属性、3 条关系（`BELONGS_TO_DATASOURCE` / `SYNC_FROM` / `PUBLISHES_DATASET`）、5 条数据绑定与 6 个 Action。
+  - **ai-agent-service Flyway**：`V14__20261204_register_data_warehouse_tools.sql` 注册 6 个 `dw_*` REST 工具，并在 `PlatformToolExecutor` 补齐 `data-warehouse` 目标服务路由。
+
+### 全量数据集 AI 智能元数据与本体分组/条件搜索打通（2026-12-04，ADV-182）
+
+- `data-warehouse` `V5__20261204_backfill_all_dataset_ai_intelligence.sql` 补齐全部 22 个活跃数据集的 `dw_dataset_digest`、`dw_dataset_field_meta` 与 `dw_dataset_recommend`（`recommended_filters` / `recommended_dimensions` / `recommended_metrics` / `recommended_time_field`）。
+- `InternalOntologyController` 新增 `/internal/ontology/dataset-intelligence`，并在 `/internal/ontology/preview-objects` 支持 `filterSpecs` / `groups` / `metrics` / `orders`；`ontology-service` `semantic-context` 暴露 `datasetIntelligence`；`ai-agent-service` `V15__20261204_register_dw_ai_query_tools.sql` 注册 `dw_ai_query` / `dw_ai_recommend` / `dw_ai_digest` / `dw_ai_schema` 并升级 `ontology_preview_objects` 入参契约。
+- `ai-agent-service` `V16__20261204_register_dw_dataset_list_and_fields_tools.sql` 补齐 `dw_ai_datasets`（GET，由 `PlatformToolExecutor` 支持 GET 查询参数）与 `dw_ai_dataset_fields`；`ontology-service` `V4__20261204_dw_dataset_actions.sql` 为 `DwDataset` 绑定全部 6 个动作（`dw_dataset_list` / `dw_dataset_fields` / `dw_dataset_digest` / `dw_dataset_schema` / `dw_dataset_recommend` / `dw_dataset_query`），发布快照 `v1.7.0-dw-dataset-actions`（ADV-183）。
+- `ai-agent-service` `V17__20261204_bind_dw_agent_and_skills.sql` 创建 `dw-dataset-analytics-sop`（8 工具）与 `dw-ops-governance-sop`（11 工具）两项 `PUBLISHED` 技能、创建专家智能体 `dw-data-specialist`（绑定 2 技能 + 17 工具），并更新 `enterprise-supervisor` 委派路由（ADV-184）。
+- `ontology-service` `V5__20261204_user_access_summary_action.sql` 补齐 `User.query_user_access_summary`；`AgentOrchestratorService` 允许子智能体通过 `ontology_action_dispatch` 执行已鉴权本体动作；`ai-agent-service` `V18__20261204_enforce_ontology_only_agent_tools.sql` 将 `dw-data-specialist` / `admin-ops-specialist` / `kb-qa-specialist` 及对应 Skill 收口为仅绑定 5 个 `ontology_*` 运行时工具（ADV-185），发布快照 `v1.8.0-ontology-only-governance`。
+- `ontology-service` `V6__20261204_ont_action_direct_endpoint.sql` 为 `ont_action` 新增 `target_service` / `http_method` / `endpoint_path` 并回填全部 40 个 `TOOL` 动作直连端点，`OntologyDownstreamClient` / `OntSemanticEngineService` / `OntGovernanceService` 直连下游微服务执行与漂移校验；`ai-agent-service` `V19__20261204_retire_direct_business_tools.sql` 停用 `ai_tool_registry` 冗余直连业务工具，发布快照 `v1.9.0-decoupled-direct`（ADV-186）。

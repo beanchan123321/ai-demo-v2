@@ -1,0 +1,76 @@
+﻿{
+    "schema_version":  2,
+    "task_id":  "ADV-182",
+    "from":  "controller",
+    "to":  "data_engineer",
+    "execution_mode":  "STANDARD",
+    "goal":  "补全 data-warehouse 全量 22 个活跃数据集的 AI 智能元数据（digest/field_meta/recommend），并在 ontology-service 与 ai-agent-service 打通分组(GROUP BY)、条件搜索(WHERE)及语义上下文元数据发现，完成后测试并部署容器",
+    "acceptance":  [
+                       {
+                           "input":  "V5__20261204_backfill_all_dataset_ai_intelligence.sql",
+                           "id":  "AC-1",
+                           "expected":  "全量 22 个活跃数据集均有 digest、完整 field_meta 与 recommend（recommended_filters/dimensions/metrics/time_field）"
+                       },
+                       {
+                           "input":  "InternalOntologyController + OntSemanticEngineService",
+                           "id":  "AC-2",
+                           "expected":  "/internal/ontology/dataset-intelligence 与 semantic-context 返回数据集智能推荐；preview-objects 支持 groups/metrics/orders/filterSpecs 且保留行级权限隔离"
+                       },
+                       {
+                           "input":  "ai-agent-service V15 工具注册",
+                           "id":  "AC-3",
+                           "expected":  "注册 dw_ai_query/dw_ai_recommend/dw_ai_digest/dw_ai_schema，更新 ontology_preview_objects 支持分组与条件过滤"
+                       },
+                       {
+                           "input":  "单测 + 容器部署 + 实测",
+                           "id":  "AC-4",
+                           "expected":  "三服务单测通过，docker compose 重建部署 healthy，实测 semantic-context 与分组预览返回正确"
+                       }
+                   ],
+    "scope":  {
+                  "write":  [
+                                "api/data-warehouse/**",
+                                "api/ontology-service/**",
+                                "api/ai-agent-service/**",
+                                "docs/architecture/data/DICTIONARY.md",
+                                "docs/notes/notion-sync/**",
+                                "agents/tasks/ADV-182.json",
+                                "agents/tasks/.active-task.json"
+                            ],
+                  "forbidden":  [
+                                    "api/kb-service/**",
+                                    "ops/mysql/migration/**"
+                                ]
+              },
+    "context":  [
+                    "AGENTS.md",
+                    ".agent/rules/data-warehouse-standards.md",
+                    ".agent/rules/db-schema-sync.md",
+                    ".agent/rules/security-baseline.md",
+                    ".agent/rules/notion-doc-sync.md"
+                ],
+    "verify":  [
+                   "mvn -s .mvn/settings-v2.xml -pl api/data-warehouse,api/ontology-service,api/ai-agent-service test"
+               ],
+    "standards":  [
+                      "docs/standards/data-warehouse/STANDARD.md",
+                      "docs/standards/backend/STANDARD.md"
+                  ],
+    "outputs":  [
+                    "agents/tasks/ADV-182.json"
+                ],
+    "phase0":  {
+                   "provider":  "jira",
+                   "epic_key":  "ADV-86",
+                   "task_key":  "ADV-182",
+                   "issue_key":  "ADV-182",
+                   "status":  "IN_PROGRESS",
+                   "assignee":  "beanchan",
+                   "verified_at":  "2026-12-04",
+                   "verification":  [
+                                        "who_am_i",
+                                        "jql"
+                                    ],
+                   "duplicate_check":  "NO_DUPLICATE"
+               }
+}

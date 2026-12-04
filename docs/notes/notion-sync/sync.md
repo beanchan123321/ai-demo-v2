@@ -528,6 +528,66 @@ NOT_RUN：Sonar 复扫上传与 51 条消警对比（网页端关 Automatic Anal
 
 本批 NOT_RUN：Notion 02 分区索引补写（原因：本会话未调用 Notion MCP）。
 
+## 2026-12-04 批次：数仓元数据域 Ontology 全链路建模（ADV-181）
+
+背景：参照 admin 域 ADS -> 数据集 -> Ontology 三层链路，完成 dw-mysql 数据源、cdc_dw_* 6 个 CDC 任务（exclude_columns 剔除连接配置/令牌/刷新SQL/错误详情）、5 张 ads_ont_dw_* Doris ADS 表、05_数仓元数据域 5 个数据集（ds:2026120400000002101~2105）、Ontology 5 类（DwDatasource/DwDataset/DwSyncTask/DwMaterializedTable/DwPublishedApi）+ 45 属性 + 3 关系 + 5 数据绑定 + 6 Action（READ 免审批 / 写类 require_approval=1）、ai-agent-service V14 6 个 dw_* 工具与 PlatformToolExecutor data-warehouse 路由，并发布快照 v1.6.0-dw-metadata（57 项 drift-check 全部 SYNCED）。
+
+| Notion 页面 | 目标 PageId / 待补内容 | 结果 |
+| --- | --- | --- |
+| [02 · 数据字典与表归属](https://app.notion.com/p/41ec164a7ba081ebb830f120b2292ea5) | 41ec164a7ba081ebb830f120b2292ea5：待补 05_数仓元数据域 5 张 ads_ont_dw_* 表与 V14 工具说明 | NOT_RUN（本会话未调用 Notion MCP，待同步窗口补写） |
+
+本批 NOT_RUN：Notion 02 分区索引补写（原因：本会话未调用 Notion MCP）。
+
+## 2026-12-04 批次：全量数据集 AI 智能元数据与本体分组/条件搜索打通（ADV-182）
+
+背景：data-warehouse V5__20261204_backfill_all_dataset_ai_intelligence.sql 补全全部 22 个活跃数据集的 dw_dataset_digest / dw_dataset_field_meta / dw_dataset_recommend；打通 InternalOntologyController（/dataset-intelligence + preview-objects 支持 filterSpecs/groups/metrics/orders）↔ ontology-service（semantic-context 暴露 datasetIntelligence、previewObjects 透传分组与条件过滤）↔ ai-agent-service（V15 注册 dw_ai_query/dw_ai_recommend/dw_ai_digest/dw_ai_schema 并更新 ontology_preview_objects）；重建并部署 data-warehouse、ontology-service、ai-agent-service 容器，在线实测通过。
+
+| Notion 页面 | 目标 PageId / 待补内容 | 结果 |
+| --- | --- | --- |
+| [02 · 数据字典与表归属](https://app.notion.com/p/41ec164a7ba081ebb830f120b2292ea5) | 41ec164a7ba081ebb830f120b2292ea5：待补全量 22 数据集 AI 智能元数据与 V15 统一查询工具说明 | NOT_RUN（本会话未调用 Notion MCP，待同步窗口补写） |
+
+本批 NOT_RUN：Notion 02 分区索引补写（原因：本会话未调用 Notion MCP）。
+
+## 2026-12-04 批次：Ontology DwDataset 6 个数据集动作补齐与部署（ADV-183）
+
+背景：PlatformToolExecutor 补齐 GET 请求支持；ai-agent-service V16 注册 dw_ai_datasets / dw_ai_dataset_fields；ontology-service V4 为 DwDataset 绑定 6 个动作（dw_dataset_list / dw_dataset_fields / dw_dataset_digest / dw_dataset_schema / dw_dataset_recommend / dw_dataset_query）；drift-check 63 项全 SYNCED，在线实测 dispatch 获取数据集清单、推荐维度与分组聚合真实数据通过，发布快照 v1.7.0-dw-dataset-actions。
+
+| Notion 页面 | 目标 PageId / 待补内容 | 结果 |
+| --- | --- | --- |
+| [02 · 数据字典与表归属](https://app.notion.com/p/41ec164a7ba081ebb830f120b2292ea5) | 41ec164a7ba081ebb830f120b2292ea5：待补 DwDataset 6 个动作与 V16 工具说明 | NOT_RUN（本会话未调用 Notion MCP，待同步窗口补写） |
+
+本批 NOT_RUN：Notion 02 分区索引补写（原因：本会话未调用 Notion MCP）。
+
+## 2026-12-04 批次：绑定数仓领域 Agent 与技能（ADV-184）
+
+背景：ai-agent-service V17__20261204_bind_dw_agent_and_skills.sql 创建数仓领域已发布技能 dw-dataset-analytics-sop（8 工具）与 dw-ops-governance-sop（11 工具），创建专家智能体 dw-data-specialist（绑定 2 技能 + 17 工具），并更新 enterprise-supervisor 委派路由，打通「主控编排 -> 数仓专家 -> 技能 SOP -> 数据集/本体工具」完整链路。
+
+| Notion 页面 | 目标 PageId / 待补内容 | 结果 |
+| --- | --- | --- |
+| [02 · 数据字典与表归属](https://app.notion.com/p/41ec164a7ba081ebb830f120b2292ea5) | 41ec164a7ba081ebb830f120b2292ea5：待补 dw-data-specialist 与 dw-dataset-analytics-sop / dw-ops-governance-sop 绑定说明 | NOT_RUN（本会话未调用 Notion MCP，待同步窗口补写） |
+
+本批 NOT_RUN：Notion 02 分区索引补写（原因：本会话未调用 Notion MCP）。
+
+## 2026-12-04 批次：全量 Agent/Skill 工具收口统一走本体鉴权（ADV-185）
+
+背景：ontology-service V5 补齐 User.query_user_access_summary；AgentOrchestratorService 允许子智能体通过 ontology_action_dispatch 执行已鉴权本体动作；ai-agent-service V18 将 dw-data-specialist / admin-ops-specialist / kb-qa-specialist 及对应 Skill 收口为仅绑定 5 个 ontology_* 运行时工具，强制全链路经本体鉴权、行级隔离、脱敏与审批；重建部署 ai-agent-service 并实测 drift-check 64 项全 SYNCED，发布快照 v1.8.0-ontology-only-governance。
+
+| Notion 页面 | 目标 PageId / 待补内容 | 结果 |
+| --- | --- | --- |
+| [02 · 数据字典与表归属](https://app.notion.com/p/41ec164a7ba081ebb830f120b2292ea5) | 41ec164a7ba081ebb830f120b2292ea5：待补 V18 Ontology-Only 收口与 User.query_user_access_summary 说明 | NOT_RUN（本会话未调用 Notion MCP，待同步窗口补写） |
+
+本批 NOT_RUN：Notion 02 分区索引补写（原因：本会话未调用 Notion MCP）。
+
+## 2026-12-04 批次：彻底解耦 Ontology 与 Agent 调度（ADV-186）
+
+背景：ontology-service V6 为 ont_action 新增 target_service / http_method / endpoint_path 并回填全部 40 个 TOOL 动作，OntologyDownstreamClient / OntSemanticEngineService / OntGovernanceService 直连下游微服务执行与漂移校验，消除 Agent -> Ontology -> Agent 循环依赖；ai-agent-service V19 停用 ai_tool_registry 冗余直连业务工具，仅保留 ontology_*（及 monitor_alert_query）；实测 drift-check 64 项全 SYNCED，发布快照 v1.9.0-decoupled-direct。
+
+| Notion 页面 | 目标 PageId / 待补内容 | 结果 |
+| --- | --- | --- |
+| [02 · 数据字典与表归属](https://app.notion.com/p/41ec164a7ba081ebb830f120b2292ea5) | 41ec164a7ba081ebb830f120b2292ea5：待补 ont_action 新增 target_service/http_method/endpoint_path 3 列及 V19 停用冗余工具说明 | NOT_RUN（本会话未调用 Notion MCP，待同步窗口补写） |
+
+本批 NOT_RUN：Notion 02 分区索引补写（原因：本会话未调用 Notion MCP）。
+
 ## 2026-12-04 批次：物理移除等保安全审计语义数据集与专用查询（ADV-190）
 
 背景：按 Bean 明确指令「不用备份，直接清理」，物理移除 data_warehouse 目录中「等保安全审计日志 (dwd_admin_audit_log)」数据集 `2026120300000001001`、其字段与 AI 元数据、专属空分组 `2026120300000001000` 及刷新登记 `2026120300000001010`；新增幂等 Flyway `V6__20261204_remove_audit_log_dataset.sql`。删除 data-warehouse 专用 AuditLogDatasetController / Service / VO / 测试与 admin-log「安全审计日志」页面、路由、前端 API 包装；操作/异常/访问审计日志能力保留。Doris `datahub.dwd_admin_audit_log`、`user_operation_log`、SeaTunnel CDC 与 DWD 清洗 SQL 保留。运行库计数：目标数据集/字段/摘要/推荐/字段元数据/关联/发布 API/刷新登记均为 0，活跃数据集 21 条；data_bi 图表与过滤、kb_service 本体绑定、monitor_db 监控规则引用均为 0。

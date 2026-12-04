@@ -1,0 +1,75 @@
+﻿{
+    "schema_version":  2,
+    "task_id":  "ADV-181",
+    "from":  "controller",
+    "to":  "data_engineer",
+    "execution_mode":  "STANDARD",
+    "goal":  "参照 admin 域建模，把数仓自身元数据（数据源/数据集/同步任务/物化表/已发布API）按 ADS→数据集→Ontology 三层链路建模，含属性/关系/数据绑定/写Action(审批)/工具注册/快照",
+    "acceptance":  [
+                       {
+                           "input":  "dw 元数据 ADS 物化表 + 数据集分组与字段语义元数据",
+                           "id":  "AC-1",
+                           "expected":  "ads_ont_dw_* 物化表登记，数据集归入 05_数仓元数据域，含中文字段与枚举/敏感标注（configuration 等敏感列排除）"
+                       },
+                       {
+                           "input":  "Ontology 类/属性/关系/数据绑定",
+                           "id":  "AC-2",
+                           "expected":  "DwDatasource/DwDataset/DwSyncTask/DwMaterializedTable/DwPublishedApi 5类落库，行级 tenant 隔离，drift-check 全部 SYNCED"
+                       },
+                       {
+                           "input":  "写 Action + ai_tool_registry 工具",
+                           "id":  "AC-3",
+                           "expected":  "READ 免审批，写类 requireApproval=true；工具 input_schema 与 data-warehouse API 对齐"
+                       },
+                       {
+                           "input":  "快照发布与文档同步",
+                           "id":  "AC-4",
+                           "expected":  "发布版本快照；DICTIONARY/Notion 同步记录；单测与独立复核通过"
+                       }
+                   ],
+    "scope":  {
+                  "write":  [
+                                "api/data-warehouse/src/main/resources/db/migration/**",
+                                "api/ontology-service/src/main/resources/db/migration/**",
+                                "api/ai-agent-service/src/main/resources/db/migration/**",
+                                "ops/doris/**",
+                                "docs/architecture/data/DICTIONARY.md",
+                                "docs/notes/notion-sync/**",
+                                "agents/tasks/ADV-181.json",
+                                "memory/**"
+                            ],
+                  "forbidden":  [
+                                    "api/kb-service/**",
+                                    "ops/mysql/migration/**"
+                                ]
+              },
+    "context":  [
+                    "AGENTS.md",
+                    ".agent/rules/data-warehouse-standards.md",
+                    ".agent/rules/db-schema-sync.md",
+                    ".agent/rules/security-baseline.md"
+                ],
+    "verify":  [
+                   "mvn test -pl api/data-warehouse,api/ontology-service,api/ai-agent-service"
+               ],
+    "standards":  [
+                      "docs/standards/data-warehouse/STANDARD.md"
+                  ],
+    "outputs":  [
+                    "agents/tasks/ADV-181.json"
+                ],
+    "phase0":  {
+                   "provider":  "jira",
+                   "epic_key":  "ADV-86",
+                   "task_key":  "ADV-181",
+                   "issue_key":  "ADV-181",
+                   "status":  "IN_PROGRESS",
+                   "assignee":  "beanchan",
+                   "verified_at":  "2026-12-04",
+                   "verification":  [
+                                        "who_am_i",
+                                        "jql"
+                                    ],
+                   "duplicate_check":  "NO_DUPLICATE"
+               }
+}
