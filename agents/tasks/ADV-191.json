@@ -39,6 +39,7 @@
       "docs/quality/TOOLCHAIN.md",
       "agents/tasks/.active-task.json",
       "agents/tasks/ADV-191.json",
+      "web/build/remote-config.js",
       "api/admin-log/src/main/java/com/aidemo/api/log/support/TruncateUtil.java",
       "web/apps/admin-api/tsconfig.json",
       "web/apps/admin-log/tsconfig.json",

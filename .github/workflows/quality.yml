@@ -116,13 +116,15 @@ jobs:
           echo "Sonar server: $SONAR_HOST_URL"
       - name: Build & verify (tests + JaCoCo)
         run: mvn -B verify
+      - name: Install web deps
+        run: npm --prefix web ci
       - name: Frontend coverage (lcov)
         run: node scripts/sonar-web-coverage.mjs
       - name: Sonar Java classpath
         run: |
           mvn -B -q dependency:build-classpath -Dmdep.outputFile=target/sonar-classpath.txt -DskipTests
           mkdir -p .artifacts
-          jars=$(find . -maxdepth 3 -name sonar-classpath.txt -exec cat {} \; | tr ';' '\n' | sed '/^[[:space:]]*$/d' | sort -u | paste -sd, -)
+          jars=$(find . -maxdepth 4 -name sonar-classpath.txt -exec cat {} \; | tr ';' '\n' | sed '/^[[:space:]]*$/d' | sort -u | paste -sd, -)
           if [ -z "$jars" ]; then
             echo "::error::未能生成 Java 依赖 classpath，Sonar 类型解析会不完整"
             exit 1

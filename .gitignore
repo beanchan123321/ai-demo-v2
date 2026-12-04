@@ -38,6 +38,8 @@ __pycache__/
 build/
 !**/src/main/**/build/
 !**/src/test/**/build/
+# 前端子应用共用的 Vite 构建配置属于源码（被 vite.config.js import），不能按构建产物忽略
+!web/build/
 
 ### VS Code ###
 .vscode/
