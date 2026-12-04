@@ -18,7 +18,7 @@
 | 性能测试 | JMeter | 并发、压力测试 | CLI | `quality/jmeter/` + `scripts/run-jmeter.ps1` | `pwsh scripts/run-jmeter.ps1` | 已跑通 |
 | 部署运维 | Docker | 容器构建与运行验证 | CLI | `ops/docker/Dockerfile` + `.dockerignore` | `docker build -f ops/docker/Dockerfile -t ai-demo-v2:local .` | 已跑通 |
 | 监控运维 | Prometheus | 指标抓取与告警规则 | API / 配置文件 | `ops/prometheus/` | `promtool check config` | 已校验 |
-| 静态分析 | SonarQube（本地） | 全仓代码质量、覆盖率与门禁回传 | CLI / CI | `sonar-project.properties` + `scripts/sonar-scan.ps1` + `quality.yml` | `pwsh scripts\sonar-scan.ps1` | 已接入，`adv152-max` |
+| 静态分析 | SonarQube（本地） | 全仓代码质量、覆盖率与门禁回传 | CLI / CI | `sonar-project.properties` + `scripts/sonar-scan.ps1` + `quality.yml` | `pwsh scripts\sonar-scan.ps1` | 全仓已纳管，`adv152-max` 生效且当前未通过（存量债务，见下方证据） |
 | 制品溯源 | CycloneDX | SBOM 生成 | Maven 插件 | `pom.xml`（package 阶段） | 随 `verify` 产出 `target/bom.json` | 已跑通 |
 | 文档交付 | Docusaurus | 技术文档站 | CLI | 规划中：`website/docs` | — | **本期不同步** |
 
@@ -45,6 +45,37 @@
 | SonarQube（本地）复扫 | `scripts/sonar-scan.ps1 -ProjectKey ai-demo-v2`（含测试 verify + sonar-scanner）→ ANALYSIS SUCCESSFUL（ce task d1b47f04，基于 commit 2cf6b4f）；BLOCKER 0 / CRITICAL 148 / MAJOR 4168，批次3/4 目标见 memory/notes/adv152-sonar-batch2-187-files.md |
 
 ## 三、门禁分工（避免重复卡点）
+
+### Sonar 全仓纳管证据（ADV-191，2026-12-04）
+
+扫描入口：`pwsh scripts/sonar-scan.ps1`（构建 → 前端 lcov → classpath → 扫描 → 门禁等待）。
+
+| 项 | 实际值 |
+| --- | --- |
+| 服务器 / 项目 | `http://localhost:9000` / `beanchan123321_ai-demo-v2` |
+| 质量门禁 | `adv152-max`（未降低，未排除源码） |
+| 分析 ID（提交前验证） | `663c1985-b347-4557-8167-dfac10385213` |
+| Revision | `c8dbcb69086d9ab4d4f5e6bbc06d58740b47d0f6` |
+| 纳管文件数 / 代码行 | 1013 / 121317 |
+| 语言覆盖 | Java 12 模块（main+test）、9 个前端应用、`shared`、`web/build`、`ops`、`scripts`、`quality` 工具链；13 个 `Dockerfile.*` 由 Docker 分析器识别 |
+| 前端类型程序 | 9 个 `tsconfig.json` 全部成功建立 TypeScript 程序 |
+
+**门禁结论：`ERROR`（存量债务，非配置问题）**
+
+| 条件 | 实际 | 阈值 | 结论 |
+| --- | ---: | --- | --- |
+| 全量 Reliability | 5 | > 1 | 失败 |
+| 全量 Security | 4 | > 1 | 失败 |
+| 全量覆盖率 | 30.5% | < 90% | 失败 |
+| 全量重复率 | 5.7% | > 1% | 失败 |
+| 新代码覆盖率（提交前） | 78.9% | < 90% | 失败 |
+| 新代码 Blocker/Critical/Major/总数 | 0 / 0 / 0 / 0 | > 0 | 通过 |
+| 新代码 Security/Reliability/Maintainability | 1 / 1 / 1 | > 1 | 通过 |
+| 新代码重复率 | 0.0% | > 1% | 通过 |
+
+全量问题分布：Blocker 102、Critical 1815、Major 9284、Minor 30644、Info 131，合计 41976。
+
+提交前新代码覆盖率的缺口来自本任务新增的 `scripts/sonar-web-coverage.mjs`（0%）。该脚本已重构为可测试模块并补 `web/tests/sonar-web-coverage.spec.js`，本地 Node 覆盖率 83/86 行（96.5%）。
 
 | 阶段 | 谁把关 | 说明 |
 | --- | --- | --- |

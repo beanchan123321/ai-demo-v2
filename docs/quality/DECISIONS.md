@@ -97,3 +97,23 @@
 **已知限制**：当前 SonarQube 没有 PowerShell、Shell、SQL 分析器，这三类文件仍按仓库规范管理，但不产生 Sonar 规则结论；JSON/YAML 的 `adv152-max-*` 规则集当前为 0 条，只做文件级纳管。
 
 **验证**：全量扫描结果、分析 ID 与门禁逐项结论记录在 `docs/quality/TOOLCHAIN.md` 的证据表。
+
+## D-05 停用三条自相矛盾的 JS/TS 规则（2026-12-04）
+
+**背景**：`adv152-max-js` / `adv152-max-ts` 全量启用后，扫描出现三条规则自身无法执行的结论，与代码质量无关：
+
+| 规则 | 现象 | 结论 |
+| --- | --- | --- |
+| `S3723`（`trailing-comma`） | 要求尾逗号，但该规则已被 Sonar 标记为废弃 | 规则不可执行 |
+| `S1537`（`comma-dangle`） | 禁止尾逗号，与 `S3723` 直接冲突 | 同文件无法同时满足 |
+| `S1451`（`file-header`） | `headerFormat` 为空，已按要求添加注释的文件仍报 BLOCKER | 误报 |
+
+**决策**：仅在 JS/TS 质量配置中停用这 6 条对应规则（`javascript:S3723`、`javascript:S1537`、`javascript:S1451`、`typescript:S3723`、`typescript:S1537`、`typescript:S1451`）。
+
+**边界**：
+
+- 质量门禁 `adv152-max` 未修改，阈值、新代码与全量条件全部保留。
+- 未新增任何源码排除；停用只针对上述规则 ID，不涉及 `sonar.exclusions`。
+- 停用后规则数：`adv152-max-js` 530 条、`adv152-max-ts` 549 条（原 533 / 552）。
+
+**后续**：Sonar 修复 `S1451` 的 `headerFormat` 空值行为，或发布可执行的尾逗号规则后，重新评估是否恢复。

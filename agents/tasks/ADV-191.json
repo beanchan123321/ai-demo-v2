@@ -40,6 +40,8 @@
       "agents/tasks/.active-task.json",
       "agents/tasks/ADV-191.json",
       "web/build/remote-config.js",
+      "web/tests/remote-config.spec.js",
+      "web/tests/sonar-web-coverage.spec.js",
       "api/admin-log/src/main/java/com/aidemo/api/log/support/TruncateUtil.java",
       "web/apps/admin-api/tsconfig.json",
       "web/apps/admin-log/tsconfig.json",
@@ -86,6 +88,13 @@
   ],
   "independent_reviewer": "acceptance",
   "status": "RUNNING",
+  "evidence": [
+    "sonar analysis 663c1985-b347-4557-8167-dfac10385213 @ c8dbcb6：纳管 1013 文件 / 121317 行，门禁 adv152-max=ERROR",
+    "全量：Reliability 5、Security 4、覆盖率 30.5%、重复率 5.7%、问题 41976（B102/C1815/M9284/m30644/i131）",
+    "新代码：Blocker/Critical/Major/总数=0，Security/Reliability/Maintainability=1，重复率 0.0%",
+    "新代码覆盖率缺口定位到 scripts/sonar-web-coverage.mjs（0%），已重构为可测试模块并补 web/tests/sonar-web-coverage.spec.js",
+    "node scripts/sonar-web-coverage.mjs：5 个测试文件通过，scripts/sonar-web-coverage.mjs 覆盖 83/86 行（96.5%）"
+  ],
   "phase0": {
     "provider": "jira",
     "epic_key": "ADV-80",

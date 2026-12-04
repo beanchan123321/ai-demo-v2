@@ -7,6 +7,7 @@ param(
     [switch]$SkipTests,
     [switch]$SkipWebCoverage,
     [switch]$SkipClasspath,
+    [switch]$SkipBuild,
     [switch]$SkipQualityGate
 )
 
@@ -61,9 +62,14 @@ if (Test-Path $settings) { $mvnArgs = @("-s", $settings) + $mvnArgs }
 $mvnArgs += "verify"
 if ($SkipTests) { $mvnArgs += "-DskipTests" }
 
-Write-Host "运行: mvn $($mvnArgs -join ' ')"
-& mvn @mvnArgs
-if ($LASTEXITCODE -ne 0) { throw "构建失败（mvn 退出码 $LASTEXITCODE）" }
+if ($SkipBuild) {
+    Write-Host "跳过构建：复用已有 target/ 产物（-SkipBuild）"
+}
+else {
+    Write-Host "运行: mvn $($mvnArgs -join ' ')"
+    & mvn @mvnArgs
+    if ($LASTEXITCODE -ne 0) { throw "构建失败（mvn 退出码 $LASTEXITCODE）" }
+}
 
 # 4) 前端覆盖率：Node test runner -> lcov，供 Sonar 导入
 if (-not $SkipWebCoverage) {
@@ -104,7 +110,9 @@ if (-not $SkipClasspath) {
             if ($jar) { $jars.Add($jar) }
         }
     }
-    $libraries = (($jars | Sort-Object -Unique) -join ',')
+    # .properties 中反斜杠是转义符，Windows 绝对路径必须转成正斜杠，否则 sonar.java.libraries 全部失效
+    $normalizedJars = @($jars | Sort-Object -Unique | ForEach-Object { $_ -replace '\\', '/' })
+    $libraries = ($normalizedJars -join ',')
     if (-not $libraries) { throw "classpath 为空，无法为 Sonar 提供 sonar.java.libraries" }
 
     $baseProperties = Get-Content (Join-Path $root "sonar-project.properties")
