@@ -54,9 +54,9 @@
 | --- | --- |
 | 服务器 / 项目 | `http://localhost:9000` / `beanchan123321_ai-demo-v2` |
 | 质量门禁 | `adv152-max`（未降低，未排除源码） |
-| 分析 ID（提交前验证） | `663c1985-b347-4557-8167-dfac10385213` |
-| Revision | `c8dbcb69086d9ab4d4f5e6bbc06d58740b47d0f6` |
-| 纳管文件数 / 代码行 | 1013 / 121317 |
+| 分析 ID（最终） | `61dd2501-42a8-4c1a-94ee-1dedf8a1d838` |
+| Revision | `dcadde5a192657dd3a1d2dfdbb67178036a70c1d` |
+| 纳管文件数 / 代码行 | 1013 / 121340 |
 | 语言覆盖 | Java 12 模块（main+test）、9 个前端应用、`shared`、`web/build`、`ops`、`scripts`、`quality` 工具链；13 个 `Dockerfile.*` 由 Docker 分析器识别 |
 | 前端类型程序 | 9 个 `tsconfig.json` 全部成功建立 TypeScript 程序 |
 
@@ -66,16 +66,16 @@
 | --- | ---: | --- | --- |
 | 全量 Reliability | 5 | > 1 | 失败 |
 | 全量 Security | 4 | > 1 | 失败 |
-| 全量覆盖率 | 30.5% | < 90% | 失败 |
+| 全量覆盖率 | 30.6% | < 90% | 失败 |
 | 全量重复率 | 5.7% | > 1% | 失败 |
-| 新代码覆盖率（提交前） | 78.9% | < 90% | 失败 |
+| 新代码覆盖率 | 100.0% | < 90% | 通过 |
 | 新代码 Blocker/Critical/Major/总数 | 0 / 0 / 0 / 0 | > 0 | 通过 |
 | 新代码 Security/Reliability/Maintainability | 1 / 1 / 1 | > 1 | 通过 |
 | 新代码重复率 | 0.0% | > 1% | 通过 |
 
-全量问题分布：Blocker 102、Critical 1815、Major 9284、Minor 30644、Info 131，合计 41976。
+全量问题分布：Blocker 102、Critical 1813、Major 9280、Minor 30643、Info 131，合计 41969。
 
-提交前新代码覆盖率的缺口来自本任务新增的 `scripts/sonar-web-coverage.mjs`（0%）。该脚本已重构为可测试模块并补 `web/tests/sonar-web-coverage.spec.js`，本地 Node 覆盖率 83/86 行（96.5%）。
+**新代码口径说明**：项目新代码周期为 `PREVIOUS_VERSION`，`sonar.projectVersion` 取提交短 SHA，因此“新代码”窗口等于最近一次提交的改动；全量条件始终覆盖全仓。本任务新增的 `scripts/sonar-web-coverage.mjs` 已重构为可测试模块并补 `web/tests/sonar-web-coverage.spec.js`，本地 Node 覆盖率 91/94 行（96.8%），新代码违规与重复率均为 0。
 
 | 阶段 | 谁把关 | 说明 |
 | --- | --- | --- |

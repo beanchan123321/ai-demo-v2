@@ -89,11 +89,11 @@
   "independent_reviewer": "acceptance",
   "status": "RUNNING",
   "evidence": [
-    "sonar analysis 663c1985-b347-4557-8167-dfac10385213 @ c8dbcb6：纳管 1013 文件 / 121317 行，门禁 adv152-max=ERROR",
-    "全量：Reliability 5、Security 4、覆盖率 30.5%、重复率 5.7%、问题 41976（B102/C1815/M9284/m30644/i131）",
-    "新代码：Blocker/Critical/Major/总数=0，Security/Reliability/Maintainability=1，重复率 0.0%",
-    "新代码覆盖率缺口定位到 scripts/sonar-web-coverage.mjs（0%），已重构为可测试模块并补 web/tests/sonar-web-coverage.spec.js",
-    "node scripts/sonar-web-coverage.mjs：5 个测试文件通过，scripts/sonar-web-coverage.mjs 覆盖 83/86 行（96.5%）"
+    "sonar analysis 61dd2501-42a8-4c1a-94ee-1dedf8a1d838 @ dcadde5：纳管 1013 文件 / 121340 行，门禁 adv152-max=ERROR",
+    "全量：Reliability 5、Security 4、覆盖率 30.6%、重复率 5.7%、问题 41969（B102/C1813/M9280/m30643/i131）",
+    "新代码：覆盖率 100.0%，Blocker/Critical/Major/总数=0，Security/Reliability/Maintainability=1，重复率 0.0%",
+    "node scripts/sonar-web-coverage.mjs：5 个测试文件通过，scripts/sonar-web-coverage.mjs 覆盖 91/94 行（96.8%）",
+    "mvn verify 全量构建与单测通过；9 个 tsconfig 全部建立 TypeScript 程序；13 个 Dockerfile.* 被 Docker 分析器识别"
   ],
   "phase0": {
     "provider": "jira",
