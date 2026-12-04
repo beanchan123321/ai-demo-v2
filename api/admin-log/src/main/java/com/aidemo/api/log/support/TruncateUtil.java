@@ -70,7 +70,7 @@ public final class TruncateUtil {
     /**
      * 按 maxLength 截断字符串，null 直接返回 null（保持列可空语义）
      * // 增加代理对回退：截断点若落在增补字符（如 emoji）的
-     * 高代理上，回退一位按码点边界截断，避免落库孤立代理被渲染成 � 乱码
+     * 高代理上，回退一位按码点边界截断，避免落库孤立代理被渲染成替换字符（U+FFFD）乱码
      */
     public static String truncate(String value, int maxLength) {
         if (value == null || value.length() <= maxLength) {

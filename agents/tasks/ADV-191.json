@@ -1,0 +1,103 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-191",
+  "from": "main_orchestrator",
+  "to": "quality_engineer",
+  "execution_mode": "STANDARD",
+  "goal": "把全仓代码接入 SonarQube 监管并绑定最高级别质量门禁 adv152-max，覆盖 Java 12 模块 main/test、9 个前端应用、shared、ops、scripts 与 quality 工具链，本地与 CI 均强制执行门禁等待",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "sonar-project.properties 的 sonar.sources / sonar.tests / sonar.java.test.binaries",
+      "expected": "Java 12 模块 main+test、web/apps/*/src、web/packages/shared、web/build、ops、scripts、quality 工具链全部纳入分析范围"
+    },
+    {
+      "id": "AC-2",
+      "input": "SonarQube 项目的各语言质量配置",
+      "expected": "Java/JS/TS/CSS/HTML/Docker/Python/XML/Secrets 均绑定 adv152-max-* 规则集，质量门禁为 adv152-max"
+    },
+    {
+      "id": "AC-3",
+      "input": "scripts/sonar-scan.ps1 与 .github/workflows/quality.yml",
+      "expected": "扫描入口开启 sonar.qualitygate.wait=true 并在门禁未通过时失败；CI 缺少 SONAR_TOKEN 直接失败"
+    },
+    {
+      "id": "AC-4",
+      "input": "全量扫描的组件清单与门禁结论",
+      "expected": "前端、运维、脚本、质量工具链组件可查；门禁实际结论（含未通过指标）如实写入 docs/quality/TOOLCHAIN.md"
+    }
+  ],
+  "scope": {
+    "write": [
+      "sonar-project.properties",
+      "scripts/sonar-scan.ps1",
+      "scripts/sonar-web-coverage.mjs",
+      ".github/workflows/quality.yml",
+      ".sonar-config.json",
+      ".gitignore",
+      "docs/quality/DECISIONS.md",
+      "docs/quality/TOOLCHAIN.md",
+      "agents/tasks/.active-task.json",
+      "agents/tasks/ADV-191.json",
+      "api/admin-log/src/main/java/com/aidemo/api/log/support/TruncateUtil.java",
+      "web/apps/admin-api/tsconfig.json",
+      "web/apps/admin-log/tsconfig.json",
+      "web/apps/data-warehouse/tsconfig.json"
+    ],
+    "forbidden": [
+      "api/ai-agent-service/**",
+      "api/ontology-service/**",
+      ".env.quality.local"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/devops-standards.md",
+    ".agent/rules/security-baseline.md",
+    ".agent/rules/documentation-standards.md",
+    "docs/quality/DECISIONS.md"
+  ],
+  "verify": [
+    "pwsh scripts/sonar-scan.ps1",
+    "node scripts/sonar-web-coverage.mjs",
+    "sonar quality-gate status",
+    "scripts/gitnexus.ps1 detect-changes -Scope all"
+  ],
+  "workflow": "quality-gate-run",
+  "standards": [
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-DOCUMENTATION",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "sonar-project.properties",
+    "scripts/sonar-scan.ps1",
+    "scripts/sonar-web-coverage.mjs",
+    ".github/workflows/quality.yml",
+    "docs/quality/TOOLCHAIN.md"
+  ],
+  "independent_reviewer": "acceptance",
+  "status": "RUNNING",
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-80",
+    "story_key": null,
+    "task_key": "ADV-191",
+    "parent_key": "ADV-80",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-04",
+    "verification": [
+      "who_am_i",
+      "jql"
+    ],
+    "duplicate_check": "EXISTING_ISSUE"
+  }
+}

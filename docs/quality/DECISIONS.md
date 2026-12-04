@@ -74,3 +74,26 @@
 **为什么根目录还留 `.stylelintrc.json` / `eslint.config.js` / `sonar-project.properties`**：这些工具默认在项目根找配置文件，挪走要额外加参数、且 IDE 与 CI 都要同步改，收益低于成本；它们属于"配置入口"，不算资产。
 
 **验证**：整理后根目录只剩构建/规范入口、`src`、`docs`、`quality`、`ops`、`scripts`、`.github`、`.mvn`、`.artifacts`（gitignore）、IDE 目录与 `.env.quality.local`（gitignore）。
+
+## D-04 Sonar 全仓纳管与最高级别门禁（2026-12-04）
+
+**背景**：原 `sonar-project.properties` 只覆盖 Java 主代码，`web/apps/*`、`web/packages/shared`、`ops`、`scripts`、`quality` 工具链均未进入 Sonar；项目还绑定在默认规则集上，扫描结果不能代表全仓质量。
+
+**决策**：
+
+| 项 | 口径 |
+| --- | --- |
+| 扫描目标 | 本地 SonarQube Server `http://localhost:9000`，项目 `beanchan123321_ai-demo-v2`；CI 通过 `SONAR_HOST_URL` 指向可达实例 |
+| 代码范围 | Java 12 模块（main + test）、`web/apps/*/src`、`web/packages/shared`（src + tests）、`ops`、`scripts`、`quality/{agent-system,ai,playwright,security}` |
+| 规则集 | 各语言绑定 `adv152-max-*`：Java 776、JS 533、TS 552、CSS 52、HTML 96、Docker 28、Python 452、XML 37、Secrets 30 条 |
+| 质量门禁 | `adv152-max`：新代码与全量均要求 Blocker/Critical/Major 为 0、Security/Reliability/Maintainability 为 A、覆盖率 ≥ 90%、重复率 ≤ 1%、Hotspots 100% 已审核 |
+| 覆盖率 | Java 用 JaCoCo XML；前端用 Node test runner 生成 lcov（`scripts/sonar-web-coverage.mjs`） |
+| 执行入口 | 本地 `pwsh scripts/sonar-scan.ps1`；CI `.github/workflows/quality.yml` 的 `sonar` 作业 |
+
+**失败即阻断**：扫描配置开启 `sonar.qualitygate.wait=true`；CI 缺少 `SONAR_TOKEN` 直接失败，门禁未通过同样失败，不再以 notice 跳过。
+
+**排除项**：构建产物、依赖、报告、文档治理数据、本机真实环境文件；`ops/.env` 与 `ops/prometheus/my.cnf` 不进入扫描。
+
+**已知限制**：当前 SonarQube 没有 PowerShell、Shell、SQL 分析器，这三类文件仍按仓库规范管理，但不产生 Sonar 规则结论；JSON/YAML 的 `adv152-max-*` 规则集当前为 0 条，只做文件级纳管。
+
+**验证**：全量扫描结果、分析 ID 与门禁逐项结论记录在 `docs/quality/TOOLCHAIN.md` 的证据表。

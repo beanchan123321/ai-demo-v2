@@ -83,3 +83,6 @@ quality/testgen/out/
 repomix-output.*
 *-skeleton.xml
 *-context.xml
+
+# Sonar 前端覆盖率产物（scripts/sonar-web-coverage.mjs 生成）
+web/coverage/

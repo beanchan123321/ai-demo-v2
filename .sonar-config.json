@@ -2,7 +2,6 @@
   "project": {
     "projectKey": "beanchan123321_ai-demo-v2",
     "path": ".",
-    "region": "eu",
-    "organization": "beanchan123321"
+    "serverUrl": "http://localhost:9000"
   }
 }

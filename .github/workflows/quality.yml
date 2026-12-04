@@ -89,9 +89,12 @@ jobs:
         if: steps.dockerfile.outputs.present == 'false'
         run: echo "::notice::no Dockerfile yet, image scan skipped"
 
-  sonarcloud:
-    name: SonarCloud scan
+  sonar:
+    name: SonarQube scan (adv152-max)
     runs-on: ubuntu-latest
+    env:
+      SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL || 'https://sonarcloud.io' }}
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -101,22 +104,31 @@ jobs:
           distribution: 'temurin'
           java-version: '25'
           cache: 'maven'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check Sonar credentials
+        run: |
+          if [ -z "$SONAR_TOKEN" ]; then
+            echo "::error::SONAR_TOKEN 未配置，Sonar 监管无法执行；请在仓库 Secrets 中配置"
+            exit 1
+          fi
+          echo "Sonar server: $SONAR_HOST_URL"
       - name: Build & verify (tests + JaCoCo)
         run: mvn -B verify
-      - name: Check SONAR_TOKEN
-        id: sonar_token
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+      - name: Frontend coverage (lcov)
+        run: node scripts/sonar-web-coverage.mjs
+      - name: Sonar Java classpath
         run: |
-          if [ -n "$SONAR_TOKEN" ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::SONAR_TOKEN not configured, skip SonarCloud upload"
+          mvn -B -q dependency:build-classpath -Dmdep.outputFile=target/sonar-classpath.txt -DskipTests
+          mkdir -p .artifacts
+          jars=$(find . -maxdepth 3 -name sonar-classpath.txt -exec cat {} \; | tr ';' '\n' | sed '/^[[:space:]]*$/d' | sort -u | paste -sd, -)
+          if [ -z "$jars" ]; then
+            echo "::error::未能生成 Java 依赖 classpath，Sonar 类型解析会不完整"
+            exit 1
           fi
-      - name: SonarCloud Scan
-        if: steps.sonar_token.outputs.present == 'true'
+          { cat sonar-project.properties; echo "sonar.java.libraries=$jars"; echo "sonar.java.test.libraries=$jars"; } > .artifacts/sonar-scan.generated.properties
+      - name: SonarQube Scan (quality gate enforced)
         uses: SonarSource/sonarqube-scan-action@v5
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: -Dproject.settings=.artifacts/sonar-scan.generated.properties

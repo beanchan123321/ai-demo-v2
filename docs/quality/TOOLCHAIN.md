@@ -18,7 +18,7 @@
 | 性能测试 | JMeter | 并发、压力测试 | CLI | `quality/jmeter/` + `scripts/run-jmeter.ps1` | `pwsh scripts/run-jmeter.ps1` | 已跑通 |
 | 部署运维 | Docker | 容器构建与运行验证 | CLI | `ops/docker/Dockerfile` + `.dockerignore` | `docker build -f ops/docker/Dockerfile -t ai-demo-v2:local .` | 已跑通 |
 | 监控运维 | Prometheus | 指标抓取与告警规则 | API / 配置文件 | `ops/prometheus/` | `promtool check config` | 已校验 |
-| 静态分析 | SonarQube（本地） | 代码质量与覆盖率回传 | CLI | `sonar-project.properties` + `scripts/sonar-scan.ps1` | `powershell -File scripts\sonar-scan.ps1` | 已跑通 |
+| 静态分析 | SonarQube（本地） | 全仓代码质量、覆盖率与门禁回传 | CLI / CI | `sonar-project.properties` + `scripts/sonar-scan.ps1` + `quality.yml` | `pwsh scripts\sonar-scan.ps1` | 已接入，`adv152-max` |
 | 制品溯源 | CycloneDX | SBOM 生成 | Maven 插件 | `pom.xml`（package 阶段） | 随 `verify` 产出 `target/bom.json` | 已跑通 |
 | 文档交付 | Docusaurus | 技术文档站 | CLI | 规划中：`website/docs` | — | **本期不同步** |
 
@@ -34,7 +34,7 @@
 | JMeter | 1 线程 × 5s 冒烟，生成 `report-*/index.html` |
 | Docker | `ai-demo-v2:local` 构建成功（476MB），容器 `Up`，`/actuator/health` = 200 / `UP` |
 | Prometheus | `promtool check config` → `SUCCESS`（1 个规则文件、2 条规则） |
-| SonarQube | `ANALYSIS SUCCESSFUL`，项目 `ai-demo-v2`：http://localhost:9000/dashboard?id=ai-demo-v2 |
+| SonarQube | `ANALYSIS SUCCESSFUL`，项目 `beanchan123321_ai-demo-v2`：http://localhost:9000/dashboard?id=beanchan123321_ai-demo-v2 |
 | CycloneDX | `target/bom.json`（CycloneDX 1.5，288 个组件） |
 
 ### 补充证据（ADV-152 批次2，2026-11-29）
