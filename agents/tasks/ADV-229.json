@@ -75,7 +75,7 @@
     "story_key": null,
     "task_key": "ADV-229",
     "parent_key": "ADV-78",
-    "status": "IN_PROGRESS",
+    "status": "DONE",
     "assignee": "beanchan",
     "verified_at": "2026-12-05",
     "verification": [
@@ -85,7 +85,7 @@
     ],
     "duplicate_check": "NO_DUPLICATE"
   },
-  "status": "RUNNING",
+  "status": "PASS",
   "result": {
     "summary": "V27 幂等补齐 admin-ops-specialist 与两个 admin Skill，空库重放达到 5 Agent / 6 Skill，现有库内容不变。",
     "evidence": [

@@ -84,7 +84,7 @@
     "story_key": null,
     "task_key": "ADV-228",
     "parent_key": "ADV-78",
-    "status": "IN_PROGRESS",
+    "status": "DONE",
     "assignee": "beanchan",
     "verified_at": "2026-12-05",
     "verification": [
@@ -94,7 +94,7 @@
     ],
     "duplicate_check": "NO_DUPLICATE"
   },
-  "status": "RUNNING",
+  "status": "PASS",
   "result": {
     "summary": "V26 按语义重写/修正 6 个 Skill 提示词，清理失效工具引用与绑定，新增 Flyway 文本闸门；并复核更正 B5 §10.3 的控制字符结论。",
     "verify": [
