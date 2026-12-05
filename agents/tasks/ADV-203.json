@@ -1,0 +1,99 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-203",
+  "from": "main_orchestrator",
+  "to": "solution_architect",
+  "execution_mode": "STANDARD",
+  "goal": "B5（只审计不改码）：枚举 ont_class / ont_action / ont_data_binding / ont_knowledge_binding 与 Agent 工具、技能的真实注册关系，输出覆盖全部在用本体类的「发现 → 预览 → 动作」矩阵，并把权限、审计、脱敏、可调用性缺口逐条指到表行或工具编码，形成待 Bean 确认的优先级清单。",
+  "acceptance": [
+    {
+      "id": "AC-203-1",
+      "input": "读取 kb_service.ont_class 全量未删除类",
+      "expected": "矩阵覆盖全部 18 个在用本体类，每个类都能看到属性数、数据绑定、知识绑定、动作数与动作编码"
+    },
+    {
+      "id": "AC-203-2",
+      "input": "对照 ont_action.target_code 与 ai_agent.ai_tool_registry / ai_skill",
+      "expected": "每个启用动作都标注目标是否真实注册、是否启用、是否被 Agent 实际分配，悬空引用单独列出"
+    },
+    {
+      "id": "AC-203-3",
+      "input": "核对权限码、审批标记、风险级别、审计注解、脱敏规则",
+      "expected": "缺口清单每条都能指到具体表行（类编码/动作编码/绑定 id）或工具编码，不出现泛泛而谈"
+    },
+    {
+      "id": "AC-203-4",
+      "input": "运行态验证 SKILL 类型动作与无属性类",
+      "expected": "记录真实返回（含错误结果与运行状态），证明缺口可复现而非静态推测"
+    },
+    {
+      "id": "AC-203-5",
+      "input": "审计完成后检查写域",
+      "expected": "本批仅改动计划文档与审计文档，未触碰 api/web/ops 业务代码"
+    }
+  ],
+  "scope": {
+    "write": [
+      "docs/architecture/ai-agent-platform/B5-ontology-capability-matrix-20261205.md",
+      "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
+    ],
+    "forbidden": [
+      "api/**",
+      "common/**",
+      "gateway/**",
+      "web/**",
+      "ops/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/architecture-api-db-standards.md",
+    ".agent/rules/orchestration-standards.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md",
+    "api/ontology-service/src/main/java/com/aidemo/api/ontology/service/OntSemanticEngineService.java",
+    "api/ontology-service/src/main/java/com/aidemo/api/ontology/service/OntGovernanceService.java",
+    "api/ontology-service/src/main/java/com/aidemo/api/ontology/controller/OntologyHubController.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java"
+  ],
+  "verify": [
+    "gitnexus-detect-changes",
+    "system-verify"
+  ],
+  "workflow": "architecture-design",
+  "standards": [
+    {
+      "id": "STD-ARCHITECTURE",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-ORCHESTRATION",
+      "version": "1.2.6",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "docs/architecture/ai-agent-platform/B5-ontology-capability-matrix-20261205.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": null,
+    "task_key": "ADV-203",
+    "issue_key": "ADV-203",
+    "parent_key": "ADV-78",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "atlassian_user_info",
+      "jql"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING"
+}

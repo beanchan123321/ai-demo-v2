@@ -67,8 +67,8 @@
 | B2 | 接口层错误文案与运行态提示外置 | Phase 3 | done（ADV-200） | 错误码 + 消息模板，替代 Controller/Service 里的中文串 |
 | B3 | 字面量审计闸门 | Phase 3 | done（ADV-201） | 中文串台账 + 审计测试，新增未登记字面量直接失败 |
 | B4 | 语义角色声明 UI 补齐 | Phase 1 收尾 | done（ADV-202） | 数据集管理页可编辑 `semantic_role` |
-| B5 | 本体能力覆盖矩阵审计（只审计不改码） | Phase 4 | 待开始 | 矩阵文档 + Bean 确认结论 |
-| B6 | 本体缺口补齐（按矩阵拆子批） | Phase 4 | 待开始 | 逐动作补齐，一动作一验证 |
+| B5 | 本体能力覆盖矩阵审计（只审计不改码） | Phase 4 | done（ADV-203） | [B5 矩阵](./B5-ontology-capability-matrix-20261205.md)：18 类全覆盖 + 17 项缺口 + B6 子批建议，待 Bean 确认 |
+| B6 | 本体缺口补齐（按矩阵拆子批） | Phase 4 | 待开始（前置：B5 结论确认） | 8 个子批 B6-1 ~ B6-8，见矩阵 §12 |
 | B7 | 提示词单一事实源整合 | Phase 5 | 待开始 | 「段落 → 归属版本」清单 + 去重迁移；承接 B3 台账的 223 条债务 |
 | B8 | 治理工具关闭态 | Phase 5 | 待开始 | `task_packet.py` 合法关闭态（走规范提案） |
 | B9 | Nacos 热更新评估 | 独立 | 待开始 | 是否引入 `@RefreshScope` 的结论与代价 |
@@ -177,6 +177,8 @@
 交付：矩阵文档 + 缺口清单 + 建议优先级，先给 Bean 确认再动代码。
 
 验收：矩阵覆盖全部在用本体类；每个缺口都能指到具体表行或工具编码。
+
+**结果（ADV-203，2026-12-05）**：矩阵见 [B5-ontology-capability-matrix-20261205.md](./B5-ontology-capability-matrix-20261205.md)。18 个在用类全覆盖，发现 12/18、预览 18/18、动作 12/18；43 个动作中 41 个 TOOL 目标工具全部未启用、1 个未注册；17 项缺口（G1–G17）按 P0/P1/P2 排序并映射到 8 个 B6 子批。三条 P0 结论：漂移检查假绿、Skill 失败报成功、`required_slots` 无校验。
 
 ### B6：本体缺口补齐（Phase 4 主体）
 
@@ -368,7 +370,15 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 | DTO 参数校验文案写死（28 条 `@NotNull(message=...)`） | B3 台账 | B7（Bean Validation 消息键） |
 | 提示词正文写在 Java（`AgentQueryRewriteService` / `RouteEvalService` / 编排层提示片段） | B3 台账 | B7（迁 `ai_agent.system_prompt` 或模板） |
 | ~~`semantic_role` 只有内部 API，业务方无声明入口~~ | Phase 1 收尾核实 | 已解决：B4（ADV-202）新增租户批量声明接口与数据集管理页语义角色列 |
-| 本体类能力覆盖未成矩阵，缺口靠猜 | Phase 4 前置 | B5 |
+| ~~本体类能力覆盖未成矩阵，缺口靠猜~~ | Phase 4 前置 | 已解决：B5（ADV-203）产出 18 类三段链路矩阵与 17 项缺口清单 |
+| TOOL 动作在漂移检查里早退，`driftedCount=0` 掩盖工具未注册/未启用 | B5 审计 | B6-1（校验注册表存在 + 启用态） |
+| 40 个业务工具 `enabled=0`，与 43 个启用动作脱钩；`dw_ai_dataset_catalog` 未注册 | B5 审计 | B6-1 / B6-4 |
+| Skill 把业务 400 当成功，Run 报 `COMPLETED`；`required_slots` 无运行时校验 | B5 审计（运行 `387479419133886464`） | B6-2 |
+| 6 个无动作类对 Agent 不可见；`listActions` 不过滤 `enabled` | B5 审计 | B6-3 |
+| 动作与工具的风险等级/权限码口径不一致（8 处 HIGH→MEDIUM、`kb_wiki_lookup` 权限为空） | B5 审计 | B6-4 |
+| 三个日志类 `ip` 无脱敏；`approval_status` 全 `DRAFT` 但无门禁 | B5 审计 | B6-5 / B6-6 |
+| 6 个 Skill 的 `instructions_md` 含 `BEL`/`CR` 控制字符与字面 `\n`，且引用不存在/停用工具 | B5 审计 | B6-7 |
+| `AgentRunMetric` / `AgentStepAudit` 属性为 0；135 个属性无一个 METRIC | B5 审计 | B6-8 |
 | 任务包 schema 是单接收方模型：一个 `ADV-xxx` 跨 `api/**` + `web/**` 时必须拆成 `ADV-xxx` / `ADV-xxx-WEB` 两个包，否则 `write outside receiver ownership` | ADV-199 执行 | B8（与关闭态一并走规范提案） |
 | `agents/tools/registry.json` 没有「前端构建」命令（`vue_developer` 只有 lint/e2e/gitnexus），构建验证无法登记为 verify | ADV-199 执行 | B8（补 `web-build` 命令定义，避免构建只能口头声明） |
 | `api/data-warehouse` 接口错误文案仍是字面量（B4 新增 3 条：字段归属、非法角色、非创建者） | B4 执行 | 数仓模块未接入 `ai-agent.error-messages` 体系；独立批次评估，不在 B4 外置 |
@@ -391,3 +401,4 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 | 2026-12-05 | Phase 3 B2 接口错误文案外置（ADV-200） | 新增 `ai-agent.error-messages.*`（52 键）与 `AgentErrorMessages`/`TemplateRenderer`；错误码不变，Java 侧中文默认值清零；发布 Nacos 并重启生效 | `api/ai-agent-service` 129 项 + `common` 69 项测试 0 失败、`baseline-20261205-124347.json`（8/8）、GitNexus risk `low` changed 27 affected 0 |
 | 2026-12-05 | Phase 3 B3 字面量审计闸门（ADV-201） | 扫描器 + 归属策略 + 307 条台账 + 5 项审计测试；日志/接口文档/审计元数据自动放行，业务话术只能登记为 `DEBT(B7)`；新增未登记字面量、失效条目、计数漂移均失败 | `api/ai-agent-service` 134 项 + `common` 69 项 = 203 项测试 0 失败、`baseline-20261205-125345.json`（8/8）、GitNexus changed 0 affected 0 risk `low` |
 | 2026-12-05 | Phase 1 B4 语义角色声明 UI（ADV-202） | 字段接口返回 `semanticRole`/`roleSource`，推断逻辑收敛到 `SemanticRoleResolver`；新增租户批量声明/清除接口（写权限 + 字段归属 + 角色取值全量校验后落库，声明后失效 `dw:fields`）；数据集管理页新增语义角色列与保存 | `api/data-warehouse` 49 套件/402 项测试 0 失败、`@web/data-warehouse` 构建通过 + ESLint 0 error、`baseline-20261205-133138.json`（8/8，部署新镜像后）、GitNexus 12 files/53 symbols/affected 22/risk `critical` 已人工核实 |
+| 2026-12-05 | Phase 4 B5 本体能力矩阵（ADV-203） | 只审计不改码：18 个在用类 × 属性/关系/数据绑定/知识绑定/动作全量矩阵，发现 12/18、预览 18/18、动作 12/18；核对 43 个动作与 47 个工具的注册/启用/权限/风险一致性，运行态复现 Skill 误报；产出 17 项缺口（G1–G17）与 8 个 B6 子批建议 | [B5 矩阵](./B5-ontology-capability-matrix-20261205.md)、只读 SQL 与 `ai_agent_step` 运行记录；写域仅本文档与矩阵文档 |

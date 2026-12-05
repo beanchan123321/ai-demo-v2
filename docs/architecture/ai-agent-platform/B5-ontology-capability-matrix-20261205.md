@@ -1,0 +1,369 @@
+# B5 本体能力覆盖矩阵审计（2026-12-05）
+
+> 状态：DRAFT（待 Bean 确认） | 任务：`ADV-203`（父 `ADV-78`） | 关联计划：[PLAN-20261205-agent-decoupling.md](./PLAN-20261205-agent-decoupling.md) B5
+> 范围：**只审计，不改业务代码**。本文件与计划文档是本批唯一写域。
+> 数据基线：`kb_service` / `ai_agent` 生产库 2026-12-05 只读查询 + `ai_agent_step` 真实运行记录。
+
+---
+
+## 1. 结论摘要
+
+1. **本体声明层是完整的，运行层是断的**：18 个在用类全部有数据绑定，12 个类有启用动作（共 43 个），但 41 个 TOOL 动作指向的业务工具在 `ai_tool_registry` 中**全部为 `enabled=0`**，另 1 个（`dw_ai_dataset_catalog`）**根本没有注册**。Agent 今天能"执行"业务动作，靠的是 `target_service + endpoint_path` 直连 REST，不是通过已注册工具。
+2. **漂移检查给出了假绿**：`driftedCount=0` 不代表一致。`OntGovernanceService.checkActionBinding` 在 `target_service`/`endpoint_path` 非空时直接判定 `SYNCED`，完全不查工具注册与启用态，因此悬空引用 `dw_dataset_catalog` 仍显示 `SYNCED`。
+3. **Skill 会把失败报成成功**：实测 `role_compliance_audit` 运行 `387479419133886464`，4 步中 3 步返回 `classCode 不能为空` / `actionCode 不能为空`，最终 `status=COMPLETED`。根因是「未指定 `toolCode` 就执行全部 READ 工具」+「同一组参数灌给每个工具」+「只有传输失败才算 `unavailable`」。
+4. **动作级必填槽没有执行**：`required_slots` 只存不校验。`toggle_user_status` 声明 `["userId","status"]`，`user_offboarding` 声明 `["userId"]`，但没有任何代码在分派前拦截缺失参数。
+5. **发现层有 6 个盲区**：`AccessAuditLog`、`AgentRunMetric`、`AgentStepAudit`、`DwPublishedApi`、`ExceptionLog`、`OperationLog` 没有任何动作，而唯一的发现入口 `ontology_list_actions` 只返回"有动作的类"，这 6 个类对 Agent 不可见。
+6. **审批是装饰性的**：18 个类 `approval_status` 全为 `DRAFT`，但语义上下文、预览、动作分派均无 `approval_status` 门禁。
+7. **脱敏只覆盖了一个类**：19 条数据绑定里只有 `User` 的一条配置了 `["PHONE","EMAIL"]`；`ExceptionLog` / `OperationLog` / `AccessAuditLog` 的 `ip` 均无脱敏规则，实测返回明文。
+8. **Skill 提示词数据被控制字符破坏**：6 个 Skill 的 `instructions_md` 全部含 `BEL(0x07)`，`admin_role_audit` 里 `admin_role_list` 变成 `\x07dmin_role_list`、`role:*` 变成 `\x0Dole:*`；同时 `\n` 是字面两字符而非换行。
+
+---
+
+## 2. 数据基线（只读核对）
+
+| 对象 | 数量 | 说明 |
+| --- | ---: | --- |
+| `ont_class`（未删除） | 18 | 8 个平台基础类（`is_platform_base=1`）+ 10 个租户扩展类；另有 6 条已删除 |
+| `ont_property`（未删除） | 135 | 全部 `property_kind=ATTRIBUTE`，**没有任何 METRIC 属性** |
+| `ont_relation`（未删除） | 15 | 先前估计的 20 是含已删除记录的总数 |
+| `ont_action`（启用） | 43 | 41 个 `TOOL` + 2 个 `SKILL`；无停用动作 |
+| `ont_data_binding`（启用） | 19 | 18 类各 1 条，`User` 多 1 条（脱敏用） |
+| `ont_knowledge_binding`（启用） | 3 | `User→KB_SPACE`、`User→KB_DOCUMENT`、`Role→KB_SPACE` |
+| `ont_class.approval_status` | 18×`DRAFT` | 无一个类进入审批通过态 |
+| `ai_tool_registry` | 47 | 启用 6（`ontology_*` + `monitor_alert_query`），停用 41（全部业务工具） |
+| `ai_skill` | 6 | 全部 `PUBLISHED` |
+| 漂移检查结果 | 65 项 | `driftedCount=0`、`degradedCount=0`（该结果不可信，见 §5.3） |
+
+---
+
+## 3. 类级覆盖矩阵
+
+图例：**发现** = Agent 能否知道这个类存在；**预览** = `ontology_preview_objects` 能否取到数据；**动作** = 是否有可执行动作。
+
+| 本体类 | 平台基础 | 属性 | 关系 | 数据绑定 | 知识绑定 | 动作 | 发现 | 预览 | 动作 | 判定 |
+| --- | :---: | ---: | ---: | ---: | ---: | ---: | :---: | :---: | :---: | --- |
+| `DwDataset` | ✗ | 10 | 2 | 1 | 0 | 7 | ✓ | ✓ | ✓ | 完整（工具未注册，见 G1） |
+| `Document` | ✗ | 4 | 2 | 1 | 0 | 6 | ✓ | ✓ | ✓ | 完整（工具未启用，见 G2） |
+| `Role` | ✓ | 5 | 3 | 1 | 1 | 6 | ✓ | ✓ | ✓ | 完整（Skill 误报，见 G4） |
+| `User` | ✓ | 8 | 6 | 2 | 2 | 5 | ✓ | ✓ | ✓ | 完整（槽位未校验，见 G5） |
+| `Department` | ✓ | 6 | 3 | 1 | 0 | 4 | ✓ | ✓ | ✓ | 完整 |
+| `RoleGroup` | ✓ | 8 | 3 | 1 | 0 | 4 | ✓ | ✓ | ✓ | 完整 |
+| `DwSyncTask` | ✗ | 11 | 1 | 1 | 0 | 3 | ✓ | ✓ | ✓ | 完整 |
+| `DwMaterializedTable` | ✗ | 7 | 0 | 1 | 0 | 2 | ✓ | ✓ | ✓ | 完整 |
+| `Permission` | ✓ | 5 | 1 | 1 | 0 | 2 | ✓ | ✓ | ✓ | 完整 |
+| `WikiPage` | ✗ | 3 | 1 | 1 | 0 | 2 | ✓ | ✓ | ✓ | 完整（工具权限码缺失，见 G6） |
+| `DwDatasource` | ✗ | 8 | 2 | 1 | 0 | 1 | ✓ | ✓ | ✓ | 完整 |
+| `KnowledgeBase` | ✗ | 2 | 2 | 1 | 0 | 1 | ✓ | ✓ | ✓ | 完整 |
+| `AccessAuditLog` | ✓ | 12 | 1 | 1 | 0 | 0 | ✗ | ✓ | ✗ | 缺动作 + 脱敏 |
+| `AgentRunMetric` | ✗ | **0** | 0 | 1 | 0 | 0 | ✗ | ✓ | ✗ | 缺动作 + 属性空 |
+| `AgentStepAudit` | ✗ | **0** | 0 | 1 | 0 | 0 | ✗ | ✓ | ✗ | 缺动作 + 属性空 |
+| `DwPublishedApi` | ✗ | 9 | 1 | 1 | 0 | 0 | ✗ | ✓（当前 0 行） | ✗ | 缺动作 |
+| `ExceptionLog` | ✓ | 12 | 1 | 1 | 0 | 0 | ✗ | ✓ | ✗ | 缺动作 + 脱敏 |
+| `OperationLog` | ✓ | 13 | 1 | 1 | 0 | 0 | ✗ | ✓ | ✗ | 缺动作 + 脱敏 |
+
+覆盖统计：**发现 12/18、预览 18/18、动作 12/18**。
+
+### 3.1 关系图（15 条，全部 `deleted=0`）
+
+```
+User --BELONGS_TO_DEPT--> Department
+User --HAS_ROLE--> Role
+User --IN_ROLE_GROUP--> RoleGroup
+Role --HAS_PERMISSION--> Permission
+RoleGroup --BELONGS_TO_DEPT--> Department
+RoleGroup --CONTAINS_ROLE--> Role
+Document --BELONGS_TO_DEPT--> Department
+KnowledgeBase --CONTAINS_DOC--> Document
+KnowledgeBase --CONTAINS_WIKI--> WikiPage
+DwDataset --BELONGS_TO_DATASOURCE--> DwDatasource
+DwSyncTask --SYNC_FROM--> DwDatasource
+DwPublishedApi --PUBLISHES_DATASET--> DwDataset
+AccessAuditLog --ACCESSED_BY--> User
+ExceptionLog --OPERATED_BY--> User
+OperationLog --OPERATED_BY--> User
+```
+
+关系层是这批数据里质量最好的部分：权限域（User/Role/RoleGroup/Department/Permission）与数仓域（Dataset/Datasource/SyncTask/PublishedApi）都成链，日志类也都能回溯到操作人。
+
+---
+
+## 4. 三段链路逐段判定
+
+### 4.1 发现（Discover）
+
+唯一入口是 `ontology_list_actions(classId?)`，其行为是"按类查动作"。不传 `classId` 时返回全部动作，因此**类是被动作带出来的**。
+
+| 事实 | 证据 |
+| --- | --- |
+| 没有"列出全部类"的工具 | `ontology_class_list` 在注册表存在但 `enabled=0`；`monitor-triage-sop` 仍绑定它，运行时被过滤 |
+| 6 个无动作类对 Agent 不可见 | 见 §3 判定列 |
+| `ontology_list_actions` 入参只有数字 `classId`，不接受 `classCode` | `ai_tool_registry.input_schema_json` |
+| `listActions` SQL 不过滤 `enabled` | `api/ontology-service/src/main/resources/mapper/OntBindingMapper.xml:111-123`，当前 43 个动作恰好全启用，属 latent 缺陷 |
+
+**结论**：发现能力依赖"类必须有动作"这个副作用，属于结构性缺口，不是配置问题。
+
+### 4.2 预览（Preview）
+
+`ontology_preview_objects` 必须传 `classCode`，走数据绑定的 `field_mapping_json` + 行级范围 + 脱敏。
+
+| 观察 | 证据 |
+| --- | --- |
+| 18 类全部有数据绑定，预览链路不缺类 | §3 数据绑定列 |
+| `AgentRunMetric` / `AgentStepAudit` 本体属性为 0，但数据集侧有物理字段 | `datasetIntelligence.fieldMetas` 对 `AgentRunMetric` 返回 16 个字段 |
+| `DwPublishedApi` 当前表 0 行，预览返回空集 | 实测 `rowScopeApplied` 正常，结果为 0 行 |
+| 行级范围在未声明 `row_scope_field` 时回落 `tenant_id` | `ExceptionLog`/`OperationLog` 绑定 `row_scope_field=NULL`，实测 `rowScopeApplied=tenant_id=1` |
+
+**结论**：预览不缺能力，缺的是"属性声明"——`AgentRunMetric`/`AgentStepAudit` 有数据、没本体属性，Agent 的语义上下文里看不到字段，只能靠数据绑定猜。
+
+### 4.3 动作（Act）
+
+43 个动作全部启用，权限码全部能在 `sys_user.sys_permission` 找到且启用（0 缺失）。但"能分派"和"工具可用"是两件事：
+
+| 目标类型 | 数量 | 工具注册 | 启用态 | Agent 直接持有 |
+| --- | ---: | --- | --- | --- |
+| `TOOL` | 41 | 40 存在 / 1 悬空（`dw_ai_dataset_catalog`） | 40 个 `enabled=0` | 0 个 |
+| `SKILL` | 2 | `ai_skill` 均 `PUBLISHED` | 可运行 | 0 个（按动作分派间接调用） |
+
+动作分派实现：`OntSemanticEngineService.dispatchAction`（`api/ontology-service/.../OntSemanticEngineService.java:447`），走 `target_service + endpoint_path` 直连。这意味着**业务工具停用不影响动作执行**，工具注册表的 `enabled` 语义与动作可执行性脱钩。
+
+---
+
+## 5. 工具 / 技能注册一致性
+
+### 5.1 TOOL 动作 → 注册表
+
+41 个 TOOL 动作逐条对照结果：
+
+| 类别 | 数量 | 明细 |
+| --- | ---: | --- |
+| 目标工具完全不存在 | 1 | `dw_dataset_catalog` → `dw_ai_dataset_catalog` |
+| 目标工具存在但 `enabled=0` | 40 | 其余全部 |
+| 目标工具存在且 `enabled=1` | 0 | — |
+
+### 5.2 SKILL 动作
+
+| 动作 | 目标 Skill | 状态 | `required_slots` | 绑定工具 |
+| --- | --- | --- | --- | --- |
+| `role_compliance_audit` | `admin-role-audit-sop` | `PUBLISHED` | `[]` | 5 个 `ontology_*` 通用工具 |
+| `user_offboarding` | `admin-user-offboarding-sop` | `PUBLISHED` | `["userId"]` | 同上 |
+
+两个 Skill 都**没有绑定任何业务工具**，只有通用本体工具，因此"Skill 编排业务步骤"目前实际是"用通用工具拼提示词"。
+
+`monitor-triage-sop` 额外绑定了 `ontology_class_list`，该工具 `enabled=0`，运行时被 `filter(t -> Boolean.TRUE.equals(t.getEnabled()))` 过滤掉，但提示词里仍在教 Agent 调用它。
+
+### 5.3 漂移检查为何给出假绿
+
+`OntGovernanceService.checkActionBinding`（`api/ontology-service/.../OntGovernanceService.java:368-387`）：
+
+```java
+if ("TOOL".equalsIgnoreCase(act.getTargetType())
+        && act.getTargetService() != null && !act.getTargetService().isBlank()
+        && act.getEndpointPath() != null && !act.getEndpointPath().isBlank()) {
+    boolean supported = downstreamClient.isSupportedDirectService(act.getTargetService());
+    String status = supported ? STATUS_SYNCED : STATUS_DRIFTED;
+    ...
+    return ...;   // 早退，永远走不到注册表检查
+}
+Boolean enabled = downstreamClient.checkAgentTargetEnabled(...);
+```
+
+因为 41 个 TOOL 动作都填了 `target_service` 和 `endpoint_path`，全部在第一个分支早退，`checkAgentTargetEnabled` 一次都没被调用。65 项检查的 `driftedCount=0` 因此**不能作为一致性证据**。
+
+---
+
+## 6. Agent 分配
+
+启用的 5 个 Agent 及其工具挂载：
+
+| Agent | 挂载工具 |
+| --- | --- |
+| `enterprise-supervisor` | `ontology_list_actions`、`ontology_preview_objects`、`ontology_resolve_context` |
+| `dw-data-specialist` | 上述 + `ontology_action_dry_run`、`ontology_action_dispatch` |
+| `admin-ops-specialist` | 同 `dw-data-specialist` |
+| `kb-qa-specialist` | 同 `dw-data-specialist` |
+| `monitor-triage-assistant` | `monitor_alert_query` |
+
+关键事实：**没有一个业务动作直接分配给领域 Agent**。所有 Agent 都通过 `ontology_action_dispatch` 间接执行 43 个动作，工具层的权限/风险/审计对动作不可见。
+
+---
+
+## 7. 权限与风险元数据
+
+### 7.1 权限码
+
+43 个动作的 `required_perm_code` 全部能在 `sys_user.sys_permission` 找到且 `status=1`，无悬空权限码。
+
+### 7.2 权限码不一致
+
+| 动作 | `ont_action.required_perm_code` | `ai_tool_registry.required_perm` |
+| --- | --- | --- |
+| `kb_wiki_lookup` | `kb:wiki:view` | `NULL` |
+
+工具侧为空意味着若走工具直连路径，权限校验会被跳过；当前走动作分派路径不受影响，但两条路径的权限口径不一致。
+
+### 7.3 风险等级不一致
+
+| 动作 | 动作表 | 工具表 |
+| --- | --- | --- |
+| `create_dept` | `HIGH` | `MEDIUM` |
+| `update_dept` | `HIGH` | `MEDIUM` |
+| `update_user` | `HIGH` | `MEDIUM` |
+| `create_role` | `HIGH` | `MEDIUM` |
+| `assign_role_menus` | `HIGH` | `MEDIUM` |
+| `create_role_group` | `HIGH` | `MEDIUM` |
+| `kb_document_archive` | `HIGH` | `MEDIUM` |
+| `kb_reindex_document` | `HIGH` | `MEDIUM` |
+
+另有词汇口径差异：只读动作在动作表是 `LOW`，在工具表是 `READ`。若将来用工具表风险等级做审批门禁，这 8 个写动作会被降级为 `MEDIUM`，属于安全口径漂移。
+
+---
+
+## 8. 审批与治理
+
+| 事实 | 证据 |
+| --- | --- |
+| 18 个类 `approval_status` 全为 `DRAFT` | `SELECT approval_status FROM ont_class` |
+| 语义上下文、预览、动作分派均不读 `approval_status` | `rg approvalStatus api/ontology-service/src/main/java` 仅命中实体与 DTO |
+| 动作表 `require_approval` 存在但分派链路未强制 | `dispatchAction` 只校验 `enabled` |
+
+**结论**：本体处于"全员草稿"状态却可被 Agent 全量使用。审批状态目前是纯展示字段，不构成治理门禁。
+
+---
+
+## 9. 审计 / 行级范围 / 脱敏
+
+### 9.1 脱敏配置现状
+
+| 类 | 数据绑定 | `row_scope_field` | `mask_rule_codes_json` |
+| --- | --- | --- | --- |
+| `User`（主） | `ds:386078978315649024` | `dept_id` | `[]` |
+| `User`（补充） | `ds:386078967024582656` | `dept_id` | `["PHONE","EMAIL"]` |
+| `ExceptionLog` | `ds:386149559488741376` | `NULL` | `[]` |
+| `OperationLog` | `ds:386149550366130176` | `NULL` | `[]` |
+| `AccessAuditLog` | `ds:386149562730938368` | `NULL` | `[]` |
+| 其余 14 类 | 各 1 条 | 多为 `NULL` | `[]` |
+
+### 9.2 实测
+
+| 类 | `rowScopeApplied` | `maskRulesApplied` | 结果 |
+| --- | --- | --- | --- |
+| `ExceptionLog` | `tenant_id=1` | `[]` | 返回明文 `ip` |
+| `OperationLog` | `tenant_id=1` | `[]` | 返回明文 `ip` |
+| `Role` | `dept_id in userScope(...)` | `[]` | 正常 |
+| `AgentStepAudit` | `tenant_id in userScope(...)` | `[]` | 正常 |
+| `DwPublishedApi` | 正常 | `[]` | 0 行 |
+
+**结论**：行级范围没有缺口（未声明时回落 `tenant_id`，声明时按 `dept_id` 收窄）；**缺口在脱敏**——三个日志类的 `ip` 是敏感字段但没有任何脱敏规则。
+
+---
+
+## 10. 运行态证据
+
+### 10.1 Skill 失败被报成成功
+
+运行 `387479419133886464`（`role_compliance_audit`）：
+
+| 步骤 | 工具 | 结果 |
+| ---: | --- | --- |
+| 1 | `ontology_preview_objects` | `{"error":"classCode 不能为空"}` |
+| 2 | `ontology_action_dry_run` | `{"error":"actionCode 不能为空"}` |
+| 3 | `ontology_resolve_context` | `{"error":"classCode 不能为空"}` |
+| 4 | `ontology_list_actions` | `{"code":200,...}` |
+
+Run 最终 `status=COMPLETED`，`final_answer` 取的是**最后一步**的结果（恰好成功的那步）。
+
+根因三处，均在 `AgentOrchestratorService.dispatchSkillAction`（`api/ai-agent-service/.../AgentOrchestratorService.java:4271-4381`）：
+
+1. 第 4306–4310 行：未指定 `toolCode` 时把**所有 READ 工具**都执行一遍。
+2. 第 4339–4340 行：把**同一份 `params`** 传给每个工具，不按工具 schema 裁剪。
+3. 第 4366 / 4377 行：只有 `outcome.unavailable()`（传输失败/超时）才算失败，业务 400 被当作成功。`PlatformToolExecutor.ExecutionOutcome.unavailable` 仅在异常与超时分支置 `true`。
+
+### 10.2 `required_slots` 未被校验
+
+`rg requiredSlots` 在 `api/**` 只命中实体、Mapper、DTO 与一条断言测试，**没有任何运行时校验**。`toggle_user_status` 声明 `["userId","status"]`，缺参时直接打到下游接口。
+
+参数名存在双层口径：动作层是 `userId`，工具 schema 是 `id`，由 `param_mapping_json`（`{"userId":"id","id":"id","status":"status"}`）桥接。映射是完整的，因此不能简单地把 `required_slots` 拿去比工具 schema，否则会误判。
+
+### 10.3 Skill 提示词数据损坏
+
+| Skill | 含 `BEL(0x07)` | 含 `CR(0x0D)` |
+| --- | :---: | :---: |
+| `admin-user-offboarding-sop` | ✓ | ✗ |
+| `admin-role-audit-sop` | ✓ | ✓ |
+| `kb-qa-sop` | ✓ | ✗ |
+| `monitor-triage-sop` | ✓ | ✗ |
+| `dw-dataset-analytics-sop` | ✓ | ✗ |
+| `dw-ops-governance-sop` | ✓ | ✗ |
+
+实际渲染（`admin-role-audit-sop`）：
+
+```
+调用 ontology_preview_objects(classCode="Role")、<BEL>dmin_role_list 或 <BEL>dmin_role_detail
+检查同一用户或角色是否同时持有系统管理（SYS_ADMIN / user:* / <CR>ole:*）
+```
+
+同时全文用**字面 `\n` 两字符**而非换行，说明种子 SQL 的转义在写入时被二次解释。该 Skill 还引用了**注册表里不存在**的 `admin_role_list`。
+
+---
+
+## 11. 缺口清单
+
+按"是否阻断 Agent 正确回答"排序。每条都能指到表行或代码位置。
+
+| 编号 | 缺口 | 影响 | 证据 | 优先级 |
+| --- | --- | --- | --- | --- |
+| G1 | `dw_dataset_catalog` 目标工具 `dw_ai_dataset_catalog` 未注册 | 数据集认知入口在工具层悬空 | `ont_action.target_code` / `ai_tool_registry` 无此行 | P0 |
+| G2 | 40 个业务工具 `enabled=0`，与 43 个启用动作脱钩 | 工具层无法承载权限/风险/审计 | `ai_tool_registry` 6/47 启用 | P0 |
+| G3 | 漂移检查对 TOOL 动作早退，不查注册与启用态 | `driftedCount=0` 是假绿，掩盖 G1/G2 | `OntGovernanceService.java:369-378` | P0 |
+| G4 | Skill 把业务 400 当成功，Run 报 `COMPLETED` | 用户看到"已完成"但什么都没查到 | 运行 `387479419133886464`；`dispatchSkillAction` 4366/4377 | P0 |
+| G5 | `required_slots` 无运行时校验 | 缺参动作直接打下游，可能产生半写 | `rg requiredSlots` 无校验点 | P0 |
+| G6 | `kb_wiki_lookup` 工具侧 `required_perm` 为空 | 两条执行路径权限口径不一致 | `ont_action` vs `ai_tool_registry` | P1 |
+| G7 | 8 个写动作风险等级在工具表被降为 `MEDIUM` | 若以工具表做审批门禁会漏批 | §7.3 表 | P1 |
+| G8 | 6 个类无任何动作，且发现层看不到它们 | 日志/指标/API 类对 Agent 不可见 | §3 判定列 | P1 |
+| G9 | `ontology_list_actions` 不过滤 `enabled` | 一旦出现停用动作会被错误暴露 | `OntBindingMapper.xml:111-123` | P1 |
+| G10 | 6 个 Skill 的 `instructions_md` 含控制字符与字面 `\n` | 提示词被破坏，工具名不可解析 | §10.3 | P1 |
+| G11 | Skill 引用不存在/已停用的工具（`admin_role_list`、`ontology_class_list`） | 提示词教 Agent 调用不存在的工具 | §5.2、§10.3 | P1 |
+| G12 | `approval_status` 全 `DRAFT` 但无门禁 | 未审批本体可被全量使用 | §8 | P1 |
+| G13 | 三个日志类 `ip` 无脱敏 | 明文 IP 进入 Agent 上下文与回答 | §9 | P1 |
+| G14 | `AgentRunMetric` / `AgentStepAudit` 属性为 0 | 语义上下文无字段，只能靠数据绑定 | §4.2 | P2 |
+| G15 | 只读动作风险词汇 `LOW` vs `READ` 不统一 | 跨表比较会误判 | §7.3 | P2 |
+| G16 | 没有任何 METRIC 属性（135 属性全 `ATTRIBUTE`） | 指标类问题只能靠 `metrics` 运行时计算 | §2 | P2 |
+| G17 | 两个 Skill 未绑定业务工具 | "Skill 编排"实际是通用工具拼装 | §5.2 | P2 |
+
+---
+
+## 12. B6 子批建议
+
+原则：一批只解决一类缺口，每批单独 `impact` + 测试 + 基线；**不写死业务列名、Agent 编码、中文规则**，稳定配置走 Nacos，话术走 `ai_agent.system_prompt`。
+
+| 子批 | 目标 | 覆盖缺口 | 写域 |
+| --- | --- | --- | --- |
+| B6-1 | 漂移检查真实性：TOOL 动作必须校验注册表存在 + 启用态，并把 `tool_enabled` 纳入 `SYNCED` 判定 | G1、G2、G3 | `api/ontology-service` |
+| B6-2 | Skill 执行语义：按工具 schema 裁剪参数、业务错误计入失败、`required_slots` 分派前校验 | G4、G5 | `api/ai-agent-service` |
+| B6-3 | 发现层补全：新增"列类"能力（或恢复 `ontology_class_list`），`listActions` 过滤 `enabled` | G8、G9 | `api/ontology-service` + 注册表数据 |
+| B6-4 | 治理元数据对齐：权限码、风险等级、`READ/LOW` 词汇统一 | G6、G7、G15 | 数据 + 校验脚本 |
+| B6-5 | 脱敏补齐：日志类 `ip` 脱敏规则 + 绑定配置 | G13 | 数据 + `api/ontology-service` 校验 |
+| B6-6 | 审批门禁：`approval_status` 参与运行时判定（或明确废弃该字段） | G12 | `api/ontology-service` |
+| B6-7 | Skill 提示词数据修复：去控制字符、还原换行、剔除不存在工具 | G10、G11 | Flyway 数据修复 |
+| B6-8 | 属性/指标补全：`AgentRunMetric`、`AgentStepAudit` 属性声明与 METRIC 支持 | G14、G16、G17 | `api/ontology-service` + 数据 |
+
+依赖顺序：B6-1 先做（否则后续无法判断修没修好）→ B6-2 → B6-3 → 其余可并行。
+
+---
+
+## 13. 未覆盖与限制
+
+1. **未执行 `user_offboarding`**：该 Skill 会停用账号，属破坏性副作用，只做静态审计。
+2. **未做全量动作 dry-run**：41 个 TOOL 动作涉及写操作，未逐个预演，只核对了元数据与可执行链路。
+3. **`datasetIntelligence.fieldMetas` 与本体属性的映射关系未逐字段比对**：只确认了 `AgentRunMetric` 有 16 个物理字段、0 个本体属性。
+4. **未验证 Nacos 侧是否覆盖了本文所述配置**：本批只读库与代码。
+5. **`verify_agents.py` 有 9 个既有失败**，与本批无关，未作为通过依据。
+
+---
+
+## 14. 待 Bean 确认事项
+
+1. B6 是否按 §12 的 8 个子批顺序推进，还是先做 P0 四项（B6-1 ~ B6-2 部分）。
+2. 40 个业务工具是**批量启用**，还是按领域分批启用并同步调整 Agent 挂载。
+3. `approval_status` 是补门禁，还是明确废弃（当前 18 个类全 `DRAFT`，若补门禁会立刻阻断全部 Agent 业务动作）。
+4. 日志类 `ip` 脱敏是否统一按"保留前 3 段"或"完全掩码"，需给出脱敏规则口径。

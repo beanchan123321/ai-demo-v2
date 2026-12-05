@@ -1,1 +1,1 @@
-{"task_key":null,"story_key":null,"epic_key":"ADV-78","status":"IDLE","closed_task_key":"ADV-202","closed_epic_key":"ADV-78","updated_at":"2026-12-05","note":"B4 已收口（1d8cf75，ADV-202 + ADV-202-WEB）；下一批 B5 本体能力覆盖矩阵审计（只审计不改码）。"}
+{"task_key":"ADV-203","story_key":null,"epic_key":"ADV-78","status":"In Progress","closed_task_key":"ADV-202","closed_epic_key":"ADV-78","updated_at":"2026-12-05","note":"B5 本体能力覆盖矩阵审计（只审计不改码），产出矩阵文档与缺口清单，待 Bean 确认后进 B6。"}
