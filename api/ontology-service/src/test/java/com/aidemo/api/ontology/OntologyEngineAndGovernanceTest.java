@@ -19,6 +19,7 @@ import com.aidemo.api.ontology.service.OntGovernanceService;
 import com.aidemo.api.ontology.service.OntSemanticEngineService;
 import com.aidemo.api.ontology.service.OntologyCacheService;
 import com.aidemo.api.ontology.service.OntologyEventPublisher;
+import com.aidemo.api.ontology.service.ActionDriftRules;
 import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.id.SnowflakeIdGenerator;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -86,7 +87,8 @@ class OntologyEngineAndGovernanceTest {
         governanceService = new OntGovernanceService(
                 classMapper, propertyMapper, relationMapper, bindingMapper,
                 semanticEngineService, downstreamClient, eventPublisher,
-                properties, new SnowflakeIdGenerator(1, 1), objectMapper);
+                properties, new SnowflakeIdGenerator(1, 1), objectMapper,
+                new ActionDriftRules(objectMapper));
         TenantContext.set(new TenantContext.Ctx(1L, 1001L, Set.of("ops:restart")));
     }
 
@@ -409,6 +411,99 @@ class OntologyEngineAndGovernanceTest {
 
         assertTrue(dryRun.permitted());
         assertFalse(dryRun.mappedParams().containsKey("datasetId"));
+    }
+
+    @Test
+    void driftCheckShouldFlagToolWithBlankEndpointAndAcceptWellFormedTool() {
+        OntAction broken = new OntAction();
+        broken.setId(601L);
+        broken.setTenantId(1L);
+        broken.setClassId(11L);
+        broken.setActionCode("broken_tool");
+        broken.setTargetType("TOOL");
+        broken.setTargetService("data-warehouse");
+        broken.setHttpMethod("POST");
+        broken.setEndpointPath("");
+
+        OntAction healthy = new OntAction();
+        healthy.setId(602L);
+        healthy.setTenantId(1L);
+        healthy.setClassId(11L);
+        healthy.setActionCode("healthy_tool");
+        healthy.setTargetType("TOOL");
+        healthy.setTargetService("data-warehouse");
+        healthy.setHttpMethod("POST");
+        healthy.setEndpointPath("/internal/ontology/preview-objects");
+        healthy.setParamMappingJson("{}");
+
+        when(bindingMapper.listDataBindings(1L, null)).thenReturn(List.of());
+        when(bindingMapper.listKnowledgeBindings(1L, null)).thenReturn(List.of());
+        when(bindingMapper.listActions(1L, null)).thenReturn(List.of(broken, healthy));
+        when(downstreamClient.isSupportedDirectService("data-warehouse")).thenReturn(true);
+        registerDriftMessages();
+
+        OntologyHubDtos.DriftCheckVO drift = governanceService.driftCheck(new OntologyHubDtos.DriftCheckReq(null));
+
+        assertEquals(2, drift.totalChecked());
+        assertEquals(1, drift.driftedCount());
+        OntologyHubDtos.DriftItem brokenItem = drift.items().stream()
+                .filter(i -> "broken_tool".equals(i.target())).findFirst().orElseThrow();
+        assertEquals("DRIFTED", brokenItem.status());
+        assertTrue(brokenItem.detail().contains("端点路径为空"));
+        OntologyHubDtos.DriftItem healthyItem = drift.items().stream()
+                .filter(i -> "healthy_tool".equals(i.target())).findFirst().orElseThrow();
+        assertEquals("SYNCED", healthyItem.status());
+        verify(bindingMapper).updateActionDrift(1L, 601L, "DRIFTED");
+        verify(bindingMapper).updateActionDrift(1L, 602L, "SYNCED");
+    }
+
+    @Test
+    void driftCheckShouldFlagSkillWithoutTargetCodeAndTreatUnreachableSkillAsUnknown() {
+        OntAction blankTarget = new OntAction();
+        blankTarget.setId(611L);
+        blankTarget.setTenantId(1L);
+        blankTarget.setClassId(11L);
+        blankTarget.setActionCode("blank_skill");
+        blankTarget.setTargetType("SKILL");
+        blankTarget.setTargetCode("");
+
+        OntAction unreachable = new OntAction();
+        unreachable.setId(612L);
+        unreachable.setTenantId(1L);
+        unreachable.setClassId(11L);
+        unreachable.setActionCode("unreachable_skill");
+        unreachable.setTargetType("SKILL");
+        unreachable.setTargetCode("kb_digest_skill");
+
+        when(bindingMapper.listDataBindings(1L, null)).thenReturn(List.of());
+        when(bindingMapper.listKnowledgeBindings(1L, null)).thenReturn(List.of());
+        when(bindingMapper.listActions(1L, null)).thenReturn(List.of(blankTarget, unreachable));
+        when(downstreamClient.checkAgentTargetEnabled(eq("SKILL"), eq("kb_digest_skill"), any())).thenReturn(null);
+        registerDriftMessages();
+
+        OntologyHubDtos.DriftCheckVO drift = governanceService.driftCheck(new OntologyHubDtos.DriftCheckReq(null));
+
+        assertEquals(2, drift.totalChecked());
+        assertEquals(1, drift.driftedCount());
+        assertEquals(1, drift.degradedCount());
+        verify(bindingMapper).updateActionDrift(1L, 611L, "DRIFTED");
+        verify(bindingMapper, org.mockito.Mockito.never()).updateActionDrift(1L, 612L, "DRIFTED");
+    }
+
+    private void registerDriftMessages() {
+        properties.getMessages().put("action-drift-synced", "动作结构校验通过");
+        properties.getMessages().put("action-drift-target-disabled", "关联 Tool/Skill 已停用或不存在");
+        properties.getMessages().put("action-drift-downstream-unreachable", "校验所需下游服务不可达");
+        properties.getMessages().put("action-drift-service-unsupported", "目标服务未配置可用基址: {service}");
+        properties.getMessages().put("action-drift-endpoint-path-blank", "端点路径为空");
+        properties.getMessages().put("action-drift-endpoint-path-invalid", "端点路径必须以 / 开头: {path}");
+        properties.getMessages().put("action-drift-endpoint-placeholder-unmapped", "端点占位符缺少参数来源: {slots}");
+        properties.getMessages().put("action-drift-param-mapping-invalid", "param_mapping_json 不是合法的 JSON 对象");
+        properties.getMessages().put("action-drift-required-slots-invalid", "required_slots 不是合法的 JSON 数组");
+        properties.getMessages().put("action-drift-http-method-blank", "HTTP 方法为空");
+        properties.getMessages().put("action-drift-http-method-invalid", "HTTP 方法不受支持: {method}");
+        properties.getMessages().put("action-drift-target-code-blank", "SKILL 目标编码为空");
+        properties.getMessages().put("action-drift-target-type-unsupported", "动作目标类型不受支持: {type}");
     }
 
     private static OntAction toolAction(String code, String paramMappingJson, String requiredSlots) {

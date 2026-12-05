@@ -1,0 +1,136 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-209",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "B6-1a：本体动作漂移检查补盲区。TOOL 动作不再只验目标服务是否有基址，按机械规则校验端点路径、路径占位符来源、param_mapping_json、required_slots、http_method；SKILL 校验目标编码与启用状态。漂移文案走 ontology.messages 消息键，Java 侧不新增业务中文话术。文档写明 V19 后 ont_action 为业务动作唯一治理面。",
+  "acceptance": [
+    {
+      "id": "AC-209-1",
+      "input": "TOOL 动作 target_service 未配置基址",
+      "expected": "判 DRIFTED，原因含服务未配置基址"
+    },
+    {
+      "id": "AC-209-2",
+      "input": "TOOL 动作 endpoint_path 为空或不以 / 开头",
+      "expected": "判 DRIFTED，原因指向端点路径"
+    },
+    {
+      "id": "AC-209-3",
+      "input": "endpoint_path 含 {placeholder}，但 param_mapping_json 键/值与 required_slots 都未声明该参数",
+      "expected": "判 DRIFTED，原因列出未覆盖的占位符"
+    },
+    {
+      "id": "AC-209-4",
+      "input": "param_mapping_json 不是合法 JSON 对象，或 required_slots 不是合法 JSON 数组",
+      "expected": "判 DRIFTED，原因指向对应字段"
+    },
+    {
+      "id": "AC-209-5",
+      "input": "TOOL 动作 http_method 不在 GET/POST/PUT/PATCH/DELETE 内",
+      "expected": "判 DRIFTED，原因含非法方法"
+    },
+    {
+      "id": "AC-209-6",
+      "input": "SKILL 动作 target_code 为空，或下游返回未启用",
+      "expected": "判 DRIFTED；下游不可达判 UNKNOWN"
+    },
+    {
+      "id": "AC-209-7",
+      "input": "配置完整且服务可达的动作",
+      "expected": "判 SYNCED，detail 由消息键渲染"
+    },
+    {
+      "id": "AC-209-8",
+      "input": "mvn -pl api/ontology-service -am test",
+      "expected": "0 失败；Java 侧不新增业务列名、业务术语或面向用户中文话术字面量"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/ontology-service/src/main/java/com/aidemo/api/ontology/service/ActionDriftRules.java",
+      "api/ontology-service/src/main/java/com/aidemo/api/ontology/service/OntGovernanceService.java",
+      "api/ontology-service/src/main/java/com/aidemo/api/ontology/config/OntologyProperties.java",
+      "api/ontology-service/src/main/resources/application.yaml",
+      "api/ontology-service/src/test/java/com/aidemo/api/ontology/service/ActionDriftRulesTest.java",
+      "api/ontology-service/src/test/java/com/aidemo/api/ontology/OntologyEngineAndGovernanceTest.java"
+    ],
+    "forbidden": [
+      "api/ai-agent-service/**",
+      "api/data-warehouse/**",
+      "api/admin-api/**",
+      "common/**",
+      "gateway/**",
+      "web/**",
+      "ops/**",
+      "pom.xml",
+      "api/ontology-service/src/main/resources/db/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/backend-standards.md",
+    ".agent/rules/testing-standards.md",
+    "docs/architecture/ai-agent-platform/B5-ontology-capability-matrix-20261205.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md",
+    "api/ontology-service/src/main/java/com/aidemo/api/ontology/service/OntGovernanceService.java",
+    "api/ontology-service/src/main/java/com/aidemo/api/ontology/client/OntologyDownstreamClient.java",
+    "api/ontology-service/src/main/java/com/aidemo/api/ontology/entity/OntAction.java"
+  ],
+  "verify": [
+    "java-compile",
+    "java-verify",
+    "gitnexus-detect-changes",
+    "system-verify"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/ontology-service/src/main/java/com/aidemo/api/ontology/service/ActionDriftRules.java",
+    "api/ontology-service/src/test/java/com/aidemo/api/ontology/service/ActionDriftRulesTest.java"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": "ADV-208",
+    "task_key": "ADV-209",
+    "parent_key": "ADV-208",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING",
+  "evidence": {
+    "recorded_at": "2026-12-05",
+    "deliverables_outside_write_scope": [
+      "docs/architecture/ai-agent-platform/B5-ontology-capability-matrix-20261205.md",
+      "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
+    ],
+    "tests": "api/ontology-service 48 项 + common 69 项，0 失败（ActionDriftRulesTest 18 项；OntologyEngineAndGovernanceTest 新增 TOOL 空端点/合法 TOOL、SKILL 空编码/下游不可达 2 项）",
+    "baseline": "8/8 PASS（.artifacts/agent-e2e/baseline-20261205-151001.json）",
+    "gitnexus": "analyze 重建索引（34108 nodes / 72726 edges，FTS 扩展不可用已记录）；detect-changes Changes: 8 files, 46 symbols / Affected processes: 0 / Risk level: low（.artifacts/gitnexus/detect-20261205-152918.log）",
+    "nacos": "ontology-service.yaml 新增 13 个 ontology.messages.action-drift-* 键并回读一致；运行态 detail 渲染为配置文案，未出现「本体消息键未配置」告警",
+    "runtime": "镜像 ai-v2/ontology-service:local 重建（15:02）并 recreate，容器 healthy；POST /api/ontology/drift-check 返回 totalChecked=65（43 ACTION + 19 DATA + 3 KNOWLEDGE），driftedCount=0、degradedCount=0",
+    "commit": "pending"
+  }
+}

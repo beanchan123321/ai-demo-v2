@@ -109,7 +109,7 @@
     "story_key": "ADV-204",
     "task_key": "ADV-207",
     "parent_key": "ADV-204",
-    "status": "IN_PROGRESS",
+    "status": "DONE",
     "assignee": "beanchan",
     "verified_at": "2026-12-05",
     "verification": [
@@ -119,5 +119,15 @@
     ],
     "duplicate_check": "NO_DUPLICATE"
   },
-  "status": "RUNNING"
+  "status": "PASS",
+  "evidence": {
+    "recorded_at": "2026-12-05",
+    "deliverables_outside_write_scope": [],
+    "tests": "api/ontology-service 28 项 + common 69 项，0 失败（ActionSlotResolverTest 新增 11 项；OntologyEngineAndGovernanceTest 新增 5 项：缺槽位不调用下游 / 主键槽位由 objectIds 满足 / SKILL 共用 / 无槽位动作不注入 objectIds / dry-run 不拦截）",
+    "baseline": "8/8 PASS（.artifacts/agent-e2e/baseline-20261205-144141.json）",
+    "gitnexus": "impact：6 files / 18 symbols / affected 0 / risk low；dispatchAction 直接调用方仅 OntologyHubController。提交前 detect-changes MCP transport closed，按规范回退人工复核 git diff（11 files，+686/−36）",
+    "nacos": "ontology-service.yaml 新增 ontology.messages.action-required-slots-missing，已发布并回读一致",
+    "runtime": "重建 ai-v2/ontology-service:local 镜像并 recreate 容器，ai-v2-ontology-service healthy；Flyway 与 Nacos 订阅日志正常",
+    "commit": "3c06d5e"
+  }
 }

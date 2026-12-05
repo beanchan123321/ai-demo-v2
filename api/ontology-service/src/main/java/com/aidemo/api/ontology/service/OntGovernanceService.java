@@ -61,6 +61,7 @@ public class OntGovernanceService {
     private final OntologyProperties properties;
     private final SnowflakeIdGenerator idGenerator;
     private final ObjectMapper objectMapper;
+    private final ActionDriftRules actionDriftRules;
 
     public OntologyHubDtos.DriftCheckVO driftCheck(OntologyHubDtos.DriftCheckReq req) {
         TenantContext.Ctx ctx = TenantContext.require();
@@ -366,24 +367,88 @@ public class OntGovernanceService {
     }
 
     private OntologyHubDtos.DriftItem checkActionBinding(long tenantId, OntAction act, TenantContext.Ctx ctx) {
-        if ("TOOL".equalsIgnoreCase(act.getTargetType())
-                && act.getTargetService() != null && !act.getTargetService().isBlank()
-                && act.getEndpointPath() != null && !act.getEndpointPath().isBlank()) {
-            boolean supported = downstreamClient.isSupportedDirectService(act.getTargetService());
-            String status = supported ? STATUS_SYNCED : STATUS_DRIFTED;
-            bindingMapper.updateActionDrift(tenantId, act.getId(), status);
-            return new OntologyHubDtos.DriftItem(KIND_ACTION, act.getId(), act.getClassId(),
-                    act.getActionCode(), status,
-                    supported ? "直连微服务端点可用: " + act.getTargetService() : "不支持的目标服务: " + act.getTargetService());
+        String targetType = act.getTargetType() == null ? "" : act.getTargetType().trim();
+        ActionDriftRules.Verdict typeVerdict = actionDriftRules.checkTargetType(targetType);
+        if (!typeVerdict.ok()) {
+            return markActionDrift(tenantId, act, STATUS_DRIFTED, renderActionDrift(typeVerdict.violations()));
+        }
+        if ("TOOL".equalsIgnoreCase(targetType)) {
+            return checkToolAction(tenantId, act);
+        }
+        return checkSkillAction(tenantId, act, ctx);
+    }
+
+    /**
+     * TOOL 动作：V19 之后由 ontology-service 直连下游 REST 执行，结构自洽才能判 SYNCED。
+     * 服务名是否配置基址只解决「能否路由」，端点、占位符、参数映射与必填槽位同样参与判定。
+     */
+    private OntologyHubDtos.DriftItem checkToolAction(long tenantId, OntAction act) {
+        boolean serviceResolvable = act.getTargetService() != null
+                && !act.getTargetService().isBlank()
+                && downstreamClient.isSupportedDirectService(act.getTargetService());
+        ActionDriftRules.Verdict verdict = actionDriftRules.checkTool(
+                act.getTargetService(),
+                act.getHttpMethod(),
+                act.getEndpointPath(),
+                act.getParamMappingJson(),
+                act.getRequiredSlots(),
+                serviceResolvable);
+        if (!verdict.ok()) {
+            return markActionDrift(tenantId, act, STATUS_DRIFTED, renderActionDrift(verdict.violations()));
+        }
+        return markActionDrift(tenantId, act, STATUS_SYNCED, message(OntologyProperties.MSG_ACTION_DRIFT_SYNCED));
+    }
+
+    /** SKILL 动作：目标编码必须声明；启用状态由 ai-agent-service 判定，不可达只降级为 UNKNOWN。 */
+    private OntologyHubDtos.DriftItem checkSkillAction(long tenantId, OntAction act, TenantContext.Ctx ctx) {
+        ActionDriftRules.Verdict verdict = actionDriftRules.checkSkill(act.getTargetCode());
+        if (!verdict.ok()) {
+            return markActionDrift(tenantId, act, STATUS_DRIFTED, renderActionDrift(verdict.violations()));
         }
         Boolean enabled = downstreamClient.checkAgentTargetEnabled(act.getTargetType(), act.getTargetCode(), ctx);
         if (enabled == null) {
-            return new OntologyHubDtos.DriftItem(KIND_ACTION, act.getId(), act.getClassId(), act.getActionCode(), STATUS_UNKNOWN, "ai-agent-service 不可达");
+            return new OntologyHubDtos.DriftItem(KIND_ACTION, act.getId(), act.getClassId(), act.getActionCode(),
+                    STATUS_UNKNOWN, message(OntologyProperties.MSG_ACTION_DRIFT_DOWNSTREAM_UNREACHABLE));
         }
         String status = enabled ? STATUS_SYNCED : STATUS_DRIFTED;
+        String detail = enabled
+                ? message(OntologyProperties.MSG_ACTION_DRIFT_SYNCED)
+                : message(OntologyProperties.MSG_ACTION_DRIFT_TARGET_DISABLED);
+        return markActionDrift(tenantId, act, status, detail);
+    }
+
+    private OntologyHubDtos.DriftItem markActionDrift(long tenantId, OntAction act, String status, String detail) {
         bindingMapper.updateActionDrift(tenantId, act.getId(), status);
         return new OntologyHubDtos.DriftItem(KIND_ACTION, act.getId(), act.getClassId(),
-                act.getActionCode(), status, enabled ? "Tool/Skill 可用" : "关联 Tool/Skill 已停用或不存在");
+                act.getActionCode(), status, detail);
+    }
+
+    /** 按原因编码渲染漂移文案：键 = 前缀 + 原因编码，参数只填模板，不参与判定。 */
+    private String renderActionDrift(List<ActionDriftRules.Violation> violations) {
+        return violations.stream()
+                .map(v -> message(OntologyProperties.MSG_ACTION_DRIFT_PREFIX + v.reason(), v.args()))
+                .collect(Collectors.joining("; "));
+    }
+
+    /** 按配置的消息键渲染文案；键缺失时回落到键名并告警，不把治理检查升级成 500。 */
+    private String message(String key, Map<String, String> args) {
+        Map<String, String> messages = properties.getMessages();
+        String template = messages == null ? null : messages.get(key);
+        if (template == null || template.isBlank()) {
+            log.warn("本体消息键未配置: key={}", key);
+            return key;
+        }
+        String rendered = template;
+        if (args != null) {
+            for (Map.Entry<String, String> entry : args.entrySet()) {
+                rendered = rendered.replace("{" + entry.getKey() + "}", entry.getValue() == null ? "" : entry.getValue());
+            }
+        }
+        return rendered;
+    }
+
+    private String message(String key) {
+        return message(key, Map.of());
     }
 
     private String writeJson(Object obj) {

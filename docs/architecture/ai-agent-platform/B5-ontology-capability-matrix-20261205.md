@@ -160,37 +160,21 @@ OperationLog --OPERATED_BY--> User
 
 `monitor-triage-sop` 额外绑定了 `ontology_class_list`，该工具 `enabled=0`，运行时被 `filter(t -> Boolean.TRUE.equals(t.getEnabled()))` 过滤掉，但提示词里仍在教 Agent 调用它。
 
-### 5.3 漂移检查覆盖不到什么
+### 5.3 漂移检查覆盖范围（B6-1a 已补齐，ADV-209）
 
-`OntGovernanceService.checkActionBinding`（`api/ontology-service/.../OntGovernanceService.java:368-387`）：
+**审计时的原始实现（问题态）**：`OntGovernanceService.checkActionBinding` 对 TOOL 动作只调用 `isSupportedDirectService`，其实现只有 `resolveServiceBaseUrl(targetService) != null`——只判断"服务名有没有配基址"。`endpoint_path` 写错、下游路由删除、参数映射失效一律仍报 `SYNCED`；`checkAgentTargetEnabled` 分支对 41 个 TOOL 动作是死代码。65 项 `driftedCount=0` 只能说明服务名都在白名单，**不能作为"动作可用"的证据**。
 
-```java
-if ("TOOL".equalsIgnoreCase(act.getTargetType())
-        && act.getTargetService() != null && !act.getTargetService().isBlank()
-        && act.getEndpointPath() != null && !act.getEndpointPath().isBlank()) {
-    boolean supported = downstreamClient.isSupportedDirectService(act.getTargetService());
-    String status = supported ? STATUS_SYNCED : STATUS_DRIFTED;
-    ...
-    return ...;   // 早退，永远走不到注册表检查
-}
-Boolean enabled = downstreamClient.checkAgentTargetEnabled(...);
-```
+**B6-1a 修复后（ADV-209）**：新增 `ActionDriftRules`，把"结构是否自洽"拆成独立机械规则，`checkActionBinding` 按目标类型分派：
 
-而 `isSupportedDirectService` 的实现只有一行（`OntologyDownstreamClient.java:108-110`）：
+| 目标类型 | 校验项 | 失败判定 |
+| --- | --- | --- |
+| TOOL | 目标服务是否配置可用基址、`endpoint_path` 非空且以 `/` 开头、路径 `{placeholder}` 是否有参数来源（`param_mapping_json` 键/值或 `required_slots`）、`param_mapping_json` 是合法 JSON 对象、`required_slots` 是合法 JSON 数组、`http_method` 在 `GET/POST/PUT/PATCH/DELETE` 内 | `DRIFTED`，detail 列出全部原因 |
+| SKILL | `target_code` 非空；下游 `target-enabled` 是否启用 | 空编码或未启用 `DRIFTED`；下游不可达 `UNKNOWN` |
+| 其他 | `target_type` 必须是 TOOL/SKILL | `DRIFTED` |
 
-```java
-return resolveServiceBaseUrl(targetService) != null;
-```
+规则只使用结构常量，不写业务列名、业务术语或 Agent 编码；漂移文案走 `ontology.messages.action-drift-*` 消息键（权威值在 Nacos `ontology-service.yaml`，`application.yaml` 只做本地兜底）。存量 43 个动作（41 TOOL + 2 SKILL）按现有数据回放均保持 `SYNCED`：41 个 TOOL 端点非空且以 `/` 开头，参数映射均合法，两个带路径占位符的动作（`kb_reindex_space`、`kb_reindex_document`）映射完整。
 
-即"服务名有没有配基址"。由此产生三个盲区：
-
-| 盲区 | 后果 |
-| --- | --- |
-| 不校验 `endpoint_path` 是否真实存在 | 路由被删/改名仍报 `SYNCED` |
-| 不校验 `param_mapping_json` 与下游入参是否匹配 | 参数名漂移只在运行时报 400 |
-| 不校验动作声明的 `target_code` 是否有对应注册行 | `dw_ai_dataset_catalog` 的缺失无人发现 |
-
-`checkAgentTargetEnabled` 分支对 41 个 TOOL 动作是死代码（全部在第一分支早退），只对 2 个 SKILL 动作生效。65 项 `driftedCount=0` 的实际含义是"41 个服务名 + 2 个 Skill + 22 条绑定都在白名单"，**不是"43 个动作都能跑通"**。
+**仍不覆盖的边界**：规则是静态结构校验，不请求下游验证路由是否真实存在，也不校验 `param_mapping_json` 的下游参数名是否与接口签名一致——这两类只能在运行时分派失败时暴露。`target_code` 注册行一致性仍由 B6-4（G1）处理。
 
 ---
 
@@ -361,7 +345,9 @@ Run 最终 `status=COMPLETED`，`final_answer` 取的是**最后一步**的结�
 | --- | --- | --- |
 | G4 | 已解决（ADV-205） | 业务错误计入步骤失败；`api/ai-agent-service` 148 项 + `common` 69 项 0 失败，基线 8/8 |
 | G5 | 已解决（ADV-207） | `ActionSlotResolver` 分派前校验 `required_slots`；`api/ontology-service` 28 项 + `common` 69 项 0 失败，基线 8/8 |
-| G1–G3、G6–G17 | 待处理 | 按 §12 子批顺序推进，状态同步至计划文档「B6 子批进度」 |
+| G2 | 已解决（ADV-209） | 结论写入 §5.3：V19 后 `ont_action` 是业务动作唯一治理面，权限码/风险等级/审计开关均以动作为准；`ai_tool_registry` 不再承载业务动作治理 |
+| G3 | 已解决（ADV-209） | 新增 `ActionDriftRules`，TOOL 校验服务基址/端点路径/占位符来源/参数映射/必填槽位/HTTP 方法；SKILL 校验目标编码与启用状态；`api/ontology-service` 48 项 0 失败 |
+| G1、G6–G17 | 待处理 | 按 §12 子批顺序推进，状态同步至计划文档「B6 子批进度」 |
 
 ---
 
@@ -371,7 +357,7 @@ Run 最终 `status=COMPLETED`，`final_answer` 取的是**最后一步**的结�
 
 | 子批 | 目标 | 覆盖缺口 | 写域 |
 | --- | --- | --- | --- |
-| B6-1 | 漂移检查补盲区：区分"服务名可达"与"端点/参数可用"，并把 V19 后的治理面（`ont_action` 为唯一事实源）写进结论 | G2、G3 | `api/ontology-service` |
+| B6-1 | 漂移检查补盲区：区分"服务名可达"与"端点/参数可用"，并把 V19 后的治理面（`ont_action` 为唯一事实源）写进结论 | G2、G3 | `api/ontology-service`（done：ADV-209） |
 | B6-2a | Skill 执行语义：按工具 schema 裁剪参数、业务错误计入失败 | G4 | `api/ai-agent-service`（done：ADV-205） |
 | B6-2b | 动作分派前校验 `required_slots`，按 `param_mapping_json` 解析双层命名 | G5 | `api/ontology-service`（done：ADV-207） |
 | B6-3 | 发现层补全：新增"列类"能力（或恢复 `ontology_class_list`），`listActions` 过滤 `enabled` | G8、G9 | `api/ontology-service` + 注册表数据 |

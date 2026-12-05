@@ -58,6 +58,19 @@ ontology:
   # 面向调用方的错误文案：权威值在 Nacos ontology-service.yaml，此处只做本地兜底
   messages:
     action-required-slots-missing: "本体动作 {action} 缺少必填槽位: {slots}"
+    action-drift-service-unsupported: "目标服务未配置可用基址: {service}"
+    action-drift-endpoint-path-blank: "端点路径为空"
+    action-drift-endpoint-path-invalid: "端点路径必须以 / 开头: {path}"
+    action-drift-endpoint-placeholder-unmapped: "端点占位符缺少参数来源: {slots}"
+    action-drift-param-mapping-invalid: "param_mapping_json 不是合法的 JSON 对象"
+    action-drift-required-slots-invalid: "required_slots 不是合法的 JSON 数组"
+    action-drift-http-method-blank: "HTTP 方法为空"
+    action-drift-http-method-invalid: "HTTP 方法不受支持: {method}"
+    action-drift-target-code-blank: "SKILL 目标编码为空"
+    action-drift-target-type-unsupported: "动作目标类型不受支持: {type}"
+    action-drift-synced: "动作结构校验通过"
+    action-drift-target-disabled: "关联 Tool/Skill 已停用或不存在"
+    action-drift-downstream-unreachable: "校验所需下游服务不可达"
 
 management:
   endpoints:

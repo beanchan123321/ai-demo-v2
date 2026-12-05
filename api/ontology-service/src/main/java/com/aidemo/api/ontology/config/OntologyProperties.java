@@ -19,6 +19,22 @@ public class OntologyProperties {
     /** 动作缺少必填槽位时的消息键（权威文案在 Nacos，application.yaml 只做本地兜底）。 */
     public static final String MSG_ACTION_REQUIRED_SLOTS_MISSING = "action-required-slots-missing";
 
+    /**
+     * 动作漂移文案键前缀：完整键 = 前缀 + {@code ActionDriftRules} 的原因编码。
+     *
+     * <p>原因编码是稳定契约，文案模板放配置；Java 侧不写业务话术，换语言或调整措辞只改配置。
+     */
+    public static final String MSG_ACTION_DRIFT_PREFIX = "action-drift-";
+
+    /** 动作结构校验通过、无漂移时的消息键。 */
+    public static final String MSG_ACTION_DRIFT_SYNCED = "action-drift-synced";
+
+    /** SKILL 目标在下游已停用或不存在时的消息键。 */
+    public static final String MSG_ACTION_DRIFT_TARGET_DISABLED = "action-drift-target-disabled";
+
+    /** 校验所需下游不可达（结果未知，不能判为漂移）时的消息键。 */
+    public static final String MSG_ACTION_DRIFT_DOWNSTREAM_UNREACHABLE = "action-drift-downstream-unreachable";
+
     private long defaultTenantId = 1L;
     private String dataWarehouseUrl = "http://data-warehouse:8084";
     private String monitorServiceUrl = "http://monitor-service:8091";

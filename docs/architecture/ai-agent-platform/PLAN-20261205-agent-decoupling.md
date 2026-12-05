@@ -68,10 +68,12 @@
 | B3 | 字面量审计闸门 | Phase 3 | done（ADV-201） | 中文串台账 + 审计测试，新增未登记字面量直接失败 |
 | B4 | 语义角色声明 UI 补齐 | Phase 1 收尾 | done（ADV-202） | 数据集管理页可编辑 `semantic_role` |
 | B5 | 本体能力覆盖矩阵审计（只审计不改码） | Phase 4 | done（ADV-203） | [B5 矩阵](./B5-ontology-capability-matrix-20261205.md)：18 类全覆盖 + 17 项缺口 + B6 子批建议，Bean 已确认按 §12 顺序推进 |
-| B6 | 本体缺口补齐（按矩阵拆子批） | Phase 4 | 进行中（ADV-204 Story） | 8 个子批 B6-1 ~ B6-8；B6-2a done（ADV-205）、B6-2b 收口（ADV-207），其余见 §B6 子批进度 |
+| B6 | 本体缺口补齐（按矩阵拆子批） | Phase 4 | 进行中（ADV-208 Story） | 8 个子批 B6-1 ~ B6-8；B6-2a done（ADV-205）、B6-2b done（ADV-207）、B6-1 done（ADV-209），其余见 §B6 子批进度 |
 | B7 | 提示词单一事实源整合 | Phase 5 | 待开始 | 「段落 → 归属版本」清单 + 去重迁移；承接 B3 台账的 223 条债务 |
 | B8 | 治理工具关闭态 | Phase 5 | 待开始 | `task_packet.py` 合法关闭态（走规范提案） |
 | B9 | Nacos 热更新评估 | 独立 | 待开始 | 是否引入 `@RefreshScope` 的结论与代价 |
+| B10 | 意图识别模型化 | 独立 | 待开始 | 把意图判定从规则/关键词迁到可配置模型路由；换模型属独立技术选型，单独立项评估 |
+| B11 | 前端整体改版 | 独立 | 待开始 | 全站信息架构与视觉重构；B4 只补语义角色声明这一处，不在本批范围内 |
 
 ### B0：编排失败/澄清/熔断话术外置（Phase 3，ADV-198）
 
@@ -193,8 +195,8 @@
 | 子批 | 缺口 | 写域 | 状态 |
 | --- | --- | --- | --- |
 | B6-2a | G4：Skill 把业务 400 当成功 | `api/ai-agent-service` | done（ADV-205） |
-| B6-2b | G5：`required_slots` 无运行时校验 | `api/ontology-service` | 收口中（ADV-207） |
-| B6-1 | G2、G3：漂移检查只验服务名 | `api/ontology-service` | 待开始 |
+| B6-2b | G5：`required_slots` 无运行时校验 | `api/ontology-service` | done（ADV-207） |
+| B6-1 | G2、G3：漂移检查只验服务名 | `api/ontology-service` | done（ADV-209） |
 | B6-3 | G8、G9：发现层盲区 | `api/ontology-service` + 注册表数据 | 待开始 |
 | B6-4 | G1、G6、G7、G15：治理元数据 | 数据 + 校验脚本 | 待开始 |
 | B6-5 | G13：日志类 IP 脱敏 | 数据 + `api/ontology-service` | 待开始（需 Bean 定脱敏口径） |
@@ -209,6 +211,10 @@
 #### B6-2b 执行结论（ADV-207，2026-12-05）
 
 新增 `ActionSlotResolver`：按 `param_mapping_json` 解析动作参数与工具参数的双层命名，并在分派前校验 `required_slots`；空串、空集合、空对象、空数组一律视为缺失。`objectIds` 只用于对象身份参数（映射源/目标等于数据绑定主键，或槽位本身即主键），不再无条件透传。TOOL 与 SKILL 共用同一条校验路径；`dryRunAction` 只解析不拦截。缺槽位返回 400，消息键 `ontology.messages.action-required-slots-missing`（本地 `application.yaml` 兜底 + Nacos `ontology-service.yaml` 发布）。回归 `api/ontology-service` 28 项 + `common` 69 项 0 失败，基线 8/8。
+
+#### B6-1 执行结论（ADV-209，2026-12-05）
+
+新增 `ActionDriftRules`：把动作漂移从"只验服务名"扩展为结构自洽校验。TOOL 校验目标服务基址、`endpoint_path` 非空且以 `/` 开头、路径占位符是否有参数来源（`param_mapping_json` 键/值或 `required_slots`）、`param_mapping_json` 是否合法 JSON 对象、`required_slots` 是否合法 JSON 数组、`http_method` 是否在 `GET/POST/PUT/PATCH/DELETE`；SKILL 校验 `target_code` 与下游启用状态；其他目标类型直接判漂移。多原因一次列全，文案走 `ontology.messages.action-drift-*` 消息键（Nacos 权威 + `application.yaml` 本地兜底），Java 侧不新增业务话术。**治理面结论**：V19 停用 40 个直连业务工具属设计，`ont_action` 是业务动作唯一治理面——权限码、风险等级、审批与审计开关都以动作为准，`ai_tool_registry` 不再承载业务动作治理；`target_code` 注册行一致性留待 B6-4（G1）。回归 `api/ontology-service` 48 项 + `common` 69 项 0 失败，Phase 0 基线 8/8 PASS（`baseline-20261205-151001.json`）。镜像 `ai-v2/ontology-service:local` 重建后容器 healthy，实跑 `POST /api/ontology/drift-check` 返回 65 项（43 动作 + 19 数据绑定 + 3 知识绑定）全部 `SYNCED`、`driftedCount=0`、`degradedCount=0`，动作 detail 渲染为「动作结构校验通过」，证明消息键在运行态生效。
 
 ### B7：提示词单一事实源整合（Phase 5）
 
@@ -393,8 +399,8 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 | 提示词正文写在 Java（`AgentQueryRewriteService` / `RouteEvalService` / 编排层提示片段） | B3 台账 | B7（迁 `ai_agent.system_prompt` 或模板） |
 | ~~`semantic_role` 只有内部 API，业务方无声明入口~~ | Phase 1 收尾核实 | 已解决：B4（ADV-202）新增租户批量声明接口与数据集管理页语义角色列 |
 | ~~本体类能力覆盖未成矩阵，缺口靠猜~~ | Phase 4 前置 | 已解决：B5（ADV-203）产出 18 类三段链路矩阵与 17 项缺口清单 |
-| 漂移检查对 TOOL 动作只验服务名白名单，不验 `endpoint_path` / 参数映射 / 目标注册 | B5 审计 | B6-1 |
-| V19 停用 40 个直连业务工具属设计；但工具层的权限/风险/审计元数据随之退出，治理面只剩 `ont_action` | B5 审计 | B6-1（写清治理面）/ B6-4 |
+| ~~漂移检查对 TOOL 动作只验服务名白名单，不验 `endpoint_path` / 参数映射 / 目标注册~~ | B5 审计 | 已解决：B6-1（ADV-209）`ActionDriftRules` 校验端点/占位符/参数映射/必填槽位/HTTP 方法；`target_code` 注册行一致性留 B6-4（G1） |
+| V19 停用 40 个直连业务工具属设计；工具层的权限/风险/审计元数据随之退出，治理面只剩 `ont_action` | B5 审计 | 已定论：B6-1（ADV-209）确认 `ont_action` 为业务动作唯一治理面；工具级审计开关如需保留由 B6-4 评估 |
 | `dw_ai_dataset_catalog` 是唯一没有注册行的 `target_code`（V19 只 UPDATE 不 DELETE） | B5 审计 | B6-4（补停用行，保持元数据一致） |
 | ~~Skill 把业务 400 当成功，Run 报 `COMPLETED`~~ | B5 审计（运行 `387479419133886464`） | 已解决：B6-2a（ADV-205）业务错误计入步骤失败，Run 不再报 `COMPLETED` |
 | ~~`required_slots` 无运行时校验~~ | B5 审计 | 已解决：B6-2b（ADV-207）`ActionSlotResolver` 分派前校验，TOOL/SKILL 共用，缺参 400 |
@@ -428,3 +434,4 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 | 2026-12-05 | Phase 4 B5 本体能力矩阵（ADV-203） | 只审计不改码：18 个在用类 × 属性/关系/数据绑定/知识绑定/动作全量矩阵，发现 12/18、预览 18/18、动作 12/18；核对 43 个动作与 47 个工具的注册/启用/权限/风险一致性，运行态复现 Skill 误报；产出 17 项缺口（G1–G17）与 8 个 B6 子批建议 | [B5 矩阵](./B5-ontology-capability-matrix-20261205.md)、只读 SQL 与 `ai_agent_step` 运行记录；写域仅本文档与矩阵文档 |
 | 2026-12-05 | Phase 4 B6-2a Skill 执行语义（ADV-205） | 去掉「未指定工具就轮询全部 READ 工具」与「同一份参数灌给所有工具」；参数按工具 schema 裁剪；下游业务错误计入步骤失败，Run 不再误报 `COMPLETED` | `ca82ba6`、`api/ai-agent-service` 148 项 + `common` 69 项 0 失败、`baseline-20261205-142117.json`（8/8）、GitNexus risk `low` |
 | 2026-12-05 | Phase 4 B6-2b 动作必填槽校验（ADV-207） | 新增 `ActionSlotResolver`（`param_mapping_json` 双层命名 + `required_slots` 分派前校验 + 空值判定）；`objectIds` 只映射对象身份参数；TOOL/SKILL 共用；缺参 400 走消息键 `ontology.messages.action-required-slots-missing`，本地兜底 + Nacos `ontology-service.yaml` | `api/ontology-service` 28 项 + `common` 69 项 0 失败、`baseline-20261205-144141.json`（8/8）、镜像 `ai-v2/ontology-service:local` 重建并 healthy、GitNexus 6 files/18 symbols/affected 0/risk `low` |
+| 2026-12-05 | Phase 4 B6-1 动作漂移结构校验（ADV-209） | 新增 `ActionDriftRules`（TOOL：服务基址/端点路径/占位符来源/参数映射/必填槽位/HTTP 方法；SKILL：目标编码/启用状态）；多原因一次列全；文案走 `ontology.messages.action-drift-*`，本地兜底 + Nacos `ontology-service.yaml` 发布回读；写清 V19 后 `ont_action` 为业务动作唯一治理面 | `api/ontology-service` 48 项 + `common` 69 项 0 失败、`baseline-20261205-151001.json`（8/8）、镜像 `ai-v2/ontology-service:local` 重建并 healthy、运行时 drift-check 65 项全 `SYNCED`、GitNexus 8 files / 46 symbols / affected 0 / risk `low` |
