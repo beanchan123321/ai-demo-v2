@@ -1,0 +1,111 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-228",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "B6-7：修复 Skill 提示词数据损坏（控制字符吞字母、换行丢失）与失效工具引用，并补一条数据驱动的回归守卫，防止同类问题再次进入 Flyway。",
+  "acceptance": [
+    {
+      "id": "AC-228-1",
+      "input": "ai_skill.instructions_md（6 个 PUBLISHED Skill）",
+      "expected": "不含任何 C0 控制字符（BEL/CR/NUL 等）；被转义吞掉的字母按原文语义还原，不是机械删除"
+    },
+    {
+      "id": "AC-228-2",
+      "input": "Skill 提示词中的工具引用",
+      "expected": "全部指向 ai_tool_registry 中 enabled=1 的工具，或已注册的本体动作（经 ontology_action_dispatch 调用）；不出现 admin_role_list / ontology_class_list 等已停用编码"
+    },
+    {
+      "id": "AC-228-3",
+      "input": "ai_skill_tool_rel / ai_agent_tool_rel",
+      "expected": "monitor-triage-sop 与 monitor-triage-assistant 不再绑定已停用的 ontology_class_list，改绑 ontology_list_classes 等启用工具"
+    },
+    {
+      "id": "AC-228-4",
+      "input": "新增回归守卫",
+      "expected": "Flyway 迁移脚本不得含 C0 控制字符；守卫失败时能报出文件与偏移，便于定位"
+    },
+    {
+      "id": "AC-228-5",
+      "input": "api/ai-agent-service 测试",
+      "expected": "全量单测 0 失败"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/ai-agent-service/**",
+      "docs/architecture/ai-agent-platform/**",
+      "agents/tasks/**"
+    ],
+    "forbidden": [
+      "common/**",
+      "gateway/**",
+      "web/**",
+      "ops/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/mandatory-delegation.md",
+    ".agent/rules/security-baseline.md",
+    ".agent/rules/db-schema-sync.md",
+    ".agent/rules/backend-standards.md",
+    ".agent/rules/testing-standards.md",
+    "docs/architecture/ai-agent-platform/B5-ontology-capability-matrix-20261205.md"
+  ],
+  "verify": [
+    "mvn -s .mvn/settings-v2.xml -pl api/ai-agent-service test",
+    "scripts/gitnexus.ps1 detect-changes -Scope all"
+  ],
+  "workflow": "java-spring-change",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/ai-agent-service/src/main/resources/db/migration/V26__20261205_repair_skill_prompts.sql",
+    "api/ai-agent-service/src/test/java/com/aidemo/api/agent/audit/SkillPromptAuditTest.java"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": null,
+    "task_key": "ADV-228",
+    "parent_key": "ADV-78",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING",
+  "result": {
+    "summary": "V26 按语义重写/修正 6 个 Skill 提示词，清理失效工具引用与绑定，新增 Flyway 文本闸门；并复核更正 B5 §10.3 的控制字符结论。",
+    "verify": [
+      "mvn -s .mvn/settings-v2.xml -pl api/ai-agent-service test -> Tests run: 182, Failures: 0, Errors: 0",
+      "Flyway ai_agent: Successfully applied 1 migration, now at version v26",
+      "ai_skill 6 行 BEL/CR/NUL 字节定位全 0，LF 命中；skill/agent 失效工具绑定 0 行",
+      "工作台实跑 12月3日异常数据 = 8（与 Doris 当日计数一致）",
+      "工作台实跑 今天登录/访问 = bean2 168 次（与 ads_ont_access_log 当日 168 条一致）"
+    ],
+    "gitnexus": "detect-changes -Scope all：仅 docs 命中，无索引符号重叠（改动为迁移脚本、测试与文档）",
+    "jira": "ADV-228 已流转完成（transitionId=31）",
+    "discovered": "G18 -> ADV-229：admin-ops-specialist 与两个 admin Skill 不在任何迁移里"
+  }
+}

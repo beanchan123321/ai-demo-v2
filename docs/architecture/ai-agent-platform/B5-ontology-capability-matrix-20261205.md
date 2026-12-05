@@ -295,14 +295,18 @@ Run 最终 `status=COMPLETED`，`final_answer` 取的是**最后一步**的结�
 
 ### 10.3 Skill 提示词数据损坏
 
+> **2026-12-05 复核更正**：下表最初用 `INSTR(instructions_md, CHAR(n))` 探测，该写法在 `utf8mb4` 文本列上会因字符集转换产生**假阳性**（对干净文本也返回位置 3）。改用字节级 `LOCATE(UNHEX('07'), CAST(instructions_md AS BINARY))` 复核后，结论如下表（原表 6 个 Skill 全部打勾是探测方法造成的误判）。
+
 | Skill | 含 `BEL(0x07)` | 含 `CR(0x0D)` |
 | --- | :---: | :---: |
-| `admin-user-offboarding-sop` | ✓ | ✗ |
 | `admin-role-audit-sop` | ✓ | ✓ |
-| `kb-qa-sop` | ✓ | ✗ |
-| `monitor-triage-sop` | ✓ | ✗ |
-| `dw-dataset-analytics-sop` | ✓ | ✗ |
-| `dw-ops-governance-sop` | ✓ | ✗ |
+| `admin-user-offboarding-sop` | ✓ | ✗ |
+| `kb-qa-sop` | ✗ | ✗ |
+| `monitor-triage-sop` | ✗ | ✗ |
+| `dw-dataset-analytics-sop` | ✗ | ✗ |
+| `dw-ops-governance-sop` | ✗ | ✗ |
+
+复核方法：在空库按顺序重放 V1~V25（跳过 V26）得到修复前基线 `ai_agent_pre_v26`，再用二进制定位逐列核对；`dw-ops-governance-sop` 未被 V26 改写过正文，其「无控制字符」结论在当前 `ai_agent` 库上同样成立。
 
 实际渲染（`admin-role-audit-sop`）：
 
@@ -312,6 +316,8 @@ Run 最终 `status=COMPLETED`，`final_answer` 取的是**最后一步**的结�
 ```
 
 同时全文用**字面 `\n` 两字符**而非换行，说明种子 SQL 的转义在写入时被二次解释。该 Skill 还引用了**注册表里不存在**的 `admin_role_list`。
+
+**更正**：「字面 `\n` 两字符」这一条复核后不成立——6 个 Skill 的正文都是真实 LF 换行（字节级 `LOCATE(UNHEX('0A'))` 命中，`LOCATE(UNHEX('5C6E'))` 全部为 0）。真实损坏只有两处：`admin-role-audit-sop` 的 `\a`（BEL）与 `\r`（CR），`admin-user-offboarding-sop` 的 `\a`（BEL）。修复见 B6-7（ADV-228）。
 
 ---
 
@@ -330,14 +336,15 @@ Run 最终 `status=COMPLETED`，`final_answer` 取的是**最后一步**的结�
 | G7 | 8 个写动作风险等级在工具表被降为 `MEDIUM` | 若以工具表做审批门禁会漏批 | §7.3 表 | P1 |
 | ~~G8~~ | 6 个类无任何动作，且发现层看不到它们 | 已修复（ADV-211）：`GET /api/ontology/classes/catalog` 返回全部在用类（含 `actionCount=0`），ADV-212 注册 `ontology_list_classes` 工具 | §3 判定列 | P1 → done |
 | ~~G9~~ | `ontology_list_actions` 不过滤 `enabled` | 已修复（ADV-211）：`POST /api/ontology/actions/available` 只返回 `enabled=1`；管理端全量接口语义不变 | `OntBindingMapper.xml:111-123` | P1 → done |
-| G10 | 6 个 Skill 的 `instructions_md` 含控制字符与字面 `\n` | 提示词被破坏，工具名不可解析 | §10.3 | P1 |
-| G11 | Skill 引用不存在/已停用的工具（`admin_role_list`、`ontology_class_list`） | 提示词教 Agent 调用不存在的工具 | §5.2、§10.3 | P1 |
+| ~~G10~~ | 2 个 Skill 的 `instructions_md` 含控制字符（`admin-role-audit-sop` BEL+CR、`admin-user-offboarding-sop` BEL） | 已修复（ADV-228）：按语义还原被吞字母并整段重写；§10.3 复核更正「6 个全含 + 字面 `\n`」为误判 | §10.3 | P1 → done |
+| ~~G11~~ | Skill 引用不存在/已停用的工具（`admin_role_list`、`admin_role_detail`、`admin_user_detail`、`kb_*`、`dw_dataset_recommend`、`ontology_class_list`） | 已修复（ADV-228）：统一改写为本体动作或本体发现工具，并清理 Skill/Agent 上指向停用工具的绑定 | §5.2、§10.3 | P1 → done |
 | G12 | `approval_status` 全 `DRAFT` 但无门禁 | 未审批本体可被全量使用 | §8 | P1 |
 | G13 | 三个日志类 `ip` 无脱敏 | 明文 IP 进入 Agent 上下文与回答 | §9 | P1 |
 | G14 | `AgentRunMetric` / `AgentStepAudit` 属性为 0 | 语义上下文无字段，只能靠数据绑定 | §4.2 | P2 |
 | G15 | 只读动作风险词汇 `LOW` vs `READ` 不统一 | 跨表比较会误判 | §7.3 | P2 |
 | G16 | 没有任何 METRIC 属性（135 属性全 `ATTRIBUTE`） | 指标类问题只能靠 `metrics` 运行时计算 | §2 | P2 |
 | G17 | 两个 Skill 未绑定业务工具 | "Skill 编排"实际是通用工具拼装 | §5.2 | P2 |
+| ~~G18~~ | `admin-ops-specialist` 与两个 admin Skill 不在任何迁移里，只存在于当前运行库 | 已修复（ADV-229）：V27 以 `NOT EXISTS` 幂等补齐 Agent、两个 Skill 与各 6 个本体工具绑定；空库重放 V1~V27 达到 5 Agent / 6 Skill | 空库重放 `ai_agent_pre_v26b` + 现有库校验和 | P1 → done |
 
 ### 11.1 缺口状态跟踪
 
@@ -347,7 +354,10 @@ Run 最终 `status=COMPLETED`，`final_answer` 取的是**最后一步**的结�
 | G5 | 已解决（ADV-207） | `ActionSlotResolver` 分派前校验 `required_slots`；`api/ontology-service` 28 项 + `common` 69 项 0 失败，基线 8/8 |
 | G2 | 已解决（ADV-209） | 结论写入 §5.3：V19 后 `ont_action` 是业务动作唯一治理面，权限码/风险等级/审计开关均以动作为准；`ai_tool_registry` 不再承载业务动作治理 |
 | G3 | 已解决（ADV-209） | 新增 `ActionDriftRules`，TOOL 校验服务基址/端点路径/占位符来源/参数映射/必填槽位/HTTP 方法；SKILL 校验目标编码与启用状态；`api/ontology-service` 48 项 0 失败 |
-| G1、G6–G17 | 待处理 | 按 §12 子批顺序推进，状态同步至计划文档「B6 子批进度」 |
+| G10 | 已解决（ADV-228） | V26 按原文语义重写 5 个 Skill、`REPLACE` 修正 1 个；空库重放 V1~V26 后 6 个 Skill 的 BEL/CR/NUL 字节全 0，LF 真实存在 |
+| G11 | 已解决（ADV-228） | 提示词统一走 `ontology_action_dispatch` / `ontology_list_*`；`ai_skill_tool_rel` 与 `ai_agent_tool_rel` 中指向「不存在或 `enabled=0`」工具的绑定为 0 行 |
+| G18 | 已解决（ADV-229） | V27 补齐 `admin-ops-specialist` / `admin-role-audit-sop` / `admin-user-offboarding-sop`；空库重放后 5 Agent / 6 Skill，三个主体各 6 个本体工具绑定且无重复 |
+| G1、G6–G9、G12–G17 | 待处理 | 按 §12 子批顺序推进，状态同步至计划文档「B6 子批进度」 |
 
 ---
 

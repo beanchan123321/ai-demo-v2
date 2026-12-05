@@ -1,0 +1,103 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-229",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "B6-7b（G18）：把只存在于运行库的 admin-ops-specialist Agent 与两个 admin Skill 补成幂等种子迁移，使空库重放后 Agent 能力与运行库一致。",
+  "acceptance": [
+    {
+      "id": "AC-229-1",
+      "input": "空库按序重放 V1~V27",
+      "expected": "ai_agent 5 个 Agent、6 个 Skill；admin-ops-specialist / admin-role-audit-sop / admin-user-offboarding-sop 均存在"
+    },
+    {
+      "id": "AC-229-2",
+      "input": "现有 ai_agent 库执行 V27",
+      "expected": "行数与内容不变（幂等，不覆盖运行态人工编辑）"
+    },
+    {
+      "id": "AC-229-3",
+      "input": "三个主体的工具绑定",
+      "expected": "均绑定 ontology_action_dispatch / ontology_action_dry_run / ontology_list_actions / ontology_list_classes / ontology_preview_objects / ontology_resolve_context，且无重复行"
+    },
+    {
+      "id": "AC-229-4",
+      "input": "api/ai-agent-service 测试",
+      "expected": "全量单测 0 失败"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/ai-agent-service/**",
+      "docs/architecture/ai-agent-platform/**",
+      "agents/tasks/**"
+    ],
+    "forbidden": [
+      "common/**",
+      "gateway/**",
+      "web/**",
+      "ops/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/mandatory-delegation.md",
+    ".agent/rules/db-schema-sync.md",
+    ".agent/rules/backend-standards.md",
+    "docs/architecture/ai-agent-platform/B5-ontology-capability-matrix-20261205.md"
+  ],
+  "verify": [
+    "mvn -s .mvn/settings-v2.xml -pl api/ai-agent-service test"
+  ],
+  "workflow": "java-spring-change",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/ai-agent-service/src/main/resources/db/migration/V27__20261205_seed_admin_ops_expert.sql"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": null,
+    "task_key": "ADV-229",
+    "parent_key": "ADV-78",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING",
+  "result": {
+    "summary": "V27 幂等补齐 admin-ops-specialist 与两个 admin Skill，空库重放达到 5 Agent / 6 Skill，现有库内容不变。",
+    "evidence": [
+      "空库基线 ai_agent_pre_v26b 执行 V26+V27：agents=5, skills=6, admin_agents=1, admin_skills=2",
+      "三个 admin 主体各绑定 6 个本体工具，COUNT(*)=COUNT(DISTINCT tool_code)",
+      "重复执行 V27 无新增行",
+      "现有 ai_agent 库执行 V27 前后四张表 CHECKSUM TABLE 完全一致",
+      "mvn -s .mvn/settings-v2.xml -pl api/ai-agent-service test: 182 tests, 0 failures",
+      "Flyway ai_agent now at version v27, success=1; container healthy; /actuator/health=200"
+    ],
+    "completed_at": "2026-12-05",
+    "jira": "ADV-229 已流转完成（transitionId=31）",
+    "gitnexus": "detect-changes -Scope all：7 个文件均无索引符号重叠；analyze 因 worker startup crash 失败，本次改动仅 SQL 迁移、测试与文档，不涉及 Java 业务符号，按 UNKNOWN 文本确认放行"
+  }
+}

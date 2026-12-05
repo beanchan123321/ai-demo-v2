@@ -201,7 +201,8 @@
 | B6-4 | G1、G6、G7、G15：治理元数据 | 数据 + 校验脚本 | 待开始 |
 | B6-5 | G13：日志类 IP 脱敏 | 数据 + `api/ontology-service` | 待开始（需 Bean 定脱敏口径） |
 | B6-6 | G12：`approval_status` 门禁 | `api/ontology-service` | 待开始（需 Bean 定策略） |
-| B6-7 | G10、G11：Skill 提示词数据 | Flyway 数据修复 | 待开始 |
+| B6-7 | G10、G11：Skill 提示词数据 | Flyway 数据修复 | done（ADV-228） |
+| B6-7b | G18：admin 专家/技能只在运行态存在 | Flyway 幂等种子 | done（ADV-229） |
 | B6-8 | G14、G16、G17：属性/指标补全 | `api/ontology-service` + 数据 | 待开始 |
 
 #### B6-2a 执行结论（ADV-205，2026-12-05）
@@ -227,6 +228,34 @@
 回归：`api/ai-agent-service` 155 项测试 0 失败（含新增 `ToolResponseCacheTest` 8 项：缓存范围、租户隔离、参数顺序无关、TTL 过期、非正 TTL 关闭、空结果不写、嵌套参数规范化）、`api/ontology-service` 全模块 0 失败、`@web/agent` 构建通过；GitNexus `detect-changes --scope all` = 26 files / 187 symbols / affected 0 / risk `low`，`PlatformToolExecutor` 上游 direct 2、`ToolRegistryService` 上游 direct 1、affected processes 0。
 
 **运行态验证（2026-12-05）**：镜像 `ai-v2/ai-agent-service:local`、`ai-v2/ontology-service:local` 重建后容器均 healthy；Flyway `ai_agent` 库版本 25 `success=1`，`ai_tool_registry.request_body_template` 列已存在；`ontology_list_classes` 指向 `/api/ontology/classes/catalog`、`ontology_list_actions` 指向 `/api/ontology/actions/available`、`ontology_preview_objects` 路径参数改为 `{classCode}`。绑定校验：已绑定 `ontology_list_actions` 但缺 `ontology_list_classes` 的 Agent 与 Skill 均为 0。Agent 工作台基线 8/8 PASS（`baseline-20261205-161536.json`），其中「12月3日有多少异常数据」不再索要 `classCode`/`datasetId`；原始问句「今天有多少人登录过系统，他们是谁，访问过什么模块」实跑返回 bean2 及 monitor/admin/agent/warehouse/bi/kb 六个模块的访问次数，并说明审计日志口径（`baseline-20261205-161708.json`）。
+
+#### B6-7 执行结论（ADV-228，2026-12-05）
+
+**修复范围（V26）**：`admin-role-audit-sop`、`admin-user-offboarding-sop`、`kb-qa-sop`、`monitor-triage-sop` 整段重写，`dw-dataset-analytics-sop` 用 `REPLACE` 精准替换一句。
+
+- **控制字符**：不做机械删除（那只会留下 `dmin_role_list` 这类残词），而是按原文语义把被 `\a`/`\r` 吞掉的字母补回（`admin_role_list`、`admin_role_detail`、`admin_user_detail`、`role:*`、`approvalTicketId`），再以完整干净文本重写。
+- **失效工具**：`admin_role_list` / `admin_role_detail` / `admin_user_detail` / `kb_wiki_lookup` / `kb_hybrid_search` / `kb_wiki_resynthesize` / `dw_dataset_recommend` 统一改写为同名本体动作，经 `ontology_action_dispatch` 调用；`ontology_class_list`（V6/V19 已停用）改写为 `ontology_list_classes` + `ontology_preview_objects`。
+- **绑定清理**：删除 Skill / Agent 上所有指向「`ai_tool_registry` 无该行或 `enabled=0`」的绑定；对**已绑定 `monitor_alert_query`** 的主体（事实条件，不枚举编码）补齐 `ontology_list_classes` / `ontology_list_actions` / `ontology_preview_objects` / `ontology_resolve_context`，只在缺失时插入。
+
+**回归守卫**：新增 `SkillPromptAuditTest`，两条闸门都只描述「迁移脚本不该长什么样」，不含业务话术——(1) 迁移脚本不得含除 TAB/LF/CR 外的 C0 控制字符（含注释区）；(2) 可执行 SQL 不得出现会静默产出非预期控制字符的转义（`\a`/`\b`/`\0`/`\Z`/裸 `\r`）。刻意放行 `\n`、`\t`、`\r\n`：这是写迁移时明确想要的行内换行与缩进，历史 V21~V25 一直在用，禁掉只会逼出大范围豁免。注释区先用「空格遮蔽、保留偏移」的迷你词法器剥掉，报错仍能对回源文件行列。
+
+**复核更正**：B5 §10.3 原表用 `INSTR(instructions_md, CHAR(n))` 探测，在 `utf8mb4` 列上会假阳性（对干净文本也返回位置 3）。改用 `LOCATE(UNHEX('07'), CAST(instructions_md AS BINARY))` 后，在空库重放 V1~V25 得到的修复前基线上复核：只有 `admin-role-audit-sop`（BEL+CR）与 `admin-user-offboarding-sop`（BEL）两个 Skill 真的含控制字符，且 6 个 Skill 都没有字面 `\n`。矩阵文档已按此更正。
+
+**验证**：`api/ai-agent-service` 全量 182 项测试 0 失败；镜像重建后 Flyway 在 `ai_agent` 库成功应用 V26（`now at version v26`）；运行库 6 个 Skill 的 BEL/CR/NUL 字节定位全为 0、LF 真实存在；Skill / Agent 中指向不存在或停用工具的绑定为 0 行。Agent 工作台实跑「12月3日有多少异常数据」返回 8 条（与 Doris `ads_ont_exception_log` / `operation_exception_log_cdc_data` 当天计数一致），「今天有多少人登录过系统，他们是谁，访问过什么模块」返回 bean2 当天 168 次访问及 monitor/admin/agent/warehouse/bi/kb 六个模块（与 `ads_ont_access_log` 当日 168 条一致）。
+
+**顺带发现（另立 ADV-229 / G18）**：把 V1~V25 重放到空库后只有 4 个 Agent、4 个 Skill，`admin-ops-specialist` 与两个 admin Skill 不在任何迁移里。V26 对它们的 UPDATE 在新库上是空操作，等于修复只对当前这套库有效。
+
+#### B6-7b 执行结论（ADV-229，2026-12-05）
+
+**修复范围（V27）**：用 `NOT EXISTS (tenant_id, code, deleted=0)` 幂等补齐 `admin-ops-specialist`、`admin-role-audit-sop`、`admin-user-offboarding-sop`，并只对缺失的 `(subject_id, tool_code)` 补 6 个本体工具绑定：`ontology_action_dispatch`、`ontology_action_dry_run`、`ontology_list_actions`、`ontology_list_classes`、`ontology_preview_objects`、`ontology_resolve_context`。不枚举其他 Agent/Skill 编码，不覆盖运行态人工编辑。
+
+**边界修正**：初稿含一条把现有 Agent 提示词 `6.` 改为 `5.` 的 `UPDATE`，会违反「现有库内容不变」，已在执行前删除；V27 现在是纯补缺迁移。
+
+**验证**：
+
+- 临时库 `ai_agent_pre_v26b` 从 V1~V25 基线依次执行 V26、V27：Agent 4→5、Skill 4→6，三个 admin 主体均存在，各 6 个工具绑定且 `COUNT(*) = COUNT(DISTINCT tool_code)`；再次执行 V27 无新增。
+- 现有 `ai_agent` 库执行 V27 前后，`ai_agent` / `ai_skill` / `ai_agent_tool_rel` / `ai_skill_tool_rel` 四张表 `CHECKSUM TABLE` 完全一致。
+- `api/ai-agent-service` 全量 182 项测试 0 失败；镜像重建后 Flyway 成功应用 V27（`now at version v27`），容器 healthy，`/actuator/health` 返回 200。
 
 ### B7：提示词单一事实源整合（Phase 5）
 
