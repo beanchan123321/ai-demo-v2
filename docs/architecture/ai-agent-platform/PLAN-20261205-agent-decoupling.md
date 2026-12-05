@@ -69,7 +69,7 @@
 | B4 | 语义角色声明 UI 补齐 | Phase 1 收尾 | done（ADV-202） | 数据集管理页可编辑 `semantic_role` |
 | B5 | 本体能力覆盖矩阵审计（只审计不改码） | Phase 4 | done（ADV-203） | [B5 矩阵](./B5-ontology-capability-matrix-20261205.md)：18 类全覆盖 + 17 项缺口 + B6 子批建议，Bean 已确认按 §12 顺序推进 |
 | B6 | 本体缺口补齐（按矩阵拆子批） | Phase 4 | 进行中（ADV-208 Story） | 8 个子批 B6-1 ~ B6-8；B6-1 done（ADV-209）、B6-2a done（ADV-205）、B6-2b done（ADV-207）、B6-3 done（ADV-211/212）、B6-4 done（ADV-230）、B6-5 done（ADV-231），其余见 §B6 子批进度 |
-| B7 | 提示词单一事实源整合 | Phase 5 | 进行中（ADV-233） | 通用规则改 `ai-agent.prompt-fragments`（按绑定工具追加）+ V29 幂等去重迁移；承接 B3 台账的 223 条债务，剩余两项另立批次 |
+| B7 | 提示词单一事实源整合 | Phase 5 | 进行中（ADV-233 done / ADV-234 done） | B7-1 通用规则改 `ai-agent.prompt-fragments` + V29 幂等去重；B7-2 配置类默认值清零 + 启动期校验 + 回归闸门（台账债务 217→103）；剩余 DTO 校验文案与两处提示词正文另立批次 |
 | B8 | 治理工具关闭态 | Phase 5 | 待开始 | `task_packet.py` 合法关闭态（走规范提案） |
 | B9 | Nacos 热更新评估 | 独立 | 待开始 | 是否引入 `@RefreshScope` 的结论与代价 |
 | B10 | 意图识别模型化 | 独立 | done（另立计划） | 已迁到可配置模型路由 + 提示词外置 + 评测集，见 [B10/B11 计划](./PLAN-20261205-b10-b11.md)；换模型仍属独立技术选型 |
@@ -331,7 +331,26 @@ B3 台账把待收敛项分成了三类，B7 一并承接（收敛后台账条�
 - V29 幂等迁移清理库内重复段：4 个 Agent 尾部的「本体类发现」段删除；`dw-data-specialist` 的 12–22 重新连续编号、交叉引用改为「第 13 条」；`bean2` 改为 `<username>`、占位省略号改为 `<关键词>`；空库重放同步修正 V27 种子编号。Skill 尾部重复脚注一并删除。
 - 运行态证据：库内三处重复段计数 0；5 个绑定 `ontology_list_classes` 的专家自动命中同一片段；Flyway v29 `success=1`；新镜像 healthy；基线 8/8（`baseline-20261206-002100.json`）。
 
-剩余（另立批次）：`AiAgentProperties` 120 条中文默认值改空默认 + 启动期必填校验；DTO 28 条 `@NotNull(message=...)` 改消息键；`AgentQueryRewriteService` / `RouteEvalService` 的提示词正文迁移。
+**B7-2 配置类默认值收敛（ADV-234，2026-12-06，已完成）**
+
+审计基线 `api/ai-agent-service/target/config-default-audit.txt`：142 行，`SAME` 133、`DIFF` 9。按「Java 默认值」与「application.yaml / Nacos」的关系分三类处理：
+
+| 分类 | 判定 | 处理结论 |
+| --- | --- | --- |
+| 重复 | Java 与 YAML 同键：133 条 `SAME` + 9 条 `DIFF`（Java 侧为空串/空集合，YAML 有值） | Java 侧全部改为空值，YAML/Nacos 成为唯一事实源；9 条 `DIFF` 不再「回落 Java 默认」，改为配置缺失即启动失败 |
+| 仅 Java | 引擎协议常量（澄清选项 id `OTHER`、序号选择）与 HTTP 客户端安全下限（`Math.max(timeout, 5000/3000)`） | 保留。它们不是业务口径：前者是前后端协议，后者是缺配置时的客户端下限，且真实超时已由配置必填校验兜住 |
+| 仅 YAML | `semantic.trace-level`（logback 直接读取）、`error-messages`（B2 已外置）、`prompt-fragments`（B7-1）、`service-urls`、`dataset-action-codes` 等 | 保持配置唯一来源，Java 不新增副本 |
+
+具体收敛内容：
+
+1. **文案与业务编码清零**：`AiAgentProperties` 的模型反馈、用户答案模板、流程话术、交互词表、治理词表、错误文案、服务地址、Agent/工具/动作编码全部改为空默认；解析方法只做 trim，不再内置业务编码兜底。数值项（`default-tenant-id`、缓存 TTL、token 预算、工具/AI 超时、置信度阈值、模块展示上限、治理超时）同样去掉 Java 副本。
+2. **启动期校验**：新增 `AiAgentConfigValidator`。结构性必需项（服务地址、Agent 编码、工具编码、动作词表、交互词表、治理口径、数值正数/阈值区间）缺失或越界直接拒绝启动并列出键名；纯文案段（`messages` / `feedback` / `answerTemplates` / `errorMessages`）缺失只记 error 日志，不阻断链路，同时由绑定测试断言真实 `application.yaml` 已补齐。
+3. **回归闸门**：新增 `AiAgentPropertiesDefaultGuardTest`，反射遍历全部字段（含嵌套配置段），Java 侧一旦重新出现非空字符串、非零数值或非空集合即失败；闸门不维护字段名单，新增字段自动纳入。
+4. **测试装配改真实配置**：新增 `AgentPropertiesFixture.fromApplicationYaml()`，单测走与启动一致的 Spring Binder 绑定真实 `application.yaml`；只有专门验证「空配置/校验失败」的用例才 `new AiAgentProperties()`。
+5. **台账下降**：`AiAgentProperties` 的 118 条 `DEBT` 清零，B3 台账债务 217 → 103；`AiAgentConfigValidator` 的启动诊断文本按「运维/开发可见、键名由代码拼出」归为 `LANGUAGE_SHAPE`，不计入业务话术债务。
+6. **去掉便捷构造陷阱**：删除 `TenantInterceptor(long)` 这个会用 `new AiAgentProperties()` 造空配置的构造，只保留容器注入入口。
+
+剩余（另立批次）：DTO 28 条 `@NotNull(message=...)` 改消息键；`AgentQueryRewriteService` / `RouteEvalService` 的提示词正文迁移。
 
 ### B8：治理工具关闭态（Phase 5）
 
@@ -499,7 +518,7 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 | ~~澄清选项标签与取消/继续识别词仍硬编码~~ | Phase 3 第三批审计 | 已解决：B1（ADV-199）外置为 `ai-agent.interaction.*`，前端改消费后端下发文案与 token |
 | 接口层中文错误文案重复（`运行记录不存在` 5 处等） | Phase 3 第三批审计 | B2 |
 | ~~中文串清理靠人肉 `rg`，无机器闸门，易回潮~~ | Phase 3 第三批审计 | 已解决：B3（ADV-201）新增 307 条台账 + 审计测试，新增未登记字面量直接失败 |
-| 配置类默认值与 YAML/Nacos 重复（`AiAgentProperties` 120 条中文默认值） | B3 台账 | B7（改空默认 + 启动期必填校验） |
+| ~~配置类默认值与 YAML/Nacos 重复（`AiAgentProperties` 120 条中文默认值）~~ | B3 台账 | 已解决：B7-2（ADV-234）改空默认 + `AiAgentConfigValidator` 启动期校验 + `AiAgentPropertiesDefaultGuardTest` 回归闸门；台账债务 217→103 |
 | DTO 参数校验文案写死（28 条 `@NotNull(message=...)`） | B3 台账 | B7（Bean Validation 消息键） |
 | 提示词正文写在 Java（`AgentQueryRewriteService` / `RouteEvalService` / 编排层提示片段） | B3 台账 | 编排层通用片段已由 B7（ADV-233）改 `ai-agent.prompt-fragments`；`AgentQueryRewriteService` / `RouteEvalService` 待下一批迁移 |
 | ~~`semantic_role` 只有内部 API，业务方无声明入口~~ | Phase 1 收尾核实 | 已解决：B4（ADV-202）新增租户批量声明接口与数据集管理页语义角色列 |
@@ -543,3 +562,4 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 | 2026-12-05 | Phase 4 B6-4 治理元数据对齐（ADV-230） | 新增 `governance-report` / `governance-align` 数据驱动比对与单向对齐；V28 一次性修数；`ont_action` 为业务动作唯一治理面 | `70a13e6`、`api/ai-agent-service` 197 项测试 0 失败、库内差异 0、GitNexus 11 files / 13 symbols / affected 0 / risk `low` |
 | 2026-12-05 | Phase 4 B6-5 IP 脱敏与连带缺陷（ADV-231） | 通用 `IP` 规则编码 + V8 绑定配置；雪花 ID 防误判统一实现；动作结果按数据集标识跨类匹配脱敏；动作编码透明转发；访问模块不再把 IP/URL 当模块 | `api/ai-agent-service` 198 项 + `gateway/admin-gateway` 37 项 + `common` 73 项 + `api/ontology-service` 62 项 + `api/ai-gateway-service` 20 项测试 0 失败；GitNexus 13 files / 19 symbols / affected 0 / risk `low`；运行 `387623352635752448`、`387623298143354880` |
 | 2026-12-05 | Phase 5 B7-1 提示词单一事实源（ADV-233） | 通用规则改 `ai-agent.prompt-fragments`（`text` + `when-tools`），`AgentPromptComposer` 按实际可用工具追加、已存在不重复；V29 幂等迁移清库内重复段/断号/示例用户名，空库重放同步 | `api/ai-agent-service` 207 项测试 0 失败；Flyway v29 success=1；Nacos 发布回读与合并文件逐字一致；库内重复段计数 0；`baseline-20261206-002100.json`（8/8） |
+| 2026-12-06 | Phase 5 B7-2 配置默认值收敛（ADV-234） | `AiAgentProperties` 文案/业务编码/服务地址/词表/数值默认全部清零，YAML/Nacos 成唯一事实源；新增 `AiAgentConfigValidator` 启动期校验（结构缺失/越界拒启，文案缺失仅告警）；`AiAgentPropertiesDefaultGuardTest` 反射闸门；单测改绑定真实 `application.yaml`；删除 `TenantInterceptor(long)` 空配置构造 | `api/ai-agent-service` 211 项测试 0 失败、`baseline-20261206-055631.json`（8/8，部署新镜像后）、镜像 `ai-v2/ai-agent-service:local` 重建并 healthy、GitNexus changed 23 affected 1229 risk `critical` 已人工核实（配置类注入面，索引将同名内部类与跨模块通用方法放大） |

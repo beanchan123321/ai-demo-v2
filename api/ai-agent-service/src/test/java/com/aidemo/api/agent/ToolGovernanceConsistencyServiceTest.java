@@ -2,6 +2,7 @@ package com.aidemo.api.agent;
 
 import com.aidemo.api.agent.client.OntologyActionCatalogClient;
 import com.aidemo.api.agent.client.OntologyActionCatalogClient.ActionSnapshot;
+import com.aidemo.api.agent.config.AgentPropertiesFixture;
 import com.aidemo.api.agent.config.AiAgentProperties;
 import com.aidemo.api.agent.entity.AiToolRegistry;
 import com.aidemo.api.agent.mapper.AiToolRegistryMapper;
@@ -50,7 +51,8 @@ class ToolGovernanceConsistencyServiceTest {
 
     @BeforeEach
     void setUp() {
-        properties = new AiAgentProperties();
+        // 风险等价词表与允许等级属于配置事实：按真实 application.yaml 装配
+        properties = AgentPropertiesFixture.fromApplicationYaml();
         service = new ToolGovernanceConsistencyService(toolMapper, actionCatalogClient,
                 new SnowflakeIdGenerator(1, 1), properties);
     }

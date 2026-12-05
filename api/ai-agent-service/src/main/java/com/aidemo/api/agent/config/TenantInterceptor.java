@@ -23,10 +23,13 @@ public class TenantInterceptor implements HandlerInterceptor {
     private final RedisPermissionReader permissionReader;
     private final AgentErrorMessages errors;
 
-    public TenantInterceptor(long defaultTenantId) {
-        this(defaultTenantId, new RedisPermissionReader(null), new AgentErrorMessages(new AiAgentProperties()));
-    }
-
+    /**
+     * 唯一构造入口：依赖必须由容器注入。
+     *
+     * <p>刻意不提供「只传 defaultTenantId」的便捷构造：那会用 {@code new AiAgentProperties()}
+     * 造出一个空配置，错误文案变成空串。配置收敛后 Java 侧不再有默认文案兜底，
+     * 这种对象只应出现在专门的降级/校验测试里。
+     */
     public TenantInterceptor(long defaultTenantId, RedisPermissionReader permissionReader,
                              AgentErrorMessages errors) {
         this.defaultTenantId = defaultTenantId;

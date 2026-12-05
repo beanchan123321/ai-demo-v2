@@ -2,7 +2,7 @@ package com.aidemo.api.agent;
 
 import com.aidemo.api.agent.client.AiGatewayClient;
 import com.aidemo.api.agent.client.PlatformToolExecutor;
-import com.aidemo.api.agent.config.AiAgentProperties;
+import com.aidemo.api.agent.config.AgentPropertiesFixture;
 import com.aidemo.api.agent.config.TenantContext;
 import com.aidemo.api.agent.dto.AgentDtos;
 import com.aidemo.api.agent.dto.PendingAction;
@@ -89,7 +89,7 @@ class PendingActionFsmTest {
         store = new PendingActionStore(redisTemplate, om);
         service = new AgentOrchestratorService(
                 agentMapper, skillMapper, toolMapper, runMapper,
-                aiGatewayClient, toolExecutor, new ToolResultTrimmer(om), new AiAgentProperties(),
+                aiGatewayClient, toolExecutor, new ToolResultTrimmer(om), AgentPropertiesFixture.fromApplicationYaml(),
                 new SnowflakeIdGenerator(1, 1), om, store);
 
         TenantContext.set(new TenantContext.Ctx(1L, 100L, "bean", Set.of("user:status")));

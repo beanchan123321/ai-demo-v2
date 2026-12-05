@@ -22,9 +22,20 @@ import java.util.Set;
 @SuppressWarnings("java:S9438")
 public class AiAgentProperties {
 
-    private long defaultTenantId = 1L;
-    /** 模型推理网关地址（AiGatewayClient 专用；工具目标服务地址见 {@link #serviceUrls}）。 */
-    private String aiGatewayUrl = "http://ai-gateway-service:8093";
+    /**
+     * 缺省租户：唯一事实源是 {@code ai-agent.default-tenant-id}。
+     *
+     * <p>Java 侧不保留默认值，避免「配置改了一个数、代码里还留着一个数」；
+     * 未配置或非正数由 {@code AiAgentConfigValidator} 在启动期拦截。
+     */
+    private long defaultTenantId;
+    /**
+     * 模型推理网关地址（AiGatewayClient 专用；工具目标服务地址见 {@link #serviceUrls}）。
+     *
+     * <p>唯一事实源是 {@code application.yaml} / Nacos；Java 侧不再保留第二份地址。
+     * 缺失时由 {@code AiAgentConfigValidator} 在启动期直接拦截，避免运行时拼出非法 URL。
+     */
+    private String aiGatewayUrl = "";
     /**
      * 工具目标服务编码 -> 基址。
      *
@@ -44,12 +55,14 @@ public class AiAgentProperties {
      * 允许本地缓存的工具编码（只读发现类）。缓存键含租户，本体变更事件按租户失效。
      */
     private List<String> cacheableToolCodes = new ArrayList<>();
-    /** 工具响应本地缓存 TTL（毫秒）。 */
-    private long toolCacheTtlMs = 60_000L;
-    private int tokenBudgetPerRun = 32000;
-    private int toolTimeoutMs = 15000;
+    /** 工具响应本地缓存 TTL（毫秒）；未配置由启动期校验拦截。 */
+    private long toolCacheTtlMs;
+    /** 单次运行 token 预算；未配置由启动期校验拦截。 */
+    private int tokenBudgetPerRun;
+    /** 工具调用超时（毫秒）；未配置由启动期校验拦截。 */
+    private int toolTimeoutMs;
     /** AI 推理读超时（毫秒）：模型生成耗时常超过工具超时，必须独立配置 */
-    private int aiChatTimeoutMs = 60000;
+    private int aiChatTimeoutMs;
     /**
      * 兼容键：单一意图判定模型别名。
      *
@@ -57,7 +70,8 @@ public class AiAgentProperties {
      * 由 {@code application.yaml} / Nacos 提供本地兜底，Java 不再内置模型别名。
      */
     private String rewriteModelAlias = "";
-    private double rewriteConfidenceThreshold = 0.7;
+    /** 意图判定置信度阈值，取值区间 (0, 1]；未配置由启动期校验拦截。 */
+    private double rewriteConfidenceThreshold;
     /**
      * 前置意图判定（{@code AgentQueryRewriteService}）配置。
      *
@@ -90,32 +104,29 @@ public class AiAgentProperties {
      * <p>编排层需要据此判断「取数 SOP 常驻、数据集参数校验、人员访问确定性渲染」是否生效，
      * 但「哪个 Agent 是数仓专家」属于部署事实而不是编排逻辑，放配置避免代码里再出现承接编码。
      */
-    private String datasetSpecialistCode = "dw-data-specialist";
+    private String datasetSpecialistCode = "";
     /** 账号/权限/访问概览类能力的承接专家编码（配置项，代码不写死）。 */
-    private String userAccessSpecialistCode = "admin-ops-specialist";
+    private String userAccessSpecialistCode = "";
     /** 允许直接调用统一动作入口的领域专家编码（能力边界，配置项）。 */
-    private List<String> ontologyDispatchSpecialistCodes =
-            new ArrayList<>(List.of("dw-data-specialist", "admin-ops-specialist", "kb-qa-specialist"));
+    private List<String> ontologyDispatchSpecialistCodes = new ArrayList<>();
     /**
      * 统一本体动作入口的工具编码。
      *
      * <p>编排层需要识别「这一次调用是不是统一动作入口」，但编码本身是工具注册表里的数据，
      * 属于部署事实而不是编排逻辑：改编码只改配置，不在 Java 分支里写死。
      */
-    private String ontologyDispatchToolCode = "ontology_action_dispatch";
+    private String ontologyDispatchToolCode = "";
     /**
      * 本体对象预览工具编码：缺少 {@code classCode} 时的反馈分支按它识别。
      */
-    private String ontologyPreviewToolCode = "ontology_preview_objects";
+    private String ontologyPreviewToolCode = "";
     /**
      * 数仓专家可用的本体工具编码集合（含统一动作入口）。
      *
      * <p>这是「数仓专家能力边界」的配置声明：新增只读本体工具只改配置，
      * 不改子专家工具过滤分支。
      */
-    private List<String> datasetOntologyToolCodes = new ArrayList<>(List.of(
-            "ontology_resolve_context", "ontology_list_actions", "ontology_preview_objects",
-            "ontology_action_dry_run", "ontology_action_dispatch"));
+    private List<String> datasetOntologyToolCodes = new ArrayList<>();
     /**
      * 数据集动作编码词表（数据侧事实）。
      *
@@ -218,32 +229,28 @@ public class AiAgentProperties {
     /**
      * 数据集动作编码词表。
      *
-     * <p>默认值与历史行为一致；换动作编码只改配置。{@code readOnly} 是数仓专家可执行的动作白名单，
-     * {@code requireDatasetId} 是「执行前必须带 datasetId」的动作（不含 {@link #query}，
-     * 查询动作有自己的缺参提示文案），{@code legacyDirect} 是 V19 前的直连工具编码。
+     * <p>唯一事实源是 {@code application.yaml} / Nacos，Java 侧不保留第二份编码副本；
+     * 缺失时由 {@code AiAgentConfigValidator} 在启动期拦截。{@code readOnly} 是数仓专家
+     * 可执行的动作白名单，{@code requireDatasetId} 是「执行前必须带 datasetId」的动作
+     * （不含 {@link #query}，查询动作有自己的缺参提示文案），{@code legacyDirect} 是
+     * V19 前的直连工具编码。
      */
     @Data
     public static class DatasetActionCodes {
         /** 数据集认知目录动作：一次返回摘要、推荐维度指标与字段语义 */
-        private String catalog = "dw_dataset_catalog";
+        private String catalog = "";
         /** 数据集列表动作 */
-        private String list = "dw_dataset_list";
+        private String list = "";
         /** 字段/维度指标推荐动作 */
-        private String recommend = "dw_dataset_recommend";
+        private String recommend = "";
         /** 聚合查询动作 */
-        private String query = "dw_dataset_query";
+        private String query = "";
         /** 数仓专家允许执行的只读动作白名单 */
-        private List<String> readOnly = new ArrayList<>(List.of(
-                "dw_dataset_list", "dw_dataset_fields", "dw_dataset_digest",
-                "dw_dataset_schema", "dw_dataset_recommend", "dw_dataset_query",
-                "dw_dataset_catalog"));
+        private List<String> readOnly = new ArrayList<>();
         /** 执行前必须带 datasetId 的动作（不含 query） */
-        private List<String> requireDatasetId = new ArrayList<>(List.of(
-                "dw_dataset_fields", "dw_dataset_digest", "dw_dataset_schema",
-                "dw_dataset_recommend"));
+        private List<String> requireDatasetId = new ArrayList<>();
         /** V19 前的直连数据集工具编码（保留兼容校验，已停用） */
-        private List<String> legacyDirect = new ArrayList<>(List.of(
-                "dw_ai_query", "dw_ai_recommend", "dw_ai_schema", "dw_ai_digest"));
+        private List<String> legacyDirect = new ArrayList<>();
     }
 
     /**
@@ -291,58 +298,47 @@ public class AiAgentProperties {
     @Data
     public static class ModelFeedback {
         /** 同一委派任务重复超限：结构化拒绝，终止重复烧 token */
-        private String repeatDelegation = "{\"status\":\"REPEAT_DELEGATION\",\"message\":\"同一委派任务已执行 {times} 次，"
-                + "为避免重复执行已停止；请基于已有结果作答。\"}";
+        private String repeatDelegation = "";
         /** 同一子工具调用重复超限 */
-        private String repeatToolCall = "{\"status\":\"REPEAT_TOOL_CALL\",\"message\":\"同一工具调用已重复 {times} 次，"
-                + "为避免空转已停止；请基于已有结果作答或如实说明失败。\"}";
+        private String repeatToolCall = "";
         /** 子专家调用了未解锁/无权的工具 */
-        private String toolNotUnlocked = "工具 `{tool}` 不在当前已解锁白名单内或当前用户无权访问。";
+        private String toolNotUnlocked = "";
         /** 主管层越界调用领域工具：能力边界由 supervisor-blocked-tools 判定，这里只回结构化拒绝 */
-        private String toolBlockedForRole = "{\"status\":\"TOOL_NOT_ALLOWED_FOR_ROLE\",\"toolCode\":\"{tool}\","
-                + "\"message\":\"该工具仅对领域专家开放，主管层不直接执行；请按系统提示中的委派规则继续。\"}";
+        private String toolBlockedForRole = "";
         /** 把 Tool 当 Skill 加载 */
-        private String skillIsTool = "`{code}` 是已解锁工具（Tool），不是 Skill；"
-                + "请改用 action='call_tool' 与 toolCode='{code}' 调用。";
+        private String skillIsTool = "";
         /** Skill 未挂载或未发布 */
-        private String skillNotMounted = "Skill `{code}` 未挂载或未发布。";
+        private String skillNotMounted = "";
         /** 委派目标不可用 */
-        private String delegateTargetUnavailable = "目标专职智能体 `{code}` 不可用。";
+        private String delegateTargetUnavailable = "";
         /** 非数仓专家缺少 classCode */
-        private String missingClassCode = "ontology_preview_objects 缺少 classCode。请提供已知本体类编码后再调用。";
+        private String missingClassCode = "";
         /** 数仓专家缺少 classCode：给出首选取数路径 */
-        private String missingClassCodeForDataset = "ontology_preview_objects 缺少 classCode。"
-                + "数仓查询请先使用系统提供的数据集清单，并优先通过 dw_dataset_query 执行聚合。";
+        private String missingClassCodeForDataset = "";
         /** 数仓专家请求了非只读动作 */
-        private String datasetReadOnlyActionsOnly = "数仓专家仅允许经本体执行已登记的数据集只读查询动作。";
+        private String datasetReadOnlyActionsOnly = "";
         /** dw_dataset_query 缺少 datasetId */
-        private String missingDatasetId = "dw_dataset_query 缺少 datasetId。请先通过 dw_dataset_list 或 "
-                + "ontology_preview_objects(classCode=DwDataset)发现当前用户可见的数据集，再选择匹配的数据集继续查询；"
-                + "不要要求用户提供内部 datasetId。";
+        private String missingDatasetId = "";
         /** 其他数据集动作缺少 datasetId */
-        private String missingDatasetIdForAction = "{action} 缺少 datasetId。请先发现当前用户可见的数据集并匹配业务名称后继续。";
+        private String missingDatasetIdForAction = "";
         /** 动作的 datasetId 不在本次可见清单内 */
-        private String datasetIdNotVisible = "{action} 的 datasetId 不在本次已发现的当前用户可见数据集清单中。"
-                + "请从清单选择数据集，或先澄清业务范围；本次未执行该数据集操作。";
+        private String datasetIdNotVisible = "";
         /** 直连数仓工具缺少 datasetId */
-        private String missingDatasetIdForTool = "{tool} 缺少 datasetId。请先发现当前用户可见的数据集并选择匹配项后继续。";
+        private String missingDatasetIdForTool = "";
         /** 直连数仓工具的 datasetId 不在本次可见清单内 */
-        private String datasetIdNotVisibleForTool = "{tool} 的 datasetId 不在本次已发现的当前用户可见数据集清单中。"
-                + "请从清单选择数据集，或先澄清业务范围；本次未执行该数据集操作。";
+        private String datasetIdNotVisibleForTool = "";
         /** 过滤取值不在数据集声明的枚举内 */
-        private String enumValueNotDeclared = "字段 {column} 的取值「{value}」不在数据集声明的枚举内。可选值：{options}。"
-                + "请改用其中之一的码值或中文名。";
+        private String enumValueNotDeclared = "";
         /** 过滤字段不是该数据集的物理列 */
-        private String columnNotFound = "{param} 里的字段「{column}」不存在。该数据集可用字段：{columns}。"
-                + "请改用其中之一的物理列名。";
+        private String columnNotFound = "";
         /** 校验信号：回答含未填充占位符（行为由 Agent 提示词定义，代码只给信号） */
-        private String placeholderSignal = "[校验未通过] UNFILLED_PLACEHOLDER：上一轮回答含未填充的方括号占位符。";
+        private String placeholderSignal = "";
         /** 校验信号：尚未取得聚合结果（行为由 Agent 提示词定义） */
-        private String missingAggregateSignal = "[校验未通过] MISSING_AGGREGATE_RESULT：datasetId={id}（{name}）。";
+        private String missingAggregateSignal = "";
         /** 校验信号：本轮工具调用已达上限 */
-        private String toolCapSignal = "[工具上限] 本轮工具调用已达上限。";
+        private String toolCapSignal = "";
         /** 子专家请求了不在其授权工具列表中的工具 */
-        private String toolNotAuthorized = "请求的工具不在当前智能体的授权工具列表中。请仅使用系统提示中列出的工具。";
+        private String toolNotAuthorized = "";
         /** 工具下游不可用/超时时的回灌提示（为空则只返回 status 与 tool） */
         private String toolUnavailableHint = "";
     }
@@ -352,129 +348,128 @@ public class AiAgentProperties {
      *
      * <p>只允许「数值 / 列表 / 已渲染子块」三类占位符，避免模板退化成新的逻辑分支。
      * 字段名是 ASCII 配置键，值由编排层用运行时事实填充。
+     *
+     * <p>正文唯一事实源是 {@code application.yaml} / Nacos；Java 侧不再保留第二份文案，
+     * 避免改配置后旧文案仍留在代码里误导维护者。
      */
     @Data
     public static class AnswerTemplates {
         /** 单日/区间计数结论 */
-        private String countAnswer = "{scope}{dataset}{conditions}共 {count} 条。"
-                + "（数据集：{dataset}，时间字段：{timeField}{columns}）";
+        private String countAnswer = "";
         /** 单日范围描述 */
-        private String scopeSingleDay = "{day} 全天（00:00:00–24:00:00）";
+        private String scopeSingleDay = "";
         /** 区间范围描述（含首尾） */
-        private String scopeRange = "{start} 至 {end}（含首尾两天）";
+        private String scopeRange = "";
         /** 区间按天统计：标题与表头 */
-        private String rangeHeader = "「{dataset}」{conditions}按天统计（{start} 至 {end}）：\n\n"
-                + "| 日期 | 条数 |\n| --- | ---: |";
+        private String rangeHeader = "";
         /** 区间按天统计：数据行 */
-        private String rangeRow = "\n| {day} | {count} |";
+        private String rangeRow = "";
         /** 区间按天统计：合计 */
-        private String rangeTotal = "\n\n合计 {total} 条。"
-                + "（数据集：{dataset}，时间字段：{timeField}{columns}）";
+        private String rangeTotal = "";
         /** 条件无法映射：主句 */
-        private String unresolvedHeader = "无法按{conditions}统计{dataset}：{problems}。";
+        private String unresolvedHeader = "";
         /** 条件无法映射：单个条件的引用形式 */
-        private String unresolvedConditionItem = "「{condition}」";
+        private String unresolvedConditionItem = "";
         /** 条件无法映射：数据集没有该字段 */
-        private String unresolvedMissingField = "没有能匹配「{subject}」的字段";
+        private String unresolvedMissingField = "";
         /** 条件无法映射：字段存在但取值不在声明枚举内 */
-        private String unresolvedBadEnum = "字段「{label}」不支持取值「{value}」，可选值：{options}";
+        private String unresolvedBadEnum = "";
         /** 条件无法映射：字段存在但无法按该值过滤 */
-        private String unresolvedBadValue = "字段「{label}」无法按「{value}」过滤";
+        private String unresolvedBadValue = "";
         /** 条件无法映射：可用字段清单 */
-        private String unresolvedAvailableFields = "当前数据集可用字段：{fields}。";
+        private String unresolvedAvailableFields = "";
         /** 条件无法映射：明确未生成结果 */
-        private String unresolvedNoResult = "本次没有生成统计结果；";
+        private String unresolvedNoResult = "";
         /** 条件无法映射：缺字段时的建议 */
-        private String unresolvedMissingFieldAdvice = "如需按该条件统计，请先补充包含该字段的数据集。";
+        private String unresolvedMissingFieldAdvice = "";
         /** 条件无法映射：取值不支持时的建议 */
-        private String unresolvedBadValueAdvice = "请改用该字段支持的取值后重试。";
+        private String unresolvedBadValueAdvice = "";
 
         // ---- 用户角色/权限概览（确定性渲染） ----
 
         /** 权限概览标题；{realName} 由代码预渲染为「（姓名）」或空串 */
-        private String accessOverviewTitle = "用户 {username}{realName} 的访问概览（admin-api 实时查询）：";
+        private String accessOverviewTitle = "";
         /** 权限概览：账号状态行 */
-        private String accessOverviewStatus = "- 账号状态：{status}";
+        private String accessOverviewStatus = "";
         /** 权限概览：所属部门行 */
-        private String accessOverviewDepartment = "- 所属部门：{department}";
+        private String accessOverviewDepartment = "";
         /** 权限概览：角色行 */
-        private String accessOverviewRoles = "- 角色：{roles}";
+        private String accessOverviewRoles = "";
         /** 权限概览：角色组行 */
-        private String accessOverviewRoleGroups = "- 角色组：{roleGroups}";
+        private String accessOverviewRoleGroups = "";
         /** 权限概览：列表项分隔符（角色、角色组、权限明细） */
-        private String accessOverviewListSeparator = "、";
+        private String accessOverviewListSeparator = "";
         /** 权限概览：真实姓名展示包装，{name} 为姓名 */
-        private String accessOverviewRealName = "（{name}）";
+        private String accessOverviewRealName = "";
         /** 权限概览：功能权限合计（不含模块数） */
-        private String accessOverviewPermissions = "- 功能权限：共 {total} 项";
+        private String accessOverviewPermissions = "";
         /** 权限概览：模块数后缀，接在合计行末尾 */
-        private String accessOverviewPermissionsModules = "，覆盖 {modules} 个模块";
+        private String accessOverviewPermissionsModules = "";
         /** 权限概览：单个模块明细行 */
-        private String accessOverviewModule = "  - {module}：{permissions}";
+        private String accessOverviewModule = "";
         /** 权限概览：超出展示上限后的省略提示 */
-        private String accessOverviewModulesOmitted = "  - 其余 {count} 个模块的权限明细已省略";
-        /** 权限概览：最多展示的模块数；小于 1 时按 1 处理，避免配置错误把明细全部吞掉 */
-        private int accessOverviewMaxModules = 8;
+        private String accessOverviewModulesOmitted = "";
+        /**
+         * 权限概览：最多展示的模块数。
+         *
+         * <p>展示口径由配置决定，Java 侧不保留副本；缺失或非正数由启动期校验拦截。
+         */
+        private int accessOverviewMaxModules;
         /** 权限概览：状态为空时的占位 */
-        private String accessOverviewUnknown = "未知";
+        private String accessOverviewUnknown = "";
         /** 权限概览：部门为空时的占位 */
-        private String accessOverviewUnset = "未设置";
+        private String accessOverviewUnset = "";
         /** 权限概览：角色为空时的占位 */
-        private String accessOverviewNone = "无";
+        private String accessOverviewNone = "";
         /** 权限概览：角色组为空时的占位 */
-        private String accessOverviewNoRoleGroup = "未加入角色组";
+        private String accessOverviewNoRoleGroup = "";
         /** 权限概览：模块无权限明细时的占位 */
-        private String accessOverviewNoDetail = "无明细";
+        private String accessOverviewNoDetail = "";
         /** 权限概览：查询失败 */
-        private String accessSummaryQueryFailed =
-                "查询用户 {username} 的角色与权限失败：{reason}。本次没有生成角色或权限信息。";
+        private String accessSummaryQueryFailed = "";
         /** 权限概览：未返回可核对数据 */
-        private String accessSummaryNoData =
-                "查询用户 {username} 的角色与权限未返回可核对的数据。本次没有生成角色或权限信息。";
+        private String accessSummaryNoData = "";
 
         // ---- 人员访问概览（确定性渲染） ----
 
         /** 人员访问概览：没有匹配用户 */
-        private String usersEmpty =
-                "{scope} 在「{dataset}」中没有匹配的访问用户{scopeLabel}。（数据集：{dataset}，时间字段：{timeField}）";
+        private String usersEmpty = "";
         /** 人员访问概览：结论行 */
-        private String usersHeader = "{scope} 共 {count} 人{recordKind}{scopeLabel}：";
+        private String usersHeader = "";
         /** 人员访问概览：命中动作路径时的记录描述 */
-        private String usersRecordMatched = "有匹配的访问记录";
+        private String usersRecordMatched = "";
         /** 人员访问概览：未区分动作时的记录描述 */
-        private String usersRecordAny = "有访问记录";
+        private String usersRecordAny = "";
         /** 人员访问概览：模块次数缺失时的占位 */
-        private String usersUnknownCount = "若干";
+        private String usersUnknownCount = "";
         /** 人员访问概览：用户名分隔符 */
-        private String usersSeparator = "、";
+        private String usersSeparator = "";
         /** 人员访问概览：用户名列表收尾 */
-        private String usersListEnd = "。";
+        private String usersListEnd = "";
         /** 人员访问概览：条件范围分隔符 */
-        private String usersScopeSeparator = "、";
+        private String usersScopeSeparator = "";
         /** 人员访问概览：条件范围包装，{scope} 为已拼接的条件描述 */
-        private String usersScopeWrapper = "（{scope}）";
+        private String usersScopeWrapper = "";
         /** 人员访问概览：区间范围描述 */
-        private String usersScopeRange = "{start} 至 {end}";
+        private String usersScopeRange = "";
         /** 人员访问概览：按用户模块明细标题 */
-        private String usersModulesHeader = "\n\n{user}{period}访问 {count} 次，模块：";
+        private String usersModulesHeader = "";
         /** 人员访问概览：区间口径的时间描述 */
-        private String usersPeriodRange = " 期间";
+        private String usersPeriodRange = "";
         /** 人员访问概览：单日口径的时间描述 */
-        private String usersPeriodDay = " 当天";
+        private String usersPeriodDay = "";
         /** 人员访问概览：单个模块明细行 */
-        private String usersModuleRow = "\n- {module}：{count} 次";
+        private String usersModuleRow = "";
         /** 人员访问概览：脚注（{suffix} 为口径/动作范围等已渲染子块） */
-        private String usersFooter =
-                "\n\n（数据集：{dataset}，时间字段：{timeField}，人员字段：{userField}{suffix}）";
+        private String usersFooter = "";
         /** 人员访问概览：口径说明前缀 */
-        private String usersDisclosure = "；口径说明：{text}";
+        private String usersDisclosure = "";
         /** 人员访问概览：动作路径无命中时的默认披露 */
-        private String usersDisclosureFallback = "未匹配到{action}对应的访问路径，以上按{scope}有访问记录的用户统计";
+        private String usersDisclosureFallback = "";
         /** 人员访问概览：动作范围说明 */
-        private String usersActionScope = "；动作范围：{scope}";
+        private String usersActionScope = "";
         /** 人员访问概览：未声明动作字段且无配置策略时的口径说明 */
-        private String usersNoActionField = "；口径：数据集未声明可区分的动作字段，也未配置对应的路径动作词，"
-                + "因此统计的是当天有访问记录的用户，不是特定动作的人数";
+        private String usersNoActionField = "";
     }
 
     /**
@@ -486,87 +481,83 @@ public class AiAgentProperties {
     @Data
     public static class Messages {
         /** 用户在确认/澄清阶段取消 */
-        private String cancelled = "已取消当前操作";
+        private String cancelled = "";
         /** 用户选择「其他，我来补充说明」 */
-        private String clarifySupplement = "好的，请用一句话补充您具体想查什么或执行什么操作，我来为您处理。";
+        private String clarifySupplement = "";
         /** 意图不明确，需要用户二选一或补充 */
-        private String clarifyAmbiguous = "您的意图不够明确，请选择最符合的一项或补充说明：";
+        private String clarifyAmbiguous = "";
         /** 子专家失败后主管如实转述 */
-        private String delegationFailed = "专家执行未成功：{reason}。请稍后重试，或缩小查询范围；本次没有生成统计结果。";
+        private String delegationFailed = "";
         /** 同一委派任务重复超过上限 */
-        private String delegationRepeatLimit = "同一委派任务重复超过上限（{times} 次）";
+        private String delegationRepeatLimit = "";
         /** 编排异常且无异常消息时的兜底 */
-        private String runFailed = "执行失败";
+        private String runFailed = "";
         /** 数仓专家没有数据集清单访问权限 */
-        private String datasetNoAccess = "当前账号没有访问数仓数据集清单的权限，暂时无法完成查询。";
+        private String datasetNoAccess = "";
         /** 数据集清单读取失败 */
-        private String datasetListUnavailable =
-                "读取当前可见的数据集清单失败，暂时无法完成查询。请稍后重试；本次没有生成统计结果。";
+        private String datasetListUnavailable = "";
         /** 按天统计失败 */
-        private String dailySeriesFailed =
-                "按天统计未成功（数据集条件无法解析或聚合查询失败），因此不能给出可靠的每日数据。本次没有生成统计结果。";
+        private String dailySeriesFailed = "";
         /** 子专家超过时长上限 */
-        private String queryTimeout = "查询在 {seconds} 秒内未得到可核对的结果，已主动停止以避免前端流超时。"
-                + "本次没有生成统计结果；请缩小查询范围或补充更明确的条件后重试。";
+        private String queryTimeout = "";
         /** 专家输出仍含未填充模板 */
-        private String placeholderUnfilled = "专家输出仍含未填充模板，说明模型没有正确引用工具结果；"
-                + "本次没有把占位符当作答案返回。请重试或缩小查询范围。";
+        private String placeholderUnfilled = "";
         /** 查询条件无法映射到数据集字段 */
-        private String conditionUnresolved = "查询条件无法映射到数据集字段：{reason}本次没有生成统计结果。";
+        private String conditionUnresolved = "";
         /** 数仓查询失败且无法确认数量 */
-        private String countUnverifiedWithError =
-                "数据查询未成功（{reason}），因此不能确认数量。本次没有返回 0 条作为查询结果。";
+        private String countUnverifiedWithError = "";
         /** 尚未取得聚合结果，无法确认数量 */
-        private String countUnverified = "尚未取得成功的聚合查询结果，因此不能确认数量。本次没有生成统计数字。";
+        private String countUnverified = "";
         /** 最近一次数仓查询失败，不能把模型数字当结果 */
-        private String latestQueryFailed = "最近一次数仓查询未成功（{reason}），"
-                + "因此不能把模型生成的数字当作查询结果。请重试或缩小查询范围。";
+        private String latestQueryFailed = "";
         /** 非数仓专家工具调用失败 */
-        private String toolCallFailed = "专家工具调用未成功（{reason}），因此无法给出可靠结果。本次没有生成统计结果。";
+        private String toolCallFailed = "";
         /** 子智能体没有产出任何可回答内容 */
-        private String subAgentIncomplete = "子智能体未能完成工具执行，请重试或换个问法。";
+        private String subAgentIncomplete = "";
         /** 步数上限且未取得聚合结果，无法确认数量 */
-        private String stepLimitUnverified =
-                "查询步骤已达到安全上限，且尚未取得成功的聚合查询结果，因此不能确认数量。";
+        private String stepLimitUnverified = "";
         /** 步数上限且无可靠结果 */
-        private String stepLimitNoResult = "查询步骤已达到安全上限，尚无法基于已取得的数据得出可靠结果。请缩小查询范围后重试。";
+        private String stepLimitNoResult = "";
         /** 熔断包装，{reason} 为熔断原因 */
-        private String aborted = "【任务熔断】{reason}。可查看右侧执行轨迹了解已完成步骤。";
+        private String aborted = "";
         /** 熔断原因：用户主动停止 */
-        private String abortUserCancelled = "用户主动停止生成";
+        private String abortUserCancelled = "";
         /** 熔断原因：Token 预算耗尽 */
-        private String abortTokenBudget = "超出单次任务 Token 预算上限({budget})";
+        private String abortTokenBudget = "";
         /** 熔断原因：达到最大执行步数 */
-        private String abortMaxSteps = "达到最大执行步数上限({steps})，已自动熔断";
+        private String abortMaxSteps = "";
         /** 高危工具人工审批被拒绝 */
-        private String approvalRejected = "用户已拒绝执行高危工具 `{tool}`，本次任务已安全中止。";
+        private String approvalRejected = "";
     }
 
     /**
      * 澄清/确认交互词表。
      *
      * <p>字段名是 ASCII 配置键；值都是用户可见文案或用户可能输入的识别词。
+     *
+     * <p>词表与按钮文案的唯一事实源是 {@code application.yaml} / Nacos；Java 侧留空，
+     * 避免「后端认一个词、前端发另一个词」的第二个副本。
      */
     @Data
     public static class Interaction {
         /** 确认类回复：命中即执行挂起的高危动作 */
-        private List<String> confirmReplies = new ArrayList<>(List.of("确认", "确定", "执行", "继续"));
+        private List<String> confirmReplies = new ArrayList<>();
         /** 取消类回复：命中即丢弃挂起的动作 */
-        private List<String> cancelReplies = new ArrayList<>(List.of("取消", "算了", "不要了"));
+        private List<String> cancelReplies = new ArrayList<>();
         /** 前端确认按钮回传的文本；留空时回落到 confirmReplies 首项 */
-        private String confirmReplyToken = "确认";
+        private String confirmReplyToken = "";
         /** 前端取消按钮回传的文本；留空时回落到 cancelReplies 首项 */
-        private String cancelReplyToken = "取消";
+        private String cancelReplyToken = "";
         /** 确认卡「确认」按钮文案 */
-        private String confirmButtonLabel = "确认执行";
+        private String confirmButtonLabel = "";
         /** 确认卡「取消」按钮文案 */
-        private String cancelButtonLabel = "取消";
+        private String cancelButtonLabel = "";
         /** 澄清兜底项（id=OTHER）展示文案 */
-        private String otherOptionLabel = "其他（我来补充说明）";
+        private String otherOptionLabel = "";
         /** 兜底项的兼容输入别名：用户输入这些也算选择了兜底项 */
-        private List<String> otherReplyAliases = new ArrayList<>(List.of("其他", "其他（请补充说明）"));
+        private List<String> otherReplyAliases = new ArrayList<>();
         /** 模型候选里以这些前缀开头的视为兜底项，不作为业务候选 */
-        private List<String> otherLabelPrefixes = new ArrayList<>(List.of("其他"));
+        private List<String> otherLabelPrefixes = new ArrayList<>();
 
         /**
          * 回传 token 为空时回落到识别词首项：避免只改了一半配置导致前端发出的词识别不到。
@@ -925,26 +916,29 @@ public class AiAgentProperties {
                 .anyMatch(code -> code != null && toolCode.trim().equalsIgnoreCase(code.trim()));
     }
 
-    /** 统一本体动作入口工具编码；配置为空时返回代码兜底值，保证服务可启动。 */
+    /**
+     * 统一本体动作入口工具编码。
+     *
+     * <p>未配置返回空串：编码属于部署事实，代码不再内置兜底副本；缺失由
+     * {@code AiAgentConfigValidator} 在启动期拦截，避免「配置写错了但服务照常跑」。
+     */
     public String resolveOntologyDispatchToolCode() {
-        return ontologyDispatchToolCode == null || ontologyDispatchToolCode.isBlank()
-                ? "ontology_action_dispatch" : ontologyDispatchToolCode.trim();
+        return ontologyDispatchToolCode == null ? "" : ontologyDispatchToolCode.trim();
     }
 
     /** 该工具编码是否为统一本体动作入口。 */
     public boolean isOntologyDispatchTool(String toolCode) {
-        return toolCode != null && resolveOntologyDispatchToolCode().equalsIgnoreCase(toolCode.trim());
+        return toolCode != null && matches(resolveOntologyDispatchToolCode(), toolCode);
     }
 
-    /** 本体对象预览工具编码；配置为空时返回代码兜底值。 */
+    /** 本体对象预览工具编码；未配置返回空串，由启动期校验拦截。 */
     public String resolveOntologyPreviewToolCode() {
-        return ontologyPreviewToolCode == null || ontologyPreviewToolCode.isBlank()
-                ? "ontology_preview_objects" : ontologyPreviewToolCode.trim();
+        return ontologyPreviewToolCode == null ? "" : ontologyPreviewToolCode.trim();
     }
 
     /** 该工具编码是否为本体对象预览工具。 */
     public boolean isOntologyPreviewTool(String toolCode) {
-        return toolCode != null && resolveOntologyPreviewToolCode().equalsIgnoreCase(toolCode.trim());
+        return toolCode != null && matches(resolveOntologyPreviewToolCode(), toolCode);
     }
 
     /** 该工具编码是否属于数仓专家可用的本体工具集合（来自配置）。 */
@@ -957,24 +951,24 @@ public class AiAgentProperties {
                 .anyMatch(code -> code != null && target.equalsIgnoreCase(code.trim()));
     }
 
-    /** 数据集认知目录动作编码；未配置时回落到默认值。 */
+    /** 数据集认知目录动作编码；未配置返回空串，由启动期校验拦截。 */
     public String resolveDatasetCatalogAction() {
-        return fallback(datasetActionCodes == null ? null : datasetActionCodes.getCatalog(), "dw_dataset_catalog");
+        return trimToEmpty(datasetActionCodes == null ? null : datasetActionCodes.getCatalog());
     }
 
-    /** 数据集列表动作编码；未配置时回落到默认值。 */
+    /** 数据集列表动作编码；未配置返回空串，由启动期校验拦截。 */
     public String resolveDatasetListAction() {
-        return fallback(datasetActionCodes == null ? null : datasetActionCodes.getList(), "dw_dataset_list");
+        return trimToEmpty(datasetActionCodes == null ? null : datasetActionCodes.getList());
     }
 
-    /** 字段/维度指标推荐动作编码；未配置时回落到默认值。 */
+    /** 字段/维度指标推荐动作编码；未配置返回空串，由启动期校验拦截。 */
     public String resolveDatasetRecommendAction() {
-        return fallback(datasetActionCodes == null ? null : datasetActionCodes.getRecommend(), "dw_dataset_recommend");
+        return trimToEmpty(datasetActionCodes == null ? null : datasetActionCodes.getRecommend());
     }
 
-    /** 聚合查询动作编码；未配置时回落到默认值。 */
+    /** 聚合查询动作编码；未配置返回空串，由启动期校验拦截。 */
     public String resolveDatasetQueryAction() {
-        return fallback(datasetActionCodes == null ? null : datasetActionCodes.getQuery(), "dw_dataset_query");
+        return trimToEmpty(datasetActionCodes == null ? null : datasetActionCodes.getQuery());
     }
 
     /** 该动作是否聚合查询动作。 */
@@ -1002,12 +996,12 @@ public class AiAgentProperties {
         return containsIgnoreCase(datasetActionCodes == null ? null : datasetActionCodes.getLegacyDirect(), toolCode);
     }
 
-    private static String fallback(String value, String defaultValue) {
-        return value == null || value.isBlank() ? defaultValue : value.trim();
+    private static String trimToEmpty(String value) {
+        return value == null ? "" : value.trim();
     }
 
     private static boolean matches(String expected, String actual) {
-        return expected != null && actual != null && expected.equalsIgnoreCase(actual.trim());
+        return expected != null && !expected.isBlank() && actual != null && expected.equalsIgnoreCase(actual.trim());
     }
 
     private static boolean containsIgnoreCase(List<String> codes, String target) {
@@ -1082,28 +1076,33 @@ public class AiAgentProperties {
      * 治理一致性检查配置。
      *
      * <p>只声明「怎么比」，不声明「比哪些业务编码」：被比较的动作来自本体中枢，
-     * 工具来自注册表，两侧都是数据。
+     * 工具来自注册表，两侧都是数据。词表唯一事实源是 {@code application.yaml} / Nacos。
      */
     @Data
     public static class Governance {
         /**
          * 风险等级等价词表：键为动作侧取值，值为工具侧取值。
          *
-         * <p>默认 {@code LOW -> READ}，其余等级同名等价。配置里只需声明「不同名」的那部分。
+         * <p>配置里只需声明「不同名」的那部分（如 {@code LOW -> READ}），同名等级天然等价。
          */
-        private Map<String, String> riskLevelEquivalents = new LinkedHashMap<>(Map.of("LOW", "READ"));
+        private Map<String, String> riskLevelEquivalents = new LinkedHashMap<>();
 
         /** 工具注册表认可的风险等级集合（写入校验与一致性检查共用）。 */
-        private List<String> allowedToolRiskLevels = new ArrayList<>(List.of("READ", "MEDIUM", "HIGH"));
+        private List<String> allowedToolRiskLevels = new ArrayList<>();
 
         /** 读取本体动作目录的路径（相对 ontology-service 基址）。 */
-        private String actionCatalogPath = "/api/ontology/actions/list";
+        private String actionCatalogPath = "";
 
         /** 动作目录所在服务的注册名（对应 {@link #getServiceUrls()} 的键）。 */
-        private String actionCatalogService = "ontology-service";
+        private String actionCatalogService = "";
 
-        /** 一致性检查的调用超时（毫秒）。 */
-        private long timeoutMs = 8000L;
+        /**
+         * 一致性检查的调用超时（毫秒）。
+         *
+         * <p>唯一事实源是 {@code ai-agent.tool-governance.timeout-ms}；Java 侧不保留副本，
+         * 缺失或非正数由启动期校验拦截（0 会让 HTTP 客户端立即超时）。
+         */
+        private long timeoutMs;
     }
 
 }

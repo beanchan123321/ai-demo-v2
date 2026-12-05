@@ -42,6 +42,8 @@ final class ChineseLiteralPolicy {
         return switch (name) {
             case "DatasetQuestionParser.java" -> classifyParser(literal);
             case "AgentOrchestratorService.java" -> classifyOrchestrator(literal);
+            // 启动期配置校验的诊断文本：面向运维/开发，键名由代码从字段拼出，无法外置为业务话术。
+            case "AiAgentConfigValidator.java" -> Rule.accepted(Kind.LANGUAGE_SHAPE);
             default -> Rule.debt();
         };
     }

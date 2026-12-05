@@ -1,6 +1,7 @@
 package com.aidemo.api.agent;
 
 import com.aidemo.api.agent.client.AiGatewayClient;
+import com.aidemo.api.agent.config.AgentPropertiesFixture;
 import com.aidemo.api.agent.config.AiAgentProperties;
 import com.aidemo.api.agent.dto.QueryRewriteResult;
 import com.aidemo.api.agent.dto.QueryRewriteResult.DomainIntent;
@@ -43,7 +44,8 @@ class AgentQueryRewriteServiceTest {
 
     @BeforeEach
     void setUp() {
-        properties = new AiAgentProperties();
+        // 提示词模板、阈值与模型别名都在 application.yaml：必须按真实配置装配
+        properties = AgentPropertiesFixture.fromApplicationYaml();
         properties.getIntent().setRewriteModelAliases(new ArrayList<>(List.of("intent-fast")));
         service = new AgentQueryRewriteService(aiGatewayClient, properties, new ObjectMapper());
     }

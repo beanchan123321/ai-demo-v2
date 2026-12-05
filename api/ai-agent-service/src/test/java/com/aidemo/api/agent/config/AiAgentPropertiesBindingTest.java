@@ -13,9 +13,11 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -173,8 +175,11 @@ class AiAgentPropertiesBindingTest {
         assertTrue(interaction.getOtherReplyAliases().contains("其他"));
         assertTrue(interaction.getOtherLabelPrefixes().contains("其他"));
 
-        // 回传 token 留空时回落到识别词首项，避免只改一半配置导致前端发出的词识别不到
+        // 回传 token 留空时回落到识别词首项，避免只改一半配置导致前端发出的词识别不到。
+        // 识别词本身来自配置：这里显式传入，验证的是「回落规则」而不是 Java 里的默认词表。
         AiAgentProperties.Interaction fallback = new AiAgentProperties.Interaction();
+        fallback.setConfirmReplies(interaction.getConfirmReplies());
+        fallback.setCancelReplies(interaction.getCancelReplies());
         fallback.setConfirmReplyToken("  ");
         fallback.setCancelReplyToken("");
         assertEquals("确认", fallback.resolveConfirmReplyToken());
@@ -276,14 +281,70 @@ class AiAgentPropertiesBindingTest {
     }
 
     @Test
-    @DisplayName("本体工具编码配置留空时回落到默认值，保证服务可启动")
-    void blankOntologyToolCodesFallBackToDefaults() {
-        AiAgentProperties properties = new AiAgentProperties();
+    @DisplayName("完整 application.yaml 通过启动期配置校验")
+    void fullApplicationYamlPassesStartupValidation() {
+        AiAgentProperties properties = AgentPropertiesFixture.fromApplicationYaml();
+
+        assertDoesNotThrow(() -> new AiAgentConfigValidator(properties).afterPropertiesSet(),
+                "真实配置必须能通过校验，否则服务起不来");
+    }
+
+    @Test
+    @DisplayName("本体工具编码留空不再回落到 Java 默认值，而是启动期失败并指出键名")
+    void blankOntologyToolCodesFailStartupValidation() {
+        AiAgentProperties properties = AgentPropertiesFixture.fromApplicationYaml();
         properties.setOntologyDispatchToolCode("  ");
         properties.setOntologyPreviewToolCode("");
 
-        assertEquals("ontology_action_dispatch", properties.resolveOntologyDispatchToolCode());
-        assertEquals("ontology_preview_objects", properties.resolveOntologyPreviewToolCode());
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> new AiAgentConfigValidator(properties).afterPropertiesSet());
+
+        assertTrue(ex.getMessage().contains("ai-agent.ontology-dispatch-tool-code"), ex.getMessage());
+        assertTrue(ex.getMessage().contains("ai-agent.ontology-preview-tool-code"), ex.getMessage());
+        assertEquals("", properties.resolveOntologyDispatchToolCode(),
+                "解析方法只做 trim，不再内置业务编码兜底");
+    }
+
+    @Test
+    @DisplayName("空配置对象无法通过校验：Java 侧不再有默认值兜底")
+    void emptyPropertiesFailStartupValidation() {
+        AiAgentProperties properties = new AiAgentProperties();
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> new AiAgentConfigValidator(properties).afterPropertiesSet());
+
+        String message = ex.getMessage();
+        assertTrue(message.contains("ai-agent.ai-gateway-url"), message);
+        assertTrue(message.contains("ai-agent.dataset-specialist-code"), message);
+        assertTrue(message.contains("ai-agent.token-budget-per-run"), message);
+        assertTrue(message.contains("ai-agent.rewrite-confidence-threshold"), message);
+    }
+
+    @Test
+    @DisplayName("数值配置越界同样在启动期拦截，而不是运行时静默降级")
+    void outOfRangeNumbersFailStartupValidation() {
+        AiAgentProperties properties = AgentPropertiesFixture.fromApplicationYaml();
+        properties.setDefaultTenantId(0L);
+        properties.setToolCacheTtlMs(-1L);
+        properties.setTokenBudgetPerRun(0);
+        properties.setToolTimeoutMs(0);
+        properties.setAiChatTimeoutMs(-5);
+        properties.setRewriteConfidenceThreshold(1.5d);
+        properties.getAnswerTemplates().setAccessOverviewMaxModules(0);
+        properties.getToolGovernance().setTimeoutMs(0L);
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> new AiAgentConfigValidator(properties).afterPropertiesSet());
+
+        String message = ex.getMessage();
+        assertTrue(message.contains("ai-agent.default-tenant-id"), message);
+        assertTrue(message.contains("ai-agent.tool-cache-ttl-ms"), message);
+        assertTrue(message.contains("ai-agent.token-budget-per-run"), message);
+        assertTrue(message.contains("ai-agent.tool-timeout-ms"), message);
+        assertTrue(message.contains("ai-agent.ai-chat-timeout-ms"), message);
+        assertTrue(message.contains("ai-agent.rewrite-confidence-threshold"), message);
+        assertTrue(message.contains("ai-agent.answer-templates.access-overview-max-modules"), message);
+        assertTrue(message.contains("ai-agent.tool-governance.timeout-ms"), message);
     }
 
     @Test

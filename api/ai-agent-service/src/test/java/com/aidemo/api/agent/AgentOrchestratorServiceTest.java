@@ -2,6 +2,7 @@ package com.aidemo.api.agent;
 
 import com.aidemo.api.agent.client.AiGatewayClient;
 import com.aidemo.api.agent.client.PlatformToolExecutor;
+import com.aidemo.api.agent.config.AgentPropertiesFixture;
 import com.aidemo.api.agent.config.AiAgentProperties;
 import com.aidemo.api.agent.config.TenantContext;
 import com.aidemo.api.agent.dto.AgentDtos;
@@ -78,13 +79,9 @@ class AgentOrchestratorServiceTest {
 
     @BeforeEach
     void setUp() {
-        props = new AiAgentProperties();
-        // 与 application.yaml 同形的能力路由：代码只识别能力名，承接专家来自配置
-        props.setCapabilityRoutes(List.of(
-                capabilityRoute("dataset_field_explanation", "dw-data-specialist"),
-                capabilityRoute("dataset_user_activity", "dw-data-specialist"),
-                capabilityRoute("account_permission", "admin-ops-specialist")));
-        props.setSupervisorBlockedTools(List.of("ontology_preview_objects"));
+        // 用真实 application.yaml 装配：Java 侧已不再保留文案/编码/数值默认值，
+        // 继续 new AiAgentProperties() 只会测到一个空配置，而不是线上行为。
+        props = AgentPropertiesFixture.fromApplicationYaml();
         ObjectMapper om = new ObjectMapper();
         service = new AgentOrchestratorService(
                 agentMapper, skillMapper, toolMapper, runMapper,
@@ -535,7 +532,7 @@ class AgentOrchestratorServiceTest {
     void shouldPassRewrittenQueryToSupervisorWhilePreservingRawQuery() {
         PendingActionStore pendingStore = org.mockito.Mockito.mock(PendingActionStore.class);
         AgentQueryRewriteService rewriteService = org.mockito.Mockito.mock(AgentQueryRewriteService.class);
-        AiAgentProperties props = new AiAgentProperties();
+        AiAgentProperties props = AgentPropertiesFixture.fromApplicationYaml();
         ObjectMapper om = new ObjectMapper();
         AgentOrchestratorService orchWithRewrite = new AgentOrchestratorService(
                 agentMapper, skillMapper, toolMapper, runMapper,
@@ -1379,13 +1376,6 @@ class AgentOrchestratorServiceTest {
         return item;
     }
 
-    private static AiAgentProperties.CapabilityRoute capabilityRoute(String capability, String agentCode) {
-        AiAgentProperties.CapabilityRoute route = new AiAgentProperties.CapabilityRoute();
-        route.setCapability(capability);
-        route.setAgentCode(agentCode);
-        return route;
-    }
-
     /** 访问审计数据集的认知卡片：列名/枚举/时间字段都由数据集声明，测试只提供事实 */
     private static String accessLogCatalog(String datasetId, String name) {
         return "{\"code\":200,\"data\":{\"total\":1,\"datasets\":[{"
@@ -1529,7 +1519,7 @@ class AgentOrchestratorServiceTest {
     void lowConfidenceRewriteShouldTriggerClarifyAndSkipSupervisor() {
         PendingActionStore pendingStore = org.mockito.Mockito.mock(PendingActionStore.class);
         AgentQueryRewriteService rewriteService = org.mockito.Mockito.mock(AgentQueryRewriteService.class);
-        AiAgentProperties props = new AiAgentProperties();
+        AiAgentProperties props = AgentPropertiesFixture.fromApplicationYaml();
         ObjectMapper om = new ObjectMapper();
         AgentOrchestratorService orchWithRewrite = new AgentOrchestratorService(
                 agentMapper, skillMapper, toolMapper, runMapper,
@@ -1567,7 +1557,7 @@ class AgentOrchestratorServiceTest {
     void pendingConfirmShouldBypassQueryRewriteAndResumeDirectly() {
         PendingActionStore pendingStore = org.mockito.Mockito.mock(PendingActionStore.class);
         AgentQueryRewriteService rewriteService = org.mockito.Mockito.mock(AgentQueryRewriteService.class);
-        AiAgentProperties props = new AiAgentProperties();
+        AiAgentProperties props = AgentPropertiesFixture.fromApplicationYaml();
         ObjectMapper om = new ObjectMapper();
         AgentOrchestratorService orchWithRewrite = new AgentOrchestratorService(
                 agentMapper, skillMapper, toolMapper, runMapper,
@@ -1609,7 +1599,7 @@ class AgentOrchestratorServiceTest {
     @Test
     void cancelledReplyShouldUseConfiguredMessage() {
         PendingActionStore pendingStore = org.mockito.Mockito.mock(PendingActionStore.class);
-        AiAgentProperties customProps = new AiAgentProperties();
+        AiAgentProperties customProps = AgentPropertiesFixture.fromApplicationYaml();
         customProps.getMessages().setCancelled("【已取消】当前操作已停止");
         ObjectMapper om = new ObjectMapper();
         AgentOrchestratorService orch = new AgentOrchestratorService(
@@ -1644,7 +1634,7 @@ class AgentOrchestratorServiceTest {
     @Test
     void interactionVocabularyShouldComeFromConfig() {
         // 识别词表与兜底项文案都来自配置：改配置后旧词不再命中，新词命中
-        AiAgentProperties customProps = new AiAgentProperties();
+        AiAgentProperties customProps = AgentPropertiesFixture.fromApplicationYaml();
         customProps.getInteraction().setCancelReplies(List.of("终止吧"));
         customProps.getInteraction().setConfirmReplies(List.of("就按这个执行"));
         customProps.getInteraction().setOtherOptionLabel("【其他】我来补充");
@@ -1672,7 +1662,7 @@ class AgentOrchestratorServiceTest {
     void clarifyCardShouldUseConfiguredOtherOptionLabel() {
         PendingActionStore pendingStore = org.mockito.Mockito.mock(PendingActionStore.class);
         AgentQueryRewriteService rewriteService = org.mockito.Mockito.mock(AgentQueryRewriteService.class);
-        AiAgentProperties customProps = new AiAgentProperties();
+        AiAgentProperties customProps = AgentPropertiesFixture.fromApplicationYaml();
         customProps.getInteraction().setOtherOptionLabel("【其他】我来补充说明");
         ObjectMapper om = new ObjectMapper();
         AgentOrchestratorService orch = new AgentOrchestratorService(
@@ -1708,7 +1698,7 @@ class AgentOrchestratorServiceTest {
 
     @Test
     void confirmCardShouldCarryConfiguredLabelsAndReplyTokens() {
-        AiAgentProperties customProps = new AiAgentProperties();
+        AiAgentProperties customProps = AgentPropertiesFixture.fromApplicationYaml();
         customProps.getInteraction().setConfirmReplies(List.of("就按这个执行"));
         customProps.getInteraction().setCancelReplies(List.of("先不做了"));
         customProps.getInteraction().setConfirmReplyToken("就按这个执行");
@@ -1750,7 +1740,7 @@ class AgentOrchestratorServiceTest {
     void clarifyPromptShouldUseConfiguredMessage() {
         PendingActionStore pendingStore = org.mockito.Mockito.mock(PendingActionStore.class);
         AgentQueryRewriteService rewriteService = org.mockito.Mockito.mock(AgentQueryRewriteService.class);
-        AiAgentProperties customProps = new AiAgentProperties();
+        AiAgentProperties customProps = AgentPropertiesFixture.fromApplicationYaml();
         customProps.getMessages().setClarifyAmbiguous("【需要澄清】请二选一或补充说明：");
         ObjectMapper om = new ObjectMapper();
         AgentOrchestratorService orch = new AgentOrchestratorService(
