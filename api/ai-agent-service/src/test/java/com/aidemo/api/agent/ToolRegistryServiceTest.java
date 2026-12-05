@@ -40,7 +40,7 @@ class ToolRegistryServiceTest {
         // 文案权威源是 application.yaml / Nacos，Java 侧不留默认副本，测试也从真实 YAML 取文案
         AiAgentProperties props = propertiesFromYaml();
         service = new ToolRegistryService(toolMapper, new SnowflakeIdGenerator(1, 1), new ObjectMapper(),
-                new AgentErrorMessages(props));
+                new AgentErrorMessages(props), props);
     }
 
     private static AiAgentProperties propertiesFromYaml() throws Exception {
@@ -68,18 +68,21 @@ class ToolRegistryServiceTest {
                 null, "custom_user_query", "自定义用户查询", "查询用户信息",
                 "admin-api", "POST", "/api/admin/user/page",
                 "{\"type\":\"object\",\"properties\":{\"keyword\":{\"type\":\"string\"}}}",
+                "{\"keyword\": {{keyword}}}",
                 "READ", "user:view", "User", true);
 
         AiToolRegistry saved = service.save(req);
         assertEquals("custom_user_query", saved.getCode());
         verify(toolMapper).insertRestTool(any());
+        verify(toolMapper).insertRestTool(argThat(t ->
+                "{\"keyword\": {{keyword}}}".equals(t.getRequestBodyTemplate())));
     }
 
     @Test
     void save_unlistedService_rejectedForSsrf() {
         AgentDtos.ToolSaveReq req = new AgentDtos.ToolSaveReq(
                 null, "evil_tool", "恶意工具", "SSRF测试",
-                "169.254.169.254", "GET", "/api/meta", null, "READ", null, null, true);
+                "169.254.169.254", "GET", "/api/meta", null, null, "READ", null, null, true);
 
         BusinessException ex = assertThrows(BusinessException.class, () -> service.save(req));
         assertTrue(ex.getMessage().contains("白名单"));
@@ -89,7 +92,7 @@ class ToolRegistryServiceTest {
     void save_builtinOntologyTool_rejected() {
         AgentDtos.ToolSaveReq req = new AgentDtos.ToolSaveReq(
                 1L, "ontology_preview_objects", "篡改本体工具", "desc",
-                "ontology-service", "POST", "/api/ontology/preview", null, "READ", null, null, true);
+                "ontology-service", "POST", "/api/ontology/preview", null, null, "READ", null, null, true);
 
         BusinessException ex = assertThrows(BusinessException.class, () -> service.save(req));
         assertTrue(ex.getMessage().contains("内置本体工具"));
@@ -106,7 +109,8 @@ class ToolRegistryServiceTest {
 
         AgentDtos.ToolSaveReq req = new AgentDtos.ToolSaveReq(
                 100L, "admin_user_toggle_status", "启停用户", "desc",
-                "admin-api", "POST", "/api/admin/user/status", null, "READ", "user:status", "User", true);
+                "admin-api", "POST", "/api/admin/user/status", null, null,
+                "READ", "user:status", "User", true);
 
         BusinessException ex = assertThrows(BusinessException.class, () -> service.save(req));
         assertTrue(ex.getMessage().contains("不允许降级"));
@@ -116,9 +120,32 @@ class ToolRegistryServiceTest {
     void save_invalidSchemaJson_rejected() {
         AgentDtos.ToolSaveReq req = new AgentDtos.ToolSaveReq(
                 null, "bad_schema_tool", "坏Schema", "desc",
-                "admin-api", "POST", "/api/admin/user/detail", "{not-json", "READ", null, null, true);
+                "admin-api", "POST", "/api/admin/user/detail", "{not-json", null,
+                "READ", null, null, true);
 
         BusinessException ex = assertThrows(BusinessException.class, () -> service.save(req));
         assertTrue(ex.getMessage().contains("JSON"));
+    }
+
+    @Test
+    void save_invalidRequestBodyTemplate_rejected() {
+        AgentDtos.ToolSaveReq req = new AgentDtos.ToolSaveReq(
+                null, "bad_template_tool", "坏模板", "desc",
+                "admin-api", "POST", "/api/admin/user/detail", null, "{not-json",
+                "READ", null, null, true);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> service.save(req));
+        assertTrue(ex.getMessage().contains("requestBodyTemplate"));
+    }
+
+    @Test
+    void save_nonObjectRequestBodyTemplate_rejected() {
+        AgentDtos.ToolSaveReq req = new AgentDtos.ToolSaveReq(
+                null, "array_template_tool", "数组模板", "desc",
+                "admin-api", "POST", "/api/admin/user/detail", null, "[{{rest}}]",
+                "READ", null, null, true);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> service.save(req));
+        assertTrue(ex.getMessage().contains("JSON 对象"));
     }
 }

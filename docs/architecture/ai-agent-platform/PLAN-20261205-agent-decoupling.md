@@ -68,7 +68,7 @@
 | B3 | 字面量审计闸门 | Phase 3 | done（ADV-201） | 中文串台账 + 审计测试，新增未登记字面量直接失败 |
 | B4 | 语义角色声明 UI 补齐 | Phase 1 收尾 | done（ADV-202） | 数据集管理页可编辑 `semantic_role` |
 | B5 | 本体能力覆盖矩阵审计（只审计不改码） | Phase 4 | done（ADV-203） | [B5 矩阵](./B5-ontology-capability-matrix-20261205.md)：18 类全覆盖 + 17 项缺口 + B6 子批建议，Bean 已确认按 §12 顺序推进 |
-| B6 | 本体缺口补齐（按矩阵拆子批） | Phase 4 | 进行中（ADV-208 Story） | 8 个子批 B6-1 ~ B6-8；B6-2a done（ADV-205）、B6-2b done（ADV-207）、B6-1 done（ADV-209），其余见 §B6 子批进度 |
+| B6 | 本体缺口补齐（按矩阵拆子批） | Phase 4 | 进行中（ADV-208 Story） | 8 个子批 B6-1 ~ B6-8；B6-1 done（ADV-209）、B6-2a done（ADV-205）、B6-2b done（ADV-207）、B6-3 done（ADV-211/212），其余见 §B6 子批进度 |
 | B7 | 提示词单一事实源整合 | Phase 5 | 待开始 | 「段落 → 归属版本」清单 + 去重迁移；承接 B3 台账的 223 条债务 |
 | B8 | 治理工具关闭态 | Phase 5 | 待开始 | `task_packet.py` 合法关闭态（走规范提案） |
 | B9 | Nacos 热更新评估 | 独立 | 待开始 | 是否引入 `@RefreshScope` 的结论与代价 |
@@ -197,7 +197,7 @@
 | B6-2a | G4：Skill 把业务 400 当成功 | `api/ai-agent-service` | done（ADV-205） |
 | B6-2b | G5：`required_slots` 无运行时校验 | `api/ontology-service` | done（ADV-207） |
 | B6-1 | G2、G3：漂移检查只验服务名 | `api/ontology-service` | done（ADV-209） |
-| B6-3 | G8、G9：发现层盲区 | `api/ontology-service` + 注册表数据 | 待开始 |
+| B6-3 | G8、G9：发现层盲区 | `api/ontology-service` + 注册表数据 | done（ADV-211 / ADV-212） |
 | B6-4 | G1、G6、G7、G15：治理元数据 | 数据 + 校验脚本 | 待开始 |
 | B6-5 | G13：日志类 IP 脱敏 | 数据 + `api/ontology-service` | 待开始（需 Bean 定脱敏口径） |
 | B6-6 | G12：`approval_status` 门禁 | `api/ontology-service` | 待开始（需 Bean 定策略） |
@@ -215,6 +215,16 @@
 #### B6-1 执行结论（ADV-209，2026-12-05）
 
 新增 `ActionDriftRules`：把动作漂移从"只验服务名"扩展为结构自洽校验。TOOL 校验目标服务基址、`endpoint_path` 非空且以 `/` 开头、路径占位符是否有参数来源（`param_mapping_json` 键/值或 `required_slots`）、`param_mapping_json` 是否合法 JSON 对象、`required_slots` 是否合法 JSON 数组、`http_method` 是否在 `GET/POST/PUT/PATCH/DELETE`；SKILL 校验 `target_code` 与下游启用状态；其他目标类型直接判漂移。多原因一次列全，文案走 `ontology.messages.action-drift-*` 消息键（Nacos 权威 + `application.yaml` 本地兜底），Java 侧不新增业务话术。**治理面结论**：V19 停用 40 个直连业务工具属设计，`ont_action` 是业务动作唯一治理面——权限码、风险等级、审批与审计开关都以动作为准，`ai_tool_registry` 不再承载业务动作治理；`target_code` 注册行一致性留待 B6-4（G1）。回归 `api/ontology-service` 48 项 + `common` 69 项 0 失败，Phase 0 基线 8/8 PASS（`baseline-20261205-151001.json`）。镜像 `ai-v2/ontology-service:local` 重建后容器 healthy，实跑 `POST /api/ontology/drift-check` 返回 65 项（43 动作 + 19 数据绑定 + 3 知识绑定）全部 `SYNCED`、`driftedCount=0`、`degradedCount=0`，动作 detail 渲染为「动作结构校验通过」，证明消息键在运行态生效。
+
+#### B6-3 执行结论（ADV-211 / ADV-212，2026-12-05）
+
+**G8 发现层盲区（ADV-211，写域 `api/ontology-service`）**：新增 `GET /api/ontology/classes/catalog`，返回租户可见本体类（租户定义 + 平台基线去重），字段含 `classCode / className / approvalStatus / platformBase / dataBindingCount / enabledActionCount / actionCount / knowledgeBindingCount / previewable`。计数用批量 SQL 一次取回，不按类 N+1；**没有任何动作的类（如 `ExceptionLog`）也会出现在目录里**，`actionCount=0`，解决「必须先知道 classCode 才能问」的死结。新增 `POST /api/ontology/actions/available`，只返回 `enabled=1` 的动作；管理端 `POST /api/ontology/actions/list` 语义不变（仍返回含停用动作的全量清单）。回归 `api/ontology-service` 全模块 0 失败。
+
+**G9 注册表驱动路由（ADV-212，写域 `api/ai-agent-service`）**：`PlatformToolExecutor` 删除按 `tool.code` 的分支，所有 REST 工具统一按注册表元数据 `target_service / http_method / endpoint_path / request_body_template` 路由；目标服务基址来自 `ai-agent.service-urls` 配置映射，未配置返回结构化 `UNKNOWN_TOOL_TARGET`；只读工具缓存由 `ai-agent.cacheable-tool-codes` 与 `tool-cache-ttl-ms` 配置驱动，缓存键含租户，本体变更事件按租户失效。新增 `ai_tool_registry.request_body_template`（V25）：`{{name}}` / `{{params}}` / `{{rest}}` 占位符；模板替换占位符后必须是 JSON 对象，保存期与运行期双重校验，错误文案走 `ai-agent.error-messages.tool-template-*`。路径占位符（如 `{classCode}`）只替换进路径，并从请求体/查询串剔除，不再重复发送。
+
+**绑定口径**：V25 不枚举 Agent/Skill 编码，而以「该主体已绑定 `ontology_list_actions`」为事实条件补齐 `ontology_list_classes`，并只在缺失时插入；提示词补段落同样按绑定事实判断。这样新增专家或 Skill 时不会重新出现「能看动作、看不到类」的盲区。工具管理页（`McpAndRouteEval.vue` 平台工具 tab）补 `requestBodyTemplate` 编辑与前端格式校验。
+
+回归：`api/ai-agent-service` 155 项测试 0 失败、`@web/agent` 构建通过；GitNexus `detect-changes --scope all` = 23 files / 175 symbols / affected 0 / risk `low`，`PlatformToolExecutor` 上游 direct 2、`ToolRegistryService` 上游 direct 1、affected processes 0。
 
 ### B7：提示词单一事实源整合（Phase 5）
 
@@ -404,7 +414,7 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 | `dw_ai_dataset_catalog` 是唯一没有注册行的 `target_code`（V19 只 UPDATE 不 DELETE） | B5 审计 | B6-4（补停用行，保持元数据一致） |
 | ~~Skill 把业务 400 当成功，Run 报 `COMPLETED`~~ | B5 审计（运行 `387479419133886464`） | 已解决：B6-2a（ADV-205）业务错误计入步骤失败，Run 不再报 `COMPLETED` |
 | ~~`required_slots` 无运行时校验~~ | B5 审计 | 已解决：B6-2b（ADV-207）`ActionSlotResolver` 分派前校验，TOOL/SKILL 共用，缺参 400 |
-| 6 个无动作类对 Agent 不可见；`listActions` 不过滤 `enabled` | B5 审计 | B6-3 |
+| ~~6 个无动作类对 Agent 不可见；`listActions` 不过滤 `enabled`~~ | B5 审计 | 已解决：B6-3（ADV-211）新增 `/classes/catalog` 与 `/actions/available`；ADV-212 注册 `ontology_list_classes` 工具并按绑定事实补齐 |
 | 动作与工具的风险等级/权限码口径不一致（8 处 HIGH→MEDIUM、`kb_wiki_lookup` 权限为空） | B5 审计 | B6-4 |
 | 三个日志类 `ip` 无脱敏；`approval_status` 全 `DRAFT` 但无门禁 | B5 审计 | B6-5 / B6-6 |
 | 6 个 Skill 的 `instructions_md` 含 `BEL`/`CR` 控制字符与字面 `\n`，且引用不存在/停用工具 | B5 审计 | B6-7 |

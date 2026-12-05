@@ -1,5 +1,6 @@
 package com.aidemo.api.agent.client;
 
+import com.aidemo.api.agent.service.ToolResponseCache;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
@@ -24,7 +25,7 @@ import org.springframework.stereotype.Component;
 )
 public class OntologyChangedConsumer implements RocketMQListener<String> {
 
-    private final OntologyToolClient ontologyToolClient;
+    private final ToolResponseCache toolResponseCache;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -33,7 +34,7 @@ public class OntologyChangedConsumer implements RocketMQListener<String> {
             JsonNode node = objectMapper.readTree(message);
             long tenantId = node.path("tenantId").asLong(0L);
             if (tenantId > 0) {
-                ontologyToolClient.evictTenant(tenantId);
+                toolResponseCache.evictTenant(tenantId);
                 log.info("ai-agent-service 收到 OntologyChangedEvent，已刷新租户本体缓存: tenantId={}", tenantId);
             }
         } catch (Exception ex) {

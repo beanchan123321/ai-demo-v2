@@ -1681,6 +1681,7 @@ erDiagram
 | http_method | varchar(16) | 否 | POST | HTTP请求方法 |
 | endpoint_path | varchar(256) | 否 | - | 目标服务相对路径 |
 | input_schema_json | text | 否 | - | 入参JSON Schema定义 |
+| request_body_template | text | 是 | NULL | 请求体模板(JSON)。支持 `{{name}}` / `{{params}}` / `{{rest}}` 占位符；为空时把路径参数之外的入参原样作为请求体 |
 | risk_level | varchar(16) | 否 | READ | 风险等级: READ(自动)/WRITE(需人工确认) |
 | required_perm | varchar(64) | 是 | NULL | 所需用户权限编码(用于权限交集校验) |
 | ontology_class_code | varchar(64) | 是 | NULL | 预留关联本体类编码 |

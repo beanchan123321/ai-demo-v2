@@ -32,6 +32,8 @@ public final class AgentDtos {
             @NotBlank(message = "请求方法不能为空") String httpMethod,
             @NotBlank(message = "接口路径不能为空") String endpointPath,
             String inputSchemaJson,
+            /** 请求体模板（JSON，支持 {{name}} / {{params}} / {{rest}} 占位符）；为空时透传剩余入参。 */
+            String requestBodyTemplate,
             String riskLevel,
             String requiredPerm,
             String ontologyClassCode,

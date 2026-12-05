@@ -17,6 +17,7 @@ import com.aidemo.api.agent.mapper.AiToolRegistryMapper;
 import com.aidemo.api.agent.service.AgentErrorMessages;
 import com.aidemo.api.agent.service.AgentOrchestratorService;
 import com.aidemo.api.agent.service.McpSyncService;
+import com.aidemo.api.agent.service.ToolResponseCache;
 import com.aidemo.api.agent.service.ToolResultTrimmer;
 import com.aidemo.common.auth.InternalAuthToken;
 import com.aidemo.common.exception.BusinessException;
@@ -144,11 +145,11 @@ class ActionDispatchTest {
     @Test
     void platformToolExecutorResolvesAdminApiUrl() {
         AiAgentProperties props = new AiAgentProperties();
-        props.setAdminApiUrl("http://admin-api:8082");
+        props.setServiceUrls(Map.of("admin-api", "http://admin-api:8082"));
         ObjectMapper objectMapper = new ObjectMapper();
         PlatformToolExecutor executor = new PlatformToolExecutor(
                 RestClient.builder().build(), props, objectMapper, new ToolResultTrimmer(objectMapper),
-                mcpSyncService, new AgentErrorMessages(props));
+                mcpSyncService, new AgentErrorMessages(props), new ToolResponseCache(props));
         String resolved = ReflectionTestUtils.invokeMethod(executor, "resolveBaseUrl", "admin-api");
         assertEquals("http://admin-api:8082", resolved);
     }

@@ -20,12 +20,29 @@ import java.util.Map;
 public class AiAgentProperties {
 
     private long defaultTenantId = 1L;
+    /** 模型推理网关地址（AiGatewayClient 专用；工具目标服务地址见 {@link #serviceUrls}）。 */
     private String aiGatewayUrl = "http://ai-gateway-service:8093";
-    private String kbServiceUrl = "http://kb-service:8092";
-    private String monitorServiceUrl = "http://monitor-service:8091";
-    private String ontologyServiceUrl = "http://ontology-service:8095";
-    private String adminApiUrl = "http://admin-api:8082";
-    private String dataWarehouseUrl = "http://data-warehouse:9087";
+    /**
+     * 工具目标服务编码 -> 基址。
+     *
+     * <p>工具注册表里的 {@code target_service} 只能命中这里配置的服务：新增服务、切换端口
+     * 只改配置，不在执行器里加分支。缺省值覆盖当前全部可路由服务，Nacos 可逐项覆盖。
+     */
+    private Map<String, String> serviceUrls = new LinkedHashMap<>();
+    /**
+     * 允许注册的工具目标服务白名单（与 {@link #serviceUrls} 的键保持一致即可路由）。
+     */
+    private List<String> allowedToolServices = new ArrayList<>();
+    /**
+     * 系统内置工具编码：页面不可编辑，随版本由数据库迁移维护。
+     */
+    private List<String> builtinToolCodes = new ArrayList<>();
+    /**
+     * 允许本地缓存的工具编码（只读发现类）。缓存键含租户，本体变更事件按租户失效。
+     */
+    private List<String> cacheableToolCodes = new ArrayList<>();
+    /** 工具响应本地缓存 TTL（毫秒）。 */
+    private long toolCacheTtlMs = 60_000L;
     private int tokenBudgetPerRun = 32000;
     private int toolTimeoutMs = 15000;
     /** AI 推理读超时（毫秒）：模型生成耗时常超过工具超时，必须独立配置 */
@@ -179,6 +196,8 @@ public class AiAgentProperties {
         private String toolCapSignal = "[工具上限] 本轮工具调用已达上限。";
         /** 子专家请求了不在其授权工具列表中的工具 */
         private String toolNotAuthorized = "请求的工具不在当前智能体的授权工具列表中。请仅使用系统提示中列出的工具。";
+        /** 工具下游不可用/超时时的回灌提示（为空则只返回 status 与 tool） */
+        private String toolUnavailableHint = "";
     }
 
     /**
@@ -474,6 +493,9 @@ public class AiAgentProperties {
         public static final String TOOL_RISK_DOWNGRADE_BLOCKED = "tool-risk-downgrade-blocked";
         public static final String TOOL_SCHEMA_NOT_OBJECT = "tool-schema-not-object";
         public static final String TOOL_SCHEMA_PARSE_FAILED = "tool-schema-parse-failed";
+        public static final String TOOL_TEMPLATE_NOT_OBJECT = "tool-template-not-object";
+        public static final String TOOL_TEMPLATE_PARSE_FAILED = "tool-template-parse-failed";
+        public static final String TOOL_NOT_REGISTERED = "tool-not-registered";
         public static final String MCP_CODE_ENDPOINT_REQUIRED = "mcp-code-endpoint-required";
         public static final String MCP_CODE_EXISTS = "mcp-code-exists";
         public static final String MCP_NOT_FOUND = "mcp-not-found";
@@ -577,6 +599,12 @@ public class AiAgentProperties {
         private String toolSchemaNotObject = "";
         /** inputSchemaJson 解析失败 */
         private String toolSchemaParseFailed = "";
+        /** requestBodyTemplate 不是 JSON 对象 */
+        private String toolTemplateNotObject = "";
+        /** requestBodyTemplate 解析失败 */
+        private String toolTemplateParseFailed = "";
+        /** 按编码调用时工具未在注册表中登记 */
+        private String toolNotRegistered = "";
         /** MCP 编码或地址为空 */
         private String mcpCodeEndpointRequired = "";
         /** MCP 编码已存在 */
@@ -646,6 +674,9 @@ public class AiAgentProperties {
             map.put(TOOL_RISK_DOWNGRADE_BLOCKED, toolRiskDowngradeBlocked);
             map.put(TOOL_SCHEMA_NOT_OBJECT, toolSchemaNotObject);
             map.put(TOOL_SCHEMA_PARSE_FAILED, toolSchemaParseFailed);
+            map.put(TOOL_TEMPLATE_NOT_OBJECT, toolTemplateNotObject);
+            map.put(TOOL_TEMPLATE_PARSE_FAILED, toolTemplateParseFailed);
+            map.put(TOOL_NOT_REGISTERED, toolNotRegistered);
             map.put(MCP_CODE_ENDPOINT_REQUIRED, mcpCodeEndpointRequired);
             map.put(MCP_CODE_EXISTS, mcpCodeExists);
             map.put(MCP_NOT_FOUND, mcpNotFound);
@@ -666,6 +697,45 @@ public class AiAgentProperties {
         Map<String, String> map = new LinkedHashMap<>();
         getActionTokenPolicies().forEach((term, policy) -> map.put(term, policy.uri()));
         return map;
+    }
+
+    /** 按服务编码解析基址；未配置或为空返回 null，由调用方决定如何报错。 */
+    public String resolveServiceUrl(String serviceCode) {
+        if (serviceCode == null || serviceCode.isBlank() || serviceUrls == null) {
+            return null;
+        }
+        String url = serviceUrls.get(serviceCode.trim());
+        return url == null || url.isBlank() ? null : url.trim();
+    }
+
+    /** 工具目标服务是否在允许注册的白名单内（来自配置）。 */
+    public boolean isAllowedToolService(String serviceCode) {
+        if (serviceCode == null || serviceCode.isBlank() || allowedToolServices == null) {
+            return false;
+        }
+        String target = serviceCode.trim();
+        return allowedToolServices.stream()
+                .anyMatch(code -> code != null && target.equalsIgnoreCase(code.trim()));
+    }
+
+    /** 是否为系统内置工具编码（页面不可编辑，随迁移维护）。 */
+    public boolean isBuiltinToolCode(String toolCode) {
+        if (toolCode == null || toolCode.isBlank() || builtinToolCodes == null) {
+            return false;
+        }
+        String target = toolCode.trim();
+        return builtinToolCodes.stream()
+                .anyMatch(code -> code != null && target.equalsIgnoreCase(code.trim()));
+    }
+
+    /** 该工具结果是否允许本地短缓存（只读发现类，来自配置）。 */
+    public boolean isCacheableToolCode(String toolCode) {
+        if (toolCode == null || toolCode.isBlank() || cacheableToolCodes == null || toolCacheTtlMs <= 0) {
+            return false;
+        }
+        String target = toolCode.trim();
+        return cacheableToolCodes.stream()
+                .anyMatch(code -> code != null && target.equalsIgnoreCase(code.trim()));
     }
 
     /** 动作词 -> 完整策略（路径片段 + 空结果口径 + 披露文案）。 */

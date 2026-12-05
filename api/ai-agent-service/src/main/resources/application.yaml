@@ -46,10 +46,41 @@ aidemo:
 ai-agent:
   default-tenant-id: ${AI_AGENT_DEFAULT_TENANT_ID:1}
   ai-gateway-url: ${AI_GATEWAY_URL:http://ai-gateway-service:8093}
-  kb-service-url: ${KB_SERVICE_URL:http://kb-service:8092}
-  monitor-service-url: ${MONITOR_SERVICE_URL:http://monitor-service:8091}
-  admin-api-url: ${ADMIN_API_URL:http://admin-api:8082}
-  data-warehouse-url: ${DATA_WAREHOUSE_URL:http://data-warehouse:9087}
+  # 工具目标服务编码 -> 基址。执行器按 ai_tool_registry.target_service 查表，
+  # 新增服务或切换端口只改这里（生产由 Nacos ai-agent-service.yaml 覆盖），不在代码里加分支。
+  service-urls:
+    admin-api: ${ADMIN_API_URL:http://admin-api:8082}
+    kb-service: ${KB_SERVICE_URL:http://kb-service:8092}
+    monitor-service: ${MONITOR_SERVICE_URL:http://monitor-service:8091}
+    ontology-service: ${ONTOLOGY_SERVICE_URL:http://ontology-service:8095}
+    data-warehouse: ${DATA_WAREHOUSE_URL:http://data-warehouse:9087}
+    data-bi: ${DATA_BI_URL:http://data-bi:8085}
+    ai-gateway-service: ${AI_GATEWAY_URL:http://ai-gateway-service:8093}
+    ai-agent-service: ${AI_AGENT_SERVICE_URL:http://ai-agent-service:8094}
+  # 允许通过管理页注册/编辑的工具目标服务白名单（与 service-urls 的键保持一致）。
+  allowed-tool-services:
+    - admin-api
+    - kb-service
+    - monitor-service
+    - ontology-service
+    - data-warehouse
+    - data-bi
+    - ai-gateway-service
+    - ai-agent-service
+  # 系统内置工具：页面不可编辑，随数据库迁移维护。
+  builtin-tool-codes:
+    - ontology_resolve_context
+    - ontology_list_classes
+    - ontology_list_actions
+    - ontology_preview_objects
+    - ontology_action_dry_run
+    - ontology_action_dispatch
+  # 允许本地短缓存的只读发现类工具；本体变更事件按租户失效。
+  cacheable-tool-codes:
+    - ontology_resolve_context
+    - ontology_list_classes
+    - ontology_list_actions
+  tool-cache-ttl-ms: ${AI_AGENT_TOOL_CACHE_TTL_MS:60000}
   token-budget-per-run: ${AI_AGENT_TOKEN_BUDGET:32000}
   tool-timeout-ms: ${AI_AGENT_TOOL_TIMEOUT_MS:15000}
   ai-chat-timeout-ms: ${AI_AGENT_AI_CHAT_TIMEOUT_MS:60000}
@@ -124,6 +155,7 @@ ai-agent:
     missing-aggregate-signal: "[校验未通过] MISSING_AGGREGATE_RESULT：datasetId={id}（{name}）。"
     tool-cap-signal: "[工具上限] 本轮工具调用已达上限。"
     tool-not-authorized: "请求的工具不在当前智能体的授权工具列表中。请仅使用系统提示中列出的工具。"
+    tool-unavailable-hint: "下游工具暂不可用或超时，请基于已有上下文继续或向用户说明"
   # 确定性回答（用户可见）文案模板：代码只填运行时事实，措辞放配置。
   # 占位符只允许「数值 / 列表 / 已渲染子块」三类；稳定值可在 Nacos 覆盖。
   answer-templates:
@@ -271,6 +303,9 @@ ai-agent:
     tool-risk-downgrade-blocked: "高危工具风险等级不允许降级，防止绕过人工确认"
     tool-schema-not-object: "inputSchemaJson 必须为合法 JSON 对象"
     tool-schema-parse-failed: "inputSchemaJson JSON 解析失败: {reason}"
+    tool-template-not-object: "requestBodyTemplate 必须为 JSON 对象"
+    tool-template-parse-failed: "requestBodyTemplate JSON 解析失败: {reason}"
+    tool-not-registered: "工具未注册: {tool}"
     mcp-code-endpoint-required: "code 与 endpointUrl 不能为空"
     mcp-code-exists: "MCP Server 编码已存在"
     mcp-not-found: "MCP Server 不存在"

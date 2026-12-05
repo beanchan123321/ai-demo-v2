@@ -1,6 +1,7 @@
 package com.aidemo.api.agent.service;
 
 import com.aidemo.api.agent.dto.AgentDtos;
+import com.aidemo.api.agent.config.AiAgentProperties;
 import com.aidemo.api.agent.config.AiAgentProperties.ErrorMessages;
 import com.aidemo.api.agent.entity.AiToolRegistry;
 import com.aidemo.api.agent.mapper.AiToolRegistryMapper;
@@ -24,20 +25,15 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class ToolRegistryService {
 
-    private static final Set<String> ALLOWED_SERVICES = Set.of(
-            "admin-api", "kb-service", "monitor-service", "ontology-service",
-            "data-warehouse", "data-bi", "ai-gateway-service", "ai-agent-service");
-    private static final Set<String> ALLOWED_METHODS = Set.of("GET", "POST", "PUT", "DELETE");
+    private static final Set<String> ALLOWED_METHODS = Set.of("GET", "POST", "PUT", "PATCH", "DELETE");
     private static final Set<String> ALLOWED_RISK_LEVELS = Set.of("READ", "MEDIUM", "HIGH");
-    private static final Set<String> BUILTIN_ONTOLOGY_CODES = Set.of(
-            "ontology_resolve_context", "ontology_list_actions", "ontology_preview_objects",
-            "ontology_action_dry_run", "ontology_action_dispatch");
     private static final String DEFAULT_SCHEMA = "{\"type\":\"object\",\"properties\":{}}";
 
     private final AiToolRegistryMapper toolMapper;
     private final SnowflakeIdGenerator idGenerator;
     private final ObjectMapper objectMapper;
     private final AgentErrorMessages errors;
+    private final AiAgentProperties properties;
 
     public List<AiToolRegistry> list(AgentDtos.ToolQueryReq req) {
         String targetService = req != null ? req.targetService() : null;
@@ -55,11 +51,11 @@ public class ToolRegistryService {
 
     public AiToolRegistry save(AgentDtos.ToolSaveReq req) {
         String code = req.code().trim();
-        if (BUILTIN_ONTOLOGY_CODES.contains(code)) {
+        if (properties.isBuiltinToolCode(code)) {
             throw errors.error(400, ErrorMessages.BUILTIN_TOOL_IMMUTABLE, "tool", code);
         }
         String service = req.targetService().trim().toLowerCase(Locale.ROOT);
-        if (!ALLOWED_SERVICES.contains(service)) {
+        if (!properties.isAllowedToolService(service)) {
             throw errors.error(400, ErrorMessages.TOOL_SERVICE_NOT_ALLOWED, "service", service);
         }
         String method = req.httpMethod().trim().toUpperCase(Locale.ROOT);
@@ -77,6 +73,7 @@ public class ToolRegistryService {
             throw errors.error(400, ErrorMessages.TOOL_RISK_LEVEL_INVALID);
         }
         String schemaJson = validateSchemaJson(req.inputSchemaJson());
+        String templateJson = validateTemplateJson(req.requestBodyTemplate());
 
         if (req.id() == null) {
             if (toolMapper.findByCode(code) != null) {
@@ -91,6 +88,7 @@ public class ToolRegistryService {
             entity.setHttpMethod(method);
             entity.setEndpointPath(path);
             entity.setInputSchemaJson(schemaJson);
+            entity.setRequestBodyTemplate(templateJson);
             entity.setRiskLevel(risk);
             entity.setRequiredPerm(trimToNull(req.requiredPerm()));
             entity.setOntologyClassCode(trimToNull(req.ontologyClassCode()));
@@ -105,7 +103,8 @@ public class ToolRegistryService {
         if (existing == null) {
             throw errors.error(404, ErrorMessages.TOOL_NOT_FOUND);
         }
-        if (BUILTIN_ONTOLOGY_CODES.contains(existing.getCode()) || !"REST".equalsIgnoreCase(existing.getSourceType())) {
+        if (properties.isBuiltinToolCode(existing.getCode())
+                || !"REST".equalsIgnoreCase(existing.getSourceType())) {
             throw errors.error(400, ErrorMessages.TOOL_EDIT_UNSUPPORTED);
         }
         if ("HIGH".equalsIgnoreCase(existing.getRiskLevel()) && !"HIGH".equals(risk)) {
@@ -117,6 +116,7 @@ public class ToolRegistryService {
         existing.setHttpMethod(method);
         existing.setEndpointPath(path);
         existing.setInputSchemaJson(schemaJson);
+        existing.setRequestBodyTemplate(templateJson);
         existing.setRiskLevel(risk);
         existing.setRequiredPerm(trimToNull(req.requiredPerm()));
         existing.setOntologyClassCode(trimToNull(req.ontologyClassCode()));
@@ -142,6 +142,31 @@ public class ToolRegistryService {
             throw ex;
         } catch (Exception ex) {
             throw errors.error(400, ErrorMessages.TOOL_SCHEMA_PARSE_FAILED, "reason", ex.getMessage());
+        }
+    }
+
+    /**
+     * 校验请求体模板。
+     *
+     * <p>模板本身含 {@code {{name}}} 占位符，不是合法 JSON 字面量，因此先把占位符替换成
+     * {@code null} 再做结构校验：只要求「整体是一个 JSON 对象」，具体字段由注册表声明。
+     */
+    private String validateTemplateJson(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String template = raw.trim();
+        String probe = template.replaceAll("\\{\\{[A-Za-z0-9_]+}}", "null");
+        try {
+            JsonNode node = objectMapper.readTree(probe);
+            if (!node.isObject()) {
+                throw errors.error(400, ErrorMessages.TOOL_TEMPLATE_NOT_OBJECT);
+            }
+            return template;
+        } catch (BusinessException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw errors.error(400, ErrorMessages.TOOL_TEMPLATE_PARSE_FAILED, "reason", ex.getMessage());
         }
     }
 

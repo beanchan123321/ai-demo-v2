@@ -5,7 +5,7 @@
 
     <select id="list" resultType="com.aidemo.api.agent.entity.AiToolRegistry">
         SELECT id, code, name, description, target_service, http_method, endpoint_path,
-               input_schema_json, risk_level, required_perm, ontology_class_code,
+               input_schema_json, request_body_template, risk_level, required_perm, ontology_class_code,
                source_type, mcp_server_id, enabled, created_at, updated_at
         FROM ai_tool_registry
         WHERE 1 = 1
@@ -23,7 +23,7 @@
 
     <select id="findByCode" resultType="com.aidemo.api.agent.entity.AiToolRegistry">
         SELECT id, code, name, description, target_service, http_method, endpoint_path,
-               input_schema_json, risk_level, required_perm, ontology_class_code,
+               input_schema_json, request_body_template, risk_level, required_perm, ontology_class_code,
                source_type, mcp_server_id, enabled, created_at, updated_at
         FROM ai_tool_registry
         WHERE code = #{code}
@@ -32,7 +32,7 @@
 
     <select id="findById" resultType="com.aidemo.api.agent.entity.AiToolRegistry">
         SELECT id, code, name, description, target_service, http_method, endpoint_path,
-               input_schema_json, risk_level, required_perm, ontology_class_code,
+               input_schema_json, request_body_template, risk_level, required_perm, ontology_class_code,
                source_type, mcp_server_id, enabled, created_at, updated_at
         FROM ai_tool_registry
         WHERE id = #{id}
@@ -40,7 +40,7 @@
 
     <select id="listByCodes" resultType="com.aidemo.api.agent.entity.AiToolRegistry">
         SELECT id, code, name, description, target_service, http_method, endpoint_path,
-               input_schema_json, risk_level, required_perm, ontology_class_code,
+               input_schema_json, request_body_template, risk_level, required_perm, ontology_class_code,
                source_type, mcp_server_id, enabled, created_at, updated_at
         FROM ai_tool_registry
         WHERE enabled = 1
@@ -66,10 +66,11 @@
 
     <insert id="insertRestTool">
         INSERT INTO ai_tool_registry (id, code, name, description, target_service, http_method, endpoint_path,
-                                      input_schema_json, risk_level, required_perm, ontology_class_code,
+                                      input_schema_json, request_body_template, risk_level, required_perm,
+                                      ontology_class_code,
                                       source_type, enabled)
         VALUES (#{id}, #{code}, #{name}, #{description}, #{targetService}, #{httpMethod}, #{endpointPath},
-                #{inputSchemaJson}, #{riskLevel}, #{requiredPerm}, #{ontologyClassCode},
+                #{inputSchemaJson}, #{requestBodyTemplate}, #{riskLevel}, #{requiredPerm}, #{ontologyClassCode},
                 #{sourceType}, #{enabled})
     </insert>
 
@@ -81,6 +82,7 @@
             http_method = #{httpMethod},
             endpoint_path = #{endpointPath},
             input_schema_json = #{inputSchemaJson},
+            request_body_template = #{requestBodyTemplate},
             risk_level = #{riskLevel},
             required_perm = #{requiredPerm},
             ontology_class_code = #{ontologyClassCode},
@@ -90,10 +92,11 @@
 
     <insert id="upsertMcpTool">
         INSERT INTO ai_tool_registry (id, code, name, description, target_service, http_method, endpoint_path,
-                                      input_schema_json, risk_level, required_perm, ontology_class_code,
+                                      input_schema_json, request_body_template, risk_level, required_perm,
+                                      ontology_class_code,
                                       source_type, mcp_server_id, enabled)
         VALUES (#{id}, #{code}, #{name}, #{description}, #{targetService}, #{httpMethod}, #{endpointPath},
-                #{inputSchemaJson}, #{riskLevel}, #{requiredPerm}, #{ontologyClassCode},
+                #{inputSchemaJson}, #{requestBodyTemplate}, #{riskLevel}, #{requiredPerm}, #{ontologyClassCode},
                 #{sourceType}, #{mcpServerId}, #{enabled})
         ON DUPLICATE KEY UPDATE
             name = VALUES(name),

@@ -2,9 +2,6 @@
 # 格式：kind<TAB>target<TAB>count<TAB>file<TAB>literal
 # LANGUAGE_SHAPE=跨业务通用语言形状；DEBT=已登记业务话术债务（只减不增）；target=- 表示无需收敛
 # 重生成：mvn -pl api/ai-agent-service test -Dtest=ChineseLiteralAuditTest -Dagent.audit.write=true
-DEBT	B7	2	com/aidemo/api/agent/client/OntologyToolClient.java	{\\"error\\":\\"actionCode 不能为空\\"}
-DEBT	B7	2	com/aidemo/api/agent/client/OntologyToolClient.java	{\\"error\\":\\"classCode 不能为空\\"}
-DEBT	B7	1	com/aidemo/api/agent/client/PlatformToolExecutor.java	下游工具暂不可用或超时，请基于已有上下文继续或向用户说明
 DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	  - 其余 {count} 个模块的权限明细已省略
 DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	 当天
 DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	 期间

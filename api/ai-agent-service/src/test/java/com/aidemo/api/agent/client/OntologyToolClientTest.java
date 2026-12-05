@@ -1,85 +1,87 @@
 package com.aidemo.api.agent.client;
 
-import com.aidemo.api.agent.config.AiAgentProperties;
 import com.aidemo.api.agent.config.TenantContext;
-import com.aidemo.common.auth.InternalAuthToken;
-import com.sun.net.httpserver.HttpServer;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
+import com.aidemo.api.agent.config.AiAgentProperties;
+import com.aidemo.api.agent.entity.AiToolRegistry;
+import com.aidemo.api.agent.mapper.AiToolRegistryMapper;
+import com.aidemo.api.agent.service.AgentErrorMessages;
+import com.aidemo.api.agent.service.ToolResponseCache;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
-import java.io.OutputStream;
-import java.net.InetSocketAddress;
-import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicReference;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
+/**
+ * 兼容门面测试：{@link OntologyToolClient} 只按工具编码查注册表，然后交给
+ * {@link PlatformToolExecutor}，自身不再持有业务路径或请求体结构。
+ */
+@ExtendWith(MockitoExtension.class)
 class OntologyToolClientTest {
 
-    private HttpServer server;
-    private OntologyToolClient client;
-    private final AtomicReference<String> lastPath = new AtomicReference<>();
-    private final AtomicReference<String> lastTenantSig = new AtomicReference<>();
-    private final AtomicReference<String> lastUserSig = new AtomicReference<>();
-    private final AtomicReference<String> lastIdempotencyKey = new AtomicReference<>();
+    @Mock
+    private AiToolRegistryMapper toolMapper;
+    @Mock
+    private PlatformToolExecutor toolExecutor;
+    @Mock
+    private ToolResponseCache toolResponseCache;
 
-    @BeforeEach
-    void setUp() throws Exception {
-        InternalAuthToken.configure("test-secret-token", true);
-        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/api/ontology/", exchange -> {
-            lastPath.set(exchange.getRequestURI().getPath());
-            lastTenantSig.set(exchange.getRequestHeaders().getFirst("X-Tenant-Sig"));
-            lastUserSig.set(exchange.getRequestHeaders().getFirst("X-User-Sig"));
-            lastIdempotencyKey.set(exchange.getRequestHeaders().getFirst("X-Idempotency-Key"));
-            byte[] resp = "{\"code\":200,\"data\":{\"ok\":true}}".getBytes(StandardCharsets.UTF_8);
-            exchange.getResponseHeaders().add("Content-Type", "application/json");
-            exchange.sendResponseHeaders(200, resp.length);
-            try (OutputStream os = exchange.getResponseBody()) {
-                os.write(resp);
-            }
-        });
-        server.start();
+    @Test
+    void executeResolvesToolFromRegistryAndDelegates() {
+        AiToolRegistry tool = new AiToolRegistry();
+        tool.setCode("ontology_preview_objects");
+        tool.setSourceType("REST");
+        when(toolMapper.findByCode("ontology_preview_objects")).thenReturn(tool);
+        when(toolExecutor.executeWithOutcome(eq(tool), any(), any(), isNull(), eq("idem-1")))
+                .thenReturn(new PlatformToolExecutor.ExecutionOutcome("{\"ok\":true}", false, false));
 
-        AiAgentProperties props = new AiAgentProperties();
-        props.setOntologyServiceUrl("http://127.0.0.1:" + server.getAddress().getPort());
-        client = new OntologyToolClient(props);
-    }
+        OntologyToolClient client = newClient();
+        TenantContext.Ctx ctx = new TenantContext.Ctx(1L, 100L, "bean", Set.of("kb:ontology:view"));
+        String result = client.execute("ontology_preview_objects", Map.of("classCode", "User"), ctx, "idem-1");
 
-    @AfterEach
-    void tearDown() {
-        InternalAuthToken.configure("", false);
-        if (server != null) {
-            server.stop(0);
-        }
+        assertEquals("{\"ok\":true}", result);
     }
 
     @Test
-    void runtimeToolsShouldSendSignedTenantAndUserHeaders() {
-        TenantContext.Ctx ctx = new TenantContext.Ctx(1L, 100L, "bean", Set.of("kb:ontology:view"));
+    void executeUnknownToolReturnsStructuredErrorWithoutGuessingEndpoint() {
+        when(toolMapper.findByCode("ghost_tool")).thenReturn(null);
 
-        String preview = client.previewObjects(Map.of("classCode", "User", "keyword", "张"), ctx);
-        assertTrue(preview.contains("\"ok\":true"));
-        assertEquals("/api/ontology/classes/User/preview-objects", lastPath.get());
-        assertNotNull(lastTenantSig.get());
-        assertFalse(lastTenantSig.get().isBlank());
-        assertNotNull(lastUserSig.get());
-        assertFalse(lastUserSig.get().isBlank());
+        OntologyToolClient client = newClient();
+        String result = client.execute("ghost_tool", Map.of(), ctx(), null);
 
-        String dryRun = client.dryRunAction(Map.of("actionCode", "toggle_user_status", "params", Map.of("id", 1)), ctx);
-        assertTrue(dryRun.contains("\"ok\":true"));
-        assertEquals("/api/ontology/actions/toggle_user_status/dry-run", lastPath.get());
+        assertTrue(result.contains("UNAVAILABLE"));
+        assertTrue(result.contains("ghost_tool"));
+        assertTrue(result.contains("tool-not-registered"), "提示文案应来自配置，而不是 Java 字面量");
+        verifyNoInteractions(toolExecutor);
+    }
 
-        String dispatch = client.dispatchAction(Map.of("actionCode", "toggle_user_status", "params", Map.of("id", 1)), ctx, "idem-123");
-        assertTrue(dispatch.contains("\"ok\":true"));
-        assertEquals("/api/ontology/actions/toggle_user_status/dispatch", lastPath.get());
-        assertEquals("idem-123", lastIdempotencyKey.get());
+    @Test
+    void evictTenantDelegatesToTenantScopedCache() {
+        OntologyToolClient client = newClient();
+        client.evictTenant(9L);
+        verify(toolResponseCache).evictTenant(9L);
+    }
 
-        String actions = client.listActions(Map.of("classId", 11L), ctx);
-        assertTrue(actions.contains("\"ok\":true"));
-        assertEquals("/api/ontology/actions/list", lastPath.get());
+    private OntologyToolClient newClient() {
+        AiAgentProperties props = new AiAgentProperties();
+        props.getErrorMessages().setToolNotRegistered("tool-not-registered: {tool}");
+        return new OntologyToolClient(toolMapper, toolExecutor, toolResponseCache,
+                new AgentErrorMessages(props), new ObjectMapper());
+    }
+
+    private static TenantContext.Ctx ctx() {
+        return new TenantContext.Ctx(1L, 100L, "bean", Set.of("kb:ontology:view"));
     }
 }

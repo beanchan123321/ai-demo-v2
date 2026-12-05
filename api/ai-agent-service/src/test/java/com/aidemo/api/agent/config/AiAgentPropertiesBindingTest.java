@@ -41,7 +41,14 @@ class AiAgentPropertiesBindingTest {
                 .orElseThrow(() -> new IllegalStateException("ai-agent 配置绑定失败"));
 
         assertNotNull(properties);
-        assertEquals("http://ontology-service:8095", properties.getOntologyServiceUrl());
+        // 工具目标服务地址全部来自配置；执行器按 target_service 查表，不再有服务编码分支
+        assertEquals("http://ontology-service:8095", properties.resolveServiceUrl("ontology-service"));
+        assertTrue(properties.isAllowedToolService("admin-api"));
+        assertFalse(properties.isAllowedToolService("169.254.169.254"));
+        assertTrue(properties.isBuiltinToolCode("ontology_list_classes"));
+        assertFalse(properties.isBuiltinToolCode("custom_user_query"));
+        assertTrue(properties.isCacheableToolCode("ontology_list_classes"));
+        assertFalse(properties.isCacheableToolCode("ontology_action_dispatch"));
 
         Map<String, String> tokens = properties.getActionUriTokenMap();
         assertEquals("login", tokens.get("登录"));

@@ -328,8 +328,8 @@ Run 最终 `status=COMPLETED`，`final_answer` 取的是**最后一步**的结�
 | G5 | `required_slots` 无运行时校验 | 缺参动作直接打下游，可能产生半写 | `rg requiredSlots` 无校验点 | P0 |
 | G6 | `kb_wiki_lookup` 工具侧 `required_perm` 为空 | 两条执行路径权限口径不一致 | `ont_action` vs `ai_tool_registry` | P1 |
 | G7 | 8 个写动作风险等级在工具表被降为 `MEDIUM` | 若以工具表做审批门禁会漏批 | §7.3 表 | P1 |
-| G8 | 6 个类无任何动作，且发现层看不到它们 | 日志/指标/API 类对 Agent 不可见 | §3 判定列 | P1 |
-| G9 | `ontology_list_actions` 不过滤 `enabled` | 一旦出现停用动作会被错误暴露 | `OntBindingMapper.xml:111-123` | P1 |
+| ~~G8~~ | 6 个类无任何动作，且发现层看不到它们 | 已修复（ADV-211）：`GET /api/ontology/classes/catalog` 返回全部在用类（含 `actionCount=0`），ADV-212 注册 `ontology_list_classes` 工具 | §3 判定列 | P1 → done |
+| ~~G9~~ | `ontology_list_actions` 不过滤 `enabled` | 已修复（ADV-211）：`POST /api/ontology/actions/available` 只返回 `enabled=1`；管理端全量接口语义不变 | `OntBindingMapper.xml:111-123` | P1 → done |
 | G10 | 6 个 Skill 的 `instructions_md` 含控制字符与字面 `\n` | 提示词被破坏，工具名不可解析 | §10.3 | P1 |
 | G11 | Skill 引用不存在/已停用的工具（`admin_role_list`、`ontology_class_list`） | 提示词教 Agent 调用不存在的工具 | §5.2、§10.3 | P1 |
 | G12 | `approval_status` 全 `DRAFT` 但无门禁 | 未审批本体可被全量使用 | §8 | P1 |
