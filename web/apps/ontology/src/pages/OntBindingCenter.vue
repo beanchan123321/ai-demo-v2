@@ -44,9 +44,8 @@
       </div>
     </section>
 
-    <section class="ont-card">
-      <el-skeleton v-if="loading" :rows="6" animated />
-      <el-tabs v-else v-model="activeTab">
+    <section class="ont-card" v-loading="loading">
+      <el-tabs v-model="activeTab">
         <el-tab-pane label="数据绑定与行列权限" name="data">
           <el-table :data="dataBindings" size="small">
             <el-table-column prop="sourceService" label="来源服务" width="130" />

@@ -1,0 +1,105 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-226",
+  "from": "main_orchestrator",
+  "to": "frontend_developer",
+  "execution_mode": "STANDARD",
+  "goal": "B11-4f：本体域（@web/ontology）按既有口径收尾——el-skeleton 改 v-loading、el-empty 改共享 AiEmptyState、守卫纳入 ontology、清理历史 lint 死代码；不改导航结构、品牌主色与业务行为。",
+  "acceptance": [
+    {
+      "id": "AC-226-1",
+      "input": "web/apps/ontology/src/**",
+      "expected": "el-skeleton 与 el-empty 使用点为 0；字面色值为 0；引用的 --ai-* 变量全部有定义"
+    },
+    {
+      "id": "AC-226-2",
+      "input": "加载态改造点（OntBindingCenter / OntClassManage / OntLineageView / OntObjectExplorer）",
+      "expected": "统一使用 v-loading，移除骨架屏分支与 v-show 门控"
+    },
+    {
+      "id": "AC-226-3",
+      "input": "web/packages/shared/tests/designTokens.spec.js",
+      "expected": "GUARDED_APPS 纳入 ontology，单测 0 失败"
+    },
+    {
+      "id": "AC-226-4",
+      "input": "ontology ESLint",
+      "expected": "0 error"
+    },
+    {
+      "id": "AC-226-5",
+      "input": "构建与文档",
+      "expected": "@web/ontology 构建通过；docs/design/ui-polish 记录本批结论与遗留"
+    }
+  ],
+  "scope": {
+    "write": [
+      "web/apps/ontology/**",
+      "web/packages/shared/**",
+      "docs/design/**",
+      "agents/tasks/**"
+    ],
+    "forbidden": [
+      "api/**",
+      "common/**",
+      "gateway/**",
+      "ops/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/frontend-standards.md",
+    ".agent/rules/ui-ux-standards.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-b10-b11.md",
+    "docs/design/ui-polish/B11-4e-bi-20261205.md"
+  ],
+  "verify": [
+    "frontend-build",
+    "frontend-test",
+    "docs-review"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-UI",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "web/apps/ontology/src/pages/OntBindingCenter.vue",
+    "web/apps/ontology/src/pages/OntClassManage.vue",
+    "web/apps/ontology/src/pages/OntLineageView.vue",
+    "web/apps/ontology/src/pages/OntObjectExplorer.vue",
+    "docs/design/ui-polish/B11-4f-ontology-20261205.md"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": "ADV-215",
+    "task_key": "ADV-226",
+    "parent_key": "ADV-215",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING",
+  "evidence": {
+    "recorded_at": "2026-12-05",
+    "commit": "pending",
+    "doc": "docs/design/ui-polish/B11-4f-ontology-20261205.md",
+    "verify": [],
+    "notes": [
+      "不改导航结构、不改品牌主色、不改后端契约、不改业务行为"
+    ]
+  }
+}

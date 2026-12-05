@@ -17,9 +17,8 @@
       <span class="ont-pill">关联链路节点数：{{ activeNodeInfo.connectedCount }}</span>
     </div>
 
-    <section class="ont-card">
-      <el-skeleton v-if="loading" :rows="8" animated />
-      <div v-show="!loading" ref="chartRef" class="ont-lineage-canvas" />
+    <section class="ont-card" v-loading="loading">
+      <div ref="chartRef" class="ont-lineage-canvas" />
     </section>
   </div>
 </template>
@@ -44,8 +43,6 @@ let resizeObserver = null;
 
 let rawNodes = [];
 let rawLinks = [];
-let currentHighlightId = null;
-
 const CATEGORIES = [
   { name: '物理库表' },
   { name: '本体概念 (OntClass)' },
@@ -196,7 +193,6 @@ function collectChainNodes(startId) {
 
 function renderChart(highlightId) {
   if (!chartRef.value) return;
-  currentHighlightId = highlightId;
   if (!chartInstance) {
     chartInstance = echarts.init(chartRef.value);
     chartInstance.on('click', (params) => {

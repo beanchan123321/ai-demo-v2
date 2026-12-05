@@ -21,10 +21,9 @@
       <el-tag v-if="previewResult.degraded" type="warning" round>降级：{{ previewResult.degradeReason }}</el-tag>
     </div>
 
-    <section class="ont-card">
-      <el-skeleton v-if="loading" :rows="6" animated />
-      <el-empty v-else-if="!records.length" description="暂无可浏览的受控业务对象" />
-      <el-table v-else :data="records" size="small" @row-click="openObjectDrawer">
+    <section class="ont-card" v-loading="loading">
+      <el-table :data="records" size="small" @row-click="openObjectDrawer">
+        <template #empty><AiEmptyState compact description="暂无可浏览的受控业务对象" /></template>
         <el-table-column v-for="col in tableColumns" :key="col" :prop="col" :label="col" min-width="120" />
         <el-table-column label="操作" width="110" fixed="right">
           <template #default="{ row }">
@@ -139,6 +138,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { Search } from '@element-plus/icons-vue';
 import { notifyError, notifyInfo, notifySuccess } from '@web/shared/utils/notify';
+import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
 import {
   dispatchOntAction,
   dryRunOntAction,

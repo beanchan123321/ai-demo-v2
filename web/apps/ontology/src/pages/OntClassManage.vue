@@ -17,7 +17,7 @@
 
     <div class="ont-workspace">
       <!-- 左侧：类树 -->
-      <aside class="ont-tree-panel ont-card">
+      <aside class="ont-tree-panel ont-card" v-loading="loadingTree">
         <div class="ont-panel-head">
           <el-input
             v-model="treeKeyword"
@@ -26,9 +26,7 @@
             size="small"
           />
         </div>
-        <el-skeleton v-if="loadingTree" :rows="6" animated />
         <el-tree
-          v-else
           :data="filteredTree"
           node-key="id"
           default-expand-all
