@@ -85,6 +85,14 @@ public class AiAgentProperties {
      * 这里描述「系统在流程节点的提示」。两者都只允许填运行时事实，措辞由配置决定。
      */
     private Messages messages = new Messages();
+    /**
+     * 澄清/确认交互词表（用户可见）。
+     *
+     * <p>这些词同时承担两个职责：一是回给前端的展示文案，二是判定用户输入的识别词。
+     * 两个职责共用一个事实源，改配置即两端同时生效，避免「后端认一个词、前端发另一个词」。
+     * 选项 id（{@code OTHER}）与序号选择（1/2/3）属引擎协议，留在代码。
+     */
+    private Interaction interaction = new Interaction();
 
     /** 单条「动作词 -> 路径片段」映射，字段名必须是 ASCII。 */
     @Data
@@ -359,6 +367,51 @@ public class AiAgentProperties {
         private String abortMaxSteps = "达到最大执行步数上限({steps})，已自动熔断";
         /** 高危工具人工审批被拒绝 */
         private String approvalRejected = "用户已拒绝执行高危工具 `{tool}`，本次任务已安全中止。";
+    }
+
+    /**
+     * 澄清/确认交互词表。
+     *
+     * <p>字段名是 ASCII 配置键；值都是用户可见文案或用户可能输入的识别词。
+     */
+    @Data
+    public static class Interaction {
+        /** 确认类回复：命中即执行挂起的高危动作 */
+        private List<String> confirmReplies = new ArrayList<>(List.of("确认", "确定", "执行", "继续"));
+        /** 取消类回复：命中即丢弃挂起的动作 */
+        private List<String> cancelReplies = new ArrayList<>(List.of("取消", "算了", "不要了"));
+        /** 前端确认按钮回传的文本；留空时回落到 confirmReplies 首项 */
+        private String confirmReplyToken = "确认";
+        /** 前端取消按钮回传的文本；留空时回落到 cancelReplies 首项 */
+        private String cancelReplyToken = "取消";
+        /** 确认卡「确认」按钮文案 */
+        private String confirmButtonLabel = "确认执行";
+        /** 确认卡「取消」按钮文案 */
+        private String cancelButtonLabel = "取消";
+        /** 澄清兜底项（id=OTHER）展示文案 */
+        private String otherOptionLabel = "其他（我来补充说明）";
+        /** 兜底项的兼容输入别名：用户输入这些也算选择了兜底项 */
+        private List<String> otherReplyAliases = new ArrayList<>(List.of("其他", "其他（请补充说明）"));
+        /** 模型候选里以这些前缀开头的视为兜底项，不作为业务候选 */
+        private List<String> otherLabelPrefixes = new ArrayList<>(List.of("其他"));
+
+        /**
+         * 回传 token 为空时回落到识别词首项：避免只改了一半配置导致前端发出的词识别不到。
+         */
+        public String resolveConfirmReplyToken() {
+            if (confirmReplyToken != null && !confirmReplyToken.isBlank()) {
+                return confirmReplyToken.trim();
+            }
+            return confirmReplies == null || confirmReplies.isEmpty() ? "" : confirmReplies.get(0).trim();
+        }
+
+        /** 取消回传 token，回落规则同 {@link #resolveConfirmReplyToken()}。 */
+        public String resolveCancelReplyToken() {
+            if (cancelReplyToken != null && !cancelReplyToken.isBlank()) {
+                return cancelReplyToken.trim();
+            }
+            return cancelReplies == null || cancelReplies.isEmpty() ? "" : cancelReplies.get(0).trim();
+        }
     }
 
     /** 转成查询用的字典，忽略缺 token 或 uri 的条目。 */

@@ -63,7 +63,7 @@
 | 批次 | 主题 | 归属 Phase | 状态 | 关键产出 |
 | --- | --- | --- | --- | --- |
 | B0 | 编排失败/澄清/熔断话术外置 | Phase 3 | done（ADV-198） | `ai-agent.messages.*`、测试、Nacos 发布、基线 8/8 |
-| B1 | 澄清选项与交互词表外置 | Phase 3 | 待开始 | `ai-agent.interaction.*`（选项标签、取消/继续识别词） |
+| B1 | 澄清选项与交互词表外置 | Phase 3 | done（ADV-199） | `ai-agent.interaction.*`（选项标签、确认/取消识别词、确认卡回传 token） |
 | B2 | 接口层错误文案与运行态提示外置 | Phase 3 | 待开始 | 错误码 + 消息模板，替代 Controller/Service 里的中文串 |
 | B3 | 字面量审计闸门 | Phase 3 | 待开始 | 中文串白名单测试，新增未登记字面量直接失败 |
 | B4 | 语义角色声明 UI 补齐 | Phase 1 收尾 | 待开始 | 数据集管理页可编辑 `semantic_role` |
@@ -98,6 +98,16 @@
 设计约束：代码只保留「用户输入 → 命中哪个选项 id」的机械匹配；命中后走哪条分支仍由代码决定，不把流程判断塞进配置。
 
 验收：改配置里的取消词或选项标签后，澄清交互输出与识别结果同步变化；前端选项文案来自同一份配置（或由后端下发），不存在第二份副本。
+
+实现与证据（ADV-199）：
+
+- 新增 `ai-agent.interaction.*`（`AiAgentProperties.Interaction`）：`confirm-replies`、`cancel-replies`、`confirm-reply-token`、`cancel-reply-token`、`confirm-button-label`、`cancel-button-label`、`other-option-label`、`other-reply-aliases`、`other-label-prefixes`。
+- 删除 `CONFIRM_WORDS` / `CANCEL_WORDS` 常量与 `其他（我来补充说明）` 等中文分支判断；确认/取消/兜底项别名与候选前缀全部读配置。引擎协议（选项 id `OTHER`、序号 `1/2/3`）仍留代码。
+- 确认卡 `ActionPayload` 下发 `confirmReplyToken` / `cancelReplyToken` / `confirmButtonLabel` / `cancelButtonLabel`；`AgentWorkbench.vue` 按钮文案与回传文本只消费后端字段，不再持有「确认执行 / 取消」副本。token 留空时回落到识别词首项，避免只改一半配置导致前端发出的词识别不到。
+- 测试：`AgentOrchestratorServiceTest` 新增 3 项行为测试（自定义词表生效且原词失效、澄清兜底项文案随配置变化、确认卡文案与回传 token 随配置变化）；`AiAgentPropertiesBindingTest` 覆盖 9 个新键从真实 YAML 绑定。
+- 回归：`api/ai-agent-service` 123 项、`common` 69 项测试 0 失败；前端 `@web/agent` 构建通过，ESLint 0 error（仅存量模板风格 warning）；部署新镜像后 Phase 0 基线 **8/8 PASS**（`baseline-20261205-121623.json`）。
+- Nacos：`ai-agent.interaction.*` 已合并发布到 `ai-agent-service.yaml`（保留 `rocketmq` 与既有 `ai-agent.*` 键），发布后回读与提交内容完全一致。
+- GitNexus：`detect-changes` risk `critical`（配置类 getter 属高频调用枢纽，牵连 478 条流程）；人工核实调用面：`ActionPayload.confirmRequired` / `ClarifyOption.other` 仅 `AgentOrchestratorService` 调用，DTO 新增字段对 JSON 契约是向后兼容的增量，前端已同步类型；无签名删除、无跨模块调用方。
 
 ### B2：接口层错误文案与运行态提示外置（Phase 3）
 
@@ -149,7 +159,7 @@
 
 ### B8：治理工具关闭态（Phase 5）
 
-范围：`task_packet.py` 支持「已关闭业务任务包」合法态（或引入 `agents/tasks/archive/`）。
+范围：`task_packet.py` 支持「已关闭业务任务包」合法态（或引入 `agents/tasks/archive/`）；同时补齐本批暴露的两个 schema 缺口——跨写域单包的合法表达、`web-build` 验证命令登记。
 
 约束：走 `standards-change-proposal`，不自行批准；`phase0_guard` 行为不变。
 
@@ -240,7 +250,7 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 - GitNexus：risk `low`，changed 9，affected 0。
 
 ### Phase 3: 确定性回答文案外置
-**Status:** in_progress（第一批 ADV-196、第二批 ADV-197、第三批 ADV-198 完成；剩余见 B1–B3）
+**Status:** in_progress（第一批 ADV-196、第二批 ADV-197、第三批 ADV-198、B1 ADV-199 完成；剩余 B2–B3）
 
 - 权限概览、区间按天统计、人员访问概览里的中文句式抽到配置模板（与 `ai-agent.feedback.*` 同一机制），代码只填数值与列表。
 - 文案变更要有测试：改配置后输出随之变化。
@@ -310,11 +320,13 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 | `AiAgentProperties` 未加 `@RefreshScope`，Nacos 改动需重启才生效 | Phase 0 核实 | Phase 3 实测确认：发布后日志 `Refresh keys changed: []`，重启才生效；热更新机制待独立批次评估 |
 | 基线用例把会随当日数据增长的合计写死（本周按天=42） | Phase 1 收口复跑 | 已改为 `sumCheck` 明细求和自洽；后续新增用例沿用该约束 |
 | `db-er.drawio` 只覆盖 admin/sys_user，不含任何 `dw_*` 表 | Phase 1 核实 | 数仓 ER 图补齐另立任务，不在本计划内顺手做 |
-| 澄清选项标签与取消/继续识别词仍硬编码（`取消` / `其他（请补充说明）` / `不要了` / `算了` / `继续` / `确认`） | Phase 3 第三批审计 | B1 |
+| ~~澄清选项标签与取消/继续识别词仍硬编码~~ | Phase 3 第三批审计 | 已解决：B1（ADV-199）外置为 `ai-agent.interaction.*`，前端改消费后端下发文案与 token |
 | 接口层中文错误文案重复（`运行记录不存在` 5 处等） | Phase 3 第三批审计 | B2 |
 | 中文串清理靠人肉 `rg`，无机器闸门，易回潮 | Phase 3 第三批审计 | B3 |
 | `semantic_role` 只有内部 API，业务方无声明入口 | Phase 1 收尾核实 | B4 |
 | 本体类能力覆盖未成矩阵，缺口靠猜 | Phase 4 前置 | B5 |
+| 任务包 schema 是单接收方模型：一个 `ADV-xxx` 跨 `api/**` + `web/**` 时必须拆成 `ADV-xxx` / `ADV-xxx-WEB` 两个包，否则 `write outside receiver ownership` | ADV-199 执行 | B8（与关闭态一并走规范提案） |
+| `agents/tools/registry.json` 没有「前端构建」命令（`vue_developer` 只有 lint/e2e/gitnexus），构建验证无法登记为 verify | ADV-199 执行 | B8（补 `web-build` 命令定义，避免构建只能口头声明） |
 
 ## 执行日志
 
@@ -329,3 +341,4 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 | 2026-12-05 | Phase 3 第一批文案外置（ADV-196） | 新增 `answer-templates`，计数/按天统计/条件无法映射改读配置；判断分支未动，未配置时输出不变 | `api/ai-agent-service` 59 项定向测试 0 失败、`baseline-20261205-112347.json`（8/8） |
 | 2026-12-05 | Phase 3 第二批文案外置（ADV-197） | 权限概览与人员访问概览改读配置模板，模块上限可配；稳定文案同步 Nacos `ai-agent-service.yaml` | `api/ai-agent-service` 61 项定向测试 / 全模块 114 项 0 失败、`baseline-20261205-113808.json`（8/8） |
 | 2026-12-05 | Phase 3 第三批文案外置（ADV-198） | 新增 `ai-agent.messages.*`（取消/澄清/委派失败/数据集不可用/超时/占位符/条件无法映射/数量不可确认/步数上限/熔断原因/审批拒绝）；未授权工具提示入 `feedback`，人员访问区间入 `answer-templates`；代码只填运行时事实 | `api/ai-agent-service` 120 项测试 0 失败、`baseline-20261205-120242.json`（8/8）、GitNexus risk `low` changed 8 affected 0 |
+| 2026-12-05 | Phase 3 B1 交互词表外置（ADV-199） | 新增 `ai-agent.interaction.*`（确认/取消识别词、确认卡文案与回传 token、澄清兜底项文案/别名/前缀）；前端确认卡只消费后端字段；发布 Nacos 并重启生效 | `api/ai-agent-service` 123 项 + `common` 69 项测试 0 失败、`@web/agent` 构建通过、`baseline-20261205-121623.json`（8/8）、GitNexus risk `critical` 已人工核实调用面 |

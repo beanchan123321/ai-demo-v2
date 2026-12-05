@@ -62,8 +62,9 @@ public final class AgentDtos {
             String targetAgent,
             java.util.Map<String, Object> slots
     ) {
-        public static ClarifyOption other() {
-            return new ClarifyOption("OTHER", "其他（我来补充说明）", null, null, null);
+        /** 澄清兜底项：id 是引擎协议常量，label 由配置下发。 */
+        public static ClarifyOption other(String label) {
+            return new ClarifyOption("OTHER", label, null, null, null);
         }
     }
 
@@ -73,15 +74,28 @@ public final class AgentDtos {
             String actionName,
             String target,
             java.util.Map<String, Object> params,
-            String impact
+            String impact,
+            String confirmReplyToken,
+            String cancelReplyToken,
+            String confirmButtonLabel,
+            String cancelButtonLabel
     ) {
         public static ActionPayload clarify(java.util.List<ClarifyOption> options) {
-            return new ActionPayload(options, null, null, null, null, null);
+            return new ActionPayload(options, null, null, null, null, null, null, null, null, null);
         }
 
+        /**
+         * 高危动作二次确认卡片。
+         *
+         * <p>按钮文案与回传 token 一并下发：前端不再持有第二份中文副本，
+         * 改配置即可让「按钮上写的词」和「后端能识别的词」保持一致。
+         */
         public static ActionPayload confirmRequired(String actionCode, String actionName, String target,
-                                                    java.util.Map<String, Object> params, String impact) {
-            return new ActionPayload(null, actionCode, actionName, target, params, impact);
+                                                    java.util.Map<String, Object> params, String impact,
+                                                    String confirmReplyToken, String cancelReplyToken,
+                                                    String confirmButtonLabel, String cancelButtonLabel) {
+            return new ActionPayload(null, actionCode, actionName, target, params, impact,
+                    confirmReplyToken, cancelReplyToken, confirmButtonLabel, cancelButtonLabel);
         }
     }
 

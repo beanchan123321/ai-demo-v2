@@ -116,5 +116,25 @@ class AiAgentPropertiesBindingTest {
         assertFalse(feedback.getToolNotAuthorized().isBlank());
         assertTrue(answerTemplates.getUsersScopeRange().contains("{start}"));
         assertTrue(answerTemplates.getUsersScopeRange().contains("{end}"));
+
+        // 澄清/确认交互词表同样来自配置：识别词与展示文案共用一个事实源
+        AiAgentProperties.Interaction interaction = properties.getInteraction();
+        assertNotNull(interaction);
+        assertTrue(interaction.getConfirmReplies().contains("确认"));
+        assertTrue(interaction.getCancelReplies().contains("取消"));
+        assertEquals("确认", interaction.resolveConfirmReplyToken());
+        assertEquals("取消", interaction.resolveCancelReplyToken());
+        assertFalse(interaction.getConfirmButtonLabel().isBlank());
+        assertFalse(interaction.getCancelButtonLabel().isBlank());
+        assertEquals("其他（我来补充说明）", interaction.getOtherOptionLabel());
+        assertTrue(interaction.getOtherReplyAliases().contains("其他"));
+        assertTrue(interaction.getOtherLabelPrefixes().contains("其他"));
+
+        // 回传 token 留空时回落到识别词首项，避免只改一半配置导致前端发出的词识别不到
+        AiAgentProperties.Interaction fallback = new AiAgentProperties.Interaction();
+        fallback.setConfirmReplyToken("  ");
+        fallback.setCancelReplyToken("");
+        assertEquals("确认", fallback.resolveConfirmReplyToken());
+        assertEquals("取消", fallback.resolveCancelReplyToken());
     }
 }

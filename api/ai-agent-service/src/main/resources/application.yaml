@@ -210,6 +210,19 @@ ai-agent:
     abort-max-steps: "达到最大执行步数上限({steps})，已自动熔断"
     approval-rejected: "用户已拒绝执行高危工具 `{tool}`，本次任务已安全中止。"
 
+  # 澄清/确认交互词表（用户可见）：同一份配置既用于识别用户输入，也用于前端展示。
+  # 改这里即两端同时生效；选项 id（OTHER）与序号选择属引擎协议，不在配置内。
+  interaction:
+    confirm-replies: ["确认", "确定", "执行", "继续"]
+    cancel-replies: ["取消", "算了", "不要了"]
+    confirm-reply-token: "确认"
+    cancel-reply-token: "取消"
+    confirm-button-label: "确认执行"
+    cancel-button-label: "取消"
+    other-option-label: "其他（我来补充说明）"
+    other-reply-aliases: ["其他", "其他（请补充说明）"]
+    other-label-prefixes: ["其他"]
+
 management:
   endpoints:
     web:

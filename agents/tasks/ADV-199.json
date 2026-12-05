@@ -1,0 +1,103 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-199",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "B1（后端半批）：把澄清/确认交互的取消与确认识别词表、澄清兜底项展示文案、确认卡按钮文案外置为 ai-agent.interaction.* 配置，并在 actionPayload 下发按钮文案与回传 token，供前端消费。",
+  "acceptance": [
+    {
+      "id": "AC-199-1",
+      "input": "覆盖 ai-agent.interaction.cancel-replies 为只含自定义词",
+      "expected": "原「取消/算了/不要了」不再被识别为取消，自定义词被识别"
+    },
+    {
+      "id": "AC-199-2",
+      "input": "覆盖 ai-agent.interaction.other-option-label 与 confirm-button-label",
+      "expected": "澄清卡片兜底项文案与确认卡按钮文案随之变化"
+    },
+    {
+      "id": "AC-199-3",
+      "input": "未覆盖任何新键时的完整对话链路",
+      "expected": "输出与改动前一致，Phase 0 基线 8/8 不回归"
+    },
+    {
+      "id": "AC-199-4",
+      "input": "api/ai-agent-service 模块测试 + 配置绑定测试",
+      "expected": "测试通过，新增配置键能从 application.yaml 绑定"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/dto/AgentDtos.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java",
+      "api/ai-agent-service/src/main/resources/application.yaml",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/AgentOrchestratorServiceTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/config/AiAgentPropertiesBindingTest.java"
+    ],
+    "forbidden": [
+      "web/**",
+      "ops/**",
+      "pom.xml",
+      "api/data-warehouse/**",
+      "api/ontology-service/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/backend-standards.md",
+    ".agent/rules/frontend-standards.md",
+    ".agent/rules/testing-standards.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java"
+  ],
+  "verify": [
+    "java-compile",
+    "java-verify",
+    "gitnexus-detect-changes",
+    "system-verify"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-FRONTEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java",
+    "api/ai-agent-service/src/main/resources/application.yaml"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": null,
+    "task_key": "ADV-199",
+    "issue_key": "ADV-199",
+    "parent_key": "ADV-78",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING"
+}

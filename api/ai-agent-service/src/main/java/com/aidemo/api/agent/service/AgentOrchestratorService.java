@@ -204,9 +204,6 @@ public class AgentOrchestratorService {
 
     private static final String STATUS_QUEUED_SUPPLEMENT = "QUEUED_SUPPLEMENT";
     private static final int MAX_INTERRUPT_RERUNS = 3;
-    private static final Set<String> CONFIRM_WORDS = Set.of("确认", "确定", "执行", "继续");
-    private static final Set<String> CANCEL_WORDS = Set.of("取消", "算了", "不要了");
-
     private final AiAgentMapper agentMapper;
     private final AiSkillMapper skillMapper;
     private final AiToolRegistryMapper toolMapper;
@@ -478,14 +475,14 @@ public class AgentOrchestratorService {
                 if (options.size() >= 2) {
                     break;
                 }
-                if (opt != null && !opt.isBlank() && !opt.trim().startsWith("其他")) {
+                if (opt != null && !opt.isBlank() && !isOtherCandidateLabel(opt)) {
                     String id = String.valueOf(idx++);
                     options.add(new AgentDtos.ClarifyOption(id, opt.trim(), null, null, Map.of()));
                     candidates.add(new PendingAction.ClarifyCandidate(id, opt.trim(), null, null, Map.of()));
                 }
             }
         }
-        options.add(AgentDtos.ClarifyOption.other());
+        options.add(AgentDtos.ClarifyOption.other(properties.getInteraction().getOtherOptionLabel()));
         AgentDtos.ActionPayload payload = AgentDtos.ActionPayload.clarify(options);
         if (pendingActionStore != null) {
             pendingActionStore.save(sessionId, new PendingAction(
@@ -1313,7 +1310,10 @@ public class AgentOrchestratorService {
                     ? objectMapper.convertValue(payloadNode.get("params"), new TypeReference<>() {})
                     : new LinkedHashMap<>();
             state.responseType = AgentDtos.ResponseType.CONFIRM_REQUIRED;
-            state.actionPayload = AgentDtos.ActionPayload.confirmRequired(actionCode, actionName, target, params, impact);
+            AiAgentProperties.Interaction interaction = properties.getInteraction();
+            state.actionPayload = AgentDtos.ActionPayload.confirmRequired(actionCode, actionName, target, params, impact,
+                    interaction.resolveConfirmReplyToken(), interaction.resolveCancelReplyToken(),
+                    interaction.getConfirmButtonLabel(), interaction.getCancelButtonLabel());
             if (pendingActionStore != null) {
                 pendingActionStore.save(state.sessionId, new PendingAction(
                         PendingAction.Type.CONFIRM, targetAgent, actionCode, actionName, target,
@@ -1334,7 +1334,7 @@ public class AgentOrchestratorService {
                     break;
                 }
                 String label = item.path("label").asText("").trim();
-                if (label.isEmpty() || "OTHER".equalsIgnoreCase(item.path("id").asText("")) || label.startsWith("其他")) {
+                if (label.isEmpty() || "OTHER".equalsIgnoreCase(item.path("id").asText("")) || isOtherCandidateLabel(label)) {
                     continue;
                 }
                 String optId = item.path("id").asText(String.valueOf(idx));
@@ -1348,7 +1348,7 @@ public class AgentOrchestratorService {
                 idx++;
             }
         }
-        options.add(AgentDtos.ClarifyOption.other());
+        options.add(AgentDtos.ClarifyOption.other(properties.getInteraction().getOtherOptionLabel()));
         state.responseType = AgentDtos.ResponseType.CLARIFY;
         state.actionPayload = AgentDtos.ActionPayload.clarify(options);
         if (pendingActionStore != null) {
@@ -1423,18 +1423,73 @@ public class AgentOrchestratorService {
         return ctx.tenantId() + ":" + ctx.userId() + ":" + agentId;
     }
 
-    private static boolean isConfirmReply(String msg) {
-        return CONFIRM_WORDS.contains(msg.trim());
+    /** 确认类回复判定：词表来自 ai-agent.interaction.confirm-replies。 */
+    private boolean isConfirmReply(String msg) {
+        return matchesAnyReply(properties.getInteraction().getConfirmReplies(), msg);
     }
 
-    private static boolean isCancelReply(String msg) {
-        return CANCEL_WORDS.contains(msg.trim());
+    /** 取消类回复判定：词表来自 ai-agent.interaction.cancel-replies。 */
+    private boolean isCancelReply(String msg) {
+        return matchesAnyReply(properties.getInteraction().getCancelReplies(), msg);
     }
 
-    private static boolean isClarifyOtherReply(String msg) {
+    /**
+     * 澄清兜底项（id=OTHER）判定。
+     *
+     * <p>识别「3」是序号协议、识别 OTHER 是 id 协议，两者留在代码；
+     * 兜底项展示文案与兼容别名来自 ai-agent.interaction.*，避免改文案后识别失效。
+     */
+    private boolean isClarifyOtherReply(String msg) {
         String s = msg.trim();
-        return "3".equals(s) || "其他".equals(s) || "OTHER".equalsIgnoreCase(s)
-                || "其他（我来补充说明）".equals(s) || "其他（请补充说明）".equals(s);
+        if ("3".equals(s) || "OTHER".equalsIgnoreCase(s)) {
+            return true;
+        }
+        AiAgentProperties.Interaction interaction = properties.getInteraction();
+        if (equalsAnyIgnoreCase(s, interaction.getOtherOptionLabel())) {
+            return true;
+        }
+        return containsIgnoreCase(interaction.getOtherReplyAliases(), s);
+    }
+
+    /** 模型候选里以 other-label-prefixes 开头的视为兜底项，不作为业务候选。 */
+    private boolean isOtherCandidateLabel(String label) {
+        if (label == null) {
+            return false;
+        }
+        String s = label.trim();
+        List<String> prefixes = properties.getInteraction().getOtherLabelPrefixes();
+        if (prefixes == null) {
+            return false;
+        }
+        for (String p : prefixes) {
+            if (p != null && !p.isBlank() && s.startsWith(p.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean matchesAnyReply(List<String> words, String msg) {
+        if (words == null || msg == null) {
+            return false;
+        }
+        return containsIgnoreCase(words, msg.trim());
+    }
+
+    private static boolean containsIgnoreCase(List<String> words, String value) {
+        if (words == null || value == null) {
+            return false;
+        }
+        for (String w : words) {
+            if (w != null && !w.isBlank() && w.trim().equalsIgnoreCase(value)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean equalsAnyIgnoreCase(String value, String candidate) {
+        return candidate != null && !candidate.isBlank() && candidate.trim().equalsIgnoreCase(value);
     }
 
     private static PendingAction.ClarifyCandidate matchClarifyCandidate(String msg, List<PendingAction.ClarifyCandidate> candidates) {

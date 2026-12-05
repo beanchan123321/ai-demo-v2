@@ -15,6 +15,14 @@ export interface ActionPayload {
   target?: string | null;
   params?: Record<string, unknown> | null;
   impact?: string | null;
+  /** 后端下发的确认回传文本，与识别词表同源 */
+  confirmReplyToken?: string | null;
+  /** 后端下发的取消回传文本，与识别词表同源 */
+  cancelReplyToken?: string | null;
+  /** 确认卡按钮文案 */
+  confirmButtonLabel?: string | null;
+  /** 确认卡取消按钮文案 */
+  cancelButtonLabel?: string | null;
 }
 
 export interface SupplementEntry {

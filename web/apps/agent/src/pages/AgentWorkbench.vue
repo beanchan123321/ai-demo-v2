@@ -222,7 +222,7 @@
               </div>
               <div class="confirm-actions">
                 <el-button size="small" :disabled="cardLocked || streaming" @click="handleConfirmDecision(false)">
-                  取消
+                  {{ actionPayload.cancelButtonLabel }}
                 </el-button>
                 <el-button
                   type="primary"
@@ -230,7 +230,7 @@
                   :disabled="cardLocked || streaming"
                   @click="handleConfirmDecision(true)"
                 >
-                  确认执行
+                  {{ actionPayload.confirmButtonLabel }}
                 </el-button>
               </div>
             </div>
@@ -610,7 +610,14 @@ async function handleConfirmDecision(confirmed) {
   if (cardLocked.value || streaming.value) return;
   cardLocked.value = true;
   cardResolution.value = confirmed ? '已确认' : '已取消';
-  await sendMessageText(confirmed ? '确认' : '取消');
+  // 回传 token 由后端随 actionPayload 下发，与后端识别词表同源，前端不持有副本
+  const token = confirmed ? actionPayload.value?.confirmReplyToken : actionPayload.value?.cancelReplyToken;
+  if (!token) {
+    cardLocked.value = false;
+    notifyInfo('确认参数缺失，请刷新页面后重试');
+    return;
+  }
+  await sendMessageText(token);
 }
 
 async function handleStop() {

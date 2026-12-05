@@ -1,0 +1,84 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-199-WEB",
+  "from": "main_orchestrator",
+  "to": "vue_developer",
+  "execution_mode": "STANDARD",
+  "goal": "B1（前端半批）：Agent 工作台确认卡改为消费后端 actionPayload 下发的按钮文案与确认/取消回传 token，消除页面内的中文词表副本。",
+  "acceptance": [
+    {
+      "id": "AC-199W-1",
+      "input": "后端 actionPayload 携带 confirmButtonLabel / cancelButtonLabel",
+      "expected": "确认卡两个按钮文案直接渲染后端字段，页面无「确认执行 / 取消」硬编码"
+    },
+    {
+      "id": "AC-199W-2",
+      "input": "用户点击确认或取消",
+      "expected": "回传文本取自 confirmReplyToken / cancelReplyToken；token 缺失时不发送猜测值，提示刷新后重试"
+    },
+    {
+      "id": "AC-199W-3",
+      "input": "@web/agent 构建与 ESLint",
+      "expected": "构建成功；改动文件 ESLint 0 error（存量模板风格 warning 不计入本批）"
+    }
+  ],
+  "scope": {
+    "write": [
+      "web/apps/agent/src/pages/AgentWorkbench.vue",
+      "web/apps/agent/src/types/chat.ts"
+    ],
+    "forbidden": [
+      "api/**",
+      "ops/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/frontend-standards.md",
+    ".agent/rules/testing-standards.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md",
+    "web/apps/agent/src/types/chat.ts"
+  ],
+  "verify": [
+    "lint-js",
+    "gitnexus-detect-changes",
+    "system-verify"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-FRONTEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "web/apps/agent/src/pages/AgentWorkbench.vue",
+    "web/apps/agent/src/types/chat.ts"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": null,
+    "task_key": "ADV-199",
+    "issue_key": "ADV-199",
+    "parent_key": "ADV-78",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING"
+}

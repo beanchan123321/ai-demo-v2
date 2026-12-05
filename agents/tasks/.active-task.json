@@ -1,1 +1,1 @@
-{"task_key":null,"story_key":null,"epic_key":null,"status":"IDLE","closed_task_key":"ADV-198","closed_epic_key":"ADV-78","updated_at":"2026-12-05","note":"ADV-198 已关闭（Phase 3 第三批完成）。下一批 B1：澄清选项与交互词表外置。"}
+{"task_key":"ADV-199","story_key":null,"epic_key":"ADV-78","status":"In Progress","closed_task_key":"ADV-198","closed_epic_key":"ADV-78","updated_at":"2026-12-05","note":"B1：澄清选项与交互词表外置为配置（api + web）。"}

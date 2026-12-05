@@ -1604,6 +1604,111 @@ class AgentOrchestratorServiceTest {
     }
 
     @Test
+    void interactionVocabularyShouldComeFromConfig() {
+        // 识别词表与兜底项文案都来自配置：改配置后旧词不再命中，新词命中
+        AiAgentProperties customProps = new AiAgentProperties();
+        customProps.getInteraction().setCancelReplies(List.of("终止吧"));
+        customProps.getInteraction().setConfirmReplies(List.of("就按这个执行"));
+        customProps.getInteraction().setOtherOptionLabel("【其他】我来补充");
+        ObjectMapper om = new ObjectMapper();
+        AgentOrchestratorService orch = new AgentOrchestratorService(
+                agentMapper, skillMapper, toolMapper, runMapper,
+                aiGatewayClient, toolExecutor, new ToolResultTrimmer(om), customProps,
+                new SnowflakeIdGenerator(1, 1), om);
+
+        assertFalse(Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(orch, "isCancelReply", "取消")),
+                "取消词表被配置替换后，默认词不应再命中");
+        assertTrue(Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(orch, "isCancelReply", "终止吧")));
+        assertFalse(Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(orch, "isConfirmReply", "确认")),
+                "确认识别词表被配置替换后，默认词不应再命中");
+        assertTrue(Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(orch, "isConfirmReply", "就按这个执行")));
+        assertTrue(Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(orch, "isClarifyOtherReply", "【其他】我来补充")));
+        assertFalse(Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(orch, "isClarifyOtherReply", "其他（我来补充说明）")),
+                "默认兜底项文案被配置替换后，旧文案不应再命中");
+        // 序号与 OTHER 属引擎协议，不受配置影响
+        assertTrue(Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(orch, "isClarifyOtherReply", "3")));
+        assertTrue(Boolean.TRUE.equals(ReflectionTestUtils.invokeMethod(orch, "isClarifyOtherReply", "OTHER")));
+    }
+
+    @Test
+    void clarifyCardShouldUseConfiguredOtherOptionLabel() {
+        PendingActionStore pendingStore = org.mockito.Mockito.mock(PendingActionStore.class);
+        AgentQueryRewriteService rewriteService = org.mockito.Mockito.mock(AgentQueryRewriteService.class);
+        AiAgentProperties customProps = new AiAgentProperties();
+        customProps.getInteraction().setOtherOptionLabel("【其他】我来补充说明");
+        ObjectMapper om = new ObjectMapper();
+        AgentOrchestratorService orch = new AgentOrchestratorService(
+                agentMapper, skillMapper, toolMapper, runMapper,
+                aiGatewayClient, toolExecutor, new ToolResultTrimmer(om), customProps,
+                new SnowflakeIdGenerator(1, 1), om, pendingStore, rewriteService);
+
+        AiAgent sup = sampleAgent(4);
+        sup.setRoleType("SUPERVISOR");
+        when(pendingStore.get("sess-clarify-label")).thenReturn(java.util.Optional.empty());
+        when(rewriteService.rewrite(eq("sess-clarify-label"), any(), eq("帮我处理张三账号"),
+                eq(1L), eq("trace-clarify-label")))
+                .thenReturn(new QueryRewriteResult(
+                        "帮我处理张三账号", QueryRewriteResult.DomainIntent.AMBIGUOUS, 0.52, true,
+                        List.of("停用张三账号", "办理张三离职回收")));
+
+        AiAgentRun run = new AiAgentRun();
+        run.setId(703L);
+        run.setTenantId(1L);
+        run.setUserId(100L);
+        run.setAgentId(10L);
+        run.setTraceId("trace-clarify-label");
+        run.setUserMessage("帮我处理张三账号");
+
+        AgentDtos.ChatTurnResponse resp = orch.executeTurn(
+                run, sup, null, "sess-clarify-label", TenantContext.require(), null, new AtomicBoolean(false));
+
+        assertEquals(AgentDtos.ResponseType.CLARIFY, resp.responseType());
+        assertEquals(3, resp.actionPayload().options().size());
+        assertEquals("OTHER", resp.actionPayload().options().get(2).id());
+        assertEquals("【其他】我来补充说明", resp.actionPayload().options().get(2).label());
+    }
+
+    @Test
+    void confirmCardShouldCarryConfiguredLabelsAndReplyTokens() {
+        AiAgentProperties customProps = new AiAgentProperties();
+        customProps.getInteraction().setConfirmReplies(List.of("就按这个执行"));
+        customProps.getInteraction().setCancelReplies(List.of("先不做了"));
+        customProps.getInteraction().setConfirmReplyToken("就按这个执行");
+        customProps.getInteraction().setCancelReplyToken("先不做了");
+        customProps.getInteraction().setConfirmButtonLabel("就按这个执行");
+        customProps.getInteraction().setCancelButtonLabel("先不做了");
+        ObjectMapper om = new ObjectMapper();
+        AgentOrchestratorService orch = new AgentOrchestratorService(
+                agentMapper, skillMapper, toolMapper, runMapper,
+                aiGatewayClient, toolExecutor, new ToolResultTrimmer(om), customProps,
+                new SnowflakeIdGenerator(1, 1), om);
+
+        AiAgent supervisor = specialistAgent(10L, "enterprise-supervisor", "企业主管", 5);
+        supervisor.setRoleType("SUPERVISOR");
+        when(agentMapper.listToolCodes(1L, supervisor.getId())).thenReturn(List.of());
+        when(skillMapper.listPublishedByAgent(1L, supervisor.getId())).thenReturn(List.of());
+        when(aiGatewayClient.chat(eq(1L), anyString(), eq("agent-orchestration"), anyString(),
+                anyString(), anyString(), any()))
+                .thenReturn(chat("{\"thought\":\"需二次确认\",\"action\":\"ASK_USER\","
+                        + "\"responseType\":\"CONFIRM_REQUIRED\",\"finalAnswer\":\"确认停用账号 zhangsan？\","
+                        + "\"actionPayload\":{\"actionCode\":\"admin_user_toggle_status\","
+                        + "\"actionName\":\"停用账号\",\"target\":\"zhangsan\","
+                        + "\"params\":{\"userId\":42},\"impact\":\"无法登录\"}}"));
+
+        AiAgentRun run = newRun(supervisor, "停用 zhangsan 账号");
+        AgentDtos.ChatTurnResponse resp = orch.executeTurn(run, supervisor, null, "sess-confirm-label",
+                TenantContext.require(), null, new AtomicBoolean(false));
+
+        assertEquals(AgentDtos.ResponseType.CONFIRM_REQUIRED, resp.responseType());
+        AgentDtos.ActionPayload payload = resp.actionPayload();
+        assertNotNull(payload);
+        assertEquals("就按这个执行", payload.confirmButtonLabel());
+        assertEquals("先不做了", payload.cancelButtonLabel());
+        assertEquals("就按这个执行", payload.confirmReplyToken());
+        assertEquals("先不做了", payload.cancelReplyToken());
+    }
+
+    @Test
     void clarifyPromptShouldUseConfiguredMessage() {
         PendingActionStore pendingStore = org.mockito.Mockito.mock(PendingActionStore.class);
         AgentQueryRewriteService rewriteService = org.mockito.Mockito.mock(AgentQueryRewriteService.class);
