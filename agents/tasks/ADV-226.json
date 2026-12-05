@@ -82,7 +82,7 @@
     "story_key": "ADV-215",
     "task_key": "ADV-226",
     "parent_key": "ADV-215",
-    "status": "IN_PROGRESS",
+    "status": "DONE",
     "assignee": "beanchan",
     "verified_at": "2026-12-05",
     "verification": [
@@ -92,12 +92,19 @@
     ],
     "duplicate_check": "NO_DUPLICATE"
   },
-  "status": "RUNNING",
+  "status": "PASS",
   "evidence": {
     "recorded_at": "2026-12-05",
-    "commit": "pending",
+    "commit": "09a0c2a",
     "doc": "docs/design/ui-polish/B11-4f-ontology-20261205.md",
-    "verify": [],
+    "verify": [
+      "npm run test:unit: 38 pass / 0 fail",
+      "npm run build -w @web/ontology: PASS",
+      "npx eslint apps/ontology/src --quiet: 0 error",
+      "rg el-skeleton|el-empty ontology: 0",
+      "rg 字面色值 ontology: 0",
+      "detect-changes -Scope all: 无索引符号重叠（本体域未入图谱，已记录待补索引）"
+    ],
     "notes": [
       "不改导航结构、不改品牌主色、不改后端契约、不改业务行为"
     ]
