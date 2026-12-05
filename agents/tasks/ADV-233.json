@@ -1,0 +1,109 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-233",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "把「本体类发现」这类通用提示词规则收敛为 ai-agent.prompt-fragments 配置，按 Agent 实际绑定工具在运行时追加；用幂等迁移清理库内重复追加段与断号，并去掉提示词里写死的示例用户名。",
+  "acceptance": [
+    {
+      "id": "AC-233-1",
+      "input": "新增 ai-agent.prompt-fragments.<id>（text + when-tools），Agent 绑定 when-tools 中的工具",
+      "expected": "系统提示末尾出现该片段；未绑定的 Agent 不出现；片段已在提示词里时不再重复追加"
+    },
+    {
+      "id": "AC-233-2",
+      "input": "V29 迁移在已运行库与空库各执行一次",
+      "expected": "4 个 Agent 提示词无重复段落、无重复编号；Skill 指令无重复尾注；bean2 字面量 0 处"
+    },
+    {
+      "id": "AC-233-3",
+      "input": "api/ai-agent-service 全量测试",
+      "expected": "0 失败"
+    },
+    {
+      "id": "AC-233-4",
+      "input": "部署新镜像后 Phase 0 基线全量 8 条",
+      "expected": "8/8 PASS"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentPromptComposer.java",
+      "api/ai-agent-service/src/main/resources/application.yaml",
+      "api/ai-agent-service/src/main/resources/db/migration/V29__20261205_prompt_single_source_cleanup.sql",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/service/AgentPromptComposerTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/config/AiAgentPropertiesBindingTest.java",
+      "api/ai-agent-service/src/test/resources/agent-audit/chinese-literals.txt",
+      "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
+    ],
+    "forbidden": [
+      "web/**",
+      "ops/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/mandatory-delegation.md",
+    ".agent/rules/backend-standards.md",
+    ".agent/rules/db-schema-sync.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
+  ],
+  "verify": [
+    "java-compile",
+    "java-verify"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentPromptComposer.java",
+    "api/ai-agent-service/src/main/resources/application.yaml",
+    "api/ai-agent-service/src/main/resources/db/migration/V29__20261205_prompt_single_source_cleanup.sql",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": null,
+    "task_key": "ADV-233",
+    "parent_key": "ADV-78",
+    "status": "DONE",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "PASS",
+  "evidence": [
+    "新增 AgentPromptComposer 与 ai-agent.prompt-fragments.<id>（text + when-tools）：按本次实际可用工具追加，换专家/新增专家只改绑定事实；片段已存在则不重复追加；主管与子专家两条链路统一接入",
+    "首批片段 ontology-discovery 由 application.yaml 与 Nacos ai-agent-service.yaml 同步维护；发布后 Node 按 UTF-8 回读，与合并文件逐字一致（11849 chars），HAS_MOJIBAKE=false",
+    "V29 幂等迁移清理库内重复：4 个 Agent 尾部「本体类发现」段删除、dw-data-specialist 编号重排 12–22 且交叉引用改「第 13 条」、bean2 改 <username>、占位省略号改 <关键词>；空库重放同步修正 V27 种子编号与 Skill 尾注",
+    "mvn -q -pl api/ai-agent-service test：207 项 0 失败（含 AgentPromptComposerTest 的命中/未命中/不重复/顺序 4 类用例与属性绑定用例）",
+    "运行态：新镜像 ai-v2/ai-agent-service:local 重建后 healthy；Flyway v29 success=1；库内「本体类发现」「bean2」「ontology_list_classes」提示词计数均为 0；5 个绑定 ontology_list_classes 的专家命中同一片段",
+    "Phase 0 基线全量 8/8 PASS：.artifacts/agent-e2e/baseline-20261206-002100.json",
+    "计划文档 B7 状态与执行日志已更新；剩余债务另立批次：AiAgentProperties 120 条中文默认值、DTO 28 条校验文案、AgentQueryRewriteService / RouteEvalService 提示词正文",
+    "GitNexus detect-changes -Scope all：5 files / 6 symbols / affected 0 / risk low"
+  ]
+}
