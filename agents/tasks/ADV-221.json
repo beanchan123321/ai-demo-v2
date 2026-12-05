@@ -80,7 +80,7 @@
     "story_key": "ADV-215",
     "task_key": "ADV-221",
     "parent_key": "ADV-215",
-    "status": "IN_PROGRESS",
+    "status": "DONE",
     "assignee": "beanchan",
     "verified_at": "2026-12-05",
     "verification": [
@@ -90,9 +90,24 @@
     ],
     "duplicate_check": "NO_DUPLICATE"
   },
-  "status": "RUNNING",
+  "status": "PASS",
   "evidence": {
     "recorded_at": "2026-12-05",
-    "pending": "数据仓库域令牌推广进行中"
+    "commit": "d710c44 + 收口提交",
+    "doc": "docs/design/ui-polish/B11-4a-data-warehouse-20261205.md",
+    "verify": [
+      "rg 字面色值 apps/data-warehouse/src -> 0",
+      "cd web && npm run build -w @web/data-warehouse -> pass (8.82s)",
+      "cd web && npm run test:unit -> 31 passed / 0 failed",
+      "npx eslint apps/data-warehouse/src --quiet -> 1 error，为 main-standalone.js 历史缺陷；本批改动文件 0 error",
+      "git diff --check -> pass",
+      "detect-changes compare HEAD~1 -> critical，人工复核判定为 handleExcelImport 同名误关联"
+    ],
+    "notes": [
+      "未改导航结构、未改品牌主色、未改后端契约、未改业务行为",
+      "新增 datasourceTypeMeta.js 收敛三份重复三元表达式",
+      "未定义令牌守卫纳入 @web/data-warehouse",
+      "main-standalone.js appCode 未定义（5 个应用同源）留作独立缺陷批次"
+    ]
   }
 }

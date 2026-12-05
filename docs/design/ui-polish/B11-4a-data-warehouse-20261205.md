@@ -88,6 +88,7 @@ const GUARDED_APPS = ['agent', 'data-warehouse'];
 | 数据仓库构建 | `npm run build -w @web/data-warehouse` | 通过（8.82s） |
 | 共享包单测 | `npm run test:unit` | 31 例通过，0 失败（新增 data-warehouse 守卫 1 例） |
 | ESLint | `npx eslint apps/data-warehouse/src --quiet` | 1 error（`main-standalone.js:27 'appCode' is not defined`，历史缺陷），本批改动文件 0 error |
+| GitNexus | `scripts/gitnexus.ps1 detect-changes -Scope compare -BaseRef HEAD~1` | 输出 `risk=critical`、1140 processes，唯一变更符号 `handleExcelImport` 与后端同名函数误关联；改动面仅 `web/apps/data-warehouse/**`、`web/packages/shared/**`、`docs/**`、`agents/tasks/**`，人工复核判定无真实跨域影响 |
 | `git diff --check` | — | 通过 |
 
 ## 8. 遗留
