@@ -1,0 +1,101 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-201",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "B3：为 api/ai-agent-service 增加可执行的中文字面量审计闸门——扫描 main 源码里的中文串，自动放行日志/接口文档/审计元数据，其余必须登记台账（语言形状或只减不增的债务），新增未登记字面量直接失败。",
+  "acceptance": [
+    {
+      "id": "AC-201-1",
+      "input": "在任意 Service 中新增一句未登记的中文提示后运行审计测试",
+      "expected": "测试失败，输出包含文件与行号，且明确列出未登记字面量"
+    },
+    {
+      "id": "AC-201-2",
+      "input": "对现有 main 源码运行审计测试",
+      "expected": "测试通过，台账条目与源码逐条精确匹配（无缺失、无失效、计数一致）"
+    },
+    {
+      "id": "AC-201-3",
+      "input": "构造带中文的 log.info 调用、@OperationLog 注解、普通业务字符串",
+      "expected": "分别归类为内部日志、审计元数据、候选，候选必须进台账"
+    },
+    {
+      "id": "AC-201-4",
+      "input": "api/ai-agent-service 模块测试 + Phase 0 基线",
+      "expected": "测试 0 失败，基线 8/8 不回归（本批不改运行行为）"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/audit/ChineseLiteralScanner.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/audit/ChineseLiteralAuditTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/audit/ChineseLiteralPolicy.java",
+      "api/ai-agent-service/src/test/resources/agent-audit/chinese-literals.txt",
+      "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md",
+      "agents/tasks/ADV-201.json",
+      "agents/tasks/.active-task.json"
+    ],
+    "forbidden": [
+      "web/**",
+      "ops/**",
+      "pom.xml",
+      "api/data-warehouse/**",
+      "api/ontology-service/**",
+      "api/ai-agent-service/src/main/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/backend-standards.md",
+    ".agent/rules/testing-standards.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/DatasetQuestionParser.java"
+  ],
+  "verify": [
+    "java-compile",
+    "java-verify",
+    "gitnexus-detect-changes",
+    "system-verify"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/ai-agent-service/src/test/java/com/aidemo/api/agent/audit/ChineseLiteralScanner.java",
+    "api/ai-agent-service/src/test/java/com/aidemo/api/agent/audit/ChineseLiteralAuditTest.java",
+    "api/ai-agent-service/src/test/java/com/aidemo/api/agent/audit/ChineseLiteralPolicy.java",
+    "api/ai-agent-service/src/test/resources/agent-audit/chinese-literals.txt"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": null,
+    "task_key": "ADV-201",
+    "issue_key": "ADV-201",
+    "parent_key": "ADV-78",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING"
+}

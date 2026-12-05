@@ -65,11 +65,11 @@
 | B0 | 编排失败/澄清/熔断话术外置 | Phase 3 | done（ADV-198） | `ai-agent.messages.*`、测试、Nacos 发布、基线 8/8 |
 | B1 | 澄清选项与交互词表外置 | Phase 3 | done（ADV-199） | `ai-agent.interaction.*`（选项标签、确认/取消识别词、确认卡回传 token） |
 | B2 | 接口层错误文案与运行态提示外置 | Phase 3 | done（ADV-200） | 错误码 + 消息模板，替代 Controller/Service 里的中文串 |
-| B3 | 字面量审计闸门 | Phase 3 | 待开始 | 中文串白名单测试，新增未登记字面量直接失败 |
+| B3 | 字面量审计闸门 | Phase 3 | done（ADV-201） | 中文串台账 + 审计测试，新增未登记字面量直接失败 |
 | B4 | 语义角色声明 UI 补齐 | Phase 1 收尾 | 待开始 | 数据集管理页可编辑 `semantic_role` |
 | B5 | 本体能力覆盖矩阵审计（只审计不改码） | Phase 4 | 待开始 | 矩阵文档 + Bean 确认结论 |
 | B6 | 本体缺口补齐（按矩阵拆子批） | Phase 4 | 待开始 | 逐动作补齐，一动作一验证 |
-| B7 | 提示词单一事实源整合 | Phase 5 | 待开始 | 「段落 → 归属版本」清单 + 去重迁移 |
+| B7 | 提示词单一事实源整合 | Phase 5 | 待开始 | 「段落 → 归属版本」清单 + 去重迁移；承接 B3 台账的 223 条债务 |
 | B8 | 治理工具关闭态 | Phase 5 | 待开始 | `task_packet.py` 合法关闭态（走规范提案） |
 | B9 | Nacos 热更新评估 | 独立 | 待开始 | 是否引入 `@RefreshScope` 的结论与代价 |
 
@@ -138,6 +138,16 @@
 
 验收：故意加一句中文提示，测试必须失败；现有代码通过；白名单每项都有归属说明。
 
+实现与证据（ADV-201）：
+
+- `ChineseLiteralScanner`（test scope）：先把注释与字符串内容遮成空格，再在遮蔽文本上定位日志调用 / Swagger 注解 / `@OperationLog` 审计注解的括号区间，用原始偏移判定归属。日志内中文 → `INTERNAL_LOG`，Swagger → `API_DOC`，审计注解 → `AUDIT_META`，其余 → `CANDIDATE`（必须进台账）。字符串里的括号不会干扰配对。
+- `ChineseLiteralPolicy`：只放**文件级**归属规则与 4 处逐条例外（`DatasetQuestionParser` 的 2 个输出前缀、`AgentOrchestratorService` 的 2 条问句正则），避免台账变成第二份源码。业务话术只有 `DEBT` 一种归属，`target=B7`。
+- `chinese-literals.txt` 台账：一行一条 `kind / target / count / file / literal`，机器生成、按文件排序；多行文本块与转义字符做了可逆编码。
+- `ChineseLiteralAuditTest` 5 项：真实源码与台账精确比对（缺失、失效、计数不符、归属类型不符、债务缺 target 全部失败）；临时目录里新增一句业务提示必须报出 `文件:行号`；日志/审计/接口文档三类自动放行；编排层新增业务话术必须判 `DEBT`。
+- **台账基线**：候选 307 条 = `LANGUAGE_SHAPE` 84 + `DEBT` 223。债务分布：`AiAgentProperties` 120（配置类默认值与 YAML/Nacos 重复）、`AgentOrchestratorService` 78（提示词片段与表格头）、DTO 参数校验 28、`OntologyToolClient` 4、`AgentQueryRewriteService` 3、其余 4。这批数字就是 B7 的收敛基线，只许降。
+- 回归：`api/ai-agent-service` 134 项 + `common` 69 项 = 203 项测试 0 失败；本批不改运行行为，Phase 0 基线 **8/8 PASS**（`baseline-20261205-125345.json`）。
+- GitNexus：`detect-changes -Scope all` changed symbols 0 / affected 0 / risk `low`（改动只在 test scope）。
+
 ### B4：语义角色声明 UI 补齐（Phase 1 收尾）
 
 现状：`semantic_role` 只有内部声明接口，业务方改角色要调 API，等于「声明能力存在但用不上」。
@@ -165,6 +175,12 @@
 ### B7：提示词单一事实源整合（Phase 5）
 
 范围：V9–V24 累积段落的去重与冲突检查，输出「段落 → 归属版本」清单，再合并成一次迁移。
+
+B3 台账把待收敛项分成了三类，B7 一并承接（收敛后台账条目同步删除，数字必须下降）：
+
+1. **提示词正文写在 Java 里**：`AgentQueryRewriteService` 的重写提示词、`RouteEvalService` 的评测提示词、`AgentOrchestratorService` 里拼进系统提示的片段与表格头 → 迁到 `ai_agent.system_prompt` 或配置模板。
+2. **配置类默认值与 YAML/Nacos 重复**：`AiAgentProperties` 120 条中文默认值 → 改为空默认 + 启动期必填校验（缺键直接启动失败，而不是运行时输出空串）。
+3. **对外校验文案**：DTO 的 `@NotNull(message=...)` 28 条 → 改为 Bean Validation 消息键（`{validation.xxx}`），文案进 `ValidationMessages.properties`。
 
 验收：无重复段落（人工评审 + 清单）；Phase 0 基线全量回归通过。
 
@@ -261,7 +277,7 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 - GitNexus：risk `low`，changed 9，affected 0。
 
 ### Phase 3: 确定性回答文案外置
-**Status:** in_progress（第一批 ADV-196、第二批 ADV-197、第三批 ADV-198、B1 ADV-199 完成；剩余 B2–B3）
+**Status:** done（ADV-196 / ADV-197 / ADV-198 + B1 ADV-199 + B2 ADV-200 + B3 ADV-201）
 
 - 权限概览、区间按天统计、人员访问概览里的中文句式抽到配置模板（与 `ai-agent.feedback.*` 同一机制），代码只填数值与列表。
 - 文案变更要有测试：改配置后输出随之变化。
@@ -333,7 +349,10 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 | `db-er.drawio` 只覆盖 admin/sys_user，不含任何 `dw_*` 表 | Phase 1 核实 | 数仓 ER 图补齐另立任务，不在本计划内顺手做 |
 | ~~澄清选项标签与取消/继续识别词仍硬编码~~ | Phase 3 第三批审计 | 已解决：B1（ADV-199）外置为 `ai-agent.interaction.*`，前端改消费后端下发文案与 token |
 | 接口层中文错误文案重复（`运行记录不存在` 5 处等） | Phase 3 第三批审计 | B2 |
-| 中文串清理靠人肉 `rg`，无机器闸门，易回潮 | Phase 3 第三批审计 | B3 |
+| ~~中文串清理靠人肉 `rg`，无机器闸门，易回潮~~ | Phase 3 第三批审计 | 已解决：B3（ADV-201）新增 307 条台账 + 审计测试，新增未登记字面量直接失败 |
+| 配置类默认值与 YAML/Nacos 重复（`AiAgentProperties` 120 条中文默认值） | B3 台账 | B7（改空默认 + 启动期必填校验） |
+| DTO 参数校验文案写死（28 条 `@NotNull(message=...)`） | B3 台账 | B7（Bean Validation 消息键） |
+| 提示词正文写在 Java（`AgentQueryRewriteService` / `RouteEvalService` / 编排层提示片段） | B3 台账 | B7（迁 `ai_agent.system_prompt` 或模板） |
 | `semantic_role` 只有内部 API，业务方无声明入口 | Phase 1 收尾核实 | B4 |
 | 本体类能力覆盖未成矩阵，缺口靠猜 | Phase 4 前置 | B5 |
 | 任务包 schema 是单接收方模型：一个 `ADV-xxx` 跨 `api/**` + `web/**` 时必须拆成 `ADV-xxx` / `ADV-xxx-WEB` 两个包，否则 `write outside receiver ownership` | ADV-199 执行 | B8（与关闭态一并走规范提案） |
@@ -354,3 +373,4 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 | 2026-12-05 | Phase 3 第三批文案外置（ADV-198） | 新增 `ai-agent.messages.*`（取消/澄清/委派失败/数据集不可用/超时/占位符/条件无法映射/数量不可确认/步数上限/熔断原因/审批拒绝）；未授权工具提示入 `feedback`，人员访问区间入 `answer-templates`；代码只填运行时事实 | `api/ai-agent-service` 120 项测试 0 失败、`baseline-20261205-120242.json`（8/8）、GitNexus risk `low` changed 8 affected 0 |
 | 2026-12-05 | Phase 3 B1 交互词表外置（ADV-199） | 新增 `ai-agent.interaction.*`（确认/取消识别词、确认卡文案与回传 token、澄清兜底项文案/别名/前缀）；前端确认卡只消费后端字段；发布 Nacos 并重启生效 | `api/ai-agent-service` 123 项 + `common` 69 项测试 0 失败、`@web/agent` 构建通过、`baseline-20261205-121623.json`（8/8）、GitNexus risk `critical` 已人工核实调用面 |
 | 2026-12-05 | Phase 3 B2 接口错误文案外置（ADV-200） | 新增 `ai-agent.error-messages.*`（52 键）与 `AgentErrorMessages`/`TemplateRenderer`；错误码不变，Java 侧中文默认值清零；发布 Nacos 并重启生效 | `api/ai-agent-service` 129 项 + `common` 69 项测试 0 失败、`baseline-20261205-124347.json`（8/8）、GitNexus risk `low` changed 27 affected 0 |
+| 2026-12-05 | Phase 3 B3 字面量审计闸门（ADV-201） | 扫描器 + 归属策略 + 307 条台账 + 5 项审计测试；日志/接口文档/审计元数据自动放行，业务话术只能登记为 `DEBT(B7)`；新增未登记字面量、失效条目、计数漂移均失败 | `api/ai-agent-service` 134 项 + `common` 69 项 = 203 项测试 0 失败、`baseline-20261205-125345.json`（8/8）、GitNexus changed 0 affected 0 risk `low` |

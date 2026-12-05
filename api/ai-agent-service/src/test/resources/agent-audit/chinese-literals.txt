@@ -1,0 +1,311 @@
+# ai-agent-service 中文字面量台账（机器生成，请勿手改顺序）
+# 格式：kind<TAB>target<TAB>count<TAB>file<TAB>literal
+# LANGUAGE_SHAPE=跨业务通用语言形状；DEBT=已登记业务话术债务（只减不增）；target=- 表示无需收敛
+# 重生成：mvn -pl api/ai-agent-service test -Dtest=ChineseLiteralAuditTest -Dagent.audit.write=true
+DEBT	B7	2	com/aidemo/api/agent/client/OntologyToolClient.java	{\\"error\\":\\"actionCode 不能为空\\"}
+DEBT	B7	2	com/aidemo/api/agent/client/OntologyToolClient.java	{\\"error\\":\\"classCode 不能为空\\"}
+DEBT	B7	1	com/aidemo/api/agent/client/PlatformToolExecutor.java	下游工具暂不可用或超时，请基于已有上下文继续或向用户说明
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	  - 其余 {count} 个模块的权限明细已省略
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	 当天
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	 期间
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	- 功能权限：共 {total} 项
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	- 所属部门：{department}
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	- 角色组：{roleGroups}
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	- 角色：{roles}
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	- 账号状态：{status}
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	Skill `{code}` 未挂载或未发布。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	[工具上限] 本轮工具调用已达上限。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	[校验未通过] MISSING_AGGREGATE_RESULT：datasetId={id}（{name}）。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	[校验未通过] UNFILLED_PLACEHOLDER：上一轮回答含未填充的方括号占位符。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	\\"message\\":\\"该工具仅对领域专家开放，主管层不直接执行；请按系统提示中的委派规则继续。\\"}
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	\\n- {module}：{count} 次
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	\\n\\n{user}{period}访问 {count} 次，模块：
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	\\n\\n合计 {total} 条。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	\\n\\n（数据集：{dataset}，时间字段：{timeField}，人员字段：{userField}{suffix}）
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	`{code}` 是已解锁工具（Tool），不是 Skill；
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	dw_dataset_query 缺少 datasetId。请先通过 dw_dataset_list 或 
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	ontology_preview_objects 缺少 classCode。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	ontology_preview_objects 缺少 classCode。请提供已知本体类编码后再调用。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	ontology_preview_objects(classCode=DwDataset)发现当前用户可见的数据集，再选择匹配的数据集继续查询；
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	{\\"status\\":\\"REPEAT_DELEGATION\\",\\"message\\":\\"同一委派任务已执行 {times} 次，
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	{\\"status\\":\\"REPEAT_TOOL_CALL\\",\\"message\\":\\"同一工具调用已重复 {times} 次，
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	{action} 的 datasetId 不在本次已发现的当前用户可见数据集清单中。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	{action} 缺少 datasetId。请先发现当前用户可见的数据集并匹配业务名称后继续。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	{day} 全天（00:00:00–24:00:00）
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	{param} 里的字段「{column}」不存在。该数据集可用字段：{columns}。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	{scope} 共 {count} 人{recordKind}{scopeLabel}：
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	{scope} 在「{dataset}」中没有匹配的访问用户{scopeLabel}。（数据集：{dataset}，时间字段：{timeField}）
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	{scope}{dataset}{conditions}共 {count} 条。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	{start} 至 {end}
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	{start} 至 {end}（含首尾两天）
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	{tool} 的 datasetId 不在本次已发现的当前用户可见数据集清单中。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	{tool} 缺少 datasetId。请先发现当前用户可见的数据集并选择匹配项后继续。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	| 日期 | 条数 |\\n| --- | ---: |
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	「{dataset}」{conditions}按天统计（{start} 至 {end}）：\\n\\n
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	【任务熔断】{reason}。可查看右侧执行轨迹了解已完成步骤。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	不要了
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	不要要求用户提供内部 datasetId。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	专家工具调用未成功（{reason}），因此无法给出可靠结果。本次没有生成统计结果。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	专家执行未成功：{reason}。请稍后重试，或缩小查询范围；本次没有生成统计结果。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	专家输出仍含未填充模板，说明模型没有正确引用工具结果；
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	为避免空转已停止；请基于已有结果作答或如实说明失败。\\"}
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	为避免重复执行已停止；请基于已有结果作答。\\"}
+DEBT	B7	2	com/aidemo/api/agent/config/AiAgentProperties.java	其他
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	其他（我来补充说明）
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	其他（请补充说明）
+DEBT	B7	3	com/aidemo/api/agent/config/AiAgentProperties.java	取消
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	同一委派任务重复超过上限（{times} 次）
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	因此不能把模型生成的数字当作查询结果。请重试或缩小查询范围。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	因此统计的是当天有访问记录的用户，不是特定动作的人数
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	好的，请用一句话补充您具体想查什么或执行什么操作，我来为您处理。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	如需按该条件统计，请先补充包含该字段的数据集。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	子智能体未能完成工具执行，请重试或换个问法。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	字段 {column} 的取值「{value}」不在数据集声明的枚举内。可选值：{options}。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	字段「{label}」不支持取值「{value}」，可选值：{options}
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	字段「{label}」无法按「{value}」过滤
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	尚未取得成功的聚合查询结果，因此不能确认数量。本次没有生成统计数字。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	工具 `{tool}` 不在当前已解锁白名单内或当前用户无权访问。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	已取消当前操作
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	当前数据集可用字段：{fields}。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	当前账号没有访问数仓数据集清单的权限，暂时无法完成查询。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	您的意图不够明确，请选择最符合的一项或补充说明：
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	执行
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	执行失败
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	按天统计未成功（数据集条件无法解析或聚合查询失败），因此不能给出可靠的每日数据。本次没有生成统计结果。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	数仓专家仅允许经本体执行已登记的数据集只读查询动作。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	数仓查询请先使用系统提供的数据集清单，并优先通过 dw_dataset_query 执行聚合。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	数据查询未成功（{reason}），因此不能确认数量。本次没有返回 0 条作为查询结果。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	无
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	无明细
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	无法按{conditions}统计{dataset}：{problems}。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	最近一次数仓查询未成功（{reason}），
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	有匹配的访问记录
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	有访问记录
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	未加入角色组
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	未匹配到{action}对应的访问路径，以上按{scope}有访问记录的用户统计
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	未知
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	未设置
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	本次没有把占位符当作答案返回。请重试或缩小查询范围。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	本次没有生成统计结果；
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	本次没有生成统计结果；请缩小查询范围或补充更明确的条件后重试。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	查询在 {seconds} 秒内未得到可核对的结果，已主动停止以避免前端流超时。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	查询条件无法映射到数据集字段：{reason}本次没有生成统计结果。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	查询步骤已达到安全上限，且尚未取得成功的聚合查询结果，因此不能确认数量。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	查询步骤已达到安全上限，尚无法基于已取得的数据得出可靠结果。请缩小查询范围后重试。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	查询用户 {username} 的角色与权限失败：{reason}。本次没有生成角色或权限信息。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	查询用户 {username} 的角色与权限未返回可核对的数据。本次没有生成角色或权限信息。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	没有能匹配「{subject}」的字段
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	用户 {username}{realName} 的访问概览（admin-api 实时查询）：
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	用户主动停止生成
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	用户已拒绝执行高危工具 `{tool}`，本次任务已安全中止。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	目标专职智能体 `{code}` 不可用。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	确定
+DEBT	B7	2	com/aidemo/api/agent/config/AiAgentProperties.java	确认
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	确认执行
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	算了
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	继续
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	若干
+DEBT	B7	2	com/aidemo/api/agent/config/AiAgentProperties.java	请从清单选择数据集，或先澄清业务范围；本次未执行该数据集操作。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	请改用 action='call_tool' 与 toolCode='{code}' 调用。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	请改用其中之一的物理列名。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	请改用其中之一的码值或中文名。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	请改用该字段支持的取值后重试。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	请求的工具不在当前智能体的授权工具列表中。请仅使用系统提示中列出的工具。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	读取当前可见的数据集清单失败，暂时无法完成查询。请稍后重试；本次没有生成统计结果。
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	超出单次任务 Token 预算上限({budget})
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	达到最大执行步数上限({steps})，已自动熔断
+DEBT	B7	2	com/aidemo/api/agent/config/AiAgentProperties.java	（数据集：{dataset}，时间字段：{timeField}{columns}）
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	，覆盖 {modules} 个模块
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	；动作范围：{scope}
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	；口径说明：{text}
+DEBT	B7	1	com/aidemo/api/agent/config/AiAgentProperties.java	；口径：数据集未声明可区分的动作字段，也未配置对应的路径动作词，
+DEBT	B7	1	com/aidemo/api/agent/dto/AgentDtos.java	agentId 不能为空
+DEBT	B7	1	com/aidemo/api/agent/dto/AgentDtos.java	approved 不能为空
+DEBT	B7	1	com/aidemo/api/agent/dto/AgentDtos.java	enabled 不能为空
+DEBT	B7	2	com/aidemo/api/agent/dto/AgentDtos.java	id 不能为空
+DEBT	B7	1	com/aidemo/api/agent/dto/AgentDtos.java	markdown 不能为空
+DEBT	B7	1	com/aidemo/api/agent/dto/AgentDtos.java	message 不能为空
+DEBT	B7	3	com/aidemo/api/agent/dto/AgentDtos.java	runId 不能为空
+DEBT	B7	1	com/aidemo/api/agent/dto/AgentDtos.java	targetCode 不能为空
+DEBT	B7	1	com/aidemo/api/agent/dto/AgentDtos.java	targetType 不能为空
+DEBT	B7	1	com/aidemo/api/agent/dto/AgentDtos.java	工具名称不能为空
+DEBT	B7	1	com/aidemo/api/agent/dto/AgentDtos.java	工具描述不能为空
+DEBT	B7	1	com/aidemo/api/agent/dto/AgentDtos.java	工具编码不能为空
+DEBT	B7	1	com/aidemo/api/agent/dto/AgentDtos.java	接口路径不能为空
+DEBT	B7	1	com/aidemo/api/agent/dto/AgentDtos.java	目标服务不能为空
+DEBT	B7	1	com/aidemo/api/agent/dto/AgentDtos.java	请求方法不能为空
+DEBT	B7	1	com/aidemo/api/agent/dto/AgentSaveReq.java	code 不能为空
+DEBT	B7	1	com/aidemo/api/agent/dto/AgentSaveReq.java	description 不能为空
+DEBT	B7	1	com/aidemo/api/agent/dto/AgentSaveReq.java	maxSteps 最大为 20
+DEBT	B7	1	com/aidemo/api/agent/dto/AgentSaveReq.java	maxSteps 最小为 1
+DEBT	B7	1	com/aidemo/api/agent/dto/AgentSaveReq.java	name 不能为空
+DEBT	B7	1	com/aidemo/api/agent/dto/AgentSaveReq.java	systemPrompt 不能为空
+DEBT	B7	1	com/aidemo/api/agent/dto/SkillSaveReq.java	code 不能为空
+DEBT	B7	1	com/aidemo/api/agent/dto/SkillSaveReq.java	description 不能为空
+DEBT	B7	1	com/aidemo/api/agent/dto/SkillSaveReq.java	instructionsMd 不能为空
+DEBT	B7	1	com/aidemo/api/agent/dto/SkillSaveReq.java	name 不能为空
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 -> 请求执行高危工具 
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 | 枚举 
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 个。
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 个字段已省略\\n
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 个字段已省略。
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 个字段（来源：数据集认知卡片）：\\n\\n
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 个数据集已读取但未全部展示，可按关键词通过 dw_dataset_catalog 精确查询）
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 个（完整分页读取）：\\n
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 字）
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 次）
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 连续重复超过 
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 项
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 项，已省略 
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	(?s).*(?:多少|几)\\\\s*个?\\\\s*数据集.*
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	(?s).*数据集\\\\s*(?:的)?\\\\s*(?:总数|数量|个数).*
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	- 其余 
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	TOOL_RESULT[INTERRUPTED]: {\\"status\\":\\"UNAVAILABLE\\",\\"hint\\":\\"并发工具被中断\\"}
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	TOOL_RESULT[TIMEOUT]: {\\"status\\":\\"UNAVAILABLE\\",\\"hint\\":\\"并发工具超时\\"}
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	[已获用户二次确认] 执行动作: 
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	[用户在工具执行期间的补充输入]：
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	[用户补充输入] 明确选择意图「
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	\\\\[[^\\\\]\\\\n]{0,24}(?:名称|列表|内容|字段|权限|角色组|部门名|xxx|XXX|待填|占位|TODO)[^\\\\]\\\\n]{0,12}\\\\]
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	\\n\\n[系统事实] 当前可见数据集共 
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	\\n\\n[系统事实] 该数据集的认知卡片暂不可用。
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	\\n\\n[系统事实] 该数据集认知卡片：\\n
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	\\n\\n[系统事实] 预匹配数据集：id=
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	\\n\\n…其余 
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	\\n\\n推荐时间字段：
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	\\n\\n说明：字段含义优先取 AI 字段语义，其次数据集字段名，最后物理列名；未登记说明的字段显示为「—」。
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	\\n当前日期：
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	\\n本次解锁工具：
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	\\n（其余 
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	| 字段 | 物理列 | 类型 | 语义 | 说明 |\\n| --- | --- | --- | --- | --- |
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	…共 
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	…（共 
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	」共 
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	」尚未登记字段元数据，暂时无法解释字段含义。
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	下游工具返回失败状态
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	业务分组：
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	业务摘要：
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	信息
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	其他
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	分析
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	可选值：
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	字段语义（格式：原始列名 | 中文名 | 类型/语义 | 说明 | 枚举）：\\n
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	工具结果过大，已保留预览；请缩小查询范围或分页读取
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	工具返回非 JSON 内容，已保留预览
+DEBT	B7	2	com/aidemo/api/agent/service/AgentOrchestratorService.java	已加载 Skill [
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	当前可见的数据集共 
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	指标
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	据集
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	推荐分组维度
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	推荐指标
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	推荐时间字段：
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	推荐过滤字段
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	数据
+DEBT	B7	2	com/aidemo/api/agent/service/AgentOrchestratorService.java	数据集「
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	数据集：
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	日志
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	时间
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	明细
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	查询响应未包含可验证的聚合结果
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	检测到同参死循环（
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	等待人工确认高危写操作
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	统计
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	维度
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	记录
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	识别为数据集能力 
+DEBT	B7	2	com/aidemo/api/agent/service/AgentOrchestratorService.java	（物理表 
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	，参数: 
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	，参数=
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	，按配置直接委派 
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	，目标专家=
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	，目标对象: 
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	；原始请求：
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	｜分组：
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	｜摘要：
+DEBT	B7	1	com/aidemo/api/agent/service/AgentQueryRewriteService.java	\n            你是企业智能中枢的前置意图理解与问题重写助手。\n            任务：\n            1. 若存在历史对话，请结合最近对话消解指代词（如“他”、“这个账号”、“刚才那个”），输出语义完整独立的 rewrittenQuery；若无历史或原句已完整，保持原意。\n            2. 判定 domainIntent：ADMIN_OPS（明确指定了具体动作的组织/用户/角色/权限操作）、KB_QA（制度/文档/知识问答）、MONITOR_TRIAGE（告警/排障）、CHITCHAT（寒暄闲聊）、AMBIGUOUS（意图模糊、缺少具体动作动词或命中易混语义）。\n            3. 给出 confidence（0.0~1.0）与 ambiguous（boolean）：\n               - 只要用户使用了泛化模糊动词（如“处理一下张三的账号”、“搞一下这个用户”、“帮我弄一下权限”、“看下那个问题”），未明确指出具体操作（如停用账号 vs 离职回收 vs 重置密码 vs 查询详情），必须判定为 domainIntent="AMBIGUOUS"、ambiguous=true、confidence <= 0.55！\n            4. 仅当 ambiguous=true 或 confidence < 0.7 时，在 candidateOptions 中给出最多 2 个最可能的候选意图描述（简短清晰，如 ["停用张三的账号", "离职回收张三的账号与权限"]）；否则返回空数组。\n            
+DEBT	B7	1	com/aidemo/api/agent/service/AgentQueryRewriteService.java	【历史对话】\\n
+DEBT	B7	1	com/aidemo/api/agent/service/AgentQueryRewriteService.java	【最新问题】\\n
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/AgentQueryRewriteService.java	下午好
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/AgentQueryRewriteService.java	你好
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/AgentQueryRewriteService.java	再见
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/AgentQueryRewriteService.java	您好
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/AgentQueryRewriteService.java	感谢
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/AgentQueryRewriteService.java	早上好
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/AgentQueryRewriteService.java	晚上好
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/AgentQueryRewriteService.java	谢谢
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	(?:最近|近|过去)\\\\s*(?:一|1)\\\\s*(?:周|星期|礼拜|个?月)
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	(?:最近|近|过去)\\\\s*\\\\d{1,2}\\\\s*天
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	(?<op>不等于|大于等于|小于等于|大于|小于|等于|为|是|!=|>=|<=|=|>|<)\\\\s*
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	(\\\\d{1,2})月(\\\\d{1,2})[日号]
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	(\\\\d{4})[-/年](\\\\d{1,2})[-/月](\\\\d{1,2})
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	(^|_)id$|_id$|账号|工号|编号
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	\\\\d{1,2}\\\\s*月\\\\s*\\\\d{1,2}\\\\s*[日号]
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	\\\\d{4}\\\\s*[-/年]\\\\s*\\\\d{1,2}\\\\s*[-/月]\\\\s*\\\\d{1,2}\\\\s*[日号]?
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	duration|elapsed|latency|cost|耗时|时长|用时
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	time|date|timestamp|_at$|时间|日期
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	uri|url|path|endpoint|route|接口|路径|地址
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	username|user_name|nickname|nick_name|display_name|real_name|姓名|用户名|昵称|名称
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	user|operator|account|member|用户|操作人|账号|成员
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	上个季度
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	上个星期
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	上个月
+LANGUAGE_SHAPE	-	3	com/aidemo/api/agent/service/DatasetQuestionParser.java	上周
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	上季度
+LANGUAGE_SHAPE	-	2	com/aidemo/api/agent/service/DatasetQuestionParser.java	上星期
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	上月
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	不等于
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	人|用户|账号|谁|哪些模块|哪个模块|访问了
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	什么
+LANGUAGE_SHAPE	-	2	com/aidemo/api/agent/service/DatasetQuestionParser.java	今天
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	今天|今日|当天|昨天|昨日|前天|本周|这周|上周|上星期|本星期
+LANGUAGE_SHAPE	-	2	com/aidemo/api/agent/service/DatasetQuestionParser.java	今日
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	何
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	何人
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	几
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	几个
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	几位
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	几次
+LANGUAGE_SHAPE	-	2	com/aidemo/api/agent/service/DatasetQuestionParser.java	前天
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	含义|意思|解释|说明|定义|用途|结构
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	哪些
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	哪些|有什么|含义|意思|解释|说明|分别|定义|用途|结构|长什么样
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	哪些人
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	哪位
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	哪几位
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	多少
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	多少|几(?:条|个|次|人|位|家)?|数量|总数|条数|合计|统计|总计|count|number
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	多少条
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	多少条数据
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	多少条记录
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	大于
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	大于等于
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	失败
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	如何
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	字段|列名|表结构|schema|元数据
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	小于
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	小于等于
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	当前
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	当天
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	怎样
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	成功
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	按天|按日|每天|每日|逐日|趋势|日报
+LANGUAGE_SHAPE	-	2	com/aidemo/api/agent/service/DatasetQuestionParser.java	昨天
+LANGUAGE_SHAPE	-	2	com/aidemo/api/agent/service/DatasetQuestionParser.java	昨日
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	最近
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	最近\\\\s*(?:一|1)\\\\s*(?:周|星期|礼拜)
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	最近\\\\s*(?:一|1)\\\\s*个?月
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	最近\\\\s*(\\\\d{1,2})\\\\s*天|近\\\\s*(\\\\d{1,2})\\\\s*天|过去\\\\s*(\\\\d{1,2})\\\\s*天
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	有哪些|哪些|列出|清单|列表|明细|明细记录|看看|展示|显示|top\\\\s*\\\\d+|前\\\\s*\\\\d+
+LANGUAGE_SHAPE	-	3	com/aidemo/api/agent/service/DatasetQuestionParser.java	本周
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	本季度
+LANGUAGE_SHAPE	-	2	com/aidemo/api/agent/service/DatasetQuestionParser.java	本星期
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	本月
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	模块|服务|系统|module|service|application
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	现在
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	目前
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	谁
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	这个季度
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	这个月
+LANGUAGE_SHAPE	-	2	com/aidemo/api/agent/service/DatasetQuestionParser.java	这周
+DEBT	B7	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	（路径含 
+DEBT	B7	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	，过滤字段：
+DEBT	B7	1	com/aidemo/api/agent/service/RouteEvalService.java	你是企业智能中枢路由评测器，请根据候选 Agent 与 Skill 目录，选择最匹配的 agentCode 和 skillCode（JSON输出）。\\nAgents:\\n
