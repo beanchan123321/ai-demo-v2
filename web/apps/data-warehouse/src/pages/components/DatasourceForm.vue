@@ -1224,7 +1224,7 @@ function handleClosed() {
   border-radius: 8px;
   padding: 16px;
   margin-bottom: 12px;
-  background: #fafafa;
+  background: var(--ai-bg-faint);
 }
 
 .api-card-header {

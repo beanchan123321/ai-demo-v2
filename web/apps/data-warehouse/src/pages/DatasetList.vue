@@ -832,9 +832,9 @@
             title="为每个字段补充显示名、别名、枚举值等扩展信息，帮助 AI Agent 更好理解数据含义。"
           />
           <el-table :data="aiFieldMetas" v-loading="aiSchemaLoading" border stripe size="small" max-height="500">
-            <template #empty
-              ><el-empty description="暂无字段元数据，点击下方按钮从字段定义生成" :image-size="60"
-            /></template>
+            <template #empty>
+              <AiEmptyState compact description="暂无字段元数据，点击下方按钮从字段定义生成" />
+            </template>
             <el-table-column prop="fieldName" label="字段名" width="120" show-overflow-tooltip />
             <el-table-column label="显示名" min-width="120">
               <template #default="{ row }"
@@ -1074,11 +1074,10 @@
         </el-table-column>
       </el-table>
       
-      <el-empty
+      <AiEmptyState
         v-if="!(refPanels || []).length"
+        compact
         description="暂无数据大屏引用该数据集"
-        :image-size="50"
-        :style="{ padding: '12px 0' }"
       />
       
       <el-divider content-position="left" style="margin: 20px 0 8px"
@@ -1098,11 +1097,10 @@
           </template>
         </el-table-column>
       </el-table>
-      <el-empty
+      <AiEmptyState
         v-else
+        compact
         description="暂无监控规则或报告任务引用该数据集"
-        :image-size="50"
-        :style="{ padding: '12px 0' }"
       />
       <div
         v-if="(refPanels || []).length || (refMonitors || []).length"
@@ -1153,6 +1151,7 @@ import { ref, reactive, onMounted, computed, watch } from 'vue';
 import { Plus, Edit, Delete, Refresh, MagicStick, Loading } from '@element-plus/icons-vue';
 import { ElMessageBox } from 'element-plus';
 import { AiTableActions, computeTableActionColumnWidth } from '@web/shared';
+import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
 
 const actionColumnWidth = computed(() => computeTableActionColumnWidth(tableData.value, getRowActions));
 import { notifySuccess, notifyError, notifyWarning, notifyInfo } from '@web/shared/utils/notify';

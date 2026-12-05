@@ -102,11 +102,11 @@
             :rows="8"
             placeholder="INSERT INTO table_name SELECT ... (TRUNCATE 后执行)"
           />
-          <div style="color: #606266; font-size: 12px; margin-top: 4px">
-            <span :style="sqlByteLen > 65535 ? 'color:#f56c66' : ''">{{ sqlByteLen }} / 65535 字节</span>
+          <div class="form-hint">
+            <span :class="{ 'text-danger': sqlByteLen > 65535 }">{{ sqlByteLen }} / 65535 字节</span>
             （中文字符按 3 字节计，超出数据库 TEXT 上限将无法保存）
           </div>
-          <div style="color: #606266; font-size: 12px; margin-top: 4px">
+          <div class="form-hint">
             保存时会自动创建或同步 Doris 表结构：SQL 新增列会自动添加，移除的非 Key 列会自动删除；刷新时重算数据。请确保
             SQL 至少返回一个字段，且输出列名唯一。
           </div>
@@ -343,9 +343,19 @@ onMounted(() => {
 /* 页面外壳、卡片、表格、操作列样式统一由全局 styles/terminal-design.css 的 .tm-page 提供 */
 .sql-preview {
   font-size: 12px;
-  color: #606266;
-  background: #f5f7fa;
+  color: var(--ai-text-regular);
+  background: var(--ai-bg-subtle);
   padding: 2px 6px;
   border-radius: 3px;
+}
+
+.form-hint {
+  margin-top: var(--ai-space-1);
+  font-size: var(--ai-font-size-xs);
+  color: var(--ai-text-regular);
+}
+
+.text-danger {
+  color: var(--ai-color-danger);
 }
 </style>

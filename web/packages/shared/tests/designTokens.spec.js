@@ -152,29 +152,34 @@ describe('应用层禁止消费未定义令牌', () => {
     }
   })(stylesDir);
 
-  const appSrc = path.resolve(__dirname, '../../../apps/agent/src');
+  // 按应用分批纳入：B11-3 纳管 @web/agent，B11-4 起逐域追加。
+  const GUARDED_APPS = ['agent', 'data-warehouse'];
 
-  it('@web/agent 引用的 --ai-* 变量都在 shared/styles 中有定义', () => {
-    const offenders = [];
-    (function walk(dir) {
-      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-        const full = path.join(dir, entry.name);
-        if (entry.isDirectory()) {
-          walk(full);
-          continue;
-        }
-        if (!/\.(vue|js|css)$/.test(entry.name)) continue;
-        const lines = fs.readFileSync(full, 'utf8').split(/\r?\n/);
-        lines.forEach((line, idx) => {
-          if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
-          for (const m of line.matchAll(/var\(\s*(--ai-[a-zA-Z0-9_-]+)/g)) {
-            if (!defined.has(m[1])) {
-              offenders.push(`${path.relative(appSrc, full)}:${idx + 1} ${m[1]}`);
-            }
+  for (const app of GUARDED_APPS) {
+    const appSrc = path.resolve(__dirname, `../../../apps/${app}/src`);
+
+    it(`@web/${app} 引用的 --ai-* 变量都在 shared/styles 中有定义`, () => {
+      const offenders = [];
+      (function walk(dir) {
+        for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+          const full = path.join(dir, entry.name);
+          if (entry.isDirectory()) {
+            walk(full);
+            continue;
           }
-        });
-      }
-    })(appSrc);
-    assert.deepEqual(offenders, [], `引用了未定义令牌:\n${offenders.join('\n')}`);
-  });
+          if (!/\.(vue|js|css)$/.test(entry.name)) continue;
+          const lines = fs.readFileSync(full, 'utf8').split(/\r?\n/);
+          lines.forEach((line, idx) => {
+            if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
+            for (const m of line.matchAll(/var\(\s*(--ai-[a-zA-Z0-9_-]+)/g)) {
+              if (!defined.has(m[1])) {
+                offenders.push(`${path.relative(appSrc, full)}:${idx + 1} ${m[1]}`);
+              }
+            }
+          });
+        }
+      })(appSrc);
+      assert.deepEqual(offenders, [], `引用了未定义令牌:\n${offenders.join('\n')}`);
+    });
+  }
 });

@@ -42,7 +42,9 @@
 
       <div v-if="loading" class="ai-topbar-progress" />
       <el-table :data="filteredData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }" :row-class-name="syncRowClassName">
-        <template #empty><el-empty description="暂无同步任务" :image-size="80" /></template>
+        <template #empty>
+          <AiEmptyState compact description="暂无同步任务" />
+        </template>
         <el-table-column prop="name" label="任务名称" min-width="160" show-overflow-tooltip />
         <el-table-column prop="sourceDatasourceName" label="数据源" min-width="120" show-overflow-tooltip />
         <el-table-column prop="sourceTable" label="源表" min-width="140" show-overflow-tooltip />
@@ -166,7 +168,7 @@
             placeholder="Doris 目标表名，如 datahub.my_table"
             maxlength="200"
           />
-          <div style="color: #909399; font-size: 12px; margin-top: 4px">选择源表后自动填充，可手动修改</div>
+          <div class="form-hint">选择源表后自动填充，可手动修改</div>
         </el-form-item>
         <el-form-item label="同步模式" prop="syncMode">
           <el-radio-group v-model="createForm.syncMode">
@@ -196,7 +198,7 @@
 
 <script setup>
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue';
-import { Search, RefreshLeft, Plus, VideoPlay, Loading } from '@element-plus/icons-vue';
+import { Plus, VideoPlay, Loading } from '@element-plus/icons-vue';
 import { ElMessageBox } from 'element-plus';
 import { notifySuccess, notifyError, notifyWarning, notifyInfo } from '@web/shared/utils/notify';
 import {
@@ -212,6 +214,7 @@ import {
   getCdcRestartBatch
 } from '@web/shared/src/api/warehouse';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
+import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
 import { hasPermission, ensurePermission } from '@web/shared/src/utils/permission';
 
 const searchForm = reactive({ keyword: '', status: undefined });
@@ -591,10 +594,16 @@ onUnmounted(() => {
   animation: toggle-busy-pulse 1.2s ease-in-out infinite;
 }
 :deep(.el-table .row-toggling > td.el-table__cell) {
-  background: var(--el-color-primary-light-9, #ecf5ff);
+  background: var(--ai-color-primary-tint);
 }
 :deep(.el-table .row-toggling > td.el-table__cell:first-child) {
   box-shadow: inset 2px 0 0 var(--el-color-primary);
+}
+
+.form-hint {
+  margin-top: var(--ai-space-1);
+  font-size: var(--ai-font-size-xs);
+  color: var(--ai-text-secondary);
 }
 @keyframes toggle-busy-pulse {
   0%,

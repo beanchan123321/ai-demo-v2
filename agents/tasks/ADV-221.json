@@ -1,0 +1,98 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-221",
+  "from": "main_orchestrator",
+  "to": "frontend_developer",
+  "execution_mode": "STANDARD",
+  "goal": "B11-4a：数据仓库域按 B11-3 的口径推广骨架与令牌——字面色值收敛、数据源类型展示元数据去重、表格空态改共享组件；不改导航结构、品牌主色与业务行为。",
+  "acceptance": [
+    {
+      "id": "AC-221-1",
+      "input": "web/apps/data-warehouse/src/**",
+      "expected": "字面色值（#hex / rgb()）为 0，全部改走 tokens.css 语义令牌"
+    },
+    {
+      "id": "AC-221-2",
+      "input": "DatasourceList.vue",
+      "expected": "数据源类型 → 标签文案 / el-tag type / 图标颜色 由单一映射模块提供，模板内无重复三元表达式"
+    },
+    {
+      "id": "AC-221-3",
+      "input": "表格 #empty 插槽",
+      "expected": "改用共享 AiEmptyState，不再各页写 el-empty 参数"
+    },
+    {
+      "id": "AC-221-4",
+      "input": "web/packages/shared/tests/designTokens.spec.js",
+      "expected": "未定义令牌守卫纳入 @web/data-warehouse，且单测 0 失败"
+    },
+    {
+      "id": "AC-221-5",
+      "input": "构建与文档",
+      "expected": "@web/data-warehouse 构建通过；docs/design/ui-polish 记录映射与遗留"
+    }
+  ],
+  "scope": {
+    "write": [
+      "web/apps/data-warehouse/**",
+      "web/packages/shared/**",
+      "docs/design/**",
+      "agents/tasks/**"
+    ],
+    "forbidden": [
+      "api/**",
+      "common/**",
+      "gateway/**",
+      "ops/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/frontend-standards.md",
+    ".agent/rules/ui-ux-standards.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-b10-b11.md",
+    "docs/design/ui-polish/B11-3-agent-workbench-20261205.md"
+  ],
+  "verify": [
+    "frontend-build",
+    "frontend-test",
+    "docs-review"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-UI",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "web/apps/data-warehouse/src/utils/datasourceTypeMeta.js",
+    "web/apps/data-warehouse/src/pages/DatasourceList.vue",
+    "docs/design/ui-polish/B11-4a-data-warehouse-20261205.md"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": "ADV-215",
+    "task_key": "ADV-221",
+    "parent_key": "ADV-215",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING",
+  "evidence": {
+    "recorded_at": "2026-12-05",
+    "pending": "数据仓库域令牌推广进行中"
+  }
+}

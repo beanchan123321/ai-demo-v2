@@ -27,7 +27,7 @@
         </el-col>
         <el-col :span="6">
           <div class="stat-item">
-            <div class="stat-value" style="color: #909399">{{ cdcStats.stopped }}</div>
+            <div class="stat-value stat-value--muted">{{ cdcStats.stopped }}</div>
             <div class="stat-label">已停止</div>
           </div>
         </el-col>
@@ -66,7 +66,9 @@
     <el-card shadow="never" class="table-card tm-card ai-card-tech">
       <div v-if="loading" class="ai-topbar-progress" />
       <el-table :data="tableData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }" :row-class-name="jobRowClassName">
-        <template #empty><el-empty description="暂无 SeaTunnel 任务" :image-size="80" /></template>
+        <template #empty>
+          <AiEmptyState compact description="暂无 SeaTunnel 任务" />
+        </template>
         
         <el-table-column prop="jobId" label="Job ID" width="210" show-overflow-tooltip />
         <el-table-column prop="jobName" label="任务名称" min-width="180" show-overflow-tooltip />
@@ -127,13 +129,14 @@
 
 <script setup>
 import { ref, reactive, onMounted, onBeforeUnmount, watch } from 'vue';
-import { Search, RefreshLeft, InfoFilled } from '@element-plus/icons-vue';
+import { InfoFilled } from '@element-plus/icons-vue';
 import { ElMessageBox } from 'element-plus';
 import { notifySuccess, notifyWarning } from '@web/shared/utils/notify';
 import { getSeaTunnelJobs, stopSeaTunnelJob, restartSeaTunnelJob, getSyncTaskPage } from '@web/shared/src/api/warehouse';
 import { buildRestartMessage, RESTART_MESSAGE_DURATION, isRestartable, isStoppable } from '../utils/restartFeedback';
 import { jobStatusLabel, jobTypeLabel } from '../utils/jobStatusText';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
+import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
 import { hasPermission, ensurePermission } from '@web/shared/src/utils/permission';
 
 const searchForm = reactive({ keyword: '', status: undefined });
@@ -323,17 +326,20 @@ onMounted(() => {
 }
 .stat-label {
   font-size: 13px;
-  color: #909399;
+  color: var(--ai-text-secondary);
   margin-top: 4px;
+}
+.stat-value--muted {
+  color: var(--ai-text-secondary);
 }
 .summary-note {
   font-size: 12px;
-  color: #909399;
+  color: var(--ai-text-secondary);
   display: flex;
   align-items: flex-start;
   gap: 4px;
   line-height: 1.6;
-  border-top: 1px solid #f0f0f0;
+  border-top: 1px solid var(--ai-border-light);
   padding-top: 12px;
 }
 </style>

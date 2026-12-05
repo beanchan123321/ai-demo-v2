@@ -146,6 +146,8 @@
   --ai-layout-content-narrow: 480px;
   /* 状态徽标圆点直径 */
   --ai-status-dot-size: 6px;
+  /* 展示型图标尺寸（上传区、空态插图等大图标） */
+  --ai-icon-size-xl: 40px;
   /* 等宽字体栈（代码块、JSON、工具入参） */
   --ai-font-family-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --ai-shadow-card: 0 2px 12px rgba(177, 192, 204, 0.25);

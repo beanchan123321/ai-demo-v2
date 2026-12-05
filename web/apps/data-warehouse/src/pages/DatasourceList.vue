@@ -43,24 +43,13 @@
       <!-- 表格 -->
       <div v-if="loading" class="ai-topbar-progress" />
       <el-table :data="tableData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }" table-layout="fixed">
-        <template #empty><el-empty description="暂无数据源" :image-size="80" /></template>
+        <template #empty>
+          <AiEmptyState compact description="暂无数据源" />
+        </template>
         <el-table-column prop="name" label="名称" width="220" show-overflow-tooltip>
           <template #default="{ row }">
             <div class="ds-name">
-              <el-icon
-                :style="{
-                  color:
-                    row.type === 'mysql'
-                      ? '#409eff'
-                      : row.type === 'postgresql' || row.type === 'opengauss'
-                        ? '#f56c6c'
-                        : row.type === 'doris'
-                          ? '#e6a23c'
-                          : row.type === 'excel'
-                            ? '#67c23a'
-                            : 'var(--ai-text-secondary)'
-                }"
-              >
+              <el-icon :class="`ds-type ds-type--${datasourceTypeTone(row.type)}`">
                 <Coin
                   v-if="
                     row.type === 'mysql' ||
@@ -78,33 +67,8 @@
         </el-table-column>
         <el-table-column prop="type" label="类型" width="100" align="center">
           <template #default="{ row }">
-            <el-tag
-              :type="
-                row.type === 'mysql'
-                  ? ''
-                  : row.type === 'postgresql' || row.type === 'opengauss'
-                    ? 'danger'
-                    : row.type === 'doris'
-                      ? 'warning'
-                      : row.type === 'excel'
-                        ? 'success'
-                        : 'info'
-              "
-              size="small"
-            >
-              {{
-                row.type === 'mysql'
-                  ? 'MySQL'
-                  : row.type === 'postgresql'
-                    ? 'PostgreSQL'
-                    : row.type === 'opengauss'
-                      ? 'OpenGauss'
-                      : row.type === 'doris'
-                        ? 'Doris'
-                        : row.type === 'excel'
-                          ? 'Excel'
-                          : 'API'
-              }}
+            <el-tag :type="datasourceTypeTagType(row.type)" size="small">
+              {{ datasourceTypeLabel(row.type) }}
             </el-tag>
           </template>
         </el-table-column>
@@ -262,7 +226,7 @@
             :on-remove="() => (excelForm.file = null)"
             drag
           >
-            <el-icon style="font-size: 40px; color: #c0c4cc"><Upload /></el-icon>
+            <el-icon class="excel-upload-icon"><Upload /></el-icon>
             <div style="margin-top: 8px">拖拽文件到此处，或 <em>点击选择</em></div>
             <template #tip>
               <div style="color: var(--ai-text-secondary); font-size: 12px">支持 .xlsx / .xls / .csv 格式，首行为表头</div>
@@ -281,7 +245,7 @@
 <script setup>
 import { useRouter } from 'vue-router';
 import { computed, ref, reactive, onMounted, onBeforeUnmount, watch } from 'vue';
-import { Search, Refresh, RefreshLeft, Plus, Coin, Link, Grid, Upload, Download } from '@element-plus/icons-vue';
+import { Refresh, Plus, Coin, Link, Grid, Upload, Download } from '@element-plus/icons-vue';
 import {
   getDatasourcePage,
   copyDatasource,
@@ -296,6 +260,8 @@ import {
 } from '@web/shared/src/api/warehouse';
 import { ElMessageBox } from 'element-plus';
 import { AiTableActions, computeTableActionColumnWidth } from '@web/shared';
+import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
+import { datasourceTypeLabel, datasourceTypeTagType, datasourceTypeTone } from '../utils/datasourceTypeMeta';
 
 const actionColumnWidth = computed(() => computeTableActionColumnWidth(tableData.value, getRowActions));
 import { notifySuccess, notifyError, notifyWarning } from '@web/shared/utils/notify';
@@ -718,5 +684,31 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* 数据源类型 → 图标颜色（B11-4：语义类替代模板内字面色值） */
+.ds-type--primary {
+  color: var(--ai-color-info);
+}
+
+.ds-type--danger {
+  color: var(--ai-color-danger);
+}
+
+.ds-type--warning {
+  color: var(--ai-color-warning-strong);
+}
+
+.ds-type--success {
+  color: var(--ai-color-success);
+}
+
+.ds-type--neutral {
+  color: var(--ai-text-secondary);
+}
+
+.excel-upload-icon {
+  font-size: var(--ai-icon-size-xl);
+  color: var(--ai-text-placeholder);
 }
 </style>
