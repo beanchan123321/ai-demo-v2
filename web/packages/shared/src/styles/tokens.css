@@ -58,6 +58,9 @@
   --ai-color-warning-ink: #b88230;
   --ai-color-danger-strong: #d9363e;
   --ai-color-info: #1677c8;
+  /* 状态文字色：成功/失败需要有别于填充色，保证白底可读（B11-3 状态语义） */
+  --ai-color-success-ink: #15803d;
+  --ai-color-danger-ink: var(--ai-color-danger-strong);
 
   /* 背景 */
   --ai-bg-page: var(--ai-palette-page);
@@ -132,6 +135,19 @@
   --ai-layout-logo-height: 60px;
   --ai-layout-sidebar-collapsed: 64px;
   --ai-sidebar-item-height: 36px;
+  /* 工作台骨架尺寸（B11-3：Agent 工作台三栏宽度与最小高度集中定义） */
+  --ai-layout-workbench-history-width: 270px;
+  --ai-layout-workbench-trace-width: 540px;
+  --ai-layout-workbench-agent-select-width: 250px;
+  --ai-layout-workbench-min-height: 560px;
+  --ai-layout-workbench-viewport-offset: 130px;
+  --ai-layout-workbench-confirm-label: 88px;
+  /* 窄内容块（欢迎语等）最大宽度 */
+  --ai-layout-content-narrow: 480px;
+  /* 状态徽标圆点直径 */
+  --ai-status-dot-size: 6px;
+  /* 等宽字体栈（代码块、JSON、工具入参） */
+  --ai-font-family-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --ai-shadow-card: 0 2px 12px rgba(177, 192, 204, 0.25);
   /* 浮层阴影（B11-2 从页面内 rgba(0,0,0,x) 上收，统一浮层高度语义） */
   --ai-shadow-float: 0 1px 4px rgb(0 0 0 / 8%);
@@ -151,6 +167,7 @@
   --ai-bg-overlay-mask: rgb(15 23 42 / 36%);
   --ai-bg-danger-soft: color-mix(in srgb, var(--ai-color-danger) 10%, var(--ai-bg-card));
   --ai-border-danger-soft: color-mix(in srgb, var(--ai-color-danger) 28%, var(--ai-border-card));
+  --ai-border-warning-soft: color-mix(in srgb, var(--ai-color-warning-strong) 38%, var(--ai-border-card));
   --ai-shimmer-base: var(--ai-bg-soft);
   --ai-shimmer-highlight: color-mix(in srgb, var(--ai-bg-card) 78%, transparent);
   /* 编辑器/画布专用语义令牌（B11-2：把 BI 编辑器页面内字面色值上收） */

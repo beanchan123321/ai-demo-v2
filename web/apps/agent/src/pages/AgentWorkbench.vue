@@ -8,7 +8,9 @@
           <el-icon><Refresh /></el-icon>
         </el-button>
       </div>
-      <el-skeleton v-if="historyLoading && runs.length === 0" :rows="5" animated />
+      <div v-if="historyLoading && runs.length === 0" class="history-loading">
+        <AiLoadingState variant="list" :rows="5" label="正在加载运行历史" />
+      </div>
       <div v-else class="history-list">
         <div
           v-for="r in runs"
@@ -19,7 +21,7 @@
         >
           <div class="item-top">
             <span class="item-agent">{{ r.agentName }}</span>
-            <el-tag size="small" :type="statusTagType(r.status)">{{ r.status }}</el-tag>
+            <AiStatusBadge :tone="runStatusTone(r.status)" :label="r.status" />
           </div>
           <div class="item-q">{{ r.userMessage }}</div>
           <div class="item-meta">
@@ -27,7 +29,11 @@
             <span>{{ r.totalTokens }} tok</span>
           </div>
         </div>
-        <div v-if="runs.length === 0" class="empty-tip">暂无历史运行记录</div>
+        <AiEmptyState
+          v-if="runs.length === 0"
+          compact
+          description="暂无历史运行记录"
+        />
       </div>
     </aside>
 
@@ -36,7 +42,11 @@
       <div class="chat-header">
         <div class="agent-selector">
           <span class="selector-label">调度智能体</span>
-          <el-select v-model="selectedAgentId" placeholder="选择 Agent / Supervisor" style="width: 250px">
+          <el-select
+            v-model="selectedAgentId"
+            class="agent-select"
+            placeholder="选择 Agent / Supervisor"
+          >
             <el-option
               v-for="a in agents"
               :key="a.id"
@@ -92,7 +102,11 @@
                 >
                   复制回答
                 </el-button>
-                <span v-if="runMeta.status" class="status-pill">{{ runMeta.status }}</span>
+                <AiStatusBadge
+                  v-if="runMeta.status"
+                  :tone="runStatusTone(runMeta.status)"
+                  :label="runMeta.status"
+                />
               </div>
             </div>
 
@@ -103,7 +117,12 @@
                   <span class="collapse-title">编排步骤轨迹（{{ liveSteps.length }} 步）</span>
                 </template>
                 <div class="live-steps">
-                  <div v-for="(s, idx) in liveSteps" :key="idx" class="step-card" :class="`card-${s.type}`">
+                  <div
+                    v-for="(s, idx) in liveSteps"
+                    :key="idx"
+                    class="step-card"
+                    :class="[`card-${s.type}`, `tone-${s.tone || 'running'}`]"
+                  >
                     <div class="step-card-head">
                       <span class="step-tag" :class="`type-${s.type}`">{{ s.label }}</span>
                       <span v-if="s.title" class="step-title">{{ s.title }}</span>
@@ -132,8 +151,9 @@
             <!-- WRITE 高危人工确认内联卡片 -->
             <div v-if="pendingApproval" class="approval-card">
               <div class="approval-head">
-                <el-icon color="#d97706"><WarningFilled /></el-icon>
+                <el-icon class="status-icon status-icon--warning"><WarningFilled /></el-icon>
                 <span>高危写操作需人工确认</span>
+                <AiStatusBadge tone="warning" label="待审批" />
               </div>
               <div class="approval-info">
                 <div>工具：<strong>{{ pendingApproval.toolName }}</strong> (<code>{{ pendingApproval.toolCode }}</code>)</div>
@@ -154,8 +174,13 @@
               <!-- eslint-disable vue/no-v-html -->
               <div v-if="renderedAnswerHtml" class="answer-markdown" v-html="renderedAnswerHtml" />
               <!-- eslint-enable vue/no-v-html -->
-              <span v-else-if="streaming" class="answer-placeholder">正在编排思考中...</span>
-              <span v-if="streaming" class="ai-stream-cursor" />
+              <AiLoadingState
+                v-else-if="streaming"
+                variant="block"
+                :rows="2"
+                label="正在编排思考中"
+              />
+              <span v-if="streaming && renderedAnswerHtml" class="ai-stream-cursor" />
             </div>
 
             <!-- CLARIFY 2+1 意图澄清选项组 -->
@@ -187,7 +212,7 @@
             <div v-if="responseType === 'CONFIRM_REQUIRED' && actionPayload" class="confirm-card">
               <div class="confirm-head">
                 <div class="confirm-title">
-                  <el-icon color="#d97706"><WarningFilled /></el-icon>
+                  <el-icon class="status-icon status-icon--warning"><WarningFilled /></el-icon>
                   <span>高危操作二次确认</span>
                 </div>
                 <el-tag
@@ -281,23 +306,40 @@
     <el-drawer
       v-model="traceDrawerVisible"
       title="执行轨迹与调试瀑布图"
-      size="540px"
+      :size="TRACE_DRAWER_SIZE"
       class="ai-glass-drawer"
     >
       <div v-if="traceSummary" class="trace-summary">
-        <div class="sum-item"><span>状态</span><strong>{{ traceSummary.status }}</strong></div>
+        <div class="sum-item">
+          <span>状态</span>
+          <AiStatusBadge
+            :tone="runStatusTone(traceSummary.status)"
+            :label="traceSummary.status"
+          />
+        </div>
         <div class="sum-item"><span>步数</span><strong>{{ traceSummary.stepCount }}</strong></div>
         <div class="sum-item"><span>Token</span><strong>{{ traceSummary.totalTokens }}</strong></div>
         <div class="sum-item"><span>耗时</span><strong>{{ traceSummary.latencyMs }} ms</strong></div>
       </div>
-      <el-timeline class="trace-timeline">
+      <AiLoadingState
+        v-if="traceLoading"
+        variant="list"
+        :rows="4"
+        label="正在加载执行轨迹"
+      />
+      <AiEmptyState
+        v-else-if="traceSteps.length === 0"
+        compact
+        description="暂无执行轨迹"
+      />
+      <el-timeline v-else class="trace-timeline">
         <el-timeline-item
           v-for="st in traceSteps"
           :key="st.id"
           :timestamp="`Step #${st.stepNo} · ${st.agentCode} · ${st.latencyMs}ms`"
           placement="top"
         >
-          <div class="trace-card">
+          <div class="trace-card" :class="`tone-${traceStepTone(st)}`">
             <div class="trace-type">
               <el-tag size="small">{{ st.stepType }}</el-tag>
               <span v-if="st.skillCode" class="code-chip">Skill: {{ st.skillCode }}</span>
@@ -305,15 +347,17 @@
               <el-tag v-if="st.guardrailAction && st.guardrailAction !== 'NONE'" size="small" type="danger">
                 {{ st.guardrailAction }}
               </el-tag>
-              <el-tag v-if="st.approvalStatus !== 'NONE'" size="small" type="warning">
-                {{ st.approvalStatus }}
-              </el-tag>
+              <AiStatusBadge
+                v-if="st.approvalStatus && st.approvalStatus !== 'NONE'"
+                :tone="traceStepTone(st)"
+                :label="st.approvalStatus"
+              />
               <el-button
                 v-if="debugMode && isAdmin"
+                class="trace-replay"
                 link
                 type="primary"
                 size="small"
-                style="margin-left: auto"
                 @click="handleReplay(st.stepNo)"
               >
                 从此步重跑
@@ -346,6 +390,9 @@
 import { computed, nextTick, onMounted, reactive, ref } from 'vue';
 import { notifyLongTask, notifySuccess, notifyWarning, notifyError, notifyInfo } from '@web/shared/utils/notify';
 import { Refresh, Tickets, WarningFilled } from '@element-plus/icons-vue';
+import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
+import AiLoadingState from '@web/shared/src/components/AiLoadingState.vue';
+import AiStatusBadge from '@web/shared/src/components/AiStatusBadge.vue';
 import {
   listAgents,
   listAgentRuns,
@@ -363,6 +410,8 @@ import {
   formatJsonPretty,
   formatLiveEvent,
   renderSafeMarkdown,
+  runStatusTone,
+  traceStepTone,
   tryParseJson,
   unwrapAgentAnswer
 } from '../utils/workbenchFormatter';
@@ -370,6 +419,8 @@ import {
 const isAdmin = computed(() => hasPermission('agent:manage:edit'));
 const renderedAnswerHtml = computed(() => renderSafeMarkdown(unwrapAgentAnswer(answerText.value)));
 const isJsonText = (val) => tryParseJson(val) !== null;
+/** 抽屉宽度取自令牌，避免页面内再写一份 px */
+const TRACE_DRAWER_SIZE = 'var(--ai-layout-workbench-trace-width)';
 
 async function copyAnswer() {
   const clean = unwrapAgentAnswer(answerText.value);
@@ -419,15 +470,9 @@ const runMeta = reactive({ status: '', stepCount: 0, totalTokens: 0, latencyMs: 
 const traceDrawerVisible = ref(false);
 const traceSteps = ref([]);
 const traceSummary = ref(null);
+const traceLoading = ref(false);
 
 let abortController = null;
-
-function statusTagType(status) {
-  if (status === 'COMPLETED') return 'success';
-  if (status === 'WAITING_APPROVAL') return 'warning';
-  if (status === 'FAILED' || status === 'ABORTED') return 'danger';
-  return 'info';
-}
 
 async function initData() {
   const list = (await listAgents({ enabled: true })) || [];
@@ -660,9 +705,15 @@ async function handleApprove(approved) {
 
 async function openTraceDrawer() {
   if (!activeRunId.value) return;
-  traceSteps.value = (await getAgentRunSteps(activeRunId.value)) || [];
+  traceSteps.value = [];
   traceSummary.value = { ...runMeta };
   traceDrawerVisible.value = true;
+  traceLoading.value = true;
+  try {
+    traceSteps.value = (await getAgentRunSteps(activeRunId.value)) || [];
+  } finally {
+    traceLoading.value = false;
+  }
 }
 
 function waterfallWidth(ms) {
@@ -718,10 +769,10 @@ onMounted(initData);
 <style scoped>
 .workbench-layout {
   display: grid;
-  grid-template-columns: 270px 1fr;
-  gap: 14px;
-  height: calc(100vh - 130px);
-  min-height: 560px;
+  grid-template-columns: var(--ai-layout-workbench-history-width) 1fr;
+  gap: var(--ai-space-4);
+  height: calc(100vh - var(--ai-layout-workbench-viewport-offset));
+  min-height: var(--ai-layout-workbench-min-height);
 }
 
 .history-panel,
@@ -737,54 +788,62 @@ onMounted(initData);
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 14px 16px;
-  border-bottom: 1px solid var(--ai-border-subtle);
+  gap: var(--ai-space-3);
+  padding: var(--ai-space-3) var(--ai-space-4);
+  border-bottom: 1px solid var(--ai-border-light);
 }
 
 .panel-title {
-  font-size: 14px;
-  font-weight: 600;
+  font-size: var(--ai-font-size-base);
+  font-weight: var(--ai-font-weight-strong);
   color: var(--ai-text-primary);
+}
+
+.history-loading {
+  padding: var(--ai-space-3) var(--ai-space-2);
 }
 
 .history-list {
   flex: 1;
   overflow-y: auto;
-  padding: 10px;
+  padding: var(--ai-space-2);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--ai-space-2);
 }
 
 .history-item {
-  padding: 10px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--ai-border-subtle);
+  padding: var(--ai-space-2) var(--ai-space-3);
+  border-radius: var(--ai-radius-md);
+  border: 1px solid var(--ai-border-light);
   cursor: pointer;
-  transition: all 0.2s;
+  transition:
+    border-color var(--ai-motion-fast, 150ms) var(--ai-ease-standard, ease),
+    background-color var(--ai-motion-fast, 150ms) var(--ai-ease-standard, ease);
 }
 
 .history-item.active,
 .history-item:hover {
-  border-color: var(--ai-primary);
-  background: var(--ai-bg-elevated);
+  border-color: var(--ai-border-primary-soft);
+  background: var(--ai-bg-hover);
 }
 
 .item-top {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 4px;
+  gap: var(--ai-space-2);
+  margin-bottom: var(--ai-space-1);
 }
 
 .item-agent {
-  font-size: 12px;
-  font-weight: 600;
+  font-size: var(--ai-font-size-xs);
+  font-weight: var(--ai-font-weight-strong);
   color: var(--ai-text-primary);
 }
 
 .item-q {
-  font-size: 12px;
+  font-size: var(--ai-font-size-xs);
   color: var(--ai-text-secondary);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -794,129 +853,163 @@ onMounted(initData);
 .item-meta {
   display: flex;
   justify-content: space-between;
-  font-size: 11px;
+  font-size: var(--ai-font-size-xs);
   color: var(--ai-text-muted);
-  margin-top: 4px;
+  margin-top: var(--ai-space-1);
 }
 
 .agent-selector {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--ai-space-2);
+}
+
+.agent-select {
+  width: var(--ai-layout-workbench-agent-select-width);
 }
 
 .selector-label {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: var(--ai-font-size-md);
+  font-weight: var(--ai-font-weight-medium);
   color: var(--ai-text-secondary);
 }
 
 .header-actions {
   display: flex;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: var(--ai-space-2);
 }
 
 .chat-body {
   flex: 1;
   overflow-y: auto;
-  padding: 18px 20px;
+  padding: var(--ai-space-4) var(--ai-space-5);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: var(--ai-space-4);
 }
 
 .welcome-box {
   margin: auto;
   text-align: center;
-  max-width: 480px;
+  max-width: var(--ai-layout-content-narrow);
   color: var(--ai-text-secondary);
 }
 
+.welcome-box h3 {
+  margin-bottom: var(--ai-space-2);
+  font-size: var(--ai-font-size-xl);
+  font-weight: var(--ai-font-weight-strong);
+  color: var(--ai-text-primary);
+}
+
+.welcome-box p {
+  margin: 0;
+  font-size: var(--ai-font-size-base);
+  line-height: var(--ai-line-height-loose);
+}
+
 .msg-bubble {
-  padding: 14px 16px;
-  border-radius: 10px;
-  border: 1px solid var(--ai-border-subtle);
+  padding: var(--ai-space-3) var(--ai-space-4);
+  border-radius: var(--ai-radius-md);
+  border: 1px solid var(--ai-border-light);
 }
 
 .user-msg {
-  background: var(--ai-bg-elevated);
+  background: var(--ai-bg-subtle);
 }
 
 .ai-msg {
-  background: var(--ai-bg-surface);
+  background: var(--ai-bg-card);
 }
 
 .bubble-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 8px;
+  gap: var(--ai-space-2);
+  margin-bottom: var(--ai-space-2);
 }
 
 .bubble-head-right {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--ai-space-2);
 }
 
 .bubble-label {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--ai-primary);
-  margin-bottom: 4px;
-}
-
-.status-pill {
-  font-size: 11px;
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--ai-bg-elevated);
-  color: var(--ai-text-secondary);
+  font-size: var(--ai-font-size-xs);
+  font-weight: var(--ai-font-weight-strong);
+  color: var(--ai-color-primary);
+  margin-bottom: var(--ai-space-1);
 }
 
 .steps-collapse {
-  margin: 8px 0 12px;
+  margin: var(--ai-space-2) 0 var(--ai-space-3);
 }
 
 .live-steps {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--ai-space-2);
 }
 
 .step-card {
-  padding: 8px 10px;
-  border-radius: 8px;
-  border: 1px solid var(--ai-border-subtle);
-  background: var(--ai-bg-elevated);
-  font-size: 12px;
+  padding: var(--ai-space-2) var(--ai-space-3);
+  border: 1px solid var(--ai-border-light);
+  border-left: 2px solid transparent;
+  border-radius: var(--ai-radius-sm);
+  background: var(--ai-bg-subtle);
+  font-size: var(--ai-font-size-xs);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--ai-space-1);
+}
+
+/* 四类运行状态共用一套语义描边（B11-3） */
+.step-card.tone-running,
+.trace-card.tone-running {
+  border-left-color: var(--ai-color-info);
+}
+
+.step-card.tone-success,
+.trace-card.tone-success {
+  border-left-color: var(--ai-color-success);
+}
+
+.step-card.tone-danger,
+.trace-card.tone-danger {
+  border-left-color: var(--ai-color-danger);
+}
+
+.step-card.tone-warning,
+.trace-card.tone-warning {
+  border-left-color: var(--ai-color-warning-strong);
 }
 
 .step-card-head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--ai-space-2);
   flex-wrap: wrap;
 }
 
 .step-title {
-  font-weight: 600;
+  font-weight: var(--ai-font-weight-strong);
   color: var(--ai-text-primary);
 }
 
 .step-tag {
-  padding: 1px 8px;
-  border-radius: 999px;
+  padding: 1px var(--ai-space-2);
+  border-radius: var(--ai-radius-pill);
   background: color-mix(in srgb, var(--ai-color-primary) 14%, transparent);
-  color: var(--ai-primary);
+  color: var(--ai-color-primary);
   white-space: nowrap;
-  font-weight: 500;
+  font-weight: var(--ai-font-weight-medium);
 }
 
-.step-tag.type-SKILL {
+.step-tag.type-SKILL,
+.step-tag.type-DELEGATE {
   background: color-mix(in srgb, var(--ai-color-info) 14%, transparent);
   color: var(--ai-color-info);
 }
@@ -928,7 +1021,7 @@ onMounted(initData);
 
 .step-tag.type-RESULT {
   background: color-mix(in srgb, var(--ai-color-success) 14%, transparent);
-  color: var(--ai-color-success);
+  color: var(--ai-color-success-ink);
 }
 
 .step-tag.type-THINKING {
@@ -939,29 +1032,29 @@ onMounted(initData);
 .step-badges {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--ai-space-1);
 }
 
 .step-kv-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--ai-space-1);
 }
 
 .step-kv-item {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: 6px;
-  background: var(--ai-bg-surface);
-  border: 1px solid var(--ai-border-subtle);
+  gap: var(--ai-space-1);
+  padding: 2px var(--ai-space-2);
+  border-radius: var(--ai-radius-sm);
+  background: var(--ai-bg-card);
+  border: 1px solid var(--ai-border-light);
   max-width: 100%;
 }
 
 .kv-key {
   color: var(--ai-text-muted);
-  font-family: monospace;
+  font-family: var(--ai-font-family-mono);
 }
 
 .kv-val {
@@ -972,70 +1065,76 @@ onMounted(initData);
 .step-detail {
   color: var(--ai-text-secondary);
   overflow-wrap: anywhere;
-  line-height: 1.5;
+  line-height: var(--ai-line-height-base);
 }
 
 .step-json-details summary {
   cursor: pointer;
-  color: var(--ai-primary);
-  font-size: 11px;
+  color: var(--ai-color-primary);
+  font-size: var(--ai-font-size-xs);
   user-select: none;
 }
 
 .step-json-pre,
 .trace-pre {
-  margin: 6px 0 0;
-  padding: 8px 10px;
-  border-radius: 6px;
+  margin: var(--ai-space-1) 0 0;
+  padding: var(--ai-space-2) var(--ai-space-3);
+  border-radius: var(--ai-radius-sm);
   background: var(--ai-bg-faint);
-  border: 1px solid var(--ai-border-subtle);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11px;
-  line-height: 1.5;
+  border: 1px solid var(--ai-border-light);
+  font-family: var(--ai-font-family-mono);
+  font-size: var(--ai-font-size-xs);
+  line-height: var(--ai-line-height-base);
   overflow-x: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 .approval-card {
-  border: 1px solid var(--ai-color-warning-strong);
-  background: color-mix(in srgb, var(--ai-color-warning-strong) 8%, transparent);
-  border-radius: 10px;
-  padding: 12px 14px;
-  margin-bottom: 12px;
+  border: 1px solid var(--ai-border-warning-soft);
+  background: var(--ai-bg-warning-soft);
+  border-radius: var(--ai-radius-md);
+  padding: var(--ai-space-3) var(--ai-space-4);
+  margin-bottom: var(--ai-space-3);
 }
 
 .approval-head {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-weight: 600;
-  font-size: 13px;
-  margin-bottom: 8px;
+  gap: var(--ai-space-2);
+  font-weight: var(--ai-font-weight-strong);
+  font-size: var(--ai-font-size-md);
+  margin-bottom: var(--ai-space-2);
+}
+
+.status-icon--warning {
+  color: var(--ai-color-warning-strong);
 }
 
 .approval-args {
-  margin: 6px 0;
-  padding: 8px;
-  border-radius: 8px;
-  background: var(--ai-bg-elevated);
-  font-size: 12px;
+  margin: var(--ai-space-1) 0;
+  padding: var(--ai-space-2);
+  border-radius: var(--ai-radius-sm);
+  background: var(--ai-bg-card);
+  border: 1px solid var(--ai-border-light);
+  font-family: var(--ai-font-family-mono);
+  font-size: var(--ai-font-size-xs);
   overflow-x: auto;
 }
 
 .approval-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--ai-space-2);
 }
 
 .clarify-card,
 .confirm-card {
-  margin-top: 12px;
-  padding: 12px 14px;
+  margin-top: var(--ai-space-3);
+  padding: var(--ai-space-3) var(--ai-space-4);
   background: var(--ai-bg-card);
   border: 1px solid var(--ai-border-light);
-  border-radius: 10px;
+  border-radius: var(--ai-radius-md);
 }
 
 .clarify-head,
@@ -1043,16 +1142,17 @@ onMounted(initData);
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 10px;
-  font-size: 13px;
-  font-weight: 600;
+  gap: var(--ai-space-2);
+  margin-bottom: var(--ai-space-2);
+  font-size: var(--ai-font-size-md);
+  font-weight: var(--ai-font-weight-strong);
   color: var(--ai-text-primary);
 }
 
 .clarify-options {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--ai-space-2);
   align-items: center;
 }
 
@@ -1063,21 +1163,21 @@ onMounted(initData);
 .confirm-title {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--ai-space-1);
 }
 
 .confirm-grid {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  margin-bottom: 12px;
-  font-size: 13px;
+  gap: var(--ai-space-2);
+  margin-bottom: var(--ai-space-3);
+  font-size: var(--ai-font-size-md);
 }
 
 .confirm-row {
   display: grid;
-  grid-template-columns: 88px 1fr;
-  gap: 8px;
+  grid-template-columns: var(--ai-layout-workbench-confirm-label) 1fr;
+  gap: var(--ai-space-2);
   align-items: start;
 }
 
@@ -1092,230 +1192,213 @@ onMounted(initData);
 
 .confirm-params {
   margin: 0;
-  padding: 6px 8px;
-  border-radius: 6px;
+  padding: var(--ai-space-1) var(--ai-space-2);
+  border-radius: var(--ai-radius-sm);
   background: var(--ai-bg-faint);
   border: 1px solid var(--ai-border-light);
-  font-size: 12px;
+  font-family: var(--ai-font-family-mono);
+  font-size: var(--ai-font-size-xs);
   overflow-x: auto;
 }
 
 .confirm-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--ai-space-2);
 }
 
 .supplement-msg .bubble-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 4px;
+  gap: var(--ai-space-2);
+  margin-bottom: var(--ai-space-1);
 }
 
 .answer-box {
-  font-size: 14px;
-  line-height: 1.7;
+  font-size: var(--ai-font-size-base);
+  line-height: var(--ai-line-height-loose);
   color: var(--ai-text-primary);
-}
-
-.answer-placeholder {
-  color: var(--ai-text-muted);
-  font-size: 13px;
 }
 
 .answer-markdown :deep(h1),
 .answer-markdown :deep(h2),
 .answer-markdown :deep(h3),
 .answer-markdown :deep(h4) {
-  margin: 12px 0 6px;
-  font-weight: 600;
+  margin: var(--ai-space-3) 0 var(--ai-space-1);
+  font-weight: var(--ai-font-weight-strong);
   color: var(--ai-text-primary);
 }
 
 .answer-markdown :deep(p) {
-  margin: 6px 0;
+  margin: var(--ai-space-1) 0;
 }
 
 .answer-markdown :deep(.md-list) {
-  margin: 6px 0;
-  padding-left: 20px;
+  margin: var(--ai-space-1) 0;
+  padding-left: var(--ai-space-5);
 }
 
 .answer-markdown :deep(.md-quote) {
-  margin: 8px 0;
-  padding: 6px 12px;
-  border-left: 3px solid var(--ai-primary);
-  background: var(--ai-bg-elevated);
+  margin: var(--ai-space-2) 0;
+  padding: var(--ai-space-1) var(--ai-space-3);
+  border-left: 3px solid var(--ai-color-primary);
+  background: var(--ai-bg-subtle);
   color: var(--ai-text-secondary);
 }
 
 .answer-markdown :deep(.md-inline-code) {
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: var(--ai-bg-elevated);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
+  padding: 1px var(--ai-space-1);
+  border-radius: var(--ai-radius-sm);
+  background: var(--ai-bg-subtle);
+  font-family: var(--ai-font-family-mono);
+  font-size: var(--ai-font-size-xs);
 }
 
 .answer-markdown :deep(.md-code-wrap) {
-  margin: 8px 0;
-  border-radius: 8px;
-  border: 1px solid var(--ai-border-subtle);
+  margin: var(--ai-space-2) 0;
+  border-radius: var(--ai-radius-sm);
+  border: 1px solid var(--ai-border-light);
   background: var(--ai-bg-faint);
   overflow: hidden;
 }
 
 .answer-markdown :deep(.md-code-lang) {
-  padding: 4px 10px;
-  font-size: 11px;
+  padding: var(--ai-space-1) var(--ai-space-3);
+  font-size: var(--ai-font-size-xs);
   color: var(--ai-text-muted);
-  border-bottom: 1px solid var(--ai-border-subtle);
+  border-bottom: 1px solid var(--ai-border-light);
   text-transform: uppercase;
 }
 
 .answer-markdown :deep(.md-code) {
   margin: 0;
-  padding: 10px 12px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
-  line-height: 1.55;
+  padding: var(--ai-space-2) var(--ai-space-3);
+  font-family: var(--ai-font-family-mono);
+  font-size: var(--ai-font-size-xs);
+  line-height: var(--ai-line-height-base);
   overflow-x: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
 .answer-markdown :deep(.md-table-wrap) {
-  margin: 8px 0;
+  margin: var(--ai-space-2) 0;
   overflow-x: auto;
 }
 
 .answer-markdown :deep(.md-table) {
   width: 100%;
   border-collapse: collapse;
-  font-size: 13px;
+  font-size: var(--ai-font-size-md);
 }
 
 .answer-markdown :deep(.md-table th),
 .answer-markdown :deep(.md-table td) {
-  padding: 6px 10px;
-  border: 1px solid var(--ai-border-subtle);
+  padding: var(--ai-space-1) var(--ai-space-3);
+  border: 1px solid var(--ai-border-light);
   text-align: left;
 }
 
 .answer-markdown :deep(.md-table th) {
-  background: var(--ai-bg-elevated);
-  font-weight: 600;
+  background: var(--ai-bg-subtle);
+  font-weight: var(--ai-font-weight-strong);
 }
 
 .answer-markdown :deep(.md-hr) {
   border: none;
-  border-top: 1px solid var(--ai-border-subtle);
-  margin: 10px 0;
-}
-
-.ai-stream-cursor {
-  display: inline-block;
-  width: 8px;
-  height: 15px;
-  background: var(--ai-primary);
-  margin-left: 4px;
-  vertical-align: middle;
-  animation: pulse-cursor 0.9s infinite;
-}
-
-@keyframes pulse-cursor {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.2; }
+  border-top: 1px solid var(--ai-border-light);
+  margin: var(--ai-space-2) 0;
 }
 
 .chat-footer {
-  padding: 12px 16px;
-  border-top: 1px solid var(--ai-border-subtle);
+  padding: var(--ai-space-3) var(--ai-space-4);
+  border-top: 1px solid var(--ai-border-light);
   display: flex;
-  gap: 10px;
+  gap: var(--ai-space-2);
   align-items: flex-end;
 }
 
 .footer-btns {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--ai-space-1);
 }
 
 .trace-summary {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
-  margin-bottom: 16px;
+  gap: var(--ai-space-2);
+  margin-bottom: var(--ai-space-4);
 }
 
 .sum-item {
-  padding: 10px;
-  border-radius: 10px;
-  background: var(--ai-bg-elevated);
+  padding: var(--ai-space-2);
+  border-radius: var(--ai-radius-md);
+  background: var(--ai-bg-subtle);
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-size: 12px;
+  gap: var(--ai-space-1);
+  font-size: var(--ai-font-size-xs);
+}
+
+.sum-item > span:first-child {
+  color: var(--ai-text-muted);
 }
 
 .trace-card {
-  padding: 10px;
-  border-radius: 8px;
-  border: 1px solid var(--ai-border-subtle);
+  padding: var(--ai-space-2) var(--ai-space-3);
+  border: 1px solid var(--ai-border-light);
+  border-left: 2px solid transparent;
+  border-radius: var(--ai-radius-sm);
 }
 
 .trace-type {
   display: flex;
-  gap: 6px;
+  gap: var(--ai-space-1);
   align-items: center;
   flex-wrap: wrap;
-  margin-bottom: 6px;
+  margin-bottom: var(--ai-space-1);
+}
+
+.trace-replay {
+  margin-left: auto;
 }
 
 .code-chip {
-  font-size: 12px;
-  font-family: monospace;
+  font-size: var(--ai-font-size-xs);
+  font-family: var(--ai-font-family-mono);
   color: var(--ai-text-secondary);
 }
 
 .trace-sub,
 .trace-result {
-  font-size: 12px;
+  font-size: var(--ai-font-size-xs);
   color: var(--ai-text-secondary);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  margin-top: 6px;
+  margin-top: var(--ai-space-1);
 }
 
 .trace-field-label {
   display: inline-block;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: var(--ai-font-size-xs);
+  font-weight: var(--ai-font-weight-strong);
   color: var(--ai-text-muted);
   margin-bottom: 2px;
 }
 
 .waterfall-track {
-  height: 6px;
-  border-radius: 999px;
-  background: var(--ai-bg-elevated);
-  margin: 6px 0;
+  height: var(--ai-space-2);
+  border-radius: var(--ai-radius-pill);
+  background: var(--ai-bg-subtle);
+  margin: var(--ai-space-1) 0;
   overflow: hidden;
 }
 
 .waterfall-bar {
   height: 100%;
-  border-radius: 999px;
-  background: linear-gradient(90deg, var(--ai-primary), var(--ai-color-info));
-}
-
-.empty-tip {
-  text-align: center;
-  color: var(--ai-text-muted);
-  font-size: 12px;
-  padding: 20px 0;
+  border-radius: var(--ai-radius-pill);
+  background: linear-gradient(90deg, var(--ai-color-primary), var(--ai-color-info));
 }
 </style>

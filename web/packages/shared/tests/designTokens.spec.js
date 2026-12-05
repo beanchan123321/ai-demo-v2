@@ -56,7 +56,16 @@ describe('设计令牌阶梯完整性', () => {
     字号: ['--ai-font-size-xs', '--ai-font-size-sm', '--ai-font-size-base', '--ai-font-size-lg', '--ai-font-size-xl', '--ai-font-size-2xl'],
     字重: ['--ai-font-weight-regular', '--ai-font-weight-medium', '--ai-font-weight-strong', '--ai-font-weight-heavy'],
     行高: ['--ai-line-height-tight', '--ai-line-height-base', '--ai-line-height-loose'],
-    外壳: ['--ai-layout-header-height', '--ai-layout-logo-height', '--ai-layout-sidebar-collapsed', '--ai-sidebar-item-height'],
+    外壳: [
+      '--ai-layout-header-height',
+      '--ai-layout-logo-height',
+      '--ai-layout-sidebar-collapsed',
+      '--ai-sidebar-item-height',
+      '--ai-layout-workbench-history-width',
+      '--ai-layout-workbench-trace-width',
+      '--ai-layout-workbench-min-height',
+      '--ai-layout-workbench-viewport-offset'
+    ],
     阴影: ['--ai-shadow-card', '--ai-shadow-float', '--ai-shadow-raised', '--ai-shadow-pop', '--ai-shadow-dialog']
   };
 
@@ -122,5 +131,50 @@ describe('共享组件禁止硬编码色值', () => {
       });
     }
     assert.deepEqual(offenders, [], `共享组件出现硬编码色值:\n${offenders.join('\n')}`);
+  });
+});
+
+describe('应用层禁止消费未定义令牌', () => {
+  // 2026-12-05：Agent 工作台曾大量使用 var(--ai-primary) / var(--ai-bg-elevated) 等
+  // 从未声明的名字，浏览器静默丢弃整条样式，页面「看起来能跑」但配色与边框全部失效。
+  // 这里把「引用的 --ai-* 必须有定义」变成守卫，按应用分批纳入（本批 @web/agent）。
+  const stylesDir = path.join(sharedSrc, 'styles');
+  const defined = new Set();
+  (function collect(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) collect(full);
+      else if (entry.name.endsWith('.css')) {
+        for (const m of fs.readFileSync(full, 'utf8').matchAll(/(--ai-[a-zA-Z0-9_-]+)\s*:/g)) {
+          defined.add(m[1]);
+        }
+      }
+    }
+  })(stylesDir);
+
+  const appSrc = path.resolve(__dirname, '../../../apps/agent/src');
+
+  it('@web/agent 引用的 --ai-* 变量都在 shared/styles 中有定义', () => {
+    const offenders = [];
+    (function walk(dir) {
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          walk(full);
+          continue;
+        }
+        if (!/\.(vue|js|css)$/.test(entry.name)) continue;
+        const lines = fs.readFileSync(full, 'utf8').split(/\r?\n/);
+        lines.forEach((line, idx) => {
+          if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
+          for (const m of line.matchAll(/var\(\s*(--ai-[a-zA-Z0-9_-]+)/g)) {
+            if (!defined.has(m[1])) {
+              offenders.push(`${path.relative(appSrc, full)}:${idx + 1} ${m[1]}`);
+            }
+          }
+        });
+      }
+    })(appSrc);
+    assert.deepEqual(offenders, [], `引用了未定义令牌:\n${offenders.join('\n')}`);
   });
 });

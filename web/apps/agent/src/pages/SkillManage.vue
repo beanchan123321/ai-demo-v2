@@ -404,9 +404,9 @@ onMounted(loadData);
 }
 
 .md-preview {
-  border: 1px solid var(--ai-border-subtle);
+  border: 1px solid var(--ai-border-light);
   border-radius: 10px;
-  background: var(--ai-bg-elevated);
+  background: var(--ai-bg-subtle);
   display: flex;
   flex-direction: column;
   max-height: 312px;
@@ -417,7 +417,7 @@ onMounted(loadData);
   font-size: 12px;
   font-weight: 600;
   color: var(--ai-text-secondary);
-  border-bottom: 1px solid var(--ai-border-subtle);
+  border-bottom: 1px solid var(--ai-border-light);
 }
 
 .preview-body {

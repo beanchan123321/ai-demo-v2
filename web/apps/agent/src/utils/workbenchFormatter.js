@@ -7,6 +7,40 @@
 
 const REACT_KEYS = ['thought', 'action', 'finalAnswer', 'skillCode', 'toolCode', 'toolArgs', 'toolCalls'];
 
+/**
+ * 运行状态 → 视觉语义的映射（B11-3）。
+ * 这里是唯一的枚举映射点：页面只消费 tone，不再各自判断状态该用什么颜色。
+ * 新增后端状态时只需在此登记；未登记状态按「进行中」处理，不会渲染成错误态。
+ */
+export const RUN_STATUS_TONE = Object.freeze({
+  PENDING: 'running',
+  RUNNING: 'running',
+  WAITING_APPROVAL: 'warning',
+  COMPLETED: 'success',
+  FAILED: 'danger',
+  ABORTED: 'danger',
+  CANCELLED: 'danger'
+});
+
+export function runStatusTone(status) {
+  return RUN_STATUS_TONE[String(status ?? '').trim().toUpperCase()] || 'running';
+}
+
+/**
+ * 轨迹步骤 → 视觉语义。步骤表没有独立状态列，按审批/护栏/结果三要素推导。
+ */
+export function traceStepTone(step = {}) {
+  const approval = String(step.approvalStatus || '').toUpperCase();
+  if (approval === 'PENDING') return 'warning';
+  if (approval === 'REJECTED') return 'danger';
+  const guardrail = String(step.guardrailAction || '').toUpperCase();
+  if (guardrail && guardrail !== 'NONE') return 'danger';
+  if (String(step.stepType || '').toUpperCase() === 'TOOL_CALL') {
+    return step.toolResultSummary ? 'success' : 'running';
+  }
+  return 'success';
+}
+
 export function escapeHtml(str) {
   return String(str ?? '')
     .replace(/&/g, '&amp;')
@@ -148,7 +182,8 @@ function summarizeTruncatedJson(rawText) {
   }
   return {
     kvItems,
-    text: isSuccess ? '已返回结构化数据' : (msgMatch?.[1] || '工具执行未通过')
+    text: isSuccess ? '已返回结构化数据' : (msgMatch?.[1] || '工具执行未通过'),
+    ok: isSuccess
   };
 }
 
@@ -157,11 +192,13 @@ function buildResultStep(toolCode, rawSummary) {
   if (parsed !== null) {
     let kvItems = [];
     let text = '';
+    let tone = 'success';
     if (Array.isArray(parsed)) {
       kvItems = [{ key: '条数', value: `${parsed.length} 条记录` }];
       text = `共返回 ${parsed.length} 条数据`;
     } else if (parsed && typeof parsed === 'object' && ('code' in parsed || 'success' in parsed) && 'data' in parsed) {
       const ok = parsed.success !== false && (parsed.code == null || Number(parsed.code) < 400);
+      tone = ok ? 'success' : 'danger';
       kvItems.push({ key: '状态', value: ok ? '执行成功' : '执行失败' });
       if (parsed.message && parsed.message !== 'ok' && parsed.message !== 'success') {
         kvItems.push({ key: '说明', value: String(parsed.message) });
@@ -181,7 +218,8 @@ function buildResultStep(toolCode, rawSummary) {
       badges: [],
       kvItems,
       text,
-      prettyJson: JSON.stringify(parsed, null, 2)
+      prettyJson: JSON.stringify(parsed, null, 2),
+      tone
     };
   }
   const rawStr = String(rawSummary || '').trim();
@@ -195,7 +233,8 @@ function buildResultStep(toolCode, rawSummary) {
       badges: [],
       kvItems: fallback.kvItems,
       text: fallback.text,
-      prettyJson: rawStr
+      prettyJson: rawStr,
+      tone: fallback.ok ? 'success' : 'danger'
     };
   }
   return {
@@ -205,7 +244,8 @@ function buildResultStep(toolCode, rawSummary) {
     badges: [],
     kvItems: [],
     text: rawStr || '执行完成',
-    prettyJson: ''
+    prettyJson: '',
+    tone: 'success'
   };
 }
 
@@ -218,7 +258,8 @@ export function formatLiveEvent(eventName, data = {}) {
       badges: [],
       kvItems: [],
       text: data.thought || '',
-      prettyJson: ''
+      prettyJson: '',
+      tone: 'running'
     };
   }
   if (eventName === 'skill_loaded') {
@@ -230,7 +271,8 @@ export function formatLiveEvent(eventName, data = {}) {
       badges: tools,
       kvItems: [],
       text: tools.length > 0 ? `已解锁 ${tools.length} 个工具` : '已加载技能 SOP',
-      prettyJson: ''
+      prettyJson: '',
+      tone: 'running'
     };
   }
   if (eventName === 'tool_call') {
@@ -243,7 +285,8 @@ export function formatLiveEvent(eventName, data = {}) {
       badges: [],
       kvItems: summarizeKeyValues(args, 6),
       text: hasArgs ? '' : '无入参',
-      prettyJson: hasArgs ? JSON.stringify(args, null, 2) : ''
+      prettyJson: hasArgs ? JSON.stringify(args, null, 2) : '',
+      tone: 'running'
     };
   }
   if (eventName === 'tool_result') {
@@ -263,7 +306,8 @@ export function formatHistorySteps(steps = []) {
         badges: [],
         kvItems: [],
         text: s.toolResultSummary ? String(s.toolResultSummary).split('\n')[0] : '已加载技能 SOP',
-        prettyJson: ''
+        prettyJson: '',
+        tone: 'success'
       });
     } else if (s.stepType === 'TOOL_CALL') {
       const parsedArgs = tryParseJson(s.toolArgsJson);
@@ -276,7 +320,8 @@ export function formatHistorySteps(steps = []) {
         badges: [],
         kvItems: summarizeKeyValues(argsObj, 6),
         text: hasArgs ? '' : '无入参',
-        prettyJson: hasArgs ? JSON.stringify(argsObj, null, 2) : ''
+        prettyJson: hasArgs ? JSON.stringify(argsObj, null, 2) : '',
+        tone: 'success'
       });
       if (s.toolResultSummary) {
         result.push(buildResultStep(s.toolCode, s.toolResultSummary));
@@ -289,7 +334,8 @@ export function formatHistorySteps(steps = []) {
         badges: [],
         kvItems: [],
         text: s.toolResultSummary || '',
-        prettyJson: ''
+        prettyJson: '',
+        tone: 'success'
       });
     }
   }

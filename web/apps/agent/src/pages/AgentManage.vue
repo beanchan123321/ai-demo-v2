@@ -450,10 +450,10 @@ onMounted(() => {
 
 .ai-segmented {
   display: inline-flex;
-  background: var(--ai-bg-elevated);
+  background: var(--ai-bg-subtle);
   padding: 3px;
   border-radius: 10px;
-  border: 1px solid var(--ai-border-subtle);
+  border: 1px solid var(--ai-border-light);
 }
 
 .seg-btn {
@@ -468,7 +468,7 @@ onMounted(() => {
 }
 
 .seg-btn.active {
-  background: var(--ai-primary);
+  background: var(--ai-color-primary);
   color: var(--ai-text-on-primary);
 }
 
@@ -526,7 +526,7 @@ onMounted(() => {
 
 .role-badge.is-spec {
   background: color-mix(in srgb, var(--ai-color-primary) 14%, transparent);
-  color: var(--ai-primary);
+  color: var(--ai-color-primary);
 }
 
 .card-name {
@@ -568,7 +568,7 @@ onMounted(() => {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  border-top: 1px solid var(--ai-border-subtle);
+  border-top: 1px solid var(--ai-border-light);
   padding-top: 8px;
 }
 
