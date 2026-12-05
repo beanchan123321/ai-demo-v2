@@ -114,13 +114,22 @@
 - GitNexus：risk `low`，changed 9，affected 0。
 
 ### Phase 3: 确定性回答文案外置
-**Status:** pending
+**Status:** in_progress（第一批完成：ADV-196）
 
 - 权限概览、区间按天统计、人员访问概览里的中文句式抽到配置模板（与 `ai-agent.feedback.*` 同一机制），代码只填数值与列表。
 - 文案变更要有测试：改配置后输出随之变化。
 
 验收：改一处模板文案，回答文本变化且测试通过；Java 中不再出现完整中文句子拼接。
 风险：模板占位符过多会退化成新的硬编码，占位符只允许「数值 / 列表 / 已渲染子块」三类。
+
+实现与证据（ADV-196，第一批）：
+
+- 新增 `ai-agent.answer-templates.*`（`AiAgentProperties.AnswerTemplates`），默认值同时写在配置类与 `application.yaml`，Nacos `ai-agent-service.yaml` 可覆盖。
+- 已外置：单日/区间计数结论、区间范围描述、区间按天统计（标题/表头/行/合计）、条件无法映射说明（缺字段、枚举不支持、取值无法过滤、可用字段、未生成结果、建议）。
+- 编排层只调用 `tpl(模板, 键值对...)` 填运行时事实，判断分支与查询逻辑未改；未配置模板时输出与改动前一致。
+- 测试：`AiAgentPropertiesBindingTest` 验证模板可从真实 YAML 绑定；`AgentOrchestratorServiceTest` 新增「覆盖 `count-answer` 后输出随之变化」。
+- 回归：`api/ai-agent-service` 59 项定向测试 0 失败（全模块 111 项 0 失败）；Phase 0 基线 8/8 PASS（`baseline-20261205-112347.json`）。
+- 本批未覆盖（下一批）：权限概览、人员访问概览、子专家委派提示语等剩余中文句式。
 
 ### Phase 4: 本体能力补全（先审计后补齐）
 **Status:** pending
@@ -156,7 +165,7 @@
 | --- | --- | --- |
 | 用户名/路径/模块字段识别仍靠正则 | ADV-193 收尾 | Phase 2 已改为声明优先、正则兜底（ADV-195） |
 | `DatasetQuestionParser` 意图词表为代码常量 | ADV-193 收尾 | 暂留（跨业务通用），Phase 5 复核 |
-| 确定性回答文案未抽消息目录 | ADV-193 收尾 | Phase 3 |
+| 确定性回答文案未抽消息目录 | ADV-193 收尾 | Phase 3 第一批已外置计数/按天统计/条件无法映射（ADV-196）；权限概览与人员访问概览待第二批 |
 | `task_packet.py` 无关闭态 | ADV-193 收口 | Phase 5 |
 | 基线依赖真实用户权限快照（Redis），非代码问题 | Phase 0 执行 | 已写入 `quality/agent-e2e/README.md`，属环境约束 |
 | `AiAgentProperties` 未加 `@RefreshScope`，Nacos 改动需重启才生效 | Phase 0 核实 | Phase 3 前评估是否要做热更新 |
@@ -173,3 +182,4 @@
 | 2026-12-05 | Phase 1 语义角色（ADV-194） | V7 加列并回填日志数据集；catalog 返回 DECLARED/INFERRED；新增声明接口与 4 项保留测试；data-warehouse 全模块测试 0 失败 | `e5f88c3`、Flyway v7 success=1 |
 | 2026-12-05 | Phase 1 收口基线 | 部署新镜像后全量 8/8 PASS | `.artifacts/agent-e2e/baseline-20261205-105827.json` |
 | 2026-12-05 | Phase 2 声明优先（ADV-195） | 人员/路径/模块字段先读 semanticRole；用户名提取去掉中文触发词；来源日志可配置级别 | `baseline-20261205-111506.json`（8/8）、`api/ai-agent-service` 110 项测试 0 失败 |
+| 2026-12-05 | Phase 3 第一批文案外置（ADV-196） | 新增 `answer-templates`，计数/按天统计/条件无法映射改读配置；判断分支未动，未配置时输出不变 | `api/ai-agent-service` 59 项定向测试 0 失败、`baseline-20261205-112347.json`（8/8） |

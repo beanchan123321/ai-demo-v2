@@ -81,7 +81,7 @@
     "task_key": "ADV-196",
     "issue_key": "ADV-196",
     "parent_key": "ADV-78",
-    "status": "IN_PROGRESS",
+    "status": "DONE",
     "assignee": "beanchan",
     "verified_at": "2026-12-05",
     "verification": [
@@ -90,5 +90,24 @@
     ],
     "duplicate_check": "NO_DUPLICATE"
   },
-  "status": "READY"
+  "status": "PASS",
+  "closure": {
+    "closed_at": "2026-12-05",
+    "jira_status": "完成",
+    "commit": "27ce396",
+    "evidence_comment_id": "10108",
+    "deliverables_outside_write_scope": [
+      "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
+    ],
+    "verification_summary": [
+      "AgentOrchestratorServiceTest 58 项 + AiAgentPropertiesBindingTest 1 项，共 59 项定向测试 0 失败",
+      "api/ai-agent-service 全模块测试 111 项 0 失败",
+      "新增用例：覆盖 count-answer 后输出随之变化",
+      "answer-templates 从真实 application.yaml 绑定通过",
+      "新镜像部署后容器 healthy",
+      "Agent 基线全量 8/8 通过（baseline-20261205-112347.json）",
+      "GitNexus detect-changes 报 critical，人工核实为 token 同名属性误报（存量字段，本批未改），文本确认通过"
+    ],
+    "note": "本批只做计数/按天统计/条件无法映射文案外置；权限概览、人员访问概览、子专家委派提示语留待第二批。task_packet.py 尚无「已关闭业务任务包」合法态，收口后会报 phase0 须为 IN_PROGRESS，属已知 schema 缺口（同 ADV-193/194/195）。"
+  }
 }

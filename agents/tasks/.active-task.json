@@ -1,1 +1,1 @@
-{"task_key":"ADV-196","story_key":null,"epic_key":"ADV-78","status":"In Progress","closed_task_key":"ADV-195","closed_epic_key":"ADV-78","updated_at":"2026-12-05","note":"Phase 3 第一批：计数/按天统计/条件无法映射说明迁到 ai-agent.answer-templates.* 配置模板。"}
+{"task_key":null,"story_key":null,"epic_key":"ADV-78","status":"IDLE","closed_task_key":"ADV-196","closed_epic_key":"ADV-78","updated_at":"2026-12-05","note":"ADV-196 已收口；Phase 3 第二批（权限概览/人员访问概览文案外置）未开工，需新建任务包后重新登记 active 指针。"}
