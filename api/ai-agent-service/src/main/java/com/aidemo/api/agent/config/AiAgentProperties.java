@@ -161,6 +161,17 @@ public class AiAgentProperties {
      * 避免同一个「运行记录不存在」在五个分支里各写一遍、改口径时漏改。
      */
     private ErrorMessages errorMessages = new ErrorMessages();
+    /**
+     * 通用提示词片段：按 Agent 实际绑定的工具在运行时追加，替代「往每条提示词里复制同一段规则」。
+     *
+     * <p>背景：同一条能力约束（如「不确定本体类编码时先列本体类」）曾被多个版本迁移用
+     * {@code CONCAT} 追加到多个 Agent，结果同一条规则在库里出现多份，编号错乱且改一处不会同步。
+     * 这里把「规则正文」收敛成一份配置，把「谁需要这条规则」表达为工具绑定条件：
+     * 绑定了 {@code when-tools} 里全部工具的 Agent 才追加，换专家、加专家都只改绑定事实。
+     *
+     * <p>片段正文不写编号：不同 Agent 的提示词结构不同，编号由各 Agent 自己维护。
+     */
+    private Map<String, PromptFragment> promptFragments = new LinkedHashMap<>();
 
     /**
      * 治理一致性检查的比对口径。
@@ -190,6 +201,18 @@ public class AiAgentProperties {
     public static class CapabilityRoute {
         private String capability;
         private String agentCode;
+    }
+
+    /**
+     * 一条通用提示词片段。
+     *
+     * <p>{@code text} 是规则正文；{@code whenTools} 是追加条件——只有同时绑定了这些工具的
+     * Agent 才会看到这段规则。{@code whenTools} 留空表示无条件追加，仅用于全局约束。
+     */
+    @Data
+    public static class PromptFragment {
+        private String text = "";
+        private List<String> whenTools = new ArrayList<>();
     }
 
     /**

@@ -69,7 +69,7 @@
 | B4 | 语义角色声明 UI 补齐 | Phase 1 收尾 | done（ADV-202） | 数据集管理页可编辑 `semantic_role` |
 | B5 | 本体能力覆盖矩阵审计（只审计不改码） | Phase 4 | done（ADV-203） | [B5 矩阵](./B5-ontology-capability-matrix-20261205.md)：18 类全覆盖 + 17 项缺口 + B6 子批建议，Bean 已确认按 §12 顺序推进 |
 | B6 | 本体缺口补齐（按矩阵拆子批） | Phase 4 | 进行中（ADV-208 Story） | 8 个子批 B6-1 ~ B6-8；B6-1 done（ADV-209）、B6-2a done（ADV-205）、B6-2b done（ADV-207）、B6-3 done（ADV-211/212）、B6-4 done（ADV-230）、B6-5 done（ADV-231），其余见 §B6 子批进度 |
-| B7 | 提示词单一事实源整合 | Phase 5 | 待开始 | 「段落 → 归属版本」清单 + 去重迁移；承接 B3 台账的 223 条债务 |
+| B7 | 提示词单一事实源整合 | Phase 5 | 进行中（ADV-233） | 通用规则改 `ai-agent.prompt-fragments`（按绑定工具追加）+ V29 幂等去重迁移；承接 B3 台账的 223 条债务，剩余两项另立批次 |
 | B8 | 治理工具关闭态 | Phase 5 | 待开始 | `task_packet.py` 合法关闭态（走规范提案） |
 | B9 | Nacos 热更新评估 | 独立 | 待开始 | 是否引入 `@RefreshScope` 的结论与代价 |
 | B10 | 意图识别模型化 | 独立 | done（另立计划） | 已迁到可配置模型路由 + 提示词外置 + 评测集，见 [B10/B11 计划](./PLAN-20261205-b10-b11.md)；换模型仍属独立技术选型 |
@@ -322,6 +322,17 @@ B3 台账把待收敛项分成了三类，B7 一并承接（收敛后台账条�
 
 验收：无重复段落（人工评审 + 清单）；Phase 0 基线全量回归通过。
 
+**本批进度（ADV-233，2026-12-05）**
+
+已完成「按能力追加的通用规则」这一层：
+
+- 新增 `ai-agent.prompt-fragments.<id>`（`text` + `when-tools`）与 `AgentPromptComposer`：按 Agent **本次实际可用工具**判断是否追加，换专家或新增专家只改绑定事实，不改代码；片段已在正文中存在时不重复追加；多条片段按配置声明顺序追加。
+- 主管与子专家两条链路统一走 `AgentPromptComposer`；首批片段 `ontology-discovery` 由本地 `application.yaml` 与 Nacos `ai-agent-service.yaml` 同步维护，Nacos 发布后回读与合并文件逐字一致。
+- V29 幂等迁移清理库内重复段：4 个 Agent 尾部的「本体类发现」段删除；`dw-data-specialist` 的 12–22 重新连续编号、交叉引用改为「第 13 条」；`bean2` 改为 `<username>`、占位省略号改为 `<关键词>`；空库重放同步修正 V27 种子编号。Skill 尾部重复脚注一并删除。
+- 运行态证据：库内三处重复段计数 0；5 个绑定 `ontology_list_classes` 的专家自动命中同一片段；Flyway v29 `success=1`；新镜像 healthy；基线 8/8（`baseline-20261206-002100.json`）。
+
+剩余（另立批次）：`AiAgentProperties` 120 条中文默认值改空默认 + 启动期必填校验；DTO 28 条 `@NotNull(message=...)` 改消息键；`AgentQueryRewriteService` / `RouteEvalService` 的提示词正文迁移。
+
 ### B8：治理工具关闭态（Phase 5）
 
 范围：`task_packet.py` 支持「已关闭业务任务包」合法态（或引入 `agents/tasks/archive/`）；同时补齐本批暴露的两个 schema 缺口——跨写域单包的合法表达、`web-build` 验证命令登记。
@@ -490,7 +501,7 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 | ~~中文串清理靠人肉 `rg`，无机器闸门，易回潮~~ | Phase 3 第三批审计 | 已解决：B3（ADV-201）新增 307 条台账 + 审计测试，新增未登记字面量直接失败 |
 | 配置类默认值与 YAML/Nacos 重复（`AiAgentProperties` 120 条中文默认值） | B3 台账 | B7（改空默认 + 启动期必填校验） |
 | DTO 参数校验文案写死（28 条 `@NotNull(message=...)`） | B3 台账 | B7（Bean Validation 消息键） |
-| 提示词正文写在 Java（`AgentQueryRewriteService` / `RouteEvalService` / 编排层提示片段） | B3 台账 | B7（迁 `ai_agent.system_prompt` 或模板） |
+| 提示词正文写在 Java（`AgentQueryRewriteService` / `RouteEvalService` / 编排层提示片段） | B3 台账 | 编排层通用片段已由 B7（ADV-233）改 `ai-agent.prompt-fragments`；`AgentQueryRewriteService` / `RouteEvalService` 待下一批迁移 |
 | ~~`semantic_role` 只有内部 API，业务方无声明入口~~ | Phase 1 收尾核实 | 已解决：B4（ADV-202）新增租户批量声明接口与数据集管理页语义角色列 |
 | ~~本体类能力覆盖未成矩阵，缺口靠猜~~ | Phase 4 前置 | 已解决：B5（ADV-203）产出 18 类三段链路矩阵与 17 项缺口清单 |
 | ~~漂移检查对 TOOL 动作只验服务名白名单，不验 `endpoint_path` / 参数映射 / 目标注册~~ | B5 审计 | 已解决：B6-1（ADV-209）`ActionDriftRules` 校验端点/占位符/参数映射/必填槽位/HTTP 方法；`target_code` 注册行一致性由 B6-4（ADV-230）`governance-report` 覆盖 |
@@ -531,3 +542,4 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 | 2026-12-05 | Phase 4 B6-1 动作漂移结构校验（ADV-209） | 新增 `ActionDriftRules`（TOOL：服务基址/端点路径/占位符来源/参数映射/必填槽位/HTTP 方法；SKILL：目标编码/启用状态）；多原因一次列全；文案走 `ontology.messages.action-drift-*`，本地兜底 + Nacos `ontology-service.yaml` 发布回读；写清 V19 后 `ont_action` 为业务动作唯一治理面 | `api/ontology-service` 48 项 + `common` 69 项 0 失败、`baseline-20261205-151001.json`（8/8）、镜像 `ai-v2/ontology-service:local` 重建并 healthy、运行时 drift-check 65 项全 `SYNCED`、GitNexus 8 files / 46 symbols / affected 0 / risk `low` |
 | 2026-12-05 | Phase 4 B6-4 治理元数据对齐（ADV-230） | 新增 `governance-report` / `governance-align` 数据驱动比对与单向对齐；V28 一次性修数；`ont_action` 为业务动作唯一治理面 | `70a13e6`、`api/ai-agent-service` 197 项测试 0 失败、库内差异 0、GitNexus 11 files / 13 symbols / affected 0 / risk `low` |
 | 2026-12-05 | Phase 4 B6-5 IP 脱敏与连带缺陷（ADV-231） | 通用 `IP` 规则编码 + V8 绑定配置；雪花 ID 防误判统一实现；动作结果按数据集标识跨类匹配脱敏；动作编码透明转发；访问模块不再把 IP/URL 当模块 | `api/ai-agent-service` 198 项 + `gateway/admin-gateway` 37 项 + `common` 73 项 + `api/ontology-service` 62 项 + `api/ai-gateway-service` 20 项测试 0 失败；GitNexus 13 files / 19 symbols / affected 0 / risk `low`；运行 `387623352635752448`、`387623298143354880` |
+| 2026-12-05 | Phase 5 B7-1 提示词单一事实源（ADV-233） | 通用规则改 `ai-agent.prompt-fragments`（`text` + `when-tools`），`AgentPromptComposer` 按实际可用工具追加、已存在不重复；V29 幂等迁移清库内重复段/断号/示例用户名，空库重放同步 | `api/ai-agent-service` 207 项测试 0 失败；Flyway v29 success=1；Nacos 发布回读与合并文件逐字一致；库内重复段计数 0；`baseline-20261206-002100.json`（8/8） |

@@ -203,6 +203,17 @@ ai-agent:
       - dw_ai_recommend
       - dw_ai_schema
       - dw_ai_digest
+  # 通用提示词片段：按「Agent 实际绑定的工具」在运行时追加，一条规则只维护一份。
+  # when-tools 写能力前提（这里是「能看到动作清单」），换专家或新增专家只要绑定事实一致即自动生效；
+  # 片段正文不写序号，避免各 Agent 提示词结构不同时出现断号或重号。
+  prompt-fragments:
+    ontology-discovery:
+      when-tools:
+        - ontology_list_classes
+      text: >-
+        **本体类发现**：不确定 `classCode` 时，先调用 `ontology_list_classes` 获取当前租户可见的本体类目录，
+        再用返回的 `classCode` 调用 `ontology_resolve_context` / `ontology_preview_objects`；
+        严禁臆造本体类编码，也不要把动作清单里的数字 `classId` 当作 `classCode`。
   # 治理一致性口径：动作侧词表与工具侧词表的等价关系、工具侧允许值、动作目录来源。
   # 只声明「怎么比」，不声明「比哪些业务编码」——被比较的数据来自两张表。
   tool-governance:

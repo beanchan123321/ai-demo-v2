@@ -212,6 +212,8 @@ public class AgentOrchestratorService {
     private final AgentErrorMessages errors;
     /** 工具调用守卫：入参裁剪、必填校验、下游失败判定，全部与业务无关 */
     private final ToolInvocationGuard invocationGuard;
+    /** 系统提示组装器：按实际可用工具追加 ai-agent.prompt-fragments.* 里的通用规则 */
+    private final AgentPromptComposer promptComposer;
 
     @Autowired
     public AgentOrchestratorService(AiAgentMapper agentMapper, AiSkillMapper skillMapper,
@@ -237,6 +239,7 @@ public class AgentOrchestratorService {
         this.interruptManager = interruptManager;
         this.errors = new AgentErrorMessages(properties);
         this.invocationGuard = new ToolInvocationGuard(objectMapper);
+        this.promptComposer = new AgentPromptComposer(properties);
     }
 
     public AgentOrchestratorService(AiAgentMapper agentMapper, AiSkillMapper skillMapper,
@@ -1656,7 +1659,9 @@ public class AgentOrchestratorService {
         // 可变列表：load_skill 会在运行期解锁 Skill 绑定的工具并追加进来
         List<AiToolRegistry> tools = new ArrayList<>(resolvePermittedTools(new LinkedHashSet<>(toolCodes), ctx));
 
-        StringBuilder subSys = new StringBuilder(specialist.getSystemPrompt());
+        // 通用规则（如本体类发现）由配置按「实际可用工具」追加，不往每条提示词里复制一份
+        StringBuilder subSys = new StringBuilder(promptComposer.appendFragments(
+                specialist.getSystemPrompt(), tools.stream().map(AiToolRegistry::getCode).toList()));
         if (!skills.isEmpty()) {
             subSys.append("\n\nPublished Skills:\n");
             skills.forEach(s -> {
@@ -3953,7 +3958,9 @@ public class AgentOrchestratorService {
 
     private String buildSystemPrompt(AiAgent agent, List<AiSkill> skills, List<AiToolRegistry> tools, long tenantId) {
         StringBuilder sb = new StringBuilder();
-        sb.append(agent.getSystemPrompt()).append("\n\n");
+        // 通用规则按「本次实际可用工具」追加：配置里声明 when-tools，换专家/加专家只改绑定事实
+        sb.append(promptComposer.appendFragments(
+                agent.getSystemPrompt(), tools.stream().map(AiToolRegistry::getCode).toList())).append("\n\n");
         sb.append("You are running in a ReAct JSON orchestration loop. Respond strictly with a JSON instance (NEVER echo the JSON Schema wrapper with type/properties/required).\n");
         sb.append("When action is FINAL_ANSWER or ASK_USER, set finalAnswer to a clear human-readable Markdown string (never a JSON object or raw ReAct envelope).\n");
         if (ROLE_SUPERVISOR.equalsIgnoreCase(agent.getRoleType())) {

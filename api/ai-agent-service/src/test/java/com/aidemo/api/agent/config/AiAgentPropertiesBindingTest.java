@@ -100,6 +100,17 @@ class AiAgentPropertiesBindingTest {
         assertTrue(properties.isLegacyDirectDatasetTool("dw_ai_query"));
         assertFalse(properties.isLegacyDirectDatasetTool("dw_dataset_query"));
 
+        // 通用提示词片段同样来自配置：一条规则只维护一份，追加条件用工具绑定表达
+        Map<String, AiAgentProperties.PromptFragment> fragments = properties.getPromptFragments();
+        assertNotNull(fragments);
+        AiAgentProperties.PromptFragment discovery = fragments.get("ontology-discovery");
+        assertNotNull(discovery, "本体类发现规则必须由配置承载，不再往每条提示词里复制");
+        assertFalse(discovery.getText().isBlank());
+        assertTrue(discovery.getText().contains("ontology_list_classes"));
+        assertEquals(List.of("ontology_list_classes"), discovery.getWhenTools());
+        assertFalse(discovery.getText().startsWith("6."),
+                "片段正文不带序号，避免各 Agent 结构不同时出现断号或重号");
+
         // 模型可见反馈文案来自配置模板，占位符必须保留给代码填充运行时事实
         AiAgentProperties.ModelFeedback feedback = properties.getFeedback();
         assertNotNull(feedback);
