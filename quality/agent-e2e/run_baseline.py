@@ -109,7 +109,25 @@ def evaluate(case: dict, answer: str) -> list[str]:
     for needle in expect.get("none", []):
         if needle in answer:
             problems.append(f"出现禁用词「{needle}」")
+    for spec in expect.get("sumCheck", []):
+        problems.extend(check_table_sum(answer, spec))
     return problems
+
+
+def check_table_sum(answer: str, spec: dict) -> list[str]:
+    """校验「明细行之和 == 声明的合计」，避免把易变的业务数字写死进用例。
+
+    正则与阈值由 cases.json 声明，本函数只做通用算术比对。
+    """
+    rows = [int(value) for value in re.findall(spec["rowRegex"], answer)]
+    totals = [int(value) for value in re.findall(spec["totalRegex"], answer)]
+    if not rows:
+        return ["未解析到明细行"]
+    if not totals:
+        return ["未解析到合计值"]
+    if sum(rows) != totals[0]:
+        return [f"明细之和 {sum(rows)} 与合计 {totals[0]} 不一致"]
+    return []
 
 
 def resolve_agent_id(base_url: str, agent_code: str, headers: dict[str, str], timeout: int) -> int:

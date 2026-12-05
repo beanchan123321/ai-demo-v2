@@ -1,5 +1,5 @@
 {
-  "_comment": "Agent 工作台基线用例。问句、期望值、目标地址全部在此维护；run_baseline.py 不含业务字面量。数值型期望是数据快照，数据增长后需显式更新并在 git 提交信息里说明原因。",
+  "_comment": "Agent 工作台基线用例。问句、期望值、目标地址全部在此维护；run_baseline.py 不含业务字面量。已封口的历史区间可用数值快照；会随当日数据增长的总量改用 sumCheck 校验「明细之和=合计」，不写死数字。",
   "target": {
     "baseUrlEnv": "AGENT_BASE_URL",
     "defaultBaseUrl": "http://127.0.0.1:19095",
@@ -42,8 +42,13 @@
       "id": "count-thisweek-byday",
       "question": "本周每天有多少异常数据",
       "expect": {
-        "all": ["27", "8"],
-        "regex": ["42"],
+        "all": ["本周", "合计"],
+        "sumCheck": [
+          {
+            "rowRegex": "\\|\\s*\\d{4}-\\d{2}-\\d{2}\\s*\\|\\s*(\\d+)\\s*\\|",
+            "totalRegex": "合计\\s*(\\d+)\\s*条"
+          }
+        ],
         "none": ["datasetId"]
       }
     },
