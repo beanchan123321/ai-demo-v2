@@ -135,7 +135,6 @@
 <script setup>
 import { ref, reactive, onMounted, watch } from 'vue';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
-import { Search, RefreshLeft } from '@element-plus/icons-vue';
 import { useRoute } from 'vue-router';
 import { notifyError } from '@web/shared/utils/notify';
 import { getHistoryPage } from '@web/shared/src/api/monitor/index.js';
@@ -179,13 +178,6 @@ async function loadHistory() {
 function handleSearch() {
   pageNum.value = 1;
   loadHistory();
-}
-
-function handleReset() {
-  queryForm.ruleName = '';
-  queryForm.channelType = null;
-  queryForm.sendStatus = null;
-  handleSearch();
 }
 
 function handleViewDetail(row) {

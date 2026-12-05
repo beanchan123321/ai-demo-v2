@@ -234,7 +234,7 @@ import { ref, reactive, onMounted, watch } from 'vue';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import { ElMessageBox } from 'element-plus';
 import { notifySuccess, notifyError } from '@web/shared/utils/notify';
-import { Search, RefreshLeft, Delete, Download } from '@element-plus/icons-vue';
+import { Delete, Download } from '@element-plus/icons-vue';
 import {
   getAlertEventPage,
   getAlertEventDetail,
@@ -292,14 +292,6 @@ async function loadEvents() {
 function handleSearch() {
   pageNum.value = 1;
   loadEvents();
-}
-
-function handleReset() {
-  queryForm.keyword = '';
-  queryForm.alertType = null;
-  queryForm.alertLevel = null;
-  queryForm.siteRead = null;
-  handleSearch();
 }
 
 function handleSelectionChange(rows) {

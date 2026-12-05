@@ -1,0 +1,98 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-223",
+  "from": "main_orchestrator",
+  "to": "frontend_developer",
+  "execution_mode": "STANDARD",
+  "goal": "B11-4c：监控域按既有口径推广骨架与令牌——执行记录空态改共享组件、移除页面级 el-empty 样式覆盖、守卫纳入 @web/monitor；不改导航结构、品牌主色与业务行为。",
+  "acceptance": [
+    {
+      "id": "AC-223-1",
+      "input": "web/apps/monitor/src/**",
+      "expected": "字面色值为 0；引用的 --ai-* 变量全部在 shared/styles 中有定义"
+    },
+    {
+      "id": "AC-223-2",
+      "input": "LogList.vue 执行记录表",
+      "expected": "空态走 el-table #empty 插槽 + 共享 AiEmptyState，页面不再单独渲染 el-empty，也不再覆盖 :deep(.el-empty) 间距"
+    },
+    {
+      "id": "AC-223-3",
+      "input": "web/packages/shared/tests/designTokens.spec.js",
+      "expected": "GUARDED_APPS 纳入 @web/monitor，单测 0 失败"
+    },
+    {
+      "id": "AC-223-4",
+      "input": "构建与文档",
+      "expected": "@web/monitor 构建通过；docs/design/ui-polish 记录本批结论与遗留"
+    }
+  ],
+  "scope": {
+    "write": [
+      "web/apps/monitor/**",
+      "web/packages/shared/**",
+      "docs/design/**",
+      "agents/tasks/**"
+    ],
+    "forbidden": [
+      "api/**",
+      "common/**",
+      "gateway/**",
+      "ops/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/frontend-standards.md",
+    ".agent/rules/ui-ux-standards.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-b10-b11.md",
+    "docs/design/ui-polish/B11-4b-knowledge-base-20261205.md"
+  ],
+  "verify": [
+    "frontend-build",
+    "frontend-test",
+    "docs-review"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-UI",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "web/apps/monitor/src/pages/LogList.vue",
+    "web/packages/shared/tests/designTokens.spec.js",
+    "docs/design/ui-polish/B11-4c-monitor-20261205.md"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": "ADV-215",
+    "task_key": "ADV-223",
+    "parent_key": "ADV-215",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING",
+  "evidence": {
+    "recorded_at": "2026-12-05",
+    "commit": "pending",
+    "doc": "docs/design/ui-polish/B11-4c-monitor-20261205.md",
+    "verify": [],
+    "notes": [
+      "不改导航结构、不改品牌主色、不改后端契约、不改业务行为"
+    ]
+  }
+}

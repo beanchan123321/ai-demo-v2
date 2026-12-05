@@ -601,7 +601,7 @@ function getRowActions(row) {
     }
   ];
 }
-import { Plus, Delete, CircleCheck, Warning, QuestionFilled, Search, RefreshLeft } from '@element-plus/icons-vue';
+import { Plus, Delete, CircleCheck, Warning, QuestionFilled } from '@element-plus/icons-vue';
 import {
   getRulePage,
   createRule,
@@ -790,13 +790,6 @@ async function loadRules() {
 function handleSearch() {
   pageNum.value = 1;
   loadRules();
-}
-
-function handleReset() {
-  queryForm.keyword = '';
-  queryForm.alertType = null;
-  queryForm.enabled = null;
-  handleSearch();
 }
 
 function handleCreate() {

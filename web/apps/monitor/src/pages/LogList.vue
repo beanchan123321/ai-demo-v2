@@ -45,8 +45,14 @@
           >
         </el-table-column>
         <el-table-column prop="errorMessage" label="告警说明" min-width="260" show-overflow-tooltip />
+        <template #empty>
+          <AiEmptyState
+            v-if="!loading"
+            compact
+            description="暂无执行记录"
+          />
+        </template>
       </el-table>
-      <el-empty v-if="!loading && records.length === 0" description="暂无执行记录" />
       
       <div class="pagination-container tm-pagination">
         <el-pagination
@@ -69,6 +75,7 @@ import { onMounted, ref } from 'vue';
 import { ArrowLeft } from '@element-plus/icons-vue';
 import { useRoute, useRouter } from 'vue-router';
 import request from '@web/shared/src/utils/request';
+import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -213,7 +220,4 @@ h2 {
   box-shadow: 0 0 0 4px var(--ai-color-primary-bg-light);
 }
 
-:deep(.el-empty) {
-  padding: 50px 0 60px;
-}
 </style>
