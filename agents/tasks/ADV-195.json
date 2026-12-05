@@ -93,7 +93,7 @@
     "task_key": "ADV-195",
     "issue_key": "ADV-195",
     "parent_key": "ADV-78",
-    "status": "IN_PROGRESS",
+    "status": "DONE",
     "assignee": "beanchan",
     "verified_at": "2026-12-05",
     "verification": [
@@ -102,5 +102,24 @@
     ],
     "duplicate_check": "NO_DUPLICATE"
   },
-  "status": "READY"
+  "status": "PASS",
+  "closure": {
+    "closed_at": "2026-12-05",
+    "jira_status": "完成",
+    "commit": "89adaad",
+    "evidence_comment_id": "10107",
+    "deliverables_outside_write_scope": [
+      "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
+    ],
+    "verification_summary": [
+      "DatasetQuestionParserTest 23 项通过（含声明优先/不规范列名/冲突用例）",
+      "AgentOrchestratorServiceTest 57 项通过（含无中文触发词提取用户名）",
+      "api/ai-agent-service 全模块测试 110 项 0 失败",
+      "新镜像部署后 health=healthy",
+      "容器日志实测 source=DECLARED 与 source=INFERRED 两类来源",
+      "Agent 基线全量 8/8 通过（baseline-20261205-111506.json）",
+      "GitNexus detect-changes risk=low, changed=9, affected=0"
+    ],
+    "note": "任务已收口，phase0.status=DONE 表示不再授权新的业务写入；下一业务变更须新建任务包并重新登记 agents/tasks/.active-task.json。task_packet.py 尚无「已关闭业务任务包」合法态，收口后会报 phase0 须为 IN_PROGRESS，属已知 schema 缺口（同 ADV-193/194）。"
+  }
 }
