@@ -1,0 +1,95 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-198",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "Phase 3 第三批：把编排链路里用户可见的失败/澄清/熔断话术迁到 ai-agent.messages.* 配置模板，模型可见的未授权工具提示迁到 ai-agent.feedback.*，人员访问区间范围描述迁到 answer-templates；代码只填运行时事实。",
+  "acceptance": [
+    {
+      "id": "AC-198-1",
+      "input": "覆盖 ai-agent.messages.cancelled 与 clarify-ambiguous 为带前缀文本",
+      "expected": "取消回复与意图澄清提示使用覆盖后的文案，输出随之变化"
+    },
+    {
+      "id": "AC-198-2",
+      "input": "覆盖 ai-agent.messages.delegation-failed 与 query-timeout 模板",
+      "expected": "委派失败与子专家超时提示按模板渲染，包含运行时事实（原因/秒数）"
+    },
+    {
+      "id": "AC-198-3",
+      "input": "未覆盖任何新键时的完整对话链路",
+      "expected": "输出与改动前一致，Phase 0 基线 8/8 不回归"
+    },
+    {
+      "id": "AC-198-4",
+      "input": "api/ai-agent-service 模块测试 + 配置绑定测试",
+      "expected": "测试通过，新增配置键能从 application.yaml 绑定"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java",
+      "api/ai-agent-service/src/main/resources/application.yaml",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/AgentOrchestratorServiceTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/config/AiAgentPropertiesBindingTest.java"
+    ],
+    "forbidden": [
+      "web/**",
+      "ops/**",
+      "pom.xml",
+      "api/data-warehouse/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/backend-standards.md",
+    ".agent/rules/testing-standards.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java"
+  ],
+  "verify": [
+    "java-compile",
+    "java-verify",
+    "gitnexus-detect-changes",
+    "system-verify"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java",
+    "api/ai-agent-service/src/main/resources/application.yaml"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": null,
+    "task_key": "ADV-198",
+    "issue_key": "ADV-198",
+    "parent_key": "ADV-78",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING"
+}

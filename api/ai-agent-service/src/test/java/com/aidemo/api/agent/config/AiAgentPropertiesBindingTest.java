@@ -99,5 +99,22 @@ class AiAgentPropertiesBindingTest {
         assertTrue(answerTemplates.getUsersFooter().contains("{suffix}"));
         assertFalse(answerTemplates.getUsersUnknownCount().isBlank());
         assertTrue(answerTemplates.getUsersScopeWrapper().contains("{scope}"));
+
+        // 流程节点话术（取消/澄清/失败/熔断/审批）与模型可见的未授权工具提示同样来自配置；
+        // 占位符必须保留，代码只负责填运行时事实。
+        AiAgentProperties.Messages messages = properties.getMessages();
+        assertNotNull(messages);
+        assertFalse(messages.getCancelled().isBlank());
+        assertFalse(messages.getClarifyAmbiguous().isBlank());
+        assertTrue(messages.getDelegationFailed().contains("{reason}"));
+        assertTrue(messages.getDelegationRepeatLimit().contains("{times}"));
+        assertTrue(messages.getQueryTimeout().contains("{seconds}"));
+        assertTrue(messages.getAborted().contains("{reason}"));
+        assertTrue(messages.getAbortTokenBudget().contains("{budget}"));
+        assertTrue(messages.getAbortMaxSteps().contains("{steps}"));
+        assertTrue(messages.getApprovalRejected().contains("{tool}"));
+        assertFalse(feedback.getToolNotAuthorized().isBlank());
+        assertTrue(answerTemplates.getUsersScopeRange().contains("{start}"));
+        assertTrue(answerTemplates.getUsersScopeRange().contains("{end}"));
     }
 }

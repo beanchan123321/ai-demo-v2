@@ -78,6 +78,13 @@ public class AiAgentProperties {
      * <p>与 {@link ModelFeedback} 的区别：feedback 面向模型上下文，这里面向最终用户答案。
      */
     private AnswerTemplates answerTemplates = new AnswerTemplates();
+    /**
+     * 对话链路里用户可见的固定话术（取消、澄清、失败、熔断、审批）。
+     *
+     * <p>与 {@link AnswerTemplates} 的区别：answerTemplates 描述「基于数据的回答」，
+     * 这里描述「系统在流程节点的提示」。两者都只允许填运行时事实，措辞由配置决定。
+     */
+    private Messages messages = new Messages();
 
     /** 单条「动作词 -> 路径片段」映射，字段名必须是 ASCII。 */
     @Data
@@ -155,6 +162,8 @@ public class AiAgentProperties {
         private String missingAggregateSignal = "[校验未通过] MISSING_AGGREGATE_RESULT：datasetId={id}（{name}）。";
         /** 校验信号：本轮工具调用已达上限 */
         private String toolCapSignal = "[工具上限] 本轮工具调用已达上限。";
+        /** 子专家请求了不在其授权工具列表中的工具 */
+        private String toolNotAuthorized = "请求的工具不在当前智能体的授权工具列表中。请仅使用系统提示中列出的工具。";
     }
 
     /**
@@ -263,6 +272,8 @@ public class AiAgentProperties {
         private String usersScopeSeparator = "、";
         /** 人员访问概览：条件范围包装，{scope} 为已拼接的条件描述 */
         private String usersScopeWrapper = "（{scope}）";
+        /** 人员访问概览：区间范围描述 */
+        private String usersScopeRange = "{start} 至 {end}";
         /** 人员访问概览：按用户模块明细标题 */
         private String usersModulesHeader = "\n\n{user}{period}访问 {count} 次，模块：";
         /** 人员访问概览：区间口径的时间描述 */
@@ -283,6 +294,71 @@ public class AiAgentProperties {
         /** 人员访问概览：未声明动作字段且无配置策略时的口径说明 */
         private String usersNoActionField = "；口径：数据集未声明可区分的动作字段，也未配置对应的路径动作词，"
                 + "因此统计的是当天有访问记录的用户，不是特定动作的人数";
+    }
+
+    /**
+     * 对话链路里的系统提示话术。
+     *
+     * <p>占位符只允许「数值 / 列表 / 已渲染子块」三类；未配置时使用类内默认值，
+     * 保证本地无 Nacos 也能启动并保持既有口径。
+     */
+    @Data
+    public static class Messages {
+        /** 用户在确认/澄清阶段取消 */
+        private String cancelled = "已取消当前操作";
+        /** 用户选择「其他，我来补充说明」 */
+        private String clarifySupplement = "好的，请用一句话补充您具体想查什么或执行什么操作，我来为您处理。";
+        /** 意图不明确，需要用户二选一或补充 */
+        private String clarifyAmbiguous = "您的意图不够明确，请选择最符合的一项或补充说明：";
+        /** 子专家失败后主管如实转述 */
+        private String delegationFailed = "专家执行未成功：{reason}。请稍后重试，或缩小查询范围；本次没有生成统计结果。";
+        /** 同一委派任务重复超过上限 */
+        private String delegationRepeatLimit = "同一委派任务重复超过上限（{times} 次）";
+        /** 编排异常且无异常消息时的兜底 */
+        private String runFailed = "执行失败";
+        /** 数仓专家没有数据集清单访问权限 */
+        private String datasetNoAccess = "当前账号没有访问数仓数据集清单的权限，暂时无法完成查询。";
+        /** 数据集清单读取失败 */
+        private String datasetListUnavailable =
+                "读取当前可见的数据集清单失败，暂时无法完成查询。请稍后重试；本次没有生成统计结果。";
+        /** 按天统计失败 */
+        private String dailySeriesFailed =
+                "按天统计未成功（数据集条件无法解析或聚合查询失败），因此不能给出可靠的每日数据。本次没有生成统计结果。";
+        /** 子专家超过时长上限 */
+        private String queryTimeout = "查询在 {seconds} 秒内未得到可核对的结果，已主动停止以避免前端流超时。"
+                + "本次没有生成统计结果；请缩小查询范围或补充更明确的条件后重试。";
+        /** 专家输出仍含未填充模板 */
+        private String placeholderUnfilled = "专家输出仍含未填充模板，说明模型没有正确引用工具结果；"
+                + "本次没有把占位符当作答案返回。请重试或缩小查询范围。";
+        /** 查询条件无法映射到数据集字段 */
+        private String conditionUnresolved = "查询条件无法映射到数据集字段：{reason}本次没有生成统计结果。";
+        /** 数仓查询失败且无法确认数量 */
+        private String countUnverifiedWithError =
+                "数据查询未成功（{reason}），因此不能确认数量。本次没有返回 0 条作为查询结果。";
+        /** 尚未取得聚合结果，无法确认数量 */
+        private String countUnverified = "尚未取得成功的聚合查询结果，因此不能确认数量。本次没有生成统计数字。";
+        /** 最近一次数仓查询失败，不能把模型数字当结果 */
+        private String latestQueryFailed = "最近一次数仓查询未成功（{reason}），"
+                + "因此不能把模型生成的数字当作查询结果。请重试或缩小查询范围。";
+        /** 非数仓专家工具调用失败 */
+        private String toolCallFailed = "专家工具调用未成功（{reason}），因此无法给出可靠结果。本次没有生成统计结果。";
+        /** 子智能体没有产出任何可回答内容 */
+        private String subAgentIncomplete = "子智能体未能完成工具执行，请重试或换个问法。";
+        /** 步数上限且未取得聚合结果，无法确认数量 */
+        private String stepLimitUnverified =
+                "查询步骤已达到安全上限，且尚未取得成功的聚合查询结果，因此不能确认数量。";
+        /** 步数上限且无可靠结果 */
+        private String stepLimitNoResult = "查询步骤已达到安全上限，尚无法基于已取得的数据得出可靠结果。请缩小查询范围后重试。";
+        /** 熔断包装，{reason} 为熔断原因 */
+        private String aborted = "【任务熔断】{reason}。可查看右侧执行轨迹了解已完成步骤。";
+        /** 熔断原因：用户主动停止 */
+        private String abortUserCancelled = "用户主动停止生成";
+        /** 熔断原因：Token 预算耗尽 */
+        private String abortTokenBudget = "超出单次任务 Token 预算上限({budget})";
+        /** 熔断原因：达到最大执行步数 */
+        private String abortMaxSteps = "达到最大执行步数上限({steps})，已自动熔断";
+        /** 高危工具人工审批被拒绝 */
+        private String approvalRejected = "用户已拒绝执行高危工具 `{tool}`，本次任务已安全中止。";
     }
 
     /** 转成查询用的字典，忽略缺 token 或 uri 的条目。 */

@@ -1,1 +1,1 @@
-{"task_key":null,"story_key":null,"epic_key":null,"status":"IDLE","closed_task_key":"ADV-197","closed_epic_key":"ADV-78","updated_at":"2026-12-05","note":"Phase 3 第二批已收口（ADV-197）；下一业务变更须新建任务包并重新登记 active 指针。"}
+{"task_key":"ADV-198","story_key":null,"epic_key":"ADV-78","status":"In Progress","closed_task_key":"ADV-197","closed_epic_key":"ADV-78","updated_at":"2026-12-05","note":"Phase 3 第三批：编排失败/澄清/熔断话术外置为配置。"}

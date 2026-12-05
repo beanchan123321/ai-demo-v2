@@ -123,6 +123,7 @@ ai-agent:
     placeholder-signal: "[校验未通过] UNFILLED_PLACEHOLDER：上一轮回答含未填充的方括号占位符。"
     missing-aggregate-signal: "[校验未通过] MISSING_AGGREGATE_RESULT：datasetId={id}（{name}）。"
     tool-cap-signal: "[工具上限] 本轮工具调用已达上限。"
+    tool-not-authorized: "请求的工具不在当前智能体的授权工具列表中。请仅使用系统提示中列出的工具。"
   # 确定性回答（用户可见）文案模板：代码只填运行时事实，措辞放配置。
   # 占位符只允许「数值 / 列表 / 已渲染子块」三类；稳定值可在 Nacos 覆盖。
   answer-templates:
@@ -171,6 +172,7 @@ ai-agent:
     users-list-end: "。"
     users-scope-separator: "、"
     users-scope-wrapper: "（{scope}）"
+    users-scope-range: "{start} 至 {end}"
     users-modules-header: "\n\n{user}{period}访问 {count} 次，模块："
     users-period-range: " 期间"
     users-period-day: " 当天"
@@ -180,6 +182,33 @@ ai-agent:
     users-disclosure-fallback: "未匹配到{action}对应的访问路径，以上按{scope}有访问记录的用户统计"
     users-action-scope: "；动作范围：{scope}"
     users-no-action-field: "；口径：数据集未声明可区分的动作字段，也未配置对应的路径动作词，因此统计的是当天有访问记录的用户，不是特定动作的人数"
+  # 对话链路的系统提示话术（用户可见）：取消、澄清、失败、熔断、审批。
+  # 与 answer-templates 的区别：这里描述流程节点提示，不描述基于数据的回答。
+  messages:
+    cancelled: "已取消当前操作"
+    clarify-supplement: "好的，请用一句话补充您具体想查什么或执行什么操作，我来为您处理。"
+    clarify-ambiguous: "您的意图不够明确，请选择最符合的一项或补充说明："
+    delegation-failed: "专家执行未成功：{reason}。请稍后重试，或缩小查询范围；本次没有生成统计结果。"
+    delegation-repeat-limit: "同一委派任务重复超过上限（{times} 次）"
+    run-failed: "执行失败"
+    dataset-no-access: "当前账号没有访问数仓数据集清单的权限，暂时无法完成查询。"
+    dataset-list-unavailable: "读取当前可见的数据集清单失败，暂时无法完成查询。请稍后重试；本次没有生成统计结果。"
+    daily-series-failed: "按天统计未成功（数据集条件无法解析或聚合查询失败），因此不能给出可靠的每日数据。本次没有生成统计结果。"
+    query-timeout: "查询在 {seconds} 秒内未得到可核对的结果，已主动停止以避免前端流超时。本次没有生成统计结果；请缩小查询范围或补充更明确的条件后重试。"
+    placeholder-unfilled: "专家输出仍含未填充模板，说明模型没有正确引用工具结果；本次没有把占位符当作答案返回。请重试或缩小查询范围。"
+    condition-unresolved: "查询条件无法映射到数据集字段：{reason}本次没有生成统计结果。"
+    count-unverified-with-error: "数据查询未成功（{reason}），因此不能确认数量。本次没有返回 0 条作为查询结果。"
+    count-unverified: "尚未取得成功的聚合查询结果，因此不能确认数量。本次没有生成统计数字。"
+    latest-query-failed: "最近一次数仓查询未成功（{reason}），因此不能把模型生成的数字当作查询结果。请重试或缩小查询范围。"
+    tool-call-failed: "专家工具调用未成功（{reason}），因此无法给出可靠结果。本次没有生成统计结果。"
+    sub-agent-incomplete: "子智能体未能完成工具执行，请重试或换个问法。"
+    step-limit-unverified: "查询步骤已达到安全上限，且尚未取得成功的聚合查询结果，因此不能确认数量。"
+    step-limit-no-result: "查询步骤已达到安全上限，尚无法基于已取得的数据得出可靠结果。请缩小查询范围后重试。"
+    aborted: "【任务熔断】{reason}。可查看右侧执行轨迹了解已完成步骤。"
+    abort-user-cancelled: "用户主动停止生成"
+    abort-token-budget: "超出单次任务 Token 预算上限({budget})"
+    abort-max-steps: "达到最大执行步数上限({steps})，已自动熔断"
+    approval-rejected: "用户已拒绝执行高危工具 `{tool}`，本次任务已安全中止。"
 
 management:
   endpoints:

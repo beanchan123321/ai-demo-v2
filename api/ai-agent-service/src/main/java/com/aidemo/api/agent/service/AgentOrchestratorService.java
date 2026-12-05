@@ -202,8 +202,6 @@ public class AgentOrchestratorService {
             }
             """;
 
-    private static final String MSG_CANCELLED = "已取消当前操作";
-    private static final String MSG_CLARIFY_OTHER = "好的，请用一句话补充您具体想查什么或执行什么操作，我来为您处理。";
     private static final String STATUS_QUEUED_SUPPLEMENT = "QUEUED_SUPPLEMENT";
     private static final int MAX_INTERRUPT_RERUNS = 3;
     private static final Set<String> CONFIRM_WORDS = Set.of("确认", "确定", "执行", "继续");
@@ -401,7 +399,7 @@ public class AgentOrchestratorService {
             String msg = run.getUserMessage() == null ? "" : run.getUserMessage().trim();
             if (isCancelReply(msg)) {
                 pendingActionStore.delete(effectiveSession);
-                return completeImmediateTurn(run, agent, emitter, MSG_CANCELLED);
+                return completeImmediateTurn(run, agent, emitter, properties.getMessages().getCancelled());
             }
             if (pending.type() == PendingAction.Type.CONFIRM && isConfirmReply(msg)) {
                 pendingActionStore.delete(effectiveSession);
@@ -410,7 +408,7 @@ public class AgentOrchestratorService {
             if (pending.type() == PendingAction.Type.CLARIFY) {
                 if (isClarifyOtherReply(msg)) {
                     pendingActionStore.delete(effectiveSession);
-                    return completeImmediateTurn(run, agent, emitter, MSG_CLARIFY_OTHER);
+                    return completeImmediateTurn(run, agent, emitter, properties.getMessages().getClarifySupplement());
                 }
                 PendingAction.ClarifyCandidate chosen = matchClarifyCandidate(msg, pending.candidates());
                 if (chosen != null) {
@@ -494,7 +492,7 @@ public class AgentOrchestratorService {
                     PendingAction.Type.CLARIFY, null, null, null, null, null,
                     candidates, rawQuery, null, System.currentTimeMillis()));
         }
-        String clarifyText = "您的意图不够明确，请选择最符合的一项或补充说明：";
+        String clarifyText = properties.getMessages().getClarifyAmbiguous();
         run.setFinalAnswer(clarifyText);
         run.setStatus(STATUS_COMPLETED);
         run.setStepCount(0);
@@ -642,7 +640,7 @@ public class AgentOrchestratorService {
             runMapper.updateStepApproval(ctx.tenantId(), pendingStep.getId(), "REJECTED",
                     req.comment(), "{\"rejected\":true}", System.currentTimeMillis() - t0);
             run.setStatus(STATUS_ABORTED);
-            run.setFinalAnswer("用户已拒绝执行高危工具 `" + pendingStep.getToolCode() + "`，本次任务已安全中止。");
+            run.setFinalAnswer(tpl(properties.getMessages().getApprovalRejected(), "tool", pendingStep.getToolCode()));
             run.setErrorMessage("人工审批拒绝");
             runMapper.updateRun(run);
             return run;
@@ -808,19 +806,20 @@ public class AgentOrchestratorService {
             run.setLatencyMs(System.currentTimeMillis() - state.startMs);
             run.setErrorMessage(truncate(ex.getMessage(), 500));
             runMapper.updateRun(run);
-            sendEvent(emitter, "error", Map.of(K_RUN_ID, run.getId(), "message", ex.getMessage() == null ? "执行失败" : ex.getMessage()));
+            sendEvent(emitter, "error", Map.of(K_RUN_ID, run.getId(), "message",
+                    ex.getMessage() == null ? properties.getMessages().getRunFailed() : ex.getMessage()));
             completeEmitter(emitter);
         }
         return new AgentDtos.ChatTurnResponse(run.getId(), run.getStatus(), run.getFinalAnswer(),
                 state.responseType, state.actionPayload);
     }
 
-    private static String checkLoopAbortReason(AtomicBoolean cancelFlag, int totalTokens, int tokenBudget) {
+    private String checkLoopAbortReason(AtomicBoolean cancelFlag, int totalTokens, int tokenBudget) {
         if (cancelFlag.get()) {
-            return "用户主动停止生成";
+            return properties.getMessages().getAbortUserCancelled();
         }
         if (totalTokens >= tokenBudget) {
-            return "超出单次任务 Token 预算上限(" + tokenBudget + ")";
+            return tpl(properties.getMessages().getAbortTokenBudget(), "budget", String.valueOf(tokenBudget));
         }
         return null;
     }
@@ -842,7 +841,8 @@ public class AgentOrchestratorService {
             }
         }
         finishAborted(state.run, state.startMs, state.stepNo, state.totalTokens,
-                "达到最大执行步数上限(" + state.maxSteps + ")，已自动熔断", state.emitter);
+                tpl(properties.getMessages().getAbortMaxSteps(), "steps", String.valueOf(state.maxSteps)),
+                state.emitter);
     }
 
     /**
@@ -1083,7 +1083,8 @@ public class AgentOrchestratorService {
                     tokens, System.currentTimeMillis() - stepStart, stepStartAt, "BLOCKED"));
             state.history.add("DELEGATE[" + targetCode + "] RESULT: " + blocked);
             state.delegationFailed = true;
-            state.delegationFailureMessage = "同一委派任务重复超过上限（" + DELEGATION_REPEAT_LIMIT + " 次）";
+            state.delegationFailureMessage = tpl(properties.getMessages().getDelegationRepeatLimit(),
+                    "times", String.valueOf(DELEGATION_REPEAT_LIMIT));
             return false;
         }
         AiAgent specialist = agentMapper.findByCode(state.ctx.tenantId(), targetCode);
@@ -1211,8 +1212,8 @@ public class AgentOrchestratorService {
         // 是自己没描述清楚，而真实原因是下游工具不可用。这里直接如实转述失败原因。
         boolean failureSuppressedClarify = false;
         if (state.delegationFailed && isClarifyDecision(decision)) {
-            finalAnswer = "专家执行未成功：" + String.valueOf(state.delegationFailureMessage)
-                    + "。请稍后重试，或缩小查询范围；本次没有生成统计结果。";
+            finalAnswer = tpl(properties.getMessages().getDelegationFailed(),
+                    "reason", String.valueOf(state.delegationFailureMessage));
             state.responseType = AgentDtos.ResponseType.ANSWER;
             state.actionPayload = null;
             failureSuppressedClarify = true;
@@ -1672,11 +1673,11 @@ public class AgentOrchestratorService {
                     .filter(t -> isSubSpecialistTool(t, specialist.getCode()))
                     .findFirst().orElse(null);
             if (dispatchTool == null) {
-                return SubResult.failed("当前账号没有访问数仓数据集清单的权限，暂时无法完成查询。");
+                return SubResult.failed(properties.getMessages().getDatasetNoAccess());
             }
             DatasetDiscovery discovery = loadDatasetDiscovery(dispatchTool, ctx, specialist);
             if (discovery == null) {
-                return SubResult.failed("读取当前可见的数据集清单失败，暂时无法完成查询。请稍后重试；本次没有生成统计结果。");
+                return SubResult.failed(properties.getMessages().getDatasetListUnavailable());
             }
             visibleDatasetIds = extractVisibleDatasetIds(discovery.cards());
             // 只注入运行时事实，不注入行为指令：如何使用这些事实写在数据集专家的提示词里。
@@ -1740,8 +1741,7 @@ public class AgentOrchestratorService {
                                 ? SubResult.authoritative(deterministic.text())
                                 : SubResult.ok(deterministic.text());
                     }
-                    return SubResult.failed("按天统计未成功（数据集条件无法解析或聚合查询失败），因此不能给出可靠的每日数据。"
-                            + "本次没有生成统计结果。");
+                    return SubResult.failed(properties.getMessages().getDailySeriesFailed());
                 }
                 if (shape.countIntent() && (shape.scope().hasDay() || shape.scope().hasRange())) {
                     DeterministicAnswer deterministic;
@@ -1780,9 +1780,8 @@ public class AgentOrchestratorService {
             if (System.currentTimeMillis() - subSpecialistStartMs > SUB_SPECIALIST_DEADLINE_MS) {
                 log.warn("[SubSpecialist] 超过时长上限，提前收敛: agent={}, toolCalls={}",
                         specialist.getCode(), toolCalls);
-                return SubResult.failed("查询在 " + (SUB_SPECIALIST_DEADLINE_MS / 1000)
-                        + " 秒内未得到可核对的结果，已主动停止以避免前端流超时。"
-                        + "本次没有生成统计结果；请缩小查询范围或补充更明确的条件后重试。");
+                return SubResult.failed(tpl(properties.getMessages().getQueryTimeout(),
+                        "seconds", String.valueOf(SUB_SPECIALIST_DEADLINE_MS / 1000)));
             }
             AiGatewayClient.ChatResult result = aiGatewayClient.chat(
                     ctx.tenantId(), traceId, "agent-delegate",
@@ -1824,8 +1823,7 @@ public class AgentOrchestratorService {
                             subtaskContext.toString(), task, successfulAggregateQuery,
                             latestDwReadFailed, latestDwReadError);
                     if (hasUnfilledPlaceholder(summary)) {
-                        return SubResult.failed("专家输出仍含未填充模板，说明模型没有正确引用工具结果；"
-                                + "本次没有把占位符当作答案返回。请重试或缩小查询范围。");
+                        return SubResult.failed(properties.getMessages().getPlaceholderUnfilled());
                     }
                     return SubResult.ok(summary);
                 }
@@ -1860,7 +1858,7 @@ public class AgentOrchestratorService {
                         truncate(toJson(args), 400));
 
                 String validationError = tool == null
-                        ? "请求的工具不在当前智能体的授权工具列表中。请仅使用系统提示中列出的工具。"
+                        ? properties.getFeedback().getToolNotAuthorized()
                         : validateSubSpecialistToolArgs(specialist.getCode(), toolCode, args, visibleDatasetIds);
                 // 查询参数按认知卡片校验：模型编造字段/枚举时给出「可用字段与取值」的可纠正反馈，
                 // 而不是把非法查询打到数据环境再拿回一条无法自我修正的 SQL 错误。
@@ -1886,8 +1884,8 @@ public class AgentOrchestratorService {
                         && validationFailures.merge(validationError, 1, Integer::sum) >= INVALID_ARG_REPEAT_LIMIT) {
                     log.warn("[SubSpecialist] 同因参数校验失败超限: agent={}, tool={}, reason={}",
                             specialist.getCode(), toolCode, truncate(validationError, 200));
-                    return SubResult.failed("查询条件无法映射到数据集字段：" + validationError
-                            + "本次没有生成统计结果。");
+                    return SubResult.failed(tpl(properties.getMessages().getConditionUnresolved(),
+                            "reason", validationError));
                 }
                 lastToolFailed = isSubSpecialistToolFailure(toolOut);
                 lastToolFailureMessage = lastToolFailed ? summarizeToolFailure(toolOut) : "";
@@ -1939,8 +1937,7 @@ public class AgentOrchestratorService {
                         subtaskContext.append("\n\n").append(properties.getFeedback().getPlaceholderSignal());
                         continue;
                     }
-                    return SubResult.failed("专家输出仍含未填充模板，说明模型没有正确引用工具结果；"
-                            + "本次没有把占位符当作答案返回。请重试或缩小查询范围。");
+                    return SubResult.failed(properties.getMessages().getPlaceholderUnfilled());
                 }
                 if (isDatasetSpecialist(specialist.getCode())) {
                     // 已注入可见数据集清单并完成关键词预匹配时，不允许以「缺少 datasetId」把问题抛回用户：
@@ -1961,27 +1958,27 @@ public class AgentOrchestratorService {
                     }
                     if (shape.countIntent() && !successfulAggregateQuery) {
                         return SubResult.failed(latestDwReadFailed
-                                ? "数据查询未成功（" + latestDwReadError + "），因此不能确认数量。本次没有返回 0 条作为查询结果。"
-                                : "尚未取得成功的聚合查询结果，因此不能确认数量。本次没有生成统计数字。");
+                                ? tpl(properties.getMessages().getCountUnverifiedWithError(),
+                                        "reason", latestDwReadError)
+                                : properties.getMessages().getCountUnverified());
                     }
                     if (latestDwReadFailed) {
-                        return SubResult.failed("最近一次数仓查询未成功（" + latestDwReadError
-                                + "），因此不能把模型生成的数字当作查询结果。请重试或缩小查询范围。");
+                        return SubResult.failed(tpl(properties.getMessages().getLatestQueryFailed(),
+                                "reason", latestDwReadError));
                     }
                 } else if (lastToolFailed) {
                     // 非数仓专家同样不能把工具失败包装成「请补充信息」：失败原因要原样交给主管转述。
-                    return SubResult.failed("专家工具调用未成功（" + lastToolFailureMessage
-                            + "），因此无法给出可靠结果。本次没有生成统计结果。");
+                    return SubResult.failed(tpl(properties.getMessages().getToolCallFailed(),
+                            "reason", lastToolFailureMessage));
                 }
                 return SubResult.ok(answer);
             }
             String fallback = node.path("thought").asText("");
             if (hasUnfilledPlaceholder(fallback)) {
-                return SubResult.failed("专家输出仍含未填充模板，说明模型没有正确引用工具结果；"
-                        + "本次没有把占位符当作答案返回。请重试或缩小查询范围。");
+                return SubResult.failed(properties.getMessages().getPlaceholderUnfilled());
             }
             return fallback.isBlank()
-                    ? SubResult.failed("子智能体未能完成工具执行，请重试或换个问法。")
+                    ? SubResult.failed(properties.getMessages().getSubAgentIncomplete())
                     : SubResult.ok(fallback);
         }
     }
@@ -2013,17 +2010,18 @@ public class AgentOrchestratorService {
                 if (DatasetQuestionParser.analyze(task, LocalDate.now(DATA_TIME_ZONE)).countIntent()
                         && !successfulAggregateQuery) {
                     return latestDwReadFailed
-                            ? "数据查询未成功（" + latestDwReadError + "），因此不能确认数量。本次没有返回 0 条作为查询结果。"
-                            : "查询步骤已达到安全上限，且尚未取得成功的聚合查询结果，因此不能确认数量。";
+                            ? tpl(properties.getMessages().getCountUnverifiedWithError(),
+                                    "reason", latestDwReadError)
+                            : properties.getMessages().getStepLimitUnverified();
                 }
                 if (latestDwReadFailed) {
-                    return "最近一次数仓查询未成功（" + latestDwReadError
-                            + "），因此不能把模型生成的数字当作查询结果。请重试或缩小查询范围。";
+                    return tpl(properties.getMessages().getLatestQueryFailed(),
+                            "reason", latestDwReadError);
                 }
             }
             return answer;
         }
-        return "查询步骤已达到安全上限，尚无法基于已取得的数据得出可靠结果。请缩小查询范围后重试。";
+        return properties.getMessages().getStepLimitNoResult();
     }
 
     private String validateSubSpecialistToolArgs(String specialistCode, String toolCode,
@@ -3199,7 +3197,10 @@ public class AgentOrchestratorService {
             return null;
         }
         boolean range = shape.scope().hasRange() && !start.equals(end);
-        String scopeText = range ? start + " 至 " + end : start.toString();
+        String scopeText = range
+                ? tpl(properties.getAnswerTemplates().getUsersScopeRange(),
+                        "start", String.valueOf(start), "end", String.valueOf(end))
+                : start.toString();
         DatasetQuestionParser.FilterResolution conditions = DatasetQuestionParser.resolveFilters(card, question);
         if (!conditions.fullyResolved()) {
             log.info("[SubSpecialist] 人员访问统计跳过: 条件无法映射, datasetId={}, unresolved={}",
@@ -3946,7 +3947,7 @@ public class AgentOrchestratorService {
     }
 
     private void finishAborted(AiAgentRun run, long startMs, int stepNo, int totalTokens, String reason, SseEmitter emitter) {
-        String partial = "【任务熔断】" + reason + "。可查看右侧执行轨迹了解已完成步骤。";
+        String partial = tpl(properties.getMessages().getAborted(), "reason", reason);
         run.setStatus(STATUS_ABORTED);
         run.setStepCount(stepNo);
         run.setLastStepNo(stepNo);

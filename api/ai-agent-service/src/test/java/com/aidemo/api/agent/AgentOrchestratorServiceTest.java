@@ -1568,6 +1568,183 @@ class AgentOrchestratorServiceTest {
         verify(rewriteService, never()).rewrite(anyString(), any(), anyString(), any(Long.class), anyString());
     }
 
+    @Test
+    void cancelledReplyShouldUseConfiguredMessage() {
+        PendingActionStore pendingStore = org.mockito.Mockito.mock(PendingActionStore.class);
+        AiAgentProperties customProps = new AiAgentProperties();
+        customProps.getMessages().setCancelled("【已取消】当前操作已停止");
+        ObjectMapper om = new ObjectMapper();
+        AgentOrchestratorService orch = new AgentOrchestratorService(
+                agentMapper, skillMapper, toolMapper, runMapper,
+                aiGatewayClient, toolExecutor, new ToolResultTrimmer(om), customProps,
+                new SnowflakeIdGenerator(1, 1), om, pendingStore);
+
+        AiAgent sup = sampleAgent(4);
+        sup.setRoleType("SUPERVISOR");
+        PendingAction pending = new PendingAction(
+                PendingAction.Type.CONFIRM, "admin-ops-specialist", "admin_user_toggle_status", "停用账号",
+                "zhangsan", java.util.Map.of("userId", 42), null, "确认停用?", "无法登录", System.currentTimeMillis());
+        when(pendingStore.get("sess-cancel")).thenReturn(java.util.Optional.of(pending));
+
+        AiAgentRun run = new AiAgentRun();
+        run.setId(701L);
+        run.setTenantId(1L);
+        run.setUserId(100L);
+        run.setAgentId(10L);
+        run.setTraceId("trace-cancel");
+        run.setUserMessage("取消");
+
+        AgentDtos.ChatTurnResponse resp = orch.executeTurn(
+                run, sup, null, "sess-cancel", TenantContext.require(), null, new AtomicBoolean(false));
+
+        assertEquals("【已取消】当前操作已停止", resp.answer());
+        verify(pendingStore).delete("sess-cancel");
+        verify(aiGatewayClient, never()).chat(any(Long.class), anyString(), anyString(),
+                anyString(), anyString(), anyString(), any());
+    }
+
+    @Test
+    void clarifyPromptShouldUseConfiguredMessage() {
+        PendingActionStore pendingStore = org.mockito.Mockito.mock(PendingActionStore.class);
+        AgentQueryRewriteService rewriteService = org.mockito.Mockito.mock(AgentQueryRewriteService.class);
+        AiAgentProperties customProps = new AiAgentProperties();
+        customProps.getMessages().setClarifyAmbiguous("【需要澄清】请二选一或补充说明：");
+        ObjectMapper om = new ObjectMapper();
+        AgentOrchestratorService orch = new AgentOrchestratorService(
+                agentMapper, skillMapper, toolMapper, runMapper,
+                aiGatewayClient, toolExecutor, new ToolResultTrimmer(om), customProps,
+                new SnowflakeIdGenerator(1, 1), om, pendingStore, rewriteService);
+
+        AiAgent sup = sampleAgent(4);
+        sup.setRoleType("SUPERVISOR");
+        when(pendingStore.get("sess-clarify")).thenReturn(java.util.Optional.empty());
+        when(rewriteService.rewrite(eq("sess-clarify"), any(), eq("帮我处理张三账号"), eq(1L), eq("trace-clarify")))
+                .thenReturn(new QueryRewriteResult(
+                        "帮我处理张三账号", QueryRewriteResult.DomainIntent.AMBIGUOUS, 0.52, true,
+                        List.of("停用张三账号", "办理张三离职回收")));
+
+        AiAgentRun run = new AiAgentRun();
+        run.setId(702L);
+        run.setTenantId(1L);
+        run.setUserId(100L);
+        run.setAgentId(10L);
+        run.setTraceId("trace-clarify");
+        run.setUserMessage("帮我处理张三账号");
+
+        AgentDtos.ChatTurnResponse resp = orch.executeTurn(
+                run, sup, null, "sess-clarify", TenantContext.require(), null, new AtomicBoolean(false));
+
+        assertEquals(AgentDtos.ResponseType.CLARIFY, resp.responseType());
+        assertEquals("【需要澄清】请二选一或补充说明：", resp.answer());
+        verify(aiGatewayClient, never()).chat(any(Long.class), anyString(), eq("agent-orchestration"),
+                anyString(), anyString(), anyString(), any());
+    }
+
+    @Test
+    void loopAbortShouldUseConfiguredReasonAndWrapper() {
+        props.getMessages().setAbortUserCancelled("【人工停止】已按用户要求结束");
+        props.getMessages().setAborted("【熔断】{reason}");
+        AiAgent agent = sampleAgent(3);
+        when(skillMapper.listPublishedByAgent(1L, 10L)).thenReturn(List.of());
+        when(agentMapper.listToolCodes(1L, 10L)).thenReturn(List.of());
+
+        AiAgentRun run = new AiAgentRun();
+        run.setId(703L);
+        run.setTenantId(1L);
+        run.setUserId(100L);
+        run.setAgentId(10L);
+        run.setTraceId("trace-cancel-loop");
+        run.setUserMessage("取消这条任务");
+        run.setStepCount(0);
+        run.setTotalTokens(0);
+
+        service.executeLoop(run, agent, null, TenantContext.require(), null, new AtomicBoolean(true), null);
+
+        assertEquals("ABORTED", run.getStatus());
+        assertEquals("【人工停止】已按用户要求结束", run.getErrorMessage());
+        assertEquals("【熔断】【人工停止】已按用户要求结束", run.getFinalAnswer());
+        verify(aiGatewayClient, never()).chat(eq(1L), anyString(), eq("agent-orchestration"),
+                anyString(), anyString(), anyString(), any());
+    }
+
+    @Test
+    void maxStepsAbortShouldUseConfiguredReason() {
+        props.getMessages().setAbortMaxSteps("已达步数上限 {steps} 步");
+        AiAgent agent = sampleAgent(2);
+        when(skillMapper.listPublishedByAgent(1L, 10L)).thenReturn(List.of());
+        when(agentMapper.listToolCodes(1L, 10L)).thenReturn(List.of());
+        when(aiGatewayClient.chat(eq(1L), anyString(), anyString(), anyString(), anyString(), anyString(), any()))
+                .thenReturn(new AiGatewayClient.ChatResult("qwen",
+                        "{\"thought\":\"loop\",\"action\":\"load_skill\",\"skillCode\":\"none\"}", 10, 10));
+
+        AiAgentRun run = new AiAgentRun();
+        run.setId(704L);
+        run.setTenantId(1L);
+        run.setUserId(100L);
+        run.setAgentId(10L);
+        run.setTraceId("trace-max-steps");
+        run.setUserMessage("死循环测试");
+        run.setStepCount(0);
+        run.setTotalTokens(0);
+
+        service.executeLoop(run, agent, null, TenantContext.require(), null, new AtomicBoolean(false), null);
+
+        assertEquals("ABORTED", run.getStatus());
+        assertEquals("已达步数上限 2 步", run.getErrorMessage());
+    }
+
+    @Test
+    void delegationFailureShouldSurfaceConfiguredTemplateWithRealReason() {
+        props.getMessages().setDelegationFailed("【专家失败】{reason}｜本次未生成结果。");
+        AiAgent supervisor = specialistAgent(10L, "enterprise-supervisor", "企业主管", 5);
+        supervisor.setRoleType("SUPERVISOR");
+        AiAgent specialist = specialistAgent(12L, "dw-data-specialist", "数仓分析专家", 4);
+
+        when(agentMapper.findByCode(1L, "dw-data-specialist")).thenReturn(specialist);
+        when(agentMapper.listToolCodes(1L, supervisor.getId())).thenReturn(List.of());
+        // 专家没有绑定任何取数工具：子链路直接以「无数据集清单权限」失败，用于验证失败语义透传
+        when(agentMapper.listToolCodes(1L, specialist.getId())).thenReturn(List.of());
+        when(skillMapper.listPublishedByAgent(1L, supervisor.getId())).thenReturn(List.of());
+        when(skillMapper.listPublishedByAgent(1L, specialist.getId())).thenReturn(List.of());
+
+        String question = "12月3日有多少异常数据";
+        when(aiGatewayClient.chat(eq(1L), anyString(), eq("agent-orchestration"), anyString(),
+                anyString(), anyString(), any()))
+                .thenAnswer(invocation -> {
+                    String history = invocation.getArgument(5);
+                    if (history.contains("DELEGATE[dw-data-specialist] RESULT:")) {
+                        // 专家失败后主管想「让用户补充信息」，必须被改写成如实转述失败原因
+                        return chat("{\"thought\":\"请用户补充\",\"action\":\"FINAL_ANSWER\","
+                                + "\"responseType\":\"CLARIFY\",\"finalAnswer\":\"请补充查询范围\"}");
+                    }
+                    return chat(delegateDecision("dw-data-specialist", question));
+                });
+
+        AiAgentRun run = newRun(supervisor, question);
+        AgentDtos.ChatTurnResponse resp = service.executeTurn(run, supervisor, null,
+                "session-delegation-failure", TenantContext.require(), null, new AtomicBoolean(false));
+
+        assertTrue(resp.answer().startsWith("【专家失败】"), resp.answer());
+        assertTrue(resp.answer().contains("没有访问数仓数据集清单的权限"), resp.answer());
+        assertFalse(resp.answer().contains("请补充查询范围"), "失败语义不能被澄清话术覆盖: " + resp.answer());
+    }
+
+    @Test
+    void failureTemplatesShouldRenderRuntimeFacts() {
+        // 超时链路需要真实等待 90 秒，这里只验证模板占位符能被运行时事实正确填充
+        String delegation = ReflectionTestUtils.invokeMethod(AgentOrchestratorService.class, "tpl",
+                props.getMessages().getDelegationFailed(), new String[]{"reason", "数据集清单读取失败"});
+        assertNotNull(delegation);
+        assertTrue(delegation.contains("数据集清单读取失败"), delegation);
+        assertFalse(delegation.contains("{reason}"), delegation);
+
+        String timeout = ReflectionTestUtils.invokeMethod(AgentOrchestratorService.class, "tpl",
+                props.getMessages().getQueryTimeout(), new String[]{"seconds", "90"});
+        assertNotNull(timeout);
+        assertTrue(timeout.contains("90"), timeout);
+        assertFalse(timeout.contains("{seconds}"), timeout);
+    }
+
     // ---------------------------------------------------------------------
     // ADV-192：领域专家本体 dispatch 放行、子专家 load_skill、同参去重与失败语义
     // ---------------------------------------------------------------------
