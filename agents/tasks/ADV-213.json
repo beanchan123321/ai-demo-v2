@@ -68,7 +68,7 @@
     "story_key": "ADV-210",
     "task_key": "ADV-213",
     "parent_key": "ADV-210",
-    "status": "IN_PROGRESS",
+    "status": "DONE",
     "assignee": "beanchan",
     "verified_at": "2026-12-05",
     "verification": [
@@ -78,5 +78,10 @@
     ],
     "duplicate_check": "NO_DUPLICATE"
   },
-  "status": "RUNNING"
+  "status": "PASS",
+  "evidence": {
+    "recorded_at": "2026-12-05",
+    "web_build": "npm run build -w @web/agent（cwd=web）通过",
+    "commit": "27f225a"
+  }
 }

@@ -197,7 +197,7 @@
 | B6-2a | G4：Skill 把业务 400 当成功 | `api/ai-agent-service` | done（ADV-205） |
 | B6-2b | G5：`required_slots` 无运行时校验 | `api/ontology-service` | done（ADV-207） |
 | B6-1 | G2、G3：漂移检查只验服务名 | `api/ontology-service` | done（ADV-209） |
-| B6-3 | G8、G9：发现层盲区 | `api/ontology-service` + 注册表数据 | done（ADV-211 / ADV-212） |
+| B6-3 | G8、G9：发现层盲区 | `api/ontology-service` + 注册表数据 + `web/apps/agent` | done（ADV-211 / ADV-212 / ADV-213） |
 | B6-4 | G1、G6、G7、G15：治理元数据 | 数据 + 校验脚本 | 待开始 |
 | B6-5 | G13：日志类 IP 脱敏 | 数据 + `api/ontology-service` | 待开始（需 Bean 定脱敏口径） |
 | B6-6 | G12：`approval_status` 门禁 | `api/ontology-service` | 待开始（需 Bean 定策略） |
@@ -224,7 +224,9 @@
 
 **绑定口径**：V25 不枚举 Agent/Skill 编码，而以「该主体已绑定 `ontology_list_actions`」为事实条件补齐 `ontology_list_classes`，并只在缺失时插入；提示词补段落同样按绑定事实判断。这样新增专家或 Skill 时不会重新出现「能看动作、看不到类」的盲区。工具管理页（`McpAndRouteEval.vue` 平台工具 tab）补 `requestBodyTemplate` 编辑与前端格式校验。
 
-回归：`api/ai-agent-service` 155 项测试 0 失败、`@web/agent` 构建通过；GitNexus `detect-changes --scope all` = 23 files / 175 symbols / affected 0 / risk `low`，`PlatformToolExecutor` 上游 direct 2、`ToolRegistryService` 上游 direct 1、affected processes 0。
+回归：`api/ai-agent-service` 155 项测试 0 失败（含新增 `ToolResponseCacheTest` 8 项：缓存范围、租户隔离、参数顺序无关、TTL 过期、非正 TTL 关闭、空结果不写、嵌套参数规范化）、`api/ontology-service` 全模块 0 失败、`@web/agent` 构建通过；GitNexus `detect-changes --scope all` = 26 files / 187 symbols / affected 0 / risk `low`，`PlatformToolExecutor` 上游 direct 2、`ToolRegistryService` 上游 direct 1、affected processes 0。
+
+**运行态验证（2026-12-05）**：镜像 `ai-v2/ai-agent-service:local`、`ai-v2/ontology-service:local` 重建后容器均 healthy；Flyway `ai_agent` 库版本 25 `success=1`，`ai_tool_registry.request_body_template` 列已存在；`ontology_list_classes` 指向 `/api/ontology/classes/catalog`、`ontology_list_actions` 指向 `/api/ontology/actions/available`、`ontology_preview_objects` 路径参数改为 `{classCode}`。绑定校验：已绑定 `ontology_list_actions` 但缺 `ontology_list_classes` 的 Agent 与 Skill 均为 0。Agent 工作台基线 8/8 PASS（`baseline-20261205-161536.json`），其中「12月3日有多少异常数据」不再索要 `classCode`/`datasetId`；原始问句「今天有多少人登录过系统，他们是谁，访问过什么模块」实跑返回 bean2 及 monitor/admin/agent/warehouse/bi/kb 六个模块的访问次数，并说明审计日志口径（`baseline-20261205-161708.json`）。
 
 ### B7：提示词单一事实源整合（Phase 5）
 
