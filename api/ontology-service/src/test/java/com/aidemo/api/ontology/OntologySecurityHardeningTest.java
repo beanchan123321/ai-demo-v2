@@ -75,7 +75,7 @@ class OntologySecurityHardeningTest {
         assertEquals(403, ex.getCode());
 
         BusinessException exModel = assertThrows(BusinessException.class,
-                () -> controller.createClass(new OntologyDtos.ClassReq(null, 0L, "X", "X", null, false)));
+                () -> controller.createClass(new OntologyDtos.ClassReq(null, 0L, "X", "X", null, false, null)));
         assertEquals(403, exModel.getCode());
     }
 
@@ -97,12 +97,14 @@ class OntologySecurityHardeningTest {
         userClass.setTenantId(1L);
         userClass.setCode("User");
         userClass.setName("用户");
+        userClass.setApprovalStatus("APPROVED");
 
         OntClass deptClass = new OntClass();
         deptClass.setId(2L);
         deptClass.setTenantId(1L);
         deptClass.setCode("Department");
         deptClass.setName("部门");
+        deptClass.setApprovalStatus("APPROVED");
 
         when(classMapper.selectByCodeWithBaseline(1L, "User")).thenReturn(List.of(userClass));
         when(classMapper.selectByCodeWithBaseline(1L, "Department")).thenReturn(List.of(deptClass));
@@ -145,9 +147,11 @@ class OntologySecurityHardeningTest {
                         List.of(Map.of("id", "5", "real_name", "Bean")), 1L, false, null));
         when(downstreamClient.maskRow(any(), any())).thenAnswer(inv -> inv.getArgument(0));
 
+        OntologyProperties props = new OntologyProperties();
+        props.getApproval().setAllowedStatuses(List.of("APPROVED"));
         OntSemanticEngineService service = new OntSemanticEngineService(
                 classMapper, propertyMapper, relationMapper, bindingMapper,
-                cacheService, downstreamClient, new OntologyProperties(), new ObjectMapper());
+                cacheService, downstreamClient, props, new ObjectMapper());
 
         service.previewObjects("User", new OntologyHubDtos.PreviewObjectsReq(
                 null, null, null, true, 1, 1, 10));
@@ -230,7 +234,8 @@ class OntologySecurityHardeningTest {
 
         OntBindingService service = new OntBindingService(
                 mock(OntBindingMapper.class), classMapper,
-                new com.aidemo.common.id.SnowflakeIdGenerator(1, 1));
+                new com.aidemo.common.id.SnowflakeIdGenerator(1, 1),
+                new com.aidemo.api.ontology.config.OntologyProperties());
 
         BusinessException ex = assertThrows(BusinessException.class, () -> service.saveAction(
                 new OntologyDtos.ActionReq(null, 1L, "delete_user", "删除用户", null, "desc",

@@ -29,8 +29,28 @@ public final class OntologyHubDtos {
             List<KnowledgeBindingSummary> knowledgeBindings,
             List<ActionSummary> actions,
             long generatedAtEpochMs,
-            DatasetIntelligenceVO datasetIntelligence
+            DatasetIntelligenceVO datasetIntelligence,
+            String approvalStatus
     ) {
+        public SemanticContextVO(
+                Long classId,
+                String classCode,
+                String className,
+                Boolean isPlatformBase,
+                List<String> aliases,
+                List<PropertyItem> attributes,
+                List<PropertyItem> metrics,
+                List<RelationHop> relations,
+                List<DataBindingSummary> dataBindings,
+                List<KnowledgeBindingSummary> knowledgeBindings,
+                List<ActionSummary> actions,
+                long generatedAtEpochMs,
+                DatasetIntelligenceVO datasetIntelligence) {
+            this(classId, classCode, className, isPlatformBase, aliases, attributes, metrics,
+                    relations, dataBindings, knowledgeBindings, actions, generatedAtEpochMs,
+                    datasetIntelligence, null);
+        }
+
         public SemanticContextVO(
                 Long classId,
                 String classCode,
@@ -45,7 +65,7 @@ public final class OntologyHubDtos {
                 List<ActionSummary> actions,
                 long generatedAtEpochMs) {
             this(classId, classCode, className, isPlatformBase, aliases, attributes, metrics,
-                    relations, dataBindings, knowledgeBindings, actions, generatedAtEpochMs, null);
+                    relations, dataBindings, knowledgeBindings, actions, generatedAtEpochMs, null, null);
         }
     }
 

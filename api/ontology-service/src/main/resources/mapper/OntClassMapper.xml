@@ -45,6 +45,7 @@
         UPDATE ont_class
         SET parent_id = #{parentId},
             name = #{name},
+            approval_status = #{approvalStatus},
             aliases_json = #{aliasesJson},
             is_platform_base = #{isPlatformBase},
             version = version + 1,

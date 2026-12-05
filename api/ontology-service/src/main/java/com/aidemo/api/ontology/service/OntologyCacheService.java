@@ -96,6 +96,23 @@ public class OntologyCacheService {
         }
     }
 
+    /**
+     * 失效单个类的语义上下文缓存。
+     *
+     * <p>审批状态等治理字段变更后必须立即失效，避免缓存命中绕过门禁；也用于丢弃缺少新增字段的旧缓存。
+     */
+    public void evict(long tenantId, String classCode) {
+        String key = buildKey(tenantId, classCode);
+        localCache.remove(key);
+        if (redisTemplate != null) {
+            try {
+                redisTemplate.delete(REDIS_PREFIX + key);
+            } catch (Exception ex) {
+                log.debug("清理 Redis 本体缓存失败: key={}, err={}", key, ex.getMessage());
+            }
+        }
+    }
+
     private void putLocal(String key, OntologyHubDtos.SemanticContextVO vo) {
         if (localCache.size() >= MAX_LOCAL_ENTRIES) {
             localCache.clear();

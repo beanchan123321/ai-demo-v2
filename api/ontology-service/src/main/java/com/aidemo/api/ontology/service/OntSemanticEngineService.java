@@ -169,7 +169,13 @@ public class OntSemanticEngineService {
         String normalizedCode = resolveClassCode(tenantId, classCode);
         OntologyHubDtos.SemanticContextVO cached = cacheService.get(tenantId, normalizedCode);
         if (cached != null) {
-            return cached;
+            if (cached.approvalStatus() == null) {
+                // 旧版本缓存没有审批状态字段，无法判定门禁：丢弃后回源，避免缓存绕过治理
+                cacheService.evict(tenantId, normalizedCode);
+            } else {
+                assertApprovalAllowed(normalizedCode, cached.approvalStatus());
+                return cached;
+            }
         }
 
         List<OntClass> candidates = classMapper.selectByCodeWithBaseline(tenantId, normalizedCode);
@@ -181,6 +187,7 @@ public class OntSemanticEngineService {
                 .filter(c -> c.getTenantId() != null && c.getTenantId() == tenantId)
                 .findFirst()
                 .orElse(candidates.getFirst());
+        assertApprovalAllowed(normalizedCode, primary.getApprovalStatus());
         List<Long> mergedClassIds = candidates.stream().map(OntClass::getId).distinct().toList();
         Set<String> mergedAliases = new LinkedHashSet<>();
         for (OntClass c : candidates) {
@@ -281,7 +288,8 @@ public class OntSemanticEngineService {
                 attributes, metrics, relations,
                 dataSummaries, kbSummaries, actionSummaries,
                 System.currentTimeMillis(),
-                datasetIntelligence);
+                datasetIntelligence,
+                primary.getApprovalStatus());
         cacheService.put(tenantId, normalizedCode, vo);
         return vo;
     }
@@ -452,6 +460,7 @@ public class OntSemanticEngineService {
     public OntologyHubDtos.ActionDispatchVO dispatchAction(String actionCode, OntologyHubDtos.ActionDispatchReq req) {
         TenantContext.Ctx ctx = TenantContext.require();
         OntAction action = requireEnabledAction(ctx.tenantId(), actionCode);
+        assertOwnerClassAllowed(ctx.tenantId(), action);
         if (!hasActionPermission(ctx, action)) {
             throw new BusinessException(403, "缺少执行该本体动作所需权限: " + action.getRequiredPermCode());
         }
@@ -837,6 +846,44 @@ public class OntSemanticEngineService {
         return action;
     }
 
+    /**
+     * 类级审批门禁：审批状态不在 {@code ontology.approval.allowed-statuses} 内时拒绝。
+     *
+     * <p>允许集合来自配置，Java 侧不感知业务类编码；关闭门禁需显式配置 {@code ontology.approval.enforce=false}。
+     * 门禁开启但未下发允许集合时按未配置处理并拒绝，避免"配置缺失"被误读成"全部通过"或"全部拒绝"。
+     */
+    private void assertApprovalAllowed(String classCode, String approvalStatus) {
+        OntologyProperties.Approval gate = properties.getApproval();
+        if (!gate.isEnforce()) {
+            return;
+        }
+        if (!gate.isConfigured()) {
+            throw new BusinessException(500, message(OntologyProperties.MSG_APPROVAL_GATE_UNCONFIGURED));
+        }
+        if (!gate.allows(approvalStatus)) {
+            throw new BusinessException(403, message(OntologyProperties.MSG_CLASS_NOT_APPROVED,
+                    "class", classCode,
+                    "status", approvalStatus == null || approvalStatus.isBlank() ? "-" : approvalStatus));
+        }
+    }
+
+    /** 动作所属本体类同样要通过审批门禁；类记录缺失按不可用处理。 */
+    private void assertOwnerClassAllowed(long tenantId, OntAction action) {
+        Long classId = action.getClassId();
+        if (classId == null) {
+            return;
+        }
+        OntClass owner = classMapper.selectById(tenantId, classId);
+        if (owner == null) {
+            owner = classMapper.selectById(0L, classId);
+        }
+        if (owner == null) {
+            // 类记录缺失属数据完整性问题，由 drift-check 覆盖；门禁只在状态明确时拒绝
+            return;
+        }
+        assertApprovalAllowed(owner.getCode(), owner.getApprovalStatus());
+    }
+
     private boolean hasActionPermission(TenantContext.Ctx ctx, OntAction action) {
         String requiredPermCode = action.getRequiredPermCode();
         if (requiredPermCode == null || requiredPermCode.isBlank()) {
@@ -885,19 +932,9 @@ public class OntSemanticEngineService {
         return ActionSlotResolver.pickPrimaryKeyField(keys, mapping);
     }
 
-    /** 按配置的消息键渲染文案；键缺失时回落到键名并告警，不把业务拒绝升级成 500。 */
+    /** 按配置的消息键渲染文案；渲染与缺失告警统一由 {@link OntologyProperties} 承担。 */
     private String message(String key, String... kv) {
-        Map<String, String> messages = properties.getMessages();
-        String template = messages == null ? null : messages.get(key);
-        if (template == null || template.isBlank()) {
-            log.warn("本体消息键未配置: key={}", key);
-            return key;
-        }
-        String rendered = template;
-        for (int i = 0; i + 1 < kv.length; i += 2) {
-            rendered = rendered.replace("{" + kv[i] + "}", kv[i + 1] == null ? "" : kv[i + 1]);
-        }
-        return rendered;
+        return properties.renderMessage(key, kv);
     }
 
     private OntologyHubDtos.DataBindingSummary selectDataBinding(List<OntologyHubDtos.DataBindingSummary> bindings,

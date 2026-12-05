@@ -1,5 +1,6 @@
 package com.aidemo.api.ontology;
 
+import com.aidemo.api.ontology.config.OntologyProperties;
 import com.aidemo.api.ontology.config.TenantContext;
 import com.aidemo.api.ontology.dto.OntologyDtos;
 import com.aidemo.api.ontology.entity.OntAction;
@@ -12,13 +13,16 @@ import com.aidemo.api.ontology.mapper.OntPropertyMapper;
 import com.aidemo.api.ontology.mapper.OntRelationMapper;
 import com.aidemo.api.ontology.service.OntBindingService;
 import com.aidemo.api.ontology.service.OntModelService;
+import com.aidemo.api.ontology.service.OntologyCacheService;
 import com.aidemo.api.ontology.vo.ClassNode;
 import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.id.SnowflakeIdGenerator;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -28,6 +32,8 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -45,12 +51,22 @@ class OntologyHubServiceTest {
 
     private OntModelService modelService;
     private OntBindingService bindingService;
+    private OntologyProperties properties;
+    private OntologyCacheService cacheService;
 
     @BeforeEach
     void setUp() {
         SnowflakeIdGenerator idGen = new SnowflakeIdGenerator(1, 1);
-        modelService = new OntModelService(classMapper, propertyMapper, relationMapper, idGen);
-        bindingService = new OntBindingService(bindingMapper, classMapper, idGen);
+        properties = new OntologyProperties();
+        properties.getApproval().setInitialStatus("DRAFT");
+        properties.getApproval().setStatuses(List.of("DRAFT", "PENDING", "APPROVED", "REJECTED"));
+        properties.getApproval().setAllowedStatuses(List.of("APPROVED"));
+        properties.getMessages().put(OntologyProperties.MSG_APPROVAL_STATUS_INVALID, "审批状态不受支持: {status}");
+        properties.getMessages().put(OntologyProperties.MSG_APPROVAL_INITIAL_STATUS_MISSING,
+                "本体审批初始状态未配置: {status}");
+        cacheService = spy(new OntologyCacheService(properties, new ObjectMapper()));
+        modelService = new OntModelService(classMapper, propertyMapper, relationMapper, idGen, properties, cacheService);
+        bindingService = new OntBindingService(bindingMapper, classMapper, idGen, properties);
         TenantContext.set(new TenantContext.Ctx(1L, 100L));
     }
 
@@ -151,5 +167,62 @@ class OntologyHubServiceTest {
         when(classMapper.selectById(2L, 10L)).thenReturn(null);
         assertThrows(BusinessException.class, () -> bindingService.saveDataBinding(
                 new OntologyDtos.DataBindingReq(null, 10L, "data-warehouse", "t", "id", "name", null, null, null, true)));
+    }
+
+    @Test
+    void createClassShouldUseConfiguredInitialApprovalStatus() {
+        when(classMapper.insert(any())).thenReturn(1);
+
+        modelService.createClass(new OntologyDtos.ClassReq(null, 0L, "CustomerX", "客户X", null, false, null));
+
+        ArgumentCaptor<OntClass> captor = ArgumentCaptor.forClass(OntClass.class);
+        verify(classMapper).insert(captor.capture());
+        assertEquals("DRAFT", captor.getValue().getApprovalStatus());
+    }
+
+    @Test
+    void createClassShouldFailWhenInitialApprovalStatusNotConfigured() {
+        properties.getApproval().setStatuses(List.of());
+
+        BusinessException ex = assertThrows(BusinessException.class, () ->
+                modelService.createClass(new OntologyDtos.ClassReq(null, 0L, "CustomerX", "客户X", null, false, null)));
+
+        assertEquals(500, ex.getCode());
+        verify(classMapper, never()).insert(any());
+    }
+
+    @Test
+    void updateClassShouldRejectUnknownApprovalStatus() {
+        OntClass existing = new OntClass();
+        existing.setId(10L);
+        existing.setTenantId(1L);
+        existing.setCode("Customer");
+        existing.setApprovalStatus("DRAFT");
+        when(classMapper.selectById(1L, 10L)).thenReturn(existing);
+
+        BusinessException ex = assertThrows(BusinessException.class, () ->
+                modelService.updateClass(new OntologyDtos.ClassReq(
+                        10L, 0L, "Customer", "客户", null, false, "ARCHIVED")));
+
+        assertEquals(400, ex.getCode());
+        assertEquals("DRAFT", existing.getApprovalStatus(), "非法状态不得写入实体");
+        verify(classMapper, never()).update(any());
+    }
+
+    @Test
+    void updateClassShouldApplyApprovalStatusAndEvictSemanticCache() {
+        OntClass existing = new OntClass();
+        existing.setId(10L);
+        existing.setTenantId(1L);
+        existing.setCode("Customer");
+        existing.setApprovalStatus("DRAFT");
+        when(classMapper.selectById(1L, 10L)).thenReturn(existing);
+
+        modelService.updateClass(new OntologyDtos.ClassReq(
+                10L, 0L, "Customer", "客户", null, false, "approved"));
+
+        assertEquals("APPROVED", existing.getApprovalStatus());
+        verify(classMapper).update(existing);
+        verify(cacheService).evict(1L, "Customer");
     }
 }

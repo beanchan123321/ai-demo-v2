@@ -60,6 +60,17 @@ ontology:
     ip:
       keep-segments-v4: ${ONTOLOGY_MASK_IP_KEEP_V4:2}
       keep-segments-v6: ${ONTOLOGY_MASK_IP_KEEP_V6:2}
+  # 本体类审批门禁：权威值在 Nacos ontology-service.yaml，此处只做本地兜底
+  approval:
+    enforce: ${ONTOLOGY_APPROVAL_ENFORCE:true}
+    initial-status: ${ONTOLOGY_APPROVAL_INITIAL_STATUS:DRAFT}
+    allowed-statuses:
+      - APPROVED
+    statuses:
+      - DRAFT
+      - PENDING
+      - APPROVED
+      - REJECTED
   # 面向调用方的错误文案：权威值在 Nacos ontology-service.yaml，此处只做本地兜底
   messages:
     action-required-slots-missing: "本体动作 {action} 缺少必填槽位: {slots}"
@@ -76,6 +87,10 @@ ontology:
     action-drift-synced: "动作结构校验通过"
     action-drift-target-disabled: "关联 Tool/Skill 已停用或不存在"
     action-drift-downstream-unreachable: "校验所需下游服务不可达"
+    class-not-approved: "本体类 {class} 未通过审批（当前状态 {status}），暂不可用于语义查询或动作执行"
+    approval-status-invalid: "审批状态不受支持: {status}"
+    approval-gate-unconfigured: "本体审批门禁未配置允许状态（ontology.approval.allowed-statuses），已按拒绝处理"
+    approval-initial-status-missing: "本体审批初始状态未配置或不在允许状态集合内: {status}"
 
 management:
   endpoints:

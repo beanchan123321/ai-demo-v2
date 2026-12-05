@@ -1,5 +1,6 @@
 package com.aidemo.api.ontology.service;
 
+import com.aidemo.api.ontology.config.OntologyProperties;
 import com.aidemo.api.ontology.config.TenantContext;
 import com.aidemo.api.ontology.dto.OntologyDtos;
 import com.aidemo.api.ontology.dto.OntologyHubDtos;
@@ -37,6 +38,7 @@ public class OntBindingService {
     private final OntBindingMapper bindingMapper;
     private final OntClassMapper classMapper;
     private final SnowflakeIdGenerator idGenerator;
+    private final OntologyProperties properties;
 
     private static boolean isExplicitReadOnlyAction(String actionCode) {
         if (actionCode == null) {
@@ -202,6 +204,10 @@ public class OntBindingService {
                 actionEnabled += enabledOf(actionStat);
                 actionTotal += totalOf(actionStat);
             }
+            // 发现目录只暴露通过审批门禁的类，避免 Agent 选中后调用必失败
+            if (!approvalAllowed(primary.getApprovalStatus())) {
+                continue;
+            }
             items.add(new OntologyHubDtos.ClassCatalogItem(
                     primary.getId(),
                     entry.getKey(),
@@ -215,6 +221,21 @@ public class OntBindingService {
                     dataEnabled > 0));
         }
         return new OntologyHubDtos.ClassCatalogVO(items.size(), items);
+    }
+
+    /**
+     * 审批门禁判定：允许集合来自配置；门禁开启但未下发配置时按未配置拒绝，避免目录静默清空。
+     */
+    private boolean approvalAllowed(String approvalStatus) {
+        OntologyProperties.Approval gate = properties.getApproval();
+        if (!gate.isEnforce()) {
+            return true;
+        }
+        if (!gate.isConfigured()) {
+            throw new BusinessException(500,
+                    properties.renderMessage(OntologyProperties.MSG_APPROVAL_GATE_UNCONFIGURED));
+        }
+        return gate.allows(approvalStatus);
     }
 
     private Map<Long, OntBindingMapper.ClassCount> indexByClass(List<OntBindingMapper.ClassCount> rows) {

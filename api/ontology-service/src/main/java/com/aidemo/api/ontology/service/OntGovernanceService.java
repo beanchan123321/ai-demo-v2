@@ -154,7 +154,7 @@ public class OntGovernanceService {
         ontClass.setCode(classCode);
         ontClass.setName(className);
         ontClass.setVersion(1);
-        ontClass.setApprovalStatus("DRAFT");
+        ontClass.setApprovalStatus(initialApprovalStatus());
         ontClass.setAliasesJson("[]");
         ontClass.setIsPlatformBase(false);
         ontClass.setCreatedBy(userId);
@@ -195,6 +195,19 @@ public class OntGovernanceService {
         log.info("反向生成本体草稿: tenantId={}, classCode={}, props={}, table={}",
                 tenantId, classCode, propCount, req.datasetOrTable());
         return new OntologyHubDtos.ReverseDraftVO(ontClass.getId(), classCode, className, propCount, binding.getId());
+    }
+
+    /**
+     * 反向生成草稿的初始审批状态来自配置（{@code ontology.approval.initial-status}），Java 侧不写死业务状态。
+     */
+    private String initialApprovalStatus() {
+        String configured = properties.getApproval().getInitialStatus();
+        if (!properties.getApproval().isKnownStatus(configured)) {
+            throw new BusinessException(500, properties.renderMessage(
+                    OntologyProperties.MSG_APPROVAL_INITIAL_STATUS_MISSING,
+                    "status", configured == null || configured.isBlank() ? "-" : configured));
+        }
+        return configured.trim().toUpperCase(Locale.ROOT);
     }
 
     private static String resolvePrimaryKeyCandidate(String current, OntologyHubDtos.ColumnMeta col) {

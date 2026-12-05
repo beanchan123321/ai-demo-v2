@@ -18,7 +18,8 @@ public final class OntologyDtos {
             @NotBlank(message = "code 不能为空") String code,
             @NotBlank(message = "name 不能为空") String name,
             String aliasesJson,
-            Boolean isPlatformBase
+            Boolean isPlatformBase,
+            String approvalStatus
     ) {}
 
     public record PropertyReq(

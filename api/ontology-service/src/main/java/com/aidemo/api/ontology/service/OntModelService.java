@@ -1,6 +1,7 @@
 package com.aidemo.api.ontology.service;
 
 import com.aidemo.api.ontology.config.TenantContext;
+import com.aidemo.api.ontology.config.OntologyProperties;
 import com.aidemo.api.ontology.dto.OntologyDtos;
 import com.aidemo.api.ontology.entity.OntClass;
 import com.aidemo.api.ontology.entity.OntProperty;
@@ -19,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 @Slf4j
@@ -32,6 +34,8 @@ public class OntModelService {
     private final OntPropertyMapper propertyMapper;
     private final OntRelationMapper relationMapper;
     private final SnowflakeIdGenerator idGenerator;
+    private final OntologyProperties properties;
+    private final OntologyCacheService cacheService;
 
     // ---- Class ----
     public List<ClassNode> classTree() {
@@ -76,7 +80,7 @@ public class OntModelService {
         e.setCode(req.code().trim());
         e.setName(req.name().trim());
         e.setVersion(1);
-        e.setApprovalStatus("DRAFT");
+        e.setApprovalStatus(initialApprovalStatus());
         e.setAliasesJson(req.aliasesJson() != null ? req.aliasesJson() : "[]");
         e.setIsPlatformBase(Boolean.TRUE.equals(req.isPlatformBase()));
         e.setCreatedBy(userId);
@@ -98,7 +102,21 @@ public class OntModelService {
         existing.setAliasesJson(req.aliasesJson() != null ? req.aliasesJson() : "[]");
         existing.setIsPlatformBase(Boolean.TRUE.equals(req.isPlatformBase()));
         existing.setUpdatedBy(TenantContext.userId());
+        boolean approvalChanged = false;
+        if (req.approvalStatus() != null && !req.approvalStatus().isBlank()) {
+            String target = req.approvalStatus().trim().toUpperCase(Locale.ROOT);
+            if (!properties.getApproval().isKnownStatus(target)) {
+                throw new BusinessException(400, message(OntologyProperties.MSG_APPROVAL_STATUS_INVALID,
+                        "status", req.approvalStatus()));
+            }
+            approvalChanged = !target.equalsIgnoreCase(existing.getApprovalStatus());
+            existing.setApprovalStatus(target);
+        }
         classMapper.update(existing);
+        if (approvalChanged) {
+            // 审批状态参与运行时门禁，变更后必须失效语义上下文缓存
+            cacheService.evict(tenantId, existing.getCode());
+        }
         return classMapper.selectById(tenantId, existing.getId());
     }
 
@@ -106,6 +124,25 @@ public class OntModelService {
         if (classMapper.softDelete(TenantContext.tenantId(), id, TenantContext.userId()) == 0) {
             throw new BusinessException(404, "本体类不存在");
         }
+    }
+
+    /** 按配置的消息键渲染文案；渲染与缺失告警统一由 {@link OntologyProperties} 承担。 */
+    private String message(String key, String... kv) {
+        return properties.renderMessage(key, kv);
+    }
+
+    /**
+     * 新建类的初始审批状态来自配置（{@code ontology.approval.initial-status}），Java 侧不写死业务状态。
+     *
+     * <p>缺失或不在允许状态集合内时直接拒绝创建，避免产生一个无法判定门禁的本体类。
+     */
+    private String initialApprovalStatus() {
+        String configured = properties.getApproval().getInitialStatus();
+        if (!properties.getApproval().isKnownStatus(configured)) {
+            throw new BusinessException(500, message(OntologyProperties.MSG_APPROVAL_INITIAL_STATUS_MISSING,
+                    "status", configured == null || configured.isBlank() ? "-" : configured));
+        }
+        return configured.trim().toUpperCase(Locale.ROOT);
     }
 
     // ---- Property ----

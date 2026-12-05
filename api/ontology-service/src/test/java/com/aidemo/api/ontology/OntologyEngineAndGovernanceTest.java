@@ -40,6 +40,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -82,6 +83,17 @@ class OntologyEngineAndGovernanceTest {
     void setUp() {
         objectMapper = new ObjectMapper();
         properties = new OntologyProperties();
+        properties.getApproval().setInitialStatus("DRAFT");
+        properties.getApproval().setStatuses(List.of("DRAFT", "PENDING", "APPROVED", "REJECTED"));
+        properties.getApproval().setAllowedStatuses(List.of("APPROVED"));
+        properties.getMessages().put(OntologyProperties.MSG_CLASS_NOT_APPROVED,
+                "本体类 {class} 未通过审批（当前状态 {status}）");
+        properties.getMessages().put(OntologyProperties.MSG_APPROVAL_STATUS_INVALID,
+                "审批状态不受支持: {status}");
+        properties.getMessages().put(OntologyProperties.MSG_APPROVAL_GATE_UNCONFIGURED,
+                "本体审批门禁未配置允许状态");
+        properties.getMessages().put(OntologyProperties.MSG_APPROVAL_INITIAL_STATUS_MISSING,
+                "本体审批初始状态未配置: {status}");
         cacheService = new OntologyCacheService(properties, objectMapper);
         eventPublisher = new OntologyEventPublisher(cacheService, objectMapper);
         eventPublisher.setRocketMQTemplate(rocketMQTemplate);
@@ -93,7 +105,7 @@ class OntologyEngineAndGovernanceTest {
                 semanticEngineService, downstreamClient, eventPublisher,
                 properties, new SnowflakeIdGenerator(1, 1), objectMapper,
                 new ActionDriftRules(objectMapper));
-        bindingService = new OntBindingService(bindingMapper, classMapper, new SnowflakeIdGenerator(1, 1));
+        bindingService = new OntBindingService(bindingMapper, classMapper, new SnowflakeIdGenerator(1, 1), properties);
         TenantContext.set(new TenantContext.Ctx(1L, 1001L, Set.of("ops:restart")));
     }
 
@@ -109,6 +121,7 @@ class OntologyEngineAndGovernanceTest {
         baseline.setTenantId(0L);
         baseline.setCode("order");
         baseline.setName("订单");
+        baseline.setApprovalStatus("APPROVED");
         baseline.setIsPlatformBase(true);
         baseline.setAliasesJson("[\"Order\",\"销售订单\"]");
 
@@ -117,6 +130,7 @@ class OntologyEngineAndGovernanceTest {
         tenantExt.setTenantId(1L);
         tenantExt.setCode("order");
         tenantExt.setName("企业订单");
+        tenantExt.setApprovalStatus("APPROVED");
         tenantExt.setIsPlatformBase(false);
         tenantExt.setAliasesJson("[\"客户订单\"]");
 
@@ -194,6 +208,7 @@ class OntologyEngineAndGovernanceTest {
         order.setTenantId(1L);
         order.setCode("order");
         order.setName("订单");
+        order.setApprovalStatus("APPROVED");
 
         OntDataBinding db = new OntDataBinding();
         db.setId(301L);
@@ -671,6 +686,109 @@ class OntologyEngineAndGovernanceTest {
         assertFalse(actions.getFirst().getEnabled());
         assertEquals("ExceptionLog", actions.getFirst().getClassCode());
         verify(bindingMapper, org.mockito.Mockito.never()).listAvailableActions(1L, null);
+    }
+
+    @Test
+    void semanticContextShouldRejectClassOutsideConfiguredAllowedStatuses() {
+        OntClass draft = new OntClass();
+        draft.setId(21L);
+        draft.setTenantId(1L);
+        draft.setCode("ExceptionLog");
+        draft.setName("异常日志");
+        draft.setApprovalStatus("DRAFT");
+        when(classMapper.selectByCodeWithBaseline(1L, "ExceptionLog")).thenReturn(List.of(draft));
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> semanticEngineService.getSemanticContext("ExceptionLog"));
+
+        assertEquals(403, ex.getCode());
+        assertTrue(ex.getMessage().contains("ExceptionLog"), "文案应包含本体类编码");
+        assertTrue(ex.getMessage().contains("DRAFT"), "文案应包含当前审批状态");
+    }
+
+    @Test
+    void approvalAllowedStatusesShouldBeConfigDrivenAndCacheMustNotBypassGate() {
+        OntClass order = new OntClass();
+        order.setId(11L);
+        order.setTenantId(1L);
+        order.setCode("order");
+        order.setName("订单");
+        order.setApprovalStatus("DRAFT");
+        stubSingleClass(order);
+
+        // 配置允许 DRAFT 时同一份数据可查，说明判定完全跟随配置
+        properties.getApproval().setAllowedStatuses(List.of("DRAFT"));
+        assertDoesNotThrow(() -> semanticEngineService.getSemanticContext("order"));
+
+        // 只改配置，不重启不改代码；已缓存的上下文仍必须被门禁拦住
+        properties.getApproval().setAllowedStatuses(List.of("APPROVED"));
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> semanticEngineService.getSemanticContext("order"));
+        assertEquals(403, ex.getCode());
+    }
+
+    @Test
+    void approvalGateShouldFailClosedWhenAllowedStatusesNotConfigured() {
+        OntClass order = new OntClass();
+        order.setId(11L);
+        order.setTenantId(1L);
+        order.setCode("order");
+        order.setName("订单");
+        order.setApprovalStatus("APPROVED");
+        when(classMapper.selectByCodeWithBaseline(1L, "order")).thenReturn(List.of(order));
+        properties.getApproval().setAllowedStatuses(List.of());
+
+        BusinessException ex = assertThrows(BusinessException.class,
+                () -> semanticEngineService.getSemanticContext("order"));
+
+        assertEquals(500, ex.getCode());
+        assertTrue(ex.getMessage().contains("未配置"), "未配置时必须给出可诊断提示");
+    }
+
+    @Test
+    void dispatchShouldRejectActionWhoseOwnerClassIsNotApproved() {
+        OntAction action = toolAction("restart_node", "{\"node\":\"nodeId\"}", null);
+        OntClass draft = new OntClass();
+        draft.setId(11L);
+        draft.setTenantId(1L);
+        draft.setCode("ExceptionLog");
+        draft.setName("异常日志");
+        draft.setApprovalStatus("DRAFT");
+        when(bindingMapper.findActionByCode(1L, "restart_node")).thenReturn(action);
+        when(classMapper.selectById(1L, 11L)).thenReturn(draft);
+
+        BusinessException ex = assertThrows(BusinessException.class, () ->
+                semanticEngineService.dispatchAction("restart_node",
+                        new OntologyHubDtos.ActionDispatchReq(List.of("N-1"), Map.of("node", "node-01"), false, null)));
+
+        assertEquals(403, ex.getCode());
+        assertTrue(ex.getMessage().contains("ExceptionLog"));
+        verifyNoInteractions(downstreamClient);
+    }
+
+    @Test
+    void classCatalogShouldHideClassesOutsideAllowedStatuses() {
+        OntClass approved = ontClass(10L, 0L, "order", "订单", true);
+        OntClass draft = ontClass(21L, 1L, "ExceptionLog", "异常日志", false);
+        draft.setApprovalStatus("DRAFT");
+        when(classMapper.selectAllWithBaseline(1L)).thenReturn(List.of(approved, draft));
+        when(bindingMapper.countDataBindingsByClass(1L)).thenReturn(List.of());
+        when(bindingMapper.countKnowledgeBindingsByClass(1L)).thenReturn(List.of());
+        when(bindingMapper.countActionsByClass(1L)).thenReturn(List.of());
+
+        OntologyHubDtos.ClassCatalogVO catalog = bindingService.classCatalog();
+
+        assertEquals(1, catalog.total());
+        assertEquals("order", catalog.items().getFirst().classCode());
+    }
+
+    private void stubSingleClass(OntClass item) {
+        when(classMapper.selectByCodeWithBaseline(1L, item.getCode())).thenReturn(List.of(item));
+        when(propertyMapper.selectByClassIds(any())).thenReturn(List.of());
+        when(relationMapper.selectAllWithBaseline(1L)).thenReturn(List.of());
+        when(bindingMapper.listDataBindings(1L, null)).thenReturn(List.of());
+        when(bindingMapper.listKnowledgeBindings(1L, null)).thenReturn(List.of());
+        when(bindingMapper.listActions(1L, null)).thenReturn(List.of());
     }
 
     private void registerDriftMessages() {
