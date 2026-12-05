@@ -1,0 +1,143 @@
+{
+  "description": "意图判定评测集。问句与期望值只在这里维护；脚本不含业务字面量。期望字段均可选，未声明即不参与判定。",
+  "cases": [
+    {
+      "id": "admin-01",
+      "question": "停用张三的账号",
+      "expectedIntent": "ADMIN_OPS",
+      "expectedAmbiguous": false
+    },
+    {
+      "id": "admin-02",
+      "question": "把李四从研发部调整到测试部",
+      "expectedIntent": "ADMIN_OPS",
+      "expectedAmbiguous": false
+    },
+    {
+      "id": "admin-03",
+      "question": "给王五重置一下登录密码",
+      "expectedIntent": "ADMIN_OPS",
+      "expectedAmbiguous": false
+    },
+    {
+      "id": "admin-04",
+      "question": "查询张三的账号详情",
+      "expectedIntent": "ADMIN_OPS",
+      "expectedAmbiguous": false
+    },
+    {
+      "id": "admin-05",
+      "question": "删除赵六的角色数据管理员",
+      "expectedIntent": "ADMIN_OPS",
+      "expectedAmbiguous": false
+    },
+    {
+      "id": "amb-01",
+      "question": "处理一下张三的账号",
+      "expectedIntent": "AMBIGUOUS",
+      "expectedAmbiguous": true
+    },
+    {
+      "id": "amb-02",
+      "question": "帮我弄一下这个用户的权限",
+      "expectedIntent": "AMBIGUOUS",
+      "expectedAmbiguous": true
+    },
+    {
+      "id": "amb-03",
+      "question": "搞一下那个用户",
+      "expectedIntent": "AMBIGUOUS",
+      "expectedAmbiguous": true
+    },
+    {
+      "id": "amb-04",
+      "question": "看下那个问题",
+      "expectedIntent": "AMBIGUOUS",
+      "expectedAmbiguous": true
+    },
+    {
+      "id": "kb-01",
+      "question": "员工报销审批流程是怎样的",
+      "expectedIntent": "KB_QA",
+      "expectedAmbiguous": false
+    },
+    {
+      "id": "kb-02",
+      "question": "数据分级标准在哪里能查到",
+      "expectedIntent": "KB_QA",
+      "expectedAmbiguous": false
+    },
+    {
+      "id": "kb-03",
+      "question": "出差住宿标准是多少",
+      "expectedIntent": "KB_QA",
+      "expectedAmbiguous": false
+    },
+    {
+      "id": "mon-01",
+      "question": "昨天晚上的告警为什么一直没恢复",
+      "expectedIntent": "MONITOR_TRIAGE",
+      "expectedAmbiguous": false
+    },
+    {
+      "id": "mon-02",
+      "question": "数据同步任务失败了怎么排查",
+      "expectedIntent": "MONITOR_TRIAGE",
+      "expectedAmbiguous": false
+    },
+    {
+      "id": "mon-03",
+      "question": "报表服务响应慢是什么原因",
+      "expectedIntent": "MONITOR_TRIAGE",
+      "expectedAmbiguous": false
+    },
+    {
+      "id": "chat-01",
+      "question": "你好",
+      "expectedIntent": "CHITCHAT",
+      "expectedAmbiguous": false
+    },
+    {
+      "id": "chat-02",
+      "question": "谢谢",
+      "expectedIntent": "CHITCHAT",
+      "expectedAmbiguous": false
+    },
+    {
+      "id": "chat-03",
+      "question": "你是谁",
+      "expectedIntent": "CHITCHAT",
+      "expectedAmbiguous": false
+    },
+    {
+      "id": "coref-01",
+      "question": "帮我停用他",
+      "history": [
+        "用户: 张三的账号有问题",
+        "助手: 张三是研发部员工，账号当前处于启用状态"
+      ],
+      "expectedIntent": "ADMIN_OPS",
+      "expectedRewrittenContains": ["张三"]
+    },
+    {
+      "id": "coref-02",
+      "question": "它现在恢复了吗",
+      "history": [
+        "用户: 昨天那条数据同步告警",
+        "助手: 数据同步任务在 23:10 触发告警，尚未恢复"
+      ],
+      "expectedIntent": "MONITOR_TRIAGE",
+      "expectedRewrittenContains": ["数据同步"]
+    },
+    {
+      "id": "coref-03",
+      "question": "这个标准是多少",
+      "history": [
+        "用户: 出差住宿标准",
+        "助手: 出差住宿标准按城市等级区分"
+      ],
+      "expectedIntent": "KB_QA",
+      "expectedRewrittenContains": ["出差"]
+    }
+  ]
+}

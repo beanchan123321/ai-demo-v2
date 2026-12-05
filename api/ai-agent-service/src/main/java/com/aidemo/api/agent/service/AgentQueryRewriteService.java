@@ -82,6 +82,18 @@ public class AgentQueryRewriteService {
 
     public QueryRewriteResult rewrite(String sessionId, List<String> recentMessages, String userQuery,
                                       long tenantId, String traceId) {
+        return rewriteWithAliases(sessionId, recentMessages, userQuery, tenantId, traceId,
+                properties.resolveRewriteModelAliases());
+    }
+
+    /**
+     * 用指定的模型别名链做一次意图判定。
+     *
+     * <p>线上路径传 {@code ai-agent.intent.rewrite-model-aliases} 解析出的链；评测路径传待比较的
+     * 别名，使「换模型」可以用同一套题量化对比，而不需要改代码或改配置再重启。
+     */
+    public QueryRewriteResult rewriteWithAliases(String sessionId, List<String> recentMessages, String userQuery,
+                                                 long tenantId, String traceId, List<String> modelAliases) {
         if (userQuery == null || userQuery.isBlank()) {
             return fallback(userQuery);
         }
@@ -93,8 +105,8 @@ public class AgentQueryRewriteService {
             return new QueryRewriteResult(trimmed, DomainIntent.CHITCHAT, 0.95, false, List.of(), true);
         }
 
-        List<String> modelAliases = properties.resolveRewriteModelAliases();
-        if (modelAliases.isEmpty()) {
+        List<String> aliases = modelAliases == null ? List.of() : modelAliases;
+        if (aliases.isEmpty()) {
             log.warn("意图判定未配置模型别名（ai-agent.intent.rewrite-model-aliases），"
                     + "跳过模型判定并回退原始 query: sessionId={}", sessionId);
             return fallback(trimmed);
@@ -104,7 +116,7 @@ public class AgentQueryRewriteService {
         String userPrompt = buildUserPrompt(recentMessages, trimmed, hasHistory);
         String safeTraceId = traceId == null ? "" : traceId;
         List<String> failures = new ArrayList<>();
-        for (String alias : modelAliases) {
+        for (String alias : aliases) {
             try {
                 AiGatewayClient.ChatResult res = aiGatewayClient.chat(
                         tenantId, safeTraceId, BIZ_SCENE, alias, systemPrompt, userPrompt, REWRITE_JSON_SCHEMA);

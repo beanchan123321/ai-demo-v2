@@ -1,0 +1,95 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-217",
+  "from": "main_orchestrator",
+  "to": "backend_developer",
+  "execution_mode": "STANDARD",
+  "goal": "B10-4：建立意图判定评测集与一条命令的准确率报告，使换模型成为可量化的数据决策；用例与期望值只放 JSON，脚本不含业务字面量。",
+  "acceptance": [
+    {
+      "id": "AC-217-1",
+      "input": "quality/agent-intent-eval/cases.json",
+      "expected": "问句、历史、期望意图、期望 ambiguous、期望重写片段全部在 JSON 中维护"
+    },
+    {
+      "id": "AC-217-2",
+      "input": "run_intent_eval.py 源码",
+      "expected": "不含任何业务问句字面量；只做读用例、发请求、打印与落盘"
+    },
+    {
+      "id": "AC-217-3",
+      "input": "传入 --model-alias",
+      "expected": "按传入别名评测；未传时回落到服务端 ai-agent.intent.rewrite-model-aliases，与线上同源"
+    },
+    {
+      "id": "AC-217-4",
+      "input": "执行评测",
+      "expected": "输出准确率、按期望意图分布、混淆矩阵与失败明细，并写入 .artifacts/agent-intent-eval/"
+    },
+    {
+      "id": "AC-217-5",
+      "input": "当前默认模型 intent-fast 连跑两次",
+      "expected": "21/21，准确率 100%"
+    }
+  ],
+  "scope": {
+    "write": [
+      "quality/agent-intent-eval/**",
+      "api/ai-agent-service/**",
+      "docs/architecture/ai-agent-platform/**"
+    ],
+    "forbidden": [
+      "common/**",
+      "gateway/**",
+      "web/**",
+      "ops/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/backend-standards.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-b10-b11.md",
+    "docs/architecture/ai-agent-platform/B10-intent-config-20261205.md",
+    "quality/agent-e2e/run_baseline.py"
+  ],
+  "verify": [
+    "java-compile",
+    "java-verify",
+    "intent-eval"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "quality/agent-intent-eval/cases.json",
+    "quality/agent-intent-eval/run_intent_eval.py",
+    "quality/agent-intent-eval/README.md",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/IntentEvalService.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/controller/InternalIntentEvalController.java"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": "ADV-214",
+    "task_key": "ADV-217",
+    "parent_key": "ADV-214",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "EXISTING_ISSUE"
+  },
+  "status": "RUNNING"
+}

@@ -84,7 +84,7 @@
     "story_key": "ADV-214",
     "task_key": "ADV-216",
     "parent_key": "ADV-214",
-    "status": "IN_PROGRESS",
+    "status": "DONE",
     "assignee": "beanchan",
     "verified_at": "2026-12-05",
     "verification": [
@@ -94,5 +94,13 @@
     ],
     "duplicate_check": "EXISTING_ISSUE"
   },
-  "status": "RUNNING"
+  "status": "PASS",
+  "evidence": {
+    "recorded_at": "2026-12-05",
+    "commit": "62e08b5",
+    "module_test": "mvn -o -pl api/ai-agent-service -am test -q 通过（AgentQueryRewriteServiceTest 11 例 / AiAgentPropertiesBindingTest 3 例）",
+    "chinese_literal_ledger": "候选 293 条，本次净减 11 条",
+    "gitnexus": "detect_changes 工具 Transport closed，重试 1 次仍失败，改用 git diff 人工复核；impact 结论 LOW（索引落后 HEAD 6 个提交）",
+    "nacos": "已推送至 http://localhost:18848 的 ai-agent-service.yaml（DEFAULT_GROUP），推送前备份 .tmp/nacos-ai-agent-service.backup.yaml，回读校验 intent 五键齐全；重建 ai-v2-ai-agent-service 后生效"
+  }
 }
