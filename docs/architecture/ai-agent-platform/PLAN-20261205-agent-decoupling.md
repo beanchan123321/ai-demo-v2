@@ -138,6 +138,7 @@
 - 其余中文碎片一并外置：列表分隔符 `access-overview-list-separator`、姓名包装 `access-overview-real-name`、条件范围分隔符与包装 `users-scope-separator` / `users-scope-wrapper`、次数缺失占位 `users-unknown-count`。
 - 展示上限 `access-overview-max-modules` 改为配置（默认 8）；配置成 0 或负数时按 1 处理，避免错误配置把明细全部吞掉。
 - 稳定文案同步发布到 Nacos `ai-agent-service.yaml`（`ai-agent.answer-templates.*`，52 个键），本地 `application.yaml` 保留同名默认值，配置中心可覆盖。
+- 生效方式实测：发布后服务端收到 `ConfigChangeNotifyRequest`，但日志为 `Refresh keys changed: []`，运行中不生效；重启容器后回答出现临时标记 `NACOS-MARKER`，证明启动时按 Nacos 取值。结论：文案属稳定配置，改后需重启生效（已记入发现池）。
 - 测试：`AgentOrchestratorServiceTest` 覆盖模板覆盖生效、上限截断（2/3 模块）、上限误配为 0、条件范围包装；`AiAgentPropertiesBindingTest` 覆盖新增键从真实 YAML 绑定。
 - 回归：`api/ai-agent-service` 61 项定向测试 0 失败（全模块 114 项 0 失败）；部署新镜像后 Phase 0 基线 8/8 PASS（`baseline-20261205-113808.json`）。
 
@@ -178,7 +179,7 @@
 | 确定性回答文案未抽消息目录 | ADV-193 收尾 | Phase 3 已外置计数/按天统计/条件无法映射（ADV-196）与权限概览/人员访问概览（ADV-197）；子专家委派提示语待下一批 |
 | `task_packet.py` 无关闭态 | ADV-193 收口 | Phase 5 |
 | 基线依赖真实用户权限快照（Redis），非代码问题 | Phase 0 执行 | 已写入 `quality/agent-e2e/README.md`，属环境约束 |
-| `AiAgentProperties` 未加 `@RefreshScope`，Nacos 改动需重启才生效 | Phase 0 核实 | Phase 3 前评估是否要做热更新 |
+| `AiAgentProperties` 未加 `@RefreshScope`，Nacos 改动需重启才生效 | Phase 0 核实 | Phase 3 实测确认：发布后日志 `Refresh keys changed: []`，重启才生效；热更新机制待独立批次评估 |
 | 基线用例把会随当日数据增长的合计写死（本周按天=42） | Phase 1 收口复跑 | 已改为 `sumCheck` 明细求和自洽；后续新增用例沿用该约束 |
 | `db-er.drawio` 只覆盖 admin/sys_user，不含任何 `dw_*` 表 | Phase 1 核实 | 数仓 ER 图补齐另立任务，不在本计划内顺手做 |
 
