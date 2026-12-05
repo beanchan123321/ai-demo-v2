@@ -23,6 +23,10 @@ public class DatasetFieldVO {
     private Integer fieldLength;
     /** 主键标记: 0/1 // by [GLM] ZR */
     private Integer isPrimary;
+    /** 语义角色（人员列/路径列/模块列等），取值见 {@link com.aidemo.api.warehouse.enums.SemanticRole} */
+    private String semanticRole;
+    /** 语义角色来源：DECLARED=数据侧声明，INFERRED=按类型/名称推断 */
+    private String roleSource;
     public static DatasetFieldVO fromEntity(DwDatasetField f) {
         DatasetFieldVO vo = new DatasetFieldVO();
         vo.setId(f.getId());

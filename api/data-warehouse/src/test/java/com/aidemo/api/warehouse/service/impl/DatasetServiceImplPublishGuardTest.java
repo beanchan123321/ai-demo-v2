@@ -6,6 +6,7 @@ import com.aidemo.api.warehouse.config.DorisConfig;
 import com.aidemo.api.warehouse.entity.DwDatasetTable;
 import com.aidemo.api.warehouse.entity.DwPublishedApi;
 import com.aidemo.api.warehouse.mapper.DwDatasetFieldMapper;
+import com.aidemo.api.warehouse.mapper.DwDatasetFieldMetaMapper;
 import com.aidemo.api.warehouse.mapper.DwDatasetTableMapper;
 import com.aidemo.api.warehouse.mapper.DwDatasourceMapper;
 import com.aidemo.api.warehouse.mapper.DwPublishedApiMapper;
@@ -46,7 +47,8 @@ class DatasetServiceImplPublishGuardTest {
                 mock(ProviderFactory.class), new ObjectMapper(), new BiSqlValidator(),
                 mock(SqlParamInjector.class), mock(DorisConfig.class), publishedApiMapper,
                 new PublishedApiParamGuard(new ObjectMapper()),
-                mock(DataBiClient.class), mock(MonitorRefClient.class));
+                mock(DataBiClient.class), mock(MonitorRefClient.class),
+                mock(DwDatasetFieldMetaMapper.class));
     }
     private DwDatasetTable dataset(String info) {
         DwDatasetTable table = new DwDatasetTable();

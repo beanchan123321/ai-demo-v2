@@ -1,1 +1,1 @@
-{"task_key":null,"story_key":null,"epic_key":"ADV-78","status":"IDLE","closed_task_key":"ADV-201","closed_epic_key":"ADV-78","updated_at":"2026-12-05","note":"B3 已收口（74e2fce）；下一批 B4 语义角色声明 UI 待建单。"}
+{"task_key":"ADV-202","story_key":null,"epic_key":"ADV-78","status":"In Progress","closed_task_key":"ADV-201","closed_epic_key":"ADV-78","updated_at":"2026-12-05","note":"B4 语义角色声明 UI：后端半批 ADV-202 + 前端半批 ADV-202-WEB 并行登记，按后端→前端顺序执行。"}

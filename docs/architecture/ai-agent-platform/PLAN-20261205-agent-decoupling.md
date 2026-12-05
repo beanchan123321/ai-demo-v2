@@ -66,7 +66,7 @@
 | B1 | 澄清选项与交互词表外置 | Phase 3 | done（ADV-199） | `ai-agent.interaction.*`（选项标签、确认/取消识别词、确认卡回传 token） |
 | B2 | 接口层错误文案与运行态提示外置 | Phase 3 | done（ADV-200） | 错误码 + 消息模板，替代 Controller/Service 里的中文串 |
 | B3 | 字面量审计闸门 | Phase 3 | done（ADV-201） | 中文串台账 + 审计测试，新增未登记字面量直接失败 |
-| B4 | 语义角色声明 UI 补齐 | Phase 1 收尾 | 待开始 | 数据集管理页可编辑 `semantic_role` |
+| B4 | 语义角色声明 UI 补齐 | Phase 1 收尾 | done（ADV-202） | 数据集管理页可编辑 `semantic_role` |
 | B5 | 本体能力覆盖矩阵审计（只审计不改码） | Phase 4 | 待开始 | 矩阵文档 + Bean 确认结论 |
 | B6 | 本体缺口补齐（按矩阵拆子批） | Phase 4 | 待开始 | 逐动作补齐，一动作一验证 |
 | B7 | 提示词单一事实源整合 | Phase 5 | 待开始 | 「段落 → 归属版本」清单 + 去重迁移；承接 B3 台账的 223 条债务 |
@@ -155,6 +155,20 @@
 范围：数据集管理页字段列表展示 `semanticRole` 与 `roleSource`，支持按字段下拉修改并保存。
 
 验收：页面改一个字段角色 → 刷新后仍为 `DECLARED` → 同一数据集的 Agent 统计结果随之改变。
+
+实现与证据（ADV-202）：
+
+- **后端读侧**：`DatasetFieldVO` 增 `semanticRole` / `roleSource`；`DatasetServiceImpl.getFields` 走新增的 `SemanticRoleResolver`，规则「声明优先、推断兜底」，`roleSource` 取 `DECLARED` / `INFERRED`。
+- **推断逻辑收敛**：原本散在 `InternalOntologyController` 的时间列/耗时列/主键/数值型判断与 4 个正则，整体搬到 `SemanticRoleResolver`，内部接口与数据集管理页共用同一份实现，行为不变（`SemanticRoleResolverTest` 覆盖时间/耗时/主键/文本/数值五类）。
+- **后端写侧**：新增租户接口 `POST /api/warehouse/dataset/fields/semanticRoles`，先 `assureWriteAccess` 校验数据集写权限，再按物理列名/显示名归一化，**全量校验通过后才写库**；空角色在边界归一为 `null`（清除声明）。声明与清除后失效 `dw:fields` 缓存，字段元数据保存路径同步失效。
+- **Mapper**：`updateSemanticRole` 由 `SET semantic_role = #{semanticRole}` 保持可写 `null`（`jdbcType` 由 MyBatis 按入参推断），清除声明能真正落库。
+- **前端**：`DatasetList.vue` 字段抽屉新增「语义角色」列（8 个角色 + 未声明），计算字段不可声明；列内标签显示「已声明」或「推断：xxx」；只提交**发生变化且为物理字段**的行，保存后重拉字段确认来源；`warehouse.js` 增 `declareDatasetFieldSemanticRoles`。
+- **测试**：`api/data-warehouse` 全模块 49 个套件 / 402 项，0 失败（新增 `SemanticRoleResolverTest`、`DatasetServiceImplFieldRoleTest`、`DataIntelligenceServiceImplBatchRoleTest`、`DatasetFieldSemanticRoleControllerTest`）。
+- **前端验证**：`@web/data-warehouse` 构建通过；ESLint 对该文件 0 error（636 条存量模板风格 warning，未做批量格式化）。
+- **运行时验证**（部署新 data-warehouse + web 镜像后，直连服务绕过网关 SM4）：读侧未声明字段 `operation` 返回 `DIMENSION/INFERRED`；声明 `DIMENSION` 后返回 `DECLARED`；提交 `null` 回落 `INFERRED`；非法角色值、非本数据集字段各返回 400 且不落库；非创建者返回 403。
+- **基线**：部署新镜像后 Phase 0 基线 **8/8 PASS**（`baseline-20261205-133138.json`），证明推断逻辑搬迁未改变 Agent 侧语义。
+- **GitNexus**：`detect-changes -Scope all` = 12 files / 53 symbols / affected 22 / risk `critical`；人工核实：删除项仅为搬走的私有常量与私有方法（无 public 签名删除），`DatasetFieldVO` 为纯增量字段，`DataIntelligenceService` 只新增两个方法，缓存注解为新增失效点，影响面属「语义角色读取链路被多处复用」而非破坏性变更。
+- **字面量口径**：本批未改 `api/ai-agent-service`，B3 台账闸门基线不变；`api/data-warehouse` 新增 3 条接口错误文案（字段归属/非法角色/非创建者），已登记发现池，不在本批外置。
 
 ### B5：本体能力覆盖矩阵审计（Phase 4 前置，只审计）
 
@@ -353,10 +367,12 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 | 配置类默认值与 YAML/Nacos 重复（`AiAgentProperties` 120 条中文默认值） | B3 台账 | B7（改空默认 + 启动期必填校验） |
 | DTO 参数校验文案写死（28 条 `@NotNull(message=...)`） | B3 台账 | B7（Bean Validation 消息键） |
 | 提示词正文写在 Java（`AgentQueryRewriteService` / `RouteEvalService` / 编排层提示片段） | B3 台账 | B7（迁 `ai_agent.system_prompt` 或模板） |
-| `semantic_role` 只有内部 API，业务方无声明入口 | Phase 1 收尾核实 | B4 |
+| ~~`semantic_role` 只有内部 API，业务方无声明入口~~ | Phase 1 收尾核实 | 已解决：B4（ADV-202）新增租户批量声明接口与数据集管理页语义角色列 |
 | 本体类能力覆盖未成矩阵，缺口靠猜 | Phase 4 前置 | B5 |
 | 任务包 schema 是单接收方模型：一个 `ADV-xxx` 跨 `api/**` + `web/**` 时必须拆成 `ADV-xxx` / `ADV-xxx-WEB` 两个包，否则 `write outside receiver ownership` | ADV-199 执行 | B8（与关闭态一并走规范提案） |
 | `agents/tools/registry.json` 没有「前端构建」命令（`vue_developer` 只有 lint/e2e/gitnexus），构建验证无法登记为 verify | ADV-199 执行 | B8（补 `web-build` 命令定义，避免构建只能口头声明） |
+| `api/data-warehouse` 接口错误文案仍是字面量（B4 新增 3 条：字段归属、非法角色、非创建者） | B4 执行 | 数仓模块未接入 `ai-agent.error-messages` 体系；独立批次评估，不在 B4 外置 |
+| 语义角色下拉的 8 个角色中文标签在前端硬编码 | B4 执行 | 属固定领域枚举，暂留代码；若角色枚举再扩，改由后端下发选项 |
 
 ## 执行日志
 
@@ -374,3 +390,4 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 | 2026-12-05 | Phase 3 B1 交互词表外置（ADV-199） | 新增 `ai-agent.interaction.*`（确认/取消识别词、确认卡文案与回传 token、澄清兜底项文案/别名/前缀）；前端确认卡只消费后端字段；发布 Nacos 并重启生效 | `api/ai-agent-service` 123 项 + `common` 69 项测试 0 失败、`@web/agent` 构建通过、`baseline-20261205-121623.json`（8/8）、GitNexus risk `critical` 已人工核实调用面 |
 | 2026-12-05 | Phase 3 B2 接口错误文案外置（ADV-200） | 新增 `ai-agent.error-messages.*`（52 键）与 `AgentErrorMessages`/`TemplateRenderer`；错误码不变，Java 侧中文默认值清零；发布 Nacos 并重启生效 | `api/ai-agent-service` 129 项 + `common` 69 项测试 0 失败、`baseline-20261205-124347.json`（8/8）、GitNexus risk `low` changed 27 affected 0 |
 | 2026-12-05 | Phase 3 B3 字面量审计闸门（ADV-201） | 扫描器 + 归属策略 + 307 条台账 + 5 项审计测试；日志/接口文档/审计元数据自动放行，业务话术只能登记为 `DEBT(B7)`；新增未登记字面量、失效条目、计数漂移均失败 | `api/ai-agent-service` 134 项 + `common` 69 项 = 203 项测试 0 失败、`baseline-20261205-125345.json`（8/8）、GitNexus changed 0 affected 0 risk `low` |
+| 2026-12-05 | Phase 1 B4 语义角色声明 UI（ADV-202） | 字段接口返回 `semanticRole`/`roleSource`，推断逻辑收敛到 `SemanticRoleResolver`；新增租户批量声明/清除接口（写权限 + 字段归属 + 角色取值全量校验后落库，声明后失效 `dw:fields`）；数据集管理页新增语义角色列与保存 | `api/data-warehouse` 49 套件/402 项测试 0 失败、`@web/data-warehouse` 构建通过 + ESLint 0 error、`baseline-20261205-133138.json`（8/8，部署新镜像后）、GitNexus 12 files/53 symbols/affected 22/risk `critical` 已人工核实 |

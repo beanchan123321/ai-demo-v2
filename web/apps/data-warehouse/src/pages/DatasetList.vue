@@ -503,6 +503,27 @@
             <el-switch v-model="row.isPrimary" :active-value="1" :inactive-value="0" size="small" />
           </template>
         </el-table-column>
+        <el-table-column label="语义角色" width="215">
+          <template #default="{ row }">
+            <span v-if="row.extField === 1" style="color: var(--el-text-color-secondary); font-size: 12px">
+              计算字段不可声明
+            </span>
+            <div v-else style="display: flex; align-items: center; gap: 6px">
+              <el-select v-model="row.declaredRole" size="small" style="width: 118px" placeholder="未声明">
+                <el-option value="" label="未声明（自动推断）" />
+                <el-option
+                  v-for="opt in semanticRoleOptions"
+                  :key="opt.value"
+                  :value="opt.value"
+                  :label="opt.label"
+                />
+              </el-select>
+              <el-tag size="small" effect="plain" :type="row.roleSource === 'DECLARED' ? 'success' : 'info'">
+                {{ row.roleSource === 'DECLARED' ? '已声明' : '推断：' + (row.semanticRole || '—') }}
+              </el-tag>
+            </div>
+          </template>
+        </el-table-column>
         <el-table-column label="操作" width="90" align="center">
           <template #default="{ row }">
             
@@ -519,6 +540,7 @@
         </el-table-column>
       </el-table>
       <div style="margin-top: 16px; text-align: right">
+        <el-button :loading="fieldRoleSaving" @click="handleSaveFieldRoles">保存语义角色</el-button>
         <el-button type="primary" :loading="fieldsSaving" @click="handleSaveFields">保存字段配置</el-button>
       </div>
     </el-drawer>
@@ -1128,7 +1150,7 @@
 <script setup>
 import { useRoute } from 'vue-router';
 import { ref, reactive, onMounted, computed, watch } from 'vue';
-import { Plus, Edit, Delete, Search, Refresh, RefreshLeft, MagicStick, Loading } from '@element-plus/icons-vue';
+import { Plus, Edit, Delete, Refresh, MagicStick, Loading } from '@element-plus/icons-vue';
 import { ElMessageBox } from 'element-plus';
 import { AiTableActions, computeTableActionColumnWidth } from '@web/shared';
 
@@ -1193,6 +1215,7 @@ import {
   exportDatasetPreviewExcel,
   getDatasetFields,
   batchEditDatasetFields,
+  declareDatasetFieldSemanticRoles,
   publishDatasetApi,
   getPublishedApiByDataset,
   updatePublishedApi,
@@ -1386,11 +1409,6 @@ function handleSearch() {
   pageParams.pageNum = 1;
   fetchDatasets();
 }
-function handleReset() {
-  searchForm.keyword = '';
-  pageParams.pageNum = 1;
-  fetchDatasets();
-}
 function handleCurrentChange(v) {
   pageParams.pageNum = v;
   fetchDatasets();
@@ -1453,7 +1471,7 @@ const handleCopyField = async row => {
     fieldsLoading.value = true;
     try {
       const r = await getDatasetFields(currentDsId.value);
-      fieldsData.value = r.data || [];
+      setFieldsData(r.data || []);
     } finally {
       fieldsLoading.value = false;
     }
@@ -1550,7 +1568,9 @@ async function handleEditDataset(row) {
       dsSqlContent.value = info.sql || '';
       dsParams.value = info.params || [];
     } else if (row.type === 'api') dsApiIndex.value = info.apiDefinitionIndex || 0;
-  } catch {}
+  } catch (e) {
+    console.warn('数据集配置解析失败，按空配置继续编辑', row.id, e);
+  }
   await handleDsChange(row.datasourceId);
   datasetDialogVisible.value = true;
 }
@@ -1571,7 +1591,9 @@ async function handleDsChange(dsId) {
       try {
         const config = JSON.parse(ds.configuration || '{}');
         apiDefinitions.value = config.apiDefinitions || [];
-      } catch {}
+      } catch (e) {
+        console.warn('数据源 API 定义解析失败，按空列表继续', ds.id, e);
+      }
       const res = await getDatasourceTables(dsId);
       tableList.value = res.data || [];
     }
@@ -1771,6 +1793,71 @@ const fieldsLoading = ref(false);
 const fieldsSaving = ref(false);
 const fieldsData = ref([]);
 const currentDsName = ref('');
+const fieldRoleSaving = ref(false);
+const fieldRoleBaseline = ref({});
+// 语义角色取值与后端 SemanticRole 枚举一一对应；空值表示未声明，由后端推断
+const semanticRoleOptions = [
+  { value: 'PERSON_NAME', label: '人员名称' },
+  { value: 'PERSON_ID', label: '人员标识' },
+  { value: 'URI', label: '访问路径' },
+  { value: 'MODULE', label: '业务模块' },
+  { value: 'TIME', label: '时间轴' },
+  { value: 'METRIC', label: '可聚合指标' },
+  { value: 'DIMENSION', label: '普通维度' },
+  { value: 'ENUM', label: '枚举值' }
+];
+
+/**
+ * 装载字段列表并记录「已声明角色」基线。
+ * 下拉框只显示显式声明值：推断角色只体现在来源标签里，避免未编辑的字段被误提交成声明。
+ */
+function setFieldsData(list) {
+  const rows = Array.isArray(list) ? list : [];
+  const baseline = {};
+  rows.forEach(f => {
+    f.declaredRole = f.roleSource === 'DECLARED' ? f.semanticRole || '' : '';
+    baseline[f.id] = f.declaredRole;
+  });
+  fieldRoleBaseline.value = baseline;
+  fieldsData.value = rows;
+}
+
+async function reloadFields(tableId) {
+  fieldsLoading.value = true;
+  try {
+    const res = await getDatasetFields(tableId);
+    setFieldsData(res.data || []);
+  } finally {
+    fieldsLoading.value = false;
+  }
+}
+
+/** 只提交发生变化的物理字段；空角色表示清除声明，回落到推断 */
+async function handleSaveFieldRoles() {
+  if (!ensurePermission('bi:dataset:edit')) return;
+  const roles = [];
+  fieldsData.value.forEach(f => {
+    if (f.extField === 1) return;
+    const next = f.declaredRole || '';
+    if (next === (fieldRoleBaseline.value[f.id] || '')) return;
+    roles.push({ fieldName: f.originName, semanticRole: next || null });
+  });
+  if (!roles.length) {
+    if (window.$message) window.$message.info('语义角色没有变化');
+    return;
+  }
+  fieldRoleSaving.value = true;
+  try {
+    await declareDatasetFieldSemanticRoles({ tableId: currentDsId.value, roles });
+    await reloadFields(currentDsId.value);
+    notifySuccess('语义角色已保存');
+  } catch (e) {
+    console.error('保存语义角色失败:', e);
+    notifyError('语义角色保存失败：' + (e?.message || '请稍后重试'));
+  } finally {
+    fieldRoleSaving.value = false;
+  }
+}
 
 // ===== 计算字段 =====
 const calcDialogVisible = ref(false);
@@ -1837,7 +1924,7 @@ async function handleSaveCalcField() {
     fieldsLoading.value = true;
     try {
       const res = await getDatasetFields(currentDsId.value);
-      fieldsData.value = res.data || [];
+      setFieldsData(res.data || []);
     } finally {
       fieldsLoading.value = false;
     }
@@ -1865,7 +1952,7 @@ async function handleShowFields(row) {
   fieldsLoading.value = true;
   try {
     const res = await getDatasetFields(row.id);
-    fieldsData.value = res.data || [];
+    setFieldsData(res.data || []);
   } catch (e) {
     console.error(e);
   } finally {

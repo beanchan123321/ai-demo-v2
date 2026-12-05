@@ -1,0 +1,96 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-202-WEB",
+  "from": "main_orchestrator",
+  "to": "vue_developer",
+  "execution_mode": "STANDARD",
+  "goal": "B4（前端半批）：数据集管理页字段抽屉新增「语义角色」列与来源标记，支持按行修改并只提交变更行，保存后重新拉取字段确认 roleSource 变为 DECLARED，清除后回落 INFERRED。",
+  "acceptance": [
+    {
+      "id": "AC-202W-1",
+      "input": "打开字段管理抽屉",
+      "expected": "每个物理字段展示语义角色下拉（8 个角色 + 未声明）与来源标记；计算字段不可声明"
+    },
+    {
+      "id": "AC-202W-2",
+      "input": "修改若干行角色后点击「保存语义角色」",
+      "expected": "只提交发生变更的行，保存成功后重新拉取字段，来源标记变为已声明"
+    },
+    {
+      "id": "AC-202W-3",
+      "input": "把已声明字段改为「未声明」并保存",
+      "expected": "提交空角色，刷新后该字段回落自动推断并显示推断来源"
+    },
+    {
+      "id": "AC-202W-4",
+      "input": "无 bi:dataset:edit 权限时操作",
+      "expected": "沿用现有 ensurePermission 拦截，不发请求"
+    },
+    {
+      "id": "AC-202W-5",
+      "input": "@web/data-warehouse 构建与 ESLint",
+      "expected": "构建成功；改动文件 ESLint 0 error"
+    }
+  ],
+  "scope": {
+    "write": [
+      "web/apps/data-warehouse/src/pages/DatasetList.vue",
+      "web/packages/shared/src/api/warehouse.js"
+    ],
+    "forbidden": [
+      "api/**",
+      "ops/**",
+      "pom.xml",
+      "web/apps/agent/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/frontend-standards.md",
+    ".agent/rules/testing-standards.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md",
+    "web/apps/data-warehouse/src/pages/DatasetList.vue",
+    "web/packages/shared/src/api/warehouse.js"
+  ],
+  "verify": [
+    "lint-js",
+    "gitnexus-detect-changes",
+    "system-verify"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-FRONTEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "web/apps/data-warehouse/src/pages/DatasetList.vue",
+    "web/packages/shared/src/api/warehouse.js"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": null,
+    "task_key": "ADV-202",
+    "issue_key": "ADV-202",
+    "parent_key": "ADV-78",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "READY"
+}

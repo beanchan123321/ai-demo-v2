@@ -3,11 +3,11 @@ package com.aidemo.api.warehouse.controller;
 import com.aidemo.api.warehouse.entity.DwDatasetDigest;
 import com.aidemo.api.warehouse.entity.DwDatasetFieldMeta;
 import com.aidemo.api.warehouse.entity.DwDatasetRecommend;
-import com.aidemo.api.warehouse.enums.SemanticRole;
 import com.aidemo.api.warehouse.service.AiDataQueryService;
 import com.aidemo.api.warehouse.service.DataIntelligenceService;
 import com.aidemo.api.warehouse.service.DatasetGroupService;
 import com.aidemo.api.warehouse.service.DatasetService;
+import com.aidemo.api.warehouse.support.SemanticRoleResolver;
 import com.aidemo.api.warehouse.vo.AggregateSpec;
 import com.aidemo.api.warehouse.vo.DatasetFieldVO;
 import com.aidemo.api.warehouse.vo.DatasetGroupVO;
@@ -55,9 +55,9 @@ public class InternalOntologyController {
     /** 字段解释优先级：AI 语义 > 数据集字段名 > 原始物理列名 */
     static final String FIELD_PRIORITY = "AI_DISPLAY_NAME_OR_DESCRIPTION > DATASET_FIELD_NAME > ORIGIN_COLUMN";
     /** 语义角色来源：数据侧声明 */
-    static final String ROLE_SOURCE_DECLARED = "DECLARED";
+    static final String ROLE_SOURCE_DECLARED = SemanticRoleResolver.ROLE_SOURCE_DECLARED;
     /** 语义角色来源：按字段类型/分组推断（未声明时的兜底） */
-    static final String ROLE_SOURCE_INFERRED = "INFERRED";
+    static final String ROLE_SOURCE_INFERRED = SemanticRoleResolver.ROLE_SOURCE_INFERRED;
 
     private final DatasetService datasetService;
     private final DatasetGroupService datasetGroupService;
@@ -273,43 +273,22 @@ public class InternalOntologyController {
         return colName;
     }
 
-    /** 时间列命名特征：time/date/timestamp/ts 结尾、_at 结尾，或中文「时间/日期」 */
-    private static final java.util.regex.Pattern TIME_COLUMN_NAME = java.util.regex.Pattern.compile(
-            "(^|_)(time|date|datetime|timestamp|ts)$|time$|date$|_at$|时间|日期",
-            java.util.regex.Pattern.CASE_INSENSITIVE);
-    /** 耗时/时长类列虽以 time 结尾，但语义是指标而不是时间轴 */
-    private static final java.util.regex.Pattern DURATION_NAME = java.util.regex.Pattern.compile(
-            "duration|elapsed|latency|cost|耗时|时长|用时", java.util.regex.Pattern.CASE_INSENSITIVE);
-    /** 标识类列（主键/外键）即使被标成量化列，也不能当指标 */
-    private static final java.util.regex.Pattern ID_LIKE_COLUMN = java.util.regex.Pattern.compile(
-            "(^|_)id$|_id$|^id$", java.util.regex.Pattern.CASE_INSENSITIVE);
-    /** 只有数值型物理列才可能是指标；text/varchar 等即使被标成量化列也只能是维度 */
-    private static final java.util.regex.Pattern NUMERIC_TYPE = java.util.regex.Pattern.compile(
-            "^(?:tinyint|smallint|mediumint|int|integer|bigint|long|short|byte|float|double|real|decimal|numeric|number|money|unsigned.*|signed.*)$",
-            java.util.regex.Pattern.CASE_INSENSITIVE);
-
     /**
      * 字段语义角色：<b>声明优先，推断兜底</b>。
      *
      * <p>声明值来自 {@code dw_dataset_field_meta.semantic_role}，能表达推断做不到的
      * 人员列 / 路径列 / 模块列；未声明时退回 {@link #resolveSemanticType}，
      * 枚举字段（有 enum_values）优先标为 ENUM。
+     *
+     * <p>实现委托 {@link SemanticRoleResolver}，与数据集管理页共用同一套判定。
      */
     static String resolveSemanticRole(String colName, DatasetFieldVO field, DwDatasetFieldMeta meta) {
-        SemanticRole declared = SemanticRole.of(meta == null ? null : meta.getSemanticRole());
-        if (declared != null) {
-            return declared.name();
-        }
-        if (meta != null && notBlank(meta.getEnumValues())) {
-            return SemanticRole.ENUM.name();
-        }
-        return resolveSemanticType(colName, field, meta);
+        return SemanticRoleResolver.resolveRole(colName, field, meta);
     }
 
     /** 语义角色来源：有合法声明为 DECLARED，否则 INFERRED。 */
     static String resolveRoleSource(DwDatasetFieldMeta meta) {
-        return SemanticRole.of(meta == null ? null : meta.getSemanticRole()) != null
-                ? ROLE_SOURCE_DECLARED : ROLE_SOURCE_INFERRED;
+        return SemanticRoleResolver.resolveRoleSource(meta);
     }
 
     /**
@@ -320,28 +299,7 @@ public class InternalOntologyController {
      * 这里按「物理类型 → 列名/中文名 → 分组类型」的顺序推断，并显式排除耗时类与标识类误判。
      */
     static String resolveSemanticType(String colName, DatasetFieldVO field, DwDatasetFieldMeta meta) {
-        String type = field == null || field.getType() == null ? "" : field.getType().toUpperCase(Locale.ROOT);
-        if (type.contains("DATE") || type.contains("TIME")) {
-            return "TIME";
-        }
-        String displayName = meta == null || meta.getDisplayName() == null ? "" : meta.getDisplayName();
-        boolean durationLike = DURATION_NAME.matcher(colName == null ? "" : colName).find()
-                || DURATION_NAME.matcher(displayName).find();
-        if (!durationLike && colName != null && TIME_COLUMN_NAME.matcher(colName).find()) {
-            return "TIME";
-        }
-        if (field == null || !"q".equalsIgnoreCase(field.getGroupType())) {
-            return "DIMENSION";
-        }
-        if (Integer.valueOf(1).equals(field.getIsPrimary())
-                || (colName != null && ID_LIKE_COLUMN.matcher(colName).find())) {
-            return "DIMENSION";
-        }
-        String baseType = type.contains("(") ? type.substring(0, type.indexOf('(')).trim() : type;
-        if (!NUMERIC_TYPE.matcher(baseType).matches()) {
-            return "DIMENSION";
-        }
-        return "METRIC";
+        return SemanticRoleResolver.resolveSemanticType(colName, field, meta);
     }
 
     /**

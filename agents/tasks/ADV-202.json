@@ -1,0 +1,137 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-202",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "B4（后端半批）：让数据集字段接口直接返回 semanticRole / roleSource（声明优先、推断兜底），并新增租户侧批量声明/清除语义角色接口，写权限、字段归属与角色取值全量校验后再落库，声明后即时失效 dw:fields 缓存。",
+  "acceptance": [
+    {
+      "id": "AC-202-1",
+      "input": "某数据集字段已声明 semantic_role=URI，调用 POST /api/warehouse/dataset/fields",
+      "expected": "该字段返回 semanticRole=URI 且 roleSource=DECLARED；未声明字段返回推断角色且 roleSource=INFERRED"
+    },
+    {
+      "id": "AC-202-2",
+      "input": "对已有声明字段提交空 semanticRole，再调用字段列表",
+      "expected": "声明被清除，字段回落推断角色且 roleSource=INFERRED"
+    },
+    {
+      "id": "AC-202-3",
+      "input": "批量请求中混入非法角色值或不属于该数据集的字段名",
+      "expected": "整体 400 拒绝，不写入任何一行"
+    },
+    {
+      "id": "AC-202-4",
+      "input": "非数据集创建者调用声明接口",
+      "expected": "403 拒绝且不落库"
+    },
+    {
+      "id": "AC-202-5",
+      "input": "声明成功后立即读取字段列表（存在 dw:fields 缓存）",
+      "expected": "读到最新声明值，不出现旧缓存"
+    },
+    {
+      "id": "AC-202-6",
+      "input": "api/data-warehouse 模块测试",
+      "expected": "0 失败，既有 catalog 语义角色契约不回归"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/vo/DatasetFieldVO.java",
+      "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/vo/DatasetFieldSemanticRoleRequest.java",
+      "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/support/SemanticRoleResolver.java",
+      "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/controller/DatasetController.java",
+      "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/controller/DatasetFieldSemanticRoleController.java",
+      "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/controller/InternalOntologyController.java",
+      "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/service/DatasetService.java",
+      "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/service/DataIntelligenceService.java",
+      "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/service/impl/DatasetServiceImpl.java",
+      "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/service/impl/DataIntelligenceServiceImpl.java",
+      "api/data-warehouse/src/main/resources/mapper/DwDatasetFieldMetaMapper.xml",
+      "api/data-warehouse/src/test/java/com/aidemo/api/warehouse/support/SemanticRoleResolverTest.java",
+      "api/data-warehouse/src/test/java/com/aidemo/api/warehouse/service/impl/DataIntelligenceServiceImplBatchRoleTest.java",
+      "api/data-warehouse/src/test/java/com/aidemo/api/warehouse/controller/DatasetFieldSemanticRoleControllerTest.java",
+      "api/data-warehouse/src/test/java/com/aidemo/api/warehouse/service/impl/DatasetServiceImplFieldRoleTest.java",
+      "api/data-warehouse/src/test/java/com/aidemo/api/warehouse/service/impl/DatasetServiceImplPreviewFieldTest.java",
+      "api/data-warehouse/src/test/java/com/aidemo/api/warehouse/service/impl/DatasetServiceImplPublishGuardTest.java",
+      "api/data-warehouse/src/test/java/com/aidemo/api/warehouse/service/impl/DatasetServiceImplCalcFieldGuardTest.java"
+    ],
+    "forbidden": [
+      "web/**",
+      "ops/**",
+      "pom.xml",
+      "api/ai-agent-service/**",
+      "api/ontology-service/**",
+      "api/data-warehouse/src/main/resources/db/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/backend-standards.md",
+    ".agent/rules/testing-standards.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/vo/DatasetFieldVO.java",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/enums/SemanticRole.java",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/controller/InternalOntologyController.java",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/controller/InternalDatasetFieldMetaController.java",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/service/impl/DatasetServiceImpl.java",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/service/impl/DataIntelligenceServiceImpl.java"
+  ],
+  "verify": [
+    "java-compile",
+    "java-verify",
+    "gitnexus-detect-changes",
+    "system-verify"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/vo/DatasetFieldVO.java",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/vo/DatasetFieldSemanticRoleRequest.java",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/support/SemanticRoleResolver.java",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/controller/DatasetController.java",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/controller/DatasetFieldSemanticRoleController.java",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/controller/InternalOntologyController.java",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/service/DatasetService.java",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/service/DataIntelligenceService.java",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/service/impl/DatasetServiceImpl.java",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/service/impl/DataIntelligenceServiceImpl.java",
+    "api/data-warehouse/src/main/resources/mapper/DwDatasetFieldMetaMapper.xml",
+    "api/data-warehouse/src/test/java/com/aidemo/api/warehouse/support/SemanticRoleResolverTest.java",
+    "api/data-warehouse/src/test/java/com/aidemo/api/warehouse/service/impl/DataIntelligenceServiceImplBatchRoleTest.java",
+    "api/data-warehouse/src/test/java/com/aidemo/api/warehouse/controller/DatasetFieldSemanticRoleControllerTest.java",
+    "api/data-warehouse/src/test/java/com/aidemo/api/warehouse/service/impl/DatasetServiceImplFieldRoleTest.java"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": null,
+    "task_key": "ADV-202",
+    "issue_key": "ADV-202",
+    "parent_key": "ADV-78",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "READY"
+}

@@ -10,7 +10,7 @@ class DatasetServiceImplPreviewFieldTest {
     @Test
     void usesPhysicalOriginNameInsteadOfEditableDisplayNameForDorisPreview() {
         DatasetServiceImpl service = new DatasetServiceImpl(
-                null, null, null, null, new ObjectMapper(), null, null, null, null, null, null, null); // by CHB（构造器新增 dataBiClient / monitorRefClient 参数）
+                null, null, null, null, new ObjectMapper(), null, null, null, null, null, null, null, null); // by CHB（构造器新增 dataBiClient / monitorRefClient 参数）
         DwDatasetField field = new DwDatasetField();
         field.setId(10L);
         field.setOriginName("meeting_id");
@@ -21,7 +21,7 @@ class DatasetServiceImplPreviewFieldTest {
     @Test
     void buildsReferencedPreviewColumnUsingDerivedColumnAlias() {
         DatasetServiceImpl service = new DatasetServiceImpl(
-                null, null, null, null, new ObjectMapper(), null, null, null, null, null, null, null); // by CHB（构造器新增 dataBiClient / monitorRefClient 参数）
+                null, null, null, null, new ObjectMapper(), null, null, null, null, null, null, null, null); // by CHB（构造器新增 dataBiClient / monitorRefClient 参数）
         DwDatasetField physical = new DwDatasetField();
         physical.setId(11L);
         physical.setOriginName("meeting_id");
@@ -38,7 +38,7 @@ class DatasetServiceImplPreviewFieldTest {
     @Test
     void buildsCalculatedPreviewColumnFromConfiguredExpression() {
         DatasetServiceImpl service = new DatasetServiceImpl(
-                null, null, null, null, new ObjectMapper(), null, null, null, null, null, null, null); // by CHB（构造器新增 dataBiClient / monitorRefClient 参数）
+                null, null, null, null, new ObjectMapper(), null, null, null, null, null, null, null, null); // by CHB（构造器新增 dataBiClient / monitorRefClient 参数）
         DwDatasetField field = new DwDatasetField();
         field.setId(123L);
         field.setOriginName("`attendee_count` + 1");

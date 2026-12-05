@@ -175,6 +175,11 @@ export function batchEditDatasetFields(data) {
   return request({ url: '/warehouse/dataset/fields/batchEdit', method: 'post', data, processing: false });
 }
 
+// 字段语义角色声明：semanticRole 传 null/空表示清除声明，回落到自动推断
+export function declareDatasetFieldSemanticRoles(data) {
+  return request({ url: '/warehouse/dataset/fields/semanticRoles', method: 'post', data, processing: false });
+}
+
 // ── 同步任务 ─────────────────────────────────────
 // 后端 Controller: /api/warehouse/sync
 

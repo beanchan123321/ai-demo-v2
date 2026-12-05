@@ -7,6 +7,7 @@ import com.aidemo.api.warehouse.entity.DwDatasetField;
 import com.aidemo.api.warehouse.entity.DwDatasetTable;
 import com.aidemo.api.warehouse.entity.DwDatasource;
 import com.aidemo.api.warehouse.mapper.DwDatasetFieldMapper;
+import com.aidemo.api.warehouse.mapper.DwDatasetFieldMetaMapper;
 import com.aidemo.api.warehouse.mapper.DwDatasetTableMapper;
 import com.aidemo.api.warehouse.mapper.DwDatasourceMapper;
 import com.aidemo.api.warehouse.mapper.DwPublishedApiMapper;
@@ -56,7 +57,8 @@ class DatasetServiceImplCalcFieldGuardTest {
                 new ObjectMapper(), new BiSqlValidator(), mock(SqlParamInjector.class),
                 mock(DorisConfig.class), mock(DwPublishedApiMapper.class),
                 new PublishedApiParamGuard(new ObjectMapper()),
-                mock(DataBiClient.class), mock(MonitorRefClient.class));
+                mock(DataBiClient.class), mock(MonitorRefClient.class),
+                mock(DwDatasetFieldMetaMapper.class));
     }
     private DatasetCalcFieldRequest request(Long tableId, String expression) {
         DatasetCalcFieldRequest request = new DatasetCalcFieldRequest();

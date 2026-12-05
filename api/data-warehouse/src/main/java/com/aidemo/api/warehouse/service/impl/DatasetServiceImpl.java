@@ -7,10 +7,12 @@ import com.aidemo.api.warehouse.config.DorisConfig;
 import com.aidemo.api.warehouse.client.DataBiClient; // by CHB（引用关系改走服务调用，不跨库）
 import com.aidemo.api.warehouse.client.MonitorRefClient; // by CHB（监控侧引用：监控规则/AI 报告任务）
 import com.aidemo.api.warehouse.entity.DwDatasetField;
+import com.aidemo.api.warehouse.entity.DwDatasetFieldMeta;
 import com.aidemo.api.warehouse.entity.DwDatasetTable;
 import com.aidemo.api.warehouse.entity.DwDatasource;
 import com.aidemo.api.warehouse.entity.DwPublishedApi; // by [GLM] ZR（发布接口引用通道）
 import com.aidemo.api.warehouse.mapper.DwDatasetFieldMapper;
+import com.aidemo.api.warehouse.mapper.DwDatasetFieldMetaMapper;
 import com.aidemo.api.warehouse.mapper.DwDatasetTableMapper;
 import com.aidemo.api.warehouse.mapper.DwDatasourceMapper;
 import com.aidemo.api.warehouse.provider.ApiProvider;
@@ -21,6 +23,7 @@ import com.aidemo.api.warehouse.provider.QueryResult;
 import com.aidemo.api.warehouse.service.DatasetService;
 import com.aidemo.api.warehouse.service.PublishedApiParamGuard;
 import com.aidemo.api.warehouse.service.SqlParamInjector;
+import com.aidemo.api.warehouse.support.SemanticRoleResolver;
 import com.aidemo.api.warehouse.vo.DatasetCalcFieldRequest;
 import com.aidemo.api.warehouse.vo.DatasetFieldBatchEditRequest;
 import com.aidemo.api.warehouse.vo.DatasetFieldVO;
@@ -44,6 +47,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -120,6 +124,7 @@ public class DatasetServiceImpl implements DatasetService {
     private final PublishedApiParamGuard publishedApiParamGuard; // by [GLM] ZR（编辑已发布数据集时的参数准入复核）
     private final DataBiClient dataBiClient; // by CHB（大屏引用关系走 data-bi 服务调用）
     private final MonitorRefClient monitorRefClient; // by CHB（监控规则/AI 报告任务引用走 monitor-service）
+    private final DwDatasetFieldMetaMapper fieldMetaMapper; // 字段语义角色声明（管理页与 catalog 共用解析）
     /**
      * 引用检查服务不可用时的删除策略开关（默认 fail-closed 拦截）。
      * 仅单模块调试环境（data-bi/monitor 未启动）临时置 true 放行；生产保持 false。
@@ -743,9 +748,39 @@ public class DatasetServiceImpl implements DatasetService {
     @org.springframework.cache.annotation.Cacheable(value = "dw:fields", key = "#tableId")
     public List<DatasetFieldVO> getFields(Long tableId) {
         log.info("[getFields] 查询数据集字段, tableId={}", tableId);
-        return fieldMapper.selectByTableId(tableId).stream()
+        List<DatasetFieldVO> fields = fieldMapper.selectByTableId(tableId).stream()
                 .map(DatasetFieldVO::fromEntity)
                 .collect(Collectors.toList());
+        applySemanticRoles(tableId, fields);
+        return fields;
+    }
+
+    /**
+     * 为字段补齐语义角色与来源：声明优先、推断兜底。
+     *
+     * <p>管理页与 Agent 读同一份结果，避免「页面看到的值」与「下游用的值」不一致。
+     */
+    private void applySemanticRoles(Long datasetId, List<DatasetFieldVO> fields) {
+        if (fields == null || fields.isEmpty()) {
+            return;
+        }
+        Map<String, DwDatasetFieldMeta> metaByColumn = new LinkedHashMap<>();
+        List<DwDatasetFieldMeta> metas = fieldMetaMapper.selectByDatasetId(datasetId);
+        if (metas != null) {
+            for (DwDatasetFieldMeta meta : metas) {
+                if (meta.getFieldName() != null) {
+                    metaByColumn.put(meta.getFieldName().trim().toLowerCase(Locale.ROOT), meta);
+                }
+            }
+        }
+        for (DatasetFieldVO field : fields) {
+            String colName = field.getOriginName() != null && !field.getOriginName().isBlank()
+                    ? field.getOriginName() : field.getName();
+            DwDatasetFieldMeta meta = colName == null
+                    ? null : metaByColumn.get(colName.trim().toLowerCase(Locale.ROOT));
+            field.setSemanticRole(SemanticRoleResolver.resolveRole(colName, field, meta));
+            field.setRoleSource(SemanticRoleResolver.resolveRoleSource(meta));
+        }
     }
     /**
      * 批量编辑字段属性（维度/度量/启用）

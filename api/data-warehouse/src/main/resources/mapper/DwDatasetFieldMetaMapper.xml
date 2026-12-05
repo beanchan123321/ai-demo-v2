@@ -46,7 +46,7 @@
 
     <update id="updateSemanticRole">
         UPDATE dw_dataset_field_meta
-        SET semantic_role = #{semanticRole}, update_time = NOW()
+        SET semantic_role = #{semanticRole,jdbcType=VARCHAR}, update_time = NOW()
         WHERE dataset_id = #{datasetId} AND field_name = #{fieldName}
     </update>
 

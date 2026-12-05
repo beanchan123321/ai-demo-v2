@@ -11,6 +11,7 @@ import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.util.IdUtil;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.LinkedHashMap;
@@ -78,6 +79,7 @@ public class DataIntelligenceServiceImpl implements DataIntelligenceService {
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
+    @CacheEvict(value = "dw:fields", allEntries = true)
     public void saveFieldMetas(List<DwDatasetFieldMeta> metas) {
         if (metas == null || metas.isEmpty()) {
             return;
@@ -130,6 +132,7 @@ public class DataIntelligenceServiceImpl implements DataIntelligenceService {
      */
     @Override
     @Transactional(rollbackFor = Exception.class)
+    @CacheEvict(value = "dw:fields", allEntries = true)
     public boolean declareFieldSemanticRole(Long datasetId, String fieldName, String semanticRole) {
         SemanticRole role = SemanticRole.requireValid(semanticRole);
         String field = fieldName == null ? "" : fieldName.trim();
@@ -151,6 +154,70 @@ public class DataIntelligenceServiceImpl implements DataIntelligenceService {
         log.info("[declareFieldSemanticRole] 新建字段元数据并声明角色, datasetId={}, field={}, role={}, inserted={}",
                 datasetId, field, role.name(), inserted);
         return inserted;
+    }
+    /**
+     * 清除单个字段的语义角色声明，使其回落到推断值。
+     *
+     * @param datasetId 数据集 ID
+     * @param fieldName 物理字段名
+     * @return 是否实际清除了声明
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    @CacheEvict(value = "dw:fields", allEntries = true)
+    public boolean clearFieldSemanticRole(Long datasetId, String fieldName) {
+        String field = fieldName == null ? "" : fieldName.trim();
+        if (field.isEmpty()) {
+            throw new BusinessException(400, "fieldName 不能为空");
+        }
+        int cleared = fieldMetaMapper.updateSemanticRole(datasetId, field, null);
+        log.info("[clearFieldSemanticRole] 清除语义角色声明, datasetId={}, field={}, cleared={}",
+                datasetId, field, cleared);
+        return cleared > 0;
+    }
+    /**
+     * 批量声明或清除字段语义角色。
+     *
+     * <p>两段式：先全量校验（字段名 + 角色取值），全部通过后才写库，
+     * 避免「前几行已写入、后一行非法」的部分写入。
+     *
+     * @param datasetId           数据集 ID
+     * @param semanticRoleByField 物理列名 → 角色编码（null/空表示清除）
+     * @return 实际写入或清除的字段数
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    @CacheEvict(value = "dw:fields", allEntries = true)
+    public int applyFieldSemanticRoles(Long datasetId, Map<String, String> semanticRoleByField) {
+        if (semanticRoleByField == null || semanticRoleByField.isEmpty()) {
+            return 0;
+        }
+        Map<String, SemanticRole> planned = new LinkedHashMap<>();
+        for (Map.Entry<String, String> entry : semanticRoleByField.entrySet()) {
+            String field = entry.getKey() == null ? "" : entry.getKey().trim();
+            if (field.isEmpty()) {
+                throw new BusinessException(400, "fieldName 不能为空");
+            }
+            String raw = entry.getValue();
+            planned.put(field, raw == null || raw.isBlank() ? null : SemanticRole.requireValid(raw));
+        }
+        int affected = 0;
+        for (Map.Entry<String, SemanticRole> entry : planned.entrySet()) {
+            String role = entry.getValue() == null ? null : entry.getValue().name();
+            int updated = fieldMetaMapper.updateSemanticRole(datasetId, entry.getKey(), role);
+            if (updated == 0 && role != null) {
+                DwDatasetFieldMeta meta = new DwDatasetFieldMeta();
+                meta.setId(IdUtil.nextId());
+                meta.setDatasetId(datasetId);
+                meta.setFieldName(entry.getKey());
+                meta.setSemanticRole(role);
+                updated = fieldMetaMapper.insert(meta);
+            }
+            affected += updated > 0 ? 1 : 0;
+        }
+        log.info("[applyFieldSemanticRoles] 语义角色批量落库完成, datasetId={}, requested={}, affected={}",
+                datasetId, planned.size(), affected);
+        return affected;
     }
     /**
      * 保存查询推荐配置
