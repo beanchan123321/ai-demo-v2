@@ -123,6 +123,24 @@ ai-agent:
     placeholder-signal: "[校验未通过] UNFILLED_PLACEHOLDER：上一轮回答含未填充的方括号占位符。"
     missing-aggregate-signal: "[校验未通过] MISSING_AGGREGATE_RESULT：datasetId={id}（{name}）。"
     tool-cap-signal: "[工具上限] 本轮工具调用已达上限。"
+  # 确定性回答（用户可见）文案模板：代码只填运行时事实，措辞放配置。
+  # 占位符只允许「数值 / 列表 / 已渲染子块」三类；稳定值可在 Nacos 覆盖。
+  answer-templates:
+    count-answer: "{scope}{dataset}{conditions}共 {count} 条。（数据集：{dataset}，时间字段：{timeField}{columns}）"
+    scope-single-day: "{day} 全天（00:00:00–24:00:00）"
+    scope-range: "{start} 至 {end}（含首尾两天）"
+    range-header: "「{dataset}」{conditions}按天统计（{start} 至 {end}）：\n\n| 日期 | 条数 |\n| --- | ---: |"
+    range-row: "\n| {day} | {count} |"
+    range-total: "\n\n合计 {total} 条。（数据集：{dataset}，时间字段：{timeField}{columns}）"
+    unresolved-header: "无法按{conditions}统计{dataset}：{problems}。"
+    unresolved-condition-item: "「{condition}」"
+    unresolved-missing-field: "没有能匹配「{subject}」的字段"
+    unresolved-bad-enum: "字段「{label}」不支持取值「{value}」，可选值：{options}"
+    unresolved-bad-value: "字段「{label}」无法按「{value}」过滤"
+    unresolved-available-fields: "当前数据集可用字段：{fields}。"
+    unresolved-no-result: "本次没有生成统计结果；"
+    unresolved-missing-field-advice: "如需按该条件统计，请先补充包含该字段的数据集。"
+    unresolved-bad-value-advice: "请改用该字段支持的取值后重试。"
 
 management:
   endpoints:

@@ -78,5 +78,14 @@ class AiAgentPropertiesBindingTest {
         assertTrue(feedback.getEnumValueNotDeclared().contains("{options}"));
         assertTrue(feedback.getColumnNotFound().contains("{columns}"));
         assertFalse(feedback.getPlaceholderSignal().isBlank());
+
+        // 用户可见的确定性回答文案同样来自配置模板，代码只填运行时事实
+        AiAgentProperties.AnswerTemplates answerTemplates = properties.getAnswerTemplates();
+        assertNotNull(answerTemplates);
+        assertTrue(answerTemplates.getCountAnswer().contains("{count}"));
+        assertTrue(answerTemplates.getRangeHeader().contains("| 日期 | 条数 |"));
+        assertTrue(answerTemplates.getRangeRow().contains("{day}"));
+        assertTrue(answerTemplates.getUnresolvedBadEnum().contains("{options}"));
+        assertFalse(answerTemplates.getUnresolvedNoResult().isBlank());
     }
 }

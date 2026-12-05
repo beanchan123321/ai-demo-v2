@@ -2923,12 +2923,17 @@ public class AgentOrchestratorService {
             return null;
         }
         String display = datasetDisplayName(datasetName);
+        AiAgentProperties.AnswerTemplates at = properties.getAnswerTemplates();
         String scopeText = range
-                ? start + " 至 " + end + "（含首尾两天）"
-                : start + " 全天（00:00:00–24:00:00）";
-        return DeterministicAnswer.normal(scopeText + display + conditions.describe()
-                + "共 " + count + " 条。"
-                + "（数据集：" + display + "，时间字段：" + timeField + conditions.describeColumns() + "）");
+                ? tpl(at.getScopeRange(), "start", start.toString(), "end", end.toString())
+                : tpl(at.getScopeSingleDay(), "day", start.toString());
+        return DeterministicAnswer.normal(tpl(at.getCountAnswer(),
+                "scope", scopeText,
+                "dataset", display,
+                "conditions", conditions.describe(),
+                "count", String.valueOf(count),
+                "timeField", timeField,
+                "columns", conditions.describeColumns()));
     }
 
     /** 当天时间边界：左闭右开，避免跨天重复统计 */
@@ -2963,11 +2968,12 @@ public class AgentOrchestratorService {
         List<DatasetQuestionParser.Condition> unresolved = conditions.unresolved();
         List<String> problems = new ArrayList<>();
         boolean missingField = false;
+        AiAgentProperties.AnswerTemplates at = properties.getAnswerTemplates();
         for (DatasetQuestionParser.Condition condition : unresolved) {
             JsonNode field = DatasetQuestionParser.findFieldBySubject(card, condition.subject());
             if (field == null) {
                 missingField = true;
-                problems.add("没有能匹配「" + condition.subject() + "」的字段");
+                problems.add(tpl(at.getUnresolvedMissingField(), "subject", condition.subject()));
                 continue;
             }
             String label = field.path("displayName").asText("");
@@ -2982,32 +2988,36 @@ public class AgentOrchestratorService {
                     .filter(value -> value != null && !value.isBlank())
                     .forEach(options::add);
             if (!options.isEmpty()) {
-                problems.add("字段「" + label + "」不支持取值「" + condition.value()
-                        + "」，可选值：" + String.join("、", options));
+                problems.add(tpl(at.getUnresolvedBadEnum(),
+                        "label", label,
+                        "value", condition.value(),
+                        "options", String.join("、", options)));
             } else {
-                problems.add("字段「" + label + "」无法按「" + condition.value() + "」过滤");
+                problems.add(tpl(at.getUnresolvedBadValue(),
+                        "label", label,
+                        "value", condition.value()));
             }
         }
-        StringBuilder sb = new StringBuilder("无法按");
+        StringBuilder conditionsText = new StringBuilder();
         for (int i = 0; i < unresolved.size(); i++) {
             if (i > 0) {
-                sb.append("、");
+                conditionsText.append("、");
             }
-            sb.append("「").append(unresolved.get(i)).append("」");
+            conditionsText.append(tpl(at.getUnresolvedConditionItem(),
+                    "condition", String.valueOf(unresolved.get(i))));
         }
-        sb.append("统计").append(display).append("：").append(String.join("；", problems)).append("。");
+        StringBuilder sb = new StringBuilder(tpl(at.getUnresolvedHeader(),
+                "conditions", conditionsText.toString(),
+                "dataset", display,
+                "problems", String.join("；", problems)));
         if (missingField) {
             String fields = describeAvailableFields(card);
             if (!fields.isBlank()) {
-                sb.append("当前数据集可用字段：").append(fields).append("。");
+                sb.append(tpl(at.getUnresolvedAvailableFields(), "fields", fields));
             }
         }
-        sb.append("本次没有生成统计结果；");
-        if (missingField) {
-            sb.append("如需按该条件统计，请先补充包含该字段的数据集。");
-        } else {
-            sb.append("请改用该字段支持的取值后重试。");
-        }
+        sb.append(at.getUnresolvedNoResult());
+        sb.append(missingField ? at.getUnresolvedMissingFieldAdvice() : at.getUnresolvedBadValueAdvice());
         return sb.toString();
     }
 
@@ -3728,11 +3738,12 @@ public class AgentOrchestratorService {
             return null;
         }
         String display = datasetDisplayName(datasetName);
-        StringBuilder sb = new StringBuilder();
-        sb.append("「").append(display).append("」")
-                .append(conditions.describe()).append("按天统计（")
-                .append(start).append(" 至 ").append(end).append("）：\n\n")
-                .append("| 日期 | 条数 |\n| --- | ---: |");
+        AiAgentProperties.AnswerTemplates at = properties.getAnswerTemplates();
+        StringBuilder sb = new StringBuilder(tpl(at.getRangeHeader(),
+                "dataset", display,
+                "conditions", conditions.describe(),
+                "start", start.toString(),
+                "end", end.toString()));
         long total = 0;
         for (LocalDate day = start; !day.isAfter(end); day = day.plusDays(1)) {
             List<Map<String, Object>> filters = new ArrayList<>(dayFilters(timeField, day));
@@ -3743,10 +3754,13 @@ public class AgentOrchestratorService {
                 return null;
             }
             total += count;
-            sb.append("\n| ").append(day).append(" | ").append(count).append(" |");
+            sb.append(tpl(at.getRangeRow(), "day", day.toString(), "count", String.valueOf(count)));
         }
-        sb.append("\n\n合计 ").append(total).append(" 条。（数据集：").append(display)
-                .append("，时间字段：").append(timeField).append(conditions.describeColumns()).append("）");
+        sb.append(tpl(at.getRangeTotal(),
+                "total", String.valueOf(total),
+                "dataset", display,
+                "timeField", timeField,
+                "columns", conditions.describeColumns()));
         log.info("[SubSpecialist] 确定性区间按天统计: datasetId={}, start={}, end={}, total={}",
                 datasetId, start, end, total);
         return DeterministicAnswer.normal(sb.toString());

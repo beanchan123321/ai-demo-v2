@@ -71,6 +71,13 @@ public class AiAgentProperties {
      * {@code {times}}，由编排层填充运行时事实。
      */
     private ModelFeedback feedback = new ModelFeedback();
+    /**
+     * 确定性回答（用户可见）的文案模板。代码只负责填运行时事实，措辞放配置：
+     * 调整口径不必改代码，Nacos {@code ai-agent-service.yaml} 可覆盖。
+     *
+     * <p>与 {@link ModelFeedback} 的区别：feedback 面向模型上下文，这里面向最终用户答案。
+     */
+    private AnswerTemplates answerTemplates = new AnswerTemplates();
 
     /** 单条「动作词 -> 路径片段」映射，字段名必须是 ASCII。 */
     @Data
@@ -148,6 +155,49 @@ public class AiAgentProperties {
         private String missingAggregateSignal = "[校验未通过] MISSING_AGGREGATE_RESULT：datasetId={id}（{name}）。";
         /** 校验信号：本轮工具调用已达上限 */
         private String toolCapSignal = "[工具上限] 本轮工具调用已达上限。";
+    }
+
+    /**
+     * 确定性回答（用户可见）文案模板。
+     *
+     * <p>只允许「数值 / 列表 / 已渲染子块」三类占位符，避免模板退化成新的逻辑分支。
+     * 字段名是 ASCII 配置键，值由编排层用运行时事实填充。
+     */
+    @Data
+    public static class AnswerTemplates {
+        /** 单日/区间计数结论 */
+        private String countAnswer = "{scope}{dataset}{conditions}共 {count} 条。"
+                + "（数据集：{dataset}，时间字段：{timeField}{columns}）";
+        /** 单日范围描述 */
+        private String scopeSingleDay = "{day} 全天（00:00:00–24:00:00）";
+        /** 区间范围描述（含首尾） */
+        private String scopeRange = "{start} 至 {end}（含首尾两天）";
+        /** 区间按天统计：标题与表头 */
+        private String rangeHeader = "「{dataset}」{conditions}按天统计（{start} 至 {end}）：\n\n"
+                + "| 日期 | 条数 |\n| --- | ---: |";
+        /** 区间按天统计：数据行 */
+        private String rangeRow = "\n| {day} | {count} |";
+        /** 区间按天统计：合计 */
+        private String rangeTotal = "\n\n合计 {total} 条。"
+                + "（数据集：{dataset}，时间字段：{timeField}{columns}）";
+        /** 条件无法映射：主句 */
+        private String unresolvedHeader = "无法按{conditions}统计{dataset}：{problems}。";
+        /** 条件无法映射：单个条件的引用形式 */
+        private String unresolvedConditionItem = "「{condition}」";
+        /** 条件无法映射：数据集没有该字段 */
+        private String unresolvedMissingField = "没有能匹配「{subject}」的字段";
+        /** 条件无法映射：字段存在但取值不在声明枚举内 */
+        private String unresolvedBadEnum = "字段「{label}」不支持取值「{value}」，可选值：{options}";
+        /** 条件无法映射：字段存在但无法按该值过滤 */
+        private String unresolvedBadValue = "字段「{label}」无法按「{value}」过滤";
+        /** 条件无法映射：可用字段清单 */
+        private String unresolvedAvailableFields = "当前数据集可用字段：{fields}。";
+        /** 条件无法映射：明确未生成结果 */
+        private String unresolvedNoResult = "本次没有生成统计结果；";
+        /** 条件无法映射：缺字段时的建议 */
+        private String unresolvedMissingFieldAdvice = "如需按该条件统计，请先补充包含该字段的数据集。";
+        /** 条件无法映射：取值不支持时的建议 */
+        private String unresolvedBadValueAdvice = "请改用该字段支持的取值后重试。";
     }
 
     /** 转成查询用的字典，忽略缺 token 或 uri 的条目。 */

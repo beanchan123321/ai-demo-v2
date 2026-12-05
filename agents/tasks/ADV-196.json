@@ -1,0 +1,94 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-196",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "Phase 3 第一批：把单日/区间计数、区间按天统计、条件无法映射说明的确定性中文句式迁到 ai-agent.answer-templates.* 配置模板，代码只填充运行时事实；模板默认值保留在配置类，Nacos 可覆盖。",
+  "acceptance": [
+    {
+      "id": "AC-196-1",
+      "input": "覆盖 ai-agent.answer-templates.count-answer 为带前缀的模板",
+      "expected": "计数回答使用覆盖后的模板，文本随之变化"
+    },
+    {
+      "id": "AC-196-2",
+      "input": "未覆盖模板时的单日/区间计数与按天统计",
+      "expected": "输出与改动前一致，基线 8/8 不回归"
+    },
+    {
+      "id": "AC-196-3",
+      "input": "条件无法映射到数据集字段",
+      "expected": "说明文案来自模板，仍明确「未生成统计结果」并给出可用字段"
+    },
+    {
+      "id": "AC-196-4",
+      "input": "api/ai-agent-service 模块测试 + 配置绑定测试",
+      "expected": "测试通过，answer-templates 能从 application.yaml 绑定"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java",
+      "api/ai-agent-service/src/main/resources/application.yaml",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/AgentOrchestratorServiceTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/config/AiAgentPropertiesBindingTest.java"
+    ],
+    "forbidden": [
+      "web/**",
+      "ops/**",
+      "pom.xml",
+      "api/data-warehouse/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/backend-standards.md",
+    ".agent/rules/testing-standards.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java"
+  ],
+  "verify": [
+    "java-compile",
+    "java-verify",
+    "gitnexus-detect-changes",
+    "system-verify"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": null,
+    "task_key": "ADV-196",
+    "issue_key": "ADV-196",
+    "parent_key": "ADV-78",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "READY"
+}

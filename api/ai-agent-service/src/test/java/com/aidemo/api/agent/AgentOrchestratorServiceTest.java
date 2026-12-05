@@ -952,6 +952,35 @@ class AgentOrchestratorServiceTest {
     }
 
     @Test
+    void countAnswerShouldFollowConfiguredTemplate() {
+        // 回答措辞来自 ai-agent.answer-templates.*：改模板即改输出，代码不再拼中文句子
+        props.getAnswerTemplates().setCountAnswer("【自定义模板】{dataset}共 {count} 条");
+        String datasetList = "{\"code\":200,\"data\":{\"total\":1,\"records\":["
+                + "{\"id\":\"386149559488741376\",\"name\":\"异常日志（ads_ont_exception_log）\"}]}}";
+        String queryEnvelope = "{\"code\":200,\"data\":{\"actionCode\":\"dw_dataset_query\",\"status\":\"DISPATCHED\","
+                + "\"requireApproval\":false,\"executionId\":\"dw_dataset_query:test\",\"result\":{\"status\":\"COMPLETED\","
+                + "\"result\":{\"code\":200,\"data\":{\"data\":[{\"cnt\":\"8\"}],"
+                + "\"fields\":[{\"name\":\"id\",\"type\":\"bigint\"},{\"name\":\"create_time\",\"type\":\"datetime\"}],"
+                + "\"hasMore\":false,\"sql\":\"SELECT COUNT(`id`) AS `cnt` FROM ads_ont_exception_log\"}}}}}";
+        DwTestContext context = prepareDwDelegate("12月3日有多少异常数据", 6, datasetList, List.of());
+        stubSupervisorUsingDelegateResult("12月3日有多少异常数据");
+        when(toolExecutor.execute(eq(context.dispatchTool()), any(), any(), anyString())).thenAnswer(invocation -> {
+            Map<String, Object> args = invocation.getArgument(1);
+            return switch (String.valueOf(args.get("actionCode"))) {
+                case "dw_dataset_list" -> datasetList;
+                case "dw_dataset_recommend" -> "{\"code\":200,\"data\":{\"recommendedTimeField\":\"create_time\"}}";
+                case "dw_dataset_query" -> queryEnvelope;
+                default -> "{\"code\":200}";
+            };
+        });
+
+        AgentDtos.ChatTurnResponse resp = executeDwQuestion(context, "12月3日有多少异常数据");
+
+        assertTrue(resp.answer().contains("【自定义模板】"), resp.answer());
+        assertTrue(resp.answer().contains("共 8 条"), resp.answer());
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void dwSpecialistShouldResolveExceptionDatasetFromListAndCountByDate() {
         // 真实清单里「数据」二字遍布多个名称，旧版二元组打分会出现并列而无法预匹配
