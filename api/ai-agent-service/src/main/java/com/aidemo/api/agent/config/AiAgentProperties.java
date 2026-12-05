@@ -198,6 +198,91 @@ public class AiAgentProperties {
         private String unresolvedMissingFieldAdvice = "如需按该条件统计，请先补充包含该字段的数据集。";
         /** 条件无法映射：取值不支持时的建议 */
         private String unresolvedBadValueAdvice = "请改用该字段支持的取值后重试。";
+
+        // ---- 用户角色/权限概览（确定性渲染） ----
+
+        /** 权限概览标题；{realName} 由代码预渲染为「（姓名）」或空串 */
+        private String accessOverviewTitle = "用户 {username}{realName} 的访问概览（admin-api 实时查询）：";
+        /** 权限概览：账号状态行 */
+        private String accessOverviewStatus = "- 账号状态：{status}";
+        /** 权限概览：所属部门行 */
+        private String accessOverviewDepartment = "- 所属部门：{department}";
+        /** 权限概览：角色行 */
+        private String accessOverviewRoles = "- 角色：{roles}";
+        /** 权限概览：角色组行 */
+        private String accessOverviewRoleGroups = "- 角色组：{roleGroups}";
+        /** 权限概览：列表项分隔符（角色、角色组、权限明细） */
+        private String accessOverviewListSeparator = "、";
+        /** 权限概览：真实姓名展示包装，{name} 为姓名 */
+        private String accessOverviewRealName = "（{name}）";
+        /** 权限概览：功能权限合计（不含模块数） */
+        private String accessOverviewPermissions = "- 功能权限：共 {total} 项";
+        /** 权限概览：模块数后缀，接在合计行末尾 */
+        private String accessOverviewPermissionsModules = "，覆盖 {modules} 个模块";
+        /** 权限概览：单个模块明细行 */
+        private String accessOverviewModule = "  - {module}：{permissions}";
+        /** 权限概览：超出展示上限后的省略提示 */
+        private String accessOverviewModulesOmitted = "  - 其余 {count} 个模块的权限明细已省略";
+        /** 权限概览：最多展示的模块数；小于 1 时按 1 处理，避免配置错误把明细全部吞掉 */
+        private int accessOverviewMaxModules = 8;
+        /** 权限概览：状态为空时的占位 */
+        private String accessOverviewUnknown = "未知";
+        /** 权限概览：部门为空时的占位 */
+        private String accessOverviewUnset = "未设置";
+        /** 权限概览：角色为空时的占位 */
+        private String accessOverviewNone = "无";
+        /** 权限概览：角色组为空时的占位 */
+        private String accessOverviewNoRoleGroup = "未加入角色组";
+        /** 权限概览：模块无权限明细时的占位 */
+        private String accessOverviewNoDetail = "无明细";
+        /** 权限概览：查询失败 */
+        private String accessSummaryQueryFailed =
+                "查询用户 {username} 的角色与权限失败：{reason}。本次没有生成角色或权限信息。";
+        /** 权限概览：未返回可核对数据 */
+        private String accessSummaryNoData =
+                "查询用户 {username} 的角色与权限未返回可核对的数据。本次没有生成角色或权限信息。";
+
+        // ---- 人员访问概览（确定性渲染） ----
+
+        /** 人员访问概览：没有匹配用户 */
+        private String usersEmpty =
+                "{scope} 在「{dataset}」中没有匹配的访问用户{scopeLabel}。（数据集：{dataset}，时间字段：{timeField}）";
+        /** 人员访问概览：结论行 */
+        private String usersHeader = "{scope} 共 {count} 人{recordKind}{scopeLabel}：";
+        /** 人员访问概览：命中动作路径时的记录描述 */
+        private String usersRecordMatched = "有匹配的访问记录";
+        /** 人员访问概览：未区分动作时的记录描述 */
+        private String usersRecordAny = "有访问记录";
+        /** 人员访问概览：模块次数缺失时的占位 */
+        private String usersUnknownCount = "若干";
+        /** 人员访问概览：用户名分隔符 */
+        private String usersSeparator = "、";
+        /** 人员访问概览：用户名列表收尾 */
+        private String usersListEnd = "。";
+        /** 人员访问概览：条件范围分隔符 */
+        private String usersScopeSeparator = "、";
+        /** 人员访问概览：条件范围包装，{scope} 为已拼接的条件描述 */
+        private String usersScopeWrapper = "（{scope}）";
+        /** 人员访问概览：按用户模块明细标题 */
+        private String usersModulesHeader = "\n\n{user}{period}访问 {count} 次，模块：";
+        /** 人员访问概览：区间口径的时间描述 */
+        private String usersPeriodRange = " 期间";
+        /** 人员访问概览：单日口径的时间描述 */
+        private String usersPeriodDay = " 当天";
+        /** 人员访问概览：单个模块明细行 */
+        private String usersModuleRow = "\n- {module}：{count} 次";
+        /** 人员访问概览：脚注（{suffix} 为口径/动作范围等已渲染子块） */
+        private String usersFooter =
+                "\n\n（数据集：{dataset}，时间字段：{timeField}，人员字段：{userField}{suffix}）";
+        /** 人员访问概览：口径说明前缀 */
+        private String usersDisclosure = "；口径说明：{text}";
+        /** 人员访问概览：动作路径无命中时的默认披露 */
+        private String usersDisclosureFallback = "未匹配到{action}对应的访问路径，以上按{scope}有访问记录的用户统计";
+        /** 人员访问概览：动作范围说明 */
+        private String usersActionScope = "；动作范围：{scope}";
+        /** 人员访问概览：未声明动作字段且无配置策略时的口径说明 */
+        private String usersNoActionField = "；口径：数据集未声明可区分的动作字段，也未配置对应的路径动作词，"
+                + "因此统计的是当天有访问记录的用户，不是特定动作的人数";
     }
 
     /** 转成查询用的字典，忽略缺 token 或 uri 的条目。 */

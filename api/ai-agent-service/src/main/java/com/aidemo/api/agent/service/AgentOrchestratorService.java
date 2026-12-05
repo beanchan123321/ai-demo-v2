@@ -2706,18 +2706,21 @@ public class AgentOrchestratorService {
                 null, truncate(out, 2000), "NONE", 0,
                 System.currentTimeMillis() - started, startedAt, "NONE"));
         if (failed) {
-            return SubResult.failed("查询用户 " + username + " 的角色与权限失败：" + summarizeToolFailure(out)
-                    + "。本次没有生成角色或权限信息。");
+            AiAgentProperties.AnswerTemplates at = properties.getAnswerTemplates();
+            return SubResult.failed(tpl(at.getAccessSummaryQueryFailed(),
+                    "username", username,
+                    "reason", summarizeToolFailure(out)));
         }
         JsonNode user = findObjectWithFields(parseToolResult(out), "username", "roles");
         if (user == null) {
-            return SubResult.failed("查询用户 " + username + " 的角色与权限未返回可核对的数据。"
-                    + "本次没有生成角色或权限信息。");
+            AiAgentProperties.AnswerTemplates at = properties.getAnswerTemplates();
+            return SubResult.failed(tpl(at.getAccessSummaryNoData(), "username", username));
         }
         return SubResult.ok(renderUserAccessSummary(user));
     }
 
     private String renderUserAccessSummary(JsonNode user) {
+        AiAgentProperties.AnswerTemplates at = properties.getAnswerTemplates();
         String username = user.path("username").asText("");
         String realName = user.path("realName").asText("");
         String status = user.path("status").asText("");
@@ -2727,25 +2730,33 @@ public class AgentOrchestratorService {
         long totalPermissions = user.path("totalPermissionCount").asLong(0);
         JsonNode modules = user.path("permissionModules");
 
-        StringBuilder sb = new StringBuilder();
-        sb.append("用户 ").append(username.isBlank() ? "-" : username);
-        if (!realName.isBlank() && !realName.equals(username)) {
-            sb.append("（").append(realName).append("）");
-        }
-        sb.append(" 的访问概览（admin-api 实时查询）：\n");
-        sb.append("- 账号状态：").append(status.isBlank() ? "未知" : status).append('\n');
-        sb.append("- 所属部门：").append(department.isBlank() ? "未设置" : department).append('\n');
-        sb.append("- 角色：").append(roles.isEmpty() ? "无" : String.join("、", roles)).append('\n');
-        sb.append("- 角色组：").append(roleGroups.isEmpty() ? "未加入角色组" : String.join("、", roleGroups)).append('\n');
-        sb.append("- 功能权限：共 ").append(totalPermissions).append(" 项");
+        String realNamePart = !realName.isBlank() && !realName.equals(username)
+                ? tpl(at.getAccessOverviewRealName(), "name", realName) : "";
+        StringBuilder sb = new StringBuilder(tpl(at.getAccessOverviewTitle(),
+                "username", username.isBlank() ? "-" : username,
+                "realName", realNamePart));
+        sb.append('\n').append(tpl(at.getAccessOverviewStatus(),
+                "status", status.isBlank() ? at.getAccessOverviewUnknown() : status));
+        sb.append('\n').append(tpl(at.getAccessOverviewDepartment(),
+                "department", department.isBlank() ? at.getAccessOverviewUnset() : department));
+        sb.append('\n').append(tpl(at.getAccessOverviewRoles(),
+                "roles", roles.isEmpty() ? at.getAccessOverviewNone()
+                        : String.join(at.getAccessOverviewListSeparator(), roles)));
+        sb.append('\n').append(tpl(at.getAccessOverviewRoleGroups(),
+                "roleGroups", roleGroups.isEmpty() ? at.getAccessOverviewNoRoleGroup()
+                        : String.join(at.getAccessOverviewListSeparator(), roleGroups)));
+        StringBuilder permissionLine = new StringBuilder(tpl(at.getAccessOverviewPermissions(),
+                "total", String.valueOf(totalPermissions)));
         if (modules.isArray() && !modules.isEmpty()) {
-            sb.append("，覆盖 ").append(modules.size()).append(" 个模块");
+            permissionLine.append(tpl(at.getAccessOverviewPermissionsModules(),
+                    "modules", String.valueOf(modules.size())));
         }
-        sb.append('\n');
+        sb.append('\n').append(permissionLine);
         if (modules.isArray()) {
             int shown = 0;
+            int limit = Math.max(1, at.getAccessOverviewMaxModules());
             for (JsonNode module : modules) {
-                if (shown >= 8) {
+                if (shown >= limit) {
                     break;
                 }
                 String moduleName = module.path("module").asText("");
@@ -2753,12 +2764,16 @@ public class AgentOrchestratorService {
                     continue;
                 }
                 List<String> permissions = textArray(module, "permissions");
-                sb.append("  - ").append(moduleName).append("：")
-                        .append(permissions.isEmpty() ? "无明细" : String.join("、", permissions)).append('\n');
+                sb.append('\n').append(tpl(at.getAccessOverviewModule(),
+                        "module", moduleName,
+                        "permissions", permissions.isEmpty()
+                                ? at.getAccessOverviewNoDetail()
+                                : String.join(at.getAccessOverviewListSeparator(), permissions)));
                 shown++;
             }
             if (modules.size() > shown) {
-                sb.append("  - 其余 ").append(modules.size() - shown).append(" 个模块的权限明细已省略\n");
+                sb.append('\n').append(tpl(at.getAccessOverviewModulesOmitted(),
+                        "count", String.valueOf(modules.size() - shown)));
             }
         }
         return sb.toString().trim();
@@ -3250,30 +3265,36 @@ public class AgentOrchestratorService {
         String display = datasetDisplayName(datasetName);
         log.info("[SubSpecialist] 人员访问: datasetId={}, start={}, end={}, actionResolved={}, scope={}, userCount={}",
                 datasetId, start, end, actionResolved, scopeLabel, users.size());
+        AiAgentProperties.AnswerTemplates at = properties.getAnswerTemplates();
         if (users.isEmpty()) {
-            return DeterministicAnswer.normal(scopeText + " 在「" + display + "」中没有匹配的访问用户"
-                    + scopeLabel + "。（数据集：" + display + "，时间字段：" + timeField + "）");
+            return DeterministicAnswer.normal(tpl(at.getUsersEmpty(),
+                    "scope", scopeText,
+                    "dataset", display,
+                    "scopeLabel", scopeLabel,
+                    "timeField", timeField));
         }
 
-        StringBuilder sb = new StringBuilder();
-        sb.append(scopeText).append(" 共 ").append(users.size()).append(" 人")
-                .append(actionResolved ? "有匹配的访问记录" : "有访问记录")
-                .append(scopeLabel).append("：");
+        StringBuilder sb = new StringBuilder(tpl(at.getUsersHeader(),
+                "scope", scopeText,
+                "count", String.valueOf(users.size()),
+                "recordKind", actionResolved ? at.getUsersRecordMatched() : at.getUsersRecordAny(),
+                "scopeLabel", scopeLabel));
         for (int i = 0; i < users.size(); i++) {
             Map<String, String> user = users.get(i);
             if (i > 0) {
-                sb.append('、');
+                sb.append(at.getUsersSeparator());
             }
             sb.append(userLabel(user, userField, labelField));
         }
-        sb.append("。");
+        sb.append(at.getUsersListEnd());
 
         if (uriField != null) {
             String moduleField = DatasetQuestionParser.findModuleField(card);
             for (Map<String, String> user : users) {
-                sb.append("\n\n").append(userLabel(user, userField, labelField))
-                        .append(range ? " 期间访问 " : " 当天访问 ")
-                        .append(user.getOrDefault("cnt", "若干")).append(" 次，模块：");
+                sb.append(tpl(at.getUsersModulesHeader(),
+                        "user", userLabel(user, userField, labelField),
+                        "period", range ? at.getUsersPeriodRange() : at.getUsersPeriodDay(),
+                        "count", user.getOrDefault("cnt", at.getUsersUnknownCount())));
                 List<Map<String, Object>> moduleFilters = new ArrayList<>(rangeFilters(timeField, start, end));
                 Map<String, Object> byUser = new LinkedHashMap<>();
                 byUser.put("field", userField);
@@ -3305,30 +3326,34 @@ public class AgentOrchestratorService {
                 List<Map.Entry<String, Long>> ordered = new ArrayList<>(modules.entrySet());
                 ordered.sort((left, right) -> Long.compare(right.getValue(), left.getValue()));
                 for (Map.Entry<String, Long> entry : ordered) {
-                    sb.append("\n- ").append(entry.getKey()).append("：").append(entry.getValue()).append(" 次");
+                    sb.append(tpl(at.getUsersModuleRow(),
+                            "module", entry.getKey(),
+                            "count", String.valueOf(entry.getValue())));
                 }
             }
         }
 
-        sb.append("\n\n（数据集：").append(display).append("，时间字段：").append(timeField)
-                .append("，人员字段：").append(userField);
+        StringBuilder suffix = new StringBuilder();
         boolean fallbackDisclosed = false;
         if (actionFallback) {
             String disclosure = matchedActionPolicy == null ? null : matchedActionPolicy.disclosure();
-            sb.append("；口径说明：")
-                    .append(disclosure == null || disclosure.isBlank()
-                            ? "未匹配到" + actionScopeLabel + "对应的访问路径，以上按"
-                                    + scopeText + "有访问记录的用户统计"
-                            : disclosure.trim());
+            String text = disclosure == null || disclosure.isBlank()
+                    ? tpl(at.getUsersDisclosureFallback(), "action", actionScopeLabel, "scope", scopeText)
+                    : disclosure.trim();
+            suffix.append(tpl(at.getUsersDisclosure(), "text", text));
             fallbackDisclosed = true;
         }
         if (actionResolved) {
-            sb.append("；动作范围：").append(scopeLabel.replaceFirst("^（", "").replaceFirst("）$", ""));
+            suffix.append(tpl(at.getUsersActionScope(),
+                    "scope", scopeLabel.replaceFirst("^（", "").replaceFirst("）$", "")));
         } else if (!fallbackDisclosed) {
-            sb.append("；口径：数据集未声明可区分的动作字段，也未配置对应的路径动作词，")
-                    .append("因此统计的是当天有访问记录的用户，不是特定动作的人数");
+            suffix.append(at.getUsersNoActionField());
         }
-        sb.append("）");
+        sb.append(tpl(at.getUsersFooter(),
+                "dataset", display,
+                "timeField", timeField,
+                "userField", userField,
+                "suffix", suffix.toString()));
         // 回退口径与用户所问的动作不同：结论必须原样透传，交给模型转述会被写成「N 人登录过系统」。
         return actionFallback ? DeterministicAnswer.passthrough(sb.toString())
                 : DeterministicAnswer.normal(sb.toString());
@@ -3344,7 +3369,10 @@ public class AgentOrchestratorService {
         for (DatasetQuestionParser.ResolvedFilter filter : actionFilters) {
             parts.add(filter.label());
         }
-        return parts.isEmpty() ? "" : "（" + String.join("、", parts) + "）";
+        AiAgentProperties.AnswerTemplates at = properties.getAnswerTemplates();
+        return parts.isEmpty() ? ""
+                : tpl(at.getUsersScopeWrapper(),
+                        "scope", String.join(at.getUsersScopeSeparator(), parts));
     }
 
     private String userLabel(Map<String, String> user, String userField, String labelField) {

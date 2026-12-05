@@ -18,10 +18,12 @@ import com.aidemo.api.agent.mapper.AiSkillMapper;
 import com.aidemo.api.agent.mapper.AiToolRegistryMapper;
 import com.aidemo.api.agent.service.AgentOrchestratorService;
 import com.aidemo.api.agent.service.AgentQueryRewriteService;
+import com.aidemo.api.agent.service.DatasetQuestionParser;
 import com.aidemo.api.agent.service.PendingActionStore;
 import com.aidemo.api.agent.service.ToolResultTrimmer;
 import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.id.SnowflakeIdGenerator;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -113,6 +115,61 @@ class AgentOrchestratorServiceTest {
     void shouldReturnNullWhenMultipleUsernameCandidates() {
         assertNull(ReflectionTestUtils.invokeMethod(service, "extractUsernameFromTask",
                 "compare bean2 and bean3"));
+    }
+
+    @Test
+    void accessOverviewShouldUseConfiguredTemplatesAndModuleLimit() throws Exception {
+        props.getAnswerTemplates().setAccessOverviewTitle("【概览】{username}{realName}");
+        props.getAnswerTemplates().setAccessOverviewListSeparator("|");
+        props.getAnswerTemplates().setAccessOverviewMaxModules(2);
+        JsonNode user = new ObjectMapper().readTree("{"
+                + "\"username\":\"bean2\",\"realName\":\"Bean\",\"status\":\"ACTIVE\","
+                + "\"departmentName\":\"平台部\",\"roles\":[\"admin\",\"ops\"],"
+                + "\"roleGroups\":[\"g1\"],\"totalPermissionCount\":12,"
+                + "\"permissionModules\":["
+                + "{\"module\":\"monitor\",\"permissions\":[\"read\",\"write\"]},"
+                + "{\"module\":\"admin\",\"permissions\":[\"read\"]},"
+                + "{\"module\":\"kb\",\"permissions\":[\"read\"]}]}");
+
+        String out = ReflectionTestUtils.invokeMethod(service, "renderUserAccessSummary", user);
+
+        assertNotNull(out);
+        assertTrue(out.startsWith("【概览】bean2（Bean）"), out);
+        assertTrue(out.contains("monitor：read|write"), out);
+        assertTrue(out.contains("admin：read"), out);
+        assertFalse(out.contains("kb：read"), "超过配置上限的模块不应渲染: " + out);
+        assertTrue(out.contains("其余 1 个模块的权限明细已省略"), out);
+        assertTrue(out.contains("覆盖 3 个模块"), out);
+    }
+
+    @Test
+    void accessOverviewShouldKeepAtLeastOneModuleWhenLimitMisconfigured() throws Exception {
+        props.getAnswerTemplates().setAccessOverviewMaxModules(0);
+        JsonNode user = new ObjectMapper().readTree("{"
+                + "\"username\":\"bean2\",\"permissionModules\":["
+                + "{\"module\":\"monitor\",\"permissions\":[\"read\"]},"
+                + "{\"module\":\"admin\",\"permissions\":[\"read\"]}]}");
+
+        String out = ReflectionTestUtils.invokeMethod(service, "renderUserAccessSummary", user);
+
+        assertNotNull(out);
+        assertTrue(out.contains("monitor：read"), "配置为 0 时仍应至少展示一个模块: " + out);
+        assertTrue(out.contains("其余 1 个模块的权限明细已省略"), out);
+    }
+
+    @Test
+    void scopeLabelShouldUseConfiguredWrapperAndSeparator() {
+        props.getAnswerTemplates().setUsersScopeSeparator(" / ");
+        props.getAnswerTemplates().setUsersScopeWrapper("[{scope}]");
+        var conditions = new DatasetQuestionParser.FilterResolution(
+                java.util.List.of(
+                        new DatasetQuestionParser.ResolvedFilter("dept", "部门", java.util.Map.of("op", "=", "value", "平台部")),
+                        new DatasetQuestionParser.ResolvedFilter("status", "状态", java.util.Map.of("op", "=", "value", "在职"))),
+                java.util.List.of());
+
+        String out = ReflectionTestUtils.invokeMethod(service, "describeScope", conditions, java.util.List.of());
+
+        assertEquals("[部门=平台部 / 状态=在职]", out);
     }
 
     private AiAgent sampleAgent(int maxSteps) {

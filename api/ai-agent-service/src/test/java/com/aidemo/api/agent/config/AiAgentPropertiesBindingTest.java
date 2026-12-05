@@ -87,5 +87,17 @@ class AiAgentPropertiesBindingTest {
         assertTrue(answerTemplates.getRangeRow().contains("{day}"));
         assertTrue(answerTemplates.getUnresolvedBadEnum().contains("{options}"));
         assertFalse(answerTemplates.getUnresolvedNoResult().isBlank());
+
+        // 权限概览与人员访问概览的模板同样来自 application.yaml
+        assertTrue(answerTemplates.getAccessOverviewTitle().contains("{username}"));
+        assertTrue(answerTemplates.getAccessOverviewPermissionsModules().contains("{modules}"));
+        assertEquals("、", answerTemplates.getAccessOverviewListSeparator());
+        assertTrue(answerTemplates.getAccessOverviewRealName().contains("{name}"));
+        assertEquals(8, answerTemplates.getAccessOverviewMaxModules());
+        assertTrue(answerTemplates.getUsersHeader().contains("{count}"));
+        assertTrue(answerTemplates.getUsersModuleRow().contains("{module}"));
+        assertTrue(answerTemplates.getUsersFooter().contains("{suffix}"));
+        assertFalse(answerTemplates.getUsersUnknownCount().isBlank());
+        assertTrue(answerTemplates.getUsersScopeWrapper().contains("{scope}"));
     }
 }
