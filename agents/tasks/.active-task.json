@@ -1,1 +1,1 @@
-{"task_key":"ADV-201","story_key":null,"epic_key":"ADV-78","status":"In Progress","closed_task_key":"ADV-200","closed_epic_key":"ADV-78","updated_at":"2026-12-05","note":"B3 字面量审计闸门进行中（ADV-201）。"}
+{"task_key":null,"story_key":null,"epic_key":"ADV-78","status":"IDLE","closed_task_key":"ADV-201","closed_epic_key":"ADV-78","updated_at":"2026-12-05","note":"B3 已收口（74e2fce）；下一批 B4 语义角色声明 UI 待建单。"}
