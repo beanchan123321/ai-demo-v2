@@ -1,0 +1,122 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-192",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "修复 Agent 工作台调用链：让 admin-ops / kb-qa 专家在 V19 停用直连工具后仍可通过 ontology_action_dispatch 执行受本体鉴权的领域动作；子专家循环支持 load_skill 与工具结果回灌；委派与子工具调用统一同参去重并返回结构化失败；相对时间在代码内解析；子专家工具轨迹落库；SSE 超时后 run 落明确 FAILED 且保留真实原因。",
+  "acceptance": [
+    {
+      "id": "AC-192-1",
+      "input": "admin-ops-specialist / kb-qa-specialist 绑定 ontology_action_dispatch，调用 LOW 动作（query_user_access_summary / kb_hybrid_search）",
+      "expected": "两个专家均可调用 dispatch 并拿到真实结果；HIGH 动作仍由 ontology-service 返回 PENDING_APPROVAL；写工具不进入专家工具列表"
+    },
+    {
+      "id": "AC-192-2",
+      "input": "子专家首轮返回 action=load_skill",
+      "expected": "加载 Skill SOP、解锁其绑定工具、记录 SKILL_LOAD 步骤并继续推理；原始 ReAct 协议不进入最终答案"
+    },
+    {
+      "id": "AC-192-3",
+      "input": "主管连续两次同参委派或子专家连续同参工具调用",
+      "expected": "同参委派最多 2 次、同参子工具最多重复 1 次，超限返回结构化失败（含错误码与已完成证据），不跑到最大步数或 SSE 超时"
+    },
+    {
+      "id": "AC-192-4",
+      "input": "问题包含 今天/昨天/X月X日/最近N天",
+      "expected": "日期与区间在代码内解析并作为查询过滤条件传给下游；时间上下文只注入数仓专家，知识库专家不收到日期示例文本"
+    },
+    {
+      "id": "AC-192-5",
+      "input": "子专家工具失败或达到工具上限",
+      "expected": "子专家返回结构化状态（SUCCESS/PARTIAL/FAILED/NEEDS_CLARIFY），主管如实报告失败，不把失败包装成 CLARIFY"
+    },
+    {
+      "id": "AC-192-6",
+      "input": "子专家执行工具 / SSE 连接超时",
+      "expected": "子专家每次工具调用落 ai_agent_step；SSE 超时被捕获并把 run 落为 FAILED，错误信息保留真实原因，不出现 emitter 已完成类错误"
+    },
+    {
+      "id": "AC-192-7",
+      "input": "AgentOrchestratorService 行为单测",
+      "expected": "覆盖上述路径（正常/边界/异常），mvn -pl api/ai-agent-service test 实际通过"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/AgentOrchestratorServiceTest.java"
+    ],
+    "forbidden": [
+      "api/ontology-service/**",
+      "api/data-warehouse/**",
+      "api/ai-gateway-service/**",
+      "web/**",
+      "ops/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/mandatory-delegation.md",
+    ".agent/rules/backend-standards.md",
+    ".agent/rules/orchestration-standards.md",
+    ".agent/rules/testing-standards.md",
+    "docs/standards/backend/STANDARD.md",
+    "docs/standards/orchestration/STANDARD.md",
+    "docs/standards/testing/STANDARD.md",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/client/PlatformToolExecutor.java",
+    "api/ai-agent-service/src/main/resources/db/migration/V18__20261204_enforce_ontology_only_agent_tools.sql",
+    "api/ai-agent-service/src/main/resources/db/migration/V19__20261204_retire_direct_business_tools.sql",
+    "api/ontology-service/src/main/java/com/aidemo/api/ontology/service/OntSemanticEngineService.java",
+    "api/ai-agent-service/src/test/java/com/aidemo/api/agent/AgentOrchestratorServiceTest.java"
+  ],
+  "verify": [
+    "java-compile",
+    "java-verify",
+    "gitnexus-detect-changes",
+    "agent-workbench-sse-regression"
+  ],
+  "workflow": "bug-fixing",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-ORCHESTRATION",
+      "version": "1.2.6",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java",
+    "api/ai-agent-service/src/test/java/com/aidemo/api/agent/AgentOrchestratorServiceTest.java"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": null,
+    "task_key": "ADV-192",
+    "issue_key": "ADV-192",
+    "parent_key": "ADV-78",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-04",
+    "verification": [
+      "who_am_i",
+      "jql"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING"
+}

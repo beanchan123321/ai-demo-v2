@@ -52,6 +52,73 @@ ai-agent:
   data-warehouse-url: ${DATA_WAREHOUSE_URL:http://data-warehouse:9087}
   token-budget-per-run: ${AI_AGENT_TOKEN_BUDGET:32000}
   tool-timeout-ms: ${AI_AGENT_TOOL_TIMEOUT_MS:15000}
+  ai-chat-timeout-ms: ${AI_AGENT_AI_CHAT_TIMEOUT_MS:60000}
+  # 业务动作词 -> 访问路径片段。数据集中有「访问路径」类字段时，
+  # Agent 会用它把「登录/登出」这类中文动作落到 URI 过滤上；
+  # 未命中的动作词不加路径过滤，改为「当天有访问记录的用户」这一明确口径。
+  # 用列表而非 Map：Spring Boot 属性名只允许 ASCII，中文 key 会导致绑定失败。
+  # fallback-when-empty：动作过滤命中 0 条时的口径策略（ACTIVE_USERS=回退到
+  #   时间范围内有访问记录的用户），disclosure 是回退时对用户披露的说明。
+  # 未配置该项则如实回答「没有匹配记录」，不做口径替换。
+  action-uri-tokens:
+    - token: 登录
+      uri: login
+      fallback-when-empty: ACTIVE_USERS
+      disclosure: 审计日志未记录登录动作路径，以下按时间范围内有访问记录的用户统计
+    - token: 登陆
+      uri: login
+      fallback-when-empty: ACTIVE_USERS
+      disclosure: 审计日志未记录登录动作路径，以下按时间范围内有访问记录的用户统计
+    - token: 登出
+      uri: logout
+    - token: 退出登录
+      uri: logout
+  # 能力 -> 承接专家。代码只识别能力名，具体由哪个 Agent 承接由配置决定；
+  # 未配置的能力不做确定性预路由，交回模型自行委派。
+  capability-routes:
+    - capability: dataset_field_explanation
+      agent-code: dw-data-specialist
+    - capability: dataset_user_activity
+      agent-code: dw-data-specialist
+    - capability: account_permission
+      agent-code: admin-ops-specialist
+  # 主管层能力边界：这些工具只对领域专家开放。
+  # 「什么问句委派给谁」属于提示词内容，维护在 ai_agent.system_prompt，不在这里重复。
+  supervisor-blocked-tools:
+    - ontology_preview_objects
+  # 数仓专家编码：取数 SOP 常驻、数据集参数校验、人员访问确定性渲染都按它判断。
+  # 换一个 Agent 承接数据集能力时只改这里，代码里不再出现承接编码。
+  dataset-specialist-code: ${AI_AGENT_DATASET_SPECIALIST_CODE:dw-data-specialist}
+  # 账号/权限/访问概览类能力的承接专家（代码只按此配置识别，不写死编码）
+  user-access-specialist-code: ${AI_AGENT_USER_ACCESS_SPECIALIST_CODE:admin-ops-specialist}
+  # 允许直接调用 ontology_action_dispatch 的领域专家名单（能力边界）
+  ontology-dispatch-specialist-codes:
+    - dw-data-specialist
+    - admin-ops-specialist
+    - kb-qa-specialist
+  # 编排层回灌给模型的反馈文案。{xxx} 由代码填充运行时事实；
+  # 措辞本身属于模型可见契约，放配置便于评审与调整，不散落在 Java 分支里。
+  feedback:
+    repeat-delegation: '{"status":"REPEAT_DELEGATION","message":"同一委派任务已执行 {times} 次，为避免重复执行已停止；请基于已有结果作答。"}'
+    repeat-tool-call: '{"status":"REPEAT_TOOL_CALL","message":"同一工具调用已重复 {times} 次，为避免空转已停止；请基于已有结果作答或如实说明失败。"}'
+    tool-not-unlocked: 工具 `{tool}` 不在当前已解锁白名单内或当前用户无权访问。
+    tool-blocked-for-role: '{"status":"TOOL_NOT_ALLOWED_FOR_ROLE","toolCode":"{tool}","message":"该工具仅对领域专家开放，主管层不直接执行；请按系统提示中的委派规则继续。"}'
+    skill-is-tool: "`{code}` 是已解锁工具（Tool），不是 Skill；请改用 action='call_tool' 与 toolCode='{code}' 调用。"
+    skill-not-mounted: Skill `{code}` 未挂载或未发布。
+    delegate-target-unavailable: 目标专职智能体 `{code}` 不可用。
+    missing-class-code: ontology_preview_objects 缺少 classCode。请提供已知本体类编码后再调用。
+    missing-class-code-for-dataset: ontology_preview_objects 缺少 classCode。数仓查询请先使用系统提供的数据集清单，并优先通过 dw_dataset_query 执行聚合。
+    dataset-read-only-actions-only: 数仓专家仅允许经本体执行已登记的数据集只读查询动作。
+    missing-dataset-id: dw_dataset_query 缺少 datasetId。请先通过 dw_dataset_list 或 ontology_preview_objects(classCode=DwDataset)发现当前用户可见的数据集，再选择匹配的数据集继续查询；不要要求用户提供内部 datasetId。
+    missing-dataset-id-for-action: "{action} 缺少 datasetId。请先发现当前用户可见的数据集并匹配业务名称后继续。"
+    dataset-id-not-visible: "{action} 的 datasetId 不在本次已发现的当前用户可见数据集清单中。请从清单选择数据集，或先澄清业务范围；本次未执行该数据集操作。"
+    missing-dataset-id-for-tool: "{tool} 缺少 datasetId。请先发现当前用户可见的数据集并选择匹配项后继续。"
+    dataset-id-not-visible-for-tool: "{tool} 的 datasetId 不在本次已发现的当前用户可见数据集清单中。请从清单选择数据集，或先澄清业务范围；本次未执行该数据集操作。"
+    enum-value-not-declared: "字段 {column} 的取值「{value}」不在数据集声明的枚举内。可选值：{options}。请改用其中之一的码值或中文名。"
+    column-not-found: "{param} 里的字段「{column}」不存在。该数据集可用字段：{columns}。请改用其中之一的物理列名。"
+    placeholder-signal: "[校验未通过] UNFILLED_PLACEHOLDER：上一轮回答含未填充的方括号占位符。"
+    missing-aggregate-signal: "[校验未通过] MISSING_AGGREGATE_RESULT：datasetId={id}（{name}）。"
+    tool-cap-signal: "[工具上限] 本轮工具调用已达上限。"
 
 management:
   endpoints:

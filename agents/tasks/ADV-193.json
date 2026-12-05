@@ -1,0 +1,179 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-193",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "补齐 Agent 的数据集认知与本体能力：数仓数据集分页全量发现并按物理表/名称/摘要/字段语义匹配，修复物理表定位与推荐时间字段裁剪缺陷；新增 dw_dataset_catalog 统一数据集认知动作（数据集+摘要+推荐+物理字段+AI 字段语义合并，固化字段解释优先级与枚举翻译）；把散落在 Java 里的 Agent 行为指令回归提示词、能力词表与模型可见反馈文案迁到配置，代码只保留引擎协议与校验判定。",
+  "acceptance": [
+    {
+      "id": "AC-193-1",
+      "input": "问题「12月3日有多少异常数据」",
+      "expected": "Agent 工作台 SSE 返回 8，且不向用户索要 datasetId"
+    },
+    {
+      "id": "AC-193-2",
+      "input": "问题「今天有多少人登录过系统，他们是谁，访问过什么模块」",
+      "expected": "返回当天真实登录用户与访问模块，不把全量历史访问当成当天登录"
+    },
+    {
+      "id": "AC-193-3",
+      "input": "数据集物理表名只存在于 info.table（doris_table 为 NULL）",
+      "expected": "findDatasetByPhysicalTable 仍能唯一定位该数据集"
+    },
+    {
+      "id": "AC-193-4",
+      "input": "可见数据集超过 100 条",
+      "expected": "分页读取全部可见数据集后再做匹配与数量统计，不因第一页截断而漏选"
+    },
+    {
+      "id": "AC-193-5",
+      "input": "调用 dw_dataset_catalog",
+      "expected": "返回数据集元数据、摘要、推荐字段与合并后的字段语义；字段解释优先级 AI displayName/description > 物理字段注释 > 原始列名，枚举字典随字段返回"
+    },
+    {
+      "id": "AC-193-6",
+      "input": "运行时提示词迁移 V20",
+      "expected": "主管与专家只保留领域差异，路由/工具选择/失败处理/结果展示契约统一且不重复"
+    },
+    {
+      "id": "AC-193-7",
+      "input": "模块单测",
+      "expected": "api/ai-agent-service 与 api/data-warehouse 相关测试实际通过"
+    },
+    {
+      "id": "AC-193-8",
+      "input": "新增一个领域专家或换一个动作词",
+      "expected": "只改配置（capability-routes / action-uri-tokens）即可生效，代码中不再出现承接 Agent 编码或动作词到路径的业务字面量"
+    },
+    {
+      "id": "AC-193-9",
+      "input": "主管层调用领域工具（如 ontology_preview_objects）",
+      "expected": "由配置 supervisor-blocked-tools 做能力边界拦截并返回结构化拒绝；「该委派给谁、参数怎么写」只在 ai_agent.system_prompt 维护，代码不复制提示词"
+    },
+    {
+      "id": "AC-193-10",
+      "input": "编排层需要纠正模型输出（未填充占位符、未取数即作答、工具调用达上限）",
+      "expected": "代码只发机器可读校验信号（[校验未通过] / [工具上限]），收到信号后的行为写在 ai_agent.system_prompt（V24）；Java 中不再出现「系统纠正：…」整段提示词"
+    },
+    {
+      "id": "AC-193-11",
+      "input": "修改 ai-agent.feedback 文案模板或 ai-agent.dataset-specialist-code",
+      "expected": "熔断/越权/参数校验文案随配置变化；数仓专家编码改配置后原编码不再享受取数链路，代码中不再出现承接 Agent 编码字面量"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/client/AiGatewayClient.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/client/OntologyToolClient.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/client/PlatformToolExecutor.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/ActionTokenPolicy.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/DatasetQuestionParser.java",
+      "api/ai-agent-service/src/main/resources/application.yaml",
+      "api/ai-agent-service/src/main/resources/db/migration/V20__20261204_consolidate_dataset_cognition_prompts.sql",
+      "api/ai-agent-service/src/main/resources/db/migration/V21__20261205_supervisor_unresolved_condition_wording.sql",
+      "api/ai-agent-service/src/main/resources/db/migration/V22__20261205_supervisor_ontology_tool_contract.sql",
+      "api/ai-agent-service/src/main/resources/db/migration/V23__20261205_dw_specialist_system_facts_contract.sql",
+      "api/ai-agent-service/src/main/resources/db/migration/V24__20261205_dw_specialist_time_and_validation_contract.sql",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/AgentOrchestratorServiceTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/AiGatewayClientTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/DatasetQuestionParserTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/config/AiAgentPropertiesBindingTest.java",
+      "api/ai-gateway-service/src/main/java/com/aidemo/api/aigateway/service/GuardrailService.java",
+      "api/ai-gateway-service/src/test/java/com/aidemo/api/aigateway/service/GuardrailAndQuotaTest.java",
+      "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/controller/InternalOntologyController.java",
+      "api/data-warehouse/src/test/java/com/aidemo/api/warehouse/controller/InternalOntologyControllerTest.java",
+      "api/ontology-service/src/main/java/com/aidemo/api/ontology/config/OntologyProperties.java",
+      "api/ontology-service/src/main/java/com/aidemo/api/ontology/entity/OntAction.java",
+      "api/ontology-service/src/main/java/com/aidemo/api/ontology/service/OntBindingService.java",
+      "api/ontology-service/src/main/java/com/aidemo/api/ontology/service/OntSemanticEngineService.java",
+      "api/ontology-service/src/main/resources/application.yaml",
+      "api/ontology-service/src/main/resources/db/migration/V7__20261204_dw_dataset_catalog_action.sql"
+    ],
+    "forbidden": [
+      "web/**",
+      "ops/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/mandatory-delegation.md",
+    ".agent/rules/backend-standards.md",
+    ".agent/rules/orchestration-standards.md",
+    ".agent/rules/ontology-agent-skill-standards.md",
+    ".agent/rules/data-warehouse-standards.md",
+    ".agent/rules/testing-standards.md",
+    ".agent/rules/db-schema-sync.md",
+    "docs/standards/architecture/ontology-agent-skill-integration.md",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/client/PlatformToolExecutor.java",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/controller/InternalOntologyController.java",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/service/DataIntelligenceService.java",
+    "api/ontology-service/src/main/resources/db/migration/V4__20261204_dw_dataset_actions.sql",
+    "api/ontology-service/src/main/resources/db/migration/V6__20261204_ont_action_direct_endpoint.sql",
+    "api/ai-agent-service/src/main/resources/db/migration/V9__20261202_refine_agent_prompts.sql",
+    "api/ai-agent-service/src/main/resources/db/migration/V18__20261204_enforce_ontology_only_agent_tools.sql"
+  ],
+  "verify": [
+    "java-compile",
+    "java-verify",
+    "gitnexus-impact",
+    "gitnexus-detect-changes",
+    "agent-workbench-sse-regression"
+  ],
+  "workflow": "feature-and-bugfix",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-ORCHESTRATION",
+      "version": "1.2.6",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/DatasetQuestionParser.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/ActionTokenPolicy.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java",
+    "api/ai-agent-service/src/main/resources/application.yaml",
+    "api/ai-agent-service/src/main/resources/db/migration/V20__20261204_unified_runtime_prompts.sql",
+    "api/ai-agent-service/src/main/resources/db/migration/V22__20261205_supervisor_ontology_tool_contract.sql",
+    "api/ai-agent-service/src/main/resources/db/migration/V23__20261205_dw_specialist_system_facts_contract.sql",
+    "api/ai-agent-service/src/main/resources/db/migration/V24__20261205_dw_specialist_time_and_validation_contract.sql",
+    "docs/architecture/ai-agent-platform/CURRENT.md",
+    "memory/notes/agent-hardcode-to-config-adv193.md",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/controller/InternalOntologyController.java",
+    "api/ontology-service/src/main/resources/db/migration/V7__20261204_dw_dataset_catalog_action.sql"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": null,
+    "task_key": "ADV-193",
+    "issue_key": "ADV-193",
+    "parent_key": "ADV-78",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-04",
+    "verification": [
+      "who_am_i",
+      "jql"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING"
+}

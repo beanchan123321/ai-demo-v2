@@ -140,7 +140,29 @@ public class OntBindingService {
 
     // ---- Action Binding ----
     public List<OntAction> listActions(Long classId) {
-        return bindingMapper.listActions(TenantContext.tenantId(), classId);
+        long tenantId = TenantContext.tenantId();
+        List<OntAction> actions = bindingMapper.listActions(tenantId, classId);
+        if (actions == null || actions.isEmpty()) {
+            return actions;
+        }
+        // 动作清单只带数字 classId，调用方（尤其是模型）会误把它当成 classCode 回传。
+        // 这里补上所属本体类编码，让清单本身就是可直接使用的契约。
+        java.util.Map<Long, String> codeCache = new java.util.HashMap<>();
+        for (OntAction action : actions) {
+            Long ownerId = action.getClassId();
+            if (ownerId == null) {
+                continue;
+            }
+            if (!codeCache.containsKey(ownerId)) {
+                var owner = classMapper.selectById(tenantId, ownerId);
+                if (owner == null) {
+                    owner = classMapper.selectById(0L, ownerId);
+                }
+                codeCache.put(ownerId, owner == null ? null : owner.getCode());
+            }
+            action.setClassCode(codeCache.get(ownerId));
+        }
+        return actions;
     }
 
     @Transactional(rollbackFor = Exception.class)

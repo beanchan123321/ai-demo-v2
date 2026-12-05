@@ -38,6 +38,7 @@
 | [flyway-baseline-standard-adv142.md](notes/flyway-baseline-standard-adv142.md) | Flyway 全模块基线标准 | 7 模块接入+admin-auth 豁免、baseline-version=1 语义、根 POM version-less 条目覆盖 parent BOM 的坑 | 2026-11-28 |
 | [adv143-service-restart-mysql-governance.md](notes/adv143-service-restart-mysql-governance.md) | 服务重启与 MySQL 治理 | COPY 旧 jar 缓存坑、init 字典序建库先于跨库种子、02 种子拼接丢换行、Flyway DDL 权限先行 | 2026-11-28 |
 | [ai-gateway-zcode-migration-20261128.md](notes/ai-gateway-zcode-migration-20261128.md) | ocr/kodus 网关迁移 | 两工具 LLM 切至本机 zcode 网关 18080；容器内必须 host.docker.internal，kodus 改 .env 后须重建容器 | 2026-11-28 |
+| [agent-hardcode-to-config-adv193.md](notes/agent-hardcode-to-config-adv193.md) | Agent 编排去硬编码 | 能力路由/动作词/工具边界进配置，委派规则进 Agent 提示词，代码只留协议与通用启发式 | 2026-12-05 |
 | [graph-gate-agent-config-sync.md](notes/graph-gate-agent-config-sync.md) | 图谱强制步骤注入 | 工具注册≠使用绑定：TOML+runbook 双入口注入 context/impact+detect-changes 才生效；哈希轮换走 runbook | 2026-11-28 |
 | [codex-local-access-504-gateway.md](notes/codex-local-access-504-gateway.md) | Codex 本地网关 504 | cockpit-tools 上游排队超时吐 504 且重启会回写 config.toml 重试为 0；持久修复走其界面超时/overload retry 设置 | 2026-11-28 |
 | [requirements-product-sync-rule.md](notes/requirements-product-sync-rule.md) | 需求/产品文档同步规则 | ADV-144：model_decision 触发四步闭环 + product_manager 唯一写者 + NOT_RUN 台账；三域欠账 ADV-145 | 2026-11-28 |

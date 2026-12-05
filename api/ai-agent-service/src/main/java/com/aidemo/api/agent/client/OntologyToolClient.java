@@ -42,7 +42,8 @@ public class OntologyToolClient {
         this.properties = properties;
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(1500);
-        factory.setReadTimeout(5000);
+        // 本体动作会直连数仓做真实聚合，5s 会把正常查询误判为超时；与工具预算对齐并预留 1s 收尾
+        factory.setReadTimeout(Math.max(properties.getToolTimeoutMs() - 1000, 5000));
         this.restClient = RestClient.builder().requestFactory(factory).build();
     }
 

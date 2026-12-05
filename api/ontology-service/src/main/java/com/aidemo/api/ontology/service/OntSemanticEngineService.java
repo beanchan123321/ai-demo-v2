@@ -96,13 +96,74 @@ public class OntSemanticEngineService {
         this.approvalTicketService = approvalTicketService;
     }
 
+    /**
+     * 统一 classCode 口径：既接受本体类编码（如 {@code DwDataset}），也接受数字 {@code classId}。
+     *
+     * <p>动作清单接口返回的是数字 {@code classId}，调用方很容易把它直接当成 {@code classCode}
+     * 传给语义上下文/对象预览，得到「本体类不存在」后反复重试。这里按 ID 解析回编码，
+     * 让两种入参都能工作，而不是要求每个调用方记住两套标识。
+     */
+    private String resolveClassCode(long tenantId, String rawCode) {
+        String raw = rawCode == null ? "" : rawCode.trim();
+        if (raw.isEmpty()) {
+            throw new BusinessException(400,
+                    "classCode 不能为空。classCode 是本体类编码（例如 DwDataset），不是数据集 ID。");
+        }
+        if (!raw.matches("\\d{1,20}")) {
+            return raw;
+        }
+        long id = Long.parseLong(raw);
+        OntClass byId = classMapper.selectById(tenantId, id);
+        if (byId == null) {
+            byId = classMapper.selectById(0L, id);
+        }
+        if (byId != null && byId.getCode() != null && !byId.getCode().isBlank()) {
+            log.info("[Ontology] classCode 收到数字 classId，已解析为本体类编码: id={}, code={}", id, byId.getCode());
+            return byId.getCode();
+        }
+        return raw;
+    }
+
+    /** 404 时给出可用编码清单，避免调用方在「数字 ID / 编码」之间盲猜重试 */
+    private String availableClassHint(long tenantId) {
+        try {
+            List<OntClass> all = classMapper.selectAllWithBaseline(tenantId);
+            if (all == null || all.isEmpty()) {
+                return "当前租户尚未登记任何本体类。";
+            }
+            StringBuilder sb = new StringBuilder("可用本体类编码（classCode）: ");
+            int shown = 0;
+            for (OntClass candidate : all) {
+                if (candidate == null || candidate.getCode() == null || candidate.getCode().isBlank()) {
+                    continue;
+                }
+                if (shown >= 20) {
+                    sb.append(" …");
+                    break;
+                }
+                if (shown > 0) {
+                    sb.append('、');
+                }
+                sb.append(candidate.getCode());
+                if (candidate.getName() != null && !candidate.getName().isBlank()) {
+                    sb.append('(').append(candidate.getName()).append(')');
+                }
+                shown++;
+            }
+            return sb.append("。请使用编码而不是数字 classId。").toString();
+        } catch (Exception ex) {
+            log.debug("读取本体类编码清单失败: {}", ex.getMessage());
+            return "请使用本体类编码（classCode）而不是数字 classId。";
+        }
+    }
+
     public OntologyHubDtos.SemanticContextVO getSemanticContext(String classCode) {
         return getSemanticContext(classCode, TenantContext.require());
     }
 
     public OntologyHubDtos.SemanticContextVO getSemanticContext(String classCode, TenantContext.Ctx ctx) {
         long tenantId = ctx.tenantId();
-        String normalizedCode = classCode == null ? "" : classCode.trim();
+        String normalizedCode = resolveClassCode(tenantId, classCode);
         OntologyHubDtos.SemanticContextVO cached = cacheService.get(tenantId, normalizedCode);
         if (cached != null) {
             return cached;
@@ -110,7 +171,7 @@ public class OntSemanticEngineService {
 
         List<OntClass> candidates = classMapper.selectByCodeWithBaseline(tenantId, normalizedCode);
         if (candidates == null || candidates.isEmpty()) {
-            throw new BusinessException(404, "本体类不存在: " + normalizedCode);
+            throw new BusinessException(404, "本体类不存在: " + normalizedCode + "。" + availableClassHint(tenantId));
         }
         // 租户扩展优先，平台基线（tenant_id=0）合并
         OntClass primary = candidates.stream()

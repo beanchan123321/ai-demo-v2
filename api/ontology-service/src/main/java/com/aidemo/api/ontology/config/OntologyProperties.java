@@ -22,5 +22,5 @@ public class OntologyProperties {
     private String adminApiUrl = "http://admin-api:8081";
     private long cacheLocalTtlSeconds = 30L;
     private long cacheRedisTtlSeconds = 300L;
-    private long downstreamTimeoutMs = 1500L;
+    private long downstreamTimeoutMs = 12000L;
 }

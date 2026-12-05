@@ -22,6 +22,8 @@ import com.aidemo.common.result.PageResult;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +33,8 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.time.DateTimeException;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -49,6 +53,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * 多 Agent + 渐进式 Skill 运行时编排引擎（Phase 2.5 生产级加固版）。
@@ -60,14 +66,78 @@ public class AgentOrchestratorService {
     private static final int MAX_STEPS_HARD_CAP = 20;
     private static final int DEFAULT_MAX_STEPS = 12;
     private static final int MAX_SUB_SPECIALIST_TOOL_CALLS = 8;
+    /** 数仓专家「未取数先作答」的纠正重试上限，避免与模型互相拉扯导致空转 */
+    private static final int MAX_DW_ASK_USER_RETRIES = 2;
+    /** 模型输出未填充模板时的最大纠正次数；再犯即结构化失败，绝不把占位符返回给用户 */
+    private static final int MAX_PLACEHOLDER_RETRIES = 1;
+    /** 数据集名称匹配的最低置信分：仅共享「数据」这类高频词（≈0.1）不足以认定为匹配 */
+    private static final double MIN_DATASET_MATCH_SCORE = 0.5;
+    /** 通用领域词的降权系数：这些词几乎出现在所有数据集名称里，不能作为区分依据 */
+    private static final double GENERIC_GRAM_WEIGHT_FACTOR = 0.1;
+    private static final Set<String> GENERIC_DATASET_GRAMS = Set.of(
+            "数据", "据集", "日志", "记录", "明细", "信息", "统计", "分析");
+    private static final ZoneId DATA_TIME_ZONE = ZoneId.of("Asia/Shanghai");
     private static final Set<String> DW_READ_ACTION_CODES = Set.of(
             "dw_dataset_list", "dw_dataset_fields", "dw_dataset_digest",
-            "dw_dataset_schema", "dw_dataset_recommend", "dw_dataset_query");
+            "dw_dataset_schema", "dw_dataset_recommend", "dw_dataset_query",
+            "dw_dataset_catalog");
+    /** 统一数据集认知动作：一次返回数据集摘要、推荐维度/指标与字段 AI 语义 */
+    private static final String ACTION_DATASET_CATALOG = "dw_dataset_catalog";
+    /** 数据集发现分页：单页上限 200，最多翻 20 页，避免异常 total 触发无限翻页 */
+    private static final int DATASET_DISCOVERY_PAGE_SIZE = 200;
+    private static final int DATASET_DISCOVERY_MAX_PAGES = 20;
+    /** 注入子专家的数据集清单文本上限：只放业务可读字段，避免整包 JSON 挤占推理上下文 */
+    private static final int DATASET_LIST_PROMPT_MAX_CHARS = 9000;
+    /** 单个数据集认知卡片上限：字段按语义优先级裁剪，保证关键字段不被截断丢失 */
+    private static final int DATASET_CARD_MAX_CHARS = 7000;
+    private static final int DATASET_CARD_MAX_FIELDS = 80;
+    /** 「条件接不住」时最多列出多少个可用字段，避免把整张宽表塞进回答 */
+    private static final int FIELD_LIST_LIMIT = 20;
     private static final Set<String> DW_ONTOLOGY_TOOL_CODES = Set.of(
             "ontology_resolve_context", "ontology_list_actions", "ontology_preview_objects",
             "ontology_action_dry_run", "ontology_action_dispatch");
+    /**
+     * V19 停用直连业务工具后，领域专家只剩 ontology_action_dispatch 这一条统一执行入口。
+     * 这里按「领域专家白名单」放行 HIGH 风险的 dispatch：高危动作仍由 ontology-service 判定
+     * PENDING_APPROVAL，不会因为进入子专家链路而绕过审批。
+     */
+    /**
+     * 主管预路由识别的「能力名」，与具体 Agent 编码解耦：
+     * 代码只判断问句需要哪种能力，由 {@code ai-agent.capability-routes} 决定谁承接。
+     */
+    private static final String CAPABILITY_DATASET_FIELD_EXPLANATION = "dataset_field_explanation";
+    private static final String CAPABILITY_DATASET_USER_ACTIVITY = "dataset_user_activity";
+    /** 同一委派任务（目标专家+任务文本）的最大执行次数，第 3 次起结构化拒绝，避免重复烧 token */
+    private static final int DELEGATION_REPEAT_LIMIT = 2;
+    /** 子专家步骤号：stepNo*1000+n，既保证与主控步骤同序排列，又避免覆盖主控步骤号 */
+    private static final int SUB_STEP_NO_BASE = 1000;
     private static final long SSE_TIMEOUT_MS = 180_000L;
     private static final int REPEAT_LOOP_LIMIT = 2;
+    /** 同一参数校验错误允许出现的次数：超过即判定模型无法给出合法查询 */
+    private static final int INVALID_ARG_REPEAT_LIMIT = 2;
+    /** 子专家总时长上限：必须小于 SSE 超时，才能在流被掐断前给出可读结论 */
+    private static final long SUB_SPECIALIST_DEADLINE_MS = 120_000L;
+    /** 无法识别模块时的兜底分组名（与业务无关，只是展示占位） */
+    private static final String MODULE_OTHER = "其他";
+    /** 用户角色/权限概览动作：返回体含分模块权限清单，体积可达数 KB，必须整包解析后确定性渲染 */
+    private static final String ACTION_USER_ACCESS_SUMMARY = "query_user_access_summary";
+    /**
+     * 注入子专家上下文的工具结果上限。历史实现按 4000 字符硬截断，
+     * 权限概览这类 5KB+ 响应会被截成非法 JSON，模型只能编造「[角色名称]」占位模板。
+     */
+    private static final int SUB_TOOL_RESULT_MAX_CHARS = 12000;
+    private static final int SUB_TOOL_RESULT_ARRAY_KEEP = 20;
+    private static final int SUB_TOOL_RESULT_STRING_MAX = 400;
+    /** 未填充的模板占位符（如「[角色名称]」）：命中即视为模型没有引用真实工具结果 */
+    private static final Pattern UNFILLED_PLACEHOLDER = Pattern.compile(
+            "\\[[^\\]\\n]{0,24}(?:名称|列表|内容|字段|权限|角色组|部门名|xxx|XXX|待填|占位|TODO)[^\\]\\n]{0,12}\\]");
+    /** 问题里的英文用户名片段（bean2 / zhangsan 等），用于把权限概览问题路由到确定性查询 */
+    private static final Pattern USERNAME_TOKEN = Pattern.compile(
+            "(?<![A-Za-z0-9_.-])[A-Za-z][A-Za-z0-9_.-]{1,31}(?![A-Za-z0-9_.-])");
+    private static final Set<String> USERNAME_STOPWORDS = Set.of(
+            "id", "user", "userid", "username", "bean", "kb", "api", "sop", "agent", "role",
+            "permission", "mcp", "llm", "rag", "bi", "dw", "sql", "json", "http", "https",
+            "url", "uri", "token", "true", "false", "null", "get", "post", "put", "delete");
 
     private static final String STATUS_RUNNING = "RUNNING";
     private static final String STATUS_WAITING_APPROVAL = "WAITING_APPROVAL";
@@ -657,6 +727,11 @@ public class AgentOrchestratorService {
         String lastSignature;
         int repeatCount;
         int interruptRerunCount;
+        /** 委派签名 -> 已执行次数：同参委派超过上限后不再调用子专家 */
+        final Map<String, Integer> delegationCounts = new LinkedHashMap<>();
+        /** 最近一次委派是否失败：失败时主管不得把结果包装成澄清 */
+        boolean delegationFailed;
+        String delegationFailureMessage;
         AgentDtos.ResponseType responseType = AgentDtos.ResponseType.ANSWER;
         AgentDtos.ActionPayload actionPayload;
 
@@ -751,6 +826,11 @@ public class AgentOrchestratorService {
     }
 
     private void runLoopSteps(LoopState state) {
+        // 数据集类问句在进入模型循环前就完成确定性路由：主管层没有取数能力，
+        // 让模型在主管层「先试本体工具再决定」只会空转；这里按问句形状直接交给数仓专家。
+        if (tryDeterministicDatasetRoute(state)) {
+            return;
+        }
         while (state.stepNo < state.maxSteps) {
             String abortReason = checkLoopAbortReason(state.cancelFlag, state.totalTokens, state.tokenBudget);
             if (abortReason != null) {
@@ -763,6 +843,76 @@ public class AgentOrchestratorService {
         }
         finishAborted(state.run, state.startMs, state.stepNo, state.totalTokens,
                 "达到最大执行步数上限(" + state.maxSteps + ")，已自动熔断", state.emitter);
+    }
+
+    /**
+     * 主管确定性预路由：把「数据集类问句」直接交给数仓专家，不依赖模型这一步的选择。
+     *
+     * <p>判定只看问句语法形状（是否问字段含义、是否有时间范围、是否按人/按天拆解），
+     * 不出现任何业务对象名或物理表名：换成另一个数据集、换一种问法仍走同一条路径。
+     * 这与「字段解释/统计」是否由模型路由无关，属于能力边界问题——主管没有取数工具，
+     * 必须委派；把它固化成路由规则后，模型只在专家内部处理真正的澄清与解释。
+     *
+     * @return true 表示已经产出最终答复，调用方应结束本轮
+     */
+    private boolean tryDeterministicDatasetRoute(LoopState state) {
+        if (!ROLE_SUPERVISOR.equalsIgnoreCase(state.agent.getRoleType()) || state.stepNo > 0) {
+            return false;
+        }
+        String question = state.effectiveQuery;
+        if (question == null || question.isBlank()) {
+            return false;
+        }
+        DatasetQuestionParser.QuestionShape shape =
+                DatasetQuestionParser.analyze(question, LocalDate.now(DATA_TIME_ZONE));
+        boolean hasTimeScope = shape.scope().hasDay() || shape.scope().hasRange() || shape.scope().hasRecent();
+        // 只拦「主管确实答不了」的两类：字段解释（要读认知卡片）与按人拆解（要取数并按人聚合）。
+        // 普通按日计数已能由模型稳定委派，保持原链路以减少行为漂移。
+        String capability = null;
+        if (DatasetQuestionParser.isFieldExplanationQuestion(question)) {
+            capability = CAPABILITY_DATASET_FIELD_EXPLANATION;
+        } else if (shape.personBreakdown() && (shape.countIntent() || hasTimeScope)) {
+            capability = CAPABILITY_DATASET_USER_ACTIVITY;
+        }
+        if (capability == null) {
+            return false;
+        }
+        String agentCode = properties.agentForCapability(capability);
+        if (agentCode == null) {
+            // 没有为该能力配置承接 Agent 时不做猜测，交回模型路由，由主管按自己的提示词决定。
+            log.info("[DeterministicRoute] 能力未配置承接 Agent，退回模型路由: capability={}, runId={}",
+                    capability, state.run.getId());
+            return false;
+        }
+        AiAgent specialist = agentMapper.findByCode(state.ctx.tenantId(), agentCode);
+        if (specialist == null || !Boolean.TRUE.equals(specialist.getEnabled())
+                || !"SPECIALIST".equalsIgnoreCase(specialist.getRoleType())) {
+            // 承接 Agent 不可用时退回模型循环，由模型按现有能力如实说明，而不是直接失败。
+            log.warn("[DeterministicRoute] 承接能力 {} 的专家不可用，退回模型路由: agentCode={}, runId={}",
+                    capability, agentCode, state.run.getId());
+            return false;
+        }
+        state.stepNo++;
+        long stepStart = System.currentTimeMillis();
+        sendEvent(state.emitter, "thinking", Map.of(
+                K_STEP_NO, state.stepNo,
+                "agentCode", state.agent.getCode(),
+                "model", "deterministic-router",
+                "thought", "识别为数据集能力 " + capability + "，按配置直接委派 " + agentCode));
+        JsonNode decision = objectMapper.createObjectNode()
+                .put(K_ACTION, ACTION_DELEGATE)
+                .put("delegateAgentCode", agentCode)
+                .put("delegateTask", question);
+        boolean finished = handleDelegateStep(state, decision, question, stepStart, 0);
+        if (!finished) {
+            // 预路由已经执行过一次同样的委派：把签名计数置到上限，防止主管模型在同一轮里
+            // 再把同一任务委派一次，造成同一问题跑两遍子专家、答案口径互相覆盖。
+            state.delegationCounts.put(sha256(agentCode + "|" + question), DELEGATION_REPEAT_LIMIT);
+            injectSupplementsIfAny(state, "POST_TOOL");
+            saveCheckpoint(state.run, state.stepNo, state.totalTokens, state.startMs, state.history,
+                    state.unlockedTools, state.kbId);
+        }
+        return finished;
     }
 
     private boolean executeSingleIteration(LoopState state) {
@@ -791,7 +941,9 @@ public class AgentOrchestratorService {
             return false;
         }
         if (ACTION_DELEGATE.equals(action) && ROLE_SUPERVISOR.equalsIgnoreCase(state.agent.getRoleType())) {
-            handleDelegateStep(decision, state.kbId, state.history, stepCtx, state.effectiveQuery, stepStart);
+            if (handleDelegateStep(state, decision, state.effectiveQuery, stepStart, stepCtx.tokens())) {
+                return true;
+            }
             injectSupplementsIfAny(state, "POST_TOOL");
             saveCheckpoint(state.run, state.stepNo, state.totalTokens, state.startMs, state.history, state.unlockedTools, state.kbId);
             return false;
@@ -799,7 +951,9 @@ public class AgentOrchestratorService {
         if (ACTION_CALL_TOOL.equals(action)) {
             if (ROLE_SUPERVISOR.equalsIgnoreCase(state.agent.getRoleType())
                     && shouldRouteToolCallAsDelegate(decision, allowedTools, state.ctx.tenantId())) {
-                handleDelegateStep(decision, state.kbId, state.history, stepCtx, state.effectiveQuery, stepStart);
+                if (handleDelegateStep(state, decision, state.effectiveQuery, stepStart, stepCtx.tokens())) {
+                    return true;
+                }
                 injectSupplementsIfAny(state, "POST_TOOL");
                 saveCheckpoint(state.run, state.stepNo, state.totalTokens, state.startMs, state.history, state.unlockedTools, state.kbId);
                 return false;
@@ -866,9 +1020,9 @@ public class AgentOrchestratorService {
         String outcome;
         if (skill == null) {
             if (state.unlockedTools.contains(skillCode)) {
-                outcome = "`" + skillCode + "` 是已解锁工具（Tool），不是 Skill；请改用 action='call_tool' 与 toolCode='" + skillCode + "' 调用。";
+                outcome = tpl(properties.getFeedback().getSkillIsTool(), "code", skillCode);
             } else {
-                outcome = "Skill `" + skillCode + "` 未挂载或未发布。";
+                outcome = tpl(properties.getFeedback().getSkillNotMounted(), "code", skillCode);
             }
         } else {
             List<String> skillTools = skillMapper.listToolCodes(sCtx.ctx().tenantId(), skill.getId());
@@ -898,8 +1052,10 @@ public class AgentOrchestratorService {
                 && "SPECIALIST".equalsIgnoreCase(specialist.getRoleType());
     }
 
-    private void handleDelegateStep(JsonNode decision, Long kbId, List<String> history,
-                                    StepExecCtx sCtx, String defaultTask, long stepStart) {
+    /**
+     * @return true 表示本轮已经直接产出最终答复（确定性结论原样透传），调用方应结束循环
+     */
+    private boolean handleDelegateStep(LoopState state, JsonNode decision, String defaultTask, long stepStart, int tokens) {
         String targetCode = decision.path("delegateAgentCode").asText("");
         if (targetCode.isBlank()) {
             targetCode = decision.path(K_TOOL_CODE).asText("");
@@ -908,31 +1064,59 @@ public class AgentOrchestratorService {
         if (task.isBlank()) {
             JsonNode argsNode = decision.path(K_TOOL_ARGS);
             String argsTask = argsNode.path("task").asText("");
-            if (!argsTask.isBlank()) {
-                task = argsTask;
-            } else if (argsNode.isObject() && !argsNode.isEmpty()) {
-                task = defaultTask + " (" + argsNode.toString() + ")";
-            } else {
-                task = defaultTask;
-            }
+            // 仅接受显式 task 字段：模型自造的 toolArgs（如臆测的日期/动作参数）不得拼进委派任务，
+            // 否则子专家会把错误参数当成业务事实（ADV-189 回归：12月3日被篡改为 2023-12-03）。
+            task = !argsTask.isBlank() ? argsTask : defaultTask;
         }
-        AiAgent specialist = agentMapper.findByCode(sCtx.ctx().tenantId(), targetCode);
+        LocalDateTime stepStartAt = LocalDateTime.now(ZoneId.systemDefault());
+        String delegateSig = sha256(targetCode + "|" + task);
+        int delegateTimes = state.delegationCounts.merge(delegateSig, 1, Integer::sum);
+        if (delegateTimes > DELEGATION_REPEAT_LIMIT) {
+            // 同参委派重放是「模型反复委派同一任务」的典型空转：直接结构化拒绝，并把失败语义
+            // 交给主管如实转述，避免继续调用子专家消耗 token 与下游资源。
+            String blocked = tpl(properties.getFeedback().getRepeatDelegation(),
+                    "times", String.valueOf(delegateTimes - 1));
+            log.warn("[Delegate] 同参委派超限: runId={}, target={}, times={}", state.run.getId(), targetCode, delegateTimes);
+            persistStep(new StepSpec(state.ctx.tenantId(), state.run.getId(), state.stepNo, targetCode, ACTION_DELEGATE,
+                    null, "delegate_agent", toJson(Map.of("agent", targetCode, "task", task)),
+                    delegateSig, null, blocked, "NONE",
+                    tokens, System.currentTimeMillis() - stepStart, stepStartAt, "BLOCKED"));
+            state.history.add("DELEGATE[" + targetCode + "] RESULT: " + blocked);
+            state.delegationFailed = true;
+            state.delegationFailureMessage = "同一委派任务重复超过上限（" + DELEGATION_REPEAT_LIMIT + " 次）";
+            return false;
+        }
+        AiAgent specialist = agentMapper.findByCode(state.ctx.tenantId(), targetCode);
         String delegateOut;
+        boolean delegateFailed = false;
+        boolean authoritative = false;
         if (specialist == null || !Boolean.TRUE.equals(specialist.getEnabled())
                 || !"SPECIALIST".equalsIgnoreCase(specialist.getRoleType())) {
-            delegateOut = "目标专职智能体 `" + targetCode + "` 不可用。";
+            delegateOut = tpl(properties.getFeedback().getDelegateTargetUnavailable(), "code", targetCode);
+            delegateFailed = true;
         } else {
-            sendEvent(sCtx.emitter(), EV_TOOL_CALL, Map.of(
-                    K_STEP_NO, sCtx.stepNo(), K_TOOL_CODE, "delegate:" + targetCode, "args", Map.of("task", task)));
-            delegateOut = runSubSpecialist(specialist, task, kbId, sCtx.ctx());
-            sendEvent(sCtx.emitter(), EV_TOOL_RESULT, Map.of(
-                    K_STEP_NO, sCtx.stepNo(), K_TOOL_CODE, "delegate:" + targetCode, K_SUMMARY, truncate(delegateOut, 400)));
+            sendEvent(state.emitter, EV_TOOL_CALL, Map.of(
+                    K_STEP_NO, state.stepNo, K_TOOL_CODE, "delegate:" + targetCode, "args", Map.of("task", task)));
+            SubResult subResult = runSubSpecialistDetailed(specialist, task, defaultTask, state.kbId, state.ctx,
+                    state.run.getId(), state.stepNo);
+            delegateOut = subResult.text();
+            delegateFailed = subResult.failed();
+            authoritative = subResult.authoritative();
+            sendEvent(state.emitter, EV_TOOL_RESULT, Map.of(
+                    K_STEP_NO, state.stepNo, K_TOOL_CODE, "delegate:" + targetCode, K_SUMMARY, truncate(delegateOut, 400)));
         }
-        persistStep(new StepSpec(sCtx.ctx().tenantId(), sCtx.run().getId(), sCtx.stepNo(), targetCode, ACTION_DELEGATE,
+        persistStep(new StepSpec(state.ctx.tenantId(), state.run.getId(), state.stepNo, targetCode, ACTION_DELEGATE,
                 null, "delegate_agent", toJson(Map.of("agent", targetCode, "task", task)),
-                sha256(targetCode + task), null, truncate(delegateOut, 2000), "NONE",
-                sCtx.tokens(), System.currentTimeMillis() - stepStart, sCtx.stepStartAt(), "NONE"));
-        history.add("DELEGATE[" + targetCode + "] RESULT: " + delegateOut);
+                delegateSig, null, truncate(delegateOut, 2000), "NONE",
+                tokens, System.currentTimeMillis() - stepStart, stepStartAt, "NONE"));
+        state.delegationFailed = delegateFailed;
+        state.delegationFailureMessage = delegateFailed ? delegateOut : null;
+        state.history.add("DELEGATE[" + targetCode + "] RESULT: " + delegateOut);
+        if (authoritative) {
+            finishWithDirectAnswer(state, delegateOut, tokens, stepStart);
+            return true;
+        }
+        return false;
     }
 
     private boolean handleCallToolStep(LoopState state, List<ToolCallSpec> batchCalls,
@@ -949,11 +1133,23 @@ public class AgentOrchestratorService {
         String argsHash = sha256(toolCode + argsJson);
         AiToolRegistry tool = allowedTools.stream().filter(t -> t.getCode().equals(toolCode)).findFirst().orElse(null);
         if (tool == null) {
-            String denied = "工具 `" + toolCode + "` 不在当前已解锁白名单内或当前用户无权访问。";
+            String denied = tpl(properties.getFeedback().getToolNotUnlocked(), "tool", toolCode);
             persistStep(new StepSpec(sCtx.ctx().tenantId(), sCtx.run().getId(), sCtx.stepNo(), state.agent.getCode(), STEP_TOOL_CALL,
                     null, toolCode, argsJson, argsHash, null, denied, "NONE",
                     sCtx.tokens(), System.currentTimeMillis() - stepStart, sCtx.stepStartAt(), "BLOCKED"));
             state.history.add("TOOL_DENIED[" + toolCode + "]: " + denied);
+            return false;
+        }
+        // 主管只负责路由与汇总：对象预览属于领域专家的取数动作，这里做能力边界拦截。
+        // 「这类问题该委派给谁」是提示词内容，写在 Agent 的 system_prompt 里；
+        // 代码只返回结构化的拒绝结果，不复制一份路由话术（两处事实源必然漂移）。
+        if (ROLE_SUPERVISOR.equalsIgnoreCase(state.agent.getRoleType())
+                && properties.isSupervisorBlockedTool(toolCode)) {
+            String steer = tpl(properties.getFeedback().getToolBlockedForRole(), "tool", toolCode);
+            persistStep(new StepSpec(sCtx.ctx().tenantId(), sCtx.run().getId(), sCtx.stepNo(), state.agent.getCode(), STEP_TOOL_CALL,
+                    null, toolCode, argsJson, argsHash, null, steer, "NONE",
+                    sCtx.tokens(), System.currentTimeMillis() - stepStart, sCtx.stepStartAt(), "BLOCKED"));
+            state.history.add(TOOL_RESULT_PREFIX + toolCode + "]: " + steer);
             return false;
         }
         if ("WRITE".equalsIgnoreCase(tool.getRiskLevel())) {
@@ -1011,6 +1207,16 @@ public class AgentOrchestratorService {
                                        StepExecCtx sCtx, long stepStart) {
         AiAgentRun run = state.run;
         String finalAnswer = extractFinalAnswer(decision, chatResult.content());
+        // 子专家已经明确失败时，主管不得把失败包装成「请补充信息」的澄清：那会让用户误以为
+        // 是自己没描述清楚，而真实原因是下游工具不可用。这里直接如实转述失败原因。
+        boolean failureSuppressedClarify = false;
+        if (state.delegationFailed && isClarifyDecision(decision)) {
+            finalAnswer = "专家执行未成功：" + String.valueOf(state.delegationFailureMessage)
+                    + "。请稍后重试，或缩小查询范围；本次没有生成统计结果。";
+            state.responseType = AgentDtos.ResponseType.ANSWER;
+            state.actionPayload = null;
+            failureSuppressedClarify = true;
+        }
         persistStep(new StepSpec(sCtx.ctx().tenantId(), run.getId(), sCtx.stepNo(), state.agent.getCode(), "FINAL",
                 null, null, null, null, null, truncate(finalAnswer, 1000), "NONE",
                 chatResult.totalTokens(), System.currentTimeMillis() - stepStart, sCtx.stepStartAt(), "NONE"));
@@ -1024,7 +1230,9 @@ public class AgentOrchestratorService {
         run.setCheckpointJson(toJson(buildSnapshotMap(state.history, state.unlockedTools, state.kbId)));
         runMapper.updateRun(run);
 
-        resolveInterruptOutcome(state, decision, finalAnswer);
+        if (!failureSuppressedClarify) {
+            resolveInterruptOutcome(state, decision, finalAnswer);
+        }
 
         emitTokens(sCtx.emitter(), finalAnswer);
         Map<String, Object> donePayload = new LinkedHashMap<>();
@@ -1044,6 +1252,46 @@ public class AgentOrchestratorService {
                 run.getLatencyMs(), state.responseType);
     }
 
+    /**
+     * 确定性结论直接落库并推给前端，不再让主管模型改写。
+     * 适用于「数据集没有该字段」这类必须逐字准确的口径说明。
+     */
+    private void finishWithDirectAnswer(LoopState state, String answer, int tokens, long stepStart) {
+        AiAgentRun run = state.run;
+        LocalDateTime startedAt = LocalDateTime.now(ZoneId.systemDefault());
+        persistStep(new StepSpec(state.ctx.tenantId(), run.getId(), state.stepNo, state.agent.getCode(), "FINAL",
+                null, null, null, null, null, truncate(answer, 1000), "NONE",
+                tokens, System.currentTimeMillis() - stepStart, startedAt, "NONE"));
+
+        run.setFinalAnswer(answer);
+        run.setStatus(STATUS_COMPLETED);
+        run.setStepCount(state.stepNo);
+        run.setLastStepNo(state.stepNo);
+        run.setTotalTokens(state.totalTokens);
+        run.setLatencyMs(System.currentTimeMillis() - state.startMs);
+        run.setCheckpointJson(toJson(buildSnapshotMap(state.history, state.unlockedTools, state.kbId)));
+        runMapper.updateRun(run);
+
+        emitTokens(state.emitter, answer);
+        Map<String, Object> donePayload = new LinkedHashMap<>();
+        donePayload.put(K_RUN_ID, run.getId());
+        donePayload.put(K_STATUS, STATUS_COMPLETED);
+        donePayload.put(K_STEP_COUNT, state.stepNo);
+        donePayload.put(K_TOTAL_TOKENS, state.totalTokens);
+        donePayload.put("latencyMs", run.getLatencyMs());
+        donePayload.put("responseType", state.responseType.name());
+        sendEvent(state.emitter, "done", donePayload);
+        completeEmitter(state.emitter);
+        log.info("智能体运行完成(确定性透传): tenantId={}, runId={}, agent={}, steps={}, tokens={}",
+                state.ctx.tenantId(), run.getId(), state.agent.getCode(), state.stepNo, state.totalTokens);
+    }
+
+    private boolean isClarifyDecision(JsonNode decision) {
+        String rawAction = normalizeAction(decision.path(K_ACTION).asText(""));
+        String respType = decision.path("responseType").asText("").trim().toUpperCase();
+        return "ASK_USER".equals(rawAction) || "CLARIFY".equals(respType);
+    }
+
     private void resolveInterruptOutcome(LoopState state, JsonNode decision, String finalAnswer) {
         if (!ROLE_SUPERVISOR.equalsIgnoreCase(state.agent.getRoleType())) {
             return;
@@ -1059,7 +1307,7 @@ public class AgentOrchestratorService {
             String actionName = textOrFallback(payloadNode, decision, "actionName", actionCode);
             String target = textOrFallback(payloadNode, decision, "target", "");
             String impact = textOrFallback(payloadNode, decision, "impact", "");
-            String targetAgent = textOrFallback(payloadNode, decision, "targetAgent", "admin-ops-specialist");
+            String targetAgent = textOrFallback(payloadNode, decision, "targetAgent", properties.getUserAccessSpecialistCode());
             Map<String, Object> params = payloadNode.has("params") && payloadNode.get("params").isObject()
                     ? objectMapper.convertValue(payloadNode.get("params"), new TypeReference<>() {})
                     : new LinkedHashMap<>();
@@ -1142,7 +1390,7 @@ public class AgentOrchestratorService {
                 && "SPECIALIST".equalsIgnoreCase(specialist.getRoleType())) {
             sendEvent(emitter, EV_TOOL_CALL, Map.of(
                     K_STEP_NO, 1, K_TOOL_CODE, "delegate:" + specialist.getCode(), "args", Map.of("task", confirmedTask)));
-            answer = runSubSpecialist(specialist, confirmedTask, kbId, ctx);
+            answer = runSubSpecialist(specialist, confirmedTask, confirmedTask, kbId, ctx);
             sendEvent(emitter, EV_TOOL_RESULT, Map.of(
                     K_STEP_NO, 1, K_TOOL_CODE, "delegate:" + specialist.getCode(), K_SUMMARY, truncate(answer, 400)));
         } else {
@@ -1275,11 +1523,89 @@ public class AgentOrchestratorService {
         return agent.getModelAlias() != null && !agent.getModelAlias().isBlank() ? agent.getModelAlias() : "chat-default";
     }
 
-    private String runSubSpecialist(AiAgent specialist, String task, Long kbId, TenantContext.Ctx ctx) {
+    /** 子专家执行结果：text 给用户/主管看，failed 用于让主管如实报告失败而不是包装成澄清 */
+    private record SubResult(String text, boolean failed, boolean authoritative) {
+        static SubResult ok(String text) {
+            return new SubResult(text, false, false);
+        }
+
+        static SubResult failed(String text) {
+            return new SubResult(text, true, false);
+        }
+
+        /**
+         * 确定性结论：内容由编排算好（例如「数据集没有该字段」），必须原样透传。
+         * 交给模型转述会被弱化成「未找到记录」，把小模型的理解误差变成事实错误。
+         */
+        static SubResult authoritative(String text) {
+            return new SubResult(text, false, true);
+        }
+    }
+
+    /** 确定性执行的产出：text 是结论，authoritative 表示必须原样透传 */
+    private record DeterministicAnswer(String text, boolean authoritative) {
+        static DeterministicAnswer passthrough(String text) {
+            return new DeterministicAnswer(text, true);
+        }
+
+        static DeterministicAnswer normal(String text) {
+            return new DeterministicAnswer(text, false);
+        }
+    }
+
+    private String runSubSpecialist(AiAgent specialist, String task, String originalQuestion, Long kbId,
+                                    TenantContext.Ctx ctx) {
+        return runSubSpecialistDetailed(specialist, task, originalQuestion, kbId, ctx, 0L, 0).text();
+    }
+
+    /** 当前 Agent 是否配置为数据集专家：编码来自 {@code ai-agent.dataset-specialist-code}。 */
+    private boolean isDatasetSpecialist(String agentCode) {
+        String configured = properties.getDatasetSpecialistCode();
+        return configured != null && !configured.isBlank() && configured.trim().equals(agentCode);
+    }
+
+    /** 是否属于允许直连 ontology_action_dispatch 的领域专家：名单来自配置，代码不写死编码。 */
+    private boolean isOntologyDispatchSpecialist(String agentCode) {
+        List<String> configured = properties.getOntologyDispatchSpecialistCodes();
+        if (configured == null || agentCode == null) {
+            return false;
+        }
+        return configured.stream()
+                .anyMatch(code -> code != null && code.trim().equalsIgnoreCase(agentCode.trim()));
+    }
+
+    /**
+     * 填充模型可见反馈模板：{@code {key}} 占位符按顺序替换为运行时事实。
+     *
+     * <p>模板本身来自配置（{@code ai-agent.feedback.*}），代码只负责传事实，不再持有措辞。
+     */
+    private static String tpl(String template, String... keyValues) {
+        String out = template == null ? "" : template;
+        for (int i = 0; i + 1 < keyValues.length; i += 2) {
+            out = out.replace("{" + keyValues[i] + "}", keyValues[i + 1] == null ? "" : keyValues[i + 1]);
+        }
+        return out;
+    }
+
+    /**
+     * 子专家链路（ReAct）。除常规工具调用外，必须能处理 load_skill：
+     * 模型在子链路里同样会先请求加载 SOP，若不处理会把协议字段当成最终答案泄漏给用户。
+     *
+     * @param runId            所属运行 ID，用于把子专家轨迹写入 ai_agent_step
+     * @param supervisorStepNo 主管当前步骤号，子步骤按 stepNo*1000+n 编号，保持同序且不覆盖主控步骤
+     */
+    private SubResult runSubSpecialistDetailed(AiAgent specialist, String task, String originalQuestion, Long kbId,
+                                               TenantContext.Ctx ctx, long runId, int supervisorStepNo) {
         List<AiSkill> skills = skillMapper.listPublishedByAgent(ctx.tenantId(), specialist.getId());
+        boolean dwSpecialist = isDatasetSpecialist(specialist.getCode());
         List<String> toolCodes = new ArrayList<>(agentMapper.listToolCodes(ctx.tenantId(), specialist.getId()));
-        skills.forEach(s -> toolCodes.addAll(skillMapper.listToolCodes(ctx.tenantId(), s.getId())));
-        List<AiToolRegistry> tools = resolvePermittedTools(new LinkedHashSet<>(toolCodes), ctx);
+        // 数仓 SOP 常驻（取数前置约束），其绑定工具随之常驻；其他领域专家走渐进披露，
+        // Skill 绑定的工具只有 load_skill 之后才解锁。
+        if (dwSpecialist) {
+            skills.forEach(s -> toolCodes.addAll(skillMapper.listToolCodes(ctx.tenantId(), s.getId())));
+        }
+        // 可变列表：load_skill 会在运行期解锁 Skill 绑定的工具并追加进来
+        List<AiToolRegistry> tools = new ArrayList<>(resolvePermittedTools(new LinkedHashSet<>(toolCodes), ctx));
 
         StringBuilder subSys = new StringBuilder(specialist.getSystemPrompt());
         if (!skills.isEmpty()) {
@@ -1287,7 +1613,9 @@ public class AgentOrchestratorService {
             skills.forEach(s -> {
                 subSys.append("\n## ").append(s.getCode()).append("\n")
                         .append(s.getDescription()).append('\n');
-                if (s.getInstructionsMd() != null && !s.getInstructionsMd().isBlank()) {
+                // 数仓专家的 SOP 是取数前置约束，保持常驻；其他领域专家走渐进披露：
+                // SOP 只在 load_skill 之后注入上下文，避免把全部规范一次性塞进系统提示。
+                if (dwSpecialist && s.getInstructionsMd() != null && !s.getInstructionsMd().isBlank()) {
                     subSys.append(s.getInstructionsMd()).append('\n');
                 }
             });
@@ -1296,17 +1624,14 @@ public class AgentOrchestratorService {
         tools.stream().filter(t -> isSubSpecialistTool(t, specialist.getCode()))
                 .forEach(t -> subSys.append("- ").append(t.getCode()).append('(').append(t.getDescription())
                         .append(") | schema=").append(t.getInputSchemaJson()).append('\n'));
-        if ("dw-data-specialist".equals(specialist.getCode())) {
-            subSys.append("\n数据集查询强制流程：未提供 datasetId 时，先通过 ontology_action_dispatch(actionCode=dw_dataset_list) "
-                    + "或 ontology_preview_objects(classCode=DwDataset) 发现当前用户可见的数据集；询问总数时直接读取清单的 total，"
-                    + "无需选择单个数据集。按日期、指标或异常状态统计时，先依据数据集名称/摘要选择唯一匹配项，再读取推荐字段/字段语义，"
-                    + "最后执行聚合查询。不得跳过发现步骤，不得以缺少内部 datasetId 为由让用户提供 ID；若多个数据集都匹配，"
-                    + "请展示业务名称并询问用户选哪一个；若没有匹配的数据集，明确说明未找到并请用户补充业务范围。"
-                    + "工具结果会在后续步骤中提供，必须据此继续推理；只根据工具真实结果作答。\n");
-        }
-
         String traceId = UUID.randomUUID().toString();
         StringBuilder subtaskContext = new StringBuilder("Subtask: ").append(task);
+        // 只注入运行时事实（当天日期）；「怎么解析相对时间」写在数据集专家的提示词里。
+        // 日期口径只对数仓专家有意义：知识库/后台专家拿到日期文本会把它当成业务事实复述。
+        if (dwSpecialist) {
+            subtaskContext.append("\n当前日期：").append(LocalDate.now(DATA_TIME_ZONE))
+                    .append("（Asia/Shanghai）。");
+        }
         if (kbId != null) {
             subtaskContext.append(" (kbId=").append(kbId).append(')');
         }
@@ -1314,50 +1639,195 @@ public class AgentOrchestratorService {
         boolean latestDwReadFailed = false;
         String latestDwReadError = "";
         Set<String> visibleDatasetIds = Collections.emptySet();
+        String matchedDatasetId = null;
+        String matchedDatasetName = null;
+        JsonNode matchedCognitionCard = null;
+        int askUserRetries = 0;
+        int placeholderRetries = 0;
+        // 问句形状与业务无关：只解析时间范围、聚合意图与分组粒度，供后续确定性执行与失败判定复用
+        String questionText = originalQuestion != null && !originalQuestion.isBlank() ? originalQuestion : task;
+        DatasetQuestionParser.QuestionShape shape =
+                DatasetQuestionParser.analyze(questionText, LocalDate.now(DATA_TIME_ZONE));
 
-        if ("dw-data-specialist".equals(specialist.getCode())) {
+        // 用户角色/权限概览是「按用户名查一条确定记录」，返回体含分模块权限清单（5KB+）。
+        // 交给弱模型自由发挥时既会被 4KB 裁剪截断成非法 JSON，又会输出「[角色名称]」这类
+        // 未填充模板。这里直接整包取回并确定性渲染，模型只负责转述。
+        if (properties.getUserAccessSpecialistCode().equals(specialist.getCode())) {
+            String username = extractUsernameFromTask(task);
+            if (username != null) {
+                AiToolRegistry dispatchTool = tools.stream()
+                        .filter(t -> "ontology_action_dispatch".equals(t.getCode()))
+                        .filter(t -> isSubSpecialistTool(t, specialist.getCode()))
+                        .findFirst().orElse(null);
+                if (dispatchTool != null) {
+                    return answerUserAccessSummary(dispatchTool, username, ctx, specialist,
+                            runId, supervisorStepNo);
+                }
+            }
+        }
+
+        if (isDatasetSpecialist(specialist.getCode())) {
             AiToolRegistry dispatchTool = tools.stream()
                     .filter(t -> "ontology_action_dispatch".equals(t.getCode()))
                     .filter(t -> isSubSpecialistTool(t, specialist.getCode()))
                     .findFirst().orElse(null);
             if (dispatchTool == null) {
-                return "当前账号没有访问数仓数据集清单的权限，暂时无法完成查询。";
+                return SubResult.failed("当前账号没有访问数仓数据集清单的权限，暂时无法完成查询。");
             }
-            Map<String, Object> discoveryArgs = Map.of(
-                    "actionCode", "dw_dataset_list",
-                    "params", Map.of("pageNum", 1, "pageSize", 100));
-            String discoveryResult = toolExecutor.execute(
-                    dispatchTool, discoveryArgs, ctx, "sub-" + specialist.getCode());
-            if (isSubSpecialistToolFailure(discoveryResult)) {
-                return "读取当前可见的数据集清单失败，暂时无法完成查询。请稍后重试；本次没有生成统计结果。";
+            DatasetDiscovery discovery = loadDatasetDiscovery(dispatchTool, ctx, specialist);
+            if (discovery == null) {
+                return SubResult.failed("读取当前可见的数据集清单失败，暂时无法完成查询。请稍后重试；本次没有生成统计结果。");
             }
-            visibleDatasetIds = extractVisibleDatasetIds(discoveryResult);
-            subtaskContext.append("\n\n强制预检：系统已成功读取当前可见的数据集清单。只可基于以下实际结果继续：\n")
-                    .append(truncate(discoveryResult, 12000));
-            if (isDatasetCountQuestion(task)) {
-                Long total = findLongField(parseToolResult(discoveryResult), "total");
-                if (total != null) {
-                    return "当前可见的数据集共 " + total + " 个。";
+            visibleDatasetIds = extractVisibleDatasetIds(discovery.cards());
+            // 只注入运行时事实，不注入行为指令：如何使用这些事实写在数据集专家的提示词里。
+            subtaskContext.append("\n\n[系统事实] 当前可见数据集共 ").append(discovery.total())
+                    .append(" 个（完整分页读取）：\n")
+                    .append(renderDatasetCardsForPrompt(discovery.cards()));
+            String[] matched = matchDatasetByTask(task, discovery.cards());
+            // 文本匹配失败时按「字段能力」再匹配一次：人员访问类问题要求数据集同时具备
+            // 用户标识与访问路径字段。判断的是能力，不依赖任何表名或业务对象名称。
+            if (matched == null && shape.personBreakdown()) {
+                JsonNode capabilityCard = DatasetQuestionParser.matchUserActivityDataset(discovery.cards());
+                if (capabilityCard != null) {
+                    String capabilityId = normalizeDatasetId(capabilityCard.path("datasetId").asText(""));
+                    if (capabilityId != null) {
+                        matched = new String[]{capabilityId, capabilityCard.path("name").asText("")};
+                        log.info("[SubSpecialist] 数据集按字段能力匹配: task={}, matchedId={}", task, capabilityId);
+                    }
                 }
-                return "已读取数据集清单，但响应中没有可验证的总数，因此无法给出可靠数量。";
+            }
+            log.info("[SubSpecialist] 数据集预匹配: task={}, rich={}, total={}, matchedId={}, intent={}, day={}, recentDays={}, byDay={}",
+                    task, discovery.rich(), discovery.total(), matched == null ? "NONE" : matched[0],
+                    shape.intent(), shape.scope().day(), shape.scope().recentDays(), shape.scope().byDay());
+            if (matched != null) {
+                matchedDatasetId = matched[0];
+                matchedDatasetName = matched[1];
+                JsonNode matchedCard = discovery.findCard(matchedDatasetId);
+                // 清单卡片只带名称/物理表（认知动作默认 includeFields=false，旧清单接口更是只有 id+name），
+                // 因此无论清单来自哪条通道都要再取一次完整认知卡片；否则拿不到字段语义与推荐时间字段，
+                // 只能退回写死列名的老路。
+                JsonNode detailCard = loadDatasetCognitionCard(dispatchTool, ctx, specialist, matchedDatasetId);
+                JsonNode cognitionCard = detailCard != null ? detailCard : matchedCard;
+                matchedCognitionCard = cognitionCard;
+                subtaskContext.append("\n\n[系统事实] 预匹配数据集：id=").append(matchedDatasetId)
+                        .append("（").append(matchedDatasetName).append("）");
+                if (cognitionCard != null) {
+                    subtaskContext.append("\n\n[系统事实] 该数据集认知卡片：\n")
+                            .append(buildDatasetCognitionCard(cognitionCard));
+                } else {
+                    subtaskContext.append("\n\n[系统事实] 该数据集的认知卡片暂不可用。");
+                }
+            }
+            if (isDatasetCountQuestion(task)) {
+                return SubResult.ok("当前可见的数据集共 " + discovery.total() + " 个。");
+            }
+            // 确定性执行只依赖「问句形状 + 数据集认知卡片」，不按业务对象关键词分支：
+            //   字段解释        -> 直接读认知卡片渲染字段说明
+            //   区间 + 按天      -> 逐日聚合
+            //   单日/区间 + 计数 -> 区间聚合（人员访问类问题再展开到人与模块）
+            // 条件解析接不住时返回 null，交回模型基于同一张卡片继续，绝不静默按日期统计全部数据。
+            if (matchedDatasetId != null) {
+                JsonNode card = matchedCognitionCard != null ? matchedCognitionCard
+                        : discovery.findCard(matchedDatasetId);
+                if (card != null && DatasetQuestionParser.isFieldExplanationQuestion(questionText)) {
+                    return SubResult.authoritative(describeDatasetFieldGuide(matchedDatasetName, card));
+                }
+                if (shape.scope().byDay() && (shape.scope().hasRecent() || shape.scope().hasRange())) {
+                    DeterministicAnswer deterministic = answerRecentDailySeries(dispatchTool, matchedDatasetId,
+                            matchedDatasetName, card, questionText, shape, ctx, specialist);
+                    if (deterministic != null) {
+                        return deterministic.authoritative()
+                                ? SubResult.authoritative(deterministic.text())
+                                : SubResult.ok(deterministic.text());
+                    }
+                    return SubResult.failed("按天统计未成功（数据集条件无法解析或聚合查询失败），因此不能给出可靠的每日数据。"
+                            + "本次没有生成统计结果。");
+                }
+                if (shape.countIntent() && (shape.scope().hasDay() || shape.scope().hasRange())) {
+                    DeterministicAnswer deterministic;
+                    if (shape.personBreakdown()) {
+                        // 问「多少人」时只有数据集真有人字段才用人员口径；没有人员字段就交回模型澄清，
+                        // 绝不能用「行数」冒充「人数」。
+                        DeterministicAnswer personAnswer = DatasetQuestionParser.findUserKeyField(card) != null
+                                ? answerDailyUserActivity(dispatchTool, matchedDatasetId, matchedDatasetName, card,
+                                        questionText, shape, ctx, specialist)
+                                : null;
+                        deterministic = personAnswer;
+                    } else {
+                        deterministic = answerDailyCount(dispatchTool, matchedDatasetId, matchedDatasetName, card,
+                                questionText, shape, ctx, specialist);
+                    }
+                    if (deterministic != null) {
+                        return deterministic.authoritative()
+                                ? SubResult.authoritative(deterministic.text())
+                                : SubResult.ok(deterministic.text());
+                    }
+                }
             }
         }
 
         int configuredSteps = specialist.getMaxSteps() != null ? specialist.getMaxSteps() : DEFAULT_MAX_STEPS;
         int maxToolCalls = Math.min(Math.max(configuredSteps, 1), MAX_SUB_SPECIALIST_TOOL_CALLS);
         int toolCalls = 0;
+        int subStepSeq = 0;
+        boolean lastToolFailed = false;
+        String lastToolFailureMessage = "";
+        Map<String, Integer> toolCallCounts = new LinkedHashMap<>();
+        Map<String, Integer> validationFailures = new LinkedHashMap<>();
+        long subSpecialistStartMs = System.currentTimeMillis();
 
         while (true) {
+            if (System.currentTimeMillis() - subSpecialistStartMs > SUB_SPECIALIST_DEADLINE_MS) {
+                log.warn("[SubSpecialist] 超过时长上限，提前收敛: agent={}, toolCalls={}",
+                        specialist.getCode(), toolCalls);
+                return SubResult.failed("查询在 " + (SUB_SPECIALIST_DEADLINE_MS / 1000)
+                        + " 秒内未得到可核对的结果，已主动停止以避免前端流超时。"
+                        + "本次没有生成统计结果；请缩小查询范围或补充更明确的条件后重试。");
+            }
             AiGatewayClient.ChatResult result = aiGatewayClient.chat(
                     ctx.tenantId(), traceId, "agent-delegate",
                     specialist.getModelAlias(), subSys.toString(), subtaskContext.toString(), REACT_JSON_SCHEMA);
             JsonNode node = parseDecision(result.content());
             String action = normalizeAction(node.path(K_ACTION).asText());
+            if ("LOAD_SKILL".equals(action)) {
+                // 子链路同样走渐进披露：模型会先 load_skill 再取数/检索。若不处理，协议字段
+                // 会被当成最终答案直接回给用户（历史故障：用户看到 {"action":"load_skill"...}）。
+                String skillCode = node.path(K_SKILL_CODE).asText("");
+                AiSkill skill = skills.stream()
+                        .filter(s -> s.getCode().equals(skillCode))
+                        .findFirst().orElse(null);
+                String outcome;
+                if (skill == null) {
+                    outcome = tpl(properties.getFeedback().getSkillNotMounted(), "code", skillCode);
+                } else {
+                    List<String> boundCodes = skillMapper.listToolCodes(ctx.tenantId(), skill.getId());
+                    for (AiToolRegistry bound : resolvePermittedTools(new LinkedHashSet<>(boundCodes), ctx)) {
+                        if (tools.stream().noneMatch(existing -> existing.getCode().equals(bound.getCode()))) {
+                            tools.add(bound);
+                        }
+                    }
+                    outcome = "已加载 Skill [" + skill.getName() + "] SOP:\n" + skill.getInstructionsMd();
+                    subtaskContext.append("\n\n").append(outcome);
+                    if (!boundCodes.isEmpty()) {
+                        subtaskContext.append("\n本次解锁工具：").append(String.join(", ", boundCodes));
+                    }
+                }
+                persistSubStep(runId, new StepSpec(ctx.tenantId(), runId,
+                        nextSubStepNo(supervisorStepNo, ++subStepSeq), specialist.getCode(), STEP_SKILL_LOAD,
+                        skillCode, null, null, null, null, outcome, "NONE",
+                        result.totalTokens(), 0L, LocalDateTime.now(ZoneId.systemDefault()), "NONE"));
+                continue;
+            }
             if (ACTION_CALL_TOOL.equals(action)) {
                 if (toolCalls >= maxToolCalls) {
-                    return summarizeSubSpecialistAtLimit(specialist, ctx.tenantId(), traceId, subSys.toString(),
+                    String summary = summarizeSubSpecialistAtLimit(specialist, ctx.tenantId(), traceId, subSys.toString(),
                             subtaskContext.toString(), task, successfulAggregateQuery,
                             latestDwReadFailed, latestDwReadError);
+                    if (hasUnfilledPlaceholder(summary)) {
+                        return SubResult.failed("专家输出仍含未填充模板，说明模型没有正确引用工具结果；"
+                                + "本次没有把占位符当作答案返回。请重试或缩小查询范围。");
+                    }
+                    return SubResult.ok(summary);
                 }
 
                 String toolCode = node.path(K_TOOL_CODE).asText("");
@@ -1368,65 +1838,163 @@ public class AgentOrchestratorService {
                 if (args == null) {
                     args = Collections.emptyMap();
                 }
+                String argsJson = toJson(args);
+                String callSig = specialist.getCode() + ":" + toolCode + ":" + sha256(argsJson);
+                int repeatedTimes = toolCallCounts.merge(callSig, 1, Integer::sum);
+                if (repeatedTimes > REPEAT_LOOP_LIMIT) {
+                    // 同参工具反复调用是子链路空转的主要形态：直接结构化终止，不再执行第 3 次。
+                    String blocked = tpl(properties.getFeedback().getRepeatToolCall(),
+                            "times", String.valueOf(repeatedTimes - 1));
+                    log.warn("[SubSpecialist] 同参工具超限: agent={}, tool={}, times={}",
+                            specialist.getCode(), toolCode, repeatedTimes);
+                    persistSubStep(runId, new StepSpec(ctx.tenantId(), runId,
+                            nextSubStepNo(supervisorStepNo, ++subStepSeq), specialist.getCode(), STEP_TOOL_CALL,
+                            null, toolCode, argsJson, sha256(argsJson), null, blocked, "NONE",
+                            result.totalTokens(), 0L, LocalDateTime.now(ZoneId.systemDefault()), "BLOCKED"));
+                    return SubResult.failed(blocked);
+                }
+                // 专职子链路的决策可观测性：模型自造/漏传参数是数仓取数失败的高频原因，留一行紧凑轨迹
+                log.info("[SubSpecialist] agent={}, traceId={}, step={}, action={}, toolCode={}, actionCode={}, args={}",
+                        specialist.getCode(), traceId, toolCalls + 1, action, toolCode,
+                        String.valueOf(args.getOrDefault("actionCode", "")),
+                        truncate(toJson(args), 400));
 
                 String validationError = tool == null
                         ? "请求的工具不在当前智能体的授权工具列表中。请仅使用系统提示中列出的工具。"
                         : validateSubSpecialistToolArgs(specialist.getCode(), toolCode, args, visibleDatasetIds);
+                // 查询参数按认知卡片校验：模型编造字段/枚举时给出「可用字段与取值」的可纠正反馈，
+                // 而不是把非法查询打到数据环境再拿回一条无法自我修正的 SQL 错误。
+                // 直连 dw_dataset_query 与经 ontology_action_dispatch 转发必须走同一套校验，
+                // 否则模型只要换一条调用路径就能绕开字段白名单。
+                String effectiveAction = "ontology_action_dispatch".equals(toolCode)
+                        ? String.valueOf(args.getOrDefault("actionCode", "")).trim()
+                        : toolCode;
+                if (validationError == null && isDatasetSpecialist(specialist.getCode())
+                        && "dw_dataset_query".equals(effectiveAction)
+                        && matchedCognitionCard != null) {
+                    validationError = validateDatasetQueryArgs(args, matchedCognitionCard);
+                }
+                // 子链路必须拿整包结果：权限概览/数据集清单这类响应 5KB+，被 4KB 裁剪后就是非法 JSON，
+                // 模型只能编造占位模板。注入模型前由 compactToolResultForModel 做结构化压缩。
                 String toolOut = validationError != null
                         ? "{\"status\":\"INVALID_ARGUMENT\",\"message\":" + toJson(validationError) + "}"
-                        : toolExecutor.execute(tool, args, ctx, "sub-" + specialist.getCode());
+                        : toolExecutor.executeRaw(tool, args, ctx, "sub-" + specialist.getCode());
                 toolCalls++;
-                if ("dw-data-specialist".equals(specialist.getCode())
+                // 模型被纠正后仍重复提交同一非法条件时，说明它拿不出合法查询：
+                // 继续放行只会把整轮拖到超时，这里直接终止并保留可核对的原因。
+                if (validationError != null
+                        && validationFailures.merge(validationError, 1, Integer::sum) >= INVALID_ARG_REPEAT_LIMIT) {
+                    log.warn("[SubSpecialist] 同因参数校验失败超限: agent={}, tool={}, reason={}",
+                            specialist.getCode(), toolCode, truncate(validationError, 200));
+                    return SubResult.failed("查询条件无法映射到数据集字段：" + validationError
+                            + "本次没有生成统计结果。");
+                }
+                lastToolFailed = isSubSpecialistToolFailure(toolOut);
+                lastToolFailureMessage = lastToolFailed ? summarizeToolFailure(toolOut) : "";
+                if (isDatasetSpecialist(specialist.getCode())
                         && "ontology_action_dispatch".equals(toolCode)) {
                     String actionCode = String.valueOf(args.getOrDefault("actionCode", "")).trim();
-                    boolean failed = isSubSpecialistToolFailure(toolOut);
+                    boolean failed = lastToolFailed;
                     if (DW_READ_ACTION_CODES.contains(actionCode)) {
                         latestDwReadFailed = failed;
-                        latestDwReadError = failed ? summarizeToolFailure(toolOut) : "";
+                        latestDwReadError = failed ? lastToolFailureMessage : "";
                     }
                     if ("dw_dataset_query".equals(actionCode)) {
                         boolean hasAggregateResult = !failed && hasDwAggregateResult(toolOut);
                         latestDwReadFailed = !hasAggregateResult;
                         latestDwReadError = hasAggregateResult ? ""
-                                : failed ? summarizeToolFailure(toolOut) : "查询响应未包含可验证的聚合结果";
+                                : failed ? lastToolFailureMessage : "查询响应未包含可验证的聚合结果";
                         if (hasAggregateResult) {
                             successfulAggregateQuery = true;
                         }
                     }
-                } else if ("dw-data-specialist".equals(specialist.getCode())
+                } else if (isDatasetSpecialist(specialist.getCode())
                         && "ontology_preview_objects".equals(toolCode)) {
-                    boolean failed = isSubSpecialistToolFailure(toolOut);
+                    boolean failed = lastToolFailed;
                     latestDwReadFailed = failed;
-                    latestDwReadError = failed ? summarizeToolFailure(toolOut) : "";
+                    latestDwReadError = failed ? lastToolFailureMessage : "";
                     if (!failed && isAggregatePreviewArgs(args) && hasDwAggregateResult(toolOut)) {
                         successfulAggregateQuery = true;
                     }
                 }
+                // 子专家工具调用必须落 ai_agent_step：否则工作台看不到子链路的真实动作与失败原因
+                persistSubStep(runId, new StepSpec(ctx.tenantId(), runId,
+                        nextSubStepNo(supervisorStepNo, ++subStepSeq), specialist.getCode(), STEP_TOOL_CALL,
+                        null, toolCode, argsJson, sha256(toolCode + argsJson), null, truncate(toolOut, 2000),
+                        "NONE", result.totalTokens(), 0L, LocalDateTime.now(ZoneId.systemDefault()),
+                        validationError != null ? "BLOCKED" : "NONE"));
                 subtaskContext.append("\n\nTool[").append(toolCode).append("] result:\n")
-                        .append(truncate(toolOut, 4000));
+                        .append(compactToolResultForModel(toolOut));
                 continue;
             }
 
             String answer = node.path(K_FINAL_ANSWER).asText("");
             if (!answer.isBlank()) {
-                if ("dw-data-specialist".equals(specialist.getCode())) {
-                    if ("ASK_USER".equals(action)) {
-                        return answer;
+                if (hasUnfilledPlaceholder(answer)) {
+                    if (placeholderRetries < MAX_PLACEHOLDER_RETRIES) {
+                        placeholderRetries++;
+                        log.warn("[SubSpecialist] 模型输出含未填充模板，纠正重试: agent={}, traceId={}, answer={}",
+                                specialist.getCode(), traceId, truncate(answer, 200));
+                        // 只发校验信号；「收到信号后怎么改」写在 Agent 提示词里
+                        subtaskContext.append("\n\n").append(properties.getFeedback().getPlaceholderSignal());
+                        continue;
                     }
-                    if (isDateBasedExceptionCountQuestion(task) && !successfulAggregateQuery) {
-                        return latestDwReadFailed
-                                ? "异常数据查询未成功（" + latestDwReadError + "），因此不能确认数量。本次没有返回 0 条作为查询结果。"
-                                : "尚未取得异常数据的成功聚合查询结果，因此不能确认数量。本次没有生成统计数字。";
+                    return SubResult.failed("专家输出仍含未填充模板，说明模型没有正确引用工具结果；"
+                            + "本次没有把占位符当作答案返回。请重试或缩小查询范围。");
+                }
+                if (isDatasetSpecialist(specialist.getCode())) {
+                    // 已注入可见数据集清单并完成关键词预匹配时，不允许以「缺少 datasetId」把问题抛回用户：
+                    // 追加一次显式纠正后重试，仍不产出聚合结果才如实说明失败（ADV-189）。
+                    if (matchedDatasetId != null && !successfulAggregateQuery
+                            && askUserRetries < MAX_DW_ASK_USER_RETRIES) {
+                        askUserRetries++;
+                        log.info("[SubSpecialist] 数仓专家未产出聚合结果即作答，按预匹配数据集纠正重试: traceId={}, retry={}, answer={}",
+                                traceId, askUserRetries, truncate(answer, 200));
+                        // 只发校验信号与已匹配数据集事实；取数动作与「不得索要 datasetId」写在提示词里
+                        subtaskContext.append("\n\n").append(tpl(
+                                properties.getFeedback().getMissingAggregateSignal(),
+                                "id", matchedDatasetId, "name", String.valueOf(matchedDatasetName)));
+                        continue;
+                    }
+                    if ("ASK_USER".equals(action)) {
+                        return SubResult.ok(answer);
+                    }
+                    if (shape.countIntent() && !successfulAggregateQuery) {
+                        return SubResult.failed(latestDwReadFailed
+                                ? "数据查询未成功（" + latestDwReadError + "），因此不能确认数量。本次没有返回 0 条作为查询结果。"
+                                : "尚未取得成功的聚合查询结果，因此不能确认数量。本次没有生成统计数字。");
                     }
                     if (latestDwReadFailed) {
-                        return "最近一次数仓查询未成功（" + latestDwReadError
-                                + "），因此不能把模型生成的数字当作查询结果。请重试或缩小查询范围。";
+                        return SubResult.failed("最近一次数仓查询未成功（" + latestDwReadError
+                                + "），因此不能把模型生成的数字当作查询结果。请重试或缩小查询范围。");
                     }
+                } else if (lastToolFailed) {
+                    // 非数仓专家同样不能把工具失败包装成「请补充信息」：失败原因要原样交给主管转述。
+                    return SubResult.failed("专家工具调用未成功（" + lastToolFailureMessage
+                            + "），因此无法给出可靠结果。本次没有生成统计结果。");
                 }
-                return answer;
+                return SubResult.ok(answer);
             }
             String fallback = node.path("thought").asText("");
-            return fallback.isBlank() ? "子智能体未能完成工具执行，请重试或换个问法。" : fallback;
+            if (hasUnfilledPlaceholder(fallback)) {
+                return SubResult.failed("专家输出仍含未填充模板，说明模型没有正确引用工具结果；"
+                        + "本次没有把占位符当作答案返回。请重试或缩小查询范围。");
+            }
+            return fallback.isBlank()
+                    ? SubResult.failed("子智能体未能完成工具执行，请重试或换个问法。")
+                    : SubResult.ok(fallback);
+        }
+    }
+
+    /** 子专家步骤号：supervisorStepNo*1000+n，避免覆盖主控步骤号；无主控步骤号时退化为 1..n */
+    private int nextSubStepNo(int supervisorStepNo, int seq) {
+        return supervisorStepNo > 0 ? supervisorStepNo * SUB_STEP_NO_BASE + seq : seq;
+    }
+
+    /** 子专家轨迹落库：仅在已存在真实 runId 时写入，避免确认动作直连子专家时产生 runId=0 的脏步骤 */
+    private void persistSubStep(long runId, StepSpec spec) {
+        if (runId > 0) {
+            persistStep(spec);
         }
     }
 
@@ -1434,19 +2002,19 @@ public class AgentOrchestratorService {
                                                   String systemPrompt, String context, String task,
                                                   boolean successfulAggregateQuery, boolean latestDwReadFailed,
                                                   String latestDwReadError) {
-        String boundedPrompt = context + "\n\n本次工具调用已达到安全上限。请只基于上方已返回的工具结果回答用户；"
-                + "若证据不足，请明确说明还缺少什么信息，不要再请求调用工具，也不要猜测数据。";
+        String boundedPrompt = context + "\n\n" + properties.getFeedback().getToolCapSignal();
         AiGatewayClient.ChatResult result = aiGatewayClient.chat(
                 tenantId, traceId, "agent-delegate-summary",
                 specialist.getModelAlias(), systemPrompt, boundedPrompt, REACT_JSON_SCHEMA);
         JsonNode decision = parseDecision(result.content());
         String answer = decision.path(K_FINAL_ANSWER).asText("");
         if (!answer.isBlank()) {
-            if ("dw-data-specialist".equals(specialist.getCode())) {
-                if (isDateBasedExceptionCountQuestion(task) && !successfulAggregateQuery) {
+            if (isDatasetSpecialist(specialist.getCode())) {
+                if (DatasetQuestionParser.analyze(task, LocalDate.now(DATA_TIME_ZONE)).countIntent()
+                        && !successfulAggregateQuery) {
                     return latestDwReadFailed
-                            ? "异常数据查询未成功（" + latestDwReadError + "），因此不能确认数量。本次没有返回 0 条作为查询结果。"
-                            : "查询步骤已达到安全上限，且尚未取得异常数据的成功聚合查询结果，因此不能确认数量。";
+                            ? "数据查询未成功（" + latestDwReadError + "），因此不能确认数量。本次没有返回 0 条作为查询结果。"
+                            : "查询步骤已达到安全上限，且尚未取得成功的聚合查询结果，因此不能确认数量。";
                 }
                 if (latestDwReadFailed) {
                     return "最近一次数仓查询未成功（" + latestDwReadError
@@ -1460,64 +2028,1482 @@ public class AgentOrchestratorService {
 
     private String validateSubSpecialistToolArgs(String specialistCode, String toolCode,
                                                  Map<String, Object> args, Set<String> visibleDatasetIds) {
+        AiAgentProperties.ModelFeedback fb = properties.getFeedback();
         if ("ontology_preview_objects".equals(toolCode)
-                && !"dw-data-specialist".equals(specialistCode)
+                && !isDatasetSpecialist(specialistCode)
                 && String.valueOf(args.getOrDefault("classCode", "")).isBlank()) {
-            return "ontology_preview_objects 缺少 classCode。请提供已知本体类编码后再调用。";
+            return fb.getMissingClassCode();
         }
         if ("ontology_preview_objects".equals(toolCode)
-                && "dw-data-specialist".equals(specialistCode)
+                && isDatasetSpecialist(specialistCode)
                 && String.valueOf(args.getOrDefault("classCode", "")).isBlank()) {
-            return "ontology_preview_objects 缺少 classCode。数仓查询请先使用系统提供的数据集清单，并优先通过 dw_dataset_query 执行聚合。";
+            return fb.getMissingClassCodeForDataset();
         }
         if ("ontology_action_dispatch".equals(toolCode)) {
             String actionCode = String.valueOf(args.getOrDefault("actionCode", "")).trim();
-            if ("dw-data-specialist".equals(specialistCode) && !DW_READ_ACTION_CODES.contains(actionCode)) {
-                return "数仓专家仅允许经本体执行已登记的数据集只读查询动作。";
+            if (isDatasetSpecialist(specialistCode) && !DW_READ_ACTION_CODES.contains(actionCode)) {
+                return fb.getDatasetReadOnlyActionsOnly();
             }
             if ("dw_dataset_query".equals(actionCode) && !hasDatasetId(actionParams(args))) {
-                return "dw_dataset_query 缺少 datasetId。请先通过 dw_dataset_list 或 ontology_preview_objects(classCode=DwDataset)"
-                        + "发现当前用户可见的数据集，再选择匹配的数据集继续查询；不要要求用户提供内部 datasetId。";
+                return fb.getMissingDatasetId();
             }
             if (Set.of("dw_dataset_fields", "dw_dataset_digest", "dw_dataset_schema", "dw_dataset_recommend")
                     .contains(actionCode) && !hasDatasetId(actionParams(args))) {
-                return actionCode + " 缺少 datasetId。请先发现当前用户可见的数据集并匹配业务名称后继续。";
+                return tpl(fb.getMissingDatasetIdForAction(), "action", actionCode);
             }
             if (Set.of("dw_dataset_query", "dw_dataset_fields", "dw_dataset_digest", "dw_dataset_schema",
                     "dw_dataset_recommend").contains(actionCode)
                     && !isVisibleDatasetId(actionParams(args), visibleDatasetIds)) {
-                return actionCode + " 的 datasetId 不在本次已发现的当前用户可见数据集清单中。"
-                        + "请从清单选择数据集，或先澄清业务范围；本次未执行该数据集操作。";
+                return tpl(fb.getDatasetIdNotVisible(), "action", actionCode);
             }
         }
         if ("dw_ai_query".equals(toolCode) || "dw_ai_recommend".equals(toolCode)
                 || "dw_ai_schema".equals(toolCode) || "dw_ai_digest".equals(toolCode)) {
             if (!hasDatasetId(args)) {
-                return toolCode + " 缺少 datasetId。请先发现当前用户可见的数据集并选择匹配项后继续。";
+                return tpl(fb.getMissingDatasetIdForTool(), "tool", toolCode);
             }
             if (!isVisibleDatasetId(args, visibleDatasetIds)) {
-                return toolCode + " 的 datasetId 不在本次已发现的当前用户可见数据集清单中。"
-                        + "请从清单选择数据集，或先澄清业务范围；本次未执行该数据集操作。";
+                return tpl(fb.getDatasetIdNotVisibleForTool(), "tool", toolCode);
             }
         }
         return null;
     }
 
-    private Set<String> extractVisibleDatasetIds(String datasetListResult) {
-        JsonNode records = findFieldNode(parseToolResult(datasetListResult), "records");
-        if (records == null || !records.isArray()) {
+    /**
+     * 用数据集认知卡片校验 dw_dataset_query 参数。
+     *
+     * <p>这是「不写死业务」的关键一环：模型可以自由理解问题，但字段与取值必须落在
+     * 该数据集真实声明的范围内。不合法时返回带「可用字段/可用取值」的纠正提示，
+     * 让模型下一步自我修正，而不是把非法 DSL 打到数据环境。
+     */
+    private String validateDatasetQueryArgs(Map<String, Object> args, JsonNode card) {
+        Map<?, ?> params = actionParams(args);
+        JsonNode fields = card.get("fields");
+        if (fields == null || !fields.isArray()) {
+            return null;
+        }
+        LinkedHashMap<String, JsonNode> byColumn = new LinkedHashMap<>();
+        for (JsonNode field : fields) {
+            String name = field.path("name").asText("");
+            if (!name.isBlank()) {
+                byColumn.put(name, field);
+            }
+        }
+        if (byColumn.isEmpty()) {
+            return null;
+        }
+        String unknown = unknownColumn(params.get("filters"), byColumn, "filters");
+        if (unknown == null) {
+            unknown = unknownColumn(params.get("groups"), byColumn, "groups");
+        }
+        if (unknown == null) {
+            unknown = unknownColumn(params.get("metrics"), byColumn, "metrics");
+        }
+        if (unknown != null) {
+            return unknown;
+        }
+        Object filters = params.get("filters");
+        if (!(filters instanceof List<?> list)) {
+            return null;
+        }
+        for (Object item : list) {
+            if (!(item instanceof Map<?, ?> filter)) {
+                continue;
+            }
+            String column = String.valueOf(filter.get("field"));
+            String op = String.valueOf(filter.get("op"));
+            Object value = filter.get("value");
+            if (value == null || "like".equalsIgnoreCase(op) || "is not null".equalsIgnoreCase(op)) {
+                continue;
+            }
+            JsonNode field = byColumn.get(column);
+            LinkedHashMap<String, String> dict = DatasetQuestionParser.enumDictionary(field);
+            if (dict.isEmpty()) {
+                continue;
+            }
+            String raw = String.valueOf(value);
+            if (DatasetQuestionParser.resolveEnumValue(field, raw) == null) {
+                return tpl(properties.getFeedback().getEnumValueNotDeclared(),
+                        "column", column, "value", raw, "options", describeEnumDictionary(dict));
+            }
+        }
+        return null;
+    }
+
+    /** 列表参数里的字段名是否都真实存在于数据集中；不存在时返回带可用字段的纠正提示 */
+    private String unknownColumn(Object node, Map<String, JsonNode> byColumn, String paramName) {
+        if (!(node instanceof List<?> list)) {
+            return null;
+        }
+        for (Object item : list) {
+            if (!(item instanceof Map<?, ?> entry)) {
+                continue;
+            }
+            String column = String.valueOf(entry.get("field"));
+            if (column == null || column.isBlank() || "null".equals(column)) {
+                continue;
+            }
+            if (!byColumn.containsKey(column)) {
+                return tpl(properties.getFeedback().getColumnNotFound(),
+                        "param", paramName, "column", column, "columns", describeColumns(byColumn));
+            }
+        }
+        return null;
+    }
+
+    private String describeColumns(Map<String, JsonNode> byColumn) {
+        StringBuilder sb = new StringBuilder();
+        int index = 0;
+        for (Map.Entry<String, JsonNode> entry : byColumn.entrySet()) {
+            if (index++ > 0) {
+                sb.append("、");
+            }
+            String label = entry.getValue().path("displayName").asText("");
+            sb.append(entry.getKey());
+            if (!label.isBlank() && !label.equals(entry.getKey())) {
+                sb.append('(').append(label).append(')');
+            }
+            if (index >= 30) {
+                sb.append(" …");
+                break;
+            }
+        }
+        return sb.toString();
+    }
+
+    private String describeEnumDictionary(Map<String, String> dict) {
+        StringBuilder sb = new StringBuilder();
+        int index = 0;
+        for (Map.Entry<String, String> entry : dict.entrySet()) {
+            if (index++ > 0) {
+                sb.append("、");
+            }
+            if (entry.getValue() == null || entry.getValue().isBlank()
+                    || entry.getValue().equals(entry.getKey())) {
+                sb.append(entry.getKey());
+            } else {
+                sb.append(entry.getKey()).append('=').append(entry.getValue());
+            }
+        }
+        return sb.toString();
+    }
+
+    /**
+     * 数据集发现结果：{@code cards} 是归一化后的数据集卡片数组（统一认知动作与旧清单动作共用同一形状）。
+     *
+     * @param rich  true 表示来自 dw_dataset_catalog（含摘要/推荐字段/字段语义），false 表示降级清单
+     */
+    private record DatasetDiscovery(JsonNode cards, long total, boolean rich) {
+
+        JsonNode findCard(String datasetId) {
+            if (cards == null || datasetId == null) {
+                return null;
+            }
+            String target = datasetId.trim();
+            for (JsonNode card : cards) {
+                String id = card.path("datasetId").asText("").trim();
+                if (target.equals(id)) {
+                    return card;
+                }
+            }
+            return null;
+        }
+    }
+
+    /** 数据集匹配候选：display 参与名称匹配，semanticText 参与语义匹配，identifiers 为英文表名/列名 */
+    private record DatasetCandidate(String id, String name, String display,
+                                    String semanticText, Set<String> identifiers) {
+    }
+
+    /**
+     * 分页读取全部可见数据集：优先统一认知动作 {@code dw_dataset_catalog}，
+     * 该动作未注册（滚动发布/旧版本本体服务）时降级到 {@code dw_dataset_list}。
+     *
+     * <p>历史实现固定 pageSize=100 且只注入前 12000 字符，数据集超过 100 个或响应超过 12KB 时
+     * 会静默丢失记录并让匹配整体失效；这里改为按 total 翻页直到读全。
+     */
+    private DatasetDiscovery loadDatasetDiscovery(AiToolRegistry dispatchTool, TenantContext.Ctx ctx,
+                                                  AiAgent specialist) {
+        DatasetDiscovery rich = loadCatalogDiscovery(dispatchTool, ctx, specialist);
+        if (rich != null) {
+            return rich;
+        }
+        return loadLegacyDiscovery(dispatchTool, ctx, specialist);
+    }
+
+    private DatasetDiscovery loadCatalogDiscovery(AiToolRegistry dispatchTool, TenantContext.Ctx ctx,
+                                                  AiAgent specialist) {
+        ArrayNode cards = objectMapper.createArrayNode();
+        long total = -1L;
+        for (int pageNum = 1; pageNum <= DATASET_DISCOVERY_MAX_PAGES; pageNum++) {
+            Map<String, Object> args = Map.of(
+                    "actionCode", ACTION_DATASET_CATALOG,
+                    "params", Map.of("pageNum", pageNum,
+                            "pageSize", DATASET_DISCOVERY_PAGE_SIZE,
+                            "includeFields", false));
+            String out = toolExecutor.executeRaw(dispatchTool, args, ctx, "sub-" + specialist.getCode());
+            if (isSubSpecialistToolFailure(out)) {
+                if (pageNum == 1) {
+                    log.info("[SubSpecialist] 数据集认知动作不可用，降级清单动作: {}", summarizeToolFailure(out));
+                    return null;
+                }
+                log.warn("[SubSpecialist] 数据集认知分页中断: page={}, err={}", pageNum, summarizeToolFailure(out));
+                break;
+            }
+            JsonNode datasets = findFieldNode(parseToolResult(out), "datasets");
+            if (datasets == null || !datasets.isArray()) {
+                if (pageNum == 1) {
+                    log.info("[SubSpecialist] 数据集认知响应缺少 datasets 数组，降级清单动作");
+                    return null;
+                }
+                break;
+            }
+            Long reportedTotal = findLongField(parseToolResult(out), "total");
+            if (reportedTotal != null && reportedTotal >= 0) {
+                total = reportedTotal;
+            }
+            for (JsonNode dataset : datasets) {
+                cards.add(normalizeDatasetCard(dataset));
+            }
+            if (datasets.size() < DATASET_DISCOVERY_PAGE_SIZE || (total >= 0 && cards.size() >= total)) {
+                break;
+            }
+        }
+        if (cards.isEmpty()) {
+            return null;
+        }
+        return new DatasetDiscovery(cards, total >= 0 ? total : cards.size(), true);
+    }
+
+    private DatasetDiscovery loadLegacyDiscovery(AiToolRegistry dispatchTool, TenantContext.Ctx ctx,
+                                                 AiAgent specialist) {
+        ArrayNode cards = objectMapper.createArrayNode();
+        long total = -1L;
+        for (int pageNum = 1; pageNum <= DATASET_DISCOVERY_MAX_PAGES; pageNum++) {
+            Map<String, Object> args = Map.of(
+                    "actionCode", "dw_dataset_list",
+                    "params", Map.of("pageNum", pageNum, "pageSize", 100));
+            String out = toolExecutor.executeRaw(dispatchTool, args, ctx, "sub-" + specialist.getCode());
+            if (isSubSpecialistToolFailure(out)) {
+                if (pageNum == 1) {
+                    return null;
+                }
+                break;
+            }
+            JsonNode records = findFieldNode(parseToolResult(out), "records");
+            if (records == null || !records.isArray()) {
+                if (pageNum == 1) {
+                    return null;
+                }
+                break;
+            }
+            Long reportedTotal = findLongField(parseToolResult(out), "total");
+            if (reportedTotal != null && reportedTotal >= 0) {
+                total = reportedTotal;
+            }
+            for (JsonNode record : records) {
+                cards.add(normalizeDatasetCard(record));
+            }
+            if (records.size() < 100 || (total >= 0 && cards.size() >= total)) {
+                break;
+            }
+        }
+        if (cards.isEmpty()) {
+            return null;
+        }
+        return new DatasetDiscovery(cards, total >= 0 ? total : cards.size(), false);
+    }
+
+    /** 统一卡片形状：datasetId/name/physicalTable/groupName/summary/recommendedTimeField/fields */
+    private ObjectNode normalizeDatasetCard(JsonNode dataset) {
+        ObjectNode card = objectMapper.createObjectNode();
+        String id = normalizeDatasetId(firstText(dataset, "datasetId", "id"));
+        String name = firstText(dataset, "name");
+        String physicalTable = firstText(dataset, "physicalTable", "dorisTable");
+        if (physicalTable.isBlank()) {
+            physicalTable = physicalTableFromName(name);
+        }
+        card.put("datasetId", id);
+        card.put("name", name);
+        card.put("physicalTable", physicalTable);
+        card.put("groupName", firstText(dataset, "groupName"));
+        card.put("summary", firstText(dataset, "summary"));
+        card.put("recommendedTimeField", firstText(dataset, "recommendedTimeField", "dateField"));
+        JsonNode fields = dataset.get("fields");
+        if (fields != null && fields.isArray()) {
+            card.set("fields", fields);
+        }
+        return card;
+    }
+
+    /** 历史数据集把物理表名写在名称括号里，例如「异常日志（ads_ont_exception_log）」 */
+    private String physicalTableFromName(String name) {
+        if (name == null || name.isBlank()) {
+            return "";
+        }
+        int left = name.indexOf('（');
+        int right = left < 0 ? -1 : name.indexOf('）', left + 1);
+        if (left >= 0 && right > left) {
+            String candidate = name.substring(left + 1, right).trim();
+            return candidate.matches("[A-Za-z0-9_$.]+") ? candidate : "";
+        }
+        return "";
+    }
+
+    /**
+     * 用任务关键词匹配数据集，返回 [datasetId, name]；仅在存在唯一最优匹配时返回。
+     *
+     * <p>两轮匹配：
+     * <ol>
+     *   <li>名称轮：按数据集中文名做稀有度加权二元组匹配（保持历史行为，避免「日志类」误绑定）；</li>
+     *   <li>语义轮：名称无唯一结果时，用物理表名、摘要、分组与字段中文名/描述/枚举值再匹配一次，
+     *       让「按异常等级统计」这类只出现在字段语义里的问题也能定位到数据集。</li>
+     * </ol>
+     * 通用领域词（数据/日志/记录等）始终降权且不计为区分特征，避免仅共享高频词就误选。
+     */
+    private String[] matchDatasetByTask(String task, JsonNode cards) {
+        if (task == null || task.isBlank() || cards == null || !cards.isArray() || cards.isEmpty()) {
+            return null;
+        }
+        List<DatasetCandidate> candidates = new ArrayList<>();
+        for (JsonNode card : cards) {
+            String id = normalizeDatasetId(card.path("datasetId").asText(""));
+            String name = card.path("name").asText("");
+            if (id == null || name.isBlank()) {
+                continue;
+            }
+            candidates.add(new DatasetCandidate(id, name, datasetDisplayName(name),
+                    datasetSemanticText(card), datasetIdentifiers(card)));
+        }
+        String[] byName = bestDatasetMatch(task, candidates, true);
+        if (byName != null) {
+            return byName;
+        }
+        return bestDatasetMatch(task, candidates, false);
+    }
+
+    private String[] bestDatasetMatch(String task, List<DatasetCandidate> candidates, boolean nameOnly) {
+        Map<String, Integer> docFreq = new LinkedHashMap<>();
+        for (DatasetCandidate candidate : candidates) {
+            String corpus = nameOnly ? candidate.display() : candidate.display() + ' ' + candidate.semanticText();
+            for (String gram : datasetBigrams(corpus)) {
+                docFreq.merge(gram, 1, Integer::sum);
+            }
+        }
+        String bestId = null;
+        String bestName = null;
+        double bestScore = 0;
+        double secondScore = 0;
+        boolean bestDistinctive = false;
+        for (DatasetCandidate candidate : candidates) {
+            String corpus = nameOnly ? candidate.display() : candidate.display() + ' ' + candidate.semanticText();
+            double score = 0;
+            boolean distinctive = false;
+            for (String gram : datasetBigrams(corpus)) {
+                if (!task.contains(gram)) {
+                    continue;
+                }
+                double weight = 1.0 / docFreq.getOrDefault(gram, 1);
+                if (GENERIC_DATASET_GRAMS.contains(gram)) {
+                    weight *= GENERIC_GRAM_WEIGHT_FACTOR;
+                } else {
+                    distinctive = true;
+                    if (!nameOnly) {
+                        // 语义轮只作为补充信号，权重减半，避免摘要里的长描述压过名称匹配
+                        weight *= 0.5;
+                    }
+                }
+                score += weight;
+            }
+            // 英文物理表/列名出现在问题里时给强信号（中文二元组无法覆盖英文标识符）
+            String lowerTask = task.toLowerCase(java.util.Locale.ROOT);
+            for (String identifier : candidate.identifiers()) {
+                if (identifier.length() >= 4 && lowerTask.contains(identifier)) {
+                    score += 2.0;
+                    distinctive = true;
+                }
+            }
+            if (score > bestScore) {
+                secondScore = bestScore;
+                bestScore = score;
+                bestId = candidate.id();
+                bestName = candidate.name();
+                bestDistinctive = distinctive;
+            } else if (score > secondScore) {
+                secondScore = score;
+            }
+        }
+        return bestDistinctive && bestScore >= MIN_DATASET_MATCH_SCORE && bestScore > secondScore
+                ? new String[]{bestId, bestName} : null;
+    }
+
+    /** 数据集语义文本：摘要 + 分组 + 推荐维度/指标 + 字段中文名/描述/枚举值 */
+    private String datasetSemanticText(JsonNode card) {
+        StringBuilder sb = new StringBuilder();
+        sb.append(card.path("summary").asText("")).append(' ')
+                .append(card.path("groupName").asText("")).append(' ');
+        for (String key : List.of("recommendedDimensions", "recommendedMetrics", "recommendedFilters")) {
+            JsonNode array = card.get(key);
+            if (array != null && array.isArray()) {
+                for (JsonNode item : array) {
+                    sb.append(item.asText("")).append(' ');
+                }
+            }
+        }
+        JsonNode fields = card.get("fields");
+        if (fields != null && fields.isArray()) {
+            for (JsonNode field : fields) {
+                sb.append(field.path("displayName").asText("")).append(' ')
+                        .append(field.path("description").asText("")).append(' ')
+                        .append(field.path("enumValues").asText("")).append(' ');
+            }
+        }
+        return sb.toString();
+    }
+
+    /** 英文标识符：物理表名与字段原始列名，用于问题里直接出现英文表名/列名的场景 */
+    private Set<String> datasetIdentifiers(JsonNode card) {
+        Set<String> identifiers = new LinkedHashSet<>();
+        String physicalTable = card.path("physicalTable").asText("").trim();
+        if (!physicalTable.isBlank()) {
+            identifiers.add(physicalTable.toLowerCase(java.util.Locale.ROOT));
+        }
+        JsonNode fields = card.get("fields");
+        if (fields != null && fields.isArray()) {
+            for (JsonNode field : fields) {
+                String name = field.path("name").asText("").trim();
+                if (!name.isBlank()) {
+                    identifiers.add(name.toLowerCase(java.util.Locale.ROOT));
+                }
+            }
+        }
+        return identifiers;
+    }
+
+    private String firstText(JsonNode node, String... keys) {
+        if (node == null || node.isNull()) {
+            return "";
+        }
+        for (String key : keys) {
+            JsonNode value = node.get(key);
+            if (value != null && value.isValueNode() && !value.isNull()) {
+                String text = value.asText("").trim();
+                if (!text.isEmpty()) {
+                    return text;
+                }
+            }
+        }
+        return "";
+    }
+
+    private String textValue(JsonNode node, String key) {
+        String value = firstText(node, key);
+        return value.isBlank() ? null : value;
+    }
+
+    /**
+     * 匹配数据集的完整认知卡片：一次取回摘要、推荐时间/维度/指标与字段 AI 语义。
+     * 失败时返回 null，由调用方回退到清单卡片，不影响取数主流程。
+     */
+    private JsonNode loadDatasetCognitionCard(AiToolRegistry dispatchTool, TenantContext.Ctx ctx,
+                                              AiAgent specialist, String datasetId) {
+        Map<String, Object> args = Map.of(
+                "actionCode", ACTION_DATASET_CATALOG,
+                "params", Map.of("datasetId", datasetId, "includeFields", true));
+        String out = toolExecutor.executeRaw(dispatchTool, args, ctx, "sub-" + specialist.getCode());
+        if (isSubSpecialistToolFailure(out)) {
+            log.info("[SubSpecialist] 读取数据集认知卡片失败: datasetId={}, err={}",
+                    datasetId, summarizeToolFailure(out));
+            return null;
+        }
+        JsonNode datasets = findFieldNode(parseToolResult(out), "datasets");
+        if (datasets == null || !datasets.isArray() || datasets.isEmpty()) {
+            return null;
+        }
+        return normalizeDatasetCard(datasets.get(0));
+    }
+
+    /** 数据集清单注入文本：只保留业务可读字段，整体受 DATASET_LIST_PROMPT_MAX_CHARS 约束 */
+    private String renderDatasetCardsForPrompt(JsonNode cards) {
+        if (cards == null || !cards.isArray()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        int index = 0;
+        for (JsonNode card : cards) {
+            index++;
+            String line = "- [" + card.path("datasetId").asText("") + "] "
+                    + card.path("name").asText("");
+            String physicalTable = card.path("physicalTable").asText("");
+            if (!physicalTable.isBlank()) {
+                line += "（物理表 " + physicalTable + "）";
+            }
+            String groupName = card.path("groupName").asText("");
+            if (!groupName.isBlank()) {
+                line += "｜分组：" + groupName;
+            }
+            String summary = card.path("summary").asText("");
+            if (!summary.isBlank()) {
+                line += "｜摘要：" + truncate(summary, 120);
+            }
+            if (sb.length() + line.length() + 1 > DATASET_LIST_PROMPT_MAX_CHARS) {
+                sb.append("\n（其余 ").append(cards.size() - index + 1)
+                        .append(" 个数据集已读取但未全部展示，可按关键词通过 dw_dataset_catalog 精确查询）");
+                break;
+            }
+            sb.append(line).append('\n');
+        }
+        return sb.toString().trim();
+    }
+
+    /** 数据集认知卡片文本：字段解释严格按 AI 语义 > 数据集字段名 > 原始列名 呈现 */
+    private String buildDatasetCognitionCard(JsonNode card) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("数据集：").append(card.path("name").asText(""));
+        String physicalTable = card.path("physicalTable").asText("");
+        if (!physicalTable.isBlank()) {
+            sb.append("（物理表 ").append(physicalTable).append("）");
+        }
+        sb.append('\n');
+        String groupName = card.path("groupName").asText("");
+        if (!groupName.isBlank()) {
+            sb.append("业务分组：").append(groupName).append('\n');
+        }
+        String summary = card.path("summary").asText("");
+        if (!summary.isBlank()) {
+            sb.append("业务摘要：").append(truncate(summary, 400)).append('\n');
+        }
+        String timeField = card.path("recommendedTimeField").asText("");
+        if (!timeField.isBlank()) {
+            sb.append("推荐时间字段：").append(timeField).append('\n');
+        }
+        appendTextArray(sb, card, "recommendedDimensions", "推荐分组维度");
+        appendTextArray(sb, card, "recommendedFilters", "推荐过滤字段");
+        appendTextArray(sb, card, "recommendedMetrics", "推荐指标");
+        JsonNode fields = card.get("fields");
+        if (fields != null && fields.isArray() && !fields.isEmpty()) {
+            sb.append("字段语义（格式：原始列名 | 中文名 | 类型/语义 | 说明 | 枚举）：\n");
+            int shown = 0;
+            for (JsonNode field : fields) {
+                if (shown >= DATASET_CARD_MAX_FIELDS) {
+                    sb.append("- 其余 ").append(fields.size() - shown).append(" 个字段已省略\n");
+                    break;
+                }
+                String name = field.path("name").asText("");
+                if (name.isBlank()) {
+                    continue;
+                }
+                sb.append("- ").append(name)
+                        .append(" | ").append(field.path("displayName").asText(name))
+                        .append(" | ").append(field.path("type").asText("STRING"))
+                        .append('/').append(field.path("semanticType").asText("DIMENSION"));
+                String description = field.path("description").asText("");
+                if (!description.isBlank()) {
+                    sb.append(" | ").append(truncate(description, 60));
+                }
+                String enumValues = field.path("enumValues").asText("");
+                if (!enumValues.isBlank()) {
+                    sb.append(" | 枚举 ").append(truncate(enumValues, 80));
+                }
+                sb.append('\n');
+                shown++;
+            }
+        }
+        return truncate(sb.toString().trim(), DATASET_CARD_MAX_CHARS);
+    }
+
+    private void appendTextArray(StringBuilder sb, JsonNode card, String key, String label) {
+        JsonNode array = card.get(key);
+        if (array == null || !array.isArray() || array.isEmpty()) {
+            return;
+        }
+        List<String> values = new ArrayList<>();
+        for (JsonNode item : array) {
+            String text = item.isValueNode() ? item.asText("") : item.toString();
+            if (!text.isBlank()) {
+                values.add(text);
+            }
+        }
+        if (!values.isEmpty()) {
+            sb.append(label).append("：").append(String.join("、", values)).append('\n');
+        }
+    }
+
+    /** 数据集中文名：去掉括号内的物理表名，避免英文表名参与匹配 */
+    private String datasetDisplayName(String datasetName) {
+        int cut = datasetName.indexOf('（');
+        return cut > 0 ? datasetName.substring(0, cut) : datasetName;
+    }
+
+    /** 数据集名称中的汉字二元组（去重，保持顺序） */
+    private Set<String> datasetBigrams(String display) {
+        Set<String> grams = new LinkedHashSet<>();
+        for (int i = 0; i + 1 < display.length(); i++) {
+            String gram = display.substring(i, i + 2);
+            if (isCjk(gram.charAt(0)) && isCjk(gram.charAt(1))) {
+                grams.add(gram);
+            }
+        }
+        return grams;
+    }
+
+    private boolean isCjk(char ch) {
+        return ch >= '\u4e00' && ch <= '\u9fff';
+    }
+
+    /**
+     * 对已匹配数据集执行「某一天」的真实计数聚合。
+     * 返回 null 表示无法确定性完成（日期解析失败或查询失败），交由原有模型链路继续并如实报告失败。
+     */
+    /**
+     * 从问题里取唯一的英文用户名片段（如「查一下 bean2 的角色和权限」）。
+     * 只有整句仅出现一个非停用词英文片段时才认定为目标用户名，避免把 KB/MCP 这类
+     * 领域缩写误当成用户名去查人。
+     */
+    private String extractUsernameFromTask(String task) {
+        if (task == null || task.isBlank()) {
+            return null;
+        }
+        if (!(task.contains("角色") || task.contains("权限") || task.contains("账号") || task.contains("用户"))) {
+            return null;
+        }
+        Matcher matcher = USERNAME_TOKEN.matcher(task);
+        String candidate = null;
+        while (matcher.find()) {
+            String token = matcher.group();
+            if (USERNAME_STOPWORDS.contains(token.toLowerCase(java.util.Locale.ROOT))) {
+                continue;
+            }
+            if (candidate != null && !candidate.equalsIgnoreCase(token)) {
+                // 出现多个候选英文片段时无法确定查谁，交回模型链路澄清
+                return null;
+            }
+            candidate = token;
+        }
+        return candidate;
+    }
+
+    /**
+     * 用户角色/权限概览的确定性查询与渲染。
+     * 工具结果必须整包读取（含分模块权限明细），再由代码渲染成固定结构，
+     * 避免弱模型把 5KB+ 响应当成不可解析内容后输出「[角色名称]」占位模板。
+     */
+    private SubResult answerUserAccessSummary(AiToolRegistry dispatchTool, String username, TenantContext.Ctx ctx,
+                                              AiAgent specialist, long runId, int supervisorStepNo) {
+        Map<String, Object> args = Map.of(
+                "actionCode", ACTION_USER_ACCESS_SUMMARY,
+                "params", Map.of("username", username));
+        String argsJson = toJson(args);
+        LocalDateTime startedAt = LocalDateTime.now(ZoneId.systemDefault());
+        long started = System.currentTimeMillis();
+        String out = toolExecutor.executeRaw(dispatchTool, args, ctx, "sub-" + specialist.getCode());
+        boolean failed = isSubSpecialistToolFailure(out);
+        log.info("[SubSpecialist] 确定性用户权限查询: username={}, failed={}, result={}",
+                username, failed, truncate(out, 300));
+        persistSubStep(runId, new StepSpec(ctx.tenantId(), runId,
+                nextSubStepNo(supervisorStepNo, 1), specialist.getCode(), STEP_TOOL_CALL,
+                null, "ontology_action_dispatch", argsJson, sha256("ontology_action_dispatch" + argsJson),
+                null, truncate(out, 2000), "NONE", 0,
+                System.currentTimeMillis() - started, startedAt, "NONE"));
+        if (failed) {
+            return SubResult.failed("查询用户 " + username + " 的角色与权限失败：" + summarizeToolFailure(out)
+                    + "。本次没有生成角色或权限信息。");
+        }
+        JsonNode user = findObjectWithFields(parseToolResult(out), "username", "roles");
+        if (user == null) {
+            return SubResult.failed("查询用户 " + username + " 的角色与权限未返回可核对的数据。"
+                    + "本次没有生成角色或权限信息。");
+        }
+        return SubResult.ok(renderUserAccessSummary(user));
+    }
+
+    private String renderUserAccessSummary(JsonNode user) {
+        String username = user.path("username").asText("");
+        String realName = user.path("realName").asText("");
+        String status = user.path("status").asText("");
+        String department = user.path("departmentName").asText("");
+        List<String> roles = textArray(user, "roles");
+        List<String> roleGroups = textArray(user, "roleGroups");
+        long totalPermissions = user.path("totalPermissionCount").asLong(0);
+        JsonNode modules = user.path("permissionModules");
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("用户 ").append(username.isBlank() ? "-" : username);
+        if (!realName.isBlank() && !realName.equals(username)) {
+            sb.append("（").append(realName).append("）");
+        }
+        sb.append(" 的访问概览（admin-api 实时查询）：\n");
+        sb.append("- 账号状态：").append(status.isBlank() ? "未知" : status).append('\n');
+        sb.append("- 所属部门：").append(department.isBlank() ? "未设置" : department).append('\n');
+        sb.append("- 角色：").append(roles.isEmpty() ? "无" : String.join("、", roles)).append('\n');
+        sb.append("- 角色组：").append(roleGroups.isEmpty() ? "未加入角色组" : String.join("、", roleGroups)).append('\n');
+        sb.append("- 功能权限：共 ").append(totalPermissions).append(" 项");
+        if (modules.isArray() && !modules.isEmpty()) {
+            sb.append("，覆盖 ").append(modules.size()).append(" 个模块");
+        }
+        sb.append('\n');
+        if (modules.isArray()) {
+            int shown = 0;
+            for (JsonNode module : modules) {
+                if (shown >= 8) {
+                    break;
+                }
+                String moduleName = module.path("module").asText("");
+                if (moduleName.isBlank()) {
+                    continue;
+                }
+                List<String> permissions = textArray(module, "permissions");
+                sb.append("  - ").append(moduleName).append("：")
+                        .append(permissions.isEmpty() ? "无明细" : String.join("、", permissions)).append('\n');
+                shown++;
+            }
+            if (modules.size() > shown) {
+                sb.append("  - 其余 ").append(modules.size() - shown).append(" 个模块的权限明细已省略\n");
+            }
+        }
+        return sb.toString().trim();
+    }
+
+    /** 深度优先查找同时具备指定字段的对象节点（用于跳过 dispatch 的多层信封） */
+    private JsonNode findObjectWithFields(JsonNode node, String... requiredFields) {
+        if (node == null || node.isNull() || node.isMissingNode()) {
+            return null;
+        }
+        if (node.isObject()) {
+            boolean matched = true;
+            for (String field : requiredFields) {
+                if (!node.has(field)) {
+                    matched = false;
+                    break;
+                }
+            }
+            if (matched) {
+                return node;
+            }
+            var fields = node.fields();
+            while (fields.hasNext()) {
+                JsonNode found = findObjectWithFields(fields.next().getValue(), requiredFields);
+                if (found != null) {
+                    return found;
+                }
+            }
+        } else if (node.isArray()) {
+            for (JsonNode child : node) {
+                JsonNode found = findObjectWithFields(child, requiredFields);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    private List<String> textArray(JsonNode node, String fieldName) {
+        JsonNode array = node == null ? null : node.get(fieldName);
+        if (array == null || !array.isArray()) {
+            return Collections.emptyList();
+        }
+        List<String> values = new ArrayList<>();
+        for (JsonNode item : array) {
+            if (item.isTextual() && !item.asText().isBlank()) {
+                values.add(item.asText());
+            }
+        }
+        return values;
+    }
+
+    /**
+     * 子专家工具结果注入模型前的压缩：小响应原样返回；大响应按 JSON 结构裁剪
+     * （数组保留前 N 项并标注总数、超长字符串截断），保证注入内容始终是合法 JSON。
+     */
+    private String compactToolResultForModel(String toolResult) {
+        if (toolResult == null) {
+            return "";
+        }
+        if (toolResult.length() <= SUB_TOOL_RESULT_MAX_CHARS) {
+            return toolResult;
+        }
+        JsonNode root = parseToolResult(toolResult);
+        if (root.isObject() || root.isArray()) {
+            int[] arrayKeeps = {SUB_TOOL_RESULT_ARRAY_KEEP, 10, 5, 1};
+            int[] stringLimits = {SUB_TOOL_RESULT_STRING_MAX, 200, 100, 50};
+            for (int i = 0; i < arrayKeeps.length; i++) {
+                String compacted = toJson(compactJsonNode(root, arrayKeeps[i], stringLimits[i]));
+                if (compacted.length() <= SUB_TOOL_RESULT_MAX_CHARS) {
+                    return compacted;
+                }
+            }
+            // 结构化压缩后仍超限时，返回合法 JSON 信封而不是硬截断：截断 JSON 会让模型
+            // 再次面对不可解析内容，从而编造占位模板或错误数字。
+            ObjectNode envelope = objectMapper.createObjectNode();
+            envelope.put("status", "RESULT_TOO_LARGE");
+            envelope.put("message", "工具结果过大，已保留预览；请缩小查询范围或分页读取");
+            envelope.put("originalChars", toolResult.length());
+            envelope.put("preview", truncate(toolResult, Math.max(200, SUB_TOOL_RESULT_MAX_CHARS / 2)));
+            return toJson(envelope);
+        }
+        ObjectNode envelope = objectMapper.createObjectNode();
+        envelope.put("status", "RESULT_NOT_JSON");
+        envelope.put("message", "工具返回非 JSON 内容，已保留预览");
+        envelope.put("originalChars", toolResult.length());
+        envelope.put("preview", truncate(toolResult, Math.max(200, SUB_TOOL_RESULT_MAX_CHARS / 2)));
+        return toJson(envelope);
+    }
+
+    private JsonNode compactJsonNode(JsonNode node, int arrayKeep, int stringLimit) {
+        if (node == null || node.isNull()) {
+            return node;
+        }
+        if (node.isTextual()) {
+            String value = node.asText();
+            return value.length() <= stringLimit
+                    ? node : objectMapper.getNodeFactory().textNode(
+                            value.substring(0, stringLimit) + "…（共 " + value.length() + " 字）");
+        }
+        if (node.isArray()) {
+            ArrayNode compacted = objectMapper.createArrayNode();
+            int keep = Math.min(node.size(), arrayKeep);
+            for (int i = 0; i < keep; i++) {
+                compacted.add(compactJsonNode(node.get(i), arrayKeep, stringLimit));
+            }
+            if (node.size() > keep) {
+                compacted.add("…共 " + node.size() + " 项，已省略 " + (node.size() - keep) + " 项");
+            }
+            return compacted;
+        }
+        if (node.isObject()) {
+            ObjectNode compacted = objectMapper.createObjectNode();
+            var fields = node.fields();
+            while (fields.hasNext()) {
+                var entry = fields.next();
+                compacted.set(entry.getKey(), compactJsonNode(entry.getValue(), arrayKeep, stringLimit));
+            }
+            return compacted;
+        }
+        return node;
+    }
+
+    /** 答案里是否残留未填充的模板占位符（如「[角色名称]」），命中说明模型没引用真实工具结果 */
+    private boolean hasUnfilledPlaceholder(String text) {
+        return text != null && UNFILLED_PLACEHOLDER.matcher(text).find();
+    }
+
+    /**
+     * 单日计数：时间范围来自问句形状，过滤条件来自数据集认知卡片。
+     * 返回 null 表示「条件接不住 / 时间字段缺失 / 查询失败」，由调用方交回模型继续。
+     */
+    private DeterministicAnswer answerDailyCount(AiToolRegistry dispatchTool, String datasetId, String datasetName,
+                                                 JsonNode card, String question,
+                                                 DatasetQuestionParser.QuestionShape shape,
+                                                 TenantContext.Ctx ctx, AiAgent specialist) {
+        LocalDate start = shape.scope().startDay();
+        LocalDate end = shape.scope().endDay();
+        if (start == null || end == null) {
+            return null;
+        }
+        boolean range = shape.scope().hasRange() && !start.equals(end);
+        DatasetQuestionParser.FilterResolution conditions = DatasetQuestionParser.resolveFilters(card, question);
+        if (!conditions.fullyResolved()) {
+            log.info("[SubSpecialist] 单日计数跳过: 条件无法映射到数据集字段, datasetId={}, unresolved={}",
+                    datasetId, conditions.unresolved());
+            // 不再把问题交回模型：模型只能看到「条件接不住」，会自己编一个字段去查，
+            // 例如把「异常等级为高」硬套到 exception_type 上，然后空转到超时。
+            return DeterministicAnswer.passthrough(unresolvedConditionAnswer(datasetName, card, conditions));
+        }
+        String timeField = resolveTimeField(dispatchTool, datasetId, card, ctx, specialist);
+        if (timeField == null) {
+            return null;
+        }
+        List<Map<String, Object>> filters = new ArrayList<>(rangeFilters(timeField, start, end));
+        conditions.filters().forEach(filter -> filters.add(filter.filter()));
+        Long count = countByQuery(dispatchTool, datasetId, filters, ctx, specialist, "cnt");
+        log.info("[SubSpecialist] 区间计数: datasetId={}, timeField={}, start={}, end={}, conditions={}, count={}",
+                datasetId, timeField, start, end, conditions.describe(), count);
+        if (count == null) {
+            return null;
+        }
+        String display = datasetDisplayName(datasetName);
+        String scopeText = range
+                ? start + " 至 " + end + "（含首尾两天）"
+                : start + " 全天（00:00:00–24:00:00）";
+        return DeterministicAnswer.normal(scopeText + display + conditions.describe()
+                + "共 " + count + " 条。"
+                + "（数据集：" + display + "，时间字段：" + timeField + conditions.describeColumns() + "）");
+    }
+
+    /** 当天时间边界：左闭右开，避免跨天重复统计 */
+    private List<Map<String, Object>> dayFilters(String timeField, LocalDate day) {
+        List<Map<String, Object>> filters = new ArrayList<>();
+        filters.add(Map.of("field", timeField, "op", ">=", "value", day + " 00:00:00"));
+        filters.add(Map.of("field", timeField, "op", "<", "value", day.plusDays(1) + " 00:00:00"));
+        return filters;
+    }
+
+    /** 闭区间时间边界：start 00:00:00 <= t < (end+1) 00:00:00，单日退化为 dayFilters */
+    private List<Map<String, Object>> rangeFilters(String timeField, LocalDate start, LocalDate end) {
+        if (start == null || end == null || start.equals(end)) {
+            return dayFilters(timeField, start);
+        }
+        List<Map<String, Object>> filters = new ArrayList<>();
+        filters.add(Map.of("field", timeField, "op", ">=", "value", start + " 00:00:00"));
+        filters.add(Map.of("field", timeField, "op", "<", "value", end.plusDays(1) + " 00:00:00"));
+        return filters;
+    }
+
+    /**
+     * 问句条件在数据集语义里接不住时的确定性回答。
+     *
+     * <p>关键点是「不交给模型」：模型拿不到这个字段，只会挑一个名字相近的列硬套，
+     * 例如把「异常等级为高」套到 exception_type 上，最终空转到超时。
+     * 这里直接说明缺哪个字段、当前数据集有哪些字段，并明确没有生成统计结果。
+     */
+    private String unresolvedConditionAnswer(String datasetName, JsonNode card,
+                                             DatasetQuestionParser.FilterResolution conditions) {
+        String display = datasetDisplayName(datasetName);
+        List<DatasetQuestionParser.Condition> unresolved = conditions.unresolved();
+        List<String> problems = new ArrayList<>();
+        boolean missingField = false;
+        for (DatasetQuestionParser.Condition condition : unresolved) {
+            JsonNode field = DatasetQuestionParser.findFieldBySubject(card, condition.subject());
+            if (field == null) {
+                missingField = true;
+                problems.add("没有能匹配「" + condition.subject() + "」的字段");
+                continue;
+            }
+            String label = field.path("displayName").asText("");
+            if (label.isBlank()) {
+                label = field.path("name").asText("");
+            }
+            // 字段存在但取值不在数据集声明的枚举里：必须说明「取值不存在 + 可选值」，
+            // 不能说成「没有这个字段」，否则用户会误以为数据模型缺字段。
+            LinkedHashMap<String, String> dict = DatasetQuestionParser.enumDictionary(field);
+            List<String> options = new ArrayList<>();
+            dict.values().stream()
+                    .filter(value -> value != null && !value.isBlank())
+                    .forEach(options::add);
+            if (!options.isEmpty()) {
+                problems.add("字段「" + label + "」不支持取值「" + condition.value()
+                        + "」，可选值：" + String.join("、", options));
+            } else {
+                problems.add("字段「" + label + "」无法按「" + condition.value() + "」过滤");
+            }
+        }
+        StringBuilder sb = new StringBuilder("无法按");
+        for (int i = 0; i < unresolved.size(); i++) {
+            if (i > 0) {
+                sb.append("、");
+            }
+            sb.append("「").append(unresolved.get(i)).append("」");
+        }
+        sb.append("统计").append(display).append("：").append(String.join("；", problems)).append("。");
+        if (missingField) {
+            String fields = describeAvailableFields(card);
+            if (!fields.isBlank()) {
+                sb.append("当前数据集可用字段：").append(fields).append("。");
+            }
+        }
+        sb.append("本次没有生成统计结果；");
+        if (missingField) {
+            sb.append("如需按该条件统计，请先补充包含该字段的数据集。");
+        } else {
+            sb.append("请改用该字段支持的取值后重试。");
+        }
+        return sb.toString();
+    }
+
+    /** 认知卡片里的字段清单（显示名 + 物理列名），用于「字段接不住」时给出可核对的事实 */
+    private static String describeAvailableFields(JsonNode card) {
+        JsonNode fields = card == null ? null : card.get("fields");
+        if (fields == null || !fields.isArray()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        int shown = 0;
+        for (JsonNode field : fields) {
+            String column = field.path("name").asText("");
+            if (column.isBlank()) {
+                continue;
+            }
+            if (shown == FIELD_LIST_LIMIT) {
+                sb.append("…");
+                break;
+            }
+            if (shown > 0) {
+                sb.append("、");
+            }
+            String displayName = field.path("displayName").asText("");
+            if (!displayName.isBlank() && !displayName.equalsIgnoreCase(column)) {
+                sb.append(displayName).append("(").append(column).append(")");
+            } else {
+                sb.append(column);
+            }
+            shown++;
+        }
+        return sb.toString();
+    }
+
+    /**
+     * 字段解释的确定性回答：只读数据集认知卡片，不预览数据行、不交给模型改写。
+     *
+     * <p>换任何数据集、任何字段都走同一条渲染路径：含义取 AI 字段语义 > 数据集字段名 > 物理列名，
+     * 枚举按认知卡片声明的码值/中文名展开。这样「有哪些字段、分别是什么意思」不会因为
+     * 模型去调对象预览而空转到熔断。
+     */
+    private String describeDatasetFieldGuide(String datasetName, JsonNode card) {
+        String display = datasetDisplayName(datasetName);
+        JsonNode fields = card == null ? null : card.get("fields");
+        if (fields == null || !fields.isArray() || fields.isEmpty()) {
+            return "数据集「" + display + "」尚未登记字段元数据，暂时无法解释字段含义。";
+        }
+        StringBuilder sb = new StringBuilder("数据集「").append(display).append("」共 ")
+                .append(fields.size()).append(" 个字段（来源：数据集认知卡片）：\n\n")
+                .append("| 字段 | 物理列 | 类型 | 语义 | 说明 |\n| --- | --- | --- | --- | --- |");
+        int shown = 0;
+        for (JsonNode field : fields) {
+            String column = field.path("name").asText("");
+            if (column.isBlank()) {
+                continue;
+            }
+            if (shown >= DATASET_CARD_MAX_FIELDS) {
+                sb.append("\n\n…其余 ").append(fields.size() - shown).append(" 个字段已省略。");
+                break;
+            }
+            String description = field.path("description").asText("");
+            String enums = describeFieldEnums(field);
+            StringBuilder note = new StringBuilder();
+            if (!description.isBlank()) {
+                note.append(description);
+            }
+            if (!enums.isBlank()) {
+                if (note.length() > 0) {
+                    note.append("；");
+                }
+                note.append("可选值：").append(enums);
+            }
+            sb.append("\n| ").append(markdownCell(fieldLabelOf(field)))
+                    .append(" | ").append(markdownCell(column))
+                    .append(" | ").append(markdownCell(field.path("type").asText("")))
+                    .append(" | ").append(markdownCell(semanticLabel(field.path("semanticType").asText(""))))
+                    .append(" | ").append(markdownCell(note.length() == 0 ? "—" : note.toString()))
+                    .append(" |");
+            shown++;
+        }
+        String timeField = textValue(card, "recommendedTimeField");
+        if (timeField != null) {
+            sb.append("\n\n推荐时间字段：").append(timeField).append('。');
+        }
+        return sb.append("\n\n说明：字段含义优先取 AI 字段语义，其次数据集字段名，最后物理列名；未登记说明的字段显示为「—」。")
+                .toString();
+    }
+
+    private static String fieldLabelOf(JsonNode field) {
+        String displayName = field == null ? "" : field.path("displayName").asText("").trim();
+        if (!displayName.isBlank()) {
+            return displayName;
+        }
+        String column = field == null ? "" : field.path("name").asText("").trim();
+        return column.isBlank() ? "—" : column;
+    }
+
+    private static String describeFieldEnums(JsonNode field) {
+        LinkedHashMap<String, String> dict = DatasetQuestionParser.enumDictionary(field);
+        if (dict.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        int shown = 0;
+        for (Map.Entry<String, String> entry : dict.entrySet()) {
+            if (shown >= 20) {
+                sb.append(" …");
+                break;
+            }
+            if (shown > 0) {
+                sb.append('、');
+            }
+            if (entry.getValue() == null || entry.getValue().isBlank()
+                    || entry.getValue().equals(entry.getKey())) {
+                sb.append(entry.getKey());
+            } else {
+                sb.append(entry.getKey()).append('=').append(entry.getValue());
+            }
+            shown++;
+        }
+        return sb.toString();
+    }
+
+    private static String semanticLabel(String semanticType) {
+        if (semanticType == null || semanticType.isBlank()) {
+            return "—";
+        }
+        return switch (semanticType.trim().toUpperCase(java.util.Locale.ROOT)) {
+            case "TIME" -> "时间";
+            case "METRIC" -> "指标";
+            case "DIMENSION" -> "维度";
+            default -> semanticType.trim();
+        };
+    }
+
+    /** Markdown 表格单元格：竖线与换行会破坏表格结构 */
+    private static String markdownCell(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "—";
+        }
+        return raw.replace("|", "\\|").replace("\r", " ").replace("\n", " ").trim();
+    }
+
+    /**
+     * 单日人员访问轨迹：人数、人员清单与各自访问模块。
+     *
+     * <p>列名、人员标识、可读名称、访问路径、模块字段全部按字段能力从认知卡片解析。
+     * 问句里的动作词（如「登录」）只通过配置字典 {@code ai-agent.action-uri-tokens} 落到路径片段，
+     * 枚举条件（成功/失败/高…）只来自数据集自己声明的枚举标签。
+     * 动作词接不住时**不臆造过滤条件**：改用「当天有访问记录的用户」这一明确口径并写清说明，
+     * 避免把「登录人数」悄悄换成「所有访问人数」却不告知。
+     */
+    private DeterministicAnswer answerDailyUserActivity(AiToolRegistry dispatchTool, String datasetId, String datasetName,
+                                                        JsonNode card, String question,
+                                                        DatasetQuestionParser.QuestionShape shape,
+                                                        TenantContext.Ctx ctx, AiAgent specialist) {
+        LocalDate start = shape.scope().startDay();
+        LocalDate end = shape.scope().endDay();
+        String userField = DatasetQuestionParser.findUserKeyField(card);
+        String labelField = DatasetQuestionParser.findUserLabelField(card);
+        String uriField = DatasetQuestionParser.findUriField(card);
+        String timeField = resolveTimeField(dispatchTool, datasetId, card, ctx, specialist);
+        if (start == null || end == null || userField == null || timeField == null) {
+            return null;
+        }
+        boolean range = shape.scope().hasRange() && !start.equals(end);
+        String scopeText = range ? start + " 至 " + end : start.toString();
+        DatasetQuestionParser.FilterResolution conditions = DatasetQuestionParser.resolveFilters(card, question);
+        if (!conditions.fullyResolved()) {
+            log.info("[SubSpecialist] 人员访问统计跳过: 条件无法映射, datasetId={}, unresolved={}",
+                    datasetId, conditions.unresolved());
+            return null;
+        }
+
+        // 动作范围：路径动作词（配置字典） + 枚举标签（数据集声明），两者都来自数据/配置
+        List<DatasetQuestionParser.ResolvedFilter> actionFilters = new ArrayList<>();
+        Set<String> covered = new LinkedHashSet<>();
+        conditions.filters().forEach(filter -> covered.add(filter.column()));
+        Map<String, ActionTokenPolicy> actionPolicies = properties.getActionTokenPolicies();
+        ActionTokenPolicy matchedActionPolicy = DatasetQuestionParser.matchActionToken(question, actionPolicies);
+        DatasetQuestionParser.uriActionFilters(card, question, actionPolicies)
+                .forEach(filter -> {
+                    covered.add(filter.column());
+                    actionFilters.add(filter);
+                });
+        DatasetQuestionParser.enumLabelFilters(card, question, covered).forEach(actionFilters::add);
+
+        List<Map<String, Object>> baseFilters = rangeFilters(timeField, start, end);
+        conditions.filters().forEach(filter -> baseFilters.add(filter.filter()));
+        String actionScopeLabel = describeScope(conditions, actionFilters);
+        String scopeLabel = actionScopeLabel;
+        boolean actionResolved = !actionFilters.isEmpty();
+
+        Map<String, Object> notNull = new LinkedHashMap<>();
+        notNull.put("field", userField);
+        notNull.put("op", "is not null");
+        List<Map<String, Object>> groups = new ArrayList<>();
+        groups.add(Map.of("field", userField));
+        if (labelField != null && !labelField.equals(userField)) {
+            groups.add(Map.of("field", labelField));
+        }
+        List<Map<String, Object>> userFilters = new ArrayList<>(baseFilters);
+        actionFilters.forEach(filter -> userFilters.add(filter.filter()));
+        userFilters.add(notNull);
+        List<Map<String, String>> users = queryGroupedRows(dispatchTool, datasetId, userFilters, groups, ctx, specialist);
+        if (users == null) {
+            return null;
+        }
+        // 动作词过滤（如配置的「登录」→ 路径片段 login）可能在该数据集中一条都命中不到：
+        // 动作不落审计，或路径命名不同。是否回退到「时间范围内有访问记录的用户」由配置策略
+        // （fallback-when-empty）决定，回退时按策略附带的 disclosure 披露口径差异，
+        // 既不编造动作记录，也不把「没有该路径」误报成「没人使用系统」。
+        boolean actionFallback = false;
+        if (users.isEmpty() && actionResolved
+                && matchedActionPolicy != null && matchedActionPolicy.fallbackToActiveUsers()) {
+            List<Map<String, Object>> unfiltered = new ArrayList<>(baseFilters);
+            unfiltered.add(notNull);
+            List<Map<String, String>> activeUsers =
+                    queryGroupedRows(dispatchTool, datasetId, unfiltered, groups, ctx, specialist);
+            if (activeUsers == null) {
+                return null;
+            }
+            if (!activeUsers.isEmpty()) {
+                users = activeUsers;
+                actionFallback = true;
+                actionResolved = false;
+                scopeLabel = describeScope(conditions, List.of());
+            }
+        }
+        String display = datasetDisplayName(datasetName);
+        log.info("[SubSpecialist] 人员访问: datasetId={}, start={}, end={}, actionResolved={}, scope={}, userCount={}",
+                datasetId, start, end, actionResolved, scopeLabel, users.size());
+        if (users.isEmpty()) {
+            return DeterministicAnswer.normal(scopeText + " 在「" + display + "」中没有匹配的访问用户"
+                    + scopeLabel + "。（数据集：" + display + "，时间字段：" + timeField + "）");
+        }
+
+        StringBuilder sb = new StringBuilder();
+        sb.append(scopeText).append(" 共 ").append(users.size()).append(" 人")
+                .append(actionResolved ? "有匹配的访问记录" : "有访问记录")
+                .append(scopeLabel).append("：");
+        for (int i = 0; i < users.size(); i++) {
+            Map<String, String> user = users.get(i);
+            if (i > 0) {
+                sb.append('、');
+            }
+            sb.append(userLabel(user, userField, labelField));
+        }
+        sb.append("。");
+
+        if (uriField != null) {
+            String moduleField = DatasetQuestionParser.findModuleField(card);
+            for (Map<String, String> user : users) {
+                sb.append("\n\n").append(userLabel(user, userField, labelField))
+                        .append(range ? " 期间访问 " : " 当天访问 ")
+                        .append(user.getOrDefault("cnt", "若干")).append(" 次，模块：");
+                List<Map<String, Object>> moduleFilters = new ArrayList<>(rangeFilters(timeField, start, end));
+                Map<String, Object> byUser = new LinkedHashMap<>();
+                byUser.put("field", userField);
+                byUser.put("op", "=");
+                byUser.put("value", user.getOrDefault(userField, ""));
+                moduleFilters.add(byUser);
+                List<Map<String, Object>> groupSpecs = new ArrayList<>();
+                if (moduleField != null && !moduleField.equals(uriField)) {
+                    groupSpecs.add(Map.of("field", moduleField));
+                }
+                groupSpecs.add(Map.of("field", uriField));
+                List<Map<String, String>> rows = queryGroupedRows(dispatchTool, datasetId, moduleFilters,
+                        groupSpecs, ctx, specialist);
+                if (rows == null) {
+                    return null;
+                }
+                Map<String, Long> modules = new LinkedHashMap<>();
+                for (Map<String, String> row : rows) {
+                    Long count = parseLongValue(row.get("cnt"));
+                    if (count == null) {
+                        continue;
+                    }
+                    // 模块字段值可能是 IP / ID 这类不可读内容：此时按访问路径归并出模块名
+                    String module = DatasetQuestionParser.moduleLabel(
+                            moduleField == null ? null : row.get(moduleField),
+                            row.get(uriField), MODULE_OTHER);
+                    modules.merge(module, count, Long::sum);
+                }
+                List<Map.Entry<String, Long>> ordered = new ArrayList<>(modules.entrySet());
+                ordered.sort((left, right) -> Long.compare(right.getValue(), left.getValue()));
+                for (Map.Entry<String, Long> entry : ordered) {
+                    sb.append("\n- ").append(entry.getKey()).append("：").append(entry.getValue()).append(" 次");
+                }
+            }
+        }
+
+        sb.append("\n\n（数据集：").append(display).append("，时间字段：").append(timeField)
+                .append("，人员字段：").append(userField);
+        boolean fallbackDisclosed = false;
+        if (actionFallback) {
+            String disclosure = matchedActionPolicy == null ? null : matchedActionPolicy.disclosure();
+            sb.append("；口径说明：")
+                    .append(disclosure == null || disclosure.isBlank()
+                            ? "未匹配到" + actionScopeLabel + "对应的访问路径，以上按"
+                                    + scopeText + "有访问记录的用户统计"
+                            : disclosure.trim());
+            fallbackDisclosed = true;
+        }
+        if (actionResolved) {
+            sb.append("；动作范围：").append(scopeLabel.replaceFirst("^（", "").replaceFirst("）$", ""));
+        } else if (!fallbackDisclosed) {
+            sb.append("；口径：数据集未声明可区分的动作字段，也未配置对应的路径动作词，")
+                    .append("因此统计的是当天有访问记录的用户，不是特定动作的人数");
+        }
+        sb.append("）");
+        // 回退口径与用户所问的动作不同：结论必须原样透传，交给模型转述会被写成「N 人登录过系统」。
+        return actionFallback ? DeterministicAnswer.passthrough(sb.toString())
+                : DeterministicAnswer.normal(sb.toString());
+    }
+
+    /** 条件 + 动作范围的统一描述：只写已解析成功、真实进入查询的过滤条件 */
+    private String describeScope(DatasetQuestionParser.FilterResolution conditions,
+                                 List<DatasetQuestionParser.ResolvedFilter> actionFilters) {
+        List<String> parts = new ArrayList<>();
+        for (DatasetQuestionParser.ResolvedFilter filter : conditions.filters()) {
+            parts.add(filter.label() + filter.filter().get("op") + filter.filter().get("value"));
+        }
+        for (DatasetQuestionParser.ResolvedFilter filter : actionFilters) {
+            parts.add(filter.label());
+        }
+        return parts.isEmpty() ? "" : "（" + String.join("、", parts) + "）";
+    }
+
+    private String userLabel(Map<String, String> user, String userField, String labelField) {
+        String label = labelField == null ? "" : user.getOrDefault(labelField, "");
+        if (label != null && !label.isBlank()) {
+            return label;
+        }
+        return userField + "=" + user.getOrDefault(userField, "");
+    }
+
+    // 业务条件解析已收敛到 DatasetQuestionParser.resolveFilters：
+    // 用「主语 运算符 取值」这一与业务无关的语法模式抽取条件，再按认知卡片的字段语义与枚举字典归一。
+
+    private Long countByQuery(AiToolRegistry dispatchTool, String datasetId, List<Map<String, Object>> filters,
+                              TenantContext.Ctx ctx, AiAgent specialist, String alias) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("datasetId", datasetId);
+        params.put("filters", filters);
+        params.put("metrics", List.of(Map.of("function", "COUNT", "alias", alias)));
+        params.put("limit", 1);
+        String out = toolExecutor.executeRaw(dispatchTool,
+                Map.of("actionCode", "dw_dataset_query", "params", params), ctx, "sub-" + specialist.getCode());
+        if (isSubSpecialistToolFailure(out)) {
+            return null;
+        }
+        return findCountValue(parseToolResult(out), alias);
+    }
+
+    private List<Map<String, String>> queryGroupedRows(AiToolRegistry dispatchTool, String datasetId,
+                                                       List<Map<String, Object>> filters,
+                                                       List<Map<String, Object>> groups,
+                                                       TenantContext.Ctx ctx, AiAgent specialist) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("datasetId", datasetId);
+        params.put("filters", filters);
+        params.put("groups", groups);
+        params.put("metrics", List.of(Map.of("function", "COUNT", "alias", "cnt")));
+        params.put("limit", 1000);
+        String out = toolExecutor.executeRaw(dispatchTool,
+                Map.of("actionCode", "dw_dataset_query", "params", params), ctx, "sub-" + specialist.getCode());
+        if (isSubSpecialistToolFailure(out)) {
+            return null;
+        }
+        JsonNode rows = findRowArray(parseToolResult(out));
+        if (rows == null) {
+            return null;
+        }
+        List<Map<String, String>> result = new ArrayList<>();
+        for (JsonNode row : rows) {
+            Map<String, String> item = new LinkedHashMap<>();
+            var fields = row.fields();
+            while (fields.hasNext()) {
+                var entry = fields.next();
+                item.put(entry.getKey(), entry.getValue().asText(""));
+            }
+            result.add(item);
+        }
+        return result;
+    }
+
+    /** 结果行数组：生产信封为 data.result.result.data.data，兼容 data.rows / data.records */
+    private JsonNode findRowArray(JsonNode node) {
+        if (node == null || node.isMissingNode() || node.isNull()) {
+            return null;
+        }
+        if (node.isArray()) {
+            return node.isEmpty() || node.get(0).isObject() ? node : null;
+        }
+        if (node.isObject()) {
+            for (String key : List.of("data", "rows", "records")) {
+                JsonNode child = node.get(key);
+                if (child != null && child.isArray()) {
+                    return child;
+                }
+            }
+            for (JsonNode child : node) {
+                JsonNode found = findRowArray(child);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    private Long parseLongValue(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            long parsed = Long.parseLong(raw.trim());
+            return parsed >= 0 ? parsed : null;
+        } catch (NumberFormatException ignored) {
+            return null;
+        }
+    }
+
+    /** 时间字段：认知卡片推荐字段 > 推荐动作 > 卡片字段类型推断，全部失败才返回 null */
+    private String resolveTimeField(AiToolRegistry dispatchTool, String datasetId, JsonNode card,
+                                    TenantContext.Ctx ctx, AiAgent specialist) {
+        return resolveRecommendedTimeField(dispatchTool, datasetId, textValue(card, "recommendedTimeField"),
+                card, ctx, specialist);
+    }
+
+    /**
+     * 时间字段解析：优先使用认知卡片里已取到的推荐时间字段，其次再查 dw_dataset_recommend，
+     * 最后按卡片字段类型（DATE/TIME 类型或名称含 time/date/时间/日期）推断。
+     * 历史实现兜底写死 create_time，换一张没有该列的数据集就会生成非法查询。
+     * 走 executeRaw 而非 execute，避免推荐响应被 4KB 裁剪后解析不到字段而静默回退。
+     */
+    private String resolveRecommendedTimeField(AiToolRegistry dispatchTool, String datasetId, String knownField,
+                                               JsonNode card, TenantContext.Ctx ctx, AiAgent specialist) {
+        if (knownField != null && !knownField.isBlank()) {
+            return knownField.trim();
+        }
+        Map<String, Object> recommendArgs = Map.of(
+                "actionCode", "dw_dataset_recommend",
+                "params", Map.of("datasetId", datasetId));
+        String recommendOut = toolExecutor.executeRaw(dispatchTool, recommendArgs, ctx, "sub-" + specialist.getCode());
+        if (!isSubSpecialistToolFailure(recommendOut)) {
+            JsonNode field = findFieldNode(parseToolResult(recommendOut), "recommendedTimeField");
+            if (field != null && field.isTextual() && !field.asText().isBlank()) {
+                return field.asText();
+            }
+        }
+        return DatasetQuestionParser.inferTimeField(card);
+    }
+
+    /** 从聚合结果中读取指定别名/字段名的计数；只接受非负整数，避免把行数或字符串误当结果 */
+    private Long findCountValue(JsonNode node, String fieldName) {
+        if (node == null || node.isMissingNode() || node.isNull()) {
+            return null;
+        }
+        JsonNode value = node.get(fieldName);
+        if (value != null) {
+            if (value.isNumber() && value.canConvertToLong() && value.longValue() >= 0) {
+                return value.longValue();
+            }
+            if (value.isTextual()) {
+                try {
+                    long parsed = Long.parseLong(value.asText().trim());
+                    if (parsed >= 0) {
+                        return parsed;
+                    }
+                } catch (NumberFormatException ignored) {
+                    // 继续向嵌套信封搜索
+                }
+            }
+        }
+        if (node.isContainerNode()) {
+            for (JsonNode child : node) {
+                Long found = findCountValue(child, fieldName);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
+    }
+
+    private Set<String> extractVisibleDatasetIds(JsonNode cards) {
+        if (cards == null || !cards.isArray()) {
             return Collections.emptySet();
         }
         Set<String> visibleIds = new LinkedHashSet<>();
-        for (JsonNode record : records) {
-            JsonNode id = record.path("id");
-            if (id.isIntegralNumber() && id.canConvertToLong() && id.longValue() > 0) {
-                visibleIds.add(String.valueOf(id.longValue()));
-            } else if (id.isTextual() && !id.asText().isBlank()) {
-                String normalizedId = normalizeDatasetId(id.asText());
-                if (normalizedId != null) {
-                    visibleIds.add(normalizedId);
-                }
+        for (JsonNode card : cards) {
+            String normalizedId = normalizeDatasetId(card.path("datasetId").asText(""));
+            if (normalizedId != null) {
+                visibleIds.add(normalizedId);
             }
         }
         return Collections.unmodifiableSet(visibleIds);
@@ -1556,7 +3542,29 @@ public class AgentOrchestratorService {
         }
         JsonNode root = parseToolResult(toolResult);
         JsonNode records = findFieldNode(root, "records");
-        return (records != null && records.isArray()) || findLongField(root, "total") != null;
+        if ((records != null && records.isArray()) || findLongField(root, "total") != null) {
+            return true;
+        }
+        // dw_dataset_query 直连下游时返回 data.data=[{...}]，没有 records/total 信封键
+        return hasObjectRowArray(root);
+    }
+
+    /** 递归查找「非空且元素为对象」的数组（聚合结果行），用于兼容下游不同信封结构 */
+    private boolean hasObjectRowArray(JsonNode node) {
+        if (node == null || node.isNull() || node.isMissingNode()) {
+            return false;
+        }
+        if (node.isArray()) {
+            return !node.isEmpty() && node.get(0).isObject();
+        }
+        if (node.isObject()) {
+            for (JsonNode child : node) {
+                if (hasObjectRowArray(child)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private JsonNode findFieldNode(JsonNode node, String fieldName) {
@@ -1688,21 +3696,70 @@ public class AgentOrchestratorService {
         return "";
     }
 
-    private boolean isDatasetCountQuestion(String task) {
-        if (task == null || !(task.contains("数据集") || task.toLowerCase().contains("dataset"))) {
-            return false;
+    /**
+     * 区间按天统计：逐日真实 COUNT 并输出表格，条件同样来自认知卡片。
+     * 任一天查询失败即整体返回 null，绝不把缺失日补 0（会把「查不到」伪装成「没有数据」）。
+     */
+    private DeterministicAnswer answerRecentDailySeries(AiToolRegistry dispatchTool, String datasetId, String datasetName,
+                                                        JsonNode card, String question,
+                                                        DatasetQuestionParser.QuestionShape shape,
+                                                        TenantContext.Ctx ctx, AiAgent specialist) {
+        LocalDate start;
+        LocalDate end;
+        if (shape.scope().hasRange()) {
+            start = shape.scope().rangeStart();
+            end = shape.scope().rangeEnd();
+        } else {
+            int days = shape.scope().recentDays();
+            if (days <= 0) {
+                return null;
+            }
+            end = LocalDate.now(DATA_TIME_ZONE);
+            start = end.minusDays(days - 1L);
         }
-        return task.contains("多少") || task.contains("总数") || task.contains("几个")
-                || task.contains("数量") || task.contains("几条") || task.contains("总共");
+        DatasetQuestionParser.FilterResolution conditions = DatasetQuestionParser.resolveFilters(card, question);
+        if (!conditions.fullyResolved()) {
+            log.info("[SubSpecialist] 区间按天统计跳过: 条件无法映射到数据集字段, datasetId={}, unresolved={}",
+                    datasetId, conditions.unresolved());
+            return DeterministicAnswer.passthrough(unresolvedConditionAnswer(datasetName, card, conditions));
+        }
+        String timeField = resolveTimeField(dispatchTool, datasetId, card, ctx, specialist);
+        if (timeField == null) {
+            return null;
+        }
+        String display = datasetDisplayName(datasetName);
+        StringBuilder sb = new StringBuilder();
+        sb.append("「").append(display).append("」")
+                .append(conditions.describe()).append("按天统计（")
+                .append(start).append(" 至 ").append(end).append("）：\n\n")
+                .append("| 日期 | 条数 |\n| --- | ---: |");
+        long total = 0;
+        for (LocalDate day = start; !day.isAfter(end); day = day.plusDays(1)) {
+            List<Map<String, Object>> filters = new ArrayList<>(dayFilters(timeField, day));
+            conditions.filters().forEach(filter -> filters.add(filter.filter()));
+            Long count = countByQuery(dispatchTool, datasetId, filters, ctx, specialist, "cnt");
+            if (count == null) {
+                log.warn("[SubSpecialist] 区间按天统计失败: datasetId={}, day={}", datasetId, day);
+                return null;
+            }
+            total += count;
+            sb.append("\n| ").append(day).append(" | ").append(count).append(" |");
+        }
+        sb.append("\n\n合计 ").append(total).append(" 条。（数据集：").append(display)
+                .append("，时间字段：").append(timeField).append(conditions.describeColumns()).append("）");
+        log.info("[SubSpecialist] 确定性区间按天统计: datasetId={}, start={}, end={}, total={}",
+                datasetId, start, end, total);
+        return DeterministicAnswer.normal(sb.toString());
     }
 
-    private boolean isDateBasedExceptionCountQuestion(String task) {
-        if (task == null || !task.contains("异常")) {
+    private boolean isDatasetCountQuestion(String task) {
+        if (task == null || task.isBlank()) {
             return false;
         }
-        return task.matches("(?s).*(?:\\d{1,2}月\\d{1,2}日|\\d{4}[-/]\\d{1,2}[-/]\\d{1,2}|今天|昨天|前天|本周|上周).*" )
-                && (task.contains("多少") || task.contains("数量") || task.contains("几条")
-                || task.contains("统计") || task.contains("总数"));
+        // 只认「有多少个数据集 / 数据集总数」这类清单计数；「异常数据数量」提到数据集字样不算
+        return task.matches("(?s).*(?:多少|几)\\s*个?\\s*数据集.*")
+                || task.matches("(?s).*数据集\\s*(?:的)?\\s*(?:总数|数量|个数).*")
+                || task.matches("(?s).*(?:dataset)\\s*(?:count|total).*");
     }
 
     private Map<?, ?> actionParams(Map<String, Object> args) {
@@ -1718,18 +3775,22 @@ public class AgentOrchestratorService {
         return datasetId instanceof String value && !value.isBlank();
     }
 
-    private static boolean isSubSpecialistTool(AiToolRegistry tool, String specialistCode) {
+    private boolean isSubSpecialistTool(AiToolRegistry tool, String specialistCode) {
         if (tool == null) {
             return false;
         }
-        if ("dw-data-specialist".equals(specialistCode)) {
+        if (isDatasetSpecialist(specialistCode)) {
             return DW_ONTOLOGY_TOOL_CODES.contains(tool.getCode())
                     && ("READ".equalsIgnoreCase(tool.getRiskLevel())
                     || "ontology_action_dispatch".equals(tool.getCode()));
         }
-        // ontology_action_dispatch is HIGH risk. Only the data-warehouse specialist
-        // gets the explicit read-action exception above; other specialists remain
-        // restricted to READ tools and must not inherit the dispatch capability.
+        // V19 停用直连业务工具后，领域专家只剩 ontology_action_dispatch 这一条统一执行入口。
+        // 仅对白名单内的领域专家放行；HIGH 风险动作仍由 ontology-service 判定 PENDING_APPROVAL，
+        // 进入子专家链路不会绕过审批。其余专家仍只允许 READ 工具。
+        if (isOntologyDispatchSpecialist(specialistCode)
+                && "ontology_action_dispatch".equals(tool.getCode())) {
+            return true;
+        }
         return "READ".equalsIgnoreCase(tool.getRiskLevel());
     }
 
@@ -1865,22 +3926,31 @@ public class AgentOrchestratorService {
         step.setTenantId(spec.tenantId());
         step.setRunId(spec.runId());
         step.setStepNo(spec.stepNo());
-        step.setAgentCode(spec.agentCode());
-        step.setStepType(spec.stepType());
-        step.setSkillCode(spec.skillCode());
-        step.setToolCode(spec.toolCode());
+        // 落库列宽固定，任何超长值都必须在此收敛：审计写入失败不该让整轮回答直接报错
+        step.setAgentCode(fit(spec.agentCode(), 64));
+        step.setStepType(fit(spec.stepType(), 24));
+        step.setSkillCode(fit(spec.skillCode(), 64));
+        step.setToolCode(fit(spec.toolCode(), 64));
         step.setToolArgsJson(spec.toolArgsJson());
-        step.setArgsHash(spec.argsHash());
-        step.setIdempotencyKey(spec.idempotencyKey());
+        step.setArgsHash(fit(spec.argsHash(), 64));
+        step.setIdempotencyKey(fit(spec.idempotencyKey(), 64));
         step.setToolResultSummary(spec.summary());
-        step.setApprovalStatus(spec.approvalStatus());
+        step.setApprovalStatus(fit(spec.approvalStatus(), 16));
         step.setTokensUsed(spec.tokens());
         step.setLatencyMs(spec.latencyMs());
         step.setStartedAt(spec.startedAt());
         step.setFinishedAt(LocalDateTime.now(ZoneId.systemDefault()));
-        step.setGuardrailAction(spec.guardrailAction());
+        step.setGuardrailAction(fit(spec.guardrailAction(), 32));
         runMapper.insertStep(step);
         return step;
+    }
+
+    /** 按目标列宽收敛字符串，避免一次超长审计字段把整轮会话打断 */
+    private static String fit(String value, int maxLength) {
+        if (value == null || value.length() <= maxLength) {
+            return value;
+        }
+        return value.substring(0, maxLength);
     }
 
     private String sha256(String input) {
@@ -1977,7 +4047,8 @@ public class AgentOrchestratorService {
         }
         try {
             emitter.send(SseEmitter.event().name(eventName).data(data));
-        } catch (IOException e) {
+        } catch (IOException | IllegalStateException e) {
+            // SSE 已结束（前端断开/重复 complete）属于正常终止：不能把已成功的 run 改成 FAILED
             log.debug("SSE 推送中断: event={}, err={}", eventName, e.getMessage());
         }
     }

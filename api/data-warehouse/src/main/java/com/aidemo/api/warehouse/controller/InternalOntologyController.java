@@ -5,16 +5,22 @@ import com.aidemo.api.warehouse.entity.DwDatasetFieldMeta;
 import com.aidemo.api.warehouse.entity.DwDatasetRecommend;
 import com.aidemo.api.warehouse.service.AiDataQueryService;
 import com.aidemo.api.warehouse.service.DataIntelligenceService;
+import com.aidemo.api.warehouse.service.DatasetGroupService;
 import com.aidemo.api.warehouse.service.DatasetService;
 import com.aidemo.api.warehouse.vo.AggregateSpec;
 import com.aidemo.api.warehouse.vo.DatasetFieldVO;
+import com.aidemo.api.warehouse.vo.DatasetGroupVO;
+import com.aidemo.api.warehouse.vo.DatasetTableVO;
 import com.aidemo.api.warehouse.vo.FilterSpec;
 import com.aidemo.api.warehouse.vo.GroupBySpec;
 import com.aidemo.api.warehouse.vo.OrderBySpec;
 import com.aidemo.api.warehouse.vo.QueryRequest;
 import com.aidemo.api.warehouse.vo.QueryResponse;
 import com.aidemo.common.exception.BusinessException;
+import com.aidemo.common.result.PageResult;
 import com.aidemo.common.result.Result;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -41,10 +47,15 @@ public class InternalOntologyController {
 
     private static final String DS_PREFIX = "ds:";
     private static final Pattern SAFE_COLUMN = Pattern.compile("^\\w+$");
+    private static final Pattern PHYSICAL_TABLE = Pattern.compile("^[A-Za-z_][A-Za-z0-9_$.]*$");
     private static final Set<String> ALLOWED_AGG_FUNCTIONS = Set.of("COUNT", "SUM", "AVG", "MIN", "MAX");
     private static final Set<String> ALLOWED_TIME_TRUNCS = Set.of("day", "week", "month", "quarter", "year");
+    private static final ObjectMapper JSON = new ObjectMapper();
+    /** 字段解释优先级：AI 语义 > 数据集字段名 > 原始物理列名 */
+    static final String FIELD_PRIORITY = "AI_DISPLAY_NAME_OR_DESCRIPTION > DATASET_FIELD_NAME > ORIGIN_COLUMN";
 
     private final DatasetService datasetService;
+    private final DatasetGroupService datasetGroupService;
     private final DataIntelligenceService dataIntelligenceService;
     private final AiDataQueryService aiDataQueryService;
 
@@ -120,6 +131,312 @@ public class InternalOntologyController {
         out.put("recommend", recommend);
         out.put("fieldMetas", fieldMetas != null ? fieldMetas : List.of());
         return Result.success(out);
+    }
+
+    /**
+     * 统一数据集认知（Agent / Ontology 共用）：
+     * 一次返回「数据集元数据 + 业务摘要 + 推荐维度/过滤/指标 + 物理字段与 AI 字段语义」，
+     * 解决此前 dw_dataset_list / _digest / _schema / _recommend / _fields 五次调用口径不一致的问题。
+     *
+     * <p>入参：{@code datasetId} 或 {@code datasetOrTable=ds:<id>} 精确取单个数据集；
+     * 否则按 {@code keyword/pageNum/pageSize} 分页列举当前可见数据集。
+     * {@code includeFields=false} 时只返回数据集级卡片（供 Agent 做数据集匹配，避免上下文膨胀）。
+     */
+    @PostMapping("/dataset-catalog")
+    public Result<Map<String, Object>> datasetCatalog(@RequestBody(required = false) Map<String, Object> body) {
+        Map<String, Object> req = body == null ? Map.of() : body;
+        Long datasetId = optionalDatasetId(req.get("datasetOrTable"), req.get("datasetId"));
+        boolean includeFields = !"false".equalsIgnoreCase(String.valueOf(req.getOrDefault("includeFields", "true")));
+        int pageNum = clampInt(req.get("pageNum"), 1, 1, 10000);
+        int pageSize = clampInt(req.get("pageSize"), 50, 1, 200);
+        String keyword = req.get("keyword") == null ? null : String.valueOf(req.get("keyword")).trim();
+        if (keyword != null && keyword.isEmpty()) {
+            keyword = null;
+        }
+
+        Map<Long, String> groupNames = groupNameIndex();
+        List<Map<String, Object>> datasets = new ArrayList<>();
+        long total;
+        if (datasetId != null) {
+            DatasetTableVO ds = datasetService.getById(datasetId);
+            datasets.add(buildDatasetCard(ds, includeFields, groupNames));
+            total = 1L;
+        } else {
+            PageResult<DatasetTableVO> page = datasetService.page(null, keyword, pageNum, pageSize);
+            if (page != null && page.getRecords() != null) {
+                for (DatasetTableVO ds : page.getRecords()) {
+                    datasets.add(buildDatasetCard(ds, includeFields, groupNames));
+                }
+            }
+            total = page != null && page.getTotal() != null ? page.getTotal() : datasets.size();
+        }
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("total", total);
+        out.put("pageNum", pageNum);
+        out.put("pageSize", pageSize);
+        out.put("includeFields", includeFields);
+        out.put("fieldPriority", FIELD_PRIORITY);
+        out.put("datasets", datasets);
+        return Result.success(out);
+    }
+
+    private Map<String, Object> buildDatasetCard(DatasetTableVO ds, boolean includeFields,
+                                                 Map<Long, String> groupNames) {
+        Long datasetId = ds.getId();
+        Map<String, Object> card = new LinkedHashMap<>();
+        card.put("datasetId", datasetId == null ? null : String.valueOf(datasetId));
+        card.put("name", ds.getName());
+        card.put("physicalTable", resolvePhysicalTable(ds));
+        card.put("groupId", ds.getGroupId() == null ? null : String.valueOf(ds.getGroupId()));
+        card.put("groupName", ds.getGroupId() == null ? null : groupNames.get(ds.getGroupId()));
+        card.put("type", ds.getType());
+        card.put("dorisSync", ds.getDorisSync());
+        if (datasetId == null) {
+            return card;
+        }
+        try {
+            DwDatasetDigest digest = dataIntelligenceService.getDigest(datasetId);
+            if (digest != null) {
+                card.put("summary", digest.getSummary());
+                card.put("dataDomain", digest.getDataDomain());
+                card.put("timeRange", digest.getTimeRange());
+                card.put("updateFrequency", digest.getUpdateFrequency());
+                card.put("rowCountEstimate", digest.getRowCountEstimate());
+            }
+        } catch (Exception ex) {
+            log.debug("读取数据集摘要失败，降级为无摘要: datasetId={}, err={}", datasetId, ex.getMessage());
+        }
+        try {
+            DwDatasetRecommend recommend = dataIntelligenceService.getRecommend(datasetId);
+            if (recommend != null) {
+                card.put("recommendedTimeField", recommend.getRecommendedTimeField());
+                card.put("recommendedFilters", parseJsonArray(recommend.getRecommendedFilters()));
+                card.put("recommendedDimensions", parseJsonArray(recommend.getRecommendedDimensions()));
+                card.put("recommendedMetrics", parseJsonArray(recommend.getRecommendedMetrics()));
+            }
+        } catch (Exception ex) {
+            log.debug("读取数据集推荐失败，降级为无推荐: datasetId={}, err={}", datasetId, ex.getMessage());
+        }
+        if (includeFields) {
+            card.put("fields", buildFieldCards(datasetId));
+        }
+        return card;
+    }
+
+    private List<Map<String, Object>> buildFieldCards(Long datasetId) {
+        List<DatasetFieldVO> fields = datasetService.getFields(datasetId);
+        if (fields == null || fields.isEmpty()) {
+            return List.of();
+        }
+        Map<String, DwDatasetFieldMeta> metaByCol = indexMetasByColumn(dataIntelligenceService.getFieldMetas(datasetId));
+        List<Map<String, Object>> cards = new ArrayList<>();
+        for (DatasetFieldVO f : fields) {
+            String colName = firstNonBlank(f.getOriginName(), f.getName());
+            if (colName == null) {
+                continue;
+            }
+            DwDatasetFieldMeta meta = metaByCol.get(colName.toLowerCase(Locale.ROOT));
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("name", colName);
+            // 优先级：AI displayName > 数据集字段名（中文别名）> 原始列名
+            item.put("displayName", resolveDisplayName(colName, f, meta));
+            item.put("description", meta != null && notBlank(meta.getDescription()) ? meta.getDescription() : "");
+            item.put("type", f.getType() != null ? f.getType() : "STRING");
+            item.put("semanticType", resolveSemanticType(colName, f, meta));
+            item.put("primaryKey", Integer.valueOf(1).equals(f.getIsPrimary()));
+            if (meta != null) {
+                item.put("enumValues", meta.getEnumValues());
+                item.put("sensitive", Integer.valueOf(1).equals(meta.getIsSensitive()));
+            }
+            cards.add(item);
+        }
+        return cards;
+    }
+
+    private static String resolveDisplayName(String colName, DatasetFieldVO field, DwDatasetFieldMeta meta) {
+        if (meta != null && notBlank(meta.getDisplayName())) {
+            return meta.getDisplayName().trim();
+        }
+        if (notBlank(field.getName()) && !field.getName().equalsIgnoreCase(colName)) {
+            return field.getName().trim();
+        }
+        return colName;
+    }
+
+    /** 时间列命名特征：time/date/timestamp/ts 结尾、_at 结尾，或中文「时间/日期」 */
+    private static final java.util.regex.Pattern TIME_COLUMN_NAME = java.util.regex.Pattern.compile(
+            "(^|_)(time|date|datetime|timestamp|ts)$|time$|date$|_at$|时间|日期",
+            java.util.regex.Pattern.CASE_INSENSITIVE);
+    /** 耗时/时长类列虽以 time 结尾，但语义是指标而不是时间轴 */
+    private static final java.util.regex.Pattern DURATION_NAME = java.util.regex.Pattern.compile(
+            "duration|elapsed|latency|cost|耗时|时长|用时", java.util.regex.Pattern.CASE_INSENSITIVE);
+    /** 标识类列（主键/外键）即使被标成量化列，也不能当指标 */
+    private static final java.util.regex.Pattern ID_LIKE_COLUMN = java.util.regex.Pattern.compile(
+            "(^|_)id$|_id$|^id$", java.util.regex.Pattern.CASE_INSENSITIVE);
+    /** 只有数值型物理列才可能是指标；text/varchar 等即使被标成量化列也只能是维度 */
+    private static final java.util.regex.Pattern NUMERIC_TYPE = java.util.regex.Pattern.compile(
+            "^(?:tinyint|smallint|mediumint|int|integer|bigint|long|short|byte|float|double|real|decimal|numeric|number|money|unsigned.*|signed.*)$",
+            java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    /**
+     * 字段语义类型：TIME / METRIC / DIMENSION。
+     *
+     * <p>历史实现只看 {@code group_type}（q=量化、d=维度），于是时间列被当成普通维度、
+     * {@code user_id} 这类标识列被当成指标，Agent 拿到的「AI 字段语义」与实际语义不符。
+     * 这里按「物理类型 → 列名/中文名 → 分组类型」的顺序推断，并显式排除耗时类与标识类误判。
+     */
+    static String resolveSemanticType(String colName, DatasetFieldVO field, DwDatasetFieldMeta meta) {
+        String type = field == null || field.getType() == null ? "" : field.getType().toUpperCase(Locale.ROOT);
+        if (type.contains("DATE") || type.contains("TIME")) {
+            return "TIME";
+        }
+        String displayName = meta == null || meta.getDisplayName() == null ? "" : meta.getDisplayName();
+        boolean durationLike = DURATION_NAME.matcher(colName == null ? "" : colName).find()
+                || DURATION_NAME.matcher(displayName).find();
+        if (!durationLike && colName != null && TIME_COLUMN_NAME.matcher(colName).find()) {
+            return "TIME";
+        }
+        if (field == null || !"q".equalsIgnoreCase(field.getGroupType())) {
+            return "DIMENSION";
+        }
+        if (Integer.valueOf(1).equals(field.getIsPrimary())
+                || (colName != null && ID_LIKE_COLUMN.matcher(colName).find())) {
+            return "DIMENSION";
+        }
+        String baseType = type.contains("(") ? type.substring(0, type.indexOf('(')).trim() : type;
+        if (!NUMERIC_TYPE.matcher(baseType).matches()) {
+            return "DIMENSION";
+        }
+        return "METRIC";
+    }
+
+    /**
+     * 物理表名：优先 dorisTable；其次 info JSON 的 table/tableName/dorisTable/targetTable；
+     * 最后回退到数据集名称括号中的标识符（历史数据集把表名写进名称）。
+     */
+    static String resolvePhysicalTable(DatasetTableVO ds) {
+        if (ds == null) {
+            return null;
+        }
+        if (notBlank(ds.getDorisTable())) {
+            return ds.getDorisTable().trim();
+        }
+        String info = ds.getInfo();
+        if (notBlank(info)) {
+            try {
+                JsonNode node = JSON.readTree(info);
+                for (String key : new String[]{"table", "tableName", "dorisTable", "targetTable", "sourceTable"}) {
+                    JsonNode value = node.get(key);
+                    if (value != null && value.isTextual() && notBlank(value.asText())) {
+                        return value.asText().trim();
+                    }
+                }
+            } catch (Exception ex) {
+                log.debug("解析数据集 info 失败，改用名称推断物理表: id={}, err={}", ds.getId(), ex.getMessage());
+            }
+        }
+        String name = ds.getName();
+        if (notBlank(name)) {
+            int left = name.indexOf('（');
+            int right = name.indexOf('）', left + 1);
+            if (left >= 0 && right > left) {
+                String candidate = name.substring(left + 1, right).trim();
+                if (PHYSICAL_TABLE.matcher(candidate).matches()) {
+                    return candidate;
+                }
+            }
+        }
+        return null;
+    }
+
+    private Map<Long, String> groupNameIndex() {
+        Map<Long, String> index = new LinkedHashMap<>();
+        try {
+            collectGroupNames(datasetGroupService.tree(), index);
+        } catch (Exception ex) {
+            log.debug("读取数据集分组名称失败，降级为仅返回 groupId: err={}", ex.getMessage());
+        }
+        return index;
+    }
+
+    private static void collectGroupNames(List<DatasetGroupVO> nodes, Map<Long, String> index) {
+        if (nodes == null || nodes.isEmpty()) {
+            return;
+        }
+        for (DatasetGroupVO node : nodes) {
+            if (node == null) {
+                continue;
+            }
+            if (node.getId() != null && notBlank(node.getName())) {
+                index.put(node.getId(), node.getName());
+            }
+            collectGroupNames(node.getChildren(), index);
+        }
+    }
+
+    /** 兼容 datasetOrTable=ds:<id> / datasetId=123 / datasetId="123" 三种入参；缺省返回 null 表示列举模式 */
+    static Long optionalDatasetId(Object datasetOrTable, Object datasetId) {
+        if (datasetOrTable != null && notBlank(String.valueOf(datasetOrTable))) {
+            String text = String.valueOf(datasetOrTable).trim();
+            if (text.toLowerCase(Locale.ROOT).startsWith(DS_PREFIX)) {
+                return parseDatasetId(text);
+            }
+        }
+        Object raw = datasetOrTable != null && notBlank(String.valueOf(datasetOrTable)) ? datasetOrTable : datasetId;
+        if (raw == null || !notBlank(String.valueOf(raw))) {
+            return null;
+        }
+        String text = String.valueOf(raw).trim();
+        if (text.toLowerCase(Locale.ROOT).startsWith(DS_PREFIX)) {
+            text = text.substring(DS_PREFIX.length()).trim();
+        }
+        try {
+            long id = Long.parseLong(text);
+            if (id <= 0) {
+                throw new BusinessException(400, "非法的数据集 ID: " + text);
+            }
+            return id;
+        } catch (NumberFormatException e) {
+            throw new BusinessException(400, "非法的数据集 ID: " + text);
+        }
+    }
+
+    private static List<Object> parseJsonArray(String raw) {
+        if (!notBlank(raw)) {
+            return List.of();
+        }
+        try {
+            JsonNode node = JSON.readTree(raw);
+            if (node.isArray()) {
+                List<Object> values = new ArrayList<>();
+                node.forEach(item -> values.add(item.isTextual() ? item.asText() : item));
+                return values;
+            }
+            if (node.isTextual()) {
+                return List.of(node.asText());
+            }
+        } catch (Exception ignored) {
+            // 非 JSON 时按逗号分隔兜底
+        }
+        List<Object> values = new ArrayList<>();
+        for (String part : raw.split("[,，]")) {
+            if (notBlank(part)) {
+                values.add(part.trim());
+            }
+        }
+        return values;
+    }
+
+    private static String firstNonBlank(String first, String second) {
+        if (notBlank(first)) {
+            return first.trim();
+        }
+        return notBlank(second) ? second.trim() : null;
+    }
+
+    private static boolean notBlank(String value) {
+        return value != null && !value.isBlank();
     }
 
     /**

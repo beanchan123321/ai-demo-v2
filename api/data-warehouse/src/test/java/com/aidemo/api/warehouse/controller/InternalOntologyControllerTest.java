@@ -3,11 +3,15 @@ package com.aidemo.api.warehouse.controller;
 import com.aidemo.api.warehouse.entity.DwDatasetFieldMeta;
 import com.aidemo.api.warehouse.service.AiDataQueryService;
 import com.aidemo.api.warehouse.service.DataIntelligenceService;
+import com.aidemo.api.warehouse.service.DatasetGroupService;
 import com.aidemo.api.warehouse.service.DatasetService;
 import com.aidemo.api.warehouse.vo.DatasetFieldVO;
+import com.aidemo.api.warehouse.vo.DatasetGroupVO;
+import com.aidemo.api.warehouse.vo.DatasetTableVO;
 import com.aidemo.api.warehouse.vo.QueryRequest;
 import com.aidemo.api.warehouse.vo.QueryResponse;
 import com.aidemo.common.exception.BusinessException;
+import com.aidemo.common.result.PageResult;
 import com.aidemo.common.result.Result;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -28,6 +32,7 @@ import static org.mockito.Mockito.when;
 class InternalOntologyControllerTest {
 
     private DatasetService datasetService;
+    private DatasetGroupService datasetGroupService;
     private DataIntelligenceService dataIntelligenceService;
     private AiDataQueryService aiDataQueryService;
     private InternalOntologyController controller;
@@ -35,9 +40,11 @@ class InternalOntologyControllerTest {
     @BeforeEach
     void setUp() {
         datasetService = mock(DatasetService.class);
+        datasetGroupService = mock(DatasetGroupService.class);
         dataIntelligenceService = mock(DataIntelligenceService.class);
         aiDataQueryService = mock(AiDataQueryService.class);
-        controller = new InternalOntologyController(datasetService, dataIntelligenceService, aiDataQueryService);
+        controller = new InternalOntologyController(datasetService, datasetGroupService,
+                dataIntelligenceService, aiDataQueryService);
     }
 
     @Test
@@ -184,5 +191,163 @@ class InternalOntologyControllerTest {
         assertEquals(404L, res.getData().get("datasetId"));
         assertEquals(digest, res.getData().get("digest"));
         assertEquals(rec, res.getData().get("recommend"));
+    }
+
+    @Test
+    @DisplayName("dataset-catalog 单数据集返回摘要/推荐/字段语义合并结果")
+    void datasetCatalogMergesDigestRecommendAndFieldSemantics() {
+        DatasetTableVO ds = new DatasetTableVO();
+        ds.setId(386149559488741376L);
+        ds.setName("异常日志（ads_ont_exception_log）");
+        ds.setGroupId(386149548822626304L);
+        ds.setType("db");
+        // 生产数据 doris_table 为 NULL，物理表名在 info.table
+        ds.setInfo("{\"table\":\"ads_ont_exception_log\"}");
+        when(datasetService.getById(386149559488741376L)).thenReturn(ds);
+
+        DatasetGroupVO group = new DatasetGroupVO();
+        group.setId(386149548822626304L);
+        group.setName("日志与审计");
+        when(datasetGroupService.tree()).thenReturn(List.of(group));
+
+        var digest = new com.aidemo.api.warehouse.entity.DwDatasetDigest();
+        digest.setSummary("系统异常日志明细");
+        digest.setDataDomain("运维监控");
+        when(dataIntelligenceService.getDigest(386149559488741376L)).thenReturn(digest);
+        var rec = new com.aidemo.api.warehouse.entity.DwDatasetRecommend();
+        rec.setRecommendedTimeField("create_time");
+        rec.setRecommendedDimensions("[\"module\",\"exception_type\"]");
+        rec.setRecommendedMetrics("[\"COUNT\"]");
+        when(dataIntelligenceService.getRecommend(386149559488741376L)).thenReturn(rec);
+
+        DatasetFieldVO timeField = new DatasetFieldVO();
+        timeField.setOriginName("create_time");
+        timeField.setName("create_time");
+        timeField.setType("datetime");
+        timeField.setGroupType("d");
+        DatasetFieldVO typeField = new DatasetFieldVO();
+        typeField.setOriginName("exception_type");
+        typeField.setName("exception_type");
+        typeField.setType("text");
+        typeField.setGroupType("q");
+        when(datasetService.getFields(386149559488741376L)).thenReturn(List.of(timeField, typeField));
+
+        DwDatasetFieldMeta meta = new DwDatasetFieldMeta();
+        meta.setFieldName("exception_type");
+        meta.setDisplayName("异常类型");
+        meta.setDescription("Java 异常类名或错误分类");
+        meta.setEnumValues("{\"NPE\":\"空指针\"}");
+        meta.setIsSensitive(0);
+        when(dataIntelligenceService.getFieldMetas(386149559488741376L)).thenReturn(List.of(meta));
+
+        Result<Map<String, Object>> res = controller.datasetCatalog(Map.of("datasetId", "386149559488741376"));
+        assertTrue(res.isSuccess());
+        assertEquals(InternalOntologyController.FIELD_PRIORITY, res.getData().get("fieldPriority"));
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> datasets = (List<Map<String, Object>>) res.getData().get("datasets");
+        assertEquals(1, datasets.size());
+        Map<String, Object> card = datasets.get(0);
+        assertEquals("ads_ont_exception_log", card.get("physicalTable"));
+        assertEquals("日志与审计", card.get("groupName"));
+        assertEquals("系统异常日志明细", card.get("summary"));
+        assertEquals("create_time", card.get("recommendedTimeField"));
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> fields = (List<Map<String, Object>>) card.get("fields");
+        assertEquals(2, fields.size());
+        // 无 AI 语义时回退原始列名
+        assertEquals("create_time", fields.get(0).get("displayName"));
+        // datetime 列语义是时间轴，不能因为 group_type=d 就被当成普通维度
+        assertEquals("TIME", fields.get(0).get("semanticType"));
+        // AI 语义优先于原始列名
+        assertEquals("异常类型", fields.get(1).get("displayName"));
+        assertEquals("Java 异常类名或错误分类", fields.get(1).get("description"));
+        assertEquals("{\"NPE\":\"空指针\"}", fields.get(1).get("enumValues"));
+        // text 列即使被上游标成量化(q)，也不可能是指标
+        assertEquals("DIMENSION", fields.get(1).get("semanticType"));
+    }
+
+    @Test
+    @DisplayName("dataset-catalog 列举模式支持分页且 includeFields=false 不返回字段")
+    void datasetCatalogListsPagedDatasetsWithoutFields() {
+        DatasetTableVO ds = new DatasetTableVO();
+        ds.setId(500L);
+        ds.setName("操作日志（ads_ont_operation_log）");
+        ds.setInfo("{\"table\":\"ads_ont_operation_log\"}");
+        when(datasetService.page(null, null, 1, 50)).thenReturn(PageResult.of(List.of(ds), 21L, 1, 50));
+        when(datasetGroupService.tree()).thenReturn(List.of());
+
+        Result<Map<String, Object>> res = controller.datasetCatalog(Map.of(
+                "pageNum", 1, "pageSize", 50, "includeFields", false));
+        assertTrue(res.isSuccess());
+        assertEquals(21L, res.getData().get("total"));
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> datasets = (List<Map<String, Object>>) res.getData().get("datasets");
+        assertEquals(1, datasets.size());
+        assertEquals("ads_ont_operation_log", datasets.get(0).get("physicalTable"));
+        assertTrue(!datasets.get(0).containsKey("fields"));
+    }
+
+    @Test
+    @DisplayName("dataset-catalog 非法 datasetId 被拒绝")
+    void datasetCatalogRejectsIllegalDatasetId() {
+        assertThrows(BusinessException.class, () -> controller.datasetCatalog(Map.of("datasetOrTable", "ds:abc")));
+        assertThrows(BusinessException.class, () -> controller.datasetCatalog(Map.of("datasetId", "0")));
+    }
+
+    @Test
+    @DisplayName("resolvePhysicalTable 优先 dorisTable，其次 info.table，最后名称括号")
+    void resolvePhysicalTablePrefersConfiguredValue() {
+        DatasetTableVO withDoris = new DatasetTableVO();
+        withDoris.setDorisTable("dwd_override");
+        withDoris.setInfo("{\"table\":\"ads_ignored\"}");
+        assertEquals("dwd_override", InternalOntologyController.resolvePhysicalTable(withDoris));
+
+        DatasetTableVO withInfo = new DatasetTableVO();
+        withInfo.setInfo("{\"table\":\"ads_ont_access_log\"}");
+        assertEquals("ads_ont_access_log", InternalOntologyController.resolvePhysicalTable(withInfo));
+
+        DatasetTableVO withName = new DatasetTableVO();
+        withName.setName("访问审计日志（ads_ont_access_log）");
+        assertEquals("ads_ont_access_log", InternalOntologyController.resolvePhysicalTable(withName));
+
+        DatasetTableVO empty = new DatasetTableVO();
+        empty.setName("无物理表名称");
+        assertEquals(null, InternalOntologyController.resolvePhysicalTable(empty));
+    }
+
+    @Test
+    @DisplayName("resolveSemanticType 按物理类型与列名语义判定 TIME/METRIC/DIMENSION")
+    void resolveSemanticTypeFollowsPhysicalTypeAndName() {
+        // 数值量化列 -> 指标
+        assertEquals("METRIC", InternalOntologyController.resolveSemanticType(
+                "amount", field("decimal(18,2)", "q", 0), null));
+        // text 列即使被上游标成量化，也只能是维度
+        assertEquals("DIMENSION", InternalOntologyController.resolveSemanticType(
+                "exception_type", field("text", "q", 0), null));
+        // 主键/标识列不是指标
+        assertEquals("DIMENSION", InternalOntologyController.resolveSemanticType(
+                "user_id", field("bigint", "q", 1), null));
+        // 时间列优先识别为 TIME
+        assertEquals("TIME", InternalOntologyController.resolveSemanticType(
+                "create_time", field("datetime", "d", 0), null));
+        // 名称像时间、但语义是耗时的列 -> 指标
+        assertEquals("METRIC", InternalOntologyController.resolveSemanticType(
+                "duration_time", field("bigint", "q", 0), null));
+        // 中文显示名为“耗时”的列同样不算时间轴
+        DwDatasetFieldMeta latency = new DwDatasetFieldMeta();
+        latency.setDisplayName("耗时");
+        assertEquals("METRIC", InternalOntologyController.resolveSemanticType(
+                "exec_ms", field("int", "q", 0), latency));
+    }
+
+    private static DatasetFieldVO field(String type, String groupType, Integer primary) {
+        DatasetFieldVO f = new DatasetFieldVO();
+        f.setType(type);
+        f.setGroupType(groupType);
+        f.setIsPrimary(primary);
+        return f;
     }
 }

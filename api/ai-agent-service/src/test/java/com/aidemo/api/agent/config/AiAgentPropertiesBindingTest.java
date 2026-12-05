@@ -1,0 +1,82 @@
+package com.aidemo.api.agent.config;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.env.YamlPropertySourceLoader;
+import org.springframework.core.env.PropertySource;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.io.ClassPathResource;
+
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * 配置绑定回归：{@code ai-agent.*} 必须能从真实 application.yaml 绑定成功。
+ *
+ * <p>历史故障：动作词字典曾写成 {@code Map<String,String>} 且以中文作 key，
+ * Spring Boot 属性名只允许 ASCII，启动时抛 ConverterNotFoundException，
+ * 单测全绿但容器起不来。这里直接加载仓库里的 application.yaml 走一遍真实绑定。
+ */
+class AiAgentPropertiesBindingTest {
+
+    @Test
+    @DisplayName("application.yaml 可绑定为 AiAgentProperties，且动作词字典完整")
+    void applicationYamlBindsToProperties() throws Exception {
+        StandardEnvironment environment = new StandardEnvironment();
+        List<PropertySource<?>> sources =
+                new YamlPropertySourceLoader().load("application", new ClassPathResource("application.yaml"));
+        assertFalse(sources.isEmpty(), "必须加载到 application.yaml");
+        sources.forEach(source -> environment.getPropertySources().addLast(source));
+
+        AiAgentProperties properties = Binder.get(environment)
+                .bind("ai-agent", Bindable.of(AiAgentProperties.class))
+                .orElseThrow(() -> new IllegalStateException("ai-agent 配置绑定失败"));
+
+        assertNotNull(properties);
+        assertEquals("http://ontology-service:8095", properties.getOntologyServiceUrl());
+
+        Map<String, String> tokens = properties.getActionUriTokenMap();
+        assertEquals("login", tokens.get("登录"));
+        assertEquals("login", tokens.get("登陆"));
+        assertEquals("logout", tokens.get("登出"));
+        assertEquals("logout", tokens.get("退出登录"));
+
+        // 空结果口径与披露文案同样来自配置，代码只解释策略
+        assertTrue(properties.getActionTokenPolicies().get("登录").fallbackToActiveUsers());
+        assertNotNull(properties.getActionTokenPolicies().get("登录").disclosure());
+        assertFalse(properties.getActionTokenPolicies().get("登出").fallbackToActiveUsers());
+
+        // 能力 -> 承接专家由配置决定
+        assertEquals("dw-data-specialist", properties.agentForCapability("dataset_field_explanation"));
+        assertEquals("dw-data-specialist", properties.agentForCapability("dataset_user_activity"));
+        assertNull(properties.agentForCapability("not_configured_capability"));
+
+        // 主管层能力边界来自配置；「什么问句委派给谁」属于提示词内容，不在代码/此配置里重复
+        assertTrue(properties.isSupervisorBlockedTool("ontology_preview_objects"));
+        assertFalse(properties.isSupervisorBlockedTool("ontology_list_actions"));
+
+        // 承接 Agent 编码属于部署事实：代码不再出现 dw-data-specialist / admin-ops-specialist 字面量
+        assertEquals("dw-data-specialist", properties.getDatasetSpecialistCode());
+        assertEquals("admin-ops-specialist", properties.getUserAccessSpecialistCode());
+        assertTrue(properties.getOntologyDispatchSpecialistCodes().contains("kb-qa-specialist"));
+
+        // 模型可见反馈文案来自配置模板，占位符必须保留给代码填充运行时事实
+        AiAgentProperties.ModelFeedback feedback = properties.getFeedback();
+        assertNotNull(feedback);
+        assertTrue(feedback.getRepeatDelegation().contains("{times}"));
+        assertTrue(feedback.getRepeatToolCall().contains("{times}"));
+        assertTrue(feedback.getToolBlockedForRole().contains("{tool}"));
+        assertTrue(feedback.getMissingAggregateSignal().contains("{id}"));
+        assertTrue(feedback.getEnumValueNotDeclared().contains("{options}"));
+        assertTrue(feedback.getColumnNotFound().contains("{columns}"));
+        assertFalse(feedback.getPlaceholderSignal().isBlank());
+    }
+}

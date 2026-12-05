@@ -62,6 +62,24 @@ class GuardrailAndQuotaTest {
     }
 
     @Test
+    void outputSanitizationShouldMaskResidentIdCard() {
+        GuardrailService guardrail = new GuardrailService(List.of());
+        String masked = guardrail.sanitizeOutput("客户身份证 11010519491231002X 已核验");
+        assertTrue(masked.contains("110105********002X"));
+        assertFalse(masked.contains("11010519491231002X"));
+    }
+
+    @Test
+    void outputSanitizationShouldKeepSnowflakeIdThatOnlyLooksLikeIdCard() {
+        GuardrailService guardrail = new GuardrailService(List.of());
+        // 18 位雪花 ID（datasetId）不是身份证：出生日期段 56273093 非法、校验位也不符
+        String raw = "{\"datasetId\":\"386149562730938368\"}";
+        assertEquals(raw, guardrail.sanitizeOutput(raw));
+        // 18 位全 9 同样不满足出生日期与校验位
+        assertEquals("999999999999999999", guardrail.sanitizeOutput("999999999999999999"));
+    }
+
+    @Test
     void tenantQpsAndDailyTokenQuotaExceededShouldReturn429() {
         when(redisProvider.getIfAvailable()).thenReturn(null);
         TenantQuotaService quotaService = new TenantQuotaService(quotaMapper, redisProvider);

@@ -5,10 +5,10 @@ import com.aidemo.common.auth.InternalAuthToken;
 import com.aidemo.common.exception.BusinessException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
@@ -20,7 +20,6 @@ import java.util.Map;
  */
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class AiGatewayClient {
 
     public record ChatResult(String model, String content, int inputTokens, int outputTokens) {
@@ -29,9 +28,26 @@ public class AiGatewayClient {
         }
     }
 
-    private final RestClient platformRestClient;
     private final AiAgentProperties properties;
     private final ObjectMapper objectMapper;
+    private final RestClient restClient;
+
+    /** 推理读超时下限，避免配置成 0/负值后退化为无限等待或立即失败 */
+    private static final int MIN_CHAT_READ_TIMEOUT_MS = 10_000;
+    private static final int CONNECT_TIMEOUT_MS = 3_000;
+
+    /**
+     * 推理调用独立于工具调用：模型生成耗时（尤其携带数据集清单的长提示）常超过 tool-timeout-ms，
+     * 复用工具超时会把正常推理误判为下游不可用。这里用 ai-chat-timeout-ms 单独控制读超时。
+     */
+    public AiGatewayClient(AiAgentProperties properties, ObjectMapper objectMapper) {
+        this.properties = properties;
+        this.objectMapper = objectMapper;
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(CONNECT_TIMEOUT_MS);
+        factory.setReadTimeout(Math.max(properties.getAiChatTimeoutMs(), MIN_CHAT_READ_TIMEOUT_MS));
+        this.restClient = RestClient.builder().requestFactory(factory).build();
+    }
 
     public ChatResult chat(long tenantId, String traceId, String bizScene, String logicCode,
                            String systemPrompt, String userPrompt, String jsonSchema) {
@@ -46,7 +62,7 @@ public class AiGatewayClient {
         }
 
         try {
-            Map<String, Object> resp = platformRestClient.post()
+            Map<String, Object> resp = restClient.post()
                     .uri(url)
                     .contentType(MediaType.APPLICATION_JSON)
                     .header("X-Tenant-Id", String.valueOf(tenantId))

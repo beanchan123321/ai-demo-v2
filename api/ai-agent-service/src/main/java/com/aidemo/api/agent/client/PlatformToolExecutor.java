@@ -53,8 +53,24 @@ public class PlatformToolExecutor {
         return executeWithOutcome(tool, args, ctx, traceId, null).summary();
     }
 
+    /**
+     * 结构化读取通道：不做 4KB 裁剪，返回下游原始 JSON。
+     * <p>仅用于系统内部的结构判定（如数据集清单预匹配、按天聚合取值）：清单类响应动辄数 KB，
+     * 一旦被裁剪器截断就变成非法 JSON，会让预匹配与可见 ID 集合整体失效。
+     * 注入模型上下文前仍由调用方按需截断。
+     */
+    public String executeRaw(AiToolRegistry tool, Map<String, Object> args, TenantContext.Ctx ctx, String traceId) {
+        return executeInternal(tool, args, ctx, traceId, null, false).summary();
+    }
+
     public ExecutionOutcome executeWithOutcome(AiToolRegistry tool, Map<String, Object> args,
                                                TenantContext.Ctx ctx, String traceId, String idempotencyKey) {
+        return executeInternal(tool, args, ctx, traceId, idempotencyKey, true);
+    }
+
+    private ExecutionOutcome executeInternal(AiToolRegistry tool, Map<String, Object> args,
+                                             TenantContext.Ctx ctx, String traceId, String idempotencyKey,
+                                             boolean trimResult) {
         try {
             String raw;
             if (ontologyToolClient != null) {
@@ -75,6 +91,9 @@ public class PlatformToolExecutor {
                 } else {
                     raw = callRestTool(tool, args, ctx, traceId, idempotencyKey);
                 }
+            }
+            if (!trimResult) {
+                return new ExecutionOutcome(raw, false, false);
             }
             ToolResultTrimmer.TrimResult trimmed = trimmer.trim(raw);
             return new ExecutionOutcome(trimmed.content(), trimmed.trimmed(), false);

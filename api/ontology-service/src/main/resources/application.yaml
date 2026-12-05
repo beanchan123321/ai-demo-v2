@@ -53,7 +53,8 @@ ontology:
   admin-api-url: ${ADMIN_API_URL:http://admin-api:8082}
   cache-local-ttl-seconds: 30
   cache-redis-ttl-seconds: 300
-  downstream-timeout-ms: 1500
+  # 下游动作含真实数据聚合查询（数仓执行常需数秒），1.5s 会把成功查询误判为超时
+  downstream-timeout-ms: ${ONTOLOGY_DOWNSTREAM_TIMEOUT_MS:12000}
 
 management:
   endpoints:

@@ -90,3 +90,38 @@ stateDiagram-v2
 4. **Checkpoint 断点续跑 + 写操作强幂等**：每步落盘 `ai_agent_step` 并更新 `ai_agent_run.checkpoint_json` & `last_step_no`；支持 `GET /api/agent/runs/{runId}/stream` SSE 断线复播/续跑；`WRITE` 工具自动携带 `X-Idempotency-Key: <runId>:<stepNo>` 防止重复副作用。
 5. **同参死循环检测 & 单步 Replay**：同一 `(agentCode, toolCode, argsHash)` 连续触发 > 2 次立即中止；管理员可通过 `POST /api/agent/runs/{runId}/replay?fromStepNo=N` 从历史 Checkpoint 创建分支重跑，不覆盖原记录。
 6. **Spring AI 2.1 / MCP 动态发现**：租户可在 `ai_mcp_server` 注册 `SSE` / `STREAMABLE_HTTP` MCP Server（密钥 AES-GCM 加密存储，永不明文回显）；同步 `tools/list` 入 `ai_tool_registry` 默认 `enabled=false, risk_level=WRITE`。
+
+---
+
+## 7. 提示词 / 配置 / 代码 的三层边界
+
+编排层同时存在「Agent 该怎么想」「部署事实是什么」「引擎协议怎么走」三类内容。混在一起会导致：改一句口径要重新编译、同一规则在 Java 字符串和提示词里各写一份、换一个专家要改代码分支。
+
+### 7.1 归属规则
+
+| 内容类型 | 判据 | 载体 | 例子 |
+| --- | --- | --- | --- |
+| **Agent 行为指令** | 会改变模型「怎么想、怎么答」，且只对某个 Agent 成立 | `ai_agent.system_prompt`（Flyway 迁移） | 字段解释优先级、相对时间解析、不得向用户索要 datasetId、占位符禁令、收到校验信号后如何重写 |
+| **部署能力词表** | 换环境/换承接方要变，但不改变 Agent 的推理方式 | `application.yaml`（`ai-agent.*`） | 能力→承接专家、动作词→访问路径、主管禁用工具、数仓专家编码、只读动作白名单 |
+| **模型可见反馈文案** | 由引擎在运行时生成并回灌给模型，措辞本身是契约 | `application.yaml`（`ai-agent.feedback.*`） | 同参委派/同参工具熔断、越权工具拒绝、datasetId 不在可见清单、枚举/字段校验提示 |
+| **引擎协议与通用语法** | 与业务无关，换任何领域都成立 | Java 代码 | ReAct JSON Schema、`{key}` 模板填充、哈希去重、日期区间换算、字段名启发式 |
+
+### 7.2 本轮落地
+
+1. 删除 Java 里复制的「数据集查询强制流程」整段提示词：它与 `dw-data-specialist` 提示词第 1–11 条重复，属于典型双事实源。行为规则只保留在提示词（V24 补齐时间口径、总数口径、多数据集选择）。
+2. 三处「系统纠正」改为**校验信号**：代码只发 `[校验未通过] UNFILLED_PLACEHOLDER`、`[校验未通过] MISSING_AGGREGATE_RESULT`、`[工具上限]`，收到信号后的动作写在提示词第 19–21 条。代码从「写作文」退回「做校验」。
+3. `dw-data-specialist` / `admin-ops-specialist` / `kb-qa-specialist` 三个承接编码从 Java 常量迁到 `ai-agent.dataset-specialist-code`、`ai-agent.user-access-specialist-code`、`ai-agent.ontology-dispatch-specialist-codes`。
+4. 15 条模型可见反馈文案迁到 `ai-agent.feedback.*` 模板，代码只填充 `{tool}` / `{times}` / `{action}` / `{column}` 等运行时事实。
+5. 回归用例固化两点：改 `ai-agent.feedback.repeat-delegation` 后熔断文案随之变化；把 `dataset-specialist-code` 改掉后原编码不再享受取数链路。
+
+### 7.3 明确留在代码里的内容（不是遗漏）
+
+- **ReAct 协议**：`action` 枚举、`thought/finalAnswer` 字段、JSON Schema —— 模型与引擎的接口，不是业务口径。
+- **安全与校验判定**：占位符正则、枚举/物理列存在性校验、可见数据集白名单、同参去重 —— 判定逻辑必须可测试、不可由提示词覆盖。
+- **通用时间与文本启发式**：`今天/昨天/最近N天/本周` 的区间换算、数据集名称相似度分词 —— 跨业务复用的解析器；词表本身见 7.4。
+- **产品文案**：确定性统计回答（如「共 N 条」「无法按…统计」）是面向用户的输出模板，属产品文案而非 Agent 提示词，后续如需多语言再抽消息目录。
+
+### 7.4 仍未收敛项
+
+- `DatasetQuestionParser` 的中文问句词表（意图/分组/人员维度）仍以代码常量维护；这些是跨业务通用词，当前保留在代码，若出现第二种语言需迁到资源文件。
+- `extractUsernameFromTask` 的用户名识别仍依赖英文 token 正则 + 停用词表，属启发式解析。
