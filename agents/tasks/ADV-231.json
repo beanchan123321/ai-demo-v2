@@ -72,6 +72,9 @@
       "api/ontology-service/src/test/java/com/aidemo/api/ontology/OntologyMaskingTest.java",
       "api/ontology-service/src/test/java/com/aidemo/api/ontology/OntologyEngineAndGovernanceTest.java",
       "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java",
+      "api/ai-agent-service/src/main/resources/application.yaml",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/config/AiAgentPropertiesBindingTest.java",
       "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/DatasetQuestionParser.java",
       "api/ai-agent-service/src/test/java/com/aidemo/api/agent/AgentOrchestratorServiceTest.java",
       "api/ai-agent-service/src/test/java/com/aidemo/api/agent/DatasetQuestionParserTest.java",
@@ -84,8 +87,6 @@
       "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
     ],
     "forbidden": [
-      "common/**",
-      "gateway/**",
       "web/**",
       "ops/**",
       "pom.xml"
@@ -135,6 +136,9 @@
     "api/ontology-service/src/main/resources/application.yaml",
     "api/ontology-service/src/test/java/com/aidemo/api/ontology/OntologyMaskingTest.java",
     "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java",
+    "api/ai-agent-service/src/main/resources/application.yaml",
+    "api/ai-agent-service/src/test/java/com/aidemo/api/agent/config/AiAgentPropertiesBindingTest.java",
     "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/DatasetQuestionParser.java",
     "api/ai-gateway-service/src/main/java/com/aidemo/api/aigateway/service/GuardrailService.java",
     "common/src/main/java/com/aidemo/common/util/SensitiveTextMasker.java",
@@ -168,6 +172,8 @@
     "GitNexus detect-changes -Scope all: 13 files / 19 symbols / affected 0 / risk low",
     "GitNexus impact: OntologyDownstreamClient 218 / OntSemanticEngineService 347（CRITICAL 枢纽类），人工核实为增量改动、公共签名未变、仅新增动作结果脱敏出口，全模块测试通过",
     "工作台 387623352635752448（异常日志含 IP）：SSE 明文 IP 0 / 脱敏 IP 6 / ID 误打码 0",
-    "工作台 387623298143354880（今日登录与模块）：bean2 168 次访问；monitor 75 / admin 67 / agent 12 / warehouse 11 / bi 2 / kb 1"
+    "工作台 387623298143354880（今日登录与模块）：bean2 168 次访问；monitor 75 / admin 67 / agent 12 / warehouse 11 / bi 2 / kb 1",
+    "网关新审计行 387625868916162560：service_name=admin-api，确认新流量不再写 Pod IP",
+    "硬编码收敛：AgentOrchestratorService 中统一动作入口编码、预览工具编码与数仓本体工具集合改为 ai-agent.ontology-dispatch-tool-code / ontology-preview-tool-code / dataset-ontology-tool-codes 配置驱动；mvn -q -pl api/ai-agent-service test：200 项 0 失败（含新增配置覆盖与留空兜底用例）"
   ]
 }

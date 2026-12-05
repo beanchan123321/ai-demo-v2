@@ -94,17 +94,12 @@ public class AgentOrchestratorService {
     private static final int DATASET_CARD_MAX_FIELDS = 80;
     /** 「条件接不住」时最多列出多少个可用字段，避免把整张宽表塞进回答 */
     private static final int FIELD_LIST_LIMIT = 20;
-    private static final Set<String> DW_ONTOLOGY_TOOL_CODES = Set.of(
-            "ontology_resolve_context", "ontology_list_actions", "ontology_preview_objects",
-            "ontology_action_dry_run", "ontology_action_dispatch");
-    /**
-     * V19 停用直连业务工具后，领域专家只剩 ontology_action_dispatch 这一条统一执行入口。
-     * 这里按「领域专家白名单」放行 HIGH 风险的 dispatch：高危动作仍由 ontology-service 判定
-     * PENDING_APPROVAL，不会因为进入子专家链路而绕过审批。
-     */
     /**
      * 主管预路由识别的「能力名」，与具体 Agent 编码解耦：
      * 代码只判断问句需要哪种能力，由 {@code ai-agent.capability-routes} 决定谁承接。
+     *
+     * <p>V19 停用直连业务工具后，领域专家只剩统一动作入口这一条执行链路；
+     * 入口工具编码与可用工具集合都来自配置（{@code ai-agent.ontology-*}），代码不写死编码。
      */
     private static final String CAPABILITY_DATASET_FIELD_EXPLANATION = "dataset_field_explanation";
     private static final String CAPABILITY_DATASET_USER_ACTIVITY = "dataset_user_activity";
@@ -1715,7 +1710,7 @@ public class AgentOrchestratorService {
             String username = extractUsernameFromTask(task);
             if (username != null) {
                 AiToolRegistry dispatchTool = tools.stream()
-                        .filter(t -> "ontology_action_dispatch".equals(t.getCode()))
+                        .filter(t -> properties.isOntologyDispatchTool(t.getCode()))
                         .filter(t -> isSubSpecialistTool(t, specialist.getCode()))
                         .findFirst().orElse(null);
                 if (dispatchTool != null) {
@@ -1727,7 +1722,7 @@ public class AgentOrchestratorService {
 
         if (isDatasetSpecialist(specialist.getCode())) {
             AiToolRegistry dispatchTool = tools.stream()
-                    .filter(t -> "ontology_action_dispatch".equals(t.getCode()))
+                    .filter(t -> properties.isOntologyDispatchTool(t.getCode()))
                     .filter(t -> isSubSpecialistTool(t, specialist.getCode()))
                     .findFirst().orElse(null);
             if (dispatchTool == null) {
@@ -1896,11 +1891,11 @@ public class AgentOrchestratorService {
                     args = Collections.emptyMap();
                 }
                 // 模型有时直接点名本体动作编码（如数据集查询动作）而不是统一入口工具。
-                // 该编码不是已绑定工具，但只要有 ontology_action_dispatch 权限，就等价于一次合法动作调用：
+                // 该编码不是已绑定工具，但只要有统一动作入口权限，就等价于一次合法动作调用：
                 // 这里透明改写为 dispatch，动作是否存在、是否越权仍由 ontology-service 判定。
                 if (tool == null && requestedToolCode != null && !requestedToolCode.isBlank()) {
                     AiToolRegistry dispatchTool = tools.stream()
-                            .filter(t -> "ontology_action_dispatch".equals(t.getCode()))
+                            .filter(t -> properties.isOntologyDispatchTool(t.getCode()))
                             .filter(t -> isSubSpecialistTool(t, specialist.getCode()))
                             .findFirst().orElse(null);
                     if (dispatchTool != null) {
@@ -1937,9 +1932,9 @@ public class AgentOrchestratorService {
                         : validateSubSpecialistToolArgs(specialist.getCode(), toolCode, args, visibleDatasetIds);
                 // 查询参数按认知卡片校验：模型编造字段/枚举时给出「可用字段与取值」的可纠正反馈，
                 // 而不是把非法查询打到数据环境再拿回一条无法自我修正的 SQL 错误。
-                // 直连 dw_dataset_query 与经 ontology_action_dispatch 转发必须走同一套校验，
+                // 直连 dw_dataset_query 与经统一动作入口转发必须走同一套校验，
                 // 否则模型只要换一条调用路径就能绕开字段白名单。
-                String effectiveAction = "ontology_action_dispatch".equals(toolCode)
+                String effectiveAction = properties.isOntologyDispatchTool(toolCode)
                         ? String.valueOf(args.getOrDefault("actionCode", "")).trim()
                         : toolCode;
                 if (validationError == null && isDatasetSpecialist(specialist.getCode())
@@ -1965,7 +1960,7 @@ public class AgentOrchestratorService {
                 lastToolFailed = isSubSpecialistToolFailure(toolOut);
                 lastToolFailureMessage = lastToolFailed ? summarizeToolFailure(toolOut) : "";
                 if (isDatasetSpecialist(specialist.getCode())
-                        && "ontology_action_dispatch".equals(toolCode)) {
+                        && properties.isOntologyDispatchTool(toolCode)) {
                     String actionCode = String.valueOf(args.getOrDefault("actionCode", "")).trim();
                     boolean failed = lastToolFailed;
                     if (DW_READ_ACTION_CODES.contains(actionCode)) {
@@ -1982,7 +1977,7 @@ public class AgentOrchestratorService {
                         }
                     }
                 } else if (isDatasetSpecialist(specialist.getCode())
-                        && "ontology_preview_objects".equals(toolCode)) {
+                        && properties.isOntologyPreviewTool(toolCode)) {
                     boolean failed = lastToolFailed;
                     latestDwReadFailed = failed;
                     latestDwReadError = failed ? lastToolFailureMessage : "";
@@ -2102,17 +2097,17 @@ public class AgentOrchestratorService {
     private String validateSubSpecialistToolArgs(String specialistCode, String toolCode,
                                                  Map<String, Object> args, Set<String> visibleDatasetIds) {
         AiAgentProperties.ModelFeedback fb = properties.getFeedback();
-        if ("ontology_preview_objects".equals(toolCode)
+        if (properties.isOntologyPreviewTool(toolCode)
                 && !isDatasetSpecialist(specialistCode)
                 && String.valueOf(args.getOrDefault("classCode", "")).isBlank()) {
             return fb.getMissingClassCode();
         }
-        if ("ontology_preview_objects".equals(toolCode)
+        if (properties.isOntologyPreviewTool(toolCode)
                 && isDatasetSpecialist(specialistCode)
                 && String.valueOf(args.getOrDefault("classCode", "")).isBlank()) {
             return fb.getMissingClassCodeForDataset();
         }
-        if ("ontology_action_dispatch".equals(toolCode)) {
+        if (properties.isOntologyDispatchTool(toolCode)) {
             String actionCode = String.valueOf(args.getOrDefault("actionCode", "")).trim();
             if (isDatasetSpecialist(specialistCode) && !DW_READ_ACTION_CODES.contains(actionCode)) {
                 return fb.getDatasetReadOnlyActionsOnly();
@@ -2805,7 +2800,7 @@ public class AgentOrchestratorService {
                 username, failed, truncate(out, 300));
         persistSubStep(runId, new StepSpec(ctx.tenantId(), runId,
                 nextSubStepNo(supervisorStepNo, 1), specialist.getCode(), STEP_TOOL_CALL,
-                null, "ontology_action_dispatch", argsJson, sha256("ontology_action_dispatch" + argsJson),
+                null, dispatchTool.getCode(), argsJson, sha256(dispatchTool.getCode() + argsJson),
                 null, truncate(out, 2000), "NONE", 0,
                 System.currentTimeMillis() - started, startedAt, "NONE"));
         if (failed) {
@@ -3895,15 +3890,15 @@ public class AgentOrchestratorService {
             return false;
         }
         if (isDatasetSpecialist(specialistCode)) {
-            return DW_ONTOLOGY_TOOL_CODES.contains(tool.getCode())
+            return properties.isDatasetOntologyTool(tool.getCode())
                     && ("READ".equalsIgnoreCase(tool.getRiskLevel())
-                    || "ontology_action_dispatch".equals(tool.getCode()));
+                    || properties.isOntologyDispatchTool(tool.getCode()));
         }
-        // V19 停用直连业务工具后，领域专家只剩 ontology_action_dispatch 这一条统一执行入口。
+        // V19 停用直连业务工具后，领域专家只剩统一动作入口这一条执行链路。
         // 仅对白名单内的领域专家放行；HIGH 风险动作仍由 ontology-service 判定 PENDING_APPROVAL，
         // 进入子专家链路不会绕过审批。其余专家仍只允许 READ 工具。
         if (isOntologyDispatchSpecialist(specialistCode)
-                && "ontology_action_dispatch".equals(tool.getCode())) {
+                && properties.isOntologyDispatchTool(tool.getCode())) {
             return true;
         }
         return "READ".equalsIgnoreCase(tool.getRiskLevel());

@@ -75,6 +75,16 @@ class AiAgentPropertiesBindingTest {
         assertEquals("admin-ops-specialist", properties.getUserAccessSpecialistCode());
         assertTrue(properties.getOntologyDispatchSpecialistCodes().contains("kb-qa-specialist"));
 
+        // 本体工具编码与数仓专家可用工具集合来自配置：编排层只按配置识别，不写死编码
+        assertEquals("ontology_action_dispatch", properties.resolveOntologyDispatchToolCode());
+        assertTrue(properties.isOntologyDispatchTool("ontology_action_dispatch"));
+        assertFalse(properties.isOntologyDispatchTool("ontology_preview_objects"));
+        assertEquals("ontology_preview_objects", properties.resolveOntologyPreviewToolCode());
+        assertTrue(properties.isOntologyPreviewTool("ontology_preview_objects"));
+        assertFalse(properties.isOntologyPreviewTool("ontology_action_dispatch"));
+        assertTrue(properties.isDatasetOntologyTool("ontology_action_dry_run"));
+        assertFalse(properties.isDatasetOntologyTool("admin_role_list"));
+
         // 模型可见反馈文案来自配置模板，占位符必须保留给代码填充运行时事实
         AiAgentProperties.ModelFeedback feedback = properties.getFeedback();
         assertNotNull(feedback);
@@ -210,6 +220,44 @@ class AiAgentPropertiesBindingTest {
         AiAgentProperties neither = new AiAgentProperties();
         assertTrue(neither.resolveRewriteModelAliases().isEmpty(),
                 "两处都未配置时返回空链，由调用方走显式兜底");
+    }
+
+    @Test
+    @DisplayName("统一动作入口与数仓本体工具集合可被配置覆盖")
+    void ontologyToolCodesAreConfigDriven() {
+        StandardEnvironment environment = new StandardEnvironment();
+        Map<String, Object> overrides = Map.of(
+                "ai-agent.ontology-dispatch-tool-code", "custom_dispatch_entry",
+                "ai-agent.ontology-preview-tool-code", "custom_preview_entry",
+                "ai-agent.dataset-ontology-tool-codes[0]", "custom_dispatch_entry",
+                "ai-agent.dataset-ontology-tool-codes[1]", "custom_preview_entry");
+        environment.getPropertySources().addFirst(
+                new org.springframework.core.env.MapPropertySource("test", overrides));
+
+        AiAgentProperties properties = Binder.get(environment)
+                .bind("ai-agent", Bindable.of(AiAgentProperties.class))
+                .orElseThrow(() -> new IllegalStateException("ai-agent 配置绑定失败"));
+
+        assertEquals("custom_dispatch_entry", properties.resolveOntologyDispatchToolCode());
+        assertTrue(properties.isOntologyDispatchTool("custom_dispatch_entry"));
+        assertFalse(properties.isOntologyDispatchTool("ontology_action_dispatch"),
+                "覆盖后旧编码不再被识别为统一动作入口");
+        assertEquals("custom_preview_entry", properties.resolveOntologyPreviewToolCode());
+        assertTrue(properties.isOntologyPreviewTool("custom_preview_entry"));
+        assertTrue(properties.isDatasetOntologyTool("custom_dispatch_entry"));
+        assertFalse(properties.isDatasetOntologyTool("ontology_action_dispatch"),
+                "数仓工具集合按配置生效，不再有代码内置清单");
+    }
+
+    @Test
+    @DisplayName("本体工具编码配置留空时回落到默认值，保证服务可启动")
+    void blankOntologyToolCodesFallBackToDefaults() {
+        AiAgentProperties properties = new AiAgentProperties();
+        properties.setOntologyDispatchToolCode("  ");
+        properties.setOntologyPreviewToolCode("");
+
+        assertEquals("ontology_action_dispatch", properties.resolveOntologyDispatchToolCode());
+        assertEquals("ontology_preview_objects", properties.resolveOntologyPreviewToolCode());
     }
 
     @Test

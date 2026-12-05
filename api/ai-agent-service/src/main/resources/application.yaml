@@ -161,11 +161,23 @@ ai-agent:
     trace-level: ${AI_AGENT_SEMANTIC_TRACE_LEVEL:INFO}
   # 账号/权限/访问概览类能力的承接专家（代码只按此配置识别，不写死编码）
   user-access-specialist-code: ${AI_AGENT_USER_ACCESS_SPECIALIST_CODE:admin-ops-specialist}
-  # 允许直接调用 ontology_action_dispatch 的领域专家名单（能力边界）
+  # 允许直接调用统一动作入口的领域专家名单（能力边界）
   ontology-dispatch-specialist-codes:
     - dw-data-specialist
     - admin-ops-specialist
     - kb-qa-specialist
+  # 统一本体动作入口的工具编码：编排层按它识别「这一次是不是统一动作入口」。
+  # 编码属于工具注册表数据，换编码只改这里（Nacos 可覆盖），不在 Java 分支写死。
+  ontology-dispatch-tool-code: ${AI_AGENT_ONTOLOGY_DISPATCH_TOOL_CODE:ontology_action_dispatch}
+  # 本体对象预览工具编码：缺 classCode 的反馈分支按它识别。
+  ontology-preview-tool-code: ${AI_AGENT_ONTOLOGY_PREVIEW_TOOL_CODE:ontology_preview_objects}
+  # 数仓专家可用的本体工具集合（含统一动作入口）。新增只读本体工具只改配置。
+  dataset-ontology-tool-codes:
+    - ontology_resolve_context
+    - ontology_list_actions
+    - ontology_preview_objects
+    - ontology_action_dry_run
+    - ontology_action_dispatch
   # 治理一致性口径：动作侧词表与工具侧词表的等价关系、工具侧允许值、动作目录来源。
   # 只声明「怎么比」，不声明「比哪些业务编码」——被比较的数据来自两张表。
   tool-governance:

@@ -93,9 +93,29 @@ public class AiAgentProperties {
     private String datasetSpecialistCode = "dw-data-specialist";
     /** 账号/权限/访问概览类能力的承接专家编码（配置项，代码不写死）。 */
     private String userAccessSpecialistCode = "admin-ops-specialist";
-    /** 允许直接调用 ontology_action_dispatch 的领域专家编码（能力边界，配置项）。 */
+    /** 允许直接调用统一动作入口的领域专家编码（能力边界，配置项）。 */
     private List<String> ontologyDispatchSpecialistCodes =
             new ArrayList<>(List.of("dw-data-specialist", "admin-ops-specialist", "kb-qa-specialist"));
+    /**
+     * 统一本体动作入口的工具编码。
+     *
+     * <p>编排层需要识别「这一次调用是不是统一动作入口」，但编码本身是工具注册表里的数据，
+     * 属于部署事实而不是编排逻辑：改编码只改配置，不在 Java 分支里写死。
+     */
+    private String ontologyDispatchToolCode = "ontology_action_dispatch";
+    /**
+     * 本体对象预览工具编码：缺少 {@code classCode} 时的反馈分支按它识别。
+     */
+    private String ontologyPreviewToolCode = "ontology_preview_objects";
+    /**
+     * 数仓专家可用的本体工具编码集合（含统一动作入口）。
+     *
+     * <p>这是「数仓专家能力边界」的配置声明：新增只读本体工具只改配置，
+     * 不改子专家工具过滤分支。
+     */
+    private List<String> datasetOntologyToolCodes = new ArrayList<>(List.of(
+            "ontology_resolve_context", "ontology_list_actions", "ontology_preview_objects",
+            "ontology_action_dry_run", "ontology_action_dispatch"));
     /**
      * 编排层回灌给模型的反馈文案模板（工具拒绝、死循环熔断、参数校验、校验信号）。
      *
@@ -841,6 +861,38 @@ public class AiAgentProperties {
         }
         return supervisorBlockedTools.stream()
                 .anyMatch(code -> code != null && toolCode.trim().equalsIgnoreCase(code.trim()));
+    }
+
+    /** 统一本体动作入口工具编码；配置为空时返回代码兜底值，保证服务可启动。 */
+    public String resolveOntologyDispatchToolCode() {
+        return ontologyDispatchToolCode == null || ontologyDispatchToolCode.isBlank()
+                ? "ontology_action_dispatch" : ontologyDispatchToolCode.trim();
+    }
+
+    /** 该工具编码是否为统一本体动作入口。 */
+    public boolean isOntologyDispatchTool(String toolCode) {
+        return toolCode != null && resolveOntologyDispatchToolCode().equalsIgnoreCase(toolCode.trim());
+    }
+
+    /** 本体对象预览工具编码；配置为空时返回代码兜底值。 */
+    public String resolveOntologyPreviewToolCode() {
+        return ontologyPreviewToolCode == null || ontologyPreviewToolCode.isBlank()
+                ? "ontology_preview_objects" : ontologyPreviewToolCode.trim();
+    }
+
+    /** 该工具编码是否为本体对象预览工具。 */
+    public boolean isOntologyPreviewTool(String toolCode) {
+        return toolCode != null && resolveOntologyPreviewToolCode().equalsIgnoreCase(toolCode.trim());
+    }
+
+    /** 该工具编码是否属于数仓专家可用的本体工具集合（来自配置）。 */
+    public boolean isDatasetOntologyTool(String toolCode) {
+        if (toolCode == null || toolCode.isBlank() || datasetOntologyToolCodes == null) {
+            return false;
+        }
+        String target = toolCode.trim();
+        return datasetOntologyToolCodes.stream()
+                .anyMatch(code -> code != null && target.equalsIgnoreCase(code.trim()));
     }
 
     /**
