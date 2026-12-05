@@ -205,7 +205,7 @@ import { notifySuccess, notifyWarning } from '@web/shared/utils/notify';
 import { CopyDocument, Plus } from '@element-plus/icons-vue';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import { hasPermission } from '@web/shared/src/utils/permission';
-import PageHeader from '../components/PageHeader.vue';
+import PageHeader from '@web/shared/src/components/PageHeader.vue';
 import {
   deleteMicroApp,
   getMicroAppPage,

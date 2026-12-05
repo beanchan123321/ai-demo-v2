@@ -54,6 +54,7 @@
   --ai-color-danger: #ef4444;
   --ai-color-success: var(--ai-palette-success);
   --ai-color-warning-strong: #f5a623;
+  --ai-color-warning-ink: #b88230;
   --ai-color-danger-strong: #d9363e;
   --ai-color-info: #1677c8;
 
@@ -84,6 +85,8 @@
   --ai-text-faint: var(--ai-palette-text-faint);
   --ai-text-strong: var(--ai-palette-text-deep);
   --ai-text-ink: var(--ai-palette-text-sidebar);
+  /* 占位/禁用态文字（B11-2 从页面内 #c0c4cc 上收） */
+  --ai-text-placeholder: #c0c4cc;
 
   /* 描边/阴影 */
   --ai-border-card: var(--ai-palette-border-card);
@@ -96,6 +99,12 @@
   --ai-font-size-sm: 12px;
   --ai-font-size-lg: 16px;
   --ai-shadow-card: 0 2px 12px rgba(177, 192, 204, 0.25);
+  /* 浮层阴影（B11-2 从页面内 rgba(0,0,0,x) 上收，统一浮层高度语义） */
+  --ai-shadow-float: 0 1px 4px rgb(0 0 0 / 8%);
+  --ai-shadow-raised: 0 4px 12px rgb(0 0 0 / 10%);
+  --ai-shadow-pop-sm: 0 2px 8px rgb(0 0 0 / 15%);
+  --ai-shadow-pop: 0 4px 20px rgb(0 0 0 / 18%);
+  --ai-shadow-dialog: 0 12px 40px rgb(0 0 0 / 25%);
 
   /* ── 体验体系 L2 语义令牌（自动随主色/皮肤派生，严禁反指 L3）── */
   --ai-shadow-elevated: 0 8px 24px color-mix(in srgb, var(--ai-color-primary) 12%, rgb(15 23 42 / 8%));
@@ -110,6 +119,35 @@
   --ai-border-danger-soft: color-mix(in srgb, var(--ai-color-danger) 28%, var(--ai-border-card));
   --ai-shimmer-base: var(--ai-bg-soft);
   --ai-shimmer-highlight: color-mix(in srgb, var(--ai-bg-card) 78%, transparent);
+  /* 编辑器/画布专用语义令牌（B11-2：把 BI 编辑器页面内字面色值上收） */
+  --ai-bg-editor: #f0f2f5;
+  --ai-bg-warning-soft: #fdf6ec;
+  --ai-color-primary-tint: color-mix(in srgb, var(--ai-color-primary) 8%, transparent);
+  --ai-overlay-mask-strong: rgb(0 0 0 / 55%);
+  --ai-canvas-grid-light: rgb(255 255 255 / 7%);
+  --ai-canvas-grid-dark: rgb(30 45 74 / 10%);
+  /* 画布底色令牌：与 components/dashboard/biCanvasTheme.js 的 dark 主题取值一致 */
+  --ai-canvas-bg-dark: #131e3a;
+  --ai-canvas-bg-dark-2: #1a2a50;
+  --ai-canvas-bg-deep: #1a1a2e;
+
+  /* ── 登录页品牌令牌（B11-2）────────────────────────────────
+   * 登录页此前直接使用未声明的 var(--brand-*)/var(--ink-*)，实际全部落到兜底值，
+   * 等于绕开了令牌体系。这里把取值显式声明为令牌，取值保持不变（不改变视觉方向），
+   * 后续统一换肤时只改此处；是否把登录页主色并入 --ai-color-primary 待设计确认。 */
+  --ai-login-surface: #ffffff;
+  --ai-login-brand: #2563eb;
+  --ai-login-brand-strong: #1d4ed8;
+  --ai-login-brand-soft: #eff6ff;
+  --ai-login-brand-line: #dbeafe;
+  --ai-login-ink-strong: #0f172a;
+  --ai-login-ink: #334155;
+  --ai-login-ink-muted: #64748b;
+  --ai-login-border: #e2e8f0;
+  --ai-login-border-strong: #cbd5e1;
+  --ai-login-accent: #8b5cf6;
+  --ai-login-accent-ink: #6d28d9;
+  --ai-login-accent-soft: #f5f3ff;
 
   /* ── 皮肤图片资产（FS-07；各皮肤可覆盖）──────────────────── */
   --ai-img-logo: url('../assets/brand/ai-hub-logo.svg');

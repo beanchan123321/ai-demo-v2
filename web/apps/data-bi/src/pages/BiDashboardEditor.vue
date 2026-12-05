@@ -254,7 +254,7 @@
         <div class="drill-breadcrumb" v-if="drillPath.length > 0 && activeChart">
           <el-button link size="small" @click="drillBack(activeChart, 0)">根层级</el-button>
           <template v-for="(dp, di) in drillPath" :key="di">
-            <el-icon style="margin: 0 4px; color: #909399"><ArrowRight /></el-icon>
+            <el-icon style="margin: 0 4px; color: var(--ai-text-secondary)"><ArrowRight /></el-icon>
             <el-button link size="small" @click="drillBack(activeChart, di + 1)"
               >{{ dp.label }}: {{ dp.value }}</el-button>
           </template>
@@ -345,14 +345,14 @@
               
               <div v-if="chart.type === 'label'" class="chart-card-body">
                 <div v-if="!chart._data" class="chart-placeholder">
-                  <el-icon :size="32" color="#909399"><DataLine /></el-icon>
+                  <el-icon :size="32" color="var(--ai-text-secondary)"><DataLine /></el-icon>
                   <span>选择数据集和字段</span>
                 </div>
                 <MetricCard v-else :chart="chart" :theme="globalStyle.theme" />
               </div>
               <div v-else class="chart-card-body" :ref="el => setChartRef(chart.id, el)">
                 <div v-if="!chart._data" class="chart-placeholder">
-                  <el-icon :size="32" color="#909399"><DataLine /></el-icon>
+                  <el-icon :size="32" color="var(--ai-text-secondary)"><DataLine /></el-icon>
                   <span>选择数据集和字段</span>
                 </div>
                 
@@ -542,14 +542,14 @@
             </div>
           </section>
           
-          <div style="font-size: 12px; color: #909399; margin: -6px 0 8px">
+          <div style="font-size: 12px; color: var(--ai-text-secondary); margin: -6px 0 8px">
             组件 ID：{{ activeComponent.componentId }}
           </div>
 
           
           <section class="component-layout-section">
             <div class="component-layout-heading">标题样式</div>
-            <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; color: #909399">
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; color: var(--ai-text-secondary)">
               <el-checkbox
                 :model-value="(activeComponent.props.titleConfig || {}).show !== false"
                 @change="
@@ -648,7 +648,7 @@
               <el-button size="small" plain @click="addTab(activeComponent)"
                 ><el-icon><Plus /></el-icon>添加页签</el-button>
               <div
-                style="display: flex; gap: 8px; align-items: center; font-size: 12px; color: #909399; margin-top: 4px"
+                style="display: flex; gap: 8px; align-items: center; font-size: 12px; color: var(--ai-text-secondary); margin-top: 4px"
               >
                 <span>默认页签</span>
                 <el-select
@@ -676,7 +676,7 @@
                   gap: 8px;
                   align-items: center;
                   font-size: 12px;
-                  color: #909399;
+                  color: var(--ai-text-secondary);
                   margin-top: 4px;
                 "
               >
@@ -718,7 +718,7 @@
                 />
               </div>
               <div
-                style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; color: #909399"
+                style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; color: var(--ai-text-secondary)"
               >
                 <span>页签文字</span>
                 <el-color-picker
@@ -761,7 +761,7 @@
           
           <section class="component-layout-section">
             <div class="component-layout-heading">背景与边框</div>
-            <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; color: #909399">
+            <div style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; color: var(--ai-text-secondary)">
               <span>背景色</span>
               <el-color-picker
                 :model-value="(activeComponent.props.boxStyle || {}).bgColor"
@@ -817,7 +817,7 @@
                 align-items: center;
                 margin-top: 6px;
                 font-size: 12px;
-                color: #909399;
+                color: var(--ai-text-secondary);
               "
             >
               <span>线型</span>
@@ -968,7 +968,7 @@
                   style="max-width: 180px"
                   @change="handleComponentVideoUpload"
                 />
-                <div style="font-size: 12px; color: #909399; margin-top: 4px">
+                <div style="font-size: 12px; color: var(--ai-text-secondary); margin-top: 4px">
                   支持 mp4/webm/ogg，最大 100MB；上传后存入组件
                 </div>
               </el-form-item>
@@ -1799,7 +1799,7 @@
                 
                 <el-form-item label="位置微调">
                   <div style="display: flex; gap: 8px; align-items: center">
-                    <span style="font-size: 12px; color: #909399">X</span>
+                    <span style="font-size: 12px; color: var(--ai-text-secondary)">X</span>
                     <el-input-number
                       :model-value="getCustomAttr('labelConfig')?.offsetX ?? 12"
                       :min="0"
@@ -1814,7 +1814,7 @@
                         }
                       "
                     />
-                    <span style="font-size: 12px; color: #909399">Y</span>
+                    <span style="font-size: 12px; color: var(--ai-text-secondary)">Y</span>
                     <el-input-number
                       :model-value="getCustomAttr('labelConfig')?.offsetY ?? 0"
                       :min="0"
@@ -1963,7 +1963,7 @@
                     placement="top"
                     effect="dark"
                   >
-                    <el-icon style="margin-left: 6px; color: #909399; cursor: help; vertical-align: -2px" @click.stop
+                    <el-icon style="margin-left: 6px; color: var(--ai-text-secondary); cursor: help; vertical-align: -2px" @click.stop
                       ><QuestionFilled
                     /></el-icon>
                   </el-tooltip>
@@ -2057,7 +2057,7 @@
                     placement="top"
                     effect="dark"
                   >
-                    <el-icon style="margin-left: 6px; color: #909399; cursor: help; vertical-align: -2px" @click.stop
+                    <el-icon style="margin-left: 6px; color: var(--ai-text-secondary); cursor: help; vertical-align: -2px" @click.stop
                       ><QuestionFilled
                     /></el-icon>
                   </el-tooltip>
@@ -2101,7 +2101,7 @@
                     placement="top"
                     effect="dark"
                   >
-                    <el-icon style="margin-left: 6px; color: #909399; cursor: help; vertical-align: -2px" @click.stop
+                    <el-icon style="margin-left: 6px; color: var(--ai-text-secondary); cursor: help; vertical-align: -2px" @click.stop
                       ><QuestionFilled
                     /></el-icon>
                   </el-tooltip>
@@ -2188,7 +2188,7 @@
                     advancedConfig.auxiliaryLines.push({
                       type: 'average',
                       label: '',
-                      color: '#f56c6c',
+                      color: BI_DEFAULT_THRESHOLD_COLOR,
                       lineStyle: 'dashed',
                       value: ''
                     })
@@ -2218,7 +2218,7 @@
                 <el-button
                   size="small"
                   plain
-                  @click="advancedConfig.thresholds.push({ op: '>', value: 0, color: '#f56c6c' })"
+                  @click="advancedConfig.thresholds.push({ op: '>', value: 0, color: BI_DEFAULT_THRESHOLD_COLOR })"
                 >
                   <el-icon><Plus /></el-icon>添加阈值
                 </el-button>
@@ -2238,7 +2238,7 @@
                             content="对每个度量序列做最小二乘拟合，各画一条趋势虚线；当前版本仅支持线性回归，多项式/指数选项暂按线性回归处理"
                             placement="top"
                             effect="dark"
-                            ><el-icon style="margin-left: 4px; color: #909399; cursor: help; vertical-align: -2px"
+                            ><el-icon style="margin-left: 4px; color: var(--ai-text-secondary); cursor: help; vertical-align: -2px"
                               ><QuestionFilled /></el-icon></el-tooltip
                         ></span>
                       </template>
@@ -2277,7 +2277,7 @@
                             content="移动平均：取近 3 期均值顺延 N 期，适合平稳数据（预测为水平线）；线性外推：按最小二乘回归直线继续外推 N 期，体现升降趋势。预测值仅供参考"
                             placement="top"
                             effect="dark"
-                            ><el-icon style="margin-left: 4px; color: #909399; cursor: help; vertical-align: -2px"
+                            ><el-icon style="margin-left: 4px; color: var(--ai-text-secondary); cursor: help; vertical-align: -2px"
                               ><QuestionFilled /></el-icon></el-tooltip
                         ></span>
                       </template>
@@ -2307,7 +2307,7 @@
       <div class="right-panel" v-else>
         <div class="panel-header">属性面板</div>
         <div class="no-selection-tip">
-          <el-icon :size="48" color="#c0c4cc"><Setting /></el-icon>
+          <el-icon :size="48" color="var(--ai-text-placeholder)"><Setting /></el-icon>
           <p>点击画布上的图表<br />编辑数据配置和样式</p>
         </div>
       </div>
@@ -2463,11 +2463,11 @@
               flex-direction: column;
               gap: 4px;
               padding: 6px 8px;
-              background: #f5f7fa;
+              background: var(--ai-bg-main);
               border-radius: 4px;
             "
           >
-            <div style="font-size: 12px; color: #909399">下拉选项（显示名 / 值，显示名留空则用值）</div>
+            <div style="font-size: 12px; color: var(--ai-text-secondary)">下拉选项（显示名 / 值，显示名留空则用值）</div>
             <div v-for="(opt, oi) in flt._options || []" :key="oi" style="display: flex; gap: 4px; align-items: center">
               <el-input v-model="opt.label" size="small" placeholder="显示名" style="flex: 1" />
               <el-input v-model="opt.value" size="small" placeholder="值" style="flex: 1" />
@@ -2640,11 +2640,11 @@ import {
 import { getDatasetPage, getDatasetFields, getDatasetGroupTree } from '@web/shared/src/api/warehouse';
 import { fetchAllPages } from '@web/shared/src/utils/fetchAllPages';
 import { resolveDatePreset, buildFilterConditions } from '@web/shared/src/utils/panelFilterUtils';
-import ShareDialog from './components/ShareDialog.vue';
-import PublishScopeDialog from './components/PublishScopeDialog.vue';
-import ComponentBlock from './components/ComponentBlock.vue';
-import MetricCard from './components/MetricCard.vue';
-import TableChart from './components/TableChart.vue';
+import ShareDialog from '@web/shared/src/components/dashboard/ShareDialog.vue';
+import PublishScopeDialog from '@web/shared/src/components/dashboard/PublishScopeDialog.vue';
+import ComponentBlock from '@web/shared/src/components/dashboard/ComponentBlock.vue';
+import MetricCard from '@web/shared/src/components/dashboard/MetricCard.vue';
+import TableChart from '@web/shared/src/components/dashboard/TableChart.vue';
 import {
   createDefaultChartLayout,
   fitCanvasHeightToLayouts,
@@ -2659,7 +2659,13 @@ import {
   findTabContainerAt
 } from '@web/shared/src/utils/biDashboardLayout';
 import { copyText } from '@web/shared/src/utils/clipboard';
-import { COLOR_THEMES as colorThemes, buildEditorChartOption } from './editorChartOption';
+import { COLOR_THEMES as colorThemes, buildEditorChartOption } from '@web/shared/src/components/dashboard/editorChartOption';
+import {
+  BI_COMPONENT_STYLE_DEFAULTS,
+  BI_DEFAULT_CANVAS_SIZE,
+  BI_DEFAULT_THRESHOLD_COLOR,
+  biCanvasTheme
+} from '@web/shared/src/components/dashboard/biCanvasTheme';
 import { readImageFile, compressImageForDashboard } from './editorImage';
 import {
   componentOverlaps,
@@ -2885,12 +2891,12 @@ const COMPONENT_DEFAULTS = {
       ],
       defaultTab: 't1',
       style: {
-        bgColor: 'rgba(28, 42, 68, 0.55)',
-        borderColor: 'rgba(120, 160, 220, 0.35)',
+        bgColor: BI_COMPONENT_STYLE_DEFAULTS.tab.bgColor,
+        borderColor: BI_COMPONENT_STYLE_DEFAULTS.tab.borderColor,
         borderRadius: 6,
         tabBarBg: 'transparent',
-        tabColor: '#9fb3c8',
-        tabActiveColor: '#16a34a',
+        tabColor: BI_COMPONENT_STYLE_DEFAULTS.tab.tabColor,
+        tabActiveColor: BI_COMPONENT_STYLE_DEFAULTS.tab.tabActiveColor,
         tabFontSize: 13
       }
     }
@@ -2901,7 +2907,7 @@ const COMPONENT_DEFAULTS = {
     props: {
       content: '双击右侧属性面板编辑文字内容',
       fontSize: 24,
-      color: '#ffffff',
+      color: BI_COMPONENT_STYLE_DEFAULTS.text.color,
       bold: false,
       italic: false,
       underline: false,
@@ -2929,8 +2935,8 @@ const COMPONENT_DEFAULTS = {
     name: '按钮组件',
     props: {
       text: '按钮',
-      bgColor: '#16a34a',
-      color: '#ffffff',
+      bgColor: BI_COMPONENT_STYLE_DEFAULTS.button.bgColor,
+      color: BI_COMPONENT_STYLE_DEFAULTS.button.color,
       fontSize: 16,
       radius: 6,
       event: 'link',
@@ -3543,9 +3549,9 @@ const setPreviewRef = (chartId, el) => {
 // 全局样式
 const showGlobalStyle = ref(false);
 const globalStyle = reactive({
-  width: 1920,
-  height: 1080,
-  backgroundColor: '#131e3a',
+  width: BI_DEFAULT_CANVAS_SIZE.width,
+  height: BI_DEFAULT_CANVAS_SIZE.height,
+  backgroundColor: biCanvasTheme('dark').canvasBg,
   backgroundImage: '',
   theme: 'dark',
   showGrid: false,
@@ -3599,7 +3605,7 @@ const canvasGridStyle = computed(() => ({
   transform: `scale(${editorCanvasScale.value})`,
   '--inverse-canvas-scale': String(1 / editorCanvasScale.value),
   '--grid-size': `${GRID_SIZE}px`,
-  backgroundColor: globalStyle.theme === 'dark' ? globalStyle.backgroundColor : '#f5f7fa',
+  backgroundColor: globalStyle.theme === 'dark' ? globalStyle.backgroundColor : biCanvasTheme('light').canvasBg,
   backgroundImage: globalStyle.backgroundImage ? `url(${JSON.stringify(globalStyle.backgroundImage)})` : 'none',
   backgroundSize: '100% auto',
   backgroundPosition: 'center',
@@ -3631,18 +3637,21 @@ const previewStageStyle = computed(() => ({
   width: `${globalStyle.width}px`,
   height: `${previewContentHeight.value}px`,
   transform: `scale(${previewCanvasScale.value})`,
-  backgroundColor: globalStyle.theme === 'dark' ? globalStyle.backgroundColor : '#f5f7fa',
+  backgroundColor: globalStyle.theme === 'dark' ? globalStyle.backgroundColor : biCanvasTheme('light').canvasBg,
   backgroundImage: globalStyle.backgroundImage ? `url(${JSON.stringify(globalStyle.backgroundImage)})` : 'none',
   backgroundSize: '100% auto',
   backgroundPosition: 'center',
   backgroundRepeat: 'no-repeat'
 }));
 
-const chartHeaderStyle = computed(() => ({
-  background: globalStyle.theme === 'dark' ? '#16243d' : '#fafafa',
-  color: globalStyle.theme === 'dark' ? '#e0e0e0' : '#303133',
-  borderBottomColor: globalStyle.theme === 'dark' ? '#2a3f5f' : '#ebeef5'
-}));
+const chartHeaderStyle = computed(() => {
+  const theme = biCanvasTheme(globalStyle.theme);
+  return {
+    background: theme.headerBg,
+    color: theme.headerText,
+    borderBottomColor: theme.headerBorder
+  };
+});
 
 const getChartLayout = (chart, index = 0) => {
   if (!chart._layout) {
@@ -3659,7 +3668,7 @@ const getChartCardStyle = (chart, index = 0) => {
   const inContainer = !!(chart._layout && chart._layout.containerId);
   // 嵌套三元提取为独立语句（Sonar S3358）
   const activeZIndex = activeChartId.value === chart.id ? 2 : 1;
-  const darkBg = globalStyle.theme === 'dark' ? '#1e2d4a' : '#fff';
+  const darkBg = biCanvasTheme(globalStyle.theme).cardBg;
   return {
     position: 'absolute',
     left: `${layout.x}px`,
@@ -4684,7 +4693,9 @@ const renderChart = (chart, targetRefs, targetInstances) => {
   instances[chart.id] = instance;
 
   if (!rows || rows.length === 0) {
-    instance.setOption({ title: { text: '暂无数据', left: 'center', top: 'center', textStyle: { color: '#909399' } } });
+    instance.setOption({
+      title: { text: '暂无数据', left: 'center', top: 'center', textStyle: { color: biCanvasTheme(globalStyle.theme).emptyText } }
+    });
     return;
   }
 
@@ -4735,7 +4746,7 @@ const createPanelSnapshot = async (captureScale = null, jpegQuality = 0.72) => {
   // captureScale 为 null 时按缩略图用途取 min(0.5, 480/w, 320/h)；截图按钮传 2.0 获得高清截图
   const scale = captureScale ?? Math.min(0.5, 480 / width, 320 / height);
   const canvas = await html2canvas(source, {
-    backgroundColor: globalStyle.theme === 'dark' ? globalStyle.backgroundColor : '#f5f7fa',
+    backgroundColor: globalStyle.theme === 'dark' ? globalStyle.backgroundColor : biCanvasTheme('light').canvasBg,
     scale,
     width,
     height,
@@ -5876,7 +5887,7 @@ onBeforeUnmount(() => {
   display: inline-flex;
 }
 .background-image-hint {
-  color: #909399;
+  color: var(--ai-text-secondary);
   font-size: 12px;
   line-height: 1.4;
 }
@@ -5948,12 +5959,12 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: #f0f2f5;
+  background: var(--ai-bg-editor);
 }
 .editor-toolbar {
   min-height: 48px;
-  background: #fff;
-  border-bottom: 1px solid #e4e7ed;
+  background: var(--ai-bg-card);
+  border-bottom: 1px solid var(--ai-border-divider);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -5995,8 +6006,8 @@ onBeforeUnmount(() => {
 
 .palette-rail {
   width: 58px;
-  background: #fff;
-  border-right: 1px solid #e4e7ed;
+  background: var(--ai-bg-card);
+  border-right: 1px solid var(--ai-border-divider);
   display: flex;
   flex-direction: column;
   padding: 6px 4px;
@@ -6011,14 +6022,14 @@ onBeforeUnmount(() => {
   padding: 7px 0;
   border-radius: 6px;
   cursor: pointer;
-  color: #606266;
+  color: var(--ai-text-regular);
 }
 .rail-item:hover {
-  background: #f5f7fa;
+  background: var(--ai-bg-main);
 }
 .rail-item.active {
   background: var(--ai-color-primary);
-  color: #fff;
+  color: var(--ai-bg-card);
 }
 .rail-label {
   font-size: 11px;
@@ -6026,8 +6037,8 @@ onBeforeUnmount(() => {
 }
 .left-panel {
   width: 200px;
-  background: #fff;
-  border-right: 1px solid #e4e7ed;
+  background: var(--ai-bg-card);
+  border-right: 1px solid var(--ai-border-divider);
   padding: 12px;
   overflow-y: auto;
   flex-shrink: 0;
@@ -6035,7 +6046,7 @@ onBeforeUnmount(() => {
 .panel-header {
   font-size: 13px;
   font-weight: 600;
-  color: #606266;
+  color: var(--ai-text-regular);
   margin-bottom: 8px;
   display: flex;
   justify-content: space-between;
@@ -6052,7 +6063,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 4px;
   padding: 8px 4px;
-  border: 1px solid #e4e7ed;
+  border: 1px solid var(--ai-border-divider);
   border-radius: 6px;
   cursor: pointer;
   /* 明确过渡属性（Sonar S9449）：hover/active 仅变化边框色/背景/文字色 */
@@ -6064,11 +6075,11 @@ onBeforeUnmount(() => {
 }
 .chart-type-item:hover {
   border-color: var(--ai-color-primary);
-  background: #f0fdf4;
+  background: var(--ai-color-primary-bg);
 }
 .chart-type-item.active {
   border-color: var(--ai-color-primary);
-  background: #f0fdf4;
+  background: var(--ai-color-primary-bg);
   color: var(--ai-color-primary);
 }
 .ct-label {
@@ -6089,10 +6100,10 @@ onBeforeUnmount(() => {
   font-size: 13px;
 }
 .chart-list-item:hover {
-  background: #f5f7fa;
+  background: var(--ai-bg-main);
 }
 .chart-list-item.active {
-  background: #f0fdf4;
+  background: var(--ai-color-primary-bg);
   color: var(--ai-color-primary);
 }
 .cl-name {
@@ -6106,7 +6117,7 @@ onBeforeUnmount(() => {
   flex-shrink: 0;
 }
 .empty-tip {
-  color: #c0c4cc;
+  color: var(--ai-text-placeholder);
   font-size: 12px;
   text-align: center;
   padding: 8px;
@@ -6118,7 +6129,7 @@ onBeforeUnmount(() => {
   min-width: 0;
   overflow: auto;
   padding: 16px;
-  background: #e8edf4;
+  background: var(--ai-bg-soft);
 }
 .canvas-viewport {
   position: relative;
@@ -6131,8 +6142,8 @@ onBeforeUnmount(() => {
   top: 0;
   transform-origin: top left;
   overflow: visible;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.18);
+  border: 1px solid var(--ai-border-glass);
+  box-shadow: 0 4px 20px var(--ai-shadow-pop);
 }
 .canvas-grid.drag-over {
   outline: 2px dashed var(--ai-color-primary);
@@ -6143,7 +6154,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 4px;
   padding: 0 2px;
-  color: #909399;
+  color: var(--ai-text-secondary);
 }
 .toolbar-snap-toggle .snap-active {
   color: var(--ai-color-primary);
@@ -6151,7 +6162,7 @@ onBeforeUnmount(() => {
 .map-style-hint {
   margin-left: 8px;
   font-size: 12px;
-  color: #909399;
+  color: var(--ai-text-secondary);
 }
 .table-col-config-row {
   display: flex;
@@ -6166,7 +6177,7 @@ onBeforeUnmount(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 12px;
-  color: #909399;
+  color: var(--ai-text-secondary);
 }
 .canvas-grid.show-grid::before {
   content: '';
@@ -6177,20 +6188,20 @@ onBeforeUnmount(() => {
   bottom: 0;
   pointer-events: none;
   background-image:
-    linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
+    linear-gradient(var(--ai-canvas-grid-light) 1px, transparent 1px),
+    linear-gradient(90deg, var(--ai-canvas-grid-light) 1px, transparent 1px);
   background-size: var(--grid-size, 40px) var(--grid-size, 40px);
   background-repeat: repeat;
   background-position: 0 0;
 }
 .canvas-grid.show-grid.show-grid-light::before {
   background-image:
-    linear-gradient(rgba(30, 45, 74, 0.1) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(30, 45, 74, 0.1) 1px, transparent 1px);
+    linear-gradient(var(--ai-canvas-grid-dark) 1px, transparent 1px),
+    linear-gradient(90deg, var(--ai-canvas-grid-dark) 1px, transparent 1px);
 }
 .align-line {
   position: absolute;
-  background: #ff4d4f;
+  background: var(--ai-color-danger);
   z-index: 999;
   pointer-events: none;
 }
@@ -6213,7 +6224,7 @@ onBeforeUnmount(() => {
   height: 22px;
   border-radius: 50%;
   background: var(--ai-color-primary);
-  color: #fff;
+  color: var(--ai-bg-card);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -6223,7 +6234,7 @@ onBeforeUnmount(() => {
 .snap-setting-hint {
   margin-left: 10px;
   font-size: 12px;
-  color: #909399;
+  color: var(--ai-text-secondary);
 }
 .chart-card {
   position: absolute;
@@ -6234,10 +6245,10 @@ onBeforeUnmount(() => {
   border-radius: 8px;
   overflow: visible;
   cursor: pointer;
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 1px 6px var(--ai-shadow-pop);
 }
 .chart-card:hover {
-  border-color: #b4bccc;
+  border-color: var(--ai-border-strong);
 }
 .chart-card.selected {
   border-color: var(--ai-color-primary);
@@ -6266,7 +6277,7 @@ onBeforeUnmount(() => {
 }
 .palette-drag-tip {
   font-size: 11px;
-  color: #909399;
+  color: var(--ai-text-secondary);
   padding: 0 2px 6px;
 }
 .chart-card.chart-in-container {
@@ -6285,7 +6296,7 @@ onBeforeUnmount(() => {
   gap: 8px;
   padding: 6px 8px;
   margin-bottom: 8px;
-  background: #fdf6ec;
+  background: var(--ai-bg-warning-soft);
   border-radius: 4px;
 }
 .chart-type-item[draggable='true']:active {
@@ -6295,7 +6306,7 @@ onBeforeUnmount(() => {
   min-height: 38px;
   box-sizing: border-box;
   padding: 8px 12px;
-  border-bottom: 1px solid #ebeef5;
+  border-bottom: 1px solid var(--ai-border-light);
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -6320,7 +6331,7 @@ onBeforeUnmount(() => {
 }
 .chart-layout-label {
   margin-left: 6px;
-  color: #909399;
+  color: var(--ai-text-secondary);
   font-size: 10px;
   font-weight: 400;
 }
@@ -6354,7 +6365,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   height: 100%;
-  color: #c0c4cc;
+  color: var(--ai-text-placeholder);
   gap: 8px;
   font-size: 13px;
 }
@@ -6371,10 +6382,10 @@ onBeforeUnmount(() => {
   display: block;
   width: calc(14px * var(--inverse-canvas-scale));
   height: calc(14px * var(--inverse-canvas-scale));
-  border: 2px solid #fff;
+  border: 2px solid var(--ai-bg-card);
   border-radius: 50%;
   background: var(--ai-color-primary);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 1px 4px var(--ai-shadow-float);
 }
 .resize-e {
   right: calc(-7px * var(--inverse-canvas-scale));
@@ -6397,8 +6408,8 @@ onBeforeUnmount(() => {
 /* 右侧面板 */
 .right-panel {
   width: 320px;
-  background: #fff;
-  border-left: 1px solid #e4e7ed;
+  background: var(--ai-bg-card);
+  border-left: 1px solid var(--ai-border-divider);
   padding: 12px;
   overflow-y: auto;
   flex-shrink: 0;
@@ -6412,8 +6423,8 @@ onBeforeUnmount(() => {
 .component-layout-section {
   padding: 10px;
   margin: 4px 0 12px;
-  background: #f7f9fc;
-  border: 1px solid #e4e7ed;
+  background: var(--ai-bg-faint);
+  border: 1px solid var(--ai-border-divider);
   border-radius: 6px;
 }
 .component-layout-heading {
@@ -6421,13 +6432,13 @@ onBeforeUnmount(() => {
   align-items: baseline;
   justify-content: space-between;
   margin-bottom: 9px;
-  color: #303133;
+  color: var(--ai-text-primary);
   font-size: 13px;
   font-weight: 600;
   line-height: 20px;
 }
 .component-layout-heading span {
-  color: #909399;
+  color: var(--ai-text-secondary);
   font-size: 11px;
   font-weight: 400;
 }
@@ -6441,7 +6452,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 7px;
   min-width: 0;
-  color: #606266;
+  color: var(--ai-text-regular);
   font-size: 12px;
 }
 .component-layout-grid .layout-field > span {
@@ -6458,15 +6469,15 @@ onBeforeUnmount(() => {
 .component-form-section-title {
   margin: 14px 0 10px;
   padding: 8px 0 6px;
-  border-top: 1px solid #ebeef5;
-  color: #303133;
+  border-top: 1px solid var(--ai-border-light);
+  color: var(--ai-text-primary);
   font-size: 12px;
   font-weight: 600;
   line-height: 18px;
 }
 .component-layout-subtitle {
   margin: -3px 0 10px;
-  color: #909399;
+  color: var(--ai-text-secondary);
   font-size: 11px;
   line-height: 16px;
   overflow: hidden;
@@ -6483,11 +6494,11 @@ onBeforeUnmount(() => {
 .selected-layout-editor {
   padding: 4px 0 12px;
   margin-bottom: 8px;
-  border-bottom: 1px solid #ebeef5;
+  border-bottom: 1px solid var(--ai-border-light);
 }
 .layout-editor-hint {
   margin: -2px 0 10px;
-  color: #909399;
+  color: var(--ai-text-secondary);
   font-size: 11px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -6495,8 +6506,8 @@ onBeforeUnmount(() => {
 }
 .chart-type-badge {
   font-size: 11px;
-  color: #606266;
-  background: #f4f4f5;
+  color: var(--ai-text-regular);
+  background: var(--ai-bg-subtle-2);
   padding: 2px 6px;
   border-radius: 4px;
 }
@@ -6514,7 +6525,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: #606266;
+  color: var(--ai-text-regular);
 }
 .layout-fields .el-input-number {
   width: 100%;
@@ -6526,7 +6537,7 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   padding: 60px 0;
-  color: #c0c4cc;
+  color: var(--ai-text-placeholder);
   text-align: center;
 }
 .no-selection-tip p {
@@ -6549,12 +6560,12 @@ onBeforeUnmount(() => {
   max-width: 100%;
   max-height: 90px;
   border-radius: 6px;
-  border: 1px solid #e4e7ed;
+  border: 1px solid var(--ai-border-divider);
   display: block;
 }
 .color-theme-item {
   padding: 6px 8px;
-  border: 1px solid #e4e7ed;
+  border: 1px solid var(--ai-border-divider);
   border-radius: 6px;
   cursor: pointer;
   display: flex;
@@ -6566,7 +6577,7 @@ onBeforeUnmount(() => {
 }
 .color-theme-item.active {
   border-color: var(--ai-color-primary);
-  background: #f0fdf4;
+  background: var(--ai-color-primary-bg);
 }
 .theme-preview {
   display: flex;
@@ -6580,7 +6591,7 @@ onBeforeUnmount(() => {
 }
 .theme-name {
   font-size: 12px;
-  color: #606266;
+  color: var(--ai-text-regular);
 }
 
 /* 过滤条件 */
@@ -6625,7 +6636,7 @@ onBeforeUnmount(() => {
   top: 0;
   transform-origin: top left;
   overflow: visible;
-  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.18);
+  box-shadow: 0 2px 14px var(--ai-shadow-pop);
 }
 .preview-chart-card {
   position: absolute;
@@ -6634,7 +6645,7 @@ onBeforeUnmount(() => {
   box-sizing: border-box;
   border-radius: 8px;
   overflow: hidden;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 2px 8px var(--ai-shadow-pop-sm);
 }
 
 /* 过滤组件栏 */
@@ -6645,9 +6656,9 @@ onBeforeUnmount(() => {
   gap: 8px;
   padding: 8px 12px;
   margin-bottom: 12px;
-  background: rgba(255, 255, 255, 0.9);
+  background: var(--ai-bg-glass);
   border-radius: 6px;
-  border: 1px solid #e4e7ed;
+  border: 1px solid var(--ai-border-divider);
 }
 .filter-bar-item {
   display: flex;
@@ -6656,7 +6667,7 @@ onBeforeUnmount(() => {
 }
 .filter-bar-label {
   font-size: 12px;
-  color: #606266;
+  color: var(--ai-text-regular);
   white-space: nowrap;
 }
 
@@ -6666,7 +6677,7 @@ onBeforeUnmount(() => {
   align-items: center;
   padding: 4px 12px;
   margin-bottom: 8px;
-  background: rgba(255, 255, 255, 0.8);
+  background: var(--ai-bg-glass);
   border-radius: 4px;
   font-size: 12px;
 }
@@ -6691,7 +6702,7 @@ onBeforeUnmount(() => {
 }
 .filter-mgmt-hint {
   font-size: 12px;
-  color: #909399;
+  color: var(--ai-text-secondary);
 }
 .filter-mgmt-row {
   display: flex;
@@ -6707,8 +6718,8 @@ onBeforeUnmount(() => {
 .interaction-tip {
   font-size: 12px;
   line-height: 1.6;
-  color: #606266;
-  background: #f0fdf4;
+  color: var(--ai-text-regular);
+  background: var(--ai-color-primary-bg);
   border-radius: 4px;
   padding: 6px 8px;
   margin-bottom: 8px;
@@ -6719,7 +6730,7 @@ onBeforeUnmount(() => {
   gap: 4px;
   padding: 8px;
   margin-bottom: 8px;
-  background: #f9f9fb;
+  background: var(--ai-bg-faint);
   border-radius: 6px;
 }
 
@@ -6792,7 +6803,7 @@ onBeforeUnmount(() => {
   justify-content: space-between;
   cursor: grab;
   user-select: none;
-  color: #cfd8e3;
+  color: var(--ai-text-placeholder);
 }
 .component-card-toolbar:active {
   cursor: grabbing;
@@ -6810,7 +6821,7 @@ onBeforeUnmount(() => {
   user-select: none;
 }
 .comp-group-head:hover {
-  background: rgba(22, 163, 74, 0.08);
+  background: var(--ai-color-primary-tint);
 }
 .group-title {
   font-weight: 600;
@@ -6822,7 +6833,7 @@ onBeforeUnmount(() => {
   background-image: none;
 }
 .component-canvas-card:hover .component-card-toolbar {
-  background: var(--el-color-primary-light-9, rgba(64, 158, 255, 0.12));
+  background: var(--el-color-primary-light-9);
   outline: 1px dashed var(--ai-color-primary);
   outline-offset: -1px;
   border-radius: 3px;
@@ -6859,7 +6870,7 @@ onBeforeUnmount(() => {
   border: 1px solid currentColor;
   font-size: 10px;
   line-height: 1;
-  color: var(--ai-text-secondary, #909399);
+  color: var(--ai-text-secondary);
   cursor: help;
   user-select: none;
 }

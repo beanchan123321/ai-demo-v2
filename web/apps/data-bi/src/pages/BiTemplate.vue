@@ -58,7 +58,7 @@
       >
         <div class="template-preview" :style="getPreviewStyle(tpl)">
           <div v-if="!tpl.snapshot" class="preview-placeholder">
-            <el-icon :size="36" color="#c0c4cc"><Monitor /></el-icon>
+            <el-icon :size="36" color="var(--ai-text-placeholder)"><Monitor /></el-icon>
           </div>
         </div>
         <div class="template-info">
@@ -163,7 +163,7 @@
             :on-remove="() => (importFile = null)"
             class="import-upload"
           >
-            <el-icon :size="36" color="#c0c4cc"><UploadFilled /></el-icon>
+            <el-icon :size="36" color="var(--ai-text-placeholder)"><UploadFilled /></el-icon>
             <div>将模板 zip 压缩包拖到此处，或点击选择文件</div>
             <template #tip>
               <div style="color: var(--ai-text-secondary); font-size: 12px">仅支持由"导出模板"生成的 zip 包</div>
@@ -215,7 +215,7 @@
             alt="模板快照"
           />
           <div v-else class="detail-snapshot-placeholder">
-            <el-icon :size="48" color="#c0c4cc"><Monitor /></el-icon>
+            <el-icon :size="48" color="var(--ai-text-placeholder)"><Monitor /></el-icon>
             <div>暂无快照</div>
           </div>
           <el-tag
@@ -288,6 +288,7 @@ import {
   getTemplateUsages
 } from '@web/shared/src/api/bi';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
+import { biCanvasTheme } from '@web/shared/src/components/dashboard/biCanvasTheme';
 import { getUserInfo } from '@web/shared/src/utils/authStorage';
 import { ensurePermission } from '@web/shared/src/utils/permission';
 
@@ -379,7 +380,7 @@ const getPreviewStyle = tpl => {
   if (!tpl.panelStyle) return {};
   try {
     const s = JSON.parse(tpl.panelStyle);
-    return { backgroundColor: s.backgroundColor || '#131e3a' };
+    return { backgroundColor: s.backgroundColor || biCanvasTheme('dark').canvasBg };
   } catch {
     return {};
   }
@@ -602,11 +603,11 @@ onMounted(() => {
   background: var(--ai-bg-card);
   border-radius: 8px;
   overflow: hidden;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--ai-shadow-float);
   cursor: pointer;
 }
 .template-card:hover {
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
+  box-shadow: var(--ai-shadow-pop);
 }
 /* 过渡与位移动画仅对无 reduced-motion 偏好的用户启用（Sonar S9440） */
 @media (prefers-reduced-motion: no-preference) {
@@ -621,7 +622,7 @@ onMounted(() => {
 }
 .template-preview {
   height: 160px;
-  background: linear-gradient(135deg, #131e3a 0%, #1a2a50 100%);
+  background: linear-gradient(135deg, var(--ai-canvas-bg-dark) 0%, var(--ai-canvas-bg-dark-2) 100%);
   display: flex;
   align-items: center;
   justify-content: center;

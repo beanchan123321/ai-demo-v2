@@ -538,14 +538,14 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-/* Figma 42:2：Body p24 gap24；左栏 672/p40 内容居中；右栏 flex1 圆角 20 底色 #eff6ff
+/* Figma 42:2：Body p24 gap24；左栏 672/p40 内容居中；右栏 flex1 圆角 20 底色 var(--ai-login-brand-soft)
    自适应：1181 起双栏（560 → 600 → 640 → 672），1920 基准，2560 放大舞台；1180 以下单栏 */
 .login-page {
   --ui-scale: 1;
   --stage-scale: 0.74;
   min-height: 100vh;
   min-height: 100dvh;
-  background: var(--surface-card, #fff);
+  background: var(--ai-login-surface);
   overflow-x: hidden;
 }
 
@@ -609,7 +609,7 @@ onBeforeUnmount(() => {
   font-size: calc(12px * var(--ui-scale));
   line-height: calc(18px * var(--ui-scale));
   letter-spacing: 0.04em;
-  color: var(--brand-600, #1d4ed8);
+  color: var(--ai-login-brand-strong);
 }
 
 .welcome__title {
@@ -617,14 +617,14 @@ onBeforeUnmount(() => {
   font-size: calc(32px * var(--ui-scale));
   font-weight: 700;
   line-height: calc(42px * var(--ui-scale));
-  color: var(--ink-900, #0f172a);
+  color: var(--ai-login-ink-strong);
 }
 
 .welcome__sub {
   margin: 0;
   font-size: calc(14px * var(--ui-scale));
   line-height: calc(22px * var(--ui-scale));
-  color: var(--ink-500, #64748b);
+  color: var(--ai-login-ink-muted);
 }
 
 .login-form {
@@ -659,7 +659,7 @@ onBeforeUnmount(() => {
   font-size: max(13px, calc(14px * var(--ui-scale)));
   font-weight: 500;
   line-height: calc(22px * var(--ui-scale));
-  color: var(--ink-700, #334155);
+  color: var(--ai-login-ink);
 }
 
 .login-form :deep(.el-form-item__content) {
@@ -670,32 +670,32 @@ onBeforeUnmount(() => {
 .login-form :deep(.el-input__wrapper) {
   height: calc(52px * var(--ui-scale));
   padding: 0 calc(12px * var(--ui-scale));
-  border: 1px solid var(--border-default, #e2e8f0);
+  border: 1px solid var(--ai-login-border);
   border-radius: calc(10px * var(--ui-scale));
   box-shadow: none;
   transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .login-form :deep(.el-input__wrapper:hover) {
-  border-color: #cbd5e1;
+  border-color: var(--ai-login-border-strong);
   box-shadow: none;
 }
 
 .login-form :deep(.el-input__wrapper.is-focus) {
-  border-color: var(--brand-500, #2563eb);
-  box-shadow: 0 0 0 3px rgb(37 99 235 / 12%);
+  border-color: var(--ai-login-brand);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--ai-login-brand) 12%, transparent);
 }
 
 .login-form :deep(.el-input__inner) {
   height: calc(50px * var(--ui-scale));
   font-size: max(13px, calc(14px * var(--ui-scale)));
-  color: var(--ink-900, #0f172a);
+  color: var(--ai-login-ink-strong);
   outline: none;
   box-shadow: none;
 }
 
 .login-form :deep(.el-input__inner::placeholder) {
-  color: var(--ink-500, #64748b);
+  color: var(--ai-login-ink-muted);
 }
 
 .login-form :deep(.el-form-item__error) {
@@ -752,16 +752,16 @@ onBeforeUnmount(() => {
   padding: 0;
   overflow: hidden;
   font-size: calc(12px * var(--ui-scale));
-  color: var(--ink-500, #64748b);
+  color: var(--ai-login-ink-muted);
   cursor: pointer;
-  background: var(--surface-card, #fff);
-  border: 1px solid var(--border-default, #e2e8f0);
+  background: var(--ai-login-surface);
+  border: 1px solid var(--ai-login-border);
   border-radius: calc(10px * var(--ui-scale));
   transition: border-color 0.2s ease;
 }
 
 .captcha-box:hover {
-  border-color: #cbd5e1;
+  border-color: var(--ai-login-border-strong);
 }
 
 .captcha-box img {
@@ -778,14 +778,14 @@ onBeforeUnmount(() => {
   font-weight: 500;
   border: 0;
   border-radius: calc(10px * var(--ui-scale));
-  background: var(--brand-500, #2563eb);
+  background: var(--ai-login-brand);
   transition: background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .login-submit:hover,
 .login-submit:focus-visible {
-  background: var(--brand-600, #1d4ed8);
-  box-shadow: 0 10px 24px -14px rgb(37 99 235 / 90%);
+  background: var(--ai-login-brand-strong);
+  box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--ai-login-brand) 90%, transparent);
   transform: translateY(-1px);
 }
 
@@ -806,8 +806,8 @@ onBeforeUnmount(() => {
 .login-submit__spinner {
   width: calc(16px * var(--ui-scale));
   height: calc(16px * var(--ui-scale));
-  border: 2px solid rgb(255 255 255 / 35%);
-  border-top-color: #fff;
+  border: 2px solid color-mix(in srgb, var(--ai-login-surface) 35%, transparent);
+  border-top-color: var(--ai-login-surface);
   border-radius: 50%;
   animation: submit-spin 0.7s linear infinite;
 }
@@ -820,15 +820,15 @@ onBeforeUnmount(() => {
 
 @keyframes submit-pulse {
   0% {
-    box-shadow: 0 0 0 0 rgb(37 99 235 / 45%);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--ai-login-brand) 45%, transparent);
   }
 
   70% {
-    box-shadow: 0 0 0 calc(10px * var(--ui-scale)) rgb(37 99 235 / 0%);
+    box-shadow: 0 0 0 calc(10px * var(--ui-scale)) color-mix(in srgb, var(--ai-login-brand) 0%, transparent);
   }
 
   100% {
-    box-shadow: 0 0 0 0 rgb(37 99 235 / 0%);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--ai-login-brand) 0%, transparent);
   }
 }
 
@@ -865,7 +865,7 @@ onBeforeUnmount(() => {
   height: calc(100px * var(--ui-scale));
   font-size: max(12px, calc(12px * var(--ui-scale)));
   line-height: calc(18px * var(--ui-scale));
-  color: var(--ink-500, #64748b);
+  color: var(--ai-login-ink-muted);
   white-space: nowrap;
 }
 
@@ -886,7 +886,7 @@ onBeforeUnmount(() => {
   justify-content: center;
   min-width: 0;
   overflow: hidden;
-  background: #eff6ff;
+  background: var(--ai-login-brand-soft);
   border-radius: 20px;
   isolation: isolate;
 }
@@ -896,8 +896,8 @@ onBeforeUnmount(() => {
   inset: 0;
   z-index: 0;
   background-image:
-    repeating-linear-gradient(to right, #dbeafe 0 1px, transparent 1px calc(64px * var(--claim-scale, 1))),
-    repeating-linear-gradient(to bottom, #dbeafe 0 1px, transparent 1px calc(64px * var(--claim-scale, 1)));
+    repeating-linear-gradient(to right, var(--ai-login-brand-line) 0 1px, transparent 1px calc(64px * var(--claim-scale, 1))),
+    repeating-linear-gradient(to bottom, var(--ai-login-brand-line) 0 1px, transparent 1px calc(64px * var(--claim-scale, 1)));
   opacity: 0.35;
   animation: grid-drift 26s linear infinite;
 }
@@ -916,14 +916,14 @@ onBeforeUnmount(() => {
 .visual__aura--blue {
   top: 16%;
   left: 4%;
-  background: radial-gradient(circle, rgb(37 99 235 / 26%) 0%, rgb(37 99 235 / 0%) 70%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--ai-login-brand) 26%, transparent) 0%, color-mix(in srgb, var(--ai-login-brand) 0%, transparent) 70%);
   animation: aura-breathe 11s ease-in-out infinite;
 }
 
 .visual__aura--violet {
   right: 2%;
   bottom: 10%;
-  background: radial-gradient(circle, rgb(139 92 246 / 24%) 0%, rgb(139 92 246 / 0%) 70%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--ai-login-accent) 24%, transparent) 0%, color-mix(in srgb, var(--ai-login-accent) 0%, transparent) 70%);
   animation: aura-breathe 13s ease-in-out -4s infinite;
 }
 
@@ -948,9 +948,9 @@ onBeforeUnmount(() => {
   padding: calc(6px * var(--claim-scale, 1)) calc(12px * var(--claim-scale, 1));
   font-size: calc(12px * var(--claim-scale, 1));
   line-height: calc(18px * var(--claim-scale, 1));
-  color: #6d28d9;
+  color: var(--ai-login-accent-ink);
   white-space: nowrap;
-  background: #f5f3ff;
+  background: var(--ai-login-accent-soft);
   border-radius: 20px;
 }
 
@@ -959,7 +959,7 @@ onBeforeUnmount(() => {
   font-size: calc(32px * var(--claim-scale, 1));
   font-weight: 700;
   line-height: calc(42px * var(--claim-scale, 1));
-  color: var(--ink-900, #0f172a);
+  color: var(--ai-login-ink-strong);
   white-space: nowrap;
 }
 
@@ -1060,7 +1060,7 @@ onBeforeUnmount(() => {
   align-items: center;
   font-size: calc(14px * var(--claim-scale, 1));
   line-height: calc(22px * var(--claim-scale, 1));
-  color: var(--ink-700, #334155);
+  color: var(--ai-login-ink);
   white-space: nowrap;
 }
 
@@ -1116,8 +1116,8 @@ onBeforeUnmount(() => {
 }
 
 @keyframes dot-pulse {
-  0%, 100% { filter: drop-shadow(0 0 3px rgb(22 163 74 / 45%)); }
-  50% { filter: drop-shadow(0 0 7px rgb(22 163 74 / 75%)); }
+  0%, 100% { filter: drop-shadow(0 0 3px color-mix(in srgb, var(--ai-color-success) 45%, transparent)); }
+  50% { filter: drop-shadow(0 0 7px color-mix(in srgb, var(--ai-color-success) 75%, transparent)); }
 }
 
 /* 宽度自适应：左右栏都由 --ui-scale / 35vw 连续计算，无断点跳档 */

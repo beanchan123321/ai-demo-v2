@@ -1,0 +1,101 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-219",
+  "from": "main_orchestrator",
+  "to": "frontend_developer",
+  "execution_mode": "STANDARD",
+  "goal": "B11-2：把看板/页头等重复组件收敛到 web/packages/shared 单一权威副本，并把 data-bi、shell、admin-api 的页面级硬编码色值映射到共享令牌；不改导航结构与品牌视觉方向。",
+  "acceptance": [
+    {
+      "id": "AC-219-1",
+      "input": "web/packages/shared/src/components/dashboard/",
+      "expected": "看板组件与 chart 工具只保留一份权威实现，shell 与 data-bi 均从 @web/shared 引用，不再存在同名双写"
+    },
+    {
+      "id": "AC-219-2",
+      "input": "web/apps/{shell,data-bi,admin-api}/src",
+      "expected": "本地 PageHeader 副本删除，页面统一使用 @web/shared/src/components/PageHeader.vue；面包屑能力由共享组件提供"
+    },
+    {
+      "id": "AC-219-3",
+      "input": "web/packages/shared/src/styles/tokens.css",
+      "expected": "新增语义令牌集中在 tokens.css；页面级十六进制/ rgba 色值经令牌替换后显著下降，无新增页面级死规则"
+    },
+    {
+      "id": "AC-219-4",
+      "input": "构建与单测输出",
+      "expected": "shell / data-bi / admin-api 三应用 build 通过，相关单测 0 失败"
+    },
+    {
+      "id": "AC-219-5",
+      "input": "docs/design/ui-polish/",
+      "expected": "记录组件收敛清单与令牌映射结果，明确未改导航结构"
+    }
+  ],
+  "scope": {
+    "write": [
+      "web/packages/shared/**",
+      "web/apps/shell/**",
+      "web/apps/data-bi/**",
+      "web/apps/admin-api/**",
+      "docs/design/**",
+      "agents/tasks/**"
+    ],
+    "forbidden": [
+      "api/**",
+      "common/**",
+      "gateway/**",
+      "ops/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/frontend-standards.md",
+    ".agent/rules/ui-ux-standards.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-b10-b11.md",
+    "docs/design/ui-polish/B11-1-site-audit-20261205.md"
+  ],
+  "verify": [
+    "frontend-build",
+    "frontend-test",
+    "docs-review"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-UI",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "web/packages/shared/src/components/dashboard/",
+    "web/packages/shared/src/components/PageHeader.vue",
+    "web/packages/shared/src/styles/tokens.css",
+    "docs/design/ui-polish/B11-2-token-shell-20261205.md"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": "ADV-215",
+    "task_key": "ADV-219",
+    "parent_key": "ADV-215",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "EXISTING_ISSUE"
+  },
+  "status": "RUNNING",
+  "evidence": {
+    "recorded_at": "2026-12-05",
+    "pending": "组件收敛与令牌映射进行中"
+  }
+}

@@ -267,9 +267,10 @@ import {
   unsetPanelDefault,
   deleteHomeScope
 } from '@web/shared/src/api/bi';
-import PanelDetailDialog from './components/PanelDetailDialog.vue';
-import PublishScopeDialog from './components/PublishScopeDialog.vue';
-import PanelPreviewDialog from './components/PanelPreviewDialog.vue';
+import { biCanvasTheme } from '@web/shared/src/components/dashboard/biCanvasTheme';
+import PanelDetailDialog from '@web/shared/src/components/dashboard/PanelDetailDialog.vue';
+import PublishScopeDialog from '@web/shared/src/components/dashboard/PublishScopeDialog.vue';
+import PanelPreviewDialog from '@web/shared/src/components/dashboard/PanelPreviewDialog.vue';
 import { getRoleGroupList } from '@web/shared/src/api/roleGroup';
 import { getRoleList } from '@web/shared/src/api/role';
 import { hasPermission, ensurePermission } from '@web/shared/src/utils/permission';
@@ -441,7 +442,7 @@ const createBlankSnapshot = (width, height) => {
   canvas.width = Math.min(480, Math.max(1, width));
   canvas.height = Math.max(1, Math.round((canvas.width * height) / width));
   const context = canvas.getContext('2d');
-  context.fillStyle = '#131e3a';
+  context.fillStyle = biCanvasTheme('dark').canvasBg;
   context.fillRect(0, 0, canvas.width, canvas.height);
   return canvas.toDataURL('image/jpeg', 0.72);
 };
@@ -478,7 +479,7 @@ const submitCreate = async () => {
     await savePanel({
       name: createForm.name,
       nodeType: 'panel',
-      panelStyle: JSON.stringify({ width: w, height: h, backgroundColor: '#131e3a', theme: 'dark' }),
+      panelStyle: JSON.stringify({ width: w, height: h, backgroundColor: biCanvasTheme('dark').canvasBg, theme: 'dark' }),
       snapshot: createBlankSnapshot(w, h)
     });
     notifySuccess('创建成功');
@@ -733,13 +734,13 @@ watch(() => [keyword.value, sortField.value], () => {
   transition: box-shadow 0.2s;
 }
 .card-item:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  box-shadow: var(--ai-shadow-raised);
 }
 .card-preview {
   position: relative;
   height: 160px;
   overflow: hidden;
-  background: #1a1a2e;
+  background: var(--ai-canvas-bg-deep);
 }
 .preview-image {
   display: block;

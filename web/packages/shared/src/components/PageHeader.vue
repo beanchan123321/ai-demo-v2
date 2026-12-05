@@ -1,6 +1,19 @@
 <template>
   <header class="page-header">
     <div class="page-header__main">
+      <nav
+        v-if="breadcrumb && breadcrumb.length"
+        class="page-header__breadcrumb"
+        aria-label="面包屑"
+      >
+        <span
+          v-for="(item, idx) in breadcrumb"
+          :key="idx"
+          class="crumb"
+        >
+          {{ item }}<span v-if="idx < breadcrumb.length - 1" class="crumb-sep">/</span>
+        </span>
+      </nav>
       <div class="page-header__title-row">
         <h1 class="page-header__title">
           {{ title }}
@@ -49,6 +62,19 @@ defineProps({
   min-width: 0;
 }
 
+.page-header__breadcrumb {
+  display: flex;
+  align-items: center;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ai-text-secondary);
+}
+
+.crumb-sep {
+  margin: 0 6px;
+  color: var(--ai-text-faint);
+}
+
 .page-header__title-row {
   display: flex;
   align-items: center;
@@ -61,7 +87,7 @@ defineProps({
   line-height: 34px;
   font-weight: 700;
   letter-spacing: 0;
-  color: var(--ink-900);
+  color: var(--ai-text-primary);
 }
 
 .page-header__badge {
@@ -69,16 +95,16 @@ defineProps({
   border-radius: 999px;
   font-size: 12px;
   line-height: 18px;
-  color: var(--brand-600);
-  background: var(--brand-50);
-  border: 1px solid var(--brand-100);
+  color: var(--ai-color-primary-strong);
+  background: var(--ai-color-primary-bg);
+  border: 1px solid var(--ai-color-primary-soft);
 }
 
 .page-header__subtitle {
   margin: 0;
   font-size: 14px;
   line-height: 22px;
-  color: var(--ink-500);
+  color: var(--ai-text-secondary);
 }
 
 .page-header__actions {

@@ -144,7 +144,7 @@ import {
   advanceDrill,
   buildDrillQuery,
   buildChartOption
-} from '../chartShared';
+} from './chartShared';
 
 const props = defineProps({
   /** 大屏数据：需含 id/name/panelStyle/panelData/charts */
@@ -178,7 +178,7 @@ const setRef = (id, el) => {
 };
 
 // ── 列表组件（table-normal）列配置/轮播读取（问题26）──────────────────────
-// 解析逻辑见 ../chartShared.js（与 ViewPanel 共用），此处仅做本地导出引用
+// 解析逻辑见 ./chartShared.js（与 ViewPanel 共用），此处仅做本地导出引用
 
 // 图表 customAttr.sqlParams（[{name,value}]）→ 请求体 params 对象；未配置/全空返回 undefined 不传该键
 const chartParamsOf = chart => {

@@ -6,6 +6,9 @@
  * 便于单测覆盖并降低 Editor.vue 的体积；任何依赖组件状态的逻辑仍留在组件内。
  */
 
+/** 组件边框默认色：跟随全站文本主色令牌，避免页面内写死十六进制。 */
+export const DEFAULT_COMPONENT_BORDER = 'var(--ai-text-primary)';
+
 /** hex(#RRGGBB) → rgba(r,g,b,alpha)，非法输入原样返回 */
 export const hexWithAlpha = (hex, alpha) => {
   const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || '').trim());
@@ -37,7 +40,7 @@ export const getComponentBoxStyle = comp => {
   return {
     background,
     border: box.borderWidth
-      ? `${box.borderWidth}px ${box.borderStyle || 'solid'} ${box.borderColor || '#303133'}`
+      ? `${box.borderWidth}px ${box.borderStyle || 'solid'} ${box.borderColor || DEFAULT_COMPONENT_BORDER}`
       : 'none',
     borderRadius: (box.radius || 0) + 'px',
     opacity: 1

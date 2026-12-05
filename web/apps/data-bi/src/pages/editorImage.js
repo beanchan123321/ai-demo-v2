@@ -16,6 +16,11 @@ export const readImageFile = file =>
 // gif/ico 不重采样（会丢动画/多尺寸帧），仅允许 ≤15MB 原样上传
 export const DASHBOARD_IMG_MAX_BYTES = 15 * 1024 * 1024;
 export const DASHBOARD_IMG_MAX_SIDE = 1920;
+/**
+ * JPEG 无透明通道，重采样前需铺底色；这是图片编码语义（不是界面配色），
+ * 因此独立命名，避免被误当作主题色。
+ */
+export const IMAGE_FLATTEN_BG = '#ffffff';
 
 export const dataUrlBytes = u => {
   const i = u.indexOf(',');
@@ -40,7 +45,7 @@ const getDashboardImgWorker = () => {
         const h = Math.max(1, Math.round(bmp.height * scale))
         const oc = new OffscreenCanvas(w, h)
         const ctx = oc.getContext('2d')
-        if (type !== 'image/png') { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h) }
+        if (type !== 'image/png') { ctx.fillStyle = '${IMAGE_FLATTEN_BG}'; ctx.fillRect(0, 0, w, h) }
         ctx.drawImage(bmp, 0, 0, w, h)
         const out = await oc.convertToBlob({ type: type === 'image/png' ? 'image/png' : 'image/jpeg', quality })
         const dataUrl = new FileReaderSync().readAsDataURL(out)
@@ -107,7 +112,7 @@ const compressOnMainThread = (file, dataUrl) =>
         canvas.height = h;
         const ctx = canvas.getContext('2d');
         if (file.type !== 'image/png') {
-          ctx.fillStyle = '#ffffff';
+          ctx.fillStyle = IMAGE_FLATTEN_BG;
           ctx.fillRect(0, 0, w, h);
         }
         ctx.drawImage(img, 0, 0, w, h);

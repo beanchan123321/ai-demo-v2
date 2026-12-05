@@ -278,6 +278,6 @@ async function submitEdit() {
   margin-top: -4px;
   font-size: 12px;
   line-height: 18px;
-  color: var(--ai-text-secondary, #909399);
+  color: var(--ai-text-secondary);
 }
 </style>

@@ -105,7 +105,7 @@ import { ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { notifySuccess } from '@web/shared/utils/notify';
 import { useRouter } from 'vue-router';
 import { getMyPublishedPanels, getHomePanel, setPanelHomeScope } from '@web/shared/src/api/bi';
-import PanelCanvasRenderer from '../components/dashboard/PanelCanvasRenderer.vue';
+import PanelCanvasRenderer from '@web/shared/src/components/dashboard/PanelCanvasRenderer.vue';
 import { mainFlush, exitCockpitTick } from '../layout/mainFlush';
 import { useUserStore } from '@web/shared/src/store/user';
 import { Monitor } from '@element-plus/icons-vue';
@@ -278,12 +278,12 @@ onBeforeUnmount(() => {
 .published-panel-item:hover,
 .published-panel-item:focus-visible {
   outline: none;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--ai-shadow-raised);
 }
 .published-panel-preview {
   height: 112px;
   overflow: hidden;
-  background: #1a1a2e;
+  background: var(--ai-canvas-bg-deep);
 }
 .published-panel-preview img {
   display: block;

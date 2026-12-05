@@ -2,7 +2,7 @@
   
   <div class="view-container" :style="canvasBgStyle" v-loading="pageLoading">
     <div class="view-header" v-if="panel">
-      <h2 class="view-title" :style="{ color: globalStyle.theme === 'dark' ? '#e0e0e0' : '#303133' }">
+      <h2 class="view-title" :style="{ color: biCanvasTheme(globalStyle.theme).headerText }">
         {{ panel.name }}
       </h2>
       <el-button
@@ -118,6 +118,7 @@ import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick } from 'v
 import { useRoute, useRouter } from 'vue-router';
 import { notifySuccess, notifyError, notifyInfo } from '@web/shared/utils/notify';
 import echarts from '@web/shared/src/utils/echarts';
+import { BI_DEFAULT_CANVAS_SIZE, biCanvasTheme } from '@web/shared/src/components/dashboard/biCanvasTheme';
 import {
   getLinkedChartData,
   getPublishedChartData,
@@ -141,9 +142,9 @@ import {
   buildTabActiveMap
 } from '@web/shared/src/utils/biDashboardLayout';
 import { renderWordCloudChart, renderMapChart, disposeChartInstance } from '@web/shared/src/utils/biChartRenderers';
-import ComponentBlock from './components/ComponentBlock.vue';
-import MetricCard from './components/MetricCard.vue';
-import TableChart from './components/TableChart.vue';
+import ComponentBlock from '@web/shared/src/components/dashboard/ComponentBlock.vue';
+import MetricCard from '@web/shared/src/components/dashboard/MetricCard.vue';
+import TableChart from '@web/shared/src/components/dashboard/TableChart.vue';
 import {
   getChartTableColumns,
   getChartTableCarousel,
@@ -155,7 +156,7 @@ import {
   advanceDrill,
   buildDrillQuery,
   buildChartOption
-} from './chartShared';
+} from '@web/shared/src/components/dashboard/chartShared';
 
 const route = useRoute();
 const router = useRouter();
@@ -167,9 +168,9 @@ const components = ref([]);
 const tabActiveMap = reactive({});
 const isChartVisible = chart => chartVisibleInTab(chart, tabActiveMap);
 const globalStyle = reactive({
-  width: 1920,
-  height: 1080,
-  backgroundColor: '#131e3a',
+  width: BI_DEFAULT_CANVAS_SIZE.width,
+  height: BI_DEFAULT_CANVAS_SIZE.height,
+  backgroundColor: biCanvasTheme('dark').canvasBg,
   backgroundImage: '',
   theme: 'dark'
 });
@@ -205,10 +206,10 @@ const setRef = (id, el) => {
 };
 
 // ── 列表组件（table-normal）列配置/轮播读取（问题26）──────────────────────
-// 解析逻辑见 ./chartShared.js（与 PanelCanvasRenderer 共用）
+// 解析逻辑见 @web/shared/src/components/dashboard/chartShared.js（与 PanelCanvasRenderer 共用）
 
 const canvasBgStyle = computed(() => ({
-  backgroundColor: globalStyle.theme === 'dark' ? globalStyle.backgroundColor : '#f5f7fa',
+  backgroundColor: globalStyle.theme === 'dark' ? globalStyle.backgroundColor : biCanvasTheme('light').canvasBg,
   backgroundImage: globalStyle.backgroundImage ? `url(${JSON.stringify(globalStyle.backgroundImage)})` : 'none',
   backgroundSize: '100% auto',
   backgroundPosition: 'center',
@@ -225,7 +226,7 @@ const viewCanvasStyle = computed(() => ({
   width: `${globalStyle.width}px`,
   height: `${globalStyle.height}px`,
   transform: `scale(${viewScale.value})`,
-  backgroundColor: globalStyle.theme === 'dark' ? globalStyle.backgroundColor : '#f5f7fa',
+  backgroundColor: globalStyle.theme === 'dark' ? globalStyle.backgroundColor : biCanvasTheme('light').canvasBg,
   backgroundImage: globalStyle.backgroundImage ? `url(${JSON.stringify(globalStyle.backgroundImage)})` : 'none',
   backgroundSize: '100% auto',
   backgroundPosition: 'center',
@@ -236,7 +237,7 @@ const getViewerCardStyle = (chart, index) => {
   const layout = chartAbsoluteLayout(chart, components.value, globalStyle.width, globalStyle.height);
   const inContainer = !!(chart._layout && chart._layout.containerId);
   // 嵌套三元提取为独立语句（Sonar S3358）
-  const darkBg = globalStyle.theme === 'dark' ? '#1e2d4a' : '#fff';
+  const darkBg = biCanvasTheme(globalStyle.theme).cardBg;
   return {
     left: `${layout.x}px`,
     top: `${layout.y}px`,
@@ -259,11 +260,14 @@ const getComponentStyle = comp => ({
 const updateViewBodyWidth = () => {
   if (viewBodyElement.value) viewBodyWidth.value = viewBodyElement.value.clientWidth;
 };
-const chartHeaderStyle = computed(() => ({
-  background: globalStyle.theme === 'dark' ? '#16243d' : '#fafafa',
-  color: globalStyle.theme === 'dark' ? '#e0e0e0' : '#303133',
-  borderBottomColor: globalStyle.theme === 'dark' ? '#2a3f5f' : '#ebeef5'
-}));
+const chartHeaderStyle = computed(() => {
+  const theme = biCanvasTheme(globalStyle.theme);
+  return {
+    background: theme.headerBg,
+    color: theme.headerText,
+    borderBottomColor: theme.headerBorder
+  };
+});
 
 /** 恢复图表顺序/布局并适配画布高度（自 loadByLink 拆出） */
 const restoreViewerCharts = (panelData, savedLayout) => {
@@ -442,7 +446,9 @@ const renderChart = chart => {
 
   const { fields, rows } = chart._data;
   if (!rows?.length) {
-    instance.setOption({ title: { text: '暂无数据', left: 'center', top: 'center', textStyle: { color: '#909399' } } });
+    instance.setOption({
+      title: { text: '暂无数据', left: 'center', top: 'center', textStyle: { color: biCanvasTheme(globalStyle.theme).emptyText } }
+    });
     return;
   }
   instance.setOption(buildChartOption(chart, fields, rows));
@@ -658,7 +664,7 @@ onBeforeUnmount(() => {
   box-sizing: border-box;
   border-radius: 8px;
   overflow: hidden;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--ai-shadow-pop-sm);
 }
 .view-component-card {
   background: transparent;
@@ -682,7 +688,7 @@ onBeforeUnmount(() => {
   text-decoration: none;
 }
 .drill-sep {
-  color: #909399;
+  color: var(--ai-text-secondary);
 }
 
 .linkage-chips {

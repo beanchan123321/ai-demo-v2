@@ -2,7 +2,7 @@
   <div class="change-pwd-container">
     <el-card class="pwd-card" shadow="never">
       <div class="pwd-header">
-        <el-icon :size="36" color="#e6a23c"><WarningFilled /></el-icon>
+        <el-icon :size="36" color="var(--ai-color-warning-strong)"><WarningFilled /></el-icon>
         <h2>初次登录，请修改密码</h2>
         <p style="color: var(--ai-text-secondary)">为保障账号安全，使用初始密码登录后必须修改密码</p>
       </div>
@@ -100,7 +100,7 @@ function handleLogout() {
   justify-content: center;
   align-items: center;
   min-height: 100vh;
-  background: #f0f2f5;
+  background: var(--ai-bg-editor);
 }
 .pwd-card {
   width: 480px;

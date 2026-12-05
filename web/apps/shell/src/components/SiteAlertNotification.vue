@@ -142,9 +142,9 @@ onUnmounted(() => {
   left: 0;
   right: 0;
   z-index: 1500;
-  background: var(--el-color-warning-light-9, #fdf6ec);
-  border-bottom: 1px solid var(--el-color-warning-light-5, #f3d19e);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+  background: var(--ai-bg-warning-soft);
+  border-bottom: 1px solid color-mix(in srgb, var(--ai-color-warning-strong) 35%, var(--ai-border-card));
+  box-shadow: var(--ai-shadow-float);
 }
 
 .banner-inner {
@@ -178,7 +178,7 @@ onUnmounted(() => {
 
 .banner-title {
   font-weight: 600;
-  color: var(--el-color-warning-dark-2, #b88230);
+  color: var(--ai-color-warning-ink);
   white-space: nowrap;
 }
 

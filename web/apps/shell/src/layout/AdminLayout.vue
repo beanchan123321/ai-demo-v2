@@ -529,7 +529,7 @@ const guideFinish = () => {
 
 const profileDialogVisible = ref(false);
 const quickShortcuts = [
-  { label: '首页驾驶舱', path: '/', icon: 'Monitor', color: '#409eff' },
+  { label: '首页驾驶舱', path: '/', icon: 'Monitor', color: 'var(--el-color-primary)' },
   { label: 'BI看板管理', path: '/bi/dashboard', icon: 'DataBoard', color: 'var(--el-color-success)' },
   { label: '数据集', path: '/warehouse/dataset', icon: 'Coin', color: 'var(--el-color-warning)' },
   { label: '监控规则', path: '/monitor/rule', icon: 'Bell', color: 'var(--el-color-danger)' }

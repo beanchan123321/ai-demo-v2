@@ -41,7 +41,7 @@ const steps = [
   {
     title: '创建数据源',
     icon: Connection,
-    color: '#409eff',
+    color: 'var(--el-color-primary)',
     desc: '介绍数据源管理功能，支持数据库和 API 的连接配置，为后续数据分析奠定数据基础。'
   },
   {
@@ -80,7 +80,7 @@ const handleFinish = () => {
   position: fixed;
   inset: 0;
   z-index: 3000;
-  background: rgba(0, 0, 0, 0.55);
+  background: var(--ai-overlay-mask-strong);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -90,7 +90,7 @@ const handleFinish = () => {
   background: var(--ai-bg-card);
   border-radius: 12px;
   padding: 32px 40px 28px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--ai-shadow-dialog);
   text-align: center;
 }
 .step-dots {
@@ -138,7 +138,7 @@ const handleFinish = () => {
   margin: 0;
   font-size: 14px;
   line-height: 1.8;
-  color: #606266;
+  color: var(--ai-text-regular);
   max-width: 360px;
 }
 .step-actions {
