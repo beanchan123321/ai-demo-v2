@@ -93,7 +93,7 @@
     "story_key": null,
     "task_key": "ADV-236",
     "parent_key": "ADV-78",
-    "status": "IN_PROGRESS",
+    "status": "DONE",
     "assignee": "beanchan",
     "verified_at": "2026-12-06",
     "verification": [
@@ -103,7 +103,7 @@
     ],
     "duplicate_check": "NO_DUPLICATE"
   },
-  "status": "RUNNING",
+  "status": "PASS",
   "evidence": [
     "语义上下文、预览、动作分派统一经 OntSemanticEngineService#assertApprovalAllowed 判定；动作按 classId 找到所属类后同规则校验；OntBindingService#classCatalog 只返回允许状态的类，未审批类对 Agent 不可见。",
     "审批策略全部配置化：ontology.approval.enforce / initial-status / allowed-statuses / statuses；新增 class-not-approved、approval-status-invalid、approval-gate-unconfigured、approval-initial-status-missing 四个消息键，渲染统一由 OntologyProperties#renderMessage 承担，Java 不写死状态集合与文案。",
@@ -116,6 +116,8 @@
     "Nacos ontology-service.yaml 已发布 ontology.approval.* 与四条审批文案，UTF-8 回读一致（utf8_roundtrip_equal=true）；镜像 ai-v2/ontology-service:local 重建后容器 healthy。",
     "Phase 0 基线全量 8/8 PASS：.artifacts/agent-e2e/baseline-20261206-065458.json。",
     "GitNexus detect-changes -Scope all：13 files / 18 symbols / affected 0 / risk low；类级 impact 报 CRITICAL，人工核对为枢纽类关系放大（公共签名未变，改动为门禁判定与配置读取）。",
-    "py -3 .agent/tools/verify_agents.py：1854 项、9 项既有失败（批准内容哈希/元数据漂移），失败清单不含本批文件，与本批无关。"
+    "py -3 .agent/tools/verify_agents.py：1854 项、9 项既有失败（批准内容哈希/元数据漂移），失败清单不含本批文件，与本批无关。",
+    "文档已同步：B5 矩阵 §8 审批门禁事实、§11.1 G12 关闭、§12 B6-6 done、§12.2 执行结论；PLAN B6-6 执行结论与执行日志。",
+    "Jira ADV-236 已回写完成评论（commentId 10165）并流转「完成」。"
   ]
 }
