@@ -1,6 +1,8 @@
 package com.aidemo.api.agent.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.time.DateTimeException;
 import java.time.DayOfWeek;
@@ -24,6 +26,12 @@ import java.util.regex.Pattern;
  * 这样换一个数据集、换一种问法，走的仍是同一套解析与校验逻辑。
  */
 public final class DatasetQuestionParser {
+
+    /**
+     * 字段语义来源决策日志。日志级别由 {@code ai-agent.semantic.trace-level}
+     * （Nacos 可覆盖）控制，默认 INFO，便于在运行态核对「声明优先、正则兜底」。
+     */
+    private static final Logger SEMANTIC_LOG = LoggerFactory.getLogger("dataset-semantic");
 
     private DatasetQuestionParser() {
     }
@@ -759,15 +767,31 @@ public final class DatasetQuestionParser {
     private static final Pattern URI_FIELD = Pattern.compile(
             "uri|url|path|endpoint|route|接口|路径|地址", Pattern.CASE_INSENSITIVE);
 
+    /**
+     * 语义角色取值：与 data-warehouse 的 {@code SemanticRole} 枚举是同一份契约，
+     * 由数据侧声明、此处只做匹配。新增角色须两侧同步并升级契约版本。
+     */
+    private static final String ROLE_PERSON_ID = "PERSON_ID";
+    private static final String ROLE_PERSON_NAME = "PERSON_NAME";
+    private static final String ROLE_URI = "URI";
+    private static final String ROLE_MODULE = "MODULE";
+
     public static String findUserField(JsonNode card) {
-        return firstFieldMatching(card, USER_FIELD);
+        List<String> fields = findUserFields(card);
+        return fields.isEmpty() ? null : fields.get(0);
     }
 
     /**
      * 所有「人员标识」类字段，按出现顺序返回。
-     * 约定第一个是主键型标识（user_id / operator_id），第二个是可读名称（username / 操作人）。
+     * 已声明语义角色时按 PERSON_ID → PERSON_NAME 排序（主键型在前、可读名称在后）；
+     * 未声明时回落到列名/显示名正则，保持存量数据集行为不变。
      */
     public static List<String> findUserFields(JsonNode card) {
+        List<String> declared = fieldsByRoles(card, ROLE_PERSON_ID, ROLE_PERSON_NAME);
+        if (!declared.isEmpty()) {
+            SEMANTIC_LOG.info("[dataset-semantic] person fields source=DECLARED fields={}", declared);
+            return declared;
+        }
         List<String> fields = new ArrayList<>();
         JsonNode array = card == null ? null : card.get("fields");
         if (array == null || !array.isArray()) {
@@ -783,11 +807,23 @@ public final class DatasetQuestionParser {
                 fields.add(column);
             }
         }
+        if (!fields.isEmpty()) {
+            SEMANTIC_LOG.info("[dataset-semantic] person fields source=INFERRED fields={}", fields);
+        }
         return fields;
     }
 
     public static String findUriField(JsonNode card) {
-        return firstFieldMatching(card, URI_FIELD);
+        String declared = firstFieldByRole(card, ROLE_URI);
+        if (declared != null) {
+            SEMANTIC_LOG.info("[dataset-semantic] uri field source=DECLARED field={}", declared);
+            return declared;
+        }
+        String inferred = firstFieldMatching(card, URI_FIELD);
+        if (inferred != null) {
+            SEMANTIC_LOG.info("[dataset-semantic] uri field source=INFERRED field={}", inferred);
+        }
+        return inferred;
     }
 
     /** 模块/服务类字段：字段中文名或说明里明确是「模块 / 服务 / 系统 / module / service」 */
@@ -809,13 +845,50 @@ public final class DatasetQuestionParser {
             if (column.isBlank() || column.equals(uriField)) {
                 continue;
             }
+            if (ROLE_MODULE.equalsIgnoreCase(field.path("semanticRole").asText(""))) {
+                SEMANTIC_LOG.info("[dataset-semantic] module field source=DECLARED field={}", column);
+                return column;
+            }
+        }
+        for (JsonNode field : fields) {
+            String column = field.path("name").asText("");
+            if (column.isBlank() || column.equals(uriField)) {
+                continue;
+            }
             String display = field.path("displayName").asText("");
             String description = field.path("description").asText("");
             if (MODULE_FIELD.matcher(display).find() || MODULE_FIELD.matcher(description).find()) {
+                SEMANTIC_LOG.info("[dataset-semantic] module field source=INFERRED field={}", column);
                 return column;
             }
         }
         return null;
+    }
+
+    /** 按声明角色取字段，按传入的角色顺序排序；未命中的角色不产生占位。 */
+    private static List<String> fieldsByRoles(JsonNode card, String... roles) {
+        List<String> ordered = new ArrayList<>();
+        JsonNode array = card == null ? null : card.get("fields");
+        if (array == null || !array.isArray()) {
+            return ordered;
+        }
+        for (String role : roles) {
+            for (JsonNode field : array) {
+                String column = field.path("name").asText("");
+                if (column.isBlank() || ordered.contains(column)) {
+                    continue;
+                }
+                if (role.equalsIgnoreCase(field.path("semanticRole").asText(""))) {
+                    ordered.add(column);
+                }
+            }
+        }
+        return ordered;
+    }
+
+    private static String firstFieldByRole(JsonNode card, String role) {
+        List<String> fields = fieldsByRoles(card, role);
+        return fields.isEmpty() ? null : fields.get(0);
     }
 
     private static final Pattern USER_LABEL_FIELD = Pattern.compile(
@@ -826,6 +899,10 @@ public final class DatasetQuestionParser {
 
     /** 人员可读名称列（username / 用户名 / 昵称…）；没有则返回 null */
     public static String findUserLabelField(JsonNode card) {
+        String declared = firstFieldByRole(card, ROLE_PERSON_NAME);
+        if (declared != null) {
+            return declared;
+        }
         List<String> userFields = findUserFields(card);
         for (String column : userFields) {
             if (USER_LABEL_FIELD.matcher(column).find()) {
@@ -837,6 +914,10 @@ public final class DatasetQuestionParser {
 
     /** 人员标识列（user_id / 工号…）：优先 id 型，其次第一个人员字段 */
     public static String findUserKeyField(JsonNode card) {
+        String declared = firstFieldByRole(card, ROLE_PERSON_ID);
+        if (declared != null) {
+            return declared;
+        }
         List<String> userFields = findUserFields(card);
         String label = findUserLabelField(card);
         for (String column : userFields) {

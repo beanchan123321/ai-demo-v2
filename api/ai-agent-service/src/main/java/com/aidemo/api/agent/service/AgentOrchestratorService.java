@@ -2659,12 +2659,12 @@ public class AgentOrchestratorService {
      * 从问题里取唯一的英文用户名片段（如「查一下 bean2 的角色和权限」）。
      * 只有整句仅出现一个非停用词英文片段时才认定为目标用户名，避免把 KB/MCP 这类
      * 领域缩写误当成用户名去查人。
+     *
+     * <p>「什么时候该查用户权限」由路由与提示词决定，本方法只做机械提取，
+     * 不再判断问句里是否出现中文触发词。
      */
     private String extractUsernameFromTask(String task) {
         if (task == null || task.isBlank()) {
-            return null;
-        }
-        if (!(task.contains("角色") || task.contains("权限") || task.contains("账号") || task.contains("用户"))) {
             return null;
         }
         Matcher matcher = USERNAME_TOKEN.matcher(task);

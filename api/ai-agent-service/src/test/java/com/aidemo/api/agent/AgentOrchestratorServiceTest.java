@@ -30,6 +30,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import java.util.List;
@@ -40,6 +41,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -98,6 +100,19 @@ class AgentOrchestratorServiceTest {
     @AfterEach
     void tearDown() {
         TenantContext.clear();
+    }
+
+    @Test
+    void shouldExtractUsernameWithoutChineseTriggerWords() {
+        // 触发条件由路由与提示词承担，代码只做机械提取
+        assertEquals("bean2", ReflectionTestUtils.invokeMethod(service, "extractUsernameFromTask",
+                "查看 bean2 的访问概览"));
+    }
+
+    @Test
+    void shouldReturnNullWhenMultipleUsernameCandidates() {
+        assertNull(ReflectionTestUtils.invokeMethod(service, "extractUsernameFromTask",
+                "compare bean2 and bean3"));
     }
 
     private AiAgent sampleAgent(int maxSteps) {

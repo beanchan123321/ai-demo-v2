@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <configuration>
     <springProperty scope="context" name="appName" source="spring.application.name" defaultValue="ai-agent-service"/>
+    <!-- 字段语义来源决策日志级别：稳定配置由 Nacos（ai-agent-service.yaml）覆盖 -->
+    <springProperty scope="context" name="semanticTraceLevel"
+                    source="ai-agent.semantic.trace-level" defaultValue="INFO"/>
     <property name="LOG_DIR" value="${LOG_DIR:-logs}"/>
     <property name="LOG_PATTERN"
               value="%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{traceId:-}] %-5level %logger{36} - %msg%n"/>
@@ -56,6 +59,8 @@
         <neverBlock>false</neverBlock>
         <appender-ref ref="ERROR_FILE"/>
     </appender>
+
+    <logger name="dataset-semantic" level="${semanticTraceLevel}"/>
 
     <root level="INFO">
         <appender-ref ref="CONSOLE"/>

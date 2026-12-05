@@ -89,6 +89,10 @@ ai-agent:
   # 数仓专家编码：取数 SOP 常驻、数据集参数校验、人员访问确定性渲染都按它判断。
   # 换一个 Agent 承接数据集能力时只改这里，代码里不再出现承接编码。
   dataset-specialist-code: ${AI_AGENT_DATASET_SPECIALIST_CODE:dw-data-specialist}
+  # 字段语义来源（DECLARED/INFERRED）决策日志级别。属于稳定部署配置，
+  # 生产可在 Nacos ai-agent-service.yaml 覆盖，无需改代码或重新打包。
+  semantic:
+    trace-level: ${AI_AGENT_SEMANTIC_TRACE_LEVEL:INFO}
   # 账号/权限/访问概览类能力的承接专家（代码只按此配置识别，不写死编码）
   user-access-specialist-code: ${AI_AGENT_USER_ACCESS_SPECIALIST_CODE:admin-ops-specialist}
   # 允许直接调用 ontology_action_dispatch 的领域专家名单（能力边界）

@@ -95,7 +95,7 @@
 - 字典：`DICTIONARY.md` 补 `semantic_role` 列说明，概览列数 11 → 12。
 
 ### Phase 2: Agent 改读声明（去掉列名正则）
-**Status:** pending
+**Status:** done（2026-12-05）
 
 - `DatasetQuestionParser` 的 `findUserField/findUriField/findModuleField/findUserLabelField/findUserKeyField` 改为**先读 `semanticRole`**，正则降级为兜底，并在日志里区分命中来源。
 - `extractUsernameFromTask` 的中文触发词迁出：触发条件交给提示词，代码只保留「从文本里取英文标识符」的机械提取。
@@ -103,6 +103,15 @@
 
 验收：新增一个列名完全不规范的数据集（如 `col_a/col_b/col_c` 但已声明角色），Agent 的人员/路径/模块统计仍正确。
 风险：老数据集未声明 → 必须保留正则兜底，否则回归；用 Phase 0 基线做对照。
+
+实现与证据（ADV-195）：
+
+- `findUserFields` 先按 `PERSON_ID → PERSON_NAME` 顺序取声明列；`findUriField`/`findModuleField`/`findUserLabelField`/`findUserKeyField` 同样声明优先，未声明才回落到原列名/显示名正则，存量数据集行为不变。
+- `extractUsernameFromTask` 删除「角色/权限/账号/用户」中文触发词判断，只保留唯一英文标识符的机械提取；是否查账号权限由路由与提示词决定。
+- 来源日志用独立 logger `dataset-semantic`，输出 `source=DECLARED|INFERRED`；级别由 `ai-agent.semantic.trace-level` 控制（默认 INFO，Nacos `ai-agent-service.yaml` 可覆盖，无需改代码）。
+- 新增测试：不规范列名（`col_a/col_b/col_c/col_d`）仅靠声明即可识别；声明与正则冲突时声明优先；无中文触发词仍能提取用户名；多候选时返回空。
+- 全量回归：`api/ai-agent-service` 110 项测试 0 失败；部署新镜像后 Phase 0 基线 **8/8 PASS**（`baseline-20261205-111506.json`）；运行日志实测出现 `source=DECLARED field=access_uri` 与 `source=INFERRED field=service_name`。
+- GitNexus：risk `low`，changed 9，affected 0。
 
 ### Phase 3: 确定性回答文案外置
 **Status:** pending
@@ -145,7 +154,7 @@
 
 | 发现 | 来源 | 去向 |
 | --- | --- | --- |
-| 用户名/路径/模块字段识别仍靠正则 | ADV-193 收尾 | Phase 2 |
+| 用户名/路径/模块字段识别仍靠正则 | ADV-193 收尾 | Phase 2 已改为声明优先、正则兜底（ADV-195） |
 | `DatasetQuestionParser` 意图词表为代码常量 | ADV-193 收尾 | 暂留（跨业务通用），Phase 5 复核 |
 | 确定性回答文案未抽消息目录 | ADV-193 收尾 | Phase 3 |
 | `task_packet.py` 无关闭态 | ADV-193 收口 | Phase 5 |
@@ -163,3 +172,4 @@
 | 2026-12-05 | 基线用例去硬编码 | 「本周按天」不再写死合计 42，改为 cases.json 声明正则 + 脚本做明细求和比对；当日新增日志不再误报 | `0796f55`、`.artifacts/agent-e2e/baseline-20261205-105827.json`（8/8） |
 | 2026-12-05 | Phase 1 语义角色（ADV-194） | V7 加列并回填日志数据集；catalog 返回 DECLARED/INFERRED；新增声明接口与 4 项保留测试；data-warehouse 全模块测试 0 失败 | `e5f88c3`、Flyway v7 success=1 |
 | 2026-12-05 | Phase 1 收口基线 | 部署新镜像后全量 8/8 PASS | `.artifacts/agent-e2e/baseline-20261205-105827.json` |
+| 2026-12-05 | Phase 2 声明优先（ADV-195） | 人员/路径/模块字段先读 semanticRole；用户名提取去掉中文触发词；来源日志可配置级别 | `baseline-20261205-111506.json`（8/8）、`api/ai-agent-service` 110 项测试 0 失败 |

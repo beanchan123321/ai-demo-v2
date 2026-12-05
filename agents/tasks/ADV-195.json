@@ -1,0 +1,106 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-195",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "Phase 2：DatasetQuestionParser 的人员/路径/模块字段识别改为先读数据集字段的 semanticRole 声明（PERSON_ID/PERSON_NAME/URI/MODULE），列名正则仅作存量兜底；用户名字提取去掉中文触发词判断，触发条件交给路由与提示词，代码只保留机械的英文标识符提取。",
+  "acceptance": [
+    {
+      "id": "AC-195-1",
+      "input": "字段名为 col_a/col_b/col_c，但 semanticRole 分别声明为 PERSON_ID/PERSON_NAME/URI 的数据集卡片",
+      "expected": "findUserKeyField/findUserLabelField/findUriField 返回对应列，不依赖列名"
+    },
+    {
+      "id": "AC-195-2",
+      "input": "semanticRole 声明为 MODULE 的字段",
+      "expected": "findModuleField 优先返回该列"
+    },
+    {
+      "id": "AC-195-3",
+      "input": "未声明 semanticRole 的存量卡片",
+      "expected": "仍按原正则兜底返回，行为不变"
+    },
+    {
+      "id": "AC-195-4",
+      "input": "已声明角色与正则都能命中但结果不同的卡片",
+      "expected": "声明优先，且日志标明来源 DECLARED/INFERRED"
+    },
+    {
+      "id": "AC-195-5",
+      "input": "extractUsernameFromTask 传入不含中文触发词但含唯一英文标识符的任务",
+      "expected": "仍能提取该标识符（触发判断不再由代码承担）"
+    },
+    {
+      "id": "AC-195-6",
+      "input": "api/ai-agent-service 模块测试 + Agent 基线",
+      "expected": "测试通过，基线 8/8 不回归"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/DatasetQuestionParser.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java",
+      "api/ai-agent-service/src/main/resources/logback-spring.xml",
+      "api/ai-agent-service/src/main/resources/application.yaml",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/DatasetQuestionParserTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/AgentOrchestratorServiceTest.java"
+    ],
+    "forbidden": [
+      "web/**",
+      "ops/**",
+      "pom.xml",
+      "api/data-warehouse/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/backend-standards.md",
+    ".agent/rules/testing-standards.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/DatasetQuestionParser.java",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/enums/SemanticRole.java"
+  ],
+  "verify": [
+    "java-compile",
+    "java-verify",
+    "gitnexus-detect-changes",
+    "system-verify"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/DatasetQuestionParser.java",
+    "api/ai-agent-service/src/test/java/com/aidemo/api/agent/DatasetQuestionParserTest.java"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": null,
+    "task_key": "ADV-195",
+    "issue_key": "ADV-195",
+    "parent_key": "ADV-78",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "READY"
+}

@@ -207,6 +207,32 @@ class DatasetQuestionParserTest {
     }
 
     @Test
+    void shouldResolveFieldsByDeclaredSemanticRoleWhenColumnNamesAreOpaque() {
+        JsonNode card = cardWithRoles(new String[][]{
+                {"col_a", "操作员编号", "PERSON_ID"},
+                {"col_b", "操作员", "PERSON_NAME"},
+                {"col_c", "访问地址", "URI"},
+                {"col_d", "所属模块", "MODULE"}});
+
+        assertEquals("col_a", DatasetQuestionParser.findUserKeyField(card));
+        assertEquals("col_b", DatasetQuestionParser.findUserLabelField(card));
+        assertEquals("col_c", DatasetQuestionParser.findUriField(card));
+        assertEquals("col_d", DatasetQuestionParser.findModuleField(card));
+        assertEquals(List.of("col_a", "col_b"), DatasetQuestionParser.findUserFields(card));
+    }
+
+    @Test
+    void shouldPreferDeclaredRoleOverConflictingColumnNameRegex() {
+        // user_id 会被正则命中，但数据集已声明 col_b 才是人员名称列：以声明为准
+        JsonNode card = cardWithRoles(new String[][]{
+                {"user_id", "用户ID", ""},
+                {"col_b", "操作员", "PERSON_NAME"}});
+
+        assertEquals(List.of("col_b"), DatasetQuestionParser.findUserFields(card));
+        assertEquals("col_b", DatasetQuestionParser.findUserLabelField(card));
+    }
+
+    @Test
     void shouldDeriveModuleFromPathSegments() {
         assertEquals("monitor", DatasetQuestionParser.moduleOf("/api/monitor/overview", "其他"));
         assertEquals("admin", DatasetQuestionParser.moduleOf("/api/v1/admin/user/list?x=1", "其他"));
@@ -298,6 +324,23 @@ class DatasetQuestionParserTest {
             }
             if (!row[4].isBlank()) {
                 node.put("description", row[4]);
+            }
+        }
+        return card;
+    }
+
+    /** 仅声明语义角色的最小卡片：name / displayName / semanticRole */
+    private static JsonNode cardWithRoles(String[][] fields) {
+        ObjectNode card = MAPPER.createObjectNode();
+        card.put("datasetId", "1");
+        card.put("name", "测试数据集");
+        ArrayNode array = card.putArray("fields");
+        for (String[] row : fields) {
+            ObjectNode node = array.addObject();
+            node.put("name", row[0]);
+            node.put("displayName", row[1]);
+            if (!row[2].isBlank()) {
+                node.put("semanticRole", row[2]);
             }
         }
         return card;
