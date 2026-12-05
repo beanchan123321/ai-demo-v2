@@ -21,6 +21,15 @@ public interface AiToolRegistryMapper {
 
     int updateEnabled(@Param("id") long id, @Param("enabled") boolean enabled);
 
+    /**
+     * 只更新治理元数据（风险等级、权限码），不动端点与启停状态。
+     *
+     * <p>治理对齐以本体动作为准，端点字段属于注册表自身事实，不能被对齐覆盖。
+     */
+    int updateGovernanceMetadata(@Param("id") long id,
+                                 @Param("riskLevel") String riskLevel,
+                                 @Param("requiredPerm") String requiredPerm);
+
     int insertRestTool(AiToolRegistry tool);
 
     int updateRestTool(AiToolRegistry tool);

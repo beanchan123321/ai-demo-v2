@@ -64,6 +64,14 @@
         WHERE id = #{id}
     </update>
 
+    <update id="updateGovernanceMetadata">
+        UPDATE ai_tool_registry
+        SET risk_level = #{riskLevel},
+            required_perm = #{requiredPerm},
+            updated_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{id}
+    </update>
+
     <insert id="insertRestTool">
         INSERT INTO ai_tool_registry (id, code, name, description, target_service, http_method, endpoint_path,
                                       input_schema_json, request_body_template, risk_level, required_perm,

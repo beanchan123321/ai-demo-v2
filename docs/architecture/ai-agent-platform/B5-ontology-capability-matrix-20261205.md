@@ -30,7 +30,7 @@
 | `ont_data_binding`（启用） | 19 | 18 类各 1 条，`User` 多 1 条（脱敏用） |
 | `ont_knowledge_binding`（启用） | 3 | `User→KB_SPACE`、`User→KB_DOCUMENT`、`Role→KB_SPACE` |
 | `ont_class.approval_status` | 18×`DRAFT` | 无一个类进入审批通过态 |
-| `ai_tool_registry` | 47 | 启用 6（`ontology_*` + `monitor_alert_query`），停用 41（全部业务工具） |
+| `ai_tool_registry` | 47 → 48（V28 后） | 启用 6（`ontology_*` + `monitor_alert_query`），停用 41 → 42（V28 补 `dw_ai_dataset_catalog` 停用行） |
 | `ai_skill` | 6 | 全部 `PUBLISHED` |
 | 漂移检查结果 | 65 项 | `driftedCount=0`、`degradedCount=0`（该结果不可信，见 §5.3） |
 
@@ -42,7 +42,7 @@
 
 | 本体类 | 平台基础 | 属性 | 关系 | 数据绑定 | 知识绑定 | 动作 | 发现 | 预览 | 动作 | 判定 |
 | --- | :---: | ---: | ---: | ---: | ---: | ---: | :---: | :---: | :---: | --- |
-| `DwDataset` | ✗ | 10 | 2 | 1 | 0 | 7 | ✓ | ✓ | ✓ | 完整（`dw_ai_dataset_catalog` 缺注册行，见 G1） |
+| `DwDataset` | ✗ | 10 | 2 | 1 | 0 | 7 | ✓ | ✓ | ✓ | 完整（G1 已由 B6-4 补齐停用注册行） |
 | `Document` | ✗ | 4 | 2 | 1 | 0 | 6 | ✓ | ✓ | ✓ | 完整（工具停用属 V19 设计） |
 | `Role` | ✓ | 5 | 3 | 1 | 1 | 6 | ✓ | ✓ | ✓ | 完整（G4 已由 ADV-205 解决） |
 | `User` | ✓ | 8 | 6 | 2 | 2 | 5 | ✓ | ✓ | ✓ | 完整（G5 已由 ADV-207 解决） |
@@ -51,7 +51,7 @@
 | `DwSyncTask` | ✗ | 11 | 1 | 1 | 0 | 3 | ✓ | ✓ | ✓ | 完整 |
 | `DwMaterializedTable` | ✗ | 7 | 0 | 1 | 0 | 2 | ✓ | ✓ | ✓ | 完整 |
 | `Permission` | ✓ | 5 | 1 | 1 | 0 | 2 | ✓ | ✓ | ✓ | 完整 |
-| `WikiPage` | ✗ | 3 | 1 | 1 | 0 | 2 | ✓ | ✓ | ✓ | 完整（工具权限码缺失，见 G6） |
+| `WikiPage` | ✗ | 3 | 1 | 1 | 0 | 2 | ✓ | ✓ | ✓ | 完整（G6 已由 B6-4 补齐 `required_perm`） |
 | `DwDatasource` | ✗ | 8 | 2 | 1 | 0 | 1 | ✓ | ✓ | ✓ | 完整 |
 | `KnowledgeBase` | ✗ | 2 | 2 | 1 | 0 | 1 | ✓ | ✓ | ✓ | 完整 |
 | `AccessAuditLog` | ✓ | 12 | 1 | 1 | 0 | 0 | ✗ | ✓ | ✗ | 缺动作 + 脱敏 |
@@ -174,7 +174,7 @@ OperationLog --OPERATED_BY--> User
 
 规则只使用结构常量，不写业务列名、业务术语或 Agent 编码；漂移文案走 `ontology.messages.action-drift-*` 消息键（权威值在 Nacos `ontology-service.yaml`，`application.yaml` 只做本地兜底）。存量 43 个动作（41 TOOL + 2 SKILL）按现有数据回放均保持 `SYNCED`：41 个 TOOL 端点非空且以 `/` 开头，参数映射均合法，两个带路径占位符的动作（`kb_reindex_space`、`kb_reindex_document`）映射完整。
 
-**仍不覆盖的边界**：规则是静态结构校验，不请求下游验证路由是否真实存在，也不校验 `param_mapping_json` 的下游参数名是否与接口签名一致——这两类只能在运行时分派失败时暴露。`target_code` 注册行一致性仍由 B6-4（G1）处理。
+**仍不覆盖的边界**：规则是静态结构校验，不请求下游验证路由是否真实存在，也不校验 `param_mapping_json` 的下游参数名是否与接口签名一致——这两类只能在运行时分派失败时暴露。`target_code` 注册行一致性由 B6-4（ADV-230）的 `governance-report` 覆盖。
 
 ---
 
@@ -327,13 +327,13 @@ Run 最终 `status=COMPLETED`，`final_answer` 取的是**最后一步**的结�
 
 | 编号 | 缺口 | 影响 | 证据 | 优先级 |
 | --- | --- | --- | --- | --- |
-| G1 | `dw_dataset_catalog` 的 `target_code` 在注册表连停用行都没有（其余 40 个都有） | 元数据不一致；不影响直连执行 | `ont_action.target_code` vs `ai_tool_registry` | P2 |
+| G1 | ~~`dw_dataset_catalog` 的 `target_code` 在注册表连停用行都没有~~（已解决 B6-4 / V28 补停用行） | 元数据不一致；不影响直连执行 | `ont_action.target_code` vs `ai_tool_registry` | P2 |
 | G2 | V19 之后工具表不再承载业务动作的权限/风险/审计 | 治理元数据只剩 `ont_action`，缺"工具级审计开关" | `V19__20261204_retire_direct_business_tools.sql` | P1 |
 | G3 | 漂移检查只验服务名白名单，不验 `endpoint_path` / 参数映射 / 目标注册 | `driftedCount=0` 无法证明动作可跑通 | `OntGovernanceService.java:369-378`、`OntologyDownstreamClient.java:108-110` | P1 |
 | G4 | Skill 把业务 400 当成功，Run 报 `COMPLETED` | 用户看到"已完成"但什么都没查到 | 运行 `387479419133886464`；`dispatchSkillAction` 4366/4377 | P0 |
 | G5 | `required_slots` 无运行时校验 | 缺参动作直接打下游，可能产生半写 | `rg requiredSlots` 无校验点 | P0 |
-| G6 | `kb_wiki_lookup` 工具侧 `required_perm` 为空 | 两条执行路径权限口径不一致 | `ont_action` vs `ai_tool_registry` | P1 |
-| G7 | 8 个写动作风险等级在工具表被降为 `MEDIUM` | 若以工具表做审批门禁会漏批 | §7.3 表 | P1 |
+| G6 | ~~`kb_wiki_lookup` 工具侧 `required_perm` 为空~~（已解决 B6-4） | 两条执行路径权限口径不一致 | `ont_action` vs `ai_tool_registry` | P1 |
+| G7 | ~~8 个写动作风险等级在工具表被降为 `MEDIUM`~~（已解决 B6-4 / V28 升 HIGH） | 若以工具表做审批门禁会漏批 | §7.3 表 | P1 |
 | ~~G8~~ | 6 个类无任何动作，且发现层看不到它们 | 已修复（ADV-211）：`GET /api/ontology/classes/catalog` 返回全部在用类（含 `actionCount=0`），ADV-212 注册 `ontology_list_classes` 工具 | §3 判定列 | P1 → done |
 | ~~G9~~ | `ontology_list_actions` 不过滤 `enabled` | 已修复（ADV-211）：`POST /api/ontology/actions/available` 只返回 `enabled=1`；管理端全量接口语义不变 | `OntBindingMapper.xml:111-123` | P1 → done |
 | ~~G10~~ | 2 个 Skill 的 `instructions_md` 含控制字符（`admin-role-audit-sop` BEL+CR、`admin-user-offboarding-sop` BEL） | 已修复（ADV-228）：按语义还原被吞字母并整段重写；§10.3 复核更正「6 个全含 + 字面 `\n`」为误判 | §10.3 | P1 → done |
@@ -341,7 +341,7 @@ Run 最终 `status=COMPLETED`，`final_answer` 取的是**最后一步**的结�
 | G12 | `approval_status` 全 `DRAFT` 但无门禁 | 未审批本体可被全量使用 | §8 | P1 |
 | G13 | 三个日志类 `ip` 无脱敏 | 明文 IP 进入 Agent 上下文与回答 | §9 | P1 |
 | G14 | `AgentRunMetric` / `AgentStepAudit` 属性为 0 | 语义上下文无字段，只能靠数据绑定 | §4.2 | P2 |
-| G15 | 只读动作风险词汇 `LOW` vs `READ` 不统一 | 跨表比较会误判 | §7.3 | P2 |
+| G15 | ~~只读动作风险词汇 `LOW` vs `READ` 不统一~~（已解决 B6-4：映射配置化 `LOW→READ`，库内差异 0） | 跨表比较会误判 | §7.3 | P2 |
 | G16 | 没有任何 METRIC 属性（135 属性全 `ATTRIBUTE`） | 指标类问题只能靠 `metrics` 运行时计算 | §2 | P2 |
 | G17 | 两个 Skill 未绑定业务工具 | "Skill 编排"实际是通用工具拼装 | §5.2 | P2 |
 | ~~G18~~ | `admin-ops-specialist` 与两个 admin Skill 不在任何迁移里，只存在于当前运行库 | 已修复（ADV-229）：V27 以 `NOT EXISTS` 幂等补齐 Agent、两个 Skill 与各 6 个本体工具绑定；空库重放 V1~V27 达到 5 Agent / 6 Skill | 空库重放 `ai_agent_pre_v26b` + 现有库校验和 | P1 → done |
@@ -357,7 +357,8 @@ Run 最终 `status=COMPLETED`，`final_answer` 取的是**最后一步**的结�
 | G10 | 已解决（ADV-228） | V26 按原文语义重写 5 个 Skill、`REPLACE` 修正 1 个；空库重放 V1~V26 后 6 个 Skill 的 BEL/CR/NUL 字节全 0，LF 真实存在 |
 | G11 | 已解决（ADV-228） | 提示词统一走 `ontology_action_dispatch` / `ontology_list_*`；`ai_skill_tool_rel` 与 `ai_agent_tool_rel` 中指向「不存在或 `enabled=0`」工具的绑定为 0 行 |
 | G18 | 已解决（ADV-229） | V27 补齐 `admin-ops-specialist` / `admin-role-audit-sop` / `admin-user-offboarding-sop`；空库重放后 5 Agent / 6 Skill，三个主体各 6 个本体工具绑定且无重复 |
-| G1、G6–G9、G12–G17 | 待处理 | 按 §12 子批顺序推进，状态同步至计划文档「B6 子批进度」 |
+| G1、G6、G7、G15 | 已解决（B6-4 / ADV-230） | V28 修数 + `governance-report/align` 数据驱动比对 |
+| G8–G9、G12–G14、G16–G17 | 待处理 | 按 §12 子批顺序推进，状态同步至计划文档「B6 子批进度」 |
 
 ---
 
@@ -370,14 +371,14 @@ Run 最终 `status=COMPLETED`，`final_answer` 取的是**最后一步**的结�
 | B6-1 | 漂移检查补盲区：区分"服务名可达"与"端点/参数可用"，并把 V19 后的治理面（`ont_action` 为唯一事实源）写进结论 | G2、G3 | `api/ontology-service`（done：ADV-209） |
 | B6-2a | Skill 执行语义：按工具 schema 裁剪参数、业务错误计入失败 | G4 | `api/ai-agent-service`（done：ADV-205） |
 | B6-2b | 动作分派前校验 `required_slots`，按 `param_mapping_json` 解析双层命名 | G5 | `api/ontology-service`（done：ADV-207） |
-| B6-3 | 发现层补全：新增"列类"能力（或恢复 `ontology_class_list`），`listActions` 过滤 `enabled` | G8、G9 | `api/ontology-service` + 注册表数据 |
-| B6-4 | 治理元数据对齐：权限码、风险等级、`READ/LOW` 词汇统一 | G6、G7、G15 | 数据 + 校验脚本 |
+| B6-3 | 发现层补全：新增"列类"能力（或恢复 `ontology_class_list`），`listActions` 过滤 `enabled` | G8、G9 | `api/ontology-service` + 注册表数据（done：ADV-211/212） |
+| B6-4 | 治理元数据对齐：权限码、风险等级、`READ/LOW` 词汇统一 | G1、G6、G7、G15 | `api/ai-agent-service` + 数据（done：ADV-230） |
 | B6-5 | 脱敏补齐：日志类 `ip` 脱敏规则 + 绑定配置 | G13 | 数据 + `api/ontology-service` 校验 |
 | B6-6 | 审批门禁：`approval_status` 参与运行时判定（或明确废弃该字段） | G12 | `api/ontology-service` |
 | B6-7 | Skill 提示词数据修复：去控制字符、还原换行、剔除不存在工具 | G10、G11 | Flyway 数据修复 |
 | B6-8 | 属性/指标补全：`AgentRunMetric`、`AgentStepAudit` 属性声明与 METRIC 支持 | G14、G16、G17 | `api/ontology-service` + 数据 |
 
-依赖顺序：**B6-2 最先做**（它直接造成"每次都答错"，且不需要任何策略决定）→ B6-1 → B6-3 → 其余可并行。B6-4 里的 `G1` 只是补一条停用行，可随手并入 B6-4。
+依赖顺序：**B6-2 最先做**（它直接造成"每次都答错"，且不需要任何策略决定）→ B6-1 → B6-3 → 其余可并行。B6-4 已并入 `G1`（补停用行）并升级为数据驱动比对：`governance-report` 报差异、`governance-align` 按动作单向对齐，比对规则全部来自 `ai-agent.tool-governance.*`。
 
 ---
 

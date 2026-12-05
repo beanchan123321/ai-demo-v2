@@ -8,8 +8,6 @@ import com.aidemo.api.agent.entity.AiToolRegistry;
 import com.aidemo.api.agent.service.McpSyncService;
 import com.aidemo.api.agent.service.ToolResponseCache;
 import com.aidemo.api.agent.service.ToolResultTrimmer;
-import com.aidemo.common.auth.InternalAuthToken;
-import com.aidemo.common.util.ServletRequestUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,14 +17,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.util.UriComponentsBuilder;
 
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
-import java.nio.charset.StandardCharsets;
-import java.security.InvalidKeyException;
-import java.security.NoSuchAlgorithmException;
 import java.util.Collection;
 import java.util.HashSet;
-import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -45,7 +37,6 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 public class PlatformToolExecutor {
 
-    private static final String HMAC_ALGORITHM = "HmacSHA256";
     private static final Pattern PATH_PARAM = Pattern.compile("\\{([A-Za-z0-9_]+)}");
     private static final Pattern BODY_TOKEN = Pattern.compile("\\{\\{([A-Za-z0-9_]+)}}");
     private static final Set<String> SUPPORTED_METHODS =
@@ -183,26 +174,7 @@ public class PlatformToolExecutor {
                                                                TenantContext.Ctx ctx,
                                                                String traceId,
                                                                String idempotencyKey) {
-        long ts = System.currentTimeMillis() / 1000L;
-        String userIdStr = String.valueOf(ctx.userId());
-        String tenantIdStr = String.valueOf(ctx.tenantId());
-        String tsStr = String.valueOf(ts);
-        String token = InternalAuthToken.get();
-        spec.header("X-Tenant-Id", tenantIdStr)
-                .header("X-Tenant-Sig", ServletRequestUtil.signTenant(token, userIdStr, tenantIdStr, tsStr))
-                .header("X-User-Id", userIdStr)
-                .header("X-Operator-Id", userIdStr)
-                .header("X-User-Ts", tsStr)
-                .header("X-User-Sig", signIdentity(token, userIdStr, tsStr))
-                .header("X-Trace-Id", traceId == null ? "" : traceId)
-                .header("X-Internal-Token", token);
-        if (ctx.username() != null && !ctx.username().isBlank()) {
-            spec.header("X-Operator-Name", ctx.username());
-        }
-        if (idempotencyKey != null && !idempotencyKey.isBlank()) {
-            spec.header("X-Idempotency-Key", idempotencyKey);
-        }
-        return spec;
+        return PlatformRequestSigner.apply(spec, ctx, traceId, idempotencyKey);
     }
 
     /**
@@ -309,16 +281,6 @@ public class PlatformToolExecutor {
     private record ResolvedPath(String path, Set<String> consumed) {}
 
     public static String signIdentity(String internalToken, String userId, String ts) {
-        if (internalToken == null || internalToken.isBlank()) {
-            return "";
-        }
-        try {
-            Mac mac = Mac.getInstance(HMAC_ALGORITHM);
-            mac.init(new SecretKeySpec(internalToken.getBytes(StandardCharsets.UTF_8), HMAC_ALGORITHM));
-            byte[] raw = mac.doFinal((userId + ":" + ts).getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(raw);
-        } catch (NoSuchAlgorithmException | InvalidKeyException e) {
-            return "";
-        }
+        return PlatformRequestSigner.signIdentity(internalToken, userId, ts);
     }
 }

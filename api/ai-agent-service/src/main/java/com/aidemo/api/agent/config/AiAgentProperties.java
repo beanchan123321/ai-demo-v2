@@ -134,6 +134,18 @@ public class AiAgentProperties {
      */
     private ErrorMessages errorMessages = new ErrorMessages();
 
+    /**
+     * 治理一致性检查的比对口径。
+     *
+     * <p>本体动作与工具注册表是两套词表：动作侧用 {@code LOW/MEDIUM/HIGH}，工具侧用
+     * {@code READ/MEDIUM/HIGH}。两者含义相同但字面不同，裸比较会产生大量假差异。
+     * 这里用配置声明等价关系（默认 {@code LOW -> READ}），换词表只改配置。
+     *
+     * <p>{@code actionCatalogPath} 是动作目录的读取路径，默认取本体中枢的全量动作接口；
+     * 换成别的治理接口时只改配置。
+     */
+    private Governance toolGovernance = new Governance();
+
     /** 单条「动作词 -> 路径片段」映射，字段名必须是 ASCII。 */
     @Data
     public static class ActionUriToken {
@@ -889,6 +901,34 @@ public class AiAgentProperties {
         if (!target.contains(trimmed)) {
             target.add(trimmed);
         }
+    }
+
+    /**
+     * 治理一致性检查配置。
+     *
+     * <p>只声明「怎么比」，不声明「比哪些业务编码」：被比较的动作来自本体中枢，
+     * 工具来自注册表，两侧都是数据。
+     */
+    @Data
+    public static class Governance {
+        /**
+         * 风险等级等价词表：键为动作侧取值，值为工具侧取值。
+         *
+         * <p>默认 {@code LOW -> READ}，其余等级同名等价。配置里只需声明「不同名」的那部分。
+         */
+        private Map<String, String> riskLevelEquivalents = new LinkedHashMap<>(Map.of("LOW", "READ"));
+
+        /** 工具注册表认可的风险等级集合（写入校验与一致性检查共用）。 */
+        private List<String> allowedToolRiskLevels = new ArrayList<>(List.of("READ", "MEDIUM", "HIGH"));
+
+        /** 读取本体动作目录的路径（相对 ontology-service 基址）。 */
+        private String actionCatalogPath = "/api/ontology/actions/list";
+
+        /** 动作目录所在服务的注册名（对应 {@link #getServiceUrls()} 的键）。 */
+        private String actionCatalogService = "ontology-service";
+
+        /** 一致性检查的调用超时（毫秒）。 */
+        private long timeoutMs = 8000L;
     }
 
 }

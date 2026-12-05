@@ -1,0 +1,126 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-230",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "B6-4（G1/G6/G7/G15）：把工具注册表与本体动作的治理元数据口径统一为「以 ont_action 为唯一事实源」，并提供数据驱动的一致性报告与对齐能力，口径差异只由配置声明。",
+  "acceptance": [
+    {
+      "id": "AC-230-1",
+      "input": "现有 ai_agent 库执行 V28",
+      "expected": "按 LOW→READ 映射比较，TOOL 动作与注册行的风险等级、权限码差异为 0；dw_ai_dataset_catalog 存在注册行且 enabled=0"
+    },
+    {
+      "id": "AC-230-2",
+      "input": "POST /api/agent/tools/governance-report",
+      "expected": "返回 consistent=true、findings=[]，且报告不含任何业务动作编码分支逻辑"
+    },
+    {
+      "id": "AC-230-3",
+      "input": "POST /api/agent/tools/governance-align（重复调用）",
+      "expected": "首次把差异写回 ont_action 口径；再次调用 changes 为空，幂等"
+    },
+    {
+      "id": "AC-230-4",
+      "input": "修改 ai-agent.tool-governance.risk-level-equivalents / allowed-tool-risk-levels",
+      "expected": "比较与写入校验随之变化，Java 代码无需改动"
+    },
+    {
+      "id": "AC-230-5",
+      "input": "api/ai-agent-service 全量测试",
+      "expected": "0 失败"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/ai-agent-service/src/main/resources/db/migration/V28__20261205_align_tool_governance_metadata.sql",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/client/OntologyActionCatalogClient.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/client/PlatformRequestSigner.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/client/PlatformToolExecutor.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/ToolGovernanceConsistencyService.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/ToolRegistryService.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/controller/ToolRegistryController.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/RestClientConfig.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/mapper/AiToolRegistryMapper.java",
+      "api/ai-agent-service/src/main/resources/mapper/AiToolRegistryMapper.xml",
+      "api/ai-agent-service/src/main/resources/application.yaml",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/ToolRegistryServiceTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/ToolGovernanceConsistencyServiceTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/config/AiAgentPropertiesBindingTest.java"
+    ],
+    "forbidden": [
+      "common/**",
+      "gateway/**",
+      "web/**",
+      "ops/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/mandatory-delegation.md",
+    ".agent/rules/db-schema-sync.md",
+    ".agent/rules/backend-standards.md",
+    "docs/architecture/ai-agent-platform/B5-ontology-capability-matrix-20261205.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
+  ],
+  "verify": [
+    "java-compile",
+    "java-verify"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-DATABASE",
+      "version": "1.1.0",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-SECURITY",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/ai-agent-service/src/main/resources/db/migration/V28__20261205_align_tool_governance_metadata.sql",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/client/OntologyActionCatalogClient.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/client/PlatformRequestSigner.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/ToolGovernanceConsistencyService.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/RestClientConfig.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/controller/ToolRegistryController.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/ToolRegistryService.java",
+    "api/ai-agent-service/src/main/resources/application.yaml"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": null,
+    "task_key": "ADV-230",
+    "parent_key": "ADV-78",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING"
+}

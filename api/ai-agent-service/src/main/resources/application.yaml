@@ -166,6 +166,18 @@ ai-agent:
     - dw-data-specialist
     - admin-ops-specialist
     - kb-qa-specialist
+  # 治理一致性口径：动作侧词表与工具侧词表的等价关系、工具侧允许值、动作目录来源。
+  # 只声明「怎么比」，不声明「比哪些业务编码」——被比较的数据来自两张表。
+  tool-governance:
+    risk-level-equivalents:
+      LOW: READ
+    allowed-tool-risk-levels:
+      - READ
+      - MEDIUM
+      - HIGH
+    action-catalog-service: ontology-service
+    action-catalog-path: /api/ontology/actions/list
+    timeout-ms: ${AI_AGENT_GOVERNANCE_TIMEOUT_MS:8000}
   # 编排层回灌给模型的反馈文案。{xxx} 由代码填充运行时事实；
   # 措辞本身属于模型可见契约，放配置便于评审与调整，不散落在 Java 分支里。
   feedback:

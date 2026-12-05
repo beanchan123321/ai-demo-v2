@@ -211,4 +211,25 @@ class AiAgentPropertiesBindingTest {
         assertTrue(neither.resolveRewriteModelAliases().isEmpty(),
                 "两处都未配置时返回空链，由调用方走显式兜底");
     }
+
+    @Test
+    @DisplayName("治理口径来自配置：风险等价词表、允许等级与动作目录来源可绑定")
+    void governanceBindsFromApplicationYaml() throws Exception {
+        StandardEnvironment environment = new StandardEnvironment();
+        List<PropertySource<?>> sources =
+                new YamlPropertySourceLoader().load("application", new ClassPathResource("application.yaml"));
+        sources.forEach(source -> environment.getPropertySources().addLast(source));
+        AiAgentProperties properties = Binder.get(environment)
+                .bind("ai-agent", Bindable.of(AiAgentProperties.class))
+                .orElseThrow(() -> new IllegalStateException("ai-agent 配置绑定失败"));
+
+        AiAgentProperties.Governance governance = properties.getToolGovernance();
+        assertNotNull(governance);
+        assertEquals("READ", governance.getRiskLevelEquivalents().get("LOW"),
+                "动作侧 LOW 与工具侧 READ 的等价关系必须来自配置");
+        assertEquals(List.of("READ", "MEDIUM", "HIGH"), governance.getAllowedToolRiskLevels());
+        assertEquals("ontology-service", governance.getActionCatalogService());
+        assertEquals("/api/ontology/actions/list", governance.getActionCatalogPath());
+        assertTrue(governance.getTimeoutMs() > 0);
+    }
 }

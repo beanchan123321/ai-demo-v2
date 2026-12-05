@@ -10,6 +10,7 @@ import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.id.SnowflakeIdGenerator;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -34,11 +35,12 @@ class ToolRegistryServiceTest {
     private AiToolRegistryMapper toolMapper;
 
     private ToolRegistryService service;
+    private AiAgentProperties props;
 
     @BeforeEach
     void setUp() throws Exception {
         // 文案权威源是 application.yaml / Nacos，Java 侧不留默认副本，测试也从真实 YAML 取文案
-        AiAgentProperties props = propertiesFromYaml();
+        props = propertiesFromYaml();
         service = new ToolRegistryService(toolMapper, new SnowflakeIdGenerator(1, 1), new ObjectMapper(),
                 new AgentErrorMessages(props), props);
     }
@@ -147,5 +149,39 @@ class ToolRegistryServiceTest {
 
         BusinessException ex = assertThrows(BusinessException.class, () -> service.save(req));
         assertTrue(ex.getMessage().contains("JSON 对象"));
+    }
+
+    @Test
+    @DisplayName("风险等级白名单来自配置：默认词表外的取值被拒绝")
+    void save_riskLevelOutsideConfiguredWhitelist_rejected() {
+        AgentDtos.ToolSaveReq req = new AgentDtos.ToolSaveReq(
+                null, "legacy_risk_tool", "旧词表工具", "desc",
+                "admin-api", "POST", "/api/admin/user/detail", null, null,
+                "WRITE", null, null, true);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> service.save(req));
+        assertTrue(ex.getMessage().contains("风险等级"));
+    }
+
+    @Test
+    @DisplayName("风险等级白名单来自配置：配置追加取值后无需改代码即可写入")
+    void save_riskLevelAddedByConfiguration_accepted() {
+        props.getToolGovernance().setAllowedToolRiskLevels(List.of("READ", "MEDIUM", "HIGH", "WRITE"));
+        when(toolMapper.findByCode("write_risk_tool")).thenReturn(null);
+        when(toolMapper.findById(anyLong())).thenAnswer(inv -> {
+            AiToolRegistry t = new AiToolRegistry();
+            t.setId(inv.getArgument(0));
+            t.setCode("write_risk_tool");
+            t.setRiskLevel("WRITE");
+            return t;
+        });
+
+        AgentDtos.ToolSaveReq req = new AgentDtos.ToolSaveReq(
+                null, "write_risk_tool", "写风险工具", "desc",
+                "admin-api", "POST", "/api/admin/user/detail", null, null,
+                "WRITE", null, null, true);
+
+        AiToolRegistry saved = service.save(req);
+        assertEquals("WRITE", saved.getRiskLevel());
     }
 }

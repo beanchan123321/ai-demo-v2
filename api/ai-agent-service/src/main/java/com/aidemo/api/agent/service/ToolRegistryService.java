@@ -26,7 +26,6 @@ import java.util.Set;
 public class ToolRegistryService {
 
     private static final Set<String> ALLOWED_METHODS = Set.of("GET", "POST", "PUT", "PATCH", "DELETE");
-    private static final Set<String> ALLOWED_RISK_LEVELS = Set.of("READ", "MEDIUM", "HIGH");
     private static final String DEFAULT_SCHEMA = "{\"type\":\"object\",\"properties\":{}}";
 
     private final AiToolRegistryMapper toolMapper;
@@ -69,7 +68,7 @@ public class ToolRegistryService {
         String risk = req.riskLevel() == null || req.riskLevel().isBlank()
                 ? "READ"
                 : req.riskLevel().trim().toUpperCase(Locale.ROOT);
-        if (!ALLOWED_RISK_LEVELS.contains(risk)) {
+        if (!isAllowedRisk(risk)) {
             throw errors.error(400, ErrorMessages.TOOL_RISK_LEVEL_INVALID);
         }
         String schemaJson = validateSchemaJson(req.inputSchemaJson());
@@ -175,5 +174,18 @@ public class ToolRegistryService {
             return null;
         }
         return val.trim();
+    }
+
+    /**
+     * 风险等级白名单来自 {@code ai-agent.tool-governance.allowed-tool-risk-levels}，
+     * 与一致性检查共用同一份配置，避免写入校验与审计口径各说各话。
+     */
+    private boolean isAllowedRisk(String risk) {
+        List<String> allowed = properties.getToolGovernance() == null
+                ? null : properties.getToolGovernance().getAllowedToolRiskLevels();
+        if (allowed == null || allowed.isEmpty()) {
+            return true;
+        }
+        return allowed.stream().anyMatch(level -> level != null && level.trim().equalsIgnoreCase(risk));
     }
 }

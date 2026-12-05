@@ -68,7 +68,7 @@
 | B3 | 字面量审计闸门 | Phase 3 | done（ADV-201） | 中文串台账 + 审计测试，新增未登记字面量直接失败 |
 | B4 | 语义角色声明 UI 补齐 | Phase 1 收尾 | done（ADV-202） | 数据集管理页可编辑 `semantic_role` |
 | B5 | 本体能力覆盖矩阵审计（只审计不改码） | Phase 4 | done（ADV-203） | [B5 矩阵](./B5-ontology-capability-matrix-20261205.md)：18 类全覆盖 + 17 项缺口 + B6 子批建议，Bean 已确认按 §12 顺序推进 |
-| B6 | 本体缺口补齐（按矩阵拆子批） | Phase 4 | 进行中（ADV-208 Story） | 8 个子批 B6-1 ~ B6-8；B6-1 done（ADV-209）、B6-2a done（ADV-205）、B6-2b done（ADV-207）、B6-3 done（ADV-211/212），其余见 §B6 子批进度 |
+| B6 | 本体缺口补齐（按矩阵拆子批） | Phase 4 | 进行中（ADV-208 Story） | 8 个子批 B6-1 ~ B6-8；B6-1 done（ADV-209）、B6-2a done（ADV-205）、B6-2b done（ADV-207）、B6-3 done（ADV-211/212）、B6-4 done（ADV-230），其余见 §B6 子批进度 |
 | B7 | 提示词单一事实源整合 | Phase 5 | 待开始 | 「段落 → 归属版本」清单 + 去重迁移；承接 B3 台账的 223 条债务 |
 | B8 | 治理工具关闭态 | Phase 5 | 待开始 | `task_packet.py` 合法关闭态（走规范提案） |
 | B9 | Nacos 热更新评估 | 独立 | 待开始 | 是否引入 `@RefreshScope` 的结论与代价 |
@@ -198,7 +198,7 @@
 | B6-2b | G5：`required_slots` 无运行时校验 | `api/ontology-service` | done（ADV-207） |
 | B6-1 | G2、G3：漂移检查只验服务名 | `api/ontology-service` | done（ADV-209） |
 | B6-3 | G8、G9：发现层盲区 | `api/ontology-service` + 注册表数据 + `web/apps/agent` | done（ADV-211 / ADV-212 / ADV-213） |
-| B6-4 | G1、G6、G7、G15：治理元数据 | 数据 + 校验脚本 | 待开始 |
+| B6-4 | G1、G6、G7、G15：治理元数据 | `api/ai-agent-service` + 数据 | done（ADV-230） |
 | B6-5 | G13：日志类 IP 脱敏 | 数据 + `api/ontology-service` | 待开始（需 Bean 定脱敏口径） |
 | B6-6 | G12：`approval_status` 门禁 | `api/ontology-service` | 待开始（需 Bean 定策略） |
 | B6-7 | G10、G11：Skill 提示词数据 | Flyway 数据修复 | done（ADV-228） |
@@ -256,6 +256,40 @@
 - 临时库 `ai_agent_pre_v26b` 从 V1~V25 基线依次执行 V26、V27：Agent 4→5、Skill 4→6，三个 admin 主体均存在，各 6 个工具绑定且 `COUNT(*) = COUNT(DISTINCT tool_code)`；再次执行 V27 无新增。
 - 现有 `ai_agent` 库执行 V27 前后，`ai_agent` / `ai_skill` / `ai_agent_tool_rel` / `ai_skill_tool_rel` 四张表 `CHECKSUM TABLE` 完全一致。
 - `api/ai-agent-service` 全量 182 项测试 0 失败；镜像重建后 Flyway 成功应用 V27（`now at version v27`），容器 healthy，`/actuator/health` 返回 200。
+
+#### B6-4 执行结论（ADV-230，2026-12-05）
+
+**治理口径**：`ont_action` 是业务动作唯一事实源，`ai_tool_registry` 只保留可追溯的注册行（V19 起 `enabled=0`）。B6-4 把这个结论做成**可执行的比对与对齐能力**，而不是再写一份静态清单。
+
+**新增能力（写域 `api/ai-agent-service`）**：
+
+- `POST /api/agent/tools/governance-report`：拉取本体动作目录与 `ai_tool_registry` 全量行，按配置词表比对风险等级、权限码与注册行是否存在。只比 `targetType=TOOL`（SKILL 的目标是技能编码，不在工具表）；动作目录不可达时返回 `unavailableReason=ACTION_CATALOG_UNAVAILABLE`，不谎报「一致」。
+- `POST /api/agent/tools/governance-align`：以动作为准回写工具行，**只改** `risk_level` / `required_perm`，端点、请求模板、启停状态保持原值；缺失行按动作自带的 `target_service / http_method / endpoint_path` 补一条 `enabled=0` 占位行。动作侧取值不在工具词表内时跳过并记为 `SKIPPED_UNMAPPED`，不猜测映射。
+- `OntologyActionCatalogClient` + `PlatformRequestSigner`：动作目录读取复用统一跨服务签名头；治理调用走独立的 `governanceRestClient`，读取超时取 `ai-agent.tool-governance.timeout-ms`（默认 8000ms），与工具执行的 `tool-timeout-ms` 解耦。
+
+**数据驱动边界**：Java 与 SQL 里都不出现业务动作编码、权限码或数据集名称。被比较的两侧来自两张表，比对规则来自配置：
+
+```yaml
+ai-agent:
+  tool-governance:
+    risk-level-equivalents: { LOW: READ }      # 动作侧 -> 工具侧
+    allowed-tool-risk-levels: [READ, MEDIUM, HIGH]
+    action-catalog-service: ontology-service
+    action-catalog-path: /api/ontology/actions/list
+    timeout-ms: 8000
+```
+
+**V28 一次性数据修复**：8 个写动作 `MEDIUM -> HIGH`、`dw_datasource_validate` 非法 `LOW -> READ`、`kb_wiki_lookup` 补 `kb:wiki:view`、`dw_ai_dataset_catalog` 补停用注册行。迁移里枚举的是「历史上确实写错的那几行」，属于一次性修数；此后新增动作或再次漂移由 `governance-align` 动态处理，不再新增按业务编码枚举的迁移。
+
+**验证**：
+
+- `api/ai-agent-service` 全量 197 项测试 0 失败（含 `ToolGovernanceConsistencyServiceTest` 12 项：缺失行、风险不一致、词表等价、非法等级、空权限、幂等、目录不可达）。
+- GitNexus `detect-changes --scope all` = 11 files / 13 symbols / affected processes 0 / risk `low`。首轮曾报 `CRITICAL`，定位为通用名 `getGovernance()` 与大量无关流程同名碰撞；把配置属性改名为 `tool-governance` / `getToolGovernance()` 后复测降为 `low`，说明首轮告警是命名噪声而非真实影响面。
+- 镜像 `ai-v2/ai-agent-service:local` 重建后容器 healthy，Flyway 应用 V28（`now at version v28`，`success=1`）。
+- 库内比对：`ont_action`（`target_type='TOOL'`）与 `ai_tool_registry` 按 `LOW→READ` 归一后，风险/权限/注册行差异 **0**；`dw_ai_dataset_catalog` 存在且 `enabled=0`。
+- 端点实测：`governance-report` 返回 `consistent=true`、`comparedActions=41`、`findings=[]`、`toolCount=49`；`governance-align` 连续两次均 `updated=0 / inserted=0 / changes=0`，幂等。
+- Nacos `ai-agent-service.yaml` 已合并 `ai-agent.tool-governance.*` 并回读一致，运行态收到配置刷新（`Refresh keys changed: [spring.application.version]`，无异常），刷新后报告仍为 `consistent=true`。
+- 工作台回归：`12月3日有多少异常数据` 返回 8 条（数据集：异常日志，时间字段 `create_time`）；`今天有多少人登录过系统，他们是谁，访问过什么模块` 返回 bean2 当日 168 次访问及 monitor/admin/agent/warehouse/bi/kb 六个模块，并说明审计日志口径。
 
 ### B7：提示词单一事实源整合（Phase 5）
 
@@ -440,13 +474,13 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 | 提示词正文写在 Java（`AgentQueryRewriteService` / `RouteEvalService` / 编排层提示片段） | B3 台账 | B7（迁 `ai_agent.system_prompt` 或模板） |
 | ~~`semantic_role` 只有内部 API，业务方无声明入口~~ | Phase 1 收尾核实 | 已解决：B4（ADV-202）新增租户批量声明接口与数据集管理页语义角色列 |
 | ~~本体类能力覆盖未成矩阵，缺口靠猜~~ | Phase 4 前置 | 已解决：B5（ADV-203）产出 18 类三段链路矩阵与 17 项缺口清单 |
-| ~~漂移检查对 TOOL 动作只验服务名白名单，不验 `endpoint_path` / 参数映射 / 目标注册~~ | B5 审计 | 已解决：B6-1（ADV-209）`ActionDriftRules` 校验端点/占位符/参数映射/必填槽位/HTTP 方法；`target_code` 注册行一致性留 B6-4（G1） |
-| V19 停用 40 个直连业务工具属设计；工具层的权限/风险/审计元数据随之退出，治理面只剩 `ont_action` | B5 审计 | 已定论：B6-1（ADV-209）确认 `ont_action` 为业务动作唯一治理面；工具级审计开关如需保留由 B6-4 评估 |
-| `dw_ai_dataset_catalog` 是唯一没有注册行的 `target_code`（V19 只 UPDATE 不 DELETE） | B5 审计 | B6-4（补停用行，保持元数据一致） |
+| ~~漂移检查对 TOOL 动作只验服务名白名单，不验 `endpoint_path` / 参数映射 / 目标注册~~ | B5 审计 | 已解决：B6-1（ADV-209）`ActionDriftRules` 校验端点/占位符/参数映射/必填槽位/HTTP 方法；`target_code` 注册行一致性由 B6-4（ADV-230）`governance-report` 覆盖 |
+| V19 停用 40 个直连业务工具属设计；工具层的权限/风险/审计元数据随之退出，治理面只剩 `ont_action` | B5 审计 | 已定论：B6-1（ADV-209）确认 `ont_action` 为业务动作唯一治理面；B6-4（ADV-230）补记：工具表保留的只是「可追溯注册行」，风险/权限由 `governance-align` 单向对齐到动作，不作为第二治理面 |
+| ~~`dw_ai_dataset_catalog` 是唯一没有注册行的 `target_code`（V19 只 UPDATE 不 DELETE）~~ | B5 审计 | 已解决：B6-4（ADV-230）V28 补停用注册行；此后缺失行由 `governance-align` 按动作端点动态补占位 |
 | ~~Skill 把业务 400 当成功，Run 报 `COMPLETED`~~ | B5 审计（运行 `387479419133886464`） | 已解决：B6-2a（ADV-205）业务错误计入步骤失败，Run 不再报 `COMPLETED` |
 | ~~`required_slots` 无运行时校验~~ | B5 审计 | 已解决：B6-2b（ADV-207）`ActionSlotResolver` 分派前校验，TOOL/SKILL 共用，缺参 400 |
 | ~~6 个无动作类对 Agent 不可见；`listActions` 不过滤 `enabled`~~ | B5 审计 | 已解决：B6-3（ADV-211）新增 `/classes/catalog` 与 `/actions/available`；ADV-212 注册 `ontology_list_classes` 工具并按绑定事实补齐 |
-| 动作与工具的风险等级/权限码口径不一致（8 处 HIGH→MEDIUM、`kb_wiki_lookup` 权限为空） | B5 审计 | B6-4 |
+| ~~动作与工具的风险等级/权限码口径不一致（8 处 HIGH→MEDIUM、`kb_wiki_lookup` 权限为空）~~ | B5 审计 | 已解决：B6-4（ADV-230）V28 修数 + `governance-report/align` 数据驱动比对，库内差异 0 |
 | 三个日志类 `ip` 无脱敏；`approval_status` 全 `DRAFT` 但无门禁 | B5 审计 | B6-5 / B6-6 |
 | 6 个 Skill 的 `instructions_md` 含 `BEL`/`CR` 控制字符与字面 `\n`，且引用不存在/停用工具 | B5 审计 | B6-7 |
 | `AgentRunMetric` / `AgentStepAudit` 属性为 0；135 个属性无一个 METRIC | B5 审计 | B6-8 |
