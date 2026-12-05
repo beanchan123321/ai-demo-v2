@@ -1,0 +1,105 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-225",
+  "from": "main_orchestrator",
+  "to": "frontend_developer",
+  "execution_mode": "STANDARD",
+  "goal": "B11-4e：BI 域（@web/data-bi）按既有口径推广骨架与令牌——全部 el-empty 改共享 AiEmptyState、守卫纳入 data-bi、顺手清理历史 lint 死代码；不改导航结构、品牌主色与业务行为。",
+  "acceptance": [
+    {
+      "id": "AC-225-1",
+      "input": "web/apps/data-bi/src/**",
+      "expected": "字面色值仅剩 editorImage.js 的 JPEG 铺底色常量（图片编码语义）；引用的 --ai-* 变量全部有定义"
+    },
+    {
+      "id": "AC-225-2",
+      "input": "data-bi el-empty 使用点（7 处）",
+      "expected": "全部替换为共享 AiEmptyState，不再写 image-size 与内联间距"
+    },
+    {
+      "id": "AC-225-3",
+      "input": "web/packages/shared/tests/designTokens.spec.js",
+      "expected": "GUARDED_APPS 纳入 data-bi，单测 0 失败"
+    },
+    {
+      "id": "AC-225-4",
+      "input": "data-bi ESLint",
+      "expected": "no-unused-vars / no-empty / no-useless-assignment 清零；仅保留 appCode 已知配置缺口"
+    },
+    {
+      "id": "AC-225-5",
+      "input": "构建与文档",
+      "expected": "@web/data-bi 构建通过；docs/design/ui-polish 记录本批结论与遗留"
+    }
+  ],
+  "scope": {
+    "write": [
+      "web/apps/data-bi/**",
+      "web/packages/shared/**",
+      "docs/design/**",
+      "agents/tasks/**"
+    ],
+    "forbidden": [
+      "api/**",
+      "common/**",
+      "gateway/**",
+      "ops/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/frontend-standards.md",
+    ".agent/rules/ui-ux-standards.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-b10-b11.md",
+    "docs/design/ui-polish/B11-4d-admin-20261205.md"
+  ],
+  "verify": [
+    "frontend-build",
+    "frontend-test",
+    "docs-review"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-UI",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "web/apps/data-bi/src/pages/BiDashboard.vue",
+    "web/apps/data-bi/src/pages/BiDashboardEditor.vue",
+    "web/apps/data-bi/src/pages/BiTemplate.vue",
+    "web/apps/data-bi/src/pages/BiViewPanel.vue",
+    "docs/design/ui-polish/B11-4e-bi-20261205.md"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": "ADV-215",
+    "task_key": "ADV-225",
+    "parent_key": "ADV-215",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING",
+  "evidence": {
+    "recorded_at": "2026-12-05",
+    "commit": "pending",
+    "doc": "docs/design/ui-polish/B11-4e-bi-20261205.md",
+    "verify": [],
+    "notes": [
+      "不改导航结构、不改品牌主色、不改后端契约、不改业务行为"
+    ]
+  }
+}

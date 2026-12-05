@@ -144,7 +144,7 @@
         </div>
       </div>
 
-      <el-empty v-if="!loading && panels.length === 0" description="暂无大屏，点击新建开始" />
+      <AiEmptyState v-if="!loading && panels.length === 0" description="暂无大屏，点击新建开始" />
     </div>
 
     <!-- 新建弹窗 -->
@@ -276,6 +276,7 @@ import { getRoleList } from '@web/shared/src/api/role';
 import { hasPermission, ensurePermission } from '@web/shared/src/utils/permission';
 import { useUserStore } from '@web/shared/src/store/user';
 import { ArrowUp, ArrowDown } from '@element-plus/icons-vue';
+import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
 
 const userStore = useUserStore();
 const myUserId = computed(() => userStore.userInfo?.id ?? null);
@@ -389,12 +390,6 @@ const loadData = async () => {
   } finally {
     loading.value = false;
   }
-};
-
-/** 重置：清空搜索关键字并重新加载 */
-const handleReset = () => {
-  keyword.value = '';
-  loadData();
 };
 
 const flattenPanels = tree => {

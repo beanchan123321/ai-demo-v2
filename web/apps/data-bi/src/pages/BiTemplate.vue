@@ -98,7 +98,7 @@
           </div>
         </div>
       </div>
-      <el-empty v-if="filteredTemplates.length === 0 && !loading" description="暂无匹配的模板" />
+      <AiEmptyState v-if="filteredTemplates.length === 0 && !loading" description="暂无匹配的模板" />
     </div>
 
     <!-- 新建模板弹窗 -->
@@ -246,10 +246,10 @@
               <template #default="{ row }">{{ formatDateTime(row.createTime) }}</template>
             </el-table-column>
           </el-table>
-          <el-empty
+          <AiEmptyState
             v-if="!detailUsagesLoading && detailUsages.length === 0"
+            compact
             description="暂无用户使用记录"
-            :image-size="50"
           />
         </template>
       </div>
@@ -291,6 +291,7 @@ import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import { biCanvasTheme } from '@web/shared/src/components/dashboard/biCanvasTheme';
 import { getUserInfo } from '@web/shared/src/utils/authStorage';
 import { ensurePermission } from '@web/shared/src/utils/permission';
+import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
 
 const router = useRouter();
 const loading = ref(false);
@@ -373,7 +374,9 @@ const loadPanels = async () => {
     };
     walk(res.data);
     panelList.value = flat;
-  } catch {}
+  } catch {
+    // 面板树解析失败：按空列表处理
+  }
 };
 
 const getPreviewStyle = tpl => {

@@ -462,7 +462,7 @@
               <span class="resize-handle resize-se" @pointerdown.stop.prevent="startComponentResize($event, comp, 'xy')" />
             </div>
             <div v-if="charts.length === 0 && panelComponents.length === 0" class="canvas-empty">
-              <el-empty description="从左侧拖入图表或组件" :image-size="80" />
+              <AiEmptyState description="从左侧拖入图表或组件" />
             </div>
           </div>
         </div>
@@ -2538,7 +2538,7 @@
                 </div>
               </div>
             </div>
-            <el-empty v-if="charts.length === 0" description="暂无图表" />
+            <AiEmptyState v-if="charts.length === 0" compact description="暂无图表" />
             <div
               v-for="(comp, cidx) in panelComponents"
               :key="'preview-comp-' + (comp.componentId || cidx)"
@@ -2607,7 +2607,7 @@
               >
               <el-icon v-if="isDatasetPickerSelected(ds)"><Check /></el-icon>
             </button>
-            <el-empty v-if="filteredPickerDatasets.length === 0" description="当前分组暂无数据集" :image-size="72" />
+            <AiEmptyState v-if="filteredPickerDatasets.length === 0" compact description="当前分组暂无数据集" />
           </div>
         </section>
       </div>
@@ -2682,6 +2682,7 @@ import {
 } from '@web/shared/src/utils/biChartRenderers';
 import { savePendingLinkageFilters, takePendingLinkageFilters, chartHasDimField } from '@web/shared/src/utils/biLinkageFilter';
 import { hasPermission, ensurePermission } from '@web/shared/src/utils/permission';
+import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
 
 const route = useRoute();
 const router = useRouter();
@@ -3812,11 +3813,12 @@ const chartPalette = chart => {
 // ── SQL 数据集参数透传（问题44 前端）──────────────────────────────────────
 // 未配置或全空返回 undefined（axios JSON 序列化时丢弃该键，不传 params）
 const chartParams = chart => {
-  let arr = null;
+  let arr;
   try {
     arr = JSON.parse(chart.customAttr || '{}').sqlParams;
   } catch {
-    arr = null;
+    // 自定义属性不是合法 JSON：按「未配置参数」处理
+    return undefined;
   }
   if (!Array.isArray(arr) || !arr.length) return undefined;
   const obj = {};
@@ -3927,7 +3929,9 @@ const applyPanelGlobalStyle = panelStyle => {
     if (style.theme) globalStyle.theme = style.theme;
     if (style.showGrid != null) globalStyle.showGrid = !!style.showGrid;
     if (style.snapEnabled != null) globalStyle.snapEnabled = !!style.snapEnabled;
-  } catch {}
+  } catch {
+    // 画布样式不是合法 JSON：沿用默认样式
+  }
 };
 
 /** 恢复图表列表、组件与画布布局（自 loadPanel 拆出） */
@@ -4325,7 +4329,7 @@ const onCardDrop = e => {
 const onCanvasDrop = onCardDrop;
 
 const normalizeAxisFieldSelections = (serializedFields, fields) => {
-  let selections = [];
+  let selections;
   try {
     const parsed = typeof serializedFields === 'string' ? JSON.parse(serializedFields || '[]') : serializedFields;
     selections = Array.isArray(parsed) ? parsed : [];
@@ -4531,7 +4535,9 @@ const onYAggChange = agg => {
       }
     });
     activeChart.value.yAxis = JSON.stringify(arr);
-  } catch {}
+  } catch {
+    // 轴配置不是合法 JSON：保留当前值
+  }
   if (activeChart.value.tableId) fetchChartData();
 };
 
@@ -4648,7 +4654,9 @@ const renderWordCloudInEditor = (chart, el, instances, fields, rows) => {
         ...(yObj ? [{ name: yObj.originName || yObj.name }] : [])
       ];
     }
-  } catch {}
+  } catch {
+    // 字段配置不是合法 JSON：按空配置渲染
+  }
   instances[chart.id] = renderWordCloudChart(el, cfgFields, rows || [], globalStyle.theme === 'dark');
 };
 
@@ -5526,13 +5534,19 @@ const parseInteractionConfigs = chart => {
   let chartDrills = [];
   try {
     chartLinkages = chart.linkageConfig ? JSON.parse(chart.linkageConfig) : [];
-  } catch {}
+  } catch {
+    // 联动配置不是合法 JSON：按未配置处理
+  }
   try {
     chartJump = chart.jumpConfig ? JSON.parse(chart.jumpConfig) : { enabled: false };
-  } catch {}
+  } catch {
+    // 跳转配置不是合法 JSON：按未配置处理
+  }
   try {
     chartDrills = chart.drillConfig ? JSON.parse(chart.drillConfig) : [];
-  } catch {}
+  } catch {
+    // 下钻配置不是合法 JSON：按未配置处理
+  }
   return { chartLinkages, chartJump, chartDrills };
 };
 
@@ -5669,7 +5683,9 @@ const handleJumpWithConfig = async (params, jConfig) => {
         });
         const separator = url.includes('?') ? '&' : '?';
         url += `${separator}${queryParams.toString()}`;
-      } catch {}
+      } catch {
+        // 传参配置不是合法 JSON：跳转目标不带附加参数
+      }
     }
 
     window.open(url, '_blank');
@@ -5721,7 +5737,9 @@ const handleDrillWithConfig = async (chart, params, drills) => {
     try {
       const p = JSON.parse(chart.customFilter);
       baseFilter = Array.isArray(p) ? p : [];
-    } catch {}
+    } catch {
+      // 自定义过滤不是合法 JSON：按无过滤处理
+    }
   }
   const panelFilters = Array.isArray(chart._panelFilters) ? chart._panelFilters : [];
   const drillFilters = drillPath.value.filter(p => p.field).map(p => ({ field: p.field, op: '=', value: p.value }));
@@ -5768,7 +5786,9 @@ const drillBack = async (chart, level) => {
     try {
       const p = JSON.parse(chart.customFilter);
       baseFilter = Array.isArray(p) ? p : [];
-    } catch {}
+    } catch {
+      // 自定义过滤不是合法 JSON：按无过滤处理
+    }
   }
   const panelFilters = Array.isArray(chart._panelFilters) ? chart._panelFilters : [];
   const drillFilters = drillPath.value.filter(p => p.field).map(p => ({ field: p.field, op: '=', value: p.value }));

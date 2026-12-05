@@ -95,7 +95,7 @@
           </div>
         </div>
       </div>
-      <el-empty v-else description="该大屏暂无图表" />
+      <AiEmptyState v-else description="该大屏暂无图表" />
     </div>
     <!-- 密码输入弹窗 -->
     <el-drawer
@@ -143,6 +143,7 @@ import {
 } from '@web/shared/src/utils/biDashboardLayout';
 import { renderWordCloudChart, renderMapChart, disposeChartInstance } from '@web/shared/src/utils/biChartRenderers';
 import ComponentBlock from '@web/shared/src/components/dashboard/ComponentBlock.vue';
+import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
 import MetricCard from '@web/shared/src/components/dashboard/MetricCard.vue';
 import TableChart from '@web/shared/src/components/dashboard/TableChart.vue';
 import {
@@ -331,7 +332,9 @@ const fetchChartsInitialData = async pendingLinkage => {
         chart._data = dataRes.data;
         await nextTick(); // NOSONAR S9382 渲染节流，随取数串行
         renderChart(chart);
-      } catch {}
+      } catch {
+        // 单图取数失败：保留上次渲染结果，由拦截器统一提示
+      }
     }
   }
   if (pendingLinkage.length > 0 && !linkageMatched) {
@@ -352,7 +355,9 @@ const loadByLink = async () => {
       try {
         const s = JSON.parse(res.data.panelStyle);
         Object.assign(globalStyle, s);
-      } catch {}
+      } catch {
+        // 大屏样式不是合法 JSON：沿用默认样式
+      }
     }
 
     await loadViewFilters();
@@ -489,10 +494,11 @@ const applyComponentFilterChange = (comp, evt) => {
 
 const refetchChart = async (chart, extraFilters = []) => {
   const base = chartCustomFilter(chart);
-  let merged = [];
+  let merged;
   try {
     merged = base ? JSON.parse(base) : [];
   } catch {
+    // 自定义过滤不是合法 JSON：按无过滤处理
     merged = [];
   }
   const linkageFilters = Array.isArray(chart._linkageFilters) ? chart._linkageFilters : [];
