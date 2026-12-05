@@ -88,7 +88,7 @@
     "story_key": "ADV-215",
     "task_key": "ADV-227",
     "parent_key": "ADV-215",
-    "status": "IN_PROGRESS",
+    "status": "DONE",
     "assignee": "beanchan",
     "verified_at": "2026-12-05",
     "verification": [
@@ -98,5 +98,22 @@
     ],
     "duplicate_check": "NO_DUPLICATE"
   },
-  "status": "RUNNING"
+  "status": "PASS",
+  "evidence": {
+    "recorded_at": "2026-12-05",
+    "commit": "dd7239a",
+    "doc": "docs/design/ui-polish/B11-5-lint-closure-20261205.md",
+    "verify": [
+      "npx eslint . --quiet: 0 error（收口前 19）",
+      "npm run test:unit: 38 pass / 0 fail",
+      "npm run build: 9 个 workspace 全部通过",
+      "rg appCode|/micro/<app>/ main-standalone.js: 0 命中",
+      "detect-changes -Scope all: 21 files / 7 symbols / affected 0 / risk low"
+    ],
+    "notes": [
+      "路由前缀改由 vite base 经 import.meta.env.BASE_URL 注入，<appCode> 只在各应用 vite.config.js 声明一次",
+      "不改导航结构、不改视觉、不改后端契约、不改业务行为",
+      "__BUILD_TIME__ 在 eslint 配置声明为只读全局，构建注入契约不变"
+    ]
+  }
 }
