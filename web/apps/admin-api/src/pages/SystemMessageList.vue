@@ -151,7 +151,7 @@
 <script setup>
 import { ref, reactive, onMounted, onBeforeUnmount, watch } from 'vue';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
-import { Search, RefreshLeft, Finished, Delete, Brush } from '@element-plus/icons-vue';
+import { Finished, Delete, Brush } from '@element-plus/icons-vue';
 import { ElMessageBox } from 'element-plus';
 import { notifySuccess, notifyError, notifyWarning } from '@web/shared/utils/notify';
 import { useRoute } from 'vue-router';
@@ -226,12 +226,6 @@ async function refreshUnread() {
 function handleSearch() {
   pageNum.value = 1;
   loadMessages();
-}
-
-function handleReset() {
-  queryForm.readFlag = null;
-  queryForm.msgType = null;
-  handleSearch();
 }
 
 async function handleView(row) {

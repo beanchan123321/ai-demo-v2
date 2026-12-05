@@ -254,7 +254,7 @@
 <script setup>
 import { ref, reactive, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
-import { Search, RefreshLeft, Plus } from '@element-plus/icons-vue';
+import { Plus } from '@element-plus/icons-vue';
 import {
   getRolePage,
   getRoleDetail,
@@ -644,16 +644,15 @@ const fetchAllPermissions = async () => {
   // 后端 pageSize 有上限（PageBounds.MAX_PAGE_SIZE=500），按 200 一页循环取全量（与 loadAssignPermissions 同口径）
   const records = [];
   let pageNum = 1;
-  let total = 0;
   for (let i = 0; i < 50; i += 1) {
     const permRes = await getPermissionPage({ pageNum, pageSize: 200 });
     const pageData = permRes.data || {};
     const batch = pageData.records || [];
     if (!batch.length) break;
     records.push(...batch);
-    total = Number(pageData.total) || records.length;
+    const nextTotal = Number(pageData.total) || records.length;
     pageNum += 1;
-    if (records.length >= total) break;
+    if (records.length >= nextTotal) break;
   }
   return records;
 };

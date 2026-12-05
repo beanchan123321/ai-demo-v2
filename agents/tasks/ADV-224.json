@@ -1,0 +1,110 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-224",
+  "from": "main_orchestrator",
+  "to": "frontend_developer",
+  "execution_mode": "STANDARD",
+  "goal": "B11-4d：管理端（admin-api + admin-log）按既有口径推广骨架与令牌——全部 el-empty 改共享 AiEmptyState、守卫纳入两应用、顺手清理历史 lint 死代码；不改导航结构、品牌主色与业务行为。",
+  "acceptance": [
+    {
+      "id": "AC-224-1",
+      "input": "web/apps/admin-api/src/**、web/apps/admin-log/src/**",
+      "expected": "字面色值为 0；引用的 --ai-* 变量全部有定义"
+    },
+    {
+      "id": "AC-224-2",
+      "input": "两应用 el-empty 使用点",
+      "expected": "全部替换为共享 AiEmptyState（表格走 #empty 插槽），不再写 image-size 与内联间距"
+    },
+    {
+      "id": "AC-224-3",
+      "input": "web/packages/shared/tests/designTokens.spec.js",
+      "expected": "GUARDED_APPS 纳入 admin-api 与 admin-log，单测 0 失败"
+    },
+    {
+      "id": "AC-224-4",
+      "input": "两应用 ESLint",
+      "expected": "no-unused-vars 清零；仅保留 appCode 与 __BUILD_TIME__ 两处已知配置缺口"
+    },
+    {
+      "id": "AC-224-5",
+      "input": "构建与文档",
+      "expected": "@web/admin-api、@web/admin-log 构建通过；docs/design/ui-polish 记录本批结论与遗留"
+    }
+  ],
+  "scope": {
+    "write": [
+      "web/apps/admin-api/**",
+      "web/apps/admin-log/**",
+      "web/packages/shared/**",
+      "docs/design/**",
+      "agents/tasks/**"
+    ],
+    "forbidden": [
+      "api/**",
+      "common/**",
+      "gateway/**",
+      "ops/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/frontend-standards.md",
+    ".agent/rules/ui-ux-standards.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-b10-b11.md",
+    "docs/design/ui-polish/B11-4c-monitor-20261205.md"
+  ],
+  "verify": [
+    "frontend-build",
+    "frontend-test",
+    "docs-review"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-UI",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "web/apps/admin-log/src/pages/AccessAuditLog.vue",
+    "web/apps/admin-log/src/pages/OperationLog.vue",
+    "web/apps/admin-log/src/pages/ExceptionLog.vue",
+    "web/apps/admin-api/src/pages/DeptList.vue",
+    "web/apps/admin-api/src/pages/MenuList.vue",
+    "web/apps/admin-api/src/pages/MicroAppManage.vue",
+    "web/apps/admin-api/src/pages/PermissionList.vue",
+    "web/apps/admin-api/src/pages/UserList.vue",
+    "docs/design/ui-polish/B11-4d-admin-20261205.md"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": "ADV-215",
+    "task_key": "ADV-224",
+    "parent_key": "ADV-215",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING",
+  "evidence": {
+    "recorded_at": "2026-12-05",
+    "commit": "pending",
+    "doc": "docs/design/ui-polish/B11-4d-admin-20261205.md",
+    "verify": [],
+    "notes": [
+      "不改导航结构、不改品牌主色、不改后端契约、不改业务行为"
+    ]
+  }
+}

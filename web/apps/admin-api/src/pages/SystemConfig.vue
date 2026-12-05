@@ -144,7 +144,7 @@ async function load() {
       form[k] = (data.configs || {})[k] || '';
     });
     build.value = data.build || {};
-  } catch (e) {
+  } catch {
     // 拦截器已提示
   } finally {
     loading.value = false;
@@ -164,7 +164,7 @@ async function handleSave() {
     // 2026-11-16 保存后立即重拉公开配置：侧栏左上角名称/浏览器标题无需刷新登录即可生效
     await sysConfigStore.reload();
     load();
-  } catch (e) {
+  } catch {
     // 拦截器已提示
   } finally {
     saving.value = false;

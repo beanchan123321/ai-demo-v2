@@ -122,7 +122,7 @@
           </template>
         </el-table-column>
         <template #empty>
-          <el-empty description="暂无微应用，可先注册一个微应用" :image-size="72" />
+          <AiEmptyState compact description="暂无微应用，可先注册一个微应用" />
         </template>
       </el-table>
 
@@ -206,6 +206,7 @@ import { CopyDocument, Plus } from '@element-plus/icons-vue';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import { hasPermission } from '@web/shared/src/utils/permission';
 import PageHeader from '@web/shared/src/components/PageHeader.vue';
+import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
 import {
   deleteMicroApp,
   getMicroAppPage,
@@ -243,12 +244,6 @@ async function refresh(resetPage = false) {
 }
 
 function handleSearch() {
-  refresh(true);
-}
-
-function handleReset() {
-  query.keyword = '';
-  query.status = '';
   refresh(true);
 }
 

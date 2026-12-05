@@ -44,7 +44,7 @@
     <el-card shadow="never" class="table-card tm-card ai-card-tech">
       <div v-if="loading" class="ai-topbar-progress" />
       <el-table :data="tableData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }">
-        <template #empty><el-empty description="暂无操作日志" :image-size="80" /></template>
+        <template #empty><AiEmptyState compact description="暂无操作日志" /></template>
         <el-table-column prop="module" label="模块" width="130" />
         <el-table-column prop="operation" label="操作" width="160" />
         <el-table-column prop="description" label="描述" min-width="160" show-overflow-tooltip />
@@ -122,8 +122,9 @@
 <script setup>
 import { ref, reactive, onMounted, watch } from 'vue';
 import { notifySuccess } from '@web/shared/utils/notify';
-import { Search, RefreshLeft, Download, Calendar } from '@element-plus/icons-vue';
+import { Download, Calendar } from '@element-plus/icons-vue';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
+import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
 import { hasPermission } from '@web/shared/src/utils/permission';
 import { LOG_MODULES } from '../utils/logModules';
 import { getOperationLogPage, getOperationLogDetail, exportOperationLogs } from '@web/shared/src/api/log';
@@ -167,16 +168,6 @@ async function loadData() {
   } finally {
     loading.value = false;
   }
-}
-
-function resetQuery() {
-  queryForm.pageNum = 1;
-  queryForm.module = '';
-  queryForm.operatorName = '';
-  queryForm.status = null;
-  queryForm.keyword = '';
-  dateRange.value = null;
-  loadData();
 }
 
 async function handleExport() {

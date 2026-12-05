@@ -57,7 +57,7 @@
         row-key="id"
         @selection-change="handleSelectionChange"
       >
-        <template #empty><el-empty description="暂无数据" :image-size="80" /></template>
+        <template #empty><AiEmptyState compact description="暂无数据" /></template>
         <!-- 勾选列：导出时优先导出勾选行；翻页不保留跨页勾选（导出范围以当前页勾选为准） -->
         <el-table-column type="selection" width="46" align="center" />
         <el-table-column prop="username" label="用户名" min-width="120" />
@@ -335,7 +335,7 @@
 
 <script setup>
 import { computed, ref, reactive, onMounted, onBeforeUnmount, watch } from 'vue';
-import { Search, RefreshLeft, Plus, Upload, Download } from '@element-plus/icons-vue';
+import { Plus, Upload, Download } from '@element-plus/icons-vue';
 import {
   getUserPage,
   getUserVO,
@@ -407,6 +407,7 @@ function getRowActions(row) {
 import { hasPermission, ensurePermission } from '@web/shared/src/utils/permission';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import { PASSWORD_PATTERN } from '@web/shared/src/utils/validators';
+import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
 
 // Gender mapping
 const genderMap = { 0: '未知', 1: '男', 2: '女' };

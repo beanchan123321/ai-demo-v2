@@ -32,7 +32,7 @@
     <el-card shadow="never" class="table-card tm-card ai-card-tech">
       <div v-if="loading" class="ai-topbar-progress" />
       <el-table :data="tableData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }">
-        <template #empty><el-empty description="暂无访问审计记录" :image-size="80" /></template>
+        <template #empty><AiEmptyState compact description="暂无访问审计记录" /></template>
         <el-table-column prop="userId" label="用户ID" width="180" />
         <el-table-column prop="username" label="用户名" width="130">
           <template #default="{ row }">
@@ -71,7 +71,8 @@
 <script setup>
 import { ref, reactive, onMounted, watch } from 'vue';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
-import { Search, RefreshLeft, Calendar } from '@element-plus/icons-vue';
+import { Calendar } from '@element-plus/icons-vue';
+import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
 import { getAccessAuditLogPage } from '@web/shared/src/api/log';
 
 const loading = ref(false);
@@ -116,15 +117,6 @@ async function loadData() {
   } finally {
     loading.value = false;
   }
-}
-
-function resetQuery() {
-  queryForm.pageNum = 1;
-  queryForm.username = '';
-  queryForm.accessUri = '';
-  queryForm.keyword = '';
-  dateRange.value = null;
-  loadData();
 }
 
 let _filterTimer = null;

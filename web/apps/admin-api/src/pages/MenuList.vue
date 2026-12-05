@@ -123,7 +123,7 @@
                 >新增按钮</el-button>
             </div>
             <el-table :data="buttonList" v-loading="buttonLoading" border style="width: 100%">
-              <template #empty><el-empty description="暂无数据" :image-size="80" /></template>
+              <template #empty><AiEmptyState compact description="暂无数据" /></template>
               <el-table-column prop="permName" label="按钮名称" min-width="120" />
               <el-table-column prop="permCode" label="权限标识" min-width="130" show-overflow-tooltip />
               <el-table-column prop="apiPath" label="API路径" min-width="180" show-overflow-tooltip />
@@ -155,7 +155,7 @@
               </el-table-column>
             </el-table>
           </div>
-          <el-empty v-else description="新增的菜单请先保存后再管理按钮" />
+          <AiEmptyState v-else description="新增的菜单请先保存后再管理按钮" />
         </el-tab-pane>
       </el-tabs>
       <template #footer>
@@ -212,6 +212,7 @@ import {
 import { ElMessageBox } from 'element-plus';
 import { notifySuccess, notifyError } from '@web/shared/utils/notify';
 import { hasPermission, ensurePermission } from '@web/shared/src/utils/permission';
+import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
 
 // Table state
 const tableRef = ref(null);

@@ -243,7 +243,7 @@
 <script setup>
 import { computed, ref, reactive, onMounted, onBeforeUnmount, watch } from 'vue';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
-import { Search, RefreshLeft, Plus, Delete } from '@element-plus/icons-vue';
+import { Plus, Delete } from '@element-plus/icons-vue';
 import {
   getRoleGroupPage,
   getRoleGroupDetail,

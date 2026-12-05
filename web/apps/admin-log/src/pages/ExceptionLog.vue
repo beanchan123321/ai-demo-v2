@@ -38,7 +38,7 @@
     <el-card shadow="never" class="table-card tm-card ai-card-tech">
       <div v-if="loading" class="ai-topbar-progress" />
       <el-table :data="tableData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }">
-        <template #empty><el-empty description="暂无异常日志" :image-size="80" /></template>
+        <template #empty><AiEmptyState compact description="暂无异常日志" /></template>
         <el-table-column prop="module" label="模块" width="130" />
         <el-table-column prop="operation" label="操作" width="160" />
         <el-table-column prop="exceptionType" label="异常类型" min-width="220" show-overflow-tooltip />
@@ -109,8 +109,9 @@
 <script setup>
 import { ref, reactive, onMounted, watch } from 'vue';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
-import { Search, RefreshLeft, Calendar } from '@element-plus/icons-vue';
+import { Calendar } from '@element-plus/icons-vue';
 import { LOG_MODULES } from '../utils/logModules';
+import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
 import { getExceptionLogPage, getExceptionLogDetail } from '@web/shared/src/api/log';
 
 const loading = ref(false);
@@ -151,16 +152,6 @@ async function loadData() {
   } finally {
     loading.value = false;
   }
-}
-
-function resetQuery() {
-  queryForm.pageNum = 1;
-  queryForm.module = '';
-  queryForm.operatorName = '';
-  queryForm.exceptionType = '';
-  queryForm.keyword = '';
-  dateRange.value = null;
-  loadData();
 }
 
 async function showDetail(row) {

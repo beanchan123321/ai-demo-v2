@@ -84,7 +84,7 @@
           </template>
 
           <div v-if="!selectedDept" class="empty-tip">
-            <el-empty description="请在左侧选择一个组织" />
+            <AiEmptyState description="请在左侧选择一个组织" />
           </div>
 
           <div v-else>
@@ -111,7 +111,7 @@
 
             <!-- 该单位下的用户 -->
             <el-table :data="deptUsers" class="tm-table" v-loading="userLoading">
-              <template #empty><el-empty description="暂无组织成员" :image-size="80" /></template>
+              <template #empty><AiEmptyState compact description="暂无组织成员" /></template>
               <el-table-column prop="username" label="用户名" width="120"></el-table-column>
               <el-table-column prop="realName" label="姓名" width="100"></el-table-column>
               <el-table-column prop="post" label="岗位" width="120"></el-table-column>
@@ -264,6 +264,7 @@ import {
 } from '@web/shared/src/api/department';
 import request from '@web/shared/src/utils/request';
 import { hasPermission, ensurePermission } from '@web/shared/src/utils/permission';
+import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
 
 const treeRef = ref(null);
 const filterText = ref('');

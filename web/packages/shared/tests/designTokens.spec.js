@@ -174,7 +174,7 @@ describe('应用层禁止消费未定义令牌', () => {
   })(stylesDir);
 
   // 按应用分批纳入：B11-3 纳管 @web/agent，B11-4 起逐域追加。
-  const GUARDED_APPS = ['agent', 'data-warehouse', 'kb', 'monitor'];
+  const GUARDED_APPS = ['agent', 'data-warehouse', 'kb', 'monitor', 'admin-api', 'admin-log'];
 
   for (const app of GUARDED_APPS) {
     const appSrc = path.resolve(__dirname, `../../../apps/${app}/src`);

@@ -33,7 +33,7 @@
       <!-- Table -->
       <div v-if="loading" class="ai-topbar-progress" />
       <el-table :data="permissionList" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }">
-        <template #empty><el-empty description="暂无数据" :image-size="80" /></template>
+        <template #empty><AiEmptyState compact description="暂无数据" /></template>
         <el-table-column prop="permName" label="权限名称" min-width="120" />
         <el-table-column prop="permCode" label="权限标识" min-width="150" />
         <el-table-column prop="permType" label="权限类型" width="120" align="center">
@@ -153,8 +153,9 @@ import { getPermissionPage, createPermission, updatePermission, deletePermission
 import { getMenuTree } from '@web/shared/src/api/menu';
 import { ElMessageBox } from 'element-plus';
 import { notifySuccess } from '@web/shared/utils/notify';
-import { Search, RefreshLeft, Plus } from '@element-plus/icons-vue';
+import { Plus } from '@element-plus/icons-vue';
 import { hasPermission, ensurePermission } from '@web/shared/src/utils/permission';
+import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
 
 // Loading states
 const loading = ref(false);
@@ -303,14 +304,6 @@ const loadPermissionPage = async () => {
 
 // Search
 const handleSearch = () => {
-  queryParams.pageNum = 1;
-  loadPermissionPage();
-};
-
-// Reset
-const handleReset = () => {
-  searchForm.menuId = undefined;
-  searchForm.permType = undefined;
   queryParams.pageNum = 1;
   loadPermissionPage();
 };
