@@ -83,7 +83,7 @@
     "story_key": "ADV-215",
     "task_key": "ADV-219",
     "parent_key": "ADV-215",
-    "status": "IN_PROGRESS",
+    "status": "DONE",
     "assignee": "beanchan",
     "verified_at": "2026-12-05",
     "verification": [
@@ -93,7 +93,7 @@
     ],
     "duplicate_check": "EXISTING_ISSUE"
   },
-  "status": "RUNNING",
+  "status": "PASS",
   "evidence": {
     "recorded_at": "2026-12-05",
     "commit": "8608dd5 + 收口提交",
