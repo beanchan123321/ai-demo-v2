@@ -77,7 +77,7 @@
     "story_key": null,
     "task_key": "ADV-232",
     "parent_key": "ADV-78",
-    "status": "IN_PROGRESS",
+    "status": "DONE",
     "assignee": "beanchan",
     "verified_at": "2026-12-05",
     "verification": [
@@ -87,7 +87,7 @@
     ],
     "duplicate_check": "NO_DUPLICATE"
   },
-  "status": "RUNNING",
+  "status": "PASS",
   "evidence": [
     "AgentOrchestratorService 中 dw_dataset_* / dw_ai_* 动作编码字面量与 DW_READ_ACTION_CODES / ACTION_DATASET_CATALOG 常量已清零（grep 计数 0）",
     "数据集动作词表改为 ai-agent.dataset-action-codes（catalog / list / recommend / query / read-only / require-dataset-id / legacy-direct），application.yaml 落默认值 + 环境变量占位，Nacos 可覆盖",
