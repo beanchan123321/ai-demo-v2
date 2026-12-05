@@ -1,0 +1,89 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-218",
+  "from": "main_orchestrator",
+  "to": "frontend_developer",
+  "execution_mode": "STANDARD",
+  "goal": "B11-1：对 9 个前端应用做全站审计，产出应用/页面/导航归属/重复组件/令牌缺口五张清单，作为 B11-2 起的改造输入；本批只写文档，不改代码。",
+  "acceptance": [
+    {
+      "id": "AC-218-1",
+      "input": "docs/design/ui-polish/B11-1-site-audit-20261205.md",
+      "expected": "含应用清单（端口/页面数/路由数）、页面清单（路径/标题/权限码）、导航归属（线上 sys_menu 一级二级）"
+    },
+    {
+      "id": "AC-218-2",
+      "input": "同上",
+      "expected": "重复组件清单给出文件级证据（同源同哈希/漂移字节数），并标注唯一权威副本"
+    },
+    {
+      "id": "AC-218-3",
+      "input": "同上",
+      "expected": "令牌缺口清单给出每应用硬编码色值与 var(--*) 引用计数、共享骨架采用率"
+    },
+    {
+      "id": "AC-218-4",
+      "input": "导航归属章节",
+      "expected": "列出排序冲突、菜单缺失页面、隐藏菜单、路由标题与菜单名不一致等具体问题，可逐条转成 B11-2 待办"
+    },
+    {
+      "id": "AC-218-5",
+      "input": "git status",
+      "expected": "本批不修改 web/** 与 api/**，只新增/更新 docs/**、agents/tasks/**"
+    }
+  ],
+  "scope": {
+    "write": [
+      "docs/design/**",
+      "agents/tasks/**"
+    ],
+    "forbidden": [
+      "api/**",
+      "common/**",
+      "gateway/**",
+      "web/**",
+      "ops/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/ui-ux-standards.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-b10-b11.md",
+    "docs/design/ui-polish/information-architecture.md",
+    "docs/design/ui-polish/handoff.md"
+  ],
+  "verify": [
+    "docs-review"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-UI",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "docs/design/ui-polish/B11-1-site-audit-20261205.md"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": "ADV-215",
+    "task_key": "ADV-218",
+    "parent_key": "ADV-215",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "EXISTING_ISSUE"
+  },
+  "status": "RUNNING"
+}
