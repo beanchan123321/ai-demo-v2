@@ -7,6 +7,8 @@ import com.aidemo.api.agent.config.TenantContext;
 import com.aidemo.api.agent.controller.InternalAgentController;
 import com.aidemo.api.agent.dto.AgentDtos;
 import com.aidemo.api.agent.entity.AiAgentStep;
+import com.aidemo.api.agent.entity.AiAgentRun;
+import com.aidemo.api.agent.entity.AiSkill;
 import com.aidemo.api.agent.entity.AiToolRegistry;
 import com.aidemo.api.agent.mapper.AiAgentMapper;
 import com.aidemo.api.agent.mapper.AiAgentRunMapper;
@@ -24,12 +26,15 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.RestClient;
 
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -146,5 +151,145 @@ class ActionDispatchTest {
                 mcpSyncService, new AgentErrorMessages(props));
         String resolved = ReflectionTestUtils.invokeMethod(executor, "resolveBaseUrl", "admin-api");
         assertEquals("http://admin-api:8082", resolved);
+    }
+
+    @Test
+    void skillWithMultipleToolsRequiresExplicitToolCode() {
+        AgentOrchestratorService service = newService();
+        TenantContext.set(new TenantContext.Ctx(1L, 100L, "tester", Set.of("SUPER_ADMIN")));
+        stubSkill(List.of("tool_a", "tool_b"),
+                tool("tool_a", "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"integer\"}},\"required\":[\"id\"]}"),
+                tool("tool_b", "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"integer\"}},\"required\":[\"id\"]}"));
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> service.dispatchAction(
+                new AgentDtos.DispatchActionReq("SKILL", "sop", Map.of("id", 1L)), null));
+
+        assertEquals(400, ex.getCode());
+        assertTrue(ex.getMessage().contains("tool_a"));
+        assertTrue(ex.getMessage().contains("tool_b"));
+        verify(runMapper, never()).insertRun(any());
+        verify(toolExecutor, never()).executeWithOutcome(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void skillWithSingleToolExecutesSanitizedArgs() {
+        AgentOrchestratorService service = newService();
+        TenantContext.set(new TenantContext.Ctx(1L, 100L, "tester", Set.of("SUPER_ADMIN")));
+        AiToolRegistry tool = tool("tool_a",
+                "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"integer\"}},\"required\":[\"id\"]}");
+        stubSkill(List.of("tool_a"), tool);
+        when(toolExecutor.executeWithOutcome(eq(tool), any(), any(), any(), any()))
+                .thenReturn(new PlatformToolExecutor.ExecutionOutcome("{\"code\":200}", false, false));
+
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("toolCode", "tool_a");
+        params.put("id", 7L);
+        params.put("noise", "drop-me");
+        Map<String, Object> result = service.dispatchAction(
+                new AgentDtos.DispatchActionReq("SKILL", "sop", params), null);
+
+        assertEquals("COMPLETED", result.get("status"));
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<Map<String, Object>> argsCaptor = ArgumentCaptor.forClass(Map.class);
+        verify(toolExecutor).executeWithOutcome(eq(tool), argsCaptor.capture(), any(), any(), any());
+        assertEquals(Map.of("id", 7L), argsCaptor.getValue());
+    }
+
+    @Test
+    void skillRejectsMissingRequiredParamBeforeRun() {
+        AgentOrchestratorService service = newService();
+        TenantContext.set(new TenantContext.Ctx(1L, 100L, "tester", Set.of("SUPER_ADMIN")));
+        stubSkill(List.of("tool_a"),
+                tool("tool_a", "{\"type\":\"object\",\"properties\":{\"classCode\":{\"type\":\"string\"}},"
+                        + "\"required\":[\"classCode\"]}"));
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> service.dispatchAction(
+                new AgentDtos.DispatchActionReq("SKILL", "sop", Map.of("classCode", "   ")), null));
+
+        assertEquals(400, ex.getCode());
+        assertTrue(ex.getMessage().contains("classCode"));
+        verify(runMapper, never()).insertRun(any());
+        verify(toolExecutor, never()).executeWithOutcome(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void skillMarksRunFailedWhenToolReturnsBusinessError() {
+        AgentOrchestratorService service = newService();
+        TenantContext.set(new TenantContext.Ctx(1L, 100L, "tester", Set.of("SUPER_ADMIN")));
+        AiToolRegistry tool = tool("tool_a",
+                "{\"type\":\"object\",\"properties\":{\"classCode\":{\"type\":\"string\"}},\"required\":[\"classCode\"]}");
+        stubSkill(List.of("tool_a"), tool);
+        when(toolExecutor.executeWithOutcome(eq(tool), any(), any(), any(), any()))
+                .thenReturn(new PlatformToolExecutor.ExecutionOutcome(
+                        "{\"error\":\"classCode required\"}", false, false));
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> service.dispatchAction(
+                new AgentDtos.DispatchActionReq("SKILL", "sop", Map.of("classCode", "DwDataset")), null));
+
+        assertEquals(502, ex.getCode());
+        assertTrue(ex.getMessage().contains("tool_a"));
+        assertTrue(ex.getMessage().contains("classCode required"));
+        AiAgentRun run = captureRun();
+        assertEquals("FAILED", run.getStatus());
+        assertTrue(run.getFinalAnswer().contains("classCode required"));
+    }
+
+    @Test
+    void toolDispatchMarksRunFailedWhenDownstreamReturnsError() {
+        AgentOrchestratorService service = newService();
+        TenantContext.set(new TenantContext.Ctx(1L, 100L, "tester", Set.of("user:view")));
+        AiToolRegistry tool = tool("admin_user_detail", "{\"type\":\"object\",\"properties\":{\"id\":{}}}");
+        when(toolMapper.findByCode("admin_user_detail")).thenReturn(tool);
+        when(toolExecutor.executeWithOutcome(eq(tool), any(), any(), any(), any()))
+                .thenReturn(new PlatformToolExecutor.ExecutionOutcome("{\"error\":\"user not found\"}", false, false));
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> service.dispatchAction(
+                new AgentDtos.DispatchActionReq("TOOL", "admin_user_detail", Map.of("id", 1L)), null));
+
+        assertEquals(502, ex.getCode());
+        assertTrue(ex.getMessage().contains("user not found"));
+        assertEquals("FAILED", captureRun().getStatus());
+    }
+
+    private AgentOrchestratorService newService() {
+        AiAgentProperties props = new AiAgentProperties();
+        props.getErrorMessages().setSkillToolNotSpecified("skill-tool-not-specified: {tools}");
+        props.getErrorMessages().setToolRequiredParamMissing("tool-required-param-missing: {tool} -> {params}");
+        props.getErrorMessages().setSkillToolFailed("skill-tool-failed: {skill} / {tool} / {reason}");
+        props.getErrorMessages().setDownstreamToolFailed("downstream-tool-failed: {reason}");
+        props.getErrorMessages().setRunHintSkillToolFailed("run-hint-skill-tool-failed");
+        props.getErrorMessages().setRunHintDownstreamToolFailed("run-hint-downstream-tool-failed");
+        ObjectMapper objectMapper = new ObjectMapper();
+        return new AgentOrchestratorService(
+                agentMapper, skillMapper, toolMapper, runMapper, aiGatewayClient,
+                toolExecutor, new ToolResultTrimmer(objectMapper), props,
+                new SnowflakeIdGenerator(1, 1), objectMapper);
+    }
+
+    private void stubSkill(List<String> toolCodes, AiToolRegistry... tools) {
+        AiSkill skill = new AiSkill();
+        skill.setId(11L);
+        skill.setCode("sop");
+        skill.setName("SOP");
+        skill.setStatus("PUBLISHED");
+        when(skillMapper.findByCode(1L, "sop")).thenReturn(skill);
+        when(skillMapper.listToolCodes(1L, 11L)).thenReturn(toolCodes);
+        when(toolMapper.listByCodes(toolCodes)).thenReturn(List.of(tools));
+    }
+
+    private AiAgentRun captureRun() {
+        ArgumentCaptor<AiAgentRun> captor = ArgumentCaptor.forClass(AiAgentRun.class);
+        verify(runMapper).updateRun(captor.capture());
+        return captor.getValue();
+    }
+
+    private static AiToolRegistry tool(String code, String schema) {
+        AiToolRegistry tool = new AiToolRegistry();
+        tool.setCode(code);
+        tool.setName(code);
+        tool.setEnabled(true);
+        tool.setRiskLevel("READ");
+        tool.setInputSchemaJson(schema);
+        return tool;
     }
 }

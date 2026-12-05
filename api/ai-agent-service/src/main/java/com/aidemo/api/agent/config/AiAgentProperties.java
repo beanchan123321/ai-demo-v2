@@ -458,6 +458,8 @@ public class AiAgentProperties {
         public static final String SKILL_PERMISSION_MISSING = "skill-permission-missing";
         public static final String TOOL_NOT_BOUND_TO_SKILL = "tool-not-bound-to-skill";
         public static final String SKILL_TOOL_FAILED = "skill-tool-failed";
+        public static final String SKILL_TOOL_NOT_SPECIFIED = "skill-tool-not-specified";
+        public static final String TOOL_REQUIRED_PARAM_MISSING = "tool-required-param-missing";
         public static final String SKILL_MD_FRONTMATTER_REQUIRED = "skill-md-frontmatter-required";
         public static final String SKILL_MD_FRONTMATTER_UNCLOSED = "skill-md-frontmatter-unclosed";
         public static final String SKILL_MD_BODY_REQUIRED = "skill-md-body-required";
@@ -543,6 +545,10 @@ public class AiAgentProperties {
         private String toolNotBoundToSkill = "";
         /** 技能关联工具执行失败 */
         private String skillToolFailed = "";
+        /** 技能绑定多个工具但未指定执行哪个 */
+        private String skillToolNotSpecified = "";
+        /** 工具必填入参缺失 */
+        private String toolRequiredParamMissing = "";
         /** SKILL.md 缺少 frontmatter 起始分隔符 */
         private String skillMdFrontmatterRequired = "";
         /** SKILL.md frontmatter 未闭合 */
@@ -624,6 +630,8 @@ public class AiAgentProperties {
             map.put(SKILL_PERMISSION_MISSING, skillPermissionMissing);
             map.put(TOOL_NOT_BOUND_TO_SKILL, toolNotBoundToSkill);
             map.put(SKILL_TOOL_FAILED, skillToolFailed);
+            map.put(SKILL_TOOL_NOT_SPECIFIED, skillToolNotSpecified);
+            map.put(TOOL_REQUIRED_PARAM_MISSING, toolRequiredParamMissing);
             map.put(SKILL_MD_FRONTMATTER_REQUIRED, skillMdFrontmatterRequired);
             map.put(SKILL_MD_FRONTMATTER_UNCLOSED, skillMdFrontmatterUnclosed);
             map.put(SKILL_MD_BODY_REQUIRED, skillMdBodyRequired);

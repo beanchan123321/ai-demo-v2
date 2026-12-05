@@ -220,6 +220,8 @@ public class AgentOrchestratorService {
     private final ChatInterruptManager interruptManager;
     /** 接口层错误文案解析器：错误码留在调用点，措辞来自 ai-agent.error-messages.* */
     private final AgentErrorMessages errors;
+    /** 工具调用守卫：入参裁剪、必填校验、下游失败判定，全部与业务无关 */
+    private final ToolInvocationGuard invocationGuard;
 
     @Autowired
     public AgentOrchestratorService(AiAgentMapper agentMapper, AiSkillMapper skillMapper,
@@ -244,6 +246,7 @@ public class AgentOrchestratorService {
         this.queryRewriteService = queryRewriteService;
         this.interruptManager = interruptManager;
         this.errors = new AgentErrorMessages(properties);
+        this.invocationGuard = new ToolInvocationGuard(objectMapper);
     }
 
     public AgentOrchestratorService(AiAgentMapper agentMapper, AiSkillMapper skillMapper,
@@ -3723,40 +3726,7 @@ public class AgentOrchestratorService {
     }
 
     private boolean containsToolFailure(JsonNode node) {
-        if (node == null || node.isNull() || node.isMissingNode()) {
-            return false;
-        }
-        if (node.isObject()) {
-            String status = node.path("status").asText("").trim().toUpperCase();
-            if (Set.of("INVALID_ARGUMENT", "UNAVAILABLE", "ERROR", "FAILED", "FAILURE", "DEGRADED")
-                    .contains(status)) {
-                return true;
-            }
-            if (node.path("degraded").asBoolean(false)) {
-                return true;
-            }
-            JsonNode error = node.get("error");
-            if (error != null && !error.isNull() && !error.asText("").isBlank()) {
-                return true;
-            }
-            JsonNode code = node.get("code");
-            if (code != null && code.isNumber() && code.intValue() != 200) {
-                return true;
-            }
-            var fields = node.fields();
-            while (fields.hasNext()) {
-                if (containsToolFailure(fields.next().getValue())) {
-                    return true;
-                }
-            }
-        } else if (node.isArray()) {
-            for (JsonNode child : node) {
-                if (containsToolFailure(child)) {
-                    return true;
-                }
-            }
-        }
-        return false;
+        return invocationGuard.containsFailure(node);
     }
 
     private String summarizeToolFailure(String toolResult) {
@@ -4226,6 +4196,7 @@ public class AgentOrchestratorService {
         PlatformToolExecutor.ExecutionOutcome outcome = toolExecutor.executeWithOutcome(
                 tool, req.params(), ctx, traceId, normalizedKey);
         long elapsedMs = Math.max(1L, System.currentTimeMillis() - startedMs);
+        boolean failed = invocationGuard.isFailure(outcome.summary(), outcome.unavailable());
 
         AiAgentStep step = new AiAgentStep();
         step.setId(idGenerator.nextId());
@@ -4248,15 +4219,16 @@ public class AgentOrchestratorService {
         step.setGuardrailAction("ALLOW");
         runMapper.insertStep(step);
 
-        run.setStatus(outcome.unavailable() ? "FAILED" : STATUS_COMPLETED);
+        run.setStatus(failed ? "FAILED" : STATUS_COMPLETED);
         run.setFinalAnswer(truncate(outcome.summary(), 4000));
         run.setLatencyMs(elapsedMs);
-        run.setErrorMessage(outcome.unavailable()
+        run.setErrorMessage(failed
                 ? errors.message(ErrorMessages.RUN_HINT_DOWNSTREAM_TOOL_FAILED) : null);
         runMapper.updateRun(run);
 
-        if (outcome.unavailable()) {
-            throw errors.error(502, ErrorMessages.DOWNSTREAM_TOOL_FAILED, "reason", outcome.summary());
+        if (failed) {
+            throw errors.error(502, ErrorMessages.DOWNSTREAM_TOOL_FAILED,
+                    "reason", invocationGuard.failureReason(outcome.summary(), outcome.unavailable()));
         }
         Map<String, Object> result = new LinkedHashMap<>();
         result.put(K_RUN_ID, run.getId());
@@ -4292,22 +4264,17 @@ public class AgentOrchestratorService {
             throw errors.error(403, ErrorMessages.SKILL_PERMISSION_MISSING, "skill", skillCode);
         }
 
-        String requestedTool = params != null && params.get("toolCode") != null
-                ? String.valueOf(params.get("toolCode")).trim()
-                : null;
-        List<AiToolRegistry> toExecute;
-        if (requestedTool != null && !requestedTool.isEmpty()) {
-            AiToolRegistry matched = permittedTools.stream()
-                    .filter(t -> requestedTool.equals(t.getCode()))
-                    .findFirst()
-                    .orElseThrow(() -> errors.error(403, ErrorMessages.TOOL_NOT_BOUND_TO_SKILL,
-                            "tool", requestedTool));
-            toExecute = List.of(matched);
-        } else {
-            List<AiToolRegistry> readTools = permittedTools.stream()
-                    .filter(t -> "READ".equalsIgnoreCase(t.getRiskLevel()))
-                    .toList();
-            toExecute = readTools.isEmpty() ? List.of(permittedTools.getFirst()) : readTools;
+        List<AiToolRegistry> toExecute = selectSkillTools(permittedTools, params);
+        // 入参裁剪与必填校验放在建 run 之前：缺参是调用方契约错误，不该留下"看似执行过"的运行记录。
+        Map<AiToolRegistry, Map<String, Object>> plannedArgs = new LinkedHashMap<>();
+        for (AiToolRegistry tool : toExecute) {
+            Map<String, Object> toolArgs = invocationGuard.sanitizeArgs(tool, params);
+            List<String> missing = invocationGuard.missingRequiredArgs(tool, toolArgs);
+            if (!missing.isEmpty()) {
+                throw errors.error(400, ErrorMessages.TOOL_REQUIRED_PARAM_MISSING,
+                        "tool", tool.getCode(), "params", String.join(",", missing));
+            }
+            plannedArgs.put(tool, toolArgs);
         }
 
         long startedMs = System.currentTimeMillis();
@@ -4331,14 +4298,20 @@ public class AgentOrchestratorService {
 
         List<Map<String, Object>> stepResults = new ArrayList<>();
         Object lastResult = Collections.emptyMap();
-        boolean anyUnavailable = false;
+        String firstFailureSummary = null;
+        String failedTool = null;
+        String failedReason = null;
         int stepNo = 1;
-        for (AiToolRegistry tool : toExecute) {
+        for (Map.Entry<AiToolRegistry, Map<String, Object>> planned : plannedArgs.entrySet()) {
+            AiToolRegistry tool = planned.getKey();
+            Map<String, Object> toolArgs = planned.getValue();
             long stepStart = System.currentTimeMillis();
             LocalDateTime stepStartedAt = LocalDateTime.now(ZoneId.systemDefault());
             PlatformToolExecutor.ExecutionOutcome outcome = toolExecutor.executeWithOutcome(
-                    tool, params, ctx, traceId, stepNo == 1 ? normalizedKey : null);
+                    tool, toolArgs, ctx, traceId, stepNo == 1 ? normalizedKey : null);
             long stepElapsed = Math.max(1L, System.currentTimeMillis() - stepStart);
+            boolean failed = invocationGuard.isFailure(outcome.summary(), outcome.unavailable());
+            String reason = failed ? invocationGuard.failureReason(outcome.summary(), outcome.unavailable()) : "";
 
             AiAgentStep step = new AiAgentStep();
             step.setId(idGenerator.nextId());
@@ -4349,7 +4322,7 @@ public class AgentOrchestratorService {
             step.setStepType(ACTION_CALL_TOOL);
             step.setSkillCode(skillCode);
             step.setToolCode(tool.getCode());
-            step.setToolArgsJson(toJson(params));
+            step.setToolArgsJson(toJson(toolArgs));
             step.setArgsHash("");
             step.setIdempotencyKey(stepNo == 1 ? normalizedKey : null);
             step.setToolResultSummary(truncate(outcome.summary(), 4000));
@@ -4363,26 +4336,37 @@ public class AgentOrchestratorService {
 
             Object parsed = parseSummaryOrRaw(outcome.summary());
             lastResult = parsed;
-            anyUnavailable = anyUnavailable || outcome.unavailable();
+            if (failed && failedTool == null) {
+                failedTool = tool.getCode();
+                failedReason = reason;
+                firstFailureSummary = outcome.summary();
+            }
             Map<String, Object> stepMap = new LinkedHashMap<>();
             stepMap.put("stepNo", stepNo);
             stepMap.put("toolCode", tool.getCode());
             stepMap.put("unavailable", outcome.unavailable());
+            stepMap.put("failed", failed);
+            if (failed) {
+                stepMap.put("reason", reason);
+            }
             stepMap.put("result", parsed);
             stepResults.add(stepMap);
             stepNo++;
         }
 
         long elapsedMs = Math.max(1L, System.currentTimeMillis() - startedMs);
-        run.setStatus(anyUnavailable ? "FAILED" : STATUS_COMPLETED);
-        run.setFinalAnswer(truncate(toJson(lastResult), 4000));
+        boolean anyFailed = failedTool != null;
+        run.setStatus(anyFailed ? "FAILED" : STATUS_COMPLETED);
+        // 失败时回答取首个失败步骤，绝不拿后面步骤的成功结果冒充整体完成。
+        run.setFinalAnswer(truncate(anyFailed ? firstFailureSummary : toJson(lastResult), 4000));
         run.setLatencyMs(elapsedMs);
-        run.setErrorMessage(anyUnavailable
+        run.setErrorMessage(anyFailed
                 ? errors.message(ErrorMessages.RUN_HINT_SKILL_TOOL_FAILED) : null);
         runMapper.updateRun(run);
 
-        if (anyUnavailable) {
-            throw errors.error(502, ErrorMessages.SKILL_TOOL_FAILED, "skill", skillCode);
+        if (anyFailed) {
+            throw errors.error(502, ErrorMessages.SKILL_TOOL_FAILED,
+                    "skill", skillCode, "tool", failedTool, "reason", failedReason);
         }
         Map<String, Object> result = new LinkedHashMap<>();
         result.put(K_RUN_ID, run.getId());
@@ -4396,6 +4380,28 @@ public class AgentOrchestratorService {
         result.put("steps", stepResults);
         result.put("result", lastResult);
         return result;
+    }
+
+    /**
+     * 选择本次要执行的工具：显式 toolCode 优先；只有一个可用工具时直接执行；
+     * 多工具且未指定时拒绝，避免把一批互不相关的工具串行跑一遍。
+     */
+    private List<AiToolRegistry> selectSkillTools(List<AiToolRegistry> permittedTools, Map<String, Object> params) {
+        Object rawToolCode = params == null ? null : params.get(ToolInvocationGuard.CONTROL_TOOL_CODE);
+        String requestedTool = rawToolCode == null ? null : String.valueOf(rawToolCode).trim();
+        if (requestedTool != null && !requestedTool.isEmpty()) {
+            AiToolRegistry matched = permittedTools.stream()
+                    .filter(t -> requestedTool.equals(t.getCode()))
+                    .findFirst()
+                    .orElseThrow(() -> errors.error(403, ErrorMessages.TOOL_NOT_BOUND_TO_SKILL,
+                            "tool", requestedTool));
+            return List.of(matched);
+        }
+        if (permittedTools.size() == 1) {
+            return List.of(permittedTools.getFirst());
+        }
+        String available = String.join(",", permittedTools.stream().map(AiToolRegistry::getCode).toList());
+        throw errors.error(400, ErrorMessages.SKILL_TOOL_NOT_SPECIFIED, "tools", available);
     }
 
     private static boolean hasToolPermission(AiToolRegistry tool, Set<String> perms) {

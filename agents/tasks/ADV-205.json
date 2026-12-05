@@ -1,0 +1,128 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-205",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "B6-2a：修正 Skill 分派语义。未指定 toolCode 时不再把所有 READ 工具各跑一遍；按 input_schema_json 裁剪入参与校验必填；把下游业务错误（顶层 error / status=FAILED|ERROR|UNAVAILABLE / success=false）计入失败；失败 Run 不得以最后一步成功结果冒充 COMPLETED。",
+  "acceptance": [
+    {
+      "id": "AC-205-1",
+      "input": "Skill 绑定多个可用工具，params 未带 toolCode",
+      "expected": "返回 400 skill-tool-not-specified，消息带可选工具编码，不插入任何 run/step"
+    },
+    {
+      "id": "AC-205-2",
+      "input": "Skill 绑定多个可用工具，params.toolCode 指定其中一个",
+      "expected": "只执行该工具，toolCode 本身不进入下游入参"
+    },
+    {
+      "id": "AC-205-3",
+      "input": "工具 input_schema_json.required 声明的参数在 params 中缺失或为空白",
+      "expected": "返回 400 tool-required-param-missing，列出缺失参数，不调用下游"
+    },
+    {
+      "id": "AC-205-4",
+      "input": "工具返回 {\"error\":\"classCode 不能为空\"} 或 status=FAILED",
+      "expected": "该步骤计入失败，Run.status=FAILED，接口返回 502 并带失败工具与原因"
+    },
+    {
+      "id": "AC-205-5",
+      "input": "Skill 前一步业务失败、后一步成功",
+      "expected": "finalAnswer 取首个失败结果而非最后一步成功结果；不返回 COMPLETED"
+    },
+    {
+      "id": "AC-205-6",
+      "input": "TOOL 分派返回顶层 error",
+      "expected": "Run.status=FAILED，接口返回 502 downstream-tool-failed"
+    },
+    {
+      "id": "AC-205-7",
+      "input": "mvn -pl api/ai-agent-service -am test",
+      "expected": "0 失败；中文台账闸门不新增未登记业务话术"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/ToolInvocationGuard.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java",
+      "api/ai-agent-service/src/main/resources/application.yaml",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/ActionDispatchTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/service/ToolInvocationGuardTest.java"
+    ],
+    "forbidden": [
+      "api/ontology-service/**",
+      "api/data-warehouse/**",
+      "api/admin-api/**",
+      "common/**",
+      "gateway/**",
+      "web/**",
+      "ops/**",
+      "pom.xml",
+      "api/ai-agent-service/src/main/resources/db/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/backend-standards.md",
+    ".agent/rules/testing-standards.md",
+    "docs/architecture/ai-agent-platform/B5-ontology-capability-matrix-20261205.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/client/PlatformToolExecutor.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/entity/AiToolRegistry.java"
+  ],
+  "verify": [
+    "java-compile",
+    "java-verify",
+    "gitnexus-detect-changes",
+    "system-verify"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/ToolInvocationGuard.java",
+    "api/ai-agent-service/src/test/java/com/aidemo/api/agent/service/ToolInvocationGuardTest.java"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": "ADV-204",
+    "task_key": "ADV-205",
+    "parent_key": "ADV-204",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING",
+  "evidence": {
+    "recorded_at": "2026-12-05",
+    "deliverables_outside_write_scope": [],
+    "tests": "api/ai-agent-service 148 项 + common 69 项 = 217 项，0 失败（ToolInvocationGuardTest 新增 11 项；ActionDispatchTest 新增 5 项覆盖多工具拒绝/参数裁剪/缺参/业务失败/Run 状态）",
+    "baseline": "8/8 PASS（.artifacts/agent-e2e/baseline-20261205-142117.json）",
+    "gitnexus": "detect-changes -Scope all：5 files / 21 symbols / affected 0 / risk low；dispatchAction 上游仅 AgentRunController 一个直接调用方（0.85），UNKNOWN 来自 ontology-service 同名方法干扰，已人工核实",
+    "ledger": "中文台账仍为 307 条（DEBT 223 / LANGUAGE_SHAPE 84），无新增未登记业务话术",
+    "nacos": "ai-agent.error-messages.skill-tool-not-specified / tool-required-param-missing / skill-tool-failed 已发布到 ai-agent-service.yaml，回读 7777 字符一致，保留 rocketmq/answer-templates/feedback/messages/interaction",
+    "runtime": "重建 ai-v2/ai-agent-service:local 镜像并重启容器，状态 healthy"
+  }
+}
