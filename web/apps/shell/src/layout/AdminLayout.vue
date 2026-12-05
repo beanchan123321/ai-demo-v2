@@ -614,17 +614,17 @@ function handleCommand(cmd) {
 
 <style scoped>
 .about-body {
-  padding: 4px 6px;
+  padding: var(--ai-space-1) var(--ai-space-2);
 }
 .about-name {
-  font-size: 16px;
-  font-weight: 600;
-  margin-bottom: 12px;
+  font-size: var(--ai-font-size-lg);
+  font-weight: var(--ai-font-weight-strong);
+  margin-bottom: var(--ai-space-3);
 }
 .about-row {
   display: flex;
-  margin: 6px 0;
-  font-size: 13px;
+  margin: var(--ai-space-2) 0;
+  font-size: var(--ai-font-size-md);
   color: var(--ai-text-regular);
 }
 .about-label {
@@ -652,7 +652,7 @@ function handleCommand(cmd) {
 .layout-aside {
   background-color: var(--ai-bg-sidebar);
   border-right: 1px solid var(--ai-border-card);
-  transition: width 0.3s;
+  transition: width var(--ai-motion-slow) var(--ai-ease-standard);
   overflow-x: hidden;
 }
 .logo-clickable {
@@ -665,15 +665,15 @@ function handleCommand(cmd) {
 }
 
 .logo-area {
-  height: 60px;
+  height: var(--ai-layout-logo-height);
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 12px;
-  padding: 0 18px;
+  gap: var(--ai-space-3);
+  padding: 0 var(--ai-space-4);
   color: var(--ai-text-sidebar);
-  font-size: 17px;
-  font-weight: 600;
+  font-size: var(--ai-font-size-lg);
+  font-weight: var(--ai-font-weight-strong);
   overflow: hidden;
   white-space: nowrap;
 }
@@ -709,7 +709,7 @@ function handleCommand(cmd) {
   text-overflow: ellipsis;
 }
 .logo-text-mini {
-  font-size: 20px;
+  font-size: var(--ai-font-size-xl);
 }
 .layout-header {
   display: flex;
@@ -717,16 +717,16 @@ function handleCommand(cmd) {
   justify-content: space-between;
   border-bottom: 1px solid var(--ai-border-light);
   background: var(--ai-bg-card);
-  padding: 0 20px;
-  height: 56px;
+  padding: 0 var(--ai-space-5);
+  height: var(--ai-layout-header-height);
 }
 .header-left {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: var(--ai-space-4);
 }
 .collapse-btn {
-  font-size: 20px;
+  font-size: var(--ai-font-size-xl);
   cursor: pointer;
   color: var(--ai-text-regular);
 }
@@ -737,16 +737,16 @@ function handleCommand(cmd) {
 .user-info {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--ai-space-1);
   cursor: pointer;
   color: var(--ai-text-regular);
-  font-size: 14px;
+  font-size: var(--ai-font-size-base);
 }
 
 .user-avatar {
   background: var(--ai-color-primary);
   color: var(--ai-text-on-primary);
-  font-size: 13px;
+  font-size: var(--ai-font-size-md);
 }
 .user-name {
   max-width: 120px;
@@ -760,13 +760,13 @@ function handleCommand(cmd) {
   flex-direction: column;
   max-height: 300px;
   overflow: auto;
-  padding: 4px;
+  padding: var(--ai-space-1);
   border: 1px solid var(--ai-border-light);
-  border-radius: 6px;
+  border-radius: var(--ai-radius-sm);
 }
 .cockpit-radio-list .el-radio {
   height: auto;
-  padding: 8px 10px;
+  padding: var(--ai-space-2) var(--ai-space-3);
   white-space: normal;
 }
 .quick-entry-trigger {
@@ -775,12 +775,12 @@ function handleCommand(cmd) {
   justify-content: center;
   width: 30px;
   height: 30px;
-  border-radius: 6px;
+  border-radius: var(--ai-radius-sm);
   cursor: pointer;
   color: var(--ai-text-regular);
   transition:
-    background 0.2s,
-    color 0.2s;
+    background var(--ai-motion-base) var(--ai-ease-standard),
+    color var(--ai-motion-base) var(--ai-ease-standard);
   outline: none;
 }
 .quick-entry-trigger:hover,
@@ -791,8 +791,7 @@ function handleCommand(cmd) {
 }
 .layout-main {
   background: var(--ai-bg-main);
-  padding: 16px;
-  padding: clamp(16px, 1.25vw, 32px);
+  padding: clamp(var(--ai-space-4), 1.25vw, var(--ai-space-8));
   
   min-width: 0;
 }
@@ -800,19 +799,19 @@ function handleCommand(cmd) {
 /* 响应式适配 */
 @media (max-width: 1024px) {
   .layout-header {
-    padding: 0 12px;
+    padding: 0 var(--ai-space-3);
   }
   .layout-main {
-    padding: 12px;
+    padding: var(--ai-space-3);
   }
 }
 
 @media (max-width: 768px) {
   .layout-header {
-    padding: 0 10px;
+    padding: 0 var(--ai-space-3);
   }
   .header-left {
-    gap: 8px;
+    gap: var(--ai-space-2);
   }
   .header-breadcrumb {
     display: none;
@@ -831,14 +830,14 @@ function handleCommand(cmd) {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--ai-space-2);
   width: 100%;
 }
 .skin-radio-item {
   display: flex;
   justify-content: flex-start;
   height: auto;
-  padding: 8px 10px;
+  padding: var(--ai-space-2) var(--ai-space-3);
   margin-right: 0;
   white-space: normal;
 }
@@ -874,14 +873,14 @@ function handleCommand(cmd) {
 .mobile-menu-inner .sidebar-menu .el-sub-menu__title {
   width: 100%;
   box-sizing: border-box;
-  height: 36px;
-  line-height: 36px;
+  height: var(--ai-sidebar-item-height);
+  line-height: var(--ai-sidebar-item-height);
   margin: 0 0 2px;
-  padding-right: 8px; 
-  border-radius: 10px;
+  padding-right: var(--ai-space-2);
+  border-radius: var(--ai-radius-md);
   background: var(--ai-bg-faint);
   color: var(--ai-text-sidebar);
-  font-size: 14px;
+  font-size: var(--ai-font-size-base);
 }
 
 .layout-aside .sidebar-menu .el-menu-item .el-icon,
@@ -890,9 +889,9 @@ function handleCommand(cmd) {
 .mobile-menu-inner .sidebar-menu .el-sub-menu__title .el-icon {
   width: 16px;
   height: 16px;
-  margin-right: 8px;
+  margin-right: var(--ai-space-2);
   color: inherit;
-  font-size: 16px;
+  font-size: var(--ai-font-size-lg);
 }
 
 .layout-aside .sidebar-menu .el-menu-item:hover,
@@ -922,12 +921,12 @@ function handleCommand(cmd) {
 
 .layout-aside .sidebar-menu .el-sub-menu__icon-arrow,
 .mobile-menu-inner .sidebar-menu .el-sub-menu__icon-arrow {
-  right: 8px;
+  right: var(--ai-space-2);
   color: currentColor;
 }
 
 .layout-aside .sidebar-menu.el-menu--collapse {
-  padding: 0 8px 16px;
+  padding: 0 var(--ai-space-2) var(--ai-space-4);
 }
 
 .layout-aside .sidebar-menu.el-menu--collapse .el-menu-item,
@@ -945,7 +944,7 @@ function handleCommand(cmd) {
 .el-menu--popup .el-menu-item.is-active {
   background: var(--ai-color-primary);
   color: var(--ai-text-sidebar-active);
-  border-radius: 6px;
+  border-radius: var(--ai-radius-sm);
 }
 
 .el-menu--popup .el-menu-item.is-active:hover {

@@ -32,6 +32,7 @@
  * 未配置时回退第一行第一列；维度说明取 X 轴字段中文名。
  */
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
+import { BI_METRIC_CARD_THEME } from './biCanvasTheme';
 
 const props = defineProps({
   /** 图表对象：需含 title/name/xAxis/yAxis/customAttr/_data */
@@ -61,11 +62,12 @@ const unit = computed(() => attrs.value.unit || '');
 const bgImage = computed(() => attrs.value.bgImage || '');
 
 const isDark = computed(() => props.theme === 'dark');
-const valueColor = computed(() => (isDark.value ? '#e0e0e0' : '#30343b'));
-const titleColor = computed(() => (isDark.value ? '#d7dee8' : '#3a4149'));
-const subColor = computed(() => (isDark.value ? '#9aa7b8' : '#8b97a6'));
+const metricTheme = computed(() => BI_METRIC_CARD_THEME[isDark.value ? 'dark' : 'light']);
+const valueColor = computed(() => metricTheme.value.value);
+const titleColor = computed(() => metricTheme.value.title);
+const subColor = computed(() => metricTheme.value.sub);
 const cardStyle = computed(() => ({
-  background: attrs.value.bgColor || (isDark.value ? 'rgba(22,163,74,0.12)' : '#eaf7ee')
+  background: attrs.value.bgColor || metricTheme.value.bg
 }));
 
 // 轴配置是双重 JSON 编码（选项值本身是 JSON 字符串）
@@ -225,7 +227,7 @@ onBeforeUnmount(() => resizeObserver?.disconnect());
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #909399;
-  font-size: 13px;
+  color: var(--ai-text-secondary);
+  font-size: var(--ai-font-size-md);
 }
 </style>

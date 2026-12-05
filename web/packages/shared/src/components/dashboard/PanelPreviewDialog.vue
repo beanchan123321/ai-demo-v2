@@ -69,6 +69,6 @@ watch(
 .preview-stage {
   height: 100%;
   overflow: auto;
-  background: #131e3a;
+  background: var(--ai-canvas-bg-dark);
 }
 </style>

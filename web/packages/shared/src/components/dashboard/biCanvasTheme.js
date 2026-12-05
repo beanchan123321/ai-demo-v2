@@ -51,6 +51,7 @@ export const BI_COMPONENT_STYLE_DEFAULTS = {
   tab: {
     bgColor: 'rgba(28, 42, 68, 0.55)',
     borderColor: 'rgba(120, 160, 220, 0.35)',
+    borderColorSoft: 'rgba(120, 160, 220, 0.25)',
     tabColor: '#9fb3c8',
     tabActiveColor: '#16a34a'
   },
@@ -60,6 +61,9 @@ export const BI_COMPONENT_STYLE_DEFAULTS = {
   button: {
     bgColor: '#16a34a',
     color: '#ffffff'
+  },
+  decoration: {
+    color: '#2e7cf6'
   }
 };
 
@@ -68,3 +72,28 @@ export const BI_DEFAULT_CANVAS_SIZE = { width: 1920, height: 1080 };
 
 /** 阈值告警默认色（新增阈值行时的初始值，与 Element Plus danger 对齐）。 */
 export const BI_DEFAULT_THRESHOLD_COLOR = '#f56c6c';
+
+/** 画布组件默认边框色（boxStyle 未配置边框时）。 */
+export const BI_DEFAULT_BORDER_COLOR = '#303133';
+
+/** 表格表头文字对比色（按表头底色明暗二选一）。 */
+export const BI_TABLE_HEADER_TEXT = {
+  onLight: '#303133',
+  onDark: '#ffffff'
+};
+
+/** 指标卡深/浅色取值（MetricCard 消费，禁止在组件内各写一套）。 */
+export const BI_METRIC_CARD_THEME = {
+  dark: {
+    value: '#e0e0e0',
+    title: '#d7dee8',
+    sub: '#9aa7b8',
+    bg: 'rgba(22, 163, 74, 0.12)'
+  },
+  light: {
+    value: '#30343b',
+    title: '#3a4149',
+    sub: '#8b97a6',
+    bg: '#eaf7ee'
+  }
+};

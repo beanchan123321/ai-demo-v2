@@ -41,6 +41,7 @@
   --ai-palette-text-faint: #98a2b3;
   --ai-palette-text-deep: #1d2129;
   --ai-palette-success: #22c55e;
+  --ai-palette-black: #000000;
 
   /* ── L2 语义令牌 ─────────────────────────────────────────── */
   /* 品牌/功能色（功能色跨皮肤不变，FS-03） */
@@ -72,6 +73,8 @@
   --ai-bg-table-header: var(--ai-palette-gray-200);
   --ai-bg-table-hover: #f7fbf8;
   --ai-bg-login: #e8f3f4;
+  /* 视频/媒体铺底（B11-2：画布视频组件无海报时的底色） */
+  --ai-bg-media: var(--ai-palette-black);
 
   /* 文字 */
   --ai-text-primary: var(--ai-palette-text-strong);
@@ -95,9 +98,40 @@
   --ai-border-divider: var(--ai-palette-divider);
   --ai-border-strong: var(--ai-palette-border-strong);
   --ai-radius-card: 0px;
-  --ai-font-size-base: 14px;
+  /* ── 尺寸阶梯（B11-2：间距/圆角/字号/行高统一走阶梯，页面不再逐处写 px）──
+   * 间距 4px 基准（--ai-space-N = N×4px），圆角 6/10/14 三档 + 胶囊，
+   * 字号 12/13/14/16/20/24 六档。新增页面样式优先复用阶梯，禁止再写零散数值。 */
+  --ai-space-0: 0px;
+  --ai-space-1: 4px;
+  --ai-space-2: 8px;
+  --ai-space-3: 12px;
+  --ai-space-4: 16px;
+  --ai-space-5: 20px;
+  --ai-space-6: 24px;
+  --ai-space-8: 32px;
+  --ai-radius-sm: 6px;
+  --ai-radius-md: 10px;
+  --ai-radius-lg: 14px;
+  --ai-radius-pill: 999px;
+  --ai-font-size-xs: 12px;
   --ai-font-size-sm: 12px;
+  --ai-font-size-md: 13px;
+  --ai-font-size-base: 14px;
   --ai-font-size-lg: 16px;
+  --ai-font-size-xl: 20px;
+  --ai-font-size-2xl: 24px;
+  --ai-font-weight-regular: 400;
+  --ai-font-weight-medium: 500;
+  --ai-font-weight-strong: 600;
+  --ai-font-weight-heavy: 700;
+  --ai-line-height-tight: 1.3;
+  --ai-line-height-base: 1.5;
+  --ai-line-height-loose: 1.7;
+  /* ── 外壳尺寸（B11-2：shell 侧边栏/页头高度集中定义）── */
+  --ai-layout-header-height: 56px;
+  --ai-layout-logo-height: 60px;
+  --ai-layout-sidebar-collapsed: 64px;
+  --ai-sidebar-item-height: 36px;
   --ai-shadow-card: 0 2px 12px rgba(177, 192, 204, 0.25);
   /* 浮层阴影（B11-2 从页面内 rgba(0,0,0,x) 上收，统一浮层高度语义） */
   --ai-shadow-float: 0 1px 4px rgb(0 0 0 / 8%);

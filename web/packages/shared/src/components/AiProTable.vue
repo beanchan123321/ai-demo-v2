@@ -15,24 +15,25 @@
       class="ai-topbar-progress"
     />
 
-    <el-skeleton
+    <AiLoadingState
       v-if="firstLoading"
+      variant="table"
       :rows="skeletonRows"
-      animated
-      class="ai-shimmer"
     />
 
-    <el-empty
+    <AiEmptyState
       v-else-if="loadError"
       :description="loadError"
     >
-      <el-button
-        class="ai-btn-primary"
-        @click="emit('retry')"
-      >
-        重试加载
-      </el-button>
-    </el-empty>
+      <template #actions>
+        <el-button
+          class="ai-btn-primary"
+          @click="emit('retry')"
+        >
+          重试加载
+        </el-button>
+      </template>
+    </AiEmptyState>
 
     <el-table
       v-else
@@ -44,9 +45,17 @@
     >
       <template #empty>
         <slot name="empty">
-          <el-empty :description="emptyText">
-            <slot name="empty-actions" />
-          </el-empty>
+          <AiEmptyState
+            :description="emptyText"
+            compact
+          >
+            <template
+              v-if="$slots['empty-actions']"
+              #actions
+            >
+              <slot name="empty-actions" />
+            </template>
+          </AiEmptyState>
         </slot>
       </template>
 
@@ -91,6 +100,8 @@
 import { computed } from 'vue';
 import { computeActionColumnWidth } from '../utils/tableActions';
 import AiTableActions from './AiTableActions.vue';
+import AiEmptyState from './AiEmptyState.vue';
+import AiLoadingState from './AiLoadingState.vue';
 
 defineOptions({ inheritAttrs: false });
 

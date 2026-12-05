@@ -38,6 +38,7 @@
 
 <script setup>
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue';
+import { BI_TABLE_HEADER_TEXT } from './biCanvasTheme';
 
 const props = defineProps({
   /** 查询结果字段元数据 [{name,label}]，无列配置时的回退列 */
@@ -112,7 +113,7 @@ const headerCellStyle = ({ columnIndex }) => {
   // S3358：嵌套三元改 if 语句
   let headerFg = null;
   if (bg) {
-    headerFg = isLightColor(bg) ? '#303133' : '#ffffff';
+    headerFg = isLightColor(bg) ? BI_TABLE_HEADER_TEXT.onLight : BI_TABLE_HEADER_TEXT.onDark;
   }
   const color = (col && col.headerColor) || headerFg;
   if (color) style.color = color;

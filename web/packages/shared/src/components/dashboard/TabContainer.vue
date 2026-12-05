@@ -20,6 +20,10 @@
 
 <script setup>
 import { computed } from 'vue';
+import {
+  BI_COMPONENT_STYLE_DEFAULTS as STYLE_DEFAULTS,
+  BI_DEFAULT_BORDER_COLOR
+} from './biCanvasTheme';
 
 const props = defineProps({
   /** 容器组件对象（type==='tab'，含 props.tabs/defaultTab/style 与 layout） */
@@ -51,24 +55,28 @@ const containerStyle = computed(() => {
     (box.bgColor ? hexWithAlpha(box.bgColor, box.bgOpacity) : null) ||
     (box.bgImage ? `url(${JSON.stringify(box.bgImage)}) center/100% 100% no-repeat` : null) ||
     styleCfg.value.bgColor ||
-    'rgba(28, 42, 68, 0.55)';
+    STYLE_DEFAULTS.tab.bgColor;
   const border = box.borderWidth
-    ? `${box.borderWidth}px ${box.borderStyle || 'solid'} ${box.borderColor || styleCfg.value.borderColor || '#303133'}`
-    : `1px solid ${styleCfg.value.borderColor || 'rgba(120, 160, 220, 0.35)'}`;
+    ? `${box.borderWidth}px ${box.borderStyle || 'solid'} ${box.borderColor || styleCfg.value.borderColor || BI_DEFAULT_BORDER_COLOR}`
+    : `1px solid ${styleCfg.value.borderColor || STYLE_DEFAULTS.tab.borderColor}`;
   const radius = (Number(box.radius) || 0) > 0 ? box.radius : (styleCfg.value.borderRadius ?? 6);
   return { background: bg, border, borderRadius: `${radius}px` };
 });
 
 const barStyle = computed(() => ({
   background: styleCfg.value.tabBarBg || 'transparent',
-  borderBottom: `1px solid ${styleCfg.value.borderColor || 'rgba(120, 160, 220, 0.25)'}`
+  borderBottom: `1px solid ${styleCfg.value.borderColor || STYLE_DEFAULTS.tab.borderColorSoft}`
 }));
 
 const tabItemStyle = tab => {
   const active = tab.key === props.activeKey;
   return {
-    color: active ? styleCfg.value.tabActiveColor || '#16a34a' : styleCfg.value.tabColor || '#9fb3c8',
-    borderBottom: active ? `2px solid ${styleCfg.value.tabActiveColor || '#16a34a'}` : '2px solid transparent',
+    color: active
+      ? styleCfg.value.tabActiveColor || STYLE_DEFAULTS.tab.tabActiveColor
+      : styleCfg.value.tabColor || STYLE_DEFAULTS.tab.tabColor,
+    borderBottom: active
+      ? `2px solid ${styleCfg.value.tabActiveColor || STYLE_DEFAULTS.tab.tabActiveColor}`
+      : '2px solid transparent',
     fontWeight: active ? 600 : 400,
     fontSize: `${styleCfg.value.tabFontSize ?? 13}px`
   };
@@ -117,7 +125,7 @@ const onTabClick = key => {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #909399;
-  font-size: 12px;
+  color: var(--ai-text-secondary);
+  font-size: var(--ai-font-size-xs);
 }
 </style>

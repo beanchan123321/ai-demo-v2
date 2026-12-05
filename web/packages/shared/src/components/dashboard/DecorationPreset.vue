@@ -48,9 +48,11 @@
 </template>
 
 <script setup>
+import { BI_COMPONENT_STYLE_DEFAULTS } from './biCanvasTheme';
+
 defineProps({
   preset: { type: String, default: 'tech-1' },
-  color: { type: String, default: '#2e7cf6' },
+  color: { type: String, default: BI_COMPONENT_STYLE_DEFAULTS.decoration.color },
   height: { type: Number, default: 240 }
 });
 </script>

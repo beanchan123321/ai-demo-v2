@@ -486,9 +486,9 @@ defineExpose({ loadDetail });
 .snapshot-stage {
   position: relative;
   height: 380px;
-  border-radius: 8px;
+  border-radius: var(--ai-radius-md);
   overflow: hidden;
-  background: #131e3a;
+  background: var(--ai-canvas-bg-dark);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -506,8 +506,8 @@ defineExpose({ loadDetail });
   gap: 12px;
 }
 .placeholder-text {
-  color: #909399;
-  font-size: 13px;
+  color: var(--ai-text-secondary);
+  font-size: var(--ai-font-size-md);
 }
 .status-tags {
   position: absolute;

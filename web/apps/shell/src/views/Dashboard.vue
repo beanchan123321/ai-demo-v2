@@ -38,8 +38,13 @@
                 >刷新</el-button>
             </div>
           </template>
-          <div v-if="publishedPanelsLoading" class="published-panels-loading">正在加载驾驶舱...</div>
-          <el-empty v-else-if="publishedPanels.length === 0" description="暂无授权驾驶舱" :image-size="72" />
+          <AiLoadingState
+            v-if="publishedPanelsLoading"
+            variant="card"
+            :rows="3"
+            label="正在加载驾驶舱"
+          />
+          <AiEmptyState v-else-if="publishedPanels.length === 0" description="暂无授权驾驶舱" :image-size="72" />
           <div v-else class="published-panel-grid">
             <a
               v-for="panel in publishedPanels"
@@ -109,6 +114,8 @@ import PanelCanvasRenderer from '@web/shared/src/components/dashboard/PanelCanva
 import { mainFlush, exitCockpitTick } from '../layout/mainFlush';
 import { useUserStore } from '@web/shared/src/store/user';
 import { Monitor } from '@element-plus/icons-vue';
+import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
+import AiLoadingState from '@web/shared/src/components/AiLoadingState.vue';
 import { formatDateTime } from '@web/shared/src/utils/formatDate'; // Required for userInfo.lastLoginTime display
 import { hasApiAccess } from '@web/shared/src/utils/permission';
 
@@ -234,31 +241,24 @@ onBeforeUnmount(() => {
   margin-bottom: 0;
 }
 .published-panels-row {
-  margin-top: 16px;
+  margin-top: var(--ai-space-4);
 }
 .published-panels-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
-.published-panels-loading {
-  min-height: 112px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--ai-text-secondary);
-}
 .published-panel-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 16px;
+  gap: var(--ai-space-4);
 }
 .published-panel-item {
   display: block;
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--ai-border-light);
-  border-radius: 8px;
+  border-radius: var(--ai-radius-md);
   cursor: pointer;
   text-decoration: none;
   color: inherit;
@@ -267,8 +267,8 @@ onBeforeUnmount(() => {
 @media (prefers-reduced-motion: no-preference) {
   .published-panel-item {
     transition:
-      box-shadow 0.2s,
-      transform 0.2s;
+      box-shadow var(--ai-motion-base) var(--ai-ease-standard),
+      transform var(--ai-motion-base) var(--ai-ease-standard);
   }
   .published-panel-item:hover,
   .published-panel-item:focus-visible {
@@ -302,10 +302,10 @@ onBeforeUnmount(() => {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 9px 12px;
-  font-size: 13px;
-  font-weight: 500;
+  gap: var(--ai-space-1);
+  padding: var(--ai-space-2) var(--ai-space-3);
+  font-size: var(--ai-font-size-md);
+  font-weight: var(--ai-font-weight-medium);
   color: var(--ai-text-primary);
 }
 .published-panel-name-text {
@@ -320,23 +320,23 @@ onBeforeUnmount(() => {
 }
 .published-panel-name .set-home-btn {
   position: absolute;
-  right: 8px;
+  right: var(--ai-space-2);
   top: 50%;
   transform: translateY(-50%);
-  padding: 2px 6px;
+  padding: 2px var(--ai-space-1);
   background: var(--ai-bg-card);
-  border-radius: 4px;
+  border-radius: var(--ai-radius-sm);
   opacity: 0;
-  transition: opacity 0.2s;
+  transition: opacity var(--ai-motion-base) var(--ai-ease-standard);
 }
 .published-panel-item:hover .set-home-btn {
   opacity: 1;
 }
 .stat-card {
-  border-radius: 8px;
+  border-radius: var(--ai-radius-md);
 }
 .stat-card :deep(.el-card__body) {
-  padding: 20px;
+  padding: var(--ai-space-5);
 }
 .stat-content {
   display: flex;
@@ -348,13 +348,13 @@ onBeforeUnmount(() => {
 }
 .stat-value {
   font-size: 28px;
-  font-weight: 700;
+  font-weight: var(--ai-font-weight-heavy);
   color: var(--ai-text-primary);
-  line-height: 1.2;
+  line-height: var(--ai-line-height-tight);
 }
 .stat-label {
-  font-size: 13px;
+  font-size: var(--ai-font-size-md);
   color: var(--ai-text-secondary);
-  margin-top: 4px;
+  margin-top: var(--ai-space-1);
 }
 </style>

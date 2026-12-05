@@ -96,6 +96,14 @@
   "status": "RUNNING",
   "evidence": {
     "recorded_at": "2026-12-05",
-    "pending": "组件收敛与令牌映射进行中"
+    "commit": "8608dd5 + 收口提交",
+    "output": "docs/design/ui-polish/B11-2-token-shell-20261205.md",
+    "component_convergence": "看板组件 14 份双写 → shared 单一权威副本；PageHeader 3 份 → 1 份（补面包屑/actions/900px 断点）；shell 与 data-bi 旧副本删除，改 @web/shared 引用",
+    "token_convergence": "data-bi 145→3（剩余为 JPEG 铺底常量与 hex→rgba 工具）、shell 50→0、admin-api 0→0；新增间距/圆角/字号/字重/行高/外壳/阴影令牌阶梯",
+    "new_components": "AiEmptyState.vue / AiLoadingState.vue（table|card|list|block + aria-live），AiProTable 与 shell 驾驶舱已接入",
+    "guards": "designTokens.spec.js：令牌阶梯完整性 + shared 组件禁止字面色值 + biCanvasTheme 与 tokens.css 8 组镜像一致",
+    "verification": "npm run test:unit 29/29 通过；@web/shell、@web/data-bi、@web/admin-api build 全部通过；ESLint 改动文件 6 个错误均为历史遗留（未使用变量/空 catch/空块），本批未新增；stylelint 本批新增文件 0 告警",
+    "graph": "首次 graph:diff 连续 Transport closed；重试成功但报 CRITICAL。人工文本复核确认为图谱同名符号碰撞（ComponentBlock.vue 的 textStyle 与后端 crypto/login 流程同名，被跨语言连边），实际改动为样式与主题常量：AdminLayout 全部 hunk 位于 <style>（第 615 行起），Dashboard 为模板换共享空态/加载态 + 样式，dashboard 组件仅将字面色值替换为 biCanvasTheme 常量，逻辑等价。已显式确认，不静默放行；无 api/gateway/ops 写域",
+    "scope_check": "仅修改 web/packages/shared/**、web/apps/shell/**、web/apps/data-bi/**、web/apps/admin-api/**、docs/**、agents/tasks/**；未改导航结构与品牌主色"
   }
 }

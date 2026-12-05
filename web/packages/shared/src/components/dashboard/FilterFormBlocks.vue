@@ -226,7 +226,7 @@ const triggerDrill = () => {
   box-sizing: border-box;
 }
 .ffb-label {
-  font-size: 12px;
-  color: #909399;
+  font-size: var(--ai-font-size-xs);
+  color: var(--ai-text-secondary);
 }
 </style>

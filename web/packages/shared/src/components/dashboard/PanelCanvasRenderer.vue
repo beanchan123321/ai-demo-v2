@@ -75,7 +75,7 @@
                 ? `url(${JSON.stringify(comp.props.boxStyle.bgImage)}) center/100% 100% no-repeat`
                 : 'transparent',
             border: (comp.props?.boxStyle || {}).borderWidth
-              ? `${comp.props.boxStyle.borderWidth}px ${comp.props.boxStyle.borderStyle || 'solid'} ${comp.props.boxStyle.borderColor || '#303133'}`
+              ? `${comp.props.boxStyle.borderWidth}px ${comp.props.boxStyle.borderStyle || 'solid'} ${comp.props.boxStyle.borderColor || BI_DEFAULT_BORDER_COLOR}`
               : 'none',
             borderRadius: ((comp.props?.boxStyle || {}).radius || 0) + 'px',
             boxShadow: 'none',
@@ -145,6 +145,7 @@ import {
   buildDrillQuery,
   buildChartOption
 } from './chartShared';
+import { BI_CANVAS_THEMES, BI_DEFAULT_BORDER_COLOR, BI_DEFAULT_THEME, biCanvasTheme } from './biCanvasTheme';
 
 const props = defineProps({
   /** 大屏数据：需含 id/name/panelStyle/panelData/charts */
@@ -166,7 +167,12 @@ const charts = ref([]);
 const components = ref([]);
 const tabActiveMap = reactive({});
 const isChartVisible = chart => chartVisibleInTab(chart, tabActiveMap);
-const globalStyle = reactive({ width: 1920, height: 1080, backgroundColor: '#131e3a', theme: 'dark' });
+const globalStyle = reactive({
+  width: 1920,
+  height: 1080,
+  backgroundColor: BI_CANVAS_THEMES[BI_DEFAULT_THEME].canvasBg,
+  theme: BI_DEFAULT_THEME
+});
 const wrapWidth = ref(typeof window !== 'undefined' ? window.innerWidth : 1920);
 const chartInstances = {};
 const chartRefs = {};
@@ -191,7 +197,9 @@ const chartParamsOf = chart => {
   return Object.keys(obj).length ? obj : undefined;
 };
 
-const canvasBg = computed(() => (globalStyle.theme === 'dark' ? globalStyle.backgroundColor : '#f5f7fa'));
+const canvasBg = computed(() =>
+  globalStyle.theme === 'dark' ? globalStyle.backgroundColor : BI_CANVAS_THEMES.light.canvasBg
+);
 
 const scale = computed(() => {
   if (props.mode === 'offscreen') return 1;
@@ -211,18 +219,21 @@ const canvasStyle = computed(() => ({
   backgroundColor: canvasBg.value
 }));
 
-const chartHeaderStyle = computed(() => ({
-  background: globalStyle.theme === 'dark' ? '#16243d' : '#fafafa',
-  color: globalStyle.theme === 'dark' ? '#e0e0e0' : '#303133',
-  borderBottomColor: globalStyle.theme === 'dark' ? '#2a3f5f' : '#ebeef5'
-}));
+const chartHeaderStyle = computed(() => {
+  const theme = biCanvasTheme(globalStyle.theme);
+  return {
+    background: theme.headerBg,
+    color: theme.headerText,
+    borderBottomColor: theme.headerBorder
+  };
+});
 
 const getCardStyle = (chart, index) => {
   if (!chart._layout) chart._layout = createDefaultChartLayout(index, globalStyle.width, globalStyle.height);
   const layout = chartAbsoluteLayout(chart, components.value, globalStyle.width, globalStyle.height);
   const inContainer = !!(chart._layout && chart._layout.containerId);
   // 嵌套三元提取为独立语句（Sonar S3358）
-  const darkBg = globalStyle.theme === 'dark' ? '#1e2d4a' : '#fff';
+  const darkBg = biCanvasTheme(globalStyle.theme).cardBg;
   return {
     left: `${layout.x}px`,
     top: `${layout.y}px`,
@@ -467,7 +478,14 @@ const renderChart = chart => {
   chartInstances[chart.id] = instance;
   const { fields, rows } = chart._data;
   if (!rows?.length) {
-    instance.setOption({ title: { text: '暂无数据', left: 'center', top: 'center', textStyle: { color: '#909399' } } });
+    instance.setOption({
+      title: {
+        text: '暂无数据',
+        left: 'center',
+        top: 'center',
+        textStyle: { color: biCanvasTheme(globalStyle.theme).emptyText }
+      }
+    });
     return;
   }
 
@@ -642,9 +660,9 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
-  border-radius: 8px;
+  border-radius: var(--ai-radius-md);
   overflow: hidden;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  box-shadow: var(--ai-shadow-pop-sm);
 }
 .renderer-drill-crumb {
   margin-left: auto;
@@ -662,7 +680,7 @@ onBeforeUnmount(() => {
   text-decoration: none;
 }
 .drill-sep {
-  color: #909399;
+  color: var(--ai-text-secondary);
 }
 
 .renderer-linkage-chips {
@@ -708,8 +726,8 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   height: 100%;
-  color: #909399;
-  font-size: 16px;
+  color: var(--ai-text-secondary);
+  font-size: var(--ai-font-size-lg);
 }
 
 .renderer-unavailable {
@@ -721,7 +739,7 @@ onBeforeUnmount(() => {
   color: var(--ai-text-primary);
   font-size: 13px;
   background: var(--ai-bg-subtle);
-  border: 1px dashed #c0c4cc;
+  border: 1px dashed var(--ai-border-strong);
   border-radius: 4px;
 }
 </style>

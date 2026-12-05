@@ -30,7 +30,7 @@
     }"
   />
   <div v-else-if="comp.type === 'image'" class="cb-placeholder">
-    <el-icon :size="28" color="#909399"><Picture /></el-icon>
+    <el-icon :size="28" color="var(--ai-text-secondary)"><Picture /></el-icon>
     <span>在右侧配置图片</span>
   </div>
 
@@ -40,7 +40,7 @@
     :style="{
       width: '100%',
       height: '100%',
-      background: comp.props.poster ? `url(${comp.props.poster}) center/cover` : '#000'
+      background: comp.props.poster ? `url(${comp.props.poster}) center/cover` : 'var(--ai-bg-media)'
     }"
   >
     <video
@@ -54,7 +54,7 @@
       style="width: 100%; height: 100%; object-fit: contain"
     />
     <div v-else class="cb-placeholder">
-      <el-icon :size="28" color="#909399"><VideoPlay /></el-icon><span>在右侧配置视频地址</span>
+      <el-icon :size="28" color="var(--ai-text-secondary)"><VideoPlay /></el-icon><span>在右侧配置视频地址</span>
     </div>
   </div>
 
@@ -62,7 +62,7 @@
   <div
     v-else-if="comp.type === 'decoration'"
     class="cb-decoration"
-    :style="{ opacity: (comp.props.opacity ?? 100) / 100, color: comp.props.color || '#2e7cf6' }"
+    :style="{ opacity: (comp.props.opacity ?? 100) / 100, color: comp.props.color || STYLE_DEFAULTS.decoration.color }"
   >
     <DecorationPreset :preset="comp.props.preset || 'tech-1'" />
   </div>
@@ -112,6 +112,7 @@ import { computed } from 'vue';
 import FilterFormBlocks from './FilterFormBlocks.vue';
 import DecorationPreset from './DecorationPreset.vue';
 import TabContainer from './TabContainer.vue';
+import { BI_COMPONENT_STYLE_DEFAULTS as STYLE_DEFAULTS } from './biCanvasTheme';
 
 const props = defineProps({
   /** 组件对象 { type, name, props: {...} } */
@@ -133,7 +134,7 @@ const textStyle = computed(() => {
     justifyContent: 'center',
     overflow: 'hidden',
     fontSize: (p.fontSize || 24) + 'px',
-    color: p.color || '#ffffff',
+    color: p.color || STYLE_DEFAULTS.text.color,
     fontWeight: p.bold ? 'bold' : 'normal',
     fontStyle: p.italic ? 'italic' : 'normal',
     textDecoration: p.underline ? 'underline' : 'none',
@@ -150,8 +151,8 @@ const textStyle = computed(() => {
 const buttonStyle = computed(() => {
   const p = props.comp.props || {};
   return {
-    background: p.bgColor || '#16a34a',
-    color: p.color || '#ffffff',
+    background: p.bgColor || STYLE_DEFAULTS.button.bgColor,
+    color: p.color || STYLE_DEFAULTS.button.color,
     fontSize: (p.fontSize || 16) + 'px',
     borderRadius: (p.radius || 6) + 'px',
     border: 'none',
@@ -170,10 +171,10 @@ const buttonStyle = computed(() => {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--ai-space-1);
   height: 100%;
-  color: #909399;
-  font-size: 12px;
+  color: var(--ai-text-secondary);
+  font-size: var(--ai-font-size-xs);
 }
 .cb-button-wrap {
   display: flex;

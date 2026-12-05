@@ -19,3 +19,5 @@ export { default as AiFilterBar } from './components/AiFilterBar.vue';
 export { default as AiProTable } from './components/AiProTable.vue';
 export { default as AiFormDrawer } from './components/AiFormDrawer.vue';
 export { default as AiFormDialog } from './components/AiFormDialog.vue';
+export { default as AiEmptyState } from './components/AiEmptyState.vue';
+export { default as AiLoadingState } from './components/AiLoadingState.vue';

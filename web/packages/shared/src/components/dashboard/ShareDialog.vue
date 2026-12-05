@@ -367,13 +367,13 @@ watch(
 }
 .expire-hint {
   margin-left: 8px;
-  color: #909399;
-  font-size: 12px;
+  color: var(--ai-text-secondary);
+  font-size: var(--ai-font-size-xs);
 }
 .expire-at {
   margin-left: 8px;
-  color: #e6a23c;
-  font-size: 12px;
+  color: var(--ai-color-warning-strong);
+  font-size: var(--ai-font-size-xs);
 }
 .share-section {
   padding: 8px 0;
