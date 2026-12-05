@@ -1,0 +1,89 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-237-DOC",
+  "from": "main_orchestrator",
+  "to": "solution_architect",
+  "execution_mode": "QUICK",
+  "goal": "把 B6-8 的属性/指标补全结论、G17 重新判定与治理校验能力写入 B5 矩阵与 agent 解耦计划，保证文档与代码同一事实源。",
+  "acceptance": [
+    {
+      "id": "AC-237D-1",
+      "input": "阅读 V10 迁移与语义上下文运行结果",
+      "expected": "矩阵与计划写明两个类的属性数、指标口径与数据来源"
+    },
+    {
+      "id": "AC-237D-2",
+      "input": "核对 SKILL 治理校验实现",
+      "expected": "G17 的重新判定（非缺陷，改为持续校验）与三种发现码写清楚"
+    },
+    {
+      "id": "AC-237D-3",
+      "input": "更新批次状态与执行日志",
+      "expected": "B6-8 状态、G14/G16/G17 状态与证据链接与仓库实际一致"
+    }
+  ],
+  "scope": {
+    "write": [
+      "docs/architecture/ai-agent-platform/B5-ontology-capability-matrix-20261205.md",
+      "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
+    ],
+    "forbidden": [
+      "api/**",
+      "web/**",
+      "ops/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/documentation-standards.md",
+    "docs/architecture/ai-agent-platform/B5-ontology-capability-matrix-20261205.md"
+  ],
+  "verify": [
+    "system-verify"
+  ],
+  "workflow": "documentation-sync",
+  "standards": [
+    {
+      "id": "STD-DOCUMENTATION",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-ARCHITECTURE",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "docs/architecture/ai-agent-platform/B5-ontology-capability-matrix-20261205.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": null,
+    "task_key": "ADV-237",
+    "parent_key": "ADV-78",
+    "status": "DONE",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-06",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "PASS",
+  "evidence": [
+    "B5 矩阵：G14/G16/G17 行改为已修复并标注 B6-8 / ADV-237，写明 31 条 ATTRIBUTE 与 7 条 METRIC 的来源。",
+    "B5 矩阵 §11.1：拆分 G8–G9 与 G14/G16/G17 两行状态，附证据（语义上下文 16/4、15/3，governance-report 0 发现，基线 8/8）。",
+    "B5 矩阵 §12 B6-8 行标记 done（ADV-237），新增 §12.3 执行结论：数据声明、Skill 治理三项校验、提示词片段、验证结果。",
+    "PLAN：B6 批次改为 done（ADV-208 Story），列出 8 个子批的 Jira 编号；§B6 子批进度 B6-8 标记 done（ADV-237）。",
+    "PLAN 执行日志新增 2026-12-06 B6-8 行，包含测试、基线、真实库、运行时、镜像与 GitNexus 证据。",
+    "文档未写入任何密钥、Token 或测试账号口令；技能编码、类编码、公式均来自迁移数据与运行结果，非文档杜撰。"
+  ]
+}
