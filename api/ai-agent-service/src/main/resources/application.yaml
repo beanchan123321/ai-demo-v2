@@ -178,6 +178,31 @@ ai-agent:
     - ontology_preview_objects
     - ontology_action_dry_run
     - ontology_action_dispatch
+  # 数据集动作编码词表：动作由本体中枢定义，编排层只按这份配置识别语义。
+  # 新增/改名动作只改这里（Nacos 可覆盖），不在 Java 分支写死编码。
+  dataset-action-codes:
+    catalog: ${AI_AGENT_DATASET_ACTION_CATALOG:dw_dataset_catalog}
+    list: ${AI_AGENT_DATASET_ACTION_LIST:dw_dataset_list}
+    recommend: ${AI_AGENT_DATASET_ACTION_RECOMMEND:dw_dataset_recommend}
+    query: ${AI_AGENT_DATASET_ACTION_QUERY:dw_dataset_query}
+    read-only:
+      - dw_dataset_list
+      - dw_dataset_fields
+      - dw_dataset_digest
+      - dw_dataset_schema
+      - dw_dataset_recommend
+      - dw_dataset_query
+      - dw_dataset_catalog
+    require-dataset-id:
+      - dw_dataset_fields
+      - dw_dataset_digest
+      - dw_dataset_schema
+      - dw_dataset_recommend
+    legacy-direct:
+      - dw_ai_query
+      - dw_ai_recommend
+      - dw_ai_schema
+      - dw_ai_digest
   # 治理一致性口径：动作侧词表与工具侧词表的等价关系、工具侧允许值、动作目录来源。
   # 只声明「怎么比」，不声明「比哪些业务编码」——被比较的数据来自两张表。
   tool-governance:

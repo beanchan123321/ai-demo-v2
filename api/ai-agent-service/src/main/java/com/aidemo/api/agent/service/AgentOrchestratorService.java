@@ -78,12 +78,7 @@ public class AgentOrchestratorService {
     private static final Set<String> GENERIC_DATASET_GRAMS = Set.of(
             "数据", "据集", "日志", "记录", "明细", "信息", "统计", "分析");
     private static final ZoneId DATA_TIME_ZONE = ZoneId.of("Asia/Shanghai");
-    private static final Set<String> DW_READ_ACTION_CODES = Set.of(
-            "dw_dataset_list", "dw_dataset_fields", "dw_dataset_digest",
-            "dw_dataset_schema", "dw_dataset_recommend", "dw_dataset_query",
-            "dw_dataset_catalog");
-    /** 统一数据集认知动作：一次返回数据集摘要、推荐维度/指标与字段 AI 语义 */
-    private static final String ACTION_DATASET_CATALOG = "dw_dataset_catalog";
+    /** 数据集动作编码词表来自配置（{@code ai-agent.dataset-action-codes}），代码不写死编码。 */
     /** 数据集发现分页：单页上限 200，最多翻 20 页，避免异常 total 触发无限翻页 */
     private static final int DATASET_DISCOVERY_PAGE_SIZE = 200;
     private static final int DATASET_DISCOVERY_MAX_PAGES = 20;
@@ -1938,7 +1933,7 @@ public class AgentOrchestratorService {
                         ? String.valueOf(args.getOrDefault("actionCode", "")).trim()
                         : toolCode;
                 if (validationError == null && isDatasetSpecialist(specialist.getCode())
-                        && "dw_dataset_query".equals(effectiveAction)
+                        && properties.isDatasetQueryAction(effectiveAction)
                         && matchedCognitionCard != null) {
                     validationError = validateDatasetQueryArgs(args, matchedCognitionCard);
                 }
@@ -1963,11 +1958,11 @@ public class AgentOrchestratorService {
                         && properties.isOntologyDispatchTool(toolCode)) {
                     String actionCode = String.valueOf(args.getOrDefault("actionCode", "")).trim();
                     boolean failed = lastToolFailed;
-                    if (DW_READ_ACTION_CODES.contains(actionCode)) {
+                    if (properties.isDatasetReadAction(actionCode)) {
                         latestDwReadFailed = failed;
                         latestDwReadError = failed ? lastToolFailureMessage : "";
                     }
-                    if ("dw_dataset_query".equals(actionCode)) {
+                    if (properties.isDatasetQueryAction(actionCode)) {
                         boolean hasAggregateResult = !failed && hasDwAggregateResult(toolOut);
                         latestDwReadFailed = !hasAggregateResult;
                         latestDwReadError = hasAggregateResult ? ""
@@ -2109,24 +2104,21 @@ public class AgentOrchestratorService {
         }
         if (properties.isOntologyDispatchTool(toolCode)) {
             String actionCode = String.valueOf(args.getOrDefault("actionCode", "")).trim();
-            if (isDatasetSpecialist(specialistCode) && !DW_READ_ACTION_CODES.contains(actionCode)) {
+            if (isDatasetSpecialist(specialistCode) && !properties.isDatasetReadAction(actionCode)) {
                 return fb.getDatasetReadOnlyActionsOnly();
             }
-            if ("dw_dataset_query".equals(actionCode) && !hasDatasetId(actionParams(args))) {
+            if (properties.isDatasetQueryAction(actionCode) && !hasDatasetId(actionParams(args))) {
                 return fb.getMissingDatasetId();
             }
-            if (Set.of("dw_dataset_fields", "dw_dataset_digest", "dw_dataset_schema", "dw_dataset_recommend")
-                    .contains(actionCode) && !hasDatasetId(actionParams(args))) {
+            if (properties.isDatasetActionRequiringDatasetId(actionCode) && !hasDatasetId(actionParams(args))) {
                 return tpl(fb.getMissingDatasetIdForAction(), "action", actionCode);
             }
-            if (Set.of("dw_dataset_query", "dw_dataset_fields", "dw_dataset_digest", "dw_dataset_schema",
-                    "dw_dataset_recommend").contains(actionCode)
+            if (properties.needsDatasetId(actionCode)
                     && !isVisibleDatasetId(actionParams(args), visibleDatasetIds)) {
                 return tpl(fb.getDatasetIdNotVisible(), "action", actionCode);
             }
         }
-        if ("dw_ai_query".equals(toolCode) || "dw_ai_recommend".equals(toolCode)
-                || "dw_ai_schema".equals(toolCode) || "dw_ai_digest".equals(toolCode)) {
+        if (properties.isLegacyDirectDatasetTool(toolCode)) {
             if (!hasDatasetId(args)) {
                 return tpl(fb.getMissingDatasetIdForTool(), "tool", toolCode);
             }
@@ -2335,7 +2327,7 @@ public class AgentOrchestratorService {
         long total = -1L;
         for (int pageNum = 1; pageNum <= DATASET_DISCOVERY_MAX_PAGES; pageNum++) {
             Map<String, Object> args = Map.of(
-                    "actionCode", ACTION_DATASET_CATALOG,
+                    "actionCode", properties.resolveDatasetCatalogAction(),
                     "params", Map.of("pageNum", pageNum,
                             "pageSize", DATASET_DISCOVERY_PAGE_SIZE,
                             "includeFields", false));
@@ -2379,7 +2371,7 @@ public class AgentOrchestratorService {
         long total = -1L;
         for (int pageNum = 1; pageNum <= DATASET_DISCOVERY_MAX_PAGES; pageNum++) {
             Map<String, Object> args = Map.of(
-                    "actionCode", "dw_dataset_list",
+                    "actionCode", properties.resolveDatasetListAction(),
                     "params", Map.of("pageNum", pageNum, "pageSize", 100));
             String out = toolExecutor.executeRaw(dispatchTool, args, ctx, "sub-" + specialist.getCode());
             if (isSubSpecialistToolFailure(out)) {
@@ -2606,7 +2598,7 @@ public class AgentOrchestratorService {
     private JsonNode loadDatasetCognitionCard(AiToolRegistry dispatchTool, TenantContext.Ctx ctx,
                                               AiAgent specialist, String datasetId) {
         Map<String, Object> args = Map.of(
-                "actionCode", ACTION_DATASET_CATALOG,
+                "actionCode", properties.resolveDatasetCatalogAction(),
                 "params", Map.of("datasetId", datasetId, "includeFields", true));
         String out = toolExecutor.executeRaw(dispatchTool, args, ctx, "sub-" + specialist.getCode());
         if (isSubSpecialistToolFailure(out)) {
@@ -3495,7 +3487,8 @@ public class AgentOrchestratorService {
         params.put("metrics", List.of(Map.of("function", "COUNT", "alias", alias)));
         params.put("limit", 1);
         String out = toolExecutor.executeRaw(dispatchTool,
-                Map.of("actionCode", "dw_dataset_query", "params", params), ctx, "sub-" + specialist.getCode());
+                Map.of("actionCode", properties.resolveDatasetQueryAction(), "params", params),
+                ctx, "sub-" + specialist.getCode());
         if (isSubSpecialistToolFailure(out)) {
             return null;
         }
@@ -3513,7 +3506,8 @@ public class AgentOrchestratorService {
         params.put("metrics", List.of(Map.of("function", "COUNT", "alias", "cnt")));
         params.put("limit", 1000);
         String out = toolExecutor.executeRaw(dispatchTool,
-                Map.of("actionCode", "dw_dataset_query", "params", params), ctx, "sub-" + specialist.getCode());
+                Map.of("actionCode", properties.resolveDatasetQueryAction(), "params", params),
+                ctx, "sub-" + specialist.getCode());
         if (isSubSpecialistToolFailure(out)) {
             return null;
         }
@@ -3590,7 +3584,7 @@ public class AgentOrchestratorService {
             return knownField.trim();
         }
         Map<String, Object> recommendArgs = Map.of(
-                "actionCode", "dw_dataset_recommend",
+                "actionCode", properties.resolveDatasetRecommendAction(),
                 "params", Map.of("datasetId", datasetId));
         String recommendOut = toolExecutor.executeRaw(dispatchTool, recommendArgs, ctx, "sub-" + specialist.getCode());
         if (!isSubSpecialistToolFailure(recommendOut)) {

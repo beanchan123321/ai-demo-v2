@@ -85,6 +85,21 @@ class AiAgentPropertiesBindingTest {
         assertTrue(properties.isDatasetOntologyTool("ontology_action_dry_run"));
         assertFalse(properties.isDatasetOntologyTool("admin_role_list"));
 
+        // 数据集动作词表同样来自配置：只读白名单、缺参校验与目录/查询/推荐动作都不写死在代码里
+        assertEquals("dw_dataset_catalog", properties.resolveDatasetCatalogAction());
+        assertEquals("dw_dataset_list", properties.resolveDatasetListAction());
+        assertEquals("dw_dataset_recommend", properties.resolveDatasetRecommendAction());
+        assertEquals("dw_dataset_query", properties.resolveDatasetQueryAction());
+        assertTrue(properties.isDatasetQueryAction("dw_dataset_query"));
+        assertTrue(properties.isDatasetReadAction("dw_dataset_fields"));
+        assertFalse(properties.isDatasetReadAction("admin_role_list"));
+        assertTrue(properties.isDatasetActionRequiringDatasetId("dw_dataset_schema"));
+        assertFalse(properties.isDatasetActionRequiringDatasetId("dw_dataset_query"),
+                "查询动作有独立的缺参提示，不并入通用缺参分支");
+        assertTrue(properties.needsDatasetId("dw_dataset_query"));
+        assertTrue(properties.isLegacyDirectDatasetTool("dw_ai_query"));
+        assertFalse(properties.isLegacyDirectDatasetTool("dw_dataset_query"));
+
         // 模型可见反馈文案来自配置模板，占位符必须保留给代码填充运行时事实
         AiAgentProperties.ModelFeedback feedback = properties.getFeedback();
         assertNotNull(feedback);
@@ -258,6 +273,35 @@ class AiAgentPropertiesBindingTest {
 
         assertEquals("ontology_action_dispatch", properties.resolveOntologyDispatchToolCode());
         assertEquals("ontology_preview_objects", properties.resolveOntologyPreviewToolCode());
+    }
+
+    @Test
+    @DisplayName("数据集动作词表可被配置覆盖，换编码无需改 Java")
+    void datasetActionCodesAreConfigDriven() {
+        StandardEnvironment environment = new StandardEnvironment();
+        Map<String, Object> overrides = Map.of(
+                "ai-agent.dataset-action-codes.catalog", "custom_catalog",
+                "ai-agent.dataset-action-codes.query", "custom_query",
+                "ai-agent.dataset-action-codes.read-only[0]", "custom_query",
+                "ai-agent.dataset-action-codes.read-only[1]", "custom_catalog",
+                "ai-agent.dataset-action-codes.require-dataset-id[0]", "custom_fields");
+        environment.getPropertySources().addFirst(
+                new org.springframework.core.env.MapPropertySource("test", overrides));
+
+        AiAgentProperties properties = Binder.get(environment)
+                .bind("ai-agent", Bindable.of(AiAgentProperties.class))
+                .orElseThrow(() -> new IllegalStateException("ai-agent 配置绑定失败"));
+
+        assertEquals("custom_catalog", properties.resolveDatasetCatalogAction());
+        assertEquals("custom_query", properties.resolveDatasetQueryAction());
+        assertTrue(properties.isDatasetQueryAction("custom_query"));
+        assertFalse(properties.isDatasetQueryAction("dw_dataset_query"),
+                "覆盖后旧查询编码不再被识别");
+        assertTrue(properties.isDatasetReadAction("custom_catalog"));
+        assertFalse(properties.isDatasetReadAction("dw_dataset_fields"),
+                "只读白名单按配置生效，不再有代码内置清单");
+        assertTrue(properties.isDatasetActionRequiringDatasetId("custom_fields"));
+        assertFalse(properties.isDatasetActionRequiringDatasetId("dw_dataset_schema"));
     }
 
     @Test

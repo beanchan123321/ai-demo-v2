@@ -1,0 +1,97 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-232",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "把 AgentOrchestratorService 中写死的数据集动作词表（只读动作白名单、目录动作、需 datasetId 的动作、查询动作）收敛为 ai-agent.dataset-action-codes 配置，换动作编码只改配置。",
+  "acceptance": [
+    {
+      "id": "AC-232-1",
+      "input": "默认 application.yaml 启动 ai-agent-service",
+      "expected": "数据集动作词表按默认值绑定，行为与改造前一致"
+    },
+    {
+      "id": "AC-232-2",
+      "input": "覆盖 ai-agent.dataset-action-codes.read-only / require-dataset-id / catalog / query",
+      "expected": "新编码被识别，旧编码不再被识别；Java 无需改动"
+    },
+    {
+      "id": "AC-232-3",
+      "input": "ai-agent-service 全量测试",
+      "expected": "0 失败"
+    },
+    {
+      "id": "AC-232-4",
+      "input": "AgentOrchestratorService 源码",
+      "expected": "不再出现 dw_dataset_* / dw_ai_* 动作编码字面量与 DW_READ_ACTION_CODES 常量"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java",
+      "api/ai-agent-service/src/main/resources/application.yaml",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/config/AiAgentPropertiesBindingTest.java"
+    ],
+    "forbidden": [
+      "web/**",
+      "ops/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/mandatory-delegation.md",
+    ".agent/rules/backend-standards.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
+  ],
+  "verify": [
+    "java-compile",
+    "java-verify"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java",
+    "api/ai-agent-service/src/main/resources/application.yaml",
+    "api/ai-agent-service/src/test/java/com/aidemo/api/agent/config/AiAgentPropertiesBindingTest.java"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": null,
+    "task_key": "ADV-232",
+    "parent_key": "ADV-78",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING",
+  "evidence": [
+    "AgentOrchestratorService 中 dw_dataset_* / dw_ai_* 动作编码字面量与 DW_READ_ACTION_CODES / ACTION_DATASET_CATALOG 常量已清零（grep 计数 0）",
+    "数据集动作词表改为 ai-agent.dataset-action-codes（catalog / list / recommend / query / read-only / require-dataset-id / legacy-direct），application.yaml 落默认值 + 环境变量占位，Nacos 可覆盖",
+    "mvn -q -pl api/ai-agent-service test：201 项 0 失败（含默认值绑定、配置覆盖、留空兜底用例）",
+    "GitNexus detect-changes -Scope all：4 files / 5 symbols / affected 0 / risk low"
+  ]
+}

@@ -117,6 +117,14 @@ public class AiAgentProperties {
             "ontology_resolve_context", "ontology_list_actions", "ontology_preview_objects",
             "ontology_action_dry_run", "ontology_action_dispatch"));
     /**
+     * 数据集动作编码词表（数据侧事实）。
+     *
+     * <p>动作编码由本体中枢定义、随动作目录演进；编排层只按这份配置识别
+     * 「哪些是只读动作」「哪些必须带 datasetId」「哪个是目录/查询/推荐动作」。
+     * 新增或改名动作只改配置，不在 Java 分支里写死编码。
+     */
+    private DatasetActionCodes datasetActionCodes = new DatasetActionCodes();
+    /**
      * 编排层回灌给模型的反馈文案模板（工具拒绝、死循环熔断、参数校验、校验信号）。
      *
      * <p>这些文案会直接进入模型上下文，措辞本身就是行为契约的一部分；放配置而不是散落在
@@ -182,6 +190,37 @@ public class AiAgentProperties {
     public static class CapabilityRoute {
         private String capability;
         private String agentCode;
+    }
+
+    /**
+     * 数据集动作编码词表。
+     *
+     * <p>默认值与历史行为一致；换动作编码只改配置。{@code readOnly} 是数仓专家可执行的动作白名单，
+     * {@code requireDatasetId} 是「执行前必须带 datasetId」的动作（不含 {@link #query}，
+     * 查询动作有自己的缺参提示文案），{@code legacyDirect} 是 V19 前的直连工具编码。
+     */
+    @Data
+    public static class DatasetActionCodes {
+        /** 数据集认知目录动作：一次返回摘要、推荐维度指标与字段语义 */
+        private String catalog = "dw_dataset_catalog";
+        /** 数据集列表动作 */
+        private String list = "dw_dataset_list";
+        /** 字段/维度指标推荐动作 */
+        private String recommend = "dw_dataset_recommend";
+        /** 聚合查询动作 */
+        private String query = "dw_dataset_query";
+        /** 数仓专家允许执行的只读动作白名单 */
+        private List<String> readOnly = new ArrayList<>(List.of(
+                "dw_dataset_list", "dw_dataset_fields", "dw_dataset_digest",
+                "dw_dataset_schema", "dw_dataset_recommend", "dw_dataset_query",
+                "dw_dataset_catalog"));
+        /** 执行前必须带 datasetId 的动作（不含 query） */
+        private List<String> requireDatasetId = new ArrayList<>(List.of(
+                "dw_dataset_fields", "dw_dataset_digest", "dw_dataset_schema",
+                "dw_dataset_recommend"));
+        /** V19 前的直连数据集工具编码（保留兼容校验，已停用） */
+        private List<String> legacyDirect = new ArrayList<>(List.of(
+                "dw_ai_query", "dw_ai_recommend", "dw_ai_schema", "dw_ai_digest"));
     }
 
     /**
@@ -893,6 +932,67 @@ public class AiAgentProperties {
         String target = toolCode.trim();
         return datasetOntologyToolCodes.stream()
                 .anyMatch(code -> code != null && target.equalsIgnoreCase(code.trim()));
+    }
+
+    /** 数据集认知目录动作编码；未配置时回落到默认值。 */
+    public String resolveDatasetCatalogAction() {
+        return fallback(datasetActionCodes == null ? null : datasetActionCodes.getCatalog(), "dw_dataset_catalog");
+    }
+
+    /** 数据集列表动作编码；未配置时回落到默认值。 */
+    public String resolveDatasetListAction() {
+        return fallback(datasetActionCodes == null ? null : datasetActionCodes.getList(), "dw_dataset_list");
+    }
+
+    /** 字段/维度指标推荐动作编码；未配置时回落到默认值。 */
+    public String resolveDatasetRecommendAction() {
+        return fallback(datasetActionCodes == null ? null : datasetActionCodes.getRecommend(), "dw_dataset_recommend");
+    }
+
+    /** 聚合查询动作编码；未配置时回落到默认值。 */
+    public String resolveDatasetQueryAction() {
+        return fallback(datasetActionCodes == null ? null : datasetActionCodes.getQuery(), "dw_dataset_query");
+    }
+
+    /** 该动作是否聚合查询动作。 */
+    public boolean isDatasetQueryAction(String actionCode) {
+        return matches(resolveDatasetQueryAction(), actionCode);
+    }
+
+    /** 该动作是否在数仓专家只读动作白名单内（来自配置）。 */
+    public boolean isDatasetReadAction(String actionCode) {
+        return containsIgnoreCase(datasetActionCodes == null ? null : datasetActionCodes.getReadOnly(), actionCode);
+    }
+
+    /** 该动作执行前是否必须带 datasetId（不含聚合查询动作）。 */
+    public boolean isDatasetActionRequiringDatasetId(String actionCode) {
+        return containsIgnoreCase(datasetActionCodes == null ? null : datasetActionCodes.getRequireDatasetId(), actionCode);
+    }
+
+    /** 该动作是否「必须带 datasetId」，聚合查询动作一并计入。 */
+    public boolean needsDatasetId(String actionCode) {
+        return isDatasetActionRequiringDatasetId(actionCode) || isDatasetQueryAction(actionCode);
+    }
+
+    /** 该工具编码是否为 V19 前停用的直连数据集工具（来自配置）。 */
+    public boolean isLegacyDirectDatasetTool(String toolCode) {
+        return containsIgnoreCase(datasetActionCodes == null ? null : datasetActionCodes.getLegacyDirect(), toolCode);
+    }
+
+    private static String fallback(String value, String defaultValue) {
+        return value == null || value.isBlank() ? defaultValue : value.trim();
+    }
+
+    private static boolean matches(String expected, String actual) {
+        return expected != null && actual != null && expected.equalsIgnoreCase(actual.trim());
+    }
+
+    private static boolean containsIgnoreCase(List<String> codes, String target) {
+        if (codes == null || target == null || target.isBlank()) {
+            return false;
+        }
+        String value = target.trim();
+        return codes.stream().anyMatch(code -> code != null && value.equalsIgnoreCase(code.trim()));
     }
 
     /**
