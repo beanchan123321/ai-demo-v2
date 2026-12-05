@@ -14,7 +14,12 @@ export default [
     languageOptions: {
       ecmaVersion: 'latest',
       sourceType: 'module',
-      globals: { ...globals.browser, ...globals.node }
+      globals: {
+        ...globals.browser,
+        ...globals.node,
+        // vite define 注入的构建时间（web/build/remote-config.js），运行时由打包替换为字符串
+        __BUILD_TIME__: 'readonly'
+      }
     },
     rules: {
       'no-var': 'error',

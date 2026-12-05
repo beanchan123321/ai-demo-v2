@@ -126,7 +126,7 @@ export const parsePanelLayout = panelData => {
         components: Array.isArray(parsed.components) ? parsed.components : []
       };
     }
-  } catch {}
+  } catch { /* 布局 JSON 损坏时回落空布局 */ }
   return { order: [], layouts: {} };
 };
 

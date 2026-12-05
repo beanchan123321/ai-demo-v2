@@ -68,9 +68,6 @@ const PROCESSING_SKIP_URLS = [
   '/video-detection/analysis-tasks/detail'
 ];
 
-// 300ms 内完成的请求不显示遮罩，避免快请求闪烁
-const SHOW_DELAY_MS = 300;
-
 /** 是否需要全局处理中特效（导出供单测与拦截器共用） */
 export function shouldShowProcessing(method, url, config = {}) {
   // 单请求豁免开关：request({ url, method: 'post', processing: false })

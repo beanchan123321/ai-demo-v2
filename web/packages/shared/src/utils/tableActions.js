@@ -102,7 +102,8 @@ export function computeTableActionLayout(actions, {
 function estimateLabelWidth(label) {
   let px = 0;
   for (const ch of String(label || '')) {
-    px += /[^\x00-\xff]/.test(ch) ? 13.5 : 8;
+    // 非 Latin-1 字符按全角估算（原正则 [^\x00-\xff]，等价判断且避免控制字符正则）
+    px += (ch.codePointAt(0) ?? 0) > 0xff ? 13.5 : 8;
   }
   return Math.ceil(px);
 }

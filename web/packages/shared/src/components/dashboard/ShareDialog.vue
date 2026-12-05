@@ -199,7 +199,7 @@ const loadData = async () => {
         linkData.value = refreshed.data;
       }
     }
-  } catch {} finally {
+  } catch { /* 刷新失败沿用当前链接信息，不阻断对话框 */ } finally {
     linkLoading.value = false;
   }
   // 加载分享列表

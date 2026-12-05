@@ -280,7 +280,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { notifySuccess, notifyError, notifyWarning } from '@web/shared/utils/notify'
+import { notifySuccess, notifyWarning } from '@web/shared/utils/notify'
 import { setToken, setUserInfo, getUserInfo } from '@web/shared/src/utils/authStorage'
 import { getCaptcha, login, loginTotp } from '@web/shared/src/api/user'
 import { getPublicConfig } from '@web/shared/src/api/systemConfig'

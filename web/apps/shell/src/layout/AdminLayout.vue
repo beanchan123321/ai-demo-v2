@@ -513,7 +513,7 @@ async function submitPassword() {
     notifySuccess('密码修改成功，请重新登录');
     pwdDialogVisible.value = false;
     userStore.logout();
-  } catch (e) {
+  } catch {
     // interceptor handles error
   } finally {
     pwdLoading.value = false;

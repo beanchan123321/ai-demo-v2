@@ -108,7 +108,6 @@
 <script setup>
 import { ref, watch, onMounted, onBeforeUnmount } from 'vue';
 import { notifySuccess } from '@web/shared/utils/notify';
-import { useRouter } from 'vue-router';
 import { getMyPublishedPanels, getHomePanel, setPanelHomeScope } from '@web/shared/src/api/bi';
 import PanelCanvasRenderer from '@web/shared/src/components/dashboard/PanelCanvasRenderer.vue';
 import { mainFlush, exitCockpitTick } from '../layout/mainFlush';

@@ -31,6 +31,7 @@ export function remoteConfig({ appCode, port, appDir }) {
     const target = env.VITE_PROXY_TARGET || 'http://127.0.0.1:18081';
     // MF 入口统一挂 /micro/<app>/ 前缀（与 sys_micro_app.entry_url 一致），
     // dev 由 Vite base 直接按前缀服务；build 产物路径同样带前缀，交给网关/静态层分发。
+    // standalone 入口（src/main-standalone.js）用 import.meta.env.BASE_URL 读取该值，不重复写死前缀。
     const base = `/micro/${appCode}/`;
     // pageDir 必须基于 appDir（各 app 的 vite.config.js 传入）解析：
     // remote-config.js 位于 web/build/，用 import.meta.url 会错指 build/src/pages。

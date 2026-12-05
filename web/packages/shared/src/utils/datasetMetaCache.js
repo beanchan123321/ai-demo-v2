@@ -43,7 +43,7 @@ const cached = (fetcher, datasetId, kind) => {
     .then(res => {
       try {
         sessionStorage.setItem(STORE_PREFIX + key, JSON.stringify({ at: Date.now(), res }));
-      } catch (e) {
+      } catch {
         /* 存储满/隐私模式：仅退化为每次请求 */
       }
       return res;

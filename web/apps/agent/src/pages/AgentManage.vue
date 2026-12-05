@@ -318,12 +318,6 @@ async function handleRefresh() {
   }
 }
 
-function resetFilters() {
-  filters.keyword = '';
-  filters.roleType = '';
-  loadData();
-}
-
 function openEditor(row) {
   if (row) {
     Object.assign(form, {

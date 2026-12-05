@@ -82,7 +82,7 @@ const resolveEditorAxisView = (chart, fields) => {
       const view = [...(dimView.length ? dimView : resp.slice(0, xCfg.length)), ...measureView];
       if (view.length) axisView = view;
     }
-  } catch {}
+  } catch { /* 字段元数据缺失时按无维度处理 */ }
   const fieldNames = axisView.map(f => f.name) || [];
   // 展示名（label=数据集字段中文名）与取值键（name=原始列名/f{i}别名）分离
   const displayNames = axisView.map(f => f.label || f.name) || [];
@@ -108,7 +108,7 @@ const resolveLabelDim = (chart, fields) => {
       const cur = (fields || []).find(f => f.name === xObj.originName);
       labelDim = cur?.label || xObj.name || xObj.originName || '';
     }
-  } catch {}
+  } catch { /* 旧图表配置无法解析时回落空维度 */ }
   return labelDim;
 };
 
@@ -363,7 +363,7 @@ const buildAxisChartOptionEditor = (chart, rows, { type, theme, attrs, colors, l
   let advCfg = { auxiliaryLines: [], thresholds: [], trendLine: { enabled: false }, prediction: { enabled: false } };
   try {
     advCfg = chart.advancedConfig ? JSON.parse(chart.advancedConfig) : advCfg;
-  } catch {}
+  } catch { /* 高级配置损坏时回落默认配置 */ }
 
   // 辅助线 (markLine)
   const markLineData = (advCfg.auxiliaryLines || []).map(al => ({

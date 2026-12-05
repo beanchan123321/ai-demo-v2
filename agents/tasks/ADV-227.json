@@ -1,0 +1,102 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-227",
+  "from": "main_orchestrator",
+  "to": "frontend_developer",
+  "execution_mode": "STANDARD",
+  "goal": "B11-5：8 个微应用的 ESLint error 清零；standalone 入口改用 vite 注入的 BASE_URL，消除未定义 appCode 与写死的 /micro/<app>/ 前缀；删除 5 处未使用变量；不改导航、视觉与后端契约。",
+  "acceptance": [
+    {
+      "id": "AC-227-1",
+      "input": "npx eslint apps --quiet",
+      "expected": "0 error（当前 11 error）"
+    },
+    {
+      "id": "AC-227-2",
+      "input": "8 个 web/apps/*/src/main-standalone.js",
+      "expected": "路由 history 统一取 import.meta.env.BASE_URL；不再出现 appCode 未定义或写死的 /micro/<app>/ 字面量"
+    },
+    {
+      "id": "AC-227-3",
+      "input": "web/apps/admin-api/src/pages/SystemConfig.vue 的 __BUILD_TIME__",
+      "expected": "由 eslint 配置声明为只读全局，构建注入契约不变"
+    },
+    {
+      "id": "AC-227-4",
+      "input": "8 个微应用构建 + npm run test:unit",
+      "expected": "构建全部通过；单测 0 失败"
+    },
+    {
+      "id": "AC-227-5",
+      "input": "docs/design/ui-polish 与本计划文档",
+      "expected": "新增 B11-5 记录并回写执行状态"
+    }
+  ],
+  "scope": {
+    "write": [
+      "web/apps/**",
+      "web/packages/shared/**",
+      "web/build/**",
+      "web/eslint.config.js",
+      "docs/design/**",
+      "docs/architecture/ai-agent-platform/**",
+      "agents/tasks/**"
+    ],
+    "forbidden": [
+      "api/**",
+      "common/**",
+      "gateway/**",
+      "ops/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/frontend-standards.md",
+    ".agent/rules/testing-standards.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-b10-b11.md",
+    "docs/design/ui-polish/B11-4f-ontology-20261205.md"
+  ],
+  "verify": [
+    "frontend-build",
+    "frontend-test",
+    "docs-review"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-FRONTEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "web/apps/*/src/main-standalone.js",
+    "web/eslint.config.js",
+    "docs/design/ui-polish/B11-5-lint-closure-20261205.md"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": "ADV-215",
+    "task_key": "ADV-227",
+    "parent_key": "ADV-215",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING"
+}

@@ -25,5 +25,5 @@ const routes = (routesDef.routes || []).map((route) => {
 
 const app = createApp(App);
 app.use(ElementPlus, { locale: zhCn });
-app.use(createRouter({ history: createWebHistory('/micro/ontology/'), routes }));
+app.use(createRouter({ history: createWebHistory(import.meta.env.BASE_URL), routes }));
 app.mount('#app');

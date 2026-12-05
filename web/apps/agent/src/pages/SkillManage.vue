@@ -232,12 +232,6 @@ async function handleRefresh() {
   }
 }
 
-function resetFilters() {
-  filters.keyword = '';
-  filters.status = '';
-  loadData();
-}
-
 function openEditor(row) {
   if (row) {
     Object.assign(form, {
