@@ -34,6 +34,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -47,6 +48,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -344,6 +346,114 @@ class OntologyEngineAndGovernanceTest {
         assertTrue(ex.getMessage().contains("create_snapshot"));
         assertTrue(ex.getMessage().contains("datasetId"));
         verifyNoInteractions(downstreamClient);
+    }
+
+    @Test
+    void dispatchDirectActionShouldMaskIpUsingMatchedBindingRules() {
+        OntAction action = toolAction("dw_dataset_query", "{\"datasetId\":\"datasetId\"}", "[\"datasetId\"]");
+        action.setTargetService("data-warehouse");
+        action.setHttpMethod("POST");
+        action.setEndpointPath("/api/warehouse/ai/query");
+        when(bindingMapper.findActionByCode(1L, "dw_dataset_query")).thenReturn(action);
+
+        OntDataBinding binding = dataBinding("id");
+        binding.setDatasetOrTable("386149559488741376");
+        binding.setMaskRuleCodesJson("[\"IP\"]");
+        when(bindingMapper.listDataBindings(anyLong(), eq(11L))).thenReturn(List.of(binding));
+        when(bindingMapper.listDataBindings(anyLong(), isNull())).thenReturn(List.of(binding));
+
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("id", 1);
+        row.put("login_ip", "172.30.0.14");
+        Map<String, Object> raw = Map.of(
+                "code", 200,
+                "data", Map.of("records", List.of(row), "total", 1));
+        when(downstreamClient.dispatchDirectRestAction(
+                eq("data-warehouse"), eq("POST"), eq("/api/warehouse/ai/query"), any(), anyString(), any()))
+                .thenReturn(raw);
+        OntologyDownstreamClient realClient = new OntologyDownstreamClient(properties);
+        when(downstreamClient.maskRow(any(), any()))
+                .thenAnswer(inv -> realClient.maskRow(inv.getArgument(0), inv.getArgument(1)));
+
+        OntologyHubDtos.ActionDispatchVO vo = semanticEngineService.dispatchAction(
+                "dw_dataset_query",
+                new OntologyHubDtos.ActionDispatchReq(
+                        List.of(), Map.of("datasetId", "386149559488741376"), false, null));
+
+        @SuppressWarnings("unchecked")
+        Map<String, Object> data = (Map<String, Object>) ((Map<String, Object>) vo.result().get("result")).get("data");
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> records = (List<Map<String, Object>>) data.get("records");
+        assertEquals("172.30.*.*", records.getFirst().get("login_ip"));
+        assertFalse(String.valueOf(vo.result()).contains("172.30.0.14"), "动作分派结果不得包含明文 IP");
+    }
+
+    @Test
+    void dispatchDirectActionShouldMaskUsingBindingOfAnotherClassMatchedByDatasetIdentifier() {
+        // 通用动作（如按 datasetId 查询）挂在不含数据绑定的通用本体类上，
+        // 脱敏规则却配置在业务类的绑定里，必须按数据集标识跨类匹配，且兼容 ds: 前缀。
+        OntAction action = toolAction("dw_dataset_query", "{\"datasetId\":\"datasetId\"}", "[\"datasetId\"]");
+        action.setClassId(9001L);
+        action.setTargetService("data-warehouse");
+        action.setHttpMethod("POST");
+        action.setEndpointPath("/api/warehouse/ai/query");
+        when(bindingMapper.findActionByCode(1L, "dw_dataset_query")).thenReturn(action);
+
+        OntDataBinding binding = dataBinding("id");
+        binding.setId(404L);
+        binding.setClassId(7001L);
+        binding.setDatasetOrTable("ds:386149559488741376");
+        binding.setMaskRuleCodesJson("[\"IP\"]");
+        when(bindingMapper.listDataBindings(anyLong(), eq(9001L))).thenReturn(List.of());
+        when(bindingMapper.listDataBindings(anyLong(), isNull())).thenReturn(List.of(binding));
+
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("id", 1);
+        row.put("login_ip", "172.30.0.14");
+        Map<String, Object> raw = Map.of(
+                "code", 200,
+                "data", Map.of("records", List.of(row), "total", 1));
+        when(downstreamClient.dispatchDirectRestAction(
+                eq("data-warehouse"), eq("POST"), eq("/api/warehouse/ai/query"), any(), anyString(), any()))
+                .thenReturn(raw);
+        OntologyDownstreamClient realClient = new OntologyDownstreamClient(properties);
+        when(downstreamClient.maskRow(any(), any()))
+                .thenAnswer(inv -> realClient.maskRow(inv.getArgument(0), inv.getArgument(1)));
+
+        OntologyHubDtos.ActionDispatchVO vo = semanticEngineService.dispatchAction(
+                "dw_dataset_query",
+                new OntologyHubDtos.ActionDispatchReq(
+                        List.of(), Map.of("datasetId", "386149559488741376"), false, null));
+
+        assertFalse(String.valueOf(vo.result()).contains("172.30.0.14"), "跨类绑定的脱敏规则必须生效");
+        assertTrue(String.valueOf(vo.result()).contains("172.30.*.*"), "应输出掩码后的 IP");
+    }
+
+    @Test
+    void dispatchDirectActionShouldKeepResponseWhenBindingHasNoMaskRule() {
+        OntAction action = toolAction("dw_dataset_query", "{\"datasetId\":\"datasetId\"}", "[\"datasetId\"]");
+        action.setTargetService("data-warehouse");
+        action.setHttpMethod("POST");
+        action.setEndpointPath("/api/warehouse/ai/query");
+        when(bindingMapper.findActionByCode(1L, "dw_dataset_query")).thenReturn(action);
+
+        OntDataBinding binding = dataBinding("id");
+        binding.setDatasetOrTable("386149559488741376");
+        binding.setMaskRuleCodesJson("[]");
+        when(bindingMapper.listDataBindings(anyLong(), eq(11L))).thenReturn(List.of(binding));
+        when(bindingMapper.listDataBindings(anyLong(), isNull())).thenReturn(List.of(binding));
+
+        Map<String, Object> raw = Map.of("code", 200, "data", Map.of("total", 3));
+        when(downstreamClient.dispatchDirectRestAction(
+                eq("data-warehouse"), eq("POST"), eq("/api/warehouse/ai/query"), any(), anyString(), any()))
+                .thenReturn(raw);
+
+        OntologyHubDtos.ActionDispatchVO vo = semanticEngineService.dispatchAction(
+                "dw_dataset_query",
+                new OntologyHubDtos.ActionDispatchReq(
+                        List.of(), Map.of("datasetId", "386149559488741376"), false, null));
+
+        assertEquals(raw, vo.result().get("result"));
     }
 
     @Test

@@ -45,6 +45,24 @@ public class OntologyProperties {
     private long cacheLocalTtlSeconds = 30L;
     private long cacheRedisTtlSeconds = 300L;
     private long downstreamTimeoutMs = 12000L;
+    /** 脱敏策略：只保留可辨识网络段，主机段统一掩码；具体段数由 Nacos 配置覆盖。 */
+    private Masking masking = new Masking();
     /** 面向调用方的错误文案模板，键见 {@code MSG_*} 常量；Java 侧不留第二份文案。 */
     private Map<String, String> messages = new LinkedHashMap<>();
+
+    @Data
+    public static class Masking {
+
+        private Ip ip = new Ip();
+    }
+
+    @Data
+    public static class Ip {
+
+        /** IPv4 保留段数，剩余段以 * 掩码；默认保留前 2 段（如 172.20.*.*）。 */
+        private int keepSegmentsV4 = 2;
+
+        /** IPv6 保留 hextet 数，剩余以 * 掩码；默认保留前 2 段。 */
+        private int keepSegmentsV6 = 2;
+    }
 }

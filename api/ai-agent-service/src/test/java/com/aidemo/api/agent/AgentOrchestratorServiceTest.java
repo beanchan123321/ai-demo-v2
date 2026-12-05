@@ -690,6 +690,44 @@ class AgentOrchestratorServiceTest {
     }
 
     @Test
+    void dwSpecialistShouldForwardDirectActionCodeToDispatchEntry() {
+        // 模型可能直接点名动作编码而不是统一入口工具：编排层应透明改写为 actionCode+params，
+        // 业务参数平铺时归入 params，审批票据保留在顶层，避免重复嵌套。
+        DwTestContext context = prepareDwDelegate("列出12月3日异常日志的最近3条记录，包含IP", 4,
+                "{\"code\":200,\"data\":{\"total\":1,\"records\":[{\"id\":\"42\",\"name\":\"异常日志\"}]}}", List.of());
+        stubSupervisorUsingDelegateResult("列出12月3日异常日志的最近3条记录，包含IP");
+        when(aiGatewayClient.chat(eq(1L), anyString(), eq("agent-delegate"), anyString(), anyString(), anyString(), any()))
+                .thenReturn(chat("{\"thought\":\"直接按动作编码查询\",\"action\":\"CALL_TOOL\","
+                        + "\"toolCode\":\"dw_dataset_query\",\"toolArgs\":{\"datasetId\":42,\"limit\":3,"
+                        + "\"approvalTicketId\":\"ticket-1\"}}"))
+                .thenReturn(chat("{\"thought\":\"完成\",\"action\":\"FINAL_ANSWER\",\"finalAnswer\":\"最近3条已返回\"}"));
+        when(toolExecutor.execute(eq(context.dispatchTool()), any(), any(), anyString())).thenAnswer(invocation -> {
+            Map<String, Object> args = invocation.getArgument(1);
+            return "dw_dataset_list".equals(args.get("actionCode"))
+                    ? context.datasetListResult()
+                    : "{\"code\":200,\"data\":{\"total\":3,\"records\":[{\"id\":\"1\"}]}}";
+        });
+
+        AgentDtos.ChatTurnResponse response = executeDwQuestion(context,
+                "列出12月3日异常日志的最近3条记录，包含IP");
+
+        assertTrue(response.answer().contains("最近3条已返回"), response.answer());
+        ArgumentCaptor<Map<String, Object>> argsCaptor = ArgumentCaptor.forClass(Map.class);
+        verify(toolExecutor, atLeastOnce()).execute(eq(context.dispatchTool()), argsCaptor.capture(), any(), anyString());
+        Map<String, Object> forwarded = argsCaptor.getAllValues().stream()
+                .filter(args -> "dw_dataset_query".equals(args.get("actionCode"))
+                        && args.containsKey("approvalTicketId"))
+                .findFirst().orElseThrow();
+        assertEquals("ticket-1", forwarded.get("approvalTicketId"));
+        Map<String, Object> params = castMap(forwarded.get("params"));
+        assertEquals(42, params.get("datasetId"));
+        assertEquals(3, params.get("limit"));
+        assertFalse(params.containsKey("actionCode"));
+        assertFalse(params.containsKey("params"));
+        assertFalse(params.containsKey("approvalTicketId"));
+    }
+
+    @Test
     void dwSpecialistShouldRejectDatasetIdOutsideVisibleDatasetList() {
         DwTestContext context = prepareDwDelegate("12月3日有多少异常数据", 4,
                 "{\"code\":200,\"data\":{\"total\":1,\"records\":[{\"id\":\"42\",\"name\":\"异常日志\"}]}}", List.of());

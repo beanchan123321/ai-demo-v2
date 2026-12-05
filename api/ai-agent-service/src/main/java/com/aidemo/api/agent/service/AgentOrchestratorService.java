@@ -1886,13 +1886,30 @@ public class AgentOrchestratorService {
                     return SubResult.ok(summary);
                 }
 
-                String toolCode = node.path(K_TOOL_CODE).asText("");
+                String requestedToolCode = node.path(K_TOOL_CODE).asText("");
+                String toolCode = requestedToolCode;
                 AiToolRegistry tool = tools.stream()
-                        .filter(t -> t.getCode().equals(toolCode) && isSubSpecialistTool(t, specialist.getCode()))
+                        .filter(t -> t.getCode().equals(requestedToolCode) && isSubSpecialistTool(t, specialist.getCode()))
                         .findFirst().orElse(null);
                 Map<String, Object> args = objectMapper.convertValue(node.path(K_TOOL_ARGS), new TypeReference<>() {});
                 if (args == null) {
                     args = Collections.emptyMap();
+                }
+                // 模型有时直接点名本体动作编码（如数据集查询动作）而不是统一入口工具。
+                // 该编码不是已绑定工具，但只要有 ontology_action_dispatch 权限，就等价于一次合法动作调用：
+                // 这里透明改写为 dispatch，动作是否存在、是否越权仍由 ontology-service 判定。
+                if (tool == null && requestedToolCode != null && !requestedToolCode.isBlank()) {
+                    AiToolRegistry dispatchTool = tools.stream()
+                            .filter(t -> "ontology_action_dispatch".equals(t.getCode()))
+                            .filter(t -> isSubSpecialistTool(t, specialist.getCode()))
+                            .findFirst().orElse(null);
+                    if (dispatchTool != null) {
+                        log.info("[SubSpecialist] 动作编码按统一入口转发: agent={}, actionCode={}, traceId={}",
+                                specialist.getCode(), requestedToolCode, traceId);
+                        args = toDispatchArgs(requestedToolCode, args);
+                        tool = dispatchTool;
+                        toolCode = dispatchTool.getCode();
+                    }
                 }
                 String argsJson = toJson(args);
                 String callSig = specialist.getCode() + ":" + toolCode + ":" + sha256(argsJson);
@@ -2123,6 +2140,36 @@ public class AgentOrchestratorService {
             }
         }
         return null;
+    }
+
+    /**
+     * 把「模型直接点名动作编码」的调用参数，改写为统一动作分派入口的参数结构。
+     *
+     * <p>统一入口固定接收 {@code actionCode} + {@code params}。模型常见的两种写法都要兼容：
+     * 一是把业务参数平铺在 toolArgs 顶层，二是已经按入口结构写好 {@code params}。
+     * 这里只做结构归一化，不判断动作是否合法、是否越权——那仍由 ontology-service 决定。
+     */
+    private Map<String, Object> toDispatchArgs(String actionCode, Map<String, Object> originalArgs) {
+        Map<String, Object> source = originalArgs == null ? Collections.emptyMap() : originalArgs;
+        Map<String, Object> params = new LinkedHashMap<>();
+        Object nested = source.get("params");
+        if (nested instanceof Map<?, ?> nestedMap) {
+            nestedMap.forEach((key, value) -> params.put(String.valueOf(key), value));
+        } else {
+            source.forEach((key, value) -> {
+                if (!"actionCode".equals(key) && !"params".equals(key) && !"approvalTicketId".equals(key)) {
+                    params.put(key, value);
+                }
+            });
+        }
+        Map<String, Object> dispatchArgs = new LinkedHashMap<>();
+        dispatchArgs.put("actionCode", actionCode);
+        dispatchArgs.put("params", params);
+        Object approvalTicketId = source.get("approvalTicketId");
+        if (approvalTicketId != null && !String.valueOf(approvalTicketId).isBlank()) {
+            dispatchArgs.put("approvalTicketId", approvalTicketId);
+        }
+        return dispatchArgs;
     }
 
     /**

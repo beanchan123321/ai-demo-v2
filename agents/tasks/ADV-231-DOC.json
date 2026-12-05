@@ -1,0 +1,67 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-231-DOC",
+  "from": "main_orchestrator",
+  "to": "solution_architect",
+  "execution_mode": "QUICK",
+  "goal": "把 B6-5（通用 IP 脱敏规则 + 日志类绑定配置）的实现与验证证据同步到本体能力矩阵和 Agent 解耦计划，保持文档与代码一致。",
+  "acceptance": [
+    {
+      "id": "AC-231-DOC-1",
+      "input": "docs/architecture/ai-agent-platform/B5-ontology-capability-matrix-20261205.md",
+      "expected": "G13 行写明 IP 规则编码、绑定配置方式、配置项与验证结论"
+    },
+    {
+      "id": "AC-231-DOC-2",
+      "input": "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md",
+      "expected": "B6-5 标记完成，并记录遗留事项与后续队列"
+    }
+  ],
+  "scope": {
+    "write": [
+      "docs/architecture/ai-agent-platform/B5-ontology-capability-matrix-20261205.md",
+      "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
+    ],
+    "forbidden": [
+      "api/**",
+      "common/**",
+      "gateway/**",
+      "web/**",
+      "ops/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/documentation-standards.md",
+    "docs/architecture/ai-agent-platform/B5-ontology-capability-matrix-20261205.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
+  ],
+  "verify": [
+    "system-verify"
+  ],
+  "workflow": "documentation-sync",
+  "standards": [
+    {
+      "id": "STD-DOCUMENTATION",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-ARCHITECTURE",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "docs/architecture/ai-agent-platform/B5-ontology-capability-matrix-20261205.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "status": "PASS",
+  "evidence": [
+    "B5 矩阵：G13 标记 done，§9 绑定/实测表更新为 [\"IP\"] 与 172.30.*.*，新增 §12.1 B6-5 执行结论",
+    "计划文档：B6 总览与 B6 子批表标记 B6-5 done（ADV-231），新增 B6-5 执行结论与发现池更新"
+  ]
+}

@@ -1,0 +1,173 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-231",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "B6-5（G13）：在 ontology-service 现有脱敏框架中补一个通用 IP 规则编码，并通过数据绑定配置让三个日志类的 ip 字段默认脱敏；同时修复真实工作台复测暴露的雪花 ID 误判、动作结果跨类规则匹配、动作编码透明转发与访问模块维度识别。",
+  "acceptance": [
+    {
+      "id": "AC-231-1",
+      "input": "OntologyDownstreamClient#maskRow 传入规则 [\"IP\"] 与 172.20.0.7 / 2001:db8:85a3::8a2e:370:7334",
+      "expected": "输出中保留可辨识网络段（默认前 2 段），主机部分被掩码，原始地址子串不再出现"
+    },
+    {
+      "id": "AC-231-2",
+      "input": "maskRow 传入空规则且字段名与 IP 无关",
+      "expected": "普通文本（含 1.2.3.4 形式的版本号）保持原值，不因新增 IP 规则被误改"
+    },
+    {
+      "id": "AC-231-3",
+      "input": "在 kb_service 执行 V8 迁移",
+      "expected": "AccessAuditLog / ExceptionLog / OperationLog 三个绑定的 mask_rule_codes_json 均包含 IP，且重复执行不重复追加"
+    },
+    {
+      "id": "AC-231-4",
+      "input": "ontology_preview_objects 预览三个日志类",
+      "expected": "返回记录中的 ip 字段已掩码，响应体不含明文 IP"
+    },
+    {
+      "id": "AC-231-5",
+      "input": "修改 ontology.masking.ip.keep-segments-v4 / keep-segments-v6",
+      "expected": "掩码结果随之变化，Java 代码无需改动"
+    },
+    {
+      "id": "AC-231-6",
+      "input": "api/ontology-service 全量测试",
+      "expected": "0 失败"
+    },
+    {
+      "id": "AC-231-7",
+      "input": "动作结果包含 18 位雪花 ID 386744079657992192 且规则含 ID_CARD",
+      "expected": "ID 保持完整；只有满足省级区划、合法出生日期与 GB 11643 校验位的 18 位串才按身份证脱敏"
+    },
+    {
+      "id": "AC-231-8",
+      "input": "通用动作（动作所属类无绑定）按 datasetId 查询，而目标数据集绑定声明了 IP 规则",
+      "expected": "动作结果按数据集标识匹配到的绑定规则脱敏；兼容 ds: 前缀、schema 限定名与大小写；匹配不到才回退动作所属类"
+    },
+    {
+      "id": "AC-231-9",
+      "input": "专家拥有 ontology_action_dispatch，模型直接点名动作编码且未绑定工具编码",
+      "expected": "透明改写为 {actionCode, params} 统一动作分派；动作合法性与越权仍由 ontology-service 判定"
+    },
+    {
+      "id": "AC-231-10",
+      "input": "访问审计日志的模块字段为明文 IP、脱敏 IP 或 IP 主机 URL",
+      "expected": "不把 IP/URL 当作模块名，改按访问路径归并；新流量网关记录路由逻辑服务名而非 Pod IP"
+    },
+    {
+      "id": "AC-231-11",
+      "input": "Agent SSE 流（thinking / tool_result / token / final_answer）",
+      "expected": "明文 IP 命中 0，脱敏 IP 可见，雪花 ID 不被误打码"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/ontology-service/src/main/java/com/aidemo/api/ontology/client/OntologyDownstreamClient.java",
+      "api/ontology-service/src/main/java/com/aidemo/api/ontology/config/OntologyProperties.java",
+      "api/ontology-service/src/main/java/com/aidemo/api/ontology/service/OntSemanticEngineService.java",
+      "api/ontology-service/src/main/resources/db/migration/V8__20261205_mask_log_ip.sql",
+      "api/ontology-service/src/main/resources/application.yaml",
+      "api/ontology-service/src/test/java/com/aidemo/api/ontology/OntologyMaskingTest.java",
+      "api/ontology-service/src/test/java/com/aidemo/api/ontology/OntologyEngineAndGovernanceTest.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/DatasetQuestionParser.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/AgentOrchestratorServiceTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/DatasetQuestionParserTest.java",
+      "api/ai-gateway-service/src/main/java/com/aidemo/api/aigateway/service/GuardrailService.java",
+      "common/src/main/java/com/aidemo/common/util/SensitiveTextMasker.java",
+      "common/src/test/java/com/aidemo/common/util/SensitiveTextMaskerTest.java",
+      "gateway/admin-gateway/src/main/java/com/aidemo/gateway/filter/GlobalLogFilter.java",
+      "gateway/admin-gateway/src/test/java/com/aidemo/gateway/filter/GlobalLogFilterServiceNameTest.java",
+      "docs/architecture/ai-agent-platform/B5-ontology-capability-matrix-20261205.md",
+      "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
+    ],
+    "forbidden": [
+      "common/**",
+      "gateway/**",
+      "web/**",
+      "ops/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/mandatory-delegation.md",
+    ".agent/rules/db-schema-sync.md",
+    ".agent/rules/backend-standards.md",
+    ".agent/rules/security-baseline.md",
+    "docs/architecture/ai-agent-platform/B5-ontology-capability-matrix-20261205.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
+  ],
+  "verify": [
+    "java-compile",
+    "java-verify"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-DATABASE",
+      "version": "1.1.0",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-SECURITY",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/ontology-service/src/main/java/com/aidemo/api/ontology/client/OntologyDownstreamClient.java",
+    "api/ontology-service/src/main/java/com/aidemo/api/ontology/config/OntologyProperties.java",
+    "api/ontology-service/src/main/java/com/aidemo/api/ontology/service/OntSemanticEngineService.java",
+    "api/ontology-service/src/main/resources/db/migration/V8__20261205_mask_log_ip.sql",
+    "api/ontology-service/src/main/resources/application.yaml",
+    "api/ontology-service/src/test/java/com/aidemo/api/ontology/OntologyMaskingTest.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/DatasetQuestionParser.java",
+    "api/ai-gateway-service/src/main/java/com/aidemo/api/aigateway/service/GuardrailService.java",
+    "common/src/main/java/com/aidemo/common/util/SensitiveTextMasker.java",
+    "gateway/admin-gateway/src/main/java/com/aidemo/gateway/filter/GlobalLogFilter.java",
+    "docs/architecture/ai-agent-platform/B5-ontology-capability-matrix-20261205.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": null,
+    "task_key": "ADV-231",
+    "parent_key": "ADV-78",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING",
+  "evidence": [
+    "mvn -q -pl common,api/ontology-service,api/ai-gateway-service test: common 73 / ontology-service 62 / ai-gateway-service 20，0 失败",
+    "mvn -q -pl api/ai-agent-service,gateway/admin-gateway -am test: ai-agent-service 198 / admin-gateway 37，0 失败",
+    "mvn -q -pl api/ai-agent-service,gateway/admin-gateway -am package -DskipTests 通过；ai-agent-service、admin-gateway 镜像重建后 healthy",
+    "GitNexus detect-changes -Scope all: 13 files / 19 symbols / affected 0 / risk low",
+    "GitNexus impact: OntologyDownstreamClient 218 / OntSemanticEngineService 347（CRITICAL 枢纽类），人工核实为增量改动、公共签名未变、仅新增动作结果脱敏出口，全模块测试通过",
+    "工作台 387623352635752448（异常日志含 IP）：SSE 明文 IP 0 / 脱敏 IP 6 / ID 误打码 0",
+    "工作台 387623298143354880（今日登录与模块）：bean2 168 次访问；monitor 75 / admin 67 / agent 12 / warehouse 11 / bi 2 / kb 1"
+  ]
+}

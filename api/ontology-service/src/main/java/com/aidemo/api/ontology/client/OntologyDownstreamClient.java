@@ -4,6 +4,7 @@ import com.aidemo.api.ontology.config.OntologyProperties;
 import com.aidemo.api.ontology.config.TenantContext;
 import com.aidemo.api.ontology.dto.OntologyHubDtos;
 import com.aidemo.common.auth.InternalAuthToken;
+import com.aidemo.common.util.SensitiveTextMasker;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
@@ -15,12 +16,15 @@ import org.springframework.web.util.UriComponentsBuilder;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -35,10 +39,13 @@ public class OntologyDownstreamClient {
 
     private static final String HMAC_ALGORITHM = "HmacSHA256";
     private static final String KEY_TARGET_TYPE = "targetType";
-    private static final Pattern PHONE_PATTERN = Pattern.compile("(?<!\\d)(1[3-9]\\d)\\d{4}(\\d{4})(?!\\d)");
-    private static final Pattern ID_CARD_PATTERN = Pattern.compile("(?<!\\d)(\\d{6})\\d{8}(\\d{3}[0-9Xx])(?!\\d)");
-    private static final Pattern API_KEY_PATTERN = Pattern.compile("(sk-[a-zA-Z0-9_-]{8,}|Bearer\\s+[a-zA-Z0-9._-]{16,})");
     private static final Pattern EMAIL_PATTERN = Pattern.compile("([a-zA-Z0-9._%+-]{1,3})[a-zA-Z0-9._%+-]*(@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,})");
+    /** 通用 IP 规则编码：由数据绑定配置驱动，Java 侧不感知任何业务类编码。 */
+    private static final String RULE_IP = "IP";
+    private static final Pattern IPV4_CANDIDATE = Pattern.compile("(?<![\\d.])(?:\\d{1,3}\\.){3}\\d{1,3}(?![\\d.])");
+    private static final Pattern IPV6_CANDIDATE =
+            Pattern.compile("(?i)(?<![0-9a-f:])(?:[0-9a-f]{0,4}:){2,7}[0-9a-f]{0,4}(?![0-9a-f:])");
+    private static final int IPV6_HEXTET_COUNT = 8;
 
     private final OntologyProperties properties;
     private final RestClient restClient;
@@ -348,40 +355,201 @@ public class OntologyDownstreamClient {
         Set<String> rules = maskRuleCodes == null
                 ? Collections.emptySet()
                 : maskRuleCodes.stream().map(String::toUpperCase).collect(java.util.stream.Collectors.toSet());
+        return maskMap(row, rules);
+    }
+
+    private Map<String, Object> maskMap(Map<?, ?> source, Set<String> rules) {
         Map<String, Object> masked = new LinkedHashMap<>();
-        for (Map.Entry<String, Object> entry : row.entrySet()) {
-            String key = entry.getKey();
-            Object val = entry.getValue();
-            if (val instanceof String str) {
-                masked.put(key, maskStringValue(key, str, rules));
-            } else {
-                masked.put(key, val);
-            }
+        for (Map.Entry<?, ?> entry : source.entrySet()) {
+            String key = entry.getKey() == null ? "" : String.valueOf(entry.getKey());
+            masked.put(key, maskValue(key, entry.getValue(), rules));
         }
         return masked;
+    }
+
+    private Object maskValue(String fieldName, Object value, Set<String> rules) {
+        if (value instanceof String str) {
+            return maskStringValue(fieldName, str, rules);
+        }
+        if (value instanceof Map<?, ?> map) {
+            return maskMap(map, rules);
+        }
+        if (value instanceof List<?> list) {
+            List<Object> maskedList = new ArrayList<>(list.size());
+            for (Object item : list) {
+                maskedList.add(maskValue(fieldName, item, rules));
+            }
+            return maskedList;
+        }
+        return value;
     }
 
     private String maskStringValue(String fieldName, String raw, Set<String> rules) {
         String lowerField = fieldName == null ? "" : fieldName.toLowerCase();
         String result = raw;
         if (rules.contains("PHONE") || lowerField.contains("phone") || lowerField.contains("mobile")) {
-            result = PHONE_PATTERN.matcher(result).replaceAll("$1****$2");
+            result = SensitiveTextMasker.maskPhone(result);
         }
         if (rules.contains("ID_CARD") || lowerField.contains("id_card") || lowerField.contains("idcard")) {
-            result = ID_CARD_PATTERN.matcher(result).replaceAll("$1********$2");
+            result = SensitiveTextMasker.maskResidentIdCards(result);
         }
         if (rules.contains("EMAIL") || lowerField.contains("email")) {
             result = EMAIL_PATTERN.matcher(result).replaceAll("$1***$2");
+        }
+        if (rules.contains(RULE_IP) || isIpFieldName(lowerField)) {
+            result = maskIpAddresses(result);
         }
         if (lowerField.contains("secret") || lowerField.contains("token")
                 || lowerField.contains("password") || lowerField.contains("api_key") || lowerField.contains("apikey")) {
             return "[MASKED_SECRET]";
         }
         // 兜底叠加 ai-gateway-service GuardrailService 口径
-        result = PHONE_PATTERN.matcher(result).replaceAll("$1****$2");
-        result = ID_CARD_PATTERN.matcher(result).replaceAll("$1********$2");
-        result = API_KEY_PATTERN.matcher(result).replaceAll("[MASKED_SECRET]");
+        result = SensitiveTextMasker.maskPhone(result);
+        result = SensitiveTextMasker.maskResidentIdCards(result);
+        result = SensitiveTextMasker.maskApiKeys(result);
         return result;
+    }
+
+    /**
+     * 字段名本身明确指向 IP 时做兜底脱敏；不做 contains("ip") 之类的宽匹配，避免误伤 description 等字段。
+     */
+    private boolean isIpFieldName(String lowerField) {
+        if (lowerField.isEmpty()) {
+            return false;
+        }
+        if ("ip".equals(lowerField) || lowerField.endsWith("_ip") || lowerField.startsWith("ip_")) {
+            return true;
+        }
+        return lowerField.contains("ipaddress") || lowerField.contains("ip_addr")
+                || "clientip".equals(lowerField) || "remoteip".equals(lowerField)
+                || "sourceip".equals(lowerField) || "destip".equals(lowerField)
+                || "ipv4".equals(lowerField) || "ipv6".equals(lowerField);
+    }
+
+    private String maskIpAddresses(String value) {
+        OntologyProperties.Masking masking = properties.getMasking();
+        OntologyProperties.Ip ipConfig = masking == null || masking.getIp() == null
+                ? new OntologyProperties.Ip()
+                : masking.getIp();
+        String ipv4Masked = maskIpv4Addresses(value, ipConfig.getKeepSegmentsV4());
+        return maskIpv6Addresses(ipv4Masked, ipConfig.getKeepSegmentsV6());
+    }
+
+    private String maskIpv4Addresses(String value, int keepSegments) {
+        Matcher matcher = IPV4_CANDIDATE.matcher(value);
+        StringBuilder out = new StringBuilder();
+        while (matcher.find()) {
+            String masked = maskIpv4(matcher.group(), keepSegments);
+            if (masked == null) {
+                continue;
+            }
+            matcher.appendReplacement(out, Matcher.quoteReplacement(masked));
+        }
+        matcher.appendTail(out);
+        return out.toString();
+    }
+
+    private String maskIpv4(String candidate, int keepSegments) {
+        String[] parts = candidate.split("\\.");
+        for (String part : parts) {
+            int octet;
+            try {
+                octet = Integer.parseInt(part);
+            } catch (NumberFormatException ex) {
+                return null;
+            }
+            if (octet < 0 || octet > 255) {
+                return null;
+            }
+        }
+        int keep = Math.max(0, Math.min(3, keepSegments));
+        StringBuilder masked = new StringBuilder();
+        for (int i = 0; i < parts.length; i++) {
+            if (i > 0) {
+                masked.append('.');
+            }
+            masked.append(i < keep ? parts[i] : "*");
+        }
+        return masked.toString();
+    }
+
+    private String maskIpv6Addresses(String value, int keepSegments) {
+        Matcher matcher = IPV6_CANDIDATE.matcher(value);
+        StringBuilder out = new StringBuilder();
+        while (matcher.find()) {
+            List<String> hextets = expandIpv6(matcher.group());
+            if (hextets == null) {
+                continue;
+            }
+            matcher.appendReplacement(out, Matcher.quoteReplacement(maskIpv6(hextets, keepSegments)));
+        }
+        matcher.appendTail(out);
+        return out.toString();
+    }
+
+    private String maskIpv6(List<String> hextets, int keepSegments) {
+        int keep = Math.max(0, Math.min(IPV6_HEXTET_COUNT - 1, keepSegments));
+        StringBuilder masked = new StringBuilder();
+        for (int i = 0; i < hextets.size(); i++) {
+            if (i > 0) {
+                masked.append(':');
+            }
+            masked.append(i < keep ? hextets.get(i) : "*");
+        }
+        return masked.toString();
+    }
+
+    /**
+     * 将候选 IPv6 文本展开为 8 个 hextet；不是合法地址时返回 null，避免把时间、MAC 等文本误判为 IP。
+     */
+    private List<String> expandIpv6(String candidate) {
+        if (candidate == null || candidate.isEmpty()) {
+            return null;
+        }
+        int compression = candidate.indexOf("::");
+        if (compression >= 0 && candidate.indexOf("::", compression + 2) >= 0) {
+            return null;
+        }
+        if (compression < 0) {
+            List<String> hextets = splitHextets(candidate);
+            return hextets != null && hextets.size() == IPV6_HEXTET_COUNT ? hextets : null;
+        }
+        List<String> left = splitHextets(candidate.substring(0, compression));
+        List<String> right = splitHextets(candidate.substring(compression + 2));
+        if (left == null || right == null) {
+            return null;
+        }
+        int fill = IPV6_HEXTET_COUNT - left.size() - right.size();
+        if (fill < 1) {
+            return null;
+        }
+        List<String> hextets = new ArrayList<>(IPV6_HEXTET_COUNT);
+        hextets.addAll(left);
+        for (int i = 0; i < fill; i++) {
+            hextets.add("0");
+        }
+        hextets.addAll(right);
+        return hextets;
+    }
+
+    private List<String> splitHextets(String part) {
+        if (part == null || part.isEmpty()) {
+            return List.of();
+        }
+        String[] raw = part.split(":", -1);
+        List<String> hextets = new ArrayList<>(raw.length);
+        for (String hextet : raw) {
+            if (hextet.isEmpty() || hextet.length() > 4) {
+                return null;
+            }
+            for (int i = 0; i < hextet.length(); i++) {
+                if (Character.digit(hextet.charAt(i), 16) < 0) {
+                    return null;
+                }
+            }
+            hextets.add(hextet.toLowerCase(Locale.ROOT));
+        }
+        return hextets;
     }
 
     private String resolvePreviewBaseUrl(String sourceService) {

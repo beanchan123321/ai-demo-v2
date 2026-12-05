@@ -1,18 +1,14 @@
 package com.aidemo.api.aigateway.service;
 
 import com.aidemo.common.exception.BusinessException;
+import com.aidemo.common.util.SensitiveTextMasker;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
-import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
-import java.time.format.ResolverStyle;
 import java.util.List;
 import java.util.Locale;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -37,21 +33,6 @@ public class GuardrailService {
             Pattern.compile("违禁词测试|制作炸弹|木马远控")
     );
 
-    private static final Pattern PHONE_PATTERN = Pattern.compile(
-            "(?<!\\d)(1[3-9]\\d)\\d{4}(\\d{4})(?!\\d)", Pattern.UNICODE_CHARACTER_CLASS);
-    /**
-     * 18 位数字候选串。仅凭位数不能认定是身份证：雪花 ID（如 datasetId 386149562730938368）同样 18 位，
-     * 若一并脱敏会让模型拿到残缺 ID 后反复调用工具且永远失败。命中后必须再校验出生日期与校验位。
-     */
-    private static final Pattern ID_CARD_CANDIDATE_PATTERN = Pattern.compile(
-            "(?<!\\d)(\\d{17}[0-9Xx])(?!\\d)", Pattern.UNICODE_CHARACTER_CLASS);
-    private static final DateTimeFormatter ID_CARD_BIRTH_FORMAT =
-            DateTimeFormatter.ofPattern("uuuuMMdd").withResolverStyle(ResolverStyle.STRICT);
-    private static final int[] ID_CARD_WEIGHTS = {7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2};
-    private static final char[] ID_CARD_CHECK_CODES = {'1', '0', 'X', '9', '8', '7', '6', '5', '4', '3', '2'};
-    private static final Pattern API_KEY_PATTERN = Pattern.compile(
-            "(sk-[a-z0-9_-]{8,}|AKIA[0-9a-z]{16}|LTAI[a-z0-9]{12,})",
-            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern SYSTEM_LEAK_PATTERN = Pattern.compile(
             "(<system_prompt>|system\\s*prompt\\s*:)",
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS);
@@ -163,59 +144,11 @@ public class GuardrailService {
         if (!outputSanitizeEnabled || !StringUtils.hasText(output)) {
             return output;
         }
-        String sanitized = PHONE_PATTERN.matcher(output).replaceAll("$1****$2");
-        sanitized = maskResidentIdCards(sanitized);
-        sanitized = API_KEY_PATTERN.matcher(sanitized).replaceAll("[MASKED_SECRET]");
+        String sanitized = SensitiveTextMasker.maskPhone(output);
+        sanitized = SensitiveTextMasker.maskResidentIdCards(sanitized);
+        sanitized = SensitiveTextMasker.maskApiKeys(sanitized);
         sanitized = SYSTEM_LEAK_PATTERN.matcher(sanitized).replaceAll("[FILTERED]");
         return sanitized;
-    }
-
-    /**
-     * 只对「看起来真的是居民身份证」的 18 位串做脱敏，避免误伤 18 位雪花 ID（datasetId/业务主键）。
-     */
-    private String maskResidentIdCards(String text) {
-        Matcher matcher = ID_CARD_CANDIDATE_PATTERN.matcher(text);
-        StringBuilder sb = new StringBuilder(text.length());
-        while (matcher.find()) {
-            String candidate = matcher.group(1);
-            String replacement = isResidentIdCard(candidate)
-                    ? candidate.substring(0, 6) + "********" + candidate.substring(14)
-                    : candidate;
-            matcher.appendReplacement(sb, Matcher.quoteReplacement(replacement));
-        }
-        matcher.appendTail(sb);
-        return sb.toString();
-    }
-
-    /**
-     * 居民身份证校验：17 位数字 + 合法出生日期 + GB 11643 校验位。
-     */
-    private boolean isResidentIdCard(String candidate) {
-        if (candidate == null || candidate.length() != 18) {
-            return false;
-        }
-        for (int i = 0; i < 17; i++) {
-            if (!Character.isDigit(candidate.charAt(i))) {
-                return false;
-            }
-        }
-        char checkCode = Character.toUpperCase(candidate.charAt(17));
-        if (!Character.isDigit(checkCode) && checkCode != 'X') {
-            return false;
-        }
-        try {
-            LocalDate birth = LocalDate.parse(candidate.substring(6, 14), ID_CARD_BIRTH_FORMAT);
-            if (birth.getYear() < 1900 || birth.getYear() > LocalDate.now().getYear()) {
-                return false;
-            }
-        } catch (DateTimeParseException ex) {
-            return false;
-        }
-        int sum = 0;
-        for (int i = 0; i < 17; i++) {
-            sum += (candidate.charAt(i) - '0') * ID_CARD_WEIGHTS[i];
-        }
-        return ID_CARD_CHECK_CODES[sum % 11] == checkCode;
     }
 
     private void checkJailbreakPatterns(String text) {

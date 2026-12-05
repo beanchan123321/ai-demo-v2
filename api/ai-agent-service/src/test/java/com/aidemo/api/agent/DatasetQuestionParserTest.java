@@ -169,6 +169,15 @@ class DatasetQuestionParserTest {
                 "172.30.0.15", "/api/monitor/alert-event/unread", "其他"));
         assertEquals("admin", DatasetQuestionParser.moduleLabel(
                 "378852044603129856", "/api/admin/message/unread-count", "其他"));
+        // 脱敏后的 IP 仍属不可读值：掩码不能让它重新变成「模块名」
+        assertEquals("monitor", DatasetQuestionParser.moduleLabel(
+                "172.30.*.*", "/api/monitor/alert-event/unread", "其他"));
+        assertEquals("monitor", DatasetQuestionParser.moduleLabel(
+                "172.30.0.*", "/api/monitor/alert-event/unread", "其他"));
+        // 历史数据里出现过「完整下游 URL」写进服务字段，同样按访问路径归并
+        assertEquals("monitor", DatasetQuestionParser.moduleLabel(
+                "http://172.20.0.15:8091/api/monitor/alert-event/unread?limit=20",
+                "/api/monitor/alert-event/unread", "其他"));
         // 声明值本身可读时优先使用数据集自己的模块字段
         assertEquals("订单服务", DatasetQuestionParser.moduleLabel(
                 "订单服务", "/api/order/list", "其他"));

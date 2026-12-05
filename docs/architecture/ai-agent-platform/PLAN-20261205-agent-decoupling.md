@@ -68,7 +68,7 @@
 | B3 | 字面量审计闸门 | Phase 3 | done（ADV-201） | 中文串台账 + 审计测试，新增未登记字面量直接失败 |
 | B4 | 语义角色声明 UI 补齐 | Phase 1 收尾 | done（ADV-202） | 数据集管理页可编辑 `semantic_role` |
 | B5 | 本体能力覆盖矩阵审计（只审计不改码） | Phase 4 | done（ADV-203） | [B5 矩阵](./B5-ontology-capability-matrix-20261205.md)：18 类全覆盖 + 17 项缺口 + B6 子批建议，Bean 已确认按 §12 顺序推进 |
-| B6 | 本体缺口补齐（按矩阵拆子批） | Phase 4 | 进行中（ADV-208 Story） | 8 个子批 B6-1 ~ B6-8；B6-1 done（ADV-209）、B6-2a done（ADV-205）、B6-2b done（ADV-207）、B6-3 done（ADV-211/212）、B6-4 done（ADV-230），其余见 §B6 子批进度 |
+| B6 | 本体缺口补齐（按矩阵拆子批） | Phase 4 | 进行中（ADV-208 Story） | 8 个子批 B6-1 ~ B6-8；B6-1 done（ADV-209）、B6-2a done（ADV-205）、B6-2b done（ADV-207）、B6-3 done（ADV-211/212）、B6-4 done（ADV-230）、B6-5 done（ADV-231），其余见 §B6 子批进度 |
 | B7 | 提示词单一事实源整合 | Phase 5 | 待开始 | 「段落 → 归属版本」清单 + 去重迁移；承接 B3 台账的 223 条债务 |
 | B8 | 治理工具关闭态 | Phase 5 | 待开始 | `task_packet.py` 合法关闭态（走规范提案） |
 | B9 | Nacos 热更新评估 | 独立 | 待开始 | 是否引入 `@RefreshScope` 的结论与代价 |
@@ -199,7 +199,7 @@
 | B6-1 | G2、G3：漂移检查只验服务名 | `api/ontology-service` | done（ADV-209） |
 | B6-3 | G8、G9：发现层盲区 | `api/ontology-service` + 注册表数据 + `web/apps/agent` | done（ADV-211 / ADV-212 / ADV-213） |
 | B6-4 | G1、G6、G7、G15：治理元数据 | `api/ai-agent-service` + 数据 | done（ADV-230） |
-| B6-5 | G13：日志类 IP 脱敏 | 数据 + `api/ontology-service` | 待开始（需 Bean 定脱敏口径） |
+| B6-5 | G13：日志类 IP 脱敏 | 数据 + `api/ontology-service` | done（ADV-231） |
 | B6-6 | G12：`approval_status` 门禁 | `api/ontology-service` | 待开始（需 Bean 定策略） |
 | B6-7 | G10、G11：Skill 提示词数据 | Flyway 数据修复 | done（ADV-228） |
 | B6-7b | G18：admin 专家/技能只在运行态存在 | Flyway 幂等种子 | done（ADV-229） |
@@ -290,6 +290,25 @@ ai-agent:
 - 端点实测：`governance-report` 返回 `consistent=true`、`comparedActions=41`、`findings=[]`、`toolCount=49`；`governance-align` 连续两次均 `updated=0 / inserted=0 / changes=0`，幂等。
 - Nacos `ai-agent-service.yaml` 已合并 `ai-agent.tool-governance.*` 并回读一致，运行态收到配置刷新（`Refresh keys changed: [spring.application.version]`，无异常），刷新后报告仍为 `consistent=true`。
 - 工作台回归：`12月3日有多少异常数据` 返回 8 条（数据集：异常日志，时间字段 `create_time`）；`今天有多少人登录过系统，他们是谁，访问过什么模块` 返回 bean2 当日 168 次访问及 monitor/admin/agent/warehouse/bi/kb 六个模块，并说明审计日志口径。
+
+#### B6-5 执行结论（ADV-231，2026-12-05）
+
+**范围**：G13 日志类 `ip` 脱敏，外加工作台复测暴露的三个连带缺陷。写域跨 `api/ontology-service` / `api/ai-agent-service` / `api/ai-gateway-service` / `common` / `gateway/admin-gateway`，统一登记在 `agents/tasks/ADV-231.json`。
+
+**IP 规则编码**：`IP` 与 `PHONE` / `EMAIL` / `ID_CARD` 同级，`OntologyDownstreamClient#maskRow` 按绑定声明执行，递归处理 Map/List，支持 IPv4 与 IPv6；Java 侧不出现业务类编码或列名。默认保留前 2 段，保留段数走 `ontology.masking.ip.keep-segments-v4` / `-v6`（Nacos 权威、本地兜底）。
+
+**数据配置**：V8 幂等给 `AccessAuditLog` / `ExceptionLog` / `OperationLog` 三个绑定追加 `IP`；已含则不重复追加，非数组/非法 JSON 先归一为空数组。
+
+**连带修复**：
+
+- **雪花 ID 误判身份证**：`common/.../SensitiveTextMasker` 统一实现，身份证需省级区划 + 合法出生日期 + GB 11643 校验位；`GuardrailService` / `OntologyDownstreamClient` 复用。
+- **跨类动作规则匹配**：`OntSemanticEngineService#maskActionResult` 读取全部启用绑定，按数据集标识归一化匹配（`ds:`、schema 限定名、大小写），多绑定合并；匹配不到才回退动作所属类。
+- **动作编码透明转发**：专家有 `ontology_action_dispatch` 且模型未绑定工具编码时，`AgentOrchestratorService` 改写为 `{actionCode, params}`，合法性/越权仍由 ontology-service 判定。
+- **模块维度**：`DatasetQuestionParser` 不把 IP/URL 当模块值，按访问路径归并；`GlobalLogFilter` 记录路由逻辑服务名而非 Pod IP。
+
+**验证**：`mvn -q -pl api/ai-agent-service,gateway/admin-gateway -am test` 通过（ai-agent-service 198 项、admin-gateway 37 项），`mvn -q -pl common,api/ontology-service,api/ai-gateway-service test` 通过（common 73 项、ontology-service 62 项、ai-gateway-service 20 项），`package -DskipTests` 通过；`ai-agent-service`、`admin-gateway` 镜像重建后容器 healthy。GitNexus `detect-changes -Scope all` = 13 files / 19 symbols / affected 0 / risk `low`；`impact` 对 `OntologyDownstreamClient`（218）与 `OntSemanticEngineService`（347）报 `CRITICAL`，人工核实为枢纽类噪声：公共签名未变、改动为新增 `IP` 规则与动作结果脱敏出口，全模块测试 0 失败。工作台实跑 `387623352635752448`（异常日志含 IP）：SSE 明文 IP 命中 0、脱敏 IP 命中 6、ID 误打码 0；`387623298143354880`（今日登录与模块）：`bean2` 168 次访问，monitor 75 / admin 67 / agent 12 / warehouse 11 / bi 2 / kb 1，并披露审计日志口径。
+
+**网关新流量验证**：部署后经 `127.0.0.1:18081` 访问 `/api/admin/config/public`，新增审计行 `387625868916162560` 的 `service_name=admin-api`（逻辑服务名），不再是 Pod IP。历史行仍可能是 IP 或完整 URL，Agent 侧已能兼容，不做批量改历史数据。
 
 ### B7：提示词单一事实源整合（Phase 5）
 
@@ -481,7 +500,7 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 | ~~`required_slots` 无运行时校验~~ | B5 审计 | 已解决：B6-2b（ADV-207）`ActionSlotResolver` 分派前校验，TOOL/SKILL 共用，缺参 400 |
 | ~~6 个无动作类对 Agent 不可见；`listActions` 不过滤 `enabled`~~ | B5 审计 | 已解决：B6-3（ADV-211）新增 `/classes/catalog` 与 `/actions/available`；ADV-212 注册 `ontology_list_classes` 工具并按绑定事实补齐 |
 | ~~动作与工具的风险等级/权限码口径不一致（8 处 HIGH→MEDIUM、`kb_wiki_lookup` 权限为空）~~ | B5 审计 | 已解决：B6-4（ADV-230）V28 修数 + `governance-report/align` 数据驱动比对，库内差异 0 |
-| 三个日志类 `ip` 无脱敏；`approval_status` 全 `DRAFT` 但无门禁 | B5 审计 | B6-5 / B6-6 |
+| ~~三个日志类 `ip` 无脱敏~~；`approval_status` 全 `DRAFT` 但无门禁 | B5 审计 | 脱敏已解决：B6-5（ADV-231）通用 `IP` 规则 + V8 绑定；审批门禁仍待 B6-6 |
 | 6 个 Skill 的 `instructions_md` 含 `BEL`/`CR` 控制字符与字面 `\n`，且引用不存在/停用工具 | B5 审计 | B6-7 |
 | `AgentRunMetric` / `AgentStepAudit` 属性为 0；135 个属性无一个 METRIC | B5 审计 | B6-8 |
 | 任务包 schema 是单接收方模型：一个 `ADV-xxx` 跨 `api/**` + `web/**` 时必须拆成 `ADV-xxx` / `ADV-xxx-WEB` 两个包，否则 `write outside receiver ownership` | ADV-199 执行 | B8（与关闭态一并走规范提案） |
@@ -510,3 +529,5 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 | 2026-12-05 | Phase 4 B6-2a Skill 执行语义（ADV-205） | 去掉「未指定工具就轮询全部 READ 工具」与「同一份参数灌给所有工具」；参数按工具 schema 裁剪；下游业务错误计入步骤失败，Run 不再误报 `COMPLETED` | `ca82ba6`、`api/ai-agent-service` 148 项 + `common` 69 项 0 失败、`baseline-20261205-142117.json`（8/8）、GitNexus risk `low` |
 | 2026-12-05 | Phase 4 B6-2b 动作必填槽校验（ADV-207） | 新增 `ActionSlotResolver`（`param_mapping_json` 双层命名 + `required_slots` 分派前校验 + 空值判定）；`objectIds` 只映射对象身份参数；TOOL/SKILL 共用；缺参 400 走消息键 `ontology.messages.action-required-slots-missing`，本地兜底 + Nacos `ontology-service.yaml` | `api/ontology-service` 28 项 + `common` 69 项 0 失败、`baseline-20261205-144141.json`（8/8）、镜像 `ai-v2/ontology-service:local` 重建并 healthy、GitNexus 6 files/18 symbols/affected 0/risk `low` |
 | 2026-12-05 | Phase 4 B6-1 动作漂移结构校验（ADV-209） | 新增 `ActionDriftRules`（TOOL：服务基址/端点路径/占位符来源/参数映射/必填槽位/HTTP 方法；SKILL：目标编码/启用状态）；多原因一次列全；文案走 `ontology.messages.action-drift-*`，本地兜底 + Nacos `ontology-service.yaml` 发布回读；写清 V19 后 `ont_action` 为业务动作唯一治理面 | `api/ontology-service` 48 项 + `common` 69 项 0 失败、`baseline-20261205-151001.json`（8/8）、镜像 `ai-v2/ontology-service:local` 重建并 healthy、运行时 drift-check 65 项全 `SYNCED`、GitNexus 8 files / 46 symbols / affected 0 / risk `low` |
+| 2026-12-05 | Phase 4 B6-4 治理元数据对齐（ADV-230） | 新增 `governance-report` / `governance-align` 数据驱动比对与单向对齐；V28 一次性修数；`ont_action` 为业务动作唯一治理面 | `70a13e6`、`api/ai-agent-service` 197 项测试 0 失败、库内差异 0、GitNexus 11 files / 13 symbols / affected 0 / risk `low` |
+| 2026-12-05 | Phase 4 B6-5 IP 脱敏与连带缺陷（ADV-231） | 通用 `IP` 规则编码 + V8 绑定配置；雪花 ID 防误判统一实现；动作结果按数据集标识跨类匹配脱敏；动作编码透明转发；访问模块不再把 IP/URL 当模块 | `api/ai-agent-service` 198 项 + `gateway/admin-gateway` 37 项 + `common` 73 项 + `api/ontology-service` 62 项 + `api/ai-gateway-service` 20 项测试 0 失败；GitNexus 13 files / 19 symbols / affected 0 / risk `low`；运行 `387623352635752448`、`387623298143354880` |

@@ -159,10 +159,14 @@ public class GlobalLogFilter implements GlobalFilter, Ordered {
             message.put("executionTime", executionTime);
             message.put("success", statusCode >= HTTP_SUCCESS_MIN && statusCode < HTTP_WARN_MIN);
             message.put("logType", "ACCESS");
-            // 只取目标服务主机名（完整路由 URI 含查询串，超 varchar(100) 会插入失败）
+            // 记录逻辑服务标识（lb://admin-api 的主机名），而不是负载均衡后的 Pod IP：
+            // IP 既不可读又会随实例漂移，无法作为「访问过什么模块」的稳定维度。
+            // 完整路由 URI 含查询串，超 varchar(100) 会插入失败，因此只取 host。
+            org.springframework.cloud.gateway.route.Route route = exchange.getAttribute(
+                    org.springframework.cloud.gateway.support.ServerWebExchangeUtils.GATEWAY_ROUTE_ATTR);
             URI routedUri = exchange.getAttribute(
                     org.springframework.cloud.gateway.support.ServerWebExchangeUtils.GATEWAY_REQUEST_URL_ATTR);
-            message.put("serviceName", routedUri != null ? routedUri.getHost() : null);
+            message.put("serviceName", resolveServiceName(route == null ? null : route.getUri(), routedUri));
             message.put("requestId", exchange.getRequest().getHeaders().getFirst("X-Request-Id"));
             message.put("queryString", sanitizeQuery(query));
                         String errorMessage;
@@ -191,6 +195,17 @@ public class GlobalLogFilter implements GlobalFilter, Ordered {
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    /**
+     * 审计里的服务标识：优先取路由声明的逻辑地址（{@code lb://admin-api} → {@code admin-api}），
+     * 路由缺失时才回退到负载均衡后的实际主机。这样审计维度与实例 IP 解耦。
+     */
+    static String resolveServiceName(URI routeUri, URI routedUri) {
+        if (routeUri != null && routeUri.getHost() != null && !routeUri.getHost().isBlank()) {
+            return routeUri.getHost();
+        }
+        return routedUri == null ? null : routedUri.getHost();
     }
 
     /**

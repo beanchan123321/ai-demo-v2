@@ -14,7 +14,7 @@
 4. **动作级必填槽没有执行（已解决，ADV-207）**：`required_slots` 只存不校验。`toggle_user_status` 声明 `["userId","status"]`，`user_offboarding` 声明 `["userId"]`，但没有任何代码在分派前拦截缺失参数。B6-2b 新增 `ActionSlotResolver`，在分派前统一校验 TOOL/SKILL 必填槽。
 5. **发现层有 6 个盲区**：`AccessAuditLog`、`AgentRunMetric`、`AgentStepAudit`、`DwPublishedApi`、`ExceptionLog`、`OperationLog` 没有任何动作，而唯一的发现入口 `ontology_list_actions` 只返回"有动作的类"，这 6 个类对 Agent 不可见。
 6. **审批是装饰性的**：18 个类 `approval_status` 全为 `DRAFT`，但语义上下文、预览、动作分派均无 `approval_status` 门禁。
-7. **脱敏只覆盖了一个类**：19 条数据绑定里只有 `User` 的一条配置了 `["PHONE","EMAIL"]`；`ExceptionLog` / `OperationLog` / `AccessAuditLog` 的 `ip` 均无脱敏规则，实测返回明文。
+7. **脱敏只覆盖了一个类**：19 条数据绑定里只有 `User` 的一条配置了 `["PHONE","EMAIL"]`；`ExceptionLog` / `OperationLog` / `AccessAuditLog` 的 `ip` 均无脱敏规则，实测返回明文。**（2026-12-05 已修复：B6-5 / ADV-231 新增通用 `IP` 规则编码并给三类绑定追加，预览与 Agent 回答均返回 `172.30.*.*`。）**
 8. **Skill 提示词数据被控制字符破坏**：6 个 Skill 的 `instructions_md` 全部含 `BEL(0x07)`，`admin_role_audit` 里 `admin_role_list` 变成 `\x07dmin_role_list`、`role:*` 变成 `\x0Dole:*`；同时 `\n` 是字面两字符而非换行。
 
 ---
@@ -247,22 +247,22 @@ OperationLog --OPERATED_BY--> User
 | --- | --- | --- | --- |
 | `User`（主） | `ds:386078978315649024` | `dept_id` | `[]` |
 | `User`（补充） | `ds:386078967024582656` | `dept_id` | `["PHONE","EMAIL"]` |
-| `ExceptionLog` | `ds:386149559488741376` | `NULL` | `[]` |
-| `OperationLog` | `ds:386149550366130176` | `NULL` | `[]` |
-| `AccessAuditLog` | `ds:386149562730938368` | `NULL` | `[]` |
+| `ExceptionLog` | `ds:386149559488741376` | `NULL` | `["IP"]`（ADV-231 / V8 追加） |
+| `OperationLog` | `ds:386149550366130176` | `NULL` | `["IP"]`（ADV-231 / V8 追加） |
+| `AccessAuditLog` | `ds:386149562730938368` | `NULL` | `["IP"]`（ADV-231 / V8 追加） |
 | 其余 14 类 | 各 1 条 | 多为 `NULL` | `[]` |
 
 ### 9.2 实测
 
 | 类 | `rowScopeApplied` | `maskRulesApplied` | 结果 |
 | --- | --- | --- | --- |
-| `ExceptionLog` | `tenant_id=1` | `[]` | 返回明文 `ip` |
-| `OperationLog` | `tenant_id=1` | `[]` | 返回明文 `ip` |
+| `ExceptionLog` | `tenant_id=1` | `["IP"]` | `172.30.*.*`（修复前为明文） |
+| `OperationLog` | `tenant_id=1` | `["IP"]` | `172.30.*.*`（修复前为明文） |
 | `Role` | `dept_id in userScope(...)` | `[]` | 正常 |
 | `AgentStepAudit` | `tenant_id in userScope(...)` | `[]` | 正常 |
 | `DwPublishedApi` | 正常 | `[]` | 0 行 |
 
-**结论**：行级范围没有缺口（未声明时回落 `tenant_id`，声明时按 `dept_id` 收窄）；**缺口在脱敏**——三个日志类的 `ip` 是敏感字段但没有任何脱敏规则。
+**结论**：行级范围没有缺口（未声明时回落 `tenant_id`，声明时按 `dept_id` 收窄）；**脱敏缺口已由 B6-5 关闭**——`IP` 作为通用规则编码（与 `PHONE` / `EMAIL` / `ID_CARD` 同级）由数据绑定声明，Java 侧不感知业务类编码；默认保留前 2 段（IPv4 `172.30.*.*`、IPv6 `2001:db8:*:*:*:*:*:*`），保留段数由 `ontology.masking.ip.keep-segments-v4` / `-v6` 配置。
 
 ---
 
@@ -339,7 +339,7 @@ Run 最终 `status=COMPLETED`，`final_answer` 取的是**最后一步**的结�
 | ~~G10~~ | 2 个 Skill 的 `instructions_md` 含控制字符（`admin-role-audit-sop` BEL+CR、`admin-user-offboarding-sop` BEL） | 已修复（ADV-228）：按语义还原被吞字母并整段重写；§10.3 复核更正「6 个全含 + 字面 `\n`」为误判 | §10.3 | P1 → done |
 | ~~G11~~ | Skill 引用不存在/已停用的工具（`admin_role_list`、`admin_role_detail`、`admin_user_detail`、`kb_*`、`dw_dataset_recommend`、`ontology_class_list`） | 已修复（ADV-228）：统一改写为本体动作或本体发现工具，并清理 Skill/Agent 上指向停用工具的绑定 | §5.2、§10.3 | P1 → done |
 | G12 | `approval_status` 全 `DRAFT` 但无门禁 | 未审批本体可被全量使用 | §8 | P1 |
-| G13 | 三个日志类 `ip` 无脱敏 | 明文 IP 进入 Agent 上下文与回答 | §9 | P1 |
+| ~~G13~~ | 三个日志类 `ip` 无脱敏 | 已修复（B6-5 / ADV-231）：通用 `IP` 规则编码 + 绑定数据配置，实测返回 `172.30.*.*` | §9 | P1 → done |
 | G14 | `AgentRunMetric` / `AgentStepAudit` 属性为 0 | 语义上下文无字段，只能靠数据绑定 | §4.2 | P2 |
 | G15 | ~~只读动作风险词汇 `LOW` vs `READ` 不统一~~（已解决 B6-4：映射配置化 `LOW→READ`，库内差异 0） | 跨表比较会误判 | §7.3 | P2 |
 | G16 | 没有任何 METRIC 属性（135 属性全 `ATTRIBUTE`） | 指标类问题只能靠 `metrics` 运行时计算 | §2 | P2 |
@@ -358,7 +358,8 @@ Run 最终 `status=COMPLETED`，`final_answer` 取的是**最后一步**的结�
 | G11 | 已解决（ADV-228） | 提示词统一走 `ontology_action_dispatch` / `ontology_list_*`；`ai_skill_tool_rel` 与 `ai_agent_tool_rel` 中指向「不存在或 `enabled=0`」工具的绑定为 0 行 |
 | G18 | 已解决（ADV-229） | V27 补齐 `admin-ops-specialist` / `admin-role-audit-sop` / `admin-user-offboarding-sop`；空库重放后 5 Agent / 6 Skill，三个主体各 6 个本体工具绑定且无重复 |
 | G1、G6、G7、G15 | 已解决（B6-4 / ADV-230） | V28 修数 + `governance-report/align` 数据驱动比对 |
-| G8–G9、G12–G14、G16–G17 | 待处理 | 按 §12 子批顺序推进，状态同步至计划文档「B6 子批进度」 |
+| G13 | 已解决（B6-5 / ADV-231） | `OntologyDownstreamClient` 支持 `IP` 规则（IPv4/IPv6、递归 Map/List）；V8 幂等给三类绑定追加 `IP`；运行 `387623352635752448` SSE 全链路 0 明文 IP |
+| G8–G9、G12、G14、G16–G17 | 待处理 | 按 §12 子批顺序推进，状态同步至计划文档「B6 子批进度」 |
 
 ---
 
@@ -373,12 +374,43 @@ Run 最终 `status=COMPLETED`，`final_answer` 取的是**最后一步**的结�
 | B6-2b | 动作分派前校验 `required_slots`，按 `param_mapping_json` 解析双层命名 | G5 | `api/ontology-service`（done：ADV-207） |
 | B6-3 | 发现层补全：新增"列类"能力（或恢复 `ontology_class_list`），`listActions` 过滤 `enabled` | G8、G9 | `api/ontology-service` + 注册表数据（done：ADV-211/212） |
 | B6-4 | 治理元数据对齐：权限码、风险等级、`READ/LOW` 词汇统一 | G1、G6、G7、G15 | `api/ai-agent-service` + 数据（done：ADV-230） |
-| B6-5 | 脱敏补齐：日志类 `ip` 脱敏规则 + 绑定配置 | G13 | 数据 + `api/ontology-service` 校验 |
+| B6-5 | 脱敏补齐：日志类 `ip` 脱敏规则 + 绑定配置 | G13 | 数据 + `api/ontology-service`（done：ADV-231） |
 | B6-6 | 审批门禁：`approval_status` 参与运行时判定（或明确废弃该字段） | G12 | `api/ontology-service` |
 | B6-7 | Skill 提示词数据修复：去控制字符、还原换行、剔除不存在工具 | G10、G11 | Flyway 数据修复 |
 | B6-8 | 属性/指标补全：`AgentRunMetric`、`AgentStepAudit` 属性声明与 METRIC 支持 | G14、G16、G17 | `api/ontology-service` + 数据 |
 
 依赖顺序：**B6-2 最先做**（它直接造成"每次都答错"，且不需要任何策略决定）→ B6-1 → B6-3 → 其余可并行。B6-4 已并入 `G1`（补停用行）并升级为数据驱动比对：`governance-report` 报差异、`governance-align` 按动作单向对齐，比对规则全部来自 `ai-agent.tool-governance.*`。
+
+### 12.1 B6-5 执行结论（ADV-231，2026-12-05）
+
+**通用规则，不写业务类编码**：`IP` 与 `PHONE` / `EMAIL` / `ID_CARD` 同级，是 `mask_rule_codes_json` 里的规则编码。`OntologyDownstreamClient#maskRow` 只按绑定声明的规则执行，递归处理 Map/List；新增日志类或换字段名只需补数据绑定，Java 不改。
+
+**配置化口径**（权威值在 Nacos `ontology-service.yaml`，本地 `application.yaml` 兜底）：
+
+```yaml
+ontology:
+  masking:
+    ip:
+      keep-segments-v4: 2   # 172.30.0.7 -> 172.30.*.*
+      keep-segments-v6: 2   # 2001:db8:... -> 2001:db8:*:*:*:*:*:*
+```
+
+**数据配置（V8，幂等）**：给 `AccessAuditLog` / `ExceptionLog` / `OperationLog` 三个数据绑定追加 `IP`；已含 `IP`/`ip` 时不重复追加，非数组或非法 JSON 先归一为空数组再追加。
+
+**同批关闭的三个连带缺陷**（均由真实工作台复测暴露）：
+
+1. **18 位雪花 ID 被误判为身份证**：新增统一实现 `common/.../SensitiveTextMasker`，身份证必须同时满足省级区划、合法出生日期与 GB 11643 校验位；`GuardrailService` 与 `OntologyDownstreamClient` 共用，`386744079657992192` 这类 ID 保持完整。
+2. **跨类动作规则匹配**：`OntSemanticEngineService#maskActionResult` 不再只按动作所属类取绑定，改为读取全部启用绑定并按数据集标识归一化匹配（兼容 `ds:` 前缀、schema 限定名、大小写），多绑定合并规则；匹配不到才回退动作所属类。动作结果的脱敏规则因此跟着数据集走。
+3. **子专家直接点名动作编码**：专家拥有 `ontology_action_dispatch` 而模型未绑定工具编码时，`AgentOrchestratorService` 透明改写为统一动作分派参数 `{actionCode, params}`（保留 `approvalTicketId`）；动作是否合法、是否越权仍由 ontology-service 判定，Java 不写业务动作分支。
+
+**模块维度识别**：`DatasetQuestionParser` 把明文 IP、脱敏 IP、IP 主机 URL 判为不可读模块值，改按访问路径归并；`GlobalLogFilter` 优先记录路由逻辑服务名（`lb://admin-api` → `admin-api`），不再记录负载均衡后的 Pod IP。部署后经网关访问 `/api/admin/config/public`，新增审计行 `387625868916162560` 的 `service_name=admin-api`，运行态确认修复生效。
+
+**验证**：`api/ai-agent-service` + `gateway/admin-gateway` 测试与打包通过（`DatasetQuestionParserTest` 23 项、`GlobalLogFilterServiceNameTest` 3 项、`OntologyMaskingTest` 覆盖 IPv4/IPv6/嵌套/误判）；两个镜像重建后容器 healthy。工作台实跑：
+
+| 问题 | 运行 ID | 结果 |
+| --- | --- | --- |
+| 列出12月3日异常日志的最近3条记录，包含IP | `387623352635752448` | SSE 明文 IP 命中 0、脱敏 IP 命中 6、ID 误打码 0；回答为 `172.30.*.*` |
+| 今天有多少人登录过系统，他们是谁，访问过什么模块 | `387623298143354880` | `bean2` 当日 168 次访问；monitor 75 / admin 67 / agent 12 / warehouse 11 / bi 2 / kb 1；明确披露审计日志无登录动作路径，口径为「当天有访问记录的用户」 |
 
 ---
 
@@ -397,4 +429,4 @@ Run 最终 `status=COMPLETED`，`final_answer` 取的是**最后一步**的结�
 1. ~~B6 是否按 §12 顺序推进（B6-2 → B6-1 → B6-3 → 其余）~~ **已确认**：按该顺序推进；B6-2 已拆为 B6-2a（ADV-205）与 B6-2b（ADV-207）并完成。
 2. V19 之后工具表已退出业务动作执行链路，是否**承认这个现状**（`ont_action` 为唯一治理面），还是要给 `ont_action` 补上"工具级审计开关"这类字段。
 3. `approval_status` 是补门禁，还是明确废弃（当前 18 个类全 `DRAFT`，若补门禁会立刻阻断全部 Agent 业务动作）。
-4. 日志类 `ip` 脱敏是否统一按"保留前 3 段"或"完全掩码"，需给出脱敏规则口径。
+4. ~~日志类 `ip` 脱敏是否统一按"保留前 3 段"或"完全掩码"，需给出脱敏规则口径。~~ **已定**：B6-5 采用「保留前 2 段」，保留段数走 `ontology.masking.ip.keep-segments-v4/-v6` 配置，可随口径调整。

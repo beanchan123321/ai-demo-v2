@@ -969,7 +969,11 @@ public final class DatasetQuestionParser {
      * 采集端把目标服务写成 Pod IP 这类数据质量问题不应直接暴露给用户。
      */
     private static final Pattern OPAQUE_MODULE_VALUE = Pattern.compile(
-            "^\\d{1,3}(\\.\\d{1,3}){3}(:\\d+)?$|^\\d+$|^[0-9a-fA-F]{8,}$");
+            // 明文或已脱敏的 IPv4（如 172.30.0.15 / 172.30.*.* / 172.30.0.*）
+            "^(?:\\d{1,3}|\\*)(?:\\.(?:\\d{1,3}|\\*)){3}(?::\\d+)?$"
+                    // 以 IP 为主机的 URL（历史采集端曾把完整下游地址写进服务字段）
+                    + "|^https?://(?:\\d{1,3}|\\*)(?:\\.(?:\\d{1,3}|\\*)){3}(?::\\d+)?(?:/.*)?$"
+                    + "|^\\d+$|^[0-9a-fA-F]{8,}$");
 
     public static String moduleLabel(String declaredModule, String uri, String fallback) {
         String declared = declaredModule == null ? "" : declaredModule.trim();

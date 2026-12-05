@@ -497,12 +497,13 @@ public class OntSemanticEngineService {
                     mappedParams,
                     idempotencyKey,
                     ctx);
+            Map<String, Object> maskedResp = maskActionResult(ctx.tenantId(), action, mappedParams, directResp);
             return new OntologyHubDtos.ActionDispatchVO(
                     action.getActionCode(),
                     "DISPATCHED",
                     Boolean.TRUE.equals(action.getRequireApproval()),
                     idempotencyKey,
-                    Map.of("status", "COMPLETED", "result", directResp),
+                    Map.of("status", "COMPLETED", "result", maskedResp),
                     "已直连下游服务执行: " + action.getTargetService());
         }
 
@@ -516,6 +517,149 @@ public class OntSemanticEngineService {
                 executionId,
                 agentResp,
                 "已派发至 ai-agent-service 执行");
+    }
+
+    /**
+     * 动作结果统一脱敏出口。
+     *
+     * <p>动作分派是 Agent 获取真实数据的另一条主链路，必须与对象预览共用同一套绑定级脱敏规则，
+     * 否则「预览已脱敏、动作未脱敏」会形成绕过通道。规则来源仍是 {@code ont_data_binding}
+     * 的 {@code mask_rule_codes_json}，Java 侧不感知任何业务类编码、数据集 ID 或类名：
+     * <ul>
+     *   <li>先用动作入参里的数据集/表标识在租户全部启用绑定中做归一化匹配（兼容 {@code ds:} 前缀、
+     *       schema 限定名与大小写差异），命中多个绑定则合并规则；</li>
+     *   <li>通用动作（如按 datasetId 查询）通常挂在通用本体类下，其类上没有任何绑定，
+     *       因此不能再以动作所属类作为唯一查找范围；</li>
+     *   <li>标识匹配不到时，回退到动作所属本体类的启用绑定规则并集，保持原有保守口径；</li>
+     *   <li>两者都没有规则时原样返回。</li>
+     * </ul>
+     */
+    private Map<String, Object> maskActionResult(long tenantId,
+                                                 OntAction action,
+                                                 Map<String, Object> params,
+                                                 Map<String, Object> resp) {
+        if (resp == null || resp.isEmpty()) {
+            return resp;
+        }
+        Set<Long> seenIds = new HashSet<>();
+        List<OntDataBinding> bindings = new ArrayList<>();
+        for (long scope : tenantId == 0L ? new long[]{0L} : new long[]{tenantId, 0L}) {
+            List<OntDataBinding> scoped = bindingMapper.listDataBindings(scope, null);
+            if (scoped == null) {
+                continue;
+            }
+            scoped.stream()
+                    .filter(b -> Boolean.TRUE.equals(b.getEnabled()))
+                    .filter(b -> b.getId() == null || seenIds.add(b.getId()))
+                    .forEach(bindings::add);
+        }
+        if (bindings.isEmpty()) {
+            return resp;
+        }
+        Set<String> paramKeys = collectIdentifierKeys(params);
+        List<String> rules = bindings.stream()
+                .filter(b -> !Collections.disjoint(identifierKeys(b.getDatasetOrTable()), paramKeys))
+                .flatMap(b -> parseMaskRuleCodes(b.getMaskRuleCodesJson()).stream())
+                .distinct()
+                .toList();
+        if (rules.isEmpty() && action != null && action.getClassId() != null) {
+            rules = bindings.stream()
+                    .filter(b -> action.getClassId().equals(b.getClassId()))
+                    .flatMap(b -> parseMaskRuleCodes(b.getMaskRuleCodesJson()).stream())
+                    .distinct()
+                    .toList();
+        }
+        if (rules.isEmpty()) {
+            return resp;
+        }
+        return downstreamClient.maskRow(resp, rules);
+    }
+
+    /**
+     * 收集动作入参中所有可参与标识匹配的归一化键。
+     */
+    private Set<String> collectIdentifierKeys(Map<String, Object> params) {
+        Set<String> keys = new LinkedHashSet<>();
+        collectIdentifierKeys(params, keys);
+        return keys;
+    }
+
+    private void collectIdentifierKeys(Object node, Set<String> keys) {
+        if (node instanceof Map<?, ?> map) {
+            map.values().forEach(v -> collectIdentifierKeys(v, keys));
+            return;
+        }
+        if (node instanceof Iterable<?> iterable) {
+            iterable.forEach(v -> collectIdentifierKeys(v, keys));
+            return;
+        }
+        if (node != null && !(node instanceof Boolean)) {
+            keys.addAll(identifierKeys(String.valueOf(node)));
+        }
+    }
+
+    /**
+     * 数据集/表标识归一化：同一实体在动作入参与绑定配置里可能写法不同
+     * （{@code ds:123} 与 {@code 123}、{@code schema.table} 与 {@code table}、大小写差异），
+     * 这里统一产出可比对的候选键，避免把某一种写法硬编码进匹配逻辑。
+     */
+    private Set<String> identifierKeys(String raw) {
+        Set<String> keys = new LinkedHashSet<>();
+        if (raw == null) {
+            return keys;
+        }
+        String value = raw.trim();
+        if (value.isEmpty()) {
+            return keys;
+        }
+        addIdentifierKey(keys, value);
+        int colon = value.indexOf(':');
+        if (colon > 0 && colon < value.length() - 1 && isIdentifierScheme(value.substring(0, colon))) {
+            addIdentifierKey(keys, value.substring(colon + 1));
+        }
+        int dot = value.lastIndexOf('.');
+        if (dot > 0 && dot < value.length() - 1) {
+            addIdentifierKey(keys, value.substring(dot + 1));
+        }
+        return keys;
+    }
+
+    private boolean isIdentifierScheme(String prefix) {
+        if (prefix.isEmpty() || prefix.length() > 16) {
+            return false;
+        }
+        for (int i = 0; i < prefix.length(); i++) {
+            char ch = prefix.charAt(i);
+            if (!Character.isLetterOrDigit(ch) && ch != '_' && ch != '-') {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void addIdentifierKey(Set<String> keys, String candidate) {
+        String trimmed = candidate.trim();
+        if (trimmed.isEmpty()) {
+            return;
+        }
+        keys.add(trimmed);
+        keys.add(trimmed.toLowerCase(java.util.Locale.ROOT));
+    }
+
+    private List<String> parseMaskRuleCodes(String json) {
+        if (json == null || json.isBlank()) {
+            return List.of();
+        }
+        try {
+            List<String> codes = objectMapper.readValue(json, new TypeReference<List<String>>() { });
+            return codes == null ? List.of() : codes.stream()
+                    .filter(code -> code != null && !code.isBlank())
+                    .map(String::trim)
+                    .toList();
+        } catch (Exception ex) {
+            log.warn("解析数据绑定脱敏规则失败，按无规则处理: {}", ex.getMessage());
+            return List.of();
+        }
     }
 
     private Map<String, List<Map<String, Object>>> expandRelatedObjectsBatch(OntologyHubDtos.SemanticContextVO semantic,
