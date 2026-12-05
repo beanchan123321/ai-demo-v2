@@ -1,1 +1,1 @@
-{"task_key":null,"story_key":null,"epic_key":"ADV-78","status":"IDLE","closed_task_key":"ADV-203","closed_epic_key":"ADV-78","updated_at":"2026-12-05","note":"B5 已收口（96cd3c0）；B6 前置为 Bean 确认矩阵结论与 4 项待定口径。"}
+{"task_key":"ADV-207","story_key":"ADV-204","epic_key":"ADV-78","status":"In Progress","closed_task_key":"ADV-205","closed_epic_key":"ADV-78","updated_at":"2026-12-05","note":"B6-2b 开工：动作必填槽位运行时校验（ontology-service 单写域）；ADV-206 经查重为重复子任务，已关闭。"}

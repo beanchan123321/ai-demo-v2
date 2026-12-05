@@ -47,6 +47,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -320,5 +321,122 @@ class OntologyEngineAndGovernanceTest {
         OntVersionSnapshot rolled = governanceService.rollbackSnapshot(501L);
         assertNotNull(rolled);
         verify(rocketMQTemplate, atLeastOnce()).convertAndSend(eq(OntologyEventPublisher.ONTOLOGY_CHANGED_TOPIC), anyString());
+    }
+
+    @Test
+    void dispatchShouldRejectMissingRequiredSlotBeforeAnyDownstreamCall() {
+        OntAction action = toolAction("create_snapshot", "{\"datasetId\":\"datasetId\"}", "[\"datasetId\"]");
+        when(bindingMapper.findActionByCode(1L, "create_snapshot")).thenReturn(action);
+        when(bindingMapper.listDataBindings(1L, 11L)).thenReturn(List.of(dataBinding("id")));
+        properties.getMessages().put(OntologyProperties.MSG_ACTION_REQUIRED_SLOTS_MISSING,
+                "action={action} slots={slots}");
+
+        BusinessException ex = assertThrows(BusinessException.class, () ->
+                semanticEngineService.dispatchAction("create_snapshot",
+                        new OntologyHubDtos.ActionDispatchReq(List.of(), Map.of(), false, null)));
+
+        assertEquals(400, ex.getCode());
+        assertTrue(ex.getMessage().contains("create_snapshot"));
+        assertTrue(ex.getMessage().contains("datasetId"));
+        verifyNoInteractions(downstreamClient);
+    }
+
+    @Test
+    void dispatchShouldAcceptObjectIdsForIdentitySlotAndDropRawObjectIdsParam() {
+        OntAction action = toolAction("create_snapshot", "{\"id\":\"datasetId\"}", "[\"datasetId\"]");
+        when(bindingMapper.findActionByCode(1L, "create_snapshot")).thenReturn(action);
+        when(bindingMapper.listDataBindings(1L, 11L)).thenReturn(List.of(dataBinding("id")));
+        when(downstreamClient.dispatchAgentAction(eq("TOOL"), eq("snapshot_tool"), any(), anyString(), any()))
+                .thenReturn(Map.of("runId", "run-1"));
+
+        semanticEngineService.dispatchAction("create_snapshot",
+                new OntologyHubDtos.ActionDispatchReq(List.of("42"), Map.of(), false, null));
+
+        ArgumentCaptor<Map<String, Object>> params = ArgumentCaptor.forClass(Map.class);
+        verify(downstreamClient).dispatchAgentAction(eq("TOOL"), eq("snapshot_tool"), params.capture(), anyString(), any());
+        assertEquals("42", params.getValue().get("datasetId"));
+        assertFalse(params.getValue().containsKey("objectIds"), "objectIds 不得作为独立参数透传下游");
+    }
+
+    @Test
+    void dispatchSkillShouldUseTheSameSlotValidation() {
+        OntAction action = new OntAction();
+        action.setId(403L);
+        action.setTenantId(1L);
+        action.setClassId(11L);
+        action.setActionCode("kb_digest");
+        action.setActionName("知识摘要");
+        action.setTargetType("SKILL");
+        action.setTargetCode("kb_digest_skill");
+        action.setRequiredSlots("[\"datasetId\"]");
+        action.setRequiredPermCode("ops:restart");
+        action.setEnabled(true);
+        when(bindingMapper.findActionByCode(1L, "kb_digest")).thenReturn(action);
+        when(bindingMapper.listDataBindings(1L, 11L)).thenReturn(List.of(dataBinding("id")));
+
+        BusinessException ex = assertThrows(BusinessException.class, () ->
+                semanticEngineService.dispatchAction("kb_digest",
+                        new OntologyHubDtos.ActionDispatchReq(List.of(), Map.of(), false, null)));
+
+        assertEquals(400, ex.getCode());
+        verifyNoInteractions(downstreamClient);
+    }
+
+    @Test
+    void dispatchWithoutRequiredSlotsShouldNotInjectObjectIds() {
+        OntAction action = toolAction("restart_node", "{\"node\":\"nodeId\"}", null);
+        when(bindingMapper.findActionByCode(1L, "restart_node")).thenReturn(action);
+        when(downstreamClient.dispatchAgentAction(eq("TOOL"), eq("snapshot_tool"), any(), anyString(), any()))
+                .thenReturn(Map.of("runId", "run-2"));
+
+        semanticEngineService.dispatchAction("restart_node",
+                new OntologyHubDtos.ActionDispatchReq(List.of("N-1"), Map.of("node", "node-01"), false, null));
+
+        ArgumentCaptor<Map<String, Object>> params = ArgumentCaptor.forClass(Map.class);
+        verify(downstreamClient).dispatchAgentAction(eq("TOOL"), eq("snapshot_tool"), params.capture(), anyString(), any());
+        assertEquals("node-01", params.getValue().get("nodeId"));
+        assertFalse(params.getValue().containsKey("objectIds"));
+    }
+
+    @Test
+    void dryRunShouldResolveParamsWithoutRejectingMissingSlots() {
+        OntAction action = toolAction("create_snapshot", "{\"datasetId\":\"datasetId\"}", "[\"datasetId\"]");
+        when(bindingMapper.findActionByCode(1L, "create_snapshot")).thenReturn(action);
+        when(bindingMapper.listDataBindings(1L, 11L)).thenReturn(List.of(dataBinding("id")));
+
+        OntologyHubDtos.ActionDryRunVO dryRun = semanticEngineService.dryRunAction(
+                "create_snapshot", new OntologyHubDtos.ActionDryRunReq(List.of(), Map.of()));
+
+        assertTrue(dryRun.permitted());
+        assertFalse(dryRun.mappedParams().containsKey("datasetId"));
+    }
+
+    private static OntAction toolAction(String code, String paramMappingJson, String requiredSlots) {
+        OntAction action = new OntAction();
+        action.setId(402L);
+        action.setTenantId(1L);
+        action.setClassId(11L);
+        action.setActionCode(code);
+        action.setActionName(code);
+        action.setTargetType("TOOL");
+        action.setTargetCode("snapshot_tool");
+        action.setParamMappingJson(paramMappingJson);
+        action.setRequiredSlots(requiredSlots);
+        action.setRequiredPermCode("ops:restart");
+        action.setEnabled(true);
+        return action;
+    }
+
+    private static OntDataBinding dataBinding(String primaryKeyField) {
+        OntDataBinding binding = new OntDataBinding();
+        binding.setId(303L);
+        binding.setTenantId(1L);
+        binding.setClassId(11L);
+        binding.setSourceService("data-warehouse");
+        binding.setDatasetOrTable("dw_demo");
+        binding.setPrimaryKeyField(primaryKeyField);
+        binding.setDisplayField("name");
+        binding.setEnabled(true);
+        return binding;
     }
 }

@@ -1,0 +1,123 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-207",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "B6-2b：ont_action.required_slots 在分派前统一校验。按 param_mapping_json 解析入参，空白值视为缺失；objectIds 只允许满足映射到数据绑定主键字段的槽位，不再无条件下发；缺槽位返回 400 且不调用下游、不生成审批票据；TOOL 与 SKILL 共用同一校验路径。",
+  "acceptance": [
+    {
+      "id": "AC-207-1",
+      "input": "动作未声明 required_slots，携带 params 与 objectIds 分派",
+      "expected": "照常分派，不因槽位校验新增 400；下发参数不含凭空写入的 objectIds 键"
+    },
+    {
+      "id": "AC-207-2",
+      "input": "动作声明 required_slots，调用方未提供对应 params",
+      "expected": "返回 400，消息模板 ontology.messages.action-required-slots-missing，带动作编码与缺失槽位；下游未被调用"
+    },
+    {
+      "id": "AC-207-3",
+      "input": "槽位值为空白串、空集合、空对象或空数组",
+      "expected": "与缺失同判，返回 400"
+    },
+    {
+      "id": "AC-207-4",
+      "input": "槽位映射到数据绑定主键字段（含 param_mapping_json 源名等于主键字段的写法），只给 objectIds",
+      "expected": "槽位视为已满足，objectIds 经映射写入目标参数"
+    },
+    {
+      "id": "AC-207-5",
+      "input": "槽位未映射到主键字段，只给 objectIds",
+      "expected": "仍判缺失并返回 400，objectIds 不填充该槽位"
+    },
+    {
+      "id": "AC-207-6",
+      "input": "TOOL 目标与 SKILL 目标分别缺槽位",
+      "expected": "两条路径返回同一错误码与消息键，均不调用下游"
+    },
+    {
+      "id": "AC-207-7",
+      "input": "dryRunAction 缺槽位",
+      "expected": "不提前拒绝，返回解析后的参数供调用方自查"
+    },
+    {
+      "id": "AC-207-8",
+      "input": "mvn -pl api/ontology-service -am test",
+      "expected": "0 失败；Java 侧不新增业务列名、业务术语或面向用户中文话术字面量"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/ontology-service/src/main/java/com/aidemo/api/ontology/service/ActionSlotResolver.java",
+      "api/ontology-service/src/main/java/com/aidemo/api/ontology/service/OntSemanticEngineService.java",
+      "api/ontology-service/src/main/java/com/aidemo/api/ontology/config/OntologyProperties.java",
+      "api/ontology-service/src/main/resources/application.yaml",
+      "api/ontology-service/src/test/java/com/aidemo/api/ontology/ActionSlotResolverTest.java",
+      "api/ontology-service/src/test/java/com/aidemo/api/ontology/OntologyEngineAndGovernanceTest.java"
+    ],
+    "forbidden": [
+      "api/ai-agent-service/**",
+      "api/data-warehouse/**",
+      "api/admin-api/**",
+      "common/**",
+      "gateway/**",
+      "web/**",
+      "ops/**",
+      "pom.xml",
+      "api/ontology-service/src/main/resources/db/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/backend-standards.md",
+    ".agent/rules/testing-standards.md",
+    "docs/architecture/ai-agent-platform/B5-ontology-capability-matrix-20261205.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md",
+    "api/ontology-service/src/main/java/com/aidemo/api/ontology/service/OntSemanticEngineService.java",
+    "api/ontology-service/src/main/java/com/aidemo/api/ontology/entity/OntAction.java",
+    "api/ontology-service/src/main/java/com/aidemo/api/ontology/entity/OntDataBinding.java"
+  ],
+  "verify": [
+    "java-compile",
+    "java-verify",
+    "gitnexus-detect-changes",
+    "system-verify"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/ontology-service/src/main/java/com/aidemo/api/ontology/service/ActionSlotResolver.java",
+    "api/ontology-service/src/test/java/com/aidemo/api/ontology/ActionSlotResolverTest.java"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": "ADV-204",
+    "task_key": "ADV-207",
+    "parent_key": "ADV-204",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING"
+}

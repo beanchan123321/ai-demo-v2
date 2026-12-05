@@ -114,7 +114,7 @@
     ],
     "duplicate_check": "NO_DUPLICATE"
   },
-  "status": "RUNNING",
+  "status": "PASS",
   "evidence": {
     "recorded_at": "2026-12-05",
     "deliverables_outside_write_scope": [],

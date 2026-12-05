@@ -55,6 +55,9 @@ ontology:
   cache-redis-ttl-seconds: 300
   # 下游动作含真实数据聚合查询（数仓执行常需数秒），1.5s 会把成功查询误判为超时
   downstream-timeout-ms: ${ONTOLOGY_DOWNSTREAM_TIMEOUT_MS:12000}
+  # 面向调用方的错误文案：权威值在 Nacos ontology-service.yaml，此处只做本地兜底
+  messages:
+    action-required-slots-missing: "本体动作 {action} 缺少必填槽位: {slots}"
 
 management:
   endpoints:

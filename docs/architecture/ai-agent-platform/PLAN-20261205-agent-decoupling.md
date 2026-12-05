@@ -67,8 +67,8 @@
 | B2 | 接口层错误文案与运行态提示外置 | Phase 3 | done（ADV-200） | 错误码 + 消息模板，替代 Controller/Service 里的中文串 |
 | B3 | 字面量审计闸门 | Phase 3 | done（ADV-201） | 中文串台账 + 审计测试，新增未登记字面量直接失败 |
 | B4 | 语义角色声明 UI 补齐 | Phase 1 收尾 | done（ADV-202） | 数据集管理页可编辑 `semantic_role` |
-| B5 | 本体能力覆盖矩阵审计（只审计不改码） | Phase 4 | done（ADV-203） | [B5 矩阵](./B5-ontology-capability-matrix-20261205.md)：18 类全覆盖 + 17 项缺口 + B6 子批建议，待 Bean 确认 |
-| B6 | 本体缺口补齐（按矩阵拆子批） | Phase 4 | 待开始（前置：B5 结论确认） | 8 个子批 B6-1 ~ B6-8，见矩阵 §12 |
+| B5 | 本体能力覆盖矩阵审计（只审计不改码） | Phase 4 | done（ADV-203） | [B5 矩阵](./B5-ontology-capability-matrix-20261205.md)：18 类全覆盖 + 17 项缺口 + B6 子批建议，Bean 已确认按 §12 顺序推进 |
+| B6 | 本体缺口补齐（按矩阵拆子批） | Phase 4 | 进行中（ADV-204 Story） | 8 个子批 B6-1 ~ B6-8；B6-2a done（ADV-205）、B6-2b 收口（ADV-207），其余见 §B6 子批进度 |
 | B7 | 提示词单一事实源整合 | Phase 5 | 待开始 | 「段落 → 归属版本」清单 + 去重迁移；承接 B3 台账的 223 条债务 |
 | B8 | 治理工具关闭态 | Phase 5 | 待开始 | `task_packet.py` 合法关闭态（走规范提案） |
 | B9 | Nacos 热更新评估 | 独立 | 待开始 | 是否引入 `@RefreshScope` 的结论与代价 |
@@ -182,11 +182,33 @@
 
 ### B6：本体缺口补齐（Phase 4 主体）
 
-前置：B5 结论确认。
+前置：B5 结论确认（Bean 已确认按矩阵 §12 顺序推进）。
 
 拆法：按缺口清单一项一个子批（如「非数据集类 catalog 动作」「动作级字段校验」「跨类关系查询」），每个子批单独 impact 复核 + 测试 + 基线。
 
 验收：矩阵中每个在用本体类三段齐全；新增动作走统一权限/审计/脱敏链路。
+
+#### B6 子批进度
+
+| 子批 | 缺口 | 写域 | 状态 |
+| --- | --- | --- | --- |
+| B6-2a | G4：Skill 把业务 400 当成功 | `api/ai-agent-service` | done（ADV-205） |
+| B6-2b | G5：`required_slots` 无运行时校验 | `api/ontology-service` | 收口中（ADV-207） |
+| B6-1 | G2、G3：漂移检查只验服务名 | `api/ontology-service` | 待开始 |
+| B6-3 | G8、G9：发现层盲区 | `api/ontology-service` + 注册表数据 | 待开始 |
+| B6-4 | G1、G6、G7、G15：治理元数据 | 数据 + 校验脚本 | 待开始 |
+| B6-5 | G13：日志类 IP 脱敏 | 数据 + `api/ontology-service` | 待开始（需 Bean 定脱敏口径） |
+| B6-6 | G12：`approval_status` 门禁 | `api/ontology-service` | 待开始（需 Bean 定策略） |
+| B6-7 | G10、G11：Skill 提示词数据 | Flyway 数据修复 | 待开始 |
+| B6-8 | G14、G16、G17：属性/指标补全 | `api/ontology-service` + 数据 | 待开始 |
+
+#### B6-2a 执行结论（ADV-205，2026-12-05）
+
+`AgentOrchestratorService.dispatchSkillAction` 改为：未指定 `toolCode` 时不再把所有 READ 工具轮询一遍；参数按目标工具 schema 裁剪；下游业务错误（非 2xx 或 `success=false`）计入步骤失败，Run 不再报 `COMPLETED`。回归 `api/ai-agent-service` 148 项 + `common` 69 项 0 失败，基线 8/8。
+
+#### B6-2b 执行结论（ADV-207，2026-12-05）
+
+新增 `ActionSlotResolver`：按 `param_mapping_json` 解析动作参数与工具参数的双层命名，并在分派前校验 `required_slots`；空串、空集合、空对象、空数组一律视为缺失。`objectIds` 只用于对象身份参数（映射源/目标等于数据绑定主键，或槽位本身即主键），不再无条件透传。TOOL 与 SKILL 共用同一条校验路径；`dryRunAction` 只解析不拦截。缺槽位返回 400，消息键 `ontology.messages.action-required-slots-missing`（本地 `application.yaml` 兜底 + Nacos `ontology-service.yaml` 发布）。回归 `api/ontology-service` 28 项 + `common` 69 项 0 失败，基线 8/8。
 
 ### B7：提示词单一事实源整合（Phase 5）
 
@@ -374,7 +396,8 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 | 漂移检查对 TOOL 动作只验服务名白名单，不验 `endpoint_path` / 参数映射 / 目标注册 | B5 审计 | B6-1 |
 | V19 停用 40 个直连业务工具属设计；但工具层的权限/风险/审计元数据随之退出，治理面只剩 `ont_action` | B5 审计 | B6-1（写清治理面）/ B6-4 |
 | `dw_ai_dataset_catalog` 是唯一没有注册行的 `target_code`（V19 只 UPDATE 不 DELETE） | B5 审计 | B6-4（补停用行，保持元数据一致） |
-| Skill 把业务 400 当成功，Run 报 `COMPLETED`；`required_slots` 无运行时校验 | B5 审计（运行 `387479419133886464`） | B6-2 |
+| ~~Skill 把业务 400 当成功，Run 报 `COMPLETED`~~ | B5 审计（运行 `387479419133886464`） | 已解决：B6-2a（ADV-205）业务错误计入步骤失败，Run 不再报 `COMPLETED` |
+| ~~`required_slots` 无运行时校验~~ | B5 审计 | 已解决：B6-2b（ADV-207）`ActionSlotResolver` 分派前校验，TOOL/SKILL 共用，缺参 400 |
 | 6 个无动作类对 Agent 不可见；`listActions` 不过滤 `enabled` | B5 审计 | B6-3 |
 | 动作与工具的风险等级/权限码口径不一致（8 处 HIGH→MEDIUM、`kb_wiki_lookup` 权限为空） | B5 审计 | B6-4 |
 | 三个日志类 `ip` 无脱敏；`approval_status` 全 `DRAFT` 但无门禁 | B5 审计 | B6-5 / B6-6 |
@@ -403,3 +426,5 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 | 2026-12-05 | Phase 3 B3 字面量审计闸门（ADV-201） | 扫描器 + 归属策略 + 307 条台账 + 5 项审计测试；日志/接口文档/审计元数据自动放行，业务话术只能登记为 `DEBT(B7)`；新增未登记字面量、失效条目、计数漂移均失败 | `api/ai-agent-service` 134 项 + `common` 69 项 = 203 项测试 0 失败、`baseline-20261205-125345.json`（8/8）、GitNexus changed 0 affected 0 risk `low` |
 | 2026-12-05 | Phase 1 B4 语义角色声明 UI（ADV-202） | 字段接口返回 `semanticRole`/`roleSource`，推断逻辑收敛到 `SemanticRoleResolver`；新增租户批量声明/清除接口（写权限 + 字段归属 + 角色取值全量校验后落库，声明后失效 `dw:fields`）；数据集管理页新增语义角色列与保存 | `api/data-warehouse` 49 套件/402 项测试 0 失败、`@web/data-warehouse` 构建通过 + ESLint 0 error、`baseline-20261205-133138.json`（8/8，部署新镜像后）、GitNexus 12 files/53 symbols/affected 22/risk `critical` 已人工核实 |
 | 2026-12-05 | Phase 4 B5 本体能力矩阵（ADV-203） | 只审计不改码：18 个在用类 × 属性/关系/数据绑定/知识绑定/动作全量矩阵，发现 12/18、预览 18/18、动作 12/18；核对 43 个动作与 47 个工具的注册/启用/权限/风险一致性，运行态复现 Skill 误报；产出 17 项缺口（G1–G17）与 8 个 B6 子批建议 | [B5 矩阵](./B5-ontology-capability-matrix-20261205.md)、只读 SQL 与 `ai_agent_step` 运行记录；写域仅本文档与矩阵文档 |
+| 2026-12-05 | Phase 4 B6-2a Skill 执行语义（ADV-205） | 去掉「未指定工具就轮询全部 READ 工具」与「同一份参数灌给所有工具」；参数按工具 schema 裁剪；下游业务错误计入步骤失败，Run 不再误报 `COMPLETED` | `ca82ba6`、`api/ai-agent-service` 148 项 + `common` 69 项 0 失败、`baseline-20261205-142117.json`（8/8）、GitNexus risk `low` |
+| 2026-12-05 | Phase 4 B6-2b 动作必填槽校验（ADV-207） | 新增 `ActionSlotResolver`（`param_mapping_json` 双层命名 + `required_slots` 分派前校验 + 空值判定）；`objectIds` 只映射对象身份参数；TOOL/SKILL 共用；缺参 400 走消息键 `ontology.messages.action-required-slots-missing`，本地兜底 + Nacos `ontology-service.yaml` | `api/ontology-service` 28 项 + `common` 69 项 0 失败、`baseline-20261205-144141.json`（8/8）、镜像 `ai-v2/ontology-service:local` 重建并 healthy、GitNexus 6 files/18 symbols/affected 0/risk `low` |

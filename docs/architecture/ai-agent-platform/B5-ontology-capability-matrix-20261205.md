@@ -1,6 +1,6 @@
 # B5 本体能力覆盖矩阵审计（2026-12-05）
 
-> 状态：DRAFT（待 Bean 确认） | 任务：`ADV-203`（父 `ADV-78`） | 关联计划：[PLAN-20261205-agent-decoupling.md](./PLAN-20261205-agent-decoupling.md) B5
+> 状态：APPROVED（Bean 已确认按 §12 顺序推进，B6 执行中） | 任务：`ADV-203`（父 `ADV-78`） | 关联计划：[PLAN-20261205-agent-decoupling.md](./PLAN-20261205-agent-decoupling.md) B5
 > 范围：**只审计，不改业务代码**。本文件与计划文档是本批唯一写域。
 > 数据基线：`kb_service` / `ai_agent` 生产库 2026-12-05 只读查询 + `ai_agent_step` 真实运行记录。
 
@@ -10,8 +10,8 @@
 
 1. **业务工具停用是设计，不是缺陷**：`V19__20261204_retire_direct_business_tools.sql` 有意把 41 个直连业务工具置 `enabled=0`，改由 ontology-service 直连下游 REST 执行 TOOL 动作。因此 41 个 TOOL 动作在工具表"不可见"属预期。**真正的副作用**是：工具层的权限码、风险等级、审计开关对业务动作**不再生效**，治理面只剩 `ont_action` 一张表。
 2. **漂移检查只验服务名，不验端点**：`OntGovernanceService.checkActionBinding` 对 TOOL 动作调用 `isSupportedDirectService`，实现是 `resolveServiceBaseUrl(targetService) != null`——只判断"这个服务名有没有配基址"。`endpoint_path` 写错、下游路由删除、参数映射失效，一律仍报 `SYNCED`。65 项 `driftedCount=0` 只能说明服务名都在白名单里，**不能作为"动作可用"的证据**。
-3. **Skill 会把失败报成成功**：实测 `role_compliance_audit` 运行 `387479419133886464`，4 步中 3 步返回 `classCode 不能为空` / `actionCode 不能为空`，最终 `status=COMPLETED`。根因是「未指定 `toolCode` 就执行全部 READ 工具」+「同一组参数灌给每个工具」+「只有传输失败才算 `unavailable`」。
-4. **动作级必填槽没有执行**：`required_slots` 只存不校验。`toggle_user_status` 声明 `["userId","status"]`，`user_offboarding` 声明 `["userId"]`，但没有任何代码在分派前拦截缺失参数。
+3. **Skill 会把失败报成成功（已解决，ADV-205）**：实测 `role_compliance_audit` 运行 `387479419133886464`，4 步中 3 步返回 `classCode 不能为空` / `actionCode 不能为空`，最终 `status=COMPLETED`。根因是「未指定 `toolCode` 就执行全部 READ 工具」+「同一组参数灌给每个工具」+「只有传输失败才算 `unavailable`」。B6-2a 已改为按工具 schema 裁剪参数、业务错误计入步骤失败。
+4. **动作级必填槽没有执行（已解决，ADV-207）**：`required_slots` 只存不校验。`toggle_user_status` 声明 `["userId","status"]`，`user_offboarding` 声明 `["userId"]`，但没有任何代码在分派前拦截缺失参数。B6-2b 新增 `ActionSlotResolver`，在分派前统一校验 TOOL/SKILL 必填槽。
 5. **发现层有 6 个盲区**：`AccessAuditLog`、`AgentRunMetric`、`AgentStepAudit`、`DwPublishedApi`、`ExceptionLog`、`OperationLog` 没有任何动作，而唯一的发现入口 `ontology_list_actions` 只返回"有动作的类"，这 6 个类对 Agent 不可见。
 6. **审批是装饰性的**：18 个类 `approval_status` 全为 `DRAFT`，但语义上下文、预览、动作分派均无 `approval_status` 门禁。
 7. **脱敏只覆盖了一个类**：19 条数据绑定里只有 `User` 的一条配置了 `["PHONE","EMAIL"]`；`ExceptionLog` / `OperationLog` / `AccessAuditLog` 的 `ip` 均无脱敏规则，实测返回明文。
@@ -44,8 +44,8 @@
 | --- | :---: | ---: | ---: | ---: | ---: | ---: | :---: | :---: | :---: | --- |
 | `DwDataset` | ✗ | 10 | 2 | 1 | 0 | 7 | ✓ | ✓ | ✓ | 完整（`dw_ai_dataset_catalog` 缺注册行，见 G1） |
 | `Document` | ✗ | 4 | 2 | 1 | 0 | 6 | ✓ | ✓ | ✓ | 完整（工具停用属 V19 设计） |
-| `Role` | ✓ | 5 | 3 | 1 | 1 | 6 | ✓ | ✓ | ✓ | 完整（Skill 误报，见 G4） |
-| `User` | ✓ | 8 | 6 | 2 | 2 | 5 | ✓ | ✓ | ✓ | 完整（槽位未校验，见 G5） |
+| `Role` | ✓ | 5 | 3 | 1 | 1 | 6 | ✓ | ✓ | ✓ | 完整（G4 已由 ADV-205 解决） |
+| `User` | ✓ | 8 | 6 | 2 | 2 | 5 | ✓ | ✓ | ✓ | 完整（G5 已由 ADV-207 解决） |
 | `Department` | ✓ | 6 | 3 | 1 | 0 | 4 | ✓ | ✓ | ✓ | 完整 |
 | `RoleGroup` | ✓ | 8 | 3 | 1 | 0 | 4 | ✓ | ✓ | ✓ | 完整 |
 | `DwSyncTask` | ✗ | 11 | 1 | 1 | 0 | 3 | ✓ | ✓ | ✓ | 完整 |
@@ -355,6 +355,14 @@ Run 最终 `status=COMPLETED`，`final_answer` 取的是**最后一步**的结�
 | G16 | 没有任何 METRIC 属性（135 属性全 `ATTRIBUTE`） | 指标类问题只能靠 `metrics` 运行时计算 | §2 | P2 |
 | G17 | 两个 Skill 未绑定业务工具 | "Skill 编排"实际是通用工具拼装 | §5.2 | P2 |
 
+### 11.1 缺口状态跟踪
+
+| 缺口 | 状态 | 证据 |
+| --- | --- | --- |
+| G4 | 已解决（ADV-205） | 业务错误计入步骤失败；`api/ai-agent-service` 148 项 + `common` 69 项 0 失败，基线 8/8 |
+| G5 | 已解决（ADV-207） | `ActionSlotResolver` 分派前校验 `required_slots`；`api/ontology-service` 28 项 + `common` 69 项 0 失败，基线 8/8 |
+| G1–G3、G6–G17 | 待处理 | 按 §12 子批顺序推进，状态同步至计划文档「B6 子批进度」 |
+
 ---
 
 ## 12. B6 子批建议
@@ -364,7 +372,8 @@ Run 最终 `status=COMPLETED`，`final_answer` 取的是**最后一步**的结�
 | 子批 | 目标 | 覆盖缺口 | 写域 |
 | --- | --- | --- | --- |
 | B6-1 | 漂移检查补盲区：区分"服务名可达"与"端点/参数可用"，并把 V19 后的治理面（`ont_action` 为唯一事实源）写进结论 | G2、G3 | `api/ontology-service` |
-| B6-2 | Skill 执行语义：按工具 schema 裁剪参数、业务错误计入失败、`required_slots` 分派前校验 | G4、G5 | `api/ai-agent-service` |
+| B6-2a | Skill 执行语义：按工具 schema 裁剪参数、业务错误计入失败 | G4 | `api/ai-agent-service`（done：ADV-205） |
+| B6-2b | 动作分派前校验 `required_slots`，按 `param_mapping_json` 解析双层命名 | G5 | `api/ontology-service`（done：ADV-207） |
 | B6-3 | 发现层补全：新增"列类"能力（或恢复 `ontology_class_list`），`listActions` 过滤 `enabled` | G8、G9 | `api/ontology-service` + 注册表数据 |
 | B6-4 | 治理元数据对齐：权限码、风险等级、`READ/LOW` 词汇统一 | G6、G7、G15 | 数据 + 校验脚本 |
 | B6-5 | 脱敏补齐：日志类 `ip` 脱敏规则 + 绑定配置 | G13 | 数据 + `api/ontology-service` 校验 |
@@ -388,7 +397,7 @@ Run 最终 `status=COMPLETED`，`final_answer` 取的是**最后一步**的结�
 
 ## 14. 待 Bean 确认事项
 
-1. B6 是否按 §12 顺序推进（B6-2 → B6-1 → B6-3 → 其余）。B6-2 与 B6-1 无策略歧义，可以直接开工。
+1. ~~B6 是否按 §12 顺序推进（B6-2 → B6-1 → B6-3 → 其余）~~ **已确认**：按该顺序推进；B6-2 已拆为 B6-2a（ADV-205）与 B6-2b（ADV-207）并完成。
 2. V19 之后工具表已退出业务动作执行链路，是否**承认这个现状**（`ont_action` 为唯一治理面），还是要给 `ont_action` 补上"工具级审计开关"这类字段。
 3. `approval_status` 是补门禁，还是明确废弃（当前 18 个类全 `DRAFT`，若补门禁会立刻阻断全部 Agent 业务动作）。
 4. 日志类 `ip` 脱敏是否统一按"保留前 3 段"或"完全掩码"，需给出脱敏规则口径。

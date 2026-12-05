@@ -60,6 +60,8 @@ public class OntSemanticEngineService {
     private final OntologyProperties properties;
     private final ObjectMapper objectMapper;
     private final ApprovalTicketService approvalTicketService;
+    /** 动作入参解析与必填槽位校验（与业务无关的机械规则） */
+    private final ActionSlotResolver slotResolver;
 
     @SuppressWarnings("java:S107")
     public OntSemanticEngineService(OntClassMapper classMapper,
@@ -94,6 +96,7 @@ public class OntSemanticEngineService {
         this.properties = properties;
         this.objectMapper = objectMapper;
         this.approvalTicketService = approvalTicketService;
+        this.slotResolver = new ActionSlotResolver(objectMapper);
     }
 
     /**
@@ -425,7 +428,9 @@ public class OntSemanticEngineService {
         OntAction action = requireEnabledAction(ctx.tenantId(), actionCode);
         boolean permitted = hasActionPermission(ctx, action);
         List<String> objectIds = req != null && req.objectIds() != null ? req.objectIds() : List.of();
-        Map<String, Object> mappedParams = buildMappedParams(action.getParamMappingJson(), objectIds, req != null ? req.params() : null);
+        // 预演只做参数解析，不拦缺参：先让调用方看清「会下发什么、还缺什么」，拦截发生在分派阶段。
+        Map<String, Object> mappedParams = resolveActionParams(
+                ctx.tenantId(), action, objectIds, req != null ? req.params() : null).params();
 
         return new OntologyHubDtos.ActionDryRunVO(
                 action.getActionCode(),
@@ -451,7 +456,13 @@ public class OntSemanticEngineService {
             throw new BusinessException(403, "缺少执行该本体动作所需权限: " + action.getRequiredPermCode());
         }
         List<String> objectIds = req != null && req.objectIds() != null ? req.objectIds() : List.of();
-        Map<String, Object> mappedParams = buildMappedParams(action.getParamMappingJson(), objectIds, req != null ? req.params() : null);
+        ActionSlotResolver.Resolution resolution = resolveActionParams(
+                ctx.tenantId(), action, objectIds, req != null ? req.params() : null);
+        if (!resolution.complete()) {
+            throw new BusinessException(400, message(OntologyProperties.MSG_ACTION_REQUIRED_SLOTS_MISSING,
+                    "action", action.getActionCode(), "slots", String.join(",", resolution.missingSlots())));
+        }
+        Map<String, Object> mappedParams = resolution.params();
         if (Boolean.TRUE.equals(action.getRequireApproval())) {
             String ticketId = req != null ? req.approvalTicketId() : null;
             if (ticketId == null || ticketId.isBlank()) {
@@ -700,30 +711,49 @@ public class OntSemanticEngineService {
                 || roles.contains("SUPER_ADMIN");
     }
 
-    private Map<String, Object> buildMappedParams(String paramMappingJson,
-                                                  List<String> objectIds,
-                                                  Map<String, Object> inputParams) {
-        Map<String, Object> mapped = new LinkedHashMap<>();
-        if (objectIds != null && !objectIds.isEmpty()) {
-            mapped.put("objectIds", objectIds);
-        }
-        Map<String, Object> safeInput = inputParams == null ? Collections.emptyMap() : inputParams;
-        if (paramMappingJson != null && !paramMappingJson.isBlank()) {
-            try {
-                Map<String, String> mapping = objectMapper.readValue(paramMappingJson, new TypeReference<>() {});
-                for (Map.Entry<String, String> entry : mapping.entrySet()) {
-                    if (safeInput.containsKey(entry.getKey())) {
-                        mapped.put(entry.getValue(), safeInput.get(entry.getKey()));
-                    }
-                }
-            } catch (Exception ignored) {
-                // fallback to direct params
+    /**
+     * 解析动作入参：按 {@code param_mapping_json} 改名、按 {@code required_slots} 校验，
+     * 只有映射到数据绑定主键的槽位才允许由 {@code objectIds} 满足。
+     */
+    private ActionSlotResolver.Resolution resolveActionParams(long tenantId,
+                                                              OntAction action,
+                                                              List<String> objectIds,
+                                                              Map<String, Object> inputParams) {
+        String primaryKeyField = resolvePrimaryKeyField(tenantId, action);
+        return slotResolver.resolve(action.getRequiredSlots(), action.getParamMappingJson(),
+                inputParams, objectIds, primaryKeyField);
+    }
+
+    /** 取动作所属本体类的主键字段：优先租户绑定，其次平台基线；多个主键时取本动作真正用到的那个。 */
+    private String resolvePrimaryKeyField(long tenantId, OntAction action) {
+        Map<String, String> mapping = slotResolver.parseMapping(action.getParamMappingJson());
+        List<String> keys = new ArrayList<>();
+        for (long scope : new long[]{tenantId, 0L}) {
+            List<OntDataBinding> bindings = bindingMapper.listDataBindings(scope, action.getClassId());
+            if (bindings == null) {
+                continue;
             }
+            bindings.stream()
+                    .map(OntDataBinding::getPrimaryKeyField)
+                    .filter(key -> key != null && !key.isBlank())
+                    .forEach(keys::add);
         }
-        for (Map.Entry<String, Object> entry : safeInput.entrySet()) {
-            mapped.putIfAbsent(entry.getKey(), entry.getValue());
+        return ActionSlotResolver.pickPrimaryKeyField(keys, mapping);
+    }
+
+    /** 按配置的消息键渲染文案；键缺失时回落到键名并告警，不把业务拒绝升级成 500。 */
+    private String message(String key, String... kv) {
+        Map<String, String> messages = properties.getMessages();
+        String template = messages == null ? null : messages.get(key);
+        if (template == null || template.isBlank()) {
+            log.warn("本体消息键未配置: key={}", key);
+            return key;
         }
-        return mapped;
+        String rendered = template;
+        for (int i = 0; i + 1 < kv.length; i += 2) {
+            rendered = rendered.replace("{" + kv[i] + "}", kv[i + 1] == null ? "" : kv[i + 1]);
+        }
+        return rendered;
     }
 
     private OntologyHubDtos.DataBindingSummary selectDataBinding(List<OntologyHubDtos.DataBindingSummary> bindings,
