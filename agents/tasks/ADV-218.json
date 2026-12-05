@@ -75,7 +75,7 @@
     "story_key": "ADV-215",
     "task_key": "ADV-218",
     "parent_key": "ADV-215",
-    "status": "IN_PROGRESS",
+    "status": "DONE",
     "assignee": "beanchan",
     "verified_at": "2026-12-05",
     "verification": [
@@ -85,5 +85,13 @@
     ],
     "duplicate_check": "EXISTING_ISSUE"
   },
-  "status": "RUNNING"
+  "status": "PASS",
+  "evidence": {
+    "recorded_at": "2026-12-05",
+    "commit": "a4c1638",
+    "output": "docs/design/ui-polish/B11-1-site-audit-20261205.md",
+    "sources": "web/apps 源码（routes.js/页面/样式/文件哈希）+ 运行库 sys_user.sys_menu 实查",
+    "findings": "看板组件 14 份双写（3 份已漂移）；PageHeader 三份仅一处在用；AiPageShell 仅 kb 10/10；data-bi 170 / shell 81 硬编码色值；一级菜单 sort 6 三连撞 + 本体 65 离群；/monitor/log 无菜单；5 页面无 perm",
+    "scope_check": "本批未修改 web/** 与 api/**"
+  }
 }
