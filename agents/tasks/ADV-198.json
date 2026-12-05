@@ -82,7 +82,7 @@
     "task_key": "ADV-198",
     "issue_key": "ADV-198",
     "parent_key": "ADV-78",
-    "status": "IN_PROGRESS",
+    "status": "DONE",
     "assignee": "beanchan",
     "verified_at": "2026-12-05",
     "verification": [
@@ -91,5 +91,25 @@
     ],
     "duplicate_check": "NO_DUPLICATE"
   },
-  "status": "RUNNING"
+  "status": "PASS",
+  "closure": {
+    "closed_at": "2026-12-05",
+    "jira_status": "完成",
+    "commit": "c012e57",
+    "evidence_comment_id": "10111",
+    "deliverables_outside_write_scope": [
+      "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md",
+      "Nacos ai-agent-service.yaml（ai-agent.messages.* / ai-agent.feedback.tool-not-authorized / ai-agent.answer-templates.users-scope-range 发布）"
+    ],
+    "verification_summary": [
+      "api/ai-agent-service 全模块测试 120 项 0 失败",
+      "新增行为测试覆盖 cancelled / clarify-ambiguous / delegation-failed / query-timeout，验证改配置后输出随之变化且运行时事实被填入",
+      "messages / feedback / answer-templates 新增键从真实 application.yaml 绑定通过",
+      "Nacos ai-agent-service.yaml 发布后回读与新配置完全一致，保留原 rocketmq 配置",
+      "新镜像部署后容器 healthy",
+      "Agent 基线全量 8/8 通过（baseline-20261205-120242.json）",
+      "GitNexus detect-changes risk low，changed 8，affected 0"
+    ],
+    "note": "本批只做编排链路失败/澄清/熔断话术外置；澄清选项与交互词表留待 B1，接口层错误文案留待 B2。task_packet.py 尚无「已关闭业务任务包」合法态，收口后会报 phase0 须为 IN_PROGRESS，属已知 schema 缺口（同 ADV-193~197），归入 B8。"
+  }
 }
