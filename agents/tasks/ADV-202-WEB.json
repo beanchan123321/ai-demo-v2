@@ -83,7 +83,7 @@
     "task_key": "ADV-202",
     "issue_key": "ADV-202",
     "parent_key": "ADV-78",
-    "status": "IN_PROGRESS",
+    "status": "DONE",
     "assignee": "beanchan",
     "verified_at": "2026-12-05",
     "verification": [
@@ -92,5 +92,18 @@
     ],
     "duplicate_check": "NO_DUPLICATE"
   },
-  "status": "READY"
+  "status": "PASS",
+  "closure": {
+    "closed_at": "2026-12-05",
+    "jira_status": "完成",
+    "commit": "1d8cf75",
+    "evidence_comment_id": "10115",
+    "deliverables_outside_write_scope": [
+      "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
+    ],
+    "tests": "npm run build -w @web/data-warehouse 成功；npx eslint apps/data-warehouse/src/pages/DatasetList.vue packages/shared/src/api/warehouse.js = 0 error（636 条存量模板风格 warning，未批量格式化）",
+    "runtime": "字段抽屉语义角色列随新镜像上线；接口侧声明/清除/拒绝路径已用真实请求验证（见 ADV-202 证据评论）",
+    "baseline": ".artifacts/agent-e2e/baseline-20261205-133138.json（8/8 PASS）",
+    "gitnexus": "detect-changes 12 files / 53 symbols / affected 22 / risk critical；前端改动为新增列与保存动作，无既有交互删除（仅清理未使用的图标导入与 handleReset）"
+  }
 }
