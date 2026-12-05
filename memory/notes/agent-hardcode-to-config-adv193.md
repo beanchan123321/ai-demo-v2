@@ -38,3 +38,14 @@
 - 单测：ai-agent-service 106、ontology-service 12、data-warehouse 363 全通过。
 - V24 迁移后复验：12月3日异常 8 条；12-04 登录口径 bean2 1159 次访问 + 8 个模块 + 披露；上周 25 条；本周按天 42 条；PATCH 非法枚举仍正确列出可选值。
 - 工作台 SSE：「异常日志有哪些字段」1 步 119ms；「2026-12-04 有多少人登录过系统…」返回 bean2 + monitor/admin 等模块 + 口径说明；「上周有多少异常数据」25 条与 Doris 直查一致。
+
+## 收口记录（2026-12-05）
+
+- 提交 `8ec1eed`（rebase 到 origin/main 后推送），33 个文件，+6818/-241。
+- Jira `ADV-193` 已流转「完成」，证据评论 commentId `10105`。
+- GitNexus `detect-changes` 报 critical（27 个变更符号 / 1224 条受影响流程）。逐符号 `context()` 复核结论：真实代码符号的调用面收敛在各自模块的 HTTP 入口与单测，无跨服务符号依赖；1224 条里绝大多数是 `docs/architecture/...` 的 Markdown Section 节点被挂进全图流程造成的误报。后续遇到同类 critical 应先分辨「文档节点误报」与「真实符号扩散」。
+- `agents/tasks/.active-task.json` 已置为 `IDLE` 并记录 `closed_task_key`，避免历史授权被当成仍有效。
+
+## 治理工具缺口（待提案）
+
+`task_packet.py` 的 `STATES` 有 PASS/BLOCKED 等终态，但 `requires_phase0` 的业务任务包一旦不是 READY/RUNNING 就报错，等于**没有「已关闭的业务任务包」合法表示**。当前做法：包状态置 `PASS` + `phase0.status=DONE` + `closure` 证据块，接受校验器报 7 条「包仍须处于进行中」类错误，并在 `closure.note` 写明。若要彻底解决，需要给 schema 增加终态分支（或把已关闭包移入 `agents/tasks/archive/`），属规范变更，须走 `standards-change-proposal`。
