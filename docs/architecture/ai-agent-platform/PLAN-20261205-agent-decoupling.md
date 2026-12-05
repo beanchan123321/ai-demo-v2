@@ -151,6 +151,8 @@
 | `task_packet.py` 无关闭态 | ADV-193 收口 | Phase 5 |
 | 基线依赖真实用户权限快照（Redis），非代码问题 | Phase 0 执行 | 已写入 `quality/agent-e2e/README.md`，属环境约束 |
 | `AiAgentProperties` 未加 `@RefreshScope`，Nacos 改动需重启才生效 | Phase 0 核实 | Phase 3 前评估是否要做热更新 |
+| 基线用例把会随当日数据增长的合计写死（本周按天=42） | Phase 1 收口复跑 | 已改为 `sumCheck` 明细求和自洽；后续新增用例沿用该约束 |
+| `db-er.drawio` 只覆盖 admin/sys_user，不含任何 `dw_*` 表 | Phase 1 核实 | 数仓 ER 图补齐另立任务，不在本计划内顺手做 |
 
 ## 执行日志
 
