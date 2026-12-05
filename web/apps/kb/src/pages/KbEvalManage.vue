@@ -47,10 +47,10 @@
       </div>
     </el-card>
 
-    <el-skeleton
+    <AiLoadingState
       v-if="loading && !ready"
+      variant="list"
       :rows="6"
-      animated
       class="eval-skeleton"
     />
 
@@ -396,6 +396,7 @@ import {
 } from '@web/shared/src/api/kb/index.js';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import request from '@web/shared/src/utils/request';
+import AiLoadingState from '@web/shared/src/components/AiLoadingState.vue';
 import { useRefreshSpin } from '@web/shared/utils/formUX';
 import { confirmDanger, notifyLongTask, notifySuccess } from '@web/shared/utils/notify';
 

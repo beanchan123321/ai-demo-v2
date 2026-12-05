@@ -1,0 +1,111 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-222",
+  "from": "main_orchestrator",
+  "to": "frontend_developer",
+  "execution_mode": "STANDARD",
+  "goal": "B11-4b：知识库域按 B11-3/B11-4a 口径推广骨架与令牌——未定义令牌清零、ECharts 主题读取真实令牌、字面色值收敛、加载/空态改共享组件；不改导航结构、品牌主色与业务行为。",
+  "acceptance": [
+    {
+      "id": "AC-222-1",
+      "input": "web/apps/kb/src/**",
+      "expected": "未定义令牌（--ai-brand / --ai-border-subtle / --ai-bg-elevated）为 0，统一到 tokens.css 已定义语义令牌"
+    },
+    {
+      "id": "AC-222-2",
+      "input": "KbInsights.vue / AiGuardrailAndQuota.vue ECharts 配置",
+      "expected": "主题颜色通过 getComputedStyle 读取真实令牌，硬编码兜底色值为 0；图表标签色走 --ai-text-on-primary"
+    },
+    {
+      "id": "AC-222-3",
+      "input": "web/apps/kb/src/**",
+      "expected": "字面色值（#hex / rgb()）为 0；分类色如需保留，收敛到共享分类色令牌"
+    },
+    {
+      "id": "AC-222-4",
+      "input": "AiAuditDashboard.vue / AiGuardrailAndQuota.vue / KbRagDebug.vue",
+      "expected": "el-skeleton / el-empty 改为共享 AiLoadingState / AiEmptyState"
+    },
+    {
+      "id": "AC-222-5",
+      "input": "web/packages/shared/tests/designTokens.spec.js",
+      "expected": "未定义令牌守卫纳入 @web/kb，单测 0 失败"
+    },
+    {
+      "id": "AC-222-6",
+      "input": "构建与文档",
+      "expected": "@web/kb 构建通过；docs/design/ui-polish 记录映射与遗留"
+    }
+  ],
+  "scope": {
+    "write": [
+      "web/apps/kb/**",
+      "web/packages/shared/**",
+      "docs/design/**",
+      "agents/tasks/**"
+    ],
+    "forbidden": [
+      "api/**",
+      "common/**",
+      "gateway/**",
+      "ops/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/frontend-standards.md",
+    ".agent/rules/ui-ux-standards.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-b10-b11.md",
+    "docs/design/ui-polish/B11-4a-data-warehouse-20261205.md"
+  ],
+  "verify": [
+    "frontend-build",
+    "frontend-test",
+    "docs-review"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-UI",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "web/apps/kb/src/pages/KbInsights.vue",
+    "web/apps/kb/src/pages/AiGuardrailAndQuota.vue",
+    "web/apps/kb/src/pages/KbRagDebug.vue",
+    "web/apps/kb/src/pages/KbWikiManage.vue",
+    "web/apps/kb/src/pages/AiAuditDashboard.vue",
+    "docs/design/ui-polish/B11-4b-knowledge-base-20261205.md"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": "ADV-215",
+    "task_key": "ADV-222",
+    "parent_key": "ADV-215",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING",
+  "evidence": {
+    "recorded_at": "2026-12-05",
+    "commit": "pending",
+    "doc": "docs/design/ui-polish/B11-4b-knowledge-base-20261205.md",
+    "verify": [],
+    "notes": [
+      "不改导航结构、不改品牌主色、不改后端契约、不改业务行为"
+    ]
+  }
+}

@@ -158,14 +158,13 @@
         </div>
       </template>
 
-      <el-skeleton
+      <AiLoadingState
         v-if="running"
-        animated
+        variant="list"
         :rows="6"
-        class="ai-shimmer"
       />
 
-      <el-empty
+      <AiEmptyState
         v-else-if="!result.hits.length"
         description="请选择知识空间并输入问题执行 RAG 检索命中调试"
       />
@@ -213,6 +212,8 @@ import { RefreshRight, Search } from '@element-plus/icons-vue';
 import { AiPageShell } from '@web/shared';
 import { scrollToFirstFormError } from '@web/shared/utils/formUX';
 import { notifyError } from '@web/shared/utils/notify';
+import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
+import AiLoadingState from '@web/shared/src/components/AiLoadingState.vue';
 import { debugKbRetrieval, getKbBase, getVisibleSpaceTree } from '@web/shared/src/api/kb/index.js';
 
 const formRef = ref(null);
@@ -405,8 +406,8 @@ onMounted(() => {
 .hit-card {
   padding: 14px 16px;
   border-radius: 10px;
-  border: 1px solid var(--ai-border-subtle);
-  background: var(--ai-bg-elevated);
+  border: 1px solid var(--ai-border-light);
+  background: var(--ai-bg-card);
 }
 
 .hit-card__top {
@@ -446,7 +447,7 @@ onMounted(() => {
 
 .score-pill--final {
   font-weight: 600;
-  color: var(--ai-brand);
+  color: var(--ai-color-primary);
 }
 
 .hit-card__content {

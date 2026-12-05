@@ -66,11 +66,7 @@
           shadow="never"
           class="kpi-card ai-card-tech"
         >
-          <el-skeleton
-            animated
-            :rows="2"
-            class="ai-shimmer"
-          />
+          <AiLoadingState variant="list" :rows="2" />
         </el-card>
       </template>
       <template v-else>
@@ -126,11 +122,10 @@
             </div>
           </div>
         </template>
-        <el-skeleton
+        <AiLoadingState
           v-if="initialLoading"
-          animated
+          variant="list"
           :rows="6"
-          class="ai-shimmer"
         />
         <div
           v-else
@@ -152,11 +147,10 @@
             <span class="chart-card__meta">Top {{ keywordData.keywords.length }}</span>
           </div>
         </template>
-        <el-skeleton
+        <AiLoadingState
           v-if="initialLoading"
-          animated
+          variant="list"
           :rows="6"
-          class="ai-shimmer"
         />
         <div
           v-else
@@ -203,11 +197,10 @@
             </div>
           </div>
         </template>
-        <el-skeleton
+        <AiLoadingState
           v-if="initialLoading"
-          animated
+          variant="list"
           :rows="6"
-          class="ai-shimmer"
         />
         <div
           v-else
@@ -226,11 +219,10 @@
             <span class="chart-card__hint">文档 vs Wiki 每日沉淀曲线</span>
           </div>
         </template>
-        <el-skeleton
+        <AiLoadingState
           v-if="initialLoading"
-          animated
+          variant="list"
           :rows="6"
-          class="ai-shimmer"
         />
         <div
           v-else
@@ -257,11 +249,10 @@
           <span class="chart-card__hint">点击文档或 Wiki 节点直达详情</span>
         </div>
       </template>
-      <el-skeleton
+      <AiLoadingState
         v-if="initialLoading"
-        animated
+        variant="list"
         :rows="8"
-        class="ai-shimmer"
       />
       <div
         v-else
@@ -281,11 +272,7 @@
         v-if="drillDrawer.loading"
         class="drawer-loading"
       >
-        <el-skeleton
-          animated
-          :rows="5"
-          class="ai-shimmer"
-        />
+        <AiLoadingState variant="list" :rows="5" />
       </div>
       <template v-else>
         <div
@@ -294,7 +281,7 @@
         >
           {{ drillDrawer.subtitle }}
         </div>
-        <el-empty
+        <AiEmptyState
           v-if="!drillDrawer.docs.length"
           description="暂无关联文档记录"
         />
@@ -335,10 +322,13 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { Refresh, RefreshRight, Search } from '@element-plus/icons-vue';
+import { Refresh } from '@element-plus/icons-vue';
 import { AiPageShell, useRefreshSpin } from '@web/shared';
 import echarts from '@web/shared/src/utils/echarts';
+import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
+import AiLoadingState from '@web/shared/src/components/AiLoadingState.vue';
 import { setKbNavContext } from '../utils/navContext';
+import { readChartTheme } from '../utils/chartTheme';
 import {
   getDocumentPage,
   getInsightsCategoryDistribution,
@@ -443,28 +433,6 @@ const kpiCards = computed(() => [
   }
 ]);
 
-const readThemeTokens = () => {
-  const styles = getComputedStyle(document.documentElement);
-  const pick = (name, fallback) => styles.getPropertyValue(name).trim() || fallback;
-  const brand = pick('--ai-brand', '#2563eb');
-  const accent = pick('--ai-accent', '#0ea5e9');
-  const success = pick('--ai-success', '#10b981');
-  const warning = pick('--ai-warning', '#f59e0b');
-  const danger = pick('--ai-danger', '#ef4444');
-  return {
-    brand,
-    accent,
-    success,
-    warning,
-    danger,
-    textPrimary: pick('--ai-text-primary', '#0f172a'),
-    textSecondary: pick('--ai-text-secondary', '#64748b'),
-    borderSubtle: pick('--ai-border-subtle', '#e2e8f0'),
-    bgElevated: pick('--ai-bg-elevated', '#ffffff'),
-    palette: [brand, accent, success, warning, '#8b5cf6', '#ec4899', danger]
-  };
-};
-
 let filterTimer = null;
 watch(
   () => ({ ...filters }),
@@ -552,7 +520,7 @@ const toEchartTreeNodes = (nodes = [], kbId) =>
 const renderCategoryChart = () => {
   const chart = ensureChart('category', categoryChartRef);
   if (!chart) return;
-  const theme = readThemeTokens();
+  const theme = readChartTheme();
   const treeData = (categoryDist.value.items || []).map((sp) => ({
     name: sp.kbName,
     value: Math.max(Number(sp.totalDocs || 0), 1),
@@ -607,7 +575,7 @@ const renderCategoryChart = () => {
 const renderKeywordChart = () => {
   const chart = ensureChart('keyword', keywordChartRef);
   if (!chart) return;
-  const theme = readThemeTokens();
+  const theme = readChartTheme();
   const list = keywordData.value.keywords || [];
 
   const points = list.map((kw, idx) => {
@@ -652,7 +620,7 @@ const renderKeywordChart = () => {
       label: {
         show: true,
         formatter: '{b}',
-        color: '#ffffff',
+        color: theme.labelOnFill,
         fontSize: 11,
         fontWeight: 600
       }
@@ -663,7 +631,7 @@ const renderKeywordChart = () => {
 const renderFormatChart = () => {
   const chart = ensureChart('format', formatChartRef);
   if (!chart) return;
-  const theme = readThemeTokens();
+  const theme = readChartTheme();
   const list = contentDist.value[formatChartMode.value] || [];
 
   chart.off('click');
@@ -694,7 +662,7 @@ const renderFormatChart = () => {
 const renderTrendChart = () => {
   const chart = ensureChart('trend', trendChartRef);
   if (!chart) return;
-  const theme = readThemeTokens();
+  const theme = readChartTheme();
   const trends = overview.value.dailyTrends || [];
 
   chart.off('click');
@@ -747,7 +715,7 @@ const renderTrendChart = () => {
 const renderTopicGraph = () => {
   const chart = ensureChart('graph', graphChartRef);
   if (!chart) return;
-  const theme = readThemeTokens();
+  const theme = readChartTheme();
   const categories = [
     { name: '分类', itemStyle: { color: theme.brand } },
     { name: '关键词', itemStyle: { color: theme.warning } },
@@ -1011,7 +979,7 @@ onBeforeUnmount(() => {
   margin: 8px 0 4px;
   font-size: 26px;
   font-weight: 700;
-  color: var(--ai-brand);
+  color: var(--ai-color-primary);
 }
 
 .kpi-card__sub {

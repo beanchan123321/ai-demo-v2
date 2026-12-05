@@ -22,11 +22,10 @@
           size="small"
           class="tree-filter-input"
         />
-        <el-skeleton
+        <AiLoadingState
           v-if="treeLoading"
+          variant="list"
           :rows="5"
-          animated
-          class="ai-shimmer"
         />
         <el-tree
           v-else
@@ -543,10 +542,10 @@
             </div>
           </div>
           <div class="dept-picker-pane-body">
-            <el-empty
+            <AiEmptyState
               v-if="!scopedDeptTree.length"
               description="当前知识空间暂无可选分享单位"
-              :image-size="56"
+              compact
             />
             <el-tree
               v-else
@@ -662,11 +661,10 @@
       class="ai-drawer"
       size="600px"
     >
-      <el-skeleton
+      <AiLoadingState
         v-if="chunkDrawer.loading"
+        variant="list"
         :rows="5"
-        animated
-        class="ai-shimmer"
       />
       <el-table
         v-else
@@ -710,11 +708,10 @@
       class="ai-drawer"
       size="600px"
     >
-      <el-skeleton
+      <AiLoadingState
         v-if="versionDrawer.loading"
+        variant="list"
         :rows="5"
-        animated
-        class="ai-shimmer"
       />
       <el-table
         v-else
@@ -860,6 +857,8 @@ import {
   useKeyboardShortcuts
 } from '@web/shared/utils/formUX';
 import { confirmDanger, notifyError, notifySuccess } from '@web/shared/utils/notify';
+import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
+import AiLoadingState from '@web/shared/src/components/AiLoadingState.vue';
 import ApprovalHistoryDialog from '../components/ApprovalHistoryDialog.vue';
 import { isDocMutableStatus, isEditableStatus, statusMeta } from '../utils/status';
 

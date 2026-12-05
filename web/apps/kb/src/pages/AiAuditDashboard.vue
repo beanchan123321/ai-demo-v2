@@ -39,10 +39,10 @@
       </div>
     </el-card>
 
-    <el-skeleton
+    <AiLoadingState
       v-if="loading && !overviewReady"
+      variant="list"
       :rows="6"
-      animated
       class="audit-skeleton"
     />
 
@@ -287,13 +287,14 @@
 
 <script setup>
 import { nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
-import { Refresh, RefreshLeft, Search } from '@element-plus/icons-vue';
+import { Refresh } from '@element-plus/icons-vue';
 import { AiPageShell } from '@web/shared';
 import { getAiAuditLogs, getAiAuditOverview } from '@web/shared/src/api/aiGateway/index.js';
 import { echarts } from '@web/shared/src/utils/echarts';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import { useRefreshSpin } from '@web/shared/utils/formUX';
 import { notifySuccess } from '@web/shared/utils/notify';
+import AiLoadingState from '@web/shared/src/components/AiLoadingState.vue';
 
 const days = ref(7);
 const loading = ref(false);
@@ -385,13 +386,6 @@ function selectStatus(val) {
 }
 
 function onSearchLogs() {
-  query.page = 1;
-  loadLogs();
-}
-
-function resetLogs() {
-  query.status = '';
-  query.modelAlias = '';
   query.page = 1;
   loadLogs();
 }

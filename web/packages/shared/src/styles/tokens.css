@@ -41,6 +41,9 @@
   --ai-palette-text-faint: #98a2b3;
   --ai-palette-text-deep: #1d2129;
   --ai-palette-success: #22c55e;
+  /* 图表分类补充色（ECharts 饼图/散点需要多于功能色的类别） */
+  --ai-palette-violet-500: #8b5cf6;
+  --ai-palette-pink-500: #ec4899;
   --ai-palette-black: #000000;
 
   /* ── L2 语义令牌 ─────────────────────────────────────────── */
@@ -61,6 +64,14 @@
   /* 状态文字色：成功/失败需要有别于填充色，保证白底可读（B11-3 状态语义） */
   --ai-color-success-ink: #15803d;
   --ai-color-danger-ink: var(--ai-color-danger-strong);
+  /* 图表分类色：ECharts 不能直接消费 CSS 变量，页面通过 getComputedStyle 读取 */
+  --ai-chart-category-1: var(--ai-color-primary);
+  --ai-chart-category-2: var(--ai-color-info);
+  --ai-chart-category-3: var(--ai-color-success);
+  --ai-chart-category-4: var(--ai-color-warning-strong);
+  --ai-chart-category-5: var(--ai-palette-violet-500);
+  --ai-chart-category-6: var(--ai-palette-pink-500);
+  --ai-chart-category-7: var(--ai-color-danger);
 
   /* 背景 */
   --ai-bg-page: var(--ai-palette-page);

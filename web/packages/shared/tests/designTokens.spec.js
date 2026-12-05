@@ -78,6 +78,27 @@ describe('设计令牌阶梯完整性', () => {
   }
 });
 
+describe('图表分类色板', () => {
+  // ECharts 不能消费 CSS 变量，各应用通过 getComputedStyle 读取这组令牌；
+  // 令牌缺失时图表会退回 ECharts 默认色，与页面主题脱节，因此在此固定校验。
+  const chartTokens = [
+    '--ai-chart-category-1',
+    '--ai-chart-category-2',
+    '--ai-chart-category-3',
+    '--ai-chart-category-4',
+    '--ai-chart-category-5',
+    '--ai-chart-category-6',
+    '--ai-chart-category-7'
+  ];
+
+  it('七个图表分类色都能解析为颜色', () => {
+    for (const name of chartTokens) {
+      const color = normalizeColor(resolveToken(name));
+      assert.ok(color, `图表分类色 ${name} 缺失或无法解析`);
+    }
+  });
+});
+
 describe('画布主题与 tokens.css 镜像一致', () => {
   // ECharts / canvas 不吃 CSS 变量，biCanvasTheme.js 是真实色值副本；
   // 这里把两处绑定，改一处而漏另一处时单测直接失败。
@@ -153,7 +174,7 @@ describe('应用层禁止消费未定义令牌', () => {
   })(stylesDir);
 
   // 按应用分批纳入：B11-3 纳管 @web/agent，B11-4 起逐域追加。
-  const GUARDED_APPS = ['agent', 'data-warehouse'];
+  const GUARDED_APPS = ['agent', 'data-warehouse', 'kb'];
 
   for (const app of GUARDED_APPS) {
     const appSrc = path.resolve(__dirname, `../../../apps/${app}/src`);

@@ -198,11 +198,10 @@
         </div>
       </template>
 
-      <el-skeleton
+      <AiLoadingState
         v-if="drawer.loading"
-        animated
+        variant="list"
         :rows="10"
-        class="ai-shimmer"
       />
 
       <template v-else-if="drawer.detail">
@@ -295,9 +294,9 @@
               查看审批记录
             </el-button>
           </div>
-          <el-empty
+          <AiEmptyState
             v-if="!drawer.detail.sourceDocs?.length"
-            :image-size="48"
+            compact
             description="暂无关联来源文档"
           />
           <div
@@ -354,7 +353,9 @@ import { useRouter } from 'vue-router';
 import { Refresh } from '@element-plus/icons-vue';
 import { consumeKbNavContext, setKbNavContext } from '../utils/navContext';
 import {
+  AiEmptyState,
   AiFilterBar,
+  AiLoadingState,
   AiPageShell,
   AiProTable,
   formatDateTime,
@@ -748,10 +749,10 @@ onBeforeUnmount(() => {
 .md-pane {
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--ai-border-subtle);
+  border: 1px solid var(--ai-border-light);
   border-radius: 8px;
   overflow: hidden;
-  background: var(--ai-bg-elevated);
+  background: var(--ai-bg-card);
 }
 
 .md-pane__bar {
@@ -759,7 +760,7 @@ onBeforeUnmount(() => {
   font-size: 12px;
   font-weight: 600;
   color: var(--ai-text-secondary);
-  border-bottom: 1px solid var(--ai-border-subtle);
+  border-bottom: 1px solid var(--ai-border-light);
 }
 
 .md-preview-body {
@@ -788,7 +789,7 @@ onBeforeUnmount(() => {
 .source-docs-section {
   margin-top: 16px;
   padding-top: 12px;
-  border-top: 1px solid var(--ai-border-subtle);
+  border-top: 1px solid var(--ai-border-light);
 }
 
 .source-docs-section__header {

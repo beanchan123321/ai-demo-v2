@@ -28,11 +28,10 @@
       </div>
     </el-card>
 
-    <el-skeleton
+    <AiLoadingState
       v-if="initialLoading"
-      animated
+      variant="list"
       :rows="8"
-      class="ai-shimmer"
     />
 
     <template v-else>
@@ -340,6 +339,8 @@ import { hasPermission } from '@web/shared/src/utils/permission';
 import echarts from '@web/shared/src/utils/echarts';
 import { useFormSubmitFlow, useRefreshSpin } from '@web/shared/utils/formUX';
 import { notifyError, notifySuccess } from '@web/shared/utils/notify';
+import { readChartTheme } from '../utils/chartTheme';
+import AiLoadingState from '@web/shared/src/components/AiLoadingState.vue';
 import {
   getGuardrailSettings,
   getQuotaOverview,
@@ -390,27 +391,23 @@ const renderUsageChart = () => {
   if (!chartInst) {
     chartInst = echarts.init(usageChartRef.value);
   }
-  const styles = getComputedStyle(document.documentElement);
-  const brand = styles.getPropertyValue('--ai-brand').trim() || '#2563eb';
-  const accent = styles.getPropertyValue('--ai-success').trim() || '#10b981';
-  const textSub = styles.getPropertyValue('--ai-text-secondary').trim() || '#64748b';
-  const border = styles.getPropertyValue('--ai-border-subtle').trim() || '#e2e8f0';
+  const theme = readChartTheme();
 
   const list = quota.dailyUsage || [];
   chartInst.setOption({
-    color: [brand, accent],
+    color: [theme.brand, theme.success],
     tooltip: { trigger: 'axis' },
-    legend: { top: 0, textStyle: { color: textSub } },
+    legend: { top: 0, textStyle: { color: theme.textSecondary } },
     grid: { left: 48, right: 48, top: 36, bottom: 28 },
     xAxis: {
       type: 'category',
       data: list.map((i) => i.day),
-      axisLabel: { color: textSub },
-      axisLine: { lineStyle: { color: border } }
+      axisLabel: { color: theme.textSecondary },
+      axisLine: { lineStyle: { color: theme.borderSubtle } }
     },
     yAxis: [
-      { type: 'value', name: '调用数', minInterval: 1, axisLabel: { color: textSub }, splitLine: { lineStyle: { color: border, type: 'dashed' } } },
-      { type: 'value', name: 'Tokens', minInterval: 1, axisLabel: { color: textSub }, splitLine: { show: false } }
+      { type: 'value', name: '调用数', minInterval: 1, axisLabel: { color: theme.textSecondary }, splitLine: { lineStyle: { color: theme.borderSubtle, type: 'dashed' } } },
+      { type: 'value', name: 'Tokens', minInterval: 1, axisLabel: { color: theme.textSecondary }, splitLine: { show: false } }
     ],
     series: [
       { name: '调用次数', type: 'bar', barMaxWidth: 20, data: list.map((i) => Number(i.calls || 0)) },
@@ -592,7 +589,7 @@ onBeforeUnmount(() => {
   margin-top: 8px;
   font-size: 24px;
   font-weight: 700;
-  color: var(--ai-brand);
+  color: var(--ai-color-primary);
 }
 
 .usage-chart {

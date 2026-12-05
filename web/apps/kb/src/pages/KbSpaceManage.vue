@@ -357,10 +357,10 @@
             </div>
           </div>
           <div class="dept-picker-pane-body">
-            <el-empty
+            <AiEmptyState
               v-if="!deptTree.length"
               description="暂无组织数据"
-              :image-size="56"
+              compact
             />
             <el-tree
               v-else
@@ -493,25 +493,26 @@
           新增根分类
         </el-button>
       </div>
-      <el-skeleton
+      <AiLoadingState
         v-if="catDrawer.loading"
+        variant="list"
         :rows="6"
-        animated
-        class="ai-shimmer"
       />
-      <el-empty
+      <AiEmptyState
         v-else-if="!catDrawer.tree.length"
         description="当前知识库暂无分类"
       >
-        <el-button
-          v-if="hasPermission('kb:base:edit')"
-          class="ai-btn-primary"
-          :icon="Plus"
-          @click="openCatDialog(0)"
-        >
-          新增根分类
-        </el-button>
-      </el-empty>
+        <template #actions>
+          <el-button
+            v-if="hasPermission('kb:base:edit')"
+            class="ai-btn-primary"
+            :icon="Plus"
+            @click="openCatDialog(0)"
+          >
+            新增根分类
+          </el-button>
+        </template>
+      </AiEmptyState>
       <div
         v-else
         class="cat-tree-card"
@@ -641,6 +642,8 @@ import {
   useKeyboardShortcuts
 } from '@web/shared/utils/formUX';
 import { confirmDanger, notifyError, notifySuccess } from '@web/shared/utils/notify';
+import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
+import AiLoadingState from '@web/shared/src/components/AiLoadingState.vue';
 
 const firstLoading = ref(true);
 const loading = ref(false);
