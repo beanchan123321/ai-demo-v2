@@ -90,7 +90,7 @@
     "task_key": "ADV-199",
     "issue_key": "ADV-199",
     "parent_key": "ADV-78",
-    "status": "IN_PROGRESS",
+    "status": "DONE",
     "assignee": "beanchan",
     "verified_at": "2026-12-05",
     "verification": [
@@ -99,5 +99,25 @@
     ],
     "duplicate_check": "NO_DUPLICATE"
   },
-  "status": "RUNNING"
+  "status": "PASS",
+  "closure": {
+    "closed_at": "2026-12-05",
+    "jira_status": "完成",
+    "commit": "14b5645",
+    "evidence_comment_id": "10112",
+    "deliverables_outside_write_scope": [
+      "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md",
+      "agents/tasks/ADV-199-WEB.json",
+      "Nacos ai-agent-service.yaml（ai-agent.interaction.* 发布，保留 rocketmq 与既有 ai-agent.* 键）"
+    ],
+    "verification_summary": [
+      "api/ai-agent-service 123 项 + common 69 项测试 0 失败",
+      "3 项行为测试证明改配置后确认/取消识别与卡片文案随之变化，9 个新键从真实 YAML 绑定通过",
+      "Nacos 发布后回读与提交内容完全一致；重启容器后生效",
+      "ai-agent-service / web 新镜像部署后容器 healthy",
+      "Agent 基线全量 8/8 通过（baseline-20261205-121623.json）",
+      "GitNexus detect-changes risk critical：人工核实调用面仅 AgentOrchestratorService，DTO 新增字段向后兼容，无签名删除"
+    ],
+    "note": "跨写域按单接收方 schema 拆为 ADV-199（后端）+ ADV-199-WEB（前端）两个包；schema 与 registry 的两处缺口已记入发现池，归 B8。"
+  }
 }
