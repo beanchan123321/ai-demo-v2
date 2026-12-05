@@ -1,0 +1,77 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-234-DOC",
+  "from": "main_orchestrator",
+  "to": "solution_architect",
+  "execution_mode": "QUICK",
+  "goal": "把 B7-2 配置默认值收敛的分类结论、保留项理由、校验规则与回归证据写入 agent 解耦计划，保证文档与代码同一事实源。",
+  "acceptance": [
+    {
+      "id": "AC-234D-1",
+      "input": "阅读 B7-2 的代码改动与审计报告",
+      "expected": "计划文档写明「重复 / 仅 Java / 仅 YAML」三类清单与处理结论"
+    },
+    {
+      "id": "AC-234D-2",
+      "input": "核对启动期校验与回归测试",
+      "expected": "文档记录结构性必填项、数值范围、纯文案降级策略与对应测试名"
+    },
+    {
+      "id": "AC-234D-3",
+      "input": "更新批次状态与执行日志",
+      "expected": "B7-2 状态、剩余事项与证据链接与仓库实际一致"
+    }
+  ],
+  "scope": {
+    "write": [
+      "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
+    ],
+    "forbidden": [
+      "api/**",
+      "web/**",
+      "ops/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
+  ],
+  "verify": [
+    "gitnexus-detect-changes"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-ARCHITECTURE",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": null,
+    "task_key": "ADV-234",
+    "parent_key": "ADV-78",
+    "status": "DONE",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-06",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "PASS",
+  "evidence": [
+    "计划文档 B7-2 段落补齐「重复 / 仅 Java / 仅 YAML」三类清单、保留项理由（协议常量与 HTTP 客户端安全下限）、启动期校验策略（结构必填拒启、纯文案仅告警）、回归闸门（反射默认值守卫 + 真实 YAML 绑定）与台账变化（217→103）。",
+    "执行日志追加 2026-12-06 行，记录 api/ai-agent-service 211 项测试 0 失败、baseline-20261206-055631.json（8/8）、镜像重建 healthy、GitNexus critical 已人工核实及原因。",
+    "剩余事项写明另立批次：DTO 28 条校验文案、AgentQueryRewriteService / RouteEvalService 提示词正文。"
+  ]
+}

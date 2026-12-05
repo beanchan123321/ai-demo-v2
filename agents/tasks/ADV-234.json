@@ -1,0 +1,130 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-234",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "审计 AiAgentProperties 的 Java 默认值与 application.yaml / Nacos 配置的重复关系，消除会漂移的重复正文与重复数值，改由启动期校验拦截缺失，并以回归测试防止默认值回潮。",
+  "acceptance": [
+    {
+      "id": "AC-234-1",
+      "input": "逐项比对 AiAgentProperties 字段默认值与 application.yaml 同名键",
+      "expected": "产出「重复 / 仅 Java / 仅 YAML」三类清单与每类处理结论"
+    },
+    {
+      "id": "AC-234-2",
+      "input": "确认重复且会漂移的项",
+      "expected": "Java 侧不再保留第二份正文，行为由配置驱动；保留项逐条写明兜底理由"
+    },
+    {
+      "id": "AC-234-3",
+      "input": "api/ai-agent-service 全量测试",
+      "expected": "0 失败"
+    },
+    {
+      "id": "AC-234-4",
+      "input": "部署后 Phase 0 基线全量 8 条",
+      "expected": "8/8 PASS"
+    },
+    {
+      "id": "AC-234-5",
+      "input": "回归测试扫描 AiAgentProperties 全部字段默认值",
+      "expected": "Java 侧不存在非空文案或非零数值默认值；新增重复默认值直接失败"
+    },
+    {
+      "id": "AC-234-6",
+      "input": "完整 application.yaml 与缺失结构性配置分别过 AiAgentConfigValidator",
+      "expected": "完整配置通过；缺失服务地址/Agent 编码/数值安全阀时启动失败并列出键名"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentConfigValidator.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/TenantInterceptor.java",
+      "api/ai-agent-service/src/main/resources/application.yaml",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/config/AiAgentPropertiesBindingTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/config/AgentPropertiesFixture.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/config/AiAgentPropertiesDefaultGuardTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/ActionDispatchTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/AgentErrorMessagesTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/AgentOrchestratorServiceTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/AgentQueryRewriteServiceTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/AiGatewayClientTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/ChatInterruptInjectTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/IntentEvalServiceTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/OntologyToolIntegrationTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/PendingActionFsmTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/SkillManageServiceTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/ToolGovernanceConsistencyServiceTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/client/OntologyToolClientTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/client/ToolResponseCacheTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/service/AgentPromptComposerTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/audit/ChineseLiteralPolicy.java",
+      "api/ai-agent-service/src/test/resources/agent-audit/chinese-literals.txt"
+    ],
+    "forbidden": [
+      "web/**",
+      "ops/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/mandatory-delegation.md",
+    ".agent/rules/backend-standards.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
+  ],
+  "verify": [
+    "java-compile",
+    "java-verify"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java",
+    "api/ai-agent-service/src/main/resources/application.yaml",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentConfigValidator.java"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": null,
+    "task_key": "ADV-234",
+    "parent_key": "ADV-78",
+    "status": "DONE",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-06",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "PASS",
+  "evidence": [
+    "审计基线 api/ai-agent-service/target/config-default-audit.txt：142 行，SAME 133、DIFF 9；9 条 DIFF 全部是 Java 侧空值、YAML 有值。「重复 / 仅 Java / 仅 YAML」三类清单与处理结论已写入计划文档 B7-2。",
+    "AiAgentProperties 的文案、业务编码、服务地址、词表、数值默认值全部清零，解析方法只做 trim；删除 TenantInterceptor(long) 这个会用 new AiAgentProperties() 造空配置的便捷构造。",
+    "新增 AiAgentConfigValidator：服务地址、Agent/工具编码、动作与交互词表、治理口径、数值正数/阈值区间缺失或越界时拒绝启动并列出键名；纯文案段缺失只记 error 日志，不阻断链路。",
+    "新增 AiAgentPropertiesDefaultGuardTest 反射遍历全部字段（含嵌套配置段），Java 侧出现非空字符串、非零数值或非空集合即失败；新增 AgentPropertiesFixture.fromApplicationYaml()，单测绑定真实 application.yaml；BindingTest 覆盖完整配置通过、空本体编码失败、空配置失败、数值越界失败。",
+    "mvn -pl api/ai-agent-service test：211 项 0 失败（含 ChineseLiteralAuditTest 5 项、AiAgentPropertiesBindingTest 10 项、AiAgentPropertiesDefaultGuardTest 1 项）。",
+    "中文台账稳定在 187 行：DEBT 103、LANGUAGE_SHAPE 80；AiAgentProperties 原有 118 条中文默认值债务清零，B3 债务 217→103。",
+    "镜像 ai-v2/ai-agent-service:local 重建后容器 healthy，启动日志无配置校验错误；Phase 0 基线全量 8/8 PASS：.artifacts/agent-e2e/baseline-20261206-055631.json。",
+    "GitNexus detect-changes -Scope all：11 files / 23 symbols / affected 1229 / risk critical，已人工核实。配置类被大量组件注入属静态引用面放大，索引同时把同名内部类与跨模块通用方法（LoginTotp、Export 等）关联进来；实际行为由 211 项测试、容器启动校验与 8/8 基线覆盖。",
+    "剩余另立批次：DTO 28 条 @NotNull 校验文案改消息键；AgentQueryRewriteService / RouteEvalService 提示词正文迁移。"
+  ]
+}
