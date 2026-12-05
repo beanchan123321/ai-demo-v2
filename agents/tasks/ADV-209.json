@@ -109,7 +109,7 @@
     "story_key": "ADV-208",
     "task_key": "ADV-209",
     "parent_key": "ADV-208",
-    "status": "IN_PROGRESS",
+    "status": "DONE",
     "assignee": "beanchan",
     "verified_at": "2026-12-05",
     "verification": [
@@ -119,7 +119,7 @@
     ],
     "duplicate_check": "NO_DUPLICATE"
   },
-  "status": "RUNNING",
+  "status": "PASS",
   "evidence": {
     "recorded_at": "2026-12-05",
     "deliverables_outside_write_scope": [
@@ -131,6 +131,6 @@
     "gitnexus": "analyze 重建索引（34108 nodes / 72726 edges，FTS 扩展不可用已记录）；detect-changes Changes: 8 files, 46 symbols / Affected processes: 0 / Risk level: low（.artifacts/gitnexus/detect-20261205-152918.log）",
     "nacos": "ontology-service.yaml 新增 13 个 ontology.messages.action-drift-* 键并回读一致；运行态 detail 渲染为配置文案，未出现「本体消息键未配置」告警",
     "runtime": "镜像 ai-v2/ontology-service:local 重建（15:02）并 recreate，容器 healthy；POST /api/ontology/drift-check 返回 totalChecked=65（43 ACTION + 19 DATA + 3 KNOWLEDGE），driftedCount=0、degradedCount=0",
-    "commit": "pending"
+    "commit": "74818d1"
   }
 }
