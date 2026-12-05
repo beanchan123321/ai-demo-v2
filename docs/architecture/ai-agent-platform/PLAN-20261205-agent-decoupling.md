@@ -200,7 +200,7 @@
 | B6-3 | G8、G9：发现层盲区 | `api/ontology-service` + 注册表数据 + `web/apps/agent` | done（ADV-211 / ADV-212 / ADV-213） |
 | B6-4 | G1、G6、G7、G15：治理元数据 | `api/ai-agent-service` + 数据 | done（ADV-230） |
 | B6-5 | G13：日志类 IP 脱敏 | 数据 + `api/ontology-service` | done（ADV-231） |
-| B6-6 | G12：`approval_status` 门禁 | `api/ontology-service` | 待开始（需 Bean 定策略） |
+| B6-6 | G12：`approval_status` 门禁 | `api/ontology-service` | done（ADV-236） |
 | B6-7 | G10、G11：Skill 提示词数据 | Flyway 数据修复 | done（ADV-228） |
 | B6-7b | G18：admin 专家/技能只在运行态存在 | Flyway 幂等种子 | done（ADV-229） |
 | B6-8 | G14、G16、G17：属性/指标补全 | `api/ontology-service` + 数据 | 待开始 |
@@ -309,6 +309,16 @@ ai-agent:
 **验证**：`mvn -q -pl api/ai-agent-service,gateway/admin-gateway -am test` 通过（ai-agent-service 198 项、admin-gateway 37 项），`mvn -q -pl common,api/ontology-service,api/ai-gateway-service test` 通过（common 73 项、ontology-service 62 项、ai-gateway-service 20 项），`package -DskipTests` 通过；`ai-agent-service`、`admin-gateway` 镜像重建后容器 healthy。GitNexus `detect-changes -Scope all` = 13 files / 19 symbols / affected 0 / risk `low`；`impact` 对 `OntologyDownstreamClient`（218）与 `OntSemanticEngineService`（347）报 `CRITICAL`，人工核实为枢纽类噪声：公共签名未变、改动为新增 `IP` 规则与动作结果脱敏出口，全模块测试 0 失败。工作台实跑 `387623352635752448`（异常日志含 IP）：SSE 明文 IP 命中 0、脱敏 IP 命中 6、ID 误打码 0；`387623298143354880`（今日登录与模块）：`bean2` 168 次访问，monitor 75 / admin 67 / agent 12 / warehouse 11 / bi 2 / kb 1，并披露审计日志口径。
 
 **网关新流量验证**：部署后经 `127.0.0.1:18081` 访问 `/api/admin/config/public`，新增审计行 `387625868916162560` 的 `service_name=admin-api`（逻辑服务名），不再是 Pod IP。历史行仍可能是 IP 或完整 URL，Agent 侧已能兼容，不做批量改历史数据。
+
+#### B6-6 执行结论（ADV-236，2026-12-06）
+
+**门禁**：`OntSemanticEngineService#assertApprovalAllowed` 统一判定语义上下文、预览与动作分派；动作按 `classId` 找到所属类后走同一判定；`OntBindingService` 的 `classCatalog` 只返回允许状态的类。门禁开启但 `allowed-statuses` 为空时 fail-closed（`approval-gate-unconfigured`），不静默放行。
+
+**配置**（Nacos `ontology-service.yaml` 权威，`application.yaml` 本地兜底）：`ontology.approval.enforce / initial-status / allowed-statuses / statuses`；新增 `class-not-approved` / `approval-status-invalid` / `approval-gate-unconfigured` / `approval-initial-status-missing` 四个消息键，渲染统一由 `OntologyProperties#renderMessage` 承担。
+
+**写侧与数据**：`classes/update` 非法状态返回 400，合法流转后失效该类语义上下文缓存；新建类与反向生成草稿读取配置的初始状态；V9 幂等将存量在用类登记为 `APPROVED`。
+
+**运行时验证**：APPROVED 语义上下文 200 → 改 DRAFT → 语义上下文/动作分派 403、catalog 隐藏 → 非法状态 400 → 恢复 APPROVED 后恢复；过程中发现并修复 `OntClassMapper.xml` 的 `update` 漏写 `approval_status`，补 XML 渲染级回归测试。`mvn -pl api/ontology-service -am test`：common 73 项 + ontology-service 74 项 0 失败；基线 8/8（`baseline-20261206-065458.json`）；GitNexus 13 files / 18 symbols / affected 0 / risk `low`；类级 `impact` 报 `CRITICAL` 属枢纽类关系放大，人工核对公共签名未变、改动均为门禁判定与配置读取。
 
 ### B7：提示词单一事实源整合（Phase 5）
 
@@ -537,7 +547,7 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 | ~~`required_slots` 无运行时校验~~ | B5 审计 | 已解决：B6-2b（ADV-207）`ActionSlotResolver` 分派前校验，TOOL/SKILL 共用，缺参 400 |
 | ~~6 个无动作类对 Agent 不可见；`listActions` 不过滤 `enabled`~~ | B5 审计 | 已解决：B6-3（ADV-211）新增 `/classes/catalog` 与 `/actions/available`；ADV-212 注册 `ontology_list_classes` 工具并按绑定事实补齐 |
 | ~~动作与工具的风险等级/权限码口径不一致（8 处 HIGH→MEDIUM、`kb_wiki_lookup` 权限为空）~~ | B5 审计 | 已解决：B6-4（ADV-230）V28 修数 + `governance-report/align` 数据驱动比对，库内差异 0 |
-| ~~三个日志类 `ip` 无脱敏~~；`approval_status` 全 `DRAFT` 但无门禁 | B5 审计 | 脱敏已解决：B6-5（ADV-231）通用 `IP` 规则 + V8 绑定；审批门禁仍待 B6-6 |
+| ~~三个日志类 `ip` 无脱敏~~；~~`approval_status` 全 `DRAFT` 但无门禁~~ | B5 审计 | 均已解决：B6-5（ADV-231）通用 `IP` 规则 + V8 绑定；B6-6（ADV-236）审批门禁 + V9 存量登记 |
 | 6 个 Skill 的 `instructions_md` 含 `BEL`/`CR` 控制字符与字面 `\n`，且引用不存在/停用工具 | B5 审计 | B6-7 |
 | `AgentRunMetric` / `AgentStepAudit` 属性为 0；135 个属性无一个 METRIC | B5 审计 | B6-8 |
 | 任务包 schema 是单接收方模型：一个 `ADV-xxx` 跨 `api/**` + `web/**` 时必须拆成 `ADV-xxx` / `ADV-xxx-WEB` 两个包，否则 `write outside receiver ownership` | ADV-199 执行 | B8（与关闭态一并走规范提案） |
@@ -571,3 +581,4 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 | 2026-12-05 | Phase 5 B7-1 提示词单一事实源（ADV-233） | 通用规则改 `ai-agent.prompt-fragments`（`text` + `when-tools`），`AgentPromptComposer` 按实际可用工具追加、已存在不重复；V29 幂等迁移清库内重复段/断号/示例用户名，空库重放同步 | `api/ai-agent-service` 207 项测试 0 失败；Flyway v29 success=1；Nacos 发布回读与合并文件逐字一致；库内重复段计数 0；`baseline-20261206-002100.json`（8/8） |
 | 2026-12-06 | Phase 5 B7-2 配置默认值收敛（ADV-234） | `AiAgentProperties` 文案/业务编码/服务地址/词表/数值默认全部清零，YAML/Nacos 成唯一事实源；新增 `AiAgentConfigValidator` 启动期校验（结构缺失/越界拒启，文案缺失仅告警）；`AiAgentPropertiesDefaultGuardTest` 反射闸门；单测改绑定真实 `application.yaml`；删除 `TenantInterceptor(long)` 空配置构造 | `api/ai-agent-service` 211 项测试 0 失败、`baseline-20261206-055631.json`（8/8，部署新镜像后）、镜像 `ai-v2/ai-agent-service:local` 重建并 healthy、GitNexus changed 23 affected 1229 risk `critical` 已人工核实（配置类注入面，索引将同名内部类与跨模块通用方法放大） |
 | 2026-12-06 | Phase 5 B7-3 提示词正文与 DTO 校验文案外置（ADV-235） | `AgentQueryRewriteService` / `RouteEvalService` 提示词、业务场景、模型别名、schema 正文全部改 `ai-agent.intent.*` / `ai-agent.route-eval.*`；25 处 DTO 校验中文改 `{validation-*}` 消息键，新增 `AiAgentValidationMessageCustomizer` + `ValidationMessageKeys` 反射收集；启动校验覆盖新增配置 | `0103e0e`、`api/ai-agent-service` 223 项测试 0 失败、`baseline-20261206-062133.json`（8/8）、台账 DEBT 103→81、镜像重建 healthy、GitNexus 11 files/18 symbols/affected 0/risk `low`、Nacos 回读无乱码 |
+| 2026-12-06 | Phase 4 B6-6 本体审批门禁（ADV-236） | `approval_status` 参与语义上下文/预览/动作分派/发现目录判定；允许状态、初始状态、可流转状态与文案全部配置化（Nacos 权威 + 本地兜底）；门禁缺失 fail-closed；`classes/update` 非法状态 400 并失效缓存；V9 幂等登记存量 18 个在用类为 `APPROVED`；修复 `OntClassMapper.xml` update 漏写审批字段 | `api/ontology-service` 74 项 + `common` 73 项测试 0 失败、`baseline-20261206-065458.json`（8/8）、镜像 `ai-v2/ontology-service:local` 重建 healthy、运行时 APPROVED/DRAFT/非法状态三态验证、GitNexus 13 files/18 symbols/affected 0/risk `low`、Nacos 回读 UTF-8 一致 |

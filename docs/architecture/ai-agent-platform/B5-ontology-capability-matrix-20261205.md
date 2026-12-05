@@ -231,11 +231,14 @@ OperationLog --OPERATED_BY--> User
 
 | 事实 | 证据 |
 | --- | --- |
-| 18 个类 `approval_status` 全为 `DRAFT` | `SELECT approval_status FROM ont_class` |
-| 语义上下文、预览、动作分派均不读 `approval_status` | `rg approvalStatus api/ontology-service/src/main/java` 仅命中实体与 DTO |
-| 动作表 `require_approval` 存在但分派链路未强制 | `dispatchAction` 只校验 `enabled` |
+| 运行时门禁已生效（B6-6 / ADV-236） | 语义上下文、预览、动作分派统一走 `assertApprovalAllowed`；`GET /api/ontology/classes/catalog` 只返回允许状态的类 |
+| 允许状态、初始状态、可流转状态全部来自配置 | `ontology.approval.enforce / initial-status / allowed-statuses / statuses`（Nacos `ontology-service.yaml` 权威，`application.yaml` 本地兜底） |
+| 存量在用类已登记为审批通过态 | Flyway `V9__ontology_approval_gate.sql`：18 个在用类 `approval_status='APPROVED'`，幂等可重放 |
+| 新建类与反向生成草稿从配置的 `initial-status` 起步 | `OntModelService` / `OntGovernanceService` 读取配置；初始状态缺失或不在 `statuses` 内直接拒绝，避免产生无法判定的类 |
+| 门禁开启但未下发允许集合时 fail-closed | 返回 `approval-gate-unconfigured`，不静默放行，也不静默清空目录 |
+| 状态流转走 `classes/update`，非法状态返回 400 | 合法流转后失效该类语义上下文缓存，避免缓存命中绕过门禁 |
 
-**结论**：本体处于"全员草稿"状态却可被 Agent 全量使用。审批状态目前是纯展示字段，不构成治理门禁。
+**结论**：`approval_status` 已是运行时治理门禁，不再是展示字段。关闭门禁必须显式设置 `ontology.approval.enforce=false`；文案统一走 `ontology.messages.*` 消息键（`class-not-approved` / `approval-status-invalid` / `approval-gate-unconfigured` / `approval-initial-status-missing`），Java 侧不保留第二份话术。
 
 ---
 
@@ -338,7 +341,7 @@ Run 最终 `status=COMPLETED`，`final_answer` 取的是**最后一步**的结�
 | ~~G9~~ | `ontology_list_actions` 不过滤 `enabled` | 已修复（ADV-211）：`POST /api/ontology/actions/available` 只返回 `enabled=1`；管理端全量接口语义不变 | `OntBindingMapper.xml:111-123` | P1 → done |
 | ~~G10~~ | 2 个 Skill 的 `instructions_md` 含控制字符（`admin-role-audit-sop` BEL+CR、`admin-user-offboarding-sop` BEL） | 已修复（ADV-228）：按语义还原被吞字母并整段重写；§10.3 复核更正「6 个全含 + 字面 `\n`」为误判 | §10.3 | P1 → done |
 | ~~G11~~ | Skill 引用不存在/已停用的工具（`admin_role_list`、`admin_role_detail`、`admin_user_detail`、`kb_*`、`dw_dataset_recommend`、`ontology_class_list`） | 已修复（ADV-228）：统一改写为本体动作或本体发现工具，并清理 Skill/Agent 上指向停用工具的绑定 | §5.2、§10.3 | P1 → done |
-| G12 | `approval_status` 全 `DRAFT` 但无门禁 | 未审批本体可被全量使用 | §8 | P1 |
+| ~~G12~~ | ~~`approval_status` 全 `DRAFT` 但无门禁~~ | 已修复（B6-6 / ADV-236）：语义上下文/预览/动作分派/发现目录统一按配置的允许状态校验，V9 登记存量类为 `APPROVED` | §8 | P1 → done |
 | ~~G13~~ | 三个日志类 `ip` 无脱敏 | 已修复（B6-5 / ADV-231）：通用 `IP` 规则编码 + 绑定数据配置，实测返回 `172.30.*.*` | §9 | P1 → done |
 | G14 | `AgentRunMetric` / `AgentStepAudit` 属性为 0 | 语义上下文无字段，只能靠数据绑定 | §4.2 | P2 |
 | G15 | ~~只读动作风险词汇 `LOW` vs `READ` 不统一~~（已解决 B6-4：映射配置化 `LOW→READ`，库内差异 0） | 跨表比较会误判 | §7.3 | P2 |
@@ -359,7 +362,8 @@ Run 最终 `status=COMPLETED`，`final_answer` 取的是**最后一步**的结�
 | G18 | 已解决（ADV-229） | V27 补齐 `admin-ops-specialist` / `admin-role-audit-sop` / `admin-user-offboarding-sop`；空库重放后 5 Agent / 6 Skill，三个主体各 6 个本体工具绑定且无重复 |
 | G1、G6、G7、G15 | 已解决（B6-4 / ADV-230） | V28 修数 + `governance-report/align` 数据驱动比对 |
 | G13 | 已解决（B6-5 / ADV-231） | `OntologyDownstreamClient` 支持 `IP` 规则（IPv4/IPv6、递归 Map/List）；V8 幂等给三类绑定追加 `IP`；运行 `387623352635752448` SSE 全链路 0 明文 IP |
-| G8–G9、G12、G14、G16–G17 | 待处理 | 按 §12 子批顺序推进，状态同步至计划文档「B6 子批进度」 |
+| G12 | 已解决（B6-6 / ADV-236） | 审批门禁配置化：`allowed-statuses` / `initial-status` / `statuses` 全部来自 Nacos；门禁缺失 fail-closed；`classes/update` 非法状态 400 并失效缓存；V9 幂等登记存量类 |
+| G8–G9、G14、G16–G17 | 待处理 | 按 §12 子批顺序推进，状态同步至计划文档「B6 子批进度」 |
 
 ---
 
@@ -375,7 +379,7 @@ Run 最终 `status=COMPLETED`，`final_answer` 取的是**最后一步**的结�
 | B6-3 | 发现层补全：新增"列类"能力（或恢复 `ontology_class_list`），`listActions` 过滤 `enabled` | G8、G9 | `api/ontology-service` + 注册表数据（done：ADV-211/212） |
 | B6-4 | 治理元数据对齐：权限码、风险等级、`READ/LOW` 词汇统一 | G1、G6、G7、G15 | `api/ai-agent-service` + 数据（done：ADV-230） |
 | B6-5 | 脱敏补齐：日志类 `ip` 脱敏规则 + 绑定配置 | G13 | 数据 + `api/ontology-service`（done：ADV-231） |
-| B6-6 | 审批门禁：`approval_status` 参与运行时判定（或明确废弃该字段） | G12 | `api/ontology-service` |
+| B6-6 | 审批门禁：`approval_status` 参与运行时判定（或明确废弃该字段） | G12 | `api/ontology-service`（done：ADV-236） |
 | B6-7 | Skill 提示词数据修复：去控制字符、还原换行、剔除不存在工具 | G10、G11 | Flyway 数据修复 |
 | B6-8 | 属性/指标补全：`AgentRunMetric`、`AgentStepAudit` 属性声明与 METRIC 支持 | G14、G16、G17 | `api/ontology-service` + 数据 |
 
@@ -412,6 +416,27 @@ ontology:
 | 列出12月3日异常日志的最近3条记录，包含IP | `387623352635752448` | SSE 明文 IP 命中 0、脱敏 IP 命中 6、ID 误打码 0；回答为 `172.30.*.*` |
 | 今天有多少人登录过系统，他们是谁，访问过什么模块 | `387623298143354880` | `bean2` 当日 168 次访问；monitor 75 / admin 67 / agent 12 / warehouse 11 / bi 2 / kb 1；明确披露审计日志无登录动作路径，口径为「当天有访问记录的用户」 |
 
+### 12.2 B6-6 执行结论（ADV-236，2026-12-06）
+
+**门禁入口**：`OntSemanticEngineService#assertApprovalAllowed` 统一判定语义上下文、预览与动作分派；动作先按 `classId` 找所属类，再走同一判定。`OntBindingService` 的 `classCatalog` 只返回允许状态的类，避免 Agent 选中后调用必失败。
+
+**配置口径**（Nacos `ontology-service.yaml` 权威，`application.yaml` 本地兜底）：
+
+```yaml
+ontology:
+  approval:
+    enforce: true
+    initial-status: DRAFT
+    allowed-statuses: [APPROVED]
+    statuses: [DRAFT, PENDING, APPROVED, REJECTED]
+```
+
+**写侧**：`classes/update` 的 `approvalStatus` 不在 `statuses` 内返回 400；合法流转后失效该类语义上下文缓存。新建类与反向生成草稿读取 `initial-status`，缺失或非法直接拒绝。门禁开启但 `allowed-statuses` 为空时按未配置拒绝（`approval-gate-unconfigured`），不静默放行。
+
+**数据**：V9 将存量在用类登记为 `APPROVED`，幂等可重放；空库重放 V1–V9 与现有库结果一致。
+
+**运行时验证**：APPROVED 语义上下文 200 → 改 DRAFT 落库成功 → 语义上下文 403（配置文案）、动作分派 403、catalog 隐藏该类 → 非法状态 `BOGUS` 400 → 恢复 APPROVED 后语义上下文与 catalog 恢复。期间发现并修复 `OntClassMapper.xml` 的 `update` 漏写 `approval_status`（审批流转只在内存生效），补 XML 渲染级回归测试。`mvn -pl api/ontology-service -am test`：common 73 项 + ontology-service 74 项 0 失败；Phase 0 基线 8/8 PASS（`baseline-20261206-065458.json`）；GitNexus 13 files / 18 symbols / affected 0 / risk `low`。
+
 ---
 
 ## 13. 未覆盖与限制
@@ -428,5 +453,5 @@ ontology:
 
 1. ~~B6 是否按 §12 顺序推进（B6-2 → B6-1 → B6-3 → 其余）~~ **已确认**：按该顺序推进；B6-2 已拆为 B6-2a（ADV-205）与 B6-2b（ADV-207）并完成。
 2. V19 之后工具表已退出业务动作执行链路，是否**承认这个现状**（`ont_action` 为唯一治理面），还是要给 `ont_action` 补上"工具级审计开关"这类字段。
-3. `approval_status` 是补门禁，还是明确废弃（当前 18 个类全 `DRAFT`，若补门禁会立刻阻断全部 Agent 业务动作）。
+3. ~~`approval_status` 是补门禁，还是明确废弃（当前 18 个类全 `DRAFT`，若补门禁会立刻阻断全部 Agent 业务动作）。~~ **已定**：补门禁（B6-6 / ADV-236）；允许状态、初始状态与可流转状态走 `ontology.approval.*` 配置，存量类登记为 `APPROVED`，新建类从 `DRAFT` 起步。
 4. ~~日志类 `ip` 脱敏是否统一按"保留前 3 段"或"完全掩码"，需给出脱敏规则口径。~~ **已定**：B6-5 采用「保留前 2 段」，保留段数走 `ontology.masking.ip.keep-segments-v4/-v6` 配置，可随口径调整。
