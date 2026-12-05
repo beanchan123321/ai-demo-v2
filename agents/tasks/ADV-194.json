@@ -1,0 +1,122 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-194",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "补齐字段语义角色声明：dw_dataset_field_meta 增列 semantic_role（PERSON_NAME/PERSON_ID/URI/MODULE/TIME/METRIC/DIMENSION/ENUM），dataset-catalog 返回 semanticRole 与 roleSource（DECLARED 优先、INFERRED 兜底），提供内部声明入口并回填现有日志数据集，使下游 Agent 不必再靠业务列名正则识别人员/路径/模块。",
+  "acceptance": [
+    {
+      "id": "AC-194-1",
+      "input": "把某列 semantic_role 从 DIMENSION 改为 URI 后调用 dataset-catalog",
+      "expected": "返回 semanticRole=URI 且 roleSource=DECLARED"
+    },
+    {
+      "id": "AC-194-2",
+      "input": "未声明 semantic_role 的列",
+      "expected": "仍返回推断角色且 roleSource=INFERRED，存量行为不变"
+    },
+    {
+      "id": "AC-194-3",
+      "input": "提交非法 semantic_role 或不存在于该数据集的列",
+      "expected": "返回 400，且不写入任何行"
+    },
+    {
+      "id": "AC-194-4",
+      "input": "AI 配置生成再次调用 saveFieldMetas 覆盖字段元数据",
+      "expected": "已声明的 semantic_role 保留，不被删除重建清空"
+    },
+    {
+      "id": "AC-194-5",
+      "input": "Flyway V7 在已有环境执行",
+      "expected": "加列成功，异常日志/访问审计日志关键列按物理表名匹配回填，重复执行无副作用"
+    },
+    {
+      "id": "AC-194-6",
+      "input": "api/data-warehouse 模块测试",
+      "expected": "新增与存量单测实际通过"
+    },
+    {
+      "id": "AC-194-7",
+      "input": "Phase 0 基线 quality/agent-e2e/run_baseline.py",
+      "expected": "全量 8 条不回归"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/entity/DwDatasetFieldMeta.java",
+      "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/enums/SemanticRole.java",
+      "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/mapper/DwDatasetFieldMetaMapper.java",
+      "api/data-warehouse/src/main/resources/mapper/DwDatasetFieldMetaMapper.xml",
+      "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/service/DataIntelligenceService.java",
+      "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/service/impl/DataIntelligenceServiceImpl.java",
+      "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/controller/InternalOntologyController.java",
+      "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/controller/InternalDatasetFieldMetaController.java",
+      "api/data-warehouse/src/main/resources/db/migration/V7__20261205_dataset_field_semantic_role.sql",
+      "api/data-warehouse/src/main/resources/db/dw-bi-schema.sql",
+      "api/data-warehouse/src/test/java/com/aidemo/api/warehouse/controller/InternalOntologyControllerTest.java",
+      "api/data-warehouse/src/test/java/com/aidemo/api/warehouse/controller/InternalDatasetFieldMetaControllerTest.java",
+      "api/data-warehouse/src/test/java/com/aidemo/api/warehouse/enums/SemanticRoleTest.java",
+      "api/data-warehouse/src/test/java/com/aidemo/api/warehouse/service/impl/DataIntelligenceServiceImplSemanticRoleTest.java"
+    ],
+    "forbidden": [
+      "web/**",
+      "ops/**",
+      "pom.xml",
+      "api/ai-agent-service/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/backend-standards.md",
+    ".agent/rules/db-schema-sync.md",
+    ".agent/rules/testing-standards.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/controller/InternalOntologyController.java",
+    "api/data-warehouse/src/main/resources/mapper/DwDatasetFieldMetaMapper.xml",
+    "api/data-warehouse/src/main/resources/db/migration/V6__20261204_remove_audit_log_dataset.sql"
+  ],
+  "verify": [
+    "java-compile",
+    "java-verify",
+    "gitnexus-detect-changes",
+    "system-verify"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/enums/SemanticRole.java",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/controller/InternalDatasetFieldMetaController.java",
+    "api/data-warehouse/src/main/resources/db/migration/V7__20261205_dataset_field_semantic_role.sql"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": null,
+    "task_key": "ADV-194",
+    "issue_key": "ADV-194",
+    "parent_key": "ADV-78",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "READY"
+}

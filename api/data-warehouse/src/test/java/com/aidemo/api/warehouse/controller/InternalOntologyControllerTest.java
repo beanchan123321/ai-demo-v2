@@ -343,6 +343,74 @@ class InternalOntologyControllerTest {
                 "exec_ms", field("int", "q", 0), latency));
     }
 
+    @Test
+    @DisplayName("dataset-catalog 语义角色：声明优先，未声明回退推断并标注来源")
+    void datasetCatalogPrefersDeclaredSemanticRole() {
+        DatasetTableVO ds = new DatasetTableVO();
+        ds.setId(606L);
+        ds.setName("访问审计日志");
+        when(datasetService.getById(606L)).thenReturn(ds);
+
+        DatasetFieldVO uri = new DatasetFieldVO();
+        uri.setOriginName("access_uri");
+        uri.setName("access_uri");
+        uri.setType("text");
+        uri.setGroupType("d");
+        uri.setIsPrimary(0);
+
+        DatasetFieldVO name = new DatasetFieldVO();
+        name.setOriginName("username");
+        name.setName("username");
+        name.setType("text");
+        name.setGroupType("d");
+        name.setIsPrimary(0);
+
+        DatasetFieldVO flag = new DatasetFieldVO();
+        flag.setOriginName("success");
+        flag.setName("success");
+        flag.setType("text");
+        flag.setGroupType("d");
+        flag.setIsPrimary(0);
+
+        DwDatasetFieldMeta uriMeta = new DwDatasetFieldMeta();
+        uriMeta.setFieldName("access_uri");
+        uriMeta.setSemanticRole("URI");
+
+        DwDatasetFieldMeta flagMeta = new DwDatasetFieldMeta();
+        flagMeta.setFieldName("success");
+        flagMeta.setEnumValues("{\"1\":\"成功\",\"0\":\"失败\"}");
+
+        when(datasetService.getFields(606L)).thenReturn(List.of(uri, name, flag));
+        when(dataIntelligenceService.getFieldMetas(606L)).thenReturn(List.of(uriMeta, flagMeta));
+
+        Result<Map<String, Object>> res = controller.datasetCatalog(Map.of("datasetOrTable", "ds:606"));
+        assertTrue(res.isSuccess());
+
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> fields = (List<Map<String, Object>>) ((List<Map<String, Object>>)
+                res.getData().get("datasets")).get(0).get("fields");
+        assertEquals(3, fields.size());
+        // 声明值优先
+        assertEquals("URI", fields.get(0).get("semanticRole"));
+        assertEquals("DECLARED", fields.get(0).get("roleSource"));
+        // 未声明 -> 推断为维度
+        assertEquals("DIMENSION", fields.get(1).get("semanticRole"));
+        assertEquals("INFERRED", fields.get(1).get("roleSource"));
+        // 有枚举值 -> 推断为 ENUM
+        assertEquals("ENUM", fields.get(2).get("semanticRole"));
+        assertEquals("INFERRED", fields.get(2).get("roleSource"));
+    }
+
+    @Test
+    @DisplayName("非法声明值按未声明处理，不打断 catalog")
+    void invalidDeclaredRoleFallsBackToInference() {
+        DwDatasetFieldMeta meta = new DwDatasetFieldMeta();
+        meta.setSemanticRole("NOT_A_ROLE");
+        assertEquals("INFERRED", InternalOntologyController.resolveRoleSource(meta));
+        assertEquals("TIME", InternalOntologyController.resolveSemanticRole(
+                "create_time", field("datetime", "d", 0), meta));
+    }
+
     private static DatasetFieldVO field(String type, String groupType, Integer primary) {
         DatasetFieldVO f = new DatasetFieldVO();
         f.setType(type);

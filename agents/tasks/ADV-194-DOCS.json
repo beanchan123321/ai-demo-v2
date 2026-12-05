@@ -1,0 +1,69 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-194-DOCS",
+  "from": "main_orchestrator",
+  "to": "data_engineer",
+  "execution_mode": "STANDARD",
+  "goal": "同步 ADV-194 引入的字段语义角色声明：在数据字典补充 dw_dataset_field_meta.semantic_role 列与取值集合，保持文档与 DDL 一致。经核实 docs/diagrams/db-er.drawio 只覆盖 admin/sys_user 库、不含任何 dw_* 表，故本批不改 ER 图，并在计划执行日志中披露。",
+  "acceptance": [
+    {
+      "id": "AC-194D-1",
+      "input": "阅读 docs/architecture/data/DICTIONARY.md",
+      "expected": "dw_dataset_field_meta 列出 semantic_role 列、类型、含义与 8 个允许取值"
+    },
+    {
+      "id": "AC-194D-2",
+      "input": "检查 docs/diagrams/db-er.drawio",
+      "expected": "确认其不覆盖 data_warehouse 表，本批不改动，并在计划执行日志记录该结论"
+    }
+  ],
+  "scope": {
+    "write": [
+      "docs/architecture/data/DICTIONARY.md"
+    ],
+    "forbidden": [
+      "api/**",
+      "web/**",
+      "ops/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/db-schema-sync.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md",
+    "api/data-warehouse/src/main/resources/db/migration/V7__20261205_dataset_field_semantic_role.sql"
+  ],
+  "verify": [
+    "system-verify"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "docs/architecture/data/DICTIONARY.md"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": null,
+    "task_key": "ADV-194",
+    "issue_key": "ADV-194",
+    "parent_key": "ADV-78",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "READY"
+}

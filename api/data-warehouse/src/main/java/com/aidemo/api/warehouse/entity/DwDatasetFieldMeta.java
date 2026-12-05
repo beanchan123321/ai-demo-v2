@@ -36,6 +36,12 @@ public class DwDatasetFieldMeta {
     
     /** 字段详细描述 */
     private String description;
+
+    /**
+     * 语义角色声明，取值见 {@link com.aidemo.api.warehouse.enums.SemanticRole}。
+     * <p>null/空 表示未声明，下游按字段类型与分组推断并标记 roleSource=INFERRED。
+     */
+    private String semanticRole;
     
     /** 创建时间 */
     private LocalDateTime createTime;

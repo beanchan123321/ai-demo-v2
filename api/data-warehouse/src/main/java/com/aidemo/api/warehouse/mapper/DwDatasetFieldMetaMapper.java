@@ -9,4 +9,7 @@ public interface DwDatasetFieldMetaMapper {
     int insert(DwDatasetFieldMeta entity);
     int batchInsert(@Param("list") List<DwDatasetFieldMeta> list);
     int deleteByDatasetId(@Param("datasetId") Long datasetId);
+    int updateSemanticRole(@Param("datasetId") Long datasetId,
+                           @Param("fieldName") String fieldName,
+                           @Param("semanticRole") String semanticRole);
 }

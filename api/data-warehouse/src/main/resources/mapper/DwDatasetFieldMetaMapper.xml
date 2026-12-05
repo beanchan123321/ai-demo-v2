@@ -12,6 +12,7 @@
         <result column="is_sensitive" property="isSensitive"/>
         <result column="is_indexed" property="isIndexed"/>
         <result column="description" property="description"/>
+        <result column="semantic_role" property="semanticRole"/>
         <result column="create_time" property="createTime"/>
         <result column="update_time" property="updateTime"/>
     </resultMap>
@@ -21,16 +22,16 @@
     </select>
 
     <insert id="insert">
-        INSERT INTO dw_dataset_field_meta (id, dataset_id, field_name, display_name, alias, enum_values, is_sensitive, is_indexed, description)
-        VALUES (#{id}, #{datasetId}, #{fieldName}, #{displayName}, #{alias}, #{enumValues}, #{isSensitive}, #{isIndexed}, #{description})
+        INSERT INTO dw_dataset_field_meta (id, dataset_id, field_name, display_name, alias, enum_values, is_sensitive, is_indexed, description, semantic_role)
+        VALUES (#{id}, #{datasetId}, #{fieldName}, #{displayName}, #{alias}, #{enumValues}, #{isSensitive}, #{isIndexed}, #{description}, #{semanticRole})
     </insert>
 
     <insert id="batchInsert">
-        INSERT INTO dw_dataset_field_meta (id, dataset_id, field_name, display_name, alias, enum_values, is_sensitive, is_indexed, description)
+        INSERT INTO dw_dataset_field_meta (id, dataset_id, field_name, display_name, alias, enum_values, is_sensitive, is_indexed, description, semantic_role)
         VALUES
         <foreach collection="list" item="item" separator=",">
             (#{item.id}, #{item.datasetId}, #{item.fieldName}, #{item.displayName}, #{item.alias},
-             #{item.enumValues}, #{item.isSensitive}, #{item.isIndexed}, #{item.description})
+             #{item.enumValues}, #{item.isSensitive}, #{item.isIndexed}, #{item.description}, #{item.semanticRole})
         </foreach>
         ON DUPLICATE KEY UPDATE
             display_name = VALUES(display_name),
@@ -39,8 +40,15 @@
             is_sensitive = VALUES(is_sensitive),
             is_indexed = VALUES(is_indexed),
             description = VALUES(description),
+            semantic_role = COALESCE(VALUES(semantic_role), semantic_role),
             update_time = NOW()
     </insert>
+
+    <update id="updateSemanticRole">
+        UPDATE dw_dataset_field_meta
+        SET semantic_role = #{semanticRole}, update_time = NOW()
+        WHERE dataset_id = #{datasetId} AND field_name = #{fieldName}
+    </update>
 
     <delete id="deleteByDatasetId">
         DELETE FROM dw_dataset_field_meta WHERE dataset_id = #{datasetId}

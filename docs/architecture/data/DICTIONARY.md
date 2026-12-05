@@ -427,7 +427,7 @@ docker cp ai-mysql:/tmp/dict-rows.txt .artifacts/mysql-export/dict-rows.txt
 | dw_dataset_table | 数据集定义（db/sql/api，Doris 物化绑定） | 12 |
 | dw_dataset_field | 数据集字段元数据（含计算字段/长度/主键标记） | 13 |
 | dw_dataset_digest | 数据集 AI 摘要（每集一条） | 9 |
-| dw_dataset_field_meta | 字段扩展元数据（显示名/枚举/敏感标记） | 11 |
+| dw_dataset_field_meta | 字段扩展元数据（显示名/枚举/敏感标记/语义角色） | 12 |
 | dw_dataset_recommend | 数据集 AI 查询推荐（每集一条） | 9 |
 | dw_dataset_join | 数据集多表 JOIN 配置 | 10 |
 | dw_published_api | 数据集发布 API（token 摘要存储） | 13 |
@@ -650,6 +650,7 @@ erDiagram
 | is_sensitive | tinyint | 是 |  | 0 | 是否敏感字段：0=否，1=是 |
 | is_indexed | tinyint | 是 |  | 0 | 是否索引/推荐过滤 |
 | description | varchar(500) | 是 |  | — | 字段说明 |
+| semantic_role | varchar(32) | 是 |  | NULL | 语义角色声明：`PERSON_NAME`/`PERSON_ID`/`URI`/`MODULE`/`TIME`/`METRIC`/`DIMENSION`/`ENUM`；NULL=未声明，`dataset-catalog` 返回推断值并标记 `roleSource=INFERRED`（V7 新增） |
 | create_time | datetime | 是 |  | CURRENT_TIMESTAMP | 创建时间 |
 | update_time | datetime | 是 |  | CURRENT_TIMESTAMP | 更新时间；自动更新 |
 

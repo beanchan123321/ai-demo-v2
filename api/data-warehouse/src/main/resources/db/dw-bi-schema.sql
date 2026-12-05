@@ -67,6 +67,7 @@ CREATE TABLE `dw_dataset_field_meta` (
   `is_sensitive` tinyint DEFAULT '0' COMMENT '是否敏感字段',
   `is_indexed` tinyint DEFAULT '0' COMMENT '是否索引/推荐过滤',
   `description` varchar(500) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '字段说明',
+  `semantic_role` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci DEFAULT NULL COMMENT '语义角色声明：PERSON_NAME/PERSON_ID/URI/MODULE/TIME/METRIC/DIMENSION/ENUM；NULL=未声明，读取侧推断',
   `create_time` datetime DEFAULT CURRENT_TIMESTAMP,
   `update_time` datetime DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
