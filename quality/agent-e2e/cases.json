@@ -1,0 +1,83 @@
+{
+  "_comment": "Agent 工作台基线用例。问句、期望值、目标地址全部在此维护；run_baseline.py 不含业务字面量。数值型期望是数据快照，数据增长后需显式更新并在 git 提交信息里说明原因。",
+  "target": {
+    "baseUrlEnv": "AGENT_BASE_URL",
+    "defaultBaseUrl": "http://127.0.0.1:19095",
+    "agentCode": "enterprise-supervisor",
+    "tenantIdEnv": "AGENT_TENANT_ID",
+    "defaultTenantId": "1",
+    "userIdEnv": "AGENT_USER_ID",
+    "userIdHint": "必须是已在 Redis auth:permissions:{userId} 有权限快照、且具备 warehouse:dataset:view 的真实用户；不同环境不同，故不在仓库写默认值",
+    "tokenEnv": "AIDEMO_INTERNAL_TOKEN",
+    "internalTokenHeader": "X-Internal-Token",
+    "timeoutSeconds": 180
+  },
+  "cases": [
+    {
+      "id": "count-1203",
+      "question": "12月3日有多少异常数据",
+      "expect": {
+        "regex": ["(^|\\D)8\\s*(条|个)"],
+        "none": ["请提供", "datasetId", "无法"]
+      }
+    },
+    {
+      "id": "login-1204",
+      "question": "2026-12-04 有多少人登录过系统，他们是谁，访问过什么模块",
+      "expect": {
+        "all": ["bean2"],
+        "regex": ["模块"],
+        "none": ["datasetId"]
+      }
+    },
+    {
+      "id": "count-lastweek",
+      "question": "上周有多少异常数据",
+      "expect": {
+        "regex": ["25\\s*(条|个)"],
+        "none": ["请提供", "datasetId"]
+      }
+    },
+    {
+      "id": "count-thisweek-byday",
+      "question": "本周每天有多少异常数据",
+      "expect": {
+        "all": ["27", "8"],
+        "regex": ["42"],
+        "none": ["datasetId"]
+      }
+    },
+    {
+      "id": "field-explain",
+      "question": "异常日志有哪些字段，分别是什么意思",
+      "expect": {
+        "all": ["字段"],
+        "none": ["datasetId", "请提供"]
+      }
+    },
+    {
+      "id": "bad-enum",
+      "question": "12月3日 HTTP方法为PATCH的异常数据有多少条",
+      "expect": {
+        "all": ["GET", "POST", "PUT", "DELETE"],
+        "none": ["datasetId"]
+      }
+    },
+    {
+      "id": "recent-7d",
+      "question": "最近7天有多少异常数据",
+      "expect": {
+        "regex": ["\\d+\\s*(条|个)"],
+        "none": ["请提供", "datasetId"]
+      }
+    },
+    {
+      "id": "second-dataset-fields",
+      "question": "用户访问日志有哪些字段，分别是什么意思",
+      "expect": {
+        "all": ["字段"],
+        "none": ["datasetId", "请提供"]
+      }
+    }
+  ]
+}

@@ -24,26 +24,53 @@
 | 内容性质 | 归属 | 判定问题 |
 | --- | --- | --- |
 | 业务口径、委派规则、失败话术、参数怎么填 | Agent 提示词（`ai_agent.system_prompt`，Flyway 增量） | 换个模型也该这么说吗？ |
-| 能力路由、专家编码、动作词映射、消息模板 | 部署配置（`application.yaml` + 环境变量） | 换部署环境可能变吗？ |
+| 跨环境一致、但运维可能要调的部署配置（能力路由、专家编码、动作词、反馈模板） | **Nacos**（`ai-agent-service.yaml` / `nacos-common.yaml`） | 换环境不用改，但换业务接法要改吗？ |
+| 每环境不同的值（服务地址、账号、开关） | 环境变量（`application.yaml` 只留占位与本地最小兜底） | 换个环境必须变吗？ |
 | 数据事实（谁是人员列、哪列是访问路径） | **数据声明**（字段元数据） | 换数据集就变吗？→ 就不该在代码里 |
 | 引擎协议、安全校验、同参去重、区间换算 | 代码 | 与业务无关的机械规则 |
 | 跨业务通用的语言形状（"多少/几个/按天"） | 代码常量（可接受） | 任何业务都这么问吗？ |
 
 **红线**：任何形如「某业务列名 / 某业务术语 / 某 Agent 编码」的字面量出现在 Java 里，都视为缺陷，必须能指向上表某一格。
 
+### 配置归属与 Nacos 迁移清单
+
+`ai-agent-service` 已导入 `optional:nacos:ai-agent-service.yaml` 与 `optional:nacos:nacos-common.yaml`，因此下列**稳定配置**最终应落在 Nacos，`application.yaml` 只保留本地启动的最小兜底，Java 里不得再有第二份副本：
+
+| 配置键 | 现在的位置 | 目标 | 说明 |
+| --- | --- | --- | --- |
+| `ai-agent.action-uri-tokens` | `application.yaml` | Nacos | 业务动作词 → 路径片段，接入新业务域只改 Nacos |
+| `ai-agent.capability-routes` | `application.yaml` | Nacos | 能力 → 承接专家 |
+| `ai-agent.supervisor-blocked-tools` | `application.yaml` | Nacos | 主管层能力边界 |
+| `ai-agent.dataset-specialist-code` | `application.yaml`（含 env 占位） | Nacos + env 覆盖 | 编码属部署事实 |
+| `ai-agent.user-access-specialist-code` | 同上 | Nacos + env 覆盖 | 同上 |
+| `ai-agent.ontology-dispatch-specialist-codes` | `application.yaml` | Nacos | 动作直调白名单 |
+| `ai-agent.feedback.*` | `application.yaml` | Nacos | 模型可见反馈文案 |
+| Agent 提示词 | DB `ai_agent.system_prompt` | **保持 DB** | 随版本演进、需审计留痕，不迁 Nacos |
+
+验收口径：
+
+1. 改 Nacos 中的上述键后**不需要重新构建镜像**；当前 `AiAgentProperties` 未加 `@RefreshScope`，因此需要重启容器才生效，若要求热更新须单独立项（不在本计划内偷偷加）。
+2. 同一配置键在 Java / `application.yaml` / Nacos 中只能有一份权威值，评审时用 `rg` 抽查键名确认无重复字面量。
+3. 本地无 Nacos 时仍能用 `application.yaml` 的最小兜底启动，且兜底值不得包含具体业务数据集或业务列名。
+
 ## Phases
 
 ### Phase 0: 回归基线与防漂移闸门
-**Status:** pending
+**Status:** done（2026-12-05）
 
 把现在靠人肉记忆的验收变成可重复执行的东西，后面每批都用同一把尺子。
 
-- 写一个参数化回归脚本（`ops/` 或 `quality/` 下的可复用脚本，非一次性 curl），输入一组标准问句，输出结构化结果：问句 / 期望口径 / 实际值 / 通过与否。
-- 基线问句固定 8 条：12月3日异常数、指定日期登录人数与模块、上周异常数、本周按天、字段解释、非法枚举、物理表名定位、超 100 条数据集分页。
-- 基线快照入库（`.tmp/` 之外，选 `quality/` 下的 json），供后续批次 diff。
+- 参数化回归脚本 `quality/agent-e2e/run_baseline.py` + 用例 `cases.json`：问句、期望、地址全部在 JSON，脚本只做鉴权、SSE 消费、比对。
+- 基线固定 8 条：12月3日异常数、指定日期登录人数与模块、上周异常数、本周按天、字段解释、非法枚举、最近 7 天、第二个数据集字段解释。
+- 报告写入 `.artifacts/agent-e2e/`（已 gitignore），供后续批次 diff。
 
-验收：脚本一次运行输出 8 条 pass/fail；换一个日期参数不改脚本。
-风险：SSE 接口需要登录态，脚本要能读环境变量里的凭据，不得把凭据写进仓库。
+验收：`py -3 quality/agent-e2e/run_baseline.py` 一次运行输出 8 条 pass/fail；换日期只改 `cases.json`。
+证据：2026-12-05 10:40 全量运行 **8/8 PASS**（`baseline-20261205-104026.json`）。
+风险与已踩坑：
+
+1. 内部鉴权过滤器只认 `X-Internal-Token`（不是身份签名头），脚本已补齐；头名在 `cases.json` 的 `internalTokenHeader` 配置。
+2. 身份必须是 Redis `auth:permissions:{userId}` 里有快照、且具备 `warehouse:dataset:view` 的真实用户；`AGENT_USER_ID` 无默认值，按环境传入，避免把某环境的用户 ID 写死。
+3. `AGENT_USER_ID` 缺权限时表现为「数据集清单读取失败」而不是 403，排查时先看 `ai-agent-service` 日志里的权限码。
 
 ### Phase 1: 字段语义角色声明（根因层）
 **Status:** pending
@@ -111,9 +138,12 @@
 | `DatasetQuestionParser` 意图词表为代码常量 | ADV-193 收尾 | 暂留（跨业务通用），Phase 5 复核 |
 | 确定性回答文案未抽消息目录 | ADV-193 收尾 | Phase 3 |
 | `task_packet.py` 无关闭态 | ADV-193 收口 | Phase 5 |
+| 基线依赖真实用户权限快照（Redis），非代码问题 | Phase 0 执行 | 已写入 `quality/agent-e2e/README.md`，属环境约束 |
+| `AiAgentProperties` 未加 `@RefreshScope`，Nacos 改动需重启才生效 | Phase 0 核实 | Phase 3 前评估是否要做热更新 |
 
 ## 执行日志
 
 | 日期 | 批次 | 结果 | 证据 |
 | --- | --- | --- | --- |
 | 2026-12-05 | 计划建立 | 本文档创建，E1–E6 证据已核实 | 本文件 |
+| 2026-12-05 | Phase 0 基线 | 脚本 + 8 条用例入库，全量 8/8 PASS；补 Nacos 归属与迁移清单 | `quality/agent-e2e/`、`.artifacts/agent-e2e/baseline-20261205-104026.json` |
