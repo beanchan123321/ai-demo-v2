@@ -154,7 +154,7 @@
     "story_key": null,
     "task_key": "ADV-231",
     "parent_key": "ADV-78",
-    "status": "IN_PROGRESS",
+    "status": "DONE",
     "assignee": "beanchan",
     "verified_at": "2026-12-05",
     "verification": [
@@ -164,7 +164,7 @@
     ],
     "duplicate_check": "NO_DUPLICATE"
   },
-  "status": "RUNNING",
+  "status": "PASS",
   "evidence": [
     "mvn -q -pl common,api/ontology-service,api/ai-gateway-service test: common 73 / ontology-service 62 / ai-gateway-service 20，0 失败",
     "mvn -q -pl api/ai-agent-service,gateway/admin-gateway -am test: ai-agent-service 198 / admin-gateway 37，0 失败",
