@@ -10,15 +10,23 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * 前置问题重写与轻量意图识别服务：
- * 1. 结合最近 3~5 轮对话历史消解指代；
- * 2. 判定意图清晰度与易混风险；
- * 3. 网关异常或解析失败时平滑降级返回原始 query。
+ * 前置问题重写与意图识别服务：
+ * 1. 结合最近若干轮对话历史消解指代；
+ * 2. 由模型判定意图清晰度与易混风险；
+ * 3. 模型不可用或解析失败时平滑降级返回原始 query。
+ *
+ * <p>本类只保留通用编排形状（历史截断、JSON 清洗、降级顺序）。提示词、问候语快捷路径、
+ * 模型别名链全部来自 {@code ai-agent.intent.*} 配置：换模型或改口径只改配置，不改代码。
  */
 @Slf4j
 @Service
@@ -27,39 +35,46 @@ public class AgentQueryRewriteService {
 
     static final String BIZ_SCENE = "agent-query-rewrite";
 
-    private static final Set<String> SIMPLE_GREETINGS = Set.of(
-            "你好", "您好", "hi", "hello", "hey", "早上好", "下午好", "晚上好", "谢谢", "感谢", "再见");
+    /** 历史对话最多带入的条数，避免提示词随会话无限增长。 */
+    private static final int MAX_HISTORY_MESSAGES = 6;
+    /** 单条历史消息的最大字符数，超出截断并标注省略。 */
+    private static final int MAX_HISTORY_CHARS = 300;
+    /** 候选意图最多返回条数。 */
+    private static final int MAX_CANDIDATE_OPTIONS = 2;
 
-    private static final String REWRITE_JSON_SCHEMA = """
-            {
-              "type": "object",
-              "properties": {
-                "rewrittenQuery": {"type": "string"},
-                "domainIntent": {"type": "string", "enum": ["ADMIN_OPS", "KB_QA", "MONITOR_TRIAGE", "CHITCHAT", "AMBIGUOUS"]},
-                "confidence": {"type": "number"},
-                "ambiguous": {"type": "boolean"},
-                "candidateOptions": {
-                  "type": "array",
-                  "items": {"type": "string"}
-                }
-              },
-              "required": ["rewrittenQuery", "domainIntent", "confidence", "ambiguous"]
-            }
+    private static final String HISTORY_PLACEHOLDER = "{history}";
+    private static final String QUESTION_PLACEHOLDER = "{question}";
+    private static final String THRESHOLD_PLACEHOLDER = "{threshold}";
+
+    /** 输出契约：与评测集共用同一份资源，避免线上与评测各写一份 schema 而漂移。 */
+    private static final String SCHEMA_RESOURCE = "/agent/intent-rewrite-schema.json";
+    private static final String REWRITE_JSON_SCHEMA = readClasspathResource(SCHEMA_RESOURCE);
+
+    /**
+     * 内置结构化兜底提示词：只在 {@code ai-agent.intent.rewrite-system-prompt} 未配置时使用。
+     *
+     * <p>只描述输出契约与枚举语义，不含业务话术；业务口径的权威文本在配置中心。
+     */
+    private static final String DEFAULT_REWRITE_SYSTEM_PROMPT = """
+            You are the pre-intent understanding and query rewriting assistant of an enterprise intelligence hub.
+            Return exactly one JSON object and nothing else.
+            1. When conversation history is present, resolve pronouns and references so that rewrittenQuery is
+               self-contained; otherwise keep the original meaning.
+            2. Classify domainIntent as one of ADMIN_OPS, KB_QA, MONITOR_TRIAGE, CHITCHAT, AMBIGUOUS.
+            3. Provide confidence (0.0-1.0) and ambiguous (boolean). Generic verbs without a concrete action must be
+               classified as AMBIGUOUS with ambiguous=true and confidence <= 0.55.
+            4. When ambiguous is true or confidence is below {threshold}, return at most 2 candidateOptions;
+               otherwise return an empty array.
             """;
 
-    private static final String SYSTEM_PROMPT = """
-            你是企业智能中枢的前置意图理解与问题重写助手。
-            任务：
-            1. 若存在历史对话，请结合最近对话消解指代词（如“他”、“这个账号”、“刚才那个”），输出语义完整独立的 rewrittenQuery；若无历史或原句已完整，保持原意。
-            2. 判定 domainIntent：ADMIN_OPS（明确指定了具体动作的组织/用户/角色/权限操作）、KB_QA（制度/文档/知识问答）、MONITOR_TRIAGE（告警/排障）、CHITCHAT（寒暄闲聊）、AMBIGUOUS（意图模糊、缺少具体动作动词或命中易混语义）。
-            3. 给出 confidence（0.0~1.0）与 ambiguous（boolean）：
-               - 只要用户使用了泛化模糊动词（如“处理一下张三的账号”、“搞一下这个用户”、“帮我弄一下权限”、“看下那个问题”），未明确指出具体操作（如停用账号 vs 离职回收 vs 重置密码 vs 查询详情），必须判定为 domainIntent="AMBIGUOUS"、ambiguous=true、confidence <= 0.55！
-            4. 仅当 ambiguous=true 或 confidence < 0.7 时，在 candidateOptions 中给出最多 2 个最可能的候选意图描述（简短清晰，如 ["停用张三的账号", "离职回收张三的账号与权限"]）；否则返回空数组。
-            """;
+    private static final String DEFAULT_PROMPT_WITH_HISTORY = HISTORY_PLACEHOLDER + "\n" + QUESTION_PLACEHOLDER;
+    private static final String DEFAULT_PROMPT_WITHOUT_HISTORY = QUESTION_PLACEHOLDER;
 
     private final AiGatewayClient aiGatewayClient;
     private final AiAgentProperties properties;
     private final ObjectMapper objectMapper;
+    /** 兜底提示词告警只打一次，避免每次请求都刷日志。 */
+    private final AtomicBoolean fallbackPromptWarned = new AtomicBoolean(false);
 
     public QueryRewriteResult rewrite(String sessionId, List<String> recentMessages, String userQuery) {
         return rewrite(sessionId, recentMessages, userQuery, properties.getDefaultTenantId(), "");
@@ -73,42 +88,96 @@ public class AgentQueryRewriteService {
         String trimmed = userQuery.trim();
         boolean hasHistory = recentMessages != null && !recentMessages.isEmpty();
 
-        // 单轮快速放行：无历史且为明确简单问候时直接标记纯闲聊并跳过本体工具
-        if (!hasHistory && SIMPLE_GREETINGS.contains(trimmed.toLowerCase())) {
+        // 可选的延迟优化：仅当运维显式配置了问候语集合时才短路，默认空集即完全走模型。
+        if (!hasHistory && isQuickGreeting(trimmed)) {
             return new QueryRewriteResult(trimmed, DomainIntent.CHITCHAT, 0.95, false, List.of(), true);
         }
 
-        StringBuilder userPrompt = new StringBuilder();
-        if (hasHistory) {
-            userPrompt.append("【历史对话】\n");
-            int start = Math.max(0, recentMessages.size() - 6);
-            for (int i = start; i < recentMessages.size(); i++) {
-                String line = recentMessages.get(i);
-                if (line != null && !line.isBlank()) {
-                    String snippet = line.trim();
-                    if (snippet.length() > 300) {
-                        snippet = snippet.substring(0, 300) + "...";
-                    }
-                    userPrompt.append(snippet).append('\n');
-                }
-            }
-            userPrompt.append('\n');
-        }
-        userPrompt.append("【最新问题】\n").append(trimmed);
-
-        try {
-            AiGatewayClient.ChatResult res = aiGatewayClient.chat(
-                    tenantId, traceId == null ? "" : traceId, BIZ_SCENE,
-                    properties.getRewriteModelAlias(), SYSTEM_PROMPT, userPrompt.toString(), REWRITE_JSON_SCHEMA);
-            if (res == null || res.content() == null || res.content().isBlank()) {
-                log.warn("前置重写返回空响应，降级使用原始 query: sessionId={}", sessionId);
-                return fallback(trimmed);
-            }
-            return parseResult(res.content(), trimmed);
-        } catch (Exception ex) {
-            log.warn("前置问题重写异常，降级使用原始 query: sessionId={}, err={}", sessionId, ex.getMessage());
+        List<String> modelAliases = properties.resolveRewriteModelAliases();
+        if (modelAliases.isEmpty()) {
+            log.warn("意图判定未配置模型别名（ai-agent.intent.rewrite-model-aliases），"
+                    + "跳过模型判定并回退原始 query: sessionId={}", sessionId);
             return fallback(trimmed);
         }
+
+        String systemPrompt = resolveSystemPrompt();
+        String userPrompt = buildUserPrompt(recentMessages, trimmed, hasHistory);
+        String safeTraceId = traceId == null ? "" : traceId;
+        List<String> failures = new ArrayList<>();
+        for (String alias : modelAliases) {
+            try {
+                AiGatewayClient.ChatResult res = aiGatewayClient.chat(
+                        tenantId, safeTraceId, BIZ_SCENE, alias, systemPrompt, userPrompt, REWRITE_JSON_SCHEMA);
+                if (res == null || res.content() == null || res.content().isBlank()) {
+                    failures.add(alias + ":empty-response");
+                    log.warn("意图判定模型返回空响应，尝试下一个别名: sessionId={}, alias={}", sessionId, alias);
+                    continue;
+                }
+                return parseResult(res.content(), trimmed);
+            } catch (Exception ex) {
+                failures.add(alias + ":" + ex.getMessage());
+                log.warn("意图判定模型调用异常，尝试下一个别名: sessionId={}, alias={}, err={}",
+                        sessionId, alias, ex.getMessage());
+            }
+        }
+        log.warn("全部意图判定模型均不可用，回退原始 query: sessionId={}, failures={}", sessionId, failures);
+        return fallback(trimmed);
+    }
+
+    private boolean isQuickGreeting(String trimmed) {
+        Set<String> greetings = properties.resolveQuickGreetings();
+        return !greetings.isEmpty() && greetings.contains(trimmed.toLowerCase(Locale.ROOT));
+    }
+
+    private String resolveSystemPrompt() {
+        String prompt = properties.resolveRewriteSystemPrompt();
+        if (prompt.isEmpty()) {
+            if (fallbackPromptWarned.compareAndSet(false, true)) {
+                log.warn("未配置 ai-agent.intent.rewrite-system-prompt，使用内置结构化兜底提示词");
+            }
+            prompt = DEFAULT_REWRITE_SYSTEM_PROMPT;
+        }
+        return prompt.replace(THRESHOLD_PLACEHOLDER, String.valueOf(properties.getRewriteConfidenceThreshold()));
+    }
+
+    private String buildUserPrompt(List<String> recentMessages, String question, boolean hasHistory) {
+        String template = hasHistory
+                ? orDefault(properties.resolveUserPromptWithHistoryTemplate(), DEFAULT_PROMPT_WITH_HISTORY)
+                : orDefault(properties.resolveUserPromptWithoutHistoryTemplate(), DEFAULT_PROMPT_WITHOUT_HISTORY);
+        String history = hasHistory ? renderHistory(recentMessages) : "";
+        return template.replace(HISTORY_PLACEHOLDER, history).replace(QUESTION_PLACEHOLDER, question);
+    }
+
+    private static String orDefault(String value, String fallback) {
+        return value == null || value.isEmpty() ? fallback : value;
+    }
+
+    private static String readClasspathResource(String path) {
+        try (InputStream in = AgentQueryRewriteService.class.getResourceAsStream(path)) {
+            if (in == null) {
+                throw new IllegalStateException("Missing classpath resource: " + path);
+            }
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).trim();
+        } catch (IOException ex) {
+            throw new IllegalStateException("Failed to read classpath resource: " + path, ex);
+        }
+    }
+
+    private static String renderHistory(List<String> recentMessages) {
+        StringBuilder sb = new StringBuilder();
+        int start = Math.max(0, recentMessages.size() - MAX_HISTORY_MESSAGES);
+        for (int i = start; i < recentMessages.size(); i++) {
+            String line = recentMessages.get(i);
+            if (line == null || line.isBlank()) {
+                continue;
+            }
+            String snippet = line.trim();
+            if (snippet.length() > MAX_HISTORY_CHARS) {
+                snippet = snippet.substring(0, MAX_HISTORY_CHARS) + "...";
+            }
+            sb.append(snippet).append('\n');
+        }
+        return sb.toString().stripTrailing();
     }
 
     private QueryRewriteResult parseResult(String rawContent, String rawQuery) throws Exception {
@@ -138,7 +207,7 @@ public class AgentQueryRewriteService {
         JsonNode candNode = node.path("candidateOptions");
         if (candNode.isArray() && (ambiguous || confidence < properties.getRewriteConfidenceThreshold())) {
             for (JsonNode item : candNode) {
-                if (candidates.size() >= 2) {
+                if (candidates.size() >= MAX_CANDIDATE_OPTIONS) {
                     break;
                 }
                 String opt = item.asText("").trim();

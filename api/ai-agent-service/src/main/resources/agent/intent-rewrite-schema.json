@@ -1,0 +1,14 @@
+{
+  "type": "object",
+  "properties": {
+    "rewrittenQuery": {"type": "string"},
+    "domainIntent": {"type": "string", "enum": ["ADMIN_OPS", "KB_QA", "MONITOR_TRIAGE", "CHITCHAT", "AMBIGUOUS"]},
+    "confidence": {"type": "number"},
+    "ambiguous": {"type": "boolean"},
+    "candidateOptions": {
+      "type": "array",
+      "items": {"type": "string"}
+    }
+  },
+  "required": ["rewrittenQuery", "domainIntent", "confidence", "ambiguous"]
+}

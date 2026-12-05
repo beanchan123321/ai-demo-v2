@@ -1,7 +1,5 @@
 package com.aidemo.api.agent.audit;
 
-import java.util.List;
-
 /**
  * 中文字面量的归属策略：决定一条候选字面量是「可接受的语言形状」还是「必须收敛的债务」。
  *
@@ -26,9 +24,6 @@ final class ChineseLiteralPolicy {
     /** 债务收敛批次。B7 负责把提示词、配置默认值与对外文案收敛到单一来源。 */
     static final String CONSOLIDATE_TARGET = "B7";
 
-    private static final List<String> CHITCHAT_WORDS =
-            List.of("你好", "您好", "早上好", "下午好", "晚上好", "谢谢", "感谢", "再见");
-
     record Rule(Kind kind, String target) {
         static Rule accepted(Kind kind) {
             return new Rule(kind, "-");
@@ -47,7 +42,6 @@ final class ChineseLiteralPolicy {
         return switch (name) {
             case "DatasetQuestionParser.java" -> classifyParser(literal);
             case "AgentOrchestratorService.java" -> classifyOrchestrator(literal);
-            case "AgentQueryRewriteService.java" -> classifyRewrite(literal);
             default -> Rule.debt();
         };
     }
@@ -63,14 +57,6 @@ final class ChineseLiteralPolicy {
     /** 编排层只保留「问句模式」正则；提示词片段、表格头、JSON 协议文案一律记债务。 */
     private static Rule classifyOrchestrator(String literal) {
         if (literal.startsWith("(?s)") || literal.contains("(?<")) {
-            return Rule.accepted(Kind.LANGUAGE_SHAPE);
-        }
-        return Rule.debt();
-    }
-
-    /** 寒暄识别词是通用语言形状；重写提示词本体属于提示词单一事实源，记债务。 */
-    private static Rule classifyRewrite(String literal) {
-        if (CHITCHAT_WORDS.contains(literal)) {
             return Rule.accepted(Kind.LANGUAGE_SHAPE);
         }
         return Rule.debt();

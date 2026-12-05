@@ -218,17 +218,6 @@ DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	，目标�
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	；原始请求：
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	｜分组：
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	｜摘要：
-DEBT	B7	1	com/aidemo/api/agent/service/AgentQueryRewriteService.java	\n            你是企业智能中枢的前置意图理解与问题重写助手。\n            任务：\n            1. 若存在历史对话，请结合最近对话消解指代词（如“他”、“这个账号”、“刚才那个”），输出语义完整独立的 rewrittenQuery；若无历史或原句已完整，保持原意。\n            2. 判定 domainIntent：ADMIN_OPS（明确指定了具体动作的组织/用户/角色/权限操作）、KB_QA（制度/文档/知识问答）、MONITOR_TRIAGE（告警/排障）、CHITCHAT（寒暄闲聊）、AMBIGUOUS（意图模糊、缺少具体动作动词或命中易混语义）。\n            3. 给出 confidence（0.0~1.0）与 ambiguous（boolean）：\n               - 只要用户使用了泛化模糊动词（如“处理一下张三的账号”、“搞一下这个用户”、“帮我弄一下权限”、“看下那个问题”），未明确指出具体操作（如停用账号 vs 离职回收 vs 重置密码 vs 查询详情），必须判定为 domainIntent="AMBIGUOUS"、ambiguous=true、confidence <= 0.55！\n            4. 仅当 ambiguous=true 或 confidence < 0.7 时，在 candidateOptions 中给出最多 2 个最可能的候选意图描述（简短清晰，如 ["停用张三的账号", "离职回收张三的账号与权限"]）；否则返回空数组。\n            
-DEBT	B7	1	com/aidemo/api/agent/service/AgentQueryRewriteService.java	【历史对话】\\n
-DEBT	B7	1	com/aidemo/api/agent/service/AgentQueryRewriteService.java	【最新问题】\\n
-LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/AgentQueryRewriteService.java	下午好
-LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/AgentQueryRewriteService.java	你好
-LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/AgentQueryRewriteService.java	再见
-LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/AgentQueryRewriteService.java	您好
-LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/AgentQueryRewriteService.java	感谢
-LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/AgentQueryRewriteService.java	早上好
-LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/AgentQueryRewriteService.java	晚上好
-LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/AgentQueryRewriteService.java	谢谢
 LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	(?:最近|近|过去)\\\\s*(?:一|1)\\\\s*(?:周|星期|礼拜|个?月)
 LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	(?:最近|近|过去)\\\\s*\\\\d{1,2}\\\\s*天
 LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	(?<op>不等于|大于等于|小于等于|大于|小于|等于|为|是|!=|>=|<=|=|>|<)\\\\s*

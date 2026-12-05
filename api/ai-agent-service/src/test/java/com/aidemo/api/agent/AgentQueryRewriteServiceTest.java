@@ -14,38 +14,45 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class AgentQueryRewriteServiceTest {
 
+    private static final String KB_QA_JSON = """
+            {"rewrittenQuery":"查询员工张三的报销审批规范","domainIntent":"KB_QA","confidence":0.92,"ambiguous":false,"candidateOptions":[]}
+            """;
+
     @Mock
     private AiGatewayClient aiGatewayClient;
 
+    private AiAgentProperties properties;
     private AgentQueryRewriteService service;
 
     @BeforeEach
     void setUp() {
-        service = new AgentQueryRewriteService(aiGatewayClient, new AiAgentProperties(), new ObjectMapper());
+        properties = new AiAgentProperties();
+        properties.getIntent().setRewriteModelAliases(new ArrayList<>(List.of("intent-fast")));
+        service = new AgentQueryRewriteService(aiGatewayClient, properties, new ObjectMapper());
     }
 
     @Test
     void multiTurnCoreferenceShouldRewriteQuery() {
         when(aiGatewayClient.chat(eq(1L), anyString(), eq("agent-query-rewrite"), eq("intent-fast"),
                 anyString(), anyString(), anyString()))
-                .thenReturn(new AiGatewayClient.ChatResult("intent-fast", """
-                        {"rewrittenQuery":"查询员工张三的报销审批规范","domainIntent":"KB_QA","confidence":0.92,"ambiguous":false,"candidateOptions":[]}
-                        """, 20, 15));
+                .thenReturn(new AiGatewayClient.ChatResult("intent-fast", KB_QA_JSON, 20, 15));
 
         QueryRewriteResult res = service.rewrite(
                 "sess-1",
@@ -61,47 +68,169 @@ class AgentQueryRewriteServiceTest {
     }
 
     @Test
-    void firstTurnEmptyHistoryShouldAvoidHistoryBlockAndHandleSimpleGreetingFast() {
-        // 1. 简单问候直接快速放行，无需调用网关
-        QueryRewriteResult greeting = service.rewrite("sess-2", List.of(), "你好", 1L, "trace-2");
-        assertEquals(DomainIntent.CHITCHAT, greeting.domainIntent());
-        assertTrue(greeting.skipOntologyTools());
-        verify(aiGatewayClient, never()).chat(any(Long.class), anyString(), anyString(), anyString(), anyString(), anyString(), anyString());
+    void configuredGreetingShouldShortCircuitWithoutCallingModel() {
+        properties.getIntent().setQuickGreetings(List.of("你好", "Hello"));
 
-        // 2. 首轮完整指令不应拼接【历史对话】
-        when(aiGatewayClient.chat(eq(1L), anyString(), eq("agent-query-rewrite"), eq("intent-fast"),
+        QueryRewriteResult res = service.rewrite("sess-g", List.of(), "HELLO", 1L, "trace-g");
+
+        assertEquals(DomainIntent.CHITCHAT, res.domainIntent());
+        assertTrue(res.skipOntologyTools());
+        verify(aiGatewayClient, never()).chat(anyLong(), anyString(), anyString(), anyString(),
+                anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void emptyGreetingConfigShouldRouteThroughModel() {
+        assertTrue(properties.getIntent().getQuickGreetings().isEmpty(), "默认问候语集合必须为空，意图识别以模型为准");
+        when(aiGatewayClient.chat(eq(1L), eq("trace-h"), eq("agent-query-rewrite"), eq("intent-fast"),
+                anyString(), anyString(), anyString()))
+                .thenReturn(new AiGatewayClient.ChatResult("intent-fast", """
+                        {"rewrittenQuery":"你好","domainIntent":"CHITCHAT","confidence":0.9,"ambiguous":false,"candidateOptions":[]}
+                        """, 5, 5));
+
+        QueryRewriteResult res = service.rewrite("sess-h", List.of(), "你好", 1L, "trace-h");
+
+        assertEquals(DomainIntent.CHITCHAT, res.domainIntent());
+        verify(aiGatewayClient).chat(eq(1L), eq("trace-h"), eq("agent-query-rewrite"), eq("intent-fast"),
+                anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void primaryModelFailureShouldFallBackToBackupAlias() {
+        properties.getIntent().setRewriteModelAliases(new ArrayList<>(List.of("intent-primary", "intent-backup")));
+        when(aiGatewayClient.chat(eq(1L), anyString(), anyString(), eq("intent-primary"),
+                anyString(), anyString(), anyString()))
+                .thenThrow(new BusinessException(502, "Gateway timeout"));
+        when(aiGatewayClient.chat(eq(1L), anyString(), anyString(), eq("intent-backup"),
+                anyString(), anyString(), anyString()))
+                .thenReturn(new AiGatewayClient.ChatResult("intent-backup", KB_QA_JSON, 10, 10));
+
+        QueryRewriteResult res = service.rewrite("sess-b", List.of("USER: 上一轮"), "他的报销规范呢", 1L, "trace-b");
+
+        assertEquals(DomainIntent.KB_QA, res.domainIntent());
+        assertEquals(0.92, res.confidence());
+        verify(aiGatewayClient).chat(eq(1L), anyString(), anyString(), eq("intent-primary"),
+                anyString(), anyString(), anyString());
+        verify(aiGatewayClient).chat(eq(1L), anyString(), anyString(), eq("intent-backup"),
+                anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void emptyModelResponseShouldFallBackToBackupAlias() {
+        properties.getIntent().setRewriteModelAliases(new ArrayList<>(List.of("intent-primary", "intent-backup")));
+        when(aiGatewayClient.chat(eq(1L), anyString(), anyString(), eq("intent-primary"),
+                anyString(), anyString(), anyString()))
+                .thenReturn(new AiGatewayClient.ChatResult("intent-primary", "   ", 0, 0));
+        when(aiGatewayClient.chat(eq(1L), anyString(), anyString(), eq("intent-backup"),
+                anyString(), anyString(), anyString()))
+                .thenReturn(new AiGatewayClient.ChatResult("intent-backup", KB_QA_JSON, 10, 10));
+
+        QueryRewriteResult res = service.rewrite("sess-e", List.of(), "报销规范", 1L, "trace-e");
+
+        assertEquals(DomainIntent.KB_QA, res.domainIntent());
+        verify(aiGatewayClient, times(2)).chat(anyLong(), anyString(), anyString(), anyString(),
+                anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void allModelsFailingShouldFallBackToRawQueryWithoutBlocking() {
+        properties.getIntent().setRewriteModelAliases(new ArrayList<>(List.of("intent-a", "intent-b")));
+        when(aiGatewayClient.chat(eq(1L), anyString(), anyString(), eq("intent-a"),
+                anyString(), anyString(), anyString()))
+                .thenThrow(new BusinessException(502, "Gateway timeout"));
+        when(aiGatewayClient.chat(eq(1L), anyString(), anyString(), eq("intent-b"),
+                anyString(), anyString(), anyString()))
+                .thenThrow(new BusinessException(503, "Model unavailable"));
+
+        QueryRewriteResult res = service.rewrite("sess-f", List.of("USER: 上一轮"), "查一下", 1L, "trace-f");
+
+        assertEquals("查一下", res.rewrittenQuery());
+        assertEquals(DomainIntent.AMBIGUOUS, res.domainIntent());
+        assertFalse(res.ambiguous());
+        assertEquals(1.0, res.confidence());
+        assertFalse(res.skipOntologyTools());
+    }
+
+    @Test
+    void emptyAliasChainShouldSkipModelAndFallBackExplicitly() {
+        properties.getIntent().setRewriteModelAliases(new ArrayList<>());
+        properties.setRewriteModelAlias("");
+
+        QueryRewriteResult res = service.rewrite("sess-n", List.of(), "今天告警多吗", 1L, "trace-n");
+
+        assertEquals("今天告警多吗", res.rewrittenQuery());
+        assertEquals(DomainIntent.AMBIGUOUS, res.domainIntent());
+        verify(aiGatewayClient, never()).chat(anyLong(), anyString(), anyString(), anyString(),
+                anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void promptTemplatesAndThresholdShouldComeFromConfiguration() {
+        properties.getIntent().setRewriteSystemPrompt("SYS-PROMPT threshold={threshold}");
+        properties.getIntent().setUserPromptWithHistoryTemplate("HISTORY<<{history}>>\nQUESTION<<{question}>>");
+        properties.getIntent().setUserPromptWithoutHistoryTemplate("QUESTION<<{question}>>");
+        when(aiGatewayClient.chat(eq(1L), eq("trace-p"), eq("agent-query-rewrite"), eq("intent-fast"),
                 anyString(), anyString(), anyString()))
                 .thenReturn(new AiGatewayClient.ChatResult("intent-fast", """
                         {"rewrittenQuery":"帮我处理张三账号","domainIntent":"AMBIGUOUS","confidence":0.55,"ambiguous":true,"candidateOptions":["停用张三账号","办理张三离职回收","多余第三项"]}
                         """, 15, 15));
 
-        QueryRewriteResult res = service.rewrite("sess-3", List.of(), "帮我处理张三账号", 1L, "trace-3");
-        ArgumentCaptor<String> userPromptCaptor = ArgumentCaptor.forClass(String.class);
-        verify(aiGatewayClient).chat(eq(1L), eq("trace-3"), eq("agent-query-rewrite"), eq("intent-fast"),
-                anyString(), userPromptCaptor.capture(), anyString());
-        assertFalse(userPromptCaptor.getValue().contains("【历史对话】"));
+        QueryRewriteResult res = service.rewrite("sess-p", List.of(), "帮我处理张三账号", 1L, "trace-p");
+
+        ArgumentCaptor<String> systemCaptor = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<String> userCaptor = ArgumentCaptor.forClass(String.class);
+        verify(aiGatewayClient).chat(eq(1L), eq("trace-p"), eq("agent-query-rewrite"), eq("intent-fast"),
+                systemCaptor.capture(), userCaptor.capture(), anyString());
+        assertEquals("SYS-PROMPT threshold=0.7", systemCaptor.getValue());
+        assertEquals("QUESTION<<帮我处理张三账号>>", userCaptor.getValue());
         assertTrue(res.ambiguous());
         assertEquals(List.of("停用张三账号", "办理张三离职回收"), res.candidateOptions());
     }
 
     @Test
-    void gatewayTimeoutOrInvalidJsonShouldFallbackToRawQuery() {
+    void historyTemplateShouldOnlyApplyWhenHistoryExists() {
+        properties.getIntent().setUserPromptWithHistoryTemplate("【历史对话】\n{history}\n\n【最新问题】\n{question}");
+        properties.getIntent().setUserPromptWithoutHistoryTemplate("【最新问题】\n{question}");
         when(aiGatewayClient.chat(eq(1L), anyString(), eq("agent-query-rewrite"), eq("intent-fast"),
                 anyString(), anyString(), anyString()))
-                .thenThrow(new BusinessException(502, "Gateway timeout"));
+                .thenReturn(new AiGatewayClient.ChatResult("intent-fast", KB_QA_JSON, 5, 5));
 
-        QueryRewriteResult timeoutRes = service.rewrite("sess-4", List.of("USER: 上一轮"), "查一下", 1L, "trace-4");
-        assertEquals("查一下", timeoutRes.rewrittenQuery());
-        assertFalse(timeoutRes.ambiguous());
-        assertEquals(1.0, timeoutRes.confidence());
+        service.rewrite("sess-t", List.of(), "报销规范", 1L, "trace-t");
+        ArgumentCaptor<String> firstTurn = ArgumentCaptor.forClass(String.class);
+        verify(aiGatewayClient).chat(eq(1L), eq("trace-t"), eq("agent-query-rewrite"), eq("intent-fast"),
+                anyString(), firstTurn.capture(), anyString());
+        assertFalse(firstTurn.getValue().contains("【历史对话】"));
+        assertTrue(firstTurn.getValue().contains("【最新问题】"));
 
+        service.rewrite("sess-t2", List.of("USER: 张三在研发部"), "他的报销规范", 1L, "trace-t2");
+        ArgumentCaptor<String> withHistory = ArgumentCaptor.forClass(String.class);
+        verify(aiGatewayClient).chat(eq(1L), eq("trace-t2"), eq("agent-query-rewrite"), eq("intent-fast"),
+                anyString(), withHistory.capture(), anyString());
+        assertTrue(withHistory.getValue().contains("【历史对话】"));
+        assertTrue(withHistory.getValue().contains("USER: 张三在研发部"));
+    }
+
+    @Test
+    void invalidJsonShouldFallBackToRawQuery() {
         when(aiGatewayClient.chat(eq(1L), anyString(), eq("agent-query-rewrite"), eq("intent-fast"),
                 anyString(), anyString(), anyString()))
                 .thenReturn(new AiGatewayClient.ChatResult("intent-fast", "not-json", 5, 5));
 
-        QueryRewriteResult badJsonRes = service.rewrite("sess-5", List.of(), "今天告警多吗", 1L, "trace-5");
-        assertEquals("今天告警多吗", badJsonRes.rewrittenQuery());
-        assertFalse(badJsonRes.ambiguous());
-        assertEquals(1.0, badJsonRes.confidence());
+        QueryRewriteResult res = service.rewrite("sess-j", List.of(), "今天告警多吗", 1L, "trace-j");
+
+        assertEquals("今天告警多吗", res.rewrittenQuery());
+        assertEquals(DomainIntent.AMBIGUOUS, res.domainIntent());
+        assertFalse(res.ambiguous());
+        assertEquals(1.0, res.confidence());
+    }
+
+    @Test
+    void blankQueryShouldFallBackWithoutCallingModel() {
+        QueryRewriteResult res = service.rewrite("sess-blank", List.of(), "   ", 1L, "trace-blank");
+
+        assertEquals("   ", res.rewrittenQuery());
+        assertEquals(DomainIntent.AMBIGUOUS, res.domainIntent());
+        verify(aiGatewayClient, never()).chat(anyLong(), anyString(), anyString(), anyString(),
+                anyString(), anyString(), anyString());
     }
 }

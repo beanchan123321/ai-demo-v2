@@ -6,9 +6,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * ai-agent-service 运行时配置属性。
@@ -47,8 +50,21 @@ public class AiAgentProperties {
     private int toolTimeoutMs = 15000;
     /** AI 推理读超时（毫秒）：模型生成耗时常超过工具超时，必须独立配置 */
     private int aiChatTimeoutMs = 60000;
-    private String rewriteModelAlias = "intent-fast";
+    /**
+     * 兼容键：单一意图判定模型别名。
+     *
+     * <p>新配置请使用 {@link Intent#getRewriteModelAliases()}（支持降级链）。这里默认留空，
+     * 由 {@code application.yaml} / Nacos 提供本地兜底，Java 不再内置模型别名。
+     */
+    private String rewriteModelAlias = "";
     private double rewriteConfidenceThreshold = 0.7;
+    /**
+     * 前置意图判定（{@code AgentQueryRewriteService}）配置。
+     *
+     * <p>提示词、问候语快捷路径与模型别名链都属于会随环境变化的事实：换模型、改口径、
+     * 调词表只改配置，不动代码。
+     */
+    private Intent intent = new Intent();
     /**
      * 业务动作词 -> 访问路径片段。用于「今天多少人登录过」这类需要把中文动作词
      * 落到 URI 上的场景。字典放配置而不是代码：接入新的业务域时只改配置，
@@ -134,6 +150,43 @@ public class AiAgentProperties {
     public static class CapabilityRoute {
         private String capability;
         private String agentCode;
+    }
+
+    /**
+     * 前置意图判定配置。
+     *
+     * <p>所有字段默认留空：空问候语集合表示完全交给模型判定，空模型别名链表示未配置
+     * （编排层会跳过模型并回退原始问句，而不是抛错阻断主流程）。
+     */
+    @Data
+    public static class Intent {
+        /**
+         * 无历史单轮可直接短路为闲聊的问候语。
+         *
+         * <p>默认空集：意图识别以模型判定为准；配置后仅作为省一次模型调用的延迟优化。
+         */
+        private List<String> quickGreetings = new ArrayList<>();
+        /**
+         * 模型别名降级链：按顺序尝试，首个成功结果生效。
+         *
+         * <p>换模型只改这里；主模型异常或返回空时自动切下一个别名。
+         */
+        private List<String> rewriteModelAliases = new ArrayList<>();
+        /**
+         * 重写/意图判定的系统提示词模板。
+         *
+         * <p>支持 {@code {threshold}} 占位符，由编排层填入当前置信度阈值。留空时使用代码内置的
+         * 结构化兜底提示词（只描述输出契约，不含业务话术）。
+         */
+        private String rewriteSystemPrompt = "";
+        /**
+         * 有历史对话时的用户提示词模板，支持 {@code {history}} 与 {@code {question}} 占位符。
+         */
+        private String userPromptWithHistoryTemplate = "";
+        /**
+         * 无历史对话时的用户提示词模板，支持 {@code {question}} 占位符。
+         */
+        private String userPromptWithoutHistoryTemplate = "";
     }
 
     /**
@@ -776,6 +829,66 @@ public class AiAgentProperties {
         }
         return supervisorBlockedTools.stream()
                 .anyMatch(code -> code != null && toolCode.trim().equalsIgnoreCase(code.trim()));
+    }
+
+    /**
+     * 意图判定模型别名降级链：{@code intent.rewrite-model-aliases} 优先，未配置时兼容旧的单模型键。
+     *
+     * <p>去空、去重并保持配置顺序；全部为空返回空列表，由调用方走显式兜底。
+     */
+    public List<String> resolveRewriteModelAliases() {
+        List<String> resolved = new ArrayList<>();
+        if (intent != null && intent.getRewriteModelAliases() != null) {
+            for (String alias : intent.getRewriteModelAliases()) {
+                addAlias(resolved, alias);
+            }
+        }
+        if (resolved.isEmpty()) {
+            addAlias(resolved, rewriteModelAlias);
+        }
+        return List.copyOf(resolved);
+    }
+
+    /** 意图判定问候语快捷路径（小写归一）；默认空集表示完全交给模型判定。 */
+    public Set<String> resolveQuickGreetings() {
+        if (intent == null || intent.getQuickGreetings() == null || intent.getQuickGreetings().isEmpty()) {
+            return Set.of();
+        }
+        Set<String> greetings = new HashSet<>();
+        for (String item : intent.getQuickGreetings()) {
+            if (item != null && !item.isBlank()) {
+                greetings.add(item.trim().toLowerCase(Locale.ROOT));
+            }
+        }
+        return Set.copyOf(greetings);
+    }
+
+    /** 意图判定系统提示词；未配置返回空串，由编排层使用内置结构化兜底提示词。 */
+    public String resolveRewriteSystemPrompt() {
+        return intent == null || intent.getRewriteSystemPrompt() == null
+                ? "" : intent.getRewriteSystemPrompt().trim();
+    }
+
+    /** 有历史对话时的用户提示词模板；未配置返回空串，由编排层使用内置兜底模板。 */
+    public String resolveUserPromptWithHistoryTemplate() {
+        return intent == null || intent.getUserPromptWithHistoryTemplate() == null
+                ? "" : intent.getUserPromptWithHistoryTemplate().trim();
+    }
+
+    /** 无历史对话时的用户提示词模板；未配置返回空串，由编排层使用内置兜底模板。 */
+    public String resolveUserPromptWithoutHistoryTemplate() {
+        return intent == null || intent.getUserPromptWithoutHistoryTemplate() == null
+                ? "" : intent.getUserPromptWithoutHistoryTemplate().trim();
+    }
+
+    private static void addAlias(List<String> target, String alias) {
+        if (alias == null || alias.isBlank()) {
+            return;
+        }
+        String trimmed = alias.trim();
+        if (!target.contains(trimmed)) {
+            target.add(trimmed);
+        }
     }
 
 }

@@ -144,6 +144,20 @@ class AiAgentPropertiesBindingTest {
         assertEquals("确认", fallback.resolveConfirmReplyToken());
         assertEquals("取消", fallback.resolveCancelReplyToken());
 
+        // 意图判定配置：提示词、问候语快捷路径与模型降级链都属于环境事实，必须能从 yaml 绑定
+        AiAgentProperties.Intent intent = properties.getIntent();
+        assertNotNull(intent);
+        assertFalse(intent.getRewriteSystemPrompt().isBlank());
+        assertTrue(intent.getRewriteSystemPrompt().contains("{threshold}"));
+        assertTrue(intent.getUserPromptWithHistoryTemplate().contains("{history}"));
+        assertTrue(intent.getUserPromptWithHistoryTemplate().contains("{question}"));
+        assertTrue(intent.getUserPromptWithoutHistoryTemplate().contains("{question}"));
+        assertEquals(List.of("intent-fast"), properties.resolveRewriteModelAliases());
+        assertTrue(properties.resolveQuickGreetings().isEmpty(),
+                "默认空问候语集合表示意图识别完全交给模型");
+        assertEquals("", properties.getRewriteModelAlias(),
+                "旧单模型键默认留空，避免代码内置模型别名");
+
         // 接口层错误文案来自配置：同一语义只有一个键，模板占位符留给代码填运行时事实
         AiAgentProperties.ErrorMessages errorMessages = properties.getErrorMessages();
         assertNotNull(errorMessages);
@@ -177,5 +191,24 @@ class AiAgentPropertiesBindingTest {
         assertEquals("自定义：运行不存在", properties.getErrorMessages().getRunNotFound());
         assertEquals("无权使用 {tool}", properties.getErrorMessages().getToolNotPermitted());
         assertEquals("审批已拒绝", properties.getErrorMessages().getRunHintApprovalRejected());
+    }
+
+    @Test
+    @DisplayName("intent 模型降级链去空去重且兼容旧单模型键")
+    void intentAliasChainKeepsOrderAndFallsBackToLegacyKey() {
+        AiAgentProperties properties = new AiAgentProperties();
+        properties.getIntent().setRewriteModelAliases(
+                java.util.Arrays.asList(" primary ", "", "backup", "primary", null));
+        assertEquals(List.of("primary", "backup"), properties.resolveRewriteModelAliases(),
+                "去空去重后保持配置顺序，作为降级顺序");
+
+        AiAgentProperties legacyOnly = new AiAgentProperties();
+        legacyOnly.setRewriteModelAlias(" legacy-model ");
+        assertEquals(List.of("legacy-model"), legacyOnly.resolveRewriteModelAliases(),
+                "未配置新键时兼容旧的单模型键");
+
+        AiAgentProperties neither = new AiAgentProperties();
+        assertTrue(neither.resolveRewriteModelAliases().isEmpty(),
+                "两处都未配置时返回空链，由调用方走显式兜底");
     }
 }

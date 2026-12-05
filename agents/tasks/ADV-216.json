@@ -1,0 +1,98 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-216",
+  "from": "main_orchestrator",
+  "to": "backend_developer",
+  "execution_mode": "STANDARD",
+  "goal": "B10-1：意图判定去关键词，把问候语快捷路径、重写系统提示词、用户提示词模板、模型别名降级链全部改为配置驱动，让换模型与改口径成为数据决策而不是代码改动。",
+  "acceptance": [
+    {
+      "id": "AC-216-1",
+      "input": "ai-agent.intent.quick-greetings 未配置",
+      "expected": "问候语不再走关键词短路，统一进入模型判定"
+    },
+    {
+      "id": "AC-216-2",
+      "input": "配置了问候语集合",
+      "expected": "无历史单轮命中时短路为 CHITCHAT，行为与原有逻辑一致"
+    },
+    {
+      "id": "AC-216-3",
+      "input": "查看 AgentQueryRewriteService 源码",
+      "expected": "不再持有整段中文系统提示词、问候语集合与提示词分段标签；提示词与模板来自 ai-agent.intent.* 配置"
+    },
+    {
+      "id": "AC-216-4",
+      "input": "主模型别名调用抛异常或返回空",
+      "expected": "按 rewrite-model-aliases 顺序自动切下一个别名，首个成功结果生效"
+    },
+    {
+      "id": "AC-216-5",
+      "input": "全部模型别名失败或别名链为空",
+      "expected": "回退原始 query + AMBIGUOUS，记录告警，不阻断主流程"
+    },
+    {
+      "id": "AC-216-6",
+      "input": "mvn -o -pl api/ai-agent-service -am test",
+      "expected": "全部通过；中文字面量台账债务只减不增"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/ai-agent-service/**",
+      "docs/architecture/ai-agent-platform/**"
+    ],
+    "forbidden": [
+      "common/**",
+      "gateway/**",
+      "web/**",
+      "ops/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/backend-standards.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-b10-b11.md",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentQueryRewriteService.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java"
+  ],
+  "verify": [
+    "java-compile",
+    "java-verify",
+    "agent-audit"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentQueryRewriteService.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java",
+    "api/ai-agent-service/src/main/resources/application.yaml",
+    "api/ai-agent-service/src/test/java/com/aidemo/api/agent/AgentQueryRewriteServiceTest.java"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": "ADV-214",
+    "task_key": "ADV-216",
+    "parent_key": "ADV-214",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "EXISTING_ISSUE"
+  },
+  "status": "RUNNING"
+}
