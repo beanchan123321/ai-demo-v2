@@ -91,7 +91,7 @@
     "story_key": "ADV-210",
     "task_key": "ADV-212",
     "parent_key": "ADV-210",
-    "status": "IN_PROGRESS",
+    "status": "DONE",
     "assignee": "beanchan",
     "verified_at": "2026-12-05",
     "verification": [
@@ -101,5 +101,12 @@
     ],
     "duplicate_check": "NO_DUPLICATE"
   },
-  "status": "RUNNING"
+  "status": "PASS",
+  "evidence": {
+    "recorded_at": "2026-12-05",
+    "tests": "mvn -o -pl api/ai-agent-service -am test，0 失败（含新增 ToolResponseCacheTest 8 项）",
+    "gitnexus": "detect-changes --scope all：26 files / 187 symbols / Affected processes: 0 / Risk level: low",
+    "nacos": "ai-agent-service.yaml 补 allowed-tool-services / builtin-tool-codes / cacheable-tool-codes / tool-cache-ttl-ms / feedback.tool-unavailable-hint / error-messages.* 共 8 键，回读 8681 字符一致",
+    "commit": "6a21e4e"
+  }
 }

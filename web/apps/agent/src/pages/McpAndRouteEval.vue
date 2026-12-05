@@ -725,6 +725,19 @@
             placeholder="{&quot;type&quot;:&quot;object&quot;,&quot;properties&quot;:{}}"
           />
         </el-form-item>
+        <el-form-item label="请求体模板（可选，JSON）">
+          <el-input
+            v-model="toolForm.requestBodyTemplate"
+            type="textarea"
+            :rows="4"
+            class="mono-input"
+            placeholder="{&quot;params&quot;: {{params}}, &quot;approvalTicketId&quot;: {{approvalTicketId}}}"
+          />
+          <p class="form-hint">
+            支持 <code v-pre>{{name}}</code> / <code v-pre>{{params}}</code> / <code v-pre>{{rest}}</code>
+            占位符；留空表示把路径参数之外的入参原样作为请求体。路径占位符（如 <code v-pre>{classCode}</code>）会自动从请求体剔除。
+          </p>
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="toolDialogVisible = false">
@@ -998,6 +1011,7 @@ const toolForm = reactive({
   requiredPerm: '',
   ontologyClassCode: '',
   inputSchemaJson: '{"type":"object","properties":{}}',
+  requestBodyTemplate: '',
   enabled: true
 });
 
@@ -1147,6 +1161,7 @@ function openToolDialog(row) {
       requiredPerm: row.requiredPerm || '',
       ontologyClassCode: row.ontologyClassCode || '',
       inputSchemaJson: formattedSchema,
+      requestBodyTemplate: formatTemplate(row.requestBodyTemplate),
       enabled: row.enabled !== false
     });
   } else {
@@ -1163,10 +1178,36 @@ function openToolDialog(row) {
       requiredPerm: '',
       ontologyClassCode: '',
       inputSchemaJson: '{\n  "type": "object",\n  "properties": {}\n}',
+      requestBodyTemplate: '',
       enabled: true
     });
   }
   toolDialogVisible.value = true;
+}
+
+function formatTemplate(raw) {
+  if (!raw || !String(raw).trim()) return '';
+  try {
+    return JSON.stringify(JSON.parse(raw), null, 2);
+  } catch {
+    return String(raw);
+  }
+}
+
+function validateBodyTemplate(template) {
+  const text = String(template || '').trim();
+  if (!text) return null;
+  const probe = text.replace(/\{\{[A-Za-z0-9_]+\}\}/g, 'null');
+  let parsed;
+  try {
+    parsed = JSON.parse(probe);
+  } catch {
+    return '请求体模板在占位符替换后不是合法 JSON';
+  }
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return '请求体模板必须是一个 JSON 对象';
+  }
+  return null;
 }
 
 async function handleSaveTool() {
@@ -1178,6 +1219,11 @@ async function handleSaveTool() {
     JSON.parse(toolForm.inputSchemaJson || '{}');
   } catch {
     notifyWarning('入参 JSON Schema 格式不合法');
+    return;
+  }
+  const templateError = validateBodyTemplate(toolForm.requestBodyTemplate);
+  if (templateError) {
+    notifyWarning(templateError);
     return;
   }
   savingTool.value = true;
@@ -1194,6 +1240,7 @@ async function handleSaveTool() {
       requiredPerm: toolForm.requiredPerm.trim(),
       ontologyClassCode: toolForm.ontologyClassCode.trim(),
       inputSchemaJson: toolForm.inputSchemaJson,
+      requestBodyTemplate: toolForm.requestBodyTemplate.trim(),
       enabled: toolForm.enabled
     });
     notifySuccess('工具配置已保存');
@@ -1400,6 +1447,20 @@ onMounted(loadAll);
 .mono-input :deep(textarea) {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
+}
+
+.form-hint {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ai-text-muted, #6b7280);
+}
+
+.form-hint code {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--ai-bg-faint, rgba(0, 0, 0, 0.04));
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 .schema-pre {
