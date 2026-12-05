@@ -210,4 +210,47 @@
         WHERE tenant_id = #{tenantId}
         ORDER BY id DESC
     </select>
+
+    <!-- 启用动作清单：Agent 发现层专用，停用动作不参与发现；管理端 listActions 语义保持不变 -->
+    <select id="listAvailableActions" resultType="com.aidemo.api.ontology.entity.OntAction">
+        SELECT id, tenant_id, class_id, action_code, action_name, aliases_json, description,
+               target_type, target_code, target_service, http_method, endpoint_path,
+               param_mapping_json, required_perm_code, require_approval,
+               risk_level, requires_confirmation, confusable_with, required_slots,
+               drift_status, enabled, created_at, updated_at
+        FROM ont_action
+        WHERE tenant_id = #{tenantId} AND enabled = 1
+        <if test="classId != null">
+            AND class_id = #{classId}
+        </if>
+        ORDER BY id DESC
+    </select>
+
+    <!-- 目录批量计数：一次查询按 class_id 聚合，避免按类 N+1 -->
+    <select id="countDataBindingsByClass" resultType="com.aidemo.api.ontology.mapper.OntBindingMapper$ClassCount">
+        SELECT class_id AS classId,
+               COUNT(*) AS total,
+               SUM(CASE WHEN enabled = 1 THEN 1 ELSE 0 END) AS enabled
+        FROM ont_data_binding
+        WHERE tenant_id = #{tenantId}
+        GROUP BY class_id
+    </select>
+
+    <select id="countKnowledgeBindingsByClass" resultType="com.aidemo.api.ontology.mapper.OntBindingMapper$ClassCount">
+        SELECT class_id AS classId,
+               COUNT(*) AS total,
+               SUM(CASE WHEN enabled = 1 THEN 1 ELSE 0 END) AS enabled
+        FROM ont_knowledge_binding
+        WHERE tenant_id = #{tenantId}
+        GROUP BY class_id
+    </select>
+
+    <select id="countActionsByClass" resultType="com.aidemo.api.ontology.mapper.OntBindingMapper$ClassCount">
+        SELECT class_id AS classId,
+               COUNT(*) AS total,
+               SUM(CASE WHEN enabled = 1 THEN 1 ELSE 0 END) AS enabled
+        FROM ont_action
+        WHERE tenant_id = #{tenantId}
+        GROUP BY class_id
+    </select>
 </mapper>

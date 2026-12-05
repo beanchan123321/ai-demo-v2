@@ -48,6 +48,12 @@ public class OntologyHubController {
         return Result.success(modelService.classTree());
     }
 
+    @OperationLog(module = "企业本体中枢", operation = "查询本体类目录", description = "按编码去重返回可用本体类及其绑定计数，供 Agent 发现使用")
+    @GetMapping("/classes/catalog")
+    public Result<OntologyHubDtos.ClassCatalogVO> classCatalog() {
+        return Result.success(bindingService.classCatalog());
+    }
+
     @OperationLog(module = "企业本体中枢", operation = "查询本体类详情", description = "查询指定本体概念类详情")
     @PostMapping("/classes/detail")
     public Result<OntClass> classDetail(@Valid @RequestBody OntologyDtos.IdReq req) {
@@ -176,6 +182,12 @@ public class OntologyHubController {
     @PostMapping("/actions/list")
     public Result<List<OntAction>> listActions(@RequestBody(required = false) OntologyDtos.BindingQueryReq req) {
         return Result.success(bindingService.listActions(req != null ? req.classId() : null));
+    }
+
+    @OperationLog(module = "企业本体中枢", operation = "查询可用行动", description = "仅返回启用中的本体行动，供 Agent 动作发现使用")
+    @PostMapping("/actions/available")
+    public Result<List<OntAction>> listAvailableActions(@RequestBody(required = false) OntologyDtos.BindingQueryReq req) {
+        return Result.success(bindingService.listAvailableActions(req != null ? req.classId() : null));
     }
 
     @OperationLog(module = "企业本体中枢", operation = "保存行动绑定", description = "新增或更新本体行动绑定及权限审批护栏")

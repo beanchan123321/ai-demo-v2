@@ -2,7 +2,9 @@ package com.aidemo.api.ontology.service;
 
 import com.aidemo.api.ontology.config.TenantContext;
 import com.aidemo.api.ontology.dto.OntologyDtos;
+import com.aidemo.api.ontology.dto.OntologyHubDtos;
 import com.aidemo.api.ontology.entity.OntAction;
+import com.aidemo.api.ontology.entity.OntClass;
 import com.aidemo.api.ontology.entity.OntDataBinding;
 import com.aidemo.api.ontology.entity.OntKnowledgeBinding;
 import com.aidemo.api.ontology.mapper.OntBindingMapper;
@@ -15,7 +17,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * 本体三绑定（数据绑定 / 知识绑定 / 行动绑定）CRUD 与租户隔离服务。
@@ -141,20 +147,111 @@ public class OntBindingService {
     // ---- Action Binding ----
     public List<OntAction> listActions(Long classId) {
         long tenantId = TenantContext.tenantId();
-        List<OntAction> actions = bindingMapper.listActions(tenantId, classId);
+        return enrichClassCodes(tenantId, bindingMapper.listActions(tenantId, classId));
+    }
+
+    /**
+     * 启用动作清单：Agent 发现层使用，只返回 enabled 动作。
+     *
+     * <p>管理端 {@link #listActions(Long)} 保持全量语义（含停用动作）不变。
+     */
+    public List<OntAction> listAvailableActions(Long classId) {
+        long tenantId = TenantContext.tenantId();
+        return enrichClassCodes(tenantId, bindingMapper.listAvailableActions(tenantId, classId));
+    }
+
+    /**
+     * 本体类目录：让调用方先发现「有哪些本体类」，再决定查语义上下文或预览对象。
+     *
+     * <p>同一编码的租户扩展与平台基线按编码去重，租户优先；计数为合并后的启用/总量，
+     * 与语义上下文实际可见的绑定保持一致，且全部走批量聚合查询，不做按类 N+1。
+     */
+    public OntologyHubDtos.ClassCatalogVO classCatalog() {
+        long tenantId = TenantContext.tenantId();
+        List<OntClass> classes = classMapper.selectAllWithBaseline(tenantId);
+        if (classes == null || classes.isEmpty()) {
+            return new OntologyHubDtos.ClassCatalogVO(0L, List.of());
+        }
+        Map<Long, OntBindingMapper.ClassCount> dataCounts = indexByClass(bindingMapper.countDataBindingsByClass(tenantId));
+        Map<Long, OntBindingMapper.ClassCount> knowledgeCounts = indexByClass(bindingMapper.countKnowledgeBindingsByClass(tenantId));
+        Map<Long, OntBindingMapper.ClassCount> actionCounts = indexByClass(bindingMapper.countActionsByClass(tenantId));
+
+        Map<String, List<OntClass>> grouped = new LinkedHashMap<>();
+        for (OntClass item : classes) {
+            if (item == null || item.getCode() == null || item.getCode().isBlank()) {
+                continue;
+            }
+            grouped.computeIfAbsent(item.getCode().trim(), key -> new ArrayList<>()).add(item);
+        }
+
+        List<OntologyHubDtos.ClassCatalogItem> items = new ArrayList<>(grouped.size());
+        for (Map.Entry<String, List<OntClass>> entry : grouped.entrySet()) {
+            List<OntClass> group = entry.getValue();
+            OntClass primary = group.stream()
+                    .filter(c -> c.getTenantId() != null && c.getTenantId() == tenantId)
+                    .findFirst()
+                    .orElse(group.getFirst());
+            long dataEnabled = 0L;
+            long knowledgeEnabled = 0L;
+            long actionEnabled = 0L;
+            long actionTotal = 0L;
+            for (OntClass member : group) {
+                dataEnabled += enabledOf(dataCounts.get(member.getId()));
+                knowledgeEnabled += enabledOf(knowledgeCounts.get(member.getId()));
+                OntBindingMapper.ClassCount actionStat = actionCounts.get(member.getId());
+                actionEnabled += enabledOf(actionStat);
+                actionTotal += totalOf(actionStat);
+            }
+            items.add(new OntologyHubDtos.ClassCatalogItem(
+                    primary.getId(),
+                    entry.getKey(),
+                    primary.getName(),
+                    primary.getApprovalStatus(),
+                    Boolean.TRUE.equals(primary.getIsPlatformBase()),
+                    dataEnabled,
+                    actionEnabled,
+                    actionTotal,
+                    knowledgeEnabled,
+                    dataEnabled > 0));
+        }
+        return new OntologyHubDtos.ClassCatalogVO(items.size(), items);
+    }
+
+    private Map<Long, OntBindingMapper.ClassCount> indexByClass(List<OntBindingMapper.ClassCount> rows) {
+        Map<Long, OntBindingMapper.ClassCount> index = new HashMap<>();
+        if (rows == null) {
+            return index;
+        }
+        for (OntBindingMapper.ClassCount row : rows) {
+            if (row != null && row.getClassId() != null) {
+                index.put(row.getClassId(), row);
+            }
+        }
+        return index;
+    }
+
+    private static long enabledOf(OntBindingMapper.ClassCount row) {
+        return row == null || row.getEnabled() == null ? 0L : row.getEnabled();
+    }
+
+    private static long totalOf(OntBindingMapper.ClassCount row) {
+        return row == null || row.getTotal() == null ? 0L : row.getTotal();
+    }
+
+    private List<OntAction> enrichClassCodes(long tenantId, List<OntAction> actions) {
         if (actions == null || actions.isEmpty()) {
             return actions;
         }
         // 动作清单只带数字 classId，调用方（尤其是模型）会误把它当成 classCode 回传。
         // 这里补上所属本体类编码，让清单本身就是可直接使用的契约。
-        java.util.Map<Long, String> codeCache = new java.util.HashMap<>();
+        Map<Long, String> codeCache = new HashMap<>();
         for (OntAction action : actions) {
             Long ownerId = action.getClassId();
             if (ownerId == null) {
                 continue;
             }
             if (!codeCache.containsKey(ownerId)) {
-                var owner = classMapper.selectById(tenantId, ownerId);
+                OntClass owner = classMapper.selectById(tenantId, ownerId);
                 if (owner == null) {
                     owner = classMapper.selectById(0L, ownerId);
                 }

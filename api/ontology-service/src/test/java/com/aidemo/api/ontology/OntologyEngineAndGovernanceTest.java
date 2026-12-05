@@ -16,6 +16,7 @@ import com.aidemo.api.ontology.mapper.OntClassMapper;
 import com.aidemo.api.ontology.mapper.OntPropertyMapper;
 import com.aidemo.api.ontology.mapper.OntRelationMapper;
 import com.aidemo.api.ontology.service.OntGovernanceService;
+import com.aidemo.api.ontology.service.OntBindingService;
 import com.aidemo.api.ontology.service.OntSemanticEngineService;
 import com.aidemo.api.ontology.service.OntologyCacheService;
 import com.aidemo.api.ontology.service.OntologyEventPublisher;
@@ -72,6 +73,7 @@ class OntologyEngineAndGovernanceTest {
     private OntologyEventPublisher eventPublisher;
     private OntSemanticEngineService semanticEngineService;
     private OntGovernanceService governanceService;
+    private OntBindingService bindingService;
     private ObjectMapper objectMapper;
 
     @BeforeEach
@@ -89,6 +91,7 @@ class OntologyEngineAndGovernanceTest {
                 semanticEngineService, downstreamClient, eventPublisher,
                 properties, new SnowflakeIdGenerator(1, 1), objectMapper,
                 new ActionDriftRules(objectMapper));
+        bindingService = new OntBindingService(bindingMapper, classMapper, new SnowflakeIdGenerator(1, 1));
         TenantContext.set(new TenantContext.Ctx(1L, 1001L, Set.of("ops:restart")));
     }
 
@@ -490,6 +493,76 @@ class OntologyEngineAndGovernanceTest {
         verify(bindingMapper, org.mockito.Mockito.never()).updateActionDrift(1L, 612L, "DRIFTED");
     }
 
+    @Test
+    void classCatalogShouldDeduplicateByCodeAndKeepClassesWithoutActions() {
+        OntClass baseline = ontClass(10L, 0L, "order", "订单", true);
+        OntClass tenantExt = ontClass(11L, 1L, "order", "企业订单", false);
+        OntClass exceptionLog = ontClass(21L, 1L, "ExceptionLog", "异常日志", false);
+
+        when(classMapper.selectAllWithBaseline(1L)).thenReturn(List.of(tenantExt, baseline, exceptionLog));
+        when(bindingMapper.countDataBindingsByClass(1L))
+                .thenReturn(List.of(classCount(10L, 1L, 1L), classCount(11L, 2L, 1L)));
+        when(bindingMapper.countKnowledgeBindingsByClass(1L)).thenReturn(List.of(classCount(11L, 1L, 1L)));
+        when(bindingMapper.countActionsByClass(1L)).thenReturn(List.of(classCount(10L, 2L, 1L)));
+
+        OntologyHubDtos.ClassCatalogVO catalog = bindingService.classCatalog();
+
+        assertEquals(2, catalog.total());
+        OntologyHubDtos.ClassCatalogItem order = catalog.items().stream()
+                .filter(i -> "order".equals(i.classCode())).findFirst().orElseThrow();
+        assertEquals("企业订单", order.className());
+        assertFalse(order.platformBase());
+        assertEquals(2L, order.dataBindingCount());
+        assertEquals(1L, order.knowledgeBindingCount());
+        assertEquals(1L, order.actionCount());
+        assertEquals(2L, order.actionTotal());
+        assertTrue(order.previewable());
+
+        OntologyHubDtos.ClassCatalogItem log = catalog.items().stream()
+                .filter(i -> "ExceptionLog".equals(i.classCode())).findFirst().orElseThrow();
+        assertEquals(0L, log.actionCount());
+        assertEquals(0L, log.actionTotal());
+        assertEquals(0L, log.dataBindingCount());
+        assertFalse(log.previewable());
+    }
+
+    @Test
+    void availableActionsShouldQueryEnabledOnlyAndEnrichClassCode() {
+        OntAction enabled = new OntAction();
+        enabled.setId(701L);
+        enabled.setTenantId(1L);
+        enabled.setClassId(21L);
+        enabled.setActionCode("query_exception_log");
+        enabled.setEnabled(true);
+        when(bindingMapper.listAvailableActions(1L, null)).thenReturn(List.of(enabled));
+        when(classMapper.selectById(1L, 21L)).thenReturn(ontClass(21L, 1L, "ExceptionLog", "异常日志", false));
+
+        List<OntAction> actions = bindingService.listAvailableActions(null);
+
+        assertEquals(1, actions.size());
+        assertEquals("ExceptionLog", actions.getFirst().getClassCode());
+        verify(bindingMapper, org.mockito.Mockito.never()).listActions(1L, null);
+    }
+
+    @Test
+    void managementActionListShouldStillReturnDisabledActions() {
+        OntAction disabled = new OntAction();
+        disabled.setId(702L);
+        disabled.setTenantId(1L);
+        disabled.setClassId(21L);
+        disabled.setActionCode("legacy_exception_query");
+        disabled.setEnabled(false);
+        when(bindingMapper.listActions(1L, null)).thenReturn(List.of(disabled));
+        when(classMapper.selectById(1L, 21L)).thenReturn(ontClass(21L, 1L, "ExceptionLog", "异常日志", false));
+
+        List<OntAction> actions = bindingService.listActions(null);
+
+        assertEquals(1, actions.size());
+        assertFalse(actions.getFirst().getEnabled());
+        assertEquals("ExceptionLog", actions.getFirst().getClassCode());
+        verify(bindingMapper, org.mockito.Mockito.never()).listAvailableActions(1L, null);
+    }
+
     private void registerDriftMessages() {
         properties.getMessages().put("action-drift-synced", "动作结构校验通过");
         properties.getMessages().put("action-drift-target-disabled", "关联 Tool/Skill 已停用或不存在");
@@ -533,5 +606,24 @@ class OntologyEngineAndGovernanceTest {
         binding.setDisplayField("name");
         binding.setEnabled(true);
         return binding;
+    }
+
+    private static OntClass ontClass(long id, long tenantId, String code, String name, boolean platformBase) {
+        OntClass item = new OntClass();
+        item.setId(id);
+        item.setTenantId(tenantId);
+        item.setCode(code);
+        item.setName(name);
+        item.setApprovalStatus("APPROVED");
+        item.setIsPlatformBase(platformBase);
+        return item;
+    }
+
+    private static OntBindingMapper.ClassCount classCount(long classId, long total, long enabled) {
+        OntBindingMapper.ClassCount row = new OntBindingMapper.ClassCount();
+        row.setClassId(classId);
+        row.setTotal(total);
+        row.setEnabled(enabled);
+        return row;
     }
 }

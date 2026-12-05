@@ -4,6 +4,7 @@ import com.aidemo.api.ontology.entity.OntAction;
 import com.aidemo.api.ontology.entity.OntDataBinding;
 import com.aidemo.api.ontology.entity.OntKnowledgeBinding;
 import com.aidemo.api.ontology.entity.OntVersionSnapshot;
+import lombok.Data;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -32,6 +33,7 @@ public interface OntBindingMapper {
 
     // Action Binding
     List<OntAction> listActions(@Param("tenantId") long tenantId, @Param("classId") Long classId);
+    List<OntAction> listAvailableActions(@Param("tenantId") long tenantId, @Param("classId") Long classId);
     OntAction findAction(@Param("tenantId") long tenantId, @Param("id") long id);
     OntAction findActionByCode(@Param("tenantId") long tenantId, @Param("actionCode") String actionCode);
     int insertAction(OntAction item);
@@ -44,4 +46,19 @@ public interface OntBindingMapper {
     int insertSnapshot(OntVersionSnapshot snapshot);
     OntVersionSnapshot findSnapshotById(@Param("tenantId") long tenantId, @Param("id") long id);
     List<OntVersionSnapshot> listSnapshots(@Param("tenantId") long tenantId);
+
+    // Catalog Aggregation（批量计数，避免按类 N+1）
+    List<ClassCount> countDataBindingsByClass(@Param("tenantId") long tenantId);
+    List<ClassCount> countKnowledgeBindingsByClass(@Param("tenantId") long tenantId);
+    List<ClassCount> countActionsByClass(@Param("tenantId") long tenantId);
+
+    /**
+     * 按本体类聚合的计数行：total 为该类绑定总数，enabled 为启用数。
+     */
+    @Data
+    class ClassCount {
+        private Long classId;
+        private Long total;
+        private Long enabled;
+    }
 }

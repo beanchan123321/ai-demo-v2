@@ -276,4 +276,28 @@ public final class OntologyHubDtos {
             String versionTag,
             long timestamp
     ) {}
+
+    /**
+     * 本体类目录条目：供调用方（尤其 Agent）在不预先知道 classCode 的情况下发现可用本体类。
+     *
+     * <p>同一编码的租户扩展与平台基线合并为一条，计数为合并后的启用/总量，
+     * 与语义上下文实际可见的数据、知识、动作保持一致。
+     */
+    public record ClassCatalogItem(
+            Long classId,
+            String classCode,
+            String className,
+            String approvalStatus,
+            boolean platformBase,
+            long dataBindingCount,
+            long actionCount,
+            long actionTotal,
+            long knowledgeBindingCount,
+            boolean previewable
+    ) {}
+
+    public record ClassCatalogVO(
+            long total,
+            List<ClassCatalogItem> items
+    ) {}
 }
