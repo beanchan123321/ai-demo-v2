@@ -81,7 +81,7 @@
     "story_key": "ADV-214",
     "task_key": "ADV-217",
     "parent_key": "ADV-214",
-    "status": "IN_PROGRESS",
+    "status": "DONE",
     "assignee": "beanchan",
     "verified_at": "2026-12-05",
     "verification": [
@@ -91,5 +91,17 @@
     ],
     "duplicate_check": "EXISTING_ISSUE"
   },
-  "status": "RUNNING"
+  "status": "PASS",
+  "evidence": {
+    "recorded_at": "2026-12-05",
+    "commit": "2ec6261",
+    "module_test": "mvn -o -pl api/ai-agent-service -am test -q：178 例，0 失败 0 错误",
+    "baseline": "intent-fast 连跑 21/21（100%），第三轮复跑仍 21/21",
+    "first_run": "首次跑通时 20/21（coref-02 指代未替换），调提示词后修复",
+    "variance": "中间一轮出现 chat-03 误判 CHITCHAT→AMBIGUOUS、admin-01 ambiguous 标志抖动；补强提示词后连续多轮 100%",
+    "e2e": "quality/agent-e2e 8/8 PASS（baseline-20261205-165522.json）",
+    "chinese_literal_ledger": "新增文件 0 条中文业务话术；内部提示改英文，未扩大台账",
+    "gitnexus": "detect_changes 两次 Transport closed，改用 git diff 人工复核（新增 4 文件 + 5 处改动，无跨写域）",
+    "live_env": "ai-v2-ai-agent-service healthy；Nacos ai-agent-service.yaml 已推送 intent 段"
+  }
 }
