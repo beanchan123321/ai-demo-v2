@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "properties": {
+    "agentCode": {"type": "string"},
+    "skillCode": {"type": "string"}
+  },
+  "required": ["agentCode"]
+}

@@ -10,16 +10,16 @@ import java.util.List;
 public class SkillSaveReq {
     private Long id;
 
-    @NotBlank(message = "code 不能为空")
+    @NotBlank(message = "{validation-skill-code-required}")
     private String code;
 
-    @NotBlank(message = "name 不能为空")
+    @NotBlank(message = "{validation-skill-name-required}")
     private String name;
 
-    @NotBlank(message = "description 不能为空")
+    @NotBlank(message = "{validation-skill-description-required}")
     private String description;
 
-    @NotBlank(message = "instructionsMd 不能为空")
+    @NotBlank(message = "{validation-instructions-md-required}")
     private String instructionsMd;
 
     private String visibility = "TENANT";

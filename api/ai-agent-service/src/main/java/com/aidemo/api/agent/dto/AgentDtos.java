@@ -11,26 +11,27 @@ public final class AgentDtos {
     private AgentDtos() {
     }
 
-    public record IdReq(@NotNull(message = "id 不能为空") Long id) {}
+    public record IdReq(@NotNull(message = "{validation-id-required}") Long id) {}
 
-    public record ToggleReq(@NotNull(message = "id 不能为空") Long id, @NotNull(message = "enabled 不能为空") Boolean enabled) {}
+    public record ToggleReq(@NotNull(message = "{validation-id-required}") Long id,
+                            @NotNull(message = "{validation-enabled-required}") Boolean enabled) {}
 
     public record AgentQueryReq(String keyword, String roleType, Boolean enabled) {}
 
     public record SkillQueryReq(String keyword, String status) {}
 
-    public record SkillMdImportReq(@NotBlank(message = "markdown 不能为空") String markdown) {}
+    public record SkillMdImportReq(@NotBlank(message = "{validation-markdown-required}") String markdown) {}
 
     public record ToolQueryReq(String targetService, String riskLevel, Boolean enabled) {}
 
     public record ToolSaveReq(
             Long id,
-            @NotBlank(message = "工具编码不能为空") String code,
-            @NotBlank(message = "工具名称不能为空") String name,
-            @NotBlank(message = "工具描述不能为空") String description,
-            @NotBlank(message = "目标服务不能为空") String targetService,
-            @NotBlank(message = "请求方法不能为空") String httpMethod,
-            @NotBlank(message = "接口路径不能为空") String endpointPath,
+            @NotBlank(message = "{validation-tool-code-required}") String code,
+            @NotBlank(message = "{validation-tool-name-required}") String name,
+            @NotBlank(message = "{validation-tool-description-required}") String description,
+            @NotBlank(message = "{validation-target-service-required}") String targetService,
+            @NotBlank(message = "{validation-http-method-required}") String httpMethod,
+            @NotBlank(message = "{validation-endpoint-path-required}") String endpointPath,
             String inputSchemaJson,
             /** 请求体模板（JSON，支持 {{name}} / {{params}} / {{rest}} 占位符）；为空时透传剩余入参。 */
             String requestBodyTemplate,
@@ -41,8 +42,8 @@ public final class AgentDtos {
     ) {}
 
     public record RunStreamReq(
-            @NotNull(message = "agentId 不能为空") Long agentId,
-            @NotBlank(message = "message 不能为空") String message,
+            @NotNull(message = "{validation-agent-id-required}") Long agentId,
+            @NotBlank(message = "{validation-message-required}") String message,
             Long kbId,
             String sessionId
     ) {
@@ -116,21 +117,21 @@ public final class AgentDtos {
     }
 
     public record RunApproveReq(
-            @NotNull(message = "runId 不能为空") Long runId,
+            @NotNull(message = "{validation-run-id-required}") Long runId,
             Long stepId,
-            @NotNull(message = "approved 不能为空") Boolean approved,
+            @NotNull(message = "{validation-approved-required}") Boolean approved,
             String comment
     ) {}
 
     public record RunQueryReq(Long agentId, String status, Integer pageNum, Integer pageSize) {}
 
-    public record RunStepsReq(@NotNull(message = "runId 不能为空") Long runId) {}
+    public record RunStepsReq(@NotNull(message = "{validation-run-id-required}") Long runId) {}
 
-    public record RunCancelReq(@NotNull(message = "runId 不能为空") Long runId) {}
+    public record RunCancelReq(@NotNull(message = "{validation-run-id-required}") Long runId) {}
 
     public record DispatchActionReq(
-            @NotBlank(message = "targetType 不能为空") String targetType,
-            @NotBlank(message = "targetCode 不能为空") String targetCode,
+            @NotBlank(message = "{validation-target-type-required}") String targetType,
+            @NotBlank(message = "{validation-target-code-required}") String targetCode,
             java.util.Map<String, Object> params
     ) {}
 }

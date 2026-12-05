@@ -1,6 +1,7 @@
 package com.aidemo.api.agent.service;
 
 import com.aidemo.api.agent.client.AiGatewayClient;
+import com.aidemo.api.agent.config.AiAgentProperties;
 import com.aidemo.api.agent.config.AiAgentProperties.ErrorMessages;
 import com.aidemo.api.agent.config.TenantContext;
 import com.aidemo.api.agent.entity.AiAgent;
@@ -20,6 +21,9 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -34,16 +38,11 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class RouteEvalService {
 
-    private static final String ROUTE_EVAL_SCHEMA = """
-            {
-              "type": "object",
-              "properties": {
-                "agentCode": {"type": "string"},
-                "skillCode": {"type": "string"}
-              },
-              "required": ["agentCode"]
-            }
-            """;
+    private static final String AGENTS_PLACEHOLDER = "{agents}";
+    private static final String SKILLS_PLACEHOLDER = "{skills}";
+    /** 输出契约与线上意图判定共用资源目录，避免 schema 正文散落在 Java 里。 */
+    private static final String SCHEMA_RESOURCE = "/agent/route-eval-schema.json";
+    private static final String ROUTE_EVAL_SCHEMA = readClasspathResource(SCHEMA_RESOURCE);
 
     private final AiRouteEvalMapper evalMapper;
     private final AiAgentMapper agentMapper;
@@ -52,6 +51,7 @@ public class RouteEvalService {
     private final SnowflakeIdGenerator idGenerator;
     private final ObjectMapper objectMapper;
     private final AgentErrorMessages errors;
+    private final AiAgentProperties properties;
 
     public record CaseSaveReq(String question, String expectedAgentCode, String expectedSkillCode, String expectedToolCode) {}
 
@@ -95,10 +95,9 @@ public class RouteEvalService {
         List<AiAgent> specialists = agentMapper.listEnabledSpecialists(tenantId);
         List<AiSkill> skills = skillMapper.list(tenantId, null, "PUBLISHED");
 
-        StringBuilder sys = new StringBuilder("你是企业智能中枢路由评测器，请根据候选 Agent 与 Skill 目录，选择最匹配的 agentCode 和 skillCode（JSON输出）。\nAgents:\n");
-        specialists.forEach(a -> sys.append("- ").append(a.getCode()).append(": ").append(a.getDescription()).append('\n'));
-        sys.append("Skills:\n");
-        skills.forEach(s -> sys.append("- ").append(s.getCode()).append(": ").append(s.getDescription()).append('\n'));
+        String systemPrompt = renderSystemPrompt(specialists, skills);
+        String bizScene = properties.resolveRouteEvalBizScene();
+        String modelAlias = properties.resolveRouteEvalModelAlias();
 
         int agentHits = 0;
         int skillHits = 0;
@@ -109,8 +108,8 @@ public class RouteEvalService {
         for (AiRouteEvalCase c : cases) {
             long t0 = System.currentTimeMillis();
             AiGatewayClient.ChatResult res = aiGatewayClient.chat(
-                    tenantId, UUID.randomUUID().toString(), "route-eval",
-                    "intent-fast", sys.toString(), c.getQuestion(), ROUTE_EVAL_SCHEMA);
+                    tenantId, UUID.randomUUID().toString(), bizScene,
+                    modelAlias, systemPrompt, c.getQuestion(), ROUTE_EVAL_SCHEMA);
             long cost = System.currentTimeMillis() - t0;
             totalLatency += cost;
 
@@ -166,5 +165,42 @@ public class RouteEvalService {
         log.info("路由回归评测完成: tenantId={}, total={}, agentAcc={}, skillAcc={}",
                 tenantId, run.getTotalCases(), run.getAgentAccuracy(), run.getSkillAccuracy());
         return run;
+    }
+
+    /**
+     * 渲染评测提示词：模板正文来自配置，这里只负责把两个目录塞进占位符。
+     *
+     * <p>目录由「当前租户已启用的 Agent / 已发布的 Skill」实时生成，换专家或改描述不需要改代码；
+     * 模板缺占位符属于结构性错误，已在启动期被 {@code AiAgentConfigValidator} 拦截。
+     */
+    private String renderSystemPrompt(List<AiAgent> specialists, List<AiSkill> skills) {
+        String template = properties.resolveRouteEvalSystemPromptTemplate();
+        if (template.isEmpty()) {
+            throw new IllegalStateException(
+                    "缺少 ai-agent.route-eval.system-prompt-template：评测提示词只允许来自配置中心");
+        }
+        StringBuilder agents = new StringBuilder();
+        specialists.forEach(agent -> agents.append("- ").append(agent.getCode()).append(": ")
+                .append(nullToEmpty(agent.getDescription())).append('\n'));
+        StringBuilder skillCatalog = new StringBuilder();
+        skills.forEach(skill -> skillCatalog.append("- ").append(skill.getCode()).append(": ")
+                .append(nullToEmpty(skill.getDescription())).append('\n'));
+        return template.replace(AGENTS_PLACEHOLDER, agents.toString().stripTrailing())
+                .replace(SKILLS_PLACEHOLDER, skillCatalog.toString().stripTrailing());
+    }
+
+    private static String nullToEmpty(String value) {
+        return value == null ? "" : value;
+    }
+
+    private static String readClasspathResource(String path) {
+        try (InputStream in = RouteEvalService.class.getResourceAsStream(path)) {
+            if (in == null) {
+                throw new IllegalStateException("Missing classpath resource: " + path);
+            }
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).trim();
+        } catch (IOException ex) {
+            throw new IllegalStateException("Failed to read classpath resource: " + path, ex);
+        }
     }
 }

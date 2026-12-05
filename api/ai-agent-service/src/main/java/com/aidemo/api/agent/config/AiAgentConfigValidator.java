@@ -54,6 +54,9 @@ public class AiAgentConfigValidator implements InitializingBean {
         validateInteraction(missing);
         validateGovernance(missing);
         validatePromptFragments(missing);
+        validateIntent(missing);
+        validateRouteEval(missing);
+        validateValidationMessages(missing);
         validateNumericRanges(missing);
 
         if (!missing.isEmpty()) {
@@ -151,6 +154,68 @@ public class AiAgentConfigValidator implements InitializingBean {
                 missing.add("ai-agent.prompt-fragments." + id + ".text");
             }
         });
+    }
+
+    /**
+     * 意图判定配置：提示词正文与模型场景属于环境事实，Java 侧不再保留兜底正文。
+     *
+     * <p>模型别名链允许为空——空链表示「跳过模型判定、回退原始问句」，这是显式支持的
+     * 降级路径，因此不在此拦截。
+     */
+    private void validateIntent(List<String> missing) {
+        AiAgentProperties.Intent intent = properties.getIntent();
+        if (intent == null) {
+            missing.add("ai-agent.intent");
+            return;
+        }
+        requireText(missing, "ai-agent.intent.biz-scene", intent.getBizScene());
+        requireText(missing, "ai-agent.intent.rewrite-system-prompt", intent.getRewriteSystemPrompt());
+        requireText(missing, "ai-agent.intent.user-prompt-with-history-template",
+                intent.getUserPromptWithHistoryTemplate());
+        requireText(missing, "ai-agent.intent.user-prompt-without-history-template",
+                intent.getUserPromptWithoutHistoryTemplate());
+        requirePositive(missing, "ai-agent.intent.max-candidate-options", intent.getMaxCandidateOptions());
+    }
+
+    /**
+     * 路由评测配置：场景、模型别名与提示词模板全部外置。
+     *
+     * <p>模板必须同时包含 {@code {agents}} 与 {@code {skills}}：缺任一个，评测时目录会
+     * 静默缺失，指标失真却看不出来，因此当作结构性配置错误在启动期拦截。
+     */
+    private void validateRouteEval(List<String> missing) {
+        AiAgentProperties.RouteEval routeEval = properties.getRouteEval();
+        if (routeEval == null) {
+            missing.add("ai-agent.route-eval");
+            return;
+        }
+        requireText(missing, "ai-agent.route-eval.biz-scene", routeEval.getBizScene());
+        requireText(missing, "ai-agent.route-eval.model-alias", routeEval.getModelAlias());
+        requireText(missing, "ai-agent.route-eval.system-prompt-template", routeEval.getSystemPromptTemplate());
+        String template = routeEval.getSystemPromptTemplate();
+        if (template != null && !template.isBlank()) {
+            if (!template.contains("{agents}")) {
+                missing.add("ai-agent.route-eval.system-prompt-template.{agents}");
+            }
+            if (!template.contains("{skills}")) {
+                missing.add("ai-agent.route-eval.system-prompt-template.{skills}");
+            }
+        }
+    }
+
+    /**
+     * DTO 校验文案：注解里只写消息键，正文必须能在配置里找到。
+     *
+     * <p>键集合由 {@link ValidationMessageKeys} 从 DTO 注解反射收集，这里不维护第二份清单；
+     * 新增 DTO 字段即自动纳入校验，缺键会在启动期暴露，而不是等用户提交表单时才抛
+     * 「Unable to find property」。
+     */
+    private void validateValidationMessages(List<String> missing) {
+        for (String key : ValidationMessageKeys.collect()) {
+            if (properties.resolveValidationMessage(key).isEmpty()) {
+                missing.add("ai-agent.validation-messages." + key);
+            }
+        }
     }
 
     /**

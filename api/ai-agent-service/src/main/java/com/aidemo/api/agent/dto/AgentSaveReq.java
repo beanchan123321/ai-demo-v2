@@ -12,18 +12,18 @@ import java.util.List;
 public class AgentSaveReq {
     private Long id;
 
-    @NotBlank(message = "code 不能为空")
+    @NotBlank(message = "{validation-agent-code-required}")
     private String code;
 
-    @NotBlank(message = "name 不能为空")
+    @NotBlank(message = "{validation-agent-name-required}")
     private String name;
 
     private String roleType = "SPECIALIST";
 
-    @NotBlank(message = "description 不能为空")
+    @NotBlank(message = "{validation-agent-description-required}")
     private String description;
 
-    @NotBlank(message = "systemPrompt 不能为空")
+    @NotBlank(message = "{validation-system-prompt-required}")
     private String systemPrompt;
 
     private String modelAlias = "chat-default";
@@ -31,8 +31,8 @@ public class AgentSaveReq {
 
     private List<Long> kbIds;
 
-    @Min(value = 1, message = "maxSteps 最小为 1")
-    @Max(value = 20, message = "maxSteps 最大为 20")
+    @Min(value = 1, message = "{validation-max-steps-min}")
+    @Max(value = 20, message = "{validation-max-steps-max}")
     private Integer maxSteps = 12;
 
     private Integer tokenBudget = 32000;

@@ -20,6 +20,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -41,6 +42,7 @@ class AgentQueryRewriteServiceTest {
 
     private AiAgentProperties properties;
     private AgentQueryRewriteService service;
+    private String bizScene;
 
     @BeforeEach
     void setUp() {
@@ -48,11 +50,12 @@ class AgentQueryRewriteServiceTest {
         properties = AgentPropertiesFixture.fromApplicationYaml();
         properties.getIntent().setRewriteModelAliases(new ArrayList<>(List.of("intent-fast")));
         service = new AgentQueryRewriteService(aiGatewayClient, properties, new ObjectMapper());
+        bizScene = properties.resolveIntentBizScene();
     }
 
     @Test
     void multiTurnCoreferenceShouldRewriteQuery() {
-        when(aiGatewayClient.chat(eq(1L), anyString(), eq("agent-query-rewrite"), eq("intent-fast"),
+        when(aiGatewayClient.chat(eq(1L), anyString(), eq(bizScene), eq("intent-fast"),
                 anyString(), anyString(), anyString()))
                 .thenReturn(new AiGatewayClient.ChatResult("intent-fast", KB_QA_JSON, 20, 15));
 
@@ -84,7 +87,7 @@ class AgentQueryRewriteServiceTest {
     @Test
     void emptyGreetingConfigShouldRouteThroughModel() {
         assertTrue(properties.getIntent().getQuickGreetings().isEmpty(), "默认问候语集合必须为空，意图识别以模型为准");
-        when(aiGatewayClient.chat(eq(1L), eq("trace-h"), eq("agent-query-rewrite"), eq("intent-fast"),
+        when(aiGatewayClient.chat(eq(1L), eq("trace-h"), eq(bizScene), eq("intent-fast"),
                 anyString(), anyString(), anyString()))
                 .thenReturn(new AiGatewayClient.ChatResult("intent-fast", """
                         {"rewrittenQuery":"你好","domainIntent":"CHITCHAT","confidence":0.9,"ambiguous":false,"candidateOptions":[]}
@@ -93,7 +96,7 @@ class AgentQueryRewriteServiceTest {
         QueryRewriteResult res = service.rewrite("sess-h", List.of(), "你好", 1L, "trace-h");
 
         assertEquals(DomainIntent.CHITCHAT, res.domainIntent());
-        verify(aiGatewayClient).chat(eq(1L), eq("trace-h"), eq("agent-query-rewrite"), eq("intent-fast"),
+        verify(aiGatewayClient).chat(eq(1L), eq("trace-h"), eq(bizScene), eq("intent-fast"),
                 anyString(), anyString(), anyString());
     }
 
@@ -171,7 +174,7 @@ class AgentQueryRewriteServiceTest {
         properties.getIntent().setRewriteSystemPrompt("SYS-PROMPT threshold={threshold}");
         properties.getIntent().setUserPromptWithHistoryTemplate("HISTORY<<{history}>>\nQUESTION<<{question}>>");
         properties.getIntent().setUserPromptWithoutHistoryTemplate("QUESTION<<{question}>>");
-        when(aiGatewayClient.chat(eq(1L), eq("trace-p"), eq("agent-query-rewrite"), eq("intent-fast"),
+        when(aiGatewayClient.chat(eq(1L), eq("trace-p"), eq(bizScene), eq("intent-fast"),
                 anyString(), anyString(), anyString()))
                 .thenReturn(new AiGatewayClient.ChatResult("intent-fast", """
                         {"rewrittenQuery":"帮我处理张三账号","domainIntent":"AMBIGUOUS","confidence":0.55,"ambiguous":true,"candidateOptions":["停用张三账号","办理张三离职回收","多余第三项"]}
@@ -181,7 +184,7 @@ class AgentQueryRewriteServiceTest {
 
         ArgumentCaptor<String> systemCaptor = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> userCaptor = ArgumentCaptor.forClass(String.class);
-        verify(aiGatewayClient).chat(eq(1L), eq("trace-p"), eq("agent-query-rewrite"), eq("intent-fast"),
+        verify(aiGatewayClient).chat(eq(1L), eq("trace-p"), eq(bizScene), eq("intent-fast"),
                 systemCaptor.capture(), userCaptor.capture(), anyString());
         assertEquals("SYS-PROMPT threshold=0.7", systemCaptor.getValue());
         assertEquals("QUESTION<<帮我处理张三账号>>", userCaptor.getValue());
@@ -193,20 +196,20 @@ class AgentQueryRewriteServiceTest {
     void historyTemplateShouldOnlyApplyWhenHistoryExists() {
         properties.getIntent().setUserPromptWithHistoryTemplate("【历史对话】\n{history}\n\n【最新问题】\n{question}");
         properties.getIntent().setUserPromptWithoutHistoryTemplate("【最新问题】\n{question}");
-        when(aiGatewayClient.chat(eq(1L), anyString(), eq("agent-query-rewrite"), eq("intent-fast"),
+        when(aiGatewayClient.chat(eq(1L), anyString(), eq(bizScene), eq("intent-fast"),
                 anyString(), anyString(), anyString()))
                 .thenReturn(new AiGatewayClient.ChatResult("intent-fast", KB_QA_JSON, 5, 5));
 
         service.rewrite("sess-t", List.of(), "报销规范", 1L, "trace-t");
         ArgumentCaptor<String> firstTurn = ArgumentCaptor.forClass(String.class);
-        verify(aiGatewayClient).chat(eq(1L), eq("trace-t"), eq("agent-query-rewrite"), eq("intent-fast"),
+        verify(aiGatewayClient).chat(eq(1L), eq("trace-t"), eq(bizScene), eq("intent-fast"),
                 anyString(), firstTurn.capture(), anyString());
         assertFalse(firstTurn.getValue().contains("【历史对话】"));
         assertTrue(firstTurn.getValue().contains("【最新问题】"));
 
         service.rewrite("sess-t2", List.of("USER: 张三在研发部"), "他的报销规范", 1L, "trace-t2");
         ArgumentCaptor<String> withHistory = ArgumentCaptor.forClass(String.class);
-        verify(aiGatewayClient).chat(eq(1L), eq("trace-t2"), eq("agent-query-rewrite"), eq("intent-fast"),
+        verify(aiGatewayClient).chat(eq(1L), eq("trace-t2"), eq(bizScene), eq("intent-fast"),
                 anyString(), withHistory.capture(), anyString());
         assertTrue(withHistory.getValue().contains("【历史对话】"));
         assertTrue(withHistory.getValue().contains("USER: 张三在研发部"));
@@ -214,7 +217,7 @@ class AgentQueryRewriteServiceTest {
 
     @Test
     void invalidJsonShouldFallBackToRawQuery() {
-        when(aiGatewayClient.chat(eq(1L), anyString(), eq("agent-query-rewrite"), eq("intent-fast"),
+        when(aiGatewayClient.chat(eq(1L), anyString(), eq(bizScene), eq("intent-fast"),
                 anyString(), anyString(), anyString()))
                 .thenReturn(new AiGatewayClient.ChatResult("intent-fast", "not-json", 5, 5));
 
@@ -234,5 +237,42 @@ class AgentQueryRewriteServiceTest {
         assertEquals(DomainIntent.AMBIGUOUS, res.domainIntent());
         verify(aiGatewayClient, never()).chat(anyLong(), anyString(), anyString(), anyString(),
                 anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void maxCandidateOptionsShouldComeFromConfiguration() {
+        properties.getIntent().setMaxCandidateOptions(1);
+        when(aiGatewayClient.chat(eq(1L), anyString(), eq(bizScene), eq("intent-fast"),
+                anyString(), anyString(), anyString()))
+                .thenReturn(new AiGatewayClient.ChatResult("intent-fast", """
+                        {"rewrittenQuery":"帮我处理张三账号","domainIntent":"AMBIGUOUS","confidence":0.5,"ambiguous":true,"candidateOptions":["停用张三账号","办理离职回收","重置密码"]}
+                        """, 10, 10));
+
+        QueryRewriteResult res = service.rewrite("sess-max", List.of(), "帮我处理张三账号", 1L, "trace-max");
+
+        assertEquals(List.of("停用张三账号"), res.candidateOptions(),
+                "截断条数必须与 ai-agent.intent.max-candidate-options 一致");
+    }
+
+    @Test
+    void missingSystemPromptShouldFailFastInsteadOfUsingJavaFallback() {
+        properties.getIntent().setRewriteSystemPrompt("");
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> service.rewrite("sess-sys", List.of(), "今天告警多吗", 1L, "trace-sys"));
+
+        assertTrue(ex.getMessage().contains("ai-agent.intent.rewrite-system-prompt"), ex.getMessage());
+        verify(aiGatewayClient, never()).chat(anyLong(), anyString(), anyString(), anyString(),
+                anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void missingUserPromptTemplateShouldFailFast() {
+        properties.getIntent().setUserPromptWithoutHistoryTemplate("");
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> service.rewrite("sess-user", List.of(), "今天告警多吗", 1L, "trace-user"));
+
+        assertTrue(ex.getMessage().contains("ai-agent.intent.user-prompt"), ex.getMessage());
     }
 }

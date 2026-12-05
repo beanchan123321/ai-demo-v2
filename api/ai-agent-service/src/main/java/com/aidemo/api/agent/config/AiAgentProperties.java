@@ -80,6 +80,13 @@ public class AiAgentProperties {
      */
     private Intent intent = new Intent();
     /**
+     * 路由回归评测（{@code RouteEvalService}）配置。
+     *
+     * <p>评测提示词、模型别名与业务场景都是环境事实：换模型或改评测口径只改配置，
+     * 不在评测服务里保留第二份正文。
+     */
+    private RouteEval routeEval = new RouteEval();
+    /**
      * 业务动作词 -> 访问路径片段。用于「今天多少人登录过」这类需要把中文动作词
      * 落到 URI 上的场景。字典放配置而不是代码：接入新的业务域时只改配置，
      * 不必改编排逻辑。
@@ -173,6 +180,15 @@ public class AiAgentProperties {
      */
     private ErrorMessages errorMessages = new ErrorMessages();
     /**
+     * DTO 参数校验消息键 -> 文案。
+     *
+     * <p>Bean Validation 注解只引用 {@code {validation-xxx}} 形式的键；文案正文由
+     * {@code application.yaml} / Nacos 提供，由
+     * {@link AiAgentValidationMessageCustomizer} 在校验器初始化时注入。
+     * 这样同一句校验提示只存在一份，改措辞不需要重新编译。
+     */
+    private Map<String, String> validationMessages = new LinkedHashMap<>();
+    /**
      * 通用提示词片段：按 Agent 实际绑定的工具在运行时追加，替代「往每条提示词里复制同一段规则」。
      *
      * <p>背景：同一条能力约束（如「不确定本体类编码时先列本体类」）曾被多个版本迁移用
@@ -262,6 +278,12 @@ public class AiAgentProperties {
     @Data
     public static class Intent {
         /**
+         * 调用模型网关时使用的业务场景标识。
+         *
+         * <p>场景标识用于网关侧计量与排障，属于环境事实；未配置由启动期校验拦截。
+         */
+        private String bizScene = "";
+        /**
          * 无历史单轮可直接短路为闲聊的问候语。
          *
          * <p>默认空集：意图识别以模型判定为准；配置后仅作为省一次模型调用的延迟优化。
@@ -276,10 +298,16 @@ public class AiAgentProperties {
         /**
          * 重写/意图判定的系统提示词模板。
          *
-         * <p>支持 {@code {threshold}} 占位符，由编排层填入当前置信度阈值。留空时使用代码内置的
-         * 结构化兜底提示词（只描述输出契约，不含业务话术）。
+         * <p>支持 {@code {threshold}} 占位符，由编排层填入当前置信度阈值。Java 侧不再保留
+         * 第二份正文；未配置由启动期校验拦截。
          */
         private String rewriteSystemPrompt = "";
+        /**
+         * 单次判定最多返回的候选意图条数。
+         *
+         * <p>与提示词里的候选条数口径共用同一个配置，避免提示词改了而代码仍按旧值截断。
+         */
+        private int maxCandidateOptions;
         /**
          * 有历史对话时的用户提示词模板，支持 {@code {history}} 与 {@code {question}} 占位符。
          */
@@ -288,6 +316,24 @@ public class AiAgentProperties {
          * 无历史对话时的用户提示词模板，支持 {@code {question}} 占位符。
          */
         private String userPromptWithoutHistoryTemplate = "";
+    }
+
+    /**
+     * 路由回归评测配置。
+     */
+    @Data
+    public static class RouteEval {
+        /** 调用模型网关时使用的业务场景标识；未配置由启动期校验拦截。 */
+        private String bizScene = "";
+        /** 评测使用的模型别名；未配置由启动期校验拦截。 */
+        private String modelAlias = "";
+        /**
+         * 评测系统提示词模板。
+         *
+         * <p>支持 {@code {agents}} 与 {@code {skills}} 占位符，分别渲染候选 Agent 与 Skill 目录；
+         * 模板必须同时包含这两个占位符，缺失视为结构性配置错误。
+         */
+        private String systemPromptTemplate = "";
     }
 
     /**
@@ -1050,16 +1096,46 @@ public class AiAgentProperties {
                 ? "" : intent.getRewriteSystemPrompt().trim();
     }
 
-    /** 有历史对话时的用户提示词模板；未配置返回空串，由编排层使用内置兜底模板。 */
+    /** 意图判定调用模型网关时的业务场景标识。 */
+    public String resolveIntentBizScene() {
+        return intent == null || intent.getBizScene() == null ? "" : intent.getBizScene().trim();
+    }
+
+    /** 有历史对话时的用户提示词模板；未配置返回空串，由启动期校验拦截。 */
     public String resolveUserPromptWithHistoryTemplate() {
         return intent == null || intent.getUserPromptWithHistoryTemplate() == null
                 ? "" : intent.getUserPromptWithHistoryTemplate().trim();
     }
 
-    /** 无历史对话时的用户提示词模板；未配置返回空串，由编排层使用内置兜底模板。 */
+    /** 无历史对话时的用户提示词模板；未配置返回空串，由启动期校验拦截。 */
     public String resolveUserPromptWithoutHistoryTemplate() {
         return intent == null || intent.getUserPromptWithoutHistoryTemplate() == null
                 ? "" : intent.getUserPromptWithoutHistoryTemplate().trim();
+    }
+
+    /** 路由回归评测的业务场景标识。 */
+    public String resolveRouteEvalBizScene() {
+        return routeEval == null || routeEval.getBizScene() == null ? "" : routeEval.getBizScene().trim();
+    }
+
+    /** 路由回归评测使用的模型别名。 */
+    public String resolveRouteEvalModelAlias() {
+        return routeEval == null || routeEval.getModelAlias() == null ? "" : routeEval.getModelAlias().trim();
+    }
+
+    /** 路由回归评测的系统提示词模板。 */
+    public String resolveRouteEvalSystemPromptTemplate() {
+        return routeEval == null || routeEval.getSystemPromptTemplate() == null
+                ? "" : routeEval.getSystemPromptTemplate().trim();
+    }
+
+    /** 按消息键取参数校验文案；未配置返回空串，由启动期/覆盖测试拦截。 */
+    public String resolveValidationMessage(String key) {
+        if (key == null || validationMessages == null) {
+            return "";
+        }
+        String value = validationMessages.get(key);
+        return value == null ? "" : value.trim();
     }
 
     private static void addAlias(List<String> target, String alias) {

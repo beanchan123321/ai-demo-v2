@@ -6,31 +6,6 @@ LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/config/AiAgentConfigValidator.java	(不�
 LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/config/AiAgentConfigValidator.java	Java 侧不再保留第二份默认值。
 LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/config/AiAgentConfigValidator.java	ai-agent 配置不完整，服务拒绝启动：
 LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/config/AiAgentConfigValidator.java	。请在 application.yaml 或 Nacos ai-agent-service.yaml 中补齐；
-DEBT	B7	1	com/aidemo/api/agent/dto/AgentDtos.java	agentId 不能为空
-DEBT	B7	1	com/aidemo/api/agent/dto/AgentDtos.java	approved 不能为空
-DEBT	B7	1	com/aidemo/api/agent/dto/AgentDtos.java	enabled 不能为空
-DEBT	B7	2	com/aidemo/api/agent/dto/AgentDtos.java	id 不能为空
-DEBT	B7	1	com/aidemo/api/agent/dto/AgentDtos.java	markdown 不能为空
-DEBT	B7	1	com/aidemo/api/agent/dto/AgentDtos.java	message 不能为空
-DEBT	B7	3	com/aidemo/api/agent/dto/AgentDtos.java	runId 不能为空
-DEBT	B7	1	com/aidemo/api/agent/dto/AgentDtos.java	targetCode 不能为空
-DEBT	B7	1	com/aidemo/api/agent/dto/AgentDtos.java	targetType 不能为空
-DEBT	B7	1	com/aidemo/api/agent/dto/AgentDtos.java	工具名称不能为空
-DEBT	B7	1	com/aidemo/api/agent/dto/AgentDtos.java	工具描述不能为空
-DEBT	B7	1	com/aidemo/api/agent/dto/AgentDtos.java	工具编码不能为空
-DEBT	B7	1	com/aidemo/api/agent/dto/AgentDtos.java	接口路径不能为空
-DEBT	B7	1	com/aidemo/api/agent/dto/AgentDtos.java	目标服务不能为空
-DEBT	B7	1	com/aidemo/api/agent/dto/AgentDtos.java	请求方法不能为空
-DEBT	B7	1	com/aidemo/api/agent/dto/AgentSaveReq.java	code 不能为空
-DEBT	B7	1	com/aidemo/api/agent/dto/AgentSaveReq.java	description 不能为空
-DEBT	B7	1	com/aidemo/api/agent/dto/AgentSaveReq.java	maxSteps 最大为 20
-DEBT	B7	1	com/aidemo/api/agent/dto/AgentSaveReq.java	maxSteps 最小为 1
-DEBT	B7	1	com/aidemo/api/agent/dto/AgentSaveReq.java	name 不能为空
-DEBT	B7	1	com/aidemo/api/agent/dto/AgentSaveReq.java	systemPrompt 不能为空
-DEBT	B7	1	com/aidemo/api/agent/dto/SkillSaveReq.java	code 不能为空
-DEBT	B7	1	com/aidemo/api/agent/dto/SkillSaveReq.java	description 不能为空
-DEBT	B7	1	com/aidemo/api/agent/dto/SkillSaveReq.java	instructionsMd 不能为空
-DEBT	B7	1	com/aidemo/api/agent/dto/SkillSaveReq.java	name 不能为空
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 -> 请求执行高危工具 
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 | 枚举 
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 个。
@@ -108,6 +83,9 @@ DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	，目标�
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	；原始请求：
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	｜分组：
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	｜摘要：
+DEBT	B7	1	com/aidemo/api/agent/service/AgentQueryRewriteService.java	模板正文只允许来自配置中心
+DEBT	B7	1	com/aidemo/api/agent/service/AgentQueryRewriteService.java	缺少 ai-agent.intent.rewrite-system-prompt：提示词正文只允许来自配置中心
+DEBT	B7	1	com/aidemo/api/agent/service/AgentQueryRewriteService.java	缺少意图判定的用户提示词模板（ai-agent.intent.user-prompt-*）：
 LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	(?:最近|近|过去)\\\\s*(?:一|1)\\\\s*(?:周|星期|礼拜|个?月)
 LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	(?:最近|近|过去)\\\\s*\\\\d{1,2}\\\\s*天
 LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	(?<op>不等于|大于等于|小于等于|大于|小于|等于|为|是|!=|>=|<=|=|>|<)\\\\s*
@@ -184,4 +162,4 @@ LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	这�
 LANGUAGE_SHAPE	-	2	com/aidemo/api/agent/service/DatasetQuestionParser.java	这周
 DEBT	B7	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	（路径含 
 DEBT	B7	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	，过滤字段：
-DEBT	B7	1	com/aidemo/api/agent/service/RouteEvalService.java	你是企业智能中枢路由评测器，请根据候选 Agent 与 Skill 目录，选择最匹配的 agentCode 和 skillCode（JSON输出）。\\nAgents:\\n
+DEBT	B7	1	com/aidemo/api/agent/service/RouteEvalService.java	缺少 ai-agent.route-eval.system-prompt-template：评测提示词只允许来自配置中心

@@ -1,0 +1,119 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-235",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "把 AgentQueryRewriteService 与 RouteEvalService 剩余的提示词正文、模型别名、业务场景迁到 ai-agent.* 配置，并把 DTO 参数校验中文文案改为 Bean Validation 消息键，正文由 ai-agent.validation-messages 提供；Java 侧不再保留第二份正文。",
+  "acceptance": [
+    {
+      "id": "AC-235-1",
+      "input": "扫描 api/ai-agent-service 主源码中的提示词正文与 DTO 校验消息",
+      "expected": "AgentQueryRewriteService 不再有内置提示词常量；RouteEvalService 不再硬编码提示词、模型别名、业务场景；DTO 注解只引用消息键"
+    },
+    {
+      "id": "AC-235-2",
+      "input": "缺失 intent / route-eval 结构性提示词配置时启动",
+      "expected": "AiAgentConfigValidator 拒绝启动并列出缺失键名"
+    },
+    {
+      "id": "AC-235-3",
+      "input": "Bean Validation 校验空 DTO 字段",
+      "expected": "返回 application.yaml 中配置的中文消息，而不是键名或默认英文"
+    },
+    {
+      "id": "AC-235-4",
+      "input": "api/ai-agent-service 全量测试",
+      "expected": "0 失败；中文台账 DEBT 只减不增"
+    },
+    {
+      "id": "AC-235-5",
+      "input": "部署新镜像后 Phase 0 基线全量 8 条",
+      "expected": "8/8 PASS"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentConfigValidator.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentValidationMessageCustomizer.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/ValidationMessageKeys.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentQueryRewriteService.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/RouteEvalService.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/dto/AgentDtos.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/dto/AgentSaveReq.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/dto/SkillSaveReq.java",
+      "api/ai-agent-service/src/main/resources/application.yaml",
+      "api/ai-agent-service/src/main/resources/agent/route-eval-schema.json",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/AgentQueryRewriteServiceTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/RouteEvalServiceTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/config/AiAgentPropertiesBindingTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/config/AgentValidationMessageTest.java",
+      "api/ai-agent-service/src/test/resources/agent-audit/chinese-literals.txt"
+    ],
+    "forbidden": [
+      "web/**",
+      "ops/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/mandatory-delegation.md",
+    ".agent/rules/backend-standards.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
+  ],
+  "verify": [
+    "java-compile",
+    "java-verify"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentQueryRewriteService.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/RouteEvalService.java",
+    "api/ai-agent-service/src/main/resources/application.yaml"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": null,
+    "task_key": "ADV-235",
+    "parent_key": "ADV-78",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-06",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING",
+  "evidence": [
+    "AgentQueryRewriteService 删除内置系统提示词、默认用户提示词模板、agent-query-rewrite 场景常量与候选条数常量；提示词、业务场景、候选条数全部读取 ai-agent.intent.*，缺失时快速失败。",
+    "RouteEvalService 删除 Java 内的评测提示词、route-eval / intent-fast 字面量与 schema 正文；改读 ai-agent.route-eval.* 与 /agent/route-eval-schema.json，模板按 {agents}、{skills} 渲染。",
+    "DTO 注解共 25 个中文文案改为 {validation-*} 消息键；新增 AiAgentValidationMessageCustomizer 在保留默认插值的前提下优先解析配置正文，ValidationMessageKeys 反射收集键集合，避免第二份清单。",
+    "AiAgentConfigValidator 新增意图提示词、候选条数、评测场景/模型别名/模板占位符、DTO 消息键的启动期校验，缺项拒绝启动并列出键名。",
+    "mvn -pl api/ai-agent-service test：223 项 0 失败（含 RouteEvalServiceTest 3、AgentValidationMessageTest 3、AiAgentPropertiesBindingTest 13）。",
+    "中文台账 DEBT 103→81、LANGUAGE_SHAPE 80 不变；净减 22 条（26 条 DTO 文案与 1 条评测提示词移除，新增 3 条配置缺失异常诊断文案）。",
+    "Nacos ai-agent-service.yaml 已同步：意图提示词改用 {maxCandidates}，新增 intent.biz-scene / max-candidate-options 与 route-eval 段；回读无乱码，YAML 解析通过。",
+    "镜像 ai-v2/ai-agent-service:local 重建后容器 healthy，启动无配置校验错误；运行时以空 DTO 调用 /api/agent/agents/create 返回配置中文（name/description/code/systemPrompt 不能为空）。",
+    "Phase 0 基线全量 8/8 PASS：.artifacts/agent-e2e/baseline-20261206-062133.json。",
+    "GitNexus detect-changes -Scope all：11 files / 18 symbols / affected processes 0 / risk low。"
+  ]
+}

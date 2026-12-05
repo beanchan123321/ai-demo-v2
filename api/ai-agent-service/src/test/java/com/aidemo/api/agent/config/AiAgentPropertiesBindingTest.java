@@ -199,6 +199,27 @@ class AiAgentPropertiesBindingTest {
         assertEquals("", properties.getRewriteModelAlias(),
                 "旧单模型键默认留空，避免代码内置模型别名");
 
+        // 意图业务场景与候选条数同样外置：提示词口径与代码截断共用同一个配置值
+        assertEquals("agent-query-rewrite", properties.resolveIntentBizScene());
+        assertEquals(2, properties.getIntent().getMaxCandidateOptions());
+        assertTrue(properties.getIntent().getRewriteSystemPrompt().contains("{maxCandidates}"),
+                "提示词模板里的候选条数必须引用同一配置占位符");
+
+        // 路由回归评测：场景、模型别名与提示词模板都来自配置，Java 侧不再保留正文
+        AiAgentProperties.RouteEval routeEval = properties.getRouteEval();
+        assertNotNull(routeEval);
+        assertEquals("route-eval", properties.resolveRouteEvalBizScene());
+        assertEquals("intent-fast", properties.resolveRouteEvalModelAlias());
+        String routeTemplate = properties.resolveRouteEvalSystemPromptTemplate();
+        assertTrue(routeTemplate.contains("{agents}"), "评测模板必须渲染 Agent 目录");
+        assertTrue(routeTemplate.contains("{skills}"), "评测模板必须渲染 Skill 目录");
+
+        // DTO 校验文案：注解只写键，正文统一由 validation-messages 提供
+        assertFalse(properties.getValidationMessages().isEmpty());
+        assertEquals("id 不能为空", properties.resolveValidationMessage("validation-id-required"));
+        assertEquals("", properties.resolveValidationMessage("not-configured-key"),
+                "未知键返回空串，由启动期校验拦截而不是运行时抛异常");
+
         // 接口层错误文案来自配置：同一语义只有一个键，模板占位符留给代码填运行时事实
         AiAgentProperties.ErrorMessages errorMessages = properties.getErrorMessages();
         assertNotNull(errorMessages);
@@ -395,5 +416,49 @@ class AiAgentPropertiesBindingTest {
         assertEquals("ontology-service", governance.getActionCatalogService());
         assertEquals("/api/ontology/actions/list", governance.getActionCatalogPath());
         assertTrue(governance.getTimeoutMs() > 0);
+    }
+
+    @Test
+    @DisplayName("意图提示词缺失时启动期失败并指出键名，不再回落到 Java 内置正文")
+    void blankIntentPromptFailsStartupValidation() {
+        AiAgentProperties properties = AgentPropertiesFixture.fromApplicationYaml();
+        properties.getIntent().setRewriteSystemPrompt("  ");
+        properties.getIntent().setUserPromptWithoutHistoryTemplate("");
+        properties.getIntent().setMaxCandidateOptions(0);
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> new AiAgentConfigValidator(properties).afterPropertiesSet());
+
+        String message = ex.getMessage();
+        assertTrue(message.contains("ai-agent.intent.rewrite-system-prompt"), message);
+        assertTrue(message.contains("ai-agent.intent.user-prompt-without-history-template"), message);
+        assertTrue(message.contains("ai-agent.intent.max-candidate-options"), message);
+    }
+
+    @Test
+    @DisplayName("评测模板缺 {agents} 或 {skills} 视为结构性配置错误")
+    void routeEvalTemplateWithoutDirectoryPlaceholdersFailsStartupValidation() {
+        AiAgentProperties properties = AgentPropertiesFixture.fromApplicationYaml();
+        properties.getRouteEval().setSystemPromptTemplate("只输出 JSON，没有目录占位符");
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> new AiAgentConfigValidator(properties).afterPropertiesSet());
+
+        String message = ex.getMessage();
+        assertTrue(message.contains("ai-agent.route-eval.system-prompt-template.{agents}"), message);
+        assertTrue(message.contains("ai-agent.route-eval.system-prompt-template.{skills}"), message);
+    }
+
+    @Test
+    @DisplayName("DTO 消息键缺配置正文时启动期失败，键集合由注解反射收集")
+    void missingValidationMessageFailsStartupValidation() {
+        AiAgentProperties properties = AgentPropertiesFixture.fromApplicationYaml();
+        String key = ValidationMessageKeys.collect().iterator().next();
+        properties.getValidationMessages().remove(key);
+
+        IllegalStateException ex = assertThrows(IllegalStateException.class,
+                () -> new AiAgentConfigValidator(properties).afterPropertiesSet());
+
+        assertTrue(ex.getMessage().contains("ai-agent.validation-messages." + key), ex.getMessage());
     }
 }

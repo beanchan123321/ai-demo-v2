@@ -17,7 +17,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * 前置问题重写与意图识别服务：
@@ -33,48 +32,23 @@ import java.util.concurrent.atomic.AtomicBoolean;
 @RequiredArgsConstructor
 public class AgentQueryRewriteService {
 
-    static final String BIZ_SCENE = "agent-query-rewrite";
-
     /** 历史对话最多带入的条数，避免提示词随会话无限增长。 */
     private static final int MAX_HISTORY_MESSAGES = 6;
     /** 单条历史消息的最大字符数，超出截断并标注省略。 */
     private static final int MAX_HISTORY_CHARS = 300;
-    /** 候选意图最多返回条数。 */
-    private static final int MAX_CANDIDATE_OPTIONS = 2;
 
     private static final String HISTORY_PLACEHOLDER = "{history}";
     private static final String QUESTION_PLACEHOLDER = "{question}";
     private static final String THRESHOLD_PLACEHOLDER = "{threshold}";
+    private static final String MAX_CANDIDATES_PLACEHOLDER = "{maxCandidates}";
 
     /** 输出契约：与评测集共用同一份资源，避免线上与评测各写一份 schema 而漂移。 */
     private static final String SCHEMA_RESOURCE = "/agent/intent-rewrite-schema.json";
     private static final String REWRITE_JSON_SCHEMA = readClasspathResource(SCHEMA_RESOURCE);
 
-    /**
-     * 内置结构化兜底提示词：只在 {@code ai-agent.intent.rewrite-system-prompt} 未配置时使用。
-     *
-     * <p>只描述输出契约与枚举语义，不含业务话术；业务口径的权威文本在配置中心。
-     */
-    private static final String DEFAULT_REWRITE_SYSTEM_PROMPT = """
-            You are the pre-intent understanding and query rewriting assistant of an enterprise intelligence hub.
-            Return exactly one JSON object and nothing else.
-            1. When conversation history is present, resolve pronouns and references so that rewrittenQuery is
-               self-contained; otherwise keep the original meaning.
-            2. Classify domainIntent as one of ADMIN_OPS, KB_QA, MONITOR_TRIAGE, CHITCHAT, AMBIGUOUS.
-            3. Provide confidence (0.0-1.0) and ambiguous (boolean). Generic verbs without a concrete action must be
-               classified as AMBIGUOUS with ambiguous=true and confidence <= 0.55.
-            4. When ambiguous is true or confidence is below {threshold}, return at most 2 candidateOptions;
-               otherwise return an empty array.
-            """;
-
-    private static final String DEFAULT_PROMPT_WITH_HISTORY = HISTORY_PLACEHOLDER + "\n" + QUESTION_PLACEHOLDER;
-    private static final String DEFAULT_PROMPT_WITHOUT_HISTORY = QUESTION_PLACEHOLDER;
-
     private final AiGatewayClient aiGatewayClient;
     private final AiAgentProperties properties;
     private final ObjectMapper objectMapper;
-    /** 兜底提示词告警只打一次，避免每次请求都刷日志。 */
-    private final AtomicBoolean fallbackPromptWarned = new AtomicBoolean(false);
 
     public QueryRewriteResult rewrite(String sessionId, List<String> recentMessages, String userQuery) {
         return rewrite(sessionId, recentMessages, userQuery, properties.getDefaultTenantId(), "");
@@ -114,12 +88,13 @@ public class AgentQueryRewriteService {
 
         String systemPrompt = resolveSystemPrompt();
         String userPrompt = buildUserPrompt(recentMessages, trimmed, hasHistory);
+        String bizScene = properties.resolveIntentBizScene();
         String safeTraceId = traceId == null ? "" : traceId;
         List<String> failures = new ArrayList<>();
         for (String alias : aliases) {
             try {
                 AiGatewayClient.ChatResult res = aiGatewayClient.chat(
-                        tenantId, safeTraceId, BIZ_SCENE, alias, systemPrompt, userPrompt, REWRITE_JSON_SCHEMA);
+                        tenantId, safeTraceId, bizScene, alias, systemPrompt, userPrompt, REWRITE_JSON_SCHEMA);
                 if (res == null || res.content() == null || res.content().isBlank()) {
                     failures.add(alias + ":empty-response");
                     log.warn("意图判定模型返回空响应，尝试下一个别名: sessionId={}, alias={}", sessionId, alias);
@@ -144,24 +119,25 @@ public class AgentQueryRewriteService {
     private String resolveSystemPrompt() {
         String prompt = properties.resolveRewriteSystemPrompt();
         if (prompt.isEmpty()) {
-            if (fallbackPromptWarned.compareAndSet(false, true)) {
-                log.warn("未配置 ai-agent.intent.rewrite-system-prompt，使用内置结构化兜底提示词");
-            }
-            prompt = DEFAULT_REWRITE_SYSTEM_PROMPT;
+            throw new IllegalStateException(
+                    "缺少 ai-agent.intent.rewrite-system-prompt：提示词正文只允许来自配置中心");
         }
-        return prompt.replace(THRESHOLD_PLACEHOLDER, String.valueOf(properties.getRewriteConfidenceThreshold()));
+        return prompt
+                .replace(THRESHOLD_PLACEHOLDER, String.valueOf(properties.getRewriteConfidenceThreshold()))
+                .replace(MAX_CANDIDATES_PLACEHOLDER,
+                        String.valueOf(properties.getIntent().getMaxCandidateOptions()));
     }
 
     private String buildUserPrompt(List<String> recentMessages, String question, boolean hasHistory) {
         String template = hasHistory
-                ? orDefault(properties.resolveUserPromptWithHistoryTemplate(), DEFAULT_PROMPT_WITH_HISTORY)
-                : orDefault(properties.resolveUserPromptWithoutHistoryTemplate(), DEFAULT_PROMPT_WITHOUT_HISTORY);
+                ? properties.resolveUserPromptWithHistoryTemplate()
+                : properties.resolveUserPromptWithoutHistoryTemplate();
+        if (template.isEmpty()) {
+            throw new IllegalStateException("缺少意图判定的用户提示词模板（ai-agent.intent.user-prompt-*）："
+                    + "模板正文只允许来自配置中心");
+        }
         String history = hasHistory ? renderHistory(recentMessages) : "";
         return template.replace(HISTORY_PLACEHOLDER, history).replace(QUESTION_PLACEHOLDER, question);
-    }
-
-    private static String orDefault(String value, String fallback) {
-        return value == null || value.isEmpty() ? fallback : value;
     }
 
     private static String readClasspathResource(String path) {
@@ -217,9 +193,10 @@ public class AgentQueryRewriteService {
         boolean ambiguous = node.path("ambiguous").asBoolean(false);
         List<String> candidates = new ArrayList<>();
         JsonNode candNode = node.path("candidateOptions");
+        int maxCandidates = properties.getIntent().getMaxCandidateOptions();
         if (candNode.isArray() && (ambiguous || confidence < properties.getRewriteConfidenceThreshold())) {
             for (JsonNode item : candNode) {
-                if (candidates.size() >= MAX_CANDIDATE_OPTIONS) {
+                if (candidates.size() >= maxCandidates) {
                     break;
                 }
                 String opt = item.asText("").trim();
