@@ -8,8 +8,8 @@
 
 ## 1. 结论摘要
 
-1. **本体声明层是完整的，运行层是断的**：18 个在用类全部有数据绑定，12 个类有启用动作（共 43 个），但 41 个 TOOL 动作指向的业务工具在 `ai_tool_registry` 中**全部为 `enabled=0`**，另 1 个（`dw_ai_dataset_catalog`）**根本没有注册**。Agent 今天能"执行"业务动作，靠的是 `target_service + endpoint_path` 直连 REST，不是通过已注册工具。
-2. **漂移检查给出了假绿**：`driftedCount=0` 不代表一致。`OntGovernanceService.checkActionBinding` 在 `target_service`/`endpoint_path` 非空时直接判定 `SYNCED`，完全不查工具注册与启用态，因此悬空引用 `dw_dataset_catalog` 仍显示 `SYNCED`。
+1. **业务工具停用是设计，不是缺陷**：`V19__20261204_retire_direct_business_tools.sql` 有意把 41 个直连业务工具置 `enabled=0`，改由 ontology-service 直连下游 REST 执行 TOOL 动作。因此 41 个 TOOL 动作在工具表"不可见"属预期。**真正的副作用**是：工具层的权限码、风险等级、审计开关对业务动作**不再生效**，治理面只剩 `ont_action` 一张表。
+2. **漂移检查只验服务名，不验端点**：`OntGovernanceService.checkActionBinding` 对 TOOL 动作调用 `isSupportedDirectService`，实现是 `resolveServiceBaseUrl(targetService) != null`——只判断"这个服务名有没有配基址"。`endpoint_path` 写错、下游路由删除、参数映射失效，一律仍报 `SYNCED`。65 项 `driftedCount=0` 只能说明服务名都在白名单里，**不能作为"动作可用"的证据**。
 3. **Skill 会把失败报成成功**：实测 `role_compliance_audit` 运行 `387479419133886464`，4 步中 3 步返回 `classCode 不能为空` / `actionCode 不能为空`，最终 `status=COMPLETED`。根因是「未指定 `toolCode` 就执行全部 READ 工具」+「同一组参数灌给每个工具」+「只有传输失败才算 `unavailable`」。
 4. **动作级必填槽没有执行**：`required_slots` 只存不校验。`toggle_user_status` 声明 `["userId","status"]`，`user_offboarding` 声明 `["userId"]`，但没有任何代码在分派前拦截缺失参数。
 5. **发现层有 6 个盲区**：`AccessAuditLog`、`AgentRunMetric`、`AgentStepAudit`、`DwPublishedApi`、`ExceptionLog`、`OperationLog` 没有任何动作，而唯一的发现入口 `ontology_list_actions` 只返回"有动作的类"，这 6 个类对 Agent 不可见。
@@ -42,8 +42,8 @@
 
 | 本体类 | 平台基础 | 属性 | 关系 | 数据绑定 | 知识绑定 | 动作 | 发现 | 预览 | 动作 | 判定 |
 | --- | :---: | ---: | ---: | ---: | ---: | ---: | :---: | :---: | :---: | --- |
-| `DwDataset` | ✗ | 10 | 2 | 1 | 0 | 7 | ✓ | ✓ | ✓ | 完整（工具未注册，见 G1） |
-| `Document` | ✗ | 4 | 2 | 1 | 0 | 6 | ✓ | ✓ | ✓ | 完整（工具未启用，见 G2） |
+| `DwDataset` | ✗ | 10 | 2 | 1 | 0 | 7 | ✓ | ✓ | ✓ | 完整（`dw_ai_dataset_catalog` 缺注册行，见 G1） |
+| `Document` | ✗ | 4 | 2 | 1 | 0 | 6 | ✓ | ✓ | ✓ | 完整（工具停用属 V19 设计） |
 | `Role` | ✓ | 5 | 3 | 1 | 1 | 6 | ✓ | ✓ | ✓ | 完整（Skill 误报，见 G4） |
 | `User` | ✓ | 8 | 6 | 2 | 2 | 5 | ✓ | ✓ | ✓ | 完整（槽位未校验，见 G5） |
 | `Department` | ✓ | 6 | 3 | 1 | 0 | 4 | ✓ | ✓ | ✓ | 完整 |
@@ -124,7 +124,16 @@ OperationLog --OPERATED_BY--> User
 | `TOOL` | 41 | 40 存在 / 1 悬空（`dw_ai_dataset_catalog`） | 40 个 `enabled=0` | 0 个 |
 | `SKILL` | 2 | `ai_skill` 均 `PUBLISHED` | 可运行 | 0 个（按动作分派间接调用） |
 
+**`enabled=0` 是 V19 的显式决定**：迁移脚本注释写明"TOOL 类型本体动作由 ontology-service 直连下游微服务执行，ai_tool_registry 停用已迁移至 ont_action 的直连业务工具"。所以上表第三列不是"坏了"，而是"这条路已经不再使用"。
+
+需要区分两个问题：
+
+- **架构问题（已解决）**：动作执行不再依赖工具注册表，避免了 ontology ↔ ai-agent 的循环依赖。
+- **治理问题（仍存在）**：`ai_tool_registry` 里的 `risk_level` / `required_perm` / `enabled` 曾是动作的权限与审批依据；V19 之后这些字段对业务动作不再生效，而 `ont_action` 表**没有**承载"工具级审计开关"这类元数据。
+
 动作分派实现：`OntSemanticEngineService.dispatchAction`（`api/ontology-service/.../OntSemanticEngineService.java:447`），走 `target_service + endpoint_path` 直连。这意味着**业务工具停用不影响动作执行**，工具注册表的 `enabled` 语义与动作可执行性脱钩。
+
+`dw_ai_dataset_catalog` 是唯一一个"动作引用了 `target_code`，但注册表里连停用行都没有"的条目。因为 V19 只做 `UPDATE`、不做 `DELETE`，其余 40 个动作都保留了停用行。它不影响执行（直连仍可用），属元数据不一致。
 
 ---
 
@@ -151,7 +160,7 @@ OperationLog --OPERATED_BY--> User
 
 `monitor-triage-sop` 额外绑定了 `ontology_class_list`，该工具 `enabled=0`，运行时被 `filter(t -> Boolean.TRUE.equals(t.getEnabled()))` 过滤掉，但提示词里仍在教 Agent 调用它。
 
-### 5.3 漂移检查为何给出假绿
+### 5.3 漂移检查覆盖不到什么
 
 `OntGovernanceService.checkActionBinding`（`api/ontology-service/.../OntGovernanceService.java:368-387`）：
 
@@ -167,7 +176,21 @@ if ("TOOL".equalsIgnoreCase(act.getTargetType())
 Boolean enabled = downstreamClient.checkAgentTargetEnabled(...);
 ```
 
-因为 41 个 TOOL 动作都填了 `target_service` 和 `endpoint_path`，全部在第一个分支早退，`checkAgentTargetEnabled` 一次都没被调用。65 项检查的 `driftedCount=0` 因此**不能作为一致性证据**。
+而 `isSupportedDirectService` 的实现只有一行（`OntologyDownstreamClient.java:108-110`）：
+
+```java
+return resolveServiceBaseUrl(targetService) != null;
+```
+
+即"服务名有没有配基址"。由此产生三个盲区：
+
+| 盲区 | 后果 |
+| --- | --- |
+| 不校验 `endpoint_path` 是否真实存在 | 路由被删/改名仍报 `SYNCED` |
+| 不校验 `param_mapping_json` 与下游入参是否匹配 | 参数名漂移只在运行时报 400 |
+| 不校验动作声明的 `target_code` 是否有对应注册行 | `dw_ai_dataset_catalog` 的缺失无人发现 |
+
+`checkAgentTargetEnabled` 分支对 41 个 TOOL 动作是死代码（全部在第一分支早退），只对 2 个 SKILL 动作生效。65 项 `driftedCount=0` 的实际含义是"41 个服务名 + 2 个 Skill + 22 条绑定都在白名单"，**不是"43 个动作都能跑通"**。
 
 ---
 
@@ -214,7 +237,9 @@ Boolean enabled = downstreamClient.checkAgentTargetEnabled(...);
 | `kb_document_archive` | `HIGH` | `MEDIUM` |
 | `kb_reindex_document` | `HIGH` | `MEDIUM` |
 
-另有词汇口径差异：只读动作在动作表是 `LOW`，在工具表是 `READ`。若将来用工具表风险等级做审批门禁，这 8 个写动作会被降级为 `MEDIUM`，属于安全口径漂移。
+另有词汇口径差异：只读动作在动作表是 `LOW`，在工具表是 `READ`。
+
+由于 V19 之后工具表不再参与业务动作执行，上述 8 处差异**当前不影响运行时**；但它是"同一动作两套风险口径"的遗留债：一旦有人按工具表重建审批门禁（例如恢复直连模式，或写治理报表），这 8 个写动作会被降级为 `MEDIUM`。
 
 ---
 
@@ -312,9 +337,9 @@ Run 最终 `status=COMPLETED`，`final_answer` 取的是**最后一步**的结�
 
 | 编号 | 缺口 | 影响 | 证据 | 优先级 |
 | --- | --- | --- | --- | --- |
-| G1 | `dw_dataset_catalog` 目标工具 `dw_ai_dataset_catalog` 未注册 | 数据集认知入口在工具层悬空 | `ont_action.target_code` / `ai_tool_registry` 无此行 | P0 |
-| G2 | 40 个业务工具 `enabled=0`，与 43 个启用动作脱钩 | 工具层无法承载权限/风险/审计 | `ai_tool_registry` 6/47 启用 | P0 |
-| G3 | 漂移检查对 TOOL 动作早退，不查注册与启用态 | `driftedCount=0` 是假绿，掩盖 G1/G2 | `OntGovernanceService.java:369-378` | P0 |
+| G1 | `dw_dataset_catalog` 的 `target_code` 在注册表连停用行都没有（其余 40 个都有） | 元数据不一致；不影响直连执行 | `ont_action.target_code` vs `ai_tool_registry` | P2 |
+| G2 | V19 之后工具表不再承载业务动作的权限/风险/审计 | 治理元数据只剩 `ont_action`，缺"工具级审计开关" | `V19__20261204_retire_direct_business_tools.sql` | P1 |
+| G3 | 漂移检查只验服务名白名单，不验 `endpoint_path` / 参数映射 / 目标注册 | `driftedCount=0` 无法证明动作可跑通 | `OntGovernanceService.java:369-378`、`OntologyDownstreamClient.java:108-110` | P1 |
 | G4 | Skill 把业务 400 当成功，Run 报 `COMPLETED` | 用户看到"已完成"但什么都没查到 | 运行 `387479419133886464`；`dispatchSkillAction` 4366/4377 | P0 |
 | G5 | `required_slots` 无运行时校验 | 缺参动作直接打下游，可能产生半写 | `rg requiredSlots` 无校验点 | P0 |
 | G6 | `kb_wiki_lookup` 工具侧 `required_perm` 为空 | 两条执行路径权限口径不一致 | `ont_action` vs `ai_tool_registry` | P1 |
@@ -338,7 +363,7 @@ Run 最终 `status=COMPLETED`，`final_answer` 取的是**最后一步**的结�
 
 | 子批 | 目标 | 覆盖缺口 | 写域 |
 | --- | --- | --- | --- |
-| B6-1 | 漂移检查真实性：TOOL 动作必须校验注册表存在 + 启用态，并把 `tool_enabled` 纳入 `SYNCED` 判定 | G1、G2、G3 | `api/ontology-service` |
+| B6-1 | 漂移检查补盲区：区分"服务名可达"与"端点/参数可用"，并把 V19 后的治理面（`ont_action` 为唯一事实源）写进结论 | G2、G3 | `api/ontology-service` |
 | B6-2 | Skill 执行语义：按工具 schema 裁剪参数、业务错误计入失败、`required_slots` 分派前校验 | G4、G5 | `api/ai-agent-service` |
 | B6-3 | 发现层补全：新增"列类"能力（或恢复 `ontology_class_list`），`listActions` 过滤 `enabled` | G8、G9 | `api/ontology-service` + 注册表数据 |
 | B6-4 | 治理元数据对齐：权限码、风险等级、`READ/LOW` 词汇统一 | G6、G7、G15 | 数据 + 校验脚本 |
@@ -347,7 +372,7 @@ Run 最终 `status=COMPLETED`，`final_answer` 取的是**最后一步**的结�
 | B6-7 | Skill 提示词数据修复：去控制字符、还原换行、剔除不存在工具 | G10、G11 | Flyway 数据修复 |
 | B6-8 | 属性/指标补全：`AgentRunMetric`、`AgentStepAudit` 属性声明与 METRIC 支持 | G14、G16、G17 | `api/ontology-service` + 数据 |
 
-依赖顺序：B6-1 先做（否则后续无法判断修没修好）→ B6-2 → B6-3 → 其余可并行。
+依赖顺序：**B6-2 最先做**（它直接造成"每次都答错"，且不需要任何策略决定）→ B6-1 → B6-3 → 其余可并行。B6-4 里的 `G1` 只是补一条停用行，可随手并入 B6-4。
 
 ---
 
@@ -363,7 +388,7 @@ Run 最终 `status=COMPLETED`，`final_answer` 取的是**最后一步**的结�
 
 ## 14. 待 Bean 确认事项
 
-1. B6 是否按 §12 的 8 个子批顺序推进，还是先做 P0 四项（B6-1 ~ B6-2 部分）。
-2. 40 个业务工具是**批量启用**，还是按领域分批启用并同步调整 Agent 挂载。
+1. B6 是否按 §12 顺序推进（B6-2 → B6-1 → B6-3 → 其余）。B6-2 与 B6-1 无策略歧义，可以直接开工。
+2. V19 之后工具表已退出业务动作执行链路，是否**承认这个现状**（`ont_action` 为唯一治理面），还是要给 `ont_action` 补上"工具级审计开关"这类字段。
 3. `approval_status` 是补门禁，还是明确废弃（当前 18 个类全 `DRAFT`，若补门禁会立刻阻断全部 Agent 业务动作）。
 4. 日志类 `ip` 脱敏是否统一按"保留前 3 段"或"完全掩码"，需给出脱敏规则口径。

@@ -178,7 +178,7 @@
 
 验收：矩阵覆盖全部在用本体类；每个缺口都能指到具体表行或工具编码。
 
-**结果（ADV-203，2026-12-05）**：矩阵见 [B5-ontology-capability-matrix-20261205.md](./B5-ontology-capability-matrix-20261205.md)。18 个在用类全覆盖，发现 12/18、预览 18/18、动作 12/18；43 个动作中 41 个 TOOL 目标工具全部未启用、1 个未注册；17 项缺口（G1–G17）按 P0/P1/P2 排序并映射到 8 个 B6 子批。三条 P0 结论：漂移检查假绿、Skill 失败报成功、`required_slots` 无校验。
+**结果（ADV-203，2026-12-05）**：矩阵见 [B5-ontology-capability-matrix-20261205.md](./B5-ontology-capability-matrix-20261205.md)。18 个在用类全覆盖，发现 12/18、预览 18/18、动作 12/18；43 个动作 = 41 TOOL + 2 SKILL，其中 40 个 TOOL 目标工具停用属 V19 显式设计（直连模式），1 个（`dw_ai_dataset_catalog`）缺注册行属元数据不一致。17 项缺口（G1–G17）按 P0/P1/P2 排序并映射到 8 个 B6 子批。两条 P0 结论：Skill 把业务 400 当成功、`required_slots` 无运行时校验。
 
 ### B6：本体缺口补齐（Phase 4 主体）
 
@@ -371,8 +371,9 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 | 提示词正文写在 Java（`AgentQueryRewriteService` / `RouteEvalService` / 编排层提示片段） | B3 台账 | B7（迁 `ai_agent.system_prompt` 或模板） |
 | ~~`semantic_role` 只有内部 API，业务方无声明入口~~ | Phase 1 收尾核实 | 已解决：B4（ADV-202）新增租户批量声明接口与数据集管理页语义角色列 |
 | ~~本体类能力覆盖未成矩阵，缺口靠猜~~ | Phase 4 前置 | 已解决：B5（ADV-203）产出 18 类三段链路矩阵与 17 项缺口清单 |
-| TOOL 动作在漂移检查里早退，`driftedCount=0` 掩盖工具未注册/未启用 | B5 审计 | B6-1（校验注册表存在 + 启用态） |
-| 40 个业务工具 `enabled=0`，与 43 个启用动作脱钩；`dw_ai_dataset_catalog` 未注册 | B5 审计 | B6-1 / B6-4 |
+| 漂移检查对 TOOL 动作只验服务名白名单，不验 `endpoint_path` / 参数映射 / 目标注册 | B5 审计 | B6-1 |
+| V19 停用 40 个直连业务工具属设计；但工具层的权限/风险/审计元数据随之退出，治理面只剩 `ont_action` | B5 审计 | B6-1（写清治理面）/ B6-4 |
+| `dw_ai_dataset_catalog` 是唯一没有注册行的 `target_code`（V19 只 UPDATE 不 DELETE） | B5 审计 | B6-4（补停用行，保持元数据一致） |
 | Skill 把业务 400 当成功，Run 报 `COMPLETED`；`required_slots` 无运行时校验 | B5 审计（运行 `387479419133886464`） | B6-2 |
 | 6 个无动作类对 Agent 不可见；`listActions` 不过滤 `enabled` | B5 审计 | B6-3 |
 | 动作与工具的风险等级/权限码口径不一致（8 处 HIGH→MEDIUM、`kb_wiki_lookup` 权限为空） | B5 审计 | B6-4 |
