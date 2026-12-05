@@ -1,12 +1,12 @@
 package com.aidemo.api.agent.service;
 
 import com.aidemo.api.agent.config.TenantContext;
+import com.aidemo.api.agent.config.AiAgentProperties.ErrorMessages;
 import com.aidemo.api.agent.dto.AgentDtos;
 import com.aidemo.api.agent.dto.SkillDetailVO;
 import com.aidemo.api.agent.dto.SkillSaveReq;
 import com.aidemo.api.agent.entity.AiSkill;
 import com.aidemo.api.agent.mapper.AiSkillMapper;
-import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.id.SnowflakeIdGenerator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,6 +30,7 @@ public class SkillManageService {
 
     private final AiSkillMapper skillMapper;
     private final SnowflakeIdGenerator idGenerator;
+    private final AgentErrorMessages errors;
 
     public List<SkillDetailVO> list(AgentDtos.SkillQueryReq req) {
         long tenantId = TenantContext.require().tenantId();
@@ -44,7 +45,7 @@ public class SkillManageService {
         long tenantId = TenantContext.require().tenantId();
         AiSkill skill = skillMapper.findById(tenantId, id);
         if (skill == null) {
-            throw new BusinessException(404, "技能不存在");
+            throw errors.error(404, ErrorMessages.SKILL_NOT_FOUND);
         }
         return toDetail(tenantId, skill);
     }
@@ -53,7 +54,7 @@ public class SkillManageService {
     public SkillDetailVO create(SkillSaveReq req) {
         long tenantId = TenantContext.require().tenantId();
         if (skillMapper.findByCode(tenantId, req.getCode().trim()) != null) {
-            throw new BusinessException(400, "技能编码已存在: " + req.getCode());
+            throw errors.error(400, ErrorMessages.SKILL_CODE_EXISTS, "code", req.getCode());
         }
         AiSkill entity = new AiSkill();
         entity.setId(idGenerator.nextId());
@@ -74,12 +75,12 @@ public class SkillManageService {
     @Transactional(rollbackFor = Exception.class)
     public SkillDetailVO update(SkillSaveReq req) {
         if (req.getId() == null) {
-            throw new BusinessException(400, "id 不能为空");
+            throw errors.error(400, ErrorMessages.ID_REQUIRED);
         }
         long tenantId = TenantContext.require().tenantId();
         AiSkill existing = skillMapper.findById(tenantId, req.getId());
         if (existing == null) {
-            throw new BusinessException(404, "技能不存在");
+            throw errors.error(404, ErrorMessages.SKILL_NOT_FOUND);
         }
         existing.setName(req.getName().trim());
         existing.setDescription(req.getDescription().trim());
@@ -94,7 +95,7 @@ public class SkillManageService {
     public SkillDetailVO publish(long id) {
         long tenantId = TenantContext.require().tenantId();
         if (skillMapper.publish(tenantId, id) == 0) {
-            throw new BusinessException(404, "技能不存在");
+            throw errors.error(404, ErrorMessages.SKILL_NOT_FOUND);
         }
         log.info("发布业务Skill: tenantId={}, id={}", tenantId, id);
         return detail(id);
@@ -103,7 +104,7 @@ public class SkillManageService {
     public void delete(long id) {
         long tenantId = TenantContext.require().tenantId();
         if (skillMapper.softDelete(tenantId, id) == 0) {
-            throw new BusinessException(404, "技能不存在");
+            throw errors.error(404, ErrorMessages.SKILL_NOT_FOUND);
         }
         log.info("删除业务Skill: tenantId={}, id={}", tenantId, id);
     }
@@ -146,26 +147,26 @@ public class SkillManageService {
 
     public record ParsedSkillMd(String code, String name, String description, List<String> tools, String body) {}
 
-    public static ParsedSkillMd parseSkillMd(String markdown) {
+    public ParsedSkillMd parseSkillMd(String markdown) {
         if (markdown == null || !markdown.trim().startsWith("---")) {
-            throw new BusinessException(400, "SKILL.md 必须以 YAML frontmatter (---) 开头");
+            throw errors.error(400, ErrorMessages.SKILL_MD_FRONTMATTER_REQUIRED);
         }
         String normalized = markdown.replace("\r\n", "\n").trim();
         int secondDash = normalized.indexOf("\n---", 3);
         if (secondDash < 0) {
-            throw new BusinessException(400, "SKILL.md 缺少结束分隔符 ---");
+            throw errors.error(400, ErrorMessages.SKILL_MD_FRONTMATTER_UNCLOSED);
         }
         String frontmatter = normalized.substring(3, secondDash).trim();
         String body = normalized.substring(secondDash + 4).trim();
         if (body.isEmpty()) {
-            throw new BusinessException(400, "SKILL.md 正文不能为空");
+            throw errors.error(400, ErrorMessages.SKILL_MD_BODY_REQUIRED);
         }
         Map<String, String> meta = parseFrontmatter(frontmatter);
         String name = meta.getOrDefault("name", "");
         String description = meta.getOrDefault("description", "");
         String code = meta.getOrDefault("code", name.toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("(^-)|(-$)", ""));
         if (name.isBlank() || description.isBlank() || code.isBlank()) {
-            throw new BusinessException(400, "SKILL.md frontmatter 必须包含 name 与 description");
+            throw errors.error(400, ErrorMessages.SKILL_MD_META_REQUIRED);
         }
         List<String> tools = parseToolsList(meta.getOrDefault("tools", ""));
         return new ParsedSkillMd(code, name, description, tools, body);

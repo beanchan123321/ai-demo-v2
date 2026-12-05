@@ -1,6 +1,7 @@
 package com.aidemo.api.agent.service;
 
 import com.aidemo.api.agent.client.AiGatewayClient;
+import com.aidemo.api.agent.config.AiAgentProperties.ErrorMessages;
 import com.aidemo.api.agent.config.TenantContext;
 import com.aidemo.api.agent.entity.AiAgent;
 import com.aidemo.api.agent.entity.AiRouteEvalCase;
@@ -50,6 +51,7 @@ public class RouteEvalService {
     private final AiGatewayClient aiGatewayClient;
     private final SnowflakeIdGenerator idGenerator;
     private final ObjectMapper objectMapper;
+    private final AgentErrorMessages errors;
 
     public record CaseSaveReq(String question, String expectedAgentCode, String expectedSkillCode, String expectedToolCode) {}
 
@@ -59,7 +61,7 @@ public class RouteEvalService {
 
     public AiRouteEvalCase createCase(CaseSaveReq req) {
         if (req.question() == null || req.question().isBlank() || req.expectedAgentCode() == null || req.expectedAgentCode().isBlank()) {
-            throw new BusinessException(400, "question 与 expectedAgentCode 不能为空");
+            throw errors.error(400, ErrorMessages.EVAL_QUESTION_AGENT_REQUIRED);
         }
         long tenantId = TenantContext.require().tenantId();
         AiRouteEvalCase item = new AiRouteEvalCase();
@@ -76,7 +78,7 @@ public class RouteEvalService {
 
     public void deleteCase(long id) {
         if (evalMapper.deleteCase(TenantContext.require().tenantId(), id) == 0) {
-            throw new BusinessException(404, "评测用例不存在");
+            throw errors.error(404, ErrorMessages.EVAL_CASE_NOT_FOUND);
         }
     }
 
@@ -88,7 +90,7 @@ public class RouteEvalService {
         long tenantId = TenantContext.require().tenantId();
         List<AiRouteEvalCase> cases = evalMapper.listCases(tenantId, true);
         if (cases.isEmpty()) {
-            throw new BusinessException(400, "暂无启用的路由评测用例");
+            throw errors.error(400, ErrorMessages.EVAL_NO_ENABLED_CASE);
         }
         List<AiAgent> specialists = agentMapper.listEnabledSpecialists(tenantId);
         List<AiSkill> skills = skillMapper.list(tenantId, null, "PUBLISHED");

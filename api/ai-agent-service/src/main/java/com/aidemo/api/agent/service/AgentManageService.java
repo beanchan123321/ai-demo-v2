@@ -1,12 +1,12 @@
 package com.aidemo.api.agent.service;
 
 import com.aidemo.api.agent.config.TenantContext;
+import com.aidemo.api.agent.config.AiAgentProperties.ErrorMessages;
 import com.aidemo.api.agent.dto.AgentDetailVO;
 import com.aidemo.api.agent.dto.AgentDtos;
 import com.aidemo.api.agent.dto.AgentSaveReq;
 import com.aidemo.api.agent.entity.AiAgent;
 import com.aidemo.api.agent.mapper.AiAgentMapper;
-import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.id.SnowflakeIdGenerator;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -30,6 +30,7 @@ public class AgentManageService {
     private final AiAgentMapper agentMapper;
     private final SnowflakeIdGenerator idGenerator;
     private final ObjectMapper objectMapper;
+    private final AgentErrorMessages errors;
 
     public List<AgentDetailVO> list(AgentDtos.AgentQueryReq req) {
         long tenantId = TenantContext.require().tenantId();
@@ -46,7 +47,7 @@ public class AgentManageService {
         long tenantId = TenantContext.require().tenantId();
         AiAgent agent = agentMapper.findById(tenantId, id);
         if (agent == null) {
-            throw new BusinessException(404, "智能体不存在");
+            throw errors.error(404, ErrorMessages.AGENT_NOT_FOUND);
         }
         return toDetail(tenantId, agent);
     }
@@ -55,7 +56,7 @@ public class AgentManageService {
     public AgentDetailVO create(AgentSaveReq req) {
         long tenantId = TenantContext.require().tenantId();
         if (agentMapper.findByCode(tenantId, req.getCode().trim()) != null) {
-            throw new BusinessException(400, "智能体编码已存在: " + req.getCode());
+            throw errors.error(400, ErrorMessages.AGENT_CODE_EXISTS, "code", req.getCode());
         }
         AiAgent entity = new AiAgent();
         entity.setId(idGenerator.nextId());
@@ -72,12 +73,12 @@ public class AgentManageService {
     @Transactional(rollbackFor = Exception.class)
     public AgentDetailVO update(AgentSaveReq req) {
         if (req.getId() == null) {
-            throw new BusinessException(400, "id 不能为空");
+            throw errors.error(400, ErrorMessages.ID_REQUIRED);
         }
         long tenantId = TenantContext.require().tenantId();
         AiAgent existing = agentMapper.findById(tenantId, req.getId());
         if (existing == null) {
-            throw new BusinessException(404, "智能体不存在");
+            throw errors.error(404, ErrorMessages.AGENT_NOT_FOUND);
         }
         applyFields(existing, req);
         agentMapper.update(existing);
@@ -89,7 +90,7 @@ public class AgentManageService {
     public void toggle(long id, boolean enabled) {
         long tenantId = TenantContext.require().tenantId();
         if (agentMapper.updateEnabled(tenantId, id, enabled) == 0) {
-            throw new BusinessException(404, "智能体不存在");
+            throw errors.error(404, ErrorMessages.AGENT_NOT_FOUND);
         }
         log.info("切换智能体启停: tenantId={}, id={}, enabled={}", tenantId, id, enabled);
     }
@@ -97,7 +98,7 @@ public class AgentManageService {
     public void delete(long id) {
         long tenantId = TenantContext.require().tenantId();
         if (agentMapper.softDelete(tenantId, id) == 0) {
-            throw new BusinessException(404, "智能体不存在");
+            throw errors.error(404, ErrorMessages.AGENT_NOT_FOUND);
         }
         log.info("删除智能体: tenantId={}, id={}", tenantId, id);
     }

@@ -3,7 +3,9 @@ package com.aidemo.api.agent;
 import com.aidemo.api.agent.dto.AgentDtos;
 import com.aidemo.api.agent.entity.AiToolRegistry;
 import com.aidemo.api.agent.mapper.AiToolRegistryMapper;
+import com.aidemo.api.agent.service.AgentErrorMessages;
 import com.aidemo.api.agent.service.ToolRegistryService;
+import com.aidemo.api.agent.config.AiAgentProperties;
 import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.id.SnowflakeIdGenerator;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -12,6 +14,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.env.YamlPropertySourceLoader;
+import org.springframework.core.env.PropertySource;
+import org.springframework.core.env.StandardEnvironment;
+import org.springframework.core.io.ClassPathResource;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
@@ -26,8 +36,21 @@ class ToolRegistryServiceTest {
     private ToolRegistryService service;
 
     @BeforeEach
-    void setUp() {
-        service = new ToolRegistryService(toolMapper, new SnowflakeIdGenerator(1, 1), new ObjectMapper());
+    void setUp() throws Exception {
+        // 文案权威源是 application.yaml / Nacos，Java 侧不留默认副本，测试也从真实 YAML 取文案
+        AiAgentProperties props = propertiesFromYaml();
+        service = new ToolRegistryService(toolMapper, new SnowflakeIdGenerator(1, 1), new ObjectMapper(),
+                new AgentErrorMessages(props));
+    }
+
+    private static AiAgentProperties propertiesFromYaml() throws Exception {
+        StandardEnvironment environment = new StandardEnvironment();
+        List<PropertySource<?>> sources =
+                new YamlPropertySourceLoader().load("application", new ClassPathResource("application.yaml"));
+        sources.forEach(source -> environment.getPropertySources().addLast(source));
+        return Binder.get(environment)
+                .bind("ai-agent", Bindable.of(AiAgentProperties.class))
+                .orElseThrow(() -> new IllegalStateException("ai-agent 配置绑定失败"));
     }
 
     @Test

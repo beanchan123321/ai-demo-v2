@@ -5,6 +5,7 @@ import com.aidemo.api.agent.entity.AiMcpServer;
 import com.aidemo.api.agent.entity.AiToolRegistry;
 import com.aidemo.api.agent.mapper.AiMcpServerMapper;
 import com.aidemo.api.agent.mapper.AiToolRegistryMapper;
+import com.aidemo.api.agent.service.AgentErrorMessages;
 import com.aidemo.api.agent.service.McpSyncService;
 import com.aidemo.api.agent.service.ToolResultTrimmer;
 import com.aidemo.common.exception.BusinessException;
@@ -72,7 +73,8 @@ class ToolResultTrimmerAndMcpTest {
         server.setEndpointUrl("http://localhost:9000/mcp");
 
         McpSyncService svc = new McpSyncService(mcpMapper, toolMapper, restClient,
-                new SnowflakeIdGenerator(1, 1), objectMapper) {
+                new SnowflakeIdGenerator(1, 1), objectMapper,
+                new AgentErrorMessages(new com.aidemo.api.agent.config.AiAgentProperties())) {
             @Override
             protected JsonNode fetchMcpToolsList(AiMcpServer s) {
                 try {

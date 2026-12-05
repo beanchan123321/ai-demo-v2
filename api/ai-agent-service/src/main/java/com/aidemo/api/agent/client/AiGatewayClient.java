@@ -1,6 +1,8 @@
 package com.aidemo.api.agent.client;
 
 import com.aidemo.api.agent.config.AiAgentProperties;
+import com.aidemo.api.agent.config.AiAgentProperties.ErrorMessages;
+import com.aidemo.api.agent.service.AgentErrorMessages;
 import com.aidemo.common.auth.InternalAuthToken;
 import com.aidemo.common.exception.BusinessException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -31,6 +33,7 @@ public class AiGatewayClient {
     private final AiAgentProperties properties;
     private final ObjectMapper objectMapper;
     private final RestClient restClient;
+    private final AgentErrorMessages errors;
 
     /** 推理读超时下限，避免配置成 0/负值后退化为无限等待或立即失败 */
     private static final int MIN_CHAT_READ_TIMEOUT_MS = 10_000;
@@ -43,6 +46,7 @@ public class AiGatewayClient {
     public AiGatewayClient(AiAgentProperties properties, ObjectMapper objectMapper) {
         this.properties = properties;
         this.objectMapper = objectMapper;
+        this.errors = new AgentErrorMessages(properties);
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(CONNECT_TIMEOUT_MS);
         factory.setReadTimeout(Math.max(properties.getAiChatTimeoutMs(), MIN_CHAT_READ_TIMEOUT_MS));
@@ -75,7 +79,9 @@ public class AiGatewayClient {
                     .body(new ParameterizedTypeReference<>() {});
 
             if (resp == null || !Integer.valueOf(200).equals(asInt(resp.get("code")))) {
-                String msg = resp != null && resp.get("message") != null ? String.valueOf(resp.get("message")) : "AI Gateway 调用失败";
+                String msg = resp != null && resp.get("message") != null
+                        ? String.valueOf(resp.get("message"))
+                        : errors.message(ErrorMessages.GATEWAY_CALL_FAILED);
                 throw new BusinessException(502, msg);
             }
             JsonNode data = objectMapper.valueToTree(resp.get("data"));
@@ -88,7 +94,7 @@ public class AiGatewayClient {
             throw ex;
         } catch (Exception ex) {
             log.error("调用 ai-gateway-service 异常: tenantId={}, traceId={}, err={}", tenantId, traceId, ex.getMessage(), ex);
-            throw new BusinessException(502, "模型推理服务暂时不可用: " + ex.getMessage());
+            throw errors.error(502, ErrorMessages.MODEL_SERVICE_UNAVAILABLE, "reason", ex.getMessage());
         }
     }
 

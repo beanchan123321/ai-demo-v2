@@ -3,6 +3,7 @@ package com.aidemo.api.agent.service;
 import com.aidemo.api.agent.client.AiGatewayClient;
 import com.aidemo.api.agent.client.PlatformToolExecutor;
 import com.aidemo.api.agent.config.AiAgentProperties;
+import com.aidemo.api.agent.config.AiAgentProperties.ErrorMessages;
 import com.aidemo.api.agent.config.TenantContext;
 import com.aidemo.api.agent.dto.AgentDtos;
 import com.aidemo.api.agent.dto.PendingAction;
@@ -217,6 +218,8 @@ public class AgentOrchestratorService {
     private final PendingActionStore pendingActionStore;
     private final AgentQueryRewriteService queryRewriteService;
     private final ChatInterruptManager interruptManager;
+    /** 接口层错误文案解析器：错误码留在调用点，措辞来自 ai-agent.error-messages.* */
+    private final AgentErrorMessages errors;
 
     @Autowired
     public AgentOrchestratorService(AiAgentMapper agentMapper, AiSkillMapper skillMapper,
@@ -240,6 +243,7 @@ public class AgentOrchestratorService {
         this.pendingActionStore = pendingActionStore;
         this.queryRewriteService = queryRewriteService;
         this.interruptManager = interruptManager;
+        this.errors = new AgentErrorMessages(properties);
     }
 
     public AgentOrchestratorService(AiAgentMapper agentMapper, AiSkillMapper skillMapper,
@@ -290,7 +294,7 @@ public class AgentOrchestratorService {
         TenantContext.Ctx ctx = TenantContext.require();
         AiAgentRun run = runMapper.findRunById(ctx.tenantId(), runId);
         if (run == null || !run.getUserId().equals(ctx.userId())) {
-            throw new BusinessException(404, "运行记录不存在");
+            throw errors.error(404, ErrorMessages.RUN_NOT_FOUND);
         }
         return runMapper.listStepsByRunId(ctx.tenantId(), runId);
     }
@@ -299,7 +303,7 @@ public class AgentOrchestratorService {
         TenantContext.Ctx ctx = TenantContext.require();
         AiAgentRun run = runMapper.findRunById(ctx.tenantId(), runId);
         if (run == null || !run.getUserId().equals(ctx.userId())) {
-            throw new BusinessException(404, "运行记录不存在");
+            throw errors.error(404, ErrorMessages.RUN_NOT_FOUND);
         }
         cancelFlags.computeIfAbsent(runId, k -> new AtomicBoolean(false)).set(true);
         log.info("收到主动停止信号: tenantId={}, userId={}, runId={}", ctx.tenantId(), ctx.userId(), runId);
@@ -309,7 +313,7 @@ public class AgentOrchestratorService {
         TenantContext.Ctx ctx = TenantContext.require();
         AiAgent agent = agentMapper.findById(ctx.tenantId(), req.agentId());
         if (agent == null || !Boolean.TRUE.equals(agent.getEnabled())) {
-            throw new BusinessException(404, "智能体不存在或已停用");
+            throw errors.error(404, ErrorMessages.AGENT_NOT_FOUND_OR_DISABLED);
         }
 
         String sessionId = resolveSessionId(req.sessionId(), ctx, agent.getId());
@@ -519,7 +523,7 @@ public class AgentOrchestratorService {
         TenantContext.Ctx ctx = TenantContext.require();
         AiAgentRun run = runMapper.findRunById(ctx.tenantId(), runId);
         if (run == null || !run.getUserId().equals(ctx.userId())) {
-            throw new BusinessException(404, "运行记录不存在");
+            throw errors.error(404, ErrorMessages.RUN_NOT_FOUND);
         }
         SseEmitter emitter = new SseEmitter(SSE_TIMEOUT_MS);
         CompletableFuture.runAsync(() -> {
@@ -572,11 +576,11 @@ public class AgentOrchestratorService {
         TenantContext.Ctx ctx = TenantContext.require();
         AiAgentRun origin = runMapper.findRunById(ctx.tenantId(), runId);
         if (origin == null || !origin.getUserId().equals(ctx.userId())) {
-            throw new BusinessException(404, "运行记录不存在");
+            throw errors.error(404, ErrorMessages.RUN_NOT_FOUND);
         }
         AiAgent agent = agentMapper.findById(ctx.tenantId(), origin.getAgentId());
         if (agent == null) {
-            throw new BusinessException(404, "关联智能体不存在");
+            throw errors.error(404, ErrorMessages.LINKED_AGENT_NOT_FOUND);
         }
 
         List<AiAgentStep> originSteps = runMapper.listStepsByRunId(ctx.tenantId(), runId);
@@ -622,14 +626,14 @@ public class AgentOrchestratorService {
         TenantContext.Ctx ctx = TenantContext.require();
         AiAgentRun run = runMapper.findRunById(ctx.tenantId(), req.runId());
         if (run == null || !run.getUserId().equals(ctx.userId())) {
-            throw new BusinessException(404, "运行记录不存在");
+            throw errors.error(404, ErrorMessages.RUN_NOT_FOUND);
         }
         if (!STATUS_WAITING_APPROVAL.equals(run.getStatus())) {
-            throw new BusinessException(400, "当前运行不在等待审批状态");
+            throw errors.error(400, ErrorMessages.RUN_NOT_AWAITING_APPROVAL);
         }
         AiAgentStep pendingStep = runMapper.findPendingStep(ctx.tenantId(), run.getId(), req.stepId());
         if (pendingStep == null) {
-            throw new BusinessException(404, "未找到待审批的工具步骤");
+            throw errors.error(404, ErrorMessages.APPROVAL_STEP_NOT_FOUND);
         }
 
         long t0 = System.currentTimeMillis();
@@ -638,7 +642,7 @@ public class AgentOrchestratorService {
                     req.comment(), "{\"rejected\":true}", System.currentTimeMillis() - t0);
             run.setStatus(STATUS_ABORTED);
             run.setFinalAnswer(tpl(properties.getMessages().getApprovalRejected(), "tool", pendingStep.getToolCode()));
-            run.setErrorMessage("人工审批拒绝");
+            run.setErrorMessage(errors.message(ErrorMessages.RUN_HINT_APPROVAL_REJECTED));
             runMapper.updateRun(run);
             return run;
         }
@@ -653,10 +657,10 @@ public class AgentOrchestratorService {
 
         AiToolRegistry tool = toolMapper.findByCode(pendingStep.getToolCode());
         if (tool == null || !Boolean.TRUE.equals(tool.getEnabled())) {
-            throw new BusinessException(400, "工具不存在或已停用");
+            throw errors.error(400, ErrorMessages.TOOL_NOT_FOUND_OR_DISABLED);
         }
         if (!ctx.hasPermissionOrAdmin(tool.getRequiredPerm())) {
-            throw new BusinessException(403, "当前用户无权执行该工具: " + tool.getCode());
+            throw errors.error(403, ErrorMessages.TOOL_NOT_PERMITTED, "tool", tool.getCode());
         }
 
         Map<String, Object> args = parseJsonMap(pendingStep.getToolArgsJson());
@@ -1636,11 +1640,7 @@ public class AgentOrchestratorService {
      * <p>模板本身来自配置（{@code ai-agent.feedback.*}），代码只负责传事实，不再持有措辞。
      */
     private static String tpl(String template, String... keyValues) {
-        String out = template == null ? "" : template;
-        for (int i = 0; i + 1 < keyValues.length; i += 2) {
-            out = out.replace("{" + keyValues[i] + "}", keyValues[i + 1] == null ? "" : keyValues[i + 1]);
-        }
-        return out;
+        return TemplateRenderer.render(template, keyValues);
     }
 
     /**
@@ -4193,14 +4193,15 @@ public class AgentOrchestratorService {
             return dispatchSkillAction(ctx, targetCode, req.params(), normalizedKey);
         }
         if (!"TOOL".equals(targetType)) {
-            throw new BusinessException(400, "不支持的 targetType: " + targetType);
+            throw errors.error(400, ErrorMessages.UNSUPPORTED_TARGET_TYPE, "type", targetType);
         }
         AiToolRegistry tool = toolMapper.findByCode(targetCode);
         if (tool == null || !Boolean.TRUE.equals(tool.getEnabled())) {
-            throw new BusinessException(404, "目标工具不存在或已停用: " + targetCode);
+            throw errors.error(404, ErrorMessages.TARGET_TOOL_NOT_FOUND, "tool", targetCode);
         }
         if (!hasToolPermission(tool, ctx.aclRoles())) {
-            throw new BusinessException(403, "缺少执行工具所需权限: " + tool.getRequiredPerm());
+            throw errors.error(403, ErrorMessages.TOOL_PERMISSION_MISSING,
+                    "permission", tool.getRequiredPerm());
         }
 
         long startedMs = System.currentTimeMillis();
@@ -4250,11 +4251,12 @@ public class AgentOrchestratorService {
         run.setStatus(outcome.unavailable() ? "FAILED" : STATUS_COMPLETED);
         run.setFinalAnswer(truncate(outcome.summary(), 4000));
         run.setLatencyMs(elapsedMs);
-        run.setErrorMessage(outcome.unavailable() ? "下游工具调用失败" : null);
+        run.setErrorMessage(outcome.unavailable()
+                ? errors.message(ErrorMessages.RUN_HINT_DOWNSTREAM_TOOL_FAILED) : null);
         runMapper.updateRun(run);
 
         if (outcome.unavailable()) {
-            throw new BusinessException(502, "下游工具执行失败: " + outcome.summary());
+            throw errors.error(502, ErrorMessages.DOWNSTREAM_TOOL_FAILED, "reason", outcome.summary());
         }
         Map<String, Object> result = new LinkedHashMap<>();
         result.put(K_RUN_ID, run.getId());
@@ -4272,7 +4274,7 @@ public class AgentOrchestratorService {
                                                       String normalizedKey) {
         AiSkill skill = skillMapper.findByCode(ctx.tenantId(), skillCode);
         if (skill == null || !"PUBLISHED".equalsIgnoreCase(skill.getStatus())) {
-            throw new BusinessException(404, "Skill 不存在或未发布: " + skillCode);
+            throw errors.error(404, ErrorMessages.SKILL_NOT_PUBLISHED, "skill", skillCode);
         }
         List<String> boundCodes = skillMapper.listToolCodes(ctx.tenantId(), skill.getId());
         List<AiToolRegistry> boundTools = (boundCodes == null || boundCodes.isEmpty())
@@ -4281,13 +4283,13 @@ public class AgentOrchestratorService {
                         .filter(t -> Boolean.TRUE.equals(t.getEnabled()))
                         .toList();
         if (boundTools.isEmpty()) {
-            throw new BusinessException(404, "Skill 未绑定可用工具: " + skillCode);
+            throw errors.error(404, ErrorMessages.SKILL_NO_BOUND_TOOL, "skill", skillCode);
         }
         List<AiToolRegistry> permittedTools = boundTools.stream()
                 .filter(t -> hasToolPermission(t, ctx.aclRoles()))
                 .toList();
         if (permittedTools.isEmpty()) {
-            throw new BusinessException(403, "缺少执行 Skill 绑定工具所需权限: " + skillCode);
+            throw errors.error(403, ErrorMessages.SKILL_PERMISSION_MISSING, "skill", skillCode);
         }
 
         String requestedTool = params != null && params.get("toolCode") != null
@@ -4298,7 +4300,8 @@ public class AgentOrchestratorService {
             AiToolRegistry matched = permittedTools.stream()
                     .filter(t -> requestedTool.equals(t.getCode()))
                     .findFirst()
-                    .orElseThrow(() -> new BusinessException(403, "工具未绑定到该 Skill 或无权调用: " + requestedTool));
+                    .orElseThrow(() -> errors.error(403, ErrorMessages.TOOL_NOT_BOUND_TO_SKILL,
+                            "tool", requestedTool));
             toExecute = List.of(matched);
         } else {
             List<AiToolRegistry> readTools = permittedTools.stream()
@@ -4374,11 +4377,12 @@ public class AgentOrchestratorService {
         run.setStatus(anyUnavailable ? "FAILED" : STATUS_COMPLETED);
         run.setFinalAnswer(truncate(toJson(lastResult), 4000));
         run.setLatencyMs(elapsedMs);
-        run.setErrorMessage(anyUnavailable ? "Skill 关联工具调用失败" : null);
+        run.setErrorMessage(anyUnavailable
+                ? errors.message(ErrorMessages.RUN_HINT_SKILL_TOOL_FAILED) : null);
         runMapper.updateRun(run);
 
         if (anyUnavailable) {
-            throw new BusinessException(502, "Skill 关联工具执行失败: " + skillCode);
+            throw errors.error(502, ErrorMessages.SKILL_TOOL_FAILED, "skill", skillCode);
         }
         Map<String, Object> result = new LinkedHashMap<>();
         result.put(K_RUN_ID, run.getId());

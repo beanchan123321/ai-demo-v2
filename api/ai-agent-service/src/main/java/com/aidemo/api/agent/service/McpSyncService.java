@@ -5,8 +5,8 @@ import com.aidemo.api.agent.entity.AiMcpServer;
 import com.aidemo.api.agent.entity.AiToolRegistry;
 import com.aidemo.api.agent.mapper.AiMcpServerMapper;
 import com.aidemo.api.agent.mapper.AiToolRegistryMapper;
+import com.aidemo.api.agent.config.AiAgentProperties.ErrorMessages;
 import com.aidemo.common.auth.InternalAuthToken;
-import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.id.SnowflakeIdGenerator;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -45,6 +45,7 @@ public class McpSyncService {
     private final RestClient platformRestClient;
     private final SnowflakeIdGenerator idGenerator;
     private final ObjectMapper objectMapper;
+    private final AgentErrorMessages errors;
 
     public record McpServerReq(Long id, String code, String name, String endpointUrl, String transport,
                                String authHeaderJson, Boolean enabled) {}
@@ -63,7 +64,7 @@ public class McpSyncService {
     public AiMcpServer save(McpServerReq req) {
         long tenantId = TenantContext.require().tenantId();
         if (req.code() == null || req.code().isBlank() || req.endpointUrl() == null || req.endpointUrl().isBlank()) {
-            throw new BusinessException(400, "code 与 endpointUrl 不能为空");
+            throw errors.error(400, ErrorMessages.MCP_CODE_ENDPOINT_REQUIRED);
         }
         String transport = "SSE".equalsIgnoreCase(req.transport()) ? "SSE" : "STREAMABLE_HTTP";
         String encAuth = (req.authHeaderJson() != null && !req.authHeaderJson().isBlank())
@@ -74,7 +75,7 @@ public class McpSyncService {
         }
 
         if (mcpMapper.findByCode(tenantId, req.code().trim()) != null) {
-            throw new BusinessException(400, "MCP Server 编码已存在");
+            throw errors.error(400, ErrorMessages.MCP_CODE_EXISTS);
         }
         AiMcpServer entity = new AiMcpServer();
         entity.setId(idGenerator.nextId());
@@ -94,7 +95,7 @@ public class McpSyncService {
     private AiMcpServer updateExistingServer(long tenantId, McpServerReq req, String transport, String encAuth) {
         AiMcpServer existing = mcpMapper.findById(tenantId, req.id());
         if (existing == null) {
-            throw new BusinessException(404, "MCP Server 不存在");
+            throw errors.error(404, ErrorMessages.MCP_NOT_FOUND);
         }
         if (req.name() != null) {
             existing.setName(req.name().trim());
@@ -114,7 +115,7 @@ public class McpSyncService {
     public void delete(long id) {
         long tenantId = TenantContext.require().tenantId();
         if (mcpMapper.delete(tenantId, id) == 0) {
-            throw new BusinessException(404, "MCP Server 不存在");
+            throw errors.error(404, ErrorMessages.MCP_NOT_FOUND);
         }
     }
 
@@ -123,7 +124,7 @@ public class McpSyncService {
         long tenantId = TenantContext.require().tenantId();
         AiMcpServer server = mcpMapper.findById(tenantId, serverId);
         if (server == null) {
-            throw new BusinessException(404, "MCP Server 不存在");
+            throw errors.error(404, ErrorMessages.MCP_NOT_FOUND);
         }
 
         JsonNode toolsArray = fetchMcpToolsList(server);
@@ -196,7 +197,7 @@ public class McpSyncService {
         } catch (Exception ex) {
             log.warn("拉取 MCP tools/list 失败: server={}, url={}, err={}",
                     server.getCode(), server.getEndpointUrl(), ex.getMessage());
-            throw new BusinessException(502, "连接 MCP Server 拉取工具失败: " + ex.getMessage());
+            throw errors.error(502, ErrorMessages.MCP_FETCH_FAILED, "reason", ex.getMessage());
         }
     }
 
@@ -230,7 +231,7 @@ public class McpSyncService {
             System.arraycopy(enc, 0, combined, iv.length, enc.length);
             return Base64.getEncoder().encodeToString(combined);
         } catch (Exception ex) {
-            throw new BusinessException(500, "MCP 凭据加密失败");
+            throw errors.error(500, ErrorMessages.MCP_CREDENTIAL_ENCRYPT_FAILED);
         }
     }
 

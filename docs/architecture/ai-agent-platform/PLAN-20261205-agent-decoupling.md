@@ -64,7 +64,7 @@
 | --- | --- | --- | --- | --- |
 | B0 | 编排失败/澄清/熔断话术外置 | Phase 3 | done（ADV-198） | `ai-agent.messages.*`、测试、Nacos 发布、基线 8/8 |
 | B1 | 澄清选项与交互词表外置 | Phase 3 | done（ADV-199） | `ai-agent.interaction.*`（选项标签、确认/取消识别词、确认卡回传 token） |
-| B2 | 接口层错误文案与运行态提示外置 | Phase 3 | 待开始 | 错误码 + 消息模板，替代 Controller/Service 里的中文串 |
+| B2 | 接口层错误文案与运行态提示外置 | Phase 3 | done（ADV-200） | 错误码 + 消息模板，替代 Controller/Service 里的中文串 |
 | B3 | 字面量审计闸门 | Phase 3 | 待开始 | 中文串白名单测试，新增未登记字面量直接失败 |
 | B4 | 语义角色声明 UI 补齐 | Phase 1 收尾 | 待开始 | 数据集管理页可编辑 `semantic_role` |
 | B5 | 本体能力覆盖矩阵审计（只审计不改码） | Phase 4 | 待开始 | 矩阵文档 + Bean 确认结论 |
@@ -116,6 +116,17 @@
 范围：统一为「错误码 + 消息模板」，同类文案只保留一份；对外错误响应结构不变。
 
 验收：同一语义的错误只存在一个键；改模板后接口返回随之变化；前端依赖的错误码不变。
+
+实现与证据（ADV-200）：
+
+- 新增 `AgentErrorMessages`（按稳定语义键取模板并构造 `BusinessException`）与 `TemplateRenderer`（`{key}` 填充运行时事实）。错误码仍由调用点显式给出，`BusinessException` 响应契约与前端依赖的错误码未变。
+- 新增 `ai-agent.error-messages.*`（52 个键），覆盖运行记录/智能体/审批/工具/技能/MCP/评测/鉴权等接口层错误，以及 3 条 `run.errorMessage` 业务提示。
+- `AgentOrchestratorService` 中 5 处「运行记录不存在」收敛为 `run-not-found`；其余 Controller/Service 同义文案一并收敛，同一语义只保留一个键。
+- **Java 侧不留第二份文案**：`AiAgentProperties.ErrorMessages` 字段默认值为空串，权威值在 Nacos `ai-agent-service.yaml`，`application.yaml` 只做本地最小兜底；键缺失时回落到键名并告警，不把业务拒绝升级成 500。
+- 测试：`AgentErrorMessagesTest` 4 项（模板渲染、改文案不改码、缺键回落、多占位符）；`AgentOrchestratorServiceTest` 增加 `run-not-found` 配置化行为测试；`AiAgentPropertiesBindingTest` 覆盖真实 YAML 绑定与 kebab-case 覆盖；`ToolRegistryServiceTest` 改为从真实 YAML 取文案，避免测试内复制业务话术。
+- 回归：`api/ai-agent-service` 129 项 + `common` 69 项，合计 198 项测试 0 失败；部署新镜像后 Phase 0 基线 **8/8 PASS**（`baseline-20261205-124347.json`）。
+- Nacos：`ai-agent.error-messages.*` 已合并发布到 `ai-agent-service.yaml`（保留 `rocketmq`、`answer-templates`、`feedback`、`messages`、`interaction`），发布后回读仅差文件末尾空行。
+- GitNexus：`detect-changes -Scope all` 27 symbols / 21 files / affected 0 / risk `low`；`AgentOrchestratorService` 单点 impact 为 `CRITICAL`（构造器注入枢纽、193 条流程），人工核实：仅新增依赖注入，未删除错误码、未改响应结构，构造器变更只影响 Spring 装配与测试。
 
 ### B3：字面量审计闸门（Phase 3 收口）
 
@@ -342,3 +353,4 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 | 2026-12-05 | Phase 3 第二批文案外置（ADV-197） | 权限概览与人员访问概览改读配置模板，模块上限可配；稳定文案同步 Nacos `ai-agent-service.yaml` | `api/ai-agent-service` 61 项定向测试 / 全模块 114 项 0 失败、`baseline-20261205-113808.json`（8/8） |
 | 2026-12-05 | Phase 3 第三批文案外置（ADV-198） | 新增 `ai-agent.messages.*`（取消/澄清/委派失败/数据集不可用/超时/占位符/条件无法映射/数量不可确认/步数上限/熔断原因/审批拒绝）；未授权工具提示入 `feedback`，人员访问区间入 `answer-templates`；代码只填运行时事实 | `api/ai-agent-service` 120 项测试 0 失败、`baseline-20261205-120242.json`（8/8）、GitNexus risk `low` changed 8 affected 0 |
 | 2026-12-05 | Phase 3 B1 交互词表外置（ADV-199） | 新增 `ai-agent.interaction.*`（确认/取消识别词、确认卡文案与回传 token、澄清兜底项文案/别名/前缀）；前端确认卡只消费后端字段；发布 Nacos 并重启生效 | `api/ai-agent-service` 123 项 + `common` 69 项测试 0 失败、`@web/agent` 构建通过、`baseline-20261205-121623.json`（8/8）、GitNexus risk `critical` 已人工核实调用面 |
+| 2026-12-05 | Phase 3 B2 接口错误文案外置（ADV-200） | 新增 `ai-agent.error-messages.*`（52 键）与 `AgentErrorMessages`/`TemplateRenderer`；错误码不变，Java 侧中文默认值清零；发布 Nacos 并重启生效 | `api/ai-agent-service` 129 项 + `common` 69 项测试 0 失败、`baseline-20261205-124347.json`（8/8）、GitNexus risk `low` changed 27 affected 0 |

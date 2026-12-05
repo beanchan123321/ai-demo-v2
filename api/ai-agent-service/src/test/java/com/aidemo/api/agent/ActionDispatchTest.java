@@ -12,6 +12,7 @@ import com.aidemo.api.agent.mapper.AiAgentMapper;
 import com.aidemo.api.agent.mapper.AiAgentRunMapper;
 import com.aidemo.api.agent.mapper.AiSkillMapper;
 import com.aidemo.api.agent.mapper.AiToolRegistryMapper;
+import com.aidemo.api.agent.service.AgentErrorMessages;
 import com.aidemo.api.agent.service.AgentOrchestratorService;
 import com.aidemo.api.agent.service.McpSyncService;
 import com.aidemo.api.agent.service.ToolResultTrimmer;
@@ -72,7 +73,8 @@ class ActionDispatchTest {
     void targetEnabledChecksToolStatusAndInternalToken() {
         InternalAuthToken.configure(TOKEN, false);
         AiAgentProperties props = new AiAgentProperties();
-        InternalAgentController controller = new InternalAgentController(toolMapper, skillMapper, props);
+        InternalAgentController controller = new InternalAgentController(
+                toolMapper, skillMapper, props, new AgentErrorMessages(props));
 
         AiToolRegistry tool = new AiToolRegistry();
         tool.setCode("admin_user_detail");
@@ -140,7 +142,8 @@ class ActionDispatchTest {
         props.setAdminApiUrl("http://admin-api:8082");
         ObjectMapper objectMapper = new ObjectMapper();
         PlatformToolExecutor executor = new PlatformToolExecutor(
-                RestClient.builder().build(), props, objectMapper, new ToolResultTrimmer(objectMapper), mcpSyncService);
+                RestClient.builder().build(), props, objectMapper, new ToolResultTrimmer(objectMapper),
+                mcpSyncService, new AgentErrorMessages(props));
         String resolved = ReflectionTestUtils.invokeMethod(executor, "resolveBaseUrl", "admin-api");
         assertEquals("http://admin-api:8082", resolved);
     }

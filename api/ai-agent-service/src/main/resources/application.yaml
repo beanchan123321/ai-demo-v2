@@ -223,6 +223,65 @@ ai-agent:
     other-reply-aliases: ["其他", "其他（请补充说明）"]
     other-label-prefixes: ["其他"]
 
+  # 接口层错误文案（BusinessException 的 message）。错误码是契约、留在代码；
+  # 措辞是配置。同一语义只允许一个键，避免同一句话在多个分支各写一遍。
+  # 占位符只允许填运行时事实：{code} / {tool} / {service} / {method} / {type} /
+  # {permission} / {skill} / {reason} / {target}。
+  error-messages:
+    run-not-found: "运行记录不存在"
+    agent-not-found: "智能体不存在"
+    agent-not-found-or-disabled: "智能体不存在或已停用"
+    linked-agent-not-found: "关联智能体不存在"
+    run-not-awaiting-approval: "当前运行不在等待审批状态"
+    approval-step-not-found: "未找到待审批的工具步骤"
+    agent-code-exists: "智能体编码已存在: {code}"
+    id-required: "id 不能为空"
+    not-authenticated: "未登录或身份签名无效"
+    invalid-internal-token: "非法内部调用令牌"
+    gateway-call-failed: "AI Gateway 调用失败"
+    model-service-unavailable: "模型推理服务暂时不可用: {reason}"
+    unknown-tool-target: "未知工具目标服务: {target}"
+    tool-not-found: "工具不存在"
+    tool-not-found-or-disabled: "工具不存在或已停用"
+    tool-not-permitted: "当前用户无权执行该工具: {tool}"
+    target-tool-not-found: "目标工具不存在或已停用: {tool}"
+    tool-permission-missing: "缺少执行工具所需权限: {permission}"
+    unsupported-target-type: "不支持的 targetType: {type}"
+    downstream-tool-failed: "下游工具执行失败: {reason}"
+    skill-not-found: "技能不存在"
+    skill-code-exists: "技能编码已存在: {code}"
+    skill-not-published: "Skill 不存在或未发布: {skill}"
+    skill-no-bound-tool: "Skill 未绑定可用工具: {skill}"
+    skill-permission-missing: "缺少执行 Skill 绑定工具所需权限: {skill}"
+    tool-not-bound-to-skill: "工具未绑定到该 Skill 或无权调用: {tool}"
+    skill-tool-failed: "Skill 关联工具执行失败: {skill}"
+    skill-md-frontmatter-required: "SKILL.md 必须以 YAML frontmatter (---) 开头"
+    skill-md-frontmatter-unclosed: "SKILL.md 缺少结束分隔符 ---"
+    skill-md-body-required: "SKILL.md 正文不能为空"
+    skill-md-meta-required: "SKILL.md frontmatter 必须包含 name 与 description"
+    tool-code-exists: "工具编码已存在: {code}"
+    builtin-tool-immutable: "系统内置本体工具不支持页面修改: {tool}"
+    tool-service-not-allowed: "目标服务不在平台白名单内: {service}"
+    tool-http-method-unsupported: "不支持的 HTTP 方法: {method}"
+    tool-path-invalid: "接口路径必须以 /api/ 开头且不得包含非法字符"
+    tool-risk-level-invalid: "风险等级仅支持 READ / MEDIUM / HIGH"
+    tool-edit-unsupported: "仅 REST 类型自定义/平台工具支持编辑配置"
+    tool-risk-downgrade-blocked: "高危工具风险等级不允许降级，防止绕过人工确认"
+    tool-schema-not-object: "inputSchemaJson 必须为合法 JSON 对象"
+    tool-schema-parse-failed: "inputSchemaJson JSON 解析失败: {reason}"
+    mcp-code-endpoint-required: "code 与 endpointUrl 不能为空"
+    mcp-code-exists: "MCP Server 编码已存在"
+    mcp-not-found: "MCP Server 不存在"
+    mcp-fetch-failed: "连接 MCP Server 拉取工具失败: {reason}"
+    mcp-credential-encrypt-failed: "MCP 凭据加密失败"
+    eval-question-agent-required: "question 与 expectedAgentCode 不能为空"
+    eval-case-not-found: "评测用例不存在"
+    eval-no-enabled-case: "暂无启用的路由评测用例"
+    # 运行详情里的失败提示（run.errorMessage），非异常消息
+    run-hint-approval-rejected: "人工审批拒绝"
+    run-hint-downstream-tool-failed: "下游工具调用失败"
+    run-hint-skill-tool-failed: "Skill 关联工具调用失败"
+
 management:
   endpoints:
     web:

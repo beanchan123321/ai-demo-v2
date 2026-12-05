@@ -136,5 +136,39 @@ class AiAgentPropertiesBindingTest {
         fallback.setCancelReplyToken("");
         assertEquals("确认", fallback.resolveConfirmReplyToken());
         assertEquals("取消", fallback.resolveCancelReplyToken());
+
+        // 接口层错误文案来自配置：同一语义只有一个键，模板占位符留给代码填运行时事实
+        AiAgentProperties.ErrorMessages errorMessages = properties.getErrorMessages();
+        assertNotNull(errorMessages);
+        Map<String, String> errorMap = errorMessages.asMap();
+        assertEquals("运行记录不存在", errorMap.get(AiAgentProperties.ErrorMessages.RUN_NOT_FOUND));
+        assertTrue(errorMap.get(AiAgentProperties.ErrorMessages.TOOL_NOT_PERMITTED).contains("{tool}"));
+        assertTrue(errorMap.get(AiAgentProperties.ErrorMessages.TOOL_PERMISSION_MISSING).contains("{permission}"));
+        assertTrue(errorMap.get(AiAgentProperties.ErrorMessages.DOWNSTREAM_TOOL_FAILED).contains("{reason}"));
+        assertTrue(errorMap.get(AiAgentProperties.ErrorMessages.AGENT_CODE_EXISTS).contains("{code}"));
+        assertFalse(errorMap.get(AiAgentProperties.ErrorMessages.RUN_HINT_APPROVAL_REJECTED).isBlank());
+        assertFalse(errorMap.get(AiAgentProperties.ErrorMessages.RUN_HINT_DOWNSTREAM_TOOL_FAILED).isBlank());
+        assertFalse(errorMap.get(AiAgentProperties.ErrorMessages.RUN_HINT_SKILL_TOOL_FAILED).isBlank());
+        assertEquals(errorMap.size(), errorMap.values().stream().filter(v -> v != null && !v.isBlank()).count());
+    }
+
+    @Test
+    @DisplayName("error-messages 的 kebab-case 键可绑定到字段，改配置即改文案")
+    void errorMessagesBindFromKebabCaseKeys() {
+        StandardEnvironment environment = new StandardEnvironment();
+        Map<String, Object> overrides = Map.of(
+                "ai-agent.error-messages.run-not-found", "自定义：运行不存在",
+                "ai-agent.error-messages.tool-not-permitted", "无权使用 {tool}",
+                "ai-agent.error-messages.run-hint-approval-rejected", "审批已拒绝");
+        environment.getPropertySources().addFirst(
+                new org.springframework.core.env.MapPropertySource("test", overrides));
+
+        AiAgentProperties properties = Binder.get(environment)
+                .bind("ai-agent", Bindable.of(AiAgentProperties.class))
+                .orElseThrow(() -> new IllegalStateException("ai-agent 配置绑定失败"));
+
+        assertEquals("自定义：运行不存在", properties.getErrorMessages().getRunNotFound());
+        assertEquals("无权使用 {tool}", properties.getErrorMessages().getToolNotPermitted());
+        assertEquals("审批已拒绝", properties.getErrorMessages().getRunHintApprovalRejected());
     }
 }

@@ -1,10 +1,12 @@
 package com.aidemo.api.agent.controller;
 
 import com.aidemo.api.agent.config.AiAgentProperties;
+import com.aidemo.api.agent.config.AiAgentProperties.ErrorMessages;
 import com.aidemo.api.agent.entity.AiSkill;
 import com.aidemo.api.agent.entity.AiToolRegistry;
 import com.aidemo.api.agent.mapper.AiSkillMapper;
 import com.aidemo.api.agent.mapper.AiToolRegistryMapper;
+import com.aidemo.api.agent.service.AgentErrorMessages;
 import com.aidemo.common.auth.InternalAuthToken;
 import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.result.Result;
@@ -31,13 +33,14 @@ public class InternalAgentController {
     private final AiToolRegistryMapper toolMapper;
     private final AiSkillMapper skillMapper;
     private final AiAgentProperties properties;
+    private final AgentErrorMessages errors;
 
     @PostMapping("/target-enabled")
     public Result<Boolean> targetEnabled(HttpServletRequest request,
                                          @RequestBody(required = false) Map<String, Object> body) {
         if (!InternalAuthToken.isExplicitlyDisabled()
                 && !InternalAuthToken.matches(request.getHeader("X-Internal-Token"))) {
-            throw new BusinessException(403, "非法内部调用令牌");
+            throw errors.error(403, ErrorMessages.INVALID_INTERNAL_TOKEN);
         }
         String targetType = body != null && body.get("targetType") != null
                 ? String.valueOf(body.get("targetType")).trim().toUpperCase()

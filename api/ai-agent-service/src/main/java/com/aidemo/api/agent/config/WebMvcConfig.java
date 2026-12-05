@@ -1,6 +1,7 @@
 package com.aidemo.api.agent.config;
 
 import com.aidemo.common.auth.RedisPermissionReader;
+import com.aidemo.api.agent.service.AgentErrorMessages;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Configuration;
@@ -23,7 +24,8 @@ public class WebMvcConfig implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(new TenantInterceptor(
-                properties.getDefaultTenantId(), new RedisPermissionReader(redisTemplate)))
+                properties.getDefaultTenantId(), new RedisPermissionReader(redisTemplate),
+                new AgentErrorMessages(properties)))
                 .addPathPatterns("/api/agent/**");
     }
 }

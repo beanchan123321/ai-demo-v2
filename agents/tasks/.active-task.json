@@ -1,1 +1,1 @@
-{"task_key":null,"story_key":null,"epic_key":null,"status":"IDLE","closed_task_key":"ADV-199","closed_epic_key":"ADV-78","updated_at":"2026-12-05","note":"ADV-199（B1 交互词表外置）已关闭。下一批 B2：接口层错误文案与运行态提示外置。"}
+{"task_key":"ADV-200","story_key":null,"epic_key":"ADV-78","status":"In Progress","closed_task_key":"ADV-199","closed_epic_key":"ADV-78","updated_at":"2026-12-05","note":"B2：接口层错误文案外置为错误码+消息模板（AgentErrorMessages / TemplateRenderer）。"}

@@ -1,6 +1,7 @@
 package com.aidemo.api.agent.service;
 
 import com.aidemo.api.agent.dto.AgentDtos;
+import com.aidemo.api.agent.config.AiAgentProperties.ErrorMessages;
 import com.aidemo.api.agent.entity.AiToolRegistry;
 import com.aidemo.api.agent.mapper.AiToolRegistryMapper;
 import com.aidemo.common.exception.BusinessException;
@@ -36,6 +37,7 @@ public class ToolRegistryService {
     private final AiToolRegistryMapper toolMapper;
     private final SnowflakeIdGenerator idGenerator;
     private final ObjectMapper objectMapper;
+    private final AgentErrorMessages errors;
 
     public List<AiToolRegistry> list(AgentDtos.ToolQueryReq req) {
         String targetService = req != null ? req.targetService() : null;
@@ -46,7 +48,7 @@ public class ToolRegistryService {
 
     public void toggle(long id, boolean enabled) {
         if (toolMapper.updateEnabled(id, enabled) == 0) {
-            throw new BusinessException(404, "工具不存在");
+            throw errors.error(404, ErrorMessages.TOOL_NOT_FOUND);
         }
         log.info("切换平台工具启停: id={}, enabled={}", id, enabled);
     }
@@ -54,31 +56,31 @@ public class ToolRegistryService {
     public AiToolRegistry save(AgentDtos.ToolSaveReq req) {
         String code = req.code().trim();
         if (BUILTIN_ONTOLOGY_CODES.contains(code)) {
-            throw new BusinessException(400, "系统内置本体工具不支持页面修改: " + code);
+            throw errors.error(400, ErrorMessages.BUILTIN_TOOL_IMMUTABLE, "tool", code);
         }
         String service = req.targetService().trim().toLowerCase(Locale.ROOT);
         if (!ALLOWED_SERVICES.contains(service)) {
-            throw new BusinessException(400, "目标服务不在平台白名单内: " + service);
+            throw errors.error(400, ErrorMessages.TOOL_SERVICE_NOT_ALLOWED, "service", service);
         }
         String method = req.httpMethod().trim().toUpperCase(Locale.ROOT);
         if (!ALLOWED_METHODS.contains(method)) {
-            throw new BusinessException(400, "不支持的 HTTP 方法: " + method);
+            throw errors.error(400, ErrorMessages.TOOL_HTTP_METHOD_UNSUPPORTED, "method", method);
         }
         String path = req.endpointPath().trim();
         if (!path.startsWith("/api/") || path.contains("..") || path.contains("://") || path.matches(".*\\s+.*")) {
-            throw new BusinessException(400, "接口路径必须以 /api/ 开头且不得包含非法字符");
+            throw errors.error(400, ErrorMessages.TOOL_PATH_INVALID);
         }
         String risk = req.riskLevel() == null || req.riskLevel().isBlank()
                 ? "READ"
                 : req.riskLevel().trim().toUpperCase(Locale.ROOT);
         if (!ALLOWED_RISK_LEVELS.contains(risk)) {
-            throw new BusinessException(400, "风险等级仅支持 READ / MEDIUM / HIGH");
+            throw errors.error(400, ErrorMessages.TOOL_RISK_LEVEL_INVALID);
         }
         String schemaJson = validateSchemaJson(req.inputSchemaJson());
 
         if (req.id() == null) {
             if (toolMapper.findByCode(code) != null) {
-                throw new BusinessException(400, "工具编码已存在: " + code);
+                throw errors.error(400, ErrorMessages.TOOL_CODE_EXISTS, "code", code);
             }
             AiToolRegistry entity = new AiToolRegistry();
             entity.setId(idGenerator.nextId());
@@ -101,13 +103,13 @@ public class ToolRegistryService {
 
         AiToolRegistry existing = toolMapper.findById(req.id());
         if (existing == null) {
-            throw new BusinessException(404, "工具不存在");
+            throw errors.error(404, ErrorMessages.TOOL_NOT_FOUND);
         }
         if (BUILTIN_ONTOLOGY_CODES.contains(existing.getCode()) || !"REST".equalsIgnoreCase(existing.getSourceType())) {
-            throw new BusinessException(400, "仅 REST 类型自定义/平台工具支持编辑配置");
+            throw errors.error(400, ErrorMessages.TOOL_EDIT_UNSUPPORTED);
         }
         if ("HIGH".equalsIgnoreCase(existing.getRiskLevel()) && !"HIGH".equals(risk)) {
-            throw new BusinessException(400, "高危工具风险等级不允许降级，防止绕过人工确认");
+            throw errors.error(400, ErrorMessages.TOOL_RISK_DOWNGRADE_BLOCKED);
         }
         existing.setName(req.name().trim());
         existing.setDescription(req.description().trim());
@@ -133,13 +135,13 @@ public class ToolRegistryService {
         try {
             JsonNode node = objectMapper.readTree(raw.trim());
             if (!node.isObject()) {
-                throw new BusinessException(400, "inputSchemaJson 必须为合法 JSON 对象");
+                throw errors.error(400, ErrorMessages.TOOL_SCHEMA_NOT_OBJECT);
             }
             return objectMapper.writeValueAsString(node);
         } catch (BusinessException ex) {
             throw ex;
         } catch (Exception ex) {
-            throw new BusinessException(400, "inputSchemaJson JSON 解析失败: " + ex.getMessage());
+            throw errors.error(400, ErrorMessages.TOOL_SCHEMA_PARSE_FAILED, "reason", ex.getMessage());
         }
     }
 

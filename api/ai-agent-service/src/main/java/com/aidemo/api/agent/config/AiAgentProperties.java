@@ -93,6 +93,13 @@ public class AiAgentProperties {
      * 选项 id（{@code OTHER}）与序号选择（1/2/3）属引擎协议，留在代码。
      */
     private Interaction interaction = new Interaction();
+    /**
+     * 接口层错误文案（{@code BusinessException} 的 message）。
+     *
+     * <p>错误码是接口契约，留在代码里由调用点显式给出；措辞是配置。同一语义只允许一个键，
+     * 避免同一个「运行记录不存在」在五个分支里各写一遍、改口径时漏改。
+     */
+    private ErrorMessages errorMessages = new ErrorMessages();
 
     /** 单条「动作词 -> 路径片段」映射，字段名必须是 ASCII。 */
     @Data
@@ -411,6 +418,238 @@ public class AiAgentProperties {
                 return cancelReplyToken.trim();
             }
             return cancelReplies == null || cancelReplies.isEmpty() ? "" : cancelReplies.get(0).trim();
+        }
+    }
+
+    /**
+     * 接口层错误文案模板。
+     *
+     * <p>键名是稳定语义标识（不是错误码，错误码在调用点显式给出）；值里的
+     * {@code {tool}} / {@code {code}} / {@code {reason}} 由调用点填运行时事实。
+     * 每个键在 Java 中只有一个字段，避免同一句话在多处重复。
+     */
+    @Data
+    public static class ErrorMessages {
+
+        public static final String RUN_NOT_FOUND = "run-not-found";
+        public static final String AGENT_NOT_FOUND = "agent-not-found";
+        public static final String AGENT_NOT_FOUND_OR_DISABLED = "agent-not-found-or-disabled";
+        public static final String LINKED_AGENT_NOT_FOUND = "linked-agent-not-found";
+        public static final String RUN_NOT_AWAITING_APPROVAL = "run-not-awaiting-approval";
+        public static final String APPROVAL_STEP_NOT_FOUND = "approval-step-not-found";
+        public static final String AGENT_CODE_EXISTS = "agent-code-exists";
+        public static final String ID_REQUIRED = "id-required";
+        public static final String NOT_AUTHENTICATED = "not-authenticated";
+        public static final String INVALID_INTERNAL_TOKEN = "invalid-internal-token";
+        public static final String GATEWAY_CALL_FAILED = "gateway-call-failed";
+        public static final String MODEL_SERVICE_UNAVAILABLE = "model-service-unavailable";
+        public static final String UNKNOWN_TOOL_TARGET = "unknown-tool-target";
+        public static final String TOOL_NOT_FOUND = "tool-not-found";
+        public static final String TOOL_NOT_FOUND_OR_DISABLED = "tool-not-found-or-disabled";
+        public static final String TOOL_NOT_PERMITTED = "tool-not-permitted";
+        public static final String TARGET_TOOL_NOT_FOUND = "target-tool-not-found";
+        public static final String TOOL_PERMISSION_MISSING = "tool-permission-missing";
+        public static final String UNSUPPORTED_TARGET_TYPE = "unsupported-target-type";
+        public static final String DOWNSTREAM_TOOL_FAILED = "downstream-tool-failed";
+        public static final String SKILL_NOT_FOUND = "skill-not-found";
+        public static final String SKILL_CODE_EXISTS = "skill-code-exists";
+        public static final String SKILL_NOT_PUBLISHED = "skill-not-published";
+        public static final String SKILL_NO_BOUND_TOOL = "skill-no-bound-tool";
+        public static final String SKILL_PERMISSION_MISSING = "skill-permission-missing";
+        public static final String TOOL_NOT_BOUND_TO_SKILL = "tool-not-bound-to-skill";
+        public static final String SKILL_TOOL_FAILED = "skill-tool-failed";
+        public static final String SKILL_MD_FRONTMATTER_REQUIRED = "skill-md-frontmatter-required";
+        public static final String SKILL_MD_FRONTMATTER_UNCLOSED = "skill-md-frontmatter-unclosed";
+        public static final String SKILL_MD_BODY_REQUIRED = "skill-md-body-required";
+        public static final String SKILL_MD_META_REQUIRED = "skill-md-meta-required";
+        public static final String TOOL_CODE_EXISTS = "tool-code-exists";
+        public static final String BUILTIN_TOOL_IMMUTABLE = "builtin-tool-immutable";
+        public static final String TOOL_SERVICE_NOT_ALLOWED = "tool-service-not-allowed";
+        public static final String TOOL_HTTP_METHOD_UNSUPPORTED = "tool-http-method-unsupported";
+        public static final String TOOL_PATH_INVALID = "tool-path-invalid";
+        public static final String TOOL_RISK_LEVEL_INVALID = "tool-risk-level-invalid";
+        public static final String TOOL_EDIT_UNSUPPORTED = "tool-edit-unsupported";
+        public static final String TOOL_RISK_DOWNGRADE_BLOCKED = "tool-risk-downgrade-blocked";
+        public static final String TOOL_SCHEMA_NOT_OBJECT = "tool-schema-not-object";
+        public static final String TOOL_SCHEMA_PARSE_FAILED = "tool-schema-parse-failed";
+        public static final String MCP_CODE_ENDPOINT_REQUIRED = "mcp-code-endpoint-required";
+        public static final String MCP_CODE_EXISTS = "mcp-code-exists";
+        public static final String MCP_NOT_FOUND = "mcp-not-found";
+        public static final String MCP_FETCH_FAILED = "mcp-fetch-failed";
+        public static final String MCP_CREDENTIAL_ENCRYPT_FAILED = "mcp-credential-encrypt-failed";
+        public static final String EVAL_QUESTION_AGENT_REQUIRED = "eval-question-agent-required";
+        public static final String EVAL_CASE_NOT_FOUND = "eval-case-not-found";
+        public static final String EVAL_NO_ENABLED_CASE = "eval-no-enabled-case";
+        public static final String RUN_HINT_APPROVAL_REJECTED = "run-hint-approval-rejected";
+        public static final String RUN_HINT_DOWNSTREAM_TOOL_FAILED = "run-hint-downstream-tool-failed";
+        public static final String RUN_HINT_SKILL_TOOL_FAILED = "run-hint-skill-tool-failed";
+
+        /**
+         * 以下字段默认留空：权威值在 Nacos {@code ai-agent-service.yaml}，
+         * {@code application.yaml} 只保留本地启动的最小兜底。Java 侧不再持有第二份文案副本，
+         * 未配置时由 {@code AgentErrorMessages} 回落到语义键并告警。
+         */
+        /** 运行记录不存在（运行详情 / 步骤 / 审批 / 中断等多处共用） */
+        private String runNotFound = "";
+        /** 智能体不存在 */
+        private String agentNotFound = "";
+        /** 智能体不存在或已停用 */
+        private String agentNotFoundOrDisabled = "";
+        /** 运行关联的智能体不存在 */
+        private String linkedAgentNotFound = "";
+        /** 当前运行不在等待审批状态 */
+        private String runNotAwaitingApproval = "";
+        /** 未找到待审批的工具步骤 */
+        private String approvalStepNotFound = "";
+        /** 智能体编码已存在 */
+        private String agentCodeExists = "";
+        /** 必填 id 缺失 */
+        private String idRequired = "";
+        /** 未登录或身份签名无效 */
+        private String notAuthenticated = "";
+        /** 内部调用令牌非法 */
+        private String invalidInternalToken = "";
+        /** 网关返回非成功码但未带消息 */
+        private String gatewayCallFailed = "";
+        /** 模型推理服务不可用 */
+        private String modelServiceUnavailable = "";
+        /** 未知的工具目标服务 */
+        private String unknownToolTarget = "";
+        /** 工具不存在 */
+        private String toolNotFound = "";
+        /** 工具不存在或已停用 */
+        private String toolNotFoundOrDisabled = "";
+        /** 当前用户无权执行该工具 */
+        private String toolNotPermitted = "";
+        /** 目标工具不存在或已停用 */
+        private String targetToolNotFound = "";
+        /** 缺少执行工具所需权限 */
+        private String toolPermissionMissing = "";
+        /** 不支持的 targetType */
+        private String unsupportedTargetType = "";
+        /** 下游工具执行失败 */
+        private String downstreamToolFailed = "";
+        /** 技能不存在 */
+        private String skillNotFound = "";
+        /** 技能编码已存在 */
+        private String skillCodeExists = "";
+        /** 技能不存在或未发布 */
+        private String skillNotPublished = "";
+        /** 技能未绑定可用工具 */
+        private String skillNoBoundTool = "";
+        /** 缺少执行技能绑定工具所需权限 */
+        private String skillPermissionMissing = "";
+        /** 工具未绑定到该技能或无权调用 */
+        private String toolNotBoundToSkill = "";
+        /** 技能关联工具执行失败 */
+        private String skillToolFailed = "";
+        /** SKILL.md 缺少 frontmatter 起始分隔符 */
+        private String skillMdFrontmatterRequired = "";
+        /** SKILL.md frontmatter 未闭合 */
+        private String skillMdFrontmatterUnclosed = "";
+        /** SKILL.md 正文为空 */
+        private String skillMdBodyRequired = "";
+        /** SKILL.md frontmatter 缺少必要字段 */
+        private String skillMdMetaRequired = "";
+        /** 工具编码已存在 */
+        private String toolCodeExists = "";
+        /** 系统内置本体工具不允许页面修改 */
+        private String builtinToolImmutable = "";
+        /** 目标服务不在平台白名单内 */
+        private String toolServiceNotAllowed = "";
+        /** 不支持的 HTTP 方法 */
+        private String toolHttpMethodUnsupported = "";
+        /** 接口路径不合法 */
+        private String toolPathInvalid = "";
+        /** 风险等级取值不合法 */
+        private String toolRiskLevelInvalid = "";
+        /** 该类型工具不支持编辑配置 */
+        private String toolEditUnsupported = "";
+        /** 高危工具不允许降级 */
+        private String toolRiskDowngradeBlocked = "";
+        /** inputSchemaJson 不是 JSON 对象 */
+        private String toolSchemaNotObject = "";
+        /** inputSchemaJson 解析失败 */
+        private String toolSchemaParseFailed = "";
+        /** MCP 编码或地址为空 */
+        private String mcpCodeEndpointRequired = "";
+        /** MCP 编码已存在 */
+        private String mcpCodeExists = "";
+        /** MCP Server 不存在 */
+        private String mcpNotFound = "";
+        /** 拉取 MCP 工具失败 */
+        private String mcpFetchFailed = "";
+        /** MCP 凭据加密失败 */
+        private String mcpCredentialEncryptFailed = "";
+        /** 路由评测用例必填字段缺失 */
+        private String evalQuestionAgentRequired = "";
+        /** 评测用例不存在 */
+        private String evalCaseNotFound = "";
+        /** 没有启用的评测用例 */
+        private String evalNoEnabledCase = "";
+        /** 运行详情里的失败提示：人工审批拒绝 */
+        private String runHintApprovalRejected = "";
+        /** 运行详情里的失败提示：下游工具调用失败 */
+        private String runHintDownstreamToolFailed = "";
+        /** 运行详情里的失败提示：Skill 关联工具调用失败 */
+        private String runHintSkillToolFailed = "";
+
+        /** 键 -> 模板。键集合与上面常量一一对应，供统一渲染器查找。 */
+        public Map<String, String> asMap() {
+            Map<String, String> map = new LinkedHashMap<>();
+            map.put(RUN_NOT_FOUND, runNotFound);
+            map.put(AGENT_NOT_FOUND, agentNotFound);
+            map.put(AGENT_NOT_FOUND_OR_DISABLED, agentNotFoundOrDisabled);
+            map.put(LINKED_AGENT_NOT_FOUND, linkedAgentNotFound);
+            map.put(RUN_NOT_AWAITING_APPROVAL, runNotAwaitingApproval);
+            map.put(APPROVAL_STEP_NOT_FOUND, approvalStepNotFound);
+            map.put(AGENT_CODE_EXISTS, agentCodeExists);
+            map.put(ID_REQUIRED, idRequired);
+            map.put(NOT_AUTHENTICATED, notAuthenticated);
+            map.put(INVALID_INTERNAL_TOKEN, invalidInternalToken);
+            map.put(GATEWAY_CALL_FAILED, gatewayCallFailed);
+            map.put(MODEL_SERVICE_UNAVAILABLE, modelServiceUnavailable);
+            map.put(UNKNOWN_TOOL_TARGET, unknownToolTarget);
+            map.put(TOOL_NOT_FOUND, toolNotFound);
+            map.put(TOOL_NOT_FOUND_OR_DISABLED, toolNotFoundOrDisabled);
+            map.put(TOOL_NOT_PERMITTED, toolNotPermitted);
+            map.put(TARGET_TOOL_NOT_FOUND, targetToolNotFound);
+            map.put(TOOL_PERMISSION_MISSING, toolPermissionMissing);
+            map.put(UNSUPPORTED_TARGET_TYPE, unsupportedTargetType);
+            map.put(DOWNSTREAM_TOOL_FAILED, downstreamToolFailed);
+            map.put(SKILL_NOT_FOUND, skillNotFound);
+            map.put(SKILL_CODE_EXISTS, skillCodeExists);
+            map.put(SKILL_NOT_PUBLISHED, skillNotPublished);
+            map.put(SKILL_NO_BOUND_TOOL, skillNoBoundTool);
+            map.put(SKILL_PERMISSION_MISSING, skillPermissionMissing);
+            map.put(TOOL_NOT_BOUND_TO_SKILL, toolNotBoundToSkill);
+            map.put(SKILL_TOOL_FAILED, skillToolFailed);
+            map.put(SKILL_MD_FRONTMATTER_REQUIRED, skillMdFrontmatterRequired);
+            map.put(SKILL_MD_FRONTMATTER_UNCLOSED, skillMdFrontmatterUnclosed);
+            map.put(SKILL_MD_BODY_REQUIRED, skillMdBodyRequired);
+            map.put(SKILL_MD_META_REQUIRED, skillMdMetaRequired);
+            map.put(TOOL_CODE_EXISTS, toolCodeExists);
+            map.put(BUILTIN_TOOL_IMMUTABLE, builtinToolImmutable);
+            map.put(TOOL_SERVICE_NOT_ALLOWED, toolServiceNotAllowed);
+            map.put(TOOL_HTTP_METHOD_UNSUPPORTED, toolHttpMethodUnsupported);
+            map.put(TOOL_PATH_INVALID, toolPathInvalid);
+            map.put(TOOL_RISK_LEVEL_INVALID, toolRiskLevelInvalid);
+            map.put(TOOL_EDIT_UNSUPPORTED, toolEditUnsupported);
+            map.put(TOOL_RISK_DOWNGRADE_BLOCKED, toolRiskDowngradeBlocked);
+            map.put(TOOL_SCHEMA_NOT_OBJECT, toolSchemaNotObject);
+            map.put(TOOL_SCHEMA_PARSE_FAILED, toolSchemaParseFailed);
+            map.put(MCP_CODE_ENDPOINT_REQUIRED, mcpCodeEndpointRequired);
+            map.put(MCP_CODE_EXISTS, mcpCodeExists);
+            map.put(MCP_NOT_FOUND, mcpNotFound);
+            map.put(MCP_FETCH_FAILED, mcpFetchFailed);
+            map.put(MCP_CREDENTIAL_ENCRYPT_FAILED, mcpCredentialEncryptFailed);
+            map.put(EVAL_QUESTION_AGENT_REQUIRED, evalQuestionAgentRequired);
+            map.put(EVAL_CASE_NOT_FOUND, evalCaseNotFound);
+            map.put(EVAL_NO_ENABLED_CASE, evalNoEnabledCase);
+            map.put(RUN_HINT_APPROVAL_REJECTED, runHintApprovalRejected);
+            map.put(RUN_HINT_DOWNSTREAM_TOOL_FAILED, runHintDownstreamToolFailed);
+            map.put(RUN_HINT_SKILL_TOOL_FAILED, runHintSkillToolFailed);
+            return map;
         }
     }
 

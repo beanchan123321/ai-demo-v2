@@ -1,6 +1,8 @@
 package com.aidemo.api.agent.client;
 
 import com.aidemo.api.agent.config.AiAgentProperties;
+import com.aidemo.api.agent.config.AiAgentProperties.ErrorMessages;
+import com.aidemo.api.agent.service.AgentErrorMessages;
 import com.aidemo.api.agent.config.TenantContext;
 import com.aidemo.api.agent.entity.AiToolRegistry;
 import com.aidemo.api.agent.service.McpSyncService;
@@ -40,6 +42,7 @@ public class PlatformToolExecutor {
     private final ObjectMapper objectMapper;
     private final ToolResultTrimmer trimmer;
     private final McpSyncService mcpSyncService;
+    private final AgentErrorMessages errors;
     private OntologyToolClient ontologyToolClient;
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
@@ -176,7 +179,7 @@ public class PlatformToolExecutor {
             case "ai-gateway-service" -> properties.getAiGatewayUrl();
             case "admin-api" -> properties.getAdminApiUrl();
             case "data-warehouse" -> properties.getDataWarehouseUrl();
-            default -> throw new BusinessException(400, "未知工具目标服务: " + targetService);
+            default -> throw errors.error(400, ErrorMessages.UNKNOWN_TOOL_TARGET, "target", targetService);
         };
     }
 

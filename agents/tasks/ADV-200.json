@@ -1,0 +1,116 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-200",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "B2：把 ai-agent-service 中 BusinessException 的中文错误文案统一收敛为「稳定语义键 + 配置模板」，错误码与响应契约不变，同一语义只保留一个键。",
+  "acceptance": [
+    {
+      "id": "AC-200-1",
+      "input": "覆盖 ai-agent.error-messages.run-not-found 为自定义文案后调用运行步骤查询",
+      "expected": "接口返回 404 且 message 为新文案，错误码不变"
+    },
+    {
+      "id": "AC-200-2",
+      "input": "带参数的模板（如 tool-not-permitted / downstream-tool-failed）",
+      "expected": "运行时事实（工具编码、原因）被正确填入，占位符不残留"
+    },
+    {
+      "id": "AC-200-3",
+      "input": "未覆盖任何新键时的完整调用链路",
+      "expected": "错误响应与改动前逐字一致，Phase 0 基线 8/8 不回归"
+    },
+    {
+      "id": "AC-200-4",
+      "input": "api/ai-agent-service 模块测试 + 配置绑定测试",
+      "expected": "测试 0 失败，新增 ai-agent.error-messages.* 键可从真实 application.yaml 绑定"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/client/AiGatewayClient.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/client/PlatformToolExecutor.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/TenantInterceptor.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/WebMvcConfig.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/controller/InternalAgentController.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentErrorMessages.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/TemplateRenderer.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentManageService.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/McpSyncService.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/RouteEvalService.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/SkillManageService.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/ToolRegistryService.java",
+      "api/ai-agent-service/src/main/resources/application.yaml",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/ActionDispatchTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/OntologyToolIntegrationTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/ToolRegistryServiceTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/ToolResultTrimmerAndMcpTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/SkillManageServiceTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/AgentOrchestratorServiceTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/AgentErrorMessagesTest.java",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/config/AiAgentPropertiesBindingTest.java"
+    ],
+    "forbidden": [
+      "web/**",
+      "ops/**",
+      "pom.xml",
+      "api/data-warehouse/**",
+      "api/ontology-service/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/backend-standards.md",
+    ".agent/rules/testing-standards.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentErrorMessages.java"
+  ],
+  "verify": [
+    "java-compile",
+    "java-verify",
+    "gitnexus-detect-changes",
+    "system-verify"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentErrorMessages.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/TemplateRenderer.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java",
+    "api/ai-agent-service/src/main/resources/application.yaml"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": null,
+    "task_key": "ADV-200",
+    "issue_key": "ADV-200",
+    "parent_key": "ADV-78",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING"
+}

@@ -2761,4 +2761,22 @@ class AgentOrchestratorServiceTest {
         verify(toolExecutor, never()).execute(eq(context.dispatchTool()), org.mockito.ArgumentMatchers.argThat(args ->
                 "dw_dataset_query".equals(args.get("actionCode"))), any(), anyString());
     }
+
+    @Test
+    void runNotFoundMessageComesFromConfigWhileCodeStays404() {
+        // 同一语义「运行记录不存在」只在配置里保留一份；改文案不影响错误码契约
+        props.getErrorMessages().setRunNotFound("找不到这次运行");
+        ObjectMapper om = new ObjectMapper();
+        AgentOrchestratorService configured = new AgentOrchestratorService(
+                agentMapper, skillMapper, toolMapper, runMapper,
+                aiGatewayClient, toolExecutor, new ToolResultTrimmer(om), props,
+                new SnowflakeIdGenerator(1, 1), om);
+        when(runMapper.findRunById(eq(1L), eq(999L))).thenReturn(null);
+
+        BusinessException ex = assertThrows(BusinessException.class, () -> configured.listSteps(999L));
+
+        assertEquals(404, ex.getCode());
+        assertEquals("找不到这次运行", ex.getMessage());
+    }
+
 }

@@ -6,6 +6,7 @@ import com.aidemo.api.agent.client.PlatformToolExecutor;
 import com.aidemo.api.agent.config.AiAgentProperties;
 import com.aidemo.api.agent.config.TenantContext;
 import com.aidemo.api.agent.entity.AiToolRegistry;
+import com.aidemo.api.agent.service.AgentErrorMessages;
 import com.aidemo.api.agent.service.McpSyncService;
 import com.aidemo.api.agent.service.ToolResultTrimmer;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -37,8 +38,10 @@ class OntologyToolIntegrationTest {
     @Test
     void platformToolExecutorShouldRouteBuiltinOntologyTools() {
         ObjectMapper mapper = new ObjectMapper();
+        AiAgentProperties props = new AiAgentProperties();
         PlatformToolExecutor executor = new PlatformToolExecutor(
-                restClient, new AiAgentProperties(), mapper, new ToolResultTrimmer(mapper), mcpSyncService);
+                restClient, props, mapper, new ToolResultTrimmer(mapper), mcpSyncService,
+                new AgentErrorMessages(props));
         executor.setOntologyToolClient(ontologyToolClient);
 
         TenantContext.Ctx ctx = new TenantContext.Ctx(1L, 1001L, "bean", Set.of("kb:ontology:view"));
