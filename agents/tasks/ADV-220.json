@@ -1,0 +1,113 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-220",
+  "from": "main_orchestrator",
+  "to": "frontend_developer",
+  "execution_mode": "STANDARD",
+  "goal": "B11-3：把 Agent 工作台的对话区、运行轨迹、工具调用、审批卡片统一到 B11-2 的令牌与共享骨架；保留全部现有功能与状态。视觉方向与导航形态未确认前，只做骨架与令牌推广。",
+  "acceptance": [
+    {
+      "id": "AC-220-1",
+      "input": "web/apps/agent/src/pages/AgentWorkbench.vue",
+      "expected": "字面色值与零散 px 收敛到 tokens.css 语义令牌；不改导航结构、不改品牌主色"
+    },
+    {
+      "id": "AC-220-2",
+      "input": "同上",
+      "expected": "空态/加载态改用共享 AiEmptyState / AiLoadingState，不再各写一套占位文案与留白"
+    },
+    {
+      "id": "AC-220-3",
+      "input": "运行轨迹 / 工具调用 / 审批卡片区块",
+      "expected": "四类状态（进行中/成功/失败/待审批）使用同一套语义样式与令牌，不再各区块自定义颜色"
+    },
+    {
+      "id": "AC-220-4",
+      "input": "构建与单测输出",
+      "expected": "@web/agent build 通过；共享包 test:unit 0 失败；ESLint 改动文件无新增错误"
+    },
+    {
+      "id": "AC-220-5",
+      "input": "docs/design/ui-polish/",
+      "expected": "记录工作台骨架清单、令牌映射与保留的交互能力，明确未改导航结构与品牌色"
+    }
+  ],
+  "scope": {
+    "write": [
+      "web/apps/agent/**",
+      "web/packages/shared/**",
+      "docs/design/**",
+      "agents/tasks/**"
+    ],
+    "forbidden": [
+      "api/**",
+      "common/**",
+      "gateway/**",
+      "ops/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/frontend-standards.md",
+    ".agent/rules/ui-ux-standards.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-b10-b11.md",
+    "docs/design/ui-polish/B11-1-site-audit-20261205.md",
+    "docs/design/ui-polish/B11-2-token-shell-20261205.md"
+  ],
+  "verify": [
+    "frontend-build",
+    "frontend-test",
+    "docs-review"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-UI",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "web/apps/agent/src/pages/AgentWorkbench.vue",
+    "docs/design/ui-polish/B11-3-agent-workbench-20261205.md"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": "ADV-215",
+    "task_key": "ADV-220",
+    "parent_key": "ADV-215",
+    "status": "DONE",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-05",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "PASS",
+  "evidence": {
+    "recorded_at": "2026-12-05",
+    "commit": "622a56e + 收口提交",
+    "doc": "docs/design/ui-polish/B11-3-agent-workbench-20261205.md",
+    "verify": [
+      "cd web && npm run test:unit -> 30 passed / 0 failed",
+      "cd web && npm run build -w @web/agent -> pass",
+      "rg 字面色值（AgentWorkbench/AgentManage/SkillManage）-> 0",
+      "npx eslint 改动文件 -> 0 error / 86 warning（均为仓库既有格式规则）",
+      "git diff --check -> pass",
+      "scripts/gitnexus.ps1 detect-changes -Scope all -> critical，人工复核判定为 createSessionId 同名符号误关联，改动面仅 web/**"
+    ],
+    "notes": [
+      "未改导航结构、未改品牌主色、未改后端接口",
+      "新增共享 AiStatusBadge；状态 tone 映射集中在 workbenchFormatter.js",
+      "新增守卫：@web/agent 引用未定义 --ai-* 令牌即单测失败",
+      "AgentManage/SkillManage 的 resetFilters 未使用为历史遗留，未在本批处理"
+    ]
+  }
+}
