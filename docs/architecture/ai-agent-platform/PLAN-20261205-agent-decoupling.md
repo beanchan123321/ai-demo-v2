@@ -114,7 +114,7 @@
 - GitNexus：risk `low`，changed 9，affected 0。
 
 ### Phase 3: 确定性回答文案外置
-**Status:** in_progress（第一批完成：ADV-196）
+**Status:** in_progress（第一批 ADV-196、第二批 ADV-197 完成）
 
 - 权限概览、区间按天统计、人员访问概览里的中文句式抽到配置模板（与 `ai-agent.feedback.*` 同一机制），代码只填数值与列表。
 - 文案变更要有测试：改配置后输出随之变化。
@@ -129,7 +129,17 @@
 - 编排层只调用 `tpl(模板, 键值对...)` 填运行时事实，判断分支与查询逻辑未改；未配置模板时输出与改动前一致。
 - 测试：`AiAgentPropertiesBindingTest` 验证模板可从真实 YAML 绑定；`AgentOrchestratorServiceTest` 新增「覆盖 `count-answer` 后输出随之变化」。
 - 回归：`api/ai-agent-service` 59 项定向测试 0 失败（全模块 111 项 0 失败）；Phase 0 基线 8/8 PASS（`baseline-20261205-112347.json`）。
-- 本批未覆盖（下一批）：权限概览、人员访问概览、子专家委派提示语等剩余中文句式。
+- 本批未覆盖（下一批）：子专家委派提示语等剩余中文句式。
+
+实现与证据（ADV-197，第二批）：
+
+- 权限概览：标题、账号状态、部门、角色、角色组、权限合计、模块明细、省略提示、状态/部门/角色/角色组/明细占位、查询失败与无数据提示全部改为 `access-overview-*` 模板。
+- 人员访问概览：空结果、结论、记录描述、名单分隔符与收尾、按用户模块标题、区间/单日口径、模块行、脚注、口径说明、动作范围、无动作字段说明全部改为 `users-*` 模板。
+- 其余中文碎片一并外置：列表分隔符 `access-overview-list-separator`、姓名包装 `access-overview-real-name`、条件范围分隔符与包装 `users-scope-separator` / `users-scope-wrapper`、次数缺失占位 `users-unknown-count`。
+- 展示上限 `access-overview-max-modules` 改为配置（默认 8）；配置成 0 或负数时按 1 处理，避免错误配置把明细全部吞掉。
+- 稳定文案同步发布到 Nacos `ai-agent-service.yaml`（`ai-agent.answer-templates.*`，52 个键），本地 `application.yaml` 保留同名默认值，配置中心可覆盖。
+- 测试：`AgentOrchestratorServiceTest` 覆盖模板覆盖生效、上限截断（2/3 模块）、上限误配为 0、条件范围包装；`AiAgentPropertiesBindingTest` 覆盖新增键从真实 YAML 绑定。
+- 回归：`api/ai-agent-service` 61 项定向测试 0 失败（全模块 114 项 0 失败）；部署新镜像后 Phase 0 基线 8/8 PASS（`baseline-20261205-113808.json`）。
 
 ### Phase 4: 本体能力补全（先审计后补齐）
 **Status:** pending
@@ -165,7 +175,7 @@
 | --- | --- | --- |
 | 用户名/路径/模块字段识别仍靠正则 | ADV-193 收尾 | Phase 2 已改为声明优先、正则兜底（ADV-195） |
 | `DatasetQuestionParser` 意图词表为代码常量 | ADV-193 收尾 | 暂留（跨业务通用），Phase 5 复核 |
-| 确定性回答文案未抽消息目录 | ADV-193 收尾 | Phase 3 第一批已外置计数/按天统计/条件无法映射（ADV-196）；权限概览与人员访问概览待第二批 |
+| 确定性回答文案未抽消息目录 | ADV-193 收尾 | Phase 3 已外置计数/按天统计/条件无法映射（ADV-196）与权限概览/人员访问概览（ADV-197）；子专家委派提示语待下一批 |
 | `task_packet.py` 无关闭态 | ADV-193 收口 | Phase 5 |
 | 基线依赖真实用户权限快照（Redis），非代码问题 | Phase 0 执行 | 已写入 `quality/agent-e2e/README.md`，属环境约束 |
 | `AiAgentProperties` 未加 `@RefreshScope`，Nacos 改动需重启才生效 | Phase 0 核实 | Phase 3 前评估是否要做热更新 |
@@ -183,3 +193,4 @@
 | 2026-12-05 | Phase 1 收口基线 | 部署新镜像后全量 8/8 PASS | `.artifacts/agent-e2e/baseline-20261205-105827.json` |
 | 2026-12-05 | Phase 2 声明优先（ADV-195） | 人员/路径/模块字段先读 semanticRole；用户名提取去掉中文触发词；来源日志可配置级别 | `baseline-20261205-111506.json`（8/8）、`api/ai-agent-service` 110 项测试 0 失败 |
 | 2026-12-05 | Phase 3 第一批文案外置（ADV-196） | 新增 `answer-templates`，计数/按天统计/条件无法映射改读配置；判断分支未动，未配置时输出不变 | `api/ai-agent-service` 59 项定向测试 0 失败、`baseline-20261205-112347.json`（8/8） |
+| 2026-12-05 | Phase 3 第二批文案外置（ADV-197） | 权限概览与人员访问概览改读配置模板，模块上限可配；稳定文案同步 Nacos `ai-agent-service.yaml` | `api/ai-agent-service` 61 项定向测试 / 全模块 114 项 0 失败、`baseline-20261205-113808.json`（8/8） |
