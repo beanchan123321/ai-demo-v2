@@ -1,0 +1,121 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-236",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "把 ont_class.approval_status 从展示字段变成运行时门禁：语义上下文、动作分派、发现目录统一按配置的允许状态校验；存量在用本体登记为 APPROVED，新建类仍从 DRAFT 起步；状态流转走租户接口。",
+  "acceptance": [
+    {
+      "id": "AC-236-1",
+      "input": "DRAFT 状态的类调用语义上下文 / 动作分派",
+      "expected": "403 拒绝，返回配置文案；APPROVED 类正常放行"
+    },
+    {
+      "id": "AC-236-2",
+      "input": "修改 ontology.approval.allowed-statuses",
+      "expected": "允许集合随配置变化，不需要改代码"
+    },
+    {
+      "id": "AC-236-3",
+      "input": "发现目录 classCatalog",
+      "expected": "只返回允许状态的类，避免 Agent 选中不可用类"
+    },
+    {
+      "id": "AC-236-4",
+      "input": "classes/update 提交非法 approvalStatus",
+      "expected": "400 拒绝；合法值可流转，新建类默认 DRAFT"
+    },
+    {
+      "id": "AC-236-5",
+      "input": "api/ontology-service 全量测试 + Phase 0 基线",
+      "expected": "0 失败；基线 8/8 PASS"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/ontology-service/src/main/java/com/aidemo/api/ontology/config/OntologyProperties.java",
+      "api/ontology-service/src/main/java/com/aidemo/api/ontology/dto/OntologyDtos.java",
+      "api/ontology-service/src/main/java/com/aidemo/api/ontology/dto/OntologyHubDtos.java",
+      "api/ontology-service/src/main/java/com/aidemo/api/ontology/service/OntSemanticEngineService.java",
+      "api/ontology-service/src/main/java/com/aidemo/api/ontology/service/OntBindingService.java",
+      "api/ontology-service/src/main/java/com/aidemo/api/ontology/service/OntModelService.java",
+      "api/ontology-service/src/main/java/com/aidemo/api/ontology/service/OntGovernanceService.java",
+      "api/ontology-service/src/main/java/com/aidemo/api/ontology/service/OntologyCacheService.java",
+      "api/ontology-service/src/main/resources/application.yaml",
+      "api/ontology-service/src/main/resources/mapper/OntClassMapper.xml",
+      "api/ontology-service/src/main/resources/db/migration/V9__ontology_approval_gate.sql",
+      "api/ontology-service/src/test/java/com/aidemo/api/ontology/OntologyEngineAndGovernanceTest.java",
+      "api/ontology-service/src/test/java/com/aidemo/api/ontology/OntologyHubServiceTest.java",
+      "api/ontology-service/src/test/java/com/aidemo/api/ontology/OntologySecurityHardeningTest.java",
+      "api/ontology-service/src/test/java/com/aidemo/api/ontology/mapper/OntClassMapperBindingTest.java"
+    ],
+    "forbidden": [
+      "web/**",
+      "ops/**",
+      "pom.xml",
+      "api/ai-agent-service/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/mandatory-delegation.md",
+    ".agent/rules/backend-standards.md",
+    "docs/architecture/ai-agent-platform/B5-ontology-capability-matrix-20261205.md"
+  ],
+  "verify": [
+    "java-compile",
+    "java-verify"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/ontology-service/src/main/java/com/aidemo/api/ontology/service/OntSemanticEngineService.java",
+    "api/ontology-service/src/main/java/com/aidemo/api/ontology/config/OntologyProperties.java",
+    "api/ontology-service/src/main/resources/db/migration/V9__ontology_approval_gate.sql"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": null,
+    "task_key": "ADV-236",
+    "parent_key": "ADV-78",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-06",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING",
+  "evidence": [
+    "语义上下文、预览、动作分派统一经 OntSemanticEngineService#assertApprovalAllowed 判定；动作按 classId 找到所属类后同规则校验；OntBindingService#classCatalog 只返回允许状态的类，未审批类对 Agent 不可见。",
+    "审批策略全部配置化：ontology.approval.enforce / initial-status / allowed-statuses / statuses；新增 class-not-approved、approval-status-invalid、approval-gate-unconfigured、approval-initial-status-missing 四个消息键，渲染统一由 OntologyProperties#renderMessage 承担，Java 不写死状态集合与文案。",
+    "门禁开启但 allowed-statuses 为空时 fail-closed 返回 approval-gate-unconfigured；关闭门禁必须显式配置 enforce=false。",
+    "classes/update 的 approvalStatus 不在 statuses 内返回 400；合法流转后失效该类语义上下文缓存；新建类与反向生成草稿读取 initial-status，缺失或非法直接拒绝。",
+    "V9__ontology_approval_gate.sql 幂等把有数据绑定或动作的存量类登记为 APPROVED；Flyway V9 实际执行成功，库内 18 个 APPROVED、0 个 DRAFT。",
+    "mvn -pl api/ontology-service -am test：common 73 项 + ontology-service 74 项 0 失败，BUILD SUCCESS；新增 OntClassMapperBindingTest 3 项覆盖 update/insert/select 审批字段。",
+    "运行时验证：APPROVED 语义上下文业务码 200；改 DRAFT 后语义上下文 403（返回配置文案）、动作分派 403、catalog 隐藏该类；非法状态 BOGUS 400；恢复 APPROVED 后语义上下文与 catalog 恢复，证明缓存失效生效。",
+    "运行时发现并修复 OntClassMapper.xml update 漏写 approval_status（审批流转只在内存生效），补 XML 渲染级回归测试。",
+    "Nacos ontology-service.yaml 已发布 ontology.approval.* 与四条审批文案，UTF-8 回读一致（utf8_roundtrip_equal=true）；镜像 ai-v2/ontology-service:local 重建后容器 healthy。",
+    "Phase 0 基线全量 8/8 PASS：.artifacts/agent-e2e/baseline-20261206-065458.json。",
+    "GitNexus detect-changes -Scope all：13 files / 18 symbols / affected 0 / risk low；类级 impact 报 CRITICAL，人工核对为枢纽类关系放大（公共签名未变，改动为门禁判定与配置读取）。",
+    "py -3 .agent/tools/verify_agents.py：1854 项、9 项既有失败（批准内容哈希/元数据漂移），失败清单不含本批文件，与本批无关。"
+  ]
+}
