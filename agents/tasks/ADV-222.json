@@ -88,7 +88,7 @@
     "story_key": "ADV-215",
     "task_key": "ADV-222",
     "parent_key": "ADV-215",
-    "status": "IN_PROGRESS",
+    "status": "DONE",
     "assignee": "beanchan",
     "verified_at": "2026-12-05",
     "verification": [
@@ -98,14 +98,27 @@
     ],
     "duplicate_check": "NO_DUPLICATE"
   },
-  "status": "RUNNING",
+  "status": "PASS",
   "evidence": {
     "recorded_at": "2026-12-05",
-    "commit": "pending",
+    "commit": "83e95fe + 收口提交",
     "doc": "docs/design/ui-polish/B11-4b-knowledge-base-20261205.md",
-    "verify": [],
+    "verify": [
+      "rg 字面色值 apps/kb/src -> 0",
+      "rg ai-brand/ai-border-subtle/ai-bg-elevated apps/kb/src -> 0",
+      "rg el-skeleton/el-empty apps/kb/src -> 0",
+      "cd web && npm run build -w @web/kb -> pass (8.86s)",
+      "cd web && npm run test:unit -> 33 passed / 0 failed",
+      "npx eslint apps/kb/src --quiet -> 0 error",
+      "git diff --check -> pass",
+      "detect-changes -Scope all -> low risk / 0 affected processes，8 个变更符号全部位于 apps/kb"
+    ],
     "notes": [
-      "不改导航结构、不改品牌主色、不改后端契约、不改业务行为"
+      "不改导航结构、不改品牌主色、不改后端契约、不改业务行为",
+      "ECharts 主题改由 utils/chartTheme.js 读取真实令牌，去除字面色兜底",
+      "新增 --ai-chart-category-1..7 与 violet/pink 两个 L1 色板",
+      "未定义令牌守卫纳入 @web/kb，新增图表分类色板单测",
+      "清理同批文件 5 条历史 no-unused-vars"
     ]
   }
 }
