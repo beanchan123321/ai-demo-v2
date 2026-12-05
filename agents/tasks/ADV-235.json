@@ -93,7 +93,7 @@
     "story_key": null,
     "task_key": "ADV-235",
     "parent_key": "ADV-78",
-    "status": "IN_PROGRESS",
+    "status": "DONE",
     "assignee": "beanchan",
     "verified_at": "2026-12-06",
     "verification": [
@@ -103,7 +103,7 @@
     ],
     "duplicate_check": "NO_DUPLICATE"
   },
-  "status": "RUNNING",
+  "status": "PASS",
   "evidence": [
     "AgentQueryRewriteService 删除内置系统提示词、默认用户提示词模板、agent-query-rewrite 场景常量与候选条数常量；提示词、业务场景、候选条数全部读取 ai-agent.intent.*，缺失时快速失败。",
     "RouteEvalService 删除 Java 内的评测提示词、route-eval / intent-fast 字面量与 schema 正文；改读 ai-agent.route-eval.* 与 /agent/route-eval-schema.json，模板按 {agents}、{skills} 渲染。",
