@@ -1173,6 +1173,15 @@ public class AiAgentProperties {
         private String actionCatalogService = "";
 
         /**
+         * 技能动作的统一分派工具编码。
+         *
+         * <p>{@code targetType=SKILL} 的本体动作通过「调用一个已注册工具、由该工具按技能编码
+         * 分派到具体技能」执行。治理报告据此判断技能是否真的具备执行通道；编码本身属于
+         * 环境事实，放配置，不写进 Java。
+         */
+        private String skillDispatchTool = "";
+
+        /**
          * 一致性检查的调用超时（毫秒）。
          *
          * <p>唯一事实源是 {@code ai-agent.tool-governance.timeout-ms}；Java 侧不保留副本，

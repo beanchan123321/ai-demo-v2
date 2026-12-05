@@ -343,10 +343,10 @@ Run 最终 `status=COMPLETED`，`final_answer` 取的是**最后一步**的结�
 | ~~G11~~ | Skill 引用不存在/已停用的工具（`admin_role_list`、`admin_role_detail`、`admin_user_detail`、`kb_*`、`dw_dataset_recommend`、`ontology_class_list`） | 已修复（ADV-228）：统一改写为本体动作或本体发现工具，并清理 Skill/Agent 上指向停用工具的绑定 | §5.2、§10.3 | P1 → done |
 | ~~G12~~ | ~~`approval_status` 全 `DRAFT` 但无门禁~~ | 已修复（B6-6 / ADV-236）：语义上下文/预览/动作分派/发现目录统一按配置的允许状态校验，V9 登记存量类为 `APPROVED` | §8 | P1 → done |
 | ~~G13~~ | 三个日志类 `ip` 无脱敏 | 已修复（B6-5 / ADV-231）：通用 `IP` 规则编码 + 绑定数据配置，实测返回 `172.30.*.*` | §9 | P1 → done |
-| G14 | `AgentRunMetric` / `AgentStepAudit` 属性为 0 | 语义上下文无字段，只能靠数据绑定 | §4.2 | P2 |
+| ~~G14~~ | `AgentRunMetric` / `AgentStepAudit` 属性为 0 | 已修复（B6-8 / ADV-237）：V10 补 31 条 `ATTRIBUTE`，语义上下文分别返回 16 / 15 条 | §4.2 | P2 → done |
 | G15 | ~~只读动作风险词汇 `LOW` vs `READ` 不统一~~（已解决 B6-4：映射配置化 `LOW→READ`，库内差异 0） | 跨表比较会误判 | §7.3 | P2 |
-| G16 | 没有任何 METRIC 属性（135 属性全 `ATTRIBUTE`） | 指标类问题只能靠 `metrics` 运行时计算 | §2 | P2 |
-| G17 | 两个 Skill 未绑定业务工具 | "Skill 编排"实际是通用工具拼装 | §5.2 | P2 |
+| ~~G16~~ | 没有任何 METRIC 属性（135 属性全 `ATTRIBUTE`） | 已修复（B6-8 / ADV-237）：V10 新增 7 条 `METRIC`，`metric_formula` 取自数据集 `recommendedMetrics`，运行态 `metrics` 带公式返回 | §2 | P2 → done |
+| ~~G17~~ | 两个 Skill 未绑定业务工具 | 已修复（ADV-229 补齐 6 个工具绑定 + B6-8 / ADV-237 治理校验：SKILL 动作必须指向已发布且绑定分派工具的技能），`governance-report` 43 动作 0 发现 | §5.2 | P2 → done |
 | ~~G18~~ | `admin-ops-specialist` 与两个 admin Skill 不在任何迁移里，只存在于当前运行库 | 已修复（ADV-229）：V27 以 `NOT EXISTS` 幂等补齐 Agent、两个 Skill 与各 6 个本体工具绑定；空库重放 V1~V27 达到 5 Agent / 6 Skill | 空库重放 `ai_agent_pre_v26b` + 现有库校验和 | P1 → done |
 
 ### 11.1 缺口状态跟踪
@@ -363,7 +363,8 @@ Run 最终 `status=COMPLETED`，`final_answer` 取的是**最后一步**的结�
 | G1、G6、G7、G15 | 已解决（B6-4 / ADV-230） | V28 修数 + `governance-report/align` 数据驱动比对 |
 | G13 | 已解决（B6-5 / ADV-231） | `OntologyDownstreamClient` 支持 `IP` 规则（IPv4/IPv6、递归 Map/List）；V8 幂等给三类绑定追加 `IP`；运行 `387623352635752448` SSE 全链路 0 明文 IP |
 | G12 | 已解决（B6-6 / ADV-236） | 审批门禁配置化：`allowed-statuses` / `initial-status` / `statuses` 全部来自 Nacos；门禁缺失 fail-closed；`classes/update` 非法状态 400 并失效缓存；V9 幂等登记存量类 |
-| G8–G9、G14、G16–G17 | 待处理 | 按 §12 子批顺序推进，状态同步至计划文档「B6 子批进度」 |
+| G8–G9 | 已解决（ADV-211 / ADV-212） | 类目录覆盖全部在用类；`actions/available` 只返回 `enabled=1`，见 §12 B6-3 |
+| G14、G16–G17 | 已解决（B6-8 / ADV-237） | V10 补 31 属性 + 7 METRIC；语义上下文 16/4、15/3；`governance-report` 0 发现；基线 8/8 |
 
 ---
 
@@ -381,7 +382,7 @@ Run 最终 `status=COMPLETED`，`final_answer` 取的是**最后一步**的结�
 | B6-5 | 脱敏补齐：日志类 `ip` 脱敏规则 + 绑定配置 | G13 | 数据 + `api/ontology-service`（done：ADV-231） |
 | B6-6 | 审批门禁：`approval_status` 参与运行时判定（或明确废弃该字段） | G12 | `api/ontology-service`（done：ADV-236） |
 | B6-7 | Skill 提示词数据修复：去控制字符、还原换行、剔除不存在工具 | G10、G11 | Flyway 数据修复 |
-| B6-8 | 属性/指标补全：`AgentRunMetric`、`AgentStepAudit` 属性声明与 METRIC 支持 | G14、G16、G17 | `api/ontology-service` + 数据 |
+| B6-8 | 属性/指标补全：`AgentRunMetric`、`AgentStepAudit` 属性声明与 METRIC 支持 | G14、G16、G17 | `api/ontology-service` + 数据（done：ADV-237） |
 
 依赖顺序：**B6-2 最先做**（它直接造成"每次都答错"，且不需要任何策略决定）→ B6-1 → B6-3 → 其余可并行。B6-4 已并入 `G1`（补停用行）并升级为数据驱动比对：`governance-report` 报差异、`governance-align` 按动作单向对齐，比对规则全部来自 `ai-agent.tool-governance.*`。
 
@@ -436,6 +437,16 @@ ontology:
 **数据**：V9 将存量在用类登记为 `APPROVED`，幂等可重放；空库重放 V1–V9 与现有库结果一致。
 
 **运行时验证**：APPROVED 语义上下文 200 → 改 DRAFT 落库成功 → 语义上下文 403（配置文案）、动作分派 403、catalog 隐藏该类 → 非法状态 `BOGUS` 400 → 恢复 APPROVED 后语义上下文与 catalog 恢复。期间发现并修复 `OntClassMapper.xml` 的 `update` 漏写 `approval_status`（审批流转只在内存生效），补 XML 渲染级回归测试。`mvn -pl api/ontology-service -am test`：common 73 项 + ontology-service 74 项 0 失败；Phase 0 基线 8/8 PASS（`baseline-20261206-065458.json`）；GitNexus 13 files / 18 symbols / affected 0 / risk `low`。
+
+### 12.3 B6-8 执行结论（ADV-237，2026-12-06）
+
+**数据声明（V10）**：`AgentRunMetric` 补 16 条 `ATTRIBUTE` + 4 条 `METRIC`，`AgentStepAudit` 补 15 条 `ATTRIBUTE` + 3 条 `METRIC`。属性编码与数据绑定数据集对外暴露的物理列名一致；`METRIC` 行以 `metric_` 前缀命名，`metric_formula` 只取该数据集 `recommendedMetrics` 已有的聚合口径（`COUNT(id)` / `SUM(...)` / `AVG(...)`），不在迁移里发明业务口径。类按 `code` 定位、属性按 `(tenant_id, class_id, code, deleted)` 判重，不写死 `class_id`，可重复执行。
+
+**Skill 治理（不写死技能编码）**：`ToolGovernanceConsistencyService` 对 SKILL 动作新增三项校验——技能存在、`PUBLISHED`、且已绑定配置项 `ai-agent.tool-governance.skill-dispatch-tool` 指定的分派工具；发现码 `SKILL_MISSING` / `SKILL_NOT_PUBLISHED` / `SKILL_DISPATCH_MISSING`。`skill-dispatch-tool` 由 `AiAgentConfigValidator` 强制校验，Nacos `ai-agent-service.yaml` 与本地 `application.yaml` 均为 `ontology_action_dispatch`。
+
+**提示词**：新增 `ontology-metrics` 片段，说明 `metrics[].code` 只是口径标识，查询必须使用 `metricFormula` 中的物理字段；片段按 `when-tools` 挂到本体工具，未写进 Java。
+
+**验证**：V10 在临时库实跑通过（38 条属性、7 条指标，重复执行不增行）；真实库 `kb_service` 为 16+4 / 15+3，V10 `success=1`，`METRIC` 空公式 0 条。运行态 `semantic-context`：`AgentRunMetric` 16 属性 / 4 指标、`AgentStepAudit` 15 属性 / 3 指标，公式完整；`governance-report` 43 动作 / 49 工具 / `consistent=true` / 0 发现。`mvn`：ontology-service 74、ai-agent-service 229、common 73，0 失败；Phase 0 基线 8/8 PASS（`baseline-20261206-073343.json`）；GitNexus detect-changes 6 files / 8 symbols / affected 0 / risk `low`。
 
 ---
 

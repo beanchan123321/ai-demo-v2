@@ -142,6 +142,7 @@ public class AiAgentConfigValidator implements InitializingBean {
                 governance.getAllowedToolRiskLevels());
         requireText(missing, "ai-agent.tool-governance.action-catalog-path", governance.getActionCatalogPath());
         requireText(missing, "ai-agent.tool-governance.action-catalog-service", governance.getActionCatalogService());
+        requireText(missing, "ai-agent.tool-governance.skill-dispatch-tool", governance.getSkillDispatchTool());
     }
 
     private void validatePromptFragments(List<String> missing) {

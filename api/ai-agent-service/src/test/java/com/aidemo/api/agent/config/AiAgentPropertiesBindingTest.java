@@ -415,7 +415,21 @@ class AiAgentPropertiesBindingTest {
         assertEquals(List.of("READ", "MEDIUM", "HIGH"), governance.getAllowedToolRiskLevels());
         assertEquals("ontology-service", governance.getActionCatalogService());
         assertEquals("/api/ontology/actions/list", governance.getActionCatalogPath());
+        assertEquals("ontology_action_dispatch", governance.getSkillDispatchTool(),
+                "技能动作分派工具编码必须来自配置，不能写死在 Java");
         assertTrue(governance.getTimeoutMs() > 0);
+    }
+
+    @Test
+    @DisplayName("本体指标提示词片段随配置生效：绑定到语义上下文工具，并说明 metricFormula 的用法")
+    void ontologyMetricsFragmentBindsFromApplicationYaml() {
+        AiAgentProperties properties = AgentPropertiesFixture.fromApplicationYaml();
+
+        AiAgentProperties.PromptFragment fragment = properties.getPromptFragments().get("ontology-metrics");
+        assertNotNull(fragment, "缺少 ai-agent.prompt-fragments.ontology-metrics");
+        assertEquals(List.of("ontology_resolve_context"), fragment.getWhenTools());
+        assertTrue(fragment.getText().contains("metricFormula"),
+                "片段必须说明指标查询要用 metricFormula 中的物理字段");
     }
 
     @Test

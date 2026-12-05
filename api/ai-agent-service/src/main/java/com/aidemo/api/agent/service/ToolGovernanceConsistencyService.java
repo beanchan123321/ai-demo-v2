@@ -4,7 +4,9 @@ import com.aidemo.api.agent.client.OntologyActionCatalogClient;
 import com.aidemo.api.agent.client.OntologyActionCatalogClient.ActionSnapshot;
 import com.aidemo.api.agent.config.AiAgentProperties;
 import com.aidemo.api.agent.config.TenantContext;
+import com.aidemo.api.agent.entity.AiSkill;
 import com.aidemo.api.agent.entity.AiToolRegistry;
+import com.aidemo.api.agent.mapper.AiSkillMapper;
 import com.aidemo.api.agent.mapper.AiToolRegistryMapper;
 import com.aidemo.common.id.SnowflakeIdGenerator;
 import lombok.RequiredArgsConstructor;
@@ -29,7 +31,13 @@ import java.util.Map;
  * </ul>
  * 这里不出现任何业务动作编码、权限码或数据集名称，新增业务只影响数据。
  *
- * <p>只比对 {@code targetType=TOOL} 的动作：SKILL 动作的目标是技能编码，不在工具注册表内。
+ * <p>两类目标各自按自身事实比对：
+ * <ul>
+ *   <li>{@code targetType=TOOL}：比对工具注册表的风险等级与权限码；</li>
+ *   <li>{@code targetType=SKILL}：比对技能是否存在、是否已发布、是否绑定了配置声明的
+ *       分派工具（技能动作经该工具按技能编码分派执行）。</li>
+ * </ul>
+ * 分派工具编码来自 {@code ai-agent.tool-governance.skill-dispatch-tool}。
  */
 @Slf4j
 @Service
@@ -44,16 +52,27 @@ public class ToolGovernanceConsistencyService {
     public static final String FINDING_PERM_MISMATCH = "PERM_MISMATCH";
     /** 工具侧风险等级不在允许词表内（数据非法，无法参与比对）。 */
     public static final String FINDING_RISK_LEVEL_INVALID = "RISK_LEVEL_INVALID";
+    /** 技能动作引用的技能不存在（未创建或已删除）。 */
+    public static final String FINDING_SKILL_MISSING = "SKILL_MISSING";
+    /** 技能存在但未发布，动作无法执行。 */
+    public static final String FINDING_SKILL_NOT_PUBLISHED = "SKILL_NOT_PUBLISHED";
+    /** 技能未绑定分派工具，动作没有执行通道。 */
+    public static final String FINDING_SKILL_DISPATCH_MISSING = "SKILL_DISPATCH_MISSING";
 
     /** 动作目录不可用：无法得出「一致」的结论。 */
     public static final String UNAVAILABLE_ACTION_CATALOG = "ACTION_CATALOG_UNAVAILABLE";
 
     private final AiToolRegistryMapper toolMapper;
+    private final AiSkillMapper skillMapper;
     private final OntologyActionCatalogClient actionCatalogClient;
     private final SnowflakeIdGenerator idGenerator;
     private final AiAgentProperties properties;
 
     public record Finding(String code, String kind, String actionValue, String toolValue) {
+    }
+
+    /** 技能事实快照：比对只需要这三个字段，避免把实体带进纯比对逻辑。 */
+    public record SkillSnapshot(String code, String status, List<String> toolCodes) {
     }
 
     /** 一次对齐中的单字段变更；{@code from} 为空表示新增。 */
@@ -79,7 +98,7 @@ public class ToolGovernanceConsistencyService {
         if (actions == null) {
             return unavailableReport(tools);
         }
-        return compare(actions, tools, properties.getToolGovernance());
+        return compare(actions, tools, loadSkillSnapshots(ctx), properties.getToolGovernance());
     }
 
     /**
@@ -96,6 +115,7 @@ public class ToolGovernanceConsistencyService {
         if (actions == null) {
             return new AlignResult(0, 0, List.of(), unavailableReport(tools));
         }
+        List<SkillSnapshot> skills = loadSkillSnapshots(ctx);
         AiAgentProperties.Governance governance = properties.getToolGovernance();
         Map<String, AiToolRegistry> toolByCode = new HashMap<>();
         for (AiToolRegistry tool : safeList(tools)) {
@@ -149,12 +169,14 @@ public class ToolGovernanceConsistencyService {
             }
         }
         List<AiToolRegistry> refreshed = toolMapper.list(null, null, null);
-        return new AlignResult(updated, inserted, List.copyOf(changes), compare(actions, refreshed, governance));
+        return new AlignResult(updated, inserted, List.copyOf(changes),
+                compare(actions, refreshed, skills, governance));
     }
 
     /** 纯比对：不访问数据库或网络，便于按任意数据组合验证规则。 */
     public GovernanceReport compare(List<ActionSnapshot> actions,
                                     List<AiToolRegistry> tools,
+                                    List<SkillSnapshot> skills,
                                     AiAgentProperties.Governance governance) {
         List<ActionSnapshot> safeActions = actions == null ? List.of() : actions;
         List<AiToolRegistry> safeTools = tools == null ? List.of() : tools;
@@ -164,10 +186,25 @@ public class ToolGovernanceConsistencyService {
                 toolByCode.put(tool.getCode().trim(), tool);
             }
         }
+        Map<String, SkillSnapshot> skillByCode = new HashMap<>();
+        for (SkillSnapshot skill : skills == null ? List.<SkillSnapshot>of() : skills) {
+            if (skill != null && trim(skill.code()) != null) {
+                skillByCode.put(trim(skill.code()), skill);
+            }
+        }
         List<Finding> findings = new ArrayList<>();
         int compared = 0;
         for (ActionSnapshot action : safeActions) {
-            if (action == null || !"TOOL".equalsIgnoreCase(trim(action.targetType()))) {
+            if (action == null) {
+                continue;
+            }
+            String targetType = trim(action.targetType());
+            if ("SKILL".equalsIgnoreCase(targetType)) {
+                compared++;
+                findings.addAll(compareSkill(action, skillByCode, governance));
+                continue;
+            }
+            if (!"TOOL".equalsIgnoreCase(targetType)) {
                 continue;
             }
             compared++;
@@ -192,6 +229,52 @@ public class ToolGovernanceConsistencyService {
         }
         return new GovernanceReport(safeActions.size(), safeTools.size(), compared,
                 findings.isEmpty(), List.copyOf(findings), null);
+    }
+
+    /**
+     * 技能动作的三段校验：存在 → 已发布 → 已绑定分派工具。
+     *
+     * <p>逐级短路：技能不存在时不再判断发布状态，避免同一条数据堆出多条互相矛盾的问题。
+     */
+    private List<Finding> compareSkill(ActionSnapshot action,
+                                       Map<String, SkillSnapshot> skillByCode,
+                                       AiAgentProperties.Governance governance) {
+        String code = trim(action.targetCode());
+        if (code == null) {
+            return List.of(new Finding(null, FINDING_SKILL_MISSING, null, null));
+        }
+        SkillSnapshot skill = skillByCode.get(code);
+        if (skill == null) {
+            return List.of(new Finding(code, FINDING_SKILL_MISSING, null, null));
+        }
+        String status = trim(skill.status());
+        if (!"PUBLISHED".equalsIgnoreCase(status)) {
+            return List.of(new Finding(code, FINDING_SKILL_NOT_PUBLISHED, null, status));
+        }
+        String dispatchTool = governance == null ? null : trim(governance.getSkillDispatchTool());
+        if (dispatchTool != null) {
+            boolean bound = safeList(skill.toolCodes()).stream()
+                    .anyMatch(toolCode -> toolCode != null && toolCode.trim().equals(dispatchTool));
+            if (!bound) {
+                return List.of(new Finding(code, FINDING_SKILL_DISPATCH_MISSING, null, dispatchTool));
+            }
+        }
+        return List.of();
+    }
+
+    /** 技能事实：技能列表 + 每个技能绑定的工具编码。 */
+    private List<SkillSnapshot> loadSkillSnapshots(TenantContext.Ctx ctx) {
+        long tenantId = ctx == null ? 1L : ctx.tenantId();
+        List<AiSkill> skills = skillMapper.list(tenantId, null, null);
+        List<SkillSnapshot> snapshots = new ArrayList<>();
+        for (AiSkill skill : safeList(skills)) {
+            if (skill == null || trim(skill.getCode()) == null) {
+                continue;
+            }
+            List<String> toolCodes = skillMapper.listToolCodes(tenantId, skill.getId());
+            snapshots.add(new SkillSnapshot(trim(skill.getCode()), trim(skill.getStatus()), safeList(toolCodes)));
+        }
+        return snapshots;
     }
 
     private GovernanceReport unavailableReport(List<AiToolRegistry> tools) {

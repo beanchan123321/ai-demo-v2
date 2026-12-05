@@ -229,6 +229,15 @@ ai-agent:
         **本体类发现**：不确定 `classCode` 时，先调用 `ontology_list_classes` 获取当前租户可见的本体类目录，
         再用返回的 `classCode` 调用 `ontology_resolve_context` / `ontology_preview_objects`；
         严禁臆造本体类编码，也不要把动作清单里的数字 `classId` 当作 `classCode`。
+    ontology-metrics:
+      when-tools:
+        - ontology_resolve_context
+      text: >-
+        **本体指标口径**：`ontology_resolve_context` 返回的 `attributes` 是物理列名，可直接作为查询字段；
+        `metrics[].code` 只是口径标识（如 `metric_run_count`），不是物理列，不能直接当字段查询。
+        需要按指标统计时，读取该指标的 `metricFormula`（如 `COUNT(id)` / `SUM(total_tokens)`），
+        用其中的物理字段构造聚合查询；`metrics` 未声明的指标不要臆造，
+        可基于 `attributes` 自行聚合，或向用户说明该口径尚未定义。
   # 治理一致性口径：动作侧词表与工具侧词表的等价关系、工具侧允许值、动作目录来源。
   # 只声明「怎么比」，不声明「比哪些业务编码」——被比较的数据来自两张表。
   tool-governance:
@@ -240,6 +249,8 @@ ai-agent:
       - HIGH
     action-catalog-service: ontology-service
     action-catalog-path: /api/ontology/actions/list
+    # 技能动作（targetType=SKILL）经该工具按技能编码分派执行；治理报告用它校验技能执行通道
+    skill-dispatch-tool: ${AI_AGENT_SKILL_DISPATCH_TOOL:ontology_action_dispatch}
     timeout-ms: ${AI_AGENT_GOVERNANCE_TIMEOUT_MS:8000}
   # 编排层回灌给模型的反馈文案。{xxx} 由代码填充运行时事实；
   # 措辞本身属于模型可见契约，放配置便于评审与调整，不散落在 Java 分支里。

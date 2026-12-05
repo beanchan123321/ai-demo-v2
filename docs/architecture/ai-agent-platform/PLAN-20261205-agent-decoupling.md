@@ -68,7 +68,7 @@
 | B3 | 字面量审计闸门 | Phase 3 | done（ADV-201） | 中文串台账 + 审计测试，新增未登记字面量直接失败 |
 | B4 | 语义角色声明 UI 补齐 | Phase 1 收尾 | done（ADV-202） | 数据集管理页可编辑 `semantic_role` |
 | B5 | 本体能力覆盖矩阵审计（只审计不改码） | Phase 4 | done（ADV-203） | [B5 矩阵](./B5-ontology-capability-matrix-20261205.md)：18 类全覆盖 + 17 项缺口 + B6 子批建议，Bean 已确认按 §12 顺序推进 |
-| B6 | 本体缺口补齐（按矩阵拆子批） | Phase 4 | 进行中（ADV-208 Story） | 8 个子批 B6-1 ~ B6-8；B6-1 done（ADV-209）、B6-2a done（ADV-205）、B6-2b done（ADV-207）、B6-3 done（ADV-211/212）、B6-4 done（ADV-230）、B6-5 done（ADV-231），其余见 §B6 子批进度 |
+| B6 | 本体缺口补齐（按矩阵拆子批） | Phase 4 | done（ADV-208 Story） | 8 个子批全部完成：B6-1（ADV-209）、B6-2a（ADV-205）、B6-2b（ADV-207）、B6-3（ADV-211/212）、B6-4（ADV-230）、B6-5（ADV-231）、B6-6（ADV-236）、B6-7（ADV-228）/ B6-7b（ADV-229）、B6-8（ADV-237），详见 §B6 子批进度 |
 | B7 | 提示词单一事实源整合 | Phase 5 | done（ADV-233 / ADV-234 / ADV-235） | B7-1 通用规则改 `ai-agent.prompt-fragments` + V29 幂等去重；B7-2 配置类默认值清零 + 启动期校验 + 回归闸门（台账债务 217→103）；B7-3 意图/评测提示词与 DTO 校验文案外置（台账债务 103→81） |
 | B8 | 治理工具关闭态 | Phase 5 | 待开始 | `task_packet.py` 合法关闭态（走规范提案） |
 | B9 | Nacos 热更新评估 | 独立 | 待开始 | 是否引入 `@RefreshScope` 的结论与代价 |
@@ -203,7 +203,7 @@
 | B6-6 | G12：`approval_status` 门禁 | `api/ontology-service` | done（ADV-236） |
 | B6-7 | G10、G11：Skill 提示词数据 | Flyway 数据修复 | done（ADV-228） |
 | B6-7b | G18：admin 专家/技能只在运行态存在 | Flyway 幂等种子 | done（ADV-229） |
-| B6-8 | G14、G16、G17：属性/指标补全 | `api/ontology-service` + 数据 | 待开始 |
+| B6-8 | G14、G16、G17：属性/指标补全 | `api/ontology-service` + 数据 | done（ADV-237） |
 
 #### B6-2a 执行结论（ADV-205，2026-12-05）
 
@@ -582,3 +582,4 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 | 2026-12-06 | Phase 5 B7-2 配置默认值收敛（ADV-234） | `AiAgentProperties` 文案/业务编码/服务地址/词表/数值默认全部清零，YAML/Nacos 成唯一事实源；新增 `AiAgentConfigValidator` 启动期校验（结构缺失/越界拒启，文案缺失仅告警）；`AiAgentPropertiesDefaultGuardTest` 反射闸门；单测改绑定真实 `application.yaml`；删除 `TenantInterceptor(long)` 空配置构造 | `api/ai-agent-service` 211 项测试 0 失败、`baseline-20261206-055631.json`（8/8，部署新镜像后）、镜像 `ai-v2/ai-agent-service:local` 重建并 healthy、GitNexus changed 23 affected 1229 risk `critical` 已人工核实（配置类注入面，索引将同名内部类与跨模块通用方法放大） |
 | 2026-12-06 | Phase 5 B7-3 提示词正文与 DTO 校验文案外置（ADV-235） | `AgentQueryRewriteService` / `RouteEvalService` 提示词、业务场景、模型别名、schema 正文全部改 `ai-agent.intent.*` / `ai-agent.route-eval.*`；25 处 DTO 校验中文改 `{validation-*}` 消息键，新增 `AiAgentValidationMessageCustomizer` + `ValidationMessageKeys` 反射收集；启动校验覆盖新增配置 | `0103e0e`、`api/ai-agent-service` 223 项测试 0 失败、`baseline-20261206-062133.json`（8/8）、台账 DEBT 103→81、镜像重建 healthy、GitNexus 11 files/18 symbols/affected 0/risk `low`、Nacos 回读无乱码 |
 | 2026-12-06 | Phase 4 B6-6 本体审批门禁（ADV-236） | `approval_status` 参与语义上下文/预览/动作分派/发现目录判定；允许状态、初始状态、可流转状态与文案全部配置化（Nacos 权威 + 本地兜底）；门禁缺失 fail-closed；`classes/update` 非法状态 400 并失效缓存；V9 幂等登记存量 18 个在用类为 `APPROVED`；修复 `OntClassMapper.xml` update 漏写审批字段 | `api/ontology-service` 74 项 + `common` 73 项测试 0 失败、`baseline-20261206-065458.json`（8/8）、镜像 `ai-v2/ontology-service:local` 重建 healthy、运行时 APPROVED/DRAFT/非法状态三态验证、GitNexus 13 files/18 symbols/affected 0/risk `low`、Nacos 回读 UTF-8 一致 |
+| 2026-12-06 | Phase 4 B6-8 属性/指标补全（ADV-237） | V10 给 `AgentRunMetric` 补 16 属性 + 4 指标、`AgentStepAudit` 补 15 属性 + 3 指标；属性编码对齐数据绑定物理列，`metric_formula` 只取数据集 `recommendedMetrics`；SKILL 动作新增「技能存在 / `PUBLISHED` / 绑定分派工具」三项治理校验，分派工具编码走 `ai-agent.tool-governance.skill-dispatch-tool`；新增 `ontology-metrics` 提示词片段说明口径与物理字段的区别 | `api/ontology-service` 74 项 + `api/ai-agent-service` 229 项 + `common` 73 项测试 0 失败、`baseline-20261206-073343.json`（8/8）、真实库 16+4 / 15+3 且 V10 success、`semantic-context` 16/4 与 15/3、`governance-report` 43 动作 0 发现、镜像重建 healthy、GitNexus 6 files/8 symbols/affected 0/risk `low` |

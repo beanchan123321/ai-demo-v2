@@ -5,11 +5,13 @@ import com.aidemo.api.agent.client.OntologyActionCatalogClient.ActionSnapshot;
 import com.aidemo.api.agent.config.AgentPropertiesFixture;
 import com.aidemo.api.agent.config.AiAgentProperties;
 import com.aidemo.api.agent.entity.AiToolRegistry;
+import com.aidemo.api.agent.mapper.AiSkillMapper;
 import com.aidemo.api.agent.mapper.AiToolRegistryMapper;
 import com.aidemo.api.agent.service.ToolGovernanceConsistencyService;
 import com.aidemo.api.agent.service.ToolGovernanceConsistencyService.AlignResult;
 import com.aidemo.api.agent.service.ToolGovernanceConsistencyService.Finding;
 import com.aidemo.api.agent.service.ToolGovernanceConsistencyService.GovernanceReport;
+import com.aidemo.api.agent.service.ToolGovernanceConsistencyService.SkillSnapshot;
 import com.aidemo.common.id.SnowflakeIdGenerator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -44,6 +46,9 @@ class ToolGovernanceConsistencyServiceTest {
     private AiToolRegistryMapper toolMapper;
 
     @Mock
+    private AiSkillMapper skillMapper;
+
+    @Mock
     private OntologyActionCatalogClient actionCatalogClient;
 
     private AiAgentProperties properties;
@@ -53,7 +58,7 @@ class ToolGovernanceConsistencyServiceTest {
     void setUp() {
         // 风险等价词表与允许等级属于配置事实：按真实 application.yaml 装配
         properties = AgentPropertiesFixture.fromApplicationYaml();
-        service = new ToolGovernanceConsistencyService(toolMapper, actionCatalogClient,
+        service = new ToolGovernanceConsistencyService(toolMapper, skillMapper, actionCatalogClient,
                 new SnowflakeIdGenerator(1, 1), properties);
     }
 
@@ -63,6 +68,7 @@ class ToolGovernanceConsistencyServiceTest {
         GovernanceReport report = service.compare(
                 List.of(action("T1", "TOOL", "tool_a", "LOW", "perm:a")),
                 List.of(tool(1L, "tool_a", "READ", "perm:a")),
+                List.of(),
                 properties.getToolGovernance());
 
         assertTrue(report.consistent());
@@ -79,6 +85,7 @@ class ToolGovernanceConsistencyServiceTest {
         GovernanceReport report = service.compare(
                 List.of(action("T1", "TOOL", "tool_a", "LOW", "perm:a")),
                 List.of(tool(1L, "tool_a", "READ", "perm:a")),
+                List.of(),
                 governance);
 
         assertFalse(report.consistent());
@@ -91,6 +98,7 @@ class ToolGovernanceConsistencyServiceTest {
         GovernanceReport report = service.compare(
                 List.of(action("T1", "TOOL", "tool_a", "HIGH", "perm:a")),
                 List.of(tool(1L, "tool_a", "MEDIUM", "perm:a")),
+                List.of(),
                 properties.getToolGovernance());
 
         assertFalse(report.consistent());
@@ -106,6 +114,7 @@ class ToolGovernanceConsistencyServiceTest {
         GovernanceReport report = service.compare(
                 List.of(action("T1", "TOOL", "tool_a", "LOW", "perm:a")),
                 List.of(tool(1L, "tool_a", "READ", null)),
+                List.of(),
                 properties.getToolGovernance());
 
         assertFalse(report.consistent());
@@ -117,6 +126,7 @@ class ToolGovernanceConsistencyServiceTest {
     void compare_missingRegistryRowReported() {
         GovernanceReport report = service.compare(
                 List.of(action("T1", "TOOL", "tool_missing", "LOW", "perm:a")),
+                List.of(),
                 List.of(),
                 properties.getToolGovernance());
 
@@ -130,6 +140,7 @@ class ToolGovernanceConsistencyServiceTest {
         GovernanceReport report = service.compare(
                 List.of(action("T1", "TOOL", "tool_a", "LOW", "perm:a")),
                 List.of(tool(1L, "tool_a", "LEGACY", "perm:a")),
+                List.of(),
                 properties.getToolGovernance());
 
         assertFalse(report.consistent());
@@ -137,15 +148,79 @@ class ToolGovernanceConsistencyServiceTest {
     }
 
     @Test
-    @DisplayName("SKILL 动作不参与工具注册表比对")
-    void compare_skillActionsSkipped() {
+    @DisplayName("SKILL 动作：技能已发布且绑定分派工具时无发现")
+    void compare_skillReadyPasses() {
+        String dispatchTool = properties.getToolGovernance().getSkillDispatchTool();
         GovernanceReport report = service.compare(
                 List.of(action("S1", "SKILL", "some-skill", "LOW", null)),
                 List.of(),
+                List.of(skill("some-skill", "PUBLISHED", List.of(dispatchTool))),
                 properties.getToolGovernance());
 
-        assertTrue(report.consistent());
-        assertEquals(0, report.comparedActions());
+        assertTrue(report.consistent(), report.findings().toString());
+        assertEquals(1, report.comparedActions());
+    }
+
+    @Test
+    @DisplayName("SKILL 动作：技能不存在时报告 SKILL_MISSING")
+    void compare_skillMissingReported() {
+        GovernanceReport report = service.compare(
+                List.of(action("S1", "SKILL", "some-skill", "LOW", null)),
+                List.of(),
+                List.of(),
+                properties.getToolGovernance());
+
+        assertFalse(report.consistent());
+        Finding finding = report.findings().get(0);
+        assertEquals(ToolGovernanceConsistencyService.FINDING_SKILL_MISSING, finding.kind());
+        assertEquals("some-skill", finding.code());
+    }
+
+    @Test
+    @DisplayName("SKILL 动作：技能未发布时报告 SKILL_NOT_PUBLISHED，并短路后续检查")
+    void compare_skillNotPublishedReported() {
+        GovernanceReport report = service.compare(
+                List.of(action("S1", "SKILL", "some-skill", "LOW", null)),
+                List.of(),
+                List.of(skill("some-skill", "DRAFT", List.of())),
+                properties.getToolGovernance());
+
+        assertFalse(report.consistent());
+        assertEquals(1, report.findings().size());
+        Finding finding = report.findings().get(0);
+        assertEquals(ToolGovernanceConsistencyService.FINDING_SKILL_NOT_PUBLISHED, finding.kind());
+        assertEquals("DRAFT", finding.toolValue());
+    }
+
+    @Test
+    @DisplayName("SKILL 动作：技能未绑定分派工具时报告 SKILL_DISPATCH_MISSING")
+    void compare_skillDispatchMissingReported() {
+        String dispatchTool = properties.getToolGovernance().getSkillDispatchTool();
+        GovernanceReport report = service.compare(
+                List.of(action("S1", "SKILL", "some-skill", "LOW", null)),
+                List.of(),
+                List.of(skill("some-skill", "PUBLISHED", List.of("other_tool"))),
+                properties.getToolGovernance());
+
+        assertFalse(report.consistent());
+        Finding finding = report.findings().get(0);
+        assertEquals(ToolGovernanceConsistencyService.FINDING_SKILL_DISPATCH_MISSING, finding.kind());
+        assertEquals(dispatchTool, finding.toolValue());
+    }
+
+    @Test
+    @DisplayName("分派工具编码来自配置：换一份配置，判定随之改变")
+    void compare_skillDispatchToolComesFromConfiguration() {
+        AiAgentProperties.Governance governance = new AiAgentProperties.Governance();
+        governance.setSkillDispatchTool("custom_dispatch");
+
+        GovernanceReport report = service.compare(
+                List.of(action("S1", "SKILL", "some-skill", "LOW", null)),
+                List.of(),
+                List.of(skill("some-skill", "PUBLISHED", List.of("custom_dispatch"))),
+                governance);
+
+        assertTrue(report.consistent(), report.findings().toString());
     }
 
     @Test
@@ -248,5 +323,9 @@ class ToolGovernanceConsistencyServiceTest {
         tool.setRiskLevel(risk);
         tool.setRequiredPerm(perm);
         return tool;
+    }
+
+    private static SkillSnapshot skill(String code, String status, List<String> toolCodes) {
+        return new SkillSnapshot(code, status, toolCodes);
     }
 }
