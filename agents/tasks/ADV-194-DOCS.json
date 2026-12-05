@@ -56,7 +56,7 @@
     "task_key": "ADV-194",
     "issue_key": "ADV-194",
     "parent_key": "ADV-78",
-    "status": "IN_PROGRESS",
+    "status": "DONE",
     "assignee": "beanchan",
     "verified_at": "2026-12-05",
     "verification": [
@@ -65,5 +65,15 @@
     ],
     "duplicate_check": "NO_DUPLICATE"
   },
-  "status": "READY"
+  "status": "PASS",
+  "closure": {
+    "closed_at": "2026-12-05",
+    "jira_status": "完成",
+    "commit": "e5f88c3",
+    "evidence_comment_id": "10106",
+    "verification_summary": [
+      "DICTIONARY.md 补 semantic_role 列与 8 个取值，概览列数 11→12",
+      "db-er.drawio 经核实不覆盖 dw_* 表，本批不改并在计划执行日志披露"
+    ]
+  }
 }

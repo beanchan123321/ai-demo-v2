@@ -73,7 +73,7 @@
 3. `AGENT_USER_ID` 缺权限时表现为「数据集清单读取失败」而不是 403，排查时先看 `ai-agent-service` 日志里的权限码。
 
 ### Phase 1: 字段语义角色声明（根因层）
-**Status:** pending
+**Status:** done（2026-12-05）
 
 - `dw_dataset_field_meta` 增列 `semantic_role`（Flyway），取值集合固定：`PERSON_NAME / PERSON_ID / URI / MODULE / TIME / METRIC / DIMENSION / ENUM`。
 - 数据集管理侧提供声明入口（先做内部 API + 迁移回填现有审计/异常数据集，UI 后续单独排）。
@@ -82,6 +82,17 @@
 
 验收：对同一数据集，把某列 `semantic_role` 从 `DIMENSION` 改成 `URI`，catalog 返回随之改变且 `roleSource=DECLARED`；未声明的列仍返回推断值且 `roleSource=INFERRED`。
 风险：改表需 Flyway + 字典同步；回填数据要可回滚（保留推断值作为 fallback）。
+
+实现与证据（ADV-194）：
+
+- `SemanticRole` 枚举承载 8 个取值与合法性校验；角色值是数据，不是 Java 里的列名判断。
+- 内部声明接口 `POST /internal/dataset-field-meta/semantic-roles`（按 datasetId + fieldName 批量声明，非法角色/越界列整体 400 不落库）。
+- `saveFieldMetas` 先快照已声明角色再删重建，AI 重新生成元数据不会清空人工声明；入参显式给值时才覆盖。
+- V7 迁移在已运行环境实测：`flyway_schema_history_data_warehouse` 版本 7 success=1；异常日志回填 6 列、访问审计回填 6 列。
+- 线上 catalog 实测：`module/http_method/request_uri/operator_id/operator_name/create_time` 返回 `DECLARED`，其余列返回 `INFERRED`。
+- 单测：`SemanticRoleTest` 4 项、`InternalDatasetFieldMetaControllerTest` 5 项、`DataIntelligenceServiceImplSemanticRoleTest` 4 项、`InternalOntologyControllerTest` 13 项；`api/data-warehouse` 全模块测试 0 失败。
+- ER 图结论：`docs/diagrams/db-er.drawio` 只覆盖 admin/sys_user 等表，不含任何 `dw_*` 表，本批不改；如需补数仓 ER 图另立任务。
+- 字典：`DICTIONARY.md` 补 `semantic_role` 列说明，概览列数 11 → 12。
 
 ### Phase 2: Agent 改读声明（去掉列名正则）
 **Status:** pending
@@ -147,3 +158,6 @@
 | --- | --- | --- | --- |
 | 2026-12-05 | 计划建立 | 本文档创建，E1–E6 证据已核实 | 本文件 |
 | 2026-12-05 | Phase 0 基线 | 脚本 + 8 条用例入库，全量 8/8 PASS；补 Nacos 归属与迁移清单 | `quality/agent-e2e/`、`.artifacts/agent-e2e/baseline-20261205-104026.json` |
+| 2026-12-05 | 基线用例去硬编码 | 「本周按天」不再写死合计 42，改为 cases.json 声明正则 + 脚本做明细求和比对；当日新增日志不再误报 | `0796f55`、`.artifacts/agent-e2e/baseline-20261205-105827.json`（8/8） |
+| 2026-12-05 | Phase 1 语义角色（ADV-194） | V7 加列并回填日志数据集；catalog 返回 DECLARED/INFERRED；新增声明接口与 4 项保留测试；data-warehouse 全模块测试 0 失败 | `e5f88c3`、Flyway v7 success=1 |
+| 2026-12-05 | Phase 1 收口基线 | 部署新镜像后全量 8/8 PASS | `.artifacts/agent-e2e/baseline-20261205-105827.json` |

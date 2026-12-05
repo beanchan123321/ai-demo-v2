@@ -1,1 +1,1 @@
-{"task_key":null,"story_key":null,"epic_key":null,"status":"IDLE","closed_task_key":"ADV-193","closed_epic_key":"ADV-78","updated_at":"2026-12-05","note":"ADV-193 已流转完成并推送 8ec1eed；当前无进行中的执行任务，下一业务写入前须新建任务包并重新登记 active 指针"}
+{"task_key":null,"story_key":null,"epic_key":"ADV-78","status":"IDLE","closed_task_key":"ADV-194","closed_epic_key":"ADV-78","updated_at":"2026-12-05","note":"Phase 1 已收口（ADV-194）。下一批为 Phase 2：DatasetQuestionParser 改读 semanticRole，正则降级为兜底；开工前须新建任务包并重新登记本指针。"}
