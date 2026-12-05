@@ -86,7 +86,7 @@
     "task_key": "ADV-203",
     "issue_key": "ADV-203",
     "parent_key": "ADV-78",
-    "status": "IN_PROGRESS",
+    "status": "DONE",
     "assignee": "beanchan",
     "verified_at": "2026-12-05",
     "verification": [
@@ -95,5 +95,16 @@
     ],
     "duplicate_check": "NO_DUPLICATE"
   },
-  "status": "RUNNING"
+  "status": "PASS",
+  "closure": {
+    "closed_at": "2026-12-05",
+    "jira_status": "完成",
+    "commit": "96cd3c0",
+    "evidence_comment_id": "10116",
+    "deliverables_outside_write_scope": [],
+    "tests": "N/A（只审计不改码，无代码变更）",
+    "baseline": "N/A（未改运行时行为）",
+    "gitnexus": "MCP transport closed，按规则以 git diff 替代：2 文档 + 2 任务包，无业务代码，豁免 GitNexus 红线",
+    "ledger": "18 类 / 43 动作 / 19 数据绑定 / 3 知识绑定 / 15 关系；发现 12/18、预览 18/18、动作 12/18；缺口 G1–G17"
+  }
 }
