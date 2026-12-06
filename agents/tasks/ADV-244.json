@@ -99,7 +99,7 @@
     "story_key": "ADV-241",
     "task_key": "ADV-244",
     "parent_key": "ADV-241",
-    "status": "IN_PROGRESS",
+    "status": "DONE",
     "assignee": "beanchan",
     "verified_at": "2026-12-06",
     "verification": [
@@ -109,7 +109,7 @@
     ],
     "duplicate_check": "NO_DUPLICATE"
   },
-  "status": "RUNNING",
+  "status": "DONE",
   "evidence": [
     {
       "id": "EV-244-1",
