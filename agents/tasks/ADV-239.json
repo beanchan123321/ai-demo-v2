@@ -1,0 +1,109 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-239",
+  "from": "main_orchestrator",
+  "to": "controller",
+  "execution_mode": "STANDARD",
+  "goal": "评估 ai-agent-service 的 Nacos 热更新：判断给 AiAgentProperties 加 @RefreshScope 是否足以让配置在运行中生效，给出影响面、替代方案、代价与推荐路线；只出结论，不改运行期行为。",
+  "acceptance": [
+    {
+      "id": "AC-239-1",
+      "input": "核实 spring.config.import: optional:nacos:... 模式下刷新事件为空的原因",
+      "expected": "文档给出可复现的证据链与判定实验，不把「没加 @RefreshScope」当作唯一根因"
+    },
+    {
+      "id": "AC-239-2",
+      "input": "梳理 AiAgentProperties 的全部引用方与启动期快照型 Bean",
+      "expected": "列出加 @RefreshScope 后仍不会更新的 Bean，并说明原因（构造期取值 / 构建期绑定）"
+    },
+    {
+      "id": "AC-239-3",
+      "input": "对比重启发布、@RefreshScope、ConfigService 订阅 + 校验后原子替换、内容配置迁 DB 四类方案",
+      "expected": "给出影响面、风险、代价与适用配置分类，并给出明确推荐"
+    },
+    {
+      "id": "AC-239-4",
+      "input": "本批交付物校验",
+      "expected": "task_packet.py 校验 PASS；未修改 api/**、web/**、ops/** 运行期代码；PLAN 状态与执行日志已更新"
+    }
+  ],
+  "scope": {
+    "write": [
+      "agents/tasks/ADV-239.json",
+      "docs/architecture/ai-agent-platform/B9-nacos-hot-refresh-evaluation-20261206.md",
+      "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
+    ],
+    "write_by_unit": {
+      "solution_architect": [
+        "docs/architecture/ai-agent-platform/B9-nacos-hot-refresh-evaluation-20261206.md",
+        "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
+      ]
+    },
+    "forbidden": [
+      "api/**",
+      "web/**",
+      "ops/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/orchestration-standards.md",
+    ".agent/rules/documentation-standards.md",
+    ".agent/rules/architecture-tech-doc-sync.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md",
+    "docs/architecture/ai-agent-platform/CURRENT.md"
+  ],
+  "verify": [
+    "system-verify"
+  ],
+  "workflow": "architecture-design",
+  "standards": [
+    {
+      "id": "STD-ARCHITECTURE",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-DOCUMENTATION",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-ORCHESTRATION",
+      "version": "1.2.6",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "docs/architecture/ai-agent-platform/B9-nacos-hot-refresh-evaluation-20261206.md"
+  ],
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": null,
+    "task_key": "ADV-239",
+    "parent_key": "ADV-78",
+    "status": "DONE",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-06",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "PASS",
+  "evidence": [
+    "影响面：AiAgentProperties 被 24 个 Java 文件引用；WebMvcConfig/TenantInterceptor 在注册时快照 defaultTenantId，RestClientConfig 在构建 Bean 时快照超时，AgentErrorMessages 构造时复制模板 Map；AiAgentConfigValidator 仅在 afterPropertiesSet 执行一次。",
+    "根因（代码级）：SCA 2025.1.0.0 的 NacosContextRefresher 变更时只发布 NacosConfigRefreshEvent，不再发布带 changedKeys 的 EnvironmentChangeEvent；NacosConfigAutoConfiguration 未注册 NacosPropertySourceRefreshListener；该 Listener 查找键为 dataId,group，而 Config Data 写入 Environment 的属性源名为 group@dataId，替换不会发生。因此 @RefreshScope 等不到新值。",
+    "证据口径：PLAN 原记录的 Refresh keys changed: [] 在当前 SCA 2025.1.0.0 jar 中不存在，可能来自旧版本/旧镜像；结论以当前版本代码路径为准，并在文档 §3.4 给出 10 分钟运行期判定实验。",
+    "推荐：结构/安全阀/协议类走 Nacos 版本化 + 滚动重启；话术/模板/提示词走 DB 版本化内容配置；少量运行调参才用白名单键 + ConfigService 订阅 + 校验通过后原子替换不可变快照。",
+    "附带发现：gateway/admin-gateway 的 @RefreshScope 与同样 config.import 组合无刷新验证用例，可能同样不生效；已登记 PLAN 发现池，另立任务实测。",
+    "交付：新增 docs/architecture/ai-agent-platform/B9-nacos-hot-refresh-evaluation-20261206.md；更新 PLAN 批次状态、B9 执行结论、发现池与执行日志；未修改 api/**、web/**、ops/**、pom.xml。",
+    "验证：py -3 .agent/tools/task_packet.py agents/tasks/ADV-239.json PASS；py -3 .agent/tools/verify_agents.py 1856 checks / 9 failed，失败项与 B8 收尾时的既有基线完全一致，本批未新增失败；本批无运行期改动，未运行 mvn 与 Phase 0 基线。",
+    "独立复核未执行：实现与验证由同一会话完成，未伪造 acceptance 结论。"
+  ]
+}

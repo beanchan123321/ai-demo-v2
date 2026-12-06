@@ -71,7 +71,7 @@
 | B6 | 本体缺口补齐（按矩阵拆子批） | Phase 4 | done（ADV-208 Story） | 8 个子批全部完成：B6-1（ADV-209）、B6-2a（ADV-205）、B6-2b（ADV-207）、B6-3（ADV-211/212）、B6-4（ADV-230）、B6-5（ADV-231）、B6-6（ADV-236）、B6-7（ADV-228）/ B6-7b（ADV-229）、B6-8（ADV-237），详见 §B6 子批进度 |
 | B7 | 提示词单一事实源整合 | Phase 5 | done（ADV-233 / ADV-234 / ADV-235） | B7-1 通用规则改 `ai-agent.prompt-fragments` + V29 幂等去重；B7-2 配置类默认值清零 + 启动期校验 + 回归闸门（台账债务 217→103）；B7-3 意图/评测提示词与 DTO 校验文案外置（台账债务 103→81） |
 | B8 | 治理工具关闭态 | Phase 5 | done（ADV-238） | 校验器与 JSON Schema 同步支持合法关闭态 + `scope.write_by_unit` + `web-build` 登记；规范正文待提案 PROP-20261206-AGENT-CLOSED-STATE-01 批准 |
-| B9 | Nacos 热更新评估 | 独立 | 待开始 | 是否引入 `@RefreshScope` 的结论与代价 |
+| B9 | Nacos 热更新评估 | 独立 | done（ADV-239） | 结论：不加 `@RefreshScope`；结构配置重启发布、话术/提示词走 DB 版本化、少量调参走订阅+校验+原子替换。见 [B9 评估](./B9-nacos-hot-refresh-evaluation-20261206.md) |
 | B10 | 意图识别模型化 | 独立 | done（另立计划） | 已迁到可配置模型路由 + 提示词外置 + 评测集，见 [B10/B11 计划](./PLAN-20261205-b10-b11.md)；换模型仍属独立技术选型 |
 | B11 | 前端整体改版 | 独立 | done（另立计划） | 全站 IA/令牌/逐域推广 + 质量收口，见 [B10/B11 计划](./PLAN-20261205-b10-b11.md)；B4 只补语义角色声明，不在本批范围内 |
 
@@ -396,6 +396,15 @@ B3 台账把待收敛项分成了三类，B7 一并承接（收敛后台账条�
 
 验收：给结论与建议，不直接改生产行为；若决定实施，另立任务。
 
+**执行结论（ADV-239，2026-12-06）**
+
+1. **不加 `@RefreshScope`**：当前依赖（SCA 2025.1.0.0）下 `NacosContextRefresher` 只发布 `NacosConfigRefreshEvent`，自动配置未注册消费该事件的 Bean；`NacosPropertySourceRefreshListener` 即使被注册，其查找键 `dataId,group` 与 Config Data 实际写入的 `group@dataId` 也不一致，属性源不会被替换。没有新值，`@RefreshScope` 无从生效。
+2. **即使链路修好也有三个断点**：`WebMvcConfig`/`TenantInterceptor`、`RestClientConfig`、`AgentErrorMessages` 属启动期快照，不会随 properties 更新；`AiAgentConfigValidator` 只在启动期跑，热更可绕过 fail-fast；逐字段重绑存在并发可见性与一次 Run 内配置漂移。
+3. **推荐分层**：结构/安全阀/协议类走「Nacos 版本化 + 滚动重启」；话术/模板/提示词走「DB 版本化内容配置 + 发布/回滚 + 缓存失效」；少量运行调参才用「白名单键 + `ConfigService` 订阅 + 校验通过后原子替换不可变快照」。
+4. **证据口径**：PLAN 原记录的 `Refresh keys changed: []` 在 SCA 2025.1.0.0 的 jar 中不存在，可能来自旧版本/旧镜像；结论以当前版本代码路径为准，正式实施前按评估文档 §3.4 做一次运行期判定实验。
+5. **附带发现**：`gateway/admin-gateway` 的 `@RefreshScope` 与同样 `config.import` 组合，仓库内无刷新验证用例，可能同样不生效；已登记发现池，另立任务实测。
+6. **边界**：只新增评估文档并更新本计划；未改 `api/**`、`web/**`、`ops/**`、`pom.xml`，运行期行为零变更。
+
 ### 批间固定回归卡
 
 每批结束按同一套命令验收，结果写进执行日志：
@@ -567,6 +576,8 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 | `agents/tools/registry.json` 没有「前端构建」命令（`vue_developer` 只有 lint/e2e/gitnexus），构建验证无法登记为 verify | ADV-199 执行 | B8（补 `web-build` 命令定义，避免构建只能口头声明） |
 | `api/data-warehouse` 接口错误文案仍是字面量（B4 新增 3 条：字段归属、非法角色、非创建者） | B4 执行 | 数仓模块未接入 `ai-agent.error-messages` 体系；独立批次评估，不在 B4 外置 |
 | 语义角色下拉的 8 个角色中文标签在前端硬编码 | B4 执行 | 属固定领域枚举，暂留代码；若角色枚举再扩，改由后端下发选项 |
+| `gateway/admin-gateway` 的 `@RefreshScope` 与 config-import 组合无刷新验证用例，可能同样不生效 | B9 评估 | 另立任务按 B9 文档 §3.4 实测；确认前不作为「已跑通热更新」范例 |
+| SCA 2025.1.0.0 的 `NacosConfigRefreshEvent` 无自动注册消费者，且 `NacosPropertySourceRefreshListener` 查找键 `dataId,group` 与 Config Data 的 `group@dataId` 不一致，config-import 热更新链路断裂 | B9 评估 | 需上游确认/升级；本仓库短期按「重启发布 / DB 内容配置 / 订阅+原子替换」分层，不依赖该链路 |
 
 ## 执行日志
 
@@ -597,3 +608,4 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 | 2026-12-06 | Phase 4 B6-6 本体审批门禁（ADV-236） | `approval_status` 参与语义上下文/预览/动作分派/发现目录判定；允许状态、初始状态、可流转状态与文案全部配置化（Nacos 权威 + 本地兜底）；门禁缺失 fail-closed；`classes/update` 非法状态 400 并失效缓存；V9 幂等登记存量 18 个在用类为 `APPROVED`；修复 `OntClassMapper.xml` update 漏写审批字段 | `api/ontology-service` 74 项 + `common` 73 项测试 0 失败、`baseline-20261206-065458.json`（8/8）、镜像 `ai-v2/ontology-service:local` 重建 healthy、运行时 APPROVED/DRAFT/非法状态三态验证、GitNexus 13 files/18 symbols/affected 0/risk `low`、Nacos 回读 UTF-8 一致 |
 | 2026-12-06 | Phase 4 B6-8 属性/指标补全（ADV-237） | V10 给 `AgentRunMetric` 补 16 属性 + 4 指标、`AgentStepAudit` 补 15 属性 + 3 指标；属性编码对齐数据绑定物理列，`metric_formula` 只取数据集 `recommendedMetrics`；SKILL 动作新增「技能存在 / `PUBLISHED` / 绑定分派工具」三项治理校验，分派工具编码走 `ai-agent.tool-governance.skill-dispatch-tool`；新增 `ontology-metrics` 提示词片段说明口径与物理字段的区别 | `api/ontology-service` 74 项 + `api/ai-agent-service` 229 项 + `common` 73 项测试 0 失败、`baseline-20261206-073343.json`（8/8）、真实库 16+4 / 15+3 且 V10 success、`semantic-context` 16/4 与 15/3、`governance-report` 43 动作 0 发现、镜像重建 healthy、GitNexus 6 files/8 symbols/affected 0/risk `low` |
 | 2026-12-06 | Phase 5 B8 治理工具关闭态（ADV-238） | 终态任务包（PASS/FAIL/BLOCKED/NOT_APPLICABLE）配 `phase0.status=DONE`、不再依赖活跃指针；新增 `scope.write_by_unit` 跨写域单包表达（须在 `scope.write`、须匹配单元写域、须 `cross_role=true`，forbidden/protected 优先）；`web-build` 登记并挂 `vue_developer`；JSON Schema 同步（`phase0.status` 双态分支、`write_by_unit` 声明、`independent_reviewer` 收敛为 FULL 条件必填）+ Schema/校验器一致性回归；行为规则写 DRAFT 提案，规范正文未改 | `quality/agent-system` 45 项 + `phase0_guard_test.py` 20 项 + `phase0_guard.test.mjs` 14 项 + `policy_guard.test.mjs` 6 项通过、`task_packet.py agents/tasks/ADV-238.json` PASS、4 个批准资产哈希轮换、`verify_agents.py` 仅剩 9 项既有基线失败；未改运行期代码，回归卡本批不触发 |
+| 2026-12-06 | 独立 B9 Nacos 热更新评估（ADV-239） | 结论：不加 `@RefreshScope`——当前 SCA 2025.1.0.0 的 `NacosConfigRefreshEvent` 无自动消费者、属性源键名不一致，刷新链路断裂；即使修好，启动期快照 Bean、启动期校验与并发可见性仍会半更新。推荐结构配置重启发布、话术/提示词 DB 版本化、少量调参订阅+校验+原子替换；gateway 同类 `@RefreshScope` 登记待实测 | [B9 评估](./B9-nacos-hot-refresh-evaluation-20261206.md)、`task_packet.py agents/tasks/ADV-239.json` PASS；未改运行期代码，未跑 mvn/Phase 0 基线 |
