@@ -132,6 +132,15 @@ management:
 server:
   port: 8080
 
+# Nacos 运行时热刷新：spring.config.import 方式下 Spring 的 RefreshEvent 不会更新
+# Environment（实测 Refresh keys changed: []），由 NacosConfigHotRefresher 直接订阅
+# 下列 dataId 后重绑定 @ConfigurationProperties。顺序即优先级：后声明的覆盖先声明的。
+aidemo:
+  nacos-hot-refresh:
+    data-ids:
+      - admin-gateway.yaml
+      - nacos-common.yaml
+
 # RocketMQ 配置
 rocketmq:
   name-server: localhost:9876

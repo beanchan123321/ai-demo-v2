@@ -2,14 +2,18 @@ package com.aidemo.gateway.config;
 
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.cloud.context.config.annotation.RefreshScope;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.validation.annotation.Validated;
 
 import java.util.List;
 
 /**
- * 网关鉴权配置 - 从 Nacos 读取，支持热更新
+ * 网关鉴权配置 - 从 Nacos 读取，支持热更新。
+ *
+ * <p>热更新由 {@link NacosConfigHotRefresher} 直接订阅 Nacos 后重绑定实现。
+ * 这里刻意不加 {@code @RefreshScope}：{@code spring.config.import} 模式下 Spring 的
+ * RefreshEvent 携带空变更键，却仍会执行 {@code refreshAll()}，把本类销毁重建并
+ * 从旧 Environment 取值，反而覆盖掉已经重绑定的新值（2026-12-06 实测）。
  */
 // S9438 局部抑制：@Data 生成 setter 供 Spring 属性绑定与 @RefreshScope 刷新，字段构造后仍会被赋值，
 // 加 final 会破坏绑定；Sonar 未识别 Lombok 生成方法。
@@ -18,7 +22,6 @@ import java.util.List;
 @Validated
 @Configuration
 @ConfigurationProperties(prefix = "gateway.auth")
-@RefreshScope
 public class AuthProperties {
 
     /**

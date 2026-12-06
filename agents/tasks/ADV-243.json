@@ -1,0 +1,132 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-243",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "修复 admin-gateway 的 Nacos 配置热刷新：确认 spring.config.import + @RefreshScope 未真正替换 Environment 的根因，改为直接订阅 Nacos ConfigService 并重绑定 @ConfigurationProperties。",
+  "acceptance": [
+    {
+      "id": "AC-243-1",
+      "input": "在 Nacos 移除 /api/admin/config/public 白名单",
+      "expected": "不重启网关，接口由 200 变 401"
+    },
+    {
+      "id": "AC-243-2",
+      "input": "恢复 /api/admin/config/public 白名单",
+      "expected": "不重启网关，接口由 401 恢复 200"
+    },
+    {
+      "id": "AC-243-3",
+      "input": "运行 admin-gateway 测试",
+      "expected": "新增热刷新测试与既有测试 0 失败"
+    }
+  ],
+  "scope": {
+    "write": [
+      "gateway/admin-gateway/src/main/java/com/aidemo/gateway/config/**",
+      "gateway/admin-gateway/src/main/resources/application.yaml",
+      "gateway/admin-gateway/src/test/java/com/aidemo/gateway/config/**"
+    ],
+    "forbidden": [
+      "api/**",
+      "web/**",
+      "ops/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/mandatory-delegation.md",
+    ".agent/rules/backend-standards.md",
+    ".agent/rules/testing-standards.md"
+  ],
+  "verify": [
+    "java-compile",
+    "java-verify"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "gateway/admin-gateway/src/main/java/com/aidemo/gateway/config/NacosConfigHotRefresher.java"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": "ADV-241",
+    "task_key": "ADV-243",
+    "parent_key": "ADV-241",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-06",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING",
+  "evidence": [
+    {
+      "id": "EV-243-1",
+      "at": "2026-12-06",
+      "kind": "e2e",
+      "result": "首轮验证：移除 /api/admin/config/public 后不重启，接口 200 -> 401；但后续复验发现约 3 秒后被 Spring Cloud 空刷新回滚（见 EV-243-5）"
+    },
+    {
+      "id": "EV-243-2",
+      "at": "2026-12-06",
+      "kind": "e2e",
+      "result": "恢复配置后不重启，接口 401 -> 200"
+    },
+    {
+      "id": "EV-243-3",
+      "at": "2026-12-06",
+      "kind": "unit-test",
+      "result": "admin-gateway 新增 11 个测试通过"
+    },
+    {
+      "id": "EV-243-4",
+      "at": "2026-12-06",
+      "kind": "log",
+      "result": "[Nacos热刷新] dataId=admin-gateway.yaml 已生效"
+    },
+    {
+      "id": "EV-243-5",
+      "at": "2026-12-06",
+      "kind": "root-cause",
+      "result": "复验发现重绑定后 NacosContextRefresher 仍发布 RefreshEvent（日志 Refresh keys changed: []），ConfigurationPropertiesRebinder 按 Environment 旧值重绑，把白名单覆盖回旧值；单次 0.5 秒内观察会误判为成功"
+    },
+    {
+      "id": "EV-243-6",
+      "at": "2026-12-06",
+      "kind": "fix",
+      "result": "变更键展平后写入 Environment 最高优先级覆盖层 nacosHotRefreshOverrides（仅覆盖本次显式变更键，不整体压过环境变量）；新增 overridesSurviveSpringEmptyRefresh 回归测试"
+    },
+    {
+      "id": "EV-243-7",
+      "at": "2026-12-06",
+      "kind": "e2e",
+      "result": "修复后重建网关镜像复验：移除白名单 5 秒/9 秒均为 401；恢复后 5 秒/9 秒均为 200，不再回滚"
+    },
+    {
+      "id": "EV-243-8",
+      "at": "2026-12-06",
+      "kind": "unit-test",
+      "result": "admin-gateway 全量 49 例，0 失败 0 错误，BUILD SUCCESS"
+    }
+  ]
+}
