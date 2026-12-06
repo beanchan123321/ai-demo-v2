@@ -1,0 +1,114 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-245",
+  "from": "main_orchestrator",
+  "to": "devops",
+  "execution_mode": "STANDARD",
+  "goal": "修复 web 容器 nginx 缓存 admin-gateway 上游 IP 导致 /api 502（登录页「服务暂时不可用」）：改为运行时动态解析上游，使网关容器重建后无需手工 reload nginx。",
+  "acceptance": [
+    {
+      "id": "AC-245-1",
+      "input": "强制重建 ai-v2-admin-gateway（IP 变化）后不 reload nginx",
+      "expected": "http://127.0.0.1:3000/api/admin/user/captcha 仍返回 200"
+    },
+    {
+      "id": "AC-245-2",
+      "input": "nginx -t 校验配置",
+      "expected": "语法检查通过"
+    },
+    {
+      "id": "AC-245-3",
+      "input": "访问 http://localhost:3000/login 并请求验证码",
+      "expected": "页面正常，验证码接口经 3000 返回 200 且 Redis 写入 captcha:login:<key>"
+    }
+  ],
+  "scope": {
+    "write": [
+      "ops/nginx/web.conf",
+      "ops/docker-compose.yml"
+    ],
+    "forbidden": [
+      "api/**",
+      "gateway/**",
+      "common/**",
+      "web/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/devops-standards.md",
+    ".agent/rules/security-baseline.md"
+  ],
+  "verify": [
+    "nginx-syntax",
+    "e2e-smoke"
+  ],
+  "workflow": "bugfix",
+  "standards": [
+    {
+      "id": "STD-DEVOPS",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "ops/nginx/web.conf"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-83",
+    "story_key": "",
+    "task_key": "ADV-245",
+    "parent_key": "ADV-83",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-06",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING",
+  "evidence": [
+    {
+      "id": "EV-245-1",
+      "at": "2026-12-06",
+      "kind": "root-cause",
+      "result": "3000 端口 /api 返回 502；容器内直连 admin-gateway:8080 返回 200；getent 解析正常（172.30.0.6）；ai-v2-admin-gateway 1 小时前重建，ai-v2-web 已运行 14 小时，nginx 启动期缓存旧 IP"
+    },
+    {
+      "id": "EV-245-2",
+      "at": "2026-12-06",
+      "kind": "mitigation",
+      "result": "docker exec ai-v2-web nginx -s reload 后 3000 端口 /api 立即恢复 200（LEN=6744）"
+    },
+    {
+      "id": "EV-245-3",
+      "at": "2026-12-06",
+      "kind": "e2e",
+      "result": "动态解析验证：网关 IP 由 172.30.0.6 变为 172.30.0.25（手动摘挂网络），nginx 全程未 reload，TTL 过后 3000 端口 /api/admin/user/captcha 返回 200（LEN=8576）"
+    },
+    {
+      "id": "EV-245-4",
+      "at": "2026-12-06",
+      "kind": "fix",
+      "result": "ops/docker-compose.yml 为 web 增加 ./nginx/web.conf:/etc/nginx/conf.d/default.conf:ro 只读挂载，使仓库配置成为唯一事实源；重建 web 容器后容器内配置含 resolver（grep=1）"
+    },
+    {
+      "id": "EV-245-5",
+      "at": "2026-12-06",
+      "kind": "e2e",
+      "result": "compose 强制重建 admin-gateway 后不触碰 nginx：http://127.0.0.1:3000/login 返回 200，/api/admin/user/captcha 经 3000 返回 200（LEN=8448），Redis captcha:login:<key> 有值且为 4 位字母数字"
+    },
+    {
+      "id": "EV-245-6",
+      "at": "2026-12-06",
+      "kind": "e2e",
+      "result": "登录端点经 3000 可达：使用不存在账号提交 SM4 加密登录，返回业务错误 code=500「用户名或密码错误」，非 502，证明代理链路完整"
+    }
+  ]
+}

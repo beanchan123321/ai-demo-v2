@@ -1012,6 +1012,9 @@ services:
       dockerfile: ops/docker/Dockerfile.web
     container_name: ai-v2-web
     restart: unless-stopped
+    # nginx 配置以仓库为准，改完 restart 即生效，避免镜像内旧配置与仓库漂移
+    volumes:
+      - ./nginx/web.conf:/etc/nginx/conf.d/default.conf:ro
     ports:
       - "${WEB_HOST_PORT:-3000}:80"
     depends_on:
