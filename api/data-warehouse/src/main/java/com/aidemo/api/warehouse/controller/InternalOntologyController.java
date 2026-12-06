@@ -31,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -225,25 +226,37 @@ public class InternalOntologyController {
         } catch (Exception ex) {
             log.debug("读取数据集推荐失败，降级为无推荐: datasetId={}, err={}", datasetId, ex.getMessage());
         }
-        if (includeFields) {
-            card.put("fields", buildFieldCards(datasetId));
+        // 数据集级能力：即使调用方只要清单（includeFields=false），也必须能判断
+        // 「这个数据集有没有人员 / 路径 / 模块 / 结果字段」，否则下游只能靠名称猜数据集。
+        try {
+            List<DatasetFieldVO> fields = datasetService.getFields(datasetId);
+            Map<String, DwDatasetFieldMeta> metaByCol =
+                    indexMetasByColumn(dataIntelligenceService.getFieldMetas(datasetId));
+            card.put("semanticRoles", datasetSemanticRoles(fields, metaByCol));
+            card.put("enumFields", datasetEnumFields(fields, metaByCol));
+            if (includeFields) {
+                card.put("fields", buildFieldCards(fields, metaByCol));
+            }
+        } catch (Exception ex) {
+            log.debug("读取数据集字段能力失败，降级为空能力: datasetId={}, err={}", datasetId, ex.getMessage());
+            card.put("semanticRoles", List.of());
+            card.put("enumFields", List.of());
         }
         return card;
     }
 
-    private List<Map<String, Object>> buildFieldCards(Long datasetId) {
-        List<DatasetFieldVO> fields = datasetService.getFields(datasetId);
+    private List<Map<String, Object>> buildFieldCards(List<DatasetFieldVO> fields,
+                                                      Map<String, DwDatasetFieldMeta> metaByCol) {
         if (fields == null || fields.isEmpty()) {
             return List.of();
         }
-        Map<String, DwDatasetFieldMeta> metaByCol = indexMetasByColumn(dataIntelligenceService.getFieldMetas(datasetId));
         List<Map<String, Object>> cards = new ArrayList<>();
         for (DatasetFieldVO f : fields) {
             String colName = firstNonBlank(f.getOriginName(), f.getName());
             if (colName == null) {
                 continue;
             }
-            DwDatasetFieldMeta meta = metaByCol.get(colName.toLowerCase(Locale.ROOT));
+            DwDatasetFieldMeta meta = metaByCol == null ? null : metaByCol.get(colName.toLowerCase(Locale.ROOT));
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("name", colName);
             // 优先级：AI displayName > 数据集字段名（中文别名）> 原始列名
@@ -261,6 +274,91 @@ public class InternalOntologyController {
             cards.add(item);
         }
         return cards;
+    }
+
+    /**
+     * 数据集级语义能力：把字段语义角色去重汇总，供 Agent 在只有清单卡片时做能力筛选。
+     * 角色取值与 {@link SemanticRoleResolver} 一致，不引入第二套词表。
+     */
+    static List<String> datasetSemanticRoles(List<DatasetFieldVO> fields,
+                                             Map<String, DwDatasetFieldMeta> metaByCol) {
+        if (fields == null || fields.isEmpty()) {
+            return List.of();
+        }
+        Set<String> roles = new LinkedHashSet<>();
+        for (DatasetFieldVO f : fields) {
+            String colName = firstNonBlank(f.getOriginName(), f.getName());
+            if (colName == null) {
+                continue;
+            }
+            DwDatasetFieldMeta meta = metaByCol == null ? null : metaByCol.get(colName.toLowerCase(Locale.ROOT));
+            String role = resolveSemanticRole(colName, f, meta);
+            if (notBlank(role)) {
+                roles.add(role.trim().toUpperCase(Locale.ROOT));
+            }
+        }
+        return new ArrayList<>(roles);
+    }
+
+    /**
+     * 数据集级枚举字典摘要：字段名 + 声明过的枚举标签。
+     * 下游用配置里的目标标签（如「成功」）判断数据集是否具备该结果能力，
+     * 数据侧只提供事实，不判断业务含义。
+     */
+    static List<Map<String, Object>> datasetEnumFields(List<DatasetFieldVO> fields,
+                                                       Map<String, DwDatasetFieldMeta> metaByCol) {
+        if (fields == null || fields.isEmpty()) {
+            return List.of();
+        }
+        List<Map<String, Object>> result = new ArrayList<>();
+        for (DatasetFieldVO f : fields) {
+            String colName = firstNonBlank(f.getOriginName(), f.getName());
+            if (colName == null) {
+                continue;
+            }
+            DwDatasetFieldMeta meta = metaByCol == null ? null : metaByCol.get(colName.toLowerCase(Locale.ROOT));
+            List<Object> labels = parseEnumLabels(meta == null ? null : meta.getEnumValues());
+            if (labels.isEmpty()) {
+                continue;
+            }
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("name", colName);
+            item.put("labels", labels);
+            result.add(item);
+        }
+        return result;
+    }
+
+    /** 解析 enum_values：支持 {"1":"成功"} 对象与 ["成功"] 数组两种历史形态。 */
+    static List<Object> parseEnumLabels(String raw) {
+        if (!notBlank(raw)) {
+            return List.of();
+        }
+        try {
+            JsonNode node = JSON.readTree(raw);
+            List<Object> labels = new ArrayList<>();
+            if (node.isObject()) {
+                node.fields().forEachRemaining(entry -> {
+                    JsonNode value = entry.getValue();
+                    String label = value.isTextual() ? value.asText() : value.toString();
+                    if (notBlank(label)) {
+                        labels.add(label);
+                    }
+                });
+                return labels;
+            }
+            if (node.isArray()) {
+                node.forEach(value -> {
+                    String label = value.isTextual() ? value.asText() : value.toString();
+                    if (notBlank(label)) {
+                        labels.add(label);
+                    }
+                });
+            }
+            return labels;
+        } catch (Exception ignored) {
+            return List.of();
+        }
     }
 
     private static String resolveDisplayName(String colName, DatasetFieldVO field, DwDatasetFieldMeta meta) {
