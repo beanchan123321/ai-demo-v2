@@ -1,0 +1,102 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-240",
+  "from": "controller",
+  "to": "main_orchestrator",
+  "execution_mode": "STANDARD",
+  "goal": "把 Agent 治理校验基线从 9 项失败收敛为 0：轮换 5 个历史已合并改动但未登记哈希的批准资产，补齐 SPEC-UI-TABLE catalog 元数据并按正文同步 SPEC-UI-TABLE-01，轮换两份规范的 approval.sha256；只做机械对齐与登记，不改任何条款语义。",
+  "acceptance": [
+    {
+      "id": "AC-240-1",
+      "input": "5 个批准资产哈希与 ADV-12-approved.json 不一致",
+      "expected": "旧值进 previous_sha256，新值等于规范化 UTF-8/LF 内容摘要，scope_addendum 记录来源提交"
+    },
+    {
+      "id": "AC-240-2",
+      "input": "SPEC-UI-TABLE catalog 缺 status/version 且 SPEC-UI-TABLE-01 文本与正文不一致",
+      "expected": "catalog 补齐 status=APPROVED、version=1.3.1，requirement/verification 与 docs/standards/ui-ux/table.md 完全一致"
+    },
+    {
+      "id": "AC-240-3",
+      "input": "SPEC-DATA-ACCESS 与 SPEC-UI-TABLE approval.sha256 过期",
+      "expected": "两份 approval.sha256 等于当前正文摘要且等于批准记录绑定值"
+    },
+    {
+      "id": "AC-240-4",
+      "input": "交付校验",
+      "expected": "verify_agents.py 0 failed；task_packet.py PASS；未修改 api/**、web/**、ops/**、pom.xml"
+    }
+  ],
+  "scope": {
+    "write": [
+      "agents/tasks/ADV-240.json",
+      "agents/tasks/.active-task.json",
+      "docs/agents/approvals/ADV-12-approved.json",
+      "docs/standards/catalog.json"
+    ],
+    "forbidden": [
+      "api/**",
+      "web/**",
+      "ops/**",
+      "pom.xml",
+      "docs/standards/ui-ux/table.md",
+      "docs/standards/backend/data-access.md"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/documentation-standards.md",
+    ".agent/rules/db-schema-sync.md",
+    "docs/agents/approvals/ADV-12-approved.json",
+    "docs/standards/catalog.json",
+    "docs/standards/ui-ux/table.md",
+    "docs/standards/backend/data-access.md"
+  ],
+  "verify": [
+    "system-verify"
+  ],
+  "workflow": "documentation-sync",
+  "standards": [
+    {
+      "id": "STD-DOCUMENTATION",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-ORCHESTRATION",
+      "version": "1.2.6",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "docs/agents/approvals/ADV-12-approved.json",
+    "docs/standards/catalog.json"
+  ],
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-84",
+    "story_key": null,
+    "task_key": "ADV-240",
+    "parent_key": "ADV-84",
+    "status": "DONE",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-06",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "PASS",
+  "evidence": [
+    "根因定性：9 项失败全部是治理登记滞后，不是内容漂移。5 个资产最后改动分别来自 5078c7d（vue-feature-change/SKILL.md、backend/data-access.md、ui-ux/table.md、frontend-experience-polish/SKILL.md）与 6a21e4e/ADV-212（DICTIONARY.md），均为已合并提交。",
+    "哈希轮换：5 个资产 sha256 更新为当前规范化 UTF-8/LF 摘要，旧值进 previous_sha256；catalog.json 自身改动后同步轮换自身登记哈希。",
+    "SPEC-UI-TABLE：catalog 版本 1.3.0→1.3.1 与正文 front matter 对齐；SPEC-UI-TABLE-01 的 requirement/verification 按正文表格行机械同步（link 按钮口径 → 带图标轻量边框按钮 + 三色语义 + 动态列宽），未新增或删改任何条款语义。",
+    "approval digest：SPEC-DATA-ACCESS 与 SPEC-UI-TABLE 的 approval.sha256 更新为当前正文摘要，旧值进 previous_sha256。",
+    "验证：py -3 .agent/tools/verify_agents.py → 1856 checks / 0 failed（此前 9 failed）；py -3 -m unittest discover -s quality/agent-system → 45 tests OK；py -3 .agent/tools/phase0_guard_test.py → 20 tests OK；py -3 .agent/tools/task_packet.py agents/tasks/ADV-240.json → PASS。",
+    "范围：仅改 docs/agents/approvals/ADV-12-approved.json 与 docs/standards/catalog.json；未改 api/**、web/**、ops/**、pom.xml，未改任何规范正文。",
+    "独立复核未执行：实现与验证由同一会话完成，未伪造 acceptance 结论。"
+  ]
+}
