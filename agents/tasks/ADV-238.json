@@ -1,0 +1,127 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-238",
+  "from": "main_orchestrator",
+  "to": "controller",
+  "execution_mode": "STANDARD",
+  "goal": "让治理工具能表达「已关闭的业务任务包」：终态包不再要求活跃指针、跨写域单包用 scope.write_by_unit 表达、web-build 作为前端验证命令登记；行为规则进规范提案，不写死在提示词或代码里。",
+  "acceptance": [
+    {
+      "id": "AC-238-1",
+      "input": "validate_packet(业务包, status=PASS/BLOCKED, phase0.status=DONE)，且 agents/tasks/.active-task.json 缺失",
+      "expected": "返回空错误列表：终态包作为交付记录合法，不再依赖活跃指针"
+    },
+    {
+      "id": "AC-238-2",
+      "input": "validate_packet(业务包, status=PASS, phase0.status=IN_PROGRESS)",
+      "expected": "报 phase0.status must be DONE when the packet is closed；活跃包写 DONE 仍报 must be IN_PROGRESS"
+    },
+    {
+      "id": "AC-238-3",
+      "input": "scope.write_by_unit 委派前端路径给 vue_developer",
+      "expected": "合法委派通过；未设 cross_role、路径不在 scope.write、单元不匹配、未知单元、命中 forbidden 各自报错"
+    },
+    {
+      "id": "AC-238-4",
+      "input": "verify=[web-build] 且 to=vue_developer",
+      "expected": "校验通过；其他单元执行 web-build 报 receiver cannot execute command"
+    },
+    {
+      "id": "AC-238-5",
+      "input": "py -3 -m unittest discover -s quality/agent-system；phase0_guard 的 Python 与 Node 测试",
+      "expected": "全部通过；phase0_guard.mjs 行为不变（终态包仍不放行写入）"
+    }
+  ],
+  "scope": {
+    "write": [
+      ".agent/tools/agent_core.py",
+      ".agent/tools/phase0_guard_test.py",
+      "agents/tools/registry.json",
+      "agents/task-packet.schema.json",
+      "agents/tasks/ADV-238.json",
+      "docs/agents/approvals/ADV-12-approved.json",
+      "quality/agent-system/test_task_packet.py",
+      "quality/agent-system/test_runner_evidence.py",
+      "quality/agent-system/fixtures/valid-packet.json",
+      "docs/agents/ADV-78/proposals/PROP-20261206-AGENT-CLOSED-STATE-01.md",
+      "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
+    ],
+    "write_by_unit": {
+      "ai_test_engineer": [
+        "quality/agent-system/test_task_packet.py",
+        "quality/agent-system/test_runner_evidence.py",
+        "quality/agent-system/fixtures/valid-packet.json"
+      ],
+      "solution_architect": [
+        "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
+      ]
+    },
+    "forbidden": [
+      "api/**",
+      "web/**",
+      "ops/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/orchestration-standards.md",
+    "docs/standards/orchestration/task-management.md",
+    "docs/architecture/ai-agent-platform/PLAN-20261205-agent-decoupling.md"
+  ],
+  "verify": [
+    "system-verify",
+    "system-tests"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-ORCHESTRATION",
+      "version": "1.2.6",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    ".agent/tools/agent_core.py",
+    "agents/tools/registry.json",
+    "docs/agents/ADV-78/proposals/PROP-20261206-AGENT-CLOSED-STATE-01.md"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": null,
+    "task_key": "ADV-238",
+    "parent_key": "ADV-78",
+    "status": "DONE",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-06",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "PASS",
+  "evidence": [
+    "终态包合法化：.agent/tools/agent_core.py 引入 TERMINAL_PACKET_STATES/PHASE0_CLOSED_STATES，status=PASS/FAIL/BLOCKED/NOT_APPLICABLE 时要求 phase0.status=DONE 且跳过 .active-task.json；活跃包仍要求 IN_PROGRESS 与匹配指针。",
+    "跨写域单包：delegated_write_paths() 校验 scope.write_by_unit——路径须在 scope.write、须匹配单元 write 模式、须 cross_role=true；forbidden/protected 判断先于委派，未知单元与非具体路径均拒绝。",
+    "web-build 登记：agents/tools/registry.json 新增 npm --prefix web run build，仅挂 vue_developer；其他单元执行报 receiver cannot execute command。",
+    "Schema 与校验器对齐：agents/task-packet.schema.json 的 phase0.status 由 const=IN_PROGRESS 改为 enum[IN_PROGRESS,DONE]，按包 status 分支（终态→DONE，其余→IN_PROGRESS）；新增 scope.write_by_unit 声明并强制 cross_role=true；independent_reviewer 由全局必填收敛为 execution_mode=FULL 条件必填，消除「Python 放行、Schema 拒绝」。",
+    "一致性回归：quality/agent-system/test_task_packet.py 新增 SchemaConsistencyTests（结构断言 + jsonschema 真校验），覆盖活跃/终态/委派三态互认，以及终态仍 IN_PROGRESS、活跃已 DONE、委派缺 cross_role 的双向拒绝；仓库内被校验器放行的 Phase 0 包逐个过 Schema。",
+    "测试隔离：phase0_guard_test.py 的「缺活跃指针」用例改用临时仓库根（复制 registry/workflows/standards），不再依赖真实 .active-task.json，避免用例随仓库状态漂移。",
+    "测试：py -3 -m unittest discover -s quality/agent-system 45 项通过；phase0_guard_test.py 20 项通过；phase0_guard.test.mjs 14/14；policy_guard.test.mjs 6/6；task_packet.py agents/tasks/ADV-238.json PASS。",
+    "门禁行为不变：.codex/hooks/phase0_guard.mjs 未修改，终态包仍不授权业务写入。",
+    "基线：verify_agents.py 1856 checks / 9 failed，均为既有基线（5 个批准资产哈希 + SPEC-DATA-ACCESS / SPEC-UI-TABLE 相关 4 项），本批未刷新无关哈希；本批 4 个资产已轮换（agent_core.py / phase0_guard_test.py / agents/tools/registry.json / agents/task-packet.schema.json）。",
+    "回归卡：本批未触碰 api/**、web/**、ops/**，运行期行为零变更，未运行 mvn 与 agent-e2e 基线（当前 shell 亦无 AIDEMO_INTERNAL_TOKEN/AGENT_USER_ID）；已在 PLAN 记录。",
+    "规范：行为口径写入 DRAFT 提案 PROP-20261206-AGENT-CLOSED-STATE-01（含 §4.4 机器可读契约同步），SPEC-TASK-MANAGEMENT 正文未改，待 Bean 批准。",
+    "独立复核未执行：实现与验证由同一会话完成，未伪造 acceptance 结论；如需正式独立验收须由未参与实现者复验。"
+  ]
+}

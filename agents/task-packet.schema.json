@@ -14,13 +14,17 @@
     "verify",
     "workflow",
     "standards",
-    "outputs",
-    "independent_reviewer"
+    "outputs"
   ],
   "properties": {
     "execution_mode": {
       "enum": ["QUICK", "STANDARD", "FULL"],
       "default": "STANDARD"
+    },
+    "status": {
+      "enum": ["READY", "RUNNING", "PASS", "FAIL", "BLOCKED", "NOT_APPLICABLE", "NEEDS_REVIEW"],
+      "default": "READY",
+      "description": "任务包状态；PASS/FAIL/BLOCKED/NOT_APPLICABLE 为终态交付记录，不再授权写入"
     },
     "schema_version": {
       "const": 2
@@ -74,6 +78,17 @@
           "type": "array",
           "items": {
             "type": "string"
+          }
+        },
+        "write_by_unit": {
+          "type": "object",
+          "description": "跨写域单包：把 scope.write 中属于其他执行单元的路径显式委派给该单元，需同时设置 cross_role=true",
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            }
           }
         },
         "forbidden": {
@@ -154,7 +169,8 @@
           "description": "兼容字段：如保留须等于 task_key"
         },
         "status": {
-          "const": "IN_PROGRESS"
+          "enum": ["IN_PROGRESS", "DONE"],
+          "description": "活跃任务包为 IN_PROGRESS；终态交付记录（PASS/FAIL/BLOCKED/NOT_APPLICABLE）为 DONE"
         },
         "assignee": {
           "type": "string",
@@ -309,6 +325,37 @@
     {
       "if": {
         "properties": {
+          "scope": {
+            "required": ["write_by_unit"]
+          }
+        },
+        "required": ["scope"]
+      },
+      "then": {
+        "properties": {
+          "cross_role": {
+            "const": true
+          }
+        },
+        "required": ["cross_role"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "execution_mode": {
+            "const": "FULL"
+          }
+        },
+        "required": ["execution_mode"]
+      },
+      "then": {
+        "required": ["independent_reviewer"]
+      }
+    },
+    {
+      "if": {
+        "properties": {
           "cross_role": {
             "const": true
           }
@@ -317,6 +364,86 @@
       },
       "then": {
         "required": ["phase0"]
+      }
+    },
+    {
+      "if": {
+        "anyOf": [
+          {
+            "properties": {
+              "scope": {
+                "properties": {
+                  "write": {
+                    "contains": {
+                      "type": "string",
+                      "pattern": "^(api|common|gateway|web|ops)/"
+                    }
+                  }
+                },
+                "required": ["write"]
+              }
+            },
+            "required": ["scope"]
+          },
+          {
+            "properties": {
+              "cross_role": {
+                "const": true
+              }
+            },
+            "required": ["cross_role"]
+          }
+        ]
+      },
+      "then": {
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "enum": ["PASS", "FAIL", "BLOCKED", "NOT_APPLICABLE"]
+                }
+              },
+              "required": ["status"]
+            },
+            "then": {
+              "required": ["phase0"],
+              "properties": {
+                "phase0": {
+                  "properties": {
+                    "status": {
+                      "const": "DONE"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          {
+            "if": {
+              "not": {
+                "properties": {
+                  "status": {
+                    "enum": ["PASS", "FAIL", "BLOCKED", "NOT_APPLICABLE"]
+                  }
+                },
+                "required": ["status"]
+              }
+            },
+            "then": {
+              "required": ["phase0"],
+              "properties": {
+                "phase0": {
+                  "properties": {
+                    "status": {
+                      "const": "IN_PROGRESS"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
       }
     }
   ]

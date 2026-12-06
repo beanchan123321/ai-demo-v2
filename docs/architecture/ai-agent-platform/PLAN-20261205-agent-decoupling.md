@@ -70,7 +70,7 @@
 | B5 | 本体能力覆盖矩阵审计（只审计不改码） | Phase 4 | done（ADV-203） | [B5 矩阵](./B5-ontology-capability-matrix-20261205.md)：18 类全覆盖 + 17 项缺口 + B6 子批建议，Bean 已确认按 §12 顺序推进 |
 | B6 | 本体缺口补齐（按矩阵拆子批） | Phase 4 | done（ADV-208 Story） | 8 个子批全部完成：B6-1（ADV-209）、B6-2a（ADV-205）、B6-2b（ADV-207）、B6-3（ADV-211/212）、B6-4（ADV-230）、B6-5（ADV-231）、B6-6（ADV-236）、B6-7（ADV-228）/ B6-7b（ADV-229）、B6-8（ADV-237），详见 §B6 子批进度 |
 | B7 | 提示词单一事实源整合 | Phase 5 | done（ADV-233 / ADV-234 / ADV-235） | B7-1 通用规则改 `ai-agent.prompt-fragments` + V29 幂等去重；B7-2 配置类默认值清零 + 启动期校验 + 回归闸门（台账债务 217→103）；B7-3 意图/评测提示词与 DTO 校验文案外置（台账债务 103→81） |
-| B8 | 治理工具关闭态 | Phase 5 | 待开始 | `task_packet.py` 合法关闭态（走规范提案） |
+| B8 | 治理工具关闭态 | Phase 5 | done（ADV-238） | 校验器与 JSON Schema 同步支持合法关闭态 + `scope.write_by_unit` + `web-build` 登记；规范正文待提案 PROP-20261206-AGENT-CLOSED-STATE-01 批准 |
 | B9 | Nacos 热更新评估 | 独立 | 待开始 | 是否引入 `@RefreshScope` 的结论与代价 |
 | B10 | 意图识别模型化 | 独立 | done（另立计划） | 已迁到可配置模型路由 + 提示词外置 + 评测集，见 [B10/B11 计划](./PLAN-20261205-b10-b11.md)；换模型仍属独立技术选型 |
 | B11 | 前端整体改版 | 独立 | done（另立计划） | 全站 IA/令牌/逐域推广 + 质量收口，见 [B10/B11 计划](./PLAN-20261205-b10-b11.md)；B4 只补语义角色声明，不在本批范围内 |
@@ -375,6 +375,19 @@ B3 台账把待收敛项分成了三类，B7 一并承接（收敛后台账条�
 
 约束：走 `standards-change-proposal`，不自行批准；`phase0_guard` 行为不变。
 
+**执行结论（ADV-238，2026-12-06）**
+
+1. **终态包合法化**：`status ∈ {PASS, FAIL, BLOCKED, NOT_APPLICABLE}` 时要求 `phase0.status=DONE`，不再要求 `agents/tasks/.active-task.json`；活跃包（`READY`/`RUNNING`）仍要求 `IN_PROGRESS` 与匹配的活跃指针。终态包只作交付记录，不授权写入。
+2. **跨写域单包**：新增 `scope.write_by_unit`（单元 → 具体文件列表）。委派路径必须同时在 `scope.write`、必须匹配该单元 `write` 模式、必须 `cross_role=true`；`forbidden`/`protected` 优先于委派。
+3. **`web-build` 登记**：`npm --prefix web run build` 进 `agents/tools/registry.json`，挂 `vue_developer`；其他单元执行报 `receiver cannot execute command`。
+4. **Schema 与校验器对齐**：`agents/task-packet.schema.json` 原先把 `phase0.status` 写死 `IN_PROGRESS`、未声明 `scope.write_by_unit`，会出现「Python 放行、Schema 拒绝」。本次改为 `enum[IN_PROGRESS,DONE]` 并按包状态分支（终态 → `DONE`，其余 → `IN_PROGRESS`），声明 `write_by_unit`（对象 → 非空路径数组）且要求 `cross_role=true`，同时把 `independent_reviewer` 从全局必填收敛为 `execution_mode=FULL` 条件必填（与校验器一致）。
+5. **规则进提案不进代码**：行为口径写成 DRAFT 提案 [PROP-20261206-AGENT-CLOSED-STATE-01](../../agents/ADV-78/proposals/PROP-20261206-AGENT-CLOSED-STATE-01.md)，SPEC-TASK-MANAGEMENT 正文未改，待 Bean 批准后升 1.9.0。
+6. **一致性回归**：`quality/agent-system/test_task_packet.py` 新增 `SchemaConsistencyTests`，断言「校验器放行的 Phase 0 包必须同样通过 Schema」，并对终态/活跃态错配、未设 `cross_role` 的委派做双向拒绝；结构断言不依赖 `jsonschema` 安装，真校验在库缺失时跳过。
+7. **验证**：`quality/agent-system` 45 项、`phase0_guard_test.py` 20 项、`phase0_guard.test.mjs` 14 项、`policy_guard.test.mjs` 6 项全部通过；`phase0_guard.mjs` 未改，终态包仍不放行写入。
+8. **测试夹具去耦**：测试改为临时仓库根 + 最小合法夹具，不再依赖真实 `ADV-12-HEALTH.json` 与真实活跃指针（`phase0_guard_test.py` 的「缺活跃指针」用例同样改为隔离根，避免被真实 `.active-task.json` 干扰）；同时修正 `.agents/tools` 旧路径为 `.agent/tools`。
+9. **回归卡**：本批只改治理工具、Schema 与测试，未触碰 `api/**`/`web/**`/`ops/**`，因此不触发 `mvn -pl api/ai-agent-service -am test` 与 `quality/agent-e2e/run_baseline.py`（运行期行为零变更，且当前 shell 无 `AIDEMO_INTERNAL_TOKEN`/`AGENT_USER_ID`）；如需运行期复核，按 B7 同口径补跑。
+10. **基线说明**：`verify_agents.py` 剩余 9 项失败均为既有基线（5 个批准资产哈希 + SPEC-DATA-ACCESS / SPEC-UI-TABLE 相关 4 项），不在本批刷新；本批 4 个资产（`agent_core.py` / `phase0_guard_test.py` / `agents/tools/registry.json` / `agents/task-packet.schema.json`）已按 runbook 轮换哈希。
+
 ### B9：Nacos 热更新评估（独立）
 
 现状：已实测发布后 `Refresh keys changed: []`，必须重启才生效。
@@ -501,10 +514,10 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 风险：本体改动影响面大，必须逐动作做 impact 复核。
 
 ### Phase 5: 提示词整合与治理 schema 收口
-**Status:** pending
+**Status:** done（提示词 B7 / 治理 schema B8；规范正文待批准）
 
 - 提示词单一事实源审计：V9–V24 累积的段落做一次去重与冲突检查，输出「段落 → 归属版本」清单。
-- `task_packet.py` 补「已关闭业务任务包」合法态（或引入 `agents/tasks/archive/`），走 `standards-change-proposal`，不自行批准。
+- `task_packet.py` 补「已关闭业务任务包」合法态（或引入 `agents/tasks/archive/`），走 `standards-change-proposal`，不自行批准。→ 已实现（B8 / ADV-238），提案 DRAFT 待批准。
 
 验收：提示词无重复段落（人工评审 + 段落清单）；治理工具能表达关闭态且 `phase0_guard` 行为不变。
 风险：提示词重排会改变模型行为，必须用 Phase 0 基线全量回归。
@@ -583,3 +596,4 @@ py -3 quality/agent-e2e/run_baseline.py    # 要求 8/8 PASS
 | 2026-12-06 | Phase 5 B7-3 提示词正文与 DTO 校验文案外置（ADV-235） | `AgentQueryRewriteService` / `RouteEvalService` 提示词、业务场景、模型别名、schema 正文全部改 `ai-agent.intent.*` / `ai-agent.route-eval.*`；25 处 DTO 校验中文改 `{validation-*}` 消息键，新增 `AiAgentValidationMessageCustomizer` + `ValidationMessageKeys` 反射收集；启动校验覆盖新增配置 | `0103e0e`、`api/ai-agent-service` 223 项测试 0 失败、`baseline-20261206-062133.json`（8/8）、台账 DEBT 103→81、镜像重建 healthy、GitNexus 11 files/18 symbols/affected 0/risk `low`、Nacos 回读无乱码 |
 | 2026-12-06 | Phase 4 B6-6 本体审批门禁（ADV-236） | `approval_status` 参与语义上下文/预览/动作分派/发现目录判定；允许状态、初始状态、可流转状态与文案全部配置化（Nacos 权威 + 本地兜底）；门禁缺失 fail-closed；`classes/update` 非法状态 400 并失效缓存；V9 幂等登记存量 18 个在用类为 `APPROVED`；修复 `OntClassMapper.xml` update 漏写审批字段 | `api/ontology-service` 74 项 + `common` 73 项测试 0 失败、`baseline-20261206-065458.json`（8/8）、镜像 `ai-v2/ontology-service:local` 重建 healthy、运行时 APPROVED/DRAFT/非法状态三态验证、GitNexus 13 files/18 symbols/affected 0/risk `low`、Nacos 回读 UTF-8 一致 |
 | 2026-12-06 | Phase 4 B6-8 属性/指标补全（ADV-237） | V10 给 `AgentRunMetric` 补 16 属性 + 4 指标、`AgentStepAudit` 补 15 属性 + 3 指标；属性编码对齐数据绑定物理列，`metric_formula` 只取数据集 `recommendedMetrics`；SKILL 动作新增「技能存在 / `PUBLISHED` / 绑定分派工具」三项治理校验，分派工具编码走 `ai-agent.tool-governance.skill-dispatch-tool`；新增 `ontology-metrics` 提示词片段说明口径与物理字段的区别 | `api/ontology-service` 74 项 + `api/ai-agent-service` 229 项 + `common` 73 项测试 0 失败、`baseline-20261206-073343.json`（8/8）、真实库 16+4 / 15+3 且 V10 success、`semantic-context` 16/4 与 15/3、`governance-report` 43 动作 0 发现、镜像重建 healthy、GitNexus 6 files/8 symbols/affected 0/risk `low` |
+| 2026-12-06 | Phase 5 B8 治理工具关闭态（ADV-238） | 终态任务包（PASS/FAIL/BLOCKED/NOT_APPLICABLE）配 `phase0.status=DONE`、不再依赖活跃指针；新增 `scope.write_by_unit` 跨写域单包表达（须在 `scope.write`、须匹配单元写域、须 `cross_role=true`，forbidden/protected 优先）；`web-build` 登记并挂 `vue_developer`；JSON Schema 同步（`phase0.status` 双态分支、`write_by_unit` 声明、`independent_reviewer` 收敛为 FULL 条件必填）+ Schema/校验器一致性回归；行为规则写 DRAFT 提案，规范正文未改 | `quality/agent-system` 45 项 + `phase0_guard_test.py` 20 项 + `phase0_guard.test.mjs` 14 项 + `policy_guard.test.mjs` 6 项通过、`task_packet.py agents/tasks/ADV-238.json` PASS、4 个批准资产哈希轮换、`verify_agents.py` 仅剩 9 项既有基线失败；未改运行期代码，回归卡本批不触发 |

@@ -12,6 +12,9 @@ STATES = {"READY", "RUNNING", "PASS", "FAIL", "BLOCKED", "NOT_APPLICABLE", "NEED
 EXECUTION_MODES = {"QUICK", "STANDARD", "FULL"}
 BUSINESS_WRITE_PATTERNS = ("api/**", "common/**", "gateway/**", "web/**", "ops/**")
 PHASE0_ACTIVE_STATES = {"READY", "RUNNING"}
+# 任务交付后的合法关闭态：终态任务包不再授权写入，也不需要活跃指针。
+TERMINAL_PACKET_STATES = {"PASS", "FAIL", "BLOCKED", "NOT_APPLICABLE"}
+PHASE0_CLOSED_STATES = {"DONE"}
 ACTIVE_TASK_PATH = "agents/tasks/.active-task.json"
 IN_PROGRESS_STATES = {"In Progress", "IN_PROGRESS"}
 ADV_ISSUE = re.compile(r"ADV-[1-9][0-9]*")
@@ -79,6 +82,43 @@ def requires_phase0(packet: dict) -> bool:
     return packet.get("cross_role") is True
 
 
+def delegated_write_paths(scope: dict, units: dict, root: Path = ROOT) -> tuple[set[str], list[str]]:
+    """校验 ``scope.write_by_unit``，返回被委派给他人的写域路径集合与错误。
+
+    跨写域单包（例如后端包顺带改一个前端页面）不再必须拆成两个任务包：
+    在 ``scope.write`` 里照常列全路径，再用 ``write_by_unit`` 指明哪些路径归属
+    哪个执行单元。被委派路径仍须是具体文件、仍受 protected/forbidden 约束。
+    """
+    errors: list[str] = []
+    declared_map = scope.get("write_by_unit")
+    if declared_map is None:
+        return set(), errors
+    if not isinstance(declared_map, dict):
+        return set(), ["scope.write_by_unit must be an object of unit -> concrete path list"]
+    write = scope.get("write") if isinstance(scope.get("write"), list) else []
+    delegated: set[str] = set()
+    for unit_id, declared in declared_map.items():
+        unit = units.get(unit_id)
+        if unit is None:
+            errors.append("scope.write_by_unit has unknown unit: " + str(unit_id))
+            continue
+        if not isinstance(declared, list) or not declared:
+            errors.append("scope.write_by_unit." + str(unit_id) + " must be a nonempty path list")
+            continue
+        for rel in declared:
+            if not isinstance(rel, str) or not safe_relative(rel, root):
+                errors.append("unsafe delegated write path: " + str(rel))
+                continue
+            if rel not in write:
+                errors.append("delegated path must also appear in scope.write: " + rel)
+                continue
+            if not any(matches(rel, p) for p in unit.get("write", [])):
+                errors.append("delegated write outside " + str(unit_id) + " ownership: " + rel)
+                continue
+            delegated.add(rel)
+    return delegated, errors
+
+
 def issue_key_valid(provider: str, value) -> bool:
     """ADV-<positive integer> for Jira; LOCAL-<YYYYMMDD>-<SLUG> only when offline."""
     if not isinstance(value, str) or not value.strip():
@@ -137,8 +177,12 @@ def validate_active_task(phase0: dict, root: Path = ROOT) -> list[str]:
     return errors
 
 
-def validate_phase0(phase0: dict) -> list[str]:
-    """Validate the Phase 0 block shared by Jira and LOCAL fallback paths."""
+def validate_phase0(phase0: dict, closed: bool = False) -> list[str]:
+    """Validate the Phase 0 block shared by Jira and LOCAL fallback paths.
+
+    ``closed`` 表示任务包已进入终态：此时 Phase 0 必须记 ``DONE``，而不是要求
+    仍在进行中；其余事实（层级、受托人、核验时间、查重）照常校验。
+    """
     if not isinstance(phase0, dict):
         return ["phase0 must be an object"]
     errors: list[str] = []
@@ -148,7 +192,9 @@ def validate_phase0(phase0: dict) -> list[str]:
     assignee = phase0.get("assignee")
     if not isinstance(assignee, str) or not assignee.strip():
         errors.append("phase0.assignee must be nonempty")
-    if phase0.get("status") != "IN_PROGRESS":
+    if closed and phase0.get("status") not in PHASE0_CLOSED_STATES:
+        errors.append("phase0.status must be DONE when the packet is closed")
+    elif not closed and phase0.get("status") != "IN_PROGRESS":
         errors.append("phase0.status must be IN_PROGRESS")
     verified_at = phase0.get("verified_at")
     if not isinstance(verified_at, str) or not VERIFIED_AT.fullmatch(verified_at.strip()):
@@ -224,15 +270,19 @@ def validate_packet(packet: dict, root: Path = ROOT) -> list[str]:
     if not isinstance(scope, dict) or not isinstance(scope.get("write"), list):
         return errors + ["scope.write must be a concrete path list"]
     allowed = units.get(packet["to"], {}).get("write", [])
+    delegated, delegated_errors = delegated_write_paths(scope, units, root)
+    errors.extend(delegated_errors)
+    if delegated and packet.get("cross_role") is not True:
+        errors.append("scope.write_by_unit requires cross_role=true")
     for rel in scope["write"]:
         if not safe_relative(rel, root):
             errors.append("unsafe or nonconcrete write path: " + str(rel))
-        elif not any(matches(rel, p) for p in allowed):
-            errors.append("write outside receiver ownership: " + rel)
         elif any(matches(rel, p) for p in reg["protected"]):
             errors.append("protected file requires a separately approved change: " + rel)
         elif any(matches(rel, p) for p in scope.get("forbidden", [])):
             errors.append("write also forbidden: " + rel)
+        elif rel not in delegated and not any(matches(rel, p) for p in allowed):
+            errors.append("write outside receiver ownership: " + rel)
     for field in ("context", "outputs"):
         if not isinstance(packet[field], list) or not packet[field]:
             errors.append(field + " must be nonempty")
@@ -277,17 +327,20 @@ def validate_packet(packet: dict, root: Path = ROOT) -> list[str]:
             errors.append("FULL packets require an independent reviewer")
     elif reviewer is not None and (reviewer not in units or reviewer == packet["to"]):
         errors.append("independent_reviewer must be a different registered unit")
-    if packet.get("status", "READY") not in STATES:
+    status = packet.get("status", "READY")
+    if status not in STATES:
         errors.append("invalid task state")
     if requires_phase0(packet):
-        if packet.get("status", "READY") not in PHASE0_ACTIVE_STATES:
+        # 终态包是交付记录，不再授权写入：要求 phase0=DONE，且不依赖活跃指针。
+        closed = status in TERMINAL_PACKET_STATES
+        if not closed and status not in PHASE0_ACTIVE_STATES:
             errors.append("phase0 task packet must stay READY or RUNNING while work is authorized")
         phase0 = packet.get("phase0")
         if phase0 is None:
             errors.append("phase0 is required for business write scope or cross_role changes")
         else:
-            errors.extend(validate_phase0(phase0))
-            if any(is_business_write(p) for p in scope["write"]):
+            errors.extend(validate_phase0(phase0, closed=closed))
+            if not closed and any(is_business_write(p) for p in scope["write"]):
                 errors.extend(validate_active_task(phase0, root))
     return errors
 

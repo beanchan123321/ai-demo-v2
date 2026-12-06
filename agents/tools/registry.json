@@ -149,13 +149,15 @@
       "agents": [
         "vue_developer"
       ],
-      "commands": [],
+      "commands": [
+        "web-build"
+      ],
       "input": "仓库package/lock、现有scripts；不要猜npm run build/test/typecheck。",
       "output": "脚本退出码与底层报告；列出脚本只证明存在。",
       "failure": "lock不同步先报告，不用npm install重写lock绕过；Node不兼容先核要求。",
       "installation": "node_modules缺失且进入实施阶段后才使用npm ci；脚本执行/网络权限依任务约束。新增包先核必要性、版本、许可和审批。",
       "evidence": ".artifacts/agent-system/tools.json",
-      "version_requirement": "按package-lock与当前Node22运行；没有Vue build/typecheck脚本。",
+      "version_requirement": "按package-lock与当前Node22运行；web workspace 有 build（各子应用 --if-present），无独立 typecheck 脚本。",
       "observed_status": "Node22.14.0；npm10.9.2",
       "observation_scope": "前序检查记录；本次设计生效未重新探测，不保证当前安装或服务可用",
       "availability_check": "node --version\nnpm --version\nGet-Content -LiteralPath package.json\nTest-Path -LiteralPath package-lock.json",
@@ -1001,6 +1003,24 @@
       ],
       "success": "退出 0；记录是否空输入",
       "failure": "不代替 token 验收"
+    },
+    {
+      "id": "web-build",
+      "tool": "npm",
+      "argv": [
+        "npm",
+        "--prefix",
+        "web",
+        "run",
+        "build"
+      ],
+      "timeout_seconds": 900,
+      "inputs": [
+        "web/package.json",
+        "web/**"
+      ],
+      "success": "退出 0，web 各 workspace 构建产物生成；日志记录实际构建的子应用数",
+      "failure": "构建/类型错误保留首个错误与失败子应用；不替代 lint、单测或 e2e"
     },
     {
       "id": "e2e-list",

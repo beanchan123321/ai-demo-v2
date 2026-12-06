@@ -11,6 +11,20 @@ from unittest import mock
 from agent_core import (ACTIVE_TASK_PATH, is_business_write, requires_phase0,
                         validate_active_task, validate_packet, validate_phase0)
 
+REPO = Path(__file__).resolve().parents[2]
+# 校验任务包需要读取的仓库级事实；复制到临时根，用例不受真实活跃指针影响。
+HARNESS_FILES = ("agents/registry.json", "agents/tools/registry.json",
+                 "docs/workflows/index.json", "docs/standards/index.json")
+
+
+def isolated_root(root: Path) -> Path:
+    for rel in HARNESS_FILES:
+        target = root / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes((REPO / rel).read_bytes())
+    (root / "AGENTS.md").write_text("", encoding="utf-8")
+    return root
+
 
 def jira_phase0(**overrides):
     data = {
@@ -199,7 +213,8 @@ class PacketGateTest(unittest.TestCase):
     def test_business_packet_without_active_pointer_fails(self):
         packet = minimal_packet(write=["api/x.java"])
         packet["phase0"] = jira_phase0()
-        errors = validate_packet(packet)
+        with tempfile.TemporaryDirectory() as tmp:
+            errors = validate_packet(packet, isolated_root(Path(tmp)))
         self.assertTrue(any(ACTIVE_TASK_PATH in e for e in errors), errors)
 
     def test_cross_role_packet_without_phase0_fails(self):
@@ -213,11 +228,21 @@ class PacketGateTest(unittest.TestCase):
         self.assertEqual([e for e in errors if "phase0" in e], [])
 
     def test_completed_packet_cannot_authorize_business_writes(self):
+        # 终态包是交付记录：phase0 仍写 IN_PROGRESS 视为「关闭态没登记」，不得放行写入。
         packet = minimal_packet(write=["api/x.java"])
         packet["phase0"] = jira_phase0()
         packet["status"] = "PASS"
         errors = validate_packet(packet)
-        self.assertTrue(any("READY or RUNNING" in error for error in errors), errors)
+        self.assertTrue(any("must be DONE" in error for error in errors), errors)
+
+    def test_closed_packet_with_done_phase0_is_a_record_not_an_authorization(self):
+        packet = minimal_packet(write=["api/x.java"])
+        packet["phase0"] = jira_phase0(status="DONE")
+        packet["status"] = "PASS"
+        with mock.patch("agent_core.validate_active_task") as active:
+            errors = [e for e in validate_packet(packet) if "phase0" in e]
+        self.assertEqual([], errors, errors)
+        active.assert_not_called()
 
     def test_packet_is_not_mutated(self):
         packet = minimal_packet(write=["api/x.java"])
