@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class SkillManageServiceTest {
 
     private final SkillManageService service =
-            new SkillManageService(null, null, new AgentErrorMessages(new AiAgentProperties()));
+            new SkillManageService(null, null, new AgentErrorMessages(new AiAgentProperties()), null);
 
     @Test
     void shouldParseStandardSkillMdSuccessfully() {

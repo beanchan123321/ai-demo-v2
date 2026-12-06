@@ -1776,6 +1776,50 @@ erDiagram
 - `ai_route_eval_case`: `id`, `tenant_id`, `question`, `expected_agent_code`, `expected_skill_code`, `expected_tool_code`, `enabled`, `created_at`, `updated_at`
 - `ai_route_eval_run`: `id`, `tenant_id`, `total_cases`, `agent_accuracy`, `skill_accuracy`, `avg_latency_ms`, `detail_json`, `created_at`
 
+#### ai_content_version — 内容型配置版本表（ai_agent，Flyway V30__20261206_content_versioning.sql）
+
+一张通用表承载提示词 / 技能 SOP / 工具说明 / 话术模板 / 消息五类内容，新增类型不需要改表结构。
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - | 主键(雪花) |
+| tenant_id | bigint | 否 | 1 | 租户ID |
+| content_type | varchar(32) | 否 | - | `AGENT_PROMPT`/`SKILL_INSTRUCTION`/`TOOL_DESCRIPTION`/`ANSWER_TEMPLATE`/`MESSAGE` |
+| content_code | varchar(128) | 否 | - | Agent/Skill/工具编码、模板键或消息键 |
+| version | int | 否 | - | 同一编码从 1 递增 |
+| body | mediumtext | 否 | - | 内容正文 |
+| checksum | char(64) | 否 | - | 正文 SHA-256，用于变更比对与防篡改 |
+| status | varchar(16) | 否 | DRAFT | `DRAFT`/`PUBLISHED`/`ARCHIVED` |
+| change_note | varchar(500) | 是 | NULL | 变更说明 |
+| created_by | varchar(64) | 否 | - | 创建人 |
+| published_by | varchar(64) | 是 | NULL | 发布人 |
+| published_at | datetime | 是 | NULL | 发布时间 |
+| archived_at | datetime | 是 | NULL | 归档时间 |
+| rolled_back_from | int | 是 | NULL | 回滚来源版本 |
+| deleted | tinyint | 否 | 0 | 逻辑删除 |
+| published_guard | varchar(200) | 是 | 生成列 | `status='PUBLISHED' AND deleted=0` 时取 `content_type:content_code`，配合唯一索引保证同编码最多一个生效版本 |
+
+唯一键：`uk_content_version(tenant_id, content_type, content_code, version)`、`uk_content_published(tenant_id, published_guard)`。
+
+#### ai_content_change_log — 内容型配置变更审计流水（ai_agent）
+
+| 列 | 类型 | 可空 | 默认 | 说明 |
+|---|---|---|---|---|
+| id | bigint | 否 | - | 主键(雪花) |
+| tenant_id | bigint | 否 | 1 | 租户ID |
+| content_type | varchar(32) | 否 | - | 内容类型 |
+| content_code | varchar(128) | 否 | - | 内容编码 |
+| action | varchar(24) | 否 | - | `SAVE_DRAFT`/`PUBLISH`/`ROLLBACK`/`ARCHIVE`/`IMPORT` |
+| from_version | int | 是 | NULL | 变更前生效版本 |
+| to_version | int | 是 | NULL | 变更后目标版本 |
+| operator | varchar(64) | 否 | - | 操作人 |
+| reason | varchar(500) | 是 | NULL | 变更原因 |
+| created_at | datetime | 否 | CURRENT_TIMESTAMP | 操作时间 |
+
+读取侧契约：`ContentVersionService` 按 `(tenant_id, content_type, content_code)` 取唯一 `PUBLISHED` 正文并做 TTL 缓存；发布/回滚/归档后主动失效缓存，归档生效版本后回退到 `application.yaml` 兜底配置。
+
+接口权限：管理接口 `/api/agent/contents/**` 需在 `sys_permission` 登记 `api_path`（权限码 `agent:content:manage`，种子见 `ops/mysql/init/13-ai-agent-menu-seed.sql` 第 8 节，存量库迁移见 `ops/mysql/migration/20261206-agent-content-permission.sql`）。
+
 
 ---
 

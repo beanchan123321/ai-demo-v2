@@ -45,6 +45,13 @@ aidemo:
 
 ai-agent:
   default-tenant-id: ${AI_AGENT_DEFAULT_TENANT_ID:1}
+  # 内容型配置版本化：正文在 ai_content_version，生效版本优先于 application.yaml 兜底。
+  # cache-ttl-seconds 只兜底多副本场景；本实例的发布/回滚会主动失效缓存。
+  content-versioning:
+    cache-ttl-seconds: ${AI_CONTENT_CACHE_TTL_SECONDS:30}
+    # 审计流水里的变更原因属于运营口径，由配置承载，Java 侧不内置中文文案。
+    import-note: ${AI_CONTENT_IMPORT_NOTE:由当前配置导入}
+    sync-note: ${AI_CONTENT_SYNC_NOTE:管理端保存同步}
   ai-gateway-url: ${AI_GATEWAY_URL:http://ai-gateway-service:8093}
   # 工具目标服务编码 -> 基址。执行器按 ai_tool_registry.target_service 查表，
   # 新增服务或切换端口只改这里（生产由 Nacos ai-agent-service.yaml 覆盖），不在代码里加分支。
@@ -141,19 +148,34 @@ ai-agent:
   # fallback-when-empty：动作过滤命中 0 条时的口径策略（ACTIVE_USERS=回退到
   #   时间范围内有访问记录的用户），disclosure 是回退时对用户披露的说明。
   # 未配置该项则如实回答「没有匹配记录」，不做口径替换。
+  # outcome-label：动作只统计该结果标签（必须能在数据集枚举字典中找到同名字面），
+  #   用于排除失败记录；找不到唯一码值时交回模型，不静默统计全部状态。
   action-uri-tokens:
     - token: 登录
       uri: login
-      fallback-when-empty: ACTIVE_USERS
-      disclosure: 审计日志未记录登录动作路径，以下按时间范围内有访问记录的用户统计
+      outcome-label: 成功
     - token: 登陆
       uri: login
-      fallback-when-empty: ACTIVE_USERS
-      disclosure: 审计日志未记录登录动作路径，以下按时间范围内有访问记录的用户统计
+      outcome-label: 成功
     - token: 登出
       uri: logout
     - token: 退出登录
       uri: logout
+  # 问句能力线索：命中 terms 后要求候选数据集具备对应语义角色。
+  # all-of 是硬性要求（缺一不可），any-of 是每组至少其一；prefer 只在多个候选
+  # 都满足硬性要求时参与排序，不排除候选。词表与角色名都属于配置事实，
+  # 接入新问法或新数据集只改这里（Nacos 可覆盖），不在 Java 里写业务词。
+  dataset-capability-cues:
+    - terms: [人员, 用户, 账号, 谁, 哪些人, 多少人]
+      all-of: [PERSON_ID]
+    - terms: [模块]
+      all-of: [MODULE]
+    - terms: [访问过, 访问了, 访问什么, 访问哪些, 访问路径, 访问地址]
+      all-of: [URI]
+    # 登录类问句通常同时关心「谁 + 动作路径 + 结果」；模块能力只作为优选，
+    # 保证操作日志优先于只记录访问路径的审计日志，但不排除缺少模块字段的数据集。
+    - terms: [登录, 登陆]
+      prefer: [MODULE]
   # 能力 -> 承接专家。代码只识别能力名，具体由哪个 Agent 承接由配置决定；
   # 未配置的能力不做确定性预路由，交回模型自行委派。
   capability-routes:
@@ -327,6 +349,9 @@ ai-agent:
     users-scope-wrapper: "（{scope}）"
     users-scope-range: "{start} 至 {end}"
     users-modules-header: "\n\n{user}{period}访问 {count} 次，模块："
+    # 动作口径（如登录）下模块明细按该时间范围内全部访问统计，
+    # 与动作命中次数不是同一口径，标题不再输出次数。
+    users-modules-header-action: "\n\n{user}{period}各模块操作次数如下（按该时间范围内全部访问记录统计）："
     users-period-range: " 期间"
     users-period-day: " 当天"
     users-module-row: "\n- {module}：{count} 次"
@@ -410,6 +435,11 @@ ai-agent:
   # 占位符只允许填运行时事实：{code} / {tool} / {service} / {method} / {type} /
   # {permission} / {skill} / {reason} / {target}。
   error-messages:
+    content-type-invalid: "内容类型不合法: {type}"
+    content-code-invalid: "内容编码不合法: {code}"
+    content-body-empty: "内容正文不能为空"
+    content-body-too-long: "内容正文超过上限 {limit} 字符"
+    content-version-not-found: "内容版本不存在: {version}"
     run-not-found: "运行记录不存在"
     agent-not-found: "智能体不存在"
     agent-not-found-or-disabled: "智能体不存在或已停用"

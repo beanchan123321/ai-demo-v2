@@ -1,0 +1,151 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-244",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "把提示词、技能 SOP、工具说明、话术模板、消息从 Java 常量/application.yaml 收敛为 DB 版本化管理，支持草稿、发布、回滚、缓存失效、审计与管理接口；读取侧 DB 生效版本优先、缺失时明确回退。",
+  "acceptance": [
+    {
+      "id": "AC-244-1",
+      "input": "执行 V30 迁移",
+      "expected": "创建 ai_content_version / ai_content_change_log，生成列与唯一索引生效；现有 Agent 提示词、Skill SOP、工具说明快照为 v1 PUBLISHED"
+    },
+    {
+      "id": "AC-244-2",
+      "input": "同一编码并发发布两个版本",
+      "expected": "数据库层保证最多一个 PUBLISHED；服务层按已生效幂等返回"
+    },
+    {
+      "id": "AC-244-3",
+      "input": "保存草稿、发布、回滚、归档",
+      "expected": "版本状态正确流转，变更流水记录操作人、前后版本与原因，发布/回滚后缓存立即失效"
+    },
+    {
+      "id": "AC-244-4",
+      "input": "Agent 运行",
+      "expected": "系统提示词、技能 SOP、工具说明、话术模板优先读取 DB 生效版本；DB 无内容时行为与改造前一致"
+    },
+    {
+      "id": "AC-244-5",
+      "input": "调用 /api/agent/contents 管理接口",
+      "expected": "支持列表、版本详情、保存草稿、发布、回滚、归档、变更历史、配置导入草稿、缓存清理"
+    },
+    {
+      "id": "AC-244-6",
+      "input": "运行 ai-agent-service 测试",
+      "expected": "发布幂等、回滚、并发唯一、缓存失效、DB 覆盖与缺失回退均有测试且 0 失败"
+    },
+    {
+      "id": "AC-244-7",
+      "input": "工作台真实提问登录统计与异常数据",
+      "expected": "两项回归均通过，行为不因内容版本化漂移"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/ai-agent-service/src/main/java/**",
+      "api/ai-agent-service/src/main/resources/**",
+      "api/ai-agent-service/src/test/java/**",
+      "ops/mysql/**",
+      "docs/**",
+      "DICTIONARY.md",
+      "db-er.drawio",
+      "memory/**"
+    ],
+    "forbidden": [
+      "web/**",
+      "gateway/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/mandatory-delegation.md",
+    ".agent/rules/backend-standards.md",
+    ".agent/rules/architecture-api-db-standards.md",
+    ".agent/rules/db-schema-sync.md",
+    ".agent/rules/testing-standards.md",
+    ".agent/rules/documentation-standards.md"
+  ],
+  "verify": [
+    "java-compile",
+    "java-verify",
+    "db-migration",
+    "e2e"
+  ],
+  "workflow": "feature-development",
+  "standards": [
+    {
+      "id": "STD-BACKEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    },
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "api/ai-agent-service/src/main/resources/db/migration/V30__20261206_content_versioning.sql",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/ContentVersionService.java",
+    "api/ai-agent-service/src/main/java/com/aidemo/api/agent/controller/AgentContentController.java"
+  ],
+  "independent_reviewer": "acceptance",
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": "ADV-241",
+    "task_key": "ADV-244",
+    "parent_key": "ADV-241",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-06",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING",
+  "evidence": [
+    {
+      "id": "EV-244-1",
+      "at": "2026-12-06",
+      "kind": "db-migration",
+      "result": "Flyway V30 已应用；ai_content_version / ai_content_change_log 创建成功；种子 AGENT_PROMPT 5、SKILL_INSTRUCTION 6、TOOL_DESCRIPTION 49 均为 PUBLISHED，重复 PUBLISHED 数 0"
+    },
+    {
+      "id": "EV-244-2",
+      "at": "2026-12-06",
+      "kind": "e2e",
+      "result": "/api/agent/contents/** 列表、草稿、发布、详情、回滚、归档、历史、清缓存全部 HTTP 200、业务码 200；测试内容 MESSAGE/codex-smoke 两版最终 ARCHIVED"
+    },
+    {
+      "id": "EV-244-3",
+      "at": "2026-12-06",
+      "kind": "db-migration",
+      "result": "权限迁移 20261206-agent-content-permission.sql 连续执行 2 次，权限记录 1 条、角色授权 3 条，幂等通过"
+    },
+    {
+      "id": "EV-244-4",
+      "at": "2026-12-06",
+      "kind": "unit-test",
+      "result": "ai-agent-service 27 个测试类 247 例，0 失败 0 错误；admin-gateway 7 个测试类 48 例，0 失败 0 错误"
+    },
+    {
+      "id": "EV-244-5",
+      "at": "2026-12-06",
+      "kind": "e2e",
+      "result": "回归：登录统计问句返回 1 人（bean2）及模块次数；「12月3日有多少异常数据」返回 8 条"
+    },
+    {
+      "id": "EV-244-6",
+      "at": "2026-12-06",
+      "kind": "impact-review",
+      "result": "gitnexus detect-changes 报 critical，来源为 AiAgentProperties 被 1200+ 流程引用；本轮仅新增配置节点，人工核对无既有字段语义变更"
+    }
+  ]
+}

@@ -72,6 +72,7 @@ stateDiagram-v2
 - **Agent 管理**：`/api/agent/agents/list`、`/api/agent/agents/detail`、`/api/agent/agents/create`、`/api/agent/agents/update`、`/api/agent/agents/toggle`、`/api/agent/agents/delete`
 - **Skill 管理**：`/api/agent/skills/list`、`/api/agent/skills/detail`、`/api/agent/skills/create`、`/api/agent/skills/update`、`/api/agent/skills/publish`、`/api/agent/skills/import-md`、`/api/agent/skills/export-md`、`/api/agent/skills/delete`
 - **Tool 注册表**：`/api/agent/tools/list`、`/api/agent/tools/toggle`
+- **内容版本管理**：`/api/agent/contents/list`、`/api/agent/contents/detail`、`/api/agent/contents/save-draft`、`/api/agent/contents/publish`、`/api/agent/contents/rollback`、`/api/agent/contents/archive`、`/api/agent/contents/history`、`/api/agent/contents/import-answer-templates`、`/api/agent/contents/import-messages`、`/api/agent/contents/evict-cache`（网关侧权限码 `agent:content:manage`）
 - **运行与轨迹**：
   - `POST /api/agent/runs/stream`（`text/event-stream`，事件：`thinking` / `skill_loaded` / `tool_call` / `tool_result` / `approval_required` / `token` / `done` / `error`）
   - `POST /api/agent/runs/approve`（含 `runId`、`stepId`、`approved`、`comment`，兼容 `/api/agent/runs/{runId}/approve`）
@@ -125,3 +126,15 @@ stateDiagram-v2
 
 - `DatasetQuestionParser` 的中文问句词表（意图/分组/人员维度）仍以代码常量维护；这些是跨业务通用词，当前保留在代码，若出现第二种语言需迁到资源文件。
 - `extractUsernameFromTask` 的用户名识别仍依赖英文 token 正则 + 停用词表，属启发式解析。
+
+---
+
+## 8. 内容型配置版本化（ADV-244）
+
+按 B9 结论，提示词、技能 SOP、工具说明、话术与消息不走 Properties 热更新，改为 **数据库版本化 + 发布/回滚/审计 + 读侧 TTL 缓存**。
+
+1. **存储**：`ai_content_version`（通用内容表，生成列 + 唯一索引保证同编码最多一个 `PUBLISHED`）与 `ai_content_change_log`（发布/回滚/归档流水），Flyway `V30__20261206_content_versioning.sql`。字段口径见 [DICTIONARY.md](../../architecture/data/DICTIONARY.md)。
+2. **读侧**：`ContentVersionService` 按 `(tenant_id, content_type, content_code)` 读取生效正文并缓存，TTL 由 `ai-agent.content-versioning.cache-ttl-seconds` 配置；归档生效版本后回退到 `application.yaml` 兜底配置，保证内容缺失不阻断链路。
+3. **写侧**：管理接口保存草稿不改变生效版本，发布/回滚切换唯一生效版本，归档保留历史；审计原因由 `ai-agent.content-versioning.import-note` / `sync-note` 配置提供，不写死在代码。
+4. **鉴权**：`/api/agent/contents/**` 在 `sys_permission` 登记 `api_path`（`agent:content:manage`），授权 SUPER_ADMIN / SYS_ADMIN / COCKPIT_USER；存量库执行 `ops/mysql/migration/20261206-agent-content-permission.sql`。
+5. **验收证据**：列表/草稿/发布/详情/回滚/归档/审计/清缓存全链路 200；同一编码 `PUBLISHED` 重复数为 0；测试内容 `MESSAGE/codex-smoke` 验证后已归档。详见 [B12](./B12-content-versioning-20261206.md)。

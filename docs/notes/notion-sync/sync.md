@@ -597,3 +597,13 @@ NOT_RUN：Sonar 复扫上传与 51 条消警对比（网页端关 Automatic Anal
 | [02 · 架构与决策](https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798) | `41ec164a7ba081b68f0af0e5d9c5a798`：数据字典索引行更新为 dict-v1.2.3-20261204，注明 ADV-190 移除语义数据集与刷新登记、保留 Doris DWD/CDC/清洗链路 | 成功（2026-12-04 18:18 +08:00 回读命中） |
 
 说明：`flyway_schema_history_data_warehouse` 已于 2026-12-04 20:13 由 Flyway 应用至 v6（`20261204 remove audit log dataset`，执行 62ms，validate 6 个迁移通过）；同一脚本重放两次均 `0 rows affected`，应用后活跃数据集 21、目标审计数据集 0。`db-er.drawio` 无该语义数据集节点，保持不变。
+
+## 2026-12-06 批次：Agent 工作台可用性与配置治理（Story ADV-241 / 子任务 ADV-242、ADV-243、ADV-244）
+
+背景：ADV-242 补齐数据集能力认知与登录统计闭环（语义角色 + 能力优先匹配 + 成功口径）；ADV-243 实测 admin-gateway Nacos 热刷新（移除白名单 200→401、恢复 401→200，约 0.5 秒）；ADV-244 落地内容型配置版本化（`ai_agent.ai_content_version` / `ai_content_change_log`、`/api/agent/contents/**`、权限码 `agent:content:manage`）。
+
+| Notion 页面 | 目标 PageId / 待补内容 | 结果 |
+| --- | --- | --- |
+| [02 · 架构与决策](https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798) | `41ec164a7ba081b68f0af0e5d9c5a798`：追加 ADV-244 内容版本化索引行（表、接口、权限码、B12/B9 文档指向） | 成功（2026-12-06 10:45 +08:00，主控代登记，02 分区写者为 solution_architect / data_engineer） |
+
+说明：本轮 02 分区仅做索引行级别最小追加，未改写正文；数据字典正文已在仓库 `docs/architecture/data/DICTIONARY.md` 同步 `ai_content_version` / `ai_content_change_log` 字段与约束，ER 图 `docs/diagrams/db-er.drawio` 已补两表及关系并通过 XML 解析校验。

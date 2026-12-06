@@ -2,6 +2,7 @@ package com.aidemo.api.agent;
 
 import com.aidemo.api.agent.service.DatasetQuestionParser;
 import com.aidemo.api.agent.service.ActionTokenPolicy;
+import com.aidemo.api.agent.service.DatasetCapabilityRule;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
@@ -316,6 +317,96 @@ class DatasetQuestionParserTest {
         assertTrue(DatasetQuestionParser.isFieldExplanationQuestion("访问日志表结构说明"));
         assertFalse(DatasetQuestionParser.isFieldExplanationQuestion("异常日志有多少个字段"));
         assertFalse(DatasetQuestionParser.isFieldExplanationQuestion("12月3日有多少异常数据"));
+    }
+
+    @Test
+    void shouldRequireCapabilityRolesFromConfiguredCues() {
+        List<DatasetCapabilityRule> rules = List.of(
+                new DatasetCapabilityRule(List.of("多少人", "谁"), List.of("PERSON_ID"), List.of()),
+                new DatasetCapabilityRule(List.of("模块"), List.of("MODULE"), List.of()),
+                new DatasetCapabilityRule(List.of("访问过"), List.of("URI"), List.of()));
+        Map<String, ActionTokenPolicy> actions = Map.of(
+                "登录", new ActionTokenPolicy("登录", "login", null, null, "成功"));
+
+        DatasetQuestionParser.CapabilityProfile profile = DatasetQuestionParser.capabilityProfile(
+                "今天有多少人登录过系统，他们是谁，访问过什么模块", rules, actions);
+
+        assertEquals(List.of("PERSON_ID", "MODULE", "URI"), profile.requiredRoles());
+        assertEquals("成功", profile.outcomeLabel());
+
+        JsonNode operationLog = cardWithDatasetRoles(
+                List.of("PERSON_ID", "PERSON_NAME", "URI", "MODULE", "TIME", "ENUM"),
+                List.of("成功", "失败"));
+        JsonNode accessLog = cardWithDatasetRoles(
+                List.of("PERSON_ID", "PERSON_NAME", "URI", "TIME", "ENUM"),
+                List.of("成功", "失败"));
+
+        assertTrue(DatasetQuestionParser.satisfiesCapability(operationLog, profile));
+        assertFalse(DatasetQuestionParser.satisfiesCapability(accessLog, profile),
+                "缺少 MODULE 能力的数据集不能承接「访问过什么模块」");
+    }
+
+    @Test
+    void shouldKeepGenericLogQuestionFreeOfPersonCapability() {
+        List<DatasetCapabilityRule> rules = List.of(
+                new DatasetCapabilityRule(List.of("多少人", "谁"), List.of("PERSON_ID"), List.of()),
+                new DatasetCapabilityRule(List.of("模块"), List.of("MODULE"), List.of()));
+        Map<String, ActionTokenPolicy> actions = Map.of(
+                "登录", new ActionTokenPolicy("登录", "login", null, null, "成功"));
+
+        DatasetQuestionParser.CapabilityProfile profile = DatasetQuestionParser.capabilityProfile(
+                "12月3日有多少异常数据", rules, actions);
+
+        assertTrue(profile.isEmpty(), "普通日志计数不应被人员/模块能力约束");
+    }
+
+    @Test
+    void shouldMapConfiguredOutcomeLabelToEnumCode() {
+        ObjectNode card = MAPPER.createObjectNode();
+        ArrayNode fields = card.putArray("fields");
+        ObjectNode status = fields.addObject();
+        status.put("name", "status");
+        status.put("displayName", "结果");
+        status.put("enumValues", "{\"1\":\"成功\",\"0\":\"失败\"}");
+
+        DatasetQuestionParser.ResolvedFilter filter =
+                DatasetQuestionParser.outcomeLabelFilter(card, "成功", Set.of());
+
+        assertNotNull(filter);
+        assertEquals("status", filter.column());
+        assertEquals("1", filter.filter().get("value"));
+        assertNull(DatasetQuestionParser.outcomeLabelFilter(card, "不存在", Set.of()));
+    }
+
+    @Test
+    void shouldRankPreferenceRolesWithoutExcludingCandidates() {
+        DatasetQuestionParser.CapabilityProfile profile = new DatasetQuestionParser.CapabilityProfile(
+                List.of("PERSON_ID"), List.of(), null, List.of("MODULE"));
+        JsonNode withModule = cardWithDatasetRoles(List.of("PERSON_ID", "MODULE"), List.of());
+        JsonNode withoutModule = cardWithDatasetRoles(List.of("PERSON_ID"), List.of());
+
+        assertTrue(DatasetQuestionParser.satisfiesCapability(withModule, profile));
+        assertTrue(DatasetQuestionParser.satisfiesCapability(withoutModule, profile),
+                "prefer 只排序，不能排除候选");
+        assertEquals(1, DatasetQuestionParser.preferenceScore(withModule, profile));
+        assertEquals(0, DatasetQuestionParser.preferenceScore(withoutModule, profile));
+    }
+
+    /** 数据集级能力声明：semanticRoles + enumFields（清单卡片形状） */
+    private static JsonNode cardWithDatasetRoles(List<String> roles, List<String> enumLabels) {
+        ObjectNode card = MAPPER.createObjectNode();
+        card.put("datasetId", "1");
+        card.put("name", "测试数据集");
+        ArrayNode roleArray = card.putArray("semanticRoles");
+        roles.forEach(roleArray::add);
+        if (!enumLabels.isEmpty()) {
+            ArrayNode enumFields = card.putArray("enumFields");
+            ObjectNode field = enumFields.addObject();
+            field.put("name", "status");
+            ArrayNode labels = field.putArray("labels");
+            enumLabels.forEach(labels::add);
+        }
+        return card;
     }
 
     private static JsonNode card(String[][] fields) {

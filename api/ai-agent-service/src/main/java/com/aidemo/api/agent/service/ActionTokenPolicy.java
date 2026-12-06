@@ -9,13 +9,26 @@ package com.aidemo.api.agent.service;
  *                          （回退到「时间范围内有访问记录的用户」并披露口径差异），
  *                          为空表示不做回退、如实回答没有匹配记录
  * @param disclosure       回退时追加给用户的口径说明；为空则使用通用说明
+ * @param outcomeLabel     动作的结果口径标签（如「成功」）。非空时要求数据集具备带该标签的
+ *                         枚举字段，并按该标签追加等值过滤；标签本身来自配置与数据集枚举字典，
+ *                         代码不内置任何业务结果词
  */
-public record ActionTokenPolicy(String term, String uri, String fallbackWhenEmpty, String disclosure) {
+public record ActionTokenPolicy(String term, String uri, String fallbackWhenEmpty, String disclosure,
+                                String outcomeLabel) {
 
     /** 动作过滤为空时回退到「活跃用户」口径 */
     public static final String FALLBACK_ACTIVE_USERS = "ACTIVE_USERS";
 
+    public ActionTokenPolicy(String term, String uri, String fallbackWhenEmpty, String disclosure) {
+        this(term, uri, fallbackWhenEmpty, disclosure, null);
+    }
+
     public boolean fallbackToActiveUsers() {
         return FALLBACK_ACTIVE_USERS.equalsIgnoreCase(fallbackWhenEmpty == null ? "" : fallbackWhenEmpty.trim());
+    }
+
+    /** 是否要求动作结果落在某个枚举标签上（如只统计成功） */
+    public boolean requiresOutcome() {
+        return outcomeLabel != null && !outcomeLabel.isBlank();
     }
 }

@@ -42,7 +42,7 @@ class ToolRegistryServiceTest {
         // 文案权威源是 application.yaml / Nacos，Java 侧不留默认副本，测试也从真实 YAML 取文案
         props = propertiesFromYaml();
         service = new ToolRegistryService(toolMapper, new SnowflakeIdGenerator(1, 1), new ObjectMapper(),
-                new AgentErrorMessages(props), props);
+                new AgentErrorMessages(props), props, null);
     }
 
     private static AiAgentProperties propertiesFromYaml() throws Exception {

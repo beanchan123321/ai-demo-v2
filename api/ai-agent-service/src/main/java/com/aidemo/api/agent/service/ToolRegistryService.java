@@ -1,6 +1,7 @@
 package com.aidemo.api.agent.service;
 
 import com.aidemo.api.agent.dto.AgentDtos;
+import com.aidemo.api.agent.config.TenantContext;
 import com.aidemo.api.agent.config.AiAgentProperties;
 import com.aidemo.api.agent.config.AiAgentProperties.ErrorMessages;
 import com.aidemo.api.agent.entity.AiToolRegistry;
@@ -33,12 +34,16 @@ public class ToolRegistryService {
     private final ObjectMapper objectMapper;
     private final AgentErrorMessages errors;
     private final AiAgentProperties properties;
+    private final ContentVersionService contentVersionService;
 
     public List<AiToolRegistry> list(AgentDtos.ToolQueryReq req) {
         String targetService = req != null ? req.targetService() : null;
         String riskLevel = req != null ? req.riskLevel() : null;
         Boolean enabled = req != null ? req.enabled() : null;
-        return toolMapper.list(targetService, riskLevel, enabled);
+        long tenantId = TenantContext.require().tenantId();
+        return toolMapper.list(targetService, riskLevel, enabled).stream()
+                .map(tool -> overlayDescription(tool, tenantId))
+                .toList();
     }
 
     public void toggle(long id, boolean enabled) {
@@ -94,8 +99,10 @@ public class ToolRegistryService {
             entity.setSourceType("REST");
             entity.setEnabled(req.enabled() != null ? req.enabled() : Boolean.TRUE);
             toolMapper.insertRestTool(entity);
+            syncDescription(TenantContext.require().tenantId(), entity);
             log.info("新增 REST 平台工具: code={}, service={}, path={}", code, service, path);
-            return toolMapper.findById(entity.getId());
+            return overlayDescription(toolMapper.findById(entity.getId()),
+                    TenantContext.require().tenantId());
         }
 
         AiToolRegistry existing = toolMapper.findById(req.id());
@@ -123,8 +130,10 @@ public class ToolRegistryService {
             existing.setEnabled(req.enabled());
         }
         toolMapper.updateRestTool(existing);
+        syncDescription(TenantContext.require().tenantId(), existing);
         log.info("更新 REST 平台工具: id={}, code={}", existing.getId(), existing.getCode());
-        return toolMapper.findById(existing.getId());
+        return overlayDescription(toolMapper.findById(existing.getId()),
+                TenantContext.require().tenantId());
     }
 
     private String validateSchemaJson(String raw) {
@@ -187,5 +196,22 @@ public class ToolRegistryService {
             return true;
         }
         return allowed.stream().anyMatch(level -> level != null && level.trim().equalsIgnoreCase(risk));
+    }
+
+    private AiToolRegistry overlayDescription(AiToolRegistry tool, long tenantId) {
+        if (tool == null || contentVersionService == null) {
+            return tool;
+        }
+        tool.setDescription(contentVersionService.resolve(tenantId,
+                ContentVersionService.TYPE_TOOL_DESCRIPTION, tool.getCode(), tool.getDescription()));
+        return tool;
+    }
+
+    private void syncDescription(long tenantId, AiToolRegistry tool) {
+        if (contentVersionService == null) {
+            return;
+        }
+        contentVersionService.syncPublishedBody(tenantId, ContentVersionService.TYPE_TOOL_DESCRIPTION,
+                tool.getCode(), tool.getDescription(), TenantContext.require().username());
     }
 }

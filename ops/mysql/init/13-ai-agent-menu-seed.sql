@@ -131,3 +131,19 @@ WHERE p.`perm_code` = 'agent:mcp-eval:view'
   AND NOT EXISTS (
     SELECT 1 FROM `sys_role_permission` rp WHERE rp.`role_id` = r.role_id AND rp.`permission_id` = p.`id`
   );
+
+-- 8. 内容版本管理接口权限（提示词/技能SOP/工具说明/话术/消息）
+INSERT INTO `sys_permission` (`id`, `menu_id`, `perm_name`, `perm_code`, `perm_type`, `api_path`, `description`, `status`, `deleted`)
+SELECT 2026120608000000201, 2026113008000000102, '内容版本管理', 'agent:content:manage', 1, '/api/agent/contents/**', '提示词、技能SOP、工具说明、话术与消息的内容版本管理', 1, 0
+WHERE NOT EXISTS (SELECT 1 FROM `sys_permission` WHERE `perm_code` = 'agent:content:manage');
+
+INSERT INTO `sys_role_permission` (`id`, `role_id`, `permission_id`)
+SELECT (SELECT COALESCE(MAX(`id`), 0) FROM `sys_role_permission`) + ROW_NUMBER() OVER (ORDER BY r.role_id),
+       r.role_id, p.`id`
+FROM (SELECT 1 AS role_id UNION ALL SELECT 202 UNION ALL SELECT 362805734833913857) r
+CROSS JOIN `sys_permission` p
+WHERE p.`perm_code` = 'agent:content:manage'
+  AND p.`deleted` = 0
+  AND NOT EXISTS (
+    SELECT 1 FROM `sys_role_permission` rp WHERE rp.`role_id` = r.role_id AND rp.`permission_id` = p.`id`
+  );

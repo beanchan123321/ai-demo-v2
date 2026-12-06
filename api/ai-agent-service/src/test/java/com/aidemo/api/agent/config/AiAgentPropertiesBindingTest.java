@@ -58,10 +58,18 @@ class AiAgentPropertiesBindingTest {
         assertEquals("logout", tokens.get("登出"));
         assertEquals("logout", tokens.get("退出登录"));
 
-        // 空结果口径与披露文案同样来自配置，代码只解释策略
-        assertTrue(properties.getActionTokenPolicies().get("登录").fallbackToActiveUsers());
-        assertNotNull(properties.getActionTokenPolicies().get("登录").disclosure());
+        // 动作结果口径同样来自配置：登录只统计带「成功」标签的记录，不回退到活跃用户；
+        // 登出不声明结果标签。代码只解释策略，不内置任何结果词。
+        assertTrue(properties.getActionTokenPolicies().get("登录").requiresOutcome());
+        assertEquals("成功", properties.getActionTokenPolicies().get("登录").outcomeLabel());
+        assertFalse(properties.getActionTokenPolicies().get("登录").fallbackToActiveUsers());
+        assertFalse(properties.getActionTokenPolicies().get("登出").requiresOutcome());
         assertFalse(properties.getActionTokenPolicies().get("登出").fallbackToActiveUsers());
+
+        // 内容版本化的运行参数与审计说明来自配置，Java 侧不保留默认值
+        assertTrue(properties.getContentVersioning().getCacheTtlSeconds() > 0);
+        assertFalse(properties.getContentVersioning().getSyncNote().isBlank());
+        assertFalse(properties.getContentVersioning().getImportNote().isBlank());
 
         // 能力 -> 承接专家由配置决定
         assertEquals("dw-data-specialist", properties.agentForCapability("dataset_field_explanation"));

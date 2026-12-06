@@ -214,6 +214,12 @@ public class AgentOrchestratorService {
     private final ToolInvocationGuard invocationGuard;
     /** 系统提示组装器：按实际可用工具追加 ai-agent.prompt-fragments.* 里的通用规则 */
     private final AgentPromptComposer promptComposer;
+    /** 内容版本读取：提示词 / 技能 SOP / 工具说明优先取 DB 生效版本 */
+    private final ContentVersionService contentVersionService;
+    /** 话术模板：DB 生效版本逐键覆盖配置 */
+    private final AnswerTemplateProvider answerTemplateProvider;
+    /** 消息与反馈：DB 生效版本逐键覆盖配置 */
+    private final MessageTemplateProvider messageTemplateProvider;
 
     @Autowired
     public AgentOrchestratorService(AiAgentMapper agentMapper, AiSkillMapper skillMapper,
@@ -223,7 +229,10 @@ public class AgentOrchestratorService {
                                     SnowflakeIdGenerator idGenerator, ObjectMapper objectMapper,
                                     PendingActionStore pendingActionStore,
                                     AgentQueryRewriteService queryRewriteService,
-                                    ChatInterruptManager interruptManager) {
+                                    ChatInterruptManager interruptManager,
+                                    ContentVersionService contentVersionService,
+                                    AnswerTemplateProvider answerTemplateProvider,
+                                    MessageTemplateProvider messageTemplateProvider) {
         this.agentMapper = agentMapper;
         this.skillMapper = skillMapper;
         this.toolMapper = toolMapper;
@@ -237,9 +246,25 @@ public class AgentOrchestratorService {
         this.pendingActionStore = pendingActionStore;
         this.queryRewriteService = queryRewriteService;
         this.interruptManager = interruptManager;
-        this.errors = new AgentErrorMessages(properties);
+        this.contentVersionService = contentVersionService;
+        this.answerTemplateProvider = answerTemplateProvider;
+        this.messageTemplateProvider = messageTemplateProvider;
+        this.errors = new AgentErrorMessages(properties, messageTemplateProvider);
         this.invocationGuard = new ToolInvocationGuard(objectMapper);
         this.promptComposer = new AgentPromptComposer(properties);
+    }
+
+    public AgentOrchestratorService(AiAgentMapper agentMapper, AiSkillMapper skillMapper,
+                                    AiToolRegistryMapper toolMapper, AiAgentRunMapper runMapper,
+                                    AiGatewayClient aiGatewayClient, PlatformToolExecutor toolExecutor,
+                                    ToolResultTrimmer trimmer, AiAgentProperties properties,
+                                    SnowflakeIdGenerator idGenerator, ObjectMapper objectMapper,
+                                    PendingActionStore pendingActionStore,
+                                    AgentQueryRewriteService queryRewriteService,
+                                    ChatInterruptManager interruptManager) {
+        this(agentMapper, skillMapper, toolMapper, runMapper, aiGatewayClient, toolExecutor,
+                trimmer, properties, idGenerator, objectMapper, pendingActionStore, queryRewriteService,
+                interruptManager, null, null, null);
     }
 
     public AgentOrchestratorService(AiAgentMapper agentMapper, AiSkillMapper skillMapper,
@@ -396,7 +421,7 @@ public class AgentOrchestratorService {
             String msg = run.getUserMessage() == null ? "" : run.getUserMessage().trim();
             if (isCancelReply(msg)) {
                 pendingActionStore.delete(effectiveSession);
-                return completeImmediateTurn(run, agent, emitter, properties.getMessages().getCancelled());
+                return completeImmediateTurn(run, agent, emitter, messages().getCancelled());
             }
             if (pending.type() == PendingAction.Type.CONFIRM && isConfirmReply(msg)) {
                 pendingActionStore.delete(effectiveSession);
@@ -405,7 +430,7 @@ public class AgentOrchestratorService {
             if (pending.type() == PendingAction.Type.CLARIFY) {
                 if (isClarifyOtherReply(msg)) {
                     pendingActionStore.delete(effectiveSession);
-                    return completeImmediateTurn(run, agent, emitter, properties.getMessages().getClarifySupplement());
+                    return completeImmediateTurn(run, agent, emitter, messages().getClarifySupplement());
                 }
                 PendingAction.ClarifyCandidate chosen = matchClarifyCandidate(msg, pending.candidates());
                 if (chosen != null) {
@@ -489,7 +514,7 @@ public class AgentOrchestratorService {
                     PendingAction.Type.CLARIFY, null, null, null, null, null,
                     candidates, rawQuery, null, System.currentTimeMillis()));
         }
-        String clarifyText = properties.getMessages().getClarifyAmbiguous();
+        String clarifyText = messages().getClarifyAmbiguous();
         run.setFinalAnswer(clarifyText);
         run.setStatus(STATUS_COMPLETED);
         run.setStepCount(0);
@@ -637,7 +662,7 @@ public class AgentOrchestratorService {
             runMapper.updateStepApproval(ctx.tenantId(), pendingStep.getId(), "REJECTED",
                     req.comment(), "{\"rejected\":true}", System.currentTimeMillis() - t0);
             run.setStatus(STATUS_ABORTED);
-            run.setFinalAnswer(tpl(properties.getMessages().getApprovalRejected(), "tool", pendingStep.getToolCode()));
+            run.setFinalAnswer(tpl(messages().getApprovalRejected(), "tool", pendingStep.getToolCode()));
             run.setErrorMessage(errors.message(ErrorMessages.RUN_HINT_APPROVAL_REJECTED));
             runMapper.updateRun(run);
             return run;
@@ -804,7 +829,7 @@ public class AgentOrchestratorService {
             run.setErrorMessage(truncate(ex.getMessage(), 500));
             runMapper.updateRun(run);
             sendEvent(emitter, "error", Map.of(K_RUN_ID, run.getId(), "message",
-                    ex.getMessage() == null ? properties.getMessages().getRunFailed() : ex.getMessage()));
+                    ex.getMessage() == null ? messages().getRunFailed() : ex.getMessage()));
             completeEmitter(emitter);
         }
         return new AgentDtos.ChatTurnResponse(run.getId(), run.getStatus(), run.getFinalAnswer(),
@@ -813,10 +838,10 @@ public class AgentOrchestratorService {
 
     private String checkLoopAbortReason(AtomicBoolean cancelFlag, int totalTokens, int tokenBudget) {
         if (cancelFlag.get()) {
-            return properties.getMessages().getAbortUserCancelled();
+            return messages().getAbortUserCancelled();
         }
         if (totalTokens >= tokenBudget) {
-            return tpl(properties.getMessages().getAbortTokenBudget(), "budget", String.valueOf(tokenBudget));
+            return tpl(messages().getAbortTokenBudget(), "budget", String.valueOf(tokenBudget));
         }
         return null;
     }
@@ -838,7 +863,7 @@ public class AgentOrchestratorService {
             }
         }
         finishAborted(state.run, state.startMs, state.stepNo, state.totalTokens,
-                tpl(properties.getMessages().getAbortMaxSteps(), "steps", String.valueOf(state.maxSteps)),
+                tpl(messages().getAbortMaxSteps(), "steps", String.valueOf(state.maxSteps)),
                 state.emitter);
     }
 
@@ -1017,14 +1042,15 @@ public class AgentOrchestratorService {
         String outcome;
         if (skill == null) {
             if (state.unlockedTools.contains(skillCode)) {
-                outcome = tpl(properties.getFeedback().getSkillIsTool(), "code", skillCode);
+                outcome = tpl(feedback().getSkillIsTool(), "code", skillCode);
             } else {
-                outcome = tpl(properties.getFeedback().getSkillNotMounted(), "code", skillCode);
+                outcome = tpl(feedback().getSkillNotMounted(), "code", skillCode);
             }
         } else {
             List<String> skillTools = skillMapper.listToolCodes(sCtx.ctx().tenantId(), skill.getId());
             state.unlockedTools.addAll(skillTools);
-            outcome = "已加载 Skill [" + skill.getName() + "] SOP:\n" + skill.getInstructionsMd();
+            outcome = "已加载 Skill [" + skill.getName() + "] SOP:\n"
+                    + skillInstructions(skill, sCtx.ctx().tenantId());
             sendEvent(sCtx.emitter(), "skill_loaded", Map.of(
                     K_STEP_NO, sCtx.stepNo(), K_SKILL_CODE, skill.getCode(),
                     "skillName", skill.getName(), K_UNLOCKED_TOOLS, skillTools));
@@ -1071,7 +1097,7 @@ public class AgentOrchestratorService {
         if (delegateTimes > DELEGATION_REPEAT_LIMIT) {
             // 同参委派重放是「模型反复委派同一任务」的典型空转：直接结构化拒绝，并把失败语义
             // 交给主管如实转述，避免继续调用子专家消耗 token 与下游资源。
-            String blocked = tpl(properties.getFeedback().getRepeatDelegation(),
+            String blocked = tpl(feedback().getRepeatDelegation(),
                     "times", String.valueOf(delegateTimes - 1));
             log.warn("[Delegate] 同参委派超限: runId={}, target={}, times={}", state.run.getId(), targetCode, delegateTimes);
             persistStep(new StepSpec(state.ctx.tenantId(), state.run.getId(), state.stepNo, targetCode, ACTION_DELEGATE,
@@ -1080,7 +1106,7 @@ public class AgentOrchestratorService {
                     tokens, System.currentTimeMillis() - stepStart, stepStartAt, "BLOCKED"));
             state.history.add("DELEGATE[" + targetCode + "] RESULT: " + blocked);
             state.delegationFailed = true;
-            state.delegationFailureMessage = tpl(properties.getMessages().getDelegationRepeatLimit(),
+            state.delegationFailureMessage = tpl(messages().getDelegationRepeatLimit(),
                     "times", String.valueOf(DELEGATION_REPEAT_LIMIT));
             return false;
         }
@@ -1090,7 +1116,7 @@ public class AgentOrchestratorService {
         boolean authoritative = false;
         if (specialist == null || !Boolean.TRUE.equals(specialist.getEnabled())
                 || !"SPECIALIST".equalsIgnoreCase(specialist.getRoleType())) {
-            delegateOut = tpl(properties.getFeedback().getDelegateTargetUnavailable(), "code", targetCode);
+            delegateOut = tpl(feedback().getDelegateTargetUnavailable(), "code", targetCode);
             delegateFailed = true;
         } else {
             sendEvent(state.emitter, EV_TOOL_CALL, Map.of(
@@ -1131,7 +1157,7 @@ public class AgentOrchestratorService {
         String argsHash = sha256(toolCode + argsJson);
         AiToolRegistry tool = allowedTools.stream().filter(t -> t.getCode().equals(toolCode)).findFirst().orElse(null);
         if (tool == null) {
-            String denied = tpl(properties.getFeedback().getToolNotUnlocked(), "tool", toolCode);
+            String denied = tpl(feedback().getToolNotUnlocked(), "tool", toolCode);
             persistStep(new StepSpec(sCtx.ctx().tenantId(), sCtx.run().getId(), sCtx.stepNo(), state.agent.getCode(), STEP_TOOL_CALL,
                     null, toolCode, argsJson, argsHash, null, denied, "NONE",
                     sCtx.tokens(), System.currentTimeMillis() - stepStart, sCtx.stepStartAt(), "BLOCKED"));
@@ -1143,7 +1169,7 @@ public class AgentOrchestratorService {
         // 代码只返回结构化的拒绝结果，不复制一份路由话术（两处事实源必然漂移）。
         if (ROLE_SUPERVISOR.equalsIgnoreCase(state.agent.getRoleType())
                 && properties.isSupervisorBlockedTool(toolCode)) {
-            String steer = tpl(properties.getFeedback().getToolBlockedForRole(), "tool", toolCode);
+            String steer = tpl(feedback().getToolBlockedForRole(), "tool", toolCode);
             persistStep(new StepSpec(sCtx.ctx().tenantId(), sCtx.run().getId(), sCtx.stepNo(), state.agent.getCode(), STEP_TOOL_CALL,
                     null, toolCode, argsJson, argsHash, null, steer, "NONE",
                     sCtx.tokens(), System.currentTimeMillis() - stepStart, sCtx.stepStartAt(), "BLOCKED"));
@@ -1209,7 +1235,7 @@ public class AgentOrchestratorService {
         // 是自己没描述清楚，而真实原因是下游工具不可用。这里直接如实转述失败原因。
         boolean failureSuppressedClarify = false;
         if (state.delegationFailed && isClarifyDecision(decision)) {
-            finalAnswer = tpl(properties.getMessages().getDelegationFailed(),
+            finalAnswer = tpl(messages().getDelegationFailed(),
                     "reason", String.valueOf(state.delegationFailureMessage));
             state.responseType = AgentDtos.ResponseType.ANSWER;
             state.actionPayload = null;
@@ -1639,6 +1665,45 @@ public class AgentOrchestratorService {
         return TemplateRenderer.render(template, keyValues);
     }
 
+    private String systemPrompt(AiAgent agent, long tenantId) {
+        if (agent == null || contentVersionService == null) {
+            return agent == null ? "" : agent.getSystemPrompt();
+        }
+        return contentVersionService.resolve(tenantId, ContentVersionService.TYPE_AGENT_PROMPT,
+                agent.getCode(), agent.getSystemPrompt());
+    }
+
+    private String skillInstructions(AiSkill skill, long tenantId) {
+        if (skill == null || contentVersionService == null) {
+            return skill == null ? "" : skill.getInstructionsMd();
+        }
+        return contentVersionService.resolve(tenantId, ContentVersionService.TYPE_SKILL_INSTRUCTION,
+                skill.getCode(), skill.getInstructionsMd());
+    }
+
+    private String toolDescription(AiToolRegistry tool, long tenantId) {
+        if (tool == null || contentVersionService == null) {
+            return tool == null ? "" : tool.getDescription();
+        }
+        return contentVersionService.resolve(tenantId, ContentVersionService.TYPE_TOOL_DESCRIPTION,
+                tool.getCode(), tool.getDescription());
+    }
+
+    private AiAgentProperties.AnswerTemplates templates() {
+        return answerTemplateProvider == null
+                ? properties.getAnswerTemplates() : answerTemplateProvider.get();
+    }
+
+    private AiAgentProperties.Messages messages() {
+        return messageTemplateProvider == null
+                ? properties.getMessages() : messageTemplateProvider.messages();
+    }
+
+    private AiAgentProperties.ModelFeedback feedback() {
+        return messageTemplateProvider == null
+                ? properties.getFeedback() : messageTemplateProvider.feedback();
+    }
+
     /**
      * 子专家链路（ReAct）。除常规工具调用外，必须能处理 load_skill：
      * 模型在子链路里同样会先请求加载 SOP，若不处理会把协议字段当成最终答案泄漏给用户。
@@ -1661,7 +1726,8 @@ public class AgentOrchestratorService {
 
         // 通用规则（如本体类发现）由配置按「实际可用工具」追加，不往每条提示词里复制一份
         StringBuilder subSys = new StringBuilder(promptComposer.appendFragments(
-                specialist.getSystemPrompt(), tools.stream().map(AiToolRegistry::getCode).toList()));
+                systemPrompt(specialist, ctx.tenantId()),
+                tools.stream().map(AiToolRegistry::getCode).toList()));
         if (!skills.isEmpty()) {
             subSys.append("\n\nPublished Skills:\n");
             skills.forEach(s -> {
@@ -1669,14 +1735,16 @@ public class AgentOrchestratorService {
                         .append(s.getDescription()).append('\n');
                 // 数仓专家的 SOP 是取数前置约束，保持常驻；其他领域专家走渐进披露：
                 // SOP 只在 load_skill 之后注入上下文，避免把全部规范一次性塞进系统提示。
-                if (dwSpecialist && s.getInstructionsMd() != null && !s.getInstructionsMd().isBlank()) {
-                    subSys.append(s.getInstructionsMd()).append('\n');
+                String instructions = skillInstructions(s, ctx.tenantId());
+                if (dwSpecialist && instructions != null && !instructions.isBlank()) {
+                    subSys.append(instructions).append('\n');
                 }
             });
         }
         subSys.append("\nAvailable Tools (all routed & authorized via Ontology):\n");
         tools.stream().filter(t -> isSubSpecialistTool(t, specialist.getCode()))
-                .forEach(t -> subSys.append("- ").append(t.getCode()).append('(').append(t.getDescription())
+                .forEach(t -> subSys.append("- ").append(t.getCode()).append('(')
+                        .append(toolDescription(t, ctx.tenantId()))
                         .append(") | schema=").append(t.getInputSchemaJson()).append('\n'));
         String traceId = UUID.randomUUID().toString();
         StringBuilder subtaskContext = new StringBuilder("Subtask: ").append(task);
@@ -1726,11 +1794,11 @@ public class AgentOrchestratorService {
                     .filter(t -> isSubSpecialistTool(t, specialist.getCode()))
                     .findFirst().orElse(null);
             if (dispatchTool == null) {
-                return SubResult.failed(properties.getMessages().getDatasetNoAccess());
+                return SubResult.failed(messages().getDatasetNoAccess());
             }
             DatasetDiscovery discovery = loadDatasetDiscovery(dispatchTool, ctx, specialist);
             if (discovery == null) {
-                return SubResult.failed(properties.getMessages().getDatasetListUnavailable());
+                return SubResult.failed(messages().getDatasetListUnavailable());
             }
             visibleDatasetIds = extractVisibleDatasetIds(discovery.cards());
             // 只注入运行时事实，不注入行为指令：如何使用这些事实写在数据集专家的提示词里。
@@ -1794,7 +1862,7 @@ public class AgentOrchestratorService {
                                 ? SubResult.authoritative(deterministic.text())
                                 : SubResult.ok(deterministic.text());
                     }
-                    return SubResult.failed(properties.getMessages().getDailySeriesFailed());
+                    return SubResult.failed(messages().getDailySeriesFailed());
                 }
                 if (shape.countIntent() && (shape.scope().hasDay() || shape.scope().hasRange())) {
                     DeterministicAnswer deterministic;
@@ -1833,7 +1901,7 @@ public class AgentOrchestratorService {
             if (System.currentTimeMillis() - subSpecialistStartMs > SUB_SPECIALIST_DEADLINE_MS) {
                 log.warn("[SubSpecialist] 超过时长上限，提前收敛: agent={}, toolCalls={}",
                         specialist.getCode(), toolCalls);
-                return SubResult.failed(tpl(properties.getMessages().getQueryTimeout(),
+                return SubResult.failed(tpl(messages().getQueryTimeout(),
                         "seconds", String.valueOf(SUB_SPECIALIST_DEADLINE_MS / 1000)));
             }
             AiGatewayClient.ChatResult result = aiGatewayClient.chat(
@@ -1850,7 +1918,7 @@ public class AgentOrchestratorService {
                         .findFirst().orElse(null);
                 String outcome;
                 if (skill == null) {
-                    outcome = tpl(properties.getFeedback().getSkillNotMounted(), "code", skillCode);
+                    outcome = tpl(feedback().getSkillNotMounted(), "code", skillCode);
                 } else {
                     List<String> boundCodes = skillMapper.listToolCodes(ctx.tenantId(), skill.getId());
                     for (AiToolRegistry bound : resolvePermittedTools(new LinkedHashSet<>(boundCodes), ctx)) {
@@ -1858,7 +1926,8 @@ public class AgentOrchestratorService {
                             tools.add(bound);
                         }
                     }
-                    outcome = "已加载 Skill [" + skill.getName() + "] SOP:\n" + skill.getInstructionsMd();
+                    outcome = "已加载 Skill [" + skill.getName() + "] SOP:\n"
+                            + skillInstructions(skill, ctx.tenantId());
                     subtaskContext.append("\n\n").append(outcome);
                     if (!boundCodes.isEmpty()) {
                         subtaskContext.append("\n本次解锁工具：").append(String.join(", ", boundCodes));
@@ -1876,7 +1945,7 @@ public class AgentOrchestratorService {
                             subtaskContext.toString(), task, successfulAggregateQuery,
                             latestDwReadFailed, latestDwReadError);
                     if (hasUnfilledPlaceholder(summary)) {
-                        return SubResult.failed(properties.getMessages().getPlaceholderUnfilled());
+                        return SubResult.failed(messages().getPlaceholderUnfilled());
                     }
                     return SubResult.ok(summary);
                 }
@@ -1911,7 +1980,7 @@ public class AgentOrchestratorService {
                 int repeatedTimes = toolCallCounts.merge(callSig, 1, Integer::sum);
                 if (repeatedTimes > REPEAT_LOOP_LIMIT) {
                     // 同参工具反复调用是子链路空转的主要形态：直接结构化终止，不再执行第 3 次。
-                    String blocked = tpl(properties.getFeedback().getRepeatToolCall(),
+                    String blocked = tpl(feedback().getRepeatToolCall(),
                             "times", String.valueOf(repeatedTimes - 1));
                     log.warn("[SubSpecialist] 同参工具超限: agent={}, tool={}, times={}",
                             specialist.getCode(), toolCode, repeatedTimes);
@@ -1928,7 +1997,7 @@ public class AgentOrchestratorService {
                         truncate(toJson(args), 400));
 
                 String validationError = tool == null
-                        ? properties.getFeedback().getToolNotAuthorized()
+                        ? feedback().getToolNotAuthorized()
                         : validateSubSpecialistToolArgs(specialist.getCode(), toolCode, args, visibleDatasetIds);
                 // 查询参数按认知卡片校验：模型编造字段/枚举时给出「可用字段与取值」的可纠正反馈，
                 // 而不是把非法查询打到数据环境再拿回一条无法自我修正的 SQL 错误。
@@ -1954,7 +2023,7 @@ public class AgentOrchestratorService {
                         && validationFailures.merge(validationError, 1, Integer::sum) >= INVALID_ARG_REPEAT_LIMIT) {
                     log.warn("[SubSpecialist] 同因参数校验失败超限: agent={}, tool={}, reason={}",
                             specialist.getCode(), toolCode, truncate(validationError, 200));
-                    return SubResult.failed(tpl(properties.getMessages().getConditionUnresolved(),
+                    return SubResult.failed(tpl(messages().getConditionUnresolved(),
                             "reason", validationError));
                 }
                 lastToolFailed = isSubSpecialistToolFailure(toolOut);
@@ -2004,10 +2073,10 @@ public class AgentOrchestratorService {
                         log.warn("[SubSpecialist] 模型输出含未填充模板，纠正重试: agent={}, traceId={}, answer={}",
                                 specialist.getCode(), traceId, truncate(answer, 200));
                         // 只发校验信号；「收到信号后怎么改」写在 Agent 提示词里
-                        subtaskContext.append("\n\n").append(properties.getFeedback().getPlaceholderSignal());
+                        subtaskContext.append("\n\n").append(feedback().getPlaceholderSignal());
                         continue;
                     }
-                    return SubResult.failed(properties.getMessages().getPlaceholderUnfilled());
+                    return SubResult.failed(messages().getPlaceholderUnfilled());
                 }
                 if (isDatasetSpecialist(specialist.getCode())) {
                     // 已注入可见数据集清单并完成关键词预匹配时，不允许以「缺少 datasetId」把问题抛回用户：
@@ -2019,7 +2088,7 @@ public class AgentOrchestratorService {
                                 traceId, askUserRetries, truncate(answer, 200));
                         // 只发校验信号与已匹配数据集事实；取数动作与「不得索要 datasetId」写在提示词里
                         subtaskContext.append("\n\n").append(tpl(
-                                properties.getFeedback().getMissingAggregateSignal(),
+                                feedback().getMissingAggregateSignal(),
                                 "id", matchedDatasetId, "name", String.valueOf(matchedDatasetName)));
                         continue;
                     }
@@ -2028,27 +2097,27 @@ public class AgentOrchestratorService {
                     }
                     if (shape.countIntent() && !successfulAggregateQuery) {
                         return SubResult.failed(latestDwReadFailed
-                                ? tpl(properties.getMessages().getCountUnverifiedWithError(),
+                                ? tpl(messages().getCountUnverifiedWithError(),
                                         "reason", latestDwReadError)
-                                : properties.getMessages().getCountUnverified());
+                                : messages().getCountUnverified());
                     }
                     if (latestDwReadFailed) {
-                        return SubResult.failed(tpl(properties.getMessages().getLatestQueryFailed(),
+                        return SubResult.failed(tpl(messages().getLatestQueryFailed(),
                                 "reason", latestDwReadError));
                     }
                 } else if (lastToolFailed) {
                     // 非数仓专家同样不能把工具失败包装成「请补充信息」：失败原因要原样交给主管转述。
-                    return SubResult.failed(tpl(properties.getMessages().getToolCallFailed(),
+                    return SubResult.failed(tpl(messages().getToolCallFailed(),
                             "reason", lastToolFailureMessage));
                 }
                 return SubResult.ok(answer);
             }
             String fallback = node.path("thought").asText("");
             if (hasUnfilledPlaceholder(fallback)) {
-                return SubResult.failed(properties.getMessages().getPlaceholderUnfilled());
+                return SubResult.failed(messages().getPlaceholderUnfilled());
             }
             return fallback.isBlank()
-                    ? SubResult.failed(properties.getMessages().getSubAgentIncomplete())
+                    ? SubResult.failed(messages().getSubAgentIncomplete())
                     : SubResult.ok(fallback);
         }
     }
@@ -2069,7 +2138,7 @@ public class AgentOrchestratorService {
                                                   String systemPrompt, String context, String task,
                                                   boolean successfulAggregateQuery, boolean latestDwReadFailed,
                                                   String latestDwReadError) {
-        String boundedPrompt = context + "\n\n" + properties.getFeedback().getToolCapSignal();
+        String boundedPrompt = context + "\n\n" + feedback().getToolCapSignal();
         AiGatewayClient.ChatResult result = aiGatewayClient.chat(
                 tenantId, traceId, "agent-delegate-summary",
                 specialist.getModelAlias(), systemPrompt, boundedPrompt, REACT_JSON_SCHEMA);
@@ -2080,23 +2149,23 @@ public class AgentOrchestratorService {
                 if (DatasetQuestionParser.analyze(task, LocalDate.now(DATA_TIME_ZONE)).countIntent()
                         && !successfulAggregateQuery) {
                     return latestDwReadFailed
-                            ? tpl(properties.getMessages().getCountUnverifiedWithError(),
+                            ? tpl(messages().getCountUnverifiedWithError(),
                                     "reason", latestDwReadError)
-                            : properties.getMessages().getStepLimitUnverified();
+                            : messages().getStepLimitUnverified();
                 }
                 if (latestDwReadFailed) {
-                    return tpl(properties.getMessages().getLatestQueryFailed(),
+                    return tpl(messages().getLatestQueryFailed(),
                             "reason", latestDwReadError);
                 }
             }
             return answer;
         }
-        return properties.getMessages().getStepLimitNoResult();
+        return messages().getStepLimitNoResult();
     }
 
     private String validateSubSpecialistToolArgs(String specialistCode, String toolCode,
                                                  Map<String, Object> args, Set<String> visibleDatasetIds) {
-        AiAgentProperties.ModelFeedback fb = properties.getFeedback();
+        AiAgentProperties.ModelFeedback fb = feedback();
         if (properties.isOntologyPreviewTool(toolCode)
                 && !isDatasetSpecialist(specialistCode)
                 && String.valueOf(args.getOrDefault("classCode", "")).isBlank()) {
@@ -2218,7 +2287,7 @@ public class AgentOrchestratorService {
             }
             String raw = String.valueOf(value);
             if (DatasetQuestionParser.resolveEnumValue(field, raw) == null) {
-                return tpl(properties.getFeedback().getEnumValueNotDeclared(),
+                return tpl(feedback().getEnumValueNotDeclared(),
                         "column", column, "value", raw, "options", describeEnumDictionary(dict));
             }
         }
@@ -2239,7 +2308,7 @@ public class AgentOrchestratorService {
                 continue;
             }
             if (!byColumn.containsKey(column)) {
-                return tpl(properties.getFeedback().getColumnNotFound(),
+                return tpl(feedback().getColumnNotFound(),
                         "param", paramName, "column", column, "columns", describeColumns(byColumn));
             }
         }
@@ -2305,9 +2374,12 @@ public class AgentOrchestratorService {
         }
     }
 
-    /** 数据集匹配候选：display 参与名称匹配，semanticText 参与语义匹配，identifiers 为英文表名/列名 */
+    /**
+     * 数据集匹配候选：display 参与名称匹配，semanticText 参与语义匹配，
+     * identifiers 为英文表名/列名，card 保留原始清单卡片用于能力校验。
+     */
     private record DatasetCandidate(String id, String name, String display,
-                                    String semanticText, Set<String> identifiers) {
+                                    String semanticText, Set<String> identifiers, JsonNode card) {
     }
 
     /**
@@ -2424,6 +2496,15 @@ public class AgentOrchestratorService {
         card.put("groupName", firstText(dataset, "groupName"));
         card.put("summary", firstText(dataset, "summary"));
         card.put("recommendedTimeField", firstText(dataset, "recommendedTimeField", "dateField"));
+        // 数据集级能力声明：清单卡片（includeFields=false）也带，供能力筛选使用。
+        JsonNode semanticRoles = dataset.get("semanticRoles");
+        if (semanticRoles != null && semanticRoles.isArray()) {
+            card.set("semanticRoles", semanticRoles);
+        }
+        JsonNode enumFields = dataset.get("enumFields");
+        if (enumFields != null && enumFields.isArray()) {
+            card.set("enumFields", enumFields);
+        }
         JsonNode fields = dataset.get("fields");
         if (fields != null && fields.isArray()) {
             card.set("fields", fields);
@@ -2461,6 +2542,7 @@ public class AgentOrchestratorService {
             return null;
         }
         List<DatasetCandidate> candidates = new ArrayList<>();
+        boolean anyDeclaresRoles = false;
         for (JsonNode card : cards) {
             String id = normalizeDatasetId(card.path("datasetId").asText(""));
             String name = card.path("name").asText("");
@@ -2468,13 +2550,73 @@ public class AgentOrchestratorService {
                 continue;
             }
             candidates.add(new DatasetCandidate(id, name, datasetDisplayName(name),
-                    datasetSemanticText(card), datasetIdentifiers(card)));
+                    datasetSemanticText(card), datasetIdentifiers(card), card));
+            anyDeclaresRoles |= DatasetQuestionParser.declaresSemanticRoles(card);
+        }
+        if (candidates.isEmpty()) {
+            return null;
+        }
+        // 能力筛选：问句线索（配置）要求数据集必须具备某些字段语义时才启用。
+        // 旧清单接口没有能力声明，整体跳过，保证滚动升级期间行为不变。
+        DatasetQuestionParser.CapabilityProfile profile = DatasetQuestionParser.capabilityProfile(
+                task, properties.getDatasetCapabilityRules(), properties.getActionTokenPolicies());
+        if (!profile.isEmpty() && anyDeclaresRoles) {
+            List<DatasetCandidate> eligible = new ArrayList<>();
+            for (DatasetCandidate candidate : candidates) {
+                if (DatasetQuestionParser.satisfiesCapability(candidate.card(), profile)) {
+                    eligible.add(candidate);
+                }
+            }
+            log.info("[SubSpecialist] 数据集能力筛选: task={}, required={}, anyOf={}, outcome={}, 候选={}, 满足={}",
+                    task, profile.requiredRoles(), profile.anyOfGroups(), profile.outcomeLabel(),
+                    candidates.size(), eligible.size());
+            if (eligible.isEmpty()) {
+                return null;
+            }
+            if (eligible.size() == 1) {
+                DatasetCandidate only = eligible.get(0);
+                return new String[]{only.id(), only.name()};
+            }
+            String[] byName = bestDatasetMatch(task, eligible, true);
+            if (byName != null) {
+                return byName;
+            }
+            String[] bySemantic = bestDatasetMatch(task, eligible, false);
+            if (bySemantic != null) {
+                return bySemantic;
+            }
+            return bestByPreference(eligible, profile);
         }
         String[] byName = bestDatasetMatch(task, candidates, true);
         if (byName != null) {
             return byName;
         }
         return bestDatasetMatch(task, candidates, false);
+    }
+
+    /**
+     * 多个候选都满足硬性能力、且名称/语义仍无法区分时，按配置的 prefer 角色排序。
+     * 只有唯一最高分才返回，避免在同等能力的数据集之间随机选择。
+     */
+    private String[] bestByPreference(List<DatasetCandidate> candidates,
+                                      DatasetQuestionParser.CapabilityProfile profile) {
+        DatasetCandidate best = null;
+        int bestScore = 0;
+        boolean tied = false;
+        for (DatasetCandidate candidate : candidates) {
+            int score = DatasetQuestionParser.preferenceScore(candidate.card(), profile);
+            if (score > bestScore) {
+                bestScore = score;
+                best = candidate;
+                tied = false;
+            } else if (score == bestScore && score > 0) {
+                tied = true;
+            }
+        }
+        if (best == null || tied) {
+            return null;
+        }
+        return new String[]{best.id(), best.name()};
     }
 
     private String[] bestDatasetMatch(String task, List<DatasetCandidate> candidates, boolean nameOnly) {
@@ -2801,21 +2943,21 @@ public class AgentOrchestratorService {
                 null, truncate(out, 2000), "NONE", 0,
                 System.currentTimeMillis() - started, startedAt, "NONE"));
         if (failed) {
-            AiAgentProperties.AnswerTemplates at = properties.getAnswerTemplates();
+            AiAgentProperties.AnswerTemplates at = templates();
             return SubResult.failed(tpl(at.getAccessSummaryQueryFailed(),
                     "username", username,
                     "reason", summarizeToolFailure(out)));
         }
         JsonNode user = findObjectWithFields(parseToolResult(out), "username", "roles");
         if (user == null) {
-            AiAgentProperties.AnswerTemplates at = properties.getAnswerTemplates();
+            AiAgentProperties.AnswerTemplates at = templates();
             return SubResult.failed(tpl(at.getAccessSummaryNoData(), "username", username));
         }
         return SubResult.ok(renderUserAccessSummary(user));
     }
 
     private String renderUserAccessSummary(JsonNode user) {
-        AiAgentProperties.AnswerTemplates at = properties.getAnswerTemplates();
+        AiAgentProperties.AnswerTemplates at = templates();
         String username = user.path("username").asText("");
         String realName = user.path("realName").asText("");
         String status = user.path("status").asText("");
@@ -3033,7 +3175,7 @@ public class AgentOrchestratorService {
             return null;
         }
         String display = datasetDisplayName(datasetName);
-        AiAgentProperties.AnswerTemplates at = properties.getAnswerTemplates();
+        AiAgentProperties.AnswerTemplates at = templates();
         String scopeText = range
                 ? tpl(at.getScopeRange(), "start", start.toString(), "end", end.toString())
                 : tpl(at.getScopeSingleDay(), "day", start.toString());
@@ -3078,7 +3220,7 @@ public class AgentOrchestratorService {
         List<DatasetQuestionParser.Condition> unresolved = conditions.unresolved();
         List<String> problems = new ArrayList<>();
         boolean missingField = false;
-        AiAgentProperties.AnswerTemplates at = properties.getAnswerTemplates();
+        AiAgentProperties.AnswerTemplates at = templates();
         for (DatasetQuestionParser.Condition condition : unresolved) {
             JsonNode field = DatasetQuestionParser.findFieldBySubject(card, condition.subject());
             if (field == null) {
@@ -3295,7 +3437,7 @@ public class AgentOrchestratorService {
         }
         boolean range = shape.scope().hasRange() && !start.equals(end);
         String scopeText = range
-                ? tpl(properties.getAnswerTemplates().getUsersScopeRange(),
+                ? tpl(templates().getUsersScopeRange(),
                         "start", String.valueOf(start), "end", String.valueOf(end))
                 : start.toString();
         DatasetQuestionParser.FilterResolution conditions = DatasetQuestionParser.resolveFilters(card, question);
@@ -3317,6 +3459,24 @@ public class AgentOrchestratorService {
                     actionFilters.add(filter);
                 });
         DatasetQuestionParser.enumLabelFilters(card, question, covered).forEach(actionFilters::add);
+        // 动作策略声明了结果口径（如「登录」只统计成功）时，按数据集自己的枚举字典把标签
+        // 映射成码值过滤。问句已显式限定了同一列（如「失败的登录」）时以问句为准；
+        // 标签无法映射到唯一码值时交回模型，绝不静默统计全部状态。
+        if (matchedActionPolicy != null && matchedActionPolicy.requiresOutcome()) {
+            DatasetQuestionParser.ResolvedFilter outcome = DatasetQuestionParser.outcomeLabelFilter(
+                    card, matchedActionPolicy.outcomeLabel(), java.util.Set.of());
+            if (outcome == null) {
+                log.info("[SubSpecialist] 人员访问统计跳过: 结果标签无法映射, datasetId={}, label={}",
+                        datasetId, matchedActionPolicy.outcomeLabel());
+                return null;
+            }
+            boolean columnAlreadyFiltered = conditions.filters().stream()
+                    .anyMatch(filter -> outcome.column().equals(filter.column()))
+                    || actionFilters.stream().anyMatch(filter -> outcome.column().equals(filter.column()));
+            if (!columnAlreadyFiltered) {
+                actionFilters.add(outcome);
+            }
+        }
 
         List<Map<String, Object>> baseFilters = rangeFilters(timeField, start, end);
         conditions.filters().forEach(filter -> baseFilters.add(filter.filter()));
@@ -3363,7 +3523,7 @@ public class AgentOrchestratorService {
         String display = datasetDisplayName(datasetName);
         log.info("[SubSpecialist] 人员访问: datasetId={}, start={}, end={}, actionResolved={}, scope={}, userCount={}",
                 datasetId, start, end, actionResolved, scopeLabel, users.size());
-        AiAgentProperties.AnswerTemplates at = properties.getAnswerTemplates();
+        AiAgentProperties.AnswerTemplates at = templates();
         if (users.isEmpty()) {
             return DeterministicAnswer.normal(tpl(at.getUsersEmpty(),
                     "scope", scopeText,
@@ -3389,11 +3549,19 @@ public class AgentOrchestratorService {
         if (uriField != null) {
             String moduleField = DatasetQuestionParser.findModuleField(card);
             for (Map<String, String> user : users) {
-                sb.append(tpl(at.getUsersModulesHeader(),
-                        "user", userLabel(user, userField, labelField),
-                        "period", range ? at.getUsersPeriodRange() : at.getUsersPeriodDay(),
-                        "count", user.getOrDefault("cnt", at.getUsersUnknownCount())));
-                List<Map<String, Object>> moduleFilters = new ArrayList<>(rangeFilters(timeField, start, end));
+                // 动作口径下用户计数是动作命中次数，而模块明细按该用户时间范围内全部访问统计，
+                // 两个口径不能混写，否则会出现「访问 1 次」但模块合计远大于 1 的自相矛盾。
+                sb.append(actionResolved
+                        ? tpl(at.getUsersModulesHeaderAction(),
+                                "user", userLabel(user, userField, labelField),
+                                "period", range ? at.getUsersPeriodRange() : at.getUsersPeriodDay())
+                        : tpl(at.getUsersModulesHeader(),
+                                "user", userLabel(user, userField, labelField),
+                                "period", range ? at.getUsersPeriodRange() : at.getUsersPeriodDay(),
+                                "count", user.getOrDefault("cnt", at.getUsersUnknownCount())));
+                // 模块展开只按「时间 + 问句显式条件 + 该用户」统计：动作过滤（登录路径/成功结果）
+                // 用于确定「谁登录了」，不能反过来把该用户当天的其他访问模块一起过滤掉。
+                List<Map<String, Object>> moduleFilters = new ArrayList<>(baseFilters);
                 Map<String, Object> byUser = new LinkedHashMap<>();
                 byUser.put("field", userField);
                 byUser.put("op", "=");
@@ -3467,7 +3635,7 @@ public class AgentOrchestratorService {
         for (DatasetQuestionParser.ResolvedFilter filter : actionFilters) {
             parts.add(filter.label());
         }
-        AiAgentProperties.AnswerTemplates at = properties.getAnswerTemplates();
+        AiAgentProperties.AnswerTemplates at = templates();
         return parts.isEmpty() ? ""
                 : tpl(at.getUsersScopeWrapper(),
                         "scope", String.join(at.getUsersScopeSeparator(), parts));
@@ -3833,7 +4001,7 @@ public class AgentOrchestratorService {
             return null;
         }
         String display = datasetDisplayName(datasetName);
-        AiAgentProperties.AnswerTemplates at = properties.getAnswerTemplates();
+        AiAgentProperties.AnswerTemplates at = templates();
         StringBuilder sb = new StringBuilder(tpl(at.getRangeHeader(),
                 "dataset", display,
                 "conditions", conditions.describe(),
@@ -3960,7 +4128,8 @@ public class AgentOrchestratorService {
         StringBuilder sb = new StringBuilder();
         // 通用规则按「本次实际可用工具」追加：配置里声明 when-tools，换专家/加专家只改绑定事实
         sb.append(promptComposer.appendFragments(
-                agent.getSystemPrompt(), tools.stream().map(AiToolRegistry::getCode).toList())).append("\n\n");
+                systemPrompt(agent, tenantId),
+                tools.stream().map(AiToolRegistry::getCode).toList())).append("\n\n");
         sb.append("You are running in a ReAct JSON orchestration loop. Respond strictly with a JSON instance (NEVER echo the JSON Schema wrapper with type/properties/required).\n");
         sb.append("When action is FINAL_ANSWER or ASK_USER, set finalAnswer to a clear human-readable Markdown string (never a JSON object or raw ReAct envelope).\n");
         if (ROLE_SUPERVISOR.equalsIgnoreCase(agent.getRoleType())) {
@@ -3978,7 +4147,8 @@ public class AgentOrchestratorService {
             sb.append("Unlocked Tools (use call_tool or toolCalls array for parallel READ calls):\n");
             for (AiToolRegistry tool : tools) {
                 sb.append("- ").append(tool.getCode()).append(" [").append(tool.getRiskLevel()).append("]: ")
-                        .append(tool.getDescription()).append(" | schema=").append(tool.getInputSchemaJson()).append('\n');
+                        .append(toolDescription(tool, tenantId))
+                        .append(" | schema=").append(tool.getInputSchemaJson()).append('\n');
             }
         }
         if (ROLE_SUPERVISOR.equalsIgnoreCase(agent.getRoleType())) {
@@ -4015,7 +4185,7 @@ public class AgentOrchestratorService {
     }
 
     private void finishAborted(AiAgentRun run, long startMs, int stepNo, int totalTokens, String reason, SseEmitter emitter) {
-        String partial = tpl(properties.getMessages().getAborted(), "reason", reason);
+        String partial = tpl(messages().getAborted(), "reason", reason);
         run.setStatus(STATUS_ABORTED);
         run.setStepCount(stepNo);
         run.setLastStepNo(stepNo);
@@ -4418,7 +4588,7 @@ public class AgentOrchestratorService {
         result.put(K_STATUS, STATUS_COMPLETED);
         result.put("skillCode", skillCode);
         result.put("skillName", skill.getName());
-        result.put("sopSummary", truncate(skill.getInstructionsMd(), 500));
+        result.put("sopSummary", truncate(skillInstructions(skill, ctx.tenantId()), 500));
         result.put("boundTools", permittedTools.stream().map(AiToolRegistry::getCode).toList());
         result.put("steps", stepResults);
         result.put("result", lastResult);

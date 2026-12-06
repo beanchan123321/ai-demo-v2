@@ -1,6 +1,7 @@
 package com.aidemo.api.agent.config;
 
 import com.aidemo.api.agent.service.ActionTokenPolicy;
+import com.aidemo.api.agent.service.DatasetCapabilityRule;
 import lombok.Data;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
@@ -96,6 +97,16 @@ public class AiAgentProperties {
      */
     private List<ActionUriToken> actionUriTokens = new ArrayList<>();
     /**
+     * 问句能力线索 -> 数据集必须具备的语义角色。
+     *
+     * <p>用于把「访问过什么模块」「谁登录过」这类诉求翻译成数据集能力约束：
+     * 线索词与角色名都在配置里，代码只做「问句命中线索 -> 校验候选数据集角色」。
+     * 新增一种问法或接入新数据集只改配置，不需要改匹配逻辑。
+     *
+     * <p>{@code allOf} 是全部必须具备的角色；{@code anyOf} 是至少具备其一即可的角色。
+     */
+    private List<DatasetCapabilityCue> datasetCapabilityCues = new ArrayList<>();
+    /**
      * 能力 -> 专职 Agent 的路由表。代码只识别问句能力（字段解释 / 人员访问明细），
      * 由谁承接由配置决定：新增领域只改配置，不改编排分支。
      */
@@ -157,6 +168,14 @@ public class AiAgentProperties {
      * <p>与 {@link ModelFeedback} 的区别：feedback 面向模型上下文，这里面向最终用户答案。
      */
     private AnswerTemplates answerTemplates = new AnswerTemplates();
+
+    /**
+     * 内容型配置版本化（提示词 / 技能 SOP / 工具说明 / 话术模板 / 消息）。
+     *
+     * <p>正文唯一事实源是数据库 {@code ai_content_version} 的生效版本；
+     * 本节点只放「怎么读」的运行参数，不放任何业务正文。
+     */
+    private ContentVersioning contentVersioning = new ContentVersioning();
     /**
      * 对话链路里用户可见的固定话术（取消、澄清、失败、熔断、审批）。
      *
@@ -221,6 +240,24 @@ public class AiAgentProperties {
         private String fallbackWhenEmpty;
         /** 回退口径的用户可读说明 */
         private String disclosure;
+        /**
+         * 动作的结果口径标签（如「成功」）。配置后该动作必须落在带该枚举标签的结果字段上，
+         * 用于排除失败记录；标签必须来自数据集自己的枚举字典，代码不内置任何结果词。
+         */
+        private String outcomeLabel;
+    }
+
+    /** 单条数据集能力线索：问句命中 terms 时，要求候选数据集具备 allOf / anyOf 语义角色。 */
+    @Data
+    public static class DatasetCapabilityCue {
+        /** 线索词：问句包含其中任意一个即命中 */
+        private List<String> terms = new ArrayList<>();
+        /** 必须具备的全部语义角色 */
+        private List<String> allOf = new ArrayList<>();
+        /** 至少具备其一的语义角色 */
+        private List<String> anyOf = new ArrayList<>();
+        /** 多个候选都满足硬性要求时优先具备的语义角色（只排序，不排除） */
+        private List<String> prefer = new ArrayList<>();
     }
 
     /** 单条能力路由：capability 是代码识别的通用能力名，agentCode 是承接它的专职 Agent。 */
@@ -399,6 +436,25 @@ public class AiAgentProperties {
      * 避免改配置后旧文案仍留在代码里误导维护者。
      */
     @Data
+    public static class ContentVersioning {
+        /**
+         * 生效内容缓存时长（秒）。发布/回滚会主动失效，这个 TTL 只兜底
+         * 「其他实例发布、本实例还没收到失效通知」的多副本场景。
+         */
+        private long cacheTtlSeconds;
+        /**
+         * 从当前绑定配置导入话术/消息草稿时写入审计流水的说明。
+         * 为空表示不记录原因，审计仍保留动作、操作人与版本号。
+         */
+        private String importNote;
+        /**
+         * 既有管理入口（智能体/技能/工具）保存正文时写入审计流水的说明。
+         * 为空表示不记录原因，审计仍保留动作、操作人与版本号。
+         */
+        private String syncNote;
+    }
+
+    @Data
     public static class AnswerTemplates {
         /** 单日/区间计数结论 */
         private String countAnswer = "";
@@ -500,6 +556,12 @@ public class AiAgentProperties {
         private String usersScopeRange = "";
         /** 人员访问概览：按用户模块明细标题 */
         private String usersModulesHeader = "";
+        /**
+         * 人员访问概览：动作口径（如「登录」）下按用户展开模块时的标题。
+         * 动作过滤只用于确定「谁符合动作」，模块明细按时间范围内该用户的全部访问统计，
+         * 因此不能复用带动作命中次数的标题，否则「访问 1 次」会和模块合计矛盾。
+         */
+        private String usersModulesHeaderAction = "";
         /** 人员访问概览：区间口径的时间描述 */
         private String usersPeriodRange = "";
         /** 人员访问概览：单日口径的时间描述 */
@@ -633,6 +695,12 @@ public class AiAgentProperties {
      */
     @Data
     public static class ErrorMessages {
+
+        public static final String CONTENT_TYPE_INVALID = "content-type-invalid";
+        public static final String CONTENT_CODE_INVALID = "content-code-invalid";
+        public static final String CONTENT_BODY_EMPTY = "content-body-empty";
+        public static final String CONTENT_BODY_TOO_LONG = "content-body-too-long";
+        public static final String CONTENT_VERSION_NOT_FOUND = "content-version-not-found";
 
         public static final String RUN_NOT_FOUND = "run-not-found";
         public static final String AGENT_NOT_FOUND = "agent-not-found";
@@ -933,10 +1001,34 @@ public class AiAgentProperties {
                     && item.getUri() != null && !item.getUri().isBlank()) {
                 map.put(item.getToken().trim(), new ActionTokenPolicy(
                         item.getToken().trim(), item.getUri().trim(),
-                        item.getFallbackWhenEmpty(), item.getDisclosure()));
+                        item.getFallbackWhenEmpty(), item.getDisclosure(), item.getOutcomeLabel()));
             }
         }
         return map;
+    }
+
+    /**
+     * 数据集能力线索的运行时形态。
+     *
+     * <p>配置层只负责承载词表；空线索、空角色规则在这里被丢弃，
+     * 避免「配置写了一半」把全部候选数据集误排除。
+     */
+    public List<DatasetCapabilityRule> getDatasetCapabilityRules() {
+        List<DatasetCapabilityRule> rules = new ArrayList<>();
+        if (datasetCapabilityCues == null) {
+            return rules;
+        }
+        for (DatasetCapabilityCue cue : datasetCapabilityCues) {
+            if (cue == null) {
+                continue;
+            }
+            DatasetCapabilityRule rule = new DatasetCapabilityRule(
+                    cue.getTerms(), cue.getAllOf(), cue.getAnyOf(), cue.getPrefer());
+            if (!rule.isEmpty()) {
+                rules.add(rule);
+            }
+        }
+        return rules;
     }
 
     /** 按能力解析承接的 Agent 编码；未配置返回 null，由调用方退回模型路由。 */

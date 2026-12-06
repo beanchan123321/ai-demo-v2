@@ -31,6 +31,7 @@ public class SkillManageService {
     private final AiSkillMapper skillMapper;
     private final SnowflakeIdGenerator idGenerator;
     private final AgentErrorMessages errors;
+    private final ContentVersionService contentVersionService;
 
     public List<SkillDetailVO> list(AgentDtos.SkillQueryReq req) {
         long tenantId = TenantContext.require().tenantId();
@@ -88,6 +89,9 @@ public class SkillManageService {
         existing.setVisibility(VISIBILITY_PUBLIC.equalsIgnoreCase(req.getVisibility()) ? VISIBILITY_PUBLIC : "TENANT");
         skillMapper.update(existing);
         syncToolRels(tenantId, existing.getId(), req.getToolCodes());
+        if ("PUBLISHED".equalsIgnoreCase(existing.getStatus())) {
+            syncInstructions(tenantId, existing);
+        }
         log.info("更新业务Skill: tenantId={}, id={}, code={}", tenantId, existing.getId(), existing.getCode());
         return detail(existing.getId());
     }
@@ -96,6 +100,10 @@ public class SkillManageService {
         long tenantId = TenantContext.require().tenantId();
         if (skillMapper.publish(tenantId, id) == 0) {
             throw errors.error(404, ErrorMessages.SKILL_NOT_FOUND);
+        }
+        AiSkill published = skillMapper.findById(tenantId, id);
+        if (published != null) {
+            syncInstructions(tenantId, published);
         }
         log.info("发布业务Skill: tenantId={}, id={}", tenantId, id);
         return detail(id);
@@ -213,7 +221,19 @@ public class SkillManageService {
     private SkillDetailVO toDetail(long tenantId, AiSkill skill) {
         SkillDetailVO vo = new SkillDetailVO();
         BeanUtils.copyProperties(skill, vo);
+        if (contentVersionService != null) {
+            vo.setInstructionsMd(contentVersionService.resolve(tenantId,
+                    ContentVersionService.TYPE_SKILL_INSTRUCTION, skill.getCode(), skill.getInstructionsMd()));
+        }
         vo.setToolCodes(skillMapper.listToolCodes(tenantId, skill.getId()));
         return vo;
+    }
+
+    private void syncInstructions(long tenantId, AiSkill skill) {
+        if (contentVersionService == null) {
+            return;
+        }
+        contentVersionService.syncPublishedBody(tenantId, ContentVersionService.TYPE_SKILL_INSTRUCTION,
+                skill.getCode(), skill.getInstructionsMd(), TenantContext.require().username());
     }
 }

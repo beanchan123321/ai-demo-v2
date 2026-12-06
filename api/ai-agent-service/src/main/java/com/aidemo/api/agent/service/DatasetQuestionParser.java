@@ -139,6 +139,30 @@ public final class DatasetQuestionParser {
         }
     }
 
+    /**
+     * 数据集能力要求：问句要求「必须具备什么字段能力」。
+     *
+     * <p>由配置线索（{@code ai-agent.dataset-capability-cues}）与动作策略共同推导，
+     * 解析器本身不内置任何业务词。
+     *
+     * @param requiredRoles  全部必须具备的语义角色
+     * @param anyOfGroups    每组至少具备其一即可的语义角色
+     * @param outcomeLabel   动作要求的结果枚举标签；为空表示不要求
+     * @param preferredRoles 多个候选都满足硬性要求时优先具备的语义角色（只排序，不排除）
+     */
+    public record CapabilityProfile(List<String> requiredRoles, List<List<String>> anyOfGroups,
+                                    String outcomeLabel, List<String> preferredRoles) {
+        public static CapabilityProfile none() {
+            return new CapabilityProfile(List.of(), List.of(), null, List.of());
+        }
+
+        public boolean isEmpty() {
+            return requiredRoles.isEmpty() && anyOfGroups.isEmpty()
+                    && (outcomeLabel == null || outcomeLabel.isBlank())
+                    && preferredRoles.isEmpty();
+        }
+    }
+
     // ------------------------------------------------------------------
     // 问句形状
     // ------------------------------------------------------------------
@@ -667,6 +691,225 @@ public final class DatasetQuestionParser {
 
     private static boolean containsCjk(String text) {
         return text != null && text.codePoints().anyMatch(c -> c >= 0x4E00 && c <= 0x9FFF);
+    }
+
+    /**
+     * 从问句推导数据集能力要求。
+     *
+     * <p>线索词、必须具备的角色与「至少其一」的角色组都来自配置；
+     * 动作词额外要求结果标签时（如只统计成功的动作），也在这里汇总成能力要求。
+     * 没有命中任何线索时返回空要求，调用方应保持原有匹配行为。
+     */
+    public static CapabilityProfile capabilityProfile(String question,
+                                                      List<DatasetCapabilityRule> rules,
+                                                      Map<String, ActionTokenPolicy> actionTokens) {
+        if (question == null || question.isBlank()) {
+            return CapabilityProfile.none();
+        }
+        List<String> required = new ArrayList<>();
+        List<List<String>> anyOfGroups = new ArrayList<>();
+        List<String> preferred = new ArrayList<>();
+        if (rules != null) {
+            for (DatasetCapabilityRule rule : rules) {
+                if (rule == null || rule.isEmpty() || !matchesAnyTerm(question, rule.terms())) {
+                    continue;
+                }
+                for (String role : DatasetCapabilityRule.normalizeRoles(rule.allOf())) {
+                    if (!required.contains(role)) {
+                        required.add(role);
+                    }
+                }
+                List<String> group = DatasetCapabilityRule.normalizeRoles(rule.anyOf());
+                group.removeAll(required);
+                if (!group.isEmpty() && !anyOfGroups.contains(group)) {
+                    anyOfGroups.add(group);
+                }
+                for (String role : DatasetCapabilityRule.normalizeRoles(rule.prefer())) {
+                    if (!preferred.contains(role)) {
+                        preferred.add(role);
+                    }
+                }
+            }
+        }
+        ActionTokenPolicy action = matchActionToken(question, actionTokens);
+        String outcomeLabel = action != null && action.requiresOutcome() ? action.outcomeLabel().trim() : null;
+        return new CapabilityProfile(List.copyOf(required), List.copyOf(anyOfGroups), outcomeLabel,
+                List.copyOf(preferred));
+    }
+
+    private static boolean matchesAnyTerm(String question, List<String> terms) {
+        if (terms == null) {
+            return false;
+        }
+        for (String term : terms) {
+            if (term != null && !term.isBlank() && question.contains(term.trim())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 数据集声明的语义角色集合。
+     *
+     * <p>优先读 catalog 的数据集级 {@code semanticRoles}（清单卡片也有）；
+     * 旧响应没有该字段时回退到字段级 {@code semanticRole}，保证滚动升级期间可用。
+     */
+    public static Set<String> datasetSemanticRoles(JsonNode card) {
+        Set<String> roles = new java.util.LinkedHashSet<>();
+        if (card == null) {
+            return roles;
+        }
+        JsonNode declared = card.get("semanticRoles");
+        if (declared != null && declared.isArray()) {
+            for (JsonNode role : declared) {
+                String text = role.asText("");
+                if (!text.isBlank()) {
+                    roles.add(text.trim().toUpperCase(Locale.ROOT));
+                }
+            }
+        }
+        if (!roles.isEmpty()) {
+            return roles;
+        }
+        JsonNode fields = card.get("fields");
+        if (fields != null && fields.isArray()) {
+            for (JsonNode field : fields) {
+                String role = field.path("semanticRole").asText("");
+                if (!role.isBlank()) {
+                    roles.add(role.trim().toUpperCase(Locale.ROOT));
+                }
+            }
+        }
+        return roles;
+    }
+
+    /** 该卡片是否带有可用的能力声明（旧清单接口没有，能力筛选必须整体跳过） */
+    public static boolean declaresSemanticRoles(JsonNode card) {
+        return !datasetSemanticRoles(card).isEmpty();
+    }
+
+    /** 候选数据集是否满足问句能力要求；空要求恒为真 */
+    public static boolean satisfiesCapability(JsonNode card, CapabilityProfile profile) {
+        if (profile == null || profile.isEmpty()) {
+            return true;
+        }
+        Set<String> roles = datasetSemanticRoles(card);
+        for (String role : profile.requiredRoles()) {
+            if (!roles.contains(role)) {
+                return false;
+            }
+        }
+        for (List<String> group : profile.anyOfGroups()) {
+            boolean matched = false;
+            for (String role : group) {
+                if (roles.contains(role)) {
+                    matched = true;
+                    break;
+                }
+            }
+            if (!matched) {
+                return false;
+            }
+        }
+        String outcomeLabel = profile.outcomeLabel();
+        return outcomeLabel == null || outcomeLabel.isBlank() || hasEnumLabel(card, outcomeLabel);
+    }
+
+    /**
+     * 多个候选都满足硬性能力要求时的排序分：命中的「优先角色」越多越靠前。
+     * 只做排序，不参与排除；没有配置 prefer 时恒为 0。
+     */
+    public static int preferenceScore(JsonNode card, CapabilityProfile profile) {
+        if (card == null || profile == null || profile.preferredRoles() == null
+                || profile.preferredRoles().isEmpty()) {
+            return 0;
+        }
+        Set<String> roles = datasetSemanticRoles(card);
+        int score = 0;
+        for (String role : profile.preferredRoles()) {
+            if (roles.contains(role)) {
+                score++;
+            }
+        }
+        return score;
+    }
+
+    /**
+     * 卡片是否声明了指定枚举标签。
+     *
+     * <p>完整认知卡片从 {@code fields[].enumValues} 判断；清单卡片从
+     * {@code enumFields[].labels} 判断。标签本身来自配置，不在代码里预设。
+     */
+    public static boolean hasEnumLabel(JsonNode card, String label) {
+        if (card == null || label == null || label.isBlank()) {
+            return false;
+        }
+        String target = label.trim();
+        JsonNode fields = card.get("fields");
+        if (fields != null && fields.isArray()) {
+            for (JsonNode field : fields) {
+                for (String value : enumDictionary(field).values()) {
+                    if (value != null && value.trim().equals(target)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        JsonNode enumFields = card.get("enumFields");
+        if (enumFields != null && enumFields.isArray()) {
+            for (JsonNode field : enumFields) {
+                JsonNode labels = field.get("labels");
+                if (labels == null || !labels.isArray()) {
+                    continue;
+                }
+                for (JsonNode item : labels) {
+                    if (item.isValueNode() && target.equals(item.asText("").trim())) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
+     * 按配置的结果标签生成等值过滤（标签 -> 数据集枚举码值）。
+     *
+     * <p>只使用完整认知卡片：清单卡片只有标签没有码值，无法构造合法过滤。
+     * 同一标签命中多个字段时视为歧义返回 null，由调用方如实披露或交回模型。
+     */
+    public static ResolvedFilter outcomeLabelFilter(JsonNode card, String label, Set<String> excludeColumns) {
+        if (card == null || label == null || label.isBlank()) {
+            return null;
+        }
+        String target = label.trim();
+        JsonNode fields = card.get("fields");
+        if (fields == null || !fields.isArray()) {
+            return null;
+        }
+        ResolvedFilter found = null;
+        for (JsonNode field : fields) {
+            String column = field.path("name").asText("");
+            if (column.isBlank() || (excludeColumns != null && excludeColumns.contains(column))) {
+                continue;
+            }
+            for (Map.Entry<String, String> entry : enumDictionary(field).entrySet()) {
+                if (entry.getValue() == null || !entry.getValue().trim().equals(target)) {
+                    continue;
+                }
+                if (found != null && !found.column().equals(column)) {
+                    return null;
+                }
+                Map<String, Object> filter = new LinkedHashMap<>();
+                filter.put("field", column);
+                filter.put("op", "=");
+                filter.put("value", entry.getKey());
+                found = new ResolvedFilter(column, fieldLabel(field) + "=" + target, filter);
+                break;
+            }
+        }
+        return found;
     }
 
     /**

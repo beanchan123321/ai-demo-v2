@@ -1180,6 +1180,99 @@ class AgentOrchestratorServiceTest {
         assertTrue(sawLoginPathFilter, "必须有一次查询显式按登录路径过滤");
     }
 
+    @Test
+    @SuppressWarnings("unchecked")
+    void dwSpecialistShouldSelectModuleCapableDatasetAndCountOnlySuccessfulLogins() {
+        // 能力线索与结果标签都来自配置：人员/模块/访问路径是硬性能力，登录默认只统计成功。
+        props.setActionUriTokens(List.of(actionToken("登录", "login", null, null, "成功")));
+        props.setDatasetCapabilityCues(List.of(
+                capabilityCue(List.of("多少人", "谁"), List.of("PERSON_ID"), List.of()),
+                capabilityCue(List.of("模块"), List.of("MODULE"), List.of()),
+                capabilityCue(List.of("访问过"), List.of("URI"), List.of()),
+                capabilityCue(List.of("登录"), List.of(), List.of("MODULE"))));
+        String operationId = "386149550366130176";
+        String accessId = "386149562730938368";
+        String operationCard = operationLogCard(operationId);
+        String accessCard = accessLogCardWithRoles(accessId);
+        String catalog = "{\"code\":200,\"data\":{\"total\":2,\"datasets\":["
+                + accessCard + "," + operationCard + "]}}";
+        String question = "今天有多少人登录过系统，他们是谁，访问过什么模块";
+        DwTestContext context = prepareDwDelegate(question, 6, "{}", List.of());
+        stubSupervisorUsingDelegateResult(question);
+
+        when(toolExecutor.executeRaw(eq(context.dispatchTool()), any(), any(), anyString()))
+                .thenAnswer(invocation -> {
+                    Map<String, Object> args = castMap(invocation.getArgument(1));
+                    String actionCode = String.valueOf(args.get("actionCode"));
+                    if ("dw_dataset_catalog".equals(actionCode)) {
+                        Map<String, Object> params = castMap(args.get("params"));
+                        if (params.get("datasetId") != null) {
+                            return "{\"code\":200,\"data\":{\"datasets\":[" + operationCard + "]}}";
+                        }
+                        return catalog;
+                    }
+                    if (!"dw_dataset_query".equals(actionCode)) {
+                        return "{\"code\":200}";
+                    }
+                    Map<String, Object> params = castMap(args.get("params"));
+                    List<?> groups = (List<?>) params.get("groups");
+                    boolean groupedByUri = groups != null && groups.stream().anyMatch(group ->
+                            "request_uri".equals(castMap(group).get("field")));
+                    if (groupedByUri) {
+                        return "{\"code\":200,\"data\":{\"result\":{\"result\":{\"code\":200,\"data\":{\"data\":["
+                                + "{\"module\":\"monitor\",\"request_uri\":\"/api/monitor/overview\",\"cnt\":\"461\"},"
+                                + "{\"module\":\"admin\",\"request_uri\":\"/api/admin/user/list\",\"cnt\":\"339\"}]}}}}}";
+                    }
+                    return "{\"code\":200,\"data\":{\"result\":{\"result\":{\"code\":200,\"data\":{\"data\":["
+                            + "{\"operator_id\":\"378852044603129856\",\"operator_name\":\"bean2\",\"cnt\":\"1\"}]}}}}}";
+                });
+
+        AgentDtos.ChatTurnResponse resp = executeDwQuestion(context, question);
+
+        String answer = resp.answer();
+        assertTrue(answer.contains("共 1 人"), answer);
+        assertTrue(answer.contains("bean2"), answer);
+        assertTrue(answer.contains("monitor：461 次"), answer);
+
+        ArgumentCaptor<Map<String, Object>> argsCaptor = ArgumentCaptor.forClass(Map.class);
+        verify(toolExecutor, atLeastOnce()).executeRaw(eq(context.dispatchTool()), argsCaptor.capture(),
+                any(), anyString());
+        List<Map<String, Object>> queryCalls = argsCaptor.getAllValues().stream()
+                .filter(a -> "dw_dataset_query".equals(a.get("actionCode")))
+                .toList();
+        assertTrue(queryCalls.size() >= 2, "至少应有用户分组与模块分组两次查询");
+
+        boolean sawSuccessfulUserQuery = false;
+        boolean sawModuleQueryWithoutActionFilter = false;
+        for (Map<String, Object> call : queryCalls) {
+            Map<String, Object> params = (Map<String, Object>) call.get("params");
+            assertEquals(operationId, params.get("datasetId"), "必须查询同时具备人员/路径/模块/结果能力的数据集");
+            List<Map<String, Object>> filters = (List<Map<String, Object>>) params.get("filters");
+            List<Map<String, Object>> groups = (List<Map<String, Object>>) params.get("groups");
+            boolean userGroup = groups.stream().anyMatch(g -> "operator_id".equals(g.get("field")));
+            boolean uriGroup = groups.stream().anyMatch(g -> "request_uri".equals(g.get("field")));
+            if (userGroup && !uriGroup) {
+                assertTrue(filters.stream().anyMatch(f -> "request_uri".equals(f.get("field"))
+                                && "like".equals(f.get("op")) && "%login%".equals(f.get("value"))),
+                        "用户统计必须限定登录路径: " + filters);
+                assertTrue(filters.stream().anyMatch(f -> "status".equals(f.get("field"))
+                                && "=".equals(f.get("op")) && "1".equals(f.get("value"))),
+                        "登录人数必须排除失败记录（status=1）: " + filters);
+                sawSuccessfulUserQuery = true;
+            }
+            if (uriGroup) {
+                assertTrue(filters.stream().noneMatch(f -> "request_uri".equals(f.get("field"))),
+                        "模块展开不能被登录路径过滤，否则看不到其他模块: " + filters);
+                assertTrue(filters.stream().anyMatch(f -> "operator_id".equals(f.get("field"))
+                                && "=".equals(f.get("op"))),
+                        "模块展开必须限定到已登录用户: " + filters);
+                sawModuleQueryWithoutActionFilter = true;
+            }
+        }
+        assertTrue(sawSuccessfulUserQuery, "必须有一次按成功结果过滤的用户统计");
+        assertTrue(sawModuleQueryWithoutActionFilter, "必须有一次不被登录路径过滤的模块展开");
+    }
+
     @SuppressWarnings("unchecked")
     @Test
     void dwSpecialistShouldDeriveModuleFromUriWhenModuleFieldHoldsPodIp() {
@@ -1368,12 +1461,61 @@ class AgentOrchestratorServiceTest {
 
     private static AiAgentProperties.ActionUriToken actionToken(String token, String uri,
                                                                String fallbackWhenEmpty, String disclosure) {
+        return actionToken(token, uri, fallbackWhenEmpty, disclosure, null);
+    }
+
+    private static AiAgentProperties.ActionUriToken actionToken(String token, String uri,
+                                                               String fallbackWhenEmpty, String disclosure,
+                                                               String outcomeLabel) {
         AiAgentProperties.ActionUriToken item = new AiAgentProperties.ActionUriToken();
         item.setToken(token);
         item.setUri(uri);
         item.setFallbackWhenEmpty(fallbackWhenEmpty);
         item.setDisclosure(disclosure);
+        item.setOutcomeLabel(outcomeLabel);
         return item;
+    }
+
+    private static AiAgentProperties.DatasetCapabilityCue capabilityCue(List<String> terms, List<String> allOf,
+                                                                       List<String> prefer) {
+        AiAgentProperties.DatasetCapabilityCue cue = new AiAgentProperties.DatasetCapabilityCue();
+        cue.setTerms(terms);
+        cue.setAllOf(allOf);
+        cue.setPrefer(prefer);
+        return cue;
+    }
+
+    /** 操作日志认知卡片：人员 / 路径 / 模块 / 结果四类能力齐全 */
+    private static String operationLogCard(String datasetId) {
+        return "{\"datasetId\":\"" + datasetId + "\",\"name\":\"操作日志（ads_ont_operation_log）\","
+                + "\"physicalTable\":\"ads_ont_operation_log\",\"recommendedTimeField\":\"create_time\","
+                + "\"semanticRoles\":[\"PERSON_ID\",\"PERSON_NAME\",\"URI\",\"MODULE\",\"TIME\",\"ENUM\"],"
+                + "\"enumFields\":[{\"name\":\"status\",\"labels\":[\"成功\",\"失败\"]}],"
+                + "\"fields\":["
+                + "{\"name\":\"operator_id\",\"displayName\":\"操作人ID\",\"type\":\"BIGINT\",\"semanticType\":\"DIMENSION\",\"semanticRole\":\"PERSON_ID\"},"
+                + "{\"name\":\"operator_name\",\"displayName\":\"操作人\",\"type\":\"STRING\",\"semanticType\":\"DIMENSION\",\"semanticRole\":\"PERSON_NAME\"},"
+                + "{\"name\":\"request_uri\",\"displayName\":\"请求路径\",\"type\":\"STRING\",\"semanticType\":\"DIMENSION\",\"semanticRole\":\"URI\"},"
+                + "{\"name\":\"module\",\"displayName\":\"模块\",\"type\":\"STRING\",\"semanticType\":\"DIMENSION\",\"semanticRole\":\"MODULE\"},"
+                + "{\"name\":\"status\",\"displayName\":\"结果\",\"type\":\"STRING\",\"semanticType\":\"DIMENSION\",\"semanticRole\":\"ENUM\","
+                + "\"enumValues\":\"{\\\"1\\\":\\\"成功\\\",\\\"0\\\":\\\"失败\\\"}\"},"
+                + "{\"name\":\"create_time\",\"displayName\":\"操作时间\",\"type\":\"DATETIME\",\"semanticType\":\"TIME\",\"semanticRole\":\"TIME\"}"
+                + "]}";
+    }
+
+    /** 访问审计日志：有人员/路径/结果，但没有模块能力 */
+    private static String accessLogCardWithRoles(String datasetId) {
+        return "{\"datasetId\":\"" + datasetId + "\",\"name\":\"访问审计日志（ads_ont_access_log）\","
+                + "\"physicalTable\":\"ads_ont_access_log\",\"recommendedTimeField\":\"create_time\","
+                + "\"semanticRoles\":[\"PERSON_ID\",\"PERSON_NAME\",\"URI\",\"TIME\",\"ENUM\"],"
+                + "\"enumFields\":[{\"name\":\"success\",\"labels\":[\"成功\",\"失败\"]}],"
+                + "\"fields\":["
+                + "{\"name\":\"user_id\",\"displayName\":\"用户ID\",\"type\":\"BIGINT\",\"semanticType\":\"DIMENSION\",\"semanticRole\":\"PERSON_ID\"},"
+                + "{\"name\":\"username\",\"displayName\":\"用户名\",\"type\":\"STRING\",\"semanticType\":\"DIMENSION\",\"semanticRole\":\"PERSON_NAME\"},"
+                + "{\"name\":\"access_uri\",\"displayName\":\"访问URI\",\"type\":\"STRING\",\"semanticType\":\"DIMENSION\",\"semanticRole\":\"URI\"},"
+                + "{\"name\":\"success\",\"displayName\":\"是否成功\",\"type\":\"STRING\",\"semanticType\":\"DIMENSION\",\"semanticRole\":\"ENUM\","
+                + "\"enumValues\":\"{\\\"1\\\":\\\"成功\\\",\\\"0\\\":\\\"失败\\\"}\"},"
+                + "{\"name\":\"create_time\",\"displayName\":\"访问时间\",\"type\":\"DATETIME\",\"semanticType\":\"TIME\",\"semanticRole\":\"TIME\"}"
+                + "]}";
     }
 
     /** 访问审计数据集的认知卡片：列名/枚举/时间字段都由数据集声明，测试只提供事实 */

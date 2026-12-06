@@ -1,0 +1,143 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.agent.mapper.AiContentVersionMapper">
+
+    <sql id="columns">
+        id, tenant_id, content_type, content_code, version, body, checksum, status,
+        change_note, created_by, published_by, published_at, archived_at,
+        rolled_back_from, deleted, created_at, updated_at
+    </sql>
+
+    <select id="findPublished" resultType="com.aidemo.api.agent.entity.AiContentVersion">
+        SELECT <include refid="columns"/>
+        FROM ai_content_version
+        WHERE tenant_id = #{tenantId}
+          AND content_type = #{contentType}
+          AND content_code = #{contentCode}
+          AND status = 'PUBLISHED'
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="listPublishedByType" resultType="com.aidemo.api.agent.entity.AiContentVersion">
+        SELECT <include refid="columns"/>
+        FROM ai_content_version
+        WHERE tenant_id = #{tenantId}
+          AND content_type = #{contentType}
+          AND status = 'PUBLISHED'
+          AND deleted = 0
+    </select>
+
+    <select id="listVersions" resultType="com.aidemo.api.agent.entity.AiContentVersion">
+        SELECT <include refid="columns"/>
+        FROM ai_content_version
+        WHERE tenant_id = #{tenantId}
+          AND content_type = #{contentType}
+          AND content_code = #{contentCode}
+          AND deleted = 0
+        ORDER BY version DESC
+    </select>
+
+    <select id="findVersion" resultType="com.aidemo.api.agent.entity.AiContentVersion">
+        SELECT <include refid="columns"/>
+        FROM ai_content_version
+        WHERE tenant_id = #{tenantId}
+          AND content_type = #{contentType}
+          AND content_code = #{contentCode}
+          AND version = #{version}
+          AND deleted = 0
+    </select>
+
+    <select id="maxVersion" resultType="java.lang.Integer">
+        SELECT MAX(version)
+        FROM ai_content_version
+        WHERE tenant_id = #{tenantId}
+          AND content_type = #{contentType}
+          AND content_code = #{contentCode}
+    </select>
+
+    <insert id="insert">
+        INSERT INTO ai_content_version
+            (id, tenant_id, content_type, content_code, version, body, checksum,
+             status, change_note, created_by, published_by, published_at,
+             archived_at, rolled_back_from, deleted)
+        VALUES
+            (#{id}, #{tenantId}, #{contentType}, #{contentCode}, #{version}, #{body}, #{checksum},
+             #{status}, #{changeNote}, #{createdBy}, #{publishedBy}, #{publishedAt},
+             #{archivedAt}, #{rolledBackFrom}, 0)
+    </insert>
+
+    <update id="archivePublished">
+        UPDATE ai_content_version
+        SET status = 'ARCHIVED',
+            archived_at = NOW()
+        WHERE tenant_id = #{tenantId}
+          AND content_type = #{contentType}
+          AND content_code = #{contentCode}
+          AND status = 'PUBLISHED'
+          AND deleted = 0
+    </update>
+
+    <update id="markPublished">
+        UPDATE ai_content_version
+        SET status = 'PUBLISHED',
+            published_by = #{publishedBy},
+            published_at = NOW(),
+            archived_at = NULL,
+            rolled_back_from = #{rolledBackFrom}
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND deleted = 0
+    </update>
+
+    <update id="archiveById">
+        UPDATE ai_content_version
+        SET status = 'ARCHIVED',
+            archived_at = NOW()
+        WHERE tenant_id = #{tenantId}
+          AND id = #{id}
+          AND deleted = 0
+    </update>
+
+    <insert id="insertLog">
+        INSERT INTO ai_content_change_log
+            (id, tenant_id, content_type, content_code, action,
+             from_version, to_version, operator, reason)
+        VALUES
+            (#{id}, #{tenantId}, #{contentType}, #{contentCode}, #{action},
+             #{fromVersion}, #{toVersion}, #{operator}, #{reason})
+    </insert>
+
+    <select id="listLogs" resultType="com.aidemo.api.agent.entity.AiContentChangeLog">
+        SELECT id, tenant_id, content_type, content_code, action,
+               from_version, to_version, operator, reason, created_at
+        FROM ai_content_change_log
+        WHERE tenant_id = #{tenantId}
+          AND content_type = #{contentType}
+          AND content_code = #{contentCode}
+        ORDER BY id DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="listSummaries" resultType="com.aidemo.api.agent.entity.AiContentSummary">
+        SELECT content_type,
+               content_code,
+               MAX(version) AS max_version,
+               MAX(CASE WHEN status = 'PUBLISHED' THEN version END) AS published_version,
+               COUNT(*) AS version_count,
+               MAX(updated_at) AS updated_at
+        FROM ai_content_version
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+        <if test="contentType != null and contentType != ''">
+          AND content_type = #{contentType}
+        </if>
+        <if test="contentCode != null and contentCode != ''">
+          AND content_code = #{contentCode}
+        </if>
+        GROUP BY content_type, content_code
+        ORDER BY content_type, content_code
+        LIMIT #{limit}
+    </select>
+</mapper>

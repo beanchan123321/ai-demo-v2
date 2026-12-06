@@ -248,6 +248,12 @@ public class AiAgentConfigValidator implements InitializingBean {
         if (governance != null) {
             requirePositive(missing, "ai-agent.tool-governance.timeout-ms", governance.getTimeoutMs());
         }
+
+        AiAgentProperties.ContentVersioning contentVersioning = properties.getContentVersioning();
+        if (contentVersioning != null) {
+            requirePositive(missing, "ai-agent.content-versioning.cache-ttl-seconds",
+                    contentVersioning.getCacheTtlSeconds());
+        }
     }
 
     private static void requireText(List<String> missing, String key, String value) {

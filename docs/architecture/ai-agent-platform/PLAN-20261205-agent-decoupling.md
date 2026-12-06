@@ -71,9 +71,10 @@
 | B6 | 本体缺口补齐（按矩阵拆子批） | Phase 4 | done（ADV-208 Story） | 8 个子批全部完成：B6-1（ADV-209）、B6-2a（ADV-205）、B6-2b（ADV-207）、B6-3（ADV-211/212）、B6-4（ADV-230）、B6-5（ADV-231）、B6-6（ADV-236）、B6-7（ADV-228）/ B6-7b（ADV-229）、B6-8（ADV-237），详见 §B6 子批进度 |
 | B7 | 提示词单一事实源整合 | Phase 5 | done（ADV-233 / ADV-234 / ADV-235） | B7-1 通用规则改 `ai-agent.prompt-fragments` + V29 幂等去重；B7-2 配置类默认值清零 + 启动期校验 + 回归闸门（台账债务 217→103）；B7-3 意图/评测提示词与 DTO 校验文案外置（台账债务 103→81） |
 | B8 | 治理工具关闭态 | Phase 5 | done（ADV-238） | 校验器与 JSON Schema 同步支持合法关闭态 + `scope.write_by_unit` + `web-build` 登记；规范正文待提案 PROP-20261206-AGENT-CLOSED-STATE-01 批准 |
-| B9 | Nacos 热更新评估 | 独立 | done（ADV-239） | 结论：不加 `@RefreshScope`；结构配置重启发布、话术/提示词走 DB 版本化、少量调参走订阅+校验+原子替换。见 [B9 评估](./B9-nacos-hot-refresh-evaluation-20261206.md) |
+| B9 | Nacos 热更新评估 | 独立 | done（ADV-239 / ADV-243） | 结论：不加 `@RefreshScope`；结构配置重启发布、话术/提示词走 DB 版本化、少量调参走订阅+校验+原子替换。网关侧按「订阅 ConfigService + 重绑定 @ConfigurationProperties」落地 `NacosConfigHotRefresher` 并实测（移除配置 200→401、恢复 401→200）。见 [B9 评估](./B9-nacos-hot-refresh-evaluation-20261206.md) |
 | B10 | 意图识别模型化 | 独立 | done（另立计划） | 已迁到可配置模型路由 + 提示词外置 + 评测集，见 [B10/B11 计划](./PLAN-20261205-b10-b11.md)；换模型仍属独立技术选型 |
 | B11 | 前端整体改版 | 独立 | done（另立计划） | 全站 IA/令牌/逐域推广 + 质量收口，见 [B10/B11 计划](./PLAN-20261205-b10-b11.md)；B4 只补语义角色声明，不在本批范围内 |
+| B12 | 内容型配置版本化 | Phase 5 | done（ADV-244） | `ai_content_version` / `ai_content_change_log` + 发布/回滚/归档/审计 + 读侧 TTL 缓存；管理接口 `/api/agent/contents/**` 与 `agent:content:manage` 权限登记。见 [B12](./B12-content-versioning-20261206.md) |
 
 ### B0：编排失败/澄清/熔断话术外置（Phase 3，ADV-198）
 
@@ -404,6 +405,14 @@ B3 台账把待收敛项分成了三类，B7 一并承接（收敛后台账条�
 4. **证据口径**：PLAN 原记录的 `Refresh keys changed: []` 在 SCA 2025.1.0.0 的 jar 中不存在，可能来自旧版本/旧镜像；结论以当前版本代码路径为准，正式实施前按评估文档 §3.4 做一次运行期判定实验。
 5. **附带发现**：`gateway/admin-gateway` 的 `@RefreshScope` 与同样 `config.import` 组合，仓库内无刷新验证用例，可能同样不生效；已登记发现池，另立任务实测。
 6. **边界**：只新增评估文档并更新本计划；未改 `api/**`、`web/**`、`ops/**`、`pom.xml`，运行期行为零变更。
+
+**实施结果（ADV-243，2026-12-06）**
+
+1. `admin-gateway` 新增 `NacosConfigHotRefresher`：应用就绪后直接订阅 `ConfigService`，把最新 YAML 展平后用 `Binder` 重绑定 `@ConfigurationProperties`，不依赖 `@RefreshScope`。
+2. **首轮复验发现回滚**：重绑定后 `NacosContextRefresher` 仍会发布一次 `RefreshEvent`（日志 `Refresh keys changed: []`），`ConfigurationPropertiesRebinder` 按 Environment 旧值重绑，约 3 秒后把新白名单覆盖回去；只在 0.5 秒内观察会误判成功。
+3. **修复口径**：把本次显式变更的键展平（List → `key[0..n]`）写入 Environment 最高优先级覆盖层 `nacosHotRefreshOverrides`，只覆盖变更键、不整体压过环境变量；后续任何重绑定都读到 Nacos 最新值。
+4. **端到端证据**：移除 `/api/admin/config/public` 后 5 秒、9 秒均为 401；恢复后 5 秒、9 秒均为 200，不再回滚；`admin-gateway` 全量 49 例 0 失败。
+5. **配置落点**：`admin-gateway.yaml` 的 `gateway.auth.whitelist-paths` 作为 Nacos 主配置，代码内默认值仅作兜底；`aidemo.nacos-hot-refresh.data-ids` 声明订阅顺序。
 
 ### 批间固定回归卡
 

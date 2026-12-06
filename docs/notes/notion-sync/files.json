@@ -419,5 +419,23 @@
         "mode":  "pending_sync",
         "notion_url":  "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
         "note":  "NOT_RUN：待补 RoleGroup 本体建模与 18 个 Admin 平台工具闭环索引行"
+    },
+    {
+        "repo":  "docs/architecture/ai-agent-platform/B12-content-versioning-20261206.md",
+        "notion":  "02 · 架构与决策",
+        "status":  "synced",
+        "synced_at":  "2026-12-06T10:45:00+08:00",
+        "mode":  "index_row",
+        "notion_url":  "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
+        "note":  "ADV-244：内容型配置版本化索引行（ai_content_version / ai_content_change_log、/api/agent/contents/**、agent:content:manage）；主控代登记"
+    },
+    {
+        "repo":  "docs/architecture/ai-agent-platform/B9-nacos-hot-refresh-evaluation-20261206.md",
+        "notion":  "02 · 架构与决策",
+        "status":  "synced",
+        "synced_at":  "2026-12-06T10:45:00+08:00",
+        "mode":  "index_row",
+        "notion_url":  "https://app.notion.com/p/41ec164a7ba081b68f0af0e5d9c5a798",
+        "note":  "ADV-243：admin-gateway Nacos 热刷新实测结论（移除 200→401、恢复 401→200）并入 B12 索引行说明"
     }
 ]

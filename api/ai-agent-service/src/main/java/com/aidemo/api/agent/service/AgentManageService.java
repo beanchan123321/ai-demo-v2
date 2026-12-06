@@ -31,6 +31,7 @@ public class AgentManageService {
     private final SnowflakeIdGenerator idGenerator;
     private final ObjectMapper objectMapper;
     private final AgentErrorMessages errors;
+    private final ContentVersionService contentVersionService;
 
     public List<AgentDetailVO> list(AgentDtos.AgentQueryReq req) {
         long tenantId = TenantContext.require().tenantId();
@@ -65,6 +66,7 @@ public class AgentManageService {
         applyFields(entity, req);
         agentMapper.insert(entity);
         syncRelations(tenantId, entity.getId(), req.getSkillIds(), req.getToolCodes());
+        syncPrompt(tenantId, entity);
         log.info("创建智能体: tenantId={}, id={}, code={}, roleType={}",
                 tenantId, entity.getId(), entity.getCode(), entity.getRoleType());
         return detail(entity.getId());
@@ -83,6 +85,7 @@ public class AgentManageService {
         applyFields(existing, req);
         agentMapper.update(existing);
         syncRelations(tenantId, existing.getId(), req.getSkillIds(), req.getToolCodes());
+        syncPrompt(tenantId, existing);
         log.info("更新智能体: tenantId={}, id={}, code={}", tenantId, existing.getId(), existing.getCode());
         return detail(existing.getId());
     }
@@ -141,6 +144,10 @@ public class AgentManageService {
     private AgentDetailVO toDetail(long tenantId, AiAgent agent) {
         AgentDetailVO vo = new AgentDetailVO();
         BeanUtils.copyProperties(agent, vo);
+        if (contentVersionService != null) {
+            vo.setSystemPrompt(contentVersionService.resolve(tenantId,
+                    ContentVersionService.TYPE_AGENT_PROMPT, agent.getCode(), agent.getSystemPrompt()));
+        }
         try {
             vo.setKbIds(objectMapper.readValue(
                     agent.getKbIdsJson() == null ? "[]" : agent.getKbIdsJson(),
@@ -151,5 +158,13 @@ public class AgentManageService {
         vo.setSkillIds(agentMapper.listSkillIds(tenantId, agent.getId()));
         vo.setToolCodes(agentMapper.listToolCodes(tenantId, agent.getId()));
         return vo;
+    }
+
+    private void syncPrompt(long tenantId, AiAgent agent) {
+        if (contentVersionService == null) {
+            return;
+        }
+        contentVersionService.syncPublishedBody(tenantId, ContentVersionService.TYPE_AGENT_PROMPT,
+                agent.getCode(), agent.getSystemPrompt(), TenantContext.require().username());
     }
 }
