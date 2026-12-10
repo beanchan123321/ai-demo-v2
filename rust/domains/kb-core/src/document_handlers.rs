@@ -297,7 +297,7 @@ async fn create_document(
         .filter(|&v| v > 0)
         .ok_or_else(|| GatewayError::BadRequest("kbId 不能为空".to_string()))?;
     let title = req.title.trim();
-    if title.is_empty() || title.len() > 256 {
+    if title.is_empty() || title.chars().count() > 256 {
         return Err(GatewayError::BadRequest("文档标题不能为空且不能超过256字符".to_string()));
     }
 
@@ -462,11 +462,8 @@ async fn upload_document(
         }
     }
 
-    let ext = filename
-        .rsplit('.')
-        .next()
-        .unwrap_or("txt")
-        .to_ascii_lowercase();
+    crate::cleaning::validate_file_security(&filename, &file_bytes)?;
+    let ext = sanitize_file_ext(&filename);
     let doc_id = next_snowflake_id();
     let dir = std::path::PathBuf::from(&state.config.upload_dir);
     let _ = tokio::fs::create_dir_all(&dir).await;
@@ -509,7 +506,7 @@ async fn update_document(
 ) -> Result<Json<ApiResponse<serde_json::Value>>, GatewayError> {
     let caller = extract_kb_caller(&headers, &state.internal_auth, state.config.default_tenant_id)?;
     let title = req.title.trim();
-    if title.is_empty() || title.len() > 256 {
+    if title.is_empty() || title.chars().count() > 256 {
         return Err(GatewayError::BadRequest("文档标题不能为空且不能超过256字符".to_string()));
     }
 
@@ -899,8 +896,9 @@ async fn upload_new_version(
         return Err(GatewayError::BadRequest("新版文件不能为空".to_string()));
     }
 
+    crate::cleaning::validate_file_security(&filename, &file_bytes)?;
     let new_id = next_snowflake_id();
-    let ext = filename.rsplit('.').next().unwrap_or("txt").to_ascii_lowercase();
+    let ext = sanitize_file_ext(&filename);
     let dir = std::path::PathBuf::from(&state.config.upload_dir);
     let _ = tokio::fs::create_dir_all(&dir).await;
     let stored_path = dir.join(format!("{}_{}_v{}.{}", caller.tenant_id, new_id, old_ver + 1, ext));
@@ -1512,6 +1510,22 @@ async fn enqueue_async_task(
     .await
     .map_err(|e| GatewayError::Internal(format!("enqueue kb_async_task failed: {}", e)))?;
     Ok(())
+}
+
+
+fn sanitize_file_ext(filename: &str) -> String {
+    let raw = filename.rsplit('.').next().unwrap_or("txt");
+    let clean: String = raw
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .take(12)
+        .collect::<String>()
+        .to_ascii_lowercase();
+    if clean.is_empty() {
+        "txt".to_string()
+    } else {
+        clean
+    }
 }
 
 #[cfg(test)]

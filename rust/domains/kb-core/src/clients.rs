@@ -7,7 +7,9 @@ use crate::{AiGatewayClientConfig, EsClientConfig, MilvusClientConfig};
 use gateway_kernel::{GatewayError, HEADER_INTERNAL_TOKEN};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::sync::Arc;
 use std::time::Duration;
+use tokio::sync::RwLock;
 use tracing::warn;
 
 /// 单路召回命中项（Milvus / ES / MySQL 统一中间表示）。
@@ -20,6 +22,33 @@ pub struct EngineHit {
     pub content: String,
     pub score: f64,
     pub source: String,
+}
+
+/// 知识切片双写索引记录（供 `FAST_INDEX` Worker 同步至 ES 与 Milvus）。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChunkIndexRecord {
+    pub chunk_id: i64,
+    pub tenant_id: i64,
+    pub kb_id: i64,
+    pub doc_id: i64,
+    pub doc_status: String,
+    pub content: String,
+    pub window_content: String,
+    pub section_path: Option<String>,
+}
+
+/// Wiki 词条 ES 索引记录（供 `SLOW_SEMANTIC` Worker 同步至 `kb_wiki_idx`）。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WikiIndexRecord {
+    pub wiki_id: i64,
+    pub tenant_id: i64,
+    pub kb_id: i64,
+    pub title: String,
+    pub summary: String,
+    pub approval_status: String,
+    pub perm_bucket_hash: String,
 }
 
 /// 语义层元数据索引文档（隔离于 `bizScene=SEMANTIC_LAYER`）。
@@ -56,7 +85,7 @@ pub struct SemanticHitRecord {
     pub source: String,
 }
 
-/// `ai-gateway-service` HTTP 客户端：支持 Embedding、Cross-Encoder Rerank 与流式对话。
+/// `ai-gateway-service` HTTP 客户端：支持 Embedding、Rerank、非流式与流式对话。
 #[derive(Clone)]
 pub struct AiGatewayClient {
     pub config: AiGatewayClientConfig,
@@ -86,7 +115,7 @@ impl AiGatewayClient {
         let resp = self
             .http
             .post(&url)
-            .timeout(Duration::from_secs(15))
+            .timeout(Duration::from_secs(20))
             .header("X-Gateway-Verified", "1")
             .header(HEADER_INTERNAL_TOKEN, &self.internal_token)
             .json(&json!({
@@ -188,6 +217,64 @@ impl AiGatewayClient {
         Ok(scores)
     }
 
+    /// 调用 `POST /v1/chat/completions`（非流式）用于 Wiki 合成、问句改写与意图分类。
+    pub async fn chat_complete(
+        &self,
+        logic_code: Option<&str>,
+        system_prompt: &str,
+        user_query: &str,
+        temperature: f64,
+    ) -> Result<String, GatewayError> {
+        let model = logic_code
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or(&self.config.chat_strong_logic_code);
+        let url = format!(
+            "{}/v1/chat/completions",
+            self.config.base_url.trim_end_matches('/')
+        );
+        let resp = self
+            .http
+            .post(&url)
+            .timeout(Duration::from_secs(self.config.timeout_secs.max(45)))
+            .header("X-Gateway-Verified", "1")
+            .header(HEADER_INTERNAL_TOKEN, &self.internal_token)
+            .json(&json!({
+                "model": model,
+                "stream": false,
+                "temperature": temperature,
+                "messages": [
+                    { "role": "system", "content": system_prompt },
+                    { "role": "user", "content": user_query }
+                ]
+            }))
+            .send()
+            .await
+            .map_err(|e| GatewayError::ServiceUnavailable(format!("chat complete failed: {}", e)))?;
+
+        if !resp.status().is_success() {
+            return Err(GatewayError::ServiceUnavailable(format!(
+                "chat complete status {}",
+                resp.status()
+            )));
+        }
+
+        let body: Value = resp
+            .json()
+            .await
+            .map_err(|e| GatewayError::Internal(format!("chat complete parse failed: {}", e)))?;
+
+        let content = body
+            .get("choices")
+            .and_then(|c| c.get(0))
+            .and_then(|c| c.get("message"))
+            .and_then(|m| m.get("content"))
+            .and_then(|s| s.as_str())
+            .unwrap_or("")
+            .trim()
+            .to_string();
+        Ok(content)
+    }
+
     /// 调用 `POST /v1/chat/completions`（`stream: true`）返回原始流式 HTTP 响应。
     pub async fn chat_stream(
         &self,
@@ -232,7 +319,7 @@ impl AiGatewayClient {
     }
 }
 
-/// Elasticsearch REST 客户端（BM25 召回 + 语义层元数据读写）。
+/// Elasticsearch REST 客户端（BM25 召回 + 切片/Wiki 写入 + 语义层元数据读写）。
 #[derive(Clone)]
 pub struct EsClient {
     pub config: EsClientConfig,
@@ -250,6 +337,143 @@ impl EsClient {
         } else {
             req
         }
+    }
+
+    /// 批量写入切片文档至 `kb_chunk_idx`。
+    pub async fn bulk_upsert_chunks(
+        &self,
+        chunks: &[ChunkIndexRecord],
+    ) -> Result<usize, GatewayError> {
+        if !self.config.enabled || chunks.is_empty() {
+            return Ok(0);
+        }
+        let mut ndjson = String::new();
+        for c in chunks {
+            let meta = json!({
+                "index": {
+                    "_index": self.config.chunk_index,
+                    "_id": c.chunk_id.to_string()
+                }
+            });
+            let payload = json!({
+                "chunk_id": c.chunk_id,
+                "tenant_id": c.tenant_id,
+                "kb_id": c.kb_id,
+                "doc_id": c.doc_id,
+                "doc_status": c.doc_status,
+                "content": c.content,
+                "window_content": c.window_content,
+                "section_path": c.section_path.as_deref().unwrap_or("")
+            });
+            ndjson.push_str(&meta.to_string());
+            ndjson.push('\n');
+            ndjson.push_str(&payload.to_string());
+            ndjson.push('\n');
+        }
+
+        let url = format!("{}/_bulk?refresh=wait_for", self.config.base_url.trim_end_matches('/'));
+        let resp = self
+            .apply_auth(
+                self.http
+                    .post(&url)
+                    .timeout(Duration::from_secs(15))
+                    .header("Content-Type", "application/x-ndjson")
+                    .body(ndjson),
+            )
+            .send()
+            .await
+            .map_err(|e| GatewayError::ServiceUnavailable(format!("es chunk bulk failed: {}", e)))?;
+
+        if !resp.status().is_success() {
+            return Err(GatewayError::ServiceUnavailable(format!(
+                "es chunk bulk status {}",
+                resp.status()
+            )));
+        }
+        Ok(chunks.len())
+    }
+
+    /// 按 `tenant_id` 与 `doc_id` 清理 `kb_chunk_idx` 中的历史切片。
+    pub async fn delete_chunks_by_doc(
+        &self,
+        tenant_id: i64,
+        doc_id: i64,
+    ) -> Result<(), GatewayError> {
+        if !self.config.enabled {
+            return Ok(());
+        }
+        let url = format!(
+            "{}/{}/_delete_by_query?conflicts=proceed&refresh=true",
+            self.config.base_url.trim_end_matches('/'),
+            self.config.chunk_index
+        );
+        let body = json!({
+            "query": {
+                "bool": {
+                    "filter": [
+                        { "term": { "tenant_id": tenant_id } },
+                        { "term": { "doc_id": doc_id } }
+                    ]
+                }
+            }
+        });
+        let resp = self
+            .apply_auth(
+                self.http
+                    .post(&url)
+                    .timeout(Duration::from_secs(10))
+                    .json(&body),
+            )
+            .send()
+            .await
+            .map_err(|e| GatewayError::ServiceUnavailable(format!("es delete_by_query failed: {}", e)))?;
+
+        if !resp.status().is_success() && resp.status().as_u16() != 404 {
+            return Err(GatewayError::ServiceUnavailable(format!(
+                "es delete_by_query status {}",
+                resp.status()
+            )));
+        }
+        Ok(())
+    }
+
+    /// 将单条 Wiki 词条写入 `kb_wiki_idx`。
+    pub async fn upsert_wiki(&self, rec: &WikiIndexRecord) -> Result<(), GatewayError> {
+        if !self.config.enabled {
+            return Ok(());
+        }
+        let url = format!(
+            "{}/{}/_doc/{}?refresh=wait_for",
+            self.config.base_url.trim_end_matches('/'),
+            self.config.wiki_index,
+            rec.wiki_id
+        );
+        let resp = self
+            .apply_auth(
+                self.http
+                    .put(&url)
+                    .timeout(Duration::from_secs(10))
+                    .json(&json!({
+                        "wiki_id": rec.wiki_id,
+                        "tenant_id": rec.tenant_id,
+                        "kb_id": rec.kb_id,
+                        "title": rec.title,
+                        "summary": rec.summary,
+                        "approval_status": rec.approval_status,
+                        "perm_bucket_hash": rec.perm_bucket_hash
+                    })),
+            )
+            .send()
+            .await
+            .map_err(|e| GatewayError::ServiceUnavailable(format!("es wiki upsert failed: {}", e)))?;
+
+        if !resp.status().is_success() {
+            return Err(GatewayError::ServiceUnavailable(format!(
+                "es wiki upsert status {}",
+                resp.status()
+            )));
+        }
+        Ok(())
     }
 
     /// 在 `kb_chunk_idx` 上执行带租户/空间/状态前置过滤的 BM25 检索。
@@ -528,18 +752,110 @@ impl EsClient {
         }
         Ok(out)
     }
+
+    /// 聚合高频关键词分布（供 `/api/kb/insights/keyword-distribution` 优先使用 ES 聚合）。
+    pub async fn aggregate_top_keywords(
+        &self,
+        tenant_id: i64,
+        kb_id: Option<i64>,
+        top_n: usize,
+    ) -> Result<Vec<(String, i64)>, GatewayError> {
+        if !self.config.enabled {
+            return Ok(Vec::new());
+        }
+        let mut filters = vec![json!({ "term": { "tenant_id": tenant_id } })];
+        if let Some(kid) = kb_id.filter(|&v| v > 0) {
+            filters.push(json!({ "term": { "kb_id": kid } }));
+        }
+        let body = json!({
+            "size": 0,
+            "query": { "bool": { "filter": filters } },
+            "aggs": {
+                "top_keywords": {
+                    "terms": {
+                        "field": "content",
+                        "size": top_n.clamp(1, 100)
+                    }
+                }
+            }
+        });
+        let url = format!(
+            "{}/{}/_search",
+            self.config.base_url.trim_end_matches('/'),
+            self.config.chunk_index
+        );
+        let resp = self
+            .apply_auth(
+                self.http
+                    .post(&url)
+                    .timeout(Duration::from_secs(4))
+                    .json(&body),
+            )
+            .send()
+            .await
+            .map_err(|e| GatewayError::ServiceUnavailable(format!("es keyword agg failed: {}", e)))?;
+
+        if !resp.status().is_success() {
+            return Ok(Vec::new());
+        }
+        let val: Value = resp
+            .json()
+            .await
+            .map_err(|e| GatewayError::Internal(format!("es keyword agg parse failed: {}", e)))?;
+        let buckets = val
+            .get("aggregations")
+            .and_then(|a| a.get("top_keywords"))
+            .and_then(|t| t.get("buckets"))
+            .and_then(|b| b.as_array())
+            .cloned()
+            .unwrap_or_default();
+
+        let mut out = Vec::with_capacity(buckets.len());
+        for b in buckets {
+            if let (Some(key), Some(cnt)) = (
+                b.get("key").and_then(|v| v.as_str()),
+                b.get("doc_count").and_then(|v| v.as_i64()),
+            ) {
+                let k = key.trim();
+                if k.chars().count() >= 2 && k.chars().count() <= 24 {
+                    out.push((k.to_string(), cnt));
+                }
+            }
+        }
+        Ok(out)
+    }
 }
 
-/// Milvus REST v2 客户端（向量召回 + 语义层向量读写）。
+/// Milvus REST v2 客户端（切片向量写入/清理/召回 + 语义层向量读写）。
 #[derive(Clone)]
 pub struct MilvusClient {
     pub config: MilvusClientConfig,
     http: reqwest::Client,
+    active_collection: Arc<RwLock<String>>,
 }
 
 impl MilvusClient {
     pub fn new(config: MilvusClientConfig, http: reqwest::Client) -> Self {
-        Self { config, http }
+        let active_collection = Arc::new(RwLock::new(config.collection.clone()));
+        Self {
+            config,
+            http,
+            active_collection,
+        }
+    }
+
+    /// 获取当前生效的在线向量集合名（支持蓝绿热切换）。
+    pub async fn active_collection_name(&self) -> String {
+        self.active_collection.read().await.clone()
+    }
+
+    /// 热切换当前在线向量集合名（无需重启进程）。
+    pub async fn set_active_collection(&self, collection: impl Into<String>) {
+        let next = collection.into();
+        if !next.trim().is_empty() {
+            let mut guard = self.active_collection.write().await;
+            *guard = next.trim().to_string();
+        }
     }
 
     fn apply_auth(&self, req: reqwest::RequestBuilder) -> reqwest::RequestBuilder {
@@ -548,6 +864,97 @@ impl MilvusClient {
         } else {
             req
         }
+    }
+
+    /// 批量写入知识切片向量至 `kb_chunk_vec`。
+    pub async fn upsert_chunks(
+        &self,
+        chunks: &[ChunkIndexRecord],
+        vectors: &[Vec<f32>],
+    ) -> Result<usize, GatewayError> {
+        if !self.config.enabled || chunks.is_empty() || chunks.len() != vectors.len() {
+            return Ok(0);
+        }
+        let rows: Vec<Value> = chunks
+            .iter()
+            .zip(vectors.iter())
+            .map(|(c, v)| {
+                json!({
+                    "chunk_id": c.chunk_id,
+                    "tenant_id": c.tenant_id,
+                    "kb_id": c.kb_id,
+                    "doc_id": c.doc_id,
+                    "doc_status": c.doc_status,
+                    "content": c.content,
+                    "vector": v
+                })
+            })
+            .collect();
+
+        let collection = self.active_collection_name().await;
+        let url = format!(
+            "{}/v2/vectordb/entities/upsert",
+            self.config.uri.trim_end_matches('/')
+        );
+        let resp = self
+            .apply_auth(
+                self.http
+                    .post(&url)
+                    .timeout(Duration::from_secs(15))
+                    .json(&json!({
+                        "collectionName": collection,
+                        "data": rows
+                    })),
+            )
+            .send()
+            .await
+            .map_err(|e| GatewayError::ServiceUnavailable(format!("milvus chunk upsert failed: {}", e)))?;
+
+        if !resp.status().is_success() {
+            return Err(GatewayError::ServiceUnavailable(format!(
+                "milvus chunk upsert status {}",
+                resp.status()
+            )));
+        }
+        Ok(chunks.len())
+    }
+
+    /// 按 `tenant_id` 与 `doc_id` 删除 `kb_chunk_vec` 中的旧切片向量。
+    pub async fn delete_chunks_by_doc(
+        &self,
+        tenant_id: i64,
+        doc_id: i64,
+    ) -> Result<(), GatewayError> {
+        if !self.config.enabled {
+            return Ok(());
+        }
+        let collection = self.active_collection_name().await;
+        let filter = format!("tenant_id == {} && doc_id == {}", tenant_id, doc_id);
+        let url = format!(
+            "{}/v2/vectordb/entities/delete",
+            self.config.uri.trim_end_matches('/')
+        );
+        let resp = self
+            .apply_auth(
+                self.http
+                    .post(&url)
+                    .timeout(Duration::from_secs(10))
+                    .json(&json!({
+                        "collectionName": collection,
+                        "filter": filter
+                    })),
+            )
+            .send()
+            .await
+            .map_err(|e| GatewayError::ServiceUnavailable(format!("milvus delete failed: {}", e)))?;
+
+        if !resp.status().is_success() {
+            return Err(GatewayError::ServiceUnavailable(format!(
+                "milvus delete status {}",
+                resp.status()
+            )));
+        }
+        Ok(())
     }
 
     /// 在 `kb_chunk_vec` 上执行标量前置过滤向量检索。
@@ -571,12 +978,13 @@ impl MilvusClient {
             "tenant_id == {} && kb_id in [{}] && doc_status == \"ACTIVE\"",
             tenant_id, kb_csv
         );
+        let collection = self.active_collection_name().await;
         let url = format!(
             "{}/v2/vectordb/entities/search",
             self.config.uri.trim_end_matches('/')
         );
         let body = json!({
-            "collectionName": self.config.collection,
+            "collectionName": collection,
             "data": [vector],
             "limit": top_k.clamp(1, 100),
             "filter": filter,
