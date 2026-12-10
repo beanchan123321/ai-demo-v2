@@ -596,7 +596,7 @@ fn build_sorted_routes(
         })
         .collect();
     // Longest prefix first to prevent shadowing
-    routes.sort_by(|a, b| b.path_prefix.len().cmp(&a.path_prefix.len()));
+    routes.sort_by_key(|a| std::cmp::Reverse(a.path_prefix.len()));
     routes
 }
 
