@@ -156,6 +156,9 @@ impl GatewayError {
 impl IntoResponse for GatewayError {
     fn into_response(self) -> Response {
         let (status, code) = self.status_and_code();
+        if status.is_server_error() {
+            tracing::error!(status = %status.as_u16(), error = %self, "gateway server error");
+        }
         let allow_header = match &self {
             GatewayError::MethodNotAllowed { allow, .. } => Some(allow.clone()),
             _ => None,

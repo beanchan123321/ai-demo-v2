@@ -17,6 +17,7 @@ pub struct DwDatasource {
     #[serde(rename = "type")]
     #[sqlx(rename = "type")]
     pub ds_type: String,
+    #[sqlx(try_from = "SqlText")]
     pub configuration: String,
     pub status: Option<String>,
     pub version: Option<String>,
@@ -51,6 +52,7 @@ pub struct DwDatasetTable {
     #[serde(rename = "type")]
     #[sqlx(rename = "type")]
     pub table_type: String,
+    #[sqlx(try_from = "OptSqlText")]
     pub info: Option<String>,
     pub doris_sync: Option<i8>,
     pub doris_table: Option<String>,
@@ -635,4 +637,61 @@ pub struct SyncTaskRequest {
     pub cron_expression: Option<String>,
     pub incremental_column: Option<String>,
     pub exclude_columns: Option<String>,
+}
+
+
+/// 兼容 MySQL/MariaDB `utf8mb4_bin` 排序规则下 `LONGTEXT`/`TEXT` 在二进制协议中被标记为 `BLOB` 的解码包装器。
+#[derive(Debug, Clone, Default)]
+pub struct SqlText(pub String);
+
+impl sqlx::Type<sqlx::MySql> for SqlText {
+    fn type_info() -> sqlx::mysql::MySqlTypeInfo {
+        <String as sqlx::Type<sqlx::MySql>>::type_info()
+    }
+    fn compatible(ty: &sqlx::mysql::MySqlTypeInfo) -> bool {
+        <String as sqlx::Type<sqlx::MySql>>::compatible(ty)
+            || <Vec<u8> as sqlx::Type<sqlx::MySql>>::compatible(ty)
+    }
+}
+
+impl<'r> sqlx::Decode<'r, sqlx::MySql> for SqlText {
+    fn decode(
+        value: sqlx::mysql::MySqlValueRef<'r>,
+    ) -> Result<Self, sqlx::error::BoxDynError> {
+        let bytes = <Vec<u8> as sqlx::Decode<'r, sqlx::MySql>>::decode(value)?;
+        Ok(SqlText(String::from_utf8_lossy(&bytes).into_owned()))
+    }
+}
+
+impl From<SqlText> for String {
+    fn from(v: SqlText) -> Self {
+        v.0
+    }
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct OptSqlText(pub Option<String>);
+
+impl sqlx::Type<sqlx::MySql> for OptSqlText {
+    fn type_info() -> sqlx::mysql::MySqlTypeInfo {
+        <String as sqlx::Type<sqlx::MySql>>::type_info()
+    }
+    fn compatible(ty: &sqlx::mysql::MySqlTypeInfo) -> bool {
+        <SqlText as sqlx::Type<sqlx::MySql>>::compatible(ty)
+    }
+}
+
+impl<'r> sqlx::Decode<'r, sqlx::MySql> for OptSqlText {
+    fn decode(
+        value: sqlx::mysql::MySqlValueRef<'r>,
+    ) -> Result<Self, sqlx::error::BoxDynError> {
+        let opt = <Option<SqlText> as sqlx::Decode<'r, sqlx::MySql>>::decode(value)?;
+        Ok(OptSqlText(opt.map(|s| s.0)))
+    }
+}
+
+impl From<OptSqlText> for Option<String> {
+    fn from(v: OptSqlText) -> Self {
+        v.0
+    }
 }
