@@ -508,7 +508,7 @@ impl Sm4Codec {
         let pad_len = block_size - (plaintext.len() % block_size);
         let mut padded = Vec::with_capacity(plaintext.len() + pad_len);
         padded.extend_from_slice(plaintext);
-        padded.extend(std::iter::repeat(pad_len as u8).take(pad_len));
+        padded.extend(std::iter::repeat_n(pad_len as u8, pad_len));
 
         let mut prev = iv;
         for chunk in padded.chunks_exact_mut(block_size) {
@@ -548,7 +548,7 @@ impl Sm4Codec {
         let hex_trimmed = hex_payload.trim();
         let iv_and_cipher = self.verify_and_strip_mac(hex_trimmed)?;
 
-        if iv_and_cipher.len() < 64 || iv_and_cipher.len() % 32 != 0 {
+        if iv_and_cipher.len() < 64 || !iv_and_cipher.len().is_multiple_of(32) {
             return Err(GatewayError::BadRequest("SM4密文长度不合法".to_string()));
         }
 
@@ -557,7 +557,7 @@ impl Sm4Codec {
         let mut data = hex_decode(&iv_and_cipher[32..])
             .map_err(|_| GatewayError::BadRequest("SM4密文Hex格式非法".to_string()))?;
 
-        if data.is_empty() || data.len() % 16 != 0 {
+        if data.is_empty() || !data.len().is_multiple_of(16) {
             return Err(GatewayError::BadRequest("SM4密文块长度不合法".to_string()));
         }
 
@@ -565,9 +565,9 @@ impl Sm4Codec {
         prev.copy_from_slice(&iv_bytes);
 
         let cipher = Sm4::new(&self.key.into());
-        for chunk in data.chunks_exact_mut(16) {
-            let mut next_prev = [0u8; 16];
-            next_prev.copy_from_slice(chunk);
+        let (chunks, _) = data.as_chunks_mut::<16>();
+        for chunk in chunks {
+            let next_prev = *chunk;
             cipher.decrypt_block(chunk.into());
             for i in 0..16 {
                 chunk[i] ^= prev[i];
@@ -667,7 +667,7 @@ fn hmac_sm3_hex(key: &[u8], data: &[u8]) -> String {
 }
 
 fn hex_decode(hex: &str) -> Result<Vec<u8>, ()> {
-    if hex.len() % 2 != 0 {
+    if !hex.len().is_multiple_of(2) {
         return Err(());
     }
     let bytes = hex.as_bytes();

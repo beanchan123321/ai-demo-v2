@@ -525,7 +525,7 @@ pub fn verify_rbac_authorization(
 
     let mut required: Vec<&str> = Vec::new();
     for (perm_code, api_paths) in protected_routes {
-        for raw_pat in api_paths.split(|c| c == ',' || c == '\n' || c == ';') {
+        for raw_pat in api_paths.split([',', '\n', ';']) {
             let pat = raw_pat.trim();
             if !pat.is_empty() && path_matches_pattern_with_method(path, method, pat) {
                 required.push(perm_code.as_str());
