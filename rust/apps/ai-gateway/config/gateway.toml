@@ -4,7 +4,7 @@ requestTimeoutSecs = 60
 
 [auth]
 enabled = true
-checkUrl = "http://127.0.0.1:8084/api/auth/check"
+checkUrl = "http://127.0.0.1:8082/api/auth/check"
 connectTimeoutSecs = 3
 responseTimeoutSecs = 5
 tokenHeader = "Authorization"
@@ -63,10 +63,11 @@ replenishRate = 200
 windowSeconds = 1
 
 [auditMq]
-enabled = false
+enabled = true
 nameServer = "127.0.0.1:9876"
 topic = "access-audit-log"
 producerGroup = "gid-admin-gateway"
+ingestUrl = "http://127.0.0.1:8082/api/internal/log/ingest"
 
 [loadBalancer]
 enabled = true
@@ -91,14 +92,14 @@ id = "admin-auth"
 pathPrefix = "/api/auth"
 stripPrefix = false
 strategy = "roundRobin"
-targets = ["http://127.0.0.1:8084"]
+targets = ["http://127.0.0.1:8082"]
 
 [[routes]]
 id = "admin-log"
 pathPrefix = "/api/log"
 stripPrefix = false
 strategy = "roundRobin"
-targets = ["http://127.0.0.1:8083"]
+targets = ["http://127.0.0.1:8082"]
 
 [[routes]]
 id = "monitor-service"
