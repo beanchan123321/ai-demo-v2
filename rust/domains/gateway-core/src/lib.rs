@@ -14,7 +14,7 @@ use gateway_kernel::{
     HEADER_IDENTITY_TENANT_ID, HEADER_IDENTITY_TS, HEADER_IDENTITY_USER_ID,
     HEADER_IDENTITY_USERNAME, HEADER_TRACE_ID,
 };
-use gateway_security::{AuthConfig, BodyXssChecker, SecurityCheckConfig, Sm4Codec};
+use gateway_security::{AuthConfig, BodyXssChecker, SecurityCheckConfig, Sm4Codec, SsrfGuard};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
 use std::net::SocketAddr;
@@ -707,6 +707,18 @@ pub async fn gateway_pipeline_middleware(
     let raw_path = req.uri().path().to_string();
     let safe_path = PathGuardUtils::normalize_path(&raw_path)?;
 
+    // 1b. SSRF guard on query string & URL-bearing headers
+    if state.config.security.ssrf_enabled {
+        if let Some(q) = req.uri().query() {
+            SsrfGuard::check_url_like_value(q, &state.config.security.ssrf_allowed_hosts)?;
+        }
+        for hdr_name in ["referer", "x-forwarded-host", "x-target-url", "x-callback-url"] {
+            if let Some(val) = req.headers().get(hdr_name).and_then(|v| v.to_str().ok()) {
+                SsrfGuard::check_url_like_value(val, &state.config.security.ssrf_allowed_hosts)?;
+            }
+        }
+    }
+
     // 2. HTTP method whitelist (HttpMethodWhitelistFilter)
     let method = req.method().clone();
     let method_ok = state
@@ -872,6 +884,10 @@ pub async fn proxy_handler(
         .map(|q| format!("?{}", q))
         .unwrap_or_default();
     let target_url = format!("{}{}{}", instance.url, forward_path, query);
+
+    if state.config.security.ssrf_enabled {
+        SsrfGuard::validate_target_url(&target_url, &state.config.security.ssrf_allowed_hosts)?;
+    }
 
     let method = req.method().clone();
     let headers = req.headers().clone();

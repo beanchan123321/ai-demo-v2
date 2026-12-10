@@ -17,6 +17,8 @@ whitelistPaths = [
 
 [security]
 xssEnabled = true
+ssrfEnabled = true
+ssrfAllowedHosts = ["localhost", "127.0.0.1"]
 sm4Enabled = false
 sm4KeyHex = "0123456789abcdeffedcba9876543210"
 allowedMethods = ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"]

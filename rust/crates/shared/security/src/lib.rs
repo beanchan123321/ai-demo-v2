@@ -1,115 +1,36 @@
 use axum::http::HeaderMap;
-use base64::{engine::general_purpose::STANDARD as BASE64_STD, Engine as _};
+use base64::{engine::general_purpose::{STANDARD as BASE64_STD, URL_SAFE_NO_PAD as BASE64_URL_NO_PAD}, Engine as _};
 use gateway_kernel::GatewayError;
-use jsonwebtoken::{decode, DecodingKey, Validation};
 use once_cell::sync::Lazy;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-use sm4::cipher::{BlockDecrypt, BlockEncrypt, KeyInit};
-use sm4::Sm4;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
 
-/// Equivalent to `AuthProperties`.
-#[derive(Debug, Clone, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AuthConfig {
-    pub enabled: bool,
-    pub jwt_secret: String,
-    pub whitelist_paths: Vec<String>,
-    pub token_header: String,
-    pub token_prefix: String,
-}
-
-impl Default for AuthConfig {
-    fn default() -> Self {
-        Self {
-            enabled: true,
-            jwt_secret: "change-me-in-production-secret-key".to_string(),
-            whitelist_paths: vec![
-                "/auth/login".to_string(),
-                "/auth/captcha".to_string(),
-                "/health".to_string(),
-                "/actuator/health".to_string(),
-            ],
-            token_header: "Authorization".to_string(),
-            token_prefix: "Bearer ".to_string(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct JwtClaims {
-    pub sub: String,
-    pub username: Option<String>,
-    pub tenant_id: Option<String>,
-    pub roles: Option<Vec<String>>,
-    pub exp: usize,
-}
-
-impl AuthConfig {
-    pub fn is_whitelisted(&self, path: &str) -> bool {
-        self.whitelist_paths.iter().any(|w| {
-            if let Some(prefix) = w.strip_suffix("/**") {
-                path.starts_with(prefix)
-            } else {
-                path == w
-            }
-        })
-    }
-
-    pub fn verify_token(&self, headers: &HeaderMap) -> Result<JwtClaims, GatewayError> {
-        if !self.enabled {
-            return Ok(JwtClaims {
-                sub: "anonymous".to_string(),
-                username: Some("anonymous".to_string()),
-                tenant_id: Some("default".to_string()),
-                roles: Some(vec![]),
-                exp: usize::MAX,
-            });
-        }
-
-        let raw = headers
-            .get(&self.token_header)
-            .and_then(|v| v.to_str().ok())
-            .ok_or_else(|| GatewayError::Unauthorized("missing authorization header".to_string()))?;
-
-        let token = if !self.token_prefix.is_empty() {
-            raw.strip_prefix(&self.token_prefix).unwrap_or(raw).trim()
-        } else {
-            raw.trim()
-        };
-
-        if token.is_empty() {
-            return Err(GatewayError::Unauthorized("empty bearer token".to_string()));
-        }
-
-        let token_data = decode::<JwtClaims>(
-            token,
-            &DecodingKey::from_secret(self.jwt_secret.as_bytes()),
-            &Validation::default(),
-        )
-        .map_err(|e| GatewayError::Unauthorized(format!("invalid token: {}", e)))?;
-
-        Ok(token_data.claims)
-    }
-}
-
-/// Equivalent to `SecurityCheckProperties`.
+/// Security check configuration (XSS filtering, SSRF guard, and allowed HTTP methods).
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SecurityCheckConfig {
     pub xss_enabled: bool,
-    pub sm4_enabled: bool,
-    pub sm4_key_hex: String,
+    #[serde(default = "default_ssrf_enabled")]
+    pub ssrf_enabled: bool,
+    #[serde(default)]
+    pub ssrf_allowed_hosts: Vec<String>,
     pub allowed_methods: Vec<String>,
+}
+
+fn default_ssrf_enabled() -> bool {
+    true
 }
 
 impl Default for SecurityCheckConfig {
     fn default() -> Self {
         Self {
             xss_enabled: true,
-            sm4_enabled: false,
-            // 16 bytes (32 hex chars) default key for local dev only
-            sm4_key_hex: "0123456789abcdeffedcba9876543210".to_string(),
+            ssrf_enabled: true,
+            ssrf_allowed_hosts: vec![
+                "localhost".to_string(),
+                "127.0.0.1".to_string(),
+            ],
             allowed_methods: vec![
                 "GET".to_string(),
                 "POST".to_string(),
@@ -133,7 +54,32 @@ static XSS_PATTERNS: Lazy<Vec<Regex>> = Lazy::new(|| {
     ]
 });
 
-/// Equivalent to `BodyXssChecker`: inspects request bodies for XSS payloads.
+/// Base64 codec helper supporting standard and URL-safe variants.
+pub struct Base64Codec;
+
+impl Base64Codec {
+    pub fn encode_std(input: &[u8]) -> String {
+        BASE64_STD.encode(input)
+    }
+
+    pub fn decode_std(input: &str) -> Result<Vec<u8>, GatewayError> {
+        BASE64_STD
+            .decode(input.trim())
+            .map_err(|e| GatewayError::BadRequest(format!("invalid base64 payload: {}", e)))
+    }
+
+    pub fn encode_url_no_pad(input: &[u8]) -> String {
+        BASE64_URL_NO_PAD.encode(input)
+    }
+
+    pub fn decode_url_no_pad(input: &str) -> Result<Vec<u8>, GatewayError> {
+        BASE64_URL_NO_PAD
+            .decode(input.trim())
+            .map_err(|e| GatewayError::BadRequest(format!("invalid url-safe base64 payload: {}", e)))
+    }
+}
+
+/// Inspects request bodies for XSS payloads (including base64-encoded script/event snippets).
 pub struct BodyXssChecker;
 
 impl BodyXssChecker {
@@ -156,71 +102,125 @@ impl BodyXssChecker {
     }
 }
 
-/// Equivalent to `Sm4DecryptFilter` and `Sm4ResponseEncryptFilter` (PKCS#7 padded SM4 ECB).
-pub struct Sm4Codec {
-    key: [u8; 16],
+/// Server-Side Request Forgery (SSRF) guard for upstream target URLs and forwarded URL parameters.
+pub struct SsrfGuard;
+
+impl SsrfGuard {
+    pub fn validate_target_url(raw_url: &str, allowed_hosts: &[String]) -> Result<(), GatewayError> {
+        let trimmed = raw_url.trim();
+        let after_scheme = trimmed
+            .strip_prefix("http://")
+            .or_else(|| trimmed.strip_prefix("https://"))
+            .ok_or_else(|| GatewayError::BadRequest("SSRF guard only allows http/https URLs".to_string()))?;
+
+        let authority = after_scheme.split('/').next().unwrap_or("");
+        if authority.is_empty() || authority.contains('@') {
+            return Err(GatewayError::BadRequest(
+                "invalid or userinfo-bearing URL blocked by SSRF guard".to_string(),
+            ));
+        }
+
+        let host = extract_host_from_authority(authority)?;
+        let host_lower = host.to_ascii_lowercase();
+
+        if allowed_hosts
+            .iter()
+            .any(|h| h.trim().eq_ignore_ascii_case(&host_lower))
+        {
+            return Ok(());
+        }
+
+        if host_lower == "localhost" || host_lower.ends_with(".localhost") || host_lower.ends_with(".local") || host_lower.ends_with(".internal") {
+            return Err(GatewayError::Forbidden(format!(
+                "blocked internal/loopback hostname by SSRF guard: {}",
+                host
+            )));
+        }
+
+        if let Ok(ip) = host_lower.parse::<IpAddr>() {
+            if is_private_or_reserved_ip(ip) {
+                return Err(GatewayError::Forbidden(format!(
+                    "blocked private/reserved IP by SSRF guard: {}",
+                    ip
+                )));
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Scans query string or header values for internal/loopback/metadata URLs.
+    pub fn check_url_like_value(value: &str, allowed_hosts: &[String]) -> Result<(), GatewayError> {
+        let lower = value.to_ascii_lowercase();
+        for marker in ["http://", "https://", "file://", "gopher://", "dict://"] {
+            if let Some(pos) = lower.find(marker) {
+                if !lower[pos..].starts_with("http://") && !lower[pos..].starts_with("https://") {
+                    return Err(GatewayError::Forbidden(
+                        "blocked non-HTTP scheme by SSRF guard".to_string(),
+                    ));
+                }
+                let candidate = &value[pos..];
+                let end_idx = candidate
+                    .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '&' | '>' | '<'))
+                    .unwrap_or(candidate.len());
+                Self::validate_target_url(&candidate[..end_idx], allowed_hosts)?;
+            }
+        }
+        Ok(())
+    }
 }
 
-impl Sm4Codec {
-    pub fn from_hex(hex_str: &str) -> Result<Self, GatewayError> {
-        let trimmed = hex_str.trim();
-        if trimmed.len() != 32 {
-            return Err(GatewayError::Internal(
-                "SM4 key must be 16 bytes (32 hex chars)".to_string(),
-            ));
-        }
-        let mut key = [0u8; 16];
-        for i in 0..16 {
-            key[i] = u8::from_str_radix(&trimmed[i * 2..i * 2 + 2], 16)
-                .map_err(|e| GatewayError::Internal(format!("invalid SM4 hex key: {}", e)))?;
-        }
-        Ok(Self { key })
-    }
-
-    pub fn encrypt_to_base64(&self, plaintext: &[u8]) -> Result<String, GatewayError> {
-        let cipher = Sm4::new(&self.key.into());
-        let block_size = 16;
-        let pad_len = block_size - (plaintext.len() % block_size);
-        let mut padded = Vec::with_capacity(plaintext.len() + pad_len);
-        padded.extend_from_slice(plaintext);
-        padded.extend(std::iter::repeat(pad_len as u8).take(pad_len));
-
-        for chunk in padded.chunks_exact_mut(block_size) {
-            cipher.encrypt_block(chunk.into());
-        }
-        Ok(BASE64_STD.encode(padded))
-    }
-
-    pub fn decrypt_from_base64(&self, cipher_b64: &str) -> Result<Vec<u8>, GatewayError> {
-        let cipher = Sm4::new(&self.key.into());
-        let mut data = BASE64_STD
-            .decode(cipher_b64.trim())
-            .map_err(|e| GatewayError::BadRequest(format!("invalid SM4 base64 payload: {}", e)))?;
-        if data.is_empty() || data.len() % 16 != 0 {
-            return Err(GatewayError::BadRequest(
-                "invalid SM4 ciphertext block length".to_string(),
-            ));
-        }
-        for chunk in data.chunks_exact_mut(16) {
-            cipher.decrypt_block(chunk.into());
-        }
-        let pad_val = *data.last().unwrap_or(&0) as usize;
-        if pad_val == 0 || pad_val > 16 || data.len() < pad_val {
-            return Err(GatewayError::BadRequest(
-                "invalid SM4 PKCS7 padding".to_string(),
-            ));
-        }
-        if !data[data.len() - pad_val..].iter().all(|&b| b as usize == pad_val) {
-            return Err(GatewayError::BadRequest(
-                "corrupted SM4 PKCS7 padding bytes".to_string(),
-            ));
-        }
-        data.truncate(data.len() - pad_val);
-        Ok(data)
+fn extract_host_from_authority(authority: &str) -> Result<String, GatewayError> {
+    if let Some(rest) = authority.strip_prefix('[') {
+        let end_bracket = rest
+            .find(']')
+            .ok_or_else(|| GatewayError::BadRequest("malformed IPv6 host in URL".to_string()))?;
+        Ok(rest[..end_bracket].to_string())
+    } else if let Some((host, _port)) = authority.split_once(':') {
+        Ok(host.to_string())
+    } else {
+        Ok(authority.to_string())
     }
 }
 
-/// Equivalent to `DownloadSecurityHeaderFilter`: sets safe download headers.
+fn is_private_or_reserved_ip(ip: IpAddr) -> bool {
+    match ip {
+        IpAddr::V4(v4) => is_private_or_reserved_v4(v4),
+        IpAddr::V6(v6) => is_private_or_reserved_v6(v6),
+    }
+}
+
+fn is_private_or_reserved_v4(v4: Ipv4Addr) -> bool {
+    let octets = v4.octets();
+    v4.is_loopback()
+        || v4.is_private()
+        || v4.is_link_local()
+        || v4.is_unspecified()
+        || v4.is_multicast()
+        || v4.is_broadcast()
+        // 100.64.0.0/10 CGNAT / carrier-grade NAT
+        || (octets[0] == 100 && (octets[1] & 0xC0) == 64)
+        // 192.0.0.0/24 IETF protocol assignments
+        || (octets[0] == 192 && octets[1] == 0 && octets[2] == 0)
+        // 198.18.0.0/15 benchmark testing
+        || (octets[0] == 198 && (octets[1] == 18 || octets[1] == 19))
+        // Cloud metadata IP 169.254.169.254 is also link-local
+        || (octets[0] == 169 && octets[1] == 254)
+}
+
+fn is_private_or_reserved_v6(v6: Ipv6Addr) -> bool {
+    if v6.is_loopback() || v6.is_unspecified() || v6.is_multicast() {
+        return true;
+    }
+    if let Some(v4_mapped) = v6.to_ipv4_mapped() {
+        return is_private_or_reserved_v4(v4_mapped);
+    }
+    let segs = v6.segments();
+    // fc00::/7 unique local address & fe80::/10 link-local
+    (segs[0] & 0xfe00) == 0xfc00 || (segs[0] & 0xffc0) == 0xfe80
+}
+
+/// Sets safe download headers for attachment responses.
 pub struct DownloadSecurityHeaders;
 
 impl DownloadSecurityHeaders {
