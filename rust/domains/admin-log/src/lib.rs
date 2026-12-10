@@ -1,12 +1,23 @@
-use admin_infra::{verify_internal_token, InternalAuthConfig, RedisHelper};
+//! `admin-log` 审计与操作日志域模块
+//!
+//! 合并原 Java `api/admin-log` 微服务，使用进程内有界 `tokio::sync::mpsc` 通道替代 6 个 RocketMQ 消费者：
+//! - 支持访问审计日志（`access_audit_log`）、操作日志（`user_operation_log`）与异常日志（`operation_exception_log`）异步批量写入；
+//! - 写库连续失败 3 次自动降级落入死信表（`log_dead_letter`），并提供重放接口；
+//! - 停机时优雅排空通道缓冲；配套 Redis 分布式锁执行日志留存定时清理。
+
+pub use admin_infra::next_snowflake_id;
+use admin_infra::{verify_internal_token, IdSo, InternalAuthConfig, PageResult, RedisHelper};
+use axum::body::Body;
 use axum::extract::{Path, Query, State};
-use axum::http::HeaderMap;
+use axum::http::{header, HeaderMap, StatusCode};
+use axum::response::Response;
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
-use chrono::{DateTime, Duration as ChronoDuration, Utc};
+use chrono::{DateTime, Duration as ChronoDuration, NaiveDateTime, Utc};
 use gateway_kernel::{ApiResponse, GatewayError};
+use rust_xlsxwriter::Workbook;
 use serde::{Deserialize, Serialize};
-use sqlx::{PgPool, Row};
+use sqlx::{MySql, MySqlPool, QueryBuilder, Row};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
@@ -18,6 +29,8 @@ const DEFAULT_CHANNEL_CAPACITY: usize = 20_000;
 const BATCH_SIZE: usize = 200;
 const FLUSH_INTERVAL_MS: u64 = 500;
 const MAX_WRITE_RETRIES: usize = 3;
+
+
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -56,7 +69,7 @@ impl Default for LogDomainConfig {
     }
 }
 
-/// Access audit log record aligned with `ai-gateway` `GatewayAuditEvent` & `sys_access_audit_log`.
+/// Access audit log record aligned with `ai-gateway` & MySQL `access_audit_log`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AccessAuditRecord {
@@ -80,40 +93,89 @@ pub struct AccessAuditRecord {
     pub create_time: DateTime<Utc>,
 }
 
-/// User operation log record (`sys_user_operation_log`).
+/// User operation log record aligned with MySQL `user_operation_log` (including V2 audit columns).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UserOperationRecord {
     pub message_id: String,
-    pub user_id: Option<String>,
-    pub username: Option<String>,
     pub module: String,
     pub operation: String,
-    pub method: Option<String>,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub http_method: Option<String>,
+    #[serde(default)]
     pub request_uri: Option<String>,
+    #[serde(default)]
     pub request_params: Option<String>,
-    pub ip: Option<String>,
+    #[serde(default)]
     pub execution_time: u64,
-    pub success: bool,
-    pub error_message: Option<String>,
+    #[serde(default = "default_true_bool")]
+    pub status: bool,
+    #[serde(default)]
+    pub error_msg: Option<String>,
+    #[serde(default)]
+    pub operator_id: Option<i64>,
+    #[serde(default)]
+    pub operator_name: Option<String>,
+    #[serde(default)]
+    pub ip: Option<String>,
+    #[serde(default)]
+    pub request_id: Option<String>,
+    #[serde(default)]
+    pub is_audit: bool,
+    #[serde(default = "default_risk_level")]
+    pub risk_level: String,
+    #[serde(default)]
+    pub resource_type: Option<String>,
+    #[serde(default)]
+    pub resource_id: Option<String>,
+    #[serde(default)]
+    pub before_value: Option<String>,
+    #[serde(default)]
+    pub after_value: Option<String>,
+    #[serde(default)]
+    pub trace_id: Option<String>,
     #[serde(default = "Utc::now")]
     pub create_time: DateTime<Utc>,
 }
 
-/// Operation exception log record (`sys_operation_exception_log`).
+fn default_true_bool() -> bool {
+    true
+}
+fn default_risk_level() -> String {
+    "LOW".to_string()
+}
+
+/// Operation exception log record aligned with MySQL `operation_exception_log`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OperationExceptionRecord {
     pub message_id: String,
-    pub user_id: Option<String>,
-    pub username: Option<String>,
-    pub service_name: Option<String>,
-    pub request_uri: Option<String>,
+    #[serde(default)]
+    pub module: Option<String>,
+    #[serde(default)]
+    pub operation: Option<String>,
+    #[serde(default)]
+    pub description: Option<String>,
+    #[serde(default)]
     pub http_method: Option<String>,
+    #[serde(default)]
+    pub request_uri: Option<String>,
+    #[serde(default)]
+    pub request_params: Option<String>,
     pub exception_type: String,
+    #[serde(default)]
     pub exception_message: Option<String>,
+    #[serde(default)]
     pub stack_trace: Option<String>,
+    #[serde(default)]
+    pub operator_id: Option<i64>,
+    #[serde(default)]
+    pub operator_name: Option<String>,
+    #[serde(default)]
     pub ip: Option<String>,
+    #[serde(default)]
     pub request_id: Option<String>,
     #[serde(default = "Utc::now")]
     pub create_time: DateTime<Utc>,
@@ -184,7 +246,7 @@ impl LogPipelineHandle {
 
 pub fn start_log_pipeline(
     cfg: LogDomainConfig,
-    pg: PgPool,
+    db: MySqlPool,
     redis: RedisHelper,
 ) -> LogPipelineHandle {
     let (tx, mut rx) = mpsc::channel::<LogEvent>(cfg.channel_capacity.max(1024));
@@ -192,7 +254,7 @@ pub fn start_log_pipeline(
 
     let batch_limit = cfg.batch_size.max(1);
     let flush_dur = Duration::from_millis(cfg.flush_interval_ms.max(50));
-    let writer_pg = pg.clone();
+    let writer_db = db.clone();
 
     let writer_handle = tokio::spawn(async move {
         let mut access_buf: Vec<AccessAuditRecord> = Vec::with_capacity(batch_limit);
@@ -207,29 +269,29 @@ pub fn start_log_pipeline(
                         Some(LogEvent::Access(r)) => {
                             access_buf.push(r);
                             if access_buf.len() >= batch_limit {
-                                flush_access_with_dlq(&writer_pg, &mut access_buf).await;
+                                flush_access_with_dlq(&writer_db, &mut access_buf).await;
                             }
                         }
                         Some(LogEvent::Operation(r)) => {
                             op_buf.push(r);
                             if op_buf.len() >= batch_limit {
-                                flush_operation_with_dlq(&writer_pg, &mut op_buf).await;
+                                flush_operation_with_dlq(&writer_db, &mut op_buf).await;
                             }
                         }
                         Some(LogEvent::Exception(r)) => {
                             exc_buf.push(r);
                             if exc_buf.len() >= batch_limit {
-                                flush_exception_with_dlq(&writer_pg, &mut exc_buf).await;
+                                flush_exception_with_dlq(&writer_db, &mut exc_buf).await;
                             }
                         }
                         None => {
-                            drain_all(&writer_pg, &mut access_buf, &mut op_buf, &mut exc_buf).await;
+                            drain_all(&writer_db, &mut access_buf, &mut op_buf, &mut exc_buf).await;
                             break;
                         }
                     }
                 }
                 _ = ticker.tick() => {
-                    drain_all(&writer_pg, &mut access_buf, &mut op_buf, &mut exc_buf).await;
+                    drain_all(&writer_db, &mut access_buf, &mut op_buf, &mut exc_buf).await;
                 }
                 _ = &mut shutdown_rx => {
                     rx.close();
@@ -240,16 +302,16 @@ pub fn start_log_pipeline(
                             LogEvent::Exception(r) => exc_buf.push(r),
                         }
                         if access_buf.len() >= batch_limit {
-                            flush_access_with_dlq(&writer_pg, &mut access_buf).await;
+                            flush_access_with_dlq(&writer_db, &mut access_buf).await;
                         }
                         if op_buf.len() >= batch_limit {
-                            flush_operation_with_dlq(&writer_pg, &mut op_buf).await;
+                            flush_operation_with_dlq(&writer_db, &mut op_buf).await;
                         }
                         if exc_buf.len() >= batch_limit {
-                            flush_exception_with_dlq(&writer_pg, &mut exc_buf).await;
+                            flush_exception_with_dlq(&writer_db, &mut exc_buf).await;
                         }
                     }
-                    drain_all(&writer_pg, &mut access_buf, &mut op_buf, &mut exc_buf).await;
+                    drain_all(&writer_db, &mut access_buf, &mut op_buf, &mut exc_buf).await;
                     info!("admin-log batch writer drained and exited cleanly");
                     break;
                 }
@@ -257,7 +319,7 @@ pub fn start_log_pipeline(
         }
     });
 
-    let retention_pg = pg;
+    let retention_db = db;
     let retention_days = cfg.retention_days.max(1);
     let retention_handle = tokio::spawn(async move {
         let mut ticker = tokio::time::interval(Duration::from_secs(3600));
@@ -267,18 +329,18 @@ pub fn start_log_pipeline(
                 .try_lock("lock:admin-log:retention", "admin-core", 3500)
                 .await
             {
-                let cutoff = Utc::now() - ChronoDuration::days(retention_days);
-                let _ = sqlx::query("DELETE FROM sys_access_audit_log WHERE create_time < $1")
+                let cutoff = (Utc::now() - ChronoDuration::days(retention_days)).naive_utc();
+                let _ = sqlx::query("DELETE FROM access_audit_log WHERE create_time < ?")
                     .bind(cutoff)
-                    .execute(&retention_pg)
+                    .execute(&retention_db)
                     .await;
-                let _ = sqlx::query("DELETE FROM sys_user_operation_log WHERE create_time < $1")
+                let _ = sqlx::query("DELETE FROM user_operation_log WHERE create_time < ?")
                     .bind(cutoff)
-                    .execute(&retention_pg)
+                    .execute(&retention_db)
                     .await;
-                let _ = sqlx::query("DELETE FROM sys_operation_exception_log WHERE create_time < $1")
+                let _ = sqlx::query("DELETE FROM operation_exception_log WHERE create_time < ?")
                     .bind(cutoff)
-                    .execute(&retention_pg)
+                    .execute(&retention_db)
                     .await;
                 debug!(%cutoff, "log retention cleanup finished");
             }
@@ -294,282 +356,198 @@ pub fn start_log_pipeline(
 }
 
 async fn drain_all(
-    pg: &PgPool,
+    db: &MySqlPool,
     access_buf: &mut Vec<AccessAuditRecord>,
     op_buf: &mut Vec<UserOperationRecord>,
     exc_buf: &mut Vec<OperationExceptionRecord>,
 ) {
     if !access_buf.is_empty() {
-        flush_access_with_dlq(pg, access_buf).await;
+        flush_access_with_dlq(db, access_buf).await;
     }
     if !op_buf.is_empty() {
-        flush_operation_with_dlq(pg, op_buf).await;
+        flush_operation_with_dlq(db, op_buf).await;
     }
     if !exc_buf.is_empty() {
-        flush_exception_with_dlq(pg, exc_buf).await;
+        flush_exception_with_dlq(db, exc_buf).await;
     }
 }
 
-async fn flush_access_with_dlq(pg: &PgPool, buf: &mut Vec<AccessAuditRecord>) {
+async fn flush_access_with_dlq(db: &MySqlPool, buf: &mut Vec<AccessAuditRecord>) {
     let items = std::mem::take(buf);
     for attempt in 0..MAX_WRITE_RETRIES {
-        if insert_access_batch(pg, &items).await.is_ok() {
+        if insert_access_batch(db, &items).await.is_ok() {
             return;
         }
         tokio::time::sleep(Duration::from_millis(100 * (attempt as u64 + 1))).await;
     }
-    error!(count = items.len(), "batch insert sys_access_audit_log failed, routing to dead letter");
+    error!(count = items.len(), "access log batch failed, writing to log_dead_letter");
     for item in items {
-        if let Ok(payload) = serde_json::to_string(&item) {
-            let _ = insert_dead_letter(pg, "access-audit-log", &item.message_id, &payload, "batch insert failed").await;
-        }
+        let body = serde_json::to_string(&item).unwrap_or_default();
+        insert_dead_letter(db, "access-audit-log", "admin-log-access", &body, "batch insert failed").await;
     }
 }
 
-async fn flush_operation_with_dlq(pg: &PgPool, buf: &mut Vec<UserOperationRecord>) {
+async fn flush_operation_with_dlq(db: &MySqlPool, buf: &mut Vec<UserOperationRecord>) {
     let items = std::mem::take(buf);
     for attempt in 0..MAX_WRITE_RETRIES {
-        if insert_operation_batch(pg, &items).await.is_ok() {
+        if insert_operation_batch(db, &items).await.is_ok() {
             return;
         }
         tokio::time::sleep(Duration::from_millis(100 * (attempt as u64 + 1))).await;
     }
-    error!(count = items.len(), "batch insert sys_user_operation_log failed, routing to dead letter");
+    error!(count = items.len(), "operation log batch failed, writing to log_dead_letter");
     for item in items {
-        if let Ok(payload) = serde_json::to_string(&item) {
-            let _ = insert_dead_letter(pg, "user-operation-log", &item.message_id, &payload, "batch insert failed").await;
-        }
+        let body = serde_json::to_string(&item).unwrap_or_default();
+        insert_dead_letter(db, "user-operation-log", "admin-log-operation", &body, "batch insert failed").await;
     }
 }
 
-async fn flush_exception_with_dlq(pg: &PgPool, buf: &mut Vec<OperationExceptionRecord>) {
+async fn flush_exception_with_dlq(db: &MySqlPool, buf: &mut Vec<OperationExceptionRecord>) {
     let items = std::mem::take(buf);
     for attempt in 0..MAX_WRITE_RETRIES {
-        if insert_exception_batch(pg, &items).await.is_ok() {
+        if insert_exception_batch(db, &items).await.is_ok() {
             return;
         }
         tokio::time::sleep(Duration::from_millis(100 * (attempt as u64 + 1))).await;
     }
-    error!(count = items.len(), "batch insert sys_operation_exception_log failed, routing to dead letter");
+    error!(count = items.len(), "exception log batch failed, writing to log_dead_letter");
     for item in items {
-        if let Ok(payload) = serde_json::to_string(&item) {
-            let _ = insert_dead_letter(pg, "operation-exception-log", &item.message_id, &payload, "batch insert failed").await;
-        }
+        let body = serde_json::to_string(&item).unwrap_or_default();
+        insert_dead_letter(db, "operation-exception-log", "admin-log-exception", &body, "batch insert failed").await;
     }
 }
 
-async fn insert_access_batch(pg: &PgPool, items: &[AccessAuditRecord]) -> Result<(), sqlx::Error> {
-    let mut msg_ids = Vec::with_capacity(items.len());
-    let mut user_ids = Vec::with_capacity(items.len());
-    let mut usernames = Vec::with_capacity(items.len());
-    let mut uris = Vec::with_capacity(items.len());
-    let mut methods = Vec::with_capacity(items.len());
-    let mut perms = Vec::with_capacity(items.len());
-    let mut ips = Vec::with_capacity(items.len());
-    let mut uas = Vec::with_capacity(items.len());
-    let mut statuses = Vec::with_capacity(items.len());
-    let mut exec_times = Vec::with_capacity(items.len());
-    let mut successes = Vec::with_capacity(items.len());
-    let mut log_types = Vec::with_capacity(items.len());
-    let mut svc_names = Vec::with_capacity(items.len());
-    let mut req_ids = Vec::with_capacity(items.len());
-    let mut queries = Vec::with_capacity(items.len());
-    let mut errors = Vec::with_capacity(items.len());
-    let mut times = Vec::with_capacity(items.len());
-
-    for it in items {
-        msg_ids.push(it.message_id.clone());
-        user_ids.push(it.user_id.clone());
-        usernames.push(it.username.clone());
-        uris.push(it.access_uri.clone());
-        methods.push(it.http_method.clone());
-        perms.push(it.required_perm.clone());
-        ips.push(it.ip.clone());
-        uas.push(it.user_agent.clone());
-        statuses.push(it.status_code as i32);
-        exec_times.push(it.execution_time as i64);
-        successes.push(if it.success { 1i16 } else { 0i16 });
-        log_types.push(it.log_type.clone());
-        svc_names.push(it.service_name.clone());
-        req_ids.push(it.request_id.clone());
-        queries.push(it.query_string.clone());
-        errors.push(it.error_message.clone());
-        times.push(it.create_time);
+async fn insert_access_batch(db: &MySqlPool, items: &[AccessAuditRecord]) -> Result<(), sqlx::Error> {
+    if items.is_empty() {
+        return Ok(());
     }
-
-    sqlx::query(
-        "INSERT INTO sys_access_audit_log \
-         (message_id, user_id, username, access_uri, http_method, required_perm, ip, user_agent, \
-          status_code, execution_time, success, log_type, service_name, request_id, query_string, \
-          error_message, create_time) \
-         SELECT * FROM UNNEST(\
-           $1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[], \
-           $9::int4[], $10::int8[], $11::int2[], $12::text[], $13::text[], $14::text[], $15::text[], \
-           $16::text[], $17::timestamptz[]\
-         ) ON CONFLICT (message_id) DO NOTHING",
-    )
-    .bind(&msg_ids)
-    .bind(&user_ids)
-    .bind(&usernames)
-    .bind(&uris)
-    .bind(&methods)
-    .bind(&perms)
-    .bind(&ips)
-    .bind(&uas)
-    .bind(&statuses)
-    .bind(&exec_times)
-    .bind(&successes)
-    .bind(&log_types)
-    .bind(&svc_names)
-    .bind(&req_ids)
-    .bind(&queries)
-    .bind(&errors)
-    .bind(&times)
-    .execute(pg)
-    .await?;
+    let mut qb: QueryBuilder<MySql> = QueryBuilder::new(
+        "INSERT IGNORE INTO access_audit_log \
+         (id, message_id, user_id, username, access_uri, http_method, required_perm, ip, \
+          user_agent, status_code, execution_time, success, log_type, service_name, request_id, \
+          query_string, error_message, create_time) ",
+    );
+    qb.push_values(items, |mut b, item| {
+        let uid = item.user_id.as_deref().and_then(|s| s.parse::<i64>().ok());
+        b.push_bind(next_snowflake_id())
+            .push_bind(&item.message_id)
+            .push_bind(uid)
+            .push_bind(item.username.as_deref())
+            .push_bind(&item.access_uri)
+            .push_bind(&item.http_method)
+            .push_bind(item.required_perm.as_deref())
+            .push_bind(&item.ip)
+            .push_bind(item.user_agent.as_deref())
+            .push_bind(i32::from(item.status_code))
+            .push_bind(item.execution_time as i64)
+            .push_bind(if item.success { 1i8 } else { 0i8 })
+            .push_bind(&item.log_type)
+            .push_bind(item.service_name.as_deref())
+            .push_bind(&item.request_id)
+            .push_bind(item.query_string.as_deref())
+            .push_bind(item.error_message.as_deref())
+            .push_bind(item.create_time.naive_utc());
+    });
+    qb.build().execute(db).await?;
     Ok(())
 }
 
-async fn insert_operation_batch(pg: &PgPool, items: &[UserOperationRecord]) -> Result<(), sqlx::Error> {
-    let mut msg_ids = Vec::with_capacity(items.len());
-    let mut user_ids = Vec::with_capacity(items.len());
-    let mut usernames = Vec::with_capacity(items.len());
-    let mut modules = Vec::with_capacity(items.len());
-    let mut operations = Vec::with_capacity(items.len());
-    let mut methods = Vec::with_capacity(items.len());
-    let mut uris = Vec::with_capacity(items.len());
-    let mut params = Vec::with_capacity(items.len());
-    let mut ips = Vec::with_capacity(items.len());
-    let mut exec_times = Vec::with_capacity(items.len());
-    let mut successes = Vec::with_capacity(items.len());
-    let mut errors = Vec::with_capacity(items.len());
-    let mut times = Vec::with_capacity(items.len());
-
-    for it in items {
-        msg_ids.push(it.message_id.clone());
-        user_ids.push(it.user_id.clone());
-        usernames.push(it.username.clone());
-        modules.push(it.module.clone());
-        operations.push(it.operation.clone());
-        methods.push(it.method.clone());
-        uris.push(it.request_uri.clone());
-        params.push(it.request_params.clone());
-        ips.push(it.ip.clone());
-        exec_times.push(it.execution_time as i64);
-        successes.push(if it.success { 1i16 } else { 0i16 });
-        errors.push(it.error_message.clone());
-        times.push(it.create_time);
+async fn insert_operation_batch(db: &MySqlPool, items: &[UserOperationRecord]) -> Result<(), sqlx::Error> {
+    if items.is_empty() {
+        return Ok(());
     }
-
-    sqlx::query(
-        "INSERT INTO sys_user_operation_log \
-         (message_id, user_id, username, module, operation, method, request_uri, request_params, \
-          ip, execution_time, success, error_message, create_time) \
-         SELECT * FROM UNNEST(\
-           $1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[], \
-           $9::text[], $10::int8[], $11::int2[], $12::text[], $13::timestamptz[]\
-         ) ON CONFLICT (message_id) DO NOTHING",
-    )
-    .bind(&msg_ids)
-    .bind(&user_ids)
-    .bind(&usernames)
-    .bind(&modules)
-    .bind(&operations)
-    .bind(&methods)
-    .bind(&uris)
-    .bind(&params)
-    .bind(&ips)
-    .bind(&exec_times)
-    .bind(&successes)
-    .bind(&errors)
-    .bind(&times)
-    .execute(pg)
-    .await?;
+    let mut qb: QueryBuilder<MySql> = QueryBuilder::new(
+        "INSERT IGNORE INTO user_operation_log \
+         (id, message_id, module, operation, description, http_method, request_uri, request_params, \
+          execution_time, status, error_msg, operator_id, operator_name, ip, request_id, \
+          is_audit, risk_level, resource_type, resource_id, before_value, after_value, trace_id, create_time) ",
+    );
+    qb.push_values(items, |mut b, item| {
+        b.push_bind(next_snowflake_id())
+            .push_bind(&item.message_id)
+            .push_bind(&item.module)
+            .push_bind(&item.operation)
+            .push_bind(item.description.as_deref())
+            .push_bind(item.http_method.as_deref())
+            .push_bind(item.request_uri.as_deref())
+            .push_bind(item.request_params.as_deref())
+            .push_bind(item.execution_time as i64)
+            .push_bind(if item.status { 1i8 } else { 0i8 })
+            .push_bind(item.error_msg.as_deref())
+            .push_bind(item.operator_id)
+            .push_bind(item.operator_name.as_deref())
+            .push_bind(item.ip.as_deref())
+            .push_bind(item.request_id.as_deref())
+            .push_bind(if item.is_audit { 1i8 } else { 0i8 })
+            .push_bind(&item.risk_level)
+            .push_bind(item.resource_type.as_deref())
+            .push_bind(item.resource_id.as_deref())
+            .push_bind(item.before_value.as_deref())
+            .push_bind(item.after_value.as_deref())
+            .push_bind(item.trace_id.as_deref())
+            .push_bind(item.create_time.naive_utc());
+    });
+    qb.build().execute(db).await?;
     Ok(())
 }
 
 async fn insert_exception_batch(
-    pg: &PgPool,
+    db: &MySqlPool,
     items: &[OperationExceptionRecord],
 ) -> Result<(), sqlx::Error> {
-    let mut msg_ids = Vec::with_capacity(items.len());
-    let mut user_ids = Vec::with_capacity(items.len());
-    let mut usernames = Vec::with_capacity(items.len());
-    let mut svc_names = Vec::with_capacity(items.len());
-    let mut uris = Vec::with_capacity(items.len());
-    let mut methods = Vec::with_capacity(items.len());
-    let mut exc_types = Vec::with_capacity(items.len());
-    let mut exc_msgs = Vec::with_capacity(items.len());
-    let mut stacks = Vec::with_capacity(items.len());
-    let mut ips = Vec::with_capacity(items.len());
-    let mut req_ids = Vec::with_capacity(items.len());
-    let mut times = Vec::with_capacity(items.len());
-
-    for it in items {
-        msg_ids.push(it.message_id.clone());
-        user_ids.push(it.user_id.clone());
-        usernames.push(it.username.clone());
-        svc_names.push(it.service_name.clone());
-        uris.push(it.request_uri.clone());
-        methods.push(it.http_method.clone());
-        exc_types.push(it.exception_type.clone());
-        exc_msgs.push(it.exception_message.clone());
-        stacks.push(it.stack_trace.clone());
-        ips.push(it.ip.clone());
-        req_ids.push(it.request_id.clone());
-        times.push(it.create_time);
+    if items.is_empty() {
+        return Ok(());
     }
-
-    sqlx::query(
-        "INSERT INTO sys_operation_exception_log \
-         (message_id, user_id, username, service_name, request_uri, http_method, exception_type, \
-          exception_message, stack_trace, ip, request_id, create_time) \
-         SELECT * FROM UNNEST(\
-           $1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[], \
-           $9::text[], $10::text[], $11::text[], $12::timestamptz[]\
-         ) ON CONFLICT (message_id) DO NOTHING",
-    )
-    .bind(&msg_ids)
-    .bind(&user_ids)
-    .bind(&usernames)
-    .bind(&svc_names)
-    .bind(&uris)
-    .bind(&methods)
-    .bind(&exc_types)
-    .bind(&exc_msgs)
-    .bind(&stacks)
-    .bind(&ips)
-    .bind(&req_ids)
-    .bind(&times)
-    .execute(pg)
-    .await?;
+    let mut qb: QueryBuilder<MySql> = QueryBuilder::new(
+        "INSERT IGNORE INTO operation_exception_log \
+         (id, message_id, module, operation, description, http_method, request_uri, request_params, \
+          exception_type, exception_message, stack_trace, operator_id, operator_name, ip, request_id, create_time) ",
+    );
+    qb.push_values(items, |mut b, item| {
+        b.push_bind(next_snowflake_id())
+            .push_bind(&item.message_id)
+            .push_bind(item.module.as_deref())
+            .push_bind(item.operation.as_deref())
+            .push_bind(item.description.as_deref())
+            .push_bind(item.http_method.as_deref())
+            .push_bind(item.request_uri.as_deref())
+            .push_bind(item.request_params.as_deref())
+            .push_bind(&item.exception_type)
+            .push_bind(item.exception_message.as_deref())
+            .push_bind(item.stack_trace.as_deref())
+            .push_bind(item.operator_id)
+            .push_bind(item.operator_name.as_deref())
+            .push_bind(item.ip.as_deref())
+            .push_bind(item.request_id.as_deref())
+            .push_bind(item.create_time.naive_utc());
+    });
+    qb.build().execute(db).await?;
     Ok(())
 }
 
 async fn insert_dead_letter(
-    pg: &PgPool,
+    db: &MySqlPool,
     topic: &str,
-    message_id: &str,
-    payload: &str,
-    error_reason: &str,
-) -> Result<(), sqlx::Error> {
-    sqlx::query(
-        "INSERT INTO sys_log_dead_letter (topic, message_id, payload, error_reason, retry_count, status, create_time) \
-         VALUES ($1, $2, $3, $4, 0, 0, $5)",
+    consumer_group: &str,
+    message_body: &str,
+    fail_reason: &str,
+) {
+    let _ = sqlx::query(
+        "INSERT INTO log_dead_letter (id, topic, consumer_group, message_body, fail_reason, create_time) \
+         VALUES (?, ?, ?, ?, ?, NOW())",
     )
+    .bind(next_snowflake_id())
     .bind(topic)
-    .bind(message_id)
-    .bind(payload)
-    .bind(error_reason)
-    .bind(Utc::now())
-    .execute(pg)
-    .await?;
-    Ok(())
+    .bind(consumer_group)
+    .bind(message_body)
+    .bind(fail_reason)
+    .execute(db)
+    .await;
 }
 
 #[derive(Clone)]
 pub struct LogHttpState {
-    pub pg: PgPool,
+    pub db: MySqlPool,
     pub sender: LogSender,
     pub internal_auth: InternalAuthConfig,
 }
@@ -582,7 +560,12 @@ pub struct PageParams {
     #[serde(default = "default_page_size")]
     pub page_size: i64,
     pub username: Option<String>,
+    pub operator_name: Option<String>,
+    pub module: Option<String>,
+    pub operation: Option<String>,
     pub log_type: Option<String>,
+    pub status: Option<i8>,
+    pub is_audit: Option<i8>,
 }
 
 fn default_page() -> i64 {
@@ -592,28 +575,42 @@ fn default_page_size() -> i64 {
     20
 }
 
-#[derive(Debug, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PageResult<T: Serialize> {
-    pub records: Vec<T>,
-    pub total: i64,
-    pub page_num: i64,
-    pub page_size: i64,
-}
-
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IngestRequest {
     pub events: Vec<LogEvent>,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeadLetterReplayRequest {
+    pub id: Option<i64>,
+    pub ids: Option<Vec<i64>>,
+    pub topic: Option<String>,
+    pub limit: Option<i64>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeadLetterReplayResult {
+    pub total: usize,
+    pub replayed: usize,
+    pub failed: usize,
+}
+
+/// Builds Axum router aligned 1:1 with Java `LogController` & `DeadLetterController`.
 pub fn log_router(state: Arc<LogHttpState>) -> Router {
     Router::new()
         .route("/api/log/access/page", get(query_access_page))
+        .route("/api/log/access/detail", post(get_access_detail))
         .route("/api/log/operation/page", get(query_operation_page))
+        .route("/api/log/operation/detail", post(get_operation_detail))
+        .route("/api/log/operation/export", get(export_operation_logs))
         .route("/api/log/exception/page", get(query_exception_page))
+        .route("/api/log/exception/detail", post(get_exception_detail))
         .route("/api/log/dead-letter/page", get(query_dead_letter_page))
-        .route("/api/log/dead-letter/:id/replay", post(replay_dead_letter))
+        .route("/api/log/dead-letter/replay", post(replay_dead_letters))
+        .route("/api/log/dead-letter/:id/replay", post(replay_dead_letter_by_id))
         .route("/api/log/dead-letter/:id", delete(delete_dead_letter))
         .route("/api/internal/log/ingest", post(ingest_internal_logs))
         .with_state(state)
@@ -634,6 +631,29 @@ async fn ingest_internal_logs(
     Ok(Json(ApiResponse::ok(accepted)))
 }
 
+fn map_access_row(r: &sqlx::mysql::MySqlRow) -> serde_json::Value {
+    serde_json::json!({
+        "id": r.try_get::<i64, _>("id").unwrap_or_default(),
+        "messageId": r.try_get::<Option<String>, _>("message_id").ok().flatten(),
+        "userId": r.try_get::<Option<i64>, _>("user_id").ok().flatten(),
+        "username": r.try_get::<Option<String>, _>("username").ok().flatten(),
+        "accessUri": r.try_get::<String, _>("access_uri").unwrap_or_default(),
+        "httpMethod": r.try_get::<Option<String>, _>("http_method").ok().flatten(),
+        "requiredPerm": r.try_get::<Option<String>, _>("required_perm").ok().flatten(),
+        "ip": r.try_get::<Option<String>, _>("ip").ok().flatten(),
+        "userAgent": r.try_get::<Option<String>, _>("user_agent").ok().flatten(),
+        "statusCode": r.try_get::<Option<i32>, _>("status_code").ok().flatten(),
+        "executionTime": r.try_get::<Option<i64>, _>("execution_time").ok().flatten(),
+        "success": r.try_get::<Option<i8>, _>("success").ok().flatten().map(|v| v == 1),
+        "logType": r.try_get::<Option<String>, _>("log_type").ok().flatten(),
+        "serviceName": r.try_get::<Option<String>, _>("service_name").ok().flatten(),
+        "requestId": r.try_get::<Option<String>, _>("request_id").ok().flatten(),
+        "queryString": r.try_get::<Option<String>, _>("query_string").ok().flatten(),
+        "errorMessage": r.try_get::<Option<String>, _>("error_message").ok().flatten(),
+        "createTime": r.try_get::<NaiveDateTime, _>("create_time").ok().map(|dt| dt.format("%Y-%m-%d %H:%M:%S").to_string()),
+    })
+}
+
 async fn query_access_page(
     State(state): State<Arc<LogHttpState>>,
     Query(q): Query<PageParams>,
@@ -641,66 +661,89 @@ async fn query_access_page(
     let page = q.page_num.max(1);
     let size = q.page_size.clamp(1, 200);
     let offset = (page - 1) * size;
+    let kw = q.username.as_deref().map(|s| format!("%{}%", s.trim()));
 
     let total: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM sys_access_audit_log \
-         WHERE ($1::text IS NULL OR username ILIKE '%' || $1 || '%') \
-           AND ($2::text IS NULL OR log_type = $2)",
+        "SELECT COUNT(*) FROM access_audit_log \
+         WHERE (? IS NULL OR username LIKE ?) \
+           AND (? IS NULL OR log_type = ?)",
     )
-    .bind(q.username.as_deref())
+    .bind(kw.as_deref())
+    .bind(kw.as_deref())
     .bind(q.log_type.as_deref())
-    .fetch_one(&state.pg)
+    .bind(q.log_type.as_deref())
+    .fetch_one(&state.db)
     .await
-    .unwrap_or(0);
+    .map_err(|e| GatewayError::Internal(format!("count query failed: {}", e)))?;
 
     let rows = sqlx::query(
         "SELECT id, message_id, user_id, username, access_uri, http_method, required_perm, ip, \
-                status_code, execution_time, success, log_type, service_name, request_id, \
+                user_agent, status_code, execution_time, success, log_type, service_name, request_id, \
                 query_string, error_message, create_time \
-         FROM sys_access_audit_log \
-         WHERE ($1::text IS NULL OR username ILIKE '%' || $1 || '%') \
-           AND ($2::text IS NULL OR log_type = $2) \
-         ORDER BY create_time DESC LIMIT $3 OFFSET $4",
+         FROM access_audit_log \
+         WHERE (? IS NULL OR username LIKE ?) \
+           AND (? IS NULL OR log_type = ?) \
+         ORDER BY create_time DESC, id DESC LIMIT ? OFFSET ?",
     )
-    .bind(q.username.as_deref())
+    .bind(kw.as_deref())
+    .bind(kw.as_deref())
+    .bind(q.log_type.as_deref())
     .bind(q.log_type.as_deref())
     .bind(size)
     .bind(offset)
-    .fetch_all(&state.pg)
+    .fetch_all(&state.db)
     .await
     .map_err(|e| GatewayError::Internal(format!("query access log failed: {}", e)))?;
 
-    let records = rows
-        .iter()
-        .map(|r| {
-            serde_json::json!({
-                "id": r.try_get::<i64, _>("id").unwrap_or_default(),
-                "messageId": r.try_get::<String, _>("message_id").unwrap_or_default(),
-                "userId": r.try_get::<Option<String>, _>("user_id").ok().flatten(),
-                "username": r.try_get::<Option<String>, _>("username").ok().flatten(),
-                "accessUri": r.try_get::<String, _>("access_uri").unwrap_or_default(),
-                "httpMethod": r.try_get::<String, _>("http_method").unwrap_or_default(),
-                "requiredPerm": r.try_get::<Option<String>, _>("required_perm").ok().flatten(),
-                "ip": r.try_get::<String, _>("ip").unwrap_or_default(),
-                "statusCode": r.try_get::<i32, _>("status_code").unwrap_or_default(),
-                "executionTime": r.try_get::<i64, _>("execution_time").unwrap_or_default(),
-                "success": r.try_get::<i16, _>("success").unwrap_or(0) == 1,
-                "logType": r.try_get::<String, _>("log_type").unwrap_or_default(),
-                "serviceName": r.try_get::<Option<String>, _>("service_name").ok().flatten(),
-                "requestId": r.try_get::<String, _>("request_id").unwrap_or_default(),
-                "queryString": r.try_get::<Option<String>, _>("query_string").ok().flatten(),
-                "errorMessage": r.try_get::<Option<String>, _>("error_message").ok().flatten(),
-                "createTime": r.try_get::<DateTime<Utc>, _>("create_time").ok(),
-            })
-        })
-        .collect();
+    let records = rows.iter().map(map_access_row).collect();
+    Ok(Json(ApiResponse::ok(PageResult::of(records, total, page, size))))
+}
 
-    Ok(Json(ApiResponse::ok(PageResult {
-        records,
-        total,
-        page_num: page,
-        page_size: size,
-    })))
+async fn get_access_detail(
+    State(state): State<Arc<LogHttpState>>,
+    Json(so): Json<IdSo>,
+) -> Result<Json<ApiResponse<serde_json::Value>>, GatewayError> {
+    let row = sqlx::query(
+        "SELECT id, message_id, user_id, username, access_uri, http_method, required_perm, ip, \
+                user_agent, status_code, execution_time, success, log_type, service_name, request_id, \
+                query_string, error_message, create_time \
+         FROM access_audit_log WHERE id = ? LIMIT 1",
+    )
+    .bind(so.id)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("get access detail failed: {}", e)))?;
+
+    let r = row.ok_or_else(|| GatewayError::NotFound("访问审计日志不存在".to_string()))?;
+    Ok(Json(ApiResponse::ok(map_access_row(&r))))
+}
+
+fn map_operation_row(r: &sqlx::mysql::MySqlRow) -> serde_json::Value {
+    serde_json::json!({
+        "id": r.try_get::<i64, _>("id").unwrap_or_default(),
+        "messageId": r.try_get::<Option<String>, _>("message_id").ok().flatten(),
+        "module": r.try_get::<String, _>("module").unwrap_or_default(),
+        "operation": r.try_get::<String, _>("operation").unwrap_or_default(),
+        "description": r.try_get::<Option<String>, _>("description").ok().flatten(),
+        "httpMethod": r.try_get::<Option<String>, _>("http_method").ok().flatten(),
+        "requestUri": r.try_get::<Option<String>, _>("request_uri").ok().flatten(),
+        "requestParams": r.try_get::<Option<String>, _>("request_params").ok().flatten(),
+        "executionTime": r.try_get::<Option<i64>, _>("execution_time").ok().flatten(),
+        "status": r.try_get::<Option<i8>, _>("status").ok().flatten(),
+        "errorMsg": r.try_get::<Option<String>, _>("error_msg").ok().flatten(),
+        "operatorId": r.try_get::<Option<i64>, _>("operator_id").ok().flatten(),
+        "operatorName": r.try_get::<Option<String>, _>("operator_name").ok().flatten(),
+        "ip": r.try_get::<Option<String>, _>("ip").ok().flatten(),
+        "requestId": r.try_get::<Option<String>, _>("request_id").ok().flatten(),
+        "isAudit": r.try_get::<i8, _>("is_audit").unwrap_or(0),
+        "riskLevel": r.try_get::<String, _>("risk_level").unwrap_or_else(|_| "LOW".to_string()),
+        "resourceType": r.try_get::<Option<String>, _>("resource_type").ok().flatten(),
+        "resourceId": r.try_get::<Option<String>, _>("resource_id").ok().flatten(),
+        "beforeValue": r.try_get::<Option<String>, _>("before_value").ok().flatten(),
+        "afterValue": r.try_get::<Option<String>, _>("after_value").ok().flatten(),
+        "traceId": r.try_get::<Option<String>, _>("trace_id").ok().flatten(),
+        "createTime": r.try_get::<NaiveDateTime, _>("create_time").ok().map(|dt| dt.format("%Y-%m-%d %H:%M:%S").to_string()),
+    })
 }
 
 async fn query_operation_page(
@@ -710,57 +753,187 @@ async fn query_operation_page(
     let page = q.page_num.max(1);
     let size = q.page_size.clamp(1, 200);
     let offset = (page - 1) * size;
+    let op_name = q
+        .operator_name
+        .as_deref()
+        .or(q.username.as_deref())
+        .map(|s| format!("%{}%", s.trim()));
 
     let total: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM sys_user_operation_log \
-         WHERE ($1::text IS NULL OR username ILIKE '%' || $1 || '%')",
+        "SELECT COUNT(*) FROM user_operation_log \
+         WHERE (? IS NULL OR operator_name LIKE ?) \
+           AND (? IS NULL OR module = ?) \
+           AND (? IS NULL OR status = ?) \
+           AND (? IS NULL OR is_audit = ?)",
     )
-    .bind(q.username.as_deref())
-    .fetch_one(&state.pg)
+    .bind(op_name.as_deref())
+    .bind(op_name.as_deref())
+    .bind(q.module.as_deref())
+    .bind(q.module.as_deref())
+    .bind(q.status)
+    .bind(q.status)
+    .bind(q.is_audit)
+    .bind(q.is_audit)
+    .fetch_one(&state.db)
     .await
-    .unwrap_or(0);
+    .map_err(|e| GatewayError::Internal(format!("count query failed: {}", e)))?;
 
     let rows = sqlx::query(
-        "SELECT id, message_id, user_id, username, module, operation, method, request_uri, \
-                ip, execution_time, success, error_message, create_time \
-         FROM sys_user_operation_log \
-         WHERE ($1::text IS NULL OR username ILIKE '%' || $1 || '%') \
-         ORDER BY create_time DESC LIMIT $2 OFFSET $3",
+        "SELECT id, message_id, module, operation, description, http_method, request_uri, request_params, \
+                execution_time, status, error_msg, operator_id, operator_name, ip, request_id, \
+                is_audit, risk_level, resource_type, resource_id, before_value, after_value, trace_id, create_time \
+         FROM user_operation_log \
+         WHERE (? IS NULL OR operator_name LIKE ?) \
+           AND (? IS NULL OR module = ?) \
+           AND (? IS NULL OR status = ?) \
+           AND (? IS NULL OR is_audit = ?) \
+         ORDER BY create_time DESC, id DESC LIMIT ? OFFSET ?",
     )
-    .bind(q.username.as_deref())
+    .bind(op_name.as_deref())
+    .bind(op_name.as_deref())
+    .bind(q.module.as_deref())
+    .bind(q.module.as_deref())
+    .bind(q.status)
+    .bind(q.status)
+    .bind(q.is_audit)
+    .bind(q.is_audit)
     .bind(size)
     .bind(offset)
-    .fetch_all(&state.pg)
+    .fetch_all(&state.db)
     .await
     .map_err(|e| GatewayError::Internal(format!("query operation log failed: {}", e)))?;
 
-    let records = rows
+    let records = rows.iter().map(map_operation_row).collect();
+    Ok(Json(ApiResponse::ok(PageResult::of(records, total, page, size))))
+}
+
+async fn get_operation_detail(
+    State(state): State<Arc<LogHttpState>>,
+    Json(so): Json<IdSo>,
+) -> Result<Json<ApiResponse<serde_json::Value>>, GatewayError> {
+    let row = sqlx::query(
+        "SELECT id, message_id, module, operation, description, http_method, request_uri, request_params, \
+                execution_time, status, error_msg, operator_id, operator_name, ip, request_id, \
+                is_audit, risk_level, resource_type, resource_id, before_value, after_value, trace_id, create_time \
+         FROM user_operation_log WHERE id = ? LIMIT 1",
+    )
+    .bind(so.id)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("get operation detail failed: {}", e)))?;
+
+    let r = row.ok_or_else(|| GatewayError::NotFound("操作日志不存在".to_string()))?;
+    Ok(Json(ApiResponse::ok(map_operation_row(&r))))
+}
+
+async fn export_operation_logs(
+    State(state): State<Arc<LogHttpState>>,
+    Query(q): Query<PageParams>,
+) -> Result<Response, GatewayError> {
+    let op_name = q
+        .operator_name
+        .as_deref()
+        .or(q.username.as_deref())
+        .map(|s| format!("%{}%", s.trim()));
+
+    let rows = sqlx::query(
+        "SELECT id, module, operation, description, http_method, request_uri, execution_time, \
+                status, operator_name, ip, risk_level, create_time \
+         FROM user_operation_log \
+         WHERE (? IS NULL OR operator_name LIKE ?) \
+           AND (? IS NULL OR module = ?) \
+         ORDER BY create_time DESC, id DESC LIMIT 10000",
+    )
+    .bind(op_name.as_deref())
+    .bind(op_name.as_deref())
+    .bind(q.module.as_deref())
+    .bind(q.module.as_deref())
+    .fetch_all(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("export operation log failed: {}", e)))?;
+
+    let export_rows: Vec<[String; 12]> = rows
         .iter()
         .map(|r| {
-            serde_json::json!({
-                "id": r.try_get::<i64, _>("id").unwrap_or_default(),
-                "messageId": r.try_get::<String, _>("message_id").unwrap_or_default(),
-                "userId": r.try_get::<Option<String>, _>("user_id").ok().flatten(),
-                "username": r.try_get::<Option<String>, _>("username").ok().flatten(),
-                "module": r.try_get::<String, _>("module").unwrap_or_default(),
-                "operation": r.try_get::<String, _>("operation").unwrap_or_default(),
-                "method": r.try_get::<Option<String>, _>("method").ok().flatten(),
-                "requestUri": r.try_get::<Option<String>, _>("request_uri").ok().flatten(),
-                "ip": r.try_get::<Option<String>, _>("ip").ok().flatten(),
-                "executionTime": r.try_get::<i64, _>("execution_time").unwrap_or_default(),
-                "success": r.try_get::<i16, _>("success").unwrap_or(0) == 1,
-                "errorMessage": r.try_get::<Option<String>, _>("error_message").ok().flatten(),
-                "createTime": r.try_get::<DateTime<Utc>, _>("create_time").ok(),
-            })
+            let st = r.try_get::<Option<i8>, _>("status").ok().flatten().unwrap_or(1);
+            let ts = r
+                .try_get::<NaiveDateTime, _>("create_time")
+                .ok()
+                .map(|dt| dt.format("%Y-%m-%d %H:%M:%S").to_string())
+                .unwrap_or_default();
+            [
+                r.try_get::<i64, _>("id").unwrap_or_default().to_string(),
+                r.try_get::<String, _>("module").unwrap_or_default(),
+                r.try_get::<String, _>("operation").unwrap_or_default(),
+                r.try_get::<Option<String>, _>("description").ok().flatten().unwrap_or_default(),
+                r.try_get::<Option<String>, _>("http_method").ok().flatten().unwrap_or_default(),
+                r.try_get::<Option<String>, _>("request_uri").ok().flatten().unwrap_or_default(),
+                r.try_get::<Option<i64>, _>("execution_time").ok().flatten().unwrap_or(0).to_string(),
+                if st == 1 { "成功".to_string() } else { "失败".to_string() },
+                r.try_get::<Option<String>, _>("operator_name").ok().flatten().unwrap_or_default(),
+                r.try_get::<Option<String>, _>("ip").ok().flatten().unwrap_or_default(),
+                r.try_get::<String, _>("risk_level").unwrap_or_default(),
+                ts,
+            ]
         })
         .collect();
 
-    Ok(Json(ApiResponse::ok(PageResult {
-        records,
-        total,
-        page_num: page,
-        page_size: size,
-    })))
+    // 在独立阻塞线程池生成 Excel，避免阻塞 Tokio 异步工作线程
+    let bytes = tokio::task::spawn_blocking(move || -> Result<Vec<u8>, String> {
+        let mut wb = Workbook::new();
+        let ws = wb.add_worksheet();
+        let headers = [
+            "ID", "模块", "操作", "描述", "方法", "路径",
+            "耗时(ms)", "状态", "操作人", "IP", "风险等级", "时间",
+        ];
+        for (col, h) in headers.iter().enumerate() {
+            let _ = ws.write_string(0, col as u16, *h);
+        }
+        for (idx, cols) in export_rows.iter().enumerate() {
+            let row_num = (idx + 1) as u32;
+            for (c, val) in cols.iter().enumerate() {
+                let _ = ws.write_string(row_num, c as u16, val);
+            }
+        }
+        wb.save_to_buffer().map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| GatewayError::Internal(format!("excel task join failed: {}", e)))?
+    .map_err(|e| GatewayError::Internal(format!("excel build failed: {}", e)))?;
+
+    Response::builder()
+        .status(StatusCode::OK)
+        .header(
+            header::CONTENT_TYPE,
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        )
+        .header(
+            header::CONTENT_DISPOSITION,
+            "attachment; filename=\"operation-logs.xlsx\"",
+        )
+        .body(Body::from(bytes))
+        .map_err(|e| GatewayError::Internal(format!("response build failed: {}", e)))
+}
+
+fn map_exception_row(r: &sqlx::mysql::MySqlRow) -> serde_json::Value {
+    serde_json::json!({
+        "id": r.try_get::<i64, _>("id").unwrap_or_default(),
+        "messageId": r.try_get::<Option<String>, _>("message_id").ok().flatten(),
+        "module": r.try_get::<Option<String>, _>("module").ok().flatten(),
+        "operation": r.try_get::<Option<String>, _>("operation").ok().flatten(),
+        "description": r.try_get::<Option<String>, _>("description").ok().flatten(),
+        "httpMethod": r.try_get::<Option<String>, _>("http_method").ok().flatten(),
+        "requestUri": r.try_get::<Option<String>, _>("request_uri").ok().flatten(),
+        "requestParams": r.try_get::<Option<String>, _>("request_params").ok().flatten(),
+        "exceptionType": r.try_get::<Option<String>, _>("exception_type").ok().flatten(),
+        "exceptionMessage": r.try_get::<Option<String>, _>("exception_message").ok().flatten(),
+        "stackTrace": r.try_get::<Option<String>, _>("stack_trace").ok().flatten(),
+        "operatorId": r.try_get::<Option<i64>, _>("operator_id").ok().flatten(),
+        "operatorName": r.try_get::<Option<String>, _>("operator_name").ok().flatten(),
+        "ip": r.try_get::<Option<String>, _>("ip").ok().flatten(),
+        "requestId": r.try_get::<Option<String>, _>("request_id").ok().flatten(),
+        "createTime": r.try_get::<NaiveDateTime, _>("create_time").ok().map(|dt| dt.format("%Y-%m-%d %H:%M:%S").to_string()),
+    })
 }
 
 async fn query_exception_page(
@@ -770,56 +943,63 @@ async fn query_exception_page(
     let page = q.page_num.max(1);
     let size = q.page_size.clamp(1, 200);
     let offset = (page - 1) * size;
+    let op_name = q
+        .operator_name
+        .as_deref()
+        .or(q.username.as_deref())
+        .map(|s| format!("%{}%", s.trim()));
 
     let total: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM sys_operation_exception_log \
-         WHERE ($1::text IS NULL OR username ILIKE '%' || $1 || '%')",
+        "SELECT COUNT(*) FROM operation_exception_log \
+         WHERE (? IS NULL OR operator_name LIKE ?) \
+           AND (? IS NULL OR module = ?)",
     )
-    .bind(q.username.as_deref())
-    .fetch_one(&state.pg)
+    .bind(op_name.as_deref())
+    .bind(op_name.as_deref())
+    .bind(q.module.as_deref())
+    .bind(q.module.as_deref())
+    .fetch_one(&state.db)
     .await
-    .unwrap_or(0);
+    .map_err(|e| GatewayError::Internal(format!("count query failed: {}", e)))?;
 
     let rows = sqlx::query(
-        "SELECT id, message_id, user_id, username, service_name, request_uri, http_method, \
-                exception_type, exception_message, ip, request_id, create_time \
-         FROM sys_operation_exception_log \
-         WHERE ($1::text IS NULL OR username ILIKE '%' || $1 || '%') \
-         ORDER BY create_time DESC LIMIT $2 OFFSET $3",
+        "SELECT id, message_id, module, operation, description, http_method, request_uri, request_params, \
+                exception_type, exception_message, stack_trace, operator_id, operator_name, ip, request_id, create_time \
+         FROM operation_exception_log \
+         WHERE (? IS NULL OR operator_name LIKE ?) \
+           AND (? IS NULL OR module = ?) \
+         ORDER BY create_time DESC, id DESC LIMIT ? OFFSET ?",
     )
-    .bind(q.username.as_deref())
+    .bind(op_name.as_deref())
+    .bind(op_name.as_deref())
+    .bind(q.module.as_deref())
+    .bind(q.module.as_deref())
     .bind(size)
     .bind(offset)
-    .fetch_all(&state.pg)
+    .fetch_all(&state.db)
     .await
     .map_err(|e| GatewayError::Internal(format!("query exception log failed: {}", e)))?;
 
-    let records = rows
-        .iter()
-        .map(|r| {
-            serde_json::json!({
-                "id": r.try_get::<i64, _>("id").unwrap_or_default(),
-                "messageId": r.try_get::<String, _>("message_id").unwrap_or_default(),
-                "userId": r.try_get::<Option<String>, _>("user_id").ok().flatten(),
-                "username": r.try_get::<Option<String>, _>("username").ok().flatten(),
-                "serviceName": r.try_get::<Option<String>, _>("service_name").ok().flatten(),
-                "requestUri": r.try_get::<Option<String>, _>("request_uri").ok().flatten(),
-                "httpMethod": r.try_get::<Option<String>, _>("http_method").ok().flatten(),
-                "exceptionType": r.try_get::<String, _>("exception_type").unwrap_or_default(),
-                "exceptionMessage": r.try_get::<Option<String>, _>("exception_message").ok().flatten(),
-                "ip": r.try_get::<Option<String>, _>("ip").ok().flatten(),
-                "requestId": r.try_get::<Option<String>, _>("request_id").ok().flatten(),
-                "createTime": r.try_get::<DateTime<Utc>, _>("create_time").ok(),
-            })
-        })
-        .collect();
+    let records = rows.iter().map(map_exception_row).collect();
+    Ok(Json(ApiResponse::ok(PageResult::of(records, total, page, size))))
+}
 
-    Ok(Json(ApiResponse::ok(PageResult {
-        records,
-        total,
-        page_num: page,
-        page_size: size,
-    })))
+async fn get_exception_detail(
+    State(state): State<Arc<LogHttpState>>,
+    Json(so): Json<IdSo>,
+) -> Result<Json<ApiResponse<serde_json::Value>>, GatewayError> {
+    let row = sqlx::query(
+        "SELECT id, message_id, module, operation, description, http_method, request_uri, request_params, \
+                exception_type, exception_message, stack_trace, operator_id, operator_name, ip, request_id, create_time \
+         FROM operation_exception_log WHERE id = ? LIMIT 1",
+    )
+    .bind(so.id)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("get exception detail failed: {}", e)))?;
+
+    let r = row.ok_or_else(|| GatewayError::NotFound("异常日志不存在".to_string()))?;
+    Ok(Json(ApiResponse::ok(map_exception_row(&r))))
 }
 
 async fn query_dead_letter_page(
@@ -830,18 +1010,18 @@ async fn query_dead_letter_page(
     let size = q.page_size.clamp(1, 200);
     let offset = (page - 1) * size;
 
-    let total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sys_log_dead_letter")
-        .fetch_one(&state.pg)
+    let total: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM log_dead_letter")
+        .fetch_one(&state.db)
         .await
-        .unwrap_or(0);
+        .map_err(|e| GatewayError::Internal(format!("count dead letter failed: {}", e)))?;
 
     let rows = sqlx::query(
-        "SELECT id, topic, message_id, payload, error_reason, retry_count, status, create_time \
-         FROM sys_log_dead_letter ORDER BY create_time DESC LIMIT $1 OFFSET $2",
+        "SELECT id, topic, consumer_group, message_body, fail_reason, create_time, replay_time, replay_result \
+         FROM log_dead_letter ORDER BY create_time DESC, id DESC LIMIT ? OFFSET ?",
     )
     .bind(size)
     .bind(offset)
-    .fetch_all(&state.pg)
+    .fetch_all(&state.db)
     .await
     .map_err(|e| GatewayError::Internal(format!("query dead letter failed: {}", e)))?;
 
@@ -851,31 +1031,106 @@ async fn query_dead_letter_page(
             serde_json::json!({
                 "id": r.try_get::<i64, _>("id").unwrap_or_default(),
                 "topic": r.try_get::<String, _>("topic").unwrap_or_default(),
-                "messageId": r.try_get::<String, _>("message_id").unwrap_or_default(),
-                "payload": r.try_get::<String, _>("payload").unwrap_or_default(),
-                "errorReason": r.try_get::<Option<String>, _>("error_reason").ok().flatten(),
-                "retryCount": r.try_get::<i32, _>("retry_count").unwrap_or(0),
-                "status": r.try_get::<i16, _>("status").unwrap_or(0),
-                "createTime": r.try_get::<DateTime<Utc>, _>("create_time").ok(),
+                "consumerGroup": r.try_get::<Option<String>, _>("consumer_group").ok().flatten(),
+                "messageBody": r.try_get::<Option<String>, _>("message_body").ok().flatten(),
+                "failReason": r.try_get::<Option<String>, _>("fail_reason").ok().flatten(),
+                "createTime": r.try_get::<NaiveDateTime, _>("create_time").ok().map(|dt| dt.format("%Y-%m-%d %H:%M:%S").to_string()),
+                "replayTime": r.try_get::<Option<NaiveDateTime>, _>("replay_time").ok().flatten().map(|dt| dt.format("%Y-%m-%d %H:%M:%S").to_string()),
+                "replayResult": r.try_get::<Option<String>, _>("replay_result").ok().flatten(),
             })
         })
         .collect();
 
-    Ok(Json(ApiResponse::ok(PageResult {
-        records,
+    Ok(Json(ApiResponse::ok(PageResult::of(records, total, page, size))))
+}
+
+async fn replay_dead_letters(
+    State(state): State<Arc<LogHttpState>>,
+    body: Option<Json<DeadLetterReplayRequest>>,
+) -> Result<Json<ApiResponse<DeadLetterReplayResult>>, GatewayError> {
+    let req = body.map(|b| b.0).unwrap_or(DeadLetterReplayRequest {
+        id: None,
+        ids: None,
+        topic: None,
+        limit: Some(50),
+    });
+
+    let mut target_ids: Vec<i64> = Vec::new();
+    if let Some(id) = req.id {
+        target_ids.push(id);
+    }
+    if let Some(ids) = req.ids {
+        target_ids.extend(ids);
+    }
+
+    let rows = if !target_ids.is_empty() {
+        let mut qb: QueryBuilder<MySql> = QueryBuilder::new(
+            "SELECT id, topic, message_body FROM log_dead_letter WHERE id IN (",
+        );
+        let mut sep = qb.separated(", ");
+        for id in &target_ids {
+            sep.push_bind(*id);
+        }
+        sep.push_unseparated(")");
+        qb.build()
+            .fetch_all(&state.db)
+            .await
+            .map_err(|e| GatewayError::Internal(format!("fetch dead letters failed: {}", e)))?
+    } else {
+        let lim = req.limit.unwrap_or(50).clamp(1, 500);
+        sqlx::query(
+            "SELECT id, topic, message_body FROM log_dead_letter \
+             WHERE replay_time IS NULL AND (? IS NULL OR topic = ?) \
+             ORDER BY create_time ASC LIMIT ?",
+        )
+        .bind(req.topic.as_deref())
+        .bind(req.topic.as_deref())
+        .bind(lim)
+        .fetch_all(&state.db)
+        .await
+        .map_err(|e| GatewayError::Internal(format!("fetch dead letters failed: {}", e)))?
+    };
+
+    let total = rows.len();
+    let mut replayed = 0usize;
+    let mut failed = 0usize;
+
+    for r in rows {
+        let id: i64 = r.try_get("id").unwrap_or_default();
+        let topic: String = r.try_get("topic").unwrap_or_default();
+        let payload: String = r.try_get::<Option<String>, _>("message_body").ok().flatten().unwrap_or_default();
+
+        let ok = dispatch_dead_letter_payload(&state.sender, &topic, &payload);
+        let result_str = if ok {
+            replayed += 1;
+            "REPLAYED"
+        } else {
+            failed += 1;
+            "FAILED"
+        };
+        let _ = sqlx::query(
+            "UPDATE log_dead_letter SET replay_time = NOW(), replay_result = ? WHERE id = ?",
+        )
+        .bind(result_str)
+        .bind(id)
+        .execute(&state.db)
+        .await;
+    }
+
+    Ok(Json(ApiResponse::ok(DeadLetterReplayResult {
         total,
-        page_num: page,
-        page_size: size,
+        replayed,
+        failed,
     })))
 }
 
-async fn replay_dead_letter(
+async fn replay_dead_letter_by_id(
     State(state): State<Arc<LogHttpState>>,
     Path(id): Path<i64>,
 ) -> Result<Json<ApiResponse<bool>>, GatewayError> {
-    let row = sqlx::query("SELECT topic, payload FROM sys_log_dead_letter WHERE id = $1")
+    let row = sqlx::query("SELECT topic, message_body FROM log_dead_letter WHERE id = ?")
         .bind(id)
-        .fetch_optional(&state.pg)
+        .fetch_optional(&state.db)
         .await
         .map_err(|e| GatewayError::Internal(format!("fetch dead letter failed: {}", e)))?;
 
@@ -883,43 +1138,45 @@ async fn replay_dead_letter(
         return Err(GatewayError::NotFound("死信记录不存在".to_string()));
     };
     let topic: String = r.try_get("topic").unwrap_or_default();
-    let payload: String = r.try_get("payload").unwrap_or_default();
+    let payload: String = r.try_get::<Option<String>, _>("message_body").ok().flatten().unwrap_or_default();
+    let replayed = dispatch_dead_letter_payload(&state.sender, &topic, &payload);
 
-    let replayed = match topic.as_str() {
-        "access-audit-log" => serde_json::from_str::<AccessAuditRecord>(&payload)
-            .ok()
-            .map(|rec| state.sender.try_send_access(rec))
-            .unwrap_or(false),
-        "user-operation-log" => serde_json::from_str::<UserOperationRecord>(&payload)
-            .ok()
-            .map(|rec| state.sender.try_send_operation(rec))
-            .unwrap_or(false),
-        "operation-exception-log" => serde_json::from_str::<OperationExceptionRecord>(&payload)
-            .ok()
-            .map(|rec| state.sender.try_send_exception(rec))
-            .unwrap_or(false),
-        _ => false,
-    };
-
-    if replayed {
-        let _ = sqlx::query(
-            "UPDATE sys_log_dead_letter SET status = 1, retry_count = retry_count + 1 WHERE id = $1",
-        )
-        .bind(id)
-        .execute(&state.pg)
-        .await;
-    }
+    let _ = sqlx::query(
+        "UPDATE log_dead_letter SET replay_time = NOW(), replay_result = ? WHERE id = ?",
+    )
+    .bind(if replayed { "REPLAYED" } else { "FAILED" })
+    .bind(id)
+    .execute(&state.db)
+    .await;
 
     Ok(Json(ApiResponse::ok(replayed)))
+}
+
+fn dispatch_dead_letter_payload(sender: &LogSender, topic: &str, payload: &str) -> bool {
+    match topic {
+        "access-audit-log" => serde_json::from_str::<AccessAuditRecord>(payload)
+            .ok()
+            .map(|rec| sender.try_send_access(rec))
+            .unwrap_or(false),
+        "user-operation-log" => serde_json::from_str::<UserOperationRecord>(payload)
+            .ok()
+            .map(|rec| sender.try_send_operation(rec))
+            .unwrap_or(false),
+        "operation-exception-log" => serde_json::from_str::<OperationExceptionRecord>(payload)
+            .ok()
+            .map(|rec| sender.try_send_exception(rec))
+            .unwrap_or(false),
+        _ => false,
+    }
 }
 
 async fn delete_dead_letter(
     State(state): State<Arc<LogHttpState>>,
     Path(id): Path<i64>,
 ) -> Result<Json<ApiResponse<()>>, GatewayError> {
-    sqlx::query("DELETE FROM sys_log_dead_letter WHERE id = $1")
+    sqlx::query("DELETE FROM log_dead_letter WHERE id = ?")
         .bind(id)
-        .execute(&state.pg)
+        .execute(&state.db)
         .await
         .map_err(|e| GatewayError::Internal(format!("delete dead letter failed: {}", e)))?;
     Ok(Json(ApiResponse::ok(())))
@@ -927,4 +1184,52 @@ async fn delete_dead_letter(
 
 pub fn new_message_id() -> String {
     Uuid::new_v4().to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn new_message_id_is_unique_uuid() {
+        let a = new_message_id();
+        let b = new_message_id();
+        assert_ne!(a, b);
+        assert_eq!(a.len(), 36);
+    }
+
+    #[test]
+    fn dispatch_dead_letter_routes_valid_payloads_to_channel() {
+        let (tx, mut rx) = mpsc::channel::<LogEvent>(8);
+        let sender = LogSender { tx };
+
+        let op = UserOperationRecord {
+            message_id: new_message_id(),
+            module: "用户管理".to_string(),
+            operation: "add".to_string(),
+            description: Some("新增用户".to_string()),
+            http_method: Some("POST".to_string()),
+            request_uri: Some("/api/admin/user".to_string()),
+            request_params: None,
+            execution_time: 12,
+            status: true,
+            error_msg: None,
+            operator_id: Some(1),
+            operator_name: Some("admin".to_string()),
+            ip: Some("127.0.0.1".to_string()),
+            request_id: None,
+            is_audit: true,
+            risk_level: "MEDIUM".to_string(),
+            resource_type: Some("SYS_USER".to_string()),
+            resource_id: Some("100".to_string()),
+            before_value: None,
+            after_value: None,
+            trace_id: None,
+            create_time: Utc::now(),
+        };
+        let body = serde_json::to_string(&op).unwrap();
+        assert!(dispatch_dead_letter_payload(&sender, "user-operation-log", &body));
+        assert!(matches!(rx.try_recv(), Ok(LogEvent::Operation(_))));
+        assert!(!dispatch_dead_letter_payload(&sender, "unknown-topic", &body));
+    }
 }
