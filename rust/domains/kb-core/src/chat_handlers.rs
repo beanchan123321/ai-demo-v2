@@ -413,7 +413,7 @@ async fn list_sessions(
         })
         .collect();
 
-    Ok(Json(ApiResponse::success(list)))
+    Ok(Json(ApiResponse::ok(list)))
 }
 
 /// `GET /api/kb/chat/sessions/:sessionId/messages`
@@ -453,7 +453,7 @@ async fn list_messages(
     .await
     .map_err(|e| GatewayError::Internal(format!("查询会话消息失败: {}", e)))?;
 
-    Ok(Json(ApiResponse::success(
+    Ok(Json(ApiResponse::ok(
         rows.into_iter().map(row_to_message_vo).collect(),
     )))
 }
@@ -490,7 +490,7 @@ async fn submit_feedback(
         return Err(GatewayError::NotFound("消息不存在".to_string()));
     }
 
-    Ok(Json(ApiResponse::success(())))
+    Ok(Json(ApiResponse::ok(())))
 }
 
 /// `GET /api/kb/chat/messages/low-rated?limit=50`
@@ -515,7 +515,7 @@ async fn list_low_rated(
     .await
     .map_err(|e| GatewayError::Internal(format!("查询低分问答失败: {}", e)))?;
 
-    Ok(Json(ApiResponse::success(
+    Ok(Json(ApiResponse::ok(
         rows.into_iter().map(row_to_message_vo).collect(),
     )))
 }
@@ -658,7 +658,7 @@ async fn convert_to_wiki(
     .execute(&state.db)
     .await;
 
-    Ok(Json(ApiResponse::success(KbWikiPageVO {
+    Ok(Json(ApiResponse::ok(KbWikiPageVO {
         id: wiki_id,
         tenant_id: caller.tenant_id,
         kb_id,

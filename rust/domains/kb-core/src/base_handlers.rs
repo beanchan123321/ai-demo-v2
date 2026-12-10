@@ -255,7 +255,7 @@ async fn create_base(
 ) -> Result<Json<ApiResponse<serde_json::Value>>, GatewayError> {
     let caller = extract_kb_caller(&headers, &state.internal_auth, state.config.default_tenant_id)?;
     let name = req.name.trim();
-    if name.is_empty() || name.len() > 128 {
+    if name.is_empty() || name.chars().count() > 128 {
         return Err(GatewayError::BadRequest("知识库名称不能为空且不能超过128字符".to_string()));
     }
 
@@ -338,7 +338,7 @@ async fn update_base(
 ) -> Result<Json<ApiResponse<serde_json::Value>>, GatewayError> {
     let caller = extract_kb_caller(&headers, &state.internal_auth, state.config.default_tenant_id)?;
     let name = req.name.trim();
-    if name.is_empty() || name.len() > 128 {
+    if name.is_empty() || name.chars().count() > 128 {
         return Err(GatewayError::BadRequest("知识库名称不能为空且不能超过128字符".to_string()));
     }
 
@@ -744,7 +744,7 @@ async fn create_category(
         .filter(|&v| v > 0)
         .ok_or_else(|| GatewayError::BadRequest("kbId 不能为空".to_string()))?;
     let name = req.name.trim();
-    if name.is_empty() || name.len() > 128 {
+    if name.is_empty() || name.chars().count() > 128 {
         return Err(GatewayError::BadRequest("分类名称不能为空且不超过128字符".to_string()));
     }
     let parent_id = req.parent_id.unwrap_or(0).max(0);
@@ -805,7 +805,7 @@ async fn update_category(
 ) -> Result<Json<ApiResponse<serde_json::Value>>, GatewayError> {
     let caller = extract_kb_caller(&headers, &state.internal_auth, state.config.default_tenant_id)?;
     let name = req.name.trim();
-    if name.is_empty() || name.len() > 128 {
+    if name.is_empty() || name.chars().count() > 128 {
         return Err(GatewayError::BadRequest("分类名称不能为空且不超过128字符".to_string()));
     }
     let res = sqlx::query(
