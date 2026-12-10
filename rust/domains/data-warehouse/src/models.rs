@@ -1,0 +1,638 @@
+//! `data-warehouse` 领域全部 13 张表实体与 HTTP 请求/响应 VO（100% 兼容 Java camelCase）。
+
+use chrono::NaiveDateTime;
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use sqlx::FromRow;
+use std::collections::HashMap;
+
+// ======================== DB Entities ========================
+
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct DwDatasource {
+    pub id: i64,
+    pub name: String,
+    pub description: Option<String>,
+    #[serde(rename = "type")]
+    #[sqlx(rename = "type")]
+    pub ds_type: String,
+    pub configuration: String,
+    pub status: Option<String>,
+    pub version: Option<String>,
+    pub create_by: Option<String>,
+    pub create_time: Option<NaiveDateTime>,
+    pub update_time: Option<NaiveDateTime>,
+    pub deleted: Option<i8>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct DwDatasetGroup {
+    pub id: i64,
+    pub name: String,
+    pub pid: Option<i64>,
+    pub level: Option<i32>,
+    #[serde(rename = "type")]
+    #[sqlx(rename = "type")]
+    pub group_type: Option<String>,
+    pub create_by: Option<i64>,
+    pub create_time: Option<NaiveDateTime>,
+    pub update_time: Option<NaiveDateTime>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct DwDatasetTable {
+    pub id: i64,
+    pub name: String,
+    pub group_id: Option<i64>,
+    pub datasource_id: Option<i64>,
+    #[serde(rename = "type")]
+    #[sqlx(rename = "type")]
+    pub table_type: String,
+    pub info: Option<String>,
+    pub doris_sync: Option<i8>,
+    pub doris_table: Option<String>,
+    pub deleted: Option<i8>,
+    pub create_by: Option<String>,
+    pub create_time: Option<NaiveDateTime>,
+    pub update_time: Option<NaiveDateTime>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct DwDatasetField {
+    pub id: i64,
+    pub table_id: i64,
+    pub origin_name: Option<String>,
+    pub name: Option<String>,
+    pub group_type: Option<String>,
+    #[serde(rename = "type")]
+    #[sqlx(rename = "type")]
+    pub field_type: Option<String>,
+    pub de_type: Option<String>,
+    pub checked: Option<i8>,
+    pub column_index: Option<i32>,
+    pub ext_field: i8,
+    pub create_time: Option<NaiveDateTime>,
+    pub is_primary: Option<i8>,
+    pub field_length: Option<i32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct DwDatasetDigest {
+    pub id: i64,
+    pub dataset_id: i64,
+    pub summary: String,
+    pub row_count_estimate: Option<i64>,
+    pub time_range: Option<String>,
+    pub update_frequency: Option<String>,
+    pub data_domain: Option<String>,
+    pub create_time: Option<NaiveDateTime>,
+    pub update_time: Option<NaiveDateTime>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct DwDatasetFieldMeta {
+    pub id: i64,
+    pub dataset_id: i64,
+    pub field_name: String,
+    pub display_name: Option<String>,
+    pub alias: Option<String>,
+    pub enum_values: Option<String>,
+    pub is_sensitive: Option<i8>,
+    pub is_indexed: Option<i8>,
+    pub description: Option<String>,
+    pub semantic_role: Option<String>,
+    pub create_time: Option<NaiveDateTime>,
+    pub update_time: Option<NaiveDateTime>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct DwDatasetRecommend {
+    pub id: i64,
+    pub dataset_id: i64,
+    pub recommended_filters: Option<String>,
+    pub recommended_dimensions: Option<String>,
+    pub recommended_metrics: Option<String>,
+    pub recommended_time_field: Option<String>,
+    pub sample_queries: Option<String>,
+    pub create_time: Option<NaiveDateTime>,
+    pub update_time: Option<NaiveDateTime>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct DwMaterializedTable {
+    pub id: Option<i64>,
+    pub table_name: String,
+    pub description: Option<String>,
+    pub refresh_sql: String,
+    pub sort_order: Option<i32>,
+    pub enabled: Option<i8>,
+    pub refresh_interval: Option<i32>,
+    pub create_time: Option<NaiveDateTime>,
+    pub update_time: Option<NaiveDateTime>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct DwPublishedApi {
+    pub id: i64,
+    pub name: String,
+    pub dataset_id: i64,
+    pub api_code: String,
+    pub token: String,
+    #[serde(skip_serializing)]
+    pub token_hash: Option<String>,
+    #[serde(skip_serializing)]
+    pub token_salt: Option<String>,
+    pub description: Option<String>,
+    pub status: i8,
+    pub create_by: Option<String>,
+    pub create_time: Option<NaiveDateTime>,
+    pub update_time: Option<NaiveDateTime>,
+    pub deleted: i32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct DwSeaTunnelJob {
+    pub id: i64,
+    pub job_id: String,
+    pub job_name: Option<String>,
+    pub job_type: Option<String>,
+    pub status: Option<String>,
+    pub start_time: Option<NaiveDateTime>,
+    pub end_time: Option<NaiveDateTime>,
+    pub read_row_count: Option<i64>,
+    pub write_row_count: Option<i64>,
+    pub config: Option<String>,
+    pub create_time: Option<NaiveDateTime>,
+    pub update_time: Option<NaiveDateTime>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct DwSyncTask {
+    pub id: i64,
+    pub name: String,
+    pub source_datasource_id: i64,
+    pub source_table: String,
+    pub target_table: String,
+    pub sync_mode: Option<String>,
+    pub cron_expression: Option<String>,
+    pub seatunnel_job_id: Option<String>,
+    pub status: Option<String>,
+    pub last_sync_time: Option<NaiveDateTime>,
+    pub sync_count: Option<i64>,
+    pub error_message: Option<String>,
+    pub incremental_column: Option<String>,
+    pub last_watermark: Option<String>,
+    pub exclude_columns: Option<String>,
+    pub create_by: Option<i64>,
+    pub create_time: Option<NaiveDateTime>,
+    pub update_time: Option<NaiveDateTime>,
+    pub deleted: Option<i8>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct DwSyncRestartBatch {
+    pub batch_id: String,
+    pub status: String,
+    pub total: i32,
+    pub processed: i32,
+    pub started: i32,
+    pub failed: i32,
+    pub active_task_id: Option<i64>,
+    pub active_table: Option<String>,
+    pub errors: Option<String>,
+    pub submitted_at: NaiveDateTime,
+    pub finished_at: Option<NaiveDateTime>,
+}
+
+// ======================== Common Request / VO Structs ========================
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IdSo {
+    #[serde(alias = "datasetId")]
+    pub id: i64,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DatasetIdSo {
+    pub dataset_id: i64,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TableIdSo {
+    pub table_id: i64,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GroupIdSo {
+    pub group_id: i64,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UserIdSo {
+    pub user_id: i64,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TableNameSo {
+    pub table_name: String,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SeaTunnelJobIdSo {
+    pub job_id: String,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CdcRestartBatchSo {
+    pub batch_id: String,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DatasourceListQuery {
+    #[serde(rename = "type")]
+    pub ds_type: Option<String>,
+    pub keyword: Option<String>,
+    pub page_num: Option<u64>,
+    pub page_size: Option<u64>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SimplePageQuery {
+    pub keyword: Option<String>,
+    pub status: Option<String>,
+    pub page_num: Option<u64>,
+    pub page_size: Option<u64>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DatasourceRequest {
+    pub id: Option<i64>,
+    pub name: String,
+    pub description: Option<String>,
+    #[serde(rename = "type")]
+    pub ds_type: String,
+    pub configuration: Value,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DatasourceVO {
+    pub id: i64,
+    pub name: String,
+    pub description: Option<String>,
+    #[serde(rename = "type")]
+    pub ds_type: String,
+    pub configuration: String,
+    pub status: String,
+    pub version: Option<String>,
+    pub create_by: Option<String>,
+    pub create_time: Option<NaiveDateTime>,
+    pub update_time: Option<NaiveDateTime>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DatasourceTableFieldSo {
+    pub id: i64,
+    pub table_name: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CheckResult {
+    pub success: bool,
+    pub message: String,
+    pub version: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TableInfo {
+    pub name: String,
+    pub comment: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FieldInfo {
+    pub name: String,
+    #[serde(rename = "type")]
+    pub field_type: String,
+    pub comment: Option<String>,
+    pub primary_key: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QueryResult {
+    pub columns: Vec<String>,
+    pub rows: Vec<HashMap<String, Value>>,
+    pub total: i64,
+    pub sql: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DatasetGroupVO {
+    pub id: i64,
+    pub name: String,
+    pub pid: i64,
+    pub level: i32,
+    #[serde(rename = "type")]
+    pub group_type: String,
+    pub children: Vec<DatasetGroupVO>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DatasetGroupRequest {
+    pub id: Option<i64>,
+    pub name: String,
+    pub pid: Option<i64>,
+    pub level: Option<i32>,
+    #[serde(rename = "type")]
+    pub group_type: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DatasetPageQuery {
+    pub group_id: Option<i64>,
+    pub keyword: Option<String>,
+    pub page_num: Option<u64>,
+    pub page_size: Option<u64>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DatasetTableVO {
+    pub id: i64,
+    pub name: String,
+    pub group_id: Option<i64>,
+    pub datasource_id: Option<i64>,
+    #[serde(rename = "type")]
+    pub table_type: String,
+    pub info: Option<String>,
+    pub doris_sync: i8,
+    pub doris_table: Option<String>,
+    pub create_by: Option<String>,
+    pub create_time: Option<NaiveDateTime>,
+    pub update_time: Option<NaiveDateTime>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DatasetTableRequest {
+    pub id: Option<i64>,
+    pub name: String,
+    pub group_id: Option<i64>,
+    pub datasource_id: Option<i64>,
+    #[serde(rename = "type")]
+    pub table_type: Option<String>,
+    pub info: Option<Value>,
+    pub doris_sync: Option<i8>,
+    pub doris_table: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DatasetFieldVO {
+    pub id: i64,
+    pub table_id: i64,
+    pub origin_name: Option<String>,
+    pub name: Option<String>,
+    pub group_type: Option<String>,
+    #[serde(rename = "type")]
+    pub field_type: Option<String>,
+    pub de_type: Option<String>,
+    pub checked: Option<i8>,
+    pub column_index: Option<i32>,
+    pub ext_field: i8,
+    pub is_primary: Option<i8>,
+    pub field_length: Option<i32>,
+    pub semantic_role: Option<String>,
+    pub role_source: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DatasetFieldCopyRequest {
+    pub table_id: i64,
+    pub field_id: i64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DatasetPreviewRequest {
+    pub id: Option<i64>,
+    pub table_id: Option<i64>,
+    pub datasource_id: Option<i64>,
+    pub sql: Option<String>,
+    pub table_name: Option<String>,
+    pub limit: Option<i32>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DatasetCalcFieldRequest {
+    pub id: Option<i64>,
+    pub table_id: i64,
+    pub name: String,
+    pub origin_name: String,
+    pub group_type: Option<String>,
+    #[serde(rename = "type")]
+    pub field_type: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DatasetFieldBatchEditItem {
+    pub id: i64,
+    pub name: Option<String>,
+    pub group_type: Option<String>,
+    pub checked: Option<i8>,
+    pub is_primary: Option<i8>,
+    pub field_length: Option<i32>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DatasetFieldBatchEditRequest {
+    pub table_id: i64,
+    pub fields: Vec<DatasetFieldBatchEditItem>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SemanticRoleDeclaration {
+    pub field_name: String,
+    pub semantic_role: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DatasetFieldSemanticRoleRequest {
+    #[serde(alias = "datasetId")]
+    pub table_id: i64,
+    #[serde(alias = "declarations")]
+    pub roles: Vec<SemanticRoleDeclaration>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DatasetUserContext {
+    pub user_id: Option<i64>,
+    pub username: Option<String>,
+    pub dept_ids: Option<Vec<i64>>,
+    pub role_codes: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChartDataRequest {
+    pub chart_id: Option<i64>,
+    pub table_id: Option<i64>,
+    #[serde(rename = "type")]
+    pub chart_type: Option<String>,
+    pub x_axis: Option<Value>,
+    pub y_axis: Option<Value>,
+    pub custom_filter: Option<String>,
+    pub result_count: Option<i32>,
+    pub offset: Option<i32>,
+    pub params: Option<HashMap<String, String>>,
+    pub user_context: Option<DatasetUserContext>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChartDataVO {
+    pub columns: Vec<String>,
+    pub data: Vec<HashMap<String, Value>>,
+    pub total: i64,
+    pub sql: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FieldSpec {
+    pub field: String,
+    pub alias: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FilterSpec {
+    pub field: String,
+    pub op: Option<String>,
+    pub value: Option<Value>,
+    pub value2: Option<Value>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GroupBySpec {
+    pub field: String,
+    pub time_trunc: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AggregateSpec {
+    pub function: Option<String>,
+    pub field: Option<String>,
+    pub alias: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrderBySpec {
+    pub field: String,
+    pub direction: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QueryRequest {
+    pub dataset_id: i64,
+    pub fields: Option<Vec<FieldSpec>>,
+    pub filters: Option<Vec<FilterSpec>>,
+    pub groups: Option<Vec<GroupBySpec>>,
+    pub metrics: Option<Vec<AggregateSpec>>,
+    pub orders: Option<Vec<OrderBySpec>>,
+    pub offset: Option<i32>,
+    pub limit: Option<i32>,
+    #[serde(default)]
+    pub explain: bool,
+    #[serde(default)]
+    pub profile: bool,
+    #[serde(default)]
+    pub summary: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct QueryResponse {
+    pub dataset_id: i64,
+    pub columns: Vec<String>,
+    pub data: Vec<HashMap<String, Value>>,
+    pub total: i64,
+    pub sql: Option<String>,
+    pub explain_plan: Option<Vec<HashMap<String, Value>>>,
+    pub summary_text: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PublishedApiRequest {
+    pub id: Option<i64>,
+    pub name: String,
+    pub dataset_id: i64,
+    pub description: Option<String>,
+    pub status: Option<i8>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenApiQuery {
+    pub code: Option<String>,
+    pub token: Option<String>,
+    pub page_num: Option<i32>,
+    pub page_size: Option<i32>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncTaskRequest {
+    pub id: Option<i64>,
+    pub name: String,
+    pub source_datasource_id: i64,
+    pub source_table: String,
+    pub target_table: String,
+    pub sync_mode: Option<String>,
+    pub cron_expression: Option<String>,
+    pub incremental_column: Option<String>,
+    pub exclude_columns: Option<String>,
+}
