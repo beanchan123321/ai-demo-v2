@@ -4,6 +4,7 @@ use admin_infra::{
     RedisHelper,
 };
 use admin_log::{log_router, start_log_pipeline, LogDomainConfig, LogHttpState};
+use admin_system::{admin_system_router, SystemDomainConfig, SystemState};
 use anyhow::{Context, Result};
 use axum::routing::get;
 use axum::{Json, Router};
@@ -33,6 +34,8 @@ struct AdminCoreConfig {
     auth: AuthDomainConfig,
     #[serde(default)]
     log: LogDomainConfig,
+    #[serde(default)]
+    system: SystemDomainConfig,
 }
 
 fn config_path() -> PathBuf {
@@ -100,9 +103,18 @@ async fn main() -> Result<()> {
 
     let log_pipeline = start_log_pipeline(cfg.log.clone(), pg.clone(), redis.clone());
     let log_http_state = Arc::new(LogHttpState {
-        pg,
+        pg: pg.clone(),
         sender: log_pipeline.sender.clone(),
         internal_auth: cfg.internal_auth.clone(),
+    });
+
+    let system_state = Arc::new(SystemState {
+        config: cfg.system.clone(),
+        internal_auth: cfg.internal_auth.clone(),
+        pg,
+        redis,
+        auth: auth_service.clone(),
+        log_sender: log_pipeline.sender.clone(),
     });
 
     let app = Router::new()
@@ -110,9 +122,10 @@ async fn main() -> Result<()> {
         .route("/actuator/health", get(health_handler))
         .merge(auth_router(auth_service))
         .merge(log_router(log_http_state))
+        .merge(admin_system_router(system_state))
         .layer(TraceLayer::new_for_http());
 
-    info!(%addr, "starting Rust admin-core (admin-auth + admin-log)");
+    info!(%addr, "starting Rust admin-core (admin-auth + admin-system + admin-log)");
     let listener = TcpListener::bind(addr).await?;
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())

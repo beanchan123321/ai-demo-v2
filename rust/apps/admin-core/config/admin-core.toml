@@ -26,3 +26,10 @@ channelCapacity = 20000
 batchSize = 200
 flushIntervalMs = 500
 retentionDays = 90
+
+[system]
+captchaTtlSecs = 300
+maxLoginFailures = 5
+lockMinutes = 15
+passwordHistoryLimit = 5
+totpIssuer = "ai-demo-v2"

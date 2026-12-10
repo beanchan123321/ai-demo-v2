@@ -9,6 +9,7 @@ license.workspace = true
 admin-auth.workspace = true
 admin-infra.workspace = true
 admin-log.workspace = true
+admin-system.workspace = true
 anyhow.workspace = true
 axum.workspace = true
 dotenvy.workspace = true
