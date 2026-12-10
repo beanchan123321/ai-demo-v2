@@ -1,6 +1,8 @@
+//! 休眠账号定时巡检禁用任务（`DormantAccountTask`），通过 Redis 分布式锁保证多副本单次执行。
+
 use admin_infra::RedisHelper;
 use chrono::{Duration as ChronoDuration, Utc};
-use sqlx::PgPool;
+use sqlx::MySqlPool;
 use std::time::Duration;
 use tokio::task::JoinHandle;
 use tracing::{info, warn};
@@ -10,7 +12,7 @@ use tracing::{info, warn};
 pub fn start_dormant_account_task(
     enabled: bool,
     dormant_days: i64,
-    pg: PgPool,
+    db: MySqlPool,
     redis: RedisHelper,
 ) -> Option<JoinHandle<()>> {
     if !enabled {
@@ -25,16 +27,15 @@ pub fn start_dormant_account_task(
                 .try_lock("lock:admin-system:dormant-account", "admin-core", 3500)
                 .await
             {
-                let cutoff = Utc::now() - ChronoDuration::days(days);
+                let cutoff = (Utc::now() - ChronoDuration::days(days)).naive_utc();
                 match sqlx::query(
-                    "UPDATE sys_user SET status = 0, update_time = $1 \
+                    "UPDATE sys_user SET status = 0, update_time = NOW() \
                      WHERE deleted = 0 AND status = 1 \
-                       AND COALESCE(last_login_time, create_time) < $2 \
+                       AND COALESCE(last_login_time, create_time) < ? \
                        AND username <> 'admin'",
                 )
-                .bind(Utc::now())
                 .bind(cutoff)
-                .execute(&pg)
+                .execute(&db)
                 .await
                 {
                     Ok(res) => {
