@@ -1,0 +1,21 @@
+listenAddr = "0.0.0.0:9086"
+
+[database]
+url = "mysql://root:root@127.0.0.1:3306/data_bi"
+maxConnections = 20
+minConnections = 2
+
+[redis]
+url = "redis://127.0.0.1:6379/0"
+keyPrefix = "aidemo:"
+
+[internalAuth]
+internalToken = ""
+
+[dataBi]
+warehouseBaseUrl = "http://127.0.0.1:9087"
+publicLinkRateLimitPerMinute = 300
+jwtSecret = ""
+aiCacheTtlSeconds = 300
+warehouseConnectTimeoutSecs = 5
+warehouseReadTimeoutSecs = 60
