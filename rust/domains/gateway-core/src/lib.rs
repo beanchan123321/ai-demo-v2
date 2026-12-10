@@ -1,3 +1,6 @@
+pub mod audit_sink;
+pub use audit_sink::HttpAuditLogSink;
+
 use arc_swap::ArcSwap;
 use async_trait::async_trait;
 use axum::body::Body;
@@ -60,6 +63,8 @@ pub struct AuditMqConfig {
     pub name_server: String,
     pub topic: String,
     pub producer_group: String,
+    #[serde(default)]
+    pub ingest_url: Option<String>,
 }
 
 impl Default for AuditMqConfig {
@@ -69,6 +74,7 @@ impl Default for AuditMqConfig {
             name_server: "127.0.0.1:9876".to_string(),
             topic: "access-audit-log".to_string(),
             producer_group: "gid-admin-gateway".to_string(),
+            ingest_url: Some("http://127.0.0.1:8082/api/internal/log/ingest".to_string()),
         }
     }
 }
@@ -203,8 +209,8 @@ fn default_request_timeout_secs() -> u64 {
 fn default_routes() -> Vec<RouteEntry> {
     vec![
         route("admin-api", "/api/admin", "http://127.0.0.1:8082"),
-        route("admin-auth", "/api/auth", "http://127.0.0.1:8084"),
-        route("admin-log", "/api/log", "http://127.0.0.1:8083"),
+        route("admin-auth", "/api/auth", "http://127.0.0.1:8082"),
+        route("admin-log", "/api/log", "http://127.0.0.1:8082"),
         route("monitor-service", "/api/monitor", "http://127.0.0.1:8091"),
         route("kb-service", "/api/kb", "http://127.0.0.1:8092"),
         route(
@@ -626,7 +632,7 @@ pub struct GatewayAuditEvent {
     pub status_code: u16,
     pub execution_time: u64,
     pub success: bool,
-    pub log_type: String, // "ACCESS" | "AUTH_FAILURE"
+    pub log_type: String,
     pub service_name: Option<String>,
     pub request_id: String,
     pub query_string: Option<String>,
@@ -812,6 +818,21 @@ impl GatewayState {
             None
         };
 
+        let resolved_sink = sink.or_else(|| {
+            config
+                .audit_mq
+                .ingest_url
+                .as_ref()
+                .filter(|u| !u.trim().is_empty())
+                .map(|url| {
+                    Arc::new(HttpAuditLogSink::new(
+                        http_client.clone(),
+                        url.clone(),
+                        config.internal_token.clone(),
+                    )) as Arc<dyn AuditLogSink>
+                })
+        });
+
         let signer = Arc::new(IdentitySigner::new(config.internal_token.clone()));
         let limiter = Arc::new(SlidingWindowLimiter::default());
         let load_balancer = Arc::new(DynamicLoadBalancer::new(
@@ -822,7 +843,7 @@ impl GatewayState {
         let audit_sender = Arc::new(AuditLogSender::new(
             config.audit_mq.enabled,
             config.audit_mq.topic.clone(),
-            sink,
+            resolved_sink,
         ));
 
         Ok(Self {
@@ -902,7 +923,6 @@ impl GatewayState {
             return Err(GatewayError::ServiceUnavailable("auth error".to_string()));
         }
 
-        // Check wrapper code if present (e.g. {"code": 200, "data": {...}})
         if let Some(code) = json.get("code").and_then(|c| c.as_i64()) {
             if code != 200 {
                 let msg = extract_error_msg(&json).unwrap_or_else(|| "认证校验未通过".to_string());
@@ -969,16 +989,7 @@ fn extract_roles(v: Option<&serde_json::Value>) -> Vec<String> {
     }
 }
 
-/// Core gateway pipeline middleware implementing 1:1 Java `admin-gateway` filters:
-/// 1. Ingress header stripping (9 identity headers + gateway marker headers)
-/// 2. `PathGuardUtils` (3-round `%XX` decode, traversal & `;` param guard)
-/// 3. `HttpMethodWhitelistFilter` (405 + `Allow` header)
-/// 4. `SecurityCheckFilter` (CSRF same-origin + Query/Header XSS + optional SSRF)
-/// 5. `AuthFilter` (`admin-auth` `POST /api/auth/check` + `IdentitySigner` HMAC-SHA256)
-/// 6. `RateLimiterConfig` (`user:<userId>` or client IP)
-/// 7. `Sm4DecryptFilter` + `BodyXssChecker` (10MB cap, 64KB XSS scan, BI whitelist)
-/// 8. `GatewayMarkerFilter` (`X-Gateway-Verified: 1` + `X-Internal-Token`)
-/// 9. `DownloadSecurityHeaderFilter` + `GlobalLogFilter` / `AuditLogSender`
+/// Core gateway pipeline middleware implementing 1:1 Java `admin-gateway` filters.
 pub async fn gateway_pipeline_middleware(
     State(state): State<GatewayState>,
     mut req: Request<Body>,
@@ -1027,11 +1038,9 @@ pub async fn gateway_pipeline_middleware(
     let mut required_perm: Option<String> = None;
 
     let result: Result<Response, (GatewayError, &'static str)> = async {
-        // 1. Path safety check (PathGuardUtils)
         let safe_path = PathGuardUtils::decode_and_validate(&raw_path)
             .map_err(|e| (e, "ACCESS"))?;
 
-        // 2. HTTP method whitelist (HttpMethodWhitelistFilter)
         let method_ok = state
             .config
             .security
@@ -1049,7 +1058,6 @@ pub async fn gateway_pipeline_middleware(
             ));
         }
 
-        // 3. Security checks: CSRF + Query/Header XSS + optional SSRF
         if state.config.security.csrf_enabled {
             CsrfChecker::check(
                 &method,
@@ -1076,7 +1084,6 @@ pub async fn gateway_pipeline_middleware(
             }
         }
 
-        // 4. Authentication check (AuthFilter -> admin-auth POST /api/auth/check)
         let is_local_health = safe_path == "/health" || safe_path == "/actuator/health";
         if state.config.auth.enabled
             && method != Method::OPTIONS
@@ -1125,7 +1132,6 @@ pub async fn gateway_pipeline_middleware(
                 .map_err(|e| (e, "ACCESS"))?;
         }
 
-        // 5. Rate limiting (prefer user:<userId>, fallback to client_ip)
         if state.config.rate_limiter.enabled {
             let rate_key = user_id
                 .as_deref()
@@ -1147,7 +1153,6 @@ pub async fn gateway_pipeline_middleware(
             }
         }
 
-        // 6. Request body SM4 decryption + Body XSS inspection
         let content_type_str = req
             .headers()
             .get(CONTENT_TYPE)
@@ -1263,7 +1268,6 @@ pub async fn gateway_pipeline_middleware(
             req = Request::from_parts(parts, Body::from(plain_bytes));
         }
 
-        // 7. Stamp gateway marker & internal auth headers (GatewayMarkerFilter)
         GatewayMarker::apply(
             req.headers_mut(),
             &state.config.internal_token,
@@ -1395,7 +1399,6 @@ pub async fn proxy_handler(
         if name == HOST || name == CONTENT_LENGTH {
             continue;
         }
-        // Strip Accept-Encoding when SM4 response encryption may apply so upstream sends plaintext
         if should_consider_sm4_resp && name == ACCEPT_ENCODING {
             continue;
         }
@@ -1447,7 +1450,6 @@ pub async fn proxy_handler(
 
     let mut builder = Response::builder().status(status);
     if !encrypt_this_response {
-        // Stream SSE, binary downloads, and non-encrypted responses directly without buffering
         if let Some(out_headers) = builder.headers_mut() {
             copy_response_headers(&resp_headers, out_headers, false);
             DownloadSecurityHeaders::apply(out_headers);
