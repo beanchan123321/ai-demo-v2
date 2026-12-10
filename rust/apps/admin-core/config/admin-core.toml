@@ -1,0 +1,28 @@
+listenAddr = "0.0.0.0:8082"
+
+[database]
+url = "postgres://postgres:postgres@127.0.0.1:5432/aidemo"
+maxConnections = 20
+minConnections = 2
+acquireTimeoutSecs = 5
+
+[redis]
+url = "redis://127.0.0.1:6379/0"
+keyPrefix = "aidemo:"
+
+[internalAuth]
+enabled = true
+internalToken = "replace-aidemo-internal-token-in-prod"
+maxTimestampSkewMs = 300000
+
+[auth]
+jwtSecret = "change-me-in-production-secret-key"
+accessTokenTtlSecs = 7200
+refreshTokenTtlSecs = 604800
+rbacCacheTtlSecs = 60
+
+[log]
+channelCapacity = 20000
+batchSize = 200
+flushIntervalMs = 500
+retentionDays = 90

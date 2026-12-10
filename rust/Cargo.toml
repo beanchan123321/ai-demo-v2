@@ -3,8 +3,12 @@ resolver = "2"
 members = [
     "crates/shared/kernel",
     "crates/shared/security",
+    "crates/shared/infra",
     "domains/gateway-core",
+    "domains/admin-auth",
+    "domains/admin-log",
     "apps/ai-gateway",
+    "apps/admin-core",
 ]
 
 [workspace.package]
@@ -27,15 +31,19 @@ futures-util = "0.3"
 hmac = "0.12"
 http = "1.1"
 hyper = { version = "1.5", features = ["full"] }
+jsonwebtoken = "9.3"
+moka = { version = "0.12", features = ["future"] }
 once_cell = "1.20"
 rand = "0.8"
+redis = { version = "0.27", features = ["tokio-comp", "connection-manager"] }
 regex = "1.11"
 reqwest = { version = "0.12", features = ["json", "stream", "rustls-tls"] }
 serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
+serde_json = { version = "1.0" }
 sha2 = "0.10"
 sm3 = "0.4"
 sm4 = "0.5"
+sqlx = { version = "0.8", features = ["runtime-tokio-rustls", "postgres", "chrono", "uuid", "json"] }
 thiserror = "1.0"
 tokio = { version = "1.41", features = ["full"] }
 tower = { version = "0.4", features = ["limit", "timeout", "util"] }
@@ -47,7 +55,10 @@ uuid = { version = "1.10", features = ["v4", "serde"] }
 # Workspace internal crates
 gateway-kernel = { path = "crates/shared/kernel" }
 gateway-security = { path = "crates/shared/security" }
+admin-infra = { path = "crates/shared/infra" }
 gateway-core = { path = "domains/gateway-core" }
+admin-auth = { path = "domains/admin-auth" }
+admin-log = { path = "domains/admin-log" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
