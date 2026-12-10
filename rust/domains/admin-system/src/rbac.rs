@@ -1,464 +1,694 @@
-use crate::SystemState;
-use admin_infra::extract_verified_caller;
-use axum::extract::{Path, Query, State};
+//! RBAC 核心管理模块：用户、角色、角色组、菜单、权限与部门（`sys_dept`）全量接口。
+//! 关联表变更均在 MySQL 事务内原子提交，密码哈希在阻塞线程池执行，并同步写入操作审计日志。
+
+use crate::{generate_random_password, hash_password_async, SystemState};
+use admin_infra::{extract_verified_caller, next_snowflake_id, IdSo, PageResult};
+use axum::extract::{Query, State};
 use axum::http::HeaderMap;
-use axum::routing::{delete, get, post, put};
+use axum::routing::{get, post};
 use axum::{Json, Router};
-use chrono::{DateTime, Utc};
+use chrono::NaiveDateTime;
 use gateway_kernel::{ApiResponse, GatewayError};
-use serde::{Deserialize, Serialize};
-use sqlx::Row;
-use std::collections::HashMap;
+use serde::Deserialize;
+use sqlx::{MySql, QueryBuilder, Row};
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
+/// Aligned 1:1 with Java `SysUserController` (CRUD), `SysRoleController`,
+/// `SysRoleGroupController`, `SysMenuController`, `SysPermissionController`, and `SysDepartmentController`.
 pub fn routes(state: Arc<SystemState>) -> Router {
     Router::new()
-        // Users
-        .route("/api/admin/user/page", get(page_users))
-        .route("/api/admin/user/:id", get(get_user).delete(delete_user))
-        .route("/api/admin/user", post(create_user).put(update_user))
-        .route("/api/admin/user/:id/status", put(update_user_status))
-        .route("/api/admin/user/:id/reset-password", put(reset_user_password))
-        .route("/api/admin/user/:id/roles", put(assign_user_roles))
-        // Roles
-        .route("/api/admin/role/page", get(page_roles))
+        // SysUserController
+        .route("/api/admin/user/page", post(page_users))
+        .route("/api/admin/user/detail", post(get_user_detail))
+        .route("/api/admin/user/access-summary", post(user_access_summary))
+        .route("/api/admin/user", post(create_user))
+        .route("/api/admin/user/update", post(update_user))
+        .route("/api/admin/user/delete", post(delete_user))
+        .route("/api/admin/user/batch-delete", post(batch_delete_users))
+        .route("/api/admin/user/reset-password", post(reset_user_password))
+        .route("/api/admin/user/status", post(update_user_status))
+        // SysRoleController
+        .route("/api/admin/role/page", post(page_roles))
+        .route("/api/admin/role/detail", post(get_role_detail))
         .route("/api/admin/role/list", get(list_roles))
-        .route("/api/admin/role", post(create_role).put(update_role))
-        .route("/api/admin/role/:id", delete(delete_role))
-        .route("/api/admin/role/:id/permissions", put(assign_role_permissions))
-        .route("/api/admin/role/:id/menus", put(assign_role_menus))
-        // Role groups
-        .route("/api/admin/role-group/page", get(page_role_groups))
+        .route("/api/admin/role/baseDetail", post(get_role_base_detail))
+        .route("/api/admin/role", post(create_role))
+        .route("/api/admin/role/update", post(update_role))
+        .route("/api/admin/role/delete", post(delete_role))
+        .route("/api/admin/role/menus/query", post(get_role_menus))
+        .route("/api/admin/role/menus", post(assign_role_menus))
+        .route("/api/admin/role/permissions/query", post(get_role_permissions))
+        .route("/api/admin/role/permissions", post(assign_role_permissions))
+        .route("/api/admin/role/users/query", post(get_role_users))
+        .route("/api/admin/role/users", post(assign_role_users))
+        // SysRoleGroupController
+        .route("/api/admin/role-group/page", post(page_role_groups))
         .route("/api/admin/role-group/list", get(list_role_groups))
-        .route("/api/admin/role-group", post(create_role_group).put(update_role_group))
-        .route("/api/admin/role-group/:id", delete(delete_role_group))
-        // Permissions
-        .route("/api/admin/permission/page", get(page_permissions))
-        .route("/api/admin/permission/list", get(list_permissions))
-        .route("/api/admin/permission", post(create_permission).put(update_permission))
-        .route("/api/admin/permission/:id", delete(delete_permission))
-        // Menus
+        .route("/api/admin/role-group/detail", post(get_role_group_detail))
+        .route("/api/admin/role-group", post(create_role_group))
+        .route("/api/admin/role-group/update", post(update_role_group))
+        .route("/api/admin/role-group/delete", post(delete_role_group))
+        .route("/api/admin/role-group/batch-delete", post(batch_delete_role_groups))
+        // SysMenuController
         .route("/api/admin/menu/tree", get(menu_tree))
+        .route("/api/admin/menu/current", get(current_user_menus))
         .route("/api/admin/menu/list", get(list_menus))
-        .route("/api/admin/menu", post(create_menu).put(update_menu))
-        .route("/api/admin/menu/:id", delete(delete_menu))
-        // Departments
-        .route("/api/admin/department/tree", get(department_tree))
-        .route("/api/admin/department/list", get(list_departments))
-        .route("/api/admin/department", post(create_department).put(update_department))
-        .route("/api/admin/department/:id", delete(delete_department))
+        .route("/api/admin/menu/detail", post(get_menu_detail))
+        .route("/api/admin/menu", post(create_menu))
+        .route("/api/admin/menu/update", post(update_menu))
+        .route("/api/admin/menu/delete", post(delete_menu))
+        // SysPermissionController
+        .route("/api/admin/permission/page", post(page_permissions))
+        .route("/api/admin/permission/list", get(list_permissions))
+        .route("/api/admin/permission/menu", post(get_permissions_by_menu))
+        .route("/api/admin/permission/detail", post(get_permission_detail))
+        .route("/api/admin/permission", post(create_permission))
+        .route("/api/admin/permission/update", post(update_permission))
+        .route("/api/admin/permission/delete", post(delete_permission))
+        // SysDepartmentController
+        .route("/api/admin/dept/tree", get(dept_tree))
+        .route("/api/admin/dept/list", get(list_depts))
+        .route("/api/admin/dept/detail", post(get_dept_detail))
+        .route("/api/admin/dept", post(create_dept))
+        .route("/api/admin/dept/update", post(update_dept))
+        .route("/api/admin/dept/delete", post(delete_dept))
         .with_state(state)
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PageQuery {
-    #[serde(default = "default_page")]
-    pub page_num: i64,
-    #[serde(default = "default_size")]
-    pub page_size: i64,
-    pub keyword: Option<String>,
-    pub status: Option<i16>,
-    pub dept_id: Option<i64>,
 }
 
 fn default_page() -> i64 {
     1
 }
 fn default_size() -> i64 {
-    20
+    10
 }
 
-#[derive(Debug, Serialize)]
+fn fmt_dt(dt: Option<NaiveDateTime>) -> Option<String> {
+    dt.map(|d| d.format("%Y-%m-%d %H:%M:%S").to_string())
+}
+
+fn parse_id_list(vals: &[serde_json::Value]) -> Vec<i64> {
+    vals.iter()
+        .filter_map(|v| match v {
+            serde_json::Value::Number(n) => n.as_i64(),
+            serde_json::Value::String(s) => s.trim().parse::<i64>().ok(),
+            _ => None,
+        })
+        .collect()
+}
+
+// ============================================================================
+// Users
+// ============================================================================
+
+#[derive(Debug, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
-pub struct PageResp<T: Serialize> {
-    pub records: Vec<T>,
-    pub total: i64,
-    pub page_num: i64,
-    pub page_size: i64,
+struct UserPageQuery {
+    #[serde(default = "default_page")]
+    page_num: i64,
+    #[serde(default = "default_size")]
+    page_size: i64,
+    username: Option<String>,
+    real_name: Option<String>,
+    phone: Option<String>,
+    status: Option<i8>,
+    department_id: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct CreateUserReq {
-    pub username: String,
-    pub password: String,
-    pub nickname: Option<String>,
-    pub email: Option<String>,
-    pub phone: Option<String>,
-    pub dept_id: Option<i64>,
-    #[serde(default = "default_status_one")]
-    pub status: i16,
-    #[serde(default)]
-    pub role_ids: Vec<i64>,
+struct UserSaveRequest {
+    id: Option<i64>,
+    username: Option<String>,
+    password: Option<String>,
+    real_name: Option<String>,
+    phone: Option<String>,
+    email: Option<String>,
+    avatar: Option<String>,
+    gender: Option<i8>,
+    department_id: Option<i64>,
+    post: Option<String>,
+    status: Option<i8>,
+    role_ids: Option<Vec<i64>>,
+    role_group_ids: Option<Vec<i64>>,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct UpdateUserReq {
-    pub id: i64,
-    pub nickname: Option<String>,
-    pub email: Option<String>,
-    pub phone: Option<String>,
-    pub dept_id: Option<i64>,
-    pub status: Option<i16>,
+struct IdsRequest {
+    ids: Vec<i64>,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct StatusReq {
-    pub status: i16,
+struct ResetPasswordRequest {
+    id: i64,
+    password: Option<String>,
+    new_password: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct ResetPwdReq {
-    pub new_password: String,
+struct UserStatusRequest {
+    id: i64,
+    status: i8,
 }
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct IdListReq {
-    pub ids: Vec<i64>,
+fn map_user_row(r: &sqlx::mysql::MySqlRow) -> serde_json::Value {
+    serde_json::json!({
+        "id": r.try_get::<i64, _>("id").unwrap_or_default(),
+        "username": r.try_get::<String, _>("username").unwrap_or_default(),
+        "realName": r.try_get::<Option<String>, _>("real_name").ok().flatten(),
+        "phone": r.try_get::<Option<String>, _>("phone").ok().flatten(),
+        "email": r.try_get::<Option<String>, _>("email").ok().flatten(),
+        "avatar": r.try_get::<Option<String>, _>("avatar").ok().flatten(),
+        "gender": r.try_get::<Option<i8>, _>("gender").ok().flatten(),
+        "departmentId": r.try_get::<Option<i64>, _>("department_id").ok().flatten(),
+        "departmentName": r.try_get::<Option<String>, _>("dept_name").ok().flatten(),
+        "post": r.try_get::<Option<String>, _>("post").ok().flatten(),
+        "status": r.try_get::<i8, _>("status").unwrap_or(1),
+        "lastLoginTime": fmt_dt(r.try_get::<Option<NaiveDateTime>, _>("last_login_time").ok().flatten()),
+        "lastLoginIp": r.try_get::<Option<String>, _>("last_login_ip").ok().flatten(),
+        "totpEnabled": r.try_get::<i8, _>("totp_enabled").unwrap_or(0) == 1,
+        "createTime": fmt_dt(r.try_get::<NaiveDateTime, _>("create_time").ok()),
+        "updateTime": fmt_dt(r.try_get::<NaiveDateTime, _>("update_time").ok()),
+    })
 }
-
-fn default_status_one() -> i16 {
-    1
-}
-
-// ---------------- Users ----------------
 
 async fn page_users(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Query(q): Query<PageQuery>,
-) -> Result<Json<ApiResponse<PageResp<serde_json::Value>>>, GatewayError> {
+    body: Option<Json<UserPageQuery>>,
+) -> Result<Json<ApiResponse<PageResult<serde_json::Value>>>, GatewayError> {
     let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let q = body.map(|b| b.0).unwrap_or_default();
     let page = q.page_num.max(1);
     let size = q.page_size.clamp(1, 200);
     let offset = (page - 1) * size;
+    let uname = q.username.as_deref().map(|s| format!("%{}%", s.trim()));
+    let rname = q.real_name.as_deref().map(|s| format!("%{}%", s.trim()));
+    let phone = q.phone.as_deref().map(|s| format!("%{}%", s.trim()));
 
     let total: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM sys_user WHERE deleted = 0 \
-         AND ($1::text IS NULL OR username ILIKE '%' || $1 || '%' OR nickname ILIKE '%' || $1 || '%') \
-         AND ($2::int2 IS NULL OR status = $2) \
-         AND ($3::int8 IS NULL OR dept_id = $3)",
+        "SELECT COUNT(*) FROM sys_user u WHERE u.deleted = 0 \
+         AND (? IS NULL OR u.username LIKE ?) \
+         AND (? IS NULL OR u.real_name LIKE ?) \
+         AND (? IS NULL OR u.phone LIKE ?) \
+         AND (? IS NULL OR u.status = ?) \
+         AND (? IS NULL OR u.department_id = ?)",
     )
-    .bind(q.keyword.as_deref())
+    .bind(uname.as_deref())
+    .bind(uname.as_deref())
+    .bind(rname.as_deref())
+    .bind(rname.as_deref())
+    .bind(phone.as_deref())
+    .bind(phone.as_deref())
     .bind(q.status)
-    .bind(q.dept_id)
-    .fetch_one(&state.pg)
+    .bind(q.status)
+    .bind(q.department_id)
+    .bind(q.department_id)
+    .fetch_one(&state.db)
     .await
-    .unwrap_or(0);
+    .map_err(|e| GatewayError::Internal(format!("count query failed: {}", e)))?;
 
     let rows = sqlx::query(
-        "SELECT id, username, nickname, email, phone, dept_id, status, create_time \
-         FROM sys_user WHERE deleted = 0 \
-         AND ($1::text IS NULL OR username ILIKE '%' || $1 || '%' OR nickname ILIKE '%' || $1 || '%') \
-         AND ($2::int2 IS NULL OR status = $2) \
-         AND ($3::int8 IS NULL OR dept_id = $3) \
-         ORDER BY id DESC LIMIT $4 OFFSET $5",
+        "SELECT u.id, u.username, u.real_name, u.phone, u.email, u.avatar, u.gender, \
+                u.department_id, d.name AS dept_name, u.post, u.status, u.last_login_time, \
+                u.last_login_ip, u.totp_enabled, u.create_time, u.update_time \
+         FROM sys_user u LEFT JOIN sys_dept d ON d.id = u.department_id AND d.deleted = 0 \
+         WHERE u.deleted = 0 \
+           AND (? IS NULL OR u.username LIKE ?) \
+           AND (? IS NULL OR u.real_name LIKE ?) \
+           AND (? IS NULL OR u.phone LIKE ?) \
+           AND (? IS NULL OR u.status = ?) \
+           AND (? IS NULL OR u.department_id = ?) \
+         ORDER BY u.create_time DESC, u.id DESC LIMIT ? OFFSET ?",
     )
-    .bind(q.keyword.as_deref())
+    .bind(uname.as_deref())
+    .bind(uname.as_deref())
+    .bind(rname.as_deref())
+    .bind(rname.as_deref())
+    .bind(phone.as_deref())
+    .bind(phone.as_deref())
     .bind(q.status)
-    .bind(q.dept_id)
+    .bind(q.status)
+    .bind(q.department_id)
+    .bind(q.department_id)
     .bind(size)
     .bind(offset)
-    .fetch_all(&state.pg)
+    .fetch_all(&state.db)
     .await
     .map_err(|e| GatewayError::Internal(format!("page users failed: {}", e)))?;
 
-    let records = rows
-        .iter()
-        .map(|r| {
-            serde_json::json!({
-                "id": r.try_get::<i64, _>("id").unwrap_or_default(),
-                "username": r.try_get::<String, _>("username").unwrap_or_default(),
-                "nickname": r.try_get::<Option<String>, _>("nickname").ok().flatten(),
-                "email": r.try_get::<Option<String>, _>("email").ok().flatten(),
-                "phone": r.try_get::<Option<String>, _>("phone").ok().flatten(),
-                "deptId": r.try_get::<Option<i64>, _>("dept_id").ok().flatten(),
-                "status": r.try_get::<i16, _>("status").unwrap_or(1),
-                "createTime": r.try_get::<DateTime<Utc>, _>("create_time").ok(),
-            })
-        })
-        .collect();
-
-    Ok(Json(ApiResponse::ok(PageResp {
-        records,
-        total,
-        page_num: page,
-        page_size: size,
-    })))
+    let records = rows.iter().map(map_user_row).collect();
+    Ok(Json(ApiResponse::ok(PageResult::of(records, total, page, size))))
 }
 
-async fn get_user(
+async fn get_user_detail(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Path(id): Path<i64>,
+    Json(so): Json<IdSo>,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, GatewayError> {
     let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
     let row = sqlx::query(
-        "SELECT id, username, nickname, email, phone, dept_id, status, create_time \
-         FROM sys_user WHERE id = $1 AND deleted = 0",
+        "SELECT u.id, u.username, u.real_name, u.phone, u.email, u.avatar, u.gender, \
+                u.department_id, d.name AS dept_name, u.post, u.status, u.last_login_time, \
+                u.last_login_ip, u.totp_enabled, u.create_time, u.update_time \
+         FROM sys_user u LEFT JOIN sys_dept d ON d.id = u.department_id \
+         WHERE u.id = ? AND u.deleted = 0 LIMIT 1",
     )
-    .bind(id)
-    .fetch_optional(&state.pg)
+    .bind(so.id)
+    .fetch_optional(&state.db)
     .await
-    .map_err(|e| GatewayError::Internal(format!("get user failed: {}", e)))?;
+    .map_err(|e| GatewayError::Internal(format!("get user detail failed: {}", e)))?;
 
-    let Some(r) = row else {
-        return Err(GatewayError::NotFound("用户不存在".to_string()));
-    };
+    let r = row.ok_or_else(|| GatewayError::NotFound("用户不存在".to_string()))?;
+    let role_ids: Vec<i64> =
+        sqlx::query_scalar("SELECT role_id FROM sys_user_role WHERE user_id = ?")
+            .bind(so.id)
+            .fetch_all(&state.db)
+            .await
+            .map_err(|e| GatewayError::Internal(format!("query relation failed: {}", e)))?;
+    let role_group_ids: Vec<i64> =
+        sqlx::query_scalar("SELECT group_id FROM sys_user_role_group WHERE user_id = ?")
+            .bind(so.id)
+            .fetch_all(&state.db)
+            .await
+            .map_err(|e| GatewayError::Internal(format!("query relation failed: {}", e)))?;
 
-    let role_ids = sqlx::query_scalar::<_, i64>(
-        "SELECT role_id FROM sys_user_role WHERE user_id = $1",
+    let mut obj = map_user_row(&r);
+    if let Some(m) = obj.as_object_mut() {
+        m.insert("roleIds".to_string(), serde_json::json!(role_ids));
+        m.insert("roleGroupIds".to_string(), serde_json::json!(role_group_ids));
+    }
+    Ok(Json(ApiResponse::ok(obj)))
+}
+
+async fn user_access_summary(
+    State(state): State<Arc<SystemState>>,
+    headers: HeaderMap,
+    Json(req): Json<serde_json::Value>,
+) -> Result<Json<ApiResponse<serde_json::Value>>, GatewayError> {
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let uid = req
+        .get("userId")
+        .or_else(|| req.get("id"))
+        .and_then(|v| v.as_i64().or_else(|| v.as_str().and_then(|s| s.parse().ok())))
+        .unwrap_or_else(|| caller.user_id.parse().unwrap_or(0));
+
+    let roles: Vec<String> = sqlx::query_scalar(
+        "SELECT DISTINCT r.role_code FROM sys_role r \
+         WHERE r.deleted = 0 AND r.status = 1 AND ( \
+             r.id IN (SELECT role_id FROM sys_user_role WHERE user_id = ?) \
+             OR r.id IN (SELECT rgr.role_id FROM sys_role_group_role rgr \
+                         INNER JOIN sys_user_role_group urg ON urg.group_id = rgr.group_id \
+                         WHERE urg.user_id = ?) \
+         )",
     )
-    .bind(id)
-    .fetch_all(&state.pg)
+    .bind(uid)
+    .bind(uid)
+    .fetch_all(&state.db)
     .await
-    .unwrap_or_default();
+    .map_err(|e| GatewayError::Internal(format!("query list failed: {}", e)))?;
+
+    let perms: Vec<String> = sqlx::query_scalar(
+        "SELECT DISTINCT p.perm_code FROM sys_permission p \
+         INNER JOIN sys_role_permission rp ON rp.permission_id = p.id \
+         WHERE p.deleted = 0 AND p.status = 1 AND ( \
+             rp.role_id IN (SELECT role_id FROM sys_user_role WHERE user_id = ?) \
+             OR rp.role_id IN (SELECT rgr.role_id FROM sys_role_group_role rgr \
+                               INNER JOIN sys_user_role_group urg ON urg.group_id = rgr.group_id \
+                               WHERE urg.user_id = ?) \
+         )",
+    )
+    .bind(uid)
+    .bind(uid)
+    .fetch_all(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("query list failed: {}", e)))?;
 
     Ok(Json(ApiResponse::ok(serde_json::json!({
-        "id": r.try_get::<i64, _>("id").unwrap_or_default(),
-        "username": r.try_get::<String, _>("username").unwrap_or_default(),
-        "nickname": r.try_get::<Option<String>, _>("nickname").ok().flatten(),
-        "email": r.try_get::<Option<String>, _>("email").ok().flatten(),
-        "phone": r.try_get::<Option<String>, _>("phone").ok().flatten(),
-        "deptId": r.try_get::<Option<i64>, _>("dept_id").ok().flatten(),
-        "status": r.try_get::<i16, _>("status").unwrap_or(1),
-        "roleIds": role_ids,
-        "createTime": r.try_get::<DateTime<Utc>, _>("create_time").ok(),
+        "userId": uid,
+        "roles": roles,
+        "permissions": perms,
     }))))
 }
 
 async fn create_user(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Json(req): Json<CreateUserReq>,
-) -> Result<Json<ApiResponse<i64>>, GatewayError> {
+    Json(req): Json<UserSaveRequest>,
+) -> Result<Json<ApiResponse<String>>, GatewayError> {
     let caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    if req.username.trim().is_empty() || req.password.len() < 8 {
-        return Err(GatewayError::BadRequest("用户名不能为空且密码不少于8位".to_string()));
-    }
-    let hash = bcrypt::hash(&req.password, 10)
-        .map_err(|e| GatewayError::Internal(format!("bcrypt failed: {}", e)))?;
+    let op_id: Option<i64> = caller.user_id.parse().ok();
+    let username = req
+        .username
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .ok_or_else(|| GatewayError::BadRequest("用户名不能为空".to_string()))?;
+    let raw_pwd = req
+        .password
+        .as_deref()
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| generate_random_password(12));
+    let hash = hash_password_async(raw_pwd).await?;
 
-    let id: i64 = sqlx::query_scalar(
-        "INSERT INTO sys_user (username, password, nickname, email, phone, dept_id, tenant_id, status, deleted, create_time) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0, $9) RETURNING id",
+    let uid = next_snowflake_id();
+    sqlx::query(
+        "INSERT INTO sys_user \
+         (id, username, password, real_name, phone, email, avatar, gender, department_id, post, status, deleted, create_by, create_time, update_time) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, NOW(), NOW())",
     )
-    .bind(req.username.trim())
+    .bind(uid)
+    .bind(username)
     .bind(&hash)
-    .bind(req.nickname.as_deref())
-    .bind(req.email.as_deref())
+    .bind(req.real_name.as_deref())
     .bind(req.phone.as_deref())
-    .bind(req.dept_id)
-    .bind(caller.tenant_id.parse::<i64>().unwrap_or(1))
-    .bind(req.status)
-    .bind(Utc::now())
-    .fetch_one(&state.pg)
+    .bind(req.email.as_deref())
+    .bind(req.avatar.as_deref())
+    .bind(req.gender.unwrap_or(0))
+    .bind(req.department_id)
+    .bind(req.post.as_deref())
+    .bind(req.status.unwrap_or(1))
+    .bind(op_id)
+    .execute(&state.db)
     .await
-    .map_err(|e| GatewayError::BadRequest(format!("创建用户失败: {}", e)))?;
+    .map_err(|e| GatewayError::Internal(format!("create user failed: {}", e)))?;
 
-    for role_id in req.role_ids {
-        let _ = sqlx::query("INSERT INTO sys_user_role (user_id, role_id) VALUES ($1, $2)")
-            .bind(id)
-            .bind(role_id)
-            .execute(&state.pg)
-            .await;
-    }
-
-    Ok(Json(ApiResponse::ok(id)))
+    sync_user_roles_and_groups(&state, uid, req.role_ids.as_deref(), req.role_group_ids.as_deref()).await?;
+    state.record_operation(&caller, "用户管理", "add", "新增用户", "POST", "/api/admin/user", Some("SYS_USER"), Some(uid.to_string()), "MEDIUM");
+    Ok(Json(ApiResponse::ok(uid.to_string())))
 }
 
 async fn update_user(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Json(req): Json<UpdateUserReq>,
+    Json(req): Json<UserSaveRequest>,
 ) -> Result<Json<ApiResponse<()>>, GatewayError> {
     let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let op_id: Option<i64> = caller.user_id.parse().ok();
+    let uid = req.id.ok_or_else(|| GatewayError::BadRequest("缺少用户ID".to_string()))?;
+
     sqlx::query(
-        "UPDATE sys_user SET nickname = COALESCE($1, nickname), email = COALESCE($2, email), \
-         phone = COALESCE($3, phone), dept_id = COALESCE($4, dept_id), \
-         status = COALESCE($5, status), update_time = $6 WHERE id = $7 AND deleted = 0",
+        "UPDATE sys_user SET \
+         real_name = COALESCE(?, real_name), \
+         phone = COALESCE(?, phone), \
+         email = COALESCE(?, email), \
+         avatar = COALESCE(?, avatar), \
+         gender = COALESCE(?, gender), \
+         department_id = COALESCE(?, department_id), \
+         post = COALESCE(?, post), \
+         status = COALESCE(?, status), \
+         update_by = ?, update_time = NOW() \
+         WHERE id = ? AND deleted = 0",
     )
-    .bind(req.nickname.as_deref())
-    .bind(req.email.as_deref())
+    .bind(req.real_name.as_deref())
     .bind(req.phone.as_deref())
-    .bind(req.dept_id)
+    .bind(req.email.as_deref())
+    .bind(req.avatar.as_deref())
+    .bind(req.gender)
+    .bind(req.department_id)
+    .bind(req.post.as_deref())
     .bind(req.status)
-    .bind(Utc::now())
-    .bind(req.id)
-    .execute(&state.pg)
+    .bind(op_id)
+    .bind(uid)
+    .execute(&state.db)
     .await
     .map_err(|e| GatewayError::Internal(format!("update user failed: {}", e)))?;
 
-    state
-        .auth
-        .invalidate_user_rbac(&caller.tenant_id, &req.id.to_string())
-        .await;
+    sync_user_roles_and_groups(&state, uid, req.role_ids.as_deref(), req.role_group_ids.as_deref()).await?;
+    state.auth.invalidate_user_rbac("1", &uid.to_string()).await;
+    state.record_operation(&caller, "用户管理", "update", "更新用户", "POST", "/api/admin/user/update", Some("SYS_USER"), Some(uid.to_string()), "MEDIUM");
     Ok(Json(ApiResponse::ok(())))
+}
+
+/// 在单个 MySQL 事务中原子替换用户的角色与角色组关联，防止中途失败导致权限丢失。
+async fn sync_user_roles_and_groups(
+    state: &SystemState,
+    uid: i64,
+    role_ids: Option<&[i64]>,
+    group_ids: Option<&[i64]>,
+) -> Result<(), GatewayError> {
+    if role_ids.is_none() && group_ids.is_none() {
+        return Ok(());
+    }
+    let mut tx = state
+        .db
+        .begin()
+        .await
+        .map_err(|e| GatewayError::Internal(format!("begin tx failed: {}", e)))?;
+
+    if let Some(rids) = role_ids {
+        sqlx::query("DELETE FROM sys_user_role WHERE user_id = ?")
+            .bind(uid)
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| GatewayError::Internal(format!("clear user roles failed: {}", e)))?;
+        for &rid in rids {
+            sqlx::query(
+                "INSERT IGNORE INTO sys_user_role (id, user_id, role_id) VALUES (?, ?, ?)",
+            )
+            .bind(next_snowflake_id())
+            .bind(uid)
+            .bind(rid)
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| GatewayError::Internal(format!("insert user role failed: {}", e)))?;
+        }
+    }
+    if let Some(gids) = group_ids {
+        sqlx::query("DELETE FROM sys_user_role_group WHERE user_id = ?")
+            .bind(uid)
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| GatewayError::Internal(format!("clear user groups failed: {}", e)))?;
+        for &gid in gids {
+            sqlx::query(
+                "INSERT IGNORE INTO sys_user_role_group (user_id, group_id) VALUES (?, ?)",
+            )
+            .bind(uid)
+            .bind(gid)
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| GatewayError::Internal(format!("insert user group failed: {}", e)))?;
+        }
+    }
+    tx.commit()
+        .await
+        .map_err(|e| GatewayError::Internal(format!("commit user roles tx failed: {}", e)))?;
+    Ok(())
 }
 
 async fn delete_user(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Path(id): Path<i64>,
+    Json(so): Json<IdSo>,
 ) -> Result<Json<ApiResponse<()>>, GatewayError> {
-    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    sqlx::query("UPDATE sys_user SET deleted = 1, update_time = $1 WHERE id = $2")
-        .bind(Utc::now())
-        .bind(id)
-        .execute(&state.pg)
+    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    sqlx::query("UPDATE sys_user SET deleted = 1, update_time = NOW() WHERE id = ?")
+        .bind(so.id)
+        .execute(&state.db)
         .await
         .map_err(|e| GatewayError::Internal(format!("delete user failed: {}", e)))?;
-
-    state
-        .auth
-        .invalidate_user_rbac(&caller.tenant_id, &id.to_string())
-        .await;
+    state.auth.invalidate_user_rbac("1", &so.id.to_string()).await;
     Ok(Json(ApiResponse::ok(())))
 }
 
-async fn update_user_status(
+async fn batch_delete_users(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Path(id): Path<i64>,
-    Json(req): Json<StatusReq>,
+    Json(req): Json<IdsRequest>,
 ) -> Result<Json<ApiResponse<()>>, GatewayError> {
-    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    sqlx::query("UPDATE sys_user SET status = $1, update_time = $2 WHERE id = $3 AND deleted = 0")
-        .bind(req.status)
-        .bind(Utc::now())
-        .bind(id)
-        .execute(&state.pg)
+    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    if req.ids.is_empty() {
+        return Ok(Json(ApiResponse::ok(())));
+    }
+    let mut qb: QueryBuilder<MySql> =
+        QueryBuilder::new("UPDATE sys_user SET deleted = 1, update_time = NOW() WHERE id IN (");
+    let mut sep = qb.separated(", ");
+    for id in &req.ids {
+        sep.push_bind(*id);
+    }
+    sep.push_unseparated(")");
+    qb.build()
+        .execute(&state.db)
         .await
-        .map_err(|e| GatewayError::Internal(format!("update user status failed: {}", e)))?;
-
-    state
-        .auth
-        .invalidate_user_rbac(&caller.tenant_id, &id.to_string())
-        .await;
+        .map_err(|e| GatewayError::Internal(format!("batch delete users failed: {}", e)))?;
+    for id in req.ids {
+        state.auth.invalidate_user_rbac("1", &id.to_string()).await;
+    }
     Ok(Json(ApiResponse::ok(())))
 }
 
 async fn reset_user_password(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Path(id): Path<i64>,
-    Json(req): Json<ResetPwdReq>,
-) -> Result<Json<ApiResponse<()>>, GatewayError> {
-    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    if req.new_password.len() < 8 {
-        return Err(GatewayError::BadRequest("新密码长度不能少于8位".to_string()));
-    }
-    let hash = bcrypt::hash(&req.new_password, 10)
-        .map_err(|e| GatewayError::Internal(format!("bcrypt failed: {}", e)))?;
-    sqlx::query("UPDATE sys_user SET password = $1, update_time = $2 WHERE id = $3 AND deleted = 0")
-        .bind(&hash)
-        .bind(Utc::now())
-        .bind(id)
-        .execute(&state.pg)
-        .await
-        .map_err(|e| GatewayError::Internal(format!("reset password failed: {}", e)))?;
-    Ok(Json(ApiResponse::ok(())))
+    Json(req): Json<ResetPasswordRequest>,
+) -> Result<Json<ApiResponse<String>>, GatewayError> {
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let op_id: Option<i64> = caller.user_id.parse().ok();
+    let new_pwd = req
+        .new_password
+        .as_deref()
+        .or(req.password.as_deref())
+        .filter(|s| !s.trim().is_empty())
+        .map(str::to_string)
+        .unwrap_or_else(|| generate_random_password(12));
+    let hash = hash_password_async(new_pwd.clone()).await?;
+
+    sqlx::query(
+        "UPDATE sys_user SET password = ?, pwd_reset_time = NULL, update_by = ?, update_time = NOW() WHERE id = ? AND deleted = 0",
+    )
+    .bind(&hash)
+    .bind(op_id)
+    .bind(req.id)
+    .execute(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("reset password failed: {}", e)))?;
+
+    Ok(Json(ApiResponse::ok(new_pwd)))
 }
 
-async fn assign_user_roles(
+async fn update_user_status(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Path(id): Path<i64>,
-    Json(req): Json<IdListReq>,
+    Json(req): Json<UserStatusRequest>,
 ) -> Result<Json<ApiResponse<()>>, GatewayError> {
     let caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    sqlx::query("DELETE FROM sys_user_role WHERE user_id = $1")
-        .bind(id)
-        .execute(&state.pg)
-        .await
-        .map_err(|e| GatewayError::Internal(format!("clear user roles failed: {}", e)))?;
-
-    for role_id in req.ids {
-        sqlx::query("INSERT INTO sys_user_role (user_id, role_id) VALUES ($1, $2)")
-            .bind(id)
-            .bind(role_id)
-            .execute(&state.pg)
-            .await
-            .map_err(|e| GatewayError::Internal(format!("insert user role failed: {}", e)))?;
-    }
-
-    state
-        .auth
-        .invalidate_user_rbac(&caller.tenant_id, &id.to_string())
-        .await;
+    let op_id: Option<i64> = caller.user_id.parse().ok();
+    sqlx::query(
+        "UPDATE sys_user SET status = ?, update_by = ?, update_time = NOW() WHERE id = ? AND deleted = 0",
+    )
+    .bind(req.status)
+    .bind(op_id)
+    .bind(req.id)
+    .execute(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("update user status failed: {}", e)))?;
+    state.auth.invalidate_user_rbac("1", &req.id.to_string()).await;
     Ok(Json(ApiResponse::ok(())))
 }
 
-// ---------------- Roles ----------------
+// ============================================================================
+// Roles
+// ============================================================================
+
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct RoleQuery {
+    #[serde(default = "default_page")]
+    page_num: i64,
+    #[serde(default = "default_size")]
+    page_size: i64,
+    role_name: Option<String>,
+    role_code: Option<String>,
+    status: Option<i8>,
+}
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct RoleUpsertReq {
-    pub id: Option<i64>,
-    pub role_code: String,
-    pub role_name: String,
-    pub description: Option<String>,
-    #[serde(default = "default_status_one")]
-    pub status: i16,
+struct RoleRequest {
+    id: Option<i64>,
+    role_name: Option<String>,
+    role_code: Option<String>,
+    description: Option<String>,
+    dept_id: Option<i64>,
+    sort_order: Option<i32>,
+    status: Option<i8>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RoleMenusAssignRequest {
+    role_id: i64,
+    menu_ids: Vec<i64>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RolePermsAssignRequest {
+    role_id: i64,
+    permission_ids: Vec<serde_json::Value>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RoleUsersAssignRequest {
+    role_id: i64,
+    user_ids: Vec<i64>,
+}
+
+fn map_role_row(r: &sqlx::mysql::MySqlRow) -> serde_json::Value {
+    serde_json::json!({
+        "id": r.try_get::<i64, _>("id").unwrap_or_default(),
+        "roleName": r.try_get::<String, _>("role_name").unwrap_or_default(),
+        "roleCode": r.try_get::<String, _>("role_code").unwrap_or_default(),
+        "description": r.try_get::<Option<String>, _>("description").ok().flatten(),
+        "deptId": r.try_get::<Option<i64>, _>("dept_id").ok().flatten(),
+        "sortOrder": r.try_get::<Option<i32>, _>("sort_order").ok().flatten().unwrap_or(0),
+        "status": r.try_get::<i8, _>("status").unwrap_or(1),
+        "createTime": fmt_dt(r.try_get::<NaiveDateTime, _>("create_time").ok()),
+        "updateTime": fmt_dt(r.try_get::<NaiveDateTime, _>("update_time").ok()),
+    })
 }
 
 async fn page_roles(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Query(q): Query<PageQuery>,
-) -> Result<Json<ApiResponse<PageResp<serde_json::Value>>>, GatewayError> {
+    body: Option<Json<RoleQuery>>,
+) -> Result<Json<ApiResponse<PageResult<serde_json::Value>>>, GatewayError> {
     let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let q = body.map(|b| b.0).unwrap_or_default();
     let page = q.page_num.max(1);
     let size = q.page_size.clamp(1, 200);
     let offset = (page - 1) * size;
+    let rname = q.role_name.as_deref().map(|s| format!("%{}%", s.trim()));
+    let rcode = q.role_code.as_deref().map(|s| format!("%{}%", s.trim()));
 
     let total: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM sys_role WHERE deleted = 0 \
-         AND ($1::text IS NULL OR role_name ILIKE '%' || $1 || '%' OR role_code ILIKE '%' || $1 || '%')",
+         AND (? IS NULL OR role_name LIKE ?) \
+         AND (? IS NULL OR role_code LIKE ?) \
+         AND (? IS NULL OR status = ?)",
     )
-    .bind(q.keyword.as_deref())
-    .fetch_one(&state.pg)
+    .bind(rname.as_deref())
+    .bind(rname.as_deref())
+    .bind(rcode.as_deref())
+    .bind(rcode.as_deref())
+    .bind(q.status)
+    .bind(q.status)
+    .fetch_one(&state.db)
     .await
-    .unwrap_or(0);
+    .map_err(|e| GatewayError::Internal(format!("count query failed: {}", e)))?;
 
     let rows = sqlx::query(
-        "SELECT id, role_code, role_name, description, status, create_time \
+        "SELECT id, role_name, role_code, description, dept_id, sort_order, status, create_time, update_time \
          FROM sys_role WHERE deleted = 0 \
-         AND ($1::text IS NULL OR role_name ILIKE '%' || $1 || '%' OR role_code ILIKE '%' || $1 || '%') \
-         ORDER BY id DESC LIMIT $2 OFFSET $3",
+         AND (? IS NULL OR role_name LIKE ?) \
+         AND (? IS NULL OR role_code LIKE ?) \
+         AND (? IS NULL OR status = ?) \
+         ORDER BY sort_order ASC, id ASC LIMIT ? OFFSET ?",
     )
-    .bind(q.keyword.as_deref())
+    .bind(rname.as_deref())
+    .bind(rname.as_deref())
+    .bind(rcode.as_deref())
+    .bind(rcode.as_deref())
+    .bind(q.status)
+    .bind(q.status)
     .bind(size)
     .bind(offset)
-    .fetch_all(&state.pg)
+    .fetch_all(&state.db)
     .await
     .map_err(|e| GatewayError::Internal(format!("page roles failed: {}", e)))?;
 
-    let records = rows
-        .iter()
-        .map(|r| {
-            serde_json::json!({
-                "id": r.try_get::<i64, _>("id").unwrap_or_default(),
-                "roleCode": r.try_get::<String, _>("role_code").unwrap_or_default(),
-                "roleName": r.try_get::<String, _>("role_name").unwrap_or_default(),
-                "description": r.try_get::<Option<String>, _>("description").ok().flatten(),
-                "status": r.try_get::<i16, _>("status").unwrap_or(1),
-                "createTime": r.try_get::<DateTime<Utc>, _>("create_time").ok(),
-            })
-        })
-        .collect();
-
-    Ok(Json(ApiResponse::ok(PageResp {
-        records,
+    Ok(Json(ApiResponse::ok(PageResult::of(
+        rows.iter().map(map_role_row).collect(),
         total,
-        page_num: page,
-        page_size: size,
-    })))
+        page,
+        size,
+    ))))
 }
 
 async fn list_roles(
@@ -467,201 +697,378 @@ async fn list_roles(
 ) -> Result<Json<ApiResponse<Vec<serde_json::Value>>>, GatewayError> {
     let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
     let rows = sqlx::query(
-        "SELECT id, role_code, role_name, status FROM sys_role WHERE deleted = 0 AND status = 1 ORDER BY id ASC",
+        "SELECT id, role_name, role_code, description, dept_id, sort_order, status, create_time, update_time \
+         FROM sys_role WHERE deleted = 0 ORDER BY sort_order ASC, id ASC",
     )
-    .fetch_all(&state.pg)
+    .fetch_all(&state.db)
     .await
     .map_err(|e| GatewayError::Internal(format!("list roles failed: {}", e)))?;
+    Ok(Json(ApiResponse::ok(rows.iter().map(map_role_row).collect())))
+}
 
-    let list = rows
-        .iter()
-        .map(|r| {
-            serde_json::json!({
-                "id": r.try_get::<i64, _>("id").unwrap_or_default(),
-                "roleCode": r.try_get::<String, _>("role_code").unwrap_or_default(),
-                "roleName": r.try_get::<String, _>("role_name").unwrap_or_default(),
-                "status": r.try_get::<i16, _>("status").unwrap_or(1),
-            })
-        })
-        .collect();
-    Ok(Json(ApiResponse::ok(list)))
+async fn get_role_base_detail(
+    State(state): State<Arc<SystemState>>,
+    headers: HeaderMap,
+    Json(so): Json<IdSo>,
+) -> Result<Json<ApiResponse<serde_json::Value>>, GatewayError> {
+    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let r = sqlx::query(
+        "SELECT id, role_name, role_code, description, dept_id, sort_order, status, create_time, update_time \
+         FROM sys_role WHERE id = ? AND deleted = 0 LIMIT 1",
+    )
+    .bind(so.id)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("get role failed: {}", e)))?
+    .ok_or_else(|| GatewayError::NotFound("角色不存在".to_string()))?;
+    Ok(Json(ApiResponse::ok(map_role_row(&r))))
+}
+
+async fn get_role_detail(
+    State(state): State<Arc<SystemState>>,
+    headers: HeaderMap,
+    Json(so): Json<IdSo>,
+) -> Result<Json<ApiResponse<serde_json::Value>>, GatewayError> {
+    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let r = sqlx::query(
+        "SELECT id, role_name, role_code, description, dept_id, sort_order, status, create_time, update_time \
+         FROM sys_role WHERE id = ? AND deleted = 0 LIMIT 1",
+    )
+    .bind(so.id)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("get role detail failed: {}", e)))?
+    .ok_or_else(|| GatewayError::NotFound("角色不存在".to_string()))?;
+
+    let menu_ids: Vec<i64> =
+        sqlx::query_scalar("SELECT menu_id FROM sys_role_menu WHERE role_id = ?")
+            .bind(so.id)
+            .fetch_all(&state.db)
+            .await
+            .map_err(|e| GatewayError::Internal(format!("query relation failed: {}", e)))?;
+    let perm_ids: Vec<i64> =
+        sqlx::query_scalar("SELECT permission_id FROM sys_role_permission WHERE role_id = ?")
+            .bind(so.id)
+            .fetch_all(&state.db)
+            .await
+            .map_err(|e| GatewayError::Internal(format!("query relation failed: {}", e)))?;
+
+    let mut obj = map_role_row(&r);
+    if let Some(m) = obj.as_object_mut() {
+        m.insert("menuIds".to_string(), serde_json::json!(menu_ids));
+        m.insert("permissionIds".to_string(), serde_json::json!(perm_ids));
+    }
+    Ok(Json(ApiResponse::ok(obj)))
 }
 
 async fn create_role(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Json(req): Json<RoleUpsertReq>,
-) -> Result<Json<ApiResponse<i64>>, GatewayError> {
-    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    let id: i64 = sqlx::query_scalar(
-        "INSERT INTO sys_role (role_code, role_name, description, status, deleted, create_time) \
-         VALUES ($1, $2, $3, $4, 0, $5) RETURNING id",
+    Json(req): Json<RoleRequest>,
+) -> Result<Json<ApiResponse<()>>, GatewayError> {
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let op_id: Option<i64> = caller.user_id.parse().ok();
+    let id = next_snowflake_id();
+    sqlx::query(
+        "INSERT INTO sys_role (id, role_name, role_code, description, dept_id, sort_order, status, deleted, create_by, create_time, update_time) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, NOW(), NOW())",
     )
-    .bind(req.role_code.trim())
-    .bind(req.role_name.trim())
+    .bind(id)
+    .bind(req.role_name.as_deref().unwrap_or_default().trim())
+    .bind(req.role_code.as_deref().unwrap_or_default().trim())
     .bind(req.description.as_deref())
-    .bind(req.status)
-    .bind(Utc::now())
-    .fetch_one(&state.pg)
+    .bind(req.dept_id)
+    .bind(req.sort_order.unwrap_or(0))
+    .bind(req.status.unwrap_or(1))
+    .bind(op_id)
+    .execute(&state.db)
     .await
-    .map_err(|e| GatewayError::BadRequest(format!("创建角色失败: {}", e)))?;
-    Ok(Json(ApiResponse::ok(id)))
+    .map_err(|e| GatewayError::Internal(format!("create role failed: {}", e)))?;
+    Ok(Json(ApiResponse::ok(())))
 }
 
 async fn update_role(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Json(req): Json<RoleUpsertReq>,
+    Json(req): Json<RoleRequest>,
 ) -> Result<Json<ApiResponse<()>>, GatewayError> {
-    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    let id = req
-        .id
-        .ok_or_else(|| GatewayError::BadRequest("缺少角色ID".to_string()))?;
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let op_id: Option<i64> = caller.user_id.parse().ok();
+    let id = req.id.ok_or_else(|| GatewayError::BadRequest("缺少角色ID".to_string()))?;
     sqlx::query(
-        "UPDATE sys_role SET role_code = $1, role_name = $2, description = $3, status = $4, update_time = $5 \
-         WHERE id = $6 AND deleted = 0",
+        "UPDATE sys_role SET \
+         role_name = COALESCE(?, role_name), \
+         role_code = COALESCE(?, role_code), \
+         description = COALESCE(?, description), \
+         dept_id = COALESCE(?, dept_id), \
+         sort_order = COALESCE(?, sort_order), \
+         status = COALESCE(?, status), \
+         update_by = ?, update_time = NOW() \
+         WHERE id = ? AND deleted = 0",
     )
-    .bind(req.role_code.trim())
-    .bind(req.role_name.trim())
+    .bind(req.role_name.as_deref())
+    .bind(req.role_code.as_deref())
     .bind(req.description.as_deref())
+    .bind(req.dept_id)
+    .bind(req.sort_order)
     .bind(req.status)
-    .bind(Utc::now())
+    .bind(op_id)
     .bind(id)
-    .execute(&state.pg)
+    .execute(&state.db)
     .await
     .map_err(|e| GatewayError::Internal(format!("update role failed: {}", e)))?;
-    state.auth.rbac_cache.invalidate_all();
+    state.auth.invalidate_all_rbac();
     Ok(Json(ApiResponse::ok(())))
 }
 
 async fn delete_role(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Path(id): Path<i64>,
+    Json(so): Json<IdSo>,
 ) -> Result<Json<ApiResponse<()>>, GatewayError> {
     let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    sqlx::query("UPDATE sys_role SET deleted = 1, update_time = $1 WHERE id = $2")
-        .bind(Utc::now())
-        .bind(id)
-        .execute(&state.pg)
+    sqlx::query("UPDATE sys_role SET deleted = 1, update_time = NOW() WHERE id = ?")
+        .bind(so.id)
+        .execute(&state.db)
         .await
         .map_err(|e| GatewayError::Internal(format!("delete role failed: {}", e)))?;
-    state.auth.rbac_cache.invalidate_all();
+    state.auth.invalidate_all_rbac();
     Ok(Json(ApiResponse::ok(())))
 }
 
-async fn assign_role_permissions(
+async fn get_role_menus(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Path(id): Path<i64>,
-    Json(req): Json<IdListReq>,
-) -> Result<Json<ApiResponse<()>>, GatewayError> {
+    Json(so): Json<IdSo>,
+) -> Result<Json<ApiResponse<Vec<i64>>>, GatewayError> {
     let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    sqlx::query("DELETE FROM sys_role_permission WHERE role_id = $1")
-        .bind(id)
-        .execute(&state.pg)
+    let ids: Vec<i64> = sqlx::query_scalar("SELECT menu_id FROM sys_role_menu WHERE role_id = ?")
+        .bind(so.id)
+        .fetch_all(&state.db)
         .await
-        .map_err(|e| GatewayError::Internal(format!("clear role permissions failed: {}", e)))?;
-    for perm_id in req.ids {
-        sqlx::query("INSERT INTO sys_role_permission (role_id, permission_id) VALUES ($1, $2)")
-            .bind(id)
-            .bind(perm_id)
-            .execute(&state.pg)
-            .await
-            .map_err(|e| GatewayError::Internal(format!("insert role permission failed: {}", e)))?;
-    }
-    state.auth.rbac_cache.invalidate_all();
-    Ok(Json(ApiResponse::ok(())))
+        .map_err(|e| GatewayError::Internal(format!("query list failed: {}", e)))?;
+    Ok(Json(ApiResponse::ok(ids)))
 }
 
 async fn assign_role_menus(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Path(id): Path<i64>,
-    Json(req): Json<IdListReq>,
+    Json(req): Json<RoleMenusAssignRequest>,
 ) -> Result<Json<ApiResponse<()>>, GatewayError> {
-    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    sqlx::query("DELETE FROM sys_role_menu WHERE role_id = $1")
-        .bind(id)
-        .execute(&state.pg)
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let mut tx = state
+        .db
+        .begin()
+        .await
+        .map_err(|e| GatewayError::Internal(format!("begin tx failed: {}", e)))?;
+    sqlx::query("DELETE FROM sys_role_menu WHERE role_id = ?")
+        .bind(req.role_id)
+        .execute(&mut *tx)
         .await
         .map_err(|e| GatewayError::Internal(format!("clear role menus failed: {}", e)))?;
-    for menu_id in req.ids {
-        sqlx::query("INSERT INTO sys_role_menu (role_id, menu_id) VALUES ($1, $2)")
-            .bind(id)
-            .bind(menu_id)
-            .execute(&state.pg)
+    for mid in req.menu_ids {
+        sqlx::query("INSERT IGNORE INTO sys_role_menu (id, role_id, menu_id) VALUES (?, ?, ?)")
+            .bind(next_snowflake_id())
+            .bind(req.role_id)
+            .bind(mid)
+            .execute(&mut *tx)
             .await
             .map_err(|e| GatewayError::Internal(format!("insert role menu failed: {}", e)))?;
     }
+    tx.commit()
+        .await
+        .map_err(|e| GatewayError::Internal(format!("commit role menus tx failed: {}", e)))?;
+    state.record_operation(&caller, "角色管理", "assign_menus", "分配角色菜单", "POST", "/api/admin/role/menus", Some("SYS_ROLE"), Some(req.role_id.to_string()), "HIGH");
     Ok(Json(ApiResponse::ok(())))
 }
 
-// ---------------- Role Groups ----------------
+async fn get_role_permissions(
+    State(state): State<Arc<SystemState>>,
+    headers: HeaderMap,
+    Json(so): Json<IdSo>,
+) -> Result<Json<ApiResponse<Vec<String>>>, GatewayError> {
+    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let ids: Vec<i64> =
+        sqlx::query_scalar("SELECT permission_id FROM sys_role_permission WHERE role_id = ?")
+            .bind(so.id)
+            .fetch_all(&state.db)
+            .await
+            .map_err(|e| GatewayError::Internal(format!("query relation failed: {}", e)))?;
+    Ok(Json(ApiResponse::ok(ids.into_iter().map(|i| i.to_string()).collect())))
+}
+
+async fn assign_role_permissions(
+    State(state): State<Arc<SystemState>>,
+    headers: HeaderMap,
+    Json(req): Json<RolePermsAssignRequest>,
+) -> Result<Json<ApiResponse<()>>, GatewayError> {
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let pids = parse_id_list(&req.permission_ids);
+    let mut tx = state
+        .db
+        .begin()
+        .await
+        .map_err(|e| GatewayError::Internal(format!("begin tx failed: {}", e)))?;
+    sqlx::query("DELETE FROM sys_role_permission WHERE role_id = ?")
+        .bind(req.role_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| GatewayError::Internal(format!("clear role perms failed: {}", e)))?;
+    for pid in pids {
+        sqlx::query(
+            "INSERT IGNORE INTO sys_role_permission (id, role_id, permission_id) VALUES (?, ?, ?)",
+        )
+        .bind(next_snowflake_id())
+        .bind(req.role_id)
+        .bind(pid)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| GatewayError::Internal(format!("insert role perm failed: {}", e)))?;
+    }
+    tx.commit()
+        .await
+        .map_err(|e| GatewayError::Internal(format!("commit role perms tx failed: {}", e)))?;
+    state.auth.invalidate_all_rbac();
+    state.record_operation(&caller, "角色管理", "assign_permissions", "分配角色权限", "POST", "/api/admin/role/permissions", Some("SYS_ROLE"), Some(req.role_id.to_string()), "HIGH");
+    Ok(Json(ApiResponse::ok(())))
+}
+
+async fn get_role_users(
+    State(state): State<Arc<SystemState>>,
+    headers: HeaderMap,
+    Json(so): Json<IdSo>,
+) -> Result<Json<ApiResponse<Vec<i64>>>, GatewayError> {
+    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let uids: Vec<i64> =
+        sqlx::query_scalar("SELECT user_id FROM sys_user_role WHERE role_id = ?")
+            .bind(so.id)
+            .fetch_all(&state.db)
+            .await
+            .map_err(|e| GatewayError::Internal(format!("query relation failed: {}", e)))?;
+    Ok(Json(ApiResponse::ok(uids)))
+}
+
+async fn assign_role_users(
+    State(state): State<Arc<SystemState>>,
+    headers: HeaderMap,
+    Json(req): Json<RoleUsersAssignRequest>,
+) -> Result<Json<ApiResponse<()>>, GatewayError> {
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let mut tx = state
+        .db
+        .begin()
+        .await
+        .map_err(|e| GatewayError::Internal(format!("begin tx failed: {}", e)))?;
+    sqlx::query("DELETE FROM sys_user_role WHERE role_id = ?")
+        .bind(req.role_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| GatewayError::Internal(format!("clear role users failed: {}", e)))?;
+    for uid in req.user_ids {
+        sqlx::query("INSERT IGNORE INTO sys_user_role (id, user_id, role_id) VALUES (?, ?, ?)")
+            .bind(next_snowflake_id())
+            .bind(uid)
+            .bind(req.role_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| GatewayError::Internal(format!("insert role user failed: {}", e)))?;
+    }
+    tx.commit()
+        .await
+        .map_err(|e| GatewayError::Internal(format!("commit role users tx failed: {}", e)))?;
+    state.auth.invalidate_all_rbac();
+    state.record_operation(&caller, "角色管理", "assign_users", "分配角色用户", "POST", "/api/admin/role/users", Some("SYS_ROLE"), Some(req.role_id.to_string()), "HIGH");
+    Ok(Json(ApiResponse::ok(())))
+}
+
+// ============================================================================
+// Role Groups
+// ============================================================================
+
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct RoleGroupQuery {
+    #[serde(default = "default_page")]
+    page_num: i64,
+    #[serde(default = "default_size")]
+    page_size: i64,
+    group_name: Option<String>,
+    status: Option<i8>,
+}
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct RoleGroupUpsertReq {
-    pub id: Option<i64>,
-    pub group_code: String,
-    pub group_name: String,
-    pub description: Option<String>,
-    #[serde(default = "default_status_one")]
-    pub status: i16,
+struct RoleGroupRequest {
+    id: Option<i64>,
+    group_name: Option<String>,
+    group_code: Option<String>,
+    description: Option<String>,
+    dept_id: Option<i64>,
+    sort_order: Option<i32>,
+    status: Option<i8>,
+    role_ids: Option<Vec<i64>>,
+}
+
+fn map_role_group_row(r: &sqlx::mysql::MySqlRow) -> serde_json::Value {
+    serde_json::json!({
+        "id": r.try_get::<i64, _>("id").unwrap_or_default(),
+        "groupName": r.try_get::<String, _>("group_name").unwrap_or_default(),
+        "groupCode": r.try_get::<Option<String>, _>("group_code").ok().flatten(),
+        "description": r.try_get::<Option<String>, _>("description").ok().flatten(),
+        "deptId": r.try_get::<Option<i64>, _>("dept_id").ok().flatten(),
+        "sortOrder": r.try_get::<Option<i32>, _>("sort_order").ok().flatten().unwrap_or(0),
+        "status": r.try_get::<Option<i8>, _>("status").ok().flatten().unwrap_or(1),
+        "createTime": fmt_dt(r.try_get::<Option<NaiveDateTime>, _>("create_time").ok().flatten()),
+        "updateTime": fmt_dt(r.try_get::<Option<NaiveDateTime>, _>("update_time").ok().flatten()),
+    })
 }
 
 async fn page_role_groups(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Query(q): Query<PageQuery>,
-) -> Result<Json<ApiResponse<PageResp<serde_json::Value>>>, GatewayError> {
+    body: Option<Json<RoleGroupQuery>>,
+) -> Result<Json<ApiResponse<PageResult<serde_json::Value>>>, GatewayError> {
     let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let q = body.map(|b| b.0).unwrap_or_default();
     let page = q.page_num.max(1);
     let size = q.page_size.clamp(1, 200);
     let offset = (page - 1) * size;
+    let gname = q.group_name.as_deref().map(|s| format!("%{}%", s.trim()));
 
     let total: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM sys_role_group WHERE deleted = 0 \
-         AND ($1::text IS NULL OR group_name ILIKE '%' || $1 || '%')",
+         AND (? IS NULL OR group_name LIKE ?) AND (? IS NULL OR status = ?)",
     )
-    .bind(q.keyword.as_deref())
-    .fetch_one(&state.pg)
+    .bind(gname.as_deref())
+    .bind(gname.as_deref())
+    .bind(q.status)
+    .bind(q.status)
+    .fetch_one(&state.db)
     .await
-    .unwrap_or(0);
+    .map_err(|e| GatewayError::Internal(format!("count query failed: {}", e)))?;
 
     let rows = sqlx::query(
-        "SELECT id, group_code, group_name, description, status, create_time \
+        "SELECT id, group_name, group_code, description, dept_id, sort_order, status, create_time, update_time \
          FROM sys_role_group WHERE deleted = 0 \
-         AND ($1::text IS NULL OR group_name ILIKE '%' || $1 || '%') \
-         ORDER BY id DESC LIMIT $2 OFFSET $3",
+         AND (? IS NULL OR group_name LIKE ?) AND (? IS NULL OR status = ?) \
+         ORDER BY sort_order ASC, id ASC LIMIT ? OFFSET ?",
     )
-    .bind(q.keyword.as_deref())
+    .bind(gname.as_deref())
+    .bind(gname.as_deref())
+    .bind(q.status)
+    .bind(q.status)
     .bind(size)
     .bind(offset)
-    .fetch_all(&state.pg)
+    .fetch_all(&state.db)
     .await
     .map_err(|e| GatewayError::Internal(format!("page role groups failed: {}", e)))?;
 
-    let records = rows
-        .iter()
-        .map(|r| {
-            serde_json::json!({
-                "id": r.try_get::<i64, _>("id").unwrap_or_default(),
-                "groupCode": r.try_get::<String, _>("group_code").unwrap_or_default(),
-                "groupName": r.try_get::<String, _>("group_name").unwrap_or_default(),
-                "description": r.try_get::<Option<String>, _>("description").ok().flatten(),
-                "status": r.try_get::<i16, _>("status").unwrap_or(1),
-                "createTime": r.try_get::<DateTime<Utc>, _>("create_time").ok(),
-            })
-        })
-        .collect();
-
-    Ok(Json(ApiResponse::ok(PageResp {
-        records,
+    Ok(Json(ApiResponse::ok(PageResult::of(
+        rows.iter().map(map_role_group_row).collect(),
         total,
-        page_num: page,
-        page_size: size,
-    })))
+        page,
+        size,
+    ))))
 }
 
 async fn list_role_groups(
@@ -670,306 +1077,313 @@ async fn list_role_groups(
 ) -> Result<Json<ApiResponse<Vec<serde_json::Value>>>, GatewayError> {
     let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
     let rows = sqlx::query(
-        "SELECT id, group_code, group_name FROM sys_role_group WHERE deleted = 0 AND status = 1 ORDER BY id ASC",
+        "SELECT id, group_name, group_code, description, dept_id, sort_order, status, create_time, update_time \
+         FROM sys_role_group WHERE deleted = 0 ORDER BY sort_order ASC, id ASC",
     )
-    .fetch_all(&state.pg)
+    .fetch_all(&state.db)
     .await
-    .unwrap_or_default();
-    let list = rows
-        .iter()
-        .map(|r| {
-            serde_json::json!({
-                "id": r.try_get::<i64, _>("id").unwrap_or_default(),
-                "groupCode": r.try_get::<String, _>("group_code").unwrap_or_default(),
-                "groupName": r.try_get::<String, _>("group_name").unwrap_or_default(),
-            })
-        })
-        .collect();
-    Ok(Json(ApiResponse::ok(list)))
+    .map_err(|e| GatewayError::Internal(format!("list role groups failed: {}", e)))?;
+    Ok(Json(ApiResponse::ok(rows.iter().map(map_role_group_row).collect())))
+}
+
+async fn get_role_group_detail(
+    State(state): State<Arc<SystemState>>,
+    headers: HeaderMap,
+    Json(so): Json<IdSo>,
+) -> Result<Json<ApiResponse<serde_json::Value>>, GatewayError> {
+    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let r = sqlx::query(
+        "SELECT id, group_name, group_code, description, dept_id, sort_order, status, create_time, update_time \
+         FROM sys_role_group WHERE id = ? AND deleted = 0 LIMIT 1",
+    )
+    .bind(so.id)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("get role group failed: {}", e)))?
+    .ok_or_else(|| GatewayError::NotFound("角色组不存在".to_string()))?;
+
+    let role_ids: Vec<i64> =
+        sqlx::query_scalar("SELECT role_id FROM sys_role_group_role WHERE group_id = ?")
+            .bind(so.id)
+            .fetch_all(&state.db)
+            .await
+            .map_err(|e| GatewayError::Internal(format!("query relation failed: {}", e)))?;
+
+    let mut obj = map_role_group_row(&r);
+    if let Some(m) = obj.as_object_mut() {
+        m.insert("roleIds".to_string(), serde_json::json!(role_ids));
+    }
+    Ok(Json(ApiResponse::ok(obj)))
 }
 
 async fn create_role_group(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Json(req): Json<RoleGroupUpsertReq>,
-) -> Result<Json<ApiResponse<i64>>, GatewayError> {
-    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    let id: i64 = sqlx::query_scalar(
-        "INSERT INTO sys_role_group (group_code, group_name, description, status, deleted, create_time) \
-         VALUES ($1, $2, $3, $4, 0, $5) RETURNING id",
+    Json(req): Json<RoleGroupRequest>,
+) -> Result<Json<ApiResponse<()>>, GatewayError> {
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let op_id: Option<i64> = caller.user_id.parse().ok();
+    let id = next_snowflake_id();
+    sqlx::query(
+        "INSERT INTO sys_role_group (id, group_name, group_code, description, dept_id, sort_order, status, deleted, create_by, create_time, update_time) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, NOW(), NOW())",
     )
-    .bind(req.group_code.trim())
-    .bind(req.group_name.trim())
+    .bind(id)
+    .bind(req.group_name.as_deref().unwrap_or_default().trim())
+    .bind(req.group_code.as_deref())
     .bind(req.description.as_deref())
-    .bind(req.status)
-    .bind(Utc::now())
-    .fetch_one(&state.pg)
+    .bind(req.dept_id)
+    .bind(req.sort_order.unwrap_or(0))
+    .bind(req.status.unwrap_or(1))
+    .bind(op_id)
+    .execute(&state.db)
     .await
-    .map_err(|e| GatewayError::BadRequest(format!("创建角色组失败: {}", e)))?;
-    Ok(Json(ApiResponse::ok(id)))
+    .map_err(|e| GatewayError::Internal(format!("create role group failed: {}", e)))?;
+
+    if let Some(rids) = req.role_ids {
+        for rid in rids {
+            let _ = sqlx::query(
+                "INSERT IGNORE INTO sys_role_group_role (group_id, role_id) VALUES (?, ?)",
+            )
+            .bind(id)
+            .bind(rid)
+            .execute(&state.db)
+            .await;
+        }
+    }
+    Ok(Json(ApiResponse::ok(())))
 }
 
 async fn update_role_group(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Json(req): Json<RoleGroupUpsertReq>,
+    Json(req): Json<RoleGroupRequest>,
 ) -> Result<Json<ApiResponse<()>>, GatewayError> {
-    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    let id = req
-        .id
-        .ok_or_else(|| GatewayError::BadRequest("缺少角色组ID".to_string()))?;
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let op_id: Option<i64> = caller.user_id.parse().ok();
+    let id = req.id.ok_or_else(|| GatewayError::BadRequest("缺少角色组ID".to_string()))?;
     sqlx::query(
-        "UPDATE sys_role_group SET group_code = $1, group_name = $2, description = $3, status = $4, update_time = $5 \
-         WHERE id = $6 AND deleted = 0",
+        "UPDATE sys_role_group SET \
+         group_name = COALESCE(?, group_name), \
+         group_code = COALESCE(?, group_code), \
+         description = COALESCE(?, description), \
+         dept_id = COALESCE(?, dept_id), \
+         sort_order = COALESCE(?, sort_order), \
+         status = COALESCE(?, status), \
+         update_by = ?, update_time = NOW() \
+         WHERE id = ? AND deleted = 0",
     )
-    .bind(req.group_code.trim())
-    .bind(req.group_name.trim())
+    .bind(req.group_name.as_deref())
+    .bind(req.group_code.as_deref())
     .bind(req.description.as_deref())
+    .bind(req.dept_id)
+    .bind(req.sort_order)
     .bind(req.status)
-    .bind(Utc::now())
+    .bind(op_id)
     .bind(id)
-    .execute(&state.pg)
+    .execute(&state.db)
     .await
     .map_err(|e| GatewayError::Internal(format!("update role group failed: {}", e)))?;
+
+    if let Some(rids) = req.role_ids {
+        let mut tx = state
+            .db
+            .begin()
+            .await
+            .map_err(|e| GatewayError::Internal(format!("begin tx failed: {}", e)))?;
+        sqlx::query("DELETE FROM sys_role_group_role WHERE group_id = ?")
+            .bind(id)
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| GatewayError::Internal(format!("clear group roles failed: {}", e)))?;
+        for rid in rids {
+            sqlx::query(
+                "INSERT IGNORE INTO sys_role_group_role (group_id, role_id) VALUES (?, ?)",
+            )
+            .bind(id)
+            .bind(rid)
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| GatewayError::Internal(format!("insert group role failed: {}", e)))?;
+        }
+        tx.commit()
+            .await
+            .map_err(|e| GatewayError::Internal(format!("commit group roles tx failed: {}", e)))?;
+    }
+    state.auth.invalidate_all_rbac();
     Ok(Json(ApiResponse::ok(())))
 }
 
 async fn delete_role_group(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Path(id): Path<i64>,
+    Json(so): Json<IdSo>,
 ) -> Result<Json<ApiResponse<()>>, GatewayError> {
     let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    sqlx::query("UPDATE sys_role_group SET deleted = 1, update_time = $1 WHERE id = $2")
-        .bind(Utc::now())
-        .bind(id)
-        .execute(&state.pg)
+    sqlx::query("UPDATE sys_role_group SET deleted = 1, update_time = NOW() WHERE id = ?")
+        .bind(so.id)
+        .execute(&state.db)
         .await
         .map_err(|e| GatewayError::Internal(format!("delete role group failed: {}", e)))?;
+    state.auth.invalidate_all_rbac();
     Ok(Json(ApiResponse::ok(())))
 }
 
-// ---------------- Permissions ----------------
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PermUpsertReq {
-    pub id: Option<i64>,
-    pub perm_code: String,
-    pub perm_name: String,
-    pub api_path: Option<String>,
-    pub http_method: Option<String>,
-    #[serde(default = "default_status_one")]
-    pub status: i16,
-}
-
-async fn page_permissions(
+async fn batch_delete_role_groups(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Query(q): Query<PageQuery>,
-) -> Result<Json<ApiResponse<PageResp<serde_json::Value>>>, GatewayError> {
-    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    let page = q.page_num.max(1);
-    let size = q.page_size.clamp(1, 200);
-    let offset = (page - 1) * size;
-
-    let total: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM sys_permission WHERE deleted = 0 \
-         AND ($1::text IS NULL OR perm_name ILIKE '%' || $1 || '%' OR perm_code ILIKE '%' || $1 || '%')",
-    )
-    .bind(q.keyword.as_deref())
-    .fetch_one(&state.pg)
-    .await
-    .unwrap_or(0);
-
-    let rows = sqlx::query(
-        "SELECT id, perm_code, perm_name, api_path, http_method, status, create_time \
-         FROM sys_permission WHERE deleted = 0 \
-         AND ($1::text IS NULL OR perm_name ILIKE '%' || $1 || '%' OR perm_code ILIKE '%' || $1 || '%') \
-         ORDER BY id DESC LIMIT $2 OFFSET $3",
-    )
-    .bind(q.keyword.as_deref())
-    .bind(size)
-    .bind(offset)
-    .fetch_all(&state.pg)
-    .await
-    .map_err(|e| GatewayError::Internal(format!("page permissions failed: {}", e)))?;
-
-    let records = rows
-        .iter()
-        .map(|r| {
-            serde_json::json!({
-                "id": r.try_get::<i64, _>("id").unwrap_or_default(),
-                "permCode": r.try_get::<String, _>("perm_code").unwrap_or_default(),
-                "permName": r.try_get::<String, _>("perm_name").unwrap_or_default(),
-                "apiPath": r.try_get::<Option<String>, _>("api_path").ok().flatten(),
-                "httpMethod": r.try_get::<Option<String>, _>("http_method").ok().flatten(),
-                "status": r.try_get::<i16, _>("status").unwrap_or(1),
-                "createTime": r.try_get::<DateTime<Utc>, _>("create_time").ok(),
-            })
-        })
-        .collect();
-
-    Ok(Json(ApiResponse::ok(PageResp {
-        records,
-        total,
-        page_num: page,
-        page_size: size,
-    })))
-}
-
-async fn list_permissions(
-    State(state): State<Arc<SystemState>>,
-    headers: HeaderMap,
-) -> Result<Json<ApiResponse<Vec<serde_json::Value>>>, GatewayError> {
-    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    let rows = sqlx::query(
-        "SELECT id, perm_code, perm_name, api_path, http_method FROM sys_permission WHERE deleted = 0 AND status = 1 ORDER BY id ASC",
-    )
-    .fetch_all(&state.pg)
-    .await
-    .unwrap_or_default();
-    let list = rows
-        .iter()
-        .map(|r| {
-            serde_json::json!({
-                "id": r.try_get::<i64, _>("id").unwrap_or_default(),
-                "permCode": r.try_get::<String, _>("perm_code").unwrap_or_default(),
-                "permName": r.try_get::<String, _>("perm_name").unwrap_or_default(),
-                "apiPath": r.try_get::<Option<String>, _>("api_path").ok().flatten(),
-                "httpMethod": r.try_get::<Option<String>, _>("http_method").ok().flatten(),
-            })
-        })
-        .collect();
-    Ok(Json(ApiResponse::ok(list)))
-}
-
-async fn create_permission(
-    State(state): State<Arc<SystemState>>,
-    headers: HeaderMap,
-    Json(req): Json<PermUpsertReq>,
-) -> Result<Json<ApiResponse<i64>>, GatewayError> {
-    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    let id: i64 = sqlx::query_scalar(
-        "INSERT INTO sys_permission (perm_code, perm_name, api_path, http_method, status, deleted, create_time) \
-         VALUES ($1, $2, $3, $4, $5, 0, $6) RETURNING id",
-    )
-    .bind(req.perm_code.trim())
-    .bind(req.perm_name.trim())
-    .bind(req.api_path.as_deref())
-    .bind(req.http_method.as_deref())
-    .bind(req.status)
-    .bind(Utc::now())
-    .fetch_one(&state.pg)
-    .await
-    .map_err(|e| GatewayError::BadRequest(format!("创建权限失败: {}", e)))?;
-    Ok(Json(ApiResponse::ok(id)))
-}
-
-async fn update_permission(
-    State(state): State<Arc<SystemState>>,
-    headers: HeaderMap,
-    Json(req): Json<PermUpsertReq>,
+    Json(req): Json<IdsRequest>,
 ) -> Result<Json<ApiResponse<()>>, GatewayError> {
     let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    let id = req
-        .id
-        .ok_or_else(|| GatewayError::BadRequest("缺少权限ID".to_string()))?;
-    sqlx::query(
-        "UPDATE sys_permission SET perm_code = $1, perm_name = $2, api_path = $3, http_method = $4, status = $5, update_time = $6 \
-         WHERE id = $7 AND deleted = 0",
-    )
-    .bind(req.perm_code.trim())
-    .bind(req.perm_name.trim())
-    .bind(req.api_path.as_deref())
-    .bind(req.http_method.as_deref())
-    .bind(req.status)
-    .bind(Utc::now())
-    .bind(id)
-    .execute(&state.pg)
-    .await
-    .map_err(|e| GatewayError::Internal(format!("update permission failed: {}", e)))?;
-    state.auth.rbac_cache.invalidate_all();
-    Ok(Json(ApiResponse::ok(())))
-}
-
-async fn delete_permission(
-    State(state): State<Arc<SystemState>>,
-    headers: HeaderMap,
-    Path(id): Path<i64>,
-) -> Result<Json<ApiResponse<()>>, GatewayError> {
-    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    sqlx::query("UPDATE sys_permission SET deleted = 1, update_time = $1 WHERE id = $2")
-        .bind(Utc::now())
-        .bind(id)
-        .execute(&state.pg)
+    if req.ids.is_empty() {
+        return Ok(Json(ApiResponse::ok(())));
+    }
+    let mut qb: QueryBuilder<MySql> =
+        QueryBuilder::new("UPDATE sys_role_group SET deleted = 1, update_time = NOW() WHERE id IN (");
+    let mut sep = qb.separated(", ");
+    for id in &req.ids {
+        sep.push_bind(*id);
+    }
+    sep.push_unseparated(")");
+    qb.build()
+        .execute(&state.db)
         .await
-        .map_err(|e| GatewayError::Internal(format!("delete permission failed: {}", e)))?;
-    state.auth.rbac_cache.invalidate_all();
+        .map_err(|e| GatewayError::Internal(format!("batch delete role groups failed: {}", e)))?;
+    state.auth.invalidate_all_rbac();
     Ok(Json(ApiResponse::ok(())))
 }
 
-// ---------------- Menus & Departments (Tree Builders) ----------------
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct TreeNode {
-    pub id: i64,
-    pub parent_id: i64,
-    pub name: String,
-    pub path: Option<String>,
-    pub component: Option<String>,
-    pub icon: Option<String>,
-    pub sort_order: i32,
-    pub status: i16,
-    pub children: Vec<TreeNode>,
-}
+// ============================================================================
+// Menus
+// ============================================================================
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct MenuUpsertReq {
-    pub id: Option<i64>,
-    #[serde(default)]
-    pub parent_id: i64,
-    pub menu_name: String,
-    pub path: Option<String>,
-    pub component: Option<String>,
-    pub icon: Option<String>,
-    #[serde(default)]
-    pub sort_order: i32,
-    #[serde(default = "default_status_one")]
-    pub status: i16,
+struct MenuRequest {
+    id: Option<i64>,
+    parent_id: Option<i64>,
+    menu_name: Option<String>,
+    menu_type: Option<i8>,
+    path: Option<String>,
+    component: Option<String>,
+    icon: Option<String>,
+    sort_order: Option<i32>,
+    status: Option<i8>,
+    visible: Option<i8>,
+}
+
+fn map_menu_row(r: &sqlx::mysql::MySqlRow) -> serde_json::Value {
+    serde_json::json!({
+        "id": r.try_get::<i64, _>("id").unwrap_or_default(),
+        "parentId": r.try_get::<Option<i64>, _>("parent_id").ok().flatten().unwrap_or(0),
+        "menuName": r.try_get::<String, _>("menu_name").unwrap_or_default(),
+        "menuType": r.try_get::<Option<i8>, _>("menu_type").ok().flatten().unwrap_or(0),
+        "path": r.try_get::<Option<String>, _>("path").ok().flatten(),
+        "component": r.try_get::<Option<String>, _>("component").ok().flatten(),
+        "icon": r.try_get::<Option<String>, _>("icon").ok().flatten(),
+        "sortOrder": r.try_get::<Option<i32>, _>("sort_order").ok().flatten().unwrap_or(0),
+        "status": r.try_get::<i8, _>("status").unwrap_or(1),
+        "visible": r.try_get::<i8, _>("visible").unwrap_or(1),
+        "createTime": fmt_dt(r.try_get::<NaiveDateTime, _>("create_time").ok()),
+    })
+}
+
+fn build_tree(items: Vec<serde_json::Value>, parent_key: &str) -> Vec<serde_json::Value> {
+    let mut by_parent: HashMap<i64, Vec<serde_json::Value>> = HashMap::new();
+    let mut all_ids: HashSet<i64> = HashSet::new();
+    for item in &items {
+        if let Some(id) = item.get("id").and_then(|v| v.as_i64()) {
+            all_ids.insert(id);
+        }
+    }
+    for item in items {
+        let pid = item.get(parent_key).and_then(|v| v.as_i64()).unwrap_or(0);
+        by_parent.entry(pid).or_default().push(item);
+    }
+
+    fn attach(pid: i64, by_parent: &mut HashMap<i64, Vec<serde_json::Value>>) -> Vec<serde_json::Value> {
+        let mut nodes = by_parent.remove(&pid).unwrap_or_default();
+        for node in &mut nodes {
+            let id = node.get("id").and_then(|v| v.as_i64()).unwrap_or(0);
+            let children = attach(id, by_parent);
+            if let Some(m) = node.as_object_mut() {
+                m.insert("children".to_string(), serde_json::Value::Array(children));
+            }
+        }
+        nodes
+    }
+
+    let mut roots = attach(0, &mut by_parent);
+    let remaining_keys: Vec<i64> = by_parent
+        .keys()
+        .copied()
+        .filter(|k| !all_ids.contains(k))
+        .collect();
+    for k in remaining_keys {
+        roots.extend(attach(k, &mut by_parent));
+    }
+    roots
 }
 
 async fn menu_tree(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-) -> Result<Json<ApiResponse<Vec<TreeNode>>>, GatewayError> {
+) -> Result<Json<ApiResponse<Vec<serde_json::Value>>>, GatewayError> {
     let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
     let rows = sqlx::query(
-        "SELECT id, parent_id, menu_name, path, component, icon, sort_order, status \
+        "SELECT id, parent_id, menu_name, menu_type, path, component, icon, sort_order, status, visible, create_time \
          FROM sys_menu WHERE deleted = 0 ORDER BY sort_order ASC, id ASC",
     )
-    .fetch_all(&state.pg)
+    .fetch_all(&state.db)
     .await
     .map_err(|e| GatewayError::Internal(format!("query menu tree failed: {}", e)))?;
 
-    let nodes: Vec<TreeNode> = rows
-        .iter()
-        .map(|r| TreeNode {
-            id: r.try_get::<i64, _>("id").unwrap_or_default(),
-            parent_id: r.try_get::<i64, _>("parent_id").unwrap_or(0),
-            name: r.try_get::<String, _>("menu_name").unwrap_or_default(),
-            path: r.try_get::<Option<String>, _>("path").ok().flatten(),
-            component: r.try_get::<Option<String>, _>("component").ok().flatten(),
-            icon: r.try_get::<Option<String>, _>("icon").ok().flatten(),
-            sort_order: r.try_get::<i32, _>("sort_order").unwrap_or(0),
-            status: r.try_get::<i16, _>("status").unwrap_or(1),
-            children: Vec::new(),
-        })
-        .collect();
+    let flat: Vec<serde_json::Value> = rows.iter().map(map_menu_row).collect();
+    Ok(Json(ApiResponse::ok(build_tree(flat, "parentId"))))
+}
 
-    Ok(Json(ApiResponse::ok(build_tree(nodes, 0))))
+async fn current_user_menus(
+    State(state): State<Arc<SystemState>>,
+    headers: HeaderMap,
+) -> Result<Json<ApiResponse<Vec<serde_json::Value>>>, GatewayError> {
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let uid: i64 = caller.user_id.parse().unwrap_or(0);
+    let is_admin = caller.roles.iter().any(|r| {
+        r.eq_ignore_ascii_case("ROLE_ADMIN")
+            || r.eq_ignore_ascii_case("admin")
+            || r.eq_ignore_ascii_case("super_admin")
+    });
+
+    let rows = if is_admin {
+        sqlx::query(
+            "SELECT id, parent_id, menu_name, menu_type, path, component, icon, sort_order, status, visible, create_time \
+             FROM sys_menu WHERE deleted = 0 AND status = 1 AND visible = 1 ORDER BY sort_order ASC, id ASC",
+        )
+        .fetch_all(&state.db)
+        .await
+    } else {
+        sqlx::query(
+            "SELECT DISTINCT m.id, m.parent_id, m.menu_name, m.menu_type, m.path, m.component, m.icon, \
+                    m.sort_order, m.status, m.visible, m.create_time \
+             FROM sys_menu m \
+             INNER JOIN sys_role_menu rm ON rm.menu_id = m.id \
+             WHERE m.deleted = 0 AND m.status = 1 AND m.visible = 1 AND ( \
+                 rm.role_id IN (SELECT role_id FROM sys_user_role WHERE user_id = ?) \
+                 OR rm.role_id IN (SELECT rgr.role_id FROM sys_role_group_role rgr \
+                                   INNER JOIN sys_user_role_group urg ON urg.group_id = rgr.group_id \
+                                   WHERE urg.user_id = ?) \
+             ) \
+             ORDER BY m.sort_order ASC, m.id ASC",
+        )
+        .bind(uid)
+        .bind(uid)
+        .fetch_all(&state.db)
+        .await
+    }
+    .map_err(|e| GatewayError::Internal(format!("query current menus failed: {}", e)))?;
+
+    let flat: Vec<serde_json::Value> = rows.iter().map(map_menu_row).collect();
+    Ok(Json(ApiResponse::ok(build_tree(flat, "parentId"))))
 }
 
 async fn list_menus(
@@ -978,78 +1392,96 @@ async fn list_menus(
 ) -> Result<Json<ApiResponse<Vec<serde_json::Value>>>, GatewayError> {
     let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
     let rows = sqlx::query(
-        "SELECT id, parent_id, menu_name, path, component, icon, sort_order, status \
+        "SELECT id, parent_id, menu_name, menu_type, path, component, icon, sort_order, status, visible, create_time \
          FROM sys_menu WHERE deleted = 0 ORDER BY sort_order ASC, id ASC",
     )
-    .fetch_all(&state.pg)
+    .fetch_all(&state.db)
     .await
-    .unwrap_or_default();
+    .map_err(|e| GatewayError::Internal(format!("list menus failed: {}", e)))?;
+    Ok(Json(ApiResponse::ok(rows.iter().map(map_menu_row).collect())))
+}
 
-    let list = rows
-        .iter()
-        .map(|r| {
-            serde_json::json!({
-                "id": r.try_get::<i64, _>("id").unwrap_or_default(),
-                "parentId": r.try_get::<i64, _>("parent_id").unwrap_or(0),
-                "menuName": r.try_get::<String, _>("menu_name").unwrap_or_default(),
-                "path": r.try_get::<Option<String>, _>("path").ok().flatten(),
-                "component": r.try_get::<Option<String>, _>("component").ok().flatten(),
-                "icon": r.try_get::<Option<String>, _>("icon").ok().flatten(),
-                "sortOrder": r.try_get::<i32, _>("sort_order").unwrap_or(0),
-                "status": r.try_get::<i16, _>("status").unwrap_or(1),
-            })
-        })
-        .collect();
-    Ok(Json(ApiResponse::ok(list)))
+async fn get_menu_detail(
+    State(state): State<Arc<SystemState>>,
+    headers: HeaderMap,
+    Json(so): Json<IdSo>,
+) -> Result<Json<ApiResponse<serde_json::Value>>, GatewayError> {
+    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let r = sqlx::query(
+        "SELECT id, parent_id, menu_name, menu_type, path, component, icon, sort_order, status, visible, create_time \
+         FROM sys_menu WHERE id = ? AND deleted = 0 LIMIT 1",
+    )
+    .bind(so.id)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("get menu failed: {}", e)))?
+    .ok_or_else(|| GatewayError::NotFound("菜单不存在".to_string()))?;
+    Ok(Json(ApiResponse::ok(map_menu_row(&r))))
 }
 
 async fn create_menu(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Json(req): Json<MenuUpsertReq>,
-) -> Result<Json<ApiResponse<i64>>, GatewayError> {
-    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    let id: i64 = sqlx::query_scalar(
-        "INSERT INTO sys_menu (parent_id, menu_name, path, component, icon, sort_order, status, deleted, create_time) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, 0, $8) RETURNING id",
+    Json(req): Json<MenuRequest>,
+) -> Result<Json<ApiResponse<()>>, GatewayError> {
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let op_id: Option<i64> = caller.user_id.parse().ok();
+    sqlx::query(
+        "INSERT INTO sys_menu \
+         (id, parent_id, menu_name, menu_type, path, component, icon, sort_order, status, visible, deleted, create_by, create_time, update_time) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, NOW(), NOW())",
     )
-    .bind(req.parent_id)
-    .bind(req.menu_name.trim())
+    .bind(next_snowflake_id())
+    .bind(req.parent_id.unwrap_or(0))
+    .bind(req.menu_name.as_deref().unwrap_or_default().trim())
+    .bind(req.menu_type.unwrap_or(0))
     .bind(req.path.as_deref())
     .bind(req.component.as_deref())
     .bind(req.icon.as_deref())
-    .bind(req.sort_order)
-    .bind(req.status)
-    .bind(Utc::now())
-    .fetch_one(&state.pg)
+    .bind(req.sort_order.unwrap_or(0))
+    .bind(req.status.unwrap_or(1))
+    .bind(req.visible.unwrap_or(1))
+    .bind(op_id)
+    .execute(&state.db)
     .await
-    .map_err(|e| GatewayError::BadRequest(format!("创建菜单失败: {}", e)))?;
-    Ok(Json(ApiResponse::ok(id)))
+    .map_err(|e| GatewayError::Internal(format!("create menu failed: {}", e)))?;
+    Ok(Json(ApiResponse::ok(())))
 }
 
 async fn update_menu(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Json(req): Json<MenuUpsertReq>,
+    Json(req): Json<MenuRequest>,
 ) -> Result<Json<ApiResponse<()>>, GatewayError> {
-    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    let id = req
-        .id
-        .ok_or_else(|| GatewayError::BadRequest("缺少菜单ID".to_string()))?;
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let op_id: Option<i64> = caller.user_id.parse().ok();
+    let id = req.id.ok_or_else(|| GatewayError::BadRequest("缺少菜单ID".to_string()))?;
     sqlx::query(
-        "UPDATE sys_menu SET parent_id = $1, menu_name = $2, path = $3, component = $4, \
-         icon = $5, sort_order = $6, status = $7, update_time = $8 WHERE id = $9 AND deleted = 0",
+        "UPDATE sys_menu SET \
+         parent_id = COALESCE(?, parent_id), \
+         menu_name = COALESCE(?, menu_name), \
+         menu_type = COALESCE(?, menu_type), \
+         path = COALESCE(?, path), \
+         component = COALESCE(?, component), \
+         icon = COALESCE(?, icon), \
+         sort_order = COALESCE(?, sort_order), \
+         status = COALESCE(?, status), \
+         visible = COALESCE(?, visible), \
+         update_by = ?, update_time = NOW() \
+         WHERE id = ? AND deleted = 0",
     )
     .bind(req.parent_id)
-    .bind(req.menu_name.trim())
+    .bind(req.menu_name.as_deref())
+    .bind(req.menu_type)
     .bind(req.path.as_deref())
     .bind(req.component.as_deref())
     .bind(req.icon.as_deref())
     .bind(req.sort_order)
     .bind(req.status)
-    .bind(Utc::now())
+    .bind(req.visible)
+    .bind(op_id)
     .bind(id)
-    .execute(&state.pg)
+    .execute(&state.db)
     .await
     .map_err(|e| GatewayError::Internal(format!("update menu failed: {}", e)))?;
     Ok(Json(ApiResponse::ok(())))
@@ -1058,169 +1490,479 @@ async fn update_menu(
 async fn delete_menu(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Path(id): Path<i64>,
+    Json(so): Json<IdSo>,
 ) -> Result<Json<ApiResponse<()>>, GatewayError> {
     let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    sqlx::query("UPDATE sys_menu SET deleted = 1, update_time = $1 WHERE id = $2")
-        .bind(Utc::now())
-        .bind(id)
-        .execute(&state.pg)
+    sqlx::query("UPDATE sys_menu SET deleted = 1, update_time = NOW() WHERE id = ?")
+        .bind(so.id)
+        .execute(&state.db)
         .await
         .map_err(|e| GatewayError::Internal(format!("delete menu failed: {}", e)))?;
     Ok(Json(ApiResponse::ok(())))
 }
 
+// ============================================================================
+// Permissions
+// ============================================================================
+
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct PermissionQuery {
+    #[serde(default = "default_page")]
+    page_num: i64,
+    #[serde(default = "default_size")]
+    page_size: i64,
+    perm_name: Option<String>,
+    perm_code: Option<String>,
+    perm_type: Option<i8>,
+    menu_id: Option<i64>,
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct DeptUpsertReq {
-    pub id: Option<i64>,
-    #[serde(default)]
-    pub parent_id: i64,
-    pub dept_name: String,
-    pub dept_code: Option<String>,
-    #[serde(default)]
-    pub sort_order: i32,
-    #[serde(default = "default_status_one")]
-    pub status: i16,
+struct PermissionListParams {
+    perm_type: Option<i8>,
 }
 
-async fn department_tree(
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct MenuIdSo {
+    menu_id: i64,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PermissionRequest {
+    id: Option<i64>,
+    menu_id: Option<i64>,
+    perm_name: Option<String>,
+    perm_code: Option<String>,
+    perm_type: Option<i8>,
+    api_path: Option<String>,
+    description: Option<String>,
+    status: Option<i8>,
+}
+
+fn map_perm_row(r: &sqlx::mysql::MySqlRow) -> serde_json::Value {
+    serde_json::json!({
+        "id": r.try_get::<i64, _>("id").unwrap_or_default(),
+        "menuId": r.try_get::<Option<i64>, _>("menu_id").ok().flatten(),
+        "permName": r.try_get::<String, _>("perm_name").unwrap_or_default(),
+        "permCode": r.try_get::<String, _>("perm_code").unwrap_or_default(),
+        "permType": r.try_get::<i8, _>("perm_type").unwrap_or(0),
+        "apiPath": r.try_get::<Option<String>, _>("api_path").ok().flatten(),
+        "description": r.try_get::<Option<String>, _>("description").ok().flatten(),
+        "status": r.try_get::<i8, _>("status").unwrap_or(1),
+        "createTime": fmt_dt(r.try_get::<NaiveDateTime, _>("create_time").ok()),
+    })
+}
+
+async fn page_permissions(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-) -> Result<Json<ApiResponse<Vec<TreeNode>>>, GatewayError> {
+    body: Option<Json<PermissionQuery>>,
+) -> Result<Json<ApiResponse<PageResult<serde_json::Value>>>, GatewayError> {
     let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    let rows = sqlx::query(
-        "SELECT id, parent_id, dept_name, dept_code, sort_order, status \
-         FROM sys_department WHERE deleted = 0 ORDER BY sort_order ASC, id ASC",
+    let q = body.map(|b| b.0).unwrap_or_default();
+    let page = q.page_num.max(1);
+    let size = q.page_size.clamp(1, 200);
+    let offset = (page - 1) * size;
+    let pname = q.perm_name.as_deref().map(|s| format!("%{}%", s.trim()));
+    let pcode = q.perm_code.as_deref().map(|s| format!("%{}%", s.trim()));
+
+    let total: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM sys_permission WHERE deleted = 0 \
+         AND (? IS NULL OR perm_name LIKE ?) \
+         AND (? IS NULL OR perm_code LIKE ?) \
+         AND (? IS NULL OR perm_type = ?) \
+         AND (? IS NULL OR menu_id = ?)",
     )
-    .fetch_all(&state.pg)
+    .bind(pname.as_deref())
+    .bind(pname.as_deref())
+    .bind(pcode.as_deref())
+    .bind(pcode.as_deref())
+    .bind(q.perm_type)
+    .bind(q.perm_type)
+    .bind(q.menu_id)
+    .bind(q.menu_id)
+    .fetch_one(&state.db)
     .await
-    .map_err(|e| GatewayError::Internal(format!("query department tree failed: {}", e)))?;
+    .map_err(|e| GatewayError::Internal(format!("count query failed: {}", e)))?;
 
-    let nodes: Vec<TreeNode> = rows
-        .iter()
-        .map(|r| TreeNode {
-            id: r.try_get::<i64, _>("id").unwrap_or_default(),
-            parent_id: r.try_get::<i64, _>("parent_id").unwrap_or(0),
-            name: r.try_get::<String, _>("dept_name").unwrap_or_default(),
-            path: r.try_get::<Option<String>, _>("dept_code").ok().flatten(),
-            component: None,
-            icon: None,
-            sort_order: r.try_get::<i32, _>("sort_order").unwrap_or(0),
-            status: r.try_get::<i16, _>("status").unwrap_or(1),
-            children: Vec::new(),
-        })
-        .collect();
+    let rows = sqlx::query(
+        "SELECT id, menu_id, perm_name, perm_code, perm_type, api_path, description, status, create_time \
+         FROM sys_permission WHERE deleted = 0 \
+         AND (? IS NULL OR perm_name LIKE ?) \
+         AND (? IS NULL OR perm_code LIKE ?) \
+         AND (? IS NULL OR perm_type = ?) \
+         AND (? IS NULL OR menu_id = ?) \
+         ORDER BY id ASC LIMIT ? OFFSET ?",
+    )
+    .bind(pname.as_deref())
+    .bind(pname.as_deref())
+    .bind(pcode.as_deref())
+    .bind(pcode.as_deref())
+    .bind(q.perm_type)
+    .bind(q.perm_type)
+    .bind(q.menu_id)
+    .bind(q.menu_id)
+    .bind(size)
+    .bind(offset)
+    .fetch_all(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("page permissions failed: {}", e)))?;
 
-    Ok(Json(ApiResponse::ok(build_tree(nodes, 0))))
+    Ok(Json(ApiResponse::ok(PageResult::of(
+        rows.iter().map(map_perm_row).collect(),
+        total,
+        page,
+        size,
+    ))))
 }
 
-async fn list_departments(
+async fn list_permissions(
+    State(state): State<Arc<SystemState>>,
+    headers: HeaderMap,
+    Query(q): Query<PermissionListParams>,
+) -> Result<Json<ApiResponse<Vec<serde_json::Value>>>, GatewayError> {
+    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let rows = sqlx::query(
+        "SELECT id, menu_id, perm_name, perm_code, perm_type, api_path, description, status, create_time \
+         FROM sys_permission WHERE deleted = 0 AND (? IS NULL OR perm_type = ?) ORDER BY id ASC",
+    )
+    .bind(q.perm_type)
+    .bind(q.perm_type)
+    .fetch_all(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("list permissions failed: {}", e)))?;
+    Ok(Json(ApiResponse::ok(rows.iter().map(map_perm_row).collect())))
+}
+
+async fn get_permissions_by_menu(
+    State(state): State<Arc<SystemState>>,
+    headers: HeaderMap,
+    Json(so): Json<MenuIdSo>,
+) -> Result<Json<ApiResponse<Vec<serde_json::Value>>>, GatewayError> {
+    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let rows = sqlx::query(
+        "SELECT id, menu_id, perm_name, perm_code, perm_type, api_path, description, status, create_time \
+         FROM sys_permission WHERE deleted = 0 AND menu_id = ? ORDER BY id ASC",
+    )
+    .bind(so.menu_id)
+    .fetch_all(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("get menu permissions failed: {}", e)))?;
+    Ok(Json(ApiResponse::ok(rows.iter().map(map_perm_row).collect())))
+}
+
+async fn get_permission_detail(
+    State(state): State<Arc<SystemState>>,
+    headers: HeaderMap,
+    Json(so): Json<IdSo>,
+) -> Result<Json<ApiResponse<serde_json::Value>>, GatewayError> {
+    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let r = sqlx::query(
+        "SELECT id, menu_id, perm_name, perm_code, perm_type, api_path, description, status, create_time \
+         FROM sys_permission WHERE id = ? AND deleted = 0 LIMIT 1",
+    )
+    .bind(so.id)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("get permission failed: {}", e)))?
+    .ok_or_else(|| GatewayError::NotFound("权限不存在".to_string()))?;
+    Ok(Json(ApiResponse::ok(map_perm_row(&r))))
+}
+
+async fn create_permission(
+    State(state): State<Arc<SystemState>>,
+    headers: HeaderMap,
+    Json(req): Json<PermissionRequest>,
+) -> Result<Json<ApiResponse<()>>, GatewayError> {
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let op_id: Option<i64> = caller.user_id.parse().ok();
+    sqlx::query(
+        "INSERT INTO sys_permission \
+         (id, menu_id, perm_name, perm_code, perm_type, api_path, description, status, deleted, create_by, create_time, update_time) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, NOW(), NOW())",
+    )
+    .bind(next_snowflake_id())
+    .bind(req.menu_id)
+    .bind(req.perm_name.as_deref().unwrap_or_default().trim())
+    .bind(req.perm_code.as_deref().unwrap_or_default().trim())
+    .bind(req.perm_type.unwrap_or(1))
+    .bind(req.api_path.as_deref())
+    .bind(req.description.as_deref())
+    .bind(req.status.unwrap_or(1))
+    .bind(op_id)
+    .execute(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("create permission failed: {}", e)))?;
+    state.auth.invalidate_all_rbac();
+    Ok(Json(ApiResponse::ok(())))
+}
+
+async fn update_permission(
+    State(state): State<Arc<SystemState>>,
+    headers: HeaderMap,
+    Json(req): Json<PermissionRequest>,
+) -> Result<Json<ApiResponse<()>>, GatewayError> {
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let op_id: Option<i64> = caller.user_id.parse().ok();
+    let id = req.id.ok_or_else(|| GatewayError::BadRequest("缺少权限ID".to_string()))?;
+    sqlx::query(
+        "UPDATE sys_permission SET \
+         menu_id = COALESCE(?, menu_id), \
+         perm_name = COALESCE(?, perm_name), \
+         perm_code = COALESCE(?, perm_code), \
+         perm_type = COALESCE(?, perm_type), \
+         api_path = COALESCE(?, api_path), \
+         description = COALESCE(?, description), \
+         status = COALESCE(?, status), \
+         update_by = ?, update_time = NOW() \
+         WHERE id = ? AND deleted = 0",
+    )
+    .bind(req.menu_id)
+    .bind(req.perm_name.as_deref())
+    .bind(req.perm_code.as_deref())
+    .bind(req.perm_type)
+    .bind(req.api_path.as_deref())
+    .bind(req.description.as_deref())
+    .bind(req.status)
+    .bind(op_id)
+    .bind(id)
+    .execute(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("update permission failed: {}", e)))?;
+    state.auth.invalidate_all_rbac();
+    Ok(Json(ApiResponse::ok(())))
+}
+
+async fn delete_permission(
+    State(state): State<Arc<SystemState>>,
+    headers: HeaderMap,
+    Json(so): Json<IdSo>,
+) -> Result<Json<ApiResponse<()>>, GatewayError> {
+    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    sqlx::query("UPDATE sys_permission SET deleted = 1, update_time = NOW() WHERE id = ?")
+        .bind(so.id)
+        .execute(&state.db)
+        .await
+        .map_err(|e| GatewayError::Internal(format!("delete permission failed: {}", e)))?;
+    state.auth.invalidate_all_rbac();
+    Ok(Json(ApiResponse::ok(())))
+}
+
+// ============================================================================
+// Departments (`sys_dept`)
+// ============================================================================
+
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct DeptListQuery {
+    name: Option<String>,
+    status: Option<i8>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DeptRequest {
+    id: Option<i64>,
+    dept_code: Option<String>,
+    parent_id: Option<i64>,
+    name: Option<String>,
+    sort_order: Option<i32>,
+    leader: Option<String>,
+    phone: Option<String>,
+    email: Option<String>,
+    dept_type: Option<String>,
+    status: Option<i8>,
+}
+
+fn map_dept_row(r: &sqlx::mysql::MySqlRow) -> serde_json::Value {
+    serde_json::json!({
+        "id": r.try_get::<i64, _>("id").unwrap_or_default(),
+        "deptCode": r.try_get::<Option<String>, _>("dept_code").ok().flatten(),
+        "parentId": r.try_get::<Option<i64>, _>("parent_id").ok().flatten().unwrap_or(0),
+        "name": r.try_get::<String, _>("name").unwrap_or_default(),
+        "sortOrder": r.try_get::<Option<i32>, _>("sort_order").ok().flatten().unwrap_or(0),
+        "leader": r.try_get::<Option<String>, _>("leader").ok().flatten(),
+        "phone": r.try_get::<Option<String>, _>("phone").ok().flatten(),
+        "email": r.try_get::<Option<String>, _>("email").ok().flatten(),
+        "deptType": r.try_get::<Option<String>, _>("dept_type").ok().flatten(),
+        "status": r.try_get::<i8, _>("status").unwrap_or(1),
+        "createTime": fmt_dt(r.try_get::<NaiveDateTime, _>("create_time").ok()),
+    })
+}
+
+async fn dept_tree(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
 ) -> Result<Json<ApiResponse<Vec<serde_json::Value>>>, GatewayError> {
     let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
     let rows = sqlx::query(
-        "SELECT id, parent_id, dept_name, dept_code, sort_order, status \
-         FROM sys_department WHERE deleted = 0 ORDER BY sort_order ASC, id ASC",
+        "SELECT id, dept_code, parent_id, name, sort_order, leader, phone, email, dept_type, status, create_time \
+         FROM sys_dept WHERE deleted = 0 ORDER BY sort_order ASC, id ASC",
     )
-    .fetch_all(&state.pg)
+    .fetch_all(&state.db)
     .await
-    .unwrap_or_default();
+    .map_err(|e| GatewayError::Internal(format!("query dept tree failed: {}", e)))?;
 
-    let list = rows
-        .iter()
-        .map(|r| {
-            serde_json::json!({
-                "id": r.try_get::<i64, _>("id").unwrap_or_default(),
-                "parentId": r.try_get::<i64, _>("parent_id").unwrap_or(0),
-                "deptName": r.try_get::<String, _>("dept_name").unwrap_or_default(),
-                "deptCode": r.try_get::<Option<String>, _>("dept_code").ok().flatten(),
-                "sortOrder": r.try_get::<i32, _>("sort_order").unwrap_or(0),
-                "status": r.try_get::<i16, _>("status").unwrap_or(1),
-            })
-        })
-        .collect();
-    Ok(Json(ApiResponse::ok(list)))
+    let flat: Vec<serde_json::Value> = rows.iter().map(map_dept_row).collect();
+    Ok(Json(ApiResponse::ok(build_tree(flat, "parentId"))))
 }
 
-async fn create_department(
+async fn list_depts(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Json(req): Json<DeptUpsertReq>,
-) -> Result<Json<ApiResponse<i64>>, GatewayError> {
+    Query(q): Query<DeptListQuery>,
+) -> Result<Json<ApiResponse<Vec<serde_json::Value>>>, GatewayError> {
     let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    let id: i64 = sqlx::query_scalar(
-        "INSERT INTO sys_department (parent_id, dept_name, dept_code, sort_order, status, deleted, create_time) \
-         VALUES ($1, $2, $3, $4, $5, 0, $6) RETURNING id",
+    let name_like = q.name.as_deref().map(|s| format!("%{}%", s.trim()));
+    let rows = sqlx::query(
+        "SELECT id, dept_code, parent_id, name, sort_order, leader, phone, email, dept_type, status, create_time \
+         FROM sys_dept WHERE deleted = 0 \
+         AND (? IS NULL OR name LIKE ?) \
+         AND (? IS NULL OR status = ?) \
+         ORDER BY sort_order ASC, id ASC",
     )
-    .bind(req.parent_id)
-    .bind(req.dept_name.trim())
-    .bind(req.dept_code.as_deref())
-    .bind(req.sort_order)
-    .bind(req.status)
-    .bind(Utc::now())
-    .fetch_one(&state.pg)
+    .bind(name_like.as_deref())
+    .bind(name_like.as_deref())
+    .bind(q.status)
+    .bind(q.status)
+    .fetch_all(&state.db)
     .await
-    .map_err(|e| GatewayError::BadRequest(format!("创建部门失败: {}", e)))?;
-    Ok(Json(ApiResponse::ok(id)))
+    .map_err(|e| GatewayError::Internal(format!("list depts failed: {}", e)))?;
+    Ok(Json(ApiResponse::ok(rows.iter().map(map_dept_row).collect())))
 }
 
-async fn update_department(
+async fn get_dept_detail(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Json(req): Json<DeptUpsertReq>,
+    Json(so): Json<IdSo>,
+) -> Result<Json<ApiResponse<serde_json::Value>>, GatewayError> {
+    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let r = sqlx::query(
+        "SELECT id, dept_code, parent_id, name, sort_order, leader, phone, email, dept_type, status, create_time \
+         FROM sys_dept WHERE id = ? AND deleted = 0 LIMIT 1",
+    )
+    .bind(so.id)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("get dept failed: {}", e)))?
+    .ok_or_else(|| GatewayError::NotFound("部门不存在".to_string()))?;
+    Ok(Json(ApiResponse::ok(map_dept_row(&r))))
+}
+
+async fn create_dept(
+    State(state): State<Arc<SystemState>>,
+    headers: HeaderMap,
+    Json(req): Json<DeptRequest>,
 ) -> Result<Json<ApiResponse<()>>, GatewayError> {
-    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    let id = req
-        .id
-        .ok_or_else(|| GatewayError::BadRequest("缺少部门ID".to_string()))?;
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let op_id: Option<i64> = caller.user_id.parse().ok();
     sqlx::query(
-        "UPDATE sys_department SET parent_id = $1, dept_name = $2, dept_code = $3, sort_order = $4, \
-         status = $5, update_time = $6 WHERE id = $7 AND deleted = 0",
+        "INSERT INTO sys_dept \
+         (id, dept_code, parent_id, name, sort_order, leader, phone, email, dept_type, status, deleted, create_by, create_time, update_time) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, NOW(), NOW())",
     )
-    .bind(req.parent_id)
-    .bind(req.dept_name.trim())
+    .bind(next_snowflake_id())
     .bind(req.dept_code.as_deref())
-    .bind(req.sort_order)
-    .bind(req.status)
-    .bind(Utc::now())
-    .bind(id)
-    .execute(&state.pg)
+    .bind(req.parent_id.unwrap_or(0))
+    .bind(req.name.as_deref().unwrap_or_default().trim())
+    .bind(req.sort_order.unwrap_or(0))
+    .bind(req.leader.as_deref())
+    .bind(req.phone.as_deref())
+    .bind(req.email.as_deref())
+    .bind(req.dept_type.as_deref())
+    .bind(req.status.unwrap_or(1))
+    .bind(op_id)
+    .execute(&state.db)
     .await
-    .map_err(|e| GatewayError::Internal(format!("update department failed: {}", e)))?;
+    .map_err(|e| GatewayError::Internal(format!("create dept failed: {}", e)))?;
     Ok(Json(ApiResponse::ok(())))
 }
 
-async fn delete_department(
+async fn update_dept(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Path(id): Path<i64>,
+    Json(req): Json<DeptRequest>,
 ) -> Result<Json<ApiResponse<()>>, GatewayError> {
-    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    sqlx::query("UPDATE sys_department SET deleted = 1, update_time = $1 WHERE id = $2")
-        .bind(Utc::now())
-        .bind(id)
-        .execute(&state.pg)
-        .await
-        .map_err(|e| GatewayError::Internal(format!("delete department failed: {}", e)))?;
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let op_id: Option<i64> = caller.user_id.parse().ok();
+    let id = req.id.ok_or_else(|| GatewayError::BadRequest("缺少部门ID".to_string()))?;
+    sqlx::query(
+        "UPDATE sys_dept SET \
+         dept_code = COALESCE(?, dept_code), \
+         parent_id = COALESCE(?, parent_id), \
+         name = COALESCE(?, name), \
+         sort_order = COALESCE(?, sort_order), \
+         leader = COALESCE(?, leader), \
+         phone = COALESCE(?, phone), \
+         email = COALESCE(?, email), \
+         dept_type = COALESCE(?, dept_type), \
+         status = COALESCE(?, status), \
+         update_by = ?, update_time = NOW() \
+         WHERE id = ? AND deleted = 0",
+    )
+    .bind(req.dept_code.as_deref())
+    .bind(req.parent_id)
+    .bind(req.name.as_deref())
+    .bind(req.sort_order)
+    .bind(req.leader.as_deref())
+    .bind(req.phone.as_deref())
+    .bind(req.email.as_deref())
+    .bind(req.dept_type.as_deref())
+    .bind(req.status)
+    .bind(op_id)
+    .bind(id)
+    .execute(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("update dept failed: {}", e)))?;
     Ok(Json(ApiResponse::ok(())))
 }
 
-fn build_tree(nodes: Vec<TreeNode>, root_parent: i64) -> Vec<TreeNode> {
-    let mut children_map: HashMap<i64, Vec<TreeNode>> = HashMap::new();
-    for node in nodes {
-        children_map.entry(node.parent_id).or_default().push(node);
-    }
-    attach_children(&mut children_map, root_parent)
+async fn delete_dept(
+    State(state): State<Arc<SystemState>>,
+    headers: HeaderMap,
+    Json(so): Json<IdSo>,
+) -> Result<Json<ApiResponse<()>>, GatewayError> {
+    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    sqlx::query("UPDATE sys_dept SET deleted = 1, update_time = NOW() WHERE id = ?")
+        .bind(so.id)
+        .execute(&state.db)
+        .await
+        .map_err(|e| GatewayError::Internal(format!("delete dept failed: {}", e)))?;
+    Ok(Json(ApiResponse::ok(())))
 }
 
-fn attach_children(map: &mut HashMap<i64, Vec<TreeNode>>, parent_id: i64) -> Vec<TreeNode> {
-    let Some(mut list) = map.remove(&parent_id) else {
-        return Vec::new();
-    };
-    for item in &mut list {
-        item.children = attach_children(map, item.id);
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn build_tree_assembles_nested_hierarchy_and_orphans() {
+        let items = vec![
+            serde_json::json!({"id": 1, "parentId": 0, "name": "根部门"}),
+            serde_json::json!({"id": 2, "parentId": 1, "name": "研发部"}),
+            serde_json::json!({"id": 3, "parentId": 2, "name": "平台组"}),
+            serde_json::json!({"id": 9, "parentId": 999, "name": "孤立节点"}),
+        ];
+        let tree = build_tree(items, "parentId");
+        assert_eq!(tree.len(), 2);
+        let root_children = tree[0]["children"].as_array().unwrap();
+        assert_eq!(root_children.len(), 1);
+        assert_eq!(root_children[0]["id"], 2);
+        assert_eq!(root_children[0]["children"][0]["id"], 3);
     }
-    list
+
+    #[test]
+    fn parse_id_list_accepts_numbers_and_numeric_strings() {
+        let vals = vec![
+            serde_json::json!(10),
+            serde_json::json!("20"),
+            serde_json::json!("invalid"),
+            serde_json::json!(null),
+        ];
+        assert_eq!(parse_id_list(&vals), vec![10, 20]);
+    }
 }
