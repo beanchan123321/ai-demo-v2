@@ -120,7 +120,7 @@ impl OntSemanticEngineService {
             class_id: ont_class.id,
             class_code: ont_class.code.clone(),
             class_name: ont_class.name.clone(),
-            version: ont_class.version.clone(),
+            version: ont_class.version.map(|v| v.to_string()),
             approval_status: ont_class.approval_status.clone(),
             aliases: parse_string_list_json(ont_class.aliases_json.as_deref()),
             properties: props,

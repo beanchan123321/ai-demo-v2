@@ -99,7 +99,7 @@ impl OntBindingService {
                     id: cid,
                     code: c.code,
                     name: c.name,
-                    version: c.version,
+                    version: c.version.map(|v| v.to_string()),
                     approval_status: c.approval_status,
                     aliases: parse_string_list_json(c.aliases_json.as_deref()),
                     is_platform_base: c.is_platform_base.unwrap_or(0) == 1 || c.tenant_id == 0,
