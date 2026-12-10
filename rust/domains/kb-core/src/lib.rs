@@ -1,25 +1,38 @@
-//! `kb-core` 企业知识库核心业务域模块（Phase 1）
+#![recursion_limit = "256"]
+
+//! `kb-core` 企业知识库核心业务域模块（全量 13 组控制器 + 双通道异步入库 Worker + 安全清洗与多格式解析）。
 //!
 //! 严格对齐 Java `api/kb-service`（`main` 分支 V1–V19 表结构）：
 //! - `acl`：网关注入的 HMAC 身份验签、双层组织/角色可见性过滤与权限桶哈希（`perm_bucket_hash`）；
-//! - `clients`：AI Gateway（Embedding / Rerank / SSE Chat）、Elasticsearch 与 Milvus REST 客户端（支持优雅降级）；
-//! - `base_handlers`：知识库空间（`/api/kb/bases`）与多级分类树（`/api/kb/categories`）全量 CRUD；
-//! - `document_handlers`：文档上传/版本链/归档/自动切片（`/api/kb/documents`）与审批流转（`/api/kb/approvals`）；
-//! - `retrieval`：多路混合检索管线（Milvus + ES + MySQL 降级 + RRF + Rerank）与 `/api/kb/retrieval/debug`；
-//! - `chat_handlers`：多轮流式 SSE 问答（`/api/kb/chat/**`）、Trace/知识缺口登记、反馈与一键转 Wiki；
-//! - `internal_handlers`：内部资产校验、实体主键三路召回与 `SEMANTIC_LAYER` 独立语义混合索引（`/internal/kb/**`）。
+//! - `cleaning`：6 步文档清洗与安全防护链（魔数校验、去噪、PII 脱敏、Prompt 注入过滤、密度与质量筛选）；
+//! - `parser`：多格式文档解析路由（Markdown/TXT、`calamine` 电子表格、`zip+quick-xml` DOCX/PPTX、外部/兜底 PDF）；
+//! - `clients`：AI Gateway（Embedding / Rerank / Chat）、Elasticsearch 与 Milvus REST 客户端（读写与优雅降级）；
+//! - `worker`：快慢双通道后台异步 Worker（`FAST_INDEX` 索引双写 + `SLOW_SEMANTIC` Wiki 自动合成与锁定草稿保护）；
+//! - `base_handlers` / `document_handlers` / `retrieval` / `retrieval_advanced` / `chat_handlers` / `internal_handlers`；
+//! - `wiki_handlers` / `eval_handlers` / `insights_handlers` / `governance_handlers`。
 
 pub mod acl;
 pub mod base_handlers;
 pub mod chat_handlers;
+pub mod cleaning;
 pub mod clients;
 pub mod document_handlers;
+pub mod eval_handlers;
+pub mod governance_handlers;
+pub mod graph;
+pub mod insights_handlers;
 pub mod internal_handlers;
+pub mod parser;
 pub mod retrieval;
+pub mod retrieval_advanced;
+pub mod wiki_handlers;
+pub mod worker;
 
 use admin_infra::{InternalAuthConfig, RedisHelper};
 use axum::Router;
 use clients::{AiGatewayClient, EsClient, MilvusClient};
+use graph::{Neo4jClient, Neo4jClientConfig};
+use moka::future::Cache;
 use serde::{Deserialize, Serialize};
 use sqlx::MySqlPool;
 use std::sync::Arc;
@@ -251,11 +264,17 @@ pub struct KbDomainConfig {
     #[serde(default = "default_upload_dir")]
     pub upload_dir: String,
     #[serde(default)]
+    pub external_parser_url: Option<String>,
+    #[serde(default = "default_true")]
+    pub worker_enabled: bool,
+    #[serde(default)]
     pub ai_gateway: AiGatewayClientConfig,
     #[serde(default)]
     pub es: EsClientConfig,
     #[serde(default)]
     pub milvus: MilvusClientConfig,
+    #[serde(default)]
+    pub neo4j: Neo4jClientConfig,
     #[serde(default)]
     pub retrieval: RetrievalConfig,
 }
@@ -276,15 +295,21 @@ impl Default for KbDomainConfig {
             default_tenant_id: default_tenant_id(),
             admin_core_url: default_admin_core_url(),
             upload_dir: default_upload_dir(),
+            external_parser_url: None,
+            worker_enabled: true,
             ai_gateway: AiGatewayClientConfig::default(),
             es: EsClientConfig::default(),
             milvus: MilvusClientConfig::default(),
+            neo4j: Neo4jClientConfig::default(),
             retrieval: RetrievalConfig::default(),
         }
     }
 }
 
 /// 知识库服务共享运行时状态。
+/// 同义词缓存类型别名（Key: `(tenant_id, kb_id)`）。
+pub type SynonymCache = Cache<(i64, i64), Arc<Vec<(String, Vec<String>)>>>;
+
 #[derive(Clone)]
 pub struct KbState {
     pub config: KbDomainConfig,
@@ -295,6 +320,8 @@ pub struct KbState {
     pub ai_gateway: AiGatewayClient,
     pub es: EsClient,
     pub milvus: MilvusClient,
+    pub neo4j: Neo4jClient,
+    pub synonym_cache: SynonymCache,
 }
 
 impl KbState {
@@ -316,6 +343,11 @@ impl KbState {
         );
         let es = EsClient::new(config.es.clone(), http.clone());
         let milvus = MilvusClient::new(config.milvus.clone(), http.clone());
+        let neo4j = Neo4jClient::new(config.neo4j.clone(), http.clone());
+        let synonym_cache = Cache::builder()
+            .max_capacity(256)
+            .time_to_live(Duration::from_secs(60))
+            .build();
 
         Self {
             config,
@@ -326,16 +358,22 @@ impl KbState {
             ai_gateway,
             es,
             milvus,
+            neo4j,
+            synonym_cache,
         }
     }
 }
 
-/// 装配知识库 Phase 1 路由。
+/// 装配知识库全量路由（Phase 1 + Phase 2，覆盖全部 13 个 Java 控制器）。
 pub fn kb_router(state: Arc<KbState>) -> Router {
     Router::new()
         .merge(base_handlers::routes(state.clone()))
         .merge(document_handlers::routes(state.clone()))
         .merge(retrieval::routes(state.clone()))
         .merge(chat_handlers::routes(state.clone()))
-        .merge(internal_handlers::routes(state))
+        .merge(internal_handlers::routes(state.clone()))
+        .merge(wiki_handlers::routes(state.clone()))
+        .merge(eval_handlers::routes(state.clone()))
+        .merge(insights_handlers::routes(state.clone()))
+        .merge(governance_handlers::routes(state))
 }

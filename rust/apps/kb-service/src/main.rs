@@ -10,6 +10,7 @@ use axum::{Json, Router};
 use figment::providers::{Env, Format, Toml};
 use figment::Figment;
 use gateway_kernel::ApiResponse;
+use kb_core::worker::spawn_dual_lane_workers;
 use kb_core::{kb_router, KbDomainConfig, KbState};
 use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
@@ -89,6 +90,34 @@ fn load_config() -> Result<KbServiceConfig> {
             cfg.kb.milvus.token = milvus_token;
         }
     }
+    if let Ok(parser_url) = std::env::var("KB_EXTERNAL_PARSER_URL") {
+        if !parser_url.trim().is_empty() {
+            cfg.kb.external_parser_url = Some(parser_url);
+        }
+    }
+    if let Ok(neo4j_url) =
+        std::env::var("NEO4J_HTTP_URL").or_else(|_| std::env::var("NEO4J_URI"))
+    {
+        if !neo4j_url.trim().is_empty() {
+            cfg.kb.neo4j.http_url = neo4j_url;
+            cfg.kb.neo4j.enabled = true;
+        }
+    }
+    if let Ok(neo4j_db) = std::env::var("NEO4J_DATABASE") {
+        if !neo4j_db.trim().is_empty() {
+            cfg.kb.neo4j.database = neo4j_db;
+        }
+    }
+    if let Ok(neo4j_user) = std::env::var("NEO4J_USERNAME") {
+        if !neo4j_user.trim().is_empty() {
+            cfg.kb.neo4j.username = neo4j_user;
+        }
+    }
+    if let Ok(neo4j_pwd) = std::env::var("NEO4J_PASSWORD") {
+        if !neo4j_pwd.trim().is_empty() {
+            cfg.kb.neo4j.password = neo4j_pwd;
+        }
+    }
     Ok(cfg)
 }
 
@@ -118,6 +147,25 @@ async fn main() -> Result<()> {
 
     let state = Arc::new(KbState::new(cfg.kb, cfg.internal_auth, db, redis));
 
+    // 启动时从 Redis 恢复最近一次蓝绿热切生效的 Milvus 集合名
+    if let Ok(Some(raw)) = state.redis.get_string("kb:milvus:blue_green").await {
+        if let Ok(v) = serde_json::from_str::<serde_json::Value>(&raw) {
+            if let Some(col) = v
+                .get("activeCollection")
+                .and_then(|c| c.as_str())
+                .filter(|c| !c.trim().is_empty())
+            {
+                state.milvus.set_active_collection(col).await;
+                info!(collection = %col, "restored active milvus collection from redis");
+            }
+        }
+    }
+
+    let (shutdown_tx, shutdown_rx) = tokio::sync::watch::channel(false);
+    if state.config.worker_enabled {
+        spawn_dual_lane_workers(state.clone(), shutdown_rx);
+    }
+
     let app = Router::new()
         .route("/health", get(health_handler))
         .route("/actuator/health", get(health_handler))
@@ -127,7 +175,7 @@ async fn main() -> Result<()> {
     info!(%addr, "starting Rust kb-service (aligned with Java api/kb-service V1-V19)");
     let listener = TcpListener::bind(addr).await?;
     axum::serve(listener, app)
-        .with_graceful_shutdown(shutdown_signal())
+        .with_graceful_shutdown(shutdown_signal(shutdown_tx))
         .await?;
     Ok(())
 }
@@ -139,7 +187,7 @@ async fn health_handler() -> Json<ApiResponse<serde_json::Value>> {
     })))
 }
 
-async fn shutdown_signal() {
+async fn shutdown_signal(shutdown_tx: tokio::sync::watch::Sender<bool>) {
     let ctrl_c = async {
         let _ = tokio::signal::ctrl_c().await;
     };
@@ -160,5 +208,6 @@ async fn shutdown_signal() {
         _ = ctrl_c => {},
         _ = terminate => {},
     }
-    info!("shutdown signal received, stopping kb-service");
+    let _ = shutdown_tx.send(true);
+    info!("shutdown signal received, stopping kb-service and background workers");
 }
