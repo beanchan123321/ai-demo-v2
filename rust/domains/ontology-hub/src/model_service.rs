@@ -220,26 +220,27 @@ impl OntModelService {
         }
 
         let approval_status = self.validate_or_default_approval_status(req.approval_status.as_deref())?;
-        let version = req
+        let version: i32 = req
             .version
             .as_deref()
             .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .unwrap_or("1.0.0")
-            .to_string();
+            .and_then(|s| s.parse::<i32>().ok())
+            .unwrap_or(1);
         let aliases_json = to_string_list_json(req.aliases.as_deref());
         let is_base = if req.is_platform_base.unwrap_or(false) { 1 } else { 0 };
 
-        let res = sqlx::query(
-            "INSERT INTO ont_class (tenant_id, parent_id, code, name, version, approval_status, \
+        let new_id = admin_infra::next_snowflake_id();
+        let _res = sqlx::query(
+            "INSERT INTO ont_class (id, tenant_id, parent_id, code, name, version, approval_status, \
              aliases_json, is_platform_base, deleted, created_by, updated_by, created_at, updated_at) \
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NOW(), NOW())",
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NOW(), NOW())",
         )
+        .bind(new_id)
         .bind(ctx.tenant_id)
-        .bind(req.parent_id)
+        .bind(req.parent_id.unwrap_or(0))
         .bind(code)
         .bind(name)
-        .bind(&version)
+        .bind(version)
         .bind(&approval_status)
         .bind(&aliases_json)
         .bind(is_base)
@@ -249,7 +250,6 @@ impl OntModelService {
         .await
         .map_err(|e| GatewayError::Internal(format!("insert ont_class failed: {}", e)))?;
 
-        let new_id = res.last_insert_id() as i64;
         self.cache.evict_class(ctx.tenant_id, code).await;
 
         self.fetch_class_by_id(new_id).await
@@ -279,13 +279,13 @@ impl OntModelService {
             .filter(|s| !s.is_empty())
             .unwrap_or(&existing.name)
             .to_string();
-        let next_version = req
+        let next_version: i32 = req
             .version
             .as_deref()
             .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(String::from)
-            .or(existing.version.clone());
+            .and_then(|s| s.parse::<i32>().ok())
+            .or(existing.version)
+            .unwrap_or(1);
         let next_parent = req.parent_id.or(existing.parent_id);
         let next_aliases = match req.aliases.as_deref() {
             Some(a) => to_string_list_json(Some(a)),
@@ -303,7 +303,7 @@ impl OntModelService {
         )
         .bind(next_parent)
         .bind(&next_name)
-        .bind(&next_version)
+        .bind(next_version)
         .bind(&next_approval)
         .bind(&next_aliases)
         .bind(ctx.user_id)
@@ -387,11 +387,13 @@ impl OntModelService {
             .unwrap_or("ATTRIBUTE")
             .to_ascii_uppercase();
 
-        let res = sqlx::query(
-            "INSERT INTO ont_property (tenant_id, class_id, code, name, data_type, is_required, \
+        let new_id = admin_infra::next_snowflake_id();
+        let _res = sqlx::query(
+            "INSERT INTO ont_property (id, tenant_id, class_id, code, name, data_type, is_required, \
              aliases_json, property_kind, metric_formula, deleted, created_by, updated_by, created_at, updated_at) \
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NOW(), NOW())",
         )
+        .bind(new_id)
         .bind(ctx.tenant_id)
         .bind(req.class_id)
         .bind(code)
@@ -408,7 +410,6 @@ impl OntModelService {
         .map_err(|e| GatewayError::Internal(format!("insert ont_property failed: {}", e)))?;
 
         self.evict_class_by_id(ctx.tenant_id, req.class_id).await;
-        let new_id = res.last_insert_id() as i64;
         sqlx::query_as(
             "SELECT id, tenant_id, class_id, code, name, data_type, is_required, aliases_json, \
              property_kind, metric_formula, deleted, created_by, updated_by, created_at, updated_at \
@@ -574,11 +575,13 @@ impl OntModelService {
             return Err(GatewayError::BadRequest("关系编码与名称不能为空".to_string()));
         }
         let aliases_json = to_string_list_json(req.aliases.as_deref());
-        let res = sqlx::query(
-            "INSERT INTO ont_relation (tenant_id, source_class_id, target_class_id, code, name, \
+        let new_id = admin_infra::next_snowflake_id();
+        let _res = sqlx::query(
+            "INSERT INTO ont_relation (id, tenant_id, source_class_id, target_class_id, code, name, \
              aliases_json, deleted, created_by, updated_by, created_at, updated_at) \
-             VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, NOW(), NOW())",
+             VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, NOW(), NOW())",
         )
+        .bind(new_id)
         .bind(ctx.tenant_id)
         .bind(req.source_class_id)
         .bind(req.target_class_id)
@@ -592,7 +595,6 @@ impl OntModelService {
         .map_err(|e| GatewayError::Internal(format!("insert ont_relation failed: {}", e)))?;
 
         self.cache.evict_tenant_all(ctx.tenant_id).await;
-        let new_id = res.last_insert_id() as i64;
         sqlx::query_as(
             "SELECT id, tenant_id, source_class_id, target_class_id, code, name, aliases_json, \
              deleted, created_by, updated_by, created_at, updated_at \
@@ -761,7 +763,7 @@ pub fn build_class_tree(classes: &[OntClass]) -> Vec<ClassNode> {
                 parent_id: c.parent_id,
                 code: c.code.clone(),
                 name: c.name.clone(),
-                version: c.version.clone(),
+                version: c.version.map(|v| v.to_string()),
                 approval_status: c.approval_status.clone(),
                 aliases: parse_string_list_json(c.aliases_json.as_deref()),
                 is_platform_base: c.is_platform_base.unwrap_or(0) == 1 || c.tenant_id == 0,
