@@ -69,7 +69,7 @@ async fn main() -> Result<()> {
         .context("invalid gateway listen_addr")?;
 
     let provider = std::sync::Arc::new(ConfigFileUpstreamProvider { path: cfg_path });
-    let state = GatewayState::from_config(config, None, Some(provider))
+    let state = GatewayState::from_config(config, Some(provider))
         .map_err(|e| anyhow::anyhow!("gateway init error: {}", e))?;
 
     let bg_handles = state.start_background_tasks();
@@ -92,7 +92,7 @@ async fn main() -> Result<()> {
         .fallback(fallback_handler)
         .with_state(state);
 
-    info!(%addr, "starting Rust ai-gateway service with dynamic load balancing");
+    info!(%addr, "starting Rust ai-gateway service");
     let listener = TcpListener::bind(addr).await?;
     axum::serve(
         listener,

@@ -7,16 +7,13 @@ license.workspace = true
 
 [dependencies]
 axum.workspace = true
-base64.workspace = true
 bytes.workspace = true
 gateway-kernel.workspace = true
 http.workspace = true
-jsonwebtoken.workspace = true
 once_cell.workspace = true
 regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-sm4.workspace = true
 
 [lints]
 workspace = true
