@@ -1,0 +1,51 @@
+listenAddr = "0.0.0.0:8080"
+gatewayMarker = "ai-gateway-rust"
+identitySecret = "replace-identity-hmac-secret-in-prod"
+requestTimeoutSecs = 30
+
+[auth]
+enabled = true
+jwtSecret = "change-me-in-production-secret-key"
+tokenHeader = "Authorization"
+tokenPrefix = "Bearer "
+whitelistPaths = [
+    "/auth/login",
+    "/auth/captcha",
+    "/health",
+    "/actuator/health"
+]
+
+[security]
+xssEnabled = true
+sm4Enabled = false
+sm4KeyHex = "0123456789abcdeffedcba9876543210"
+allowedMethods = ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"]
+
+[rateLimiter]
+enabled = true
+replenishRate = 200
+windowSeconds = 1
+
+[auditMq]
+enabled = false
+nameServer = "127.0.0.1:9876"
+topic = "admin-gateway-audit-log"
+producerGroup = "gid-admin-gateway"
+
+[[routes]]
+id = "admin-auth"
+pathPrefix = "/auth"
+stripPrefix = false
+targets = ["http://127.0.0.1:8081"]
+
+[[routes]]
+id = "admin-api"
+pathPrefix = "/admin"
+stripPrefix = false
+targets = ["http://127.0.0.1:8082"]
+
+[[routes]]
+id = "admin-log"
+pathPrefix = "/log"
+stripPrefix = false
+targets = ["http://127.0.0.1:8083"]

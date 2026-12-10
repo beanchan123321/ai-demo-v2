@@ -1,0 +1,98 @@
+use anyhow::{Context, Result};
+use axum::middleware;
+use axum::routing::{any, get};
+use axum::Router;
+use figment::providers::{Env, Format, Toml};
+use figment::Figment;
+use gateway_core::{
+    fallback_handler, gateway_pipeline_middleware, health_handler, proxy_handler, GatewayConfig,
+    GatewayState,
+};
+use std::net::SocketAddr;
+use tokio::net::TcpListener;
+use tower_http::cors::{Any, CorsLayer};
+use tower_http::trace::TraceLayer;
+use tracing::info;
+use tracing_subscriber::EnvFilter;
+
+fn load_config() -> Result<GatewayConfig> {
+    let figment = Figment::new()
+        .merge(Toml::file("config/gateway.toml"))
+        .merge(Env::prefixed("AI_GW_").split("__"));
+    let cfg: GatewayConfig = figment.extract().context("failed to load gateway config")?;
+    Ok(cfg)
+}
+
+#[tokio::main]
+async fn main() -> Result<()> {
+    let _ = dotenvy::dotenv();
+
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info")),
+        )
+        .json()
+        .init();
+
+    let config = load_config()?;
+    let addr: SocketAddr = config
+        .listen_addr
+        .parse()
+        .context("invalid gateway listen_addr")?;
+
+    let state = GatewayState::from_config(config, None)
+        .map_err(|e| anyhow::anyhow!("gateway init error: {}", e))?;
+
+    let cors = CorsLayer::new()
+        .allow_origin(Any)
+        .allow_methods(Any)
+        .allow_headers(Any);
+
+    let app = Router::new()
+        .route("/health", get(health_handler))
+        .route("/actuator/health", get(health_handler))
+        .route("/*path", any(proxy_handler))
+        .layer(middleware::from_fn_with_state(
+            state.clone(),
+            gateway_pipeline_middleware,
+        ))
+        .layer(TraceLayer::new_for_http())
+        .layer(cors)
+        .fallback(fallback_handler)
+        .with_state(state);
+
+    info!(%addr, "starting Rust ai-gateway service");
+    let listener = TcpListener::bind(addr).await?;
+    axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .with_graceful_shutdown(shutdown_signal())
+    .await?;
+
+    Ok(())
+}
+
+async fn shutdown_signal() {
+    let ctrl_c = async {
+        let _ = tokio::signal::ctrl_c().await;
+    };
+
+    #[cfg(unix)]
+    let terminate = async {
+        if let Ok(mut sigterm) =
+            tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        {
+            sigterm.recv().await;
+        }
+    };
+
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+
+    tokio::select! {
+        _ = ctrl_c => {},
+        _ = terminate => {},
+    }
+    info!("shutdown signal received, draining connections");
+}
