@@ -12,9 +12,12 @@ bytes.workspace = true
 gateway-kernel.workspace = true
 http.workspace = true
 once_cell.workspace = true
+rand.workspace = true
 regex.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sm3.workspace = true
+sm4.workspace = true
 
 [lints]
 workspace = true

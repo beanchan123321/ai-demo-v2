@@ -1,5 +1,6 @@
 use anyhow::{Context, Result};
 use async_trait::async_trait;
+use axum::http::header::HeaderName;
 use axum::middleware;
 use axum::routing::{any, get};
 use axum::Router;
@@ -28,7 +29,12 @@ fn load_config() -> Result<GatewayConfig> {
     let figment = Figment::new()
         .merge(Toml::file(config_path()))
         .merge(Env::prefixed("AI_GW_").split("__"));
-    let cfg: GatewayConfig = figment.extract().context("failed to load gateway config")?;
+    let mut cfg: GatewayConfig = figment.extract().context("failed to load gateway config")?;
+    if let Ok(token) = std::env::var("AIDEMO_INTERNAL_TOKEN") {
+        if !token.trim().is_empty() {
+            cfg.internal_token = token;
+        }
+    }
     Ok(cfg)
 }
 
@@ -77,7 +83,13 @@ async fn main() -> Result<()> {
     let cors = CorsLayer::new()
         .allow_origin(Any)
         .allow_methods(Any)
-        .allow_headers(Any);
+        .allow_headers(Any)
+        .expose_headers([
+            HeaderName::from_static("authorization"),
+            HeaderName::from_static("content-type"),
+            HeaderName::from_static("content-disposition"),
+            HeaderName::from_static("x-encrypt-type"),
+        ]);
 
     let app = Router::new()
         .route("/health", get(health_handler))
@@ -92,7 +104,7 @@ async fn main() -> Result<()> {
         .fallback(fallback_handler)
         .with_state(state);
 
-    info!(%addr, "starting Rust ai-gateway service with dynamic load balancing");
+    info!(%addr, "starting Rust ai-gateway service aligned with admin-gateway protocol");
     let listener = TcpListener::bind(addr).await?;
     axum::serve(
         listener,

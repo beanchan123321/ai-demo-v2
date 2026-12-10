@@ -1,27 +1,61 @@
 listenAddr = "0.0.0.0:8080"
-gatewayMarker = "ai-gateway-rust"
-identitySecret = "replace-identity-hmac-secret-in-prod"
-requestTimeoutSecs = 30
+internalToken = "replace-aidemo-internal-token-in-prod"
+requestTimeoutSecs = 60
 
 [auth]
 enabled = true
-jwtSecret = "change-me-in-production-secret-key"
+checkUrl = "http://127.0.0.1:8084/api/auth/check"
+connectTimeoutSecs = 3
+responseTimeoutSecs = 5
 tokenHeader = "Authorization"
-tokenPrefix = "Bearer "
 whitelistPaths = [
-    "/auth/login",
-    "/auth/captcha",
-    "/health",
-    "/actuator/health"
+    "/api/admin/user/login",
+    "/api/admin/user/logout",
+    "/api/admin/user/captcha",
+    "/api/admin/config/public",
+    "/api/auth/health",
+    "/api/auth/refresh",
+    "/favicon.ico"
 ]
 
 [security]
+csrfEnabled = true
+allowNullOrigin = false
 xssEnabled = true
-ssrfEnabled = true
-ssrfAllowedHosts = ["localhost", "127.0.0.1"]
+xssBodyScanLimitBytes = 65536
+xssBodyMaxBytes = 10485760
+xssBodyWhitelistPrefixes = [
+    "/api/bi/dataset/",
+    "/api/bi/chart/",
+    "/api/bi/panel/",
+    "/api/warehouse/dataset/"
+]
+ssrfEnabled = false
+ssrfAllowedHosts = []
 sm4Enabled = false
+requireSm4Encryption = false
+requireSm4Mac = true
 sm4KeyHex = "0123456789abcdeffedcba9876543210"
-allowedMethods = ["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS", "HEAD"]
+sm4MaxRequestBytes = 10485760
+sm4MaxResponseBytes = 67108864
+sm4WhitelistPaths = [
+    "/api/admin/user/logout",
+    "/api/auth/refresh",
+    "/api/auth/health",
+    "/api/auth/check",
+    "/favicon.ico"
+]
+sm4ResponseExcludePaths = [
+    "/api/warehouse/publish-api/open"
+]
+allowedMethods = ["GET", "POST", "HEAD", "OPTIONS"]
+trustedProxies = [
+    "127.0.0.1",
+    "::1",
+    "10.0.0.0/8",
+    "172.16.0.0/12",
+    "192.168.0.0/16"
+]
 
 [rateLimiter]
 enabled = true
@@ -31,7 +65,7 @@ windowSeconds = 1
 [auditMq]
 enabled = false
 nameServer = "127.0.0.1:9876"
-topic = "admin-gateway-audit-log"
+topic = "access-audit-log"
 producerGroup = "gid-admin-gateway"
 
 [loadBalancer]
@@ -40,32 +74,84 @@ refreshIntervalSecs = 5
 healthCheckEnabled = true
 healthCheckIntervalSecs = 5
 healthCheckTimeoutMs = 800
-healthCheckPath = "/health"
+healthCheckPath = "/actuator/health"
 failureThreshold = 3
 recoveryThreshold = 2
 circuitCooldownSecs = 15
 
 [[routes]]
-id = "admin-auth"
-pathPrefix = "/auth"
+id = "admin-api"
+pathPrefix = "/api/admin"
 stripPrefix = false
 strategy = "roundRobin"
-targets = ["http://127.0.0.1:8081"]
+targets = ["http://127.0.0.1:8082"]
 
 [[routes]]
-id = "admin-api"
-pathPrefix = "/admin"
+id = "admin-auth"
+pathPrefix = "/api/auth"
 stripPrefix = false
-strategy = "weightedRoundRobin"
-targets = ["http://127.0.0.1:8082"]
-targetSpecs = [
-  { url = "http://127.0.0.1:8082", weight = 3 },
-  { url = "http://127.0.0.1:8092", weight = 1 }
-]
+strategy = "roundRobin"
+targets = ["http://127.0.0.1:8084"]
 
 [[routes]]
 id = "admin-log"
-pathPrefix = "/log"
+pathPrefix = "/api/log"
 stripPrefix = false
-strategy = "leastConnections"
+strategy = "roundRobin"
 targets = ["http://127.0.0.1:8083"]
+
+[[routes]]
+id = "monitor-service"
+pathPrefix = "/api/monitor"
+stripPrefix = false
+strategy = "roundRobin"
+targets = ["http://127.0.0.1:8091"]
+
+[[routes]]
+id = "kb-service"
+pathPrefix = "/api/kb"
+stripPrefix = false
+strategy = "roundRobin"
+targets = ["http://127.0.0.1:8092"]
+
+[[routes]]
+id = "ai-gateway-service"
+pathPrefix = "/api/ai-gateway"
+stripPrefix = false
+strategy = "roundRobin"
+targets = ["http://127.0.0.1:8093"]
+
+[[routes]]
+id = "ai-agent-service"
+pathPrefix = "/api/agent"
+stripPrefix = false
+strategy = "roundRobin"
+targets = ["http://127.0.0.1:8094"]
+
+[[routes]]
+id = "ontology-service"
+pathPrefix = "/api/ontology"
+stripPrefix = false
+strategy = "roundRobin"
+targets = ["http://127.0.0.1:8095"]
+
+[[routes]]
+id = "data-bi"
+pathPrefix = "/api/bi"
+stripPrefix = false
+strategy = "roundRobin"
+targets = ["http://127.0.0.1:8096"]
+
+[[routes]]
+id = "data-warehouse"
+pathPrefix = "/api/warehouse"
+stripPrefix = false
+strategy = "roundRobin"
+targets = ["http://127.0.0.1:9087"]
+
+[[routes]]
+id = "terminal-monitoring"
+pathPrefix = "/api/terminal-monitoring"
+stripPrefix = false
+strategy = "roundRobin"
+targets = ["http://127.0.0.1:8098"]

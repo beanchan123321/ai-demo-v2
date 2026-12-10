@@ -1,81 +1,114 @@
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::header::{ALLOW, CONTENT_TYPE};
+use axum::http::{HeaderMap, HeaderName, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
-use axum::Json;
 use chrono::Utc;
 use hmac::{Hmac, Mac};
-use once_cell::sync::Lazy;
-use regex::Regex;
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
-use std::net::SocketAddr;
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use thiserror::Error;
 
 pub const HEADER_TRACE_ID: &str = "X-Trace-Id";
 pub const HEADER_REQUEST_ID: &str = "X-Request-Id";
-pub const HEADER_GATEWAY_MARKER: &str = "X-Gateway-Source";
-pub const HEADER_IDENTITY_USER_ID: &str = "X-User-Id";
-pub const HEADER_IDENTITY_USERNAME: &str = "X-Username";
-pub const HEADER_IDENTITY_TENANT_ID: &str = "X-Tenant-Id";
-pub const HEADER_IDENTITY_ROLES: &str = "X-User-Roles";
-pub const HEADER_IDENTITY_SIGN: &str = "X-Identity-Signature";
-pub const HEADER_IDENTITY_TS: &str = "X-Identity-Timestamp";
+pub const HEADER_REAL_IP: &str = "X-Real-IP";
+pub const HEADER_GATEWAY_VERIFIED: &str = "X-Gateway-Verified";
+pub const HEADER_INTERNAL_TOKEN: &str = "X-Internal-Token";
+pub const HEADER_ENCRYPT_TYPE: &str = "X-Encrypt-Type";
 
-static TRAVERSAL_RE: Lazy<Regex> = Lazy::new(|| {
-    Regex::new(r"(?i)(\.\./|\.\.\\|%2e%2e%2f|%2e%2e/|%2e%2e%5c|\.\.%2f|\.\.%5c)")
-        .expect("valid traversal regex")
-});
+pub const HEADER_OPERATOR_ID: &str = "X-Operator-Id";
+pub const HEADER_USER_ID: &str = "X-User-Id";
+pub const HEADER_USER_SIG: &str = "X-User-Sig";
+pub const HEADER_USER_TS: &str = "X-User-Ts";
+pub const HEADER_OPERATOR_NAME: &str = "X-Operator-Name";
+pub const HEADER_USERNAME: &str = "X-Username";
+pub const HEADER_TENANT_ID: &str = "X-Tenant-Id";
+pub const HEADER_TENANT_SIG: &str = "X-Tenant-Sig";
+pub const HEADER_ACL_ROLES: &str = "X-Acl-Roles";
 
-/// Unified API envelope aligned with Java enterprise gateway responses.
+/// All 9 spoofable identity headers unconditionally stripped at gateway ingress.
+pub const SPOOFABLE_IDENTITY_HEADERS: [&str; 9] = [
+    "x-operator-id",
+    "x-user-id",
+    "x-user-sig",
+    "x-user-ts",
+    "x-operator-name",
+    "x-username",
+    "x-tenant-id",
+    "x-tenant-sig",
+    "x-acl-roles",
+];
+
+/// Gateway-internal marker headers stripped from external clients before re-injection.
+pub const SPOOFABLE_GATEWAY_HEADERS: [&str; 3] = [
+    "x-gateway-verified",
+    "x-internal-token",
+    "x-gateway-source",
+];
+
+/// Sensitive query parameter keys redacted in audit logs.
+const SENSITIVE_QUERY_KEYS: [&str; 8] = [
+    "token",
+    "access_token",
+    "password",
+    "passwd",
+    "pwd",
+    "passcode",
+    "secret",
+    "authorization",
+];
+
+/// Unified API envelope aligned with Java `admin-gateway` responses.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ApiResponse<T: Serialize> {
     pub code: i32,
     pub message: String,
     pub data: Option<T>,
-    pub trace_id: Option<String>,
-    pub timestamp: i64,
+    pub timestamp: String,
 }
 
 impl<T: Serialize> ApiResponse<T> {
-    pub fn ok(data: T, trace_id: Option<String>) -> Self {
+    pub fn ok(data: T) -> Self {
         Self {
             code: 200,
             message: "success".to_string(),
             data: Some(data),
-            trace_id,
-            timestamp: Utc::now().timestamp_millis(),
+            timestamp: Utc::now().to_rfc3339(),
         }
     }
 
-    pub fn fail(code: i32, message: impl Into<String>, trace_id: Option<String>) -> Self {
+    pub fn fail(code: i32, message: impl Into<String>) -> Self {
         Self {
             code,
             message: message.into(),
             data: None,
-            trace_id,
-            timestamp: Utc::now().timestamp_millis(),
+            timestamp: Utc::now().to_rfc3339(),
         }
     }
 }
 
-/// Unified gateway errors mapped to HTTP status codes and business error codes.
+/// Unified gateway errors mapped to HTTP status codes without leaking internal details.
 #[derive(Debug, Error)]
 pub enum GatewayError {
-    #[error("unauthorized: {0}")]
+    #[error("{0}")]
     Unauthorized(String),
-    #[error("forbidden: {0}")]
+    #[error("{0}")]
     Forbidden(String),
-    #[error("bad request: {0}")]
+    #[error("{0}")]
     BadRequest(String),
-    #[error("method not allowed: {0}")]
-    MethodNotAllowed(String),
-    #[error("too many requests: {0}")]
+    #[error("{0}")]
+    NotFound(String),
+    #[error("{message}")]
+    MethodNotAllowed { message: String, allow: String },
+    #[error("{0}")]
+    PayloadTooLarge(String),
+    #[error("{0}")]
     TooManyRequests(String),
-    #[error("bad gateway: {0}")]
-    BadGateway(String),
-    #[error("gateway timeout: {0}")]
+    #[error("{0}")]
+    ServiceUnavailable(String),
+    #[error("{0}")]
     GatewayTimeout(String),
-    #[error("internal error: {0}")]
+    #[error("{0}")]
     Internal(String),
 }
 
@@ -85,11 +118,29 @@ impl GatewayError {
             GatewayError::Unauthorized(_) => (StatusCode::UNAUTHORIZED, 401),
             GatewayError::Forbidden(_) => (StatusCode::FORBIDDEN, 403),
             GatewayError::BadRequest(_) => (StatusCode::BAD_REQUEST, 400),
-            GatewayError::MethodNotAllowed(_) => (StatusCode::METHOD_NOT_ALLOWED, 405),
+            GatewayError::NotFound(_) => (StatusCode::NOT_FOUND, 404),
+            GatewayError::MethodNotAllowed { .. } => (StatusCode::METHOD_NOT_ALLOWED, 405),
+            GatewayError::PayloadTooLarge(_) => (StatusCode::PAYLOAD_TOO_LARGE, 413),
             GatewayError::TooManyRequests(_) => (StatusCode::TOO_MANY_REQUESTS, 429),
-            GatewayError::BadGateway(_) => (StatusCode::BAD_GATEWAY, 502),
+            GatewayError::ServiceUnavailable(_) => (StatusCode::SERVICE_UNAVAILABLE, 503),
             GatewayError::GatewayTimeout(_) => (StatusCode::GATEWAY_TIMEOUT, 504),
             GatewayError::Internal(_) => (StatusCode::INTERNAL_SERVER_ERROR, 500),
+        }
+    }
+
+    /// Public-safe message for `GatewayExceptionHandler` (never exposes internal service names or stacks).
+    pub fn public_message(&self) -> String {
+        match self {
+            GatewayError::Unauthorized(m)
+            | GatewayError::Forbidden(m)
+            | GatewayError::BadRequest(m)
+            | GatewayError::NotFound(m)
+            | GatewayError::PayloadTooLarge(m)
+            | GatewayError::TooManyRequests(m) => m.clone(),
+            GatewayError::MethodNotAllowed { message, .. } => message.clone(),
+            GatewayError::ServiceUnavailable(_) => "服务暂不可用，请稍后重试".to_string(),
+            GatewayError::GatewayTimeout(_) => "上游服务响应超时".to_string(),
+            GatewayError::Internal(_) => "网关内部错误".to_string(),
         }
     }
 }
@@ -97,136 +148,466 @@ impl GatewayError {
 impl IntoResponse for GatewayError {
     fn into_response(self) -> Response {
         let (status, code) = self.status_and_code();
-        let body = ApiResponse::<()>::fail(code, self.to_string(), None);
-        (status, Json(body)).into_response()
+        let allow_header = match &self {
+            GatewayError::MethodNotAllowed { allow, .. } => Some(allow.clone()),
+            _ => None,
+        };
+        let body = ApiResponse::<()>::fail(code, self.public_message());
+        let json_bytes = serde_json::to_vec(&body).unwrap_or_else(|_| {
+            br#"{"code":500,"message":"网关内部错误","data":null,"timestamp":""}"#.to_vec()
+        });
+
+        let mut builder = Response::builder()
+            .status(status)
+            .header(CONTENT_TYPE, "application/json;charset=UTF-8")
+            .header(
+                HeaderName::from_static("x-content-type-options"),
+                HeaderValue::from_static("nosniff"),
+            );
+        if let Some(allow) = allow_header {
+            if let Ok(hv) = HeaderValue::from_str(&allow) {
+                builder = builder.header(ALLOW, hv);
+            }
+        }
+        builder
+            .body(axum::body::Body::from(json_bytes))
+            .unwrap_or_else(|_| StatusCode::INTERNAL_SERVER_ERROR.into_response())
     }
 }
 
-/// Equivalent to `ClientIpUtil`: extracts real client IP from proxy headers or socket addr.
+/// IPv4/IPv6 exact address or CIDR matcher equivalent to `IpCidr`.
+#[derive(Debug, Clone)]
+pub enum IpCidr {
+    V4 { network: u32, mask: u32 },
+    V6 { network: u128, mask: u128 },
+}
+
+impl IpCidr {
+    pub fn parse(spec: &str) -> Option<Self> {
+        let trimmed = spec.trim();
+        if trimmed.is_empty() {
+            return None;
+        }
+        if let Some((ip_part, prefix_part)) = trimmed.split_once('/') {
+            let ip: IpAddr = ip_part.trim().parse().ok()?;
+            let prefix: u32 = prefix_part.trim().parse().ok()?;
+            match ip {
+                IpAddr::V4(v4) => {
+                    if prefix > 32 {
+                        return None;
+                    }
+                    let mask = if prefix == 0 {
+                        0u32
+                    } else {
+                        !0u32 << (32 - prefix)
+                    };
+                    let net = u32::from(v4) & mask;
+                    Some(IpCidr::V4 { network: net, mask })
+                }
+                IpAddr::V6(v6) => {
+                    if prefix > 128 {
+                        return None;
+                    }
+                    let mask = if prefix == 0 {
+                        0u128
+                    } else {
+                        !0u128 << (128 - prefix)
+                    };
+                    let net = u128::from(v6) & mask;
+                    Some(IpCidr::V6 { network: net, mask })
+                }
+            }
+        } else {
+            let ip: IpAddr = trimmed.parse().ok()?;
+            match ip {
+                IpAddr::V4(v4) => Some(IpCidr::V4 {
+                    network: u32::from(v4),
+                    mask: !0u32,
+                }),
+                IpAddr::V6(v6) => Some(IpCidr::V6 {
+                    network: u128::from(v6),
+                    mask: !0u128,
+                }),
+            }
+        }
+    }
+
+    pub fn matches(&self, ip: IpAddr) -> bool {
+        match (self, normalize_ip(ip)) {
+            (IpCidr::V4 { network, mask }, IpAddr::V4(v4)) => (u32::from(v4) & *mask) == *network,
+            (IpCidr::V6 { network, mask }, IpAddr::V6(v6)) => (u128::from(v6) & *mask) == *network,
+            _ => false,
+        }
+    }
+}
+
+fn normalize_ip(ip: IpAddr) -> IpAddr {
+    match ip {
+        IpAddr::V6(v6) => {
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                IpAddr::V4(v4)
+            } else {
+                IpAddr::V6(v6)
+            }
+        }
+        other => other,
+    }
+}
+
+fn is_trusted_proxy(ip: IpAddr, trusted_proxies: &[IpCidr]) -> bool {
+    trusted_proxies.iter().any(|cidr| cidr.matches(ip))
+}
+
+/// Equivalent to `ClientIpUtil` + `IpCidr`: trusted-proxy gated client IP extraction.
 pub struct ClientIpUtil;
 
 impl ClientIpUtil {
-    pub fn extract(headers: &HeaderMap, remote_addr: Option<SocketAddr>) -> String {
-        for header_name in ["x-forwarded-for", "x-real-ip", "cf-connecting-ip", "x-client-ip"] {
+    /// Extracts real client IP:
+    /// - If TCP peer `remote_addr` is NOT in `trusted_proxies`, always returns `remote_addr`.
+    /// - If `remote_addr` IS a trusted proxy, performs right-to-left trusted-walk across
+    ///   `X-Forwarded-For`, `Proxy-Client-IP`, `WL-Proxy-Client-IP`, falling back to `X-Real-IP`.
+    pub fn extract(
+        headers: &HeaderMap,
+        remote_addr: Option<SocketAddr>,
+        trusted_proxies: &[IpCidr],
+    ) -> String {
+        let peer_ip = remote_addr.map(|a| normalize_ip(a.ip()));
+        let peer_is_trusted = peer_ip
+            .map(|ip| is_trusted_proxy(ip, trusted_proxies))
+            .unwrap_or(false);
+
+        if !peer_is_trusted {
+            return peer_ip
+                .map(|ip| ip.to_string())
+                .unwrap_or_else(|| "0.0.0.0".to_string());
+        }
+
+        for header_name in ["x-forwarded-for", "proxy-client-ip", "wl-proxy-client-ip"] {
             if let Some(val) = headers.get(header_name).and_then(|v| v.to_str().ok()) {
-                for candidate in val.split(',') {
-                    let ip = candidate.trim();
-                    if !ip.is_empty() && !ip.eq_ignore_ascii_case("unknown") {
-                        return ip.to_string();
+                let candidates: Vec<&str> = val
+                    .split(',')
+                    .map(|s| s.trim())
+                    .filter(|s| !s.is_empty() && !s.eq_ignore_ascii_case("unknown"))
+                    .collect();
+
+                if !candidates.is_empty() {
+                    // Right-to-left trusted-walk: skip trusted proxies from the right
+                    for &candidate in candidates.iter().rev() {
+                        if let Ok(parsed) = parse_ip_candidate(candidate) {
+                            if !is_trusted_proxy(parsed, trusted_proxies) {
+                                return parsed.to_string();
+                            }
+                        } else {
+                            return candidate.to_string();
+                        }
+                    }
+                    // If all hops are trusted proxies, return the leftmost valid hop
+                    if let Some(&first) = candidates.first() {
+                        return parse_ip_candidate(first)
+                            .map(|ip| ip.to_string())
+                            .unwrap_or_else(|_| first.to_string());
                     }
                 }
             }
         }
-        remote_addr
-            .map(|addr| addr.ip().to_string())
+
+        if let Some(val) = headers.get("x-real-ip").and_then(|v| v.to_str().ok()) {
+            let trimmed = val.trim();
+            if !trimmed.is_empty() && !trimmed.eq_ignore_ascii_case("unknown") {
+                return parse_ip_candidate(trimmed)
+                    .map(|ip| ip.to_string())
+                    .unwrap_or_else(|_| trimmed.to_string());
+            }
+        }
+
+        peer_ip
+            .map(|ip| ip.to_string())
             .unwrap_or_else(|| "0.0.0.0".to_string())
     }
 }
 
-/// Equivalent to `PathGuardUtils`: guards request paths against traversal and malformed segments.
+fn parse_ip_candidate(raw: &str) -> Result<IpAddr, ()> {
+    if let Ok(ip) = raw.parse::<IpAddr>() {
+        return Ok(normalize_ip(ip));
+    }
+    if let Ok(sa) = raw.parse::<SocketAddr>() {
+        return Ok(normalize_ip(sa.ip()));
+    }
+    if let Some(stripped) = raw.strip_prefix('[').and_then(|s| s.strip_suffix(']')) {
+        if let Ok(v6) = stripped.parse::<Ipv6Addr>() {
+            return Ok(normalize_ip(IpAddr::V6(v6)));
+        }
+    }
+    if let Some((host, _port)) = raw.rsplit_once(':') {
+        if let Ok(v4) = host.parse::<Ipv4Addr>() {
+            return Ok(IpAddr::V4(v4));
+        }
+    }
+    Err(())
+}
+
+/// Decodes one round of `%XX` percent-encoding. Rejects malformed `%` sequences.
+pub fn percent_decode_once(input: &str) -> Result<String, GatewayError> {
+    let bytes = input.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' {
+            if i + 2 >= bytes.len() {
+                return Err(GatewayError::BadRequest("非法的URL编码路径".to_string()));
+            }
+            let hi = hex_nibble(bytes[i + 1])
+                .ok_or_else(|| GatewayError::BadRequest("非法的URL编码路径".to_string()))?;
+            let lo = hex_nibble(bytes[i + 2])
+                .ok_or_else(|| GatewayError::BadRequest("非法的URL编码路径".to_string()))?;
+            out.push((hi << 4) | lo);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).map_err(|_| GatewayError::BadRequest("非法的UTF-8路径编码".to_string()))
+}
+
+fn hex_nibble(b: u8) -> Option<u8> {
+    match b {
+        b'0'..=b'9' => Some(b - b'0'),
+        b'a'..=b'f' => Some(b - b'a' + 10),
+        b'A'..=b'F' => Some(b - b'A' + 10),
+        _ => None,
+    }
+}
+
+/// Equivalent to `PathGuardUtils`: up to 3 rounds of `%XX` decoding, rejects `//`, `\`,
+/// `.` / `..` segments, and `;` matrix-parameter traversal (`..;jsessionid=x`).
 pub struct PathGuardUtils;
 
 impl PathGuardUtils {
-    pub fn is_safe_path(path: &str) -> bool {
-        if path.is_empty() || !path.starts_with('/') {
-            return false;
+    pub fn decode_and_validate(raw_path: &str) -> Result<String, GatewayError> {
+        if raw_path.is_empty() || !raw_path.starts_with('/') {
+            return Err(GatewayError::BadRequest("非法请求路径".to_string()));
         }
-        if path.contains('\0') {
-            return false;
+
+        let mut current = raw_path.to_string();
+        Self::validate_single_layer(&current)?;
+
+        for _ in 0..3 {
+            let decoded = percent_decode_once(&current)?;
+            if decoded == current {
+                break;
+            }
+            Self::validate_single_layer(&decoded)?;
+            current = decoded;
         }
-        !TRAVERSAL_RE.is_match(path)
+
+        Ok(current)
     }
 
-    pub fn normalize_path(path: &str) -> Result<String, GatewayError> {
-        if !Self::is_safe_path(path) {
-            return Err(GatewayError::BadRequest(format!(
-                "unsafe or invalid request path: {}",
-                path
-            )));
+    fn validate_single_layer(path: &str) -> Result<(), GatewayError> {
+        if path.contains('\0')
+            || path.contains("//")
+            || path.contains('\\')
+            || path.contains('\r')
+            || path.contains('\n')
+        {
+            return Err(GatewayError::BadRequest("检测到非法路径字符".to_string()));
         }
-        let mut segments: Vec<&str> = Vec::new();
-        for seg in path.split('/') {
-            match seg {
-                "" | "." => {}
-                ".." => {
-                    return Err(GatewayError::BadRequest(
-                        "parent directory traversal is forbidden".to_string(),
-                    ));
-                }
-                other => segments.push(other),
+
+        for seg in path.split('/').skip(1) {
+            if seg.is_empty() {
+                continue;
+            }
+            // Reject matrix parameter traversal like `..;jsessionid=x` or `.;foo`
+            if seg.contains(';') {
+                return Err(GatewayError::BadRequest("检测到非法路径参数穿越".to_string()));
+            }
+            if seg == "." || seg == ".." || seg.starts_with("../") || seg.starts_with("./") {
+                return Err(GatewayError::BadRequest("检测到路径穿越攻击".to_string()));
             }
         }
-        Ok(format!("/{}", segments.join("/")))
+        Ok(())
+    }
+
+    /// Segment-boundary matching:
+    /// - `/api/admin/**` matches `/api/admin` and `/api/admin/...` (not `/api/admin2`).
+    /// - `/api/admin/user/login` matches `/api/admin/user/login` and `/api/admin/user/login/...`
+    ///   (not `/api/admin/user/login2`).
+    pub fn matches_segment_prefix(path: &str, pattern: &str) -> bool {
+        let pat = pattern.trim();
+        if pat.is_empty() {
+            return false;
+        }
+        let base = pat
+            .strip_suffix("/**")
+            .unwrap_or(pat)
+            .trim_end_matches('/');
+        if base.is_empty() {
+            return path.starts_with('/');
+        }
+        if path == base {
+            return true;
+        }
+        path.starts_with(base) && path.as_bytes().get(base.len()) == Some(&b'/')
     }
 }
 
-/// Equivalent to `GatewayMarkerFilter`: stamps downstream requests with gateway origin metadata.
+/// Equivalent to `GatewayMarkerFilter`: strips spoofed headers and injects
+/// `X-Gateway-Verified: 1` and `X-Internal-Token`.
 pub struct GatewayMarker;
 
 impl GatewayMarker {
-    pub fn apply(headers: &mut HeaderMap, marker_value: &str, trace_id: &str) {
-        if let Ok(val) = marker_value.parse() {
-            headers.insert(HEADER_GATEWAY_MARKER, val);
+    pub fn strip_spoofed(headers: &mut HeaderMap) {
+        for name in SPOOFABLE_GATEWAY_HEADERS {
+            headers.remove(name);
         }
-        if let Ok(tid) = trace_id.parse() {
-            headers.insert(HEADER_TRACE_ID, tid);
-            headers.entry(HEADER_REQUEST_ID).or_insert(tid);
+    }
+
+    pub fn apply(headers: &mut HeaderMap, internal_token: &str, request_id: &str, client_ip: &str) {
+        Self::strip_spoofed(headers);
+        headers.insert(
+            HeaderName::from_static("x-gateway-verified"),
+            HeaderValue::from_static("1"),
+        );
+        if !internal_token.is_empty() {
+            if let Ok(hv) = HeaderValue::from_str(internal_token) {
+                headers.insert(HeaderName::from_static("x-internal-token"), hv);
+            }
+        }
+        if let Ok(hv) = HeaderValue::from_str(request_id) {
+            headers.insert(HeaderName::from_static("x-request-id"), hv.clone());
+            headers.insert(HeaderName::from_static("x-trace-id"), hv);
+        }
+        if let Ok(hv) = HeaderValue::from_str(client_ip) {
+            headers.insert(HeaderName::from_static("x-real-ip"), hv);
         }
     }
 }
 
-/// Equivalent to `IdentitySigner`: signs forwarded identity headers with HMAC-SHA256.
+/// Equivalent to `IdentitySigner`:
+/// - `X-User-Sig   = hex(HMAC-SHA256(userId + ":" + ts, internalToken))`
+/// - `X-Tenant-Sig = hex(HMAC-SHA256(userId + ":" + tenantId + ":" + ts, internalToken))`
 #[derive(Debug, Clone)]
 pub struct IdentitySigner {
-    secret: Vec<u8>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct IdentityPayload {
-    pub user_id: String,
-    pub username: String,
-    pub tenant_id: String,
-    pub roles: Vec<String>,
-    pub timestamp: i64,
+    internal_token: Vec<u8>,
 }
 
 impl IdentitySigner {
-    pub fn new(secret: impl Into<String>) -> Self {
+    pub fn new(internal_token: impl Into<String>) -> Self {
         Self {
-            secret: secret.into().into_bytes(),
+            internal_token: internal_token.into().into_bytes(),
         }
     }
 
-    pub fn sign(&self, payload: &IdentityPayload) -> Result<String, GatewayError> {
-        let canonical = format!(
-            "{}|{}|{}|{}|{}",
-            payload.user_id,
-            payload.username,
-            payload.tenant_id,
-            payload.roles.join(","),
-            payload.timestamp
-        );
-        let mut mac = Hmac::<Sha256>::new_from_slice(&self.secret)
-            .map_err(|e| GatewayError::Internal(format!("hmac init failed: {}", e)))?;
-        mac.update(canonical.as_bytes());
-        let result = mac.finalize().into_bytes();
-        Ok(result.iter().map(|b| format!("{:02x}", b)).collect())
+    pub fn strip_spoofed_identity_headers(headers: &mut HeaderMap) {
+        for name in SPOOFABLE_IDENTITY_HEADERS {
+            headers.remove(name);
+        }
     }
 
-    pub fn verify(&self, payload: &IdentityPayload, signature: &str) -> bool {
-        let Ok(expected) = self.sign(payload) else {
-            return false;
+    pub fn sign_user(&self, user_id: &str, ts: i64) -> Result<String, GatewayError> {
+        let message = format!("{}:{}", user_id, ts);
+        self.hmac_sha256_hex(message.as_bytes())
+    }
+
+    pub fn sign_tenant(
+        &self,
+        user_id: &str,
+        tenant_id: &str,
+        ts: i64,
+    ) -> Result<String, GatewayError> {
+        let message = format!("{}:{}:{}", user_id, tenant_id, ts);
+        self.hmac_sha256_hex(message.as_bytes())
+    }
+
+    pub fn inject_signed_identity(
+        &self,
+        headers: &mut HeaderMap,
+        user_id: &str,
+        username: &str,
+        tenant_id: &str,
+        roles: &[String],
+    ) -> Result<(), GatewayError> {
+        Self::strip_spoofed_identity_headers(headers);
+        let eff_tenant = if tenant_id.trim().is_empty() {
+            "1"
+        } else {
+            tenant_id.trim()
         };
-        constant_time_eq(expected.as_bytes(), signature.as_bytes())
+        let ts = Utc::now().timestamp_millis();
+        let user_sig = self.sign_user(user_id, ts)?;
+        let tenant_sig = self.sign_tenant(user_id, eff_tenant, ts)?;
+
+        insert_header(headers, "x-user-id", user_id);
+        insert_header(headers, "x-operator-id", user_id);
+        insert_header(headers, "x-username", username);
+        insert_header(headers, "x-operator-name", username);
+        insert_header(headers, "x-tenant-id", eff_tenant);
+        insert_header(headers, "x-user-ts", &ts.to_string());
+        insert_header(headers, "x-user-sig", &user_sig);
+        insert_header(headers, "x-tenant-sig", &tenant_sig);
+        if !roles.is_empty() {
+            insert_header(headers, "x-acl-roles", &roles.join(","));
+        }
+        Ok(())
+    }
+
+    fn hmac_sha256_hex(&self, data: &[u8]) -> Result<String, GatewayError> {
+        let mut mac = Hmac::<Sha256>::new_from_slice(&self.internal_token)
+            .map_err(|e| GatewayError::Internal(format!("hmac init failed: {}", e)))?;
+        mac.update(data);
+        let bytes = mac.finalize().into_bytes();
+        Ok(bytes_to_lower_hex(&bytes))
     }
 }
 
-fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
+fn insert_header(headers: &mut HeaderMap, name: &'static str, value: &str) {
+    if let Ok(hv) = HeaderValue::from_str(value) {
+        headers.insert(HeaderName::from_static(name), hv);
+    }
+}
+
+/// Redacts sensitive query parameters (`token`, `access_token`, `password`, `passwd`,
+/// `pwd`, `passcode`, `secret`, `authorization`) with `***`.
+pub fn sanitize_query_string(query: &str) -> String {
+    if query.is_empty() {
+        return String::new();
+    }
+    query
+        .split('&')
+        .map(|pair| {
+            if let Some((k, _v)) = pair.split_once('=') {
+                let is_sensitive = SENSITIVE_QUERY_KEYS
+                    .iter()
+                    .any(|s| k.trim().eq_ignore_ascii_case(s));
+                if is_sensitive {
+                    format!("{}=***", k)
+                } else {
+                    pair.to_string()
+                }
+            } else {
+                pair.to_string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("&")
+}
+
+pub fn bytes_to_lower_hex(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for &b in bytes {
+        use std::fmt::Write;
+        let _ = write!(&mut out, "{:02x}", b);
+    }
+    out
+}
+
+pub fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     if a.len() != b.len() {
         return false;
     }
     let mut diff = 0u8;
-    for (x, y) in a.iter().zip(b.iter()) {
+    for (&x, &y) in a.iter().zip(b.iter()) {
         diff |= x ^ y;
     }
     diff == 0
