@@ -32,20 +32,38 @@ nameServer = "127.0.0.1:9876"
 topic = "admin-gateway-audit-log"
 producerGroup = "gid-admin-gateway"
 
+[loadBalancer]
+enabled = true
+refreshIntervalSecs = 5
+healthCheckEnabled = true
+healthCheckIntervalSecs = 5
+healthCheckTimeoutMs = 800
+healthCheckPath = "/health"
+failureThreshold = 3
+recoveryThreshold = 2
+circuitCooldownSecs = 15
+
 [[routes]]
 id = "admin-auth"
 pathPrefix = "/auth"
 stripPrefix = false
+strategy = "roundRobin"
 targets = ["http://127.0.0.1:8081"]
 
 [[routes]]
 id = "admin-api"
 pathPrefix = "/admin"
 stripPrefix = false
+strategy = "weightedRoundRobin"
 targets = ["http://127.0.0.1:8082"]
+targetSpecs = [
+  { url = "http://127.0.0.1:8082", weight = 3 },
+  { url = "http://127.0.0.1:8092", weight = 1 }
+]
 
 [[routes]]
 id = "admin-log"
 pathPrefix = "/log"
 stripPrefix = false
+strategy = "leastConnections"
 targets = ["http://127.0.0.1:8083"]

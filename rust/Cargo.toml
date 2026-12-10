@@ -15,6 +15,7 @@ license = "Apache-2.0"
 
 [workspace.dependencies]
 anyhow = "1.0"
+arc-swap = "1.7"
 async-trait = "0.1"
 axum = { version = "0.7", features = ["json", "macros"] }
 base64 = "0.22"

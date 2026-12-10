@@ -1,4 +1,5 @@
 use anyhow::{Context, Result};
+use async_trait::async_trait;
 use axum::middleware;
 use axum::routing::{any, get};
 use axum::Router;
@@ -6,21 +7,47 @@ use figment::providers::{Env, Format, Toml};
 use figment::Figment;
 use gateway_core::{
     fallback_handler, gateway_pipeline_middleware, health_handler, proxy_handler, GatewayConfig,
-    GatewayState,
+    GatewayState, RouteEntry, UpstreamProvider,
 };
+use gateway_kernel::GatewayError;
 use std::net::SocketAddr;
+use std::path::PathBuf;
 use tokio::net::TcpListener;
 use tower_http::cors::{Any, CorsLayer};
 use tower_http::trace::TraceLayer;
 use tracing::info;
 use tracing_subscriber::EnvFilter;
 
+fn config_path() -> PathBuf {
+    std::env::var("AI_GW_CONFIG_FILE")
+        .map(PathBuf::from)
+        .unwrap_or_else(|_| PathBuf::from("config/gateway.toml"))
+}
+
 fn load_config() -> Result<GatewayConfig> {
     let figment = Figment::new()
-        .merge(Toml::file("config/gateway.toml"))
+        .merge(Toml::file(config_path()))
         .merge(Env::prefixed("AI_GW_").split("__"));
     let cfg: GatewayConfig = figment.extract().context("failed to load gateway config")?;
     Ok(cfg)
+}
+
+/// File-backed route provider that re-reads the TOML/env config dynamically on each refresh tick.
+struct ConfigFileUpstreamProvider {
+    path: PathBuf,
+}
+
+#[async_trait]
+impl UpstreamProvider for ConfigFileUpstreamProvider {
+    async fn fetch_routes(&self) -> Result<Vec<RouteEntry>, GatewayError> {
+        let figment = Figment::new()
+            .merge(Toml::file(&self.path))
+            .merge(Env::prefixed("AI_GW_").split("__"));
+        let cfg: GatewayConfig = figment
+            .extract()
+            .map_err(|e| GatewayError::Internal(format!("reload config failed: {}", e)))?;
+        Ok(cfg.routes)
+    }
 }
 
 #[tokio::main]
@@ -34,14 +61,18 @@ async fn main() -> Result<()> {
         .json()
         .init();
 
+    let cfg_path = config_path();
     let config = load_config()?;
     let addr: SocketAddr = config
         .listen_addr
         .parse()
         .context("invalid gateway listen_addr")?;
 
-    let state = GatewayState::from_config(config, None)
+    let provider = std::sync::Arc::new(ConfigFileUpstreamProvider { path: cfg_path });
+    let state = GatewayState::from_config(config, None, Some(provider))
         .map_err(|e| anyhow::anyhow!("gateway init error: {}", e))?;
+
+    let bg_handles = state.start_background_tasks();
 
     let cors = CorsLayer::new()
         .allow_origin(Any)
@@ -61,7 +92,7 @@ async fn main() -> Result<()> {
         .fallback(fallback_handler)
         .with_state(state);
 
-    info!(%addr, "starting Rust ai-gateway service");
+    info!(%addr, "starting Rust ai-gateway service with dynamic load balancing");
     let listener = TcpListener::bind(addr).await?;
     axum::serve(
         listener,
@@ -69,6 +100,10 @@ async fn main() -> Result<()> {
     )
     .with_graceful_shutdown(shutdown_signal())
     .await?;
+
+    for h in bg_handles {
+        h.abort();
+    }
 
     Ok(())
 }
