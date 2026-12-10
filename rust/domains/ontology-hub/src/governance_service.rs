@@ -127,7 +127,7 @@ impl OntGovernanceService {
             let ctx = ctx.clone();
             async move {
                 let (status, detail) = match ds
-                    .check_knowledge_asset_exists(&ctx, &b.target_type, &b.target_id)
+                    .check_knowledge_asset_exists(&ctx, &b.target_type, &b.target_id.to_string())
                     .await
                 {
                     Ok(true) => ("OK".to_string(), "正常".to_string()),
@@ -586,7 +586,7 @@ impl OntGovernanceService {
             .bind(c.parent_id)
             .bind(&c.code)
             .bind(&c.name)
-            .bind(&c.version)
+            .bind(c.version.unwrap_or(1))
             .bind(&c.approval_status)
             .bind(&c.aliases_json)
             .bind(c.is_platform_base.unwrap_or(0))
@@ -670,7 +670,7 @@ impl OntGovernanceService {
             .bind(ctx.tenant_id)
             .bind(b.class_id)
             .bind(&b.target_type)
-            .bind(&b.target_id)
+            .bind(b.target_id)
             .bind(b.binding_weight.unwrap_or(1.0))
             .bind(&b.drift_status)
             .bind(b.enabled.unwrap_or(1))
