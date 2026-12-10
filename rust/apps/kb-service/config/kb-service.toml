@@ -19,6 +19,8 @@ maxTimestampSkewMs = 300000
 defaultTenantId = 1
 adminCoreUrl = "http://127.0.0.1:8082"
 uploadDir = "/tmp/kb-uploads"
+workerEnabled = true
+# externalParserUrl = "http://127.0.0.1:8099/parse"
 
 [kb.aiGateway]
 baseUrl = "http://127.0.0.1:8093"
@@ -45,6 +47,13 @@ token = ""
 collection = "kb_chunk_vec"
 semanticCollection = "sem_meta_vec"
 dimension = 1024
+
+[kb.neo4j]
+enabled = false
+httpUrl = "http://127.0.0.1:7474"
+database = "neo4j"
+username = "neo4j"
+password = ""
 
 [kb.retrieval]
 rrfK = 60.0
