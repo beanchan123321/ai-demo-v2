@@ -1,0 +1,82 @@
+listenAddr = "0.0.0.0:8093"
+
+[database]
+url = "mysql://ai_user:password@127.0.0.1:3306/ai_gateway"
+maxConnections = 20
+minConnections = 2
+acquireTimeoutSecs = 5
+
+[ontologyDatabase]
+url = "mysql://ai_user:password@127.0.0.1:3306/kb_service"
+maxConnections = 20
+minConnections = 2
+acquireTimeoutSecs = 5
+
+[agentDatabase]
+url = "mysql://ai_user:password@127.0.0.1:3306/ai_agent"
+maxConnections = 20
+minConnections = 2
+acquireTimeoutSecs = 5
+
+[redis]
+url = "redis://127.0.0.1:6379/0"
+keyPrefix = "aidemo:"
+
+[internalAuth]
+enabled = true
+internalToken = "replace-aidemo-internal-token-in-prod"
+maxTimestampSkewMs = 300000
+
+[aiGateway]
+aesKey = ""
+defaultTenantId = 1
+blockedWords = []
+auditChannelCapacity = 4096
+
+[ontology]
+dataWarehouseUrl = "http://127.0.0.1:8088"
+kbServiceUrl = "http://127.0.0.1:8085"
+agentServiceUrl = "http://127.0.0.1:8093"
+adminApiUrl = "http://127.0.0.1:8082"
+monitorServiceUrl = "http://127.0.0.1:8084"
+aiGatewayUrl = "http://127.0.0.1:8093"
+previewMaxRows = 200
+cacheL1TtlSeconds = 30
+cacheL2TtlSeconds = 300
+downstreamTimeoutSeconds = 15
+approvalTicketTtlSeconds = 900
+
+[ontology.masking.ip]
+enabled = true
+keepSegmentsV4 = 2
+keepSegmentsV6 = 2
+
+[ontology.approvalGate]
+enforce = true
+initialStatus = "DRAFT"
+allowedStatuses = ["APPROVED"]
+statuses = ["DRAFT", "PENDING", "APPROVED", "REJECTED"]
+
+[aiAgent]
+aiGatewayUrl = "http://127.0.0.1:8093"
+ontologyServiceUrl = "http://127.0.0.1:8093"
+kbServiceUrl = "http://127.0.0.1:8085"
+dwServiceUrl = "http://127.0.0.1:8088"
+adminServiceUrl = "http://127.0.0.1:8082"
+monitorServiceUrl = "http://127.0.0.1:8084"
+defaultMaxSteps = 8
+defaultTokenBudget = 32000
+defaultModelAlias = "chat-default"
+defaultRouterModelAlias = "chat-fast"
+toolTimeoutSeconds = 20
+llmTimeoutSeconds = 60
+toolResultMaxBytes = 4096
+toolCacheTtlSeconds = 60
+pendingActionTtlSeconds = 300
+
+[aiAgent.intentRewrite]
+enabled = true
+modelAlias = "intent-fast"
+fallbackModelAliases = ["chat-fast", "chat-default"]
+confidenceThreshold = 0.72
+maxCandidateOptions = 4

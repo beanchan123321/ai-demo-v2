@@ -98,12 +98,16 @@ pub enum GatewayError {
     BadRequest(String),
     #[error("{0}")]
     NotFound(String),
+    #[error("{0}")]
+    Conflict(String),
     #[error("{message}")]
     MethodNotAllowed { message: String, allow: String },
     #[error("{0}")]
     PayloadTooLarge(String),
     #[error("{0}")]
     TooManyRequests(String),
+    #[error("{0}")]
+    BadGateway(String),
     #[error("{0}")]
     ServiceUnavailable(String),
     #[error("{0}")]
@@ -119,9 +123,11 @@ impl GatewayError {
             GatewayError::Forbidden(_) => (StatusCode::FORBIDDEN, 403),
             GatewayError::BadRequest(_) => (StatusCode::BAD_REQUEST, 400),
             GatewayError::NotFound(_) => (StatusCode::NOT_FOUND, 404),
+            GatewayError::Conflict(_) => (StatusCode::CONFLICT, 409),
             GatewayError::MethodNotAllowed { .. } => (StatusCode::METHOD_NOT_ALLOWED, 405),
             GatewayError::PayloadTooLarge(_) => (StatusCode::PAYLOAD_TOO_LARGE, 413),
             GatewayError::TooManyRequests(_) => (StatusCode::TOO_MANY_REQUESTS, 429),
+            GatewayError::BadGateway(_) => (StatusCode::BAD_GATEWAY, 502),
             GatewayError::ServiceUnavailable(_) => (StatusCode::SERVICE_UNAVAILABLE, 503),
             GatewayError::GatewayTimeout(_) => (StatusCode::GATEWAY_TIMEOUT, 504),
             GatewayError::Internal(_) => (StatusCode::INTERNAL_SERVER_ERROR, 500),
@@ -135,6 +141,8 @@ impl GatewayError {
             | GatewayError::Forbidden(m)
             | GatewayError::BadRequest(m)
             | GatewayError::NotFound(m)
+            | GatewayError::Conflict(m)
+            | GatewayError::BadGateway(m)
             | GatewayError::PayloadTooLarge(m)
             | GatewayError::TooManyRequests(m) => m.clone(),
             GatewayError::MethodNotAllowed { message, .. } => message.clone(),
