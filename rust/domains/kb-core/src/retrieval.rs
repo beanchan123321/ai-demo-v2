@@ -10,6 +10,7 @@ use crate::acl::{
     KbCaller,
 };
 use crate::clients::EngineHit;
+use crate::retrieval_advanced::{expand_query_with_synonyms, merge_overlapping_hits, mmr_rerank};
 use crate::KbState;
 use axum::extract::State;
 use axum::http::HeaderMap;
@@ -145,24 +146,43 @@ async fn debug_retrieval(
         return Err(GatewayError::BadRequest("query 不能为空".to_string()));
     }
 
-    let outcome = hybrid_retrieve(
-        &state,
-        &caller,
-        &headers,
-        RetrieveParams {
-            kb_id: req.kb_id,
-            category_ids: Vec::new(),
-            query,
-            top_k: req.top_k,
-            vector_weight: req.vector_weight,
-            bm25_weight: req.bm25_weight,
-            rerank_enabled: req.rerank_enabled,
-            rerank_threshold: req.rerank_threshold,
-        },
-    )
-    .await?;
+    let graph_tokens: Vec<String> = query
+        .split(|c: char| {
+            c.is_whitespace()
+                || matches!(
+                    c,
+                    ',' | '，' | '。' | '?' | '？' | '!' | '！' | ';' | '；' | '/' | ':' | '：'
+                )
+        })
+        .map(str::trim)
+        .filter(|s| s.chars().count() >= 2)
+        .take(8)
+        .map(str::to_string)
+        .collect();
 
-    Ok(Json(ApiResponse::success(DebugRespVO {
+    let (outcome_res, graph_paths) = tokio::join!(
+        hybrid_retrieve(
+            &state,
+            &caller,
+            &headers,
+            RetrieveParams {
+                kb_id: req.kb_id,
+                category_ids: Vec::new(),
+                query,
+                top_k: req.top_k,
+                vector_weight: req.vector_weight,
+                bm25_weight: req.bm25_weight,
+                rerank_enabled: req.rerank_enabled,
+                rerank_threshold: req.rerank_threshold,
+            },
+        ),
+        state
+            .neo4j
+            .query_graph_paths(caller.tenant_id, &graph_tokens, 8),
+    );
+    let outcome = outcome_res?;
+
+    Ok(Json(ApiResponse::ok(DebugRespVO {
         kb_id: outcome.kb_id,
         kb_name: outcome.kb_name,
         mode: outcome.mode,
@@ -170,7 +190,7 @@ async fn debug_retrieval(
         rerank_applied: outcome.rerank_applied,
         rerank_threshold: outcome.rerank_threshold,
         latency_ms: outcome.latency_ms,
-        graph_paths: Vec::new(),
+        graph_paths,
         hits: outcome.hits,
     })))
 }
@@ -261,12 +281,14 @@ pub async fn hybrid_retrieve(
         .clamp(10, 60);
     let tier_timeout_ms = state.config.retrieval.tier_timeout_ms;
 
+    let expanded_query = expand_query_with_synonyms(state, caller.tenant_id, params.kb_id, &params.query).await;
+
     // 1. 并发执行向量路与 BM25 路召回
     let query_vec_future = async {
         if vector_weight <= 0.0 || !state.milvus.config.enabled {
             return Vec::new();
         }
-        match state.ai_gateway.embed(&[params.query.clone()]).await {
+        match state.ai_gateway.embed(std::slice::from_ref(&params.query)).await {
             Ok(mut vecs) => {
                 let Some(vec) = vecs.pop() else {
                     return Vec::new();
@@ -299,7 +321,7 @@ pub async fn hybrid_retrieve(
             .search_chunks(
                 caller.tenant_id,
                 &kb_ids,
-                &params.query,
+                &expanded_query,
                 recall_k,
                 tier_timeout_ms,
             )
@@ -476,7 +498,8 @@ pub async fn hybrid_retrieve(
         }
     }
 
-    filtered_hits.truncate(effective_top_k);
+    let merged_hits = merge_overlapping_hits(filtered_hits);
+    let filtered_hits = mmr_rerank(merged_hits, 0.75, effective_top_k);
 
     Ok(RetrieveOutcome {
         kb_id: params.kb_id,

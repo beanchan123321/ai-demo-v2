@@ -80,7 +80,7 @@ async fn check_asset_exists(
 ) -> Result<Json<ApiResponse<bool>>, GatewayError> {
     let caller = verify_internal_caller(&state, &headers)?;
     if req.target_id <= 0 {
-        return Ok(Json(ApiResponse::success(false)));
+        return Ok(Json(ApiResponse::ok(false)));
     }
     let normalized = req.target_type.trim().to_uppercase();
     let count: i64 = match normalized.as_str() {
@@ -117,7 +117,7 @@ async fn check_asset_exists(
         _ => 0,
     };
 
-    Ok(Json(ApiResponse::success(count > 0)))
+    Ok(Json(ApiResponse::ok(count > 0)))
 }
 
 // ======================= 2. /internal/kb/entity-recall & upsert =======================
@@ -269,7 +269,7 @@ async fn entity_recall(
         if !state.milvus.config.enabled || kb_ids.is_empty() {
             return Vec::new();
         }
-        let Ok(mut vecs) = state.ai_gateway.embed(&[query.clone()]).await else {
+        let Ok(mut vecs) = state.ai_gateway.embed(std::slice::from_ref(&query)).await else {
             return Vec::new();
         };
         let Some(vec) = vecs.pop() else {
@@ -354,7 +354,7 @@ async fn entity_recall(
     let truncated = total_before_truncate > top_k;
     ordered_entities.truncate(top_k);
 
-    Ok(Json(ApiResponse::success(EntityRecallResult {
+    Ok(Json(ApiResponse::ok(EntityRecallResult {
         entity_type,
         id_kind,
         entity_ids: ordered_entities,
@@ -432,7 +432,7 @@ async fn upsert_chunk_entities(
         written += chunk.len();
     }
 
-    Ok(Json(ApiResponse::success(written)))
+    Ok(Json(ApiResponse::ok(written)))
 }
 
 // ======================= 3. /internal/kb/semantic-index/* =======================
@@ -479,7 +479,7 @@ async fn semantic_upsert(
     let caller = verify_internal_caller(&state, &headers)?;
     ensure_semantic_scene(&req.biz_scene)?;
     if req.docs.is_empty() {
-        return Ok(Json(ApiResponse::success(0)));
+        return Ok(Json(ApiResponse::ok(0)));
     }
 
     let texts: Vec<String> = req
@@ -517,7 +517,7 @@ async fn semantic_upsert(
     }
 
     let written = es_res.unwrap_or(0).max(milvus_res.unwrap_or(0));
-    Ok(Json(ApiResponse::success(written)))
+    Ok(Json(ApiResponse::ok(written)))
 }
 
 async fn semantic_delete(
@@ -528,7 +528,7 @@ async fn semantic_delete(
     let _caller = verify_internal_caller(&state, &headers)?;
     ensure_semantic_scene(&req.biz_scene)?;
     if req.doc_ids.is_empty() {
-        return Ok(Json(ApiResponse::success(0)));
+        return Ok(Json(ApiResponse::ok(0)));
     }
 
     let (es_res, milvus_res) = tokio::join!(
@@ -543,7 +543,7 @@ async fn semantic_delete(
     }
 
     let deleted = es_res.unwrap_or(0).max(milvus_res.unwrap_or(0));
-    Ok(Json(ApiResponse::success(deleted)))
+    Ok(Json(ApiResponse::ok(deleted)))
 }
 
 async fn semantic_search(
@@ -567,7 +567,7 @@ async fn semantic_search(
         if !state.milvus.config.enabled {
             return Ok(Vec::new());
         }
-        let mut vecs = state.ai_gateway.embed(&[query.clone()]).await?;
+        let mut vecs = state.ai_gateway.embed(std::slice::from_ref(&query)).await?;
         let Some(vec) = vecs.pop() else {
             return Ok(Vec::new());
         };
@@ -599,7 +599,7 @@ async fn semantic_search(
     let mut fused = fuse_semantic_hits_rrf(&milvus_hits, &es_hits, 60.0);
     fused.truncate(top_k);
 
-    Ok(Json(ApiResponse::success(SemanticSearchResp {
+    Ok(Json(ApiResponse::ok(SemanticSearchResp {
         biz_scene: BIZ_SCENE_SEMANTIC_LAYER.to_string(),
         collection_name: state.milvus.config.semantic_collection.clone(),
         index_name: state.es.config.semantic_index.clone(),
