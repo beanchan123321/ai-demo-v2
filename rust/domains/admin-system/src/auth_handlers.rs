@@ -1,13 +1,15 @@
-use crate::totp::verify_totp_code;
-use crate::SystemState;
-use admin_infra::extract_verified_caller;
+//! 验证码、登录（含 TOTP 二次认证）、登出、新人引导与个人中心接口。
+
+use crate::totp::{decrypt_totp_secret, verify_totp_code};
+use crate::{hash_password_async, verify_password_async, SystemState};
+use admin_infra::{extract_verified_caller, next_snowflake_id};
 use admin_log::{new_message_id, UserOperationRecord};
 use axum::extract::State;
 use axum::http::HeaderMap;
-use axum::routing::{get, post, put};
+use axum::routing::{get, post};
 use axum::{Json, Router};
 use base64::{engine::general_purpose::STANDARD as BASE64_STD, Engine as _};
-use chrono::{DateTime, Duration as ChronoDuration, Utc};
+use chrono::{NaiveDateTime, Utc};
 use gateway_kernel::{ApiResponse, GatewayError};
 use rand::Rng;
 use serde::{Deserialize, Serialize};
@@ -16,14 +18,19 @@ use std::sync::Arc;
 use std::time::Instant;
 use uuid::Uuid;
 
+/// Aligned 1:1 with Java `CaptchaController` and `SysUserController` auth/profile/guide endpoints.
 pub fn routes(state: Arc<SystemState>) -> Router {
     Router::new()
         .route("/api/admin/user/captcha", get(get_captcha))
         .route("/api/admin/user/login", post(login))
+        .route("/api/admin/user/login/totp", post(login_totp))
         .route("/api/admin/user/logout", post(logout))
-        .route("/api/admin/user/info", get(get_current_user_info))
-        .route("/api/admin/user/profile", get(get_current_user_info))
-        .route("/api/admin/user/password", put(change_password))
+        .route("/api/admin/user/guide/status", get(guide_status))
+        .route("/api/admin/user/guide/complete", post(complete_guide))
+        .route("/api/admin/user/profile/current", post(current_profile))
+        .route("/api/admin/user/profile/verify-password", post(verify_profile_password))
+        .route("/api/admin/user/profile", post(update_profile))
+        .route("/api/admin/user/password", post(change_password))
         .with_state(state)
 }
 
@@ -47,6 +54,13 @@ pub struct LoginRequest {
     pub totp_code: Option<String>,
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TotpLoginRequest {
+    pub challenge_token: String,
+    pub code: String,
+}
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LoginResponse {
@@ -54,6 +68,8 @@ pub struct LoginResponse {
     pub refresh_token: String,
     pub expires_in: u64,
     pub token_type: String,
+    pub totp_required: bool,
+    pub challenge_token: Option<String>,
     pub user: serde_json::Value,
 }
 
@@ -62,6 +78,22 @@ pub struct LoginResponse {
 pub struct ChangePasswordRequest {
     pub old_password: String,
     pub new_password: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VerifyPasswordRequest {
+    pub password: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProfileUpdateRequest {
+    pub real_name: Option<String>,
+    pub phone: Option<String>,
+    pub email: Option<String>,
+    pub avatar: Option<String>,
+    pub gender: Option<i8>,
 }
 
 async fn get_captcha(
@@ -132,153 +164,248 @@ async fn login(
         .and_then(|v| v.to_str().ok())
         .map(str::to_string);
 
-    // Verify captcha if provided
     if let (Some(ck), Some(cc)) = (req.captcha_key.as_deref(), req.captcha_code.as_deref()) {
         let redis_key = format!("captcha:{}", ck);
         let expected = state.redis.get_string(&redis_key).await?;
         let _ = state.redis.del(&redis_key).await;
         match expected {
             Some(exp) if exp.eq_ignore_ascii_case(cc.trim()) => {}
-            _ => {
-                return Err(GatewayError::BadRequest("验证码错误或已过期".to_string()));
-            }
+            _ => return Err(GatewayError::BadRequest("验证码错误或已过期".to_string())),
         }
     }
 
+    let username = req.username.trim();
+    if username.is_empty() || req.password.is_empty() {
+        return Err(GatewayError::BadRequest("用户名和密码不能为空".to_string()));
+    }
+
+    let lock_key = format!("login:lock:{}", username);
+    if state.redis.exists(&lock_key).await.unwrap_or(false) {
+        return Err(GatewayError::Forbidden("账号登录失败次数过多，已临时锁定".to_string()));
+    }
+
     let row = sqlx::query(
-        "SELECT id, username, nickname, password, email, phone, dept_id, tenant_id, status, \
-                totp_enabled, totp_secret, login_fail_count, lock_until \
-         FROM sys_user WHERE username = $1 AND deleted = 0 LIMIT 1",
+        "SELECT id, username, password, real_name, status, totp_enabled, totp_secret, \
+                department_id, pwd_reset_time, guide_completed_time \
+         FROM sys_user WHERE username = ? AND deleted = 0 LIMIT 1",
     )
-    .bind(req.username.trim())
-    .fetch_optional(&state.pg)
+    .bind(username)
+    .fetch_optional(&state.db)
     .await
-    .map_err(|e| GatewayError::Internal(format!("query user failed: {}", e)))?;
+    .map_err(|e| GatewayError::Internal(format!("query sys_user failed: {}", e)))?;
 
     let Some(user) = row else {
         return Err(GatewayError::Unauthorized("用户名或密码错误".to_string()));
     };
 
-    let user_id: i64 = user.try_get("id").unwrap_or_default();
-    let username: String = user.try_get("username").unwrap_or_default();
-    let nickname: Option<String> = user.try_get("nickname").ok();
-    let password_hash: String = user.try_get("password").unwrap_or_default();
-    let status: i32 = user
-        .try_get::<i16, _>("status")
-        .map(i32::from)
-        .or_else(|_| user.try_get::<i32, _>("status"))
-        .unwrap_or(1);
-    let tenant_id: String = user
-        .try_get::<i64, _>("tenant_id")
-        .map(|v| v.to_string())
-        .or_else(|_| user.try_get::<String, _>("tenant_id"))
-        .unwrap_or_else(|_| "1".to_string());
-    let fail_count: i32 = user.try_get::<i32, _>("login_fail_count").unwrap_or(0);
-    let lock_until: Option<DateTime<Utc>> = user.try_get("lock_until").ok();
-
+    let uid: i64 = user.try_get("id").unwrap_or_default();
+    let status: i8 = user.try_get("status").unwrap_or(1);
     if status != 1 {
         return Err(GatewayError::Forbidden("账号已被禁用".to_string()));
     }
-    if let Some(until) = lock_until {
-        if until > Utc::now() {
-            return Err(GatewayError::Forbidden("账号因多次密码错误已临时锁定".to_string()));
-        }
-    }
 
-    let pwd_ok = bcrypt::verify(&req.password, &password_hash).unwrap_or(false);
+    let hash: String = user.try_get("password").unwrap_or_default();
+    let pwd_ok = verify_password_async(req.password.clone(), hash.clone()).await;
+    let fail_key = format!("login:fail:{}", username);
+
     if !pwd_ok {
-        let next_fails = fail_count + 1;
-        let next_lock = if next_fails >= state.config.max_login_failures {
-            Some(Utc::now() + ChronoDuration::minutes(state.config.lock_minutes))
-        } else {
-            None
-        };
-        let _ = sqlx::query(
-            "UPDATE sys_user SET login_fail_count = $1, lock_until = $2 WHERE id = $3",
-        )
-        .bind(next_fails)
-        .bind(next_lock)
-        .bind(user_id)
-        .execute(&state.pg)
-        .await;
-
+        let fails = state
+            .redis
+            .get_string(&fail_key)
+            .await
+            .ok()
+            .flatten()
+            .and_then(|s| s.parse::<i32>().ok())
+            .unwrap_or(0)
+            + 1;
+        let _ = state
+            .redis
+            .set_ex(&fail_key, &fails.to_string(), (state.config.lock_minutes.max(1) * 60) as u64)
+            .await;
+        if fails >= state.config.max_login_failures.max(1) {
+            let _ = state
+                .redis
+                .set_ex(&lock_key, "1", (state.config.lock_minutes.max(1) * 60) as u64)
+                .await;
+        }
         state.log_sender.try_send_operation(UserOperationRecord {
             message_id: new_message_id(),
-            user_id: Some(user_id.to_string()),
-            username: Some(username),
-            module: "auth".to_string(),
-            operation: "LOGIN".to_string(),
-            method: Some("POST".to_string()),
+            module: "用户管理".to_string(),
+            operation: "login".to_string(),
+            description: Some("用户登录失败".to_string()),
+            http_method: Some("POST".to_string()),
             request_uri: Some("/api/admin/user/login".to_string()),
             request_params: None,
-            ip: client_ip,
             execution_time: started.elapsed().as_millis() as u64,
-            success: false,
-            error_message: Some("密码错误".to_string()),
+            status: false,
+            error_msg: Some("密码错误".to_string()),
+            operator_id: Some(uid),
+            operator_name: Some(username.to_string()),
+            ip: client_ip,
+            request_id: None,
+            is_audit: true,
+            risk_level: "MEDIUM".to_string(),
+            resource_type: Some("SYS_USER".to_string()),
+            resource_id: Some(uid.to_string()),
+            before_value: None,
+            after_value: None,
+            trace_id: None,
             create_time: Utc::now(),
         });
         return Err(GatewayError::Unauthorized("用户名或密码错误".to_string()));
     }
 
-    let totp_enabled: bool = user
-        .try_get::<i16, _>("totp_enabled")
-        .map(|v| v == 1)
-        .or_else(|_| user.try_get::<bool, _>("totp_enabled"))
-        .unwrap_or(false);
-    if totp_enabled {
-        let secret: String = user.try_get("totp_secret").unwrap_or_default();
-        let code = req
-            .totp_code
-            .as_deref()
-            .ok_or_else(|| GatewayError::Unauthorized("请输入TOTP动态口令".to_string()))?;
-        if !verify_totp_code(&secret, code) {
-            return Err(GatewayError::Unauthorized("TOTP动态口令错误".to_string()));
+    let totp_enabled: i8 = user.try_get("totp_enabled").unwrap_or(0);
+    if totp_enabled == 1 {
+        let secret: String = user
+            .try_get::<Option<String>, _>("totp_secret")
+            .ok()
+            .flatten()
+            .unwrap_or_default();
+        if let Some(code) = req.totp_code.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            let plain_secret = decrypt_totp_secret(&state.config.sm4_key_hex, &secret);
+            if !verify_totp_code(&plain_secret, code) {
+                return Err(GatewayError::Unauthorized("TOTP动态口令错误".to_string()));
+            }
+        } else {
+            let challenge = Uuid::new_v4().to_string();
+            state
+                .redis
+                .set_ex(&format!("totp:challenge:{}", challenge), &uid.to_string(), 300)
+                .await?;
+            return Ok(Json(ApiResponse::ok(LoginResponse {
+                access_token: String::new(),
+                refresh_token: String::new(),
+                expires_in: 0,
+                token_type: "Bearer".to_string(),
+                totp_required: true,
+                challenge_token: Some(challenge),
+                user: serde_json::json!({ "id": uid, "username": username }),
+            })));
         }
     }
 
-    // Reset failure counter & record last login
-    let _ = sqlx::query(
-        "UPDATE sys_user SET login_fail_count = 0, lock_until = NULL, last_login_time = $1, last_login_ip = $2 WHERE id = $3",
+    let _ = state.redis.del(&fail_key).await;
+    finish_login(&state, uid, username, client_ip, started, &user).await
+}
+
+async fn login_totp(
+    State(state): State<Arc<SystemState>>,
+    headers: HeaderMap,
+    Json(req): Json<TotpLoginRequest>,
+) -> Result<Json<ApiResponse<LoginResponse>>, GatewayError> {
+    let started = Instant::now();
+    let client_ip = headers
+        .get("x-real-ip")
+        .and_then(|v| v.to_str().ok())
+        .map(str::to_string);
+    let key = format!("totp:challenge:{}", req.challenge_token.trim());
+    let uid_str = state
+        .redis
+        .get_string(&key)
+        .await?
+        .ok_or_else(|| GatewayError::Unauthorized("二次验证凭证已过期".to_string()))?;
+    let uid: i64 = uid_str
+        .parse()
+        .map_err(|_| GatewayError::Unauthorized("非法用户ID".to_string()))?;
+
+    let user = sqlx::query(
+        "SELECT id, username, real_name, status, totp_secret, department_id, pwd_reset_time, guide_completed_time \
+         FROM sys_user WHERE id = ? AND deleted = 0 LIMIT 1",
     )
-    .bind(Utc::now())
+    .bind(uid)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("query sys_user failed: {}", e)))?
+    .ok_or_else(|| GatewayError::Unauthorized("用户不存在".to_string()))?;
+
+    let secret: String = user
+        .try_get::<Option<String>, _>("totp_secret")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+    let plain_secret = decrypt_totp_secret(&state.config.sm4_key_hex, &secret);
+    if !verify_totp_code(&plain_secret, &req.code) {
+        return Err(GatewayError::Unauthorized("TOTP动态口令错误".to_string()));
+    }
+    let _ = state.redis.del(&key).await;
+    let username: String = user.try_get("username").unwrap_or_default();
+    finish_login(&state, uid, &username, client_ip, started, &user).await
+}
+
+async fn finish_login(
+    state: &SystemState,
+    uid: i64,
+    username: &str,
+    client_ip: Option<String>,
+    started: Instant,
+    user: &sqlx::mysql::MySqlRow,
+) -> Result<Json<ApiResponse<LoginResponse>>, GatewayError> {
+    let _ = sqlx::query(
+        "UPDATE sys_user SET last_login_time = NOW(), last_login_ip = ? WHERE id = ?",
+    )
     .bind(client_ip.as_deref())
-    .bind(user_id)
-    .execute(&state.pg)
+    .bind(uid)
+    .execute(&state.db)
     .await;
 
-    // Zero-serialization in-process call to admin-auth
-    let user_id_str = user_id.to_string();
     let pair = state
         .auth
-        .issue_token_pair(&user_id_str, &username, &tenant_id)
+        .issue_token_pair(&uid.to_string(), username, "1")
         .await?;
 
     state.log_sender.try_send_operation(UserOperationRecord {
         message_id: new_message_id(),
-        user_id: Some(user_id_str.clone()),
-        username: Some(username.clone()),
-        module: "auth".to_string(),
-        operation: "LOGIN".to_string(),
-        method: Some("POST".to_string()),
+        module: "用户管理".to_string(),
+        operation: "login".to_string(),
+        description: Some("用户登录成功".to_string()),
+        http_method: Some("POST".to_string()),
         request_uri: Some("/api/admin/user/login".to_string()),
         request_params: None,
-        ip: client_ip,
         execution_time: started.elapsed().as_millis() as u64,
-        success: true,
-        error_message: None,
+        status: true,
+        error_msg: None,
+        operator_id: Some(uid),
+        operator_name: Some(username.to_string()),
+        ip: client_ip,
+        request_id: None,
+        is_audit: true,
+        risk_level: "LOW".to_string(),
+        resource_type: Some("SYS_USER".to_string()),
+        resource_id: Some(uid.to_string()),
+        before_value: None,
+        after_value: None,
+        trace_id: None,
         create_time: Utc::now(),
     });
+
+    let real_name: Option<String> = user.try_get("real_name").ok().flatten();
+    let dept_id: Option<i64> = user.try_get("department_id").ok().flatten();
+    let need_pwd_reset = user
+        .try_get::<Option<NaiveDateTime>, _>("pwd_reset_time")
+        .ok()
+        .flatten()
+        .is_none();
+    let guide_completed = user
+        .try_get::<Option<NaiveDateTime>, _>("guide_completed_time")
+        .ok()
+        .flatten()
+        .is_some();
 
     Ok(Json(ApiResponse::ok(LoginResponse {
         access_token: pair.access_token,
         refresh_token: pair.refresh_token,
         expires_in: pair.expires_in,
         token_type: pair.token_type,
+        totp_required: false,
+        challenge_token: None,
         user: serde_json::json!({
-            "id": user_id,
+            "id": uid,
             "username": username,
-            "nickname": nickname,
-            "tenantId": tenant_id,
+            "realName": real_name,
+            "departmentId": dept_id,
+            "needPasswordReset": need_pwd_reset,
+            "guideCompleted": guide_completed,
         }),
     })))
 }
@@ -287,13 +414,54 @@ async fn logout(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
 ) -> Result<Json<ApiResponse<()>>, GatewayError> {
-    if let Some(raw_auth) = headers.get("authorization").and_then(|v| v.to_str().ok()) {
-        state.auth.revoke_token(raw_auth).await?;
+    if let Some(auth) = headers.get("authorization").and_then(|v| v.to_str().ok()) {
+        state.auth.revoke_token(auth).await?;
     }
     Ok(Json(ApiResponse::ok(())))
 }
 
-async fn get_current_user_info(
+async fn guide_status(
+    State(state): State<Arc<SystemState>>,
+    headers: HeaderMap,
+) -> Result<Json<ApiResponse<bool>>, GatewayError> {
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let uid: i64 = caller
+        .user_id
+        .parse()
+        .map_err(|_| GatewayError::Unauthorized("非法用户ID".to_string()))?;
+
+    let done: Option<NaiveDateTime> = sqlx::query_scalar(
+        "SELECT guide_completed_time FROM sys_user WHERE id = ? AND deleted = 0 LIMIT 1",
+    )
+    .bind(uid)
+    .fetch_optional(&state.db)
+    .await
+    .unwrap_or(None)
+    .flatten();
+
+    Ok(Json(ApiResponse::ok(done.is_some())))
+}
+
+async fn complete_guide(
+    State(state): State<Arc<SystemState>>,
+    headers: HeaderMap,
+) -> Result<Json<ApiResponse<()>>, GatewayError> {
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let uid: i64 = caller
+        .user_id
+        .parse()
+        .map_err(|_| GatewayError::Unauthorized("非法用户ID".to_string()))?;
+
+    sqlx::query("UPDATE sys_user SET guide_completed_time = NOW(), update_time = NOW() WHERE id = ?")
+        .bind(uid)
+        .execute(&state.db)
+        .await
+        .map_err(|e| GatewayError::Internal(format!("complete guide failed: {}", e)))?;
+
+    Ok(Json(ApiResponse::ok(())))
+}
+
+async fn current_profile(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, GatewayError> {
@@ -304,41 +472,95 @@ async fn get_current_user_info(
         .map_err(|_| GatewayError::Unauthorized("非法用户ID".to_string()))?;
 
     let row = sqlx::query(
-        "SELECT id, username, nickname, email, phone, avatar, dept_id, status \
-         FROM sys_user WHERE id = $1 AND deleted = 0 LIMIT 1",
+        "SELECT id, username, real_name, phone, email, avatar, gender, department_id, post, status, totp_enabled \
+         FROM sys_user WHERE id = ? AND deleted = 0 LIMIT 1",
     )
     .bind(uid)
-    .fetch_optional(&state.pg)
+    .fetch_optional(&state.db)
     .await
     .map_err(|e| GatewayError::Internal(format!("query profile failed: {}", e)))?;
 
-    let Some(u) = row else {
+    let Some(r) = row else {
         return Err(GatewayError::NotFound("用户不存在".to_string()));
     };
 
-    let perms = sqlx::query_scalar::<_, String>(
-        "SELECT DISTINCT p.perm_code FROM sys_permission p \
-         INNER JOIN sys_role_permission rp ON rp.permission_id = p.id \
-         INNER JOIN sys_user_role ur ON ur.role_id = rp.role_id \
-         WHERE ur.user_id = $1 AND p.deleted = 0 AND p.status = 1",
-    )
-    .bind(uid)
-    .fetch_all(&state.pg)
-    .await
-    .unwrap_or_default();
-
     Ok(Json(ApiResponse::ok(serde_json::json!({
-        "id": u.try_get::<i64, _>("id").unwrap_or_default(),
-        "username": u.try_get::<String, _>("username").unwrap_or_default(),
-        "nickname": u.try_get::<Option<String>, _>("nickname").ok().flatten(),
-        "email": u.try_get::<Option<String>, _>("email").ok().flatten(),
-        "phone": u.try_get::<Option<String>, _>("phone").ok().flatten(),
-        "avatar": u.try_get::<Option<String>, _>("avatar").ok().flatten(),
-        "deptId": u.try_get::<Option<i64>, _>("dept_id").ok().flatten(),
-        "tenantId": caller.tenant_id,
+        "id": r.try_get::<i64, _>("id").unwrap_or_default(),
+        "username": r.try_get::<String, _>("username").unwrap_or_default(),
+        "realName": r.try_get::<Option<String>, _>("real_name").ok().flatten(),
+        "phone": r.try_get::<Option<String>, _>("phone").ok().flatten(),
+        "email": r.try_get::<Option<String>, _>("email").ok().flatten(),
+        "avatar": r.try_get::<Option<String>, _>("avatar").ok().flatten(),
+        "gender": r.try_get::<Option<i8>, _>("gender").ok().flatten(),
+        "departmentId": r.try_get::<Option<i64>, _>("department_id").ok().flatten(),
+        "post": r.try_get::<Option<String>, _>("post").ok().flatten(),
+        "status": r.try_get::<i8, _>("status").unwrap_or(1),
+        "totpEnabled": r.try_get::<i8, _>("totp_enabled").unwrap_or(0) == 1,
         "roles": caller.roles,
-        "permissions": perms,
     }))))
+}
+
+async fn verify_profile_password(
+    State(state): State<Arc<SystemState>>,
+    headers: HeaderMap,
+    Json(req): Json<VerifyPasswordRequest>,
+) -> Result<Json<ApiResponse<()>>, GatewayError> {
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let uid: i64 = caller
+        .user_id
+        .parse()
+        .map_err(|_| GatewayError::Unauthorized("非法用户ID".to_string()))?;
+
+    let hash: Option<String> =
+        sqlx::query_scalar("SELECT password FROM sys_user WHERE id = ? AND deleted = 0 LIMIT 1")
+            .bind(uid)
+            .fetch_optional(&state.db)
+            .await
+            .map_err(|e| GatewayError::Internal(format!("query password failed: {}", e)))?;
+
+    let valid = match hash {
+        Some(h) => verify_password_async(req.password.clone(), h).await,
+        None => false,
+    };
+    if !valid {
+        return Err(GatewayError::BadRequest("当前密码错误".to_string()));
+    }
+    Ok(Json(ApiResponse::ok(())))
+}
+
+async fn update_profile(
+    State(state): State<Arc<SystemState>>,
+    headers: HeaderMap,
+    Json(req): Json<ProfileUpdateRequest>,
+) -> Result<Json<ApiResponse<serde_json::Value>>, GatewayError> {
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let uid: i64 = caller
+        .user_id
+        .parse()
+        .map_err(|_| GatewayError::Unauthorized("非法用户ID".to_string()))?;
+
+    sqlx::query(
+        "UPDATE sys_user SET \
+         real_name = COALESCE(?, real_name), \
+         phone = COALESCE(?, phone), \
+         email = COALESCE(?, email), \
+         avatar = COALESCE(?, avatar), \
+         gender = COALESCE(?, gender), \
+         update_by = ?, update_time = NOW() \
+         WHERE id = ? AND deleted = 0",
+    )
+    .bind(req.real_name.as_deref())
+    .bind(req.phone.as_deref())
+    .bind(req.email.as_deref())
+    .bind(req.avatar.as_deref())
+    .bind(req.gender)
+    .bind(uid)
+    .bind(uid)
+    .execute(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("update profile failed: {}", e)))?;
+
+    current_profile(State(state), headers).await
 }
 
 async fn change_password(
@@ -346,68 +568,79 @@ async fn change_password(
     headers: HeaderMap,
     Json(req): Json<ChangePasswordRequest>,
 ) -> Result<Json<ApiResponse<()>>, GatewayError> {
-    if req.new_password.len() < 8 {
-        return Err(GatewayError::BadRequest("新密码长度不能少于8位".to_string()));
-    }
     let caller = extract_verified_caller(&headers, &state.internal_auth)?;
     let uid: i64 = caller
         .user_id
         .parse()
         .map_err(|_| GatewayError::Unauthorized("非法用户ID".to_string()))?;
 
-    let current_hash: Option<String> =
-        sqlx::query_scalar("SELECT password FROM sys_user WHERE id = $1 AND deleted = 0")
+    let current_hash: String =
+        sqlx::query_scalar("SELECT password FROM sys_user WHERE id = ? AND deleted = 0")
             .bind(uid)
-            .fetch_optional(&state.pg)
+            .fetch_optional(&state.db)
             .await
-            .map_err(|e| GatewayError::Internal(format!("query password failed: {}", e)))?;
+            .map_err(|e| GatewayError::Internal(format!("query password failed: {}", e)))?
+            .ok_or_else(|| GatewayError::NotFound("用户不存在".to_string()))?;
 
-    let Some(hash) = current_hash else {
-        return Err(GatewayError::NotFound("用户不存在".to_string()));
-    };
-    if !bcrypt::verify(&req.old_password, &hash).unwrap_or(false) {
+    if !verify_password_async(req.old_password.clone(), current_hash.clone()).await {
         return Err(GatewayError::BadRequest("原密码不正确".to_string()));
     }
 
-    let history_hashes = sqlx::query_scalar::<_, String>(
-        "SELECT password_hash FROM sys_user_password_history \
-         WHERE user_id = $1 ORDER BY create_time DESC LIMIT $2",
+    if req.new_password.len() < 8 {
+        return Err(GatewayError::BadRequest("新密码长度不能少于8位".to_string()));
+    }
+
+    let hist_rows = sqlx::query(
+        "SELECT password FROM sys_user_password_history WHERE user_id = ? ORDER BY create_time DESC LIMIT ?",
     )
     .bind(uid)
-    .bind(state.config.password_history_limit)
-    .fetch_all(&state.pg)
+    .bind(state.config.password_history_limit.max(1))
+    .fetch_all(&state.db)
     .await
-    .unwrap_or_default();
+    .map_err(|e| GatewayError::Internal(format!("query password history failed: {}", e)))?;
 
-    for old_h in history_hashes {
-        if bcrypt::verify(&req.new_password, &old_h).unwrap_or(false) {
-            return Err(GatewayError::BadRequest("新密码不能与最近使用过的历史密码相同".to_string()));
+    for r in hist_rows {
+        let old_h: String = r.try_get("password").unwrap_or_default();
+        if verify_password_async(req.new_password.clone(), old_h).await {
+            return Err(GatewayError::BadRequest(format!(
+                "新密码不能与最近{}次使用过的密码相同",
+                state.config.password_history_limit
+            )));
         }
     }
 
-    let new_hash = bcrypt::hash(&req.new_password, 10)
-        .map_err(|e| GatewayError::Internal(format!("hash password failed: {}", e)))?;
+    let new_hash = hash_password_async(req.new_password.clone()).await?;
 
-    sqlx::query("UPDATE sys_user SET password = $1, update_time = $2 WHERE id = $3")
-        .bind(&new_hash)
-        .bind(Utc::now())
-        .bind(uid)
-        .execute(&state.pg)
-        .await
-        .map_err(|e| GatewayError::Internal(format!("update password failed: {}", e)))?;
-
-    let _ = sqlx::query(
-        "INSERT INTO sys_user_password_history (user_id, password_hash, create_time) VALUES ($1, $2, $3)",
+    sqlx::query(
+        "UPDATE sys_user SET password = ?, pwd_reset_time = NOW(), update_by = ?, update_time = NOW() WHERE id = ?",
     )
+    .bind(&new_hash)
+    .bind(uid)
+    .bind(uid)
+    .execute(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("update password failed: {}", e)))?;
+
+    sqlx::query(
+        "INSERT INTO sys_user_password_history (id, user_id, password, create_time) VALUES (?, ?, ?, NOW())",
+    )
+    .bind(next_snowflake_id())
     .bind(uid)
     .bind(&new_hash)
-    .bind(Utc::now())
-    .execute(&state.pg)
-    .await;
+    .execute(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("insert password history failed: {}", e)))?;
 
-    if let Some(raw_auth) = headers.get("authorization").and_then(|v| v.to_str().ok()) {
-        let _ = state.auth.revoke_token(raw_auth).await;
-    }
-
+    state.record_operation(
+        &caller,
+        "用户管理",
+        "change_password",
+        "修改个人密码",
+        "POST",
+        "/api/admin/user/password",
+        Some("SYS_USER"),
+        Some(uid.to_string()),
+        "HIGH",
+    );
     Ok(Json(ApiResponse::ok(())))
 }

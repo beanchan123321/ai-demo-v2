@@ -1,45 +1,64 @@
+//! 站内消息查询管理与进程内异步批量落库通道（替代 RocketMQ 消费者）。
+
 use crate::SystemState;
-use admin_infra::extract_verified_caller;
-use axum::extract::{Path, Query, State};
+use admin_infra::{extract_verified_caller, next_snowflake_id, IdSo, PageResult};
+use axum::extract::{Query, State};
 use axum::http::HeaderMap;
-use axum::routing::{delete, get, post, put};
+use axum::routing::{get, post};
 use axum::{Json, Router};
-use chrono::{DateTime, Utc};
+use chrono::NaiveDateTime;
 use gateway_kernel::{ApiResponse, GatewayError};
 use serde::{Deserialize, Serialize};
-use sqlx::{PgPool, Row};
+use sqlx::{MySql, MySqlPool, QueryBuilder, Row};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
-use tracing::{error, info, warn};
+use tracing::{info, warn};
 
+/// Message payload for in-process batch writer (`SysMessageBatchWriter` equivalent).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct SysMessageRecord {
-    pub receiver_id: i64,
-    pub sender_id: Option<i64>,
+pub struct MessageRecord {
+    pub user_id: i64,
     pub title: String,
     pub content: String,
+    #[serde(default = "default_msg_type")]
     pub msg_type: String,
-    pub create_time: DateTime<Utc>,
+    #[serde(default = "default_level")]
+    pub level: String,
+    #[serde(default)]
+    pub source: Option<String>,
+    #[serde(default)]
+    pub ref_type: Option<String>,
+    #[serde(default)]
+    pub ref_id: Option<i64>,
+    #[serde(default)]
+    pub event_id: Option<String>,
+    #[serde(default)]
+    pub dedup_key: Option<String>,
 }
 
-/// Non-blocking in-process sender replacing `SysMessageEventConsumer` + `SysMessageBatchWriter`.
+fn default_msg_type() -> String {
+    "NOTICE".to_string()
+}
+fn default_level() -> String {
+    "INFO".to_string()
+}
+
 #[derive(Clone)]
 pub struct MessageSender {
-    tx: mpsc::Sender<SysMessageRecord>,
+    tx: mpsc::Sender<MessageRecord>,
 }
 
 impl MessageSender {
-    pub fn try_send(&self, msg: SysMessageRecord) -> bool {
+    pub fn try_send(&self, msg: MessageRecord) -> bool {
         match self.tx.try_send(msg) {
             Ok(()) => true,
-            Err(mpsc::error::TrySendError::Full(_)) => {
-                warn!("sys_message async channel full, dropping message");
+            Err(e) => {
+                warn!(error = %e, "sys_message async channel send failed");
                 false
             }
-            Err(mpsc::error::TrySendError::Closed(_)) => false,
         }
     }
 }
@@ -47,7 +66,7 @@ impl MessageSender {
 pub struct MessagePipelineHandle {
     pub sender: MessageSender,
     shutdown_tx: Option<oneshot::Sender<()>>,
-    writer_handle: Option<JoinHandle<()>>,
+    worker: Option<JoinHandle<()>>,
 }
 
 impl MessagePipelineHandle {
@@ -55,38 +74,37 @@ impl MessagePipelineHandle {
         if let Some(tx) = self.shutdown_tx.take() {
             let _ = tx.send(());
         }
-        if let Some(h) = self.writer_handle.take() {
+        if let Some(h) = self.worker.take() {
             let _ = h.await;
         }
     }
 }
 
 pub fn start_message_pipeline(
-    pg: PgPool,
-    channel_capacity: usize,
+    channel_cap: usize,
     batch_size: usize,
+    db: MySqlPool,
 ) -> MessagePipelineHandle {
-    let (tx, mut rx) = mpsc::channel::<SysMessageRecord>(channel_capacity.max(1024));
+    let (tx, mut rx) = mpsc::channel::<MessageRecord>(channel_cap.max(256));
     let (shutdown_tx, mut shutdown_rx) = oneshot::channel::<()>();
     let limit = batch_size.max(1);
 
-    let writer_handle = tokio::spawn(async move {
-        let mut buf: Vec<SysMessageRecord> = Vec::with_capacity(limit);
+    let worker = tokio::spawn(async move {
+        let mut buf: Vec<MessageRecord> = Vec::with_capacity(limit);
         let mut ticker = tokio::time::interval(Duration::from_millis(500));
-
         loop {
             tokio::select! {
-                maybe_msg = rx.recv() => {
-                    match maybe_msg {
-                        Some(msg) => {
-                            buf.push(msg);
+                maybe = rx.recv() => {
+                    match maybe {
+                        Some(m) => {
+                            buf.push(m);
                             if buf.len() >= limit {
-                                flush_messages(&pg, &mut buf).await;
+                                flush_messages(&db, &mut buf).await;
                             }
                         }
                         None => {
                             if !buf.is_empty() {
-                                flush_messages(&pg, &mut buf).await;
+                                flush_messages(&db, &mut buf).await;
                             }
                             break;
                         }
@@ -94,21 +112,21 @@ pub fn start_message_pipeline(
                 }
                 _ = ticker.tick() => {
                     if !buf.is_empty() {
-                        flush_messages(&pg, &mut buf).await;
+                        flush_messages(&db, &mut buf).await;
                     }
                 }
                 _ = &mut shutdown_rx => {
                     rx.close();
-                    while let Some(msg) = rx.recv().await {
-                        buf.push(msg);
+                    while let Some(m) = rx.recv().await {
+                        buf.push(m);
                         if buf.len() >= limit {
-                            flush_messages(&pg, &mut buf).await;
+                            flush_messages(&db, &mut buf).await;
                         }
                     }
                     if !buf.is_empty() {
-                        flush_messages(&pg, &mut buf).await;
+                        flush_messages(&db, &mut buf).await;
                     }
-                    info!("sys_message batch writer drained cleanly");
+                    info!("sys_message batch writer drained and exited");
                     break;
                 }
             }
@@ -118,148 +136,175 @@ pub fn start_message_pipeline(
     MessagePipelineHandle {
         sender: MessageSender { tx },
         shutdown_tx: Some(shutdown_tx),
-        writer_handle: Some(writer_handle),
+        worker: Some(worker),
     }
 }
 
-async fn flush_messages(pg: &PgPool, buf: &mut Vec<SysMessageRecord>) {
+async fn flush_messages(db: &MySqlPool, buf: &mut Vec<MessageRecord>) {
     let items = std::mem::take(buf);
-    let mut receivers = Vec::with_capacity(items.len());
-    let mut senders = Vec::with_capacity(items.len());
-    let mut titles = Vec::with_capacity(items.len());
-    let mut contents = Vec::with_capacity(items.len());
-    let mut types = Vec::with_capacity(items.len());
-    let mut times = Vec::with_capacity(items.len());
-
-    for it in items {
-        receivers.push(it.receiver_id);
-        senders.push(it.sender_id);
-        titles.push(it.title);
-        contents.push(it.content);
-        types.push(it.msg_type);
-        times.push(it.create_time);
+    if items.is_empty() {
+        return;
     }
+    let mut qb: QueryBuilder<MySql> = QueryBuilder::new(
+        "INSERT IGNORE INTO sys_message \
+         (id, user_id, title, content, msg_type, level, source, ref_type, ref_id, event_id, dedup_key, read_flag, create_time) ",
+    );
+    qb.push_values(&items, |mut b, item| {
+        let id = next_snowflake_id();
+        let dedup = item
+            .dedup_key
+            .clone()
+            .filter(|s| !s.is_empty())
+            .unwrap_or_else(|| format!("LEGACY:{}", id));
+        b.push_bind(id)
+            .push_bind(item.user_id)
+            .push_bind(&item.title)
+            .push_bind(&item.content)
+            .push_bind(&item.msg_type)
+            .push_bind(&item.level)
+            .push_bind(item.source.as_deref())
+            .push_bind(item.ref_type.as_deref())
+            .push_bind(item.ref_id)
+            .push_bind(item.event_id.as_deref())
+            .push_bind(dedup)
+            .push_bind(0i8)
+            .push_unseparated("NOW()");
+    });
 
-    if let Err(e) = sqlx::query(
-        "INSERT INTO sys_message (receiver_id, sender_id, title, content, msg_type, is_read, deleted, create_time) \
-         SELECT r, s, t, c, m, 0, 0, ct FROM UNNEST(\
-           $1::int8[], $2::int8[], $3::text[], $4::text[], $5::text[], $6::timestamptz[]\
-         ) AS x(r, s, t, c, m, ct)",
-    )
-    .bind(&receivers)
-    .bind(&senders)
-    .bind(&titles)
-    .bind(&contents)
-    .bind(&types)
-    .bind(&times)
-    .execute(pg)
-    .await
-    {
-        error!(error = %e, count = receivers.len(), "batch insert sys_message failed");
+    if let Err(e) = qb.build().execute(db).await {
+        warn!(error = %e, count = items.len(), "sys_message batch insert failed");
     }
 }
 
+/// Aligned 1:1 with Java `SysMessageController` (`/api/admin/message/*`).
 pub fn routes(state: Arc<SystemState>) -> Router {
     Router::new()
         .route("/api/admin/message/page", get(page_messages))
         .route("/api/admin/message/unread-count", get(unread_count))
-        .route("/api/admin/message/:id/read", put(mark_read))
-        .route("/api/admin/message/read-all", put(mark_all_read))
-        .route("/api/admin/message/send", post(send_messages))
-        .route("/api/admin/message/:id", delete(delete_message))
+        .route("/api/admin/message/read", post(mark_read))
+        .route("/api/admin/message/read-all", post(mark_all_read))
+        .route("/api/admin/message/delete", post(delete_messages))
+        .route("/api/admin/message/clear", post(clear_messages))
         .with_state(state)
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct MsgPageQuery {
+struct MessagePageQuery {
     #[serde(default = "default_page")]
-    pub page_num: i64,
+    page_num: i64,
     #[serde(default = "default_size")]
-    pub page_size: i64,
-    pub is_read: Option<i16>,
+    page_size: i64,
+    read_flag: Option<i8>,
+    msg_type: Option<String>,
+    ref_type: Option<String>,
+    exclude_restart: Option<bool>,
+    unexpired: Option<bool>,
 }
 
 fn default_page() -> i64 {
     1
 }
 fn default_size() -> i64 {
-    20
+    10
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct SendMessageReq {
-    pub receiver_ids: Vec<i64>,
-    pub title: String,
-    pub content: String,
-    #[serde(default = "default_msg_type")]
-    pub msg_type: String,
-}
-
-fn default_msg_type() -> String {
-    "SYSTEM".to_string()
+struct MessageDeleteRequest {
+    id: Option<i64>,
+    ids: Option<Vec<i64>>,
 }
 
 async fn page_messages(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Query(q): Query<MsgPageQuery>,
-) -> Result<Json<ApiResponse<serde_json::Value>>, GatewayError> {
+    Query(q): Query<MessagePageQuery>,
+) -> Result<Json<ApiResponse<PageResult<serde_json::Value>>>, GatewayError> {
     let caller = extract_verified_caller(&headers, &state.internal_auth)?;
     let uid: i64 = caller
         .user_id
         .parse()
         .map_err(|_| GatewayError::Unauthorized("非法用户ID".to_string()))?;
+
     let page = q.page_num.max(1);
-    let size = q.page_size.clamp(1, 200);
+    let size = q.page_size.clamp(1, 100);
     let offset = (page - 1) * size;
+    let excl_restart = if q.exclude_restart.unwrap_or(false) { 1i8 } else { 0i8 };
+    let only_unexpired = if q.unexpired.unwrap_or(false) { 1i8 } else { 0i8 };
 
     let total: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM sys_message WHERE receiver_id = $1 AND deleted = 0 \
-         AND ($2::int2 IS NULL OR is_read = $2)",
+        "SELECT COUNT(*) FROM sys_message \
+         WHERE user_id = ? \
+           AND (? IS NULL OR read_flag = ?) \
+           AND (? IS NULL OR msg_type = ?) \
+           AND (? IS NULL OR ref_type = ?) \
+           AND (? = 0 OR COALESCE(ref_type, '') <> 'RESTART') \
+           AND (? = 0 OR expire_time IS NULL OR expire_time > NOW())",
     )
     .bind(uid)
-    .bind(q.is_read)
-    .fetch_one(&state.pg)
+    .bind(q.read_flag)
+    .bind(q.read_flag)
+    .bind(q.msg_type.as_deref())
+    .bind(q.msg_type.as_deref())
+    .bind(q.ref_type.as_deref())
+    .bind(q.ref_type.as_deref())
+    .bind(excl_restart)
+    .bind(only_unexpired)
+    .fetch_one(&state.db)
     .await
-    .unwrap_or(0);
+    .map_err(|e| GatewayError::Internal(format!("count query failed: {}", e)))?;
 
     let rows = sqlx::query(
-        "SELECT id, sender_id, title, content, msg_type, is_read, create_time \
-         FROM sys_message WHERE receiver_id = $1 AND deleted = 0 \
-         AND ($2::int2 IS NULL OR is_read = $2) \
-         ORDER BY create_time DESC LIMIT $3 OFFSET $4",
+        "SELECT id, user_id, title, content, msg_type, level, source, ref_type, ref_id, event_id, \
+                read_flag, read_time, expire_time, create_time \
+         FROM sys_message \
+         WHERE user_id = ? \
+           AND (? IS NULL OR read_flag = ?) \
+           AND (? IS NULL OR msg_type = ?) \
+           AND (? IS NULL OR ref_type = ?) \
+           AND (? = 0 OR COALESCE(ref_type, '') <> 'RESTART') \
+           AND (? = 0 OR expire_time IS NULL OR expire_time > NOW()) \
+         ORDER BY create_time DESC, id DESC LIMIT ? OFFSET ?",
     )
     .bind(uid)
-    .bind(q.is_read)
+    .bind(q.read_flag)
+    .bind(q.read_flag)
+    .bind(q.msg_type.as_deref())
+    .bind(q.msg_type.as_deref())
+    .bind(q.ref_type.as_deref())
+    .bind(q.ref_type.as_deref())
+    .bind(excl_restart)
+    .bind(only_unexpired)
     .bind(size)
     .bind(offset)
-    .fetch_all(&state.pg)
+    .fetch_all(&state.db)
     .await
-    .map_err(|e| GatewayError::Internal(format!("page messages failed: {}", e)))?;
+    .map_err(|e| GatewayError::Internal(format!("query sys_message failed: {}", e)))?;
 
-    let records: Vec<serde_json::Value> = rows
+    let records = rows
         .iter()
         .map(|r| {
             serde_json::json!({
                 "id": r.try_get::<i64, _>("id").unwrap_or_default(),
-                "senderId": r.try_get::<Option<i64>, _>("sender_id").ok().flatten(),
+                "userId": r.try_get::<i64, _>("user_id").unwrap_or_default(),
                 "title": r.try_get::<String, _>("title").unwrap_or_default(),
-                "content": r.try_get::<String, _>("content").unwrap_or_default(),
+                "content": r.try_get::<Option<String>, _>("content").ok().flatten(),
                 "msgType": r.try_get::<String, _>("msg_type").unwrap_or_default(),
-                "isRead": r.try_get::<i16, _>("is_read").unwrap_or(0) == 1,
-                "createTime": r.try_get::<DateTime<Utc>, _>("create_time").ok(),
+                "level": r.try_get::<Option<String>, _>("level").ok().flatten(),
+                "source": r.try_get::<Option<String>, _>("source").ok().flatten(),
+                "refType": r.try_get::<Option<String>, _>("ref_type").ok().flatten(),
+                "refId": r.try_get::<Option<i64>, _>("ref_id").ok().flatten(),
+                "eventId": r.try_get::<Option<String>, _>("event_id").ok().flatten(),
+                "readFlag": r.try_get::<i8, _>("read_flag").unwrap_or(0),
+                "readTime": r.try_get::<Option<NaiveDateTime>, _>("read_time").ok().flatten().map(|dt| dt.format("%Y-%m-%d %H:%M:%S").to_string()),
+                "expireTime": r.try_get::<Option<NaiveDateTime>, _>("expire_time").ok().flatten().map(|dt| dt.format("%Y-%m-%d %H:%M:%S").to_string()),
+                "createTime": r.try_get::<NaiveDateTime, _>("create_time").ok().map(|dt| dt.format("%Y-%m-%d %H:%M:%S").to_string()),
             })
         })
         .collect();
 
-    Ok(Json(ApiResponse::ok(serde_json::json!({
-        "records": records,
-        "total": total,
-        "pageNum": page,
-        "pageSize": size,
-    }))))
+    Ok(Json(ApiResponse::ok(PageResult::of(records, total, page, size))))
 }
 
 async fn unread_count(
@@ -271,32 +316,38 @@ async fn unread_count(
         .user_id
         .parse()
         .map_err(|_| GatewayError::Unauthorized("非法用户ID".to_string()))?;
+
     let count: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM sys_message WHERE receiver_id = $1 AND is_read = 0 AND deleted = 0",
+        "SELECT COUNT(*) FROM sys_message WHERE user_id = ? AND read_flag = 0",
     )
     .bind(uid)
-    .fetch_one(&state.pg)
+    .fetch_one(&state.db)
     .await
-    .unwrap_or(0);
+    .map_err(|e| GatewayError::Internal(format!("count query failed: {}", e)))?;
+
     Ok(Json(ApiResponse::ok(count)))
 }
 
 async fn mark_read(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Path(id): Path<i64>,
+    Json(so): Json<IdSo>,
 ) -> Result<Json<ApiResponse<()>>, GatewayError> {
     let caller = extract_verified_caller(&headers, &state.internal_auth)?;
     let uid: i64 = caller
         .user_id
         .parse()
         .map_err(|_| GatewayError::Unauthorized("非法用户ID".to_string()))?;
-    sqlx::query("UPDATE sys_message SET is_read = 1 WHERE id = $1 AND receiver_id = $2")
-        .bind(id)
-        .bind(uid)
-        .execute(&state.pg)
-        .await
-        .map_err(|e| GatewayError::Internal(format!("mark read failed: {}", e)))?;
+
+    sqlx::query(
+        "UPDATE sys_message SET read_flag = 1, read_time = NOW() WHERE id = ? AND user_id = ?",
+    )
+    .bind(so.id)
+    .bind(uid)
+    .execute(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("mark_read failed: {}", e)))?;
+
     Ok(Json(ApiResponse::ok(())))
 }
 
@@ -309,54 +360,70 @@ async fn mark_all_read(
         .user_id
         .parse()
         .map_err(|_| GatewayError::Unauthorized("非法用户ID".to_string()))?;
-    sqlx::query("UPDATE sys_message SET is_read = 1 WHERE receiver_id = $1 AND is_read = 0")
-        .bind(uid)
-        .execute(&state.pg)
-        .await
-        .map_err(|e| GatewayError::Internal(format!("mark all read failed: {}", e)))?;
+
+    sqlx::query(
+        "UPDATE sys_message SET read_flag = 1, read_time = NOW() WHERE user_id = ? AND read_flag = 0",
+    )
+    .bind(uid)
+    .execute(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("mark_all_read failed: {}", e)))?;
+
     Ok(Json(ApiResponse::ok(())))
 }
 
-async fn send_messages(
+async fn delete_messages(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Json(req): Json<SendMessageReq>,
-) -> Result<Json<ApiResponse<usize>>, GatewayError> {
-    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    let sender_id = caller.user_id.parse::<i64>().ok();
-    let now = Utc::now();
-    let mut queued = 0usize;
-    for receiver_id in req.receiver_ids {
-        let ok = state.message_sender.try_send(SysMessageRecord {
-            receiver_id,
-            sender_id,
-            title: req.title.clone(),
-            content: req.content.clone(),
-            msg_type: req.msg_type.clone(),
-            create_time: now,
-        });
-        if ok {
-            queued += 1;
-        }
-    }
-    Ok(Json(ApiResponse::ok(queued)))
-}
-
-async fn delete_message(
-    State(state): State<Arc<SystemState>>,
-    headers: HeaderMap,
-    Path(id): Path<i64>,
-) -> Result<Json<ApiResponse<()>>, GatewayError> {
+    Json(req): Json<MessageDeleteRequest>,
+) -> Result<Json<ApiResponse<u64>>, GatewayError> {
     let caller = extract_verified_caller(&headers, &state.internal_auth)?;
     let uid: i64 = caller
         .user_id
         .parse()
         .map_err(|_| GatewayError::Unauthorized("非法用户ID".to_string()))?;
-    sqlx::query("UPDATE sys_message SET deleted = 1 WHERE id = $1 AND receiver_id = $2")
-        .bind(id)
-        .bind(uid)
-        .execute(&state.pg)
+
+    let mut target_ids = req.ids.unwrap_or_default();
+    if let Some(id) = req.id {
+        target_ids.push(id);
+    }
+    if target_ids.is_empty() {
+        return Ok(Json(ApiResponse::ok(0)));
+    }
+
+    let mut qb: QueryBuilder<MySql> = QueryBuilder::new("DELETE FROM sys_message WHERE user_id = ");
+    qb.push_bind(uid);
+    qb.push(" AND id IN (");
+    let mut sep = qb.separated(", ");
+    for id in &target_ids {
+        sep.push_bind(*id);
+    }
+    sep.push_unseparated(")");
+
+    let res = qb
+        .build()
+        .execute(&state.db)
         .await
-        .map_err(|e| GatewayError::Internal(format!("delete message failed: {}", e)))?;
-    Ok(Json(ApiResponse::ok(())))
+        .map_err(|e| GatewayError::Internal(format!("delete_messages failed: {}", e)))?;
+
+    Ok(Json(ApiResponse::ok(res.rows_affected())))
+}
+
+async fn clear_messages(
+    State(state): State<Arc<SystemState>>,
+    headers: HeaderMap,
+) -> Result<Json<ApiResponse<u64>>, GatewayError> {
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let uid: i64 = caller
+        .user_id
+        .parse()
+        .map_err(|_| GatewayError::Unauthorized("非法用户ID".to_string()))?;
+
+    let res = sqlx::query("DELETE FROM sys_message WHERE user_id = ?")
+        .bind(uid)
+        .execute(&state.db)
+        .await
+        .map_err(|e| GatewayError::Internal(format!("clear_messages failed: {}", e)))?;
+
+    Ok(Json(ApiResponse::ok(res.rows_affected())))
 }

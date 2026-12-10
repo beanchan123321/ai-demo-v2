@@ -1,74 +1,57 @@
+//! 系统配置（含 Logo 上传）、微应用注册中心、皮肤偏好与首页总览模块。
+
 use crate::SystemState;
-use admin_infra::extract_verified_caller;
-use axum::extract::{Path, Query, State};
+use admin_infra::{extract_verified_caller, next_snowflake_id, PageResult};
+use axum::extract::{Multipart, State};
 use axum::http::HeaderMap;
-use axum::routing::{delete, get, post, put};
+use axum::routing::{get, post};
 use axum::{Json, Router};
-use chrono::{DateTime, Utc};
+use base64::engine::general_purpose::STANDARD as BASE64_STD;
+use base64::Engine;
+use chrono::NaiveDateTime;
 use gateway_kernel::{ApiResponse, GatewayError};
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use sqlx::Row;
+use std::collections::HashMap;
 use std::sync::Arc;
 
+/// Aligned 1:1 with Java `SysConfigController`, `MicroAppController`,
+/// `SysUserSkinPreferenceController`, and `OverviewController`.
 pub fn routes(state: Arc<SystemState>) -> Router {
     Router::new()
-        // SysConfig (public endpoint requires no auth)
+        // SysConfigController
         .route("/api/admin/config/public", get(get_public_configs))
-        .route("/api/admin/config/list", get(list_configs))
-        .route("/api/admin/config", post(create_config).put(update_config))
-        .route("/api/admin/config/:id", delete(delete_config))
-        // MicroApp
-        .route("/api/admin/micro-app/list", get(list_micro_apps))
-        .route("/api/admin/micro-app", post(create_micro_app).put(update_micro_app))
-        .route("/api/admin/micro-app/:id", delete(delete_micro_app))
-        // User Skin Preference
-        .route(
-            "/api/admin/user/skin",
-            get(get_user_skin).put(save_user_skin),
-        )
-        // Overview dashboard stats
-        .route("/api/admin/overview/stats", get(get_overview_stats))
+        .route("/api/admin/config", get(list_configs).post(save_configs))
+        .route("/api/admin/config/logo", post(upload_logo))
+        // MicroAppController
+        .route("/api/admin/micro-app/page", post(page_micro_apps))
+        .route("/api/admin/micro-app/enabled", get(enabled_micro_apps))
+        .route("/api/admin/micro-app/save", post(save_micro_app))
+        .route("/api/admin/micro-app/update", post(update_micro_app))
+        .route("/api/admin/micro-app/delete", post(delete_micro_app))
+        .route("/api/admin/micro-app/status", post(status_micro_app))
+        // SysUserSkinPreferenceController
+        .route("/api/admin/user/skin", get(get_user_skin).post(save_user_skin))
+        // OverviewController
+        .route("/api/overview", get(get_overview))
         .with_state(state)
-}
-
-// ---------------- SysConfig ----------------
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ConfigFilter {
-    pub config_key: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ConfigUpsertReq {
-    pub id: Option<i64>,
-    pub config_key: String,
-    pub config_value: String,
-    pub config_name: Option<String>,
-    #[serde(default)]
-    pub is_public: i16,
-    pub remark: Option<String>,
 }
 
 async fn get_public_configs(
     State(state): State<Arc<SystemState>>,
-) -> Result<Json<ApiResponse<serde_json::Map<String, serde_json::Value>>>, GatewayError> {
+) -> Result<Json<ApiResponse<HashMap<String, String>>>, GatewayError> {
     let rows = sqlx::query(
-        "SELECT config_key, config_value FROM sys_config WHERE deleted = 0 AND is_public = 1",
+        "SELECT config_key, config_value FROM sys_config WHERE is_public = 1 ORDER BY id ASC",
     )
-    .fetch_all(&state.pg)
+    .fetch_all(&state.db)
     .await
-    .unwrap_or_default();
+    .map_err(|e| GatewayError::Internal(format!("query public sys_config failed: {}", e)))?;
 
-    let mut map = serde_json::Map::new();
+    let mut map = HashMap::new();
     for r in rows {
-        if let (Ok(k), Ok(v)) = (
-            r.try_get::<String, _>("config_key"),
-            r.try_get::<String, _>("config_value"),
-        ) {
-            map.insert(k, serde_json::Value::String(v));
-        }
+        let k: String = r.try_get("config_key").unwrap_or_default();
+        let v: String = r.try_get::<Option<String>, _>("config_value").ok().flatten().unwrap_or_default();
+        map.insert(k, v);
     }
     Ok(Json(ApiResponse::ok(map)))
 }
@@ -76,268 +59,357 @@ async fn get_public_configs(
 async fn list_configs(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Query(q): Query<ConfigFilter>,
-) -> Result<Json<ApiResponse<Vec<serde_json::Value>>>, GatewayError> {
+) -> Result<Json<ApiResponse<serde_json::Value>>, GatewayError> {
     let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
     let rows = sqlx::query(
-        "SELECT id, config_key, config_value, config_name, is_public, remark, create_time \
-         FROM sys_config WHERE deleted = 0 \
-         AND ($1::text IS NULL OR config_key ILIKE '%' || $1 || '%') \
-         ORDER BY id DESC",
+        "SELECT id, config_key, config_value, value_type, description, is_public, update_time \
+         FROM sys_config ORDER BY id ASC",
     )
-    .bind(q.config_key.as_deref())
-    .fetch_all(&state.pg)
+    .fetch_all(&state.db)
     .await
-    .map_err(|e| GatewayError::Internal(format!("list configs failed: {}", e)))?;
+    .map_err(|e| GatewayError::Internal(format!("list sys_config failed: {}", e)))?;
 
-    let list = rows
-        .iter()
-        .map(|r| {
-            serde_json::json!({
-                "id": r.try_get::<i64, _>("id").unwrap_or_default(),
-                "configKey": r.try_get::<String, _>("config_key").unwrap_or_default(),
-                "configValue": r.try_get::<String, _>("config_value").unwrap_or_default(),
-                "configName": r.try_get::<Option<String>, _>("config_name").ok().flatten(),
-                "isPublic": r.try_get::<i16, _>("is_public").unwrap_or(0),
-                "remark": r.try_get::<Option<String>, _>("remark").ok().flatten(),
-                "createTime": r.try_get::<DateTime<Utc>, _>("create_time").ok(),
-            })
-        })
-        .collect();
-    Ok(Json(ApiResponse::ok(list)))
+    let mut kv = serde_json::Map::new();
+    for r in rows {
+        let k: String = r.try_get("config_key").unwrap_or_default();
+        let v: String = r.try_get::<Option<String>, _>("config_value").ok().flatten().unwrap_or_default();
+        kv.insert(k, serde_json::Value::String(v));
+    }
+    Ok(Json(ApiResponse::ok(serde_json::Value::Object(kv))))
 }
 
-async fn create_config(
+async fn save_configs(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Json(req): Json<ConfigUpsertReq>,
-) -> Result<Json<ApiResponse<i64>>, GatewayError> {
-    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    let id: i64 = sqlx::query_scalar(
-        "INSERT INTO sys_config (config_key, config_value, config_name, is_public, remark, deleted, create_time) \
-         VALUES ($1, $2, $3, $4, $5, 0, $6) RETURNING id",
-    )
-    .bind(req.config_key.trim())
-    .bind(&req.config_value)
-    .bind(req.config_name.as_deref())
-    .bind(req.is_public)
-    .bind(req.remark.as_deref())
-    .bind(Utc::now())
-    .fetch_one(&state.pg)
-    .await
-    .map_err(|e| GatewayError::BadRequest(format!("创建配置失败: {}", e)))?;
-    Ok(Json(ApiResponse::ok(id)))
-}
-
-async fn update_config(
-    State(state): State<Arc<SystemState>>,
-    headers: HeaderMap,
-    Json(req): Json<ConfigUpsertReq>,
+    Json(values): Json<HashMap<String, String>>,
 ) -> Result<Json<ApiResponse<()>>, GatewayError> {
-    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    let id = req
-        .id
-        .ok_or_else(|| GatewayError::BadRequest("缺少配置ID".to_string()))?;
-    sqlx::query(
-        "UPDATE sys_config SET config_key = $1, config_value = $2, config_name = $3, \
-         is_public = $4, remark = $5, update_time = $6 WHERE id = $7 AND deleted = 0",
-    )
-    .bind(req.config_key.trim())
-    .bind(&req.config_value)
-    .bind(req.config_name.as_deref())
-    .bind(req.is_public)
-    .bind(req.remark.as_deref())
-    .bind(Utc::now())
-    .bind(id)
-    .execute(&state.pg)
-    .await
-    .map_err(|e| GatewayError::Internal(format!("update config failed: {}", e)))?;
-    Ok(Json(ApiResponse::ok(())))
-}
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let op_id: Option<i64> = caller.user_id.parse().ok();
 
-async fn delete_config(
-    State(state): State<Arc<SystemState>>,
-    headers: HeaderMap,
-    Path(id): Path<i64>,
-) -> Result<Json<ApiResponse<()>>, GatewayError> {
-    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    sqlx::query("UPDATE sys_config SET deleted = 1, update_time = $1 WHERE id = $2")
-        .bind(Utc::now())
-        .bind(id)
-        .execute(&state.pg)
+    for (k, v) in values {
+        sqlx::query(
+            "INSERT INTO sys_config (config_key, config_value, update_by, update_time) \
+             VALUES (?, ?, ?, NOW()) \
+             ON DUPLICATE KEY UPDATE config_value = VALUES(config_value), update_by = VALUES(update_by), update_time = NOW()",
+        )
+        .bind(&k)
+        .bind(&v)
+        .bind(op_id)
+        .execute(&state.db)
         .await
-        .map_err(|e| GatewayError::Internal(format!("delete config failed: {}", e)))?;
+        .map_err(|e| GatewayError::Internal(format!("save sys_config failed: {}", e)))?;
+    }
+
     Ok(Json(ApiResponse::ok(())))
 }
 
-// ---------------- MicroApp ----------------
+async fn upload_logo(
+    State(state): State<Arc<SystemState>>,
+    headers: HeaderMap,
+    mut multipart: Multipart,
+) -> Result<Json<ApiResponse<serde_json::Value>>, GatewayError> {
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let op_id: Option<i64> = caller.user_id.parse().ok();
+
+    let mut file_bytes: Option<(String, Vec<u8>)> = None;
+    while let Some(field) = multipart
+        .next_field()
+        .await
+        .map_err(|e| GatewayError::BadRequest(format!("读取上传文件失败: {}", e)))?
+    {
+        if field.name() == Some("file") || file_bytes.is_none() {
+            let ct = field
+                .content_type()
+                .unwrap_or("image/png")
+                .to_string();
+            let bytes = field
+                .bytes()
+                .await
+                .map_err(|e| GatewayError::BadRequest(format!("读取图片失败: {}", e)))?;
+            if bytes.len() > 2 * 1024 * 1024 {
+                return Err(GatewayError::BadRequest("Logo 大小不能超过 2MB".to_string()));
+            }
+            file_bytes = Some((ct, bytes.to_vec()));
+            break;
+        }
+    }
+
+    let (ct, bytes) = file_bytes.ok_or_else(|| GatewayError::BadRequest("请选择Logo文件".to_string()))?;
+    let data_uri = format!("data:{};base64,{}", ct, BASE64_STD.encode(&bytes));
+
+    sqlx::query(
+        "INSERT INTO sys_config (config_key, config_value, value_type, is_public, update_by, update_time) \
+         VALUES ('system.logo', ?, 'textarea', 1, ?, NOW()) \
+         ON DUPLICATE KEY UPDATE config_value = VALUES(config_value), update_by = VALUES(update_by), update_time = NOW()",
+    )
+    .bind(&data_uri)
+    .bind(op_id)
+    .execute(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("save logo failed: {}", e)))?;
+
+    Ok(Json(ApiResponse::ok(serde_json::json!({ "url": data_uri }))))
+}
+
+#[derive(Debug, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct MicroAppQuery {
+    #[serde(default = "default_page")]
+    page_num: i64,
+    #[serde(default = "default_size")]
+    page_size: i64,
+    keyword: Option<String>,
+    status: Option<i8>,
+}
+
+fn default_page() -> i64 {
+    1
+}
+fn default_size() -> i64 {
+    10
+}
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct MicroAppUpsertReq {
-    pub id: Option<i64>,
-    pub app_code: String,
-    pub app_name: String,
-    pub entry_url: String,
-    pub active_rule: String,
-    pub icon: Option<String>,
-    #[serde(default)]
-    pub sort_order: i32,
-    #[serde(default = "default_one")]
-    pub status: i16,
+struct MicroAppRequest {
+    id: Option<i64>,
+    app_code: Option<String>,
+    app_name: Option<String>,
+    entry_url: Option<String>,
+    route_prefix: Option<String>,
+    version: Option<String>,
+    description: Option<String>,
+    sort_order: Option<i32>,
+    status: Option<i8>,
 }
 
-fn default_one() -> i16 {
-    1
+fn map_micro_app(r: &sqlx::mysql::MySqlRow) -> serde_json::Value {
+    serde_json::json!({
+        "id": r.try_get::<i64, _>("id").unwrap_or_default(),
+        "appCode": r.try_get::<String, _>("app_code").unwrap_or_default(),
+        "appName": r.try_get::<String, _>("app_name").unwrap_or_default(),
+        "entryUrl": r.try_get::<String, _>("entry_url").unwrap_or_default(),
+        "routePrefix": r.try_get::<String, _>("route_prefix").unwrap_or_default(),
+        "version": r.try_get::<String, _>("version").unwrap_or_else(|_| "1.0.0".to_string()),
+        "description": r.try_get::<Option<String>, _>("description").ok().flatten(),
+        "sortOrder": r.try_get::<i32, _>("sort_order").unwrap_or(0),
+        "status": r.try_get::<i8, _>("status").unwrap_or(1),
+        "createTime": r.try_get::<NaiveDateTime, _>("create_time").ok().map(|dt| dt.format("%Y-%m-%d %H:%M:%S").to_string()),
+        "updateTime": r.try_get::<NaiveDateTime, _>("update_time").ok().map(|dt| dt.format("%Y-%m-%d %H:%M:%S").to_string()),
+    })
 }
 
-async fn list_micro_apps(
+async fn page_micro_apps(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-) -> Result<Json<ApiResponse<Vec<serde_json::Value>>>, GatewayError> {
+    body: Option<Json<MicroAppQuery>>,
+) -> Result<Json<ApiResponse<PageResult<serde_json::Value>>>, GatewayError> {
     let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let q = body.map(|b| b.0).unwrap_or_default();
+    let page = q.page_num.max(1);
+    let size = q.page_size.clamp(1, 100);
+    let offset = (page - 1) * size;
+    let kw = q.keyword.as_deref().map(|s| format!("%{}%", s.trim()));
+
+    let total: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM sys_micro_app \
+         WHERE deleted = 0 \
+           AND (? IS NULL OR app_code LIKE ? OR app_name LIKE ?) \
+           AND (? IS NULL OR status = ?)",
+    )
+    .bind(kw.as_deref())
+    .bind(kw.as_deref())
+    .bind(kw.as_deref())
+    .bind(q.status)
+    .bind(q.status)
+    .fetch_one(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("count query failed: {}", e)))?;
+
     let rows = sqlx::query(
-        "SELECT id, app_code, app_name, entry_url, active_rule, icon, sort_order, status \
-         FROM sys_micro_app WHERE deleted = 0 ORDER BY sort_order ASC, id ASC",
+        "SELECT id, app_code, app_name, entry_url, route_prefix, version, description, sort_order, status, create_time, update_time \
+         FROM sys_micro_app \
+         WHERE deleted = 0 \
+           AND (? IS NULL OR app_code LIKE ? OR app_name LIKE ?) \
+           AND (? IS NULL OR status = ?) \
+         ORDER BY sort_order ASC, id ASC LIMIT ? OFFSET ?",
     )
-    .fetch_all(&state.pg)
+    .bind(kw.as_deref())
+    .bind(kw.as_deref())
+    .bind(kw.as_deref())
+    .bind(q.status)
+    .bind(q.status)
+    .bind(size)
+    .bind(offset)
+    .fetch_all(&state.db)
     .await
-    .unwrap_or_default();
+    .map_err(|e| GatewayError::Internal(format!("page micro apps failed: {}", e)))?;
 
-    let list = rows
-        .iter()
-        .map(|r| {
-            serde_json::json!({
-                "id": r.try_get::<i64, _>("id").unwrap_or_default(),
-                "appCode": r.try_get::<String, _>("app_code").unwrap_or_default(),
-                "appName": r.try_get::<String, _>("app_name").unwrap_or_default(),
-                "entryUrl": r.try_get::<String, _>("entry_url").unwrap_or_default(),
-                "activeRule": r.try_get::<String, _>("active_rule").unwrap_or_default(),
-                "icon": r.try_get::<Option<String>, _>("icon").ok().flatten(),
-                "sortOrder": r.try_get::<i32, _>("sort_order").unwrap_or(0),
-                "status": r.try_get::<i16, _>("status").unwrap_or(1),
-            })
-        })
-        .collect();
-    Ok(Json(ApiResponse::ok(list)))
+    let records = rows.iter().map(map_micro_app).collect();
+    Ok(Json(ApiResponse::ok(PageResult::of(records, total, page, size))))
 }
 
-async fn create_micro_app(
+async fn enabled_micro_apps(
+    State(state): State<Arc<SystemState>>,
+) -> Result<Json<ApiResponse<Vec<serde_json::Value>>>, GatewayError> {
+    let rows = sqlx::query(
+        "SELECT id, app_code, app_name, entry_url, route_prefix, version, description, sort_order, status, create_time, update_time \
+         FROM sys_micro_app WHERE deleted = 0 AND status = 1 ORDER BY sort_order ASC, id ASC",
+    )
+    .fetch_all(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("list enabled micro apps failed: {}", e)))?;
+
+    Ok(Json(ApiResponse::ok(rows.iter().map(map_micro_app).collect())))
+}
+
+async fn save_micro_app(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Json(req): Json<MicroAppUpsertReq>,
+    Json(req): Json<MicroAppRequest>,
 ) -> Result<Json<ApiResponse<i64>>, GatewayError> {
-    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    let id: i64 = sqlx::query_scalar(
-        "INSERT INTO sys_micro_app (app_code, app_name, entry_url, active_rule, icon, sort_order, status, deleted, create_time) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, 0, $8) RETURNING id",
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let op_id: Option<i64> = caller.user_id.parse().ok();
+    let id = next_snowflake_id();
+    let app_code = req.app_code.unwrap_or_default();
+    let app_name = req.app_name.unwrap_or_default();
+    let entry_url = req.entry_url.unwrap_or_default();
+    let route_prefix = req.route_prefix.unwrap_or_default();
+
+    sqlx::query(
+        "INSERT INTO sys_micro_app \
+         (id, app_code, app_name, entry_url, route_prefix, version, description, sort_order, status, deleted, create_by, create_time, update_time) \
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, NOW(), NOW())",
     )
-    .bind(req.app_code.trim())
-    .bind(req.app_name.trim())
-    .bind(req.entry_url.trim())
-    .bind(req.active_rule.trim())
-    .bind(req.icon.as_deref())
-    .bind(req.sort_order)
-    .bind(req.status)
-    .bind(Utc::now())
-    .fetch_one(&state.pg)
+    .bind(id)
+    .bind(app_code.trim())
+    .bind(app_name.trim())
+    .bind(entry_url.trim())
+    .bind(route_prefix.trim())
+    .bind(req.version.as_deref().unwrap_or("1.0.0"))
+    .bind(req.description.as_deref())
+    .bind(req.sort_order.unwrap_or(0))
+    .bind(req.status.unwrap_or(1))
+    .bind(op_id)
+    .execute(&state.db)
     .await
-    .map_err(|e| GatewayError::BadRequest(format!("创建微应用失败: {}", e)))?;
+    .map_err(|e| GatewayError::Internal(format!("save micro app failed: {}", e)))?;
+
     Ok(Json(ApiResponse::ok(id)))
 }
 
 async fn update_micro_app(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Json(req): Json<MicroAppUpsertReq>,
+    Json(req): Json<MicroAppRequest>,
 ) -> Result<Json<ApiResponse<()>>, GatewayError> {
-    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    let id = req
-        .id
-        .ok_or_else(|| GatewayError::BadRequest("缺少微应用ID".to_string()))?;
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let op_id: Option<i64> = caller.user_id.parse().ok();
+    let id = req.id.ok_or_else(|| GatewayError::BadRequest("缺少微应用ID".to_string()))?;
+
     sqlx::query(
-        "UPDATE sys_micro_app SET app_code = $1, app_name = $2, entry_url = $3, active_rule = $4, \
-         icon = $5, sort_order = $6, status = $7, update_time = $8 WHERE id = $9 AND deleted = 0",
+        "UPDATE sys_micro_app SET \
+         app_code = COALESCE(?, app_code), \
+         app_name = COALESCE(?, app_name), \
+         entry_url = COALESCE(?, entry_url), \
+         route_prefix = COALESCE(?, route_prefix), \
+         version = COALESCE(?, version), \
+         description = COALESCE(?, description), \
+         sort_order = COALESCE(?, sort_order), \
+         status = COALESCE(?, status), \
+         update_by = ?, update_time = NOW() \
+         WHERE id = ? AND deleted = 0",
     )
-    .bind(req.app_code.trim())
-    .bind(req.app_name.trim())
-    .bind(req.entry_url.trim())
-    .bind(req.active_rule.trim())
-    .bind(req.icon.as_deref())
+    .bind(req.app_code.as_deref())
+    .bind(req.app_name.as_deref())
+    .bind(req.entry_url.as_deref())
+    .bind(req.route_prefix.as_deref())
+    .bind(req.version.as_deref())
+    .bind(req.description.as_deref())
     .bind(req.sort_order)
     .bind(req.status)
-    .bind(Utc::now())
+    .bind(op_id)
     .bind(id)
-    .execute(&state.pg)
+    .execute(&state.db)
     .await
     .map_err(|e| GatewayError::Internal(format!("update micro app failed: {}", e)))?;
+
     Ok(Json(ApiResponse::ok(())))
 }
 
 async fn delete_micro_app(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Path(id): Path<i64>,
+    Json(req): Json<MicroAppRequest>,
 ) -> Result<Json<ApiResponse<()>>, GatewayError> {
     let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    sqlx::query("UPDATE sys_micro_app SET deleted = 1, update_time = $1 WHERE id = $2")
-        .bind(Utc::now())
+    let id = req.id.ok_or_else(|| GatewayError::BadRequest("缺少微应用ID".to_string()))?;
+
+    sqlx::query("UPDATE sys_micro_app SET deleted = 1, update_time = NOW() WHERE id = ?")
         .bind(id)
-        .execute(&state.pg)
+        .execute(&state.db)
         .await
         .map_err(|e| GatewayError::Internal(format!("delete micro app failed: {}", e)))?;
+
     Ok(Json(ApiResponse::ok(())))
 }
 
-// ---------------- User Skin Preference ----------------
+async fn status_micro_app(
+    State(state): State<Arc<SystemState>>,
+    headers: HeaderMap,
+    Json(req): Json<MicroAppRequest>,
+) -> Result<Json<ApiResponse<()>>, GatewayError> {
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let op_id: Option<i64> = caller.user_id.parse().ok();
+    let id = req.id.ok_or_else(|| GatewayError::BadRequest("缺少微应用ID".to_string()))?;
+    let status = req.status.ok_or_else(|| GatewayError::BadRequest("缺少状态参数".to_string()))?;
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+    sqlx::query(
+        "UPDATE sys_micro_app SET status = ?, update_by = ?, update_time = NOW() WHERE id = ? AND deleted = 0",
+    )
+    .bind(status)
+    .bind(op_id)
+    .bind(id)
+    .execute(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("status micro app failed: {}", e)))?;
+
+    Ok(Json(ApiResponse::ok(())))
+}
+
+#[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct SkinPreferenceDto {
-    pub theme: String,
-    pub primary_color: Option<String>,
-    pub layout: Option<String>,
+struct SkinPreferenceRequest {
+    skin_id: String,
 }
 
 async fn get_user_skin(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-) -> Result<Json<ApiResponse<SkinPreferenceDto>>, GatewayError> {
+) -> Result<Json<ApiResponse<serde_json::Value>>, GatewayError> {
     let caller = extract_verified_caller(&headers, &state.internal_auth)?;
     let uid: i64 = caller
         .user_id
         .parse()
         .map_err(|_| GatewayError::Unauthorized("非法用户ID".to_string()))?;
 
-    let row = sqlx::query(
-        "SELECT theme, primary_color, layout FROM sys_user_skin_preference WHERE user_id = $1 LIMIT 1",
+    let skin_id: Option<String> = sqlx::query_scalar(
+        "SELECT skin_id FROM sys_user_skin_preference WHERE user_id = ? LIMIT 1",
     )
     .bind(uid)
-    .fetch_optional(&state.pg)
+    .fetch_optional(&state.db)
     .await
     .unwrap_or(None);
 
-    let pref = match row {
-        Some(r) => SkinPreferenceDto {
-            theme: r
-                .try_get::<String, _>("theme")
-                .unwrap_or_else(|_| "light".to_string()),
-            primary_color: r.try_get::<Option<String>, _>("primary_color").ok().flatten(),
-            layout: r.try_get::<Option<String>, _>("layout").ok().flatten(),
-        },
-        None => SkinPreferenceDto {
-            theme: "light".to_string(),
-            primary_color: None,
-            layout: None,
-        },
-    };
-    Ok(Json(ApiResponse::ok(pref)))
+    Ok(Json(ApiResponse::ok(serde_json::json!({
+        "skinId": skin_id.unwrap_or_else(|| "national-green".to_string())
+    }))))
 }
 
 async fn save_user_skin(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
-    Json(req): Json<SkinPreferenceDto>,
+    Json(req): Json<SkinPreferenceRequest>,
 ) -> Result<Json<ApiResponse<()>>, GatewayError> {
     let caller = extract_verified_caller(&headers, &state.internal_auth)?;
     let uid: i64 = caller
@@ -346,65 +418,51 @@ async fn save_user_skin(
         .map_err(|_| GatewayError::Unauthorized("非法用户ID".to_string()))?;
 
     sqlx::query(
-        "INSERT INTO sys_user_skin_preference (user_id, theme, primary_color, layout, update_time) \
-         VALUES ($1, $2, $3, $4, $5) \
-         ON CONFLICT (user_id) DO UPDATE SET theme = EXCLUDED.theme, \
-         primary_color = EXCLUDED.primary_color, layout = EXCLUDED.layout, update_time = EXCLUDED.update_time",
+        "INSERT INTO sys_user_skin_preference (user_id, skin_id, update_time) \
+         VALUES (?, ?, NOW()) \
+         ON DUPLICATE KEY UPDATE skin_id = VALUES(skin_id), update_time = NOW()",
     )
     .bind(uid)
-    .bind(req.theme.trim())
-    .bind(req.primary_color.as_deref())
-    .bind(req.layout.as_deref())
-    .bind(Utc::now())
-    .execute(&state.pg)
+    .bind(req.skin_id.trim())
+    .execute(&state.db)
     .await
-    .map_err(|e| GatewayError::Internal(format!("save skin preference failed: {}", e)))?;
+    .map_err(|e| GatewayError::Internal(format!("save skin failed: {}", e)))?;
+
     Ok(Json(ApiResponse::ok(())))
 }
 
-// ---------------- Overview Stats ----------------
-
-async fn get_overview_stats(
+async fn get_overview(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, GatewayError> {
     let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
     let user_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sys_user WHERE deleted = 0")
-        .fetch_one(&state.pg)
+        .fetch_one(&state.db)
         .await
-        .unwrap_or(0);
+        .map_err(|e| GatewayError::Internal(format!("count query failed: {}", e)))?;
     let role_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sys_role WHERE deleted = 0")
-        .fetch_one(&state.pg)
+        .fetch_one(&state.db)
         .await
-        .unwrap_or(0);
-    let dept_count: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM sys_department WHERE deleted = 0")
-            .fetch_one(&state.pg)
+        .map_err(|e| GatewayError::Internal(format!("count query failed: {}", e)))?;
+    let dept_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sys_dept WHERE deleted = 0")
+        .fetch_one(&state.db)
+        .await
+        .map_err(|e| GatewayError::Internal(format!("count query failed: {}", e)))?;
+    let menu_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sys_menu WHERE deleted = 0")
+        .fetch_one(&state.db)
+        .await
+        .map_err(|e| GatewayError::Internal(format!("count query failed: {}", e)))?;
+    let micro_app_count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM sys_micro_app WHERE deleted = 0 AND status = 1")
+            .fetch_one(&state.db)
             .await
-            .unwrap_or(0);
-    let app_count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sys_micro_app WHERE deleted = 0")
-        .fetch_one(&state.pg)
-        .await
-        .unwrap_or(0);
-    let today_access: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM sys_access_audit_log WHERE create_time >= CURRENT_DATE",
-    )
-    .fetch_one(&state.pg)
-    .await
-    .unwrap_or(0);
-    let today_exceptions: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM sys_operation_exception_log WHERE create_time >= CURRENT_DATE",
-    )
-    .fetch_one(&state.pg)
-    .await
-    .unwrap_or(0);
+            .map_err(|e| GatewayError::Internal(format!("count query failed: {}", e)))?;
 
     Ok(Json(ApiResponse::ok(serde_json::json!({
         "userCount": user_count,
         "roleCount": role_count,
-        "departmentCount": dept_count,
-        "microAppCount": app_count,
-        "todayAccessCount": today_access,
-        "todayExceptionCount": today_exceptions,
+        "deptCount": dept_count,
+        "menuCount": menu_count,
+        "microAppCount": micro_app_count,
     }))))
 }
