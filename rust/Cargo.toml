@@ -8,8 +8,10 @@ members = [
     "domains/admin-auth",
     "domains/admin-log",
     "domains/admin-system",
+    "domains/kb-core",
     "apps/ai-gateway",
     "apps/admin-core",
+    "apps/kb-service",
 ]
 
 [workspace.package]
@@ -65,6 +67,7 @@ gateway-core = { path = "domains/gateway-core" }
 admin-auth = { path = "domains/admin-auth" }
 admin-log = { path = "domains/admin-log" }
 admin-system = { path = "domains/admin-system" }
+kb-core = { path = "domains/kb-core" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
