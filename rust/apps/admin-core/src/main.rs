@@ -4,6 +4,8 @@ use admin_infra::{
     RedisHelper,
 };
 use admin_log::{log_router, start_log_pipeline, LogDomainConfig, LogHttpState};
+use admin_system::messages::start_message_pipeline;
+use admin_system::tasks::start_dormant_account_task;
 use admin_system::{admin_system_router, SystemDomainConfig, SystemState};
 use anyhow::{Context, Result};
 use axum::routing::get;
@@ -108,6 +110,18 @@ async fn main() -> Result<()> {
         internal_auth: cfg.internal_auth.clone(),
     });
 
+    let msg_pipeline = start_message_pipeline(
+        pg.clone(),
+        cfg.system.message_channel_capacity,
+        cfg.system.message_batch_size,
+    );
+    let dormant_handle = start_dormant_account_task(
+        cfg.system.dormant_scan_enabled,
+        cfg.system.dormant_days,
+        pg.clone(),
+        redis.clone(),
+    );
+
     let system_state = Arc::new(SystemState {
         config: cfg.system.clone(),
         internal_auth: cfg.internal_auth.clone(),
@@ -115,6 +129,7 @@ async fn main() -> Result<()> {
         redis,
         auth: auth_service.clone(),
         log_sender: log_pipeline.sender.clone(),
+        message_sender: msg_pipeline.sender.clone(),
     });
 
     let app = Router::new()
@@ -131,7 +146,11 @@ async fn main() -> Result<()> {
         .with_graceful_shutdown(shutdown_signal())
         .await?;
 
-    info!("draining admin-log async channel before exit");
+    if let Some(h) = dormant_handle {
+        h.abort();
+    }
+    info!("draining sys_message and admin-log async channels before exit");
+    msg_pipeline.shutdown().await;
     log_pipeline.shutdown().await;
     Ok(())
 }

@@ -33,3 +33,7 @@ maxLoginFailures = 5
 lockMinutes = 15
 passwordHistoryLimit = 5
 totpIssuer = "ai-demo-v2"
+dormantScanEnabled = true
+dormantDays = 90
+messageChannelCapacity = 10000
+messageBatchSize = 200
