@@ -9,10 +9,12 @@ use axum::Json;
 use bytes::Bytes;
 use chrono::Utc;
 use gateway_kernel::{
-    ApiResponse, ClientIpUtil, GatewayError, GatewayMarker, PathGuardUtils, HEADER_GATEWAY_MARKER,
-    HEADER_TRACE_ID,
+    ApiResponse, ClientIpUtil, GatewayError, GatewayMarker, IdentityPayload, IdentitySigner,
+    PathGuardUtils, HEADER_GATEWAY_MARKER, HEADER_IDENTITY_ROLES, HEADER_IDENTITY_SIGN,
+    HEADER_IDENTITY_TENANT_ID, HEADER_IDENTITY_TS, HEADER_IDENTITY_USER_ID,
+    HEADER_IDENTITY_USERNAME, HEADER_TRACE_ID,
 };
-use gateway_security::{BodyXssChecker, SecurityCheckConfig};
+use gateway_security::{AuthConfig, BodyXssChecker, SecurityCheckConfig, Sm4Codec};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
 use std::net::SocketAddr;
@@ -21,10 +23,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::Mutex;
 use tokio::task::JoinHandle;
-use tracing::{debug, warn};
+use tracing::{debug, info, warn};
 use uuid::Uuid;
 
-/// Rate limiter configuration per client IP.
+/// Equivalent to `RateLimiterConfig`.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RateLimiterConfig {
@@ -39,6 +41,27 @@ impl Default for RateLimiterConfig {
             enabled: true,
             replenish_rate: 200,
             window_seconds: 1,
+        }
+    }
+}
+
+/// Equivalent to `RocketMQConfig` / async audit log publisher abstraction.
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AuditMqConfig {
+    pub enabled: bool,
+    pub name_server: String,
+    pub topic: String,
+    pub producer_group: String,
+}
+
+impl Default for AuditMqConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            name_server: "127.0.0.1:9876".to_string(),
+            topic: "admin-gateway-audit-log".to_string(),
+            producer_group: "gid-admin-gateway".to_string(),
         }
     }
 }
@@ -138,15 +161,18 @@ impl RouteEntry {
     }
 }
 
-/// Gateway runtime settings (routing, dynamic load balancing, security, rate limiting).
+/// Equivalent to `LoadBalancedWebClientConfig` + gateway runtime settings.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GatewayConfig {
     pub listen_addr: String,
     pub gateway_marker: String,
+    pub identity_secret: String,
     pub request_timeout_secs: u64,
+    pub auth: AuthConfig,
     pub security: SecurityCheckConfig,
     pub rate_limiter: RateLimiterConfig,
+    pub audit_mq: AuditMqConfig,
     #[serde(default)]
     pub load_balancer: DynamicLoadBalancerConfig,
     pub routes: Vec<RouteEntry>,
@@ -157,9 +183,12 @@ impl Default for GatewayConfig {
         Self {
             listen_addr: "0.0.0.0:8080".to_string(),
             gateway_marker: "ai-gateway-rust".to_string(),
+            identity_secret: "replace-identity-hmac-secret-in-prod".to_string(),
             request_timeout_secs: 30,
+            auth: AuthConfig::default(),
             security: SecurityCheckConfig::default(),
             rate_limiter: RateLimiterConfig::default(),
+            audit_mq: AuditMqConfig::default(),
             load_balancer: DynamicLoadBalancerConfig::default(),
             routes: vec![
                 RouteEntry {
@@ -512,6 +541,63 @@ impl Drop for ActiveConnGuard {
     }
 }
 
+/// Audit record emitted by `AuditLogSender` and `GlobalLogFilter`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GatewayAuditEvent {
+    pub trace_id: String,
+    pub client_ip: String,
+    pub method: String,
+    pub path: String,
+    pub status_code: u16,
+    pub latency_ms: u128,
+    pub user_id: Option<String>,
+    pub username: Option<String>,
+    pub timestamp: i64,
+}
+
+#[async_trait]
+pub trait AuditLogSink: Send + Sync {
+    async fn publish(&self, event: GatewayAuditEvent);
+}
+
+/// Equivalent to `AuditLogSender`: non-blocking audit log emitter.
+#[derive(Clone)]
+pub struct AuditLogSender {
+    enabled: bool,
+    topic: String,
+    sink: Option<Arc<dyn AuditLogSink>>,
+}
+
+impl AuditLogSender {
+    pub fn new(enabled: bool, topic: impl Into<String>, sink: Option<Arc<dyn AuditLogSink>>) -> Self {
+        Self {
+            enabled,
+            topic: topic.into(),
+            sink,
+        }
+    }
+
+    pub async fn send(&self, event: GatewayAuditEvent) {
+        if !self.enabled {
+            return;
+        }
+        if let Some(ref sink) = self.sink {
+            sink.publish(event).await;
+        } else {
+            info!(
+                topic = %self.topic,
+                trace_id = %event.trace_id,
+                method = %event.method,
+                path = %event.path,
+                status = event.status_code,
+                latency_ms = event.latency_ms,
+                "audit log dispatched"
+            );
+        }
+    }
+}
+
 /// In-memory sliding window rate limiter keyed by client IP.
 #[derive(Debug, Default)]
 pub struct SlidingWindowLimiter {
@@ -543,13 +629,17 @@ impl SlidingWindowLimiter {
 pub struct GatewayState {
     pub config: Arc<GatewayConfig>,
     pub http_client: reqwest::Client,
+    pub signer: Arc<IdentitySigner>,
+    pub sm4: Option<Arc<Sm4Codec>>,
     pub limiter: Arc<SlidingWindowLimiter>,
     pub load_balancer: Arc<DynamicLoadBalancer>,
+    pub audit_sender: Arc<AuditLogSender>,
 }
 
 impl GatewayState {
     pub fn from_config(
         config: GatewayConfig,
+        sink: Option<Arc<dyn AuditLogSink>>,
         provider: Option<Arc<dyn UpstreamProvider>>,
     ) -> Result<Self, GatewayError> {
         let http_client = reqwest::Client::builder()
@@ -557,18 +647,33 @@ impl GatewayState {
             .build()
             .map_err(|e| GatewayError::Internal(format!("failed to build http client: {}", e)))?;
 
+        let sm4 = if config.security.sm4_enabled {
+            Some(Arc::new(Sm4Codec::from_hex(&config.security.sm4_key_hex)?))
+        } else {
+            None
+        };
+
+        let signer = Arc::new(IdentitySigner::new(config.identity_secret.clone()));
         let limiter = Arc::new(SlidingWindowLimiter::default());
         let load_balancer = Arc::new(DynamicLoadBalancer::new(
             config.load_balancer.clone(),
             &config.routes,
             provider,
         ));
+        let audit_sender = Arc::new(AuditLogSender::new(
+            config.audit_mq.enabled,
+            config.audit_mq.topic.clone(),
+            sink,
+        ));
 
         Ok(Self {
             config: Arc::new(config),
             http_client,
+            signer,
+            sm4,
             limiter,
             load_balancer,
+            audit_sender,
         })
     }
 
@@ -577,12 +682,14 @@ impl GatewayState {
     }
 }
 
-/// Core gateway middleware pipeline: path guard, method whitelist, rate limit, XSS check, and trace/marker headers.
+/// Equivalent to `GlobalLogFilter`, `HttpMethodWhitelistFilter`, `SecurityCheckFilter`,
+/// `AuthFilter`, `Sm4DecryptFilter`, `BodyXssChecker`, `IdentitySigner`, and `GatewayMarkerFilter`.
 pub async fn gateway_pipeline_middleware(
     State(state): State<GatewayState>,
     mut req: Request<Body>,
     next: Next,
 ) -> Result<Response, GatewayError> {
+    let started = Instant::now();
     let trace_id = req
         .headers()
         .get(HEADER_TRACE_ID)
@@ -596,11 +703,11 @@ pub async fn gateway_pipeline_middleware(
         .map(|ci| ci.0);
     let client_ip = ClientIpUtil::extract(req.headers(), remote_addr);
 
-    // 1. Path safety check
+    // 1. Path safety check (PathGuardUtils)
     let raw_path = req.uri().path().to_string();
-    let _safe_path = PathGuardUtils::normalize_path(&raw_path)?;
+    let safe_path = PathGuardUtils::normalize_path(&raw_path)?;
 
-    // 2. HTTP method whitelist
+    // 2. HTTP method whitelist (HttpMethodWhitelistFilter)
     let method = req.method().clone();
     let method_ok = state
         .config
@@ -615,7 +722,7 @@ pub async fn gateway_pipeline_middleware(
         )));
     }
 
-    // 3. Rate limiting
+    // 3. Rate limiting (RateLimiterConfig)
     if state.config.rate_limiter.enabled {
         let allowed = state
             .limiter
@@ -633,20 +740,100 @@ pub async fn gateway_pipeline_middleware(
         }
     }
 
-    // 4. Optional request body XSS check
-    if state.config.security.xss_enabled {
+    // 4. Authentication check (AuthFilter + AuthProperties)
+    let mut user_id: Option<String> = None;
+    let mut username: Option<String> = None;
+    let mut tenant_id: Option<String> = None;
+    let mut roles: Vec<String> = Vec::new();
+
+    if !state.config.auth.is_whitelisted(&safe_path) {
+        let claims = state.config.auth.verify_token(req.headers())?;
+        user_id = Some(claims.sub.clone());
+        username = claims.username.clone().or_else(|| Some(claims.sub.clone()));
+        tenant_id = claims.tenant_id.clone().or_else(|| Some("default".to_string()));
+        roles = claims.roles.clone().unwrap_or_default();
+
+        let ts = Utc::now().timestamp();
+        let payload = IdentityPayload {
+            user_id: claims.sub,
+            username: username.clone().unwrap_or_default(),
+            tenant_id: tenant_id.clone().unwrap_or_default(),
+            roles: roles.clone(),
+            timestamp: ts,
+        };
+        let sig = state.signer.sign(&payload)?;
+        let headers = req.headers_mut();
+        insert_header_str(headers, HEADER_IDENTITY_USER_ID, &payload.user_id);
+        insert_header_str(headers, HEADER_IDENTITY_USERNAME, &payload.username);
+        insert_header_str(headers, HEADER_IDENTITY_TENANT_ID, &payload.tenant_id);
+        insert_header_str(headers, HEADER_IDENTITY_ROLES, &payload.roles.join(","));
+        insert_header_str(headers, HEADER_IDENTITY_TS, &ts.to_string());
+        insert_header_str(headers, HEADER_IDENTITY_SIGN, &sig);
+    }
+
+    // 5. Read body for SM4 decrypt + XSS check (Sm4DecryptFilter + BodyXssChecker + SecurityCheckFilter)
+    if state.config.security.sm4_enabled || state.config.security.xss_enabled {
         let (parts, body) = req.into_parts();
         let collected = axum::body::to_bytes(body, 10 * 1024 * 1024)
             .await
             .map_err(|e| GatewayError::BadRequest(format!("failed to read body: {}", e)))?;
-        BodyXssChecker::check_bytes(&collected)?;
-        req = Request::from_parts(parts, Body::from(collected));
+
+        let plain_bytes: Bytes = if state.config.security.sm4_enabled {
+            if let Some(ref sm4) = state.sm4 {
+                if !collected.is_empty() {
+                    let cipher_str = std::str::from_utf8(&collected)
+                        .map_err(|_| GatewayError::BadRequest("non-utf8 SM4 payload".to_string()))?;
+                    Bytes::from(sm4.decrypt_from_base64(cipher_str)?)
+                } else {
+                    collected
+                }
+            } else {
+                collected
+            }
+        } else {
+            collected
+        };
+
+        if state.config.security.xss_enabled {
+            BodyXssChecker::check_bytes(&plain_bytes)?;
+        }
+
+        req = Request::from_parts(parts, Body::from(plain_bytes));
     }
 
-    // 5. Stamp gateway origin & trace headers
+    // 6. Stamp gateway origin & trace headers (GatewayMarkerFilter)
     GatewayMarker::apply(req.headers_mut(), &state.config.gateway_marker, &trace_id);
 
-    Ok(next.run(req).await)
+    let response = next.run(req).await;
+    let latency_ms = started.elapsed().as_millis();
+    let status_code = response.status().as_u16();
+
+    info!(
+        trace_id = %trace_id,
+        client_ip = %client_ip,
+        method = %method,
+        path = %safe_path,
+        status = status_code,
+        latency_ms = latency_ms,
+        "gateway request completed"
+    );
+
+    state
+        .audit_sender
+        .send(GatewayAuditEvent {
+            trace_id,
+            client_ip,
+            method: method.to_string(),
+            path: safe_path,
+            status_code,
+            latency_ms,
+            user_id,
+            username,
+            timestamp: Utc::now().timestamp_millis(),
+        })
+        .await;
+
+    Ok(response)
 }
 
 /// Reverse proxy handler matching routes from `ArcSwap` snapshot with dynamic load balancing.
@@ -730,10 +917,18 @@ pub async fn proxy_handler(
     }
 
     let resp_headers = upstream_resp.headers().clone();
-    let resp_bytes = upstream_resp
+    let mut resp_bytes = upstream_resp
         .bytes()
         .await
         .map_err(|e| GatewayError::BadGateway(format!("failed reading upstream body: {}", e)))?;
+
+    // Optional SM4 response encryption (Sm4ResponseEncryptFilter)
+    if state.config.security.sm4_enabled {
+        if let Some(ref sm4) = state.sm4 {
+            let encrypted_b64 = sm4.encrypt_to_base64(&resp_bytes)?;
+            resp_bytes = Bytes::from(encrypted_b64);
+        }
+    }
 
     let mut builder = Response::builder().status(status);
     if let Some(out_headers) = builder.headers_mut() {
@@ -765,7 +960,7 @@ pub async fn health_handler() -> impl IntoResponse {
     ))
 }
 
-/// Fallback handler for 404/unmatched routes.
+/// Equivalent to `GatewayExceptionHandler`: fallback handler for 404/unmatched routes.
 pub async fn fallback_handler() -> impl IntoResponse {
     (
         StatusCode::NOT_FOUND,
@@ -773,8 +968,7 @@ pub async fn fallback_handler() -> impl IntoResponse {
     )
 }
 
-#[allow(dead_code)]
-fn _insert_header_str(headers: &mut HeaderMap, name: &'static str, value: &str) {
+fn insert_header_str(headers: &mut HeaderMap, name: &'static str, value: &str) {
     if let Ok(hv) = HeaderValue::from_str(value) {
         headers.insert(name, hv);
     }
