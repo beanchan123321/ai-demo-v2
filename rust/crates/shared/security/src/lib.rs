@@ -841,3 +841,69 @@ fn is_download_content_type(ct: &str) -> bool {
         || mime.starts_with("application/vnd.ms-")
         || mime.starts_with("application/vnd.openxmlformats-officedocument.")
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::http::{header, HeaderValue, Method};
+
+    #[test]
+    fn sm4_cbc_hmac_sm3_roundtrip_and_tamper_detection() {
+        let codec = Sm4Codec::from_hex("0123456789abcdeffedcba9876543210", true).unwrap();
+        let plain = br#"{"username":"admin","ok":true}"#;
+        let b64 = codec.encrypt_to_base64(plain).unwrap();
+        let dec = codec.decrypt_payload(b64.as_bytes(), true).unwrap();
+        assert_eq!(dec, plain);
+
+        // 篡改密文或 MAC 必须被 HMAC-SM3 验签拒绝
+        let mut tampered = b64.into_bytes();
+        let last = tampered.len() - 2;
+        tampered[last] = if tampered[last] == b'A' { b'B' } else { b'A' };
+        assert!(codec.decrypt_payload(&tampered, true).is_err());
+    }
+
+    #[test]
+    fn sm4_content_type_skips_sse_and_binary() {
+        assert!(Sm4Codec::should_encrypt_content_type(Some("application/json")));
+        assert!(Sm4Codec::should_encrypt_content_type(Some("application/json;charset=UTF-8")));
+        assert!(Sm4Codec::should_encrypt_content_type(Some("text/plain")));
+        assert!(!Sm4Codec::should_encrypt_content_type(Some("text/event-stream")));
+        assert!(!Sm4Codec::should_encrypt_content_type(Some("application/octet-stream")));
+        assert!(!Sm4Codec::should_encrypt_content_type(None));
+    }
+
+    #[test]
+    fn csrf_checks_same_origin_and_blocks_null_origin() {
+        let mut h = HeaderMap::new();
+        h.insert(header::HOST, HeaderValue::from_static("admin.example.com:8080"));
+        h.insert(header::ORIGIN, HeaderValue::from_static("https://admin.example.com"));
+        assert!(CsrfChecker::check(&Method::POST, &h, false).is_ok());
+
+        h.insert(header::ORIGIN, HeaderValue::from_static("https://evil.com"));
+        assert!(CsrfChecker::check(&Method::POST, &h, false).is_err());
+
+        h.insert(header::ORIGIN, HeaderValue::from_static("null"));
+        assert!(CsrfChecker::check(&Method::POST, &h, false).is_err());
+        assert!(CsrfChecker::check(&Method::GET, &h, false).is_ok());
+    }
+
+    #[test]
+    fn xss_checker_detects_script_and_skips_bi_whitelist() {
+        assert!(BodyXssChecker::check_str("normal text 123").is_ok());
+        assert!(BodyXssChecker::check_str("<script>alert(1)</script>").is_err());
+        assert!(BodyXssChecker::check_query("q=%253Cscript%253Ealert(1)%253C%2Fscript%253E").is_err());
+        let wl = vec!["/api/bi/dataset/".to_string()];
+        assert!(BodyXssChecker::is_body_whitelisted("/api/bi/dataset/query", &wl));
+        assert!(!BodyXssChecker::is_body_whitelisted("/api/admin/user", &wl));
+    }
+
+    #[test]
+    fn download_security_headers_sets_nosniff_and_sandbox() {
+        let mut h = HeaderMap::new();
+        h.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/pdf"));
+        DownloadSecurityHeaders::apply(&mut h);
+        assert_eq!(h.get("x-content-type-options").unwrap(), "nosniff");
+        assert!(h.get(header::CONTENT_DISPOSITION).is_some());
+        assert_eq!(h.get("content-security-policy").unwrap(), "sandbox");
+    }
+}

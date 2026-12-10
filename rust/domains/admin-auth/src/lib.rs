@@ -1,3 +1,11 @@
+//! `admin-auth` 认证与 RBAC 鉴权域模块
+//!
+//! 合并原 Java `api/admin-auth` 服务至 `admin-core` 进程内：
+//! - 提供 `POST /api/auth/check`、`POST /api/auth/refresh`、`GET /api/auth/health`；
+//! - 支持 JWT 签发/解析、Redis 黑名单注销、刷新令牌轮换；
+//! - 基于 `sys_user` / `sys_role` / `sys_role_group` / `sys_permission` 实现进程内 RBAC 校验与 Moka 短期缓存；
+//! - 对配置了 `api_path` 的受控接口严格校验权限点，未授权直接返回 HTTP 403。
+
 use admin_infra::{verify_internal_token, InternalAuthConfig, RedisHelper};
 use axum::extract::State;
 use axum::http::HeaderMap;
@@ -9,12 +17,14 @@ use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation}
 use moka::future::Cache;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use sqlx::{PgPool, Row};
+use sqlx::{MySqlPool, Row};
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
-use tracing::{debug, warn};
+use tracing::{debug, error};
 use uuid::Uuid;
 
+/// 认证与 RBAC 缓存配置。
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AuthDomainConfig {
@@ -48,6 +58,7 @@ impl Default for AuthDomainConfig {
     }
 }
 
+/// JWT 声明载体。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TokenClaims {
     pub sub: String,
@@ -64,6 +75,7 @@ pub struct TokenClaims {
     pub iat: usize,
 }
 
+/// 用户 RBAC 缓存快照（含角色编码与权限点集合）。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CachedRbacProfile {
@@ -72,9 +84,10 @@ pub struct CachedRbacProfile {
     pub tenant_id: String,
     pub status: i32,
     pub roles: Vec<String>,
-    pub permissions: Vec<(String, Option<String>, Option<String>)>, // (perm_code, uri_pattern, http_method)
+    pub perm_codes: Vec<String>,
 }
 
+/// 网关调用 `POST /api/auth/check` 的请求体。
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AuthCheckRequest {
@@ -82,6 +95,7 @@ pub struct AuthCheckRequest {
     pub method: String,
 }
 
+/// 网关调用 `POST /api/auth/check` 的响应体。
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AuthCheckResponse {
@@ -93,12 +107,14 @@ pub struct AuthCheckResponse {
     pub required_perm: Option<String>,
 }
 
+/// 令牌刷新请求体。
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AuthRefreshRequest {
     pub refresh_token: String,
 }
 
+/// 访问令牌与刷新令牌对。
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TokenPair {
@@ -108,20 +124,22 @@ pub struct TokenPair {
     pub token_type: String,
 }
 
+/// 认证与 RBAC 鉴权核心服务。
 #[derive(Clone)]
 pub struct AuthService {
     pub config: AuthDomainConfig,
     pub internal_auth: InternalAuthConfig,
-    pub pg: PgPool,
+    pub db: MySqlPool,
     pub redis: RedisHelper,
     pub rbac_cache: Cache<String, CachedRbacProfile>,
+    pub protected_routes_cache: Cache<&'static str, Vec<(String, String)>>,
 }
 
 impl AuthService {
     pub fn new(
         config: AuthDomainConfig,
         internal_auth: InternalAuthConfig,
-        pg: PgPool,
+        db: MySqlPool,
         redis: RedisHelper,
     ) -> Self {
         let ttl = Duration::from_secs(config.rbac_cache_ttl_secs.max(5));
@@ -129,16 +147,21 @@ impl AuthService {
             .max_capacity(10_000)
             .time_to_live(ttl)
             .build();
+        let protected_routes_cache = Cache::builder()
+            .max_capacity(4)
+            .time_to_live(ttl)
+            .build();
         Self {
             config,
             internal_auth,
-            pg,
+            db,
             redis,
             rbac_cache,
+            protected_routes_cache,
         }
     }
 
-    /// Issues an access + refresh JWT pair (for in-process `admin-system` login without HTTP overhead).
+    /// 进程内签发 Access + Refresh JWT 对（供 `admin-system` 登录零序列化开销直调）。
     pub async fn issue_token_pair(
         &self,
         user_id: &str,
@@ -174,7 +197,7 @@ impl AuthService {
         let refresh_token = encode(&Header::default(), &refresh_claims, &enc_key)
             .map_err(|e| GatewayError::Internal(format!("refresh jwt encode failed: {}", e)))?;
 
-        // Store refresh token jti in Redis for rotation/revocation
+        // 将 Refresh JTI 存入 Redis，用于单次轮换与主动吊销
         let rk = format!("auth:refresh:{}", refresh_jti);
         self.redis
             .set_ex(&rk, user_id, self.config.refresh_token_ttl_secs)
@@ -188,7 +211,7 @@ impl AuthService {
         })
     }
 
-    /// Revokes an access token by putting its jti/hash in Redis blacklist.
+    /// 将访问令牌加入 Redis 黑名单直至其自然过期。
     pub async fn revoke_token(&self, raw_token: &str) -> Result<(), GatewayError> {
         let token = strip_bearer(raw_token);
         if token.is_empty() {
@@ -203,13 +226,19 @@ impl AuthService {
         Ok(())
     }
 
-    /// Invalidates in-process RBAC cache for a user when roles/permissions change.
+    /// 失效单个用户的进程内 RBAC 缓存。
     pub async fn invalidate_user_rbac(&self, tenant_id: &str, user_id: &str) {
         let key = format!("{}:{}", tenant_id, user_id);
         self.rbac_cache.invalidate(&key).await;
     }
 
-    /// Core auth + RBAC check called by `POST /api/auth/check` or directly in-process.
+    /// 失效全部用户与受控路由权限缓存（角色/权限点变更时调用）。
+    pub fn invalidate_all_rbac(&self) {
+        self.rbac_cache.invalidate_all();
+        self.protected_routes_cache.invalidate_all();
+    }
+
+    /// 核心鉴权入口：验证 JWT、黑名单、账号状态与 RBAC 路径权限。
     pub async fn check_access(
         &self,
         raw_auth_header: &str,
@@ -242,11 +271,12 @@ impl AuthService {
             return Err(GatewayError::Forbidden("账号已被禁用或锁定".to_string()));
         }
 
-        // Super-admin role bypass
-        let is_super_admin = profile
-            .roles
-            .iter()
-            .any(|r| r.eq_ignore_ascii_case("ROLE_ADMIN") || r.eq_ignore_ascii_case("admin") || r.eq_ignore_ascii_case("super_admin"));
+        // 超级管理员角色直接放行
+        let is_super_admin = profile.roles.iter().any(|r| {
+            r.eq_ignore_ascii_case("ROLE_ADMIN")
+                || r.eq_ignore_ascii_case("admin")
+                || r.eq_ignore_ascii_case("super_admin")
+        });
 
         if is_super_admin {
             return Ok(AuthCheckResponse {
@@ -259,18 +289,22 @@ impl AuthService {
             });
         }
 
-        // Match route against configured URI permissions if any exist
-        let matched_perm = find_required_permission(&profile.permissions, path, method);
+        // 加载全量受控路径规则并校验当前用户是否持有对应权限点
+        let protected_routes = self.load_protected_routes().await?;
+        let required_perm =
+            verify_rbac_authorization(&protected_routes, &profile.perm_codes, path, Some(method))?;
+
         Ok(AuthCheckResponse {
             allowed: true,
             user_id: profile.user_id,
             username: profile.username,
             tenant_id: profile.tenant_id,
             roles: profile.roles,
-            required_perm: matched_perm,
+            required_perm,
         })
     }
 
+    /// 使用单次刷新令牌轮换签发新的令牌对。
     pub async fn refresh_access_token(
         &self,
         refresh_token: &str,
@@ -285,15 +319,15 @@ impl AuthService {
             .as_deref()
             .ok_or_else(|| GatewayError::Unauthorized("刷新令牌缺少标识".to_string()))?;
         let rk = format!("auth:refresh:{}", jti);
-        let exists = self.redis.exists(&rk).await.unwrap_or(false);
-        if !exists {
+        if !self.redis.exists(&rk).await? {
             return Err(GatewayError::Unauthorized("刷新令牌已过期或已使用".to_string()));
         }
         self.redis.del(&rk).await?;
 
         let tenant_id = claims.tenant_id.as_deref().unwrap_or("1");
         let username = claims.username.as_deref().unwrap_or(&claims.sub);
-        self.issue_token_pair(&claims.sub, username, tenant_id).await
+        self.issue_token_pair(&claims.sub, username, tenant_id)
+            .await
     }
 
     fn decode_jwt(&self, token: &str) -> Result<TokenClaims, GatewayError> {
@@ -304,6 +338,35 @@ impl AuthService {
         )
         .map_err(|e| GatewayError::Unauthorized(format!("无效或过期的令牌: {}", e)))?;
         Ok(data.claims)
+    }
+
+    async fn load_protected_routes(&self) -> Result<Vec<(String, String)>, GatewayError> {
+        if let Some(cached) = self.protected_routes_cache.get(&"all").await {
+            return Ok(cached);
+        }
+
+        let rows = sqlx::query(
+            "SELECT perm_code, api_path FROM sys_permission \
+             WHERE deleted = 0 AND status = 1 AND api_path IS NOT NULL AND TRIM(api_path) <> ''",
+        )
+        .fetch_all(&self.db)
+        .await
+        .map_err(|e| {
+            error!(error = %e, "query protected sys_permission routes failed");
+            GatewayError::Internal("加载权限路由表失败".to_string())
+        })?;
+
+        let rules: Vec<(String, String)> = rows
+            .iter()
+            .filter_map(|r| {
+                let code: String = r.try_get("perm_code").ok()?;
+                let api_path: String = r.try_get("api_path").ok()?;
+                Some((code, api_path))
+            })
+            .collect();
+
+        self.protected_routes_cache.insert("all", rules.clone()).await;
+        Ok(rules)
     }
 
     async fn load_rbac_profile(
@@ -323,13 +386,13 @@ impl AuthService {
             .map_err(|_| GatewayError::Unauthorized("非法用户ID".to_string()))?;
 
         let user_row = sqlx::query(
-            "SELECT id, username, status FROM sys_user WHERE id = $1 AND deleted = 0 LIMIT 1",
+            "SELECT id, username, status FROM sys_user WHERE id = ? AND deleted = 0 LIMIT 1",
         )
         .bind(user_id_i64)
-        .fetch_optional(&self.pg)
+        .fetch_optional(&self.db)
         .await
         .map_err(|e| {
-            warn!(error = %e, "query sys_user failed");
+            error!(error = %e, "query sys_user failed");
             GatewayError::Internal("查询用户信息失败".to_string())
         })?;
 
@@ -340,18 +403,33 @@ impl AuthService {
         let username: String = row
             .try_get("username")
             .unwrap_or_else(|_| fallback_username.unwrap_or(user_id).to_string());
-        let status: i32 = row.try_get::<i16, _>("status").map(i32::from).or_else(|_| row.try_get::<i32, _>("status")).unwrap_or(1);
+        let status: i32 = row
+            .try_get::<i8, _>("status")
+            .map(i32::from)
+            .or_else(|_| row.try_get::<i32, _>("status"))
+            .unwrap_or(1);
 
         let role_rows = sqlx::query(
-            "SELECT r.role_code \
+            "SELECT DISTINCT r.role_code \
              FROM sys_role r \
-             INNER JOIN sys_user_role ur ON ur.role_id = r.id \
-             WHERE ur.user_id = $1 AND r.deleted = 0 AND r.status = 1",
+             WHERE r.deleted = 0 AND r.status = 1 AND ( \
+                 r.id IN (SELECT role_id FROM sys_user_role WHERE user_id = ?) \
+                 OR r.id IN ( \
+                     SELECT rgr.role_id FROM sys_role_group_role rgr \
+                     INNER JOIN sys_user_role_group urg ON urg.group_id = rgr.group_id \
+                     INNER JOIN sys_role_group rg ON rg.id = urg.group_id \
+                     WHERE urg.user_id = ? AND rg.deleted = 0 AND rg.status = 1 \
+                 ) \
+             )",
         )
         .bind(user_id_i64)
-        .fetch_all(&self.pg)
+        .bind(user_id_i64)
+        .fetch_all(&self.db)
         .await
-        .unwrap_or_default();
+        .map_err(|e| {
+            error!(error = %e, user_id, "query user roles failed");
+            GatewayError::Internal("查询用户角色失败".to_string())
+        })?;
 
         let roles: Vec<String> = role_rows
             .iter()
@@ -359,25 +437,32 @@ impl AuthService {
             .collect();
 
         let perm_rows = sqlx::query(
-            "SELECT DISTINCT p.perm_code, p.api_path, p.http_method \
+            "SELECT DISTINCT p.perm_code \
              FROM sys_permission p \
              INNER JOIN sys_role_permission rp ON rp.permission_id = p.id \
-             INNER JOIN sys_user_role ur ON ur.role_id = rp.role_id \
-             WHERE ur.user_id = $1 AND p.deleted = 0 AND p.status = 1",
+             INNER JOIN sys_role r ON r.id = rp.role_id \
+             WHERE p.deleted = 0 AND p.status = 1 AND r.deleted = 0 AND r.status = 1 AND ( \
+                 r.id IN (SELECT role_id FROM sys_user_role WHERE user_id = ?) \
+                 OR r.id IN ( \
+                     SELECT rgr.role_id FROM sys_role_group_role rgr \
+                     INNER JOIN sys_user_role_group urg ON urg.group_id = rgr.group_id \
+                     INNER JOIN sys_role_group rg ON rg.id = urg.group_id \
+                     WHERE urg.user_id = ? AND rg.deleted = 0 AND rg.status = 1 \
+                 ) \
+             )",
         )
         .bind(user_id_i64)
-        .fetch_all(&self.pg)
+        .bind(user_id_i64)
+        .fetch_all(&self.db)
         .await
-        .unwrap_or_default();
+        .map_err(|e| {
+            error!(error = %e, user_id, "query user permissions failed");
+            GatewayError::Internal("查询用户权限失败".to_string())
+        })?;
 
-        let permissions = perm_rows
+        let perm_codes: Vec<String> = perm_rows
             .iter()
-            .filter_map(|r| {
-                let code: String = r.try_get("perm_code").ok()?;
-                let api_path: Option<String> = r.try_get("api_path").ok();
-                let http_method: Option<String> = r.try_get("http_method").ok();
-                Some((code, api_path, http_method))
-            })
+            .filter_map(|r| r.try_get::<String, _>("perm_code").ok())
             .collect();
 
         let profile = CachedRbacProfile {
@@ -386,38 +471,138 @@ impl AuthService {
             tenant_id: tenant_id.to_string(),
             status,
             roles,
-            permissions,
+            perm_codes,
         };
         self.rbac_cache.insert(cache_key, profile.clone()).await;
         Ok(profile)
     }
 }
 
-fn find_required_permission(
-    perms: &[(String, Option<String>, Option<String>)],
+/// 登录态自助与页面骨架公共放行路径（对齐 Java `AuthService` `permitPaths` + 自助接口）。
+const AUTH_SELF_SERVICE_PERMIT_PATHS: &[&str] = &[
+    "/api/admin/user/profile",
+    "/api/admin/user/password",
+    "/api/admin/menu/current",
+    "/api/admin/message",
+    "/api/admin/user/guide/",
+    "/api/admin/dept/tree",
+    "/api/admin/dept/list",
+    "/api/admin/role/list",
+    "/api/admin/role-group/list",
+    "/api/bi/panel/my-published",
+    "/api/bi/panel/published",
+    "/api/bi/panel/home",
+    "/api/monitor/alert-event/unread",
+    "/api/monitor/alert-event/read",
+];
+
+fn is_self_service_permitted(path: &str) -> bool {
+    AUTH_SELF_SERVICE_PERMIT_PATHS.iter().any(|p| {
+        if p.ends_with('/') {
+            path.starts_with(p)
+        } else {
+            let base = p.trim_end_matches('/');
+            path == base || path.starts_with(&format!("{}/", base))
+        }
+    })
+}
+
+/// 校验目标路径是否在受控权限表内，若命中则要求用户至少持有其中一个权限编码，否则返回 403。
+///
+/// 对齐 Java `AuthService.checkPermission`：
+/// 1. 自助与页面骨架公共路径对已登录用户直接放行；
+/// 2. 支持 `METHOD:/api/...` 方法限定前缀；
+/// 3. 无通配符时按段边界前缀匹配（`/api/admin/user` 匹配 `/api/admin/user/page`，不误匹配 `/api/admin/user-group`）。
+pub fn verify_rbac_authorization(
+    protected_routes: &[(String, String)],
+    user_perms: &[String],
     path: &str,
-    method: &str,
-) -> Option<String> {
-    for (code, api_path, http_method) in perms {
-        if let Some(pattern) = api_path {
-            let method_ok = http_method
-                .as_deref()
-                .map(|m| m.eq_ignore_ascii_case("ALL") || m.eq_ignore_ascii_case(method))
-                .unwrap_or(true);
-            if method_ok && path_matches_pattern(path, pattern) {
-                return Some(code.clone());
+    method: Option<&str>,
+) -> Result<Option<String>, GatewayError> {
+    if is_self_service_permitted(path) {
+        return Ok(None);
+    }
+
+    let mut required: Vec<&str> = Vec::new();
+    for (perm_code, api_paths) in protected_routes {
+        for raw_pat in api_paths.split(|c| c == ',' || c == '\n' || c == ';') {
+            let pat = raw_pat.trim();
+            if !pat.is_empty() && path_matches_pattern_with_method(path, method, pat) {
+                required.push(perm_code.as_str());
+                break;
             }
         }
     }
-    None
+
+    if required.is_empty() {
+        return Ok(None);
+    }
+
+    let owned: HashSet<&str> = user_perms.iter().map(String::as_str).collect();
+    for code in &required {
+        if owned.contains(*code) {
+            return Ok(Some((*code).to_string()));
+        }
+    }
+
+    Err(GatewayError::Forbidden(format!(
+        "无权访问该资源（缺少权限: {}）",
+        required[0]
+    )))
 }
 
-fn path_matches_pattern(path: &str, pattern: &str) -> bool {
-    let p = pattern.trim();
-    if let Some(prefix) = p.strip_suffix("/**") {
-        path == prefix || path.starts_with(&format!("{}/", prefix.trim_end_matches('/')))
+/// 路径模式匹配（无方法限定）：支持精确/段边界前缀与 `/**` / `*` 通配。
+pub fn path_matches_pattern(path: &str, pattern: &str) -> bool {
+    path_matches_pattern_with_method(path, None, pattern)
+}
+
+/// 支持 `METHOD:/path` 前缀、Ant 通配与段边界前缀的路径匹配。
+pub fn path_matches_pattern_with_method(path: &str, method: Option<&str>, raw_pattern: &str) -> bool {
+    let mut pat = raw_pattern.trim();
+    if pat.is_empty() {
+        return false;
+    }
+    if let Some(colon) = pat.find(':') {
+        let prefix = &pat[..colon];
+        if !prefix.is_empty() && !prefix.starts_with('/') {
+            let Some(req_method) = method.map(str::trim).filter(|m| !m.is_empty()) else {
+                return false;
+            };
+            if !prefix.eq_ignore_ascii_case(req_method) {
+                return false;
+            }
+            pat = pat[colon + 1..].trim();
+        }
+    }
+
+    if let Some(prefix) = pat.strip_suffix("/**") {
+        let base = prefix.trim_end_matches('/');
+        path == base || path.starts_with(&format!("{}/", base))
+    } else if pat.contains('*') {
+        let segs: Vec<&str> = pat.split('*').collect();
+        let mut cursor = path;
+        for (idx, seg) in segs.iter().enumerate() {
+            if seg.is_empty() {
+                continue;
+            }
+            if idx == 0 {
+                let Some(rest) = cursor.strip_prefix(seg) else {
+                    return false;
+                };
+                cursor = rest;
+            } else if idx == segs.len() - 1 {
+                return cursor.ends_with(seg);
+            } else {
+                let Some(pos) = cursor.find(seg) else {
+                    return false;
+                };
+                cursor = &cursor[pos + seg.len()..];
+            }
+        }
+        true
     } else {
-        path == p
+        let base = pat.trim_end_matches('/');
+        path == base || path.starts_with(&format!("{}/", base))
     }
 }
 
@@ -439,7 +624,7 @@ fn blacklist_key(token: &str, jti: Option<&str>) -> String {
     }
 }
 
-/// Builds Axum router for `/api/auth/**` endpoints.
+/// 构建 `/api/auth/**` 路由。
 pub fn auth_router(service: Arc<AuthService>) -> Router {
     Router::new()
         .route("/api/auth/check", post(handle_auth_check))
@@ -475,4 +660,74 @@ async fn handle_auth_health() -> Json<ApiResponse<serde_json::Value>> {
         "status": "UP",
         "module": "admin-auth"
     })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn path_matches_exact_prefix_method_and_wildcard() {
+        assert!(path_matches_pattern("/api/overview", "/api/overview"));
+        assert!(!path_matches_pattern("/api/overview2", "/api/overview"));
+        assert!(path_matches_pattern("/api/admin/user/page", "/api/admin/user"));
+        assert!(!path_matches_pattern("/api/admin/user-group/list", "/api/admin/user"));
+        assert!(path_matches_pattern("/api/admin/user/page", "/api/admin/user/**"));
+        assert!(!path_matches_pattern("/api/admin/user2/page", "/api/admin/user/**"));
+        assert!(path_matches_pattern_with_method(
+            "/api/admin/config",
+            Some("POST"),
+            "POST:/api/admin/config"
+        ));
+        assert!(!path_matches_pattern_with_method(
+            "/api/admin/config",
+            Some("GET"),
+            "POST:/api/admin/config"
+        ));
+    }
+
+    #[test]
+    fn rbac_authorization_enforces_protected_routes_and_allows_self_service() {
+        let routes = vec![
+            ("user:view".to_string(), "/api/admin/user".to_string()),
+            ("micro:view".to_string(), "/api/admin/micro-app/**,/api/overview".to_string()),
+        ];
+
+        // 持有 user:view 时放行 /api/admin/user/page
+        let ok = verify_rbac_authorization(
+            &routes,
+            &["user:view".to_string()],
+            "/api/admin/user/page",
+            Some("POST"),
+        )
+        .expect("should allow");
+        assert_eq!(ok.as_deref(), Some("user:view"));
+
+        // 无 micro:view 时拒绝 403
+        let denied = verify_rbac_authorization(
+            &routes,
+            &["user:view".to_string()],
+            "/api/overview",
+            Some("GET"),
+        );
+        assert!(matches!(denied, Err(GatewayError::Forbidden(_))));
+
+        // 登录态自助与页面骨架路径直接放行
+        let common = verify_rbac_authorization(
+            &routes,
+            &[],
+            "/api/admin/user/profile/current",
+            Some("GET"),
+        )
+        .expect("self-service path allowed");
+        assert!(common.is_none());
+    }
+
+    #[test]
+    fn strip_bearer_and_blacklist_key_behavior() {
+        assert_eq!(strip_bearer("Bearer abc.def"), "abc.def");
+        assert_eq!(strip_bearer("bearer xyz"), "xyz");
+        assert_eq!(blacklist_key("tok", Some("jti-1")), "auth:blacklist:jti-1");
+        assert!(blacklist_key("tok", None).starts_with("auth:blacklist:"));
+    }
 }

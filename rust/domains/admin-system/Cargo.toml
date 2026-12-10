@@ -15,6 +15,7 @@ bcrypt.workspace = true
 calamine.workspace = true
 chrono.workspace = true
 gateway-kernel.workspace = true
+gateway-security.workspace = true
 hmac.workspace = true
 http.workspace = true
 rand.workspace = true
