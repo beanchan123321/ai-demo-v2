@@ -1,6 +1,8 @@
+//! `admin-core` 主入口：合并 `admin-auth`、`admin-system`、`admin-log` 为单进程服务，支持优雅停机排空异步写库通道。
+
 use admin_auth::{auth_router, AuthDomainConfig, AuthService};
 use admin_infra::{
-    create_pg_pool, create_redis_manager, DatabaseConfig, InternalAuthConfig, RedisConfig,
+    create_mysql_pool, create_redis_manager, DatabaseConfig, InternalAuthConfig, RedisConfig,
     RedisHelper,
 };
 use admin_log::{log_router, start_log_pipeline, LogDomainConfig, LogHttpState};
@@ -28,6 +30,8 @@ struct AdminCoreConfig {
     listen_addr: String,
     #[serde(default)]
     database: DatabaseConfig,
+    #[serde(default)]
+    log_database: Option<DatabaseConfig>,
     #[serde(default)]
     redis: RedisConfig,
     #[serde(default)]
@@ -64,6 +68,18 @@ fn load_config() -> Result<AdminCoreConfig> {
             cfg.database.url = db_url;
         }
     }
+    if let Ok(log_db_url) = std::env::var("LOG_DATABASE_URL") {
+        if !log_db_url.trim().is_empty() {
+            let mut lcfg = cfg.log_database.clone().unwrap_or_default();
+            lcfg.url = log_db_url;
+            cfg.log_database = Some(lcfg);
+        }
+    }
+    if let Ok(sm4_hex) = std::env::var("SM4_KEY_HEX") {
+        if !sm4_hex.trim().is_empty() {
+            cfg.system.sm4_key_hex = sm4_hex;
+        }
+    }
     if let Ok(redis_url) = std::env::var("REDIS_URL") {
         if !redis_url.trim().is_empty() {
             cfg.redis.url = redis_url;
@@ -88,9 +104,15 @@ async fn main() -> Result<()> {
         .parse()
         .context("invalid admin-core listenAddr")?;
 
-    let pg = create_pg_pool(&cfg.database)
+    let db = create_mysql_pool(&cfg.database)
         .await
-        .map_err(|e| anyhow::anyhow!("pg init failed: {}", e))?;
+        .map_err(|e| anyhow::anyhow!("mysql sys_user init failed: {}", e))?;
+    let log_db = match &cfg.log_database {
+        Some(lcfg) if !lcfg.url.trim().is_empty() => create_mysql_pool(lcfg)
+            .await
+            .map_err(|e| anyhow::anyhow!("mysql sys_user_log init failed: {}", e))?,
+        _ => db.clone(),
+    };
     let redis_mgr = create_redis_manager(&cfg.redis)
         .await
         .map_err(|e| anyhow::anyhow!("redis init failed: {}", e))?;
@@ -99,33 +121,33 @@ async fn main() -> Result<()> {
     let auth_service = Arc::new(AuthService::new(
         cfg.auth.clone(),
         cfg.internal_auth.clone(),
-        pg.clone(),
+        db.clone(),
         redis.clone(),
     ));
 
-    let log_pipeline = start_log_pipeline(cfg.log.clone(), pg.clone(), redis.clone());
+    let log_pipeline = start_log_pipeline(cfg.log.clone(), log_db.clone(), redis.clone());
     let log_http_state = Arc::new(LogHttpState {
-        pg: pg.clone(),
+        db: log_db,
         sender: log_pipeline.sender.clone(),
         internal_auth: cfg.internal_auth.clone(),
     });
 
     let msg_pipeline = start_message_pipeline(
-        pg.clone(),
         cfg.system.message_channel_capacity,
         cfg.system.message_batch_size,
+        db.clone(),
     );
     let dormant_handle = start_dormant_account_task(
         cfg.system.dormant_scan_enabled,
         cfg.system.dormant_days,
-        pg.clone(),
+        db.clone(),
         redis.clone(),
     );
 
     let system_state = Arc::new(SystemState {
         config: cfg.system.clone(),
         internal_auth: cfg.internal_auth.clone(),
-        pg,
+        db,
         redis,
         auth: auth_service.clone(),
         log_sender: log_pipeline.sender.clone(),
@@ -140,7 +162,7 @@ async fn main() -> Result<()> {
         .merge(admin_system_router(system_state))
         .layer(TraceLayer::new_for_http());
 
-    info!(%addr, "starting Rust admin-core (admin-auth + admin-system + admin-log)");
+    info!(%addr, "starting Rust admin-core (MySQL: admin-auth + admin-system + admin-log)");
     let listener = TcpListener::bind(addr).await?;
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())

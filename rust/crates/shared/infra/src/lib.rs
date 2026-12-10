@@ -1,3 +1,11 @@
+//! `admin-infra` 基础设施共享模块
+//!
+//! 为 `admin-core` 下的各业务域（`admin-auth`、`admin-log`、`admin-system`）提供：
+//! - MySQL 连接池（`MySqlPool`）与 Redis 连接管理器（`RedisHelper`、分布式锁）；
+//! - 网关内部令牌与 HMAC-SHA256 身份签名验签（等价于 Java `ServletRequestUtil`）；
+//! - 通用分页结果 `PageResult<T>`、主键入参 `IdSo`；
+//! - 带 `worker_id` 的分布式雪花 ID 生成器 `next_snowflake_id()`（多副本部署防撞主键）。
+
 use axum::extract::Request;
 use axum::http::HeaderMap;
 use axum::middleware::Next;
@@ -11,11 +19,72 @@ use gateway_kernel::{
 use redis::aio::ConnectionManager;
 use redis::AsyncCommands;
 use serde::{Deserialize, Serialize};
-use sqlx::postgres::PgPoolOptions;
-use sqlx::PgPool;
+use sqlx::mysql::MySqlPoolOptions;
+use sqlx::MySqlPool;
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::OnceLock;
 use std::time::Duration;
 use tracing::info;
 
+/// 自定义纪元：2024-01-01T00:00:00Z（毫秒），确保 41 位时间戳可用 69 年以上。
+const SNOWFLAKE_EPOCH_MS: u64 = 1_704_067_200_000;
+static SNOWFLAKE_STATE: AtomicU64 = AtomicU64::new(0);
+static WORKER_ID_CACHE: OnceLock<u64> = OnceLock::new();
+
+/// 获取当前实例的 10 位 `worker_id`（0..1023）。
+/// 优先读取 `ADMIN_CORE_WORKER_ID` / `WORKER_ID` 环境变量，缺省时基于 `HOSTNAME` + `PID` 稳定哈希派生。
+pub fn current_worker_id() -> u64 {
+    *WORKER_ID_CACHE.get_or_init(|| {
+        if let Ok(raw) = std::env::var("ADMIN_CORE_WORKER_ID").or_else(|_| std::env::var("WORKER_ID"))
+        {
+            if let Ok(v) = raw.trim().parse::<u64>() {
+                return v & 0x03FF;
+            }
+        }
+        let host = std::env::var("HOSTNAME")
+            .or_else(|_| std::env::var("COMPUTERNAME"))
+            .unwrap_or_else(|_| "admin-core".to_string());
+        let mut h = DefaultHasher::new();
+        host.hash(&mut h);
+        std::process::id().hash(&mut h);
+        h.finish() & 0x03FF
+    })
+}
+
+/// 生成全局单调递增的 63 位正整数雪花 ID：
+/// `[1bit 0][41bit 相对毫秒时间戳][10bit worker_id][12bit 毫秒内序号]`。
+///
+/// 当同一毫秒内超过 4096 次生成或出现时钟回拨时，自动推进逻辑毫秒避免撞主键。
+pub fn next_snowflake_id() -> i64 {
+    let worker_id = current_worker_id() & 0x03FF;
+    let now_ms = (Utc::now().timestamp_millis().max(0) as u64).saturating_sub(SNOWFLAKE_EPOCH_MS);
+
+    loop {
+        let prev = SNOWFLAKE_STATE.load(Ordering::Acquire);
+        let prev_ts = prev >> 12;
+        let prev_seq = prev & 0x0FFF;
+
+        let (next_ts, next_seq) = if now_ms > prev_ts {
+            (now_ms, 0u64)
+        } else if prev_seq < 0x0FFF {
+            (prev_ts, prev_seq + 1)
+        } else {
+            (prev_ts + 1, 0u64)
+        };
+
+        let next_state = (next_ts << 12) | next_seq;
+        if SNOWFLAKE_STATE
+            .compare_exchange_weak(prev, next_state, Ordering::AcqRel, Ordering::Acquire)
+            .is_ok()
+        {
+            return (((next_ts & 0x01FF_FFFF_FFFF) << 22) | (worker_id << 12) | next_seq) as i64;
+        }
+    }
+}
+
+/// MySQL 数据库连接池配置。
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DatabaseConfig {
@@ -41,7 +110,7 @@ fn default_acquire_timeout_secs() -> u64 {
 impl Default for DatabaseConfig {
     fn default() -> Self {
         Self {
-            url: "postgres://postgres:postgres@127.0.0.1:5432/aidemo".to_string(),
+            url: "mysql://root:password@127.0.0.1:3306/sys_user".to_string(),
             max_connections: default_max_connections(),
             min_connections: default_min_connections(),
             acquire_timeout_secs: default_acquire_timeout_secs(),
@@ -49,6 +118,7 @@ impl Default for DatabaseConfig {
     }
 }
 
+/// Redis 客户端配置。
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RedisConfig {
@@ -70,6 +140,7 @@ impl Default for RedisConfig {
     }
 }
 
+/// 内部服务调用令牌与网关身份签名验签配置。
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InternalAuthConfig {
@@ -97,18 +168,56 @@ impl Default for InternalAuthConfig {
     }
 }
 
-pub async fn create_pg_pool(cfg: &DatabaseConfig) -> Result<PgPool, GatewayError> {
-    let pool = PgPoolOptions::new()
+/// 通用主键请求体（`{"id": 123}`），对齐 Java `com.aidemo.api.admin.vo.IdSo`。
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct IdSo {
+    pub id: i64,
+}
+
+/// 通用分页响应结构，对齐 Java `com.aidemo.common.result.PageResult`。
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PageResult<T: Serialize> {
+    pub total: i64,
+    pub page_num: i64,
+    pub page_size: i64,
+    pub total_pages: i64,
+    pub records: Vec<T>,
+}
+
+impl<T: Serialize> PageResult<T> {
+    /// 按总条数和页大小计算总页数并封装分页对象。
+    pub fn of(records: Vec<T>, total: i64, page_num: i64, page_size: i64) -> Self {
+        let size = page_size.max(1);
+        let total_pages = if total <= 0 {
+            0
+        } else {
+            (total + size - 1) / size
+        };
+        Self {
+            total: total.max(0),
+            page_num: page_num.max(1),
+            page_size: size,
+            total_pages,
+            records,
+        }
+    }
+}
+
+/// 初始化 MySQL 异步连接池。
+pub async fn create_mysql_pool(cfg: &DatabaseConfig) -> Result<MySqlPool, GatewayError> {
+    let pool = MySqlPoolOptions::new()
         .max_connections(cfg.max_connections.max(1))
         .min_connections(cfg.min_connections)
         .acquire_timeout(Duration::from_secs(cfg.acquire_timeout_secs.max(1)))
         .connect(&cfg.url)
         .await
-        .map_err(|e| GatewayError::Internal(format!("postgres connect failed: {}", e)))?;
-    info!("postgres connection pool initialized");
+        .map_err(|e| GatewayError::Internal(format!("mysql connect failed: {}", e)))?;
+    info!("mysql connection pool initialized");
     Ok(pool)
 }
 
+/// 初始化带自动重连能力的 Redis `ConnectionManager`。
 pub async fn create_redis_manager(cfg: &RedisConfig) -> Result<ConnectionManager, GatewayError> {
     let client = redis::Client::open(cfg.url.as_str())
         .map_err(|e| GatewayError::Internal(format!("redis client init failed: {}", e)))?;
@@ -119,7 +228,7 @@ pub async fn create_redis_manager(cfg: &RedisConfig) -> Result<ConnectionManager
     Ok(mgr)
 }
 
-/// Shared Redis helper for distributed locks, token blacklists, and cache invalidation.
+/// 共享 Redis 操作封装：统一带业务前缀，提供字符串读写、存在判断、删除及分布式互斥锁。
 #[derive(Clone)]
 pub struct RedisHelper {
     pub manager: ConnectionManager,
@@ -170,8 +279,13 @@ impl RedisHelper {
         Ok(())
     }
 
-    /// Acquires a simple Redis distributed lock using `SET key value NX EX ttl`.
-    pub async fn try_lock(&self, lock_key: &str, owner: &str, ttl_secs: u64) -> Result<bool, GatewayError> {
+    /// 使用 `SET key owner NX EX ttl` 抢占分布式任务互斥锁。
+    pub async fn try_lock(
+        &self,
+        lock_key: &str,
+        owner: &str,
+        ttl_secs: u64,
+    ) -> Result<bool, GatewayError> {
         let mut conn = self.manager.clone();
         let res: Option<String> = redis::cmd("SET")
             .arg(self.key(lock_key))
@@ -186,7 +300,7 @@ impl RedisHelper {
     }
 }
 
-/// Verified caller identity extracted from gateway-signed headers (`ServletRequestUtil` equivalent).
+/// 经网关 HMAC-SHA256 验签后提取的可信调用方身份（等价于 Java `ServletRequestUtil`）。
 #[derive(Debug, Clone)]
 pub struct VerifiedCaller {
     pub user_id: String,
@@ -195,8 +309,11 @@ pub struct VerifiedCaller {
     pub roles: Vec<String>,
 }
 
-/// Verifies `X-Internal-Token` and `X-Gateway-Verified: 1` for internal service-to-service endpoints.
-pub fn verify_internal_token(headers: &HeaderMap, cfg: &InternalAuthConfig) -> Result<(), GatewayError> {
+/// 校验内部调用头：`X-Gateway-Verified: 1` 与常量时间比较的 `X-Internal-Token`。
+pub fn verify_internal_token(
+    headers: &HeaderMap,
+    cfg: &InternalAuthConfig,
+) -> Result<(), GatewayError> {
     if !cfg.enabled {
         return Ok(());
     }
@@ -217,7 +334,7 @@ pub fn verify_internal_token(headers: &HeaderMap, cfg: &InternalAuthConfig) -> R
     Ok(())
 }
 
-/// Verifies `X-User-Sig` and `X-Tenant-Sig` HMAC-SHA256 signatures injected by `ai-gateway`.
+/// 校验网关注入的 `X-User-Sig`、`X-Tenant-Sig` 及 `X-User-Ts` 时间窗口，返回可信调用方身份。
 pub fn extract_verified_caller(
     headers: &HeaderMap,
     cfg: &InternalAuthConfig,
@@ -267,12 +384,13 @@ pub fn extract_verified_caller(
     let expected_user_sig = signer.sign_user(user_id, ts)?;
     let expected_tenant_sig = signer.sign_tenant(user_id, tenant_id, ts)?;
 
-    if !constant_time_eq(expected_user_sig.as_bytes(), user_sig.to_ascii_lowercase().as_bytes())
-        || !constant_time_eq(
-            expected_tenant_sig.as_bytes(),
-            tenant_sig.to_ascii_lowercase().as_bytes(),
-        )
-    {
+    if !constant_time_eq(
+        expected_user_sig.as_bytes(),
+        user_sig.to_ascii_lowercase().as_bytes(),
+    ) || !constant_time_eq(
+        expected_tenant_sig.as_bytes(),
+        tenant_sig.to_ascii_lowercase().as_bytes(),
+    ) {
         return Err(GatewayError::Unauthorized("身份签名校验失败".to_string()));
     }
 
@@ -302,7 +420,7 @@ pub fn extract_verified_caller(
     })
 }
 
-/// Axum middleware enforcing `X-Internal-Token` + `X-Gateway-Verified: 1` on protected internal routes.
+/// Axum 中间件：在受保护内部路由上强制校验 `X-Internal-Token` + `X-Gateway-Verified: 1`。
 pub async fn require_internal_token_middleware(
     axum::extract::State(cfg): axum::extract::State<InternalAuthConfig>,
     req: Request,
@@ -310,4 +428,69 @@ pub async fn require_internal_token_middleware(
 ) -> Result<Response, GatewayError> {
     verify_internal_token(req.headers(), &cfg)?;
     Ok(next.run(req).await)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::http::HeaderValue;
+    use gateway_kernel::GatewayMarker;
+    use std::collections::HashSet;
+
+    #[test]
+    fn snowflake_ids_are_positive_strictly_increasing_and_unique() {
+        let mut set = HashSet::with_capacity(5000);
+        let mut prev = 0i64;
+        for _ in 0..5000 {
+            let id = next_snowflake_id();
+            assert!(id > 0);
+            assert!(id > prev, "snowflake id must be strictly increasing");
+            assert!(set.insert(id), "duplicate snowflake id detected");
+            prev = id;
+        }
+    }
+
+    #[test]
+    fn page_result_calculates_total_pages_boundaries() {
+        let p0: PageResult<i32> = PageResult::of(vec![], 0, 0, 0);
+        assert_eq!(p0.total, 0);
+        assert_eq!(p0.page_num, 1);
+        assert_eq!(p0.page_size, 1);
+        assert_eq!(p0.total_pages, 0);
+
+        let p1 = PageResult::of(vec![1, 2], 21, 2, 10);
+        assert_eq!(p1.total_pages, 3);
+        assert_eq!(p1.page_num, 2);
+    }
+
+    #[test]
+    fn verify_internal_token_and_extract_verified_caller_roundtrip() {
+        let cfg = InternalAuthConfig {
+            enabled: true,
+            internal_token: "test-secret-token-123".to_string(),
+            max_timestamp_skew_ms: 60_000,
+        };
+        let mut headers = HeaderMap::new();
+        GatewayMarker::apply(&mut headers, &cfg.internal_token, "req-1", "127.0.0.1");
+        let signer = IdentitySigner::new(cfg.internal_token.clone());
+        signer
+            .inject_signed_identity(
+                &mut headers,
+                "42",
+                "alice",
+                "1",
+                &["ROLE_ADMIN".to_string(), "ROLE_USER".to_string()],
+            )
+            .expect("sign headers");
+
+        let caller = extract_verified_caller(&headers, &cfg).expect("valid caller");
+        assert_eq!(caller.user_id, "42");
+        assert_eq!(caller.username, "alice");
+        assert_eq!(caller.tenant_id, "1");
+        assert_eq!(caller.roles, vec!["ROLE_ADMIN", "ROLE_USER"]);
+
+        // 篡改签名必须被拒绝
+        headers.insert(HEADER_USER_SIG, HeaderValue::from_static("deadbeef"));
+        assert!(extract_verified_caller(&headers, &cfg).is_err());
+    }
 }

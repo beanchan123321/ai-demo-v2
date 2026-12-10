@@ -154,7 +154,7 @@ impl IntoResponse for GatewayError {
         };
         let body = ApiResponse::<()>::fail(code, self.public_message());
         let json_bytes = serde_json::to_vec(&body).unwrap_or_else(|_| {
-            br#"{"code":500,"message":"网关内部错误","data":null,"timestamp":""}"#.to_vec()
+            r#"{"code":500,"message":"网关内部错误","data":null,"timestamp":""}"#.as_bytes().to_vec()
         });
 
         let mut builder = Response::builder()
@@ -611,4 +611,83 @@ pub fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
         diff |= x ^ y;
     }
     diff == 0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::http::HeaderValue;
+    use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+
+    #[test]
+    fn path_guard_blocks_traversal_and_multi_encoding() {
+        assert_eq!(
+            PathGuardUtils::decode_and_validate("/api/admin/user/login").unwrap(),
+            "/api/admin/user/login"
+        );
+        // 路径穿越、双斜杠、反斜杠与分号矩阵参数均应被拦截
+        assert!(PathGuardUtils::decode_and_validate("/api/../secret").is_err());
+        assert!(PathGuardUtils::decode_and_validate("/api/%2e%2e/secret").is_err());
+        assert!(PathGuardUtils::decode_and_validate("/api/%252e%252e/secret").is_err());
+        assert!(PathGuardUtils::decode_and_validate("/api/..;jsessionid=1/secret").is_err());
+        assert!(PathGuardUtils::decode_and_validate("/api//admin").is_err());
+        assert!(PathGuardUtils::decode_and_validate("/api\\admin").is_err());
+    }
+
+    #[test]
+    fn path_guard_segment_prefix_matching() {
+        assert!(PathGuardUtils::matches_segment_prefix("/api/admin/user", "/api/admin"));
+        assert!(PathGuardUtils::matches_segment_prefix("/api/admin", "/api/admin"));
+        assert!(!PathGuardUtils::matches_segment_prefix("/api/admin2", "/api/admin"));
+    }
+
+    #[test]
+    fn client_ip_trusted_proxy_right_to_left_walk() {
+        let trusted = vec![
+            IpCidr::parse("127.0.0.1").unwrap(),
+            IpCidr::parse("10.0.0.0/8").unwrap(),
+        ];
+        let mut headers = HeaderMap::new();
+        headers.insert(
+            "x-forwarded-for",
+            HeaderValue::from_static("1.2.3.4, 203.0.113.9, 10.0.0.5"),
+        );
+
+        // 直连对端在可信代理网段内：自右向左跳过 10.0.0.5，返回 203.0.113.9
+        let trusted_peer = Some(SocketAddr::new(IpAddr::V4(Ipv4Addr::new(10, 0, 0, 2)), 12345));
+        assert_eq!(ClientIpUtil::extract(&headers, trusted_peer, &trusted), "203.0.113.9");
+
+        // 直连对端不在可信代理内：忽略伪造 XFF，直接返回真实 TCP 对端 IP
+        let untrusted_peer = Some(SocketAddr::new(IpAddr::V4(Ipv4Addr::new(198, 51, 100, 7)), 12345));
+        assert_eq!(ClientIpUtil::extract(&headers, untrusted_peer, &trusted), "198.51.100.7");
+    }
+
+    #[test]
+    fn identity_signer_strips_spoofed_and_signs_deterministically() {
+        let signer = IdentitySigner::new("internal-secret");
+        let mut headers = HeaderMap::new();
+        headers.insert(HEADER_USER_ID, HeaderValue::from_static("999"));
+        headers.insert(HEADER_USER_SIG, HeaderValue::from_static("fake"));
+
+        signer
+            .inject_signed_identity(&mut headers, "7", "admin", "1", &["ROLE_ADMIN".to_string()])
+            .unwrap();
+        assert_eq!(headers.get(HEADER_USER_ID).unwrap(), "7");
+        let ts: i64 = headers.get(HEADER_USER_TS).unwrap().to_str().unwrap().parse().unwrap();
+        let expected_u = signer.sign_user("7", ts).unwrap();
+        let expected_t = signer.sign_tenant("7", "1", ts).unwrap();
+        assert_eq!(headers.get(HEADER_USER_SIG).unwrap(), expected_u.as_str());
+        assert_eq!(headers.get(HEADER_TENANT_SIG).unwrap(), expected_t.as_str());
+    }
+
+    #[test]
+    fn query_string_redacts_sensitive_params() {
+        let out = sanitize_query_string("page=1&token=abc123&password=secret&user=alice");
+        assert!(out.contains("page=1"));
+        assert!(out.contains("token=***"));
+        assert!(out.contains("password=***"));
+        assert!(out.contains("user=alice"));
+        assert!(!out.contains("abc123"));
+        assert!(!out.contains("secret"));
+    }
 }

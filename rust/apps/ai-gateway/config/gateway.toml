@@ -88,6 +88,13 @@ strategy = "roundRobin"
 targets = ["http://127.0.0.1:8082"]
 
 [[routes]]
+id = "admin-overview"
+pathPrefix = "/api/overview"
+stripPrefix = false
+strategy = "roundRobin"
+targets = ["http://127.0.0.1:8082"]
+
+[[routes]]
 id = "admin-auth"
 pathPrefix = "/api/auth"
 stripPrefix = false

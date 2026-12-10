@@ -1,9 +1,15 @@
 listenAddr = "0.0.0.0:8082"
 
 [database]
-url = "postgres://postgres:postgres@127.0.0.1:5432/aidemo"
+url = "mysql://root:password@127.0.0.1:3306/sys_user"
 maxConnections = 20
 minConnections = 2
+acquireTimeoutSecs = 5
+
+[logDatabase]
+url = "mysql://ai_user_log:password@127.0.0.1:3306/sys_user_log"
+maxConnections = 10
+minConnections = 1
 acquireTimeoutSecs = 5
 
 [redis]
@@ -33,6 +39,7 @@ maxLoginFailures = 5
 lockMinutes = 15
 passwordHistoryLimit = 5
 totpIssuer = "ai-demo-v2"
+sm4KeyHex = "0123456789abcdeffedcba9876543210"
 dormantScanEnabled = true
 dormantDays = 90
 messageChannelCapacity = 10000
