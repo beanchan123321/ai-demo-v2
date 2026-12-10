@@ -4,12 +4,18 @@
 //! - `acl`：网关注入的 HMAC 身份验签、双层组织/角色可见性过滤与权限桶哈希（`perm_bucket_hash`）；
 //! - `clients`：AI Gateway（Embedding / Rerank / SSE Chat）、Elasticsearch 与 Milvus REST 客户端（支持优雅降级）；
 //! - `base_handlers`：知识库空间（`/api/kb/bases`）与多级分类树（`/api/kb/categories`）全量 CRUD；
-//! - `document_handlers`：文档上传/版本链/归档/自动切片（`/api/kb/documents`）与审批流转（`/api/kb/approvals`）。
+//! - `document_handlers`：文档上传/版本链/归档/自动切片（`/api/kb/documents`）与审批流转（`/api/kb/approvals`）；
+//! - `retrieval`：多路混合检索管线（Milvus + ES + MySQL 降级 + RRF + Rerank）与 `/api/kb/retrieval/debug`；
+//! - `chat_handlers`：多轮流式 SSE 问答（`/api/kb/chat/**`）、Trace/知识缺口登记、反馈与一键转 Wiki；
+//! - `internal_handlers`：内部资产校验、实体主键三路召回与 `SEMANTIC_LAYER` 独立语义混合索引（`/internal/kb/**`）。
 
 pub mod acl;
 pub mod base_handlers;
+pub mod chat_handlers;
 pub mod clients;
 pub mod document_handlers;
+pub mod internal_handlers;
+pub mod retrieval;
 
 use admin_infra::{InternalAuthConfig, RedisHelper};
 use axum::Router;
@@ -328,5 +334,8 @@ impl KbState {
 pub fn kb_router(state: Arc<KbState>) -> Router {
     Router::new()
         .merge(base_handlers::routes(state.clone()))
-        .merge(document_handlers::routes(state))
+        .merge(document_handlers::routes(state.clone()))
+        .merge(retrieval::routes(state.clone()))
+        .merge(chat_handlers::routes(state.clone()))
+        .merge(internal_handlers::routes(state))
 }
