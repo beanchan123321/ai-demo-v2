@@ -139,7 +139,8 @@ class DocumentParserRouterTest {
 
         AiGatewayClient.ChatResult vlmResult = new AiGatewayClient.ChatResult();
         vlmResult.setContent("# 扫描件识别标题\n\n由 VLM 通道转写的内容。");
-        when(aiGatewayClient.chatCompletion(anyLong(), anyString(), anyString(), anyString(), anyString(), anyDouble(), isNull()))
+        when(aiGatewayClient.chatCompletionWithImages(
+                anyLong(), anyString(), anyString(), anyString(), anyString(), anyDouble(), isNull(), anyList()))
                 .thenReturn(vlmResult);
 
         ParsedDocument vlmDoc = router.parse(scannedPdf, ParseContext.of(1L, "scan.pdf", "扫描件"));
@@ -147,7 +148,8 @@ class DocumentParserRouterTest {
         assertTrue(vlmDoc.markdownContent().contains("# 扫描件识别标题"));
 
         // 外置服务异常时自动降级到本地 PDFBox 并标记 degraded=true
-        when(aiGatewayClient.chatCompletion(anyLong(), anyString(), anyString(), anyString(), anyString(), anyDouble(), isNull()))
+        when(aiGatewayClient.chatCompletionWithImages(
+                anyLong(), anyString(), anyString(), anyString(), anyString(), anyDouble(), isNull(), anyList()))
                 .thenThrow(new RuntimeException("VLM timeout"));
 
         ParsedDocument degradedDoc = router.parse(scannedPdf, ParseContext.of(1L, "scan.pdf", "扫描件"));

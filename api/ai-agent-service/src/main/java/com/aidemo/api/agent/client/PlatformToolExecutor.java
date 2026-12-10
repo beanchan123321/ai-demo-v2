@@ -50,7 +50,11 @@ public class PlatformToolExecutor {
     private final AgentErrorMessages errors;
     private final ToolResponseCache toolResponseCache;
 
-    public record ExecutionOutcome(String summary, boolean trimmed, boolean unavailable) {}
+    public record ExecutionOutcome(String summary, boolean trimmed, boolean unavailable, String rawPayload) {
+        public ExecutionOutcome(String summary, boolean trimmed, boolean unavailable) {
+            this(summary, trimmed, unavailable, summary);
+        }
+    }
 
     public String execute(AiToolRegistry tool, Map<String, Object> args, TenantContext.Ctx ctx, String traceId) {
         return executeWithOutcome(tool, args, ctx, traceId, null).summary();
@@ -92,10 +96,10 @@ public class PlatformToolExecutor {
                 }
             }
             if (!trimResult) {
-                return new ExecutionOutcome(raw, false, false);
+                return new ExecutionOutcome(raw, false, false, raw);
             }
             ToolResultTrimmer.TrimResult trimmed = trimmer.trim(raw);
-            return new ExecutionOutcome(trimmed.content(), trimmed.trimmed(), false);
+            return new ExecutionOutcome(trimmed.content(), trimmed.trimmed(), false, raw);
         } catch (Exception ex) {
             log.warn("工具调用降级: tool={}, tenantId={}, userId={}, err={}",
                     tool.getCode(), ctx.tenantId(), ctx.userId(), ex.getMessage());

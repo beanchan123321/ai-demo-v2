@@ -1,7 +1,9 @@
 package com.aidemo.api.kb.base.service;
 
 import com.aidemo.api.kb.base.entity.KbApprovalRecord;
+import com.aidemo.api.kb.base.entity.KbDocument;
 import com.aidemo.api.kb.base.mapper.KbApprovalRecordMapper;
+import com.aidemo.api.kb.base.mapper.KbDocumentMapper;
 import com.aidemo.api.kb.common.approval.ApprovalAction;
 import com.aidemo.api.kb.common.approval.ApprovalStateMachine;
 import com.aidemo.api.kb.common.approval.ApprovalStatus;
@@ -9,9 +11,11 @@ import com.aidemo.api.kb.common.approval.ApprovalTarget;
 import com.aidemo.api.kb.common.approval.BizType;
 import com.aidemo.api.kb.common.event.KbApprovedEvent;
 import com.aidemo.api.kb.common.tenant.TenantContext;
+import com.aidemo.api.kb.ingestion.pipeline.KbDualLaneDispatcher;
 import com.aidemo.common.exception.BusinessException;
 import com.aidemo.common.id.SnowflakeIdGenerator;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +34,18 @@ public class ApprovalService {
     private final KbApprovalRecordMapper recordMapper;
     private final SnowflakeIdGenerator idGenerator;
     private final ApplicationEventPublisher publisher;
+    @Autowired(required = false)
+    private KbDualLaneDispatcher dualLaneDispatcher;
+    @Autowired(required = false)
+    private KbDocumentMapper documentMapper;
+
+    public void setDualLaneDispatcher(KbDualLaneDispatcher dualLaneDispatcher) {
+        this.dualLaneDispatcher = dualLaneDispatcher;
+    }
+
+    public void setDocumentMapper(KbDocumentMapper documentMapper) {
+        this.documentMapper = documentMapper;
+    }
 
     /** 请求参数缺失或非法。 */
     private static final int BAD_REQUEST = 400;
@@ -51,10 +67,20 @@ public class ApprovalService {
         return transit(bizType, bizId, ApprovalAction.SUBMIT, comment);
     }
 
-    /** 唯一的领域事件发布点：仅审批通过成功后发布 {@link KbApprovedEvent}。 */
+    /** 唯一的领域事件发布点：事务内落库本地消息表 kb_async_task，仅审批通过成功后发布 {@link KbApprovedEvent}。 */
     @Transactional(rollbackFor = Exception.class)
     public KbApprovalRecord approve(BizType bizType, long bizId, String comment) {
         KbApprovalRecord approval = transit(bizType, bizId, ApprovalAction.APPROVE, comment);
+        if (bizType == BizType.DOC && dualLaneDispatcher != null) {
+            int docVersion = 1;
+            if (documentMapper != null) {
+                KbDocument doc = documentMapper.selectById(approval.getTenantId(), bizId);
+                if (doc != null && doc.getDocVersion() != null) {
+                    docVersion = doc.getDocVersion();
+                }
+            }
+            dualLaneDispatcher.persistApprovedDocTasks(approval.getTenantId(), bizId, docVersion);
+        }
         log.info("审批通过并发布入库事件: tenantId={}, bizType={}, bizId={}, operatorId={}",
                 approval.getTenantId(), bizType, bizId, approval.getOperatorId());
         publisher.publishEvent(new KbApprovedEvent(approval.getTenantId(), bizType, bizId,

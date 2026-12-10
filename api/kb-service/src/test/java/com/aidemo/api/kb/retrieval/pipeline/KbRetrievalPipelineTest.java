@@ -80,6 +80,10 @@ class KbRetrievalPipelineTest {
 
         when(storeClient.searchWiki(eq(1L), anySet(), isNull(), anyList(), eq("企业智能中枢定位"), eq(3)))
                 .thenReturn(List.of(new RetrievalDtos.WikiHit(101L, "企业智能中枢", "统一智能平台...", 0.91)));
+        AiGatewayClient.RerankResult wikiRr = new AiGatewayClient.RerankResult();
+        wikiRr.setResults(List.of(new AiGatewayClient.RerankItem(0, 0.91)));
+        when(aiGatewayClient.rerank(eq(1L), anyString(), eq("企业智能中枢定位"), anyList(), eq(1)))
+                .thenReturn(wikiRr);
         when(storeClient.queryGraphPaths(eq(1L), eq(List.of("企业智能中枢")), eq(2)))
                 .thenReturn(List.of("企业智能中枢 -[INCLUDES]-> kb-service"));
 
@@ -94,7 +98,7 @@ class KbRetrievalPipelineTest {
         assertEquals(1, ctx.getGraphPaths().size());
         verify(storeClient, never()).searchBm25(anyLong(), anySet(), any(), any(), anyString(), anyInt());
         verify(storeClient, never()).searchVector(anyLong(), anySet(), any(), any(), any(), anyInt());
-        verify(aiGatewayClient, never()).rerank(anyLong(), anyString(), anyString(), anyList(), anyInt());
+        verify(aiGatewayClient, times(1)).rerank(anyLong(), anyString(), anyString(), anyList(), anyInt());
     }
 
     @Test
@@ -247,13 +251,13 @@ class KbRetrievalPipelineTest {
                     .thenReturn(List.of(
                             new RetrievalDtos.WikiHit(901L, "可读词条", "摘要1", 0.5),
                             new RetrievalDtos.WikiHit(902L, "越权词条", "摘要2", 0.95)));
-            when(storeClient.searchBm25(eq(1L), anySet(), isNull(), eq(List.of(1001L)), anyList(), eq(List.of(5001L)), any(), eq("权限校验"), anyInt()))
+            when(storeClient.searchBm25(eq(1L), anySet(), isNull(), eq(List.of(1001L)), anyList(), isNull(), any(), eq("权限校验"), anyInt()))
                     .thenReturn(List.of(new RetrievalDtos.ChunkCandidate(11L, 5001L, "内容", "窗口", 0, 10, 0.8)));
 
             AiGatewayClient.EmbeddingResult embRes = new AiGatewayClient.EmbeddingResult();
             embRes.setVectors(List.of(new float[]{0.1f, 0.2f}));
             when(aiGatewayClient.embed(eq(1L), eq("kb-query-embed"), anyList())).thenReturn(embRes);
-            when(storeClient.searchVector(eq(1L), anySet(), isNull(), eq(List.of(1001L)), anyList(), eq(List.of(5001L)), any(), any(), anyInt()))
+            when(storeClient.searchVector(eq(1L), anySet(), isNull(), eq(List.of(1001L)), anyList(), isNull(), any(), any(), anyInt()))
                     .thenReturn(List.of());
 
             com.aidemo.api.kb.base.entity.KbDocument readableDoc = new com.aidemo.api.kb.base.entity.KbDocument();
@@ -276,8 +280,8 @@ class KbRetrievalPipelineTest {
             assertEquals(901L, ctx.getWikiHits().getFirst().wikiId());
             assertEquals(1, ctx.getMergedPassages().size());
             assertEquals(5001L, ctx.getMergedPassages().getFirst().docId());
-            verify(storeClient).searchBm25(eq(1L), anySet(), isNull(), eq(List.of(1001L)), anyList(), eq(List.of(5001L)), any(), eq("权限校验"), anyInt());
-            verify(storeClient).searchVector(eq(1L), anySet(), isNull(), eq(List.of(1001L)), anyList(), eq(List.of(5001L)), any(), any(), anyInt());
+            verify(storeClient).searchBm25(eq(1L), anySet(), isNull(), eq(List.of(1001L)), anyList(), isNull(), any(), eq("权限校验"), anyInt());
+            verify(storeClient).searchVector(eq(1L), anySet(), isNull(), eq(List.of(1001L)), anyList(), isNull(), any(), any(), anyInt());
         } finally {
             com.aidemo.api.kb.common.tenant.TenantContext.clear();
         }

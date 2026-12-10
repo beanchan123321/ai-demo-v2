@@ -100,11 +100,32 @@ function handleLogout() {
   justify-content: center;
   align-items: center;
   min-height: 100vh;
+  min-height: 100dvh;
+  padding: 16px;
   background: var(--ai-bg-editor);
 }
 .pwd-card {
-  width: 480px;
+  width: min(480px, 100%);
   padding: 10px 16px;
+}
+@media (max-width: 767.98px) {
+  .pwd-card {
+    padding: 8px 4px;
+  }
+  .pwd-card :deep(.el-form-item) {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .pwd-card :deep(.el-form-item__label) {
+    width: auto !important;
+    justify-content: flex-start;
+    text-align: left;
+    margin-bottom: 6px;
+  }
+  .pwd-card :deep(.el-form-item__content) {
+    margin-left: 0 !important;
+  }
 }
 .pwd-header {
   text-align: center;

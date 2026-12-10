@@ -279,16 +279,34 @@ public class AuthFilter implements GlobalFilter, Ordered {
         if (data != null && data.has(KEY_USERNAME) && !data.get(KEY_USERNAME).isNull()) {
             username = data.get(KEY_USERNAME).asText();
         }
+        String aclRoles = extractRoleCodesHeader(data);
         log.debug("Token验证通过, userId: {}, username: {}, 路径: {}", userId, username, path);
-        return attachIdentityHeaders(exchange, userId, username)
+        return attachIdentityHeaders(exchange, userId, username, aclRoles)
                 .flatMap(modifiedExchange -> chain.filter(modifiedExchange));
+    }
+
+    private static String extractRoleCodesHeader(JsonNode data) {
+        if (data == null || !data.has("roleCodes") || !data.get("roleCodes").isArray()) {
+            return "";
+        }
+        java.util.List<String> roles = new java.util.ArrayList<>();
+        for (JsonNode n : data.get("roleCodes")) {
+            if (n != null && !n.isNull()) {
+                String code = n.asText("").trim();
+                if (!code.isEmpty()) {
+                    roles.add(code);
+                }
+            }
+        }
+        return String.join(",", roles);
     }
 
     /**
      * 回写身份头并设置 exchange 身份属性（供下游限流等采信，COD-AUTH 身份红线）。
      * 拆出本方法将 headers lambda 行数压到 S5612 上限内。
      */
-    private Mono<ServerWebExchange> attachIdentityHeaders(ServerWebExchange exchange, Long userId, String username) {
+    private Mono<ServerWebExchange> attachIdentityHeaders(ServerWebExchange exchange, Long userId,
+                                                            String username, String aclRoles) {
         String userIdStr = String.valueOf(userId);
         // Spring Framework 7 已移除 ServerWebExchange.Builder.attribute：
         // 直接写入 exchange 共享属性 map（mutate 出的 decorator 与原 exchange
@@ -300,6 +318,9 @@ public class AuthFilter implements GlobalFilter, Ordered {
                     headers.set("X-Operator-Id", userIdStr);
                     headers.set("X-User-Id", userIdStr);
                     setUsernameHeaders(headers, username);
+                    if (aclRoles != null && !aclRoles.isBlank()) {
+                        headers.set("X-Acl-Roles", aclRoles);
+                    }
                     // 【等保2.0】身份头签名：下游可据此判断 X-User-Id 确由网关签发，
                     // 防止内网直连伪造身份（详见 ServletRequestUtil.getOperatorId）
                     String ts = String.valueOf(System.currentTimeMillis() / MILLIS_PER_SECOND);

@@ -19,7 +19,7 @@ import java.util.Optional;
 public class PendingActionStore {
 
     static final String KEY_PREFIX = "chat:pending:";
-    static final Duration TTL = Duration.ofMinutes(5);
+    static final Duration TTL = Duration.ofMinutes(15);
 
     private final StringRedisTemplate redisTemplate;
     private final ObjectMapper objectMapper;

@@ -13,7 +13,7 @@ import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
 @Slf4j
 @SpringBootApplication(scanBasePackages = {"com.aidemo.api.warehouse", "com.aidemo.common"})
 @EnableDiscoveryClient
-@MapperScan("com.aidemo.api.warehouse.mapper")
+@MapperScan({"com.aidemo.api.warehouse.mapper", "com.aidemo.api.warehouse.semantic.metadata.mapper"})
 @org.springframework.scheduling.annotation.EnableScheduling
 @OpenAPIDefinition(
         info = @Info(

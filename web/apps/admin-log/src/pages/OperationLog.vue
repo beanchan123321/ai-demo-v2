@@ -20,7 +20,7 @@
         </el-form-item>
         <el-form-item label="时间范围">
           
-          <el-date-picker
+          <AiDateRangeInput
             v-model="dateRange"
             type="datetimerange"
             range-separator="至"
@@ -43,7 +43,26 @@
     <!-- 表格 -->
     <el-card shadow="never" class="table-card tm-card ai-card-tech">
       <div v-if="loading" class="ai-topbar-progress" />
-      <el-table :data="tableData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }">
+      <AiMobileCardList
+        v-if="isMobile"
+        :data="tableData"
+        :loading="loading"
+        empty-text="暂无操作日志"
+        :title-prop="row => row.operation || row.module || '-'"
+        :status-prop="row => ({ label: row.status === 1 ? '成功' : '失败', type: row.status === 1 ? 'success' : 'danger' })"
+        :fields="[
+          { label: '模块', prop: 'module' },
+          { label: '操作人', prop: 'operatorName' },
+          { label: '耗时(ms)', prop: 'executionTime' },
+          { label: '时间', formatter: row => formatDateTime(row.createTime) }
+        ]"
+        :row-actions="row => [{ key: 'detail', label: '详情', handler: () => showDetail(row) }]"
+        :page-num="queryForm.pageNum"
+        :page-size="queryForm.pageSize"
+        :total="total"
+        @update:page-num="val => { queryForm.pageNum = val; loadData(); }"
+      />
+      <el-table v-else :data="tableData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }">
         <template #empty><AiEmptyState compact description="暂无操作日志" /></template>
         <el-table-column prop="module" label="模块" width="130" />
         <el-table-column prop="operation" label="操作" width="160" />
@@ -75,7 +94,7 @@
         </el-table-column>
       </el-table>
 
-      <div class="pagination-wrapper tm-pagination">
+      <div v-if="!isMobile" class="pagination-wrapper tm-pagination">
         <el-pagination
           v-model:current-page="queryForm.pageNum"
           v-model:page-size="queryForm.pageSize"
@@ -125,6 +144,9 @@ import { notifySuccess } from '@web/shared/utils/notify';
 import { Download, Calendar } from '@element-plus/icons-vue';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
+import { AiDateRangeInput, AiMobileCardList, useIsMobile } from '@web/shared';
+
+const { isMobile } = useIsMobile();
 import { hasPermission } from '@web/shared/src/utils/permission';
 import { LOG_MODULES } from '../utils/logModules';
 import { getOperationLogPage, getOperationLogDetail, exportOperationLogs } from '@web/shared/src/api/log';

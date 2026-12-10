@@ -3,8 +3,11 @@ package com.aidemo.api.kb.retrieval.cache;
 import com.aidemo.api.kb.base.entity.KbBase;
 import com.aidemo.api.kb.ingestion.config.IngestionProperties;
 import com.aidemo.api.kb.retrieval.dto.RetrievalDtos;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import tools.jackson.databind.ObjectMapper;
@@ -12,12 +15,15 @@ import tools.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.util.Collections;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Collectors;
 
 /**
@@ -30,10 +36,18 @@ import java.util.stream.Collectors;
 public class KbSemanticCacheService {
 
     private static final String KEY_PREFIX = "kb:semcache:";
+    private static final String TENANT_ACL_VER_PREFIX = "kb:acl:ver:";
+    private static final String KB_VER_PREFIX = "kb:ver:";
 
     private final IngestionProperties properties;
     private ObjectMapper objectMapper = new ObjectMapper();
     private final Map<String, CacheEntry> localCache;
+    private final ConcurrentHashMap<Long, AtomicLong> localTenantAclVersions = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Long, AtomicLong> localKbVersions = new ConcurrentHashMap<>();
+    @Autowired(required = false)
+    private StringRedisTemplate redisTemplate;
+    @Autowired(required = false)
+    private MeterRegistry meterRegistry;
 
     public KbSemanticCacheService(IngestionProperties properties) {
         this.properties = properties;
@@ -86,9 +100,52 @@ public class KbSemanticCacheService {
     }
 
     public String buildCacheKey(long tenantId, Long kbId, String permissionHash, String query) {
+        return buildCacheKey(tenantId, kbId, "v0", permissionHash, query);
+    }
+
+    public String buildCacheKey(long tenantId, Long kbId, String kbVersion, String permissionHash, String query) {
         String normalizedQuery = query == null ? "" : query.trim().toLowerCase().replaceAll("\\s+", " ");
         String qHash = sha256Hex(normalizedQuery);
-        return KEY_PREFIX + tenantId + ":" + (kbId != null ? kbId : 0L) + ":" + permissionHash + ":" + qHash;
+        String ver = StringUtils.hasText(kbVersion) ? kbVersion.trim() : "v0";
+        long aclVer = getTenantAclVersion(tenantId);
+        long kbVer = kbId != null ? getKbVersion(kbId) : 0L;
+        return KEY_PREFIX + tenantId + ":" + (kbId != null ? kbId : 0L)
+                + ":av" + aclVer + ":kv" + kbVer + ":" + ver + ":" + permissionHash + ":" + qHash;
+    }
+
+    private long getTenantAclVersion(long tenantId) {
+        if (redisTemplate != null) {
+            try {
+                String val = redisTemplate.opsForValue().get(TENANT_ACL_VER_PREFIX + tenantId);
+                if (StringUtils.hasText(val)) {
+                    return Long.parseLong(val.trim());
+                }
+            } catch (Exception ex) {
+                log.debug("读取 Redis 租户 ACL 版本失败，回退本地版本: tenantId={}, err={}", tenantId, ex.getMessage());
+            }
+        }
+        return localTenantAclVersions.computeIfAbsent(tenantId, k -> new AtomicLong(0L)).get();
+    }
+
+    private long getKbVersion(long kbId) {
+        if (redisTemplate != null) {
+            try {
+                String val = redisTemplate.opsForValue().get(KB_VER_PREFIX + kbId);
+                if (StringUtils.hasText(val)) {
+                    return Long.parseLong(val.trim());
+                }
+            } catch (Exception ex) {
+                log.debug("读取 Redis 知识库版本失败，回退本地版本: kbId={}, err={}", kbId, ex.getMessage());
+            }
+        }
+        return localKbVersions.computeIfAbsent(kbId, k -> new AtomicLong(0L)).get();
+    }
+
+    private static String resolveKbVersion(KbBase kbBase) {
+        if (kbBase == null || kbBase.getUpdatedAt() == null) {
+            return "v0";
+        }
+        return String.valueOf(kbBase.getUpdatedAt());
     }
 
     public Optional<RetrievalDtos.RetrievalContext> get(long tenantId, Long kbId,
@@ -96,10 +153,20 @@ public class KbSemanticCacheService {
         if (!isCacheAllowed(kbBase) || !StringUtils.hasText(query)) {
             return Optional.empty();
         }
-        String key = buildCacheKey(tenantId, kbId, permissionHash, query);
+        String key = buildCacheKey(tenantId, kbId, resolveKbVersion(kbBase), permissionHash, query);
         try {
+            if (redisTemplate != null) {
+                String json = redisTemplate.opsForValue().get(key);
+                if (StringUtils.hasText(json)) {
+                    recordCacheMetric("hit");
+                    return Optional.of(objectMapper.readValue(json, RetrievalDtos.RetrievalContext.class));
+                }
+                recordCacheMetric("miss");
+                return Optional.empty();
+            }
             CacheEntry entry = localCache.get(key);
             if (entry != null && entry.expiresAtMs() > System.currentTimeMillis()) {
+                recordCacheMetric("hit");
                 return Optional.of(objectMapper.readValue(entry.json(), RetrievalDtos.RetrievalContext.class));
             }
             if (entry != null) {
@@ -108,28 +175,67 @@ public class KbSemanticCacheService {
         } catch (Exception ex) {
             log.warn("读取语义缓存失败（已降级直查）: key={}, err={}", key, ex.getMessage());
         }
+        recordCacheMetric("miss");
         return Optional.empty();
     }
 
     public void put(long tenantId, Long kbId, String permissionHash, String query,
                     KbBase kbBase, RetrievalDtos.RetrievalContext ctx) {
-        if (!isCacheAllowed(kbBase) || !StringUtils.hasText(query) || ctx == null) {
+        if (ctx == null || !isCacheAllowed(kbBase) || !StringUtils.hasText(query)) {
             return;
         }
-        String key = buildCacheKey(tenantId, kbId, permissionHash, query);
-        long ttlSeconds = Math.max(10L, properties.getCache().getTtlSeconds());
+        boolean hasWiki = ctx.getWikiHits() != null && !ctx.getWikiHits().isEmpty();
+        boolean hasPassages = ctx.getMergedPassages() != null && !ctx.getMergedPassages().isEmpty();
+        if ((ctx.getTrace() != null && ctx.getTrace().isRejected()) || (!hasWiki && !hasPassages)) {
+            return;
+        }
+        String key = buildCacheKey(tenantId, kbId, resolveKbVersion(kbBase), permissionHash, query);
+        long ttlSeconds = Math.max(60L, properties.getCache().getTtlSeconds());
         try {
             String json = objectMapper.writeValueAsString(ctx);
+            if (redisTemplate != null) {
+                redisTemplate.opsForValue().set(key, json, Duration.ofSeconds(ttlSeconds));
+                return;
+            }
             localCache.put(key, new CacheEntry(json, System.currentTimeMillis() + ttlSeconds * 1000L));
         } catch (Exception ex) {
-            log.warn("写入语义缓存失败（已忽略）: key={}, err={}", key, ex.getMessage());
+            log.debug("写入语义缓存忽略异常: key={}, err={}", key, ex.getMessage());
         }
     }
 
     public void evictByTenant(long tenantId) {
+        localTenantAclVersions.computeIfAbsent(tenantId, k -> new AtomicLong(0L)).incrementAndGet();
+        if (redisTemplate != null) {
+            try {
+                redisTemplate.opsForValue().increment(TENANT_ACL_VER_PREFIX + tenantId);
+            } catch (Exception ex) {
+                log.warn("递增 Redis 租户 ACL 版本失败: tenantId={}, err={}", tenantId, ex.getMessage());
+            }
+        }
         String prefix = KEY_PREFIX + tenantId + ":";
         synchronized (localCache) {
             localCache.keySet().removeIf(k -> k.startsWith(prefix));
+        }
+    }
+
+    public void evictByKb(long tenantId, long kbId) {
+        localKbVersions.computeIfAbsent(kbId, k -> new AtomicLong(0L)).incrementAndGet();
+        if (redisTemplate != null) {
+            try {
+                redisTemplate.opsForValue().increment(KB_VER_PREFIX + kbId);
+            } catch (Exception ex) {
+                log.warn("递增 Redis 知识库版本失败: kbId={}, err={}", kbId, ex.getMessage());
+            }
+        }
+        String prefix = KEY_PREFIX + tenantId + ":" + kbId + ":";
+        synchronized (localCache) {
+            localCache.keySet().removeIf(k -> k.startsWith(prefix));
+        }
+    }
+
+    private void recordCacheMetric(String result) {
+        if (meterRegistry != null) {
+            Counter.builder("kb.semantic_cache.access").tag("result", result).register(meterRegistry).increment();
         }
     }
 

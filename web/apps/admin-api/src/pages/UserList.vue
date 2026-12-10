@@ -49,7 +49,28 @@
 
       <!-- Table -->
       <div v-if="loading" class="ai-topbar-progress" />
+      <AiMobileCardList
+        v-if="isMobile"
+        :data="tableData"
+        :loading="loading"
+        selectable
+        :title-prop="row => row.realName || row.username"
+        :status-prop="row => ({ label: row.status === 1 ? '正常' : '禁用', type: row.status === 1 ? 'success' : 'danger' })"
+        :fields="[
+          { label: '用户名', prop: 'username' },
+          { label: '手机号', prop: 'phone' },
+          { label: '单位', formatter: row => getDeptName(row.departmentId) },
+          { label: '角色', formatter: row => getRoleNames(row.roleIds) }
+        ]"
+        :row-actions="getRowActions"
+        :page-num="pageParams.pageNum"
+        :page-size="pageParams.pageSize"
+        :total="total"
+        @selection-change="handleSelectionChange"
+        @update:page-num="val => { pageParams.pageNum = val; handleCurrentChange(val); }"
+      />
       <el-table
+        v-else
         ref="tableRef"
         :data="tableData"
         class="tm-table ai-table"
@@ -112,7 +133,7 @@
       </el-table>
 
       <!-- Pagination -->
-      <div class="pagination-wrapper tm-pagination">
+      <div v-if="!isMobile" class="pagination-wrapper tm-pagination">
         <el-pagination
           v-model:current-page="pageParams.pageNum"
           v-model:page-size="pageParams.pageSize"
@@ -353,7 +374,9 @@ import { getRoleList } from '@web/shared/src/api/role';
 import { getRoleGroupList } from '@web/shared/src/api/roleGroup';
 import { getDeptTree } from '@web/shared/src/api/department';
 import { ElMessageBox } from 'element-plus';
-import { AiTableActions, computeTableActionColumnWidth } from '@web/shared';
+import { AiTableActions, AiMobileCardList, computeTableActionColumnWidth, useIsMobile } from '@web/shared';
+
+const { isMobile } = useIsMobile();
 
 const actionColumnWidth = computed(() => computeTableActionColumnWidth(tableData.value, getRowActions));
 import { notifySuccess, notifyError, notifyWarning } from '@web/shared/utils/notify';

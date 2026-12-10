@@ -1439,4 +1439,12 @@ onMounted(async () => {
   font-size: 12px;
   color: var(--ai-text-muted);
 }
+
+@media (max-width: 767.98px) {
+  .rag-config-grid,
+  .dept-picker-split {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+}
 </style>

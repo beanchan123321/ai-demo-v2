@@ -6,6 +6,7 @@ import co.elastic.clients.elasticsearch._types.query_dsl.Query;
 import co.elastic.clients.elasticsearch.core.SearchResponse;
 import co.elastic.clients.elasticsearch.core.search.Hit;
 import com.aidemo.api.kb.ingestion.config.IngestionProperties;
+import com.aidemo.api.kb.ingestion.pipeline.EmbeddingBlueGreenService;
 import com.aidemo.api.kb.retrieval.dto.RetrievalDtos;
 import com.aidemo.api.kb.retrieval.security.CypherSecurityValidator;
 import com.aidemo.common.exception.BusinessException;
@@ -22,16 +23,23 @@ import org.neo4j.driver.AuthTokens;
 import org.neo4j.driver.Driver;
 import org.neo4j.driver.GraphDatabase;
 import org.neo4j.driver.Session;
+import org.neo4j.driver.TransactionConfig;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
 import java.io.IOException;
 import java.net.URI;
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Phase 2 多库检索实现（ES + Milvus + Neo4j，严格带 tenantId 与 aclRoles 前置过滤）。
@@ -41,7 +49,8 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class HybridRetrievalStoreClient implements RetrievalStoreClient {
 
-    // Sonar S1192：ES 字段名提取常量
+    private static final Pattern CODE_TOKEN_PATTERN = Pattern.compile(
+            "([A-Za-z0-9]+[-_][A-Za-z0-9_-]+|[A-Za-z]{2,}\\d{2,}[A-Za-z0-9-]*)");
     private static final String FIELD_TENANT_ID = "tenant_id";
     private static final String FIELD_KB_ID = "kb_id";
     private static final String FIELD_CATEGORY_ID = "category_id";
@@ -54,10 +63,21 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
     private static final String FIELD_DOC_STATUS = "doc_status";
     private static final String FIELD_ORG_SCOPE = "org_scope";
     private static final String FIELD_VISIBLE_ROLES = "visible_roles";
+    private static final String FIELD_ACL_MODE = "acl_mode";
     private static final String FIELD_BIZ_ENTITY = "biz_entity";
+    private static final String FIELD_EFFECTIVE_DATE = "effective_date";
     private static final String STATUS_ACTIVE = "ACTIVE";
+    private static final int GRAPH_MAX_NODE_DEGREE = 50;
+    private static final Duration GRAPH_QUERY_TIMEOUT = Duration.ofMillis(1500);
 
     private final IngestionProperties properties;
+
+    @Autowired(required = false)
+    private StringRedisTemplate stringRedisTemplate;
+
+    public void setStringRedisTemplate(StringRedisTemplate stringRedisTemplate) {
+        this.stringRedisTemplate = stringRedisTemplate;
+    }
     private volatile ElasticsearchClient esClient;
     private volatile MilvusClientV2 milvusClient;
     private volatile Driver neo4jDriver;
@@ -109,6 +129,10 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
                     .size(topK)
                     .query(q -> q.bool(b -> b
                             .filter(filters)
+                            .mustNot(mn -> mn.terms(t -> t.field("governance_status").terms(tv -> tv.value(List.of(
+                                    co.elastic.clients.elasticsearch._types.FieldValue.of("STALE"),
+                                    co.elastic.clients.elasticsearch._types.FieldValue.of("DRAFT"),
+                                    co.elastic.clients.elasticsearch._types.FieldValue.of("ARCHIVED"))))))
                             .should(sh -> sh.match(m -> m.field("title").query(query).boost(3.0f)))
                             .should(sh -> sh.match(m -> m.field("aliases").query(query).boost(2.0f)))
                             .should(sh -> sh.match(m -> m.field("summary").query(query)))
@@ -137,14 +161,15 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
         return hits;
     }
 
-    /** ES 命中转 WikiHit（S1541：自 searchWiki 提取，语义不变） */
+    /** ES 命中转 WikiHit（保留原始 BM25 rawScore 与 topic_key/scope_key，废除自除伪归一化） */
     private static RetrievalDtos.WikiHit toWikiHit(Hit<Map> hit, Map<String, Object> src, double maxScore) {
         long wikiId = asLongStatic(src.get("wiki_id"), 0L);
         String title = String.valueOf(src.getOrDefault("title", ""));
         String summary = String.valueOf(src.getOrDefault("summary", ""));
         double rawScore = hit.score() != null ? hit.score() : 0.0;
-        double normalized = Math.min(1.0, rawScore / Math.max(maxScore, 5.0));
-        return new RetrievalDtos.WikiHit(wikiId, title, summary, normalized);
+        String topicKey = String.valueOf(src.getOrDefault("topic_key", ""));
+        String scopeKey = String.valueOf(src.getOrDefault("scope_key", ""));
+        return new RetrievalDtos.WikiHit(wikiId, title, summary, rawScore, topicKey, scopeKey);
     }
 
     /** BM25 查询前置过滤条件构建（强制 tenant_id + doc_status=ACTIVE + org_scope/visible_roles + 可选 biz_entity） */
@@ -154,6 +179,12 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
         List<Query> filters = new ArrayList<>();
         filters.add(Query.of(q -> q.term(t -> t.field(FIELD_TENANT_ID).value(tenantId))));
         filters.add(Query.of(q -> q.term(t -> t.field(FIELD_DOC_STATUS).value(STATUS_ACTIVE))));
+        String nowIso = LocalDateTime.now().toString();
+        filters.add(Query.of(q -> q.bool(eff -> eff
+                .should(sh -> sh.bool(nb -> nb.mustNot(mn -> mn.exists(e -> e.field(FIELD_EFFECTIVE_DATE)))))
+                .should(sh -> sh.term(t -> t.field(FIELD_EFFECTIVE_DATE).value("")))
+                .should(sh -> sh.range(r -> r.term(tr -> tr.field(FIELD_EFFECTIVE_DATE).lte(nowIso))))
+                .minimumShouldMatch("1"))));
         if (kbId != null) {
             filters.add(Query.of(q -> q.term(t -> t.field(FIELD_KB_ID).value(kbId))));
         } else if (kbIds != null && !kbIds.isEmpty()) {
@@ -164,31 +195,43 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
             filters.add(Query.of(q -> q.terms(t -> t.field(FIELD_CATEGORY_ID).terms(v -> v.value(
                     categoryIds.stream().map(FieldValue::of).toList())))));
         }
-        if (docIds != null && !docIds.isEmpty() && docIds.size() <= 2000) {
-            filters.add(Query.of(q -> q.terms(t -> t.field(FIELD_DOC_ID).terms(v -> v.value(
-                    docIds.stream().map(FieldValue::of).toList())))));
-        }
+        // 已废除 doc_id IN (...) 枚举，改用两层 ACL 标量下推（SPACE_INHERIT 继承空间权限；CUSTOM 校验角色/部门交集）
         Set<String> mergedRoles = mergeRoles(aclRoles, preFilter != null ? preFilter.visibleRoles() : null);
-        if (!mergedRoles.isEmpty()) {
-            filters.add(Query.of(q -> q.bool(ab -> ab
-                    .should(sh -> sh.term(t -> t.field("acl_roles").value("")))
-                    .should(sh -> sh.terms(t -> t.field("acl_roles").terms(v -> v.value(
-                            mergedRoles.stream().map(FieldValue::of).toList()))))
-                    .should(sh -> sh.terms(t -> t.field(FIELD_VISIBLE_ROLES).terms(v -> v.value(
-                            mergedRoles.stream().map(FieldValue::of).toList()))))
-                    .minimumShouldMatch("1"))));
-        }
-        if (preFilter != null && preFilter.orgScope() != null && !preFilter.orgScope().isEmpty()) {
-            filters.add(Query.of(q -> q.bool(ob -> ob
-                    .should(sh -> sh.bool(nb -> nb.mustNot(mn -> mn.exists(e -> e.field(FIELD_ORG_SCOPE)))))
-                    .should(sh -> sh.term(t -> t.field(FIELD_ORG_SCOPE).value("")))
-                    .should(sh -> sh.terms(t -> t.field(FIELD_ORG_SCOPE).terms(v -> v.value(
-                            preFilter.orgScope().stream().map(FieldValue::of).toList()))))
+        boolean hasOrgScope = preFilter != null && preFilter.orgScope() != null && !preFilter.orgScope().isEmpty();
+        if (!mergedRoles.isEmpty() || hasOrgScope) {
+            List<Query> customChecks = new ArrayList<>();
+            customChecks.add(Query.of(q -> q.term(t -> t.field(FIELD_ACL_MODE).value("CUSTOM"))));
+            if (!mergedRoles.isEmpty()) {
+                customChecks.add(Query.of(q -> q.bool(ab -> ab
+                        .should(sh -> sh.term(t -> t.field("acl_roles").value("")))
+                        .should(sh -> sh.terms(t -> t.field("acl_roles").terms(v -> v.value(
+                                mergedRoles.stream().map(FieldValue::of).toList()))))
+                        .should(sh -> sh.terms(t -> t.field(FIELD_VISIBLE_ROLES).terms(v -> v.value(
+                                mergedRoles.stream().map(FieldValue::of).toList()))))
+                        .minimumShouldMatch("1"))));
+            }
+            if (hasOrgScope) {
+                customChecks.add(Query.of(q -> q.bool(ob -> ob
+                        .should(sh -> sh.bool(nb -> nb.mustNot(mn -> mn.exists(e -> e.field(FIELD_ORG_SCOPE)))))
+                        .should(sh -> sh.term(t -> t.field(FIELD_ORG_SCOPE).value("")))
+                        .should(sh -> sh.terms(t -> t.field(FIELD_ORG_SCOPE).terms(v -> v.value(
+                                preFilter.orgScope().stream().map(FieldValue::of).toList()))))
+                        .minimumShouldMatch("1"))));
+            }
+            filters.add(Query.of(q -> q.bool(aclBool -> aclBool
+                    .should(sh -> sh.term(t -> t.field(FIELD_ACL_MODE).value("SPACE_INHERIT")))
+                    .should(sh -> sh.term(t -> t.field(FIELD_ACL_MODE).value("")))
+                    .should(sh -> sh.bool(nb -> nb.mustNot(mn -> mn.exists(e -> e.field(FIELD_ACL_MODE)))))
+                    .should(sh -> sh.bool(cb -> cb.must(customChecks)))
                     .minimumShouldMatch("1"))));
         }
         if (preFilter != null && StringUtils.hasText(preFilter.bizEntity())) {
             String entityVal = preFilter.bizEntity().trim();
             filters.add(Query.of(q -> q.term(t -> t.field(FIELD_BIZ_ENTITY).value(entityVal))));
+        }
+        if (preFilter != null && StringUtils.hasText(preFilter.scopeKey())) {
+            String scopeVal = preFilter.scopeKey().trim();
+            filters.add(Query.of(q -> q.term(t -> t.field("scope_key.keyword").value(scopeVal))));
         }
         return filters;
     }
@@ -204,7 +247,7 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
         return merged;
     }
 
-    /** ES 命中转 ChunkCandidate（S1541：自 searchBm25 提取，语义不变） */
+    /** ES 命中转 ChunkCandidate（含 section_path 供 WindowIntervalMerger 跨节分隔） */
     private static RetrievalDtos.ChunkCandidate toChunkCandidate(Hit<Map> hit) {
         Map<String, Object> src = hit.source();
         return new RetrievalDtos.ChunkCandidate(
@@ -214,7 +257,8 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
                 String.valueOf(src.getOrDefault(FIELD_WINDOW_CONTENT, "")),
                 asIntStatic(src.get(FIELD_WINDOW_START), 0),
                 asIntStatic(src.get(FIELD_WINDOW_END), 0),
-                hit.score() != null ? hit.score() : 0.0
+                hit.score() != null ? hit.score() : 0.0,
+                String.valueOf(src.getOrDefault("section_path", ""))
         );
     }
 
@@ -229,13 +273,16 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
             String cypher = hops == 1
                     ? """
                       MATCH (s:KbEntity {tenant_id: $tenantId})-[r:KB_REL {tenant_id: $tenantId}]->(t:KbEntity)
-                      WHERE s.canonical_name IN $entities OR t.canonical_name IN $entities
+                      WHERE s.canonical_name IN $entities
+                        AND COUNT { (s)-[:KB_REL {tenant_id: $tenantId}]-() } <= $maxDegree
                       RETURN s.canonical_name + ' -[' + r.relation_code + ']-> ' + t.canonical_name AS path
                       LIMIT 15
                       """
                     : """
                       MATCH (s:KbEntity {tenant_id: $tenantId})-[r1:KB_REL {tenant_id: $tenantId}]->(m:KbEntity)
-                      WHERE s.canonical_name IN $entities OR m.canonical_name IN $entities
+                      WHERE s.canonical_name IN $entities
+                        AND COUNT { (s)-[:KB_REL {tenant_id: $tenantId}]-() } <= $maxDegree
+                        AND COUNT { (m)-[:KB_REL {tenant_id: $tenantId}]-() } <= $maxDegree
                       OPTIONAL MATCH (m)-[r2:KB_REL {tenant_id: $tenantId}]->(t:KbEntity)
                       RETURN CASE WHEN t IS NULL
                         THEN s.canonical_name + ' -[' + r1.relation_code + ']-> ' + m.canonical_name
@@ -244,8 +291,11 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
                       LIMIT 20
                       """;
             CypherSecurityValidator.validateReadOnly(cypher);
-            return session.executeRead(tx -> tx.run(cypher, Map.of("tenantId", tenantId, "entities", entities))
-                    .list(rec -> rec.get("path").asString()));
+            TransactionConfig txConfig = TransactionConfig.builder().withTimeout(GRAPH_QUERY_TIMEOUT).build();
+            return session.executeRead(
+                    tx -> tx.run(cypher, Map.of("tenantId", tenantId, "entities", entities, "maxDegree", GRAPH_MAX_NODE_DEGREE))
+                            .list(rec -> rec.get("path").asString()),
+                    txConfig);
         } catch (Exception ex) {
             log.warn("查询 Neo4j 子图失败: {}", ex.getMessage());
             return List.of();
@@ -296,20 +346,11 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
             if (!client.indices().exists(e -> e.index(chunkIndex)).value()) {
                 return List.of();
             }
-            List<Query> filters = buildChunkFilters(tenantId, kbId, kbIds, categoryIds, docIds, aclRoles, preFilter);
-            float titleBoost = preFilter != null && preFilter.titleBoostOnFallback() ? 5.0f : 3.0f;
-            float tagsBoost = preFilter != null && preFilter.titleBoostOnFallback() ? 4.0f : 3.0f;
-
+            Query bm25Query = buildBm25Query(tenantId, kbId, kbIds, categoryIds, docIds, aclRoles, preFilter, query);
             SearchResponse<Map> resp = client.search(s -> s
                     .index(chunkIndex)
                     .size(topK)
-                    .query(q -> q.bool(b -> b
-                            .filter(filters)
-                            .should(sh -> sh.match(m -> m.field("title").query(query).boost(titleBoost)))
-                            .should(sh -> sh.match(m -> m.field("tags").query(query).boost(tagsBoost)))
-                            .should(sh -> sh.match(m -> m.field("content").query(query).boost(2.0f)))
-                            .should(sh -> sh.match(m -> m.field(FIELD_WINDOW_CONTENT).query(query)))
-                            .minimumShouldMatch("1"))), Map.class);
+                    .query(bm25Query), Map.class);
 
             List<RetrievalDtos.ChunkCandidate> list = new ArrayList<>();
             for (Hit<Map> hit : resp.hits().hits()) {
@@ -324,6 +365,48 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
             log.warn("检索 ES kb_chunk_idx 失败: {}", ex.getMessage());
             return List.of();
         }
+    }
+
+    /** 构建 BM25 查询 DSL：保留两层 ACL 过滤，纳入 section_path/scope_key 提权，并对编码/型号叠加 .code/.keyword 精确提权。 */
+    public static Query buildBm25Query(long tenantId, Long kbId, List<Long> kbIds, List<Long> categoryIds,
+                                     List<Long> docIds, Set<String> aclRoles, RetrievalDtos.PreFilter preFilter,
+                                     String query) {
+        List<Query> filters = buildChunkFilters(tenantId, kbId, kbIds, categoryIds, docIds, aclRoles, preFilter);
+        float titleBoost = preFilter != null && preFilter.titleBoostOnFallback() ? 5.0f : 3.0f;
+        float tagsBoost = preFilter != null && preFilter.titleBoostOnFallback() ? 4.0f : 3.0f;
+        List<String> codeTokens = extractCodeTokens(query);
+
+        return Query.of(q -> q.bool(b -> {
+            b.filter(filters)
+                    .should(sh -> sh.match(m -> m.field("title").query(query).boost(titleBoost)))
+                    .should(sh -> sh.match(m -> m.field("tags").query(query).boost(tagsBoost)))
+                    .should(sh -> sh.match(m -> m.field("section_path").query(query).boost(2.5f)))
+                    .should(sh -> sh.match(m -> m.field("scope_key").query(query).boost(2.5f)))
+                    .should(sh -> sh.match(m -> m.field("content").query(query).boost(2.0f)))
+                    .should(sh -> sh.match(m -> m.field(FIELD_WINDOW_CONTENT).query(query)));
+            for (String code : codeTokens) {
+                b.should(sh -> sh.match(m -> m.field("title.code").query(code).boost(6.0f)))
+                        .should(sh -> sh.matchPhrase(m -> m.field("content.code").query(code).boost(5.0f)))
+                        .should(sh -> sh.term(t -> t.field("scope_key.keyword").value(code).boost(6.0f)))
+                        .should(sh -> sh.prefix(p -> p.field("scope_key.keyword").value(code).boost(4.0f)));
+            }
+            return b.minimumShouldMatch("1");
+        }));
+    }
+
+    public static List<String> extractCodeTokens(String query) {
+        if (!StringUtils.hasText(query)) {
+            return List.of();
+        }
+        List<String> tokens = new ArrayList<>();
+        Matcher matcher = CODE_TOKEN_PATTERN.matcher(query);
+        while (matcher.find()) {
+            String token = matcher.group(1);
+            if (!tokens.contains(token)) {
+                tokens.add(token);
+            }
+        }
+        return tokens;
     }
 
     @Override
@@ -363,13 +446,15 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
         if (!properties.getMilvus().isEnabled() || queryVector == null || queryVector.length == 0) {
             return List.of();
         }
-        String collection = properties.getMilvus().getCollection();
+        String collection = resolveActiveCollection();
+        String activeModelVersion = resolveActiveModelVersion();
         try {
             MilvusClientV2 milvus = getMilvusClient();
             if (!Boolean.TRUE.equals(milvus.hasCollection(HasCollectionReq.builder().collectionName(collection).build()))) {
                 return List.of();
             }
-            String filter = buildMilvusFilter(tenantId, kbId, kbIds, categoryIds, docIds, aclRoles, preFilter);
+            String filter = buildMilvusFilter(
+                    tenantId, kbId, kbIds, categoryIds, docIds, aclRoles, preFilter, activeModelVersion);
 
             SearchResp resp = milvus.search(SearchReq.builder()
                     .collectionName(collection)
@@ -387,11 +472,51 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
         }
     }
 
+    private String resolveActiveCollection() {
+        if (stringRedisTemplate != null) {
+            try {
+                String remote = stringRedisTemplate.opsForValue().get(EmbeddingBlueGreenService.REDIS_KEY_ACTIVE_COLLECTION);
+                if (StringUtils.hasText(remote)) {
+                    return remote.trim();
+                }
+            } catch (Exception ex) {
+                log.debug("读取 Redis 蓝绿激活集合失败，降级本地配置: err={}", ex.getMessage());
+            }
+        }
+        return properties.getMilvus().getCollection();
+    }
+
+    private String resolveActiveModelVersion() {
+        if (stringRedisTemplate != null) {
+            try {
+                String remote = stringRedisTemplate.opsForValue().get(EmbeddingBlueGreenService.REDIS_KEY_ACTIVE_MODEL_VERSION);
+                if (StringUtils.hasText(remote)) {
+                    return remote.trim();
+                }
+            } catch (Exception ex) {
+                log.debug("读取 Redis 蓝绿激活模型版本失败，降级本地配置: err={}", ex.getMessage());
+            }
+        }
+        return properties.getMilvus().getActiveModelVersion();
+    }
+
     /** 构建 Milvus 标量前置硬过滤表达式（强制 tenant_id + doc_status=ACTIVE + org_scope/visible_roles + 可选 biz_entity） */
     public static String buildMilvusFilter(long tenantId, Long kbId, List<Long> kbIds, List<Long> categoryIds,
                                     List<Long> docIds, Set<String> aclRoles, RetrievalDtos.PreFilter preFilter) {
+        return buildMilvusFilter(tenantId, kbId, kbIds, categoryIds, docIds, aclRoles, preFilter, null);
+    }
+
+    /** 构建 Milvus 标量前置硬过滤表达式（含 embedding_model_version 隔离防跨模型向量混检）。 */
+    public static String buildMilvusFilter(long tenantId, Long kbId, List<Long> kbIds, List<Long> categoryIds,
+                                    List<Long> docIds, Set<String> aclRoles, RetrievalDtos.PreFilter preFilter,
+                                    String activeModelVersion) {
+        String nowIso = LocalDateTime.now().toString();
         StringBuilder filter = new StringBuilder("tenant_id == ").append(tenantId)
-                .append(" && doc_status == \"").append(STATUS_ACTIVE).append("\"");
+                .append(" && doc_status == \"").append(STATUS_ACTIVE).append("\"")
+                .append(" && (effective_date == \"\" || effective_date <= \"").append(nowIso).append("\")");
+        if (StringUtils.hasText(activeModelVersion)) {
+            filter.append(" && embedding_model_version == \"").append(escapeMilvusStr(activeModelVersion.trim())).append("\"");
+        }
         if (kbId != null) {
             filter.append(" && kb_id == ").append(kbId);
         } else if (kbIds != null && !kbIds.isEmpty()) {
@@ -400,18 +525,24 @@ public class HybridRetrievalStoreClient implements RetrievalStoreClient {
         if (categoryIds != null && !categoryIds.isEmpty()) {
             filter.append(" && category_id in ").append(categoryIds);
         }
-        if (docIds != null && !docIds.isEmpty() && docIds.size() <= 2000) {
-            filter.append(" && doc_id in ").append(docIds);
-        }
+        // 已废除 doc_id in [...] 枚举，改用两层 ACL 标量下推
         Set<String> mergedRoles = mergeRoles(aclRoles, preFilter != null ? preFilter.visibleRoles() : null);
-        if (!mergedRoles.isEmpty()) {
-            filter.append(buildAclRoleFilter(mergedRoles));
-        }
-        if (preFilter != null && preFilter.orgScope() != null && !preFilter.orgScope().isEmpty()) {
-            filter.append(buildOrgScopeFilter(preFilter.orgScope()));
+        boolean hasOrgScope = preFilter != null && preFilter.orgScope() != null && !preFilter.orgScope().isEmpty();
+        if (!mergedRoles.isEmpty() || hasOrgScope) {
+            filter.append(" && (acl_mode == \"SPACE_INHERIT\" || acl_mode == \"\" || (acl_mode == \"CUSTOM\"");
+            if (!mergedRoles.isEmpty()) {
+                filter.append(buildAclRoleFilter(mergedRoles));
+            }
+            if (hasOrgScope) {
+                filter.append(buildOrgScopeFilter(preFilter.orgScope()));
+            }
+            filter.append("))");
         }
         if (preFilter != null && StringUtils.hasText(preFilter.bizEntity())) {
             filter.append(" && biz_entity == \"").append(escapeMilvusStr(preFilter.bizEntity().trim())).append("\"");
+        }
+        if (preFilter != null && StringUtils.hasText(preFilter.scopeKey())) {
+            filter.append(" && scope_key == \"").append(escapeMilvusStr(preFilter.scopeKey().trim())).append("\"");
         }
         return filter.toString();
     }

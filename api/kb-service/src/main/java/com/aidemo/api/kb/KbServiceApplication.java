@@ -24,7 +24,8 @@ import org.springframework.context.annotation.Import;
         "com.aidemo.api.kb.base.mapper",
         "com.aidemo.api.kb.ontology.mapper",
         "com.aidemo.api.kb.eval.mapper",
-        "com.aidemo.api.kb.internal.mapper"
+        "com.aidemo.api.kb.internal.mapper",
+        "com.aidemo.api.kb.retrieval.mapper"
 })
 public class KbServiceApplication {
 

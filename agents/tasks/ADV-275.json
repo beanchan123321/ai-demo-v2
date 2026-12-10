@@ -1,0 +1,44 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-275",
+  "from": "controller",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "修复 kb-service 检索拒答、Rerank 降级、删除/归档即时清理、孤儿游标扫描与双库并行写入 5 项边界隐患",
+  "acceptance": [
+    {"id": "AC-1", "input": "KbRetrievalService & KbChatService", "expected": "空召回/过滤后空候选立即置 rejected=true 短路拒答；非空候选（含1~5条）统一进入精排或相关性阈值校验"},
+    {"id": "AC-2", "input": "KbRetrievalService & KbRagTraceService", "expected": "Rerank 异常/超时返回 degraded=true 且不伪造 1.0，回退向量相似度阈值执行兜底拒答并记录降级状态至 Trace"},
+    {"id": "AC-3", "input": "KbDocumentService & KbSyncCompensationJob", "expected": "delete/archive/expire/newVersion 软删后立即投递高优外部索引清理任务；reconcileTenantOrphans 移除 2000 上限改用游标分页"},
+    {"id": "AC-4", "input": "KbSyncCompensationJob & KbDualLaneDispatcher", "expected": "compensate 仅检测补发/重置 kb_async_task，统一 MAX_RETRIES=5 消除与快通道并发重跑竞争"},
+    {"id": "AC-5", "input": "KbIngestionOrchestrator#writeVectorStores", "expected": "Milvus 与 ES 并行写入并等待全部完成，任一失败即抛异常进入幂等重试"}
+  ],
+  "scope": {
+    "write": [
+      "api/kb-service/**",
+      "agents/tasks/ADV-275.json",
+      "agents/tasks/.active-task.json"
+    ],
+    "forbidden": ["gateway/**", "common/**", "web/**", "pom.xml"]
+  },
+  "context": ["AGENTS.md"],
+  "verify": ["test"],
+  "workflow": "java-spring-change",
+  "standards": [
+    {"id": "STD-BACKEND", "version": "1.0.0", "status": "APPROVED"}
+  ],
+  "outputs": [],
+  "independent_reviewer": "acceptance",
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-128",
+    "story_key": null,
+    "task_key": "ADV-275",
+    "status": "DONE",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-07",
+    "verification": ["jql"],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "PASS"
+}

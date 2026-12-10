@@ -170,6 +170,9 @@ class KbPhase0SecurityGovernanceTest {
                 argThat(pf -> pf != null && pf.bizEntity() == null && pf.titleBoostOnFallback()),
                 any(), anyInt()))
                 .thenReturn(List.of());
+        AiGatewayClient.RerankResult rrOk = new AiGatewayClient.RerankResult();
+        rrOk.setResults(List.of(new AiGatewayClient.RerankItem(0, 0.88)));
+        when(aiClient.rerank(eq(1L), anyString(), anyString(), anyList(), anyInt())).thenReturn(rrOk);
 
         RetrievalDtos.RetrievalContext ctx = service.retrieve(1L, Set.of("ROLE_DEV"), 10L, null, "Java开发晋升条件");
         assertTrue(ctx.getTrace().isEntityFilterFallback());
@@ -219,8 +222,10 @@ class KbPhase0SecurityGovernanceTest {
         job.setGraphStoreWriter(graphWriter);
 
         when(docMapper.selectAllActiveDocIdsByTenant(1L)).thenReturn(List.of(10L));
-        when(vecWriter.listIndexedDocIds(1L, 2000)).thenReturn(Set.of(10L, 999L));
-        when(esWriter.listIndexedDocIds(1L, 2000)).thenReturn(Set.of(10L, 888L));
+        when(vecWriter.listIndexedDocIdsPage(1L, 0L, 500))
+                .thenReturn(new VectorStoreWriter.DocIdPage(Set.of(10L, 999L), 100L, false));
+        when(esWriter.listIndexedDocIdsPage(1L, 0L, 500))
+                .thenReturn(new VectorStoreWriter.DocIdPage(Set.of(10L, 888L), 100L, false));
 
         int cleaned = job.reconcileTenantOrphans(1L);
         assertEquals(2, cleaned);

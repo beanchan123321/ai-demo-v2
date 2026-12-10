@@ -1,4 +1,5 @@
 package com.aidemo.api.warehouse.vo;
+import com.aidemo.api.warehouse.semantic.compiler.MqlQuery;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Data;
 import java.util.List;
@@ -41,6 +42,16 @@ public class QueryResponse {
     private String summary;
     /** 实际执行的 SQL（调试用，生产可关闭） */
     private String sql;
+    /** 语义层扩展：查询来源（SEMANTIC / DATASET） */
+    private String querySource;
+    /** 语义层扩展：实际执行的 MQL（DATASET 路径时为 null） */
+    private MqlQuery appliedMql;
+    /** 语义层扩展：命中的指标口径说明列表 */
+    private List<MetricDefinitionMeta> metricDefinitions;
+    /** 语义层扩展：明细下钻上下文 */
+    private DrilldownContext drilldownContext;
+    /** 语义层扩展：关联的 Ontology 对象绑定 */
+    private List<OntologyBindingRef> ontologyBindings;
     /** 结果列元数据 */
     @Data
     public static class FieldMeta {
@@ -63,5 +74,85 @@ public class QueryResponse {
         private Object max;
         private Double avg;
         private Long totalCount;
+    }
+
+    @Data
+    public static class MetricDefinitionMeta {
+        private String code;
+        private String name;
+        private String formulaDesc;
+        private String unit;
+        public MetricDefinitionMeta() {}
+        public MetricDefinitionMeta(String code, String name, String formulaDesc, String unit) {
+            this.code = code;
+            this.name = name;
+            this.formulaDesc = formulaDesc;
+            this.unit = unit;
+        }
+    }
+
+    @Data
+    public static class DrilldownFilter {
+        private String field;
+        private String dimCode;
+        private String op;
+        private Object value;
+        public DrilldownFilter() {}
+        public DrilldownFilter(String field, String op, Object value) {
+            this(field, field, op, value);
+        }
+        public DrilldownFilter(String field, String dimCode, String op, Object value) {
+            this.field = field;
+            this.dimCode = dimCode;
+            this.op = op;
+            this.value = value;
+        }
+    }
+
+    @Data
+    public static class DrilldownTimeRange {
+        private String field;
+        private String dimCode;
+        private String start;
+        private String end;
+        public DrilldownTimeRange() {}
+        public DrilldownTimeRange(String field, String start, String end) {
+            this(field, field, start, end);
+        }
+        public DrilldownTimeRange(String field, String dimCode, String start, String end) {
+            this.field = field;
+            this.dimCode = dimCode;
+            this.start = start;
+            this.end = end;
+        }
+    }
+
+    @Data
+    public static class DrilldownContext {
+        private boolean supported;
+        private Long datasetId;
+        private String metricCode;
+        private List<DrilldownFilter> appliedFilters;
+        private DrilldownTimeRange timeRange;
+        public DrilldownContext() {}
+        public DrilldownContext(boolean supported, Long datasetId, String metricCode,
+                                List<DrilldownFilter> appliedFilters, DrilldownTimeRange timeRange) {
+            this.supported = supported;
+            this.datasetId = datasetId;
+            this.metricCode = metricCode;
+            this.appliedFilters = appliedFilters;
+            this.timeRange = timeRange;
+        }
+    }
+
+    @Data
+    public static class OntologyBindingRef {
+        private String dimCode;
+        private String ontologyObjectCode;
+        public OntologyBindingRef() {}
+        public OntologyBindingRef(String dimCode, String ontologyObjectCode) {
+            this.dimCode = dimCode;
+            this.ontologyObjectCode = ontologyObjectCode;
+        }
     }
 }

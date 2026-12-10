@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.kb.base.mapper.KbAsyncTaskMapper">
+
+    <insert id="upsertPending">
+        INSERT INTO kb_async_task (id, tenant_id, doc_id, doc_version, wiki_page_id, lane, task_type, status, retry_count)
+        VALUES (#{id}, #{tenantId}, #{docId}, #{docVersion}, #{wikiPageId}, #{lane}, #{taskType}, 'PENDING', 0)
+        ON DUPLICATE KEY UPDATE
+            status = IF(status = 'SUCCEEDED', 'SUCCEEDED', 'PENDING'),
+            next_retry_at = NULL,
+            error_msg = NULL,
+            updated_at = CURRENT_TIMESTAMP(3)
+    </insert>
+
+    <select id="selectByIdemKey" resultType="com.aidemo.api.kb.base.entity.KbAsyncTask">
+        SELECT * FROM kb_async_task
+        WHERE tenant_id = #{tenantId}
+          AND lane = #{lane}
+          AND task_type = #{taskType}
+          AND doc_id = #{docId}
+          AND doc_version = #{docVersion}
+          AND wiki_page_id = #{wikiPageId}
+        LIMIT 1
+    </select>
+
+    <update id="casClaimRunning">
+        UPDATE kb_async_task
+        SET status = 'RUNNING',
+            locked_by = #{lockedBy},
+            lease_expire_at = #{leaseExpireAt},
+            updated_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{id} AND status IN ('PENDING', 'FAILED')
+    </update>
+
+    <update id="resetStaleToPending">
+        UPDATE kb_async_task
+        SET status = 'PENDING',
+            next_retry_at = NULL,
+            lease_expire_at = NULL,
+            locked_by = NULL,
+            updated_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{id} AND status IN ('RUNNING', 'FAILED')
+    </update>
+
+    <update id="markSucceeded">
+        UPDATE kb_async_task
+        SET status = 'SUCCEEDED',
+            error_msg = NULL,
+            next_retry_at = NULL,
+            lease_expire_at = NULL,
+            locked_by = NULL,
+            updated_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{id}
+    </update>
+
+    <update id="markFailed">
+        UPDATE kb_async_task
+        SET status = #{status},
+            retry_count = #{retryCount},
+            next_retry_at = #{nextRetryAt},
+            lease_expire_at = NULL,
+            locked_by = NULL,
+            error_msg = #{errorMsg},
+            updated_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{id}
+    </update>
+
+    <select id="selectDueTasks" resultType="com.aidemo.api.kb.base.entity.KbAsyncTask">
+        SELECT * FROM kb_async_task
+        WHERE lane = #{lane}
+          AND status IN ('PENDING', 'FAILED')
+          AND (next_retry_at IS NULL OR next_retry_at &lt;= CURRENT_TIMESTAMP(3))
+        ORDER BY updated_at ASC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectRunningTenantCounts" resultType="java.util.Map">
+        SELECT tenant_id AS tenantId, COUNT(*) AS cnt
+        FROM kb_async_task
+        WHERE lane = #{lane} AND status = 'RUNNING'
+        GROUP BY tenant_id
+    </select>
+
+    <select id="selectExpiredLeases" resultType="com.aidemo.api.kb.base.entity.KbAsyncTask">
+        SELECT * FROM kb_async_task
+        WHERE status = 'RUNNING'
+          AND lease_expire_at IS NOT NULL
+          AND lease_expire_at &lt; CURRENT_TIMESTAMP(3)
+        ORDER BY lease_expire_at ASC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectById" resultType="com.aidemo.api.kb.base.entity.KbAsyncTask">
+        SELECT * FROM kb_async_task WHERE id = #{id} LIMIT 1
+    </select>
+
+    <select id="selectDeadTasks" resultType="com.aidemo.api.kb.base.entity.KbAsyncTask">
+        SELECT * FROM kb_async_task
+        WHERE status = 'DEAD'
+        <if test="tenantId != null"> AND tenant_id = #{tenantId}</if>
+        ORDER BY updated_at DESC, id DESC
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countDeadTasksByTenant" resultType="long">
+        SELECT COUNT(*) FROM kb_async_task
+        WHERE status = 'DEAD'
+        <if test="tenantId != null"> AND tenant_id = #{tenantId}</if>
+    </select>
+
+    <update id="replayDeadTask">
+        UPDATE kb_async_task
+        SET status = 'PENDING',
+            retry_count = 0,
+            next_retry_at = NULL,
+            lease_expire_at = NULL,
+            locked_by = NULL,
+            error_msg = NULL,
+            updated_at = CURRENT_TIMESTAMP(3)
+        WHERE id = #{id} AND tenant_id = #{tenantId} AND status = 'DEAD'
+    </update>
+
+    <select id="countDeadTasks" resultType="long">
+        SELECT COUNT(*) FROM kb_async_task WHERE status = 'DEAD'
+    </select>
+</mapper>

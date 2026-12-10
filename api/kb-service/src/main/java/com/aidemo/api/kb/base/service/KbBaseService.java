@@ -32,6 +32,12 @@ public class KbBaseService {
     private final SnowflakeIdGenerator idGenerator;
     private OrgScopeService orgScopeService;
     private KbAclDeptMapper aclDeptMapper;
+    private com.aidemo.api.kb.retrieval.cache.KbSemanticCacheService semanticCacheService;
+
+    @Autowired(required = false)
+    public void setSemanticCacheService(com.aidemo.api.kb.retrieval.cache.KbSemanticCacheService semanticCacheService) {
+        this.semanticCacheService = semanticCacheService;
+    }
 
     public KbBaseService(KbBaseMapper baseMapper, KbCategoryMapper categoryMapper,
                          KbDocumentMapper documentMapper, SnowflakeIdGenerator idGenerator) {
@@ -81,6 +87,10 @@ public class KbBaseService {
         baseMapper.update(e);
         saveBaseAclDepts(e.getTenantId(), e.getId(), req.aclDeptIds());
         cascadePruneDocumentShareAcl(e, req.aclDeptIds());
+        if (semanticCacheService != null) {
+            semanticCacheService.evictByKb(e.getTenantId(), e.getId());
+            semanticCacheService.evictByTenant(e.getTenantId());
+        }
         log.info("更新知识库空间: tenantId={}, kbId={}, ragTopK={}, rerank={}",
                 e.getTenantId(), e.getId(), e.getRagTopK(), e.getRagRerankEnabled());
         return enrichAclLists(e);

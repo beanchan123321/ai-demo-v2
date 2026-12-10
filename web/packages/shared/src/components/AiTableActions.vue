@@ -37,7 +37,7 @@
       </el-button>
     </template>
     <el-dropdown
-      v-if="layout.hasMenu"
+      v-if="layout.hasMenu && !isMobile"
       trigger="click"
       popper-class="ai-table-actions__menu"
       @command="onCommand"
@@ -87,6 +87,19 @@
         </el-dropdown-menu>
       </template>
     </el-dropdown>
+    <el-button
+      v-else-if="layout.hasMenu && isMobile"
+      class="ai-btn-ghost ai-btn-ghost--primary ai-table-actions__more"
+      @click="sheetOpen = true"
+    >
+      <span>更多</span>
+    </el-button>
+    <AiMobileActionSheet
+      v-if="isMobile"
+      v-model="sheetOpen"
+      :actions="layout.menu"
+      @select="emitAction"
+    />
   </span>
 </template>
 
@@ -94,6 +107,8 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { ElButton, ElDropdown, ElDropdownItem, ElDropdownMenu, ElIcon, ElTooltip } from 'element-plus';
 import { computeTableActionLayout } from '../utils/tableActions';
+import { useIsMobile } from '../composables/useIsMobile';
+import AiMobileActionSheet from './AiMobileActionSheet.vue';
 
 const props = defineProps({
   actions: { type: Array, default: () => [] },
@@ -106,11 +121,13 @@ const emit = defineEmits(['action', 'menu-open-change']);
 const rootRef = ref(null);
 const windowWidth = ref(typeof window !== 'undefined' ? window.innerWidth : 1280);
 const menuOpen = ref(false);
+const sheetOpen = ref(false);
+const { isMobile } = useIsMobile();
 let resizeTimer = null;
 
 const layout = computed(() => computeTableActionLayout(props.actions, {
   viewportWidth: props.viewportWidth ?? windowWidth.value,
-  maxVisible: props.maxVisible
+  maxVisible: isMobile.value ? 2 : props.maxVisible
 }));
 
 const itemIndex = computed(() => new Map(

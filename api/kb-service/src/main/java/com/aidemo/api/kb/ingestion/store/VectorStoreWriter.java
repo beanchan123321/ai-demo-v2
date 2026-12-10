@@ -30,8 +30,42 @@ public interface VectorStoreWriter {
             String orgScope,
             String visibleRoles,
             double authorityScore,
-            String embeddingModelVersion
+            String embeddingModelVersion,
+            String topicKey,
+            String scopeKey,
+            String aclMode,
+            String aclUsers,
+            String permBucketHash
     ) {
+        /** 向后兼容 20 参构造器（默认值填充 Step 1 扩展字段）。 */
+        public VectorChunkRecord(
+                long chunkId,
+                long docId,
+                long kbId,
+                long categoryId,
+                long tenantId,
+                String aclRoles,
+                String windowContent,
+                int windowStart,
+                int windowEnd,
+                float[] vector,
+                String docTitle,
+                String tags,
+                String bizEntity,
+                int docVersion,
+                String effectiveDate,
+                String docStatus,
+                String orgScope,
+                String visibleRoles,
+                double authorityScore,
+                String embeddingModelVersion
+        ) {
+            this(chunkId, docId, kbId, categoryId, tenantId, aclRoles, windowContent,
+                    windowStart, windowEnd, vector, docTitle, tags, bizEntity, docVersion,
+                    effectiveDate, docStatus, orgScope, visibleRoles, authorityScore,
+                    embeddingModelVersion, "", "", "SPACE_INHERIT", "", "");
+        }
+
         /** 向后兼容 10 参构造器（默认值填充 P0 元数据）。 */
         public VectorChunkRecord(
                 long chunkId,
@@ -47,7 +81,8 @@ public interface VectorStoreWriter {
         ) {
             this(chunkId, docId, kbId, categoryId, tenantId, aclRoles, windowContent,
                     windowStart, windowEnd, vector, "", "", "", 1, "", "ACTIVE",
-                    "", aclRoles != null ? aclRoles : "", 1.0, "v1");
+                    "", aclRoles != null ? aclRoles : "", 1.0, "v1",
+                    "", "", "SPACE_INHERIT", "", "");
         }
 
         @Override
@@ -73,6 +108,11 @@ public interface VectorStoreWriter {
                     && Objects.equals(orgScope, other.orgScope)
                     && Objects.equals(visibleRoles, other.visibleRoles)
                     && Objects.equals(embeddingModelVersion, other.embeddingModelVersion)
+                    && Objects.equals(topicKey, other.topicKey)
+                    && Objects.equals(scopeKey, other.scopeKey)
+                    && Objects.equals(aclMode, other.aclMode)
+                    && Objects.equals(aclUsers, other.aclUsers)
+                    && Objects.equals(permBucketHash, other.permBucketHash)
                     && Arrays.equals(vector, other.vector);
         }
 
@@ -81,7 +121,7 @@ public interface VectorStoreWriter {
             int result = Objects.hash(chunkId, docId, kbId, categoryId, tenantId,
                     aclRoles, windowContent, windowStart, windowEnd, docTitle, tags,
                     bizEntity, docVersion, effectiveDate, docStatus, orgScope, visibleRoles,
-                    authorityScore, embeddingModelVersion);
+                    authorityScore, embeddingModelVersion, topicKey, scopeKey, aclMode, aclUsers, permBucketHash);
             return 31 * result + Arrays.hashCode(vector);
         }
 
@@ -97,6 +137,11 @@ public interface VectorStoreWriter {
 
     void deleteByDoc(long tenantId, long docId);
 
+    /** 清理指定文档除 keepDocVersion 之外的历史版本向量（用于零黑洞版本切换后置清理）。 */
+    default void deleteByDocExceptVersion(long tenantId, long docId, int keepDocVersion) {
+        // 默认空实现以兼容测试替身
+    }
+
     void upsertChunks(List<VectorChunkRecord> records);
 
     /** 同步更新指定文档在向量库中的 doc_status（如 ACTIVE -> DEPRECATED）。 */
@@ -104,9 +149,25 @@ public interface VectorStoreWriter {
         // 默认空实现以兼容测试替身
     }
 
+    /** 仅原地覆盖文档在 Milvus 中的 ACL 标量字段，不重跑 Embedding。 */
+    default void updateDocAcl(long tenantId, long docId, String aclMode, String aclRoles,
+                              String visibleRoles, String orgScope, String aclUsers, String permBucketHash) {
+        // 默认空实现以兼容测试替身
+    }
+
+    record DocIdPage(Set<Long> docIds, long nextCursor, boolean hasMore) {}
+
     /** 采样/列举指定租户在向量库中存在的 doc_id，用于四库对账清理孤儿切片。 */
     default Set<Long> listIndexedDocIds(long tenantId, int limit) {
         return Set.of();
+    }
+
+    /** 游标分页列举指定租户在向量库中存在的 doc_id，避免大租户截断。 */
+    default DocIdPage listIndexedDocIdsPage(long tenantId, long afterChunkId, int pageSize) {
+        if (afterChunkId > 0L) {
+            return new DocIdPage(Set.of(), afterChunkId, false);
+        }
+        return new DocIdPage(listIndexedDocIds(tenantId, pageSize), 0L, false);
     }
 
     /** 蓝绿重建专用：向指定目标集合写入向量记录。 */

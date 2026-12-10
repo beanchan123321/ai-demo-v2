@@ -155,5 +155,10 @@ export function encryptRequestConfig(config) {
   const plainBody = typeof data === 'string' ? data : JSON.stringify(data);
   config.data = new Sm4Util().encrypt(plainBody);
   config.headers['Content-Type'] = 'text/plain';
+  config.headers['X-Request-Timestamp'] = String(Date.now());
+  const nonceBytes = crypto.getRandomValues(new Uint8Array(16));
+  config.headers['X-Request-Nonce'] = Array.from(nonceBytes)
+    .map(b => b.toString(16).padStart(2, '0'))
+    .join('');
   return true;
 }

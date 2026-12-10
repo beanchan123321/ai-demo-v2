@@ -1,5 +1,6 @@
 package com.aidemo.api.warehouse.controller;
 
+import com.aidemo.api.warehouse.config.DorisReadOnlyJdbcClient;
 import com.aidemo.api.warehouse.entity.DwDatasetDigest;
 import com.aidemo.api.warehouse.entity.DwDatasetFieldMeta;
 import com.aidemo.api.warehouse.entity.DwDatasetRecommend;
@@ -50,13 +51,17 @@ public class InternalOntologyController {
     private static final String DS_PREFIX = "ds:";
     private static final Pattern SAFE_COLUMN = Pattern.compile("^\\w+$");
     private static final Pattern PHYSICAL_TABLE = Pattern.compile("^[A-Za-z_][A-Za-z0-9_$.]*$");
-    private static final Set<String> ALLOWED_AGG_FUNCTIONS = Set.of("COUNT", "SUM", "AVG", "MIN", "MAX");
+    private static final Set<String> ALLOWED_AGG_FUNCTIONS =
+            Set.of("COUNT", "COUNT_DISTINCT", "COUNT_DISTINCT_DATE", "SUM", "AVG", "MIN", "MAX");
     private static final Set<String> ALLOWED_TIME_TRUNCS = Set.of("day", "week", "month", "quarter", "year");
     private static final ObjectMapper JSON = new ObjectMapper();
     /** 字段解释优先级：AI 语义 > 数据集字段名 > 原始物理列名 */
     static final String FIELD_PRIORITY = "AI_DISPLAY_NAME_OR_DESCRIPTION > DATASET_FIELD_NAME > ORIGIN_COLUMN";
     /** 语义角色来源：数据侧声明 */
     static final String ROLE_SOURCE_DECLARED = SemanticRoleResolver.ROLE_SOURCE_DECLARED;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private DorisReadOnlyJdbcClient dorisReadOnlyJdbcClient;
     /** 语义角色来源：按字段类型/分组推断（未声明时的兜底） */
     static final String ROLE_SOURCE_INFERRED = SemanticRoleResolver.ROLE_SOURCE_INFERRED;
 
@@ -120,6 +125,9 @@ public class InternalOntologyController {
             item.put("enumValues", meta.getEnumValues());
             item.put("description", meta.getDescription());
             item.put("isSensitive", meta.getIsSensitive());
+            item.put("sensitiveLevel", meta.getSensitiveLevel());
+            item.put("masked", Integer.valueOf(1).equals(meta.getIsMasked()));
+            item.put("maskRule", meta.getMaskRule());
         }
         return item;
     }
@@ -270,6 +278,9 @@ public class InternalOntologyController {
             if (meta != null) {
                 item.put("enumValues", meta.getEnumValues());
                 item.put("sensitive", Integer.valueOf(1).equals(meta.getIsSensitive()));
+                item.put("sensitiveLevel", meta.getSensitiveLevel());
+                item.put("masked", Integer.valueOf(1).equals(meta.getIsMasked()));
+                item.put("maskRule", meta.getMaskRule());
             }
             cards.add(item);
         }
@@ -567,9 +578,13 @@ public class InternalOntologyController {
         }
 
         QueryResponse resp = aiDataQueryService.query(queryReq);
+        DatasetTableVO datasetVo = datasetService.getById(datasetId);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("records", resp.getData() != null ? resp.getData() : List.of());
         out.put("total", resp.getTotal() != null ? resp.getTotal() : 0L);
+        if (datasetVo != null && datasetVo.getName() != null && !datasetVo.getName().isBlank()) {
+            out.put("datasetName", datasetVo.getName().trim());
+        }
         return Result.success(out);
     }
 
@@ -802,5 +817,12 @@ public class InternalOntologyController {
             sb.append(meta.getDescription());
         }
         return sb.toString();
+    }
+
+    @PostMapping("/cancel-query")
+    public Result<Map<String, Object>> cancelQuery(@RequestBody(required = false) Map<String, Object> body) {
+        String traceId = body != null && body.get("traceId") != null ? String.valueOf(body.get("traceId")) : "";
+        int cancelled = dorisReadOnlyJdbcClient != null ? dorisReadOnlyJdbcClient.cancelByTraceId(traceId) : 0;
+        return Result.success(Map.of("traceId", traceId, "cancelledStatements", cancelled));
     }
 }

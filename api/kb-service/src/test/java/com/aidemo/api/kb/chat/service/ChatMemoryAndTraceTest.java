@@ -97,7 +97,7 @@ class ChatMemoryAndTraceTest {
             onDelta.accept("Milvus 是开源向量数据库。");
             return null;
         }).when(gatewayClient).streamChat(eq(1L), eq("kb-chat-stream"), eq("chat-strong"),
-                anyString(), eq("什么是 Milvus？"), eq(0.2), any());
+                anyString(), eq("什么是 Milvus？"), eq(0.2), any(), any());
 
         KbChatService service = new KbChatService(retrievalService, gatewayClient);
         service.setSessionMapper(sessionMapper);

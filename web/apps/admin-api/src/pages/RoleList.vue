@@ -35,7 +35,25 @@
       </div>
 
       <div v-if="loading" class="ai-topbar-progress" />
-      <el-table :data="tableData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }">
+      <AiMobileCardList
+        v-if="isMobile"
+        :data="tableData"
+        :loading="loading"
+        title-prop="roleName"
+        :status-prop="row => ({ label: row.status === 1 ? '正常' : '禁用', type: row.status === 1 ? 'success' : 'danger' })"
+        :fields="[
+          { label: '角色编码', prop: 'roleCode' },
+          { label: '所属单位', formatter: row => getDeptName(row.deptId) },
+          { label: '描述', prop: 'description' },
+          { label: '排序', prop: 'sortOrder' }
+        ]"
+        :row-actions="getRowActions"
+        :page-num="pageNum"
+        :page-size="pageSize"
+        :total="total"
+        @update:page-num="val => { pageNum = val; fetchData(); }"
+      />
+      <el-table v-else :data="tableData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }">
         <el-table-column prop="roleName" label="角色名称" min-width="120" />
         <el-table-column prop="roleCode" label="角色编码" min-width="120" />
         <el-table-column prop="deptId" label="所属单位" min-width="120">
@@ -65,7 +83,7 @@
       </el-table>
 
       <!-- Pagination -->
-      <div class="pagination-wrapper tm-pagination">
+      <div v-if="!isMobile" class="pagination-wrapper tm-pagination">
         <el-pagination
           v-model:current-page="pageNum"
           v-model:page-size="pageSize"
@@ -274,7 +292,9 @@ import { getPermissionPage } from '@web/shared/src/api/permission';
 import { getUserPage } from '@web/shared/src/api/user-manage';
 import { fetchAllPages } from '@web/shared/src/utils/fetchAllPages';
 import { ElMessageBox } from 'element-plus';
-import { AiTableActions, computeTableActionColumnWidth } from '@web/shared';
+import { AiTableActions, AiMobileCardList, computeTableActionColumnWidth, useIsMobile } from '@web/shared';
+
+const { isMobile } = useIsMobile();
 
 const actionColumnWidth = computed(() => computeTableActionColumnWidth(tableData.value, getRowActions));
 import { notifySuccess, notifyError, notifyWarning } from '@web/shared/utils/notify';

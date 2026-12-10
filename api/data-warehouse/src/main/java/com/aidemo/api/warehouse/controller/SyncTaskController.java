@@ -11,6 +11,8 @@ import com.aidemo.api.warehouse.vo.IdSo;
 import com.aidemo.api.warehouse.vo.SyncTaskRequest;
 import com.aidemo.api.warehouse.vo.SyncTaskVO;
 import com.aidemo.api.warehouse.vo.CdcRestartBatchVO;
+import com.aidemo.api.warehouse.vo.SourceColumnsQuerySo;
+import com.aidemo.api.warehouse.vo.SourceColumnsResponseVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -109,5 +111,12 @@ public class SyncTaskController {
     public Result<SyncTaskVO> status(@Valid @RequestBody IdSo so) {
         log.info("[status] 查询同步任务状态, id={}", so.getId());
         return Result.success(syncTaskService.getById(so.getId()));
+    }
+
+    @Operation(summary = "查询源表字段元数据与敏感分级建议")
+    @PostMapping("/source-columns")
+    public Result<SourceColumnsResponseVO> sourceColumns(@Valid @RequestBody SourceColumnsQuerySo so) {
+        log.info("[sourceColumns] 查询源表字段元数据, datasourceId={}, table={}", so.getDatasourceId(), so.getTableName());
+        return Result.success(syncTaskService.getSourceColumns(so));
     }
 }

@@ -17,9 +17,17 @@ public class SimHashDeduplicator {
 
     public static final int DEFAULT_MAX_HAMMING_DISTANCE = 3;
 
-    public record DocFingerprint(long docId, String title, Long simhash) {}
+    public record DocFingerprint(long docId, String title, Long simhash, String topicKey, String scopeKey) {
+        public DocFingerprint(long docId, String title, Long simhash) {
+            this(docId, title, simhash, "", "");
+        }
+    }
 
-    /** 计算规范化文本的 64 位 SimHash 指纹。 */
+    /** 在已有文档指纹列表中查找首个汉明距离 <= 阈值的近似副本。 */
+    public DocFingerprint findNearDuplicate(long candidateHash, List<DocFingerprint> existing, int maxDistance) {
+        List<DocFingerprint> matches = findNearDuplicates(candidateHash, existing, maxDistance);
+        return matches.isEmpty() ? null : matches.getFirst();
+    }
     public long computeSimHash(String text) {
         if (!StringUtils.hasText(text)) {
             return 0L;
@@ -67,17 +75,18 @@ public class SimHashDeduplicator {
         return hammingDistance(a, b) <= Math.max(0, maxDistance);
     }
 
-    /** 在已有文档指纹列表中查找首个汉明距离 <= 阈值的近似副本。 */
-    public DocFingerprint findNearDuplicate(long candidateHash, List<DocFingerprint> existing, int maxDistance) {
+    /** 在已有文档指纹列表中查找所有汉明距离 <= 阈值的近似副本（供多变体放行判定）。 */
+    public List<DocFingerprint> findNearDuplicates(long candidateHash, List<DocFingerprint> existing, int maxDistance) {
         if (candidateHash == 0L || existing == null || existing.isEmpty()) {
-            return null;
+            return List.of();
         }
+        List<DocFingerprint> matches = new ArrayList<>();
         for (DocFingerprint fp : existing) {
             if (fp != null && fp.simhash() != null && isNearDuplicate(candidateHash, fp.simhash(), maxDistance)) {
-                return fp;
+                matches.add(fp);
             }
         }
-        return null;
+        return matches;
     }
 
     private static String normalizeForHash(String raw) {

@@ -83,12 +83,19 @@ public class AiDataQueryServiceImpl implements AiDataQueryService {
     private final DorisConfig dorisConfig;
 
     private com.aidemo.api.warehouse.config.DorisReadOnlyJdbcClient sharedDorisJdbcClient;
+    private com.aidemo.api.warehouse.semantic.askdata.router.SemanticAskDataRouter semanticAskDataRouter;
     private final java.util.concurrent.atomic.AtomicReference<com.aidemo.api.warehouse.config.DorisReadOnlyJdbcClient> fallbackDorisJdbcClient =
             new java.util.concurrent.atomic.AtomicReference<>();
 
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     public void setSharedDorisJdbcClient(com.aidemo.api.warehouse.config.DorisReadOnlyJdbcClient sharedDorisJdbcClient) {
         this.sharedDorisJdbcClient = sharedDorisJdbcClient;
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    public void setSemanticAskDataRouter(
+            com.aidemo.api.warehouse.semantic.askdata.router.SemanticAskDataRouter semanticAskDataRouter) {
+        this.semanticAskDataRouter = semanticAskDataRouter;
     }
 
     private JdbcTemplate getDorisJdbcTemplate() {
@@ -114,6 +121,18 @@ public class AiDataQueryServiceImpl implements AiDataQueryService {
      */
     @Override
     public QueryResponse query(QueryRequest req) {
+        if (semanticAskDataRouter != null && semanticAskDataRouter.isSemanticEnabled()
+                && req.getQuestion() != null && !req.getQuestion().isBlank()) {
+            Long authUserId = resolveAuthenticatedUserId();
+            if (authUserId == null || authUserId <= 0) {
+                throw new BusinessException(401, "未登录或缺少有效用户身份");
+            }
+            var semanticResp = semanticAskDataRouter.tryRouteSemantic(
+                    req.getQuestion(), authUserId, req.getTraceId());
+            if (semanticResp.isPresent()) {
+                return semanticResp.get();
+            }
+        }
         if (req.getDatasetId() == null) {
             throw new BusinessException("datasetId 不能为空");
         }
@@ -317,6 +336,8 @@ public class AiDataQueryServiceImpl implements AiDataQueryService {
             String alias = aggAlias(m.getAlias(), func, field);
             String expr = switch (func) {
                 case "COUNT" -> "COUNT(" + (field != null ? quoteCol(field) : "*") + ")";
+                case "COUNT_DISTINCT" -> "COUNT(DISTINCT " + quoteCol(requireField(field, func)) + ")";
+                case "COUNT_DISTINCT_DATE" -> "COUNT(DISTINCT DATE(" + quoteCol(requireField(field, func)) + "))";
                 case "SUM" -> "SUM(" + quoteCol(requireField(field, func)) + ")";
                 case "AVG" -> "AVG(" + quoteCol(requireField(field, func)) + ")";
                 case "MIN" -> "MIN(" + quoteCol(requireField(field, func)) + ")";
@@ -1002,5 +1023,14 @@ public class AiDataQueryServiceImpl implements AiDataQueryService {
             return n.longValue();
         }
         return 0L;
+    }
+
+    private static Long resolveAuthenticatedUserId() {
+        var attrs = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
+        if (attrs instanceof org.springframework.web.context.request.ServletRequestAttributes sra) {
+            return com.aidemo.api.warehouse.semantic.metadata.service.SemanticAccessGuard
+                    .resolveAuthenticatedUserId(sra.getRequest());
+        }
+        return null;
     }
 }

@@ -77,6 +77,36 @@ public class BodyXssChecker {
                 });
     }
 
+    /**
+     * 对 Agent 对话接口放宽通用正则 XSS 误杀，改为严格 JSON 对象结构与体积上限校验。
+     */
+    public Mono<Void> checkJsonStructure(ServerWebExchange exchange, GatewayFilterChain chain, int maxBytes) {
+        ServerHttpRequest originalRequest = exchange.getRequest();
+        int limit = maxBytes > 0 ? maxBytes : 256 * 1024;
+        return DataBufferUtils.join(originalRequest.getBody(), limit)
+                .defaultIfEmpty(exchange.getResponse().bufferFactory().wrap(new byte[0]))
+                .flatMap((DataBuffer dataBuffer) -> {
+                    byte[] bytes = new byte[dataBuffer.readableByteCount()];
+                    dataBuffer.read(bytes);
+                    DataBufferUtils.release(dataBuffer);
+                    String trimmed = new String(bytes, StandardCharsets.UTF_8).trim();
+                    if (!trimmed.isEmpty() && !(trimmed.startsWith("{") && trimmed.endsWith("}"))) {
+                        ServerHttpResponse response = exchange.getResponse();
+                        response.setStatusCode(HttpStatus.BAD_REQUEST);
+                        response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
+                        byte[] err = "{\"code\":400,\"message\":\"请求体必须为合法JSON对象\",\"data\":null}"
+                                .getBytes(StandardCharsets.UTF_8);
+                        return response.writeWith(Mono.just(response.bufferFactory().wrap(err)));
+                    }
+                    ServerHttpRequest mutatedRequest = replayBody(exchange, originalRequest, bytes);
+                    return chain.filter(exchange.mutate().request(mutatedRequest).build());
+                })
+                .onErrorResume(DataBufferLimitException.class, (DataBufferLimitException e) -> {
+                    log.warn("Agent 请求体超过上限 {} 字节: URI: {}", limit, originalRequest.getURI());
+                    return payloadTooLargeResponse(exchange);
+                });
+    }
+
     /** 构造可重放 body 的装饰请求（每次调用重新 wrap：buffer 读取后即耗尽，重订阅需新实例） */
     private static ServerHttpRequest replayBody(ServerWebExchange exchange, ServerHttpRequest originalRequest,
                                                 byte[] bytes) {

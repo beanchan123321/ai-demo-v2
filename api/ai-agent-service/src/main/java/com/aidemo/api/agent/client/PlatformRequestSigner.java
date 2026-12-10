@@ -44,6 +44,9 @@ public final class PlatformRequestSigner {
         if (ctx.username() != null && !ctx.username().isBlank()) {
             spec.header("X-Operator-Name", ctx.username());
         }
+        if (ctx.aclRoles() != null && !ctx.aclRoles().isEmpty()) {
+            spec.header("X-Acl-Roles", String.join(",", ctx.aclRoles()));
+        }
         if (idempotencyKey != null && !idempotencyKey.isBlank()) {
             spec.header("X-Idempotency-Key", idempotencyKey);
         }

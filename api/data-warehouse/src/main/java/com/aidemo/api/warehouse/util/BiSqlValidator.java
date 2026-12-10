@@ -435,4 +435,111 @@ public class BiSqlValidator {
             return false;
         }
     }
+
+    /**
+     * 语义层 SQL AST 校验：在标准 {@link #validate(String)} 基础上，提取语句中全部物理表名（排除 CTE 别名），
+     * 断言每张物理表均属于本次授权数据集的物理表白名单集合。
+     */
+    public void validateWithAllowedTables(String sql, Set<String> allowedPhysicalTables) {
+        validate(sql);
+        if (allowedPhysicalTables == null || allowedPhysicalTables.isEmpty()) {
+            throw new BusinessException(403, "缺少授权物理表白名单，拒绝执行");
+        }
+        String trimmed = sql.trim();
+        String single = trimmed.endsWith(";") ? trimmed.substring(0, trimmed.length() - 1).trim() : trimmed;
+        Statement stmt;
+        try {
+            stmt = CCJSqlParserUtil.parse(single);
+        } catch (JSQLParserException e) {
+            throw new BusinessException("SQL 语法错误，无法解析");
+        }
+        Set<String> cteAliases = new java.util.HashSet<>();
+        if (stmt instanceof Select select && select.getWithItemsList() != null) {
+            for (var item : select.getWithItemsList()) {
+                if (item != null && item.getAlias() != null && item.getAlias().getName() != null) {
+                    cteAliases.add(stripQuotes(item.getAlias().getName()).toLowerCase(Locale.ROOT));
+                }
+            }
+        }
+        Set<String> normalizedAllowed = new java.util.HashSet<>();
+        Set<String> allowedShortNames = new java.util.HashSet<>();
+        for (String tbl : allowedPhysicalTables) {
+            if (tbl == null || tbl.isBlank()) {
+                continue;
+            }
+            String norm = stripQuotes(tbl).toLowerCase(Locale.ROOT);
+            normalizedAllowed.add(norm);
+            String[] parts = norm.split("\\.");
+            allowedShortNames.add(parts[parts.length - 1]);
+        }
+        List<String> tables;
+        try {
+            tables = new TablesNamesFinder().getTableList(stmt);
+        } catch (Exception e) {
+            throw new BusinessException("SQL 结构无法校验，已拒绝执行");
+        }
+        if (tables == null || tables.isEmpty()) {
+            throw new BusinessException(403, "SQL 未引用任何授权物理表");
+        }
+        for (String raw : tables) {
+            String cleaned = stripQuotes(raw).toLowerCase(Locale.ROOT);
+            if (cleaned.isEmpty()) {
+                continue;
+            }
+            if (!cleaned.contains(".") && cteAliases.contains(cleaned)) {
+                continue;
+            }
+            boolean permitted = normalizedAllowed.contains(cleaned)
+                    || (!cleaned.contains(".") && allowedShortNames.contains(cleaned));
+            if (!permitted) {
+                log.warn("语义层 SQL 校验拒绝 - 未授权物理表 {}: {}", raw, truncate(sql));
+                throw new BusinessException(403, "SQL 包含未授权物理表: " + raw);
+            }
+        }
+    }
+
+    /**
+     * 语义元数据表达式安全校验：禁止分号、注释符、DDL/DML 及任何子查询（SELECT/EXISTS/UNION）。
+     */
+    public static void validateSemanticExpression(String expr, String fieldLabel, boolean isFilterExpr) {
+        if (expr == null || expr.isBlank()) {
+            return;
+        }
+        String trimmed = expr.trim();
+        if (trimmed.contains(";") || trimmed.contains("--") || trimmed.contains("/*") || trimmed.contains("*/")) {
+            throw new BusinessException(400, fieldLabel + " 包含非法注释或分号字符");
+        }
+        String upper = trimmed.toUpperCase(Locale.ROOT);
+        if (Pattern.compile("\\b(SELECT|EXISTS|UNION|INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE|CREATE|GRANT|REVOKE|INTO\\s+OUTFILE|INTO\\s+DUMPFILE|LOAD_FILE|SLEEP|BENCHMARK)\\b").matcher(upper).find()) {
+            throw new BusinessException(400, fieldLabel + " 禁止包含子查询、DDL/DML 或危险关键字");
+        }
+        String probeSql = isFilterExpr
+                ? "SELECT 1 FROM `_sem_probe_` WHERE (" + trimmed + ")"
+                : "SELECT (" + trimmed + ") FROM `_sem_probe_`";
+        try {
+            Statement parsed = CCJSqlParserUtil.parse(probeSql);
+            if (!(parsed instanceof Select)) {
+                throw new BusinessException(400, fieldLabel + " 语法非法");
+            }
+            List<String> refs = new TablesNamesFinder().getTableList(parsed);
+            if (refs != null) {
+                for (String ref : refs) {
+                    if (!"_sem_probe_".equalsIgnoreCase(stripQuotes(ref))) {
+                        throw new BusinessException(400, fieldLabel + " 禁止引用外部表或子查询");
+                    }
+                }
+            }
+        } catch (BusinessException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            throw new BusinessException(400, fieldLabel + " SQL 表达式语法非法: " + ex.getMessage());
+        }
+    }
+
+    private static String stripQuotes(String identifier) {
+        if (identifier == null) {
+            return "";
+        }
+        return identifier.replace("\"", "").replace("`", "").replace("[", "").replace("]", "").trim();
+    }
 }

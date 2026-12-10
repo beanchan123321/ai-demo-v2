@@ -19,7 +19,11 @@ import java.util.regex.Pattern;
 public final class SensitiveTextMasker {
 
     private static final Pattern PHONE = Pattern.compile(
-            "(?<!\\d)(1[3-9]\\d)\\d{4}(\\d{4})(?!\\d)");
+            "(?<![A-Za-z0-9_-])(1[3-9]\\d)\\d{4}(\\d{4})(?![A-Za-z0-9_-])");
+
+    private static final Pattern BIZ_NO_PREFIX = Pattern.compile(
+            "(?:工单|订单|单号|编号|序列号|SN|ID)[\\s:：#号]*$",
+            Pattern.CASE_INSENSITIVE);
 
     private static final Pattern ID_CARD_CANDIDATE = Pattern.compile(
             "(?<!\\d)(\\d{17}[0-9Xx])(?!\\d)");
@@ -48,12 +52,24 @@ public final class SensitiveTextMasker {
     private SensitiveTextMasker() {
     }
 
-    /** 手机号：保留前 3 位与后 4 位。 */
+    /** 手机号：保留前 3 位与后 4 位（豁免带工单/订单/序列号/SN/ID 等业务编号前缀的 11 位数字）。 */
     public static String maskPhone(String text) {
         if (text == null || text.isEmpty()) {
             return text;
         }
-        return PHONE.matcher(text).replaceAll("$1****$2");
+        Matcher matcher = PHONE.matcher(text);
+        StringBuilder sb = new StringBuilder(text.length());
+        while (matcher.find()) {
+            int start = matcher.start();
+            String prefixWindow = text.substring(Math.max(0, start - 16), start);
+            if (BIZ_NO_PREFIX.matcher(prefixWindow).find()) {
+                matcher.appendReplacement(sb, Matcher.quoteReplacement(matcher.group(0)));
+            } else {
+                matcher.appendReplacement(sb, Matcher.quoteReplacement(matcher.group(1) + "****" + matcher.group(2)));
+            }
+        }
+        matcher.appendTail(sb);
+        return sb.toString();
     }
 
     /** 密钥：整体替换为占位符。 */

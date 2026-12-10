@@ -13,7 +13,18 @@ public final class RetrievalDtos {
 
     private RetrievalDtos() {}
 
-    public record WikiHit(long wikiId, String title, String summary, double score) {}
+    public record WikiHit(
+            long wikiId,
+            String title,
+            String summary,
+            double score,
+            String topicKey,
+            String scopeKey
+    ) {
+        public WikiHit(long wikiId, String title, String summary, double score) {
+            this(wikiId, title, summary, score, "", "");
+        }
+    }
 
     public record ChunkCandidate(
             long chunkId,
@@ -22,8 +33,21 @@ public final class RetrievalDtos {
             String windowContent,
             int windowStart,
             int windowEnd,
-            double score
-    ) {}
+            double score,
+            String sectionPath
+    ) {
+        public ChunkCandidate(
+                long chunkId,
+                long docId,
+                String content,
+                String windowContent,
+                int windowStart,
+                int windowEnd,
+                double score
+        ) {
+            this(chunkId, docId, content, windowContent, windowStart, windowEnd, score, "");
+        }
+    }
 
     public record MergedPassage(
             long docId,
@@ -44,10 +68,16 @@ public final class RetrievalDtos {
             java.util.Set<String> orgScope,
             java.util.Set<String> visibleRoles,
             String bizEntity,
-            boolean titleBoostOnFallback
+            boolean titleBoostOnFallback,
+            String scopeKey
     ) {
+        public PreFilter(java.util.Set<String> orgScope, java.util.Set<String> visibleRoles,
+                         String bizEntity, boolean titleBoostOnFallback) {
+            this(orgScope, visibleRoles, bizEntity, titleBoostOnFallback, null);
+        }
+
         public static PreFilter empty() {
-            return new PreFilter(java.util.Set.of(), java.util.Set.of(), null, false);
+            return new PreFilter(java.util.Set.of(), java.util.Set.of(), null, false, null);
         }
     }
 
@@ -55,8 +85,13 @@ public final class RetrievalDtos {
             long docId,
             String title,
             Long deptId,
-            double authorityScore
-    ) {}
+            double authorityScore,
+            String scopeKey
+    ) {
+        public DocAuthorityMeta(long docId, String title, Long deptId, double authorityScore) {
+            this(docId, title, deptId, authorityScore, "");
+        }
+    }
 
     @Data
     @NoArgsConstructor
@@ -68,6 +103,7 @@ public final class RetrievalDtos {
         private boolean wikiShortCircuit;
         private boolean vectorFallback;
         private boolean rerankTriggered;
+        private boolean rerankDegraded;
         private String chatModel;
         private boolean entityFilterFallback;
         private String appliedPreFilter;

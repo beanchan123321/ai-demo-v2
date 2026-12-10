@@ -1,0 +1,64 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-271-CDC-COLUMN-POLICY",
+  "from": "main_orchestrator",
+  "to": "java_developer",
+  "execution_mode": "STANDARD",
+  "goal": "为 CDC 数据同步增加字段级同步与脱敏策略页面自选能力（Flyway V9 + 后端策略接口与校验 + SeaTunnel Transform + 下游元数据透传 + Vue3 前端交互 + 单测与门禁）",
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-86",
+    "story_key": "ADV-271",
+    "task_key": "ADV-272",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-07T16:34:00+08:00",
+    "verification": "jira_get_user_profile(beanchan) + jira_search(ADV Epics/duplicates)",
+    "duplicate_check": "JQL project=ADV AND (summary~CDC OR summary~脱敏 OR summary~字段): 无重复工单"
+  },
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "源表字段元数据与分级接口 POST /api/warehouse/sync/source-columns",
+      "expected": "返回字段名、类型、注释、primaryKey、nullable、defaultValue、sensitiveLevel(NONE/PII/CREDENTIAL)、sensitiveTag、recommendedAction、recommendedMaskRule 及 Doris 目标表冲突提示"
+    },
+    {
+      "id": "AC-2",
+      "input": "保存与启动校验",
+      "expected": "主键锁定 SYNC 硬拦截；PII 选 SYNC 严禁拦截；CREDENTIAL 改选 SYNC/MASK 记录审计日志；HASH_SHA256 自动适配 Doris VARCHAR(64)；EXCLUDE 目标表 NOT NULL 无默认值给出阻断/提示"
+    },
+    {
+      "id": "AC-3",
+      "input": "SeaTunnel Transform 与下游元数据透传",
+      "expected": "无 MASK 时按 WHITELIST/BLACKLIST 生成 FieldMapper/Filter；有 MASK 时生成 NULL 安全 Sql Transform（含 HASH_SHA256 盐值注入与 DynamicCompile 兜底）；Dataset/Ontology 透传 sensitiveLevel/isMasked/maskRule"
+    },
+    {
+      "id": "AC-4",
+      "input": "Vue3 前端交互与全栈门禁",
+      "expected": "SyncTaskList.vue + ColumnPolicyTable.vue 支持搜索/统计/双预设/白黑名单开关/主键锁定/凭证二次确认/PII 提示/脱敏预览/重启提示；mvn -B verify 与前端 lint/build 通过"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/data-warehouse/**",
+      "api/ontology-service/**",
+      "web/apps/data-warehouse/**",
+      "web/packages/shared/src/api/warehouse.js"
+    ],
+    "forbidden": [
+      "ops/docker-compose.yml",
+      ".codex/hooks/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/service/impl/SyncTaskServiceImpl.java",
+    "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/seatunnel/SeaTunnelJobManager.java",
+    "web/apps/data-warehouse/src/pages/SyncTaskList.vue"
+  ],
+  "verify": [
+    "mvn -B verify",
+    "frontend lint & build"
+  ],
+  "status": "PASS"
+}

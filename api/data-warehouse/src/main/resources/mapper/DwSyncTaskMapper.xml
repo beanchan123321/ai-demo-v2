@@ -21,6 +21,8 @@
         <result column="incremental_column" property="incrementalColumn"/>
         <result column="last_watermark" property="lastWatermark"/>
         <result column="exclude_columns" property="excludeColumns"/>
+        <result column="column_policies" property="columnPolicies"/>
+        <result column="schema_change_policy" property="schemaChangePolicy"/>
         <result column="create_by" property="createBy"/>
         <result column="create_time" property="createTime"/>
         <result column="update_time" property="updateTime"/>
@@ -29,9 +31,9 @@
 
     <insert id="insert">
         INSERT INTO dw_sync_task (id, name, source_datasource_id, source_table, target_table,
-            sync_mode, cron_expression, exclude_columns, seatunnel_job_id, status, create_by, create_time, update_time, deleted)
+            sync_mode, cron_expression, exclude_columns, column_policies, schema_change_policy, seatunnel_job_id, status, create_by, create_time, update_time, deleted)
         VALUES (#{id}, #{name}, #{sourceDatasourceId}, #{sourceTable}, #{targetTable},
-            #{syncMode}, #{cronExpression}, #{excludeColumns}, #{seatunnelJobId}, #{status}, #{createBy}, NOW(), NOW(), 0)
+            #{syncMode}, #{cronExpression}, #{excludeColumns}, #{columnPolicies}, COALESCE(#{schemaChangePolicy}, 'WHITELIST'), #{seatunnelJobId}, #{status}, #{createBy}, NOW(), NOW(), 0)
     </insert>
 
     <update id="update">
@@ -45,6 +47,8 @@
             <!--// by [GLM] CHB cron 支持清空：定时(batch)切回 CDC 时前端不再提交 cron 字段 （Service 收到 null），守卫跳过会残留旧 cron；本语句仅编辑流程调用（启停走 updateStatus） -->
             cron_expression = #{cronExpression},
             exclude_columns = #{excludeColumns},
+            column_policies = #{columnPolicies},
+            schema_change_policy = COALESCE(#{schemaChangePolicy}, 'WHITELIST'),
             update_time = NOW()
         </set>
         WHERE id = #{id} AND deleted = 0

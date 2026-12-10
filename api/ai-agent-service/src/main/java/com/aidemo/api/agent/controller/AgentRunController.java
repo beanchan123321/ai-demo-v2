@@ -39,8 +39,9 @@ public class AgentRunController {
 
     @OperationLog(module = "智能体工作台", operation = "断线重连回放SSE", description = "按runId断线重连回放已完成步骤与待审批卡片")
     @GetMapping(value = "/{runId}/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
-    public SseEmitter reconnect(@PathVariable long runId) {
-        return orchestratorService.reconnectStream(runId);
+    public SseEmitter reconnect(@PathVariable long runId,
+                                @RequestHeader(value = "Last-Event-ID", required = false) String lastEventId) {
+        return orchestratorService.reconnectStream(runId, lastEventId);
     }
 
     @OperationLog(module = "智能体工作台", operation = "单步重跑分支", description = "基于历史Checkpoint从指定步骤创建分支重跑")
@@ -55,10 +56,30 @@ public class AgentRunController {
         return Result.success(orchestratorService.approveRun(req));
     }
 
+    @OperationLog(module = "智能体工作台", operation = "流式审批续跑", description = "确认或拒绝挂起工具后通过SSE流式续跑后续步骤")
+    @PostMapping(value = "/approve/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+    public SseEmitter approveStream(@Valid @RequestBody AgentDtos.RunApproveReq req) {
+        return orchestratorService.approveRunStream(req);
+    }
+
+    @OperationLog(module = "智能体工作台", operation = "流中补充输入", description = "向运行中的智能体任务追加补充输入，隔离主SSE生命周期")
+    @PostMapping("/{runId}/supplement")
+    public Result<AgentDtos.RunSupplementResp> supplement(@PathVariable long runId,
+                                                          @Valid @RequestBody AgentDtos.RunSupplementReq req) {
+        return Result.success(orchestratorService.supplementRun(runId, req));
+    }
+
     @OperationLog(module = "智能体工作台", operation = "停止生成", description = "主动中止正在执行的智能体任务")
     @PostMapping("/cancel")
     public Result<Void> cancel(@Valid @RequestBody AgentDtos.RunCancelReq req) {
         orchestratorService.cancelRun(req.runId());
+        return Result.success();
+    }
+
+    @OperationLog(module = "智能体工作台", operation = "停止生成", description = "按runId主动中止正在执行的智能体任务")
+    @PostMapping("/{runId}/cancel")
+    public Result<Void> cancelById(@PathVariable long runId) {
+        orchestratorService.cancelRun(runId);
         return Result.success();
     }
 

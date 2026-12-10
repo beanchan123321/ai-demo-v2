@@ -13,7 +13,27 @@
 
       <!-- Tree Table -->
       <div v-if="loading" class="ai-topbar-progress" />
+      <AiMobileCardList
+        v-if="isMobile"
+        :data="flatMobileMenus"
+        :loading="loading"
+        title-prop="menuName"
+        :status-prop="row => ({ label: row.status === 1 ? '正常' : '禁用', type: row.status === 1 ? 'success' : 'danger' })"
+        :fields="[
+          { label: '类型', formatter: row => (row.menuType === 0 ? '目录' : '菜单') },
+          { label: '路由路径', prop: 'path' },
+          { label: '排序', prop: 'sortOrder' },
+          { label: '可见', formatter: row => (row.visible === 0 ? '隐藏' : '显示') }
+        ]"
+        :row-actions="row => [
+          { key: 'child', label: '新增子级', visible: hasPermission('menu:add'), disabled: !!rowAction, handler: () => handleAddChild(row) },
+          { key: 'edit', label: '编辑', tone: 'primary', visible: hasPermission('menu:edit'), disabled: !!rowAction, handler: () => handleEdit(row) },
+          { key: 'delete', label: '删除', danger: true, visible: hasPermission('menu:delete'), loading: rowAction === 'del:' + row.id, disabled: !!rowAction && rowAction !== 'del:' + row.id, handler: () => handleDelete(row) }
+        ]"
+        :show-pagination="false"
+      />
       <el-table
+        v-else
         ref="tableRef"
         :data="menuTree"
         row-key="id"
@@ -197,7 +217,8 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, nextTick } from 'vue';
+import { computed, ref, reactive, onMounted, nextTick } from 'vue';
+import { AiMobileCardList, useIsMobile } from '@web/shared';
 import { Plus, Expand, Fold } from '@element-plus/icons-vue';
 import {
   getMenuTree,
@@ -213,6 +234,19 @@ import { ElMessageBox } from 'element-plus';
 import { notifySuccess, notifyError } from '@web/shared/utils/notify';
 import { hasPermission, ensurePermission } from '@web/shared/src/utils/permission';
 import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
+
+const { isMobile } = useIsMobile();
+const flatMobileMenus = computed(() => {
+  const list = [];
+  const walk = (nodes, depth = 0) => {
+    for (const n of nodes || []) {
+      list.push({ ...n, menuName: `${depth > 0 ? '└ '.repeat(depth) : ''}${n.menuName}` });
+      if (n.children?.length) walk(n.children, depth + 1);
+    }
+  };
+  walk(menuTree.value);
+  return list;
+});
 
 // Table state
 const tableRef = ref(null);

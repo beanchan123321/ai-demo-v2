@@ -421,6 +421,11 @@ class AgentOrchestratorServiceTest {
         assertEquals(201L, res.getId());
         verify(toolExecutor, never()).executeWithOutcome(any(), any(), any(), anyString(), anyString());
 
+        // expectedStepNo 版本不一致应被乐观锁拦截
+        run.setLastStepNo(2);
+        assertThrows(BusinessException.class, () ->
+                service.approveRun(new AgentDtos.RunApproveReq(201L, 301L, true, "ok", 1)));
+
         // 分支重跑测试（不污染原记录 201）
         AiAgent agent = sampleAgent(4);
         when(agentMapper.findById(1L, 10L)).thenReturn(agent);
@@ -2947,6 +2952,42 @@ class AgentOrchestratorServiceTest {
 
         assertEquals(404, ex.getCode());
         assertEquals("找不到这次运行", ex.getMessage());
+    }
+
+    @Test
+    void dwSpecialistShouldUseSemanticMqlForRatioQuestion() throws Exception {
+        com.aidemo.api.agent.dag.InternalServiceClient internalClient =
+                org.mockito.Mockito.mock(com.aidemo.api.agent.dag.InternalServiceClient.class);
+        service.setInternalServiceClient(internalClient);
+        ObjectMapper om = new ObjectMapper();
+        JsonNode metricsList = om.readTree(
+                "[{\"code\":\"op_fail_cnt\",\"name\":\"失败操作次数\",\"metricType\":\"DERIVED\","
+                        + "\"unit\":\"次\",\"modelId\":\"388662610003755008\",\"timeDimCode\":\"op_time\"},"
+                        + "{\"code\":\"op_fail_rate\",\"name\":\"操作失败率\",\"metricType\":\"RATIO\","
+                        + "\"unit\":\"%\",\"modelId\":\"388662610003755008\",\"timeDimCode\":\"op_time\"}]");
+        JsonNode mqlResp = om.readTree("{\"data\":[{\"op_fail_rate\":1.83}],\"querySource\":\"SEMANTIC\"}");
+        when(internalClient.postJson(
+                eq(com.aidemo.api.agent.dag.InternalServiceClient.SVC_DW),
+                eq("/api/warehouse/semantic/metrics/list"), any(), any(), any()))
+                .thenReturn(metricsList);
+        when(internalClient.postJson(
+                eq(com.aidemo.api.agent.dag.InternalServiceClient.SVC_DW),
+                eq("/internal/warehouse/semantic/mql"), any(), any(), any()))
+                .thenReturn(mqlResp);
+
+        String datasetList = "{\"code\":200,\"data\":{\"total\":1,\"records\":[{"
+                + "\"id\":\"386149550366130176\",\"name\":\"操作日志（ads_ont_operation_log）\"}]}}";
+        DwTestContext context = prepareDwDelegate("今日操作日志失败的比例是多少？", 4, datasetList, List.of());
+        stubSupervisorUsingDelegateResult("今日操作日志失败的比例是多少？");
+        when(toolExecutor.execute(eq(context.dispatchTool()), any(), any(), anyString()))
+                .thenReturn(datasetList);
+
+        AgentDtos.ChatTurnResponse resp = executeDwQuestion(context, "今日操作日志失败的比例是多少？");
+
+        assertTrue(resp.answer().contains("1.83%"), resp.answer());
+        assertTrue(resp.answer().contains("op_fail_rate"), resp.answer());
+        verify(toolExecutor, never()).execute(eq(context.dispatchTool()), org.mockito.ArgumentMatchers.argThat(args ->
+                "dw_dataset_query".equals(args.get("actionCode"))), any(), anyString());
     }
 
 }

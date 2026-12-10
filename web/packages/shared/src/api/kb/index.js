@@ -62,6 +62,14 @@ export const resynthesizeWikiPage = (id) =>
   request({ url: `kb/wiki/pages/${id}/resynthesize`, method: 'post', processing: false });
 export const submitWikiApproval = (id, comment) =>
   request({ url: `kb/wiki/pages/${id}/submit-approval`, method: 'post', data: { comment }, processing: false });
+export const acceptWikiDraft = (id) =>
+  request({ url: `kb/wiki/pages/${id}/accept-draft`, method: 'post', processing: false });
+export const keepWikiCurrent = (id) =>
+  request({ url: `kb/wiki/pages/${id}/keep-current`, method: 'post', processing: false });
+export const toggleWikiLock = (id, locked) =>
+  request({ url: `kb/wiki/pages/${id}/toggle-lock`, method: 'post', data: { locked }, processing: false });
+export const retryDocSemantic = (id) =>
+  request({ url: `kb/documents/${id}/retry-semantic`, method: 'post', processing: false });
 
 // ---- RAG 检索命中调试 ----
 export const debugKbRetrieval = (data) =>

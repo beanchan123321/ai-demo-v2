@@ -120,5 +120,23 @@ defineProps({
     align-items: flex-start;
   }
 }
+
+@media (max-width: 767.98px) {
+  .page-header {
+    min-height: auto;
+    gap: 10px;
+  }
+  .page-header__breadcrumb {
+    display: none;
+  }
+  .page-header__title {
+    font-size: 18px;
+    line-height: 26px;
+  }
+  .page-header__actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+}
 </style>
 

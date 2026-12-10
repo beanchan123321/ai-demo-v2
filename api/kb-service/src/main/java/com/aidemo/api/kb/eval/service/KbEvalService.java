@@ -351,6 +351,49 @@ public class KbEvalService {
         return created;
     }
 
+    /** Step 5：一键建立 V19 全链路治理黄金回归评测用例（幂等按 scenarioCode 去重）。 */
+    @Transactional(rollbackFor = Exception.class)
+    public List<KbEvalCase> seedV19GoldenScenarios(long kbId) {
+        long tenantId = TenantContext.tenantId();
+        baseService.get(kbId);
+        List<KbEvalCase> existing = evalMapper.selectCasesByKb(tenantId, kbId);
+        Set<String> existingCodes = existing == null ? Set.of() : existing.stream()
+                .map(KbEvalCase::getScenarioCode)
+                .filter(c -> c != null && !c.isBlank())
+                .collect(Collectors.toSet());
+
+        List<KbEvalCase> created = new ArrayList<>();
+        for (ScenarioTemplate tpl : v19GoldenTemplates()) {
+            if (existingCodes.contains(tpl.code())) {
+                continue;
+            }
+            KbEvalCase item = new KbEvalCase();
+            item.setId(idGenerator.nextId());
+            item.setTenantId(tenantId);
+            item.setKbId(kbId);
+            item.setScenarioCode(tpl.code());
+            item.setQuestion(tpl.question());
+            item.setExpectedDocIds("[]");
+            item.setExpectedKeywords(toJson(tpl.keywords()));
+            item.setEnabled(Boolean.TRUE);
+            evalMapper.insertCase(item);
+            created.add(item);
+        }
+        return created;
+    }
+
+    public List<ScenarioTemplate> v19GoldenTemplates() {
+        return List.of(
+                new ScenarioTemplate("V19_01_VARIANT_SINGLE_HIT", "一级网络安全预案的应急响应时限是多少？", List.of("一级", "应急")),
+                new ScenarioTemplate("V19_02_VARIANT_MISSING_SCOPE", "网络安全预案的应急响应时限是多少？", List.of("请明确", "范围")),
+                new ScenarioTemplate("V19_03_VARIANT_COMPARE_QUOTA", "对比一级网络安全预案和二级网络安全预案的差异", List.of("一级", "二级")),
+                new ScenarioTemplate("V19_04_CODE_MODEL_RECALL", "S5700-28P 交换机报错 ERR_409 如何排查？", List.of("S5700-28P", "ERR_409")),
+                new ScenarioTemplate("V19_05_ADAPTIVE_MERGED_TABLE", "多级审批矩阵合并单元格表中研发总监审批额度是多少？", List.of("研发总监", "额度")),
+                new ScenarioTemplate("V19_06_NEGATION_AND_EMPTY_REJECT", "除高管外不得报销的情况有哪些？以及不存在的月球津贴标准？", List.of("不得", "未收录")),
+                new ScenarioTemplate("V19_07_LARGE_TENANT_ACL_SCALAR", "超2000篇文档租户下按部门与角色标量下推检索是否稳定返回？", List.of("权限", "稳定"))
+        );
+    }
+
     public List<ScenarioTemplate> standard25Templates() {
         return List.of(
                 new ScenarioTemplate("S01_VERSION_CONFLICT", "最新的差旅报销规范生效标准是什么？", List.of("ACTIVE", "最新")),

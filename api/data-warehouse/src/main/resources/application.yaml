@@ -92,6 +92,12 @@ warehouse:
   # 监控服务：监控规则 / AI 报告任务对数据集的引用
   monitor:
     base-url: ${MONITOR_SERVICE_URL:http://monitor-service:8091}
+  # 知识库服务：语义层独立混合检索通道（bizScene=SEMANTIC_LAYER）
+  kb:
+    base-url: ${KB_SERVICE_URL:http://kb-service:8092}
+  # 本体服务：只读拉取 OntClass / OntRelation
+  ontology:
+    base-url: ${ONTOLOGY_SERVICE_URL:http://ontology-service:8095}
   # CDC 控制面开关：生产实例开启，本地远程基础设施 overlay 关闭，避免多个实例管理同一批 CDC 作业
   cdc:
     control-enabled: ${WAREHOUSE_CDC_CONTROL_ENABLED:true}
@@ -126,3 +132,9 @@ warehouse:
   api:
     connect-timeout: 10
     read-timeout: 30
+
+# 语义层双轨灰度开关（默认关闭，100% 走存量 Dataset 问数链路）
+askdata:
+  semantic:
+    enabled: ${ASKDATA_SEMANTIC_ENABLED:false}
+    allow-self-approve: ${ASKDATA_SEMANTIC_ALLOW_SELF_APPROVE:false}

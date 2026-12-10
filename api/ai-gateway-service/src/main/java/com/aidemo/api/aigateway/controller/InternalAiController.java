@@ -69,8 +69,9 @@ public class InternalAiController {
             @RequestHeader(InternalAiHeaderInterceptor.HEADER_CALLER_SERVICE) String callerService,
             @RequestHeader(InternalAiHeaderInterceptor.HEADER_BIZ_SCENE) String bizScene,
             @RequestHeader(value = "X-Trace-Id", required = false) String traceId,
+            @RequestHeader(value = "X-Ai-Priority", required = false) String priority,
             @Valid @RequestBody ChatCompletionRequest request) {
-        return Result.success(aiInvokeService.chat(tenantId, resolveTrace(traceId), callerService, bizScene, request));
+        return Result.success(aiInvokeService.chat(tenantId, resolveTrace(traceId), callerService, bizScene, priority, request));
     }
 
     /**
@@ -89,8 +90,9 @@ public class InternalAiController {
             @RequestHeader(InternalAiHeaderInterceptor.HEADER_CALLER_SERVICE) String callerService,
             @RequestHeader(InternalAiHeaderInterceptor.HEADER_BIZ_SCENE) String bizScene,
             @RequestHeader(value = "X-Trace-Id", required = false) String traceId,
+            @RequestHeader(value = "X-Ai-Priority", required = false) String priority,
             @Valid @RequestBody ChatCompletionRequest request) {
-        return aiInvokeService.stream(tenantId, resolveTrace(traceId), callerService, bizScene, request);
+        return aiInvokeService.stream(tenantId, resolveTrace(traceId), callerService, bizScene, priority, request);
     }
 
     /**

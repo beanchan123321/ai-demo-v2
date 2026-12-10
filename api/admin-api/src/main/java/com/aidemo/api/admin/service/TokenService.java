@@ -4,15 +4,19 @@ package com.aidemo.api.admin.service;
 
 import com.aidemo.api.admin.config.AdminSecurityProperties;
 import com.aidemo.api.admin.entity.SysPermission;
+import com.aidemo.api.admin.entity.SysRole;
 import com.aidemo.api.admin.entity.SysUser;
 import com.aidemo.api.admin.mapper.SysMenuMapper;
 import com.aidemo.api.admin.mapper.SysPermissionMapper;
+import com.aidemo.api.admin.mapper.SysRoleMapper;
+import com.aidemo.api.admin.mapper.SysUserRoleMapper;
 import com.aidemo.common.config.SecurityProperties;
 import com.aidemo.common.util.JwtService;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
@@ -45,6 +49,18 @@ public class TokenService {
     private final SecurityProperties securityProperties;
     /** 【SEC-014】模块级安全属性（max-sessions-per-user，默认 0=不限制） */
     private final AdminSecurityProperties adminSecurityProperties;
+    private SysUserRoleMapper sysUserRoleMapper;
+    private SysRoleMapper sysRoleMapper;
+
+    @Autowired(required = false)
+    public void setSysUserRoleMapper(SysUserRoleMapper sysUserRoleMapper) {
+        this.sysUserRoleMapper = sysUserRoleMapper;
+    }
+
+    @Autowired(required = false)
+    public void setSysRoleMapper(SysRoleMapper sysRoleMapper) {
+        this.sysRoleMapper = sysRoleMapper;
+    }
 
     /** Redis中存储权限数据的key前缀 */
     private static final String PERMISSION_PREFIX = "auth:permissions:";
@@ -103,7 +119,7 @@ public class TokenService {
                 .collect(Collectors.toList());
 
         // 3. 将菜单路径+权限编码+API路径+强制改密标记按userId存入Redis
-        storePermissions(userId, menuPaths, permCodes, apiPaths, mustChangePwd);
+        storePermissions(userId, menuPaths, permCodes, apiPaths, getUserRoleCodes(userId), mustChangePwd);
 
         // 4. 生成 Refresh Token（UUID），存储到 Redis，有效期 7 天
         String refreshToken = createRefreshToken(userId, username);
@@ -157,21 +173,44 @@ public class TokenService {
      * mustChangePwd 由 admin-auth 的 checkPermission 读取并强制拦截（仅放行改密/登出）。
      */
     private void storePermissions(Long userId, List<String> menuPaths,
-                                   List<String> permCodes, List<String> apiPaths, boolean mustChangePwd) {
+                                   List<String> permCodes, List<String> apiPaths,
+                                   List<String> roleCodes, boolean mustChangePwd) {
         try {
             String key = PERMISSION_PREFIX + userId;
             Map<String, Object> data = new HashMap<>();
             data.put("menuPaths", menuPaths);
             data.put("permCodes", permCodes);
             data.put("apiPaths", apiPaths);
+            data.put("roleCodes", roleCodes != null ? roleCodes : Collections.emptyList());
             data.put("mustChangePwd", mustChangePwd);
             String json = objectMapper.writeValueAsString(data);
             redisTemplate.opsForValue().set(key, json, PERMISSION_EXPIRE_DAYS, TimeUnit.DAYS);
-            log.debug("权限数据已存入Redis, userId={}, menuPaths={}, permCodes={}, apiPaths={}, mustChangePwd={}",
-                    userId, menuPaths.size(), permCodes.size(), apiPaths.size(), mustChangePwd);
+            log.debug("权限数据已存入Redis, userId={}, menuPaths={}, permCodes={}, apiPaths={}, roleCodes={}, mustChangePwd={}",
+                    userId, menuPaths.size(), permCodes.size(), apiPaths.size(),
+                    roleCodes == null ? 0 : roleCodes.size(), mustChangePwd);
         } catch (Exception e) {
             log.error("存储权限数据到Redis失败: {}", e.getMessage(), e);
         }
+    }
+
+    private List<String> getUserRoleCodes(Long userId) {
+        if (userId == null || sysUserRoleMapper == null || sysRoleMapper == null) {
+            return Collections.emptyList();
+        }
+        List<Long> roleIds = sysUserRoleMapper.selectRoleIdsByUserId(userId);
+        if (roleIds == null || roleIds.isEmpty()) {
+            return Collections.emptyList();
+        }
+        List<SysRole> roles = sysRoleMapper.selectByIds(roleIds);
+        if (roles == null || roles.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return roles.stream()
+                .filter(r -> r != null && (r.getStatus() == null || r.getStatus() == 1))
+                .map(SysRole::getRoleCode)
+                .filter(c -> c != null && !c.isBlank())
+                .distinct()
+                .collect(Collectors.toList());
     }
 
     /**
@@ -348,7 +387,7 @@ public class TokenService {
                 .filter(path -> !path.isEmpty())
                 .distinct()
                 .collect(Collectors.toList());
-        storePermissions(userId, menuPaths, permCodes, apiPaths, mustChangePwd);
+        storePermissions(userId, menuPaths, permCodes, apiPaths, getUserRoleCodes(userId), mustChangePwd);
         log.info("已重建用户权限快照: userId={}, 权限编码数={}, API路径数={}", userId, permCodes.size(), apiPaths.size());
     }
 

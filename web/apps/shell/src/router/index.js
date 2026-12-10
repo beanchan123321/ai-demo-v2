@@ -69,17 +69,26 @@ router.beforeEach(async (to) => {
   if (token && (to.meta?.requiresAuth || to.name === 'NotFound')) {
     const rawFullPath = to.redirectedFrom?.fullPath || to.fullPath;
     const rawPath = rawFullPath.split('?')[0].split('#')[0];
-    try {
-      await setupMicroModules(router);
-    } catch (error) {
-      console.error('[micro] 模块注册失败:', error);
-    }
-    if (to.redirectedFrom && to.fullPath !== rawFullPath && isRouteRegistered(rawPath)) {
-      if (restoredPaths.has(rawPath)) {
-        return true;
+    // 仅在未知/兜底路由（直达微应用子路由或刷新恢复）时阻塞等待微应用注册；
+    // 跳转到已注册静态路由（如登录后进 /dashboard）时改为后台预加载，避免卡顿几秒
+    const needsSyncSetup = Boolean(to.redirectedFrom) || to.name === 'NotFound';
+    if (needsSyncSetup) {
+      try {
+        await setupMicroModules(router);
+      } catch (error) {
+        console.error('[micro] 模块注册失败:', error);
       }
-      restoredPaths.add(rawPath);
-      return rawFullPath;
+      if (to.redirectedFrom && to.fullPath !== rawFullPath && isRouteRegistered(rawPath)) {
+        if (restoredPaths.has(rawPath)) {
+          return true;
+        }
+        restoredPaths.add(rawPath);
+        return rawFullPath;
+      }
+    } else {
+      void setupMicroModules(router).catch((error) => {
+        console.error('[micro] 模块注册失败:', error);
+      });
     }
   }
 

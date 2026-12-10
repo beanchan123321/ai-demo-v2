@@ -1,9 +1,15 @@
 package com.aidemo.api.kb.ingestion.clean;
 
+import com.aidemo.api.kb.ingestion.config.IngestionProperties;
 import com.aidemo.common.exception.BusinessException;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -18,6 +24,14 @@ public class FileSecurityValidator {
 
     public static final long MAX_FILE_BYTES = 20L * 1024 * 1024;
     private static final Set<String> TEXT_TYPES = Set.of("txt", "md", "markdown", "csv", "json");
+    private static final Set<String> IMAGE_TYPES = Set.of("png", "jpg", "jpeg", "webp");
+
+    @Autowired(required = false)
+    private IngestionProperties properties;
+
+    public void setProperties(IngestionProperties properties) {
+        this.properties = properties;
+    }
 
     public String validateAndHash(String filename, byte[] bytes) {
         if (bytes == null || bytes.length == 0) {
@@ -29,6 +43,43 @@ public class FileSecurityValidator {
         String ext = extractExt(filename);
         validateMagicNumber(ext, bytes);
         return sha256Hex(bytes);
+    }
+
+    /** 流式校验临时文件大小、魔数与 SHA-256（避免大文件全量读入堆内存引发 OOM）。 */
+    public String validateAndHash(String filename, Path filePath) throws IOException {
+        if (filePath == null || !Files.exists(filePath)) {
+            throw new BusinessException(400, "上传文件不能为空");
+        }
+        long size = Files.size(filePath);
+        if (size <= 0) {
+            throw new BusinessException(400, "上传文件不能为空");
+        }
+        if (size > MAX_FILE_BYTES) {
+            throw new BusinessException(400, "上传文件超过 20MB 限制");
+        }
+        String ext = extractExt(filename);
+        byte[] header = new byte[16];
+        int headerRead;
+        try (InputStream in = Files.newInputStream(filePath)) {
+            headerRead = in.read(header);
+        }
+        byte[] prefix = headerRead > 0
+                ? java.util.Arrays.copyOf(header, headerRead)
+                : new byte[0];
+        validateMagicNumber(ext, prefix);
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-256");
+            byte[] buf = new byte[8192];
+            try (InputStream in = Files.newInputStream(filePath)) {
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    md.update(buf, 0, n);
+                }
+            }
+            return HexFormat.of().formatHex(md.digest());
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 不可用", e);
+        }
     }
 
     public static String sha256Hex(byte[] bytes) {
@@ -95,7 +146,31 @@ public class FileSecurityValidator {
             rejectExecutableMagic(bytes);
             return;
         }
+        if (IMAGE_TYPES.contains(ext) && isImageUploadAllowed()) {
+            checkImageMagic(ext, bytes);
+            return;
+        }
         throw new BusinessException(400, "不支持的文件类型: " + ext);
+    }
+
+    private boolean isImageUploadAllowed() {
+        return properties != null && properties.getParser() != null
+                && properties.getParser().isAllowImageUpload()
+                && properties.getParser().getMode() != IngestionProperties.ParserMode.LOCAL_ONLY;
+    }
+
+    private static void checkImageMagic(String ext, byte[] bytes) {
+        boolean valid = switch (ext) {
+            case "png" -> startsWith(bytes, new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47});
+            case "jpg", "jpeg" -> startsWith(bytes, new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF});
+            case "webp" -> bytes.length >= 12
+                    && startsWith(bytes, new byte[]{'R', 'I', 'F', 'F'})
+                    && bytes[8] == 'W' && bytes[9] == 'E' && bytes[10] == 'B' && bytes[11] == 'P';
+            default -> false;
+        };
+        if (!valid) {
+            throw new BusinessException(400, "文件内容与 ." + ext + " 图片后缀不匹配（魔数校验失败）");
+        }
     }
 
     private static String extractExt(String filename) {

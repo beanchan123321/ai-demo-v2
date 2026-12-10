@@ -5,16 +5,16 @@
 
     <insert id="insert" parameterType="com.aidemo.api.kb.base.entity.KbDocument">
         INSERT INTO kb_document (
-            id, tenant_id, kb_id, category_id, dept_id, share_type, acl_dept_ids,
-            title, tags, biz_entity, file_url, file_type, file_hash, simhash, content_text,
+            id, tenant_id, kb_id, category_id, dept_id, share_type, acl_mode, acl_dept_ids,
+            title, tags, biz_entity, topic_key, scope_key, file_url, file_type, file_hash, simhash, content_text,
             approval_status, sync_status, retry_count, error_msg,
             doc_version, effective_date, superseded_by, effective_until, lifecycle_status,
             doc_status, org_scope, visible_roles, authority_score, embedding_model_version, content_density,
             created_by, updated_by
         ) VALUES (
             #{id}, #{tenantId}, #{kbId}, #{categoryId}, #{deptId},
-            COALESCE(#{shareType}, 'SELF_DEPT'), #{aclDeptIds},
-            #{title}, #{tags}, #{bizEntity}, #{fileUrl}, #{fileType}, #{fileHash}, #{simhash}, #{contentText},
+            COALESCE(#{shareType}, 'SELF_DEPT'), COALESCE(#{aclMode}, 'SPACE_INHERIT'), #{aclDeptIds},
+            #{title}, #{tags}, #{bizEntity}, #{topicKey}, #{scopeKey}, #{fileUrl}, #{fileType}, #{fileHash}, #{simhash}, #{contentText},
             #{approvalStatus}, #{syncStatus}, COALESCE(#{retryCount}, 0), #{errorMsg},
             COALESCE(#{docVersion}, 1), #{effectiveDate}, #{supersededBy}, #{effectiveUntil},
             COALESCE(#{lifecycleStatus}, 'ACTIVE'),
@@ -36,10 +36,13 @@
             category_id = #{categoryId},
             dept_id = #{deptId},
             share_type = COALESCE(#{shareType}, 'SELF_DEPT'),
+            acl_mode = COALESCE(#{aclMode}, acl_mode),
             acl_dept_ids = #{aclDeptIds},
             title = #{title},
             tags = COALESCE(#{tags}, tags),
             biz_entity = COALESCE(#{bizEntity}, biz_entity),
+            topic_key = COALESCE(#{topicKey}, topic_key),
+            scope_key = COALESCE(#{scopeKey}, scope_key),
             file_url = #{fileUrl},
             file_type = #{fileType},
             file_hash = #{fileHash},
@@ -107,11 +110,28 @@
     </select>
 
     <select id="selectPendingCompensation" resultType="com.aidemo.api.kb.base.entity.KbDocument">
-        SELECT * FROM kb_document
-        WHERE deleted = 0
-          AND retry_count &lt; #{maxRetries}
-          AND (sync_status = 'FAILED' OR (sync_status = 'SYNCING' AND updated_at &lt; DATE_SUB(NOW(), INTERVAL #{staleMinutes} MINUTE)))
-        ORDER BY updated_at ASC LIMIT #{limit}
+        SELECT * FROM kb_document d
+        WHERE d.deleted = 0
+          AND d.retry_count &lt; #{maxRetries}
+          AND (
+              d.sync_status = 'FAILED'
+              OR (d.sync_status = 'SYNCING' AND d.updated_at &lt; DATE_SUB(NOW(), INTERVAL #{staleMinutes} MINUTE))
+              OR (
+                  d.approval_status = 'APPROVED'
+                  AND d.sync_status = 'NONE'
+                  AND d.updated_at &lt; DATE_SUB(NOW(), INTERVAL 60 SECOND)
+                  AND NOT EXISTS (
+                      SELECT 1 FROM kb_async_task t
+                      WHERE t.tenant_id = d.tenant_id
+                        AND t.doc_id = d.id
+                        AND t.doc_version = COALESCE(d.doc_version, 1)
+                        AND t.lane = 'FAST_INDEX'
+                        AND t.task_type = 'DOC_INGEST'
+                        AND t.status IN ('PENDING', 'RUNNING', 'FAILED', 'SUCCEEDED')
+                  )
+              )
+          )
+        ORDER BY d.updated_at ASC LIMIT #{limit}
     </select>
 
     <select id="selectByKb" resultType="com.aidemo.api.kb.base.entity.KbDocument">
@@ -316,17 +336,50 @@
           AND COALESCE(lifecycle_status, 'ACTIVE') = 'ACTIVE'
     </select>
 
+    <select id="selectActiveDocIdsPage" resultType="java.lang.Long">
+        SELECT id FROM kb_document
+        WHERE tenant_id = #{tenantId}
+          AND deleted = 0
+          AND approval_status = 'APPROVED'
+          AND COALESCE(doc_status, 'ACTIVE') = 'ACTIVE'
+          AND COALESCE(lifecycle_status, 'ACTIVE') = 'ACTIVE'
+          AND id &gt; #{afterId}
+        ORDER BY id ASC
+        LIMIT #{limit}
+    </select>
+
     <select id="selectSimHashesByKb" resultType="com.aidemo.api.kb.base.entity.KbDocument">
-        SELECT id, title, simhash
+        SELECT id, title, simhash, topic_key, scope_key
         FROM kb_document
         WHERE tenant_id = #{tenantId}
           AND kb_id = #{kbId}
           AND deleted = 0
+          AND COALESCE(doc_status, 'ACTIVE') = 'ACTIVE'
           AND simhash IS NOT NULL
         <if test="excludeDocId != null"> AND id &lt;&gt; #{excludeDocId}</if>
-        ORDER BY id DESC
-        LIMIT 500
+        ORDER BY id ASC
     </select>
+
+    <select id="selectSimHashesByKbPage" resultType="com.aidemo.api.kb.base.entity.KbDocument">
+        SELECT id, title, simhash, topic_key, scope_key
+        FROM kb_document
+        WHERE tenant_id = #{tenantId}
+          AND kb_id = #{kbId}
+          AND deleted = 0
+          AND COALESCE(doc_status, 'ACTIVE') = 'ACTIVE'
+          AND simhash IS NOT NULL
+          AND id &gt; #{afterId}
+        <if test="excludeDocId != null"> AND id &lt;&gt; #{excludeDocId}</if>
+        ORDER BY id ASC
+        LIMIT #{limit}
+    </select>
+
+    <update id="updateTopicAndScope">
+        UPDATE kb_document
+        SET topic_key = COALESCE(#{topicKey}, topic_key),
+            scope_key = COALESCE(#{scopeKey}, scope_key)
+        WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
+    </update>
 
     <update id="updateSimHashAndDensity">
         UPDATE kb_document
@@ -341,4 +394,89 @@
         WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
     </update>
 
+    <update id="updatePermBucketHash">
+        UPDATE kb_document
+        SET perm_bucket_hash = #{permBucketHash}
+        WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
+    </update>
+
+    <update id="updateGraphStatus">
+        UPDATE kb_document
+        SET graph_status = #{graphStatus}
+        WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
+    </update>
+
+    <update id="updateWikiStatus">
+        UPDATE kb_document
+        SET wiki_status = #{wikiStatus},
+            wiki_retry_count = #{wikiRetryCount},
+            wiki_error_msg = #{wikiErrorMsg}
+        WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
+    </update>
+
+    <update id="updateSyncStatusIfVersion">
+        UPDATE kb_document
+        SET sync_status = #{syncStatus}
+        WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
+          AND COALESCE(doc_version, 1) = #{expectedDocVersion}
+    </update>
+
+    <update id="updateSyncErrorIfVersion">
+        UPDATE kb_document
+        SET sync_status = #{syncStatus},
+            retry_count = #{retryCount},
+            error_msg = #{errorMsg}
+        WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
+          AND COALESCE(doc_version, 1) = #{expectedDocVersion}
+    </update>
+
+    <update id="updateGraphStatusIfVersion">
+        UPDATE kb_document
+        SET graph_status = #{graphStatus}
+        WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
+          AND COALESCE(doc_version, 1) = #{expectedDocVersion}
+    </update>
+
+    <update id="updateWikiStatusIfVersion">
+        UPDATE kb_document
+        SET wiki_status = #{wikiStatus},
+            wiki_retry_count = #{wikiRetryCount},
+            wiki_error_msg = #{wikiErrorMsg}
+        WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
+          AND COALESCE(doc_version, 1) = #{expectedDocVersion}
+    </update>
+
+    <select id="selectActiveDocsPageForBackfill" resultType="com.aidemo.api.kb.base.entity.KbDocument">
+        SELECT * FROM kb_document
+        WHERE deleted = 0
+          AND COALESCE(doc_status, 'ACTIVE') = 'ACTIVE'
+          AND id &gt; #{afterId}
+        <if test="tenantId != null"> AND tenant_id = #{tenantId}</if>
+        <if test="kbId != null"> AND kb_id = #{kbId}</if>
+        ORDER BY id ASC
+        LIMIT #{limit}
+    </select>
+
+    <select id="selectApprovedActiveDocsPage" resultType="com.aidemo.api.kb.base.entity.KbDocument">
+        SELECT * FROM kb_document
+        WHERE deleted = 0
+          AND approval_status = 'APPROVED'
+          AND COALESCE(doc_status, 'ACTIVE') = 'ACTIVE'
+          AND id &gt; #{afterId}
+        <if test="tenantId != null"> AND tenant_id = #{tenantId}</if>
+        <if test="kbId != null"> AND kb_id = #{kbId}</if>
+        ORDER BY id ASC
+        LIMIT #{limit}
+    </select>
+
+    <update id="updateBackfillMetadata">
+        UPDATE kb_document
+        SET topic_key = COALESCE(#{topicKey}, topic_key),
+            scope_key = COALESCE(#{scopeKey}, scope_key),
+            acl_mode = COALESCE(#{aclMode}, acl_mode),
+            visible_roles = COALESCE(#{visibleRoles}, visible_roles),
+            org_scope = COALESCE(#{orgScope}, org_scope),
+            perm_bucket_hash = COALESCE(#{permBucketHash}, perm_bucket_hash)
+        WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
+    </update>
 </mapper>

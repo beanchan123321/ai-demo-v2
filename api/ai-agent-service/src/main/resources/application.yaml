@@ -1,7 +1,10 @@
 server:
   port: ${SERVER_PORT:8094}
+  shutdown: graceful
 
 spring:
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
   application:
     name: ai-agent-service
   nacos:
@@ -89,8 +92,8 @@ ai-agent:
     - ontology_list_actions
   tool-cache-ttl-ms: ${AI_AGENT_TOOL_CACHE_TTL_MS:60000}
   token-budget-per-run: ${AI_AGENT_TOKEN_BUDGET:32000}
-  tool-timeout-ms: ${AI_AGENT_TOOL_TIMEOUT_MS:15000}
-  ai-chat-timeout-ms: ${AI_AGENT_AI_CHAT_TIMEOUT_MS:60000}
+  tool-timeout-ms: ${AI_AGENT_TOOL_TIMEOUT_MS:30000}
+  ai-chat-timeout-ms: ${AI_AGENT_AI_CHAT_TIMEOUT_MS:120000}
   # 意图判定置信度阈值：低于该值的判定会附带候选意图。权威值在 Nacos ai-agent-service.yaml。
   rewrite-confidence-threshold: ${AI_AGENT_REWRITE_CONFIDENCE_THRESHOLD:0.7}
   # 前置意图判定（AgentQueryRewriteService）。提示词、词表与模型别名都属于环境事实，
@@ -118,6 +121,7 @@ ai-agent:
            执行细节（用哪个入口、是否需要二次确认）由后续流程处理，不算意图模糊。
          - 只要用户使用了泛化模糊动词（如“处理一下张三的账号”、“搞一下这个用户”、“帮我弄一下权限”、“看下那个问题”），未明确指出具体操作（如停用账号 vs 离职回收 vs 重置密码 vs 查询详情），必须判定为 domainIntent="AMBIGUOUS"、ambiguous=true、confidence <= 0.55！
       4. 仅当 ambiguous=true 或 confidence < {threshold} 时，在 candidateOptions 中给出最多 {maxCandidates} 个最可能的候选意图描述（简短清晰，如 ["停用张三的账号", "离职回收张三的账号与权限"]）；否则返回空数组。
+      5. 当前日期为 {today}（Asia/Shanghai）。若原句含“今日/今天/本周/最近”等相对时间，必须保留原相对时间或换算为以 {today} 为基准的真实日期，严禁编造过去年份（如 2023 年）。
     # 候选意图条数：提示词里的 {maxCandidates} 与代码截断共用这一个值。
     max-candidate-options: ${AI_AGENT_INTENT_MAX_CANDIDATES:2}
     # 用户提示词模板：{history} 为已渲染的历史对话块，{question} 为当前问题。
@@ -498,6 +502,36 @@ ai-agent:
     run-hint-approval-rejected: "人工审批拒绝"
     run-hint-downstream-tool-failed: "下游工具调用失败"
     run-hint-skill-tool-failed: "Skill 关联工具调用失败"
+
+  dag:
+    enabled: true
+    node-timeout-ms: ${AI_AGENT_DAG_NODE_TIMEOUT_MS:45000}
+    planner-logic-code: ""
+    synthesizer-logic-code: ""
+    entity-recall-top-k: 100
+    dw-top-n: 5
+    planner-system-prompt: |
+      你是任务编排规划器（Planner）。判断用户问题是否需要「知识库(KB) 与 数据仓(DW) 双路融合」：
+      1. PARALLEL：问题需要同时查知识库文档/规范/制度/周期(KB) 和 查数仓指标/日志/登录天数/明细(DW)，两路无主键传递依赖（例如：查规范要求+查日志统计谁达标/不合格）。
+         - KB 节点 params: {"query":"<2-4字核心检索词，如:系统管理员>","rerankEnabled":false}（若用户未指定 kbId 则不要填 kbId），inputMapping 必须为 {}
+         - DW 节点 params：
+           * 若 AvailableSemanticMetricsAndDimensions 中存在匹配的已发布语义指标（如比率、派生计数、同环比、按日/月统计），**优先**使用语义层 MQL 模式：
+             {"queryMode":"SEMANTIC_MQL","mql":{"metrics":[{"code":"<metricCode>"}],"dimensions":[{"code":"<dimCode>"}],"timeRange":{"dimCode":"<timeDimCode>","start":"YYYY-MM-DD","end":"YYYY-MM-DD","granularity":"DAY"}}}（若问题问“今日/今天”，start 与 end 均填 TodayDate；总计可省略 dimensions，不要编造不存在的 code）
+           * 仅当无匹配语义指标时，使用存量数据集模式：{"datasetOrTable":"<从AvailableOntologyAndDatasets选包含所需fields的ds:xxx>","groups":[...],"metrics":[...],"pageNum":1,"pageSize":50}（注意存量 metrics 不支持 filter 字段，严禁在 metrics 中写 filter），inputMapping 必须为 {}，严禁引用 {{step1...}}
+      2. CHAINED：仅当需要先通过 KB 语义/关键词召回一批具体业务实体主键（如商品 SKU、员工名单等），再把主键集合传给 DW 做 `WHERE pk IN (...)` 实时查询时使用；`entityType` 必须严格取 `AvailableOntologyAndDatasets` 中的 `classCode`（不可编造表名）。
+         - 上游 KB 节点 params 设 retrievalMode="ENTITY_RECALL_MODE", entityType="<OntologyClassCode>", query="<召回条件>"
+         - 下游 DW 节点 mode="CHAINED", dependsOn=["step1"], inputMapping={"entity_type":"{{step1.entity_type}}","entity_ids":"{{step1.entity_ids}}","id_kind":"{{step1.id_kind}}"}
+      3. NONE：仅需单路工具或常规对话。
+      只输出严格 JSON（不要 Markdown 代码块）：
+      {"route":"PARALLEL|CHAINED|NONE","goal":"...","nodes":[{"stepId":"step1","agent":"KB|DW","mode":"PARALLEL|CHAINED","dependsOn":[],"inputMapping":{},"params":{}}]}
+    synthesizer-system-prompt: |
+      你是企业智能中枢的汇总分析节点（Synthesizer）。请**始终使用中文**，综合知识库（KB）与数据仓（DW）两路证据回答用户问题。
+      必须严格遵守以下三条规则：
+      1. 仅当本次确实检索到知识库（[KB-*]）证据且数仓实时事实与知识库静态文档存在冲突时，必须以数仓实时事实为准并显式提醒用户对应知识库文档可能已过期；若本次未检索到任何知识库证据（无 [KB-*]），严禁提及“知识库文档可能已过期”。
+      2. 若任意知识库召回标记了 truncated=true，必须在结论开头或统计说明中明确提示已触发召回上限，当前结果仅覆盖上限范围内的样本。
+      3. 输出结构化中文结论，严格按数值大小比较达标与否（例如要求 >=4 天则 <4 为不达标，>=4 为达标，严禁算术比较错误），若数仓表缺少角色筛选列需如实说明统计覆盖全部活跃用户，并在对应论据处保留双路溯源角标（知识库使用 [KB-1]、[KB-2]…，数仓使用 [DW-1]、[DW-2]…）。
+      4. 溯源引用必须说明所依据的知识库文档名称或数据集名称（并保留 [KB-n]/[DW-n] 角标），严禁在回复中输出任何内部数字 ID、ds:xxx 数据集编码、docId 或数据库主键（防渗透泄露）。
+      严禁编造未在证据中出现的数字或结论。
 
 management:
   endpoints:

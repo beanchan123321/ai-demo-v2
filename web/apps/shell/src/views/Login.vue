@@ -281,7 +281,8 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { notifySuccess, notifyWarning } from '@web/shared/utils/notify'
-import { setToken, setUserInfo, getUserInfo } from '@web/shared/src/utils/authStorage'
+import { useUserStore } from '@web/shared/src/store/user'
+import { setToken, setUserInfo, getUserInfo, setMustChangePwd } from '@web/shared/src/utils/authStorage'
 import { getCaptcha, login, loginTotp } from '@web/shared/src/api/user'
 import { getPublicConfig } from '@web/shared/src/api/systemConfig'
 
@@ -313,6 +314,7 @@ import logoUrl from '../assets/login/logo.svg'
 
 const router = useRouter()
 const route = useRoute()
+const userStore = useUserStore()
 const formRef = ref(null)
 const loading = ref(false)
 const copyright = ref('© 2026 ai-demo-v2')
@@ -427,6 +429,7 @@ async function submit() {
   if (!formRef.value || loading.value) return
   loading.value = true
   let attempted = false
+  let succeeded = false
   try {
     const valid = await formRef.value.validate().catch(() => false)
     if (!valid) {
@@ -447,12 +450,13 @@ async function submit() {
       totpCode.value = ''
       return
     }
-    applyLogin(data)
+    succeeded = true
+    await applyLogin(data)
   } catch {
     // 错误提示由请求层统一弹出；验证码一次性销毁，失败后必须刷新
   } finally {
     loading.value = false
-    if (attempted && !totpStep.value) refreshCaptcha()
+    if (attempted && !totpStep.value && !succeeded) refreshCaptcha()
   }
 }
 
@@ -465,7 +469,7 @@ async function submitTotp() {
   loading.value = true
   try {
     const res = await loginTotp({ preAuthToken: preAuthToken.value, code: totpCode.value })
-    applyLogin(res.data || {})
+    await applyLogin(res.data || {})
   } catch (error) {
     if (String(error?.message || '').includes('过期')) backToStepOne()
   } finally {
@@ -474,7 +478,7 @@ async function submitTotp() {
 }
 
 /**
- * 登录落地：token / userInfo 走 authStorage 唯一入口；
+ * 登录落地：token / userInfo 走 authStorage 唯一入口并同步 Pinia userStore；
  * LoginVO 的 permCodes 单独下发，并入 userInfo 保证 hasPermission 可读。
  */
 function applyLogin(data) {
@@ -490,10 +494,13 @@ function applyLogin(data) {
     menuPaths: data.user?.menuPaths ?? data.menuPaths ?? storedUser?.menuPaths ?? []
   }
   setUserInfo(user)
+  setMustChangePwd(!!data.mustChangePwd)
+  // 立即同步 Pinia store，避免软跳转首页后顶栏仍读取到未初始化的空 userInfo（显示 ? / 未知）
+  userStore.initUserInfo()
   localStorage.setItem('ai-demo-last-user', form.username.trim())
   notifySuccess(`欢迎回来，${user.realName || form.username}`)
-  // 回首页落在 dashboard
-  router.replace(route.query.redirect || '/dashboard')
+  // 回首页落在 dashboard（强制改密用户落改密页）
+  return router.replace(data.mustChangePwd ? '/change-password' : (route.query.redirect || '/dashboard'))
 }
 
 function backToStepOne() {

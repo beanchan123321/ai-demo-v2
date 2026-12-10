@@ -129,6 +129,7 @@ public class AuthController {
         data.put(KEY_USER_ID, tokenInfo.getUserId());
         data.put(KEY_USERNAME, tokenInfo.getUsername());
         data.put("permCodes", tokenInfo.getPermCodes());
+        data.put("roleCodes", tokenInfo.getRoleCodes());
     }
 
     /**
@@ -235,6 +236,7 @@ public class AuthController {
         data.put(KEY_USER_ID, tokenInfo.getUserId());
         data.put(KEY_USERNAME, tokenInfo.getUsername());
         data.put("permCodes", tokenInfo.getPermCodes());
+        data.put("roleCodes", tokenInfo.getRoleCodes());
         data.put("apiPaths", tokenInfo.getApiPaths());
         return Result.success(data);
     }

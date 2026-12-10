@@ -63,6 +63,12 @@ public class DwSyncTask {
 
     /** 排除同步列名（逗号分隔，空表示全列同步） */
     private String excludeColumns;
+
+    /** 字段级同步与脱敏策略（JSON数组，空表示兼容旧 excludeColumns 或全列原值同步） */
+    private String columnPolicies;
+
+    /** 源表新增列策略: WHITELIST=忽略新增列(默认), BLACKLIST=自动同步新增列 */
+    private String schemaChangePolicy;
     
     /** 创建人 */
     private Long createBy;

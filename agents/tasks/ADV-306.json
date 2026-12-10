@@ -1,0 +1,59 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-306",
+  "from": "main_orchestrator",
+  "to": "main_orchestrator",
+  "execution_mode": "STANDARD",
+  "status": "RUNNING",
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-74",
+    "story_key": "ADV-305",
+    "task_key": "ADV-306",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-10T16:45:00+08:00",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "jira_create_issue",
+      "jira_transition_issue"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "goal": "收口本地跨写域未提交代码（api/**、gateway/**、web/**、docs/**、quality/**），完成 Phase 0 任务包绑定并提交推送到远程仓库",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "agents/tasks/ADV-306.json & agents/tasks/.active-task.json",
+      "expected": "phase0_guard.mjs --git 校验通过"
+    },
+    {
+      "id": "AC-2",
+      "input": "git add -A && git commit && git push",
+      "expected": "本地所有改动成功提交并推送至 origin/main"
+    }
+  ],
+  "scope": {
+    "write": [
+      "api/**",
+      "common/**",
+      "gateway/**",
+      "web/**",
+      "ops/**",
+      "docs/**",
+      "quality/**",
+      ".agent/**",
+      "agents/tasks/**"
+    ],
+    "forbidden": []
+  },
+  "context": [
+    "AGENTS.md",
+    ".codex/hooks/phase0_guard.mjs"
+  ],
+  "verify": [
+    "node .codex/hooks/phase0_guard.mjs --git",
+    "git status"
+  ]
+}

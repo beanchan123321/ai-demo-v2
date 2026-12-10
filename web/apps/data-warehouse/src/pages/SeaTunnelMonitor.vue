@@ -65,7 +65,30 @@
     <!-- 表格 -->
     <el-card shadow="never" class="table-card tm-card ai-card-tech">
       <div v-if="loading" class="ai-topbar-progress" />
-      <el-table :data="tableData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }" :row-class-name="jobRowClassName">
+      <AiMobileCardList
+        v-if="isMobile"
+        :data="tableData"
+        :loading="loading"
+        row-key="jobId"
+        empty-text="暂无 SeaTunnel 任务"
+        title-prop="jobName"
+        :status-prop="row => ({ label: jobStatusLabel(row.status), type: statusTagType(row.status) || 'info' })"
+        :fields="[
+          { label: 'Job ID', prop: 'jobId' },
+          { label: '类型', formatter: row => jobTypeLabel(row.jobType) },
+          { label: '读/写行数', formatter: row => `${row.readRowCount ?? 0} / ${row.writeRowCount ?? 0}` },
+          { label: '启动时间', formatter: row => formatDateTime(row.startTime) }
+        ]"
+        :row-actions="row => [
+          { key: 'stop', label: '停止', visible: hasPermission('warehouse:seatunnel:manage') && isStoppable(row.status), loading: stopLoading === row.jobId, disabled: restartingJobs.has(row.jobId), handler: () => handleStop(row) },
+          { key: 'restart', label: '重启', tone: 'primary', visible: hasPermission('warehouse:seatunnel:manage') && isRestartable(row.status), loading: restartingJobs.has(row.jobId), disabled: restartingJobs.has(row.jobId), handler: () => handleRestart(row) }
+        ]"
+        :page-num="pageParams.pageNum"
+        :page-size="pageParams.pageSize"
+        :total="Number(total) || 0"
+        @update:page-num="val => { pageParams.pageNum = val; handleCurrentChange(val); }"
+      />
+      <el-table v-else :data="tableData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }" :row-class-name="jobRowClassName">
         <template #empty>
           <AiEmptyState compact description="暂无 SeaTunnel 任务" />
         </template>
@@ -111,7 +134,7 @@
         </el-table-column>
       </el-table>
 
-      <div class="pagination-wrapper tm-pagination">
+      <div v-if="!isMobile" class="pagination-wrapper tm-pagination">
         <el-pagination
           v-model:current-page="pageParams.pageNum"
           v-model:page-size="pageParams.pageSize"
@@ -138,6 +161,9 @@ import { jobStatusLabel, jobTypeLabel } from '../utils/jobStatusText';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
 import { hasPermission, ensurePermission } from '@web/shared/src/utils/permission';
+import { AiMobileCardList, useIsMobile } from '@web/shared';
+
+const { isMobile } = useIsMobile();
 
 const searchForm = reactive({ keyword: '', status: undefined });
 const pageParams = reactive({ pageNum: 1, pageSize: 10 });

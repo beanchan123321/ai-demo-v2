@@ -2,6 +2,7 @@
 // MAJOR S109/S2211、MINOR S1213/S2221；行为保持重构）
 package com.aidemo.gateway.filter;
 
+import com.aidemo.common.util.SensitiveTextMasker;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.rocketmq.spring.core.RocketMQTemplate;
@@ -69,11 +70,21 @@ public class AuditLogSender {
      * 异步发送审计消息；messageId 已在 payload 内，重发不换 ID（消费端幂等去重）
      */
     public void send(String messageJson, String scene, String brief) {
+        String maskedJson = maskAuditPayload(messageJson);
         if (rocketMQTemplate == null) {
             log.warn("RocketMQTemplate unavailable, skip audit log [{}]: {}", scene, brief);
             return;
         }
-        doSend(new RetryEntry(messageJson, 0), scene, brief);
+        doSend(new RetryEntry(maskedJson, 0), scene, brief);
+    }
+
+    static String maskAuditPayload(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return raw;
+        }
+        String masked = SensitiveTextMasker.maskPhone(raw);
+        masked = SensitiveTextMasker.maskResidentIdCards(masked);
+        return SensitiveTextMasker.maskApiKeys(masked);
     }
 
     private void doSend(RetryEntry entry, String scene, String brief) {

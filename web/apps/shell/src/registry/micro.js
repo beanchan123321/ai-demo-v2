@@ -57,46 +57,48 @@ export function setupMicroModules(router) {
       { force: true }
     );
 
-    for (const m of enabled) {
-      let routes;
-      try {
-        routes = extractRoutes(await loadRemote(`${m.appCode}/routes`));
-      } catch (error) {
-        console.error(`[micro] ${m.appCode} 路由加载失败:`, error);
-        loadedModules.push({ ...m, state: 'error', routeCount: 0 });
-        continue;
-      }
-
-      for (const route of routes) {
-        if (!route?.path || !route?.component) continue;
-        const routePath = route.path.startsWith('/') ? route.path : '/' + route.path;
-        registeredPaths.add(routePath);
-        const exposeName = route.component.replace(/^\.\//, '');
-        const routeDef = {
-          path: route.path,
-          name: route.name || `micro-${m.appCode}-${route.path}`,
-          component: defineAsyncComponent({
-            loader: () => loadRemote(`${m.appCode}/${exposeName}`),
-            delay: 160,
-            timeout: 20000
-          }),
-          meta: {
-            title: route.meta?.title || route.name || m.appName,
-            requiresAuth: true,
-            microApp: m.appCode,
-            microAppName: m.appName,
-            ...route.meta
-          }
-        };
-        if (TOP_LEVEL_PREFIXES.some((p) => route.path.startsWith(p))) {
-          router.addRoute(routeDef);
-        } else {
-          router.addRoute('Layout', routeDef);
+    await Promise.all(
+      enabled.map(async (m) => {
+        let routes;
+        try {
+          routes = extractRoutes(await loadRemote(`${m.appCode}/routes`));
+        } catch (error) {
+          console.error(`[micro] ${m.appCode} 路由加载失败:`, error);
+          loadedModules.push({ ...m, state: 'error', routeCount: 0 });
+          return;
         }
-      }
 
-      loadedModules.push({ ...m, state: 'ready', routeCount: routes.length });
-    }
+        for (const route of routes) {
+          if (!route?.path || !route?.component) continue;
+          const routePath = route.path.startsWith('/') ? route.path : '/' + route.path;
+          registeredPaths.add(routePath);
+          const exposeName = route.component.replace(/^\.\//, '');
+          const routeDef = {
+            path: route.path,
+            name: route.name || `micro-${m.appCode}-${route.path}`,
+            component: defineAsyncComponent({
+              loader: () => loadRemote(`${m.appCode}/${exposeName}`),
+              delay: 160,
+              timeout: 20000
+            }),
+            meta: {
+              title: route.meta?.title || route.name || m.appName,
+              requiresAuth: true,
+              microApp: m.appCode,
+              microAppName: m.appName,
+              ...route.meta
+            }
+          };
+          if (TOP_LEVEL_PREFIXES.some((p) => route.path.startsWith(p))) {
+            router.addRoute(routeDef);
+          } else {
+            router.addRoute('Layout', routeDef);
+          }
+        }
+
+        loadedModules.push({ ...m, state: 'ready', routeCount: routes.length });
+      })
+    );
 
     // catchall 兜底竞态修复：直接访问未注册路由时先匹配到 NotFound，注册完成后
     // 强制重解析当前路径，避免"刷新弹回 dashboard"的不稳定表现

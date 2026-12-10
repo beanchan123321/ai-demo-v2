@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.warehouse.semantic.metadata.mapper.SemGoldenQaMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.warehouse.semantic.metadata.entity.SemGoldenQa">
+        <id column="id" property="id"/>
+        <result column="question" property="question"/>
+        <result column="normalized_question" property="normalizedQuestion"/>
+        <result column="route_type" property="routeType"/>
+        <result column="expected_mql_json" property="expectedMqlJson"/>
+        <result column="expected_sql" property="expectedSql"/>
+        <result column="target_model_codes_json" property="targetModelCodesJson"/>
+        <result column="target_dataset_id" property="targetDatasetId"/>
+        <result column="tags_json" property="tagsJson"/>
+        <result column="verified_by" property="verifiedBy"/>
+        <result column="verified_at" property="verifiedAt"/>
+        <result column="hit_count" property="hitCount"/>
+        <result column="is_regression_case" property="isRegressionCase"/>
+        <result column="status" property="status"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_by" property="updateBy"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="deleted" property="deleted"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, question, normalized_question, route_type, expected_mql_json, expected_sql,
+        target_model_codes_json, target_dataset_id, tags_json, verified_by, verified_at,
+        hit_count, is_regression_case, status, create_by, update_by, create_time, update_time, deleted
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sem_golden_qa
+        WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <select id="selectList" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sem_golden_qa
+        WHERE deleted = 0
+        <if test="routeType != null and routeType != ''">
+            AND route_type = #{routeType}
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND question LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
+        </if>
+        ORDER BY create_time DESC
+    </select>
+
+    <insert id="insert">
+        INSERT INTO sem_golden_qa (
+            id, question, normalized_question, route_type, expected_mql_json, expected_sql,
+            target_model_codes_json, target_dataset_id, tags_json, verified_by, verified_at,
+            hit_count, is_regression_case, status, create_by, update_by, deleted
+        ) VALUES (
+            #{id}, #{question}, #{normalizedQuestion}, #{routeType}, #{expectedMqlJson}, #{expectedSql},
+            #{targetModelCodesJson}, #{targetDatasetId}, #{tagsJson}, #{verifiedBy}, #{verifiedAt},
+            #{hitCount}, #{isRegressionCase}, #{status}, #{createBy}, #{updateBy}, 0
+        )
+    </insert>
+
+    <update id="updateById">
+        UPDATE sem_golden_qa
+        <set>
+            <if test="question != null">question = #{question},</if>
+            <if test="normalizedQuestion != null">normalized_question = #{normalizedQuestion},</if>
+            <if test="routeType != null">route_type = #{routeType},</if>
+            <if test="expectedMqlJson != null">expected_mql_json = #{expectedMqlJson},</if>
+            <if test="expectedSql != null">expected_sql = #{expectedSql},</if>
+            <if test="targetModelCodesJson != null">target_model_codes_json = #{targetModelCodesJson},</if>
+            <if test="targetDatasetId != null">target_dataset_id = #{targetDatasetId},</if>
+            <if test="tagsJson != null">tags_json = #{tagsJson},</if>
+            <if test="verifiedBy != null">verified_by = #{verifiedBy},</if>
+            <if test="verifiedAt != null">verified_at = #{verifiedAt},</if>
+            <if test="isRegressionCase != null">is_regression_case = #{isRegressionCase},</if>
+            <if test="status != null">status = #{status},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+        </set>
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="softDeleteById">
+        UPDATE sem_golden_qa
+        SET deleted = 1,
+            update_by = #{updateBy}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+</mapper>

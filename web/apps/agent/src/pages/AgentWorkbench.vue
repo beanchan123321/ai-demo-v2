@@ -21,7 +21,17 @@
         >
           <div class="item-top">
             <span class="item-agent">{{ r.agentName }}</span>
-            <AiStatusBadge :tone="runStatusTone(r.status)" :label="r.status" />
+            <AiStatusBadge
+              v-if="r.status === 'WAITING_APPROVAL'"
+              tone="warning"
+              :label="runStatusLabel(r.status)"
+            />
+            <span
+              v-else
+              class="run-status-quiet"
+            >
+              {{ runStatusLabel(r.status) }}
+            </span>
           </div>
           <div class="item-q">{{ r.userMessage }}</div>
           <div class="item-meta">
@@ -79,12 +89,95 @@
       </div>
 
       <div class="chat-body">
-        <div v-if="!currentQuestion && !streaming" class="welcome-box">
+        <div v-if="!currentQuestion && !streaming && conversationTurns.length === 0" class="welcome-box">
           <h3>企业智能中枢 · 多 Agent 协作工作台</h3>
           <p>支持 Supervisor 意图路由、渐进式 Skill 加载、跨服务工具透传与高危写操作人工确认。</p>
         </div>
 
         <template v-else>
+          <template v-for="turn in conversationTurns" :key="turn.id">
+            <div class="msg-bubble user-msg">
+              <div class="bubble-label">提问</div>
+              <div class="bubble-content">{{ turn.question }}</div>
+            </div>
+            <div class="msg-bubble ai-msg">
+              <div class="bubble-head">
+                <span class="bubble-label">编排执行</span>
+                <div class="bubble-head-right">
+                  <AiStatusBadge
+                    v-if="turn.runMeta?.status === 'WAITING_APPROVAL'"
+                    tone="warning"
+                    :label="runStatusLabel(turn.runMeta.status)"
+                  />
+                  <span
+                    v-else-if="turn.runMeta?.status && turn.runMeta.status !== 'COMPLETED'"
+                    class="run-status-quiet"
+                  >
+                    {{ runStatusLabel(turn.runMeta.status) }}
+                  </span>
+                </div>
+              </div>
+              <el-collapse v-if="turn.steps && turn.steps.length > 0" class="steps-collapse">
+                <el-collapse-item name="steps">
+                  <template #title>
+                    <span class="collapse-title">编排步骤轨迹（{{ turn.steps.length }} 步）</span>
+                  </template>
+                  <div class="live-steps">
+                    <div
+                      v-for="(s, idx) in turn.steps"
+                      :key="idx"
+                      class="step-card"
+                      :class="[`card-${s.type}`, `tone-${s.tone || 'running'}`]"
+                    >
+                      <div class="step-card-head">
+                        <span class="step-tag" :class="`type-${s.type}`">{{ s.label }}</span>
+                        <span v-if="s.title" class="step-title">{{ s.title }}</span>
+                      </div>
+                      <div v-if="s.text" class="step-detail">{{ s.text }}</div>
+                    </div>
+                  </div>
+                </el-collapse-item>
+              </el-collapse>
+              <div class="answer-box">
+                <!-- eslint-disable vue/no-v-html -->
+                <div v-if="turn.answerHtml" class="answer-markdown" v-html="turn.answerHtml" />
+                <!-- eslint-enable vue/no-v-html -->
+              </div>
+              <SemanticProvenanceBar
+                v-if="turn.evidenceData"
+                :evidence="turn.evidenceData"
+              />
+              <div
+                v-if="turn.evidenceData && (turn.evidenceData.citations?.length || turn.evidenceData.aligned || turn.evidenceData.citationVerified === false)"
+                class="evidence-card"
+              >
+                <div class="evidence-head">
+                  <span class="evidence-title">双路溯源与证据对齐</span>
+                  <el-tag
+                    v-if="turn.evidenceData.citationVerified === false"
+                    size="small"
+                    effect="plain"
+                    type="warning"
+                  >
+                    部分引用已自动核验过滤
+                  </el-tag>
+                </div>
+                <div v-if="turn.evidenceData.citations?.length" class="evidence-citations">
+                  <el-tag
+                    v-for="(cit, cIdx) in filterVerifiedCitations(turn.evidenceData)"
+                    :key="cIdx"
+                    size="small"
+                    effect="plain"
+                    class="evidence-chip"
+                  >
+                    {{ formatCitationLabel(cit) }}
+                  </el-tag>
+                </div>
+              </div>
+            </div>
+          </template>
+
+          <template v-if="currentQuestion || streaming">
           <div class="msg-bubble user-msg">
             <div class="bubble-label">提问</div>
             <div class="bubble-content">{{ currentQuestion }}</div>
@@ -103,10 +196,16 @@
                   复制回答
                 </el-button>
                 <AiStatusBadge
-                  v-if="runMeta.status"
-                  :tone="runStatusTone(runMeta.status)"
-                  :label="runMeta.status"
+                  v-if="runMeta.status === 'WAITING_APPROVAL'"
+                  tone="warning"
+                  :label="runStatusLabel(runMeta.status)"
                 />
+                <span
+                  v-else-if="runMeta.status && runMeta.status !== 'COMPLETED'"
+                  class="run-status-quiet"
+                >
+                  {{ runStatusLabel(runMeta.status) }}
+                </span>
               </div>
             </div>
 
@@ -181,6 +280,55 @@
                 label="正在编排思考中"
               />
               <span v-if="streaming && renderedAnswerHtml" class="ai-stream-cursor" />
+            </div>
+
+            <!-- 语义层口径溯源与一键明细下钻 -->
+            <SemanticProvenanceBar
+              v-if="evidenceData"
+              :evidence="evidenceData"
+            />
+
+            <!-- DAG 双路溯源与对齐证据卡片 -->
+            <div
+              v-if="evidenceData && (evidenceData.citations?.length || evidenceData.aligned || evidenceData.citationVerified === false)"
+              class="evidence-card"
+            >
+              <div class="evidence-head">
+                <span class="evidence-title">双路溯源与证据对齐</span>
+                <el-tag
+                  v-if="evidenceData.mode"
+                  size="small"
+                  effect="plain"
+                  type="info"
+                >
+                  {{ evidenceData.mode }}
+                </el-tag>
+                <el-tag
+                  v-if="evidenceData.citationVerified === false"
+                  size="small"
+                  effect="plain"
+                  type="warning"
+                >
+                  部分引用已自动核验过滤
+                </el-tag>
+              </div>
+              <div v-if="evidenceData.aligned?.chained" class="evidence-aligned">
+                <span>KB 实体：{{ evidenceData.aligned.kbEntityCount }}</span>
+                <span>DW 命中：{{ evidenceData.aligned.dwMatchedCount }}</span>
+                <span>对齐：{{ evidenceData.aligned.alignedCount }}</span>
+                <span v-if="evidenceData.aligned.kbOnlyCount > 0">仅 KB：{{ evidenceData.aligned.kbOnlyCount }}</span>
+              </div>
+              <div v-if="evidenceData.citations?.length" class="evidence-citations">
+                <el-tag
+                  v-for="(cit, cIdx) in filterVerifiedCitations(evidenceData)"
+                  :key="cIdx"
+                  size="small"
+                  effect="plain"
+                  class="evidence-chip"
+                >
+                  {{ formatCitationLabel(cit) }}
+                </el-tag>
+              </div>
             </div>
 
             <!-- CLARIFY 2+1 意图澄清选项组 -->
@@ -275,6 +423,7 @@
             </div>
             <div class="bubble-content">{{ sup.text }}</div>
           </div>
+          </template>
         </template>
       </div>
 
@@ -288,8 +437,12 @@
           @keydown.enter.exact.prevent="handleSend"
         />
         <div class="footer-btns">
-          <el-button v-if="streaming" type="danger" plain @click="handleStop">
-            停止生成
+          <el-button
+            v-if="streaming"
+            plain
+            @click="handleStop"
+          >
+            停止
           </el-button>
           <el-button
             type="primary"
@@ -313,9 +466,13 @@
         <div class="sum-item">
           <span>状态</span>
           <AiStatusBadge
-            :tone="runStatusTone(traceSummary.status)"
-            :label="traceSummary.status"
+            v-if="traceSummary.status === 'WAITING_APPROVAL'"
+            tone="warning"
+            :label="runStatusLabel(traceSummary.status)"
           />
+          <span v-else class="run-status-quiet">
+            {{ runStatusLabel(traceSummary.status) }}
+          </span>
         </div>
         <div class="sum-item"><span>步数</span><strong>{{ traceSummary.stepCount }}</strong></div>
         <div class="sum-item"><span>Token</span><strong>{{ traceSummary.totalTokens }}</strong></div>
@@ -393,12 +550,14 @@ import { Refresh, Tickets, WarningFilled } from '@element-plus/icons-vue';
 import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
 import AiLoadingState from '@web/shared/src/components/AiLoadingState.vue';
 import AiStatusBadge from '@web/shared/src/components/AiStatusBadge.vue';
+import SemanticProvenanceBar from '../components/SemanticProvenanceBar.vue';
 import {
   listAgents,
   listAgentRuns,
   getAgentRunSteps,
-  approveAgentRun,
+  approveAgentRunStream,
   cancelAgentRun,
+  supplementAgentRun,
   streamAgentRun,
   reconnectAgentRunStream,
   replayAgentRun
@@ -406,10 +565,12 @@ import {
 import { hasPermission } from '@web/shared/src/utils/permission';
 import { normalizeResponseType } from '../types/chat';
 import {
+  formatCitationLabel,
   formatHistorySteps,
   formatJsonPretty,
   formatLiveEvent,
   renderSafeMarkdown,
+  runStatusLabel,
   runStatusTone,
   traceStepTone,
   tryParseJson,
@@ -417,7 +578,70 @@ import {
 } from '../utils/workbenchFormatter';
 
 const isAdmin = computed(() => hasPermission('agent:manage:edit'));
-const renderedAnswerHtml = computed(() => renderSafeMarkdown(unwrapAgentAnswer(answerText.value)));
+const renderedSourceText = ref('');
+const renderedAnswerHtml = computed(() => renderSafeMarkdown(unwrapAgentAnswer(renderedSourceText.value)));
+let renderRafId = null;
+let lastEventId = '';
+
+function scheduleAnswerRender(immediate = false) {
+  if (immediate) {
+    if (renderRafId !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(renderRafId);
+      renderRafId = null;
+    }
+    renderedSourceText.value = answerText.value;
+    return;
+  }
+  if (renderRafId !== null) return;
+  if (typeof requestAnimationFrame === 'function') {
+    renderRafId = requestAnimationFrame(() => {
+      renderRafId = null;
+      renderedSourceText.value = answerText.value;
+    });
+  } else {
+    renderedSourceText.value = answerText.value;
+  }
+}
+
+function stripInvalidInlineCitations(text, invalidCitations) {
+  if (!text || !Array.isArray(invalidCitations) || invalidCitations.length === 0) {
+    return text;
+  }
+  let cleaned = text;
+  for (const rawRef of invalidCitations) {
+    const token = String(rawRef || '').trim();
+    if (!token) continue;
+    const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    cleaned = cleaned.replace(new RegExp(`\\[${escaped}\\]`, 'g'), '');
+  }
+  return cleaned;
+}
+
+function applyCitationVerification(data) {
+  evidenceData.value = data || null;
+  if (Array.isArray(data?.invalidCitations) && data.invalidCitations.length > 0) {
+    answerText.value = stripInvalidInlineCitations(answerText.value, data.invalidCitations);
+    scheduleAnswerRender(true);
+  }
+}
+
+function filterVerifiedCitations(data) {
+  const list = Array.isArray(data?.citations) ? data.citations : [];
+  const invalidSet = new Set(
+    (Array.isArray(data?.invalidCitations) ? data.invalidCitations : []).map((x) => String(x || '').trim())
+  );
+  if (invalidSet.size === 0) {
+    return list;
+  }
+  return list.filter((cit) => {
+    const docId = cit?.docId ?? cit?.refId;
+    const chunkIds = Array.isArray(cit?.chunkIds) ? cit.chunkIds : [];
+    if (docId && chunkIds.length > 0) {
+      return !chunkIds.every((cid) => invalidSet.has(`${docId}:${cid}`));
+    }
+    return true;
+  });
+}
 const isJsonText = (val) => tryParseJson(val) !== null;
 /** 抽屉宽度取自令牌，避免页面内再写一份 px */
 const TRACE_DRAWER_SIZE = 'var(--ai-layout-workbench-trace-width)';
@@ -452,6 +676,7 @@ const activeRunId = ref(null);
 const sessionId = ref(createSessionId());
 const currentQuestion = ref('');
 const answerText = ref('');
+const conversationTurns = ref([]);
 const promptInput = ref('');
 const inputRef = ref(null);
 const inputPlaceholder = ref(DEFAULT_PLACEHOLDER);
@@ -460,6 +685,7 @@ const approving = ref(false);
 const expandedSteps = ref(['steps']);
 const liveSteps = ref([]);
 const pendingApproval = ref(null);
+const evidenceData = ref(null);
 const responseType = ref('ANSWER');
 const actionPayload = ref(null);
 const cardLocked = ref(false);
@@ -473,6 +699,44 @@ const traceSummary = ref(null);
 const traceLoading = ref(false);
 
 let abortController = null;
+const sessionStreams = new Map();
+
+function saveSessionState(sid) {
+  if (!sid) return;
+  sessionStreams.set(sid, {
+    activeRunId: activeRunId.value,
+    currentQuestion: currentQuestion.value,
+    answerText: answerText.value,
+    conversationTurns: [...conversationTurns.value],
+    liveSteps: [...liveSteps.value],
+    pendingApproval: pendingApproval.value,
+    evidenceData: evidenceData.value,
+    responseType: responseType.value,
+    actionPayload: actionPayload.value,
+    supplements: [...supplements.value],
+    streaming: streaming.value,
+    lastEventId
+  });
+}
+
+function restoreSessionState(sid) {
+  const snap = sid ? sessionStreams.get(sid) : null;
+  if (!snap) return false;
+  activeRunId.value = snap.activeRunId;
+  currentQuestion.value = snap.currentQuestion;
+  answerText.value = snap.answerText;
+  conversationTurns.value = [...(snap.conversationTurns || [])];
+  scheduleAnswerRender(true);
+  liveSteps.value = [...snap.liveSteps];
+  pendingApproval.value = snap.pendingApproval;
+  evidenceData.value = snap.evidenceData;
+  responseType.value = snap.responseType;
+  actionPayload.value = snap.actionPayload;
+  supplements.value = [...snap.supplements];
+  streaming.value = snap.streaming;
+  lastEventId = snap.lastEventId || '';
+  return true;
+}
 
 async function initData() {
   const list = (await listAgents({ enabled: true })) || [];
@@ -481,6 +745,12 @@ async function initData() {
     selectedAgentId.value = list[0].id;
   }
   await loadRuns();
+  const latestRunning = runs.value.find((r) => r.status === 'RUNNING');
+  if (latestRunning && !streaming.value) {
+    activeRunId.value = latestRunning.id;
+    currentQuestion.value = latestRunning.userMessage || '';
+    await handleReconnect();
+  }
 }
 
 async function loadRuns() {
@@ -494,12 +764,17 @@ async function loadRuns() {
 }
 
 function startNewChat() {
+  saveSessionState(sessionId.value);
   activeRunId.value = null;
   sessionId.value = createSessionId();
+  conversationTurns.value = [];
   currentQuestion.value = '';
   answerText.value = '';
+  scheduleAnswerRender(true);
+  lastEventId = '';
   liveSteps.value = [];
   pendingApproval.value = null;
+  evidenceData.value = null;
   responseType.value = 'ANSWER';
   actionPayload.value = null;
   cardLocked.value = false;
@@ -510,10 +785,19 @@ function startNewChat() {
 }
 
 async function selectHistoryRun(row) {
+  saveSessionState(sessionId.value);
+  if (row.sessionId && restoreSessionState(row.sessionId)) {
+    sessionId.value = row.sessionId;
+    return;
+  }
   activeRunId.value = row.id;
+  conversationTurns.value = [];
   currentQuestion.value = row.userMessage;
   answerText.value = row.finalAnswer || '';
+  scheduleAnswerRender(true);
+  lastEventId = '';
   pendingApproval.value = null;
+  evidenceData.value = null;
   responseType.value = normalizeResponseType(row.responseType);
   actionPayload.value = row.actionPayload || null;
   cardLocked.value = true;
@@ -557,28 +841,57 @@ async function sendMessageText(q) {
   if (!q || !selectedAgentId.value) return;
   inputPlaceholder.value = DEFAULT_PLACEHOLDER;
 
-  // 生成期间允许打断补充：不中断当前 SSE，直接排队补充
+  // 生成期间允许打断补充：走独立非流式 /supplement 接口，彻底隔离主 SSE 生命周期
   if (streaming.value) {
+    const supId = `sup-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     supplements.value.push({
-      id: `sup-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      id: supId,
       text: q,
       status: 'QUEUED_SUPPLEMENT'
     });
     try {
-      await streamAgentRun(
-        { agentId: selectedAgentId.value, message: q, sessionId: sessionId.value },
-        { onEvent: () => {} }
-      );
+      if (activeRunId.value) {
+        const res = await supplementAgentRun(activeRunId.value, {
+          message: q,
+          sessionId: sessionId.value
+        });
+        if (res && res.accepted === false) {
+          supplements.value = supplements.value.filter((s) => s.id !== supId);
+          notifyInfo('当前任务已结束，补充内容未排队，请重新发送');
+        }
+      } else {
+        await streamAgentRun(
+          { agentId: selectedAgentId.value, message: q, sessionId: sessionId.value },
+          { signal: abortController?.signal, onEvent: () => {} }
+        );
+      }
     } catch (err) {
-      notifyError(err.message || '补充输入发送失败');
+      supplements.value = supplements.value.filter((s) => s.id !== supId);
+      if (err.name !== 'AbortError') {
+        notifyError(err.message || '补充输入发送失败');
+      }
     }
     return;
   }
 
+  if (currentQuestion.value) {
+    conversationTurns.value.push({
+      id: activeRunId.value || `turn-${Date.now()}-${conversationTurns.value.length}`,
+      question: currentQuestion.value,
+      steps: [...liveSteps.value],
+      answerHtml: renderedAnswerHtml.value || renderSafeMarkdown(unwrapAgentAnswer(answerText.value)),
+      evidenceData: evidenceData.value,
+      runMeta: { ...runMeta }
+    });
+  }
+
   currentQuestion.value = q;
   answerText.value = '';
+  scheduleAnswerRender(true);
+  lastEventId = '';
   liveSteps.value = [];
   pendingApproval.value = null;
+  evidenceData.value = null;
   responseType.value = 'ANSWER';
   actionPayload.value = null;
   cardLocked.value = false;
@@ -588,13 +901,18 @@ async function sendMessageText(q) {
   streaming.value = true;
   abortController = new AbortController();
 
+  let receivedMeta = false;
   try {
     await streamAgentRun(
       { agentId: selectedAgentId.value, message: q, sessionId: sessionId.value },
       {
         signal: abortController.signal,
-        onEvent: (eventName, data) => {
+        onEvent: (eventName, data, eventId) => {
+          if (eventId) {
+            lastEventId = eventId;
+          }
           if (eventName === 'meta') {
+            receivedMeta = true;
             activeRunId.value = data.runId;
           } else if (eventName === 'supplement_applied') {
             markQueuedSupplementsApplied();
@@ -604,10 +922,14 @@ async function sendMessageText(q) {
             if (formatted) liveSteps.value.push(formatted);
           } else if (eventName === 'approval_required') {
             pendingApproval.value = data;
+          } else if (eventName === 'evidence' || eventName === 'citations') {
+            applyCitationVerification(data);
           } else if (eventName === 'token') {
             markQueuedSupplementsApplied();
-            answerText.value += data.delta || '';
+            answerText.value += data?.delta ?? data?.text ?? '';
+            scheduleAnswerRender();
           } else if (eventName === 'done') {
+            scheduleAnswerRender(true);
             Object.assign(runMeta, data);
             responseType.value = normalizeResponseType(data?.responseType);
             actionPayload.value = data?.actionPayload || null;
@@ -621,9 +943,13 @@ async function sendMessageText(q) {
     );
   } catch (err) {
     if (err.name !== 'AbortError') {
+      if (!receivedMeta && !promptInput.value) {
+        promptInput.value = q;
+      }
       notifyError(err.message || '流式连接中断');
     }
   } finally {
+    scheduleAnswerRender(true);
     streaming.value = false;
     abortController = null;
     await loadRuns();
@@ -676,30 +1002,62 @@ async function handleStop() {
 
 async function handleApprove(approved) {
   if (!pendingApproval.value) return;
+  const approvedRunId = pendingApproval.value.runId;
+  const stepId = pendingApproval.value.stepId;
   approving.value = true;
+  streaming.value = true;
+  abortController = new AbortController();
   try {
-    const res = await approveAgentRun({
-      runId: pendingApproval.value.runId,
-      stepId: pendingApproval.value.stepId,
-      approved,
-      comment: approved ? '工作台确认执行' : '工作台拒绝执行'
-    });
     pendingApproval.value = null;
-    answerText.value = res?.finalAnswer || answerText.value;
-    Object.assign(runMeta, {
-      status: res?.status || 'COMPLETED',
-      stepCount: res?.stepCount || runMeta.stepCount,
-      totalTokens: res?.totalTokens || runMeta.totalTokens,
-      latencyMs: res?.latencyMs || runMeta.latencyMs
-    });
+    await approveAgentRunStream(
+      {
+        runId: approvedRunId,
+        stepId,
+        approved,
+        comment: approved ? '工作台确认执行' : '工作台拒绝执行',
+        expectedStepNo: runMeta.stepCount || undefined
+      },
+      {
+        signal: abortController.signal,
+        onEvent: (eventName, data) => {
+          if (['thinking', 'skill_loaded', 'tool_call', 'tool_result'].includes(eventName)) {
+            const formatted = formatLiveEvent(eventName, data);
+            if (formatted) liveSteps.value.push(formatted);
+          } else if (eventName === 'approval_required') {
+            pendingApproval.value = data;
+          } else if (eventName === 'evidence' || eventName === 'citations') {
+            applyCitationVerification(data);
+          } else if (eventName === 'token') {
+            answerText.value += data?.delta ?? data?.text ?? '';
+            scheduleAnswerRender();
+          } else if (eventName === 'done') {
+            scheduleAnswerRender(true);
+            Object.assign(runMeta, data);
+            responseType.value = normalizeResponseType(data?.responseType);
+            actionPayload.value = data?.actionPayload || null;
+          } else if (eventName === 'error') {
+            notifyError(data?.message || '执行异常');
+          }
+        }
+      }
+    );
+    const steps = (await getAgentRunSteps(approvedRunId)) || [];
+    liveSteps.value = formatHistorySteps(steps);
     notifyLongTask({
       type: approved ? 'success' : 'warning',
       title: approved ? '已批准并恢复执行' : '已拒绝高危操作',
       message: `任务状态：${runMeta.status}`
     });
     await loadRuns();
+  } catch (err) {
+    if (err.name !== 'AbortError') {
+      notifyError(err.message || '审批续跑失败');
+    }
   } finally {
+    scheduleAnswerRender(true);
     approving.value = false;
+    streaming.value = false;
+    abortController = null;
   }
 }
 
@@ -725,26 +1083,45 @@ function waterfallWidth(ms) {
 async function handleReconnect() {
   if (!activeRunId.value || streaming.value) return;
   streaming.value = true;
-  answerText.value = '';
-  liveSteps.value = [];
-  pendingApproval.value = null;
+  if (!lastEventId) {
+    answerText.value = '';
+    scheduleAnswerRender(true);
+    liveSteps.value = [];
+    pendingApproval.value = null;
+    evidenceData.value = null;
+  }
   try {
     await reconnectAgentRunStream(activeRunId.value, {
-      onEvent: (eventName, data) => {
-        if (['thinking', 'skill_loaded', 'tool_call', 'tool_result'].includes(eventName)) {
+      lastEventId,
+      onEvent: (eventName, data, eventId) => {
+        if (eventId) {
+          lastEventId = eventId;
+        }
+        if (eventName === 'supplement_applied') {
+          markQueuedSupplementsApplied();
+        } else if (['thinking', 'skill_loaded', 'tool_call', 'tool_result'].includes(eventName)) {
           const formatted = formatLiveEvent(eventName, data);
           if (formatted) liveSteps.value.push(formatted);
         } else if (eventName === 'approval_required') {
           pendingApproval.value = data;
+        } else if (eventName === 'evidence' || eventName === 'citations') {
+          applyCitationVerification(data);
         } else if (eventName === 'token') {
-          answerText.value += data.delta || '';
+          answerText.value += data?.delta ?? data?.text ?? '';
+          scheduleAnswerRender();
         } else if (eventName === 'done') {
+          scheduleAnswerRender(true);
           Object.assign(runMeta, data);
+          responseType.value = normalizeResponseType(data?.responseType);
+          actionPayload.value = data?.actionPayload || null;
+        } else if (eventName === 'error') {
+          notifyError(data?.message || '执行异常');
         }
       }
     });
     notifySuccess('断线状态已同步');
   } finally {
+    scheduleAnswerRender(true);
     streaming.value = false;
   }
 }
@@ -969,7 +1346,7 @@ onMounted(initData);
 /* 四类运行状态共用一套语义描边（B11-3） */
 .step-card.tone-running,
 .trace-card.tone-running {
-  border-left-color: var(--ai-color-info);
+  border-left-color: var(--ai-border-strong);
 }
 
 .step-card.tone-success,
@@ -979,7 +1356,7 @@ onMounted(initData);
 
 .step-card.tone-danger,
 .trace-card.tone-danger {
-  border-left-color: var(--ai-color-danger);
+  border-left-color: var(--ai-border-strong);
 }
 
 .step-card.tone-warning,
@@ -1002,21 +1379,22 @@ onMounted(initData);
 .step-tag {
   padding: 1px var(--ai-space-2);
   border-radius: var(--ai-radius-pill);
-  background: color-mix(in srgb, var(--ai-color-primary) 14%, transparent);
-  color: var(--ai-color-primary);
+  background: var(--ai-bg-card);
+  border: 1px solid var(--ai-border-light);
+  color: var(--ai-text-secondary);
   white-space: nowrap;
   font-weight: var(--ai-font-weight-medium);
 }
 
 .step-tag.type-SKILL,
 .step-tag.type-DELEGATE {
-  background: color-mix(in srgb, var(--ai-color-info) 14%, transparent);
-  color: var(--ai-color-info);
+  background: var(--ai-bg-card);
+  color: var(--ai-text-secondary);
 }
 
 .step-tag.type-TOOL {
-  background: color-mix(in srgb, var(--ai-color-primary) 14%, transparent);
-  color: var(--ai-color-primary);
+  background: var(--ai-bg-card);
+  color: var(--ai-text-secondary);
 }
 
 .step-tag.type-RESULT {
@@ -1321,8 +1699,15 @@ onMounted(initData);
 
 .footer-btns {
   display: flex;
-  flex-direction: column;
-  gap: var(--ai-space-1);
+  flex-direction: row;
+  align-items: center;
+  gap: var(--ai-space-2);
+  flex-shrink: 0;
+}
+
+.run-status-quiet {
+  font-size: var(--ai-font-size-xs);
+  color: var(--ai-text-muted);
 }
 
 .trace-summary {
@@ -1400,5 +1785,64 @@ onMounted(initData);
   height: 100%;
   border-radius: var(--ai-radius-pill);
   background: linear-gradient(90deg, var(--ai-color-primary), var(--ai-color-info));
+}
+
+.evidence-card {
+  margin-top: var(--ai-space-3);
+  padding: var(--ai-space-2) var(--ai-space-3);
+  border-radius: var(--ai-radius-md);
+  background: var(--ai-bg-subtle);
+  border: 1px solid var(--ai-border-light);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ai-space-2);
+}
+
+.evidence-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.evidence-title {
+  font-size: var(--ai-font-size-xs);
+  font-weight: var(--ai-font-weight-strong);
+  color: var(--ai-text-secondary);
+}
+
+.evidence-aligned {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ai-space-3);
+  font-size: var(--ai-font-size-xs);
+  color: var(--ai-text-muted);
+}
+
+.evidence-citations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ai-space-1);
+}
+
+@media (max-width: 767.98px) {
+  .workbench-layout {
+    grid-template-columns: 1fr;
+    height: auto;
+    min-height: calc(100dvh - 80px);
+  }
+  .history-panel {
+    max-height: 200px;
+  }
+  .chat-panel {
+    min-height: 62dvh;
+  }
+  .chat-header {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .approval-grid,
+  .confirm-row {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

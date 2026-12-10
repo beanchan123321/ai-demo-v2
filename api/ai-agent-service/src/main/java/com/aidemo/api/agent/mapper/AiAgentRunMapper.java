@@ -5,6 +5,7 @@ import com.aidemo.api.agent.entity.AiAgentStep;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import java.time.LocalDateTime;
 import java.util.List;
 
 @Mapper
@@ -42,4 +43,6 @@ public interface AiAgentRunMapper {
     AiAgentStep findPendingStep(@Param("tenantId") long tenantId, @Param("runId") long runId, @Param("stepId") Long stepId);
 
     AiAgentStep findByIdempotencyKey(@Param("tenantId") long tenantId, @Param("idempotencyKey") String idempotencyKey);
+
+    int abortStaleRunningRuns(@Param("cutoff") LocalDateTime cutoff);
 }

@@ -456,4 +456,15 @@ onMounted(() => {
   color: var(--ai-text-body);
   white-space: pre-wrap;
 }
+
+@media (max-width: 767.98px) {
+  .debug-main-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .debug-main-row :deep(.el-form-item) {
+    width: 100% !important;
+    min-width: 0;
+  }
+}
 </style>

@@ -15,7 +15,26 @@
       </div>
 
       <div v-if="loading" class="ai-topbar-progress" />
-      <el-table :data="tableData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }">
+      <AiMobileCardList
+        v-if="isMobile"
+        :data="tableData"
+        :loading="loading"
+        empty-text="暂无物化表配置"
+        title-prop="tableName"
+        :status-prop="row => ({ label: row.enabled === 1 ? '已启用' : '已停用', type: row.enabled === 1 ? 'success' : 'info' })"
+        :fields="[
+          { label: '刷新顺序', prop: 'sortOrder' },
+          { label: '间隔(秒)', prop: 'refreshInterval' },
+          { label: '说明', prop: 'description' }
+        ]"
+        :row-actions="row => [
+          { key: 'refresh', label: '刷新', visible: hasPermission('warehouse:materialized:manage'), loading: !!row._refreshing, disabled: deletingId === row.id, handler: () => handleRefreshOne(row) },
+          { key: 'edit', label: '编辑', tone: 'primary', visible: hasPermission('warehouse:materialized:config'), disabled: deletingId === row.id, handler: () => handleEdit(row) },
+          { key: 'delete', label: '删除', danger: true, visible: hasPermission('warehouse:materialized:config'), loading: deletingId === row.id, handler: () => handleDelete(row) }
+        ]"
+        :show-pagination="false"
+      />
+      <el-table v-else :data="tableData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }">
         <template #empty><el-empty description="暂无物化表配置" :image-size="80" /></template>
         <el-table-column type="index" label="序号" width="70" align="center" />
         <el-table-column prop="sortOrder" label="刷新顺序" width="90" align="center" />
@@ -136,6 +155,9 @@ import {
   refreshOneMaterialized
 } from '@web/shared/src/api/warehouse';
 import { hasPermission, ensurePermission } from '@web/shared/src/utils/permission';
+import { AiMobileCardList, useIsMobile } from '@web/shared';
+
+const { isMobile } = useIsMobile();
 
 const loading = ref(false);
 const tableData = ref([]);

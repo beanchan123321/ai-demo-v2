@@ -1,5 +1,10 @@
 <template>
-  <div class="ont-page tm-page">
+  <AiDesktopOnlyNotice
+    v-if="isMobile"
+    title="本体类与关系图谱建议在桌面端使用"
+    description="本体建模包含关系拓扑图谱与三绑定多栏配置，移动端暂不支持编辑，请在桌面端（≥768px）打开。"
+  />
+  <div v-else class="ont-page tm-page">
     <header class="ont-header ont-card">
       <div>
         <h2 class="ont-title">本体类与关系图谱</h2>
@@ -331,6 +336,9 @@ import { ElMessageBox } from 'element-plus';
 import { Camera, Plus } from '@element-plus/icons-vue';
 import echarts from '@web/shared/src/utils/echarts';
 import { notifyError, notifySuccess } from '@web/shared/utils/notify';
+import { AiDesktopOnlyNotice, useIsMobile } from '@web/shared';
+
+const { isMobile } = useIsMobile();
 import { scrollToFirstFormError } from '@web/shared/utils/formUX';
 import {
   createOntClass,

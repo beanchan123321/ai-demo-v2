@@ -24,14 +24,16 @@ import java.util.Set;
 @Component
 public class KbSyncCompensationJob {
 
-    public static final int MAX_RETRIES = 3;
+    public static final int MAX_RETRIES = 5;
     public static final int STALE_SYNCING_MINUTES = 15;
     private static final int BATCH_LIMIT = 20;
+    private static final int ORPHAN_PAGE_SIZE = 500;
     /** 异常信息截断长度（与 KbIngestionOrchestrator 落库口径一致） */
     private static final int ERR_MSG_MAX_LEN = 900;
 
     private final KbDocumentMapper documentMapper;
     private final KbIngestionOrchestrator orchestrator;
+    private KbDualLaneDispatcher dualLaneDispatcher;
     private KbDocumentService documentService;
     private VectorStoreWriter vectorStoreWriter;
     private EsStoreWriter esStoreWriter;
@@ -40,6 +42,11 @@ public class KbSyncCompensationJob {
     public KbSyncCompensationJob(KbDocumentMapper documentMapper, KbIngestionOrchestrator orchestrator) {
         this.documentMapper = documentMapper;
         this.orchestrator = orchestrator;
+    }
+
+    @Autowired(required = false)
+    public void setDualLaneDispatcher(KbDualLaneDispatcher dualLaneDispatcher) {
+        this.dualLaneDispatcher = dualLaneDispatcher;
     }
 
     @Autowired(required = false)
@@ -64,6 +71,9 @@ public class KbSyncCompensationJob {
 
     @Scheduled(fixedDelayString = "${kb.ingestion.compensation-interval-ms:60000}")
     public void compensate() {
+        if (dualLaneDispatcher != null) {
+            dualLaneDispatcher.recoverExpiredLeases();
+        }
         archiveExpiredDocuments();
         List<KbDocument> candidates = documentMapper.selectPendingCompensation(
                 MAX_RETRIES, STALE_SYNCING_MINUTES, BATCH_LIMIT);
@@ -71,18 +81,30 @@ public class KbSyncCompensationJob {
             return;
         }
         for (KbDocument doc : candidates) {
+            int ver = doc.getDocVersion() != null ? doc.getDocVersion() : 1;
+            long op = doc.getUpdatedBy() != null ? doc.getUpdatedBy() : 0L;
+            if (dualLaneDispatcher != null) {
+                try {
+                    dualLaneDispatcher.compensateFastDoc(doc.getTenantId(), doc.getId(), ver, op);
+                } catch (Exception ex) {
+                    String msg = truncateErrMsg(ex.getMessage());
+                    int nextRetry = (doc.getRetryCount() != null ? doc.getRetryCount() : 0) + 1;
+                    documentMapper.updateSyncError(doc.getTenantId(), doc.getId(), "FAILED", nextRetry, msg);
+                    log.warn("快通道补偿分发异常: tenantId={}, docId={}, err={}", doc.getTenantId(), doc.getId(), msg);
+                }
+                continue;
+            }
             int nextRetry = (doc.getRetryCount() != null ? doc.getRetryCount() : 0) + 1;
             doc.setRetryCount(nextRetry);
             try {
-                log.info("四库同步补偿重试({}/{}): tenantId={}, docId={}",
+                log.info("快通道兜底同步重试({}/{}): tenantId={}, docId={}",
                         nextRetry, MAX_RETRIES, doc.getTenantId(), doc.getId());
-                orchestrator.ingestApprovedDocument(doc.getTenantId(), doc.getId(),
-                        doc.getUpdatedBy() != null ? doc.getUpdatedBy() : 0L);
+                orchestrator.ingestFastIndex(doc.getTenantId(), doc.getId(), op);
             } catch (Exception ex) {
                 String msg = truncateErrMsg(ex.getMessage());
                 documentMapper.updateSyncError(doc.getTenantId(), doc.getId(), "FAILED", nextRetry, msg);
                 if (nextRetry >= MAX_RETRIES) {
-                    log.error("[ALERT] 文档四库同步重试已达上限({}次)，需人工介入: tenantId={}, docId={}, err={}",
+                    log.error("[ALERT] 文档快通道同步重试已达上限({}次)，需人工介入: tenantId={}, docId={}, err={}",
                             MAX_RETRIES, doc.getTenantId(), doc.getId(), msg);
                 }
             }
@@ -134,17 +156,42 @@ public class KbSyncCompensationJob {
         return cleanedCount;
     }
 
-    /** 按租户比对外部库(Milvus/ES)与 MySQL 有效文档差集并清理孤儿切片。 */
+    /** 按租户游标分页比对外部库(Milvus/ES)与 MySQL 有效文档差集并完整清理孤儿切片（无 2000 上限）。 */
     public int reconcileTenantOrphans(long tenantId) {
-        List<Long> activeIds = documentMapper.selectAllActiveDocIdsByTenant(tenantId);
-        Set<Long> activeSet = activeIds != null ? new HashSet<>(activeIds) : Set.of();
+        Set<Long> activeSet = loadAllActiveDocIds(tenantId);
 
         Set<Long> externalDocIds = new LinkedHashSet<>();
         if (vectorStoreWriter != null) {
-            externalDocIds.addAll(vectorStoreWriter.listIndexedDocIds(tenantId, 2000));
+            long cursor = 0L;
+            while (true) {
+                VectorStoreWriter.DocIdPage page = vectorStoreWriter.listIndexedDocIdsPage(tenantId, cursor, ORPHAN_PAGE_SIZE);
+                if (page == null) {
+                    break;
+                }
+                if (page.docIds() != null) {
+                    externalDocIds.addAll(page.docIds());
+                }
+                if (!page.hasMore() || page.nextCursor() <= cursor) {
+                    break;
+                }
+                cursor = page.nextCursor();
+            }
         }
         if (esStoreWriter != null) {
-            externalDocIds.addAll(esStoreWriter.listIndexedDocIds(tenantId, 2000));
+            long cursor = 0L;
+            while (true) {
+                VectorStoreWriter.DocIdPage page = esStoreWriter.listIndexedDocIdsPage(tenantId, cursor, ORPHAN_PAGE_SIZE);
+                if (page == null) {
+                    break;
+                }
+                if (page.docIds() != null) {
+                    externalDocIds.addAll(page.docIds());
+                }
+                if (!page.hasMore() || page.nextCursor() <= cursor) {
+                    break;
+                }
+                cursor = page.nextCursor();
+            }
         }
 
         int cleaned = 0;
@@ -156,6 +203,32 @@ public class KbSyncCompensationJob {
             }
         }
         return cleaned;
+    }
+
+    private Set<Long> loadAllActiveDocIds(long tenantId) {
+        Set<Long> activeSet = new HashSet<>();
+        long afterId = 0L;
+        boolean pagedAny = false;
+        while (true) {
+            List<Long> page = documentMapper.selectActiveDocIdsPage(tenantId, afterId, ORPHAN_PAGE_SIZE);
+            if (page == null || page.isEmpty()) {
+                break;
+            }
+            pagedAny = true;
+            activeSet.addAll(page);
+            long last = page.getLast();
+            if (page.size() < ORPHAN_PAGE_SIZE || last <= afterId) {
+                break;
+            }
+            afterId = last;
+        }
+        if (!pagedAny) {
+            List<Long> activeIds = documentMapper.selectAllActiveDocIdsByTenant(tenantId);
+            if (activeIds != null) {
+                activeSet.addAll(activeIds);
+            }
+        }
+        return activeSet;
     }
 
     private void cleanupOrphanDoc(long tenantId, long docId) {

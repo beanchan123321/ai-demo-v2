@@ -64,4 +64,38 @@ public interface KbWikiPageMapper {
     List<KbWikiPage> selectInsightWikis(@Param("tenantId") long tenantId,
                                         @Param("kbIds") List<Long> kbIds,
                                         @Param("startTime") java.time.LocalDateTime startTime);
+
+    KbWikiPage selectByBucketAndTitle(@Param("tenantId") long tenantId,
+                                      @Param("kbId") long kbId,
+                                      @Param("permBucketHash") String permBucketHash,
+                                      @Param("title") String title);
+
+    int updateGovernanceStatus(@Param("tenantId") long tenantId,
+                               @Param("id") long id,
+                               @Param("governanceStatus") String governanceStatus,
+                               @Param("needReview") boolean needReview,
+                               @Param("userId") long userId);
+
+    int updateSourceMode(@Param("tenantId") long tenantId,
+                         @Param("id") long id,
+                         @Param("sourceMode") String sourceMode,
+                         @Param("userId") long userId);
+
+    List<KbWikiPage> selectScopedGovernancePage(@Param("tenantId") long tenantId,
+                                                @Param("kbIds") List<Long> kbIds,
+                                                @Param("tab") String tab,
+                                                @Param("keyword") String keyword,
+                                                @Param("offset") int offset,
+                                                @Param("size") int size);
+
+    long countScopedGovernance(@Param("tenantId") long tenantId,
+                               @Param("kbIds") List<Long> kbIds,
+                               @Param("tab") String tab,
+                               @Param("keyword") String keyword);
+
+    /** Step 5 快通道安全重刷：游标分页扫描 ACTIVE Wiki 词条用于同步 ES 索引（不触发 LLM）。 */
+    List<KbWikiPage> selectActiveWikisPage(@Param("tenantId") Long tenantId,
+                                           @Param("kbId") Long kbId,
+                                           @Param("afterId") long afterId,
+                                           @Param("limit") int limit);
 }

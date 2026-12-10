@@ -18,5 +18,7 @@ public class SyncTaskVO {
     private Long syncCount;
     private String errorMessage;
     private List<String> excludeColumns;
+    private List<ColumnPolicyDTO> columnPolicies;
+    private String schemaChangePolicy;
     private LocalDateTime createTime;
 }

@@ -156,11 +156,11 @@ class KbIngestionOrchestratorTest {
 
         InOrder order = inOrder(documentMapper, vectorStoreWriter, esStoreWriter, graphStoreWriter);
         order.verify(documentMapper).updateSyncStatus(tenantId, docId, "SYNCING");
-        order.verify(vectorStoreWriter).deleteByDoc(tenantId, docId);
-        order.verify(esStoreWriter).deleteByDoc(tenantId, docId);
-        order.verify(graphStoreWriter).deleteByDoc(tenantId, docId);
         order.verify(vectorStoreWriter).upsertChunks(anyList());
-        order.verify(esStoreWriter).indexChunks(anyList());
+        order.verify(vectorStoreWriter).deleteByDocExceptVersion(tenantId, docId, 1);
+        order.verify(graphStoreWriter).deleteByDoc(tenantId, docId);
+        verify(esStoreWriter).indexChunks(anyList());
+        verify(esStoreWriter).deleteByDocExceptVersion(tenantId, docId, 1);
         order.verify(graphStoreWriter).writeGraph(anyList(), anyList());
         order.verify(documentMapper).updateSyncStatus(tenantId, docId, "SYNCED");
 

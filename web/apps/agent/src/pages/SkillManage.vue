@@ -38,7 +38,21 @@
     <el-skeleton v-if="loading" :rows="6" animated class="ai-card-tech table-wrap" />
 
     <div v-else class="ai-card-tech table-wrap">
-      <el-table :data="list" stripe style="width: 100%">
+      <AiMobileCardList
+        v-if="isMobile"
+        :data="list"
+        title-prop="name"
+        :status-prop="row => ({ label: row.status === 'PUBLISHED' ? '已发布' : '草稿', type: row.status === 'PUBLISHED' ? 'success' : 'info' })"
+        :fields="[
+          { label: '技能编码', prop: 'code' },
+          { label: '版本', formatter: row => `v${row.version}` },
+          { label: '绑定工具', formatter: row => (row.toolCodes || []).join(', ') || '-' },
+          { label: '触发描述', prop: 'description' }
+        ]"
+        :row-actions="getRowActions"
+        :show-pagination="false"
+      />
+      <el-table v-else :data="list" stripe style="width: 100%">
         <el-table-column prop="code" label="技能编码" min-width="150" show-overflow-tooltip />
         <el-table-column prop="name" label="技能名称" min-width="160" show-overflow-tooltip />
         <el-table-column prop="description" label="触发描述（首轮注入）" min-width="240" show-overflow-tooltip />
@@ -150,7 +164,9 @@
 <script setup>
 import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { ElMessageBox } from 'element-plus';
-import { AiTableActions, computeTableActionColumnWidth } from '@web/shared';
+import { AiTableActions, AiMobileCardList, computeTableActionColumnWidth, useIsMobile } from '@web/shared';
+
+const { isMobile } = useIsMobile();
 
 const actionColumnWidth = computed(() => computeTableActionColumnWidth(list.value, getRowActions));
 import { notifyLongTask, notifySuccess, notifyWarning } from '@web/shared/utils/notify';
@@ -422,5 +438,11 @@ onMounted(loadData);
   white-space: pre-wrap;
   overflow-y: auto;
   color: var(--ai-text-primary);
+}
+
+@media (max-width: 767.98px) {
+  .md-split {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

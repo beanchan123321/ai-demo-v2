@@ -2,6 +2,7 @@ package com.aidemo.api.kb.retrieval.trace;
 
 import com.aidemo.api.kb.retrieval.dto.RetrievalDtos;
 import com.aidemo.common.id.SnowflakeIdGenerator;
+import com.aidemo.common.util.SensitiveTextMasker;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -56,8 +57,8 @@ public class KbRagTraceService {
             row.put("sessionId", sessionId);
             row.put("kbId", kbId);
             row.put("userId", userId);
-            row.put("rawQuery", truncate(rawQuery, 1000));
-            row.put("rewrittenQuery", truncate(t.getRewrittenQuery(), 1000));
+            row.put("rawQuery", truncate(maskSensitive(rawQuery), 1000));
+            row.put("rewrittenQuery", truncate(maskSensitive(t.getRewrittenQuery()), 1000));
             row.put("preFilterJson", safeJson(Map.of(
                     "appliedPreFilter", t.getAppliedPreFilter() != null ? t.getAppliedPreFilter() : "",
                     "entityFilterFallback", t.isEntityFilterFallback(),
@@ -68,13 +69,14 @@ public class KbRagTraceService {
                     "recallSummary", t.getRecallSummary() != null ? t.getRecallSummary() : "")));
             row.put("rerankDetailJson", safeJson(Map.of(
                     "rerankTriggered", t.isRerankTriggered(),
+                    "rerankDegraded", t.isRerankDegraded(),
                     "rejected", t.isRejected(),
                     "needClarify", t.isNeedClarify(),
                     "conflictDetected", t.isConflictDetected(),
                     "mergedPassages", ctx.getMergedPassages().stream()
                             .map(p -> Map.of("docId", p.docId(), "chunkIds", p.chunkIds()))
                             .toList())));
-            row.put("promptSummary", truncate(systemPrompt, 1500));
+            row.put("promptSummary", truncate(maskSensitive(systemPrompt), 1500));
             row.put("routeTarget", t.getRouteTarget() != null ? t.getRouteTarget() : "KB");
             row.put("pathMode", t.getPathMode() != null ? t.getPathMode() : "AGENTIC_PARALLEL");
             row.put("latencyMs", t.getRetrievalLatencyMs());
@@ -104,6 +106,15 @@ public class KbRagTraceService {
         } catch (Exception ex) {
             return "{}";
         }
+    }
+
+    private static String maskSensitive(String s) {
+        if (s == null || s.isEmpty()) {
+            return s;
+        }
+        String masked = SensitiveTextMasker.maskPhone(s);
+        masked = SensitiveTextMasker.maskResidentIdCards(masked);
+        return SensitiveTextMasker.maskApiKeys(masked);
     }
 
     private static String truncate(String s, int max) {

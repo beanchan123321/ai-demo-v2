@@ -21,6 +21,10 @@ public class IntentResult {
         CHITCHAT, WIKI_LOOKUP, COMPLEX_QA
     }
 
+    public enum QueryShape {
+        SINGLE_ENTITY, COMPARISON, ENUMERATION
+    }
+
     private L1Intent l1Intent = L1Intent.COMPLEX_QA;
     private String rewrittenQuery;
     private List<String> entities = List.of();
@@ -30,4 +34,13 @@ public class IntentResult {
     private List<String> subQueries = List.of();
     private boolean needRealtimeData;
     private String routeTarget = "KB";
+    private List<String> targetScopeKeys = List.of();
+    private QueryShape queryShape = QueryShape.SINGLE_ENTITY;
+
+    public IntentResult(L1Intent l1Intent, String rewrittenQuery, List<String> entities, List<Long> categoryIds,
+                        boolean needGraph, boolean needDetail, List<String> subQueries,
+                        boolean needRealtimeData, String routeTarget) {
+        this(l1Intent, rewrittenQuery, entities, categoryIds, needGraph, needDetail, subQueries,
+                needRealtimeData, routeTarget, List.of(), QueryShape.SINGLE_ENTITY);
+    }
 }

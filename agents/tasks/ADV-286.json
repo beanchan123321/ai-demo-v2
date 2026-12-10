@@ -1,0 +1,62 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-286",
+  "from": "main_orchestrator",
+  "to": "ai_test_engineer",
+  "execution_mode": "STANDARD",
+  "status": "PASS",
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-128",
+    "story_key": null,
+    "task_key": "ADV-286",
+    "status": "DONE",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-07T21:31:35+08:00",
+    "verification": "cua-driver E2E on Chrome localhost:3000 + MySQL verified BIZ_OPERATOR (37 menus, 105 perms) + 4 role docs APPROVED/INDEXED + old doc deleted",
+    "duplicate_check": "JQL project=ADV search returned no open duplicate for BIZ_OPERATOR role and kb/documents E2E"
+  },
+  "goal": "编写 Playwright E2E 用例，覆盖 /system/role 创建业务操作员角色（排除系统管理与日志管理）及 /kb/documents 细化系统管理规范（800-1500字，4角色守则）并验证文档管理完整流程",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "quality/playwright/tests/role-and-kb-lifecycle.spec.js",
+      "expected": "支持通过 E2E_TOKEN / E2E_STORAGE_STATE 注入已认证会话；/system/role 创建 BIZ_OPERATOR 并分配除系统管理与日志管理外的全部菜单与权限"
+    },
+    {
+      "id": "AC-2",
+      "input": "quality/playwright/tests/role-and-kb-lifecycle.spec.js",
+      "expected": "/kb/documents 细化「系统管理规范」至 800-1500 字覆盖 4 角色守则，并完整验证切片、审批记录、上传新版、重试语义加工及草稿新建/编辑/删除流程"
+    }
+  ],
+  "scope": {
+    "write": [
+      "quality/playwright/tests/role-and-kb-lifecycle.spec.js"
+    ],
+    "forbidden": [
+      "api/**",
+      "common/**",
+      "gateway/**",
+      "web/apps/**",
+      "ops/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    "quality/playwright/playwright.config.js",
+    "web/apps/admin-api/src/pages/RoleList.vue",
+    "web/apps/kb/src/pages/KbDocumentManage.vue"
+  ],
+  "verify": [
+    "node --check quality/playwright/tests/role-and-kb-lifecycle.spec.js"
+  ],
+  "workflow": "quality-gate-run",
+  "standards": [
+    {
+      "id": "STD-TESTING",
+      "version": "1.0.0",
+      "status": "APPROVED"
+    }
+  ],
+  "status": "IN_PROGRESS"
+}

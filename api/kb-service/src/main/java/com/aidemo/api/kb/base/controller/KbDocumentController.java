@@ -24,6 +24,10 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.List;
 
 @OperationLog(module = "知识库文档", operation = "文档与切片管理")
@@ -49,9 +53,15 @@ public class KbDocumentController {
                                      @RequestParam(required = false) String title,
                                      @RequestParam(defaultValue = "false") boolean overwrite,
                                      @RequestPart("file") MultipartFile file) throws IOException {
-        return Result.success(documentService.upload(
-                kbId, categoryId, deptId, shareType, aclDeptIds, title,
-                file.getOriginalFilename(), file.getBytes(), overwrite));
+        Path tmp = Files.createTempFile("kb-upload-", ".tmp");
+        try (InputStream in = file.getInputStream()) {
+            Files.copy(in, tmp, StandardCopyOption.REPLACE_EXISTING);
+            return Result.success(documentService.upload(
+                    kbId, categoryId, deptId, shareType, aclDeptIds, title,
+                    file.getOriginalFilename(), tmp, overwrite));
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
     }
 
     @OperationLog(module = "知识库文档", operation = "新增文档", description = "创建知识库文档元数据")
@@ -109,8 +119,14 @@ public class KbDocumentController {
                                          @RequestPart("file") MultipartFile file) throws IOException {
         java.time.LocalDateTime until = (effectiveUntil != null && !effectiveUntil.isBlank())
                 ? java.time.LocalDateTime.parse(effectiveUntil.trim()) : null;
-        return Result.success(documentService.newVersion(
-                id, categoryId, deptId, shareType, aclDeptIds, title, file.getOriginalFilename(), file.getBytes(), until));
+        Path tmp = Files.createTempFile("kb-newver-", ".tmp");
+        try (InputStream in = file.getInputStream()) {
+            Files.copy(in, tmp, StandardCopyOption.REPLACE_EXISTING);
+            return Result.success(documentService.newVersion(
+                    id, categoryId, deptId, shareType, aclDeptIds, title, file.getOriginalFilename(), tmp, until));
+        } finally {
+            Files.deleteIfExists(tmp);
+        }
     }
 
     @OperationLog(module = "知识库文档", operation = "归档下线文档", description = "将文档置为归档状态并移除向量/全文索引")
@@ -130,5 +146,12 @@ public class KbDocumentController {
     @RequestMapping(value = "/documents/{docId}/chunks", method = {RequestMethod.GET, RequestMethod.POST})
     public Result<List<KbChunk>> listChunks(@PathVariable long docId) {
         return Result.success(chunkService.list(docId));
+    }
+
+    @OperationLog(module = "知识库文档", operation = "重试语义加工", description = "定向重试慢通道图谱与Wiki合成，不影响检索索引")
+    @PostMapping("/documents/{id}/retry-semantic")
+    public Result<Void> retrySemantic(@PathVariable long id) {
+        documentService.retrySemantic(id);
+        return Result.success();
     }
 }

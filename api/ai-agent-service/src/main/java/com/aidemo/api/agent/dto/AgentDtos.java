@@ -45,12 +45,29 @@ public final class AgentDtos {
             @NotNull(message = "{validation-agent-id-required}") Long agentId,
             @NotBlank(message = "{validation-message-required}") String message,
             Long kbId,
-            String sessionId
+            String sessionId,
+            String clientRequestId
     ) {
         public RunStreamReq(Long agentId, String message, Long kbId) {
-            this(agentId, message, kbId, null);
+            this(agentId, message, kbId, null, null);
+        }
+
+        public RunStreamReq(Long agentId, String message, Long kbId, String sessionId) {
+            this(agentId, message, kbId, sessionId, null);
         }
     }
+
+    public record RunSupplementReq(
+            @NotBlank(message = "{validation-message-required}") String message,
+            String sessionId
+    ) {}
+
+    public record RunSupplementResp(
+            Long runId,
+            String status,
+            boolean accepted,
+            String reason
+    ) {}
 
     public enum ResponseType {
         ANSWER,
@@ -120,8 +137,13 @@ public final class AgentDtos {
             @NotNull(message = "{validation-run-id-required}") Long runId,
             Long stepId,
             @NotNull(message = "{validation-approved-required}") Boolean approved,
-            String comment
-    ) {}
+            String comment,
+            Integer expectedStepNo
+    ) {
+        public RunApproveReq(Long runId, Long stepId, Boolean approved, String comment) {
+            this(runId, stepId, approved, comment, null);
+        }
+    }
 
     public record RunQueryReq(Long agentId, String status, Integer pageNum, Integer pageSize) {}
 

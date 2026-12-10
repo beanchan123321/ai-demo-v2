@@ -11,7 +11,7 @@
         </el-form-item>
         <el-form-item label="时间范围">
           
-          <el-date-picker
+          <AiDateRangeInput
             v-model="dateRange"
             type="datetimerange"
             range-separator="至"
@@ -31,7 +31,25 @@
     <!-- 表格 -->
     <el-card shadow="never" class="table-card tm-card ai-card-tech">
       <div v-if="loading" class="ai-topbar-progress" />
-      <el-table :data="tableData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }">
+      <AiMobileCardList
+        v-if="isMobile"
+        :data="tableData"
+        :loading="loading"
+        empty-text="暂无访问审计记录"
+        :title-prop="row => row.username || row.userId || '-'"
+        :status-prop="row => ({ label: row.httpMethod || 'GET', type: 'info' })"
+        :fields="[
+          { label: '访问URI', prop: 'accessUri' },
+          { label: '原因/权限', prop: 'requiredPerm' },
+          { label: 'IP', prop: 'ip' },
+          { label: '时间', formatter: row => formatDateTime(row.createTime) }
+        ]"
+        :page-num="queryForm.pageNum"
+        :page-size="queryForm.pageSize"
+        :total="total"
+        @update:page-num="val => { queryForm.pageNum = val; loadData(); }"
+      />
+      <el-table v-else :data="tableData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }">
         <template #empty><AiEmptyState compact description="暂无访问审计记录" /></template>
         <el-table-column prop="userId" label="用户ID" width="180" />
         <el-table-column prop="username" label="用户名" width="130">
@@ -52,7 +70,7 @@
         />
       </el-table>
 
-      <div class="pagination-wrapper tm-pagination">
+      <div v-if="!isMobile" class="pagination-wrapper tm-pagination">
         <el-pagination
           v-model:current-page="queryForm.pageNum"
           v-model:page-size="queryForm.pageSize"
@@ -73,6 +91,9 @@ import { ref, reactive, onMounted, watch } from 'vue';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import { Calendar } from '@element-plus/icons-vue';
 import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
+import { AiDateRangeInput, AiMobileCardList, useIsMobile } from '@web/shared';
+
+const { isMobile } = useIsMobile();
 import { getAccessAuditLogPage } from '@web/shared/src/api/log';
 
 const loading = ref(false);

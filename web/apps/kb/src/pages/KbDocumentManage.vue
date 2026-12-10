@@ -257,6 +257,36 @@
             </template>
           </el-table-column>
           <el-table-column
+            label="双速同步"
+            width="180"
+            align="center"
+          >
+            <template #default="{ row }">
+              <div class="kb-dual-track-tags">
+                <el-tag
+                  :type="fastSyncMeta(row.syncStatus).tag"
+                  size="small"
+                  effect="plain"
+                >
+                  检索: {{ fastSyncMeta(row.syncStatus).label }}
+                </el-tag>
+                <el-tooltip
+                  :disabled="!row.wikiErrorMsg"
+                  :content="row.wikiErrorMsg || ''"
+                  placement="top"
+                >
+                  <el-tag
+                    :type="semanticSyncMeta(row.wikiStatus, row.graphStatus).tag"
+                    size="small"
+                    effect="plain"
+                  >
+                    语义: {{ semanticSyncMeta(row.wikiStatus, row.graphStatus).label }}
+                  </el-tag>
+                </el-tooltip>
+              </div>
+            </template>
+          </el-table-column>
+          <el-table-column
             prop="updatedAt"
             label="更新时间"
             width="175"
@@ -843,6 +873,7 @@ import {
   getDocumentPage,
   getDocVersions,
   getVisibleSpaceTree,
+  retryDocSemantic,
   submitApproval,
   updateDocument,
   uploadDocument,
@@ -1358,6 +1389,9 @@ function getDocRowActions(row) {
   if (canEdit && isEditableStatus(row.approvalStatus)) {
     actions.push({ key: 'submit', label: '提交审批', handler: () => submitDoc(row) });
   }
+  if (canEdit && (row.wikiStatus === 'FAILED' || row.graphStatus === 'FAILED' || row.wikiStatus === 'NONE' || row.graphStatus === 'NONE')) {
+    actions.push({ key: 'retrySemantic', label: '重试语义加工', handler: () => retrySemantic(row) });
+  }
   actions.push({ key: 'history', label: '审批记录', handler: () => openHistory(row) });
   if (canEdit && isDocMutableStatus(row.approvalStatus) && isDocLifecycleActive(row)) {
     actions.push({ key: 'delete', label: '删除', danger: true, handler: () => removeDoc(row) });
@@ -1368,6 +1402,27 @@ function getDocRowActions(row) {
 async function submitDoc(row) {
   await submitApproval('DOC', row.id, '提交审批');
   notifySuccess('已提交审批');
+  loadDocs();
+}
+
+function fastSyncMeta(syncStatus) {
+  if (syncStatus === 'INDEXED' || syncStatus === 'SYNCED') return { label: '已索引', tag: 'success' };
+  if (syncStatus === 'FAILED') return { label: '失败', tag: 'danger' };
+  if (syncStatus === 'DELETING') return { label: '清理中', tag: 'warning' };
+  return { label: '待索引', tag: 'info' };
+}
+
+function semanticSyncMeta(wikiStatus, graphStatus) {
+  if (wikiStatus === 'FAILED' || graphStatus === 'FAILED') return { label: '失败', tag: 'danger' };
+  if (wikiStatus === 'DRAFT_CONFLICT') return { label: '草稿待复核', tag: 'warning' };
+  if (wikiStatus === 'SYNCED') return { label: '已同步', tag: 'success' };
+  if (wikiStatus === 'SKIPPED' && graphStatus === 'SKIPPED') return { label: '已跳过', tag: 'info' };
+  return { label: '待加工', tag: 'info' };
+}
+
+async function retrySemantic(row) {
+  await retryDocSemantic(row.id);
+  notifySuccess('已重新投递慢通道语义加工');
   loadDocs();
 }
 
@@ -1905,5 +1960,26 @@ onMounted(async () => {
 
 .dept-selected-remove:hover {
   color: var(--el-color-danger);
+}
+
+.kb-dual-track-tags {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+@media (max-width: 767.98px) {
+  .kb-doc-layout {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .kb-tree-panel {
+    width: 100%;
+  }
+  .dept-picker-split {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
 }
 </style>

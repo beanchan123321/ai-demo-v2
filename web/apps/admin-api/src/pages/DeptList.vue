@@ -110,7 +110,24 @@
             </el-descriptions>
 
             <!-- 该单位下的用户 -->
-            <el-table :data="deptUsers" class="tm-table" v-loading="userLoading">
+            <AiMobileCardList
+              v-if="isMobile"
+              :data="deptUsers"
+              :loading="userLoading"
+              empty-text="暂无组织成员"
+              :title-prop="row => row.realName || row.username"
+              :status-prop="row => ({ label: row.status === 1 ? '启用' : '停用', type: row.status === 1 ? 'success' : 'danger' })"
+              :fields="[
+                { label: '用户名', prop: 'username' },
+                { label: '岗位', prop: 'post' },
+                { label: '手机号', prop: 'phone' }
+              ]"
+              :page-num="userPageNum"
+              :page-size="userPageSize"
+              :total="userTotal"
+              @update:page-num="val => { userPageNum = val; handleUserPageChange(val); }"
+            />
+            <el-table v-else :data="deptUsers" class="tm-table" v-loading="userLoading">
               <template #empty><AiEmptyState compact description="暂无组织成员" /></template>
               <el-table-column prop="username" label="用户名" width="120"></el-table-column>
               <el-table-column prop="realName" label="姓名" width="100"></el-table-column>
@@ -126,7 +143,7 @@
             </el-table>
 
             <!-- 单位用户分页 -->
-            <div class="tm-pagination">
+            <div v-if="!isMobile" class="tm-pagination">
               <el-pagination
                 v-model:current-page="userPageNum"
                 v-model:page-size="userPageSize"
@@ -265,6 +282,9 @@ import {
 import request from '@web/shared/src/utils/request';
 import { hasPermission, ensurePermission } from '@web/shared/src/utils/permission';
 import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
+import { AiMobileCardList, useIsMobile } from '@web/shared';
+
+const { isMobile } = useIsMobile();
 
 const treeRef = ref(null);
 const filterText = ref('');

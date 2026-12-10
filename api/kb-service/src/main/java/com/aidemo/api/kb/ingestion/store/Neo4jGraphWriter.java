@@ -30,24 +30,34 @@ public class Neo4jGraphWriter implements GraphStoreWriter {
     private static final String PARAM_TARGET = "target";
 
     // S6203：Cypher 文本块提出 lambda 体，避免在复杂表达式中重复构造（语义不变）
-    private static final String CYPHER_DELETE_REL_BY_DOC = """
+    static final String CYPHER_DELETE_REL_BY_DOC = """
             MATCH ()-[r {tenant_id: $tenantId, doc_id: $docId}]-()
             DELETE r
             """;
-    private static final String CYPHER_DELETE_ORPHAN_NODES = """
-            MATCH (n:KbEntity {tenant_id: $tenantId, doc_id: $docId})
+    static final String CYPHER_DETACH_DOC_FROM_NODES = """
+            MATCH (n:KbEntity {tenant_id: $tenantId})
+            WHERE $docId IN coalesce(n.doc_ids, []) OR n.doc_id = $docId
+            SET n.doc_ids = [d IN coalesce(n.doc_ids, []) WHERE d <> $docId],
+                n.doc_id = CASE WHEN n.doc_id = $docId THEN null ELSE n.doc_id END
+            """;
+    static final String CYPHER_DELETE_ORPHAN_NODES = """
+            MATCH (n:KbEntity {tenant_id: $tenantId})
             WHERE NOT (n)--()
+              AND size(coalesce(n.doc_ids, [])) = 0
+              AND n.doc_id IS NULL
             DELETE n
             """;
-    private static final String CYPHER_MERGE_NODE = """
+    static final String CYPHER_MERGE_NODE = """
             MERGE (n:KbEntity {tenant_id: $tenantId, canonical_name: $name})
             ON CREATE SET n.class_code = $classCode,
                           n.doc_id = $docId,
+                          n.doc_ids = [$docId],
                           n.chunk_id = $chunkId,
                           n.chunk_ids = $chunkIds,
                           n.props = $props
             ON MATCH SET n.class_code = $classCode,
                          n.doc_id = $docId,
+                         n.doc_ids = CASE WHEN $docId IN coalesce(n.doc_ids, []) THEN coalesce(n.doc_ids, []) ELSE coalesce(n.doc_ids, []) + $docId END,
                          n.chunk_id = $chunkId,
                          n.chunk_ids = $chunkIds
             """;
@@ -98,7 +108,8 @@ public class Neo4jGraphWriter implements GraphStoreWriter {
         try (Session session = getDriver().session()) {
             session.executeWrite(tx -> {
                 tx.run(CYPHER_DELETE_REL_BY_DOC, Map.of(PARAM_TENANT_ID, tenantId, PARAM_DOC_ID, docId));
-                tx.run(CYPHER_DELETE_ORPHAN_NODES, Map.of(PARAM_TENANT_ID, tenantId, PARAM_DOC_ID, docId));
+                tx.run(CYPHER_DETACH_DOC_FROM_NODES, Map.of(PARAM_TENANT_ID, tenantId, PARAM_DOC_ID, docId));
+                tx.run(CYPHER_DELETE_ORPHAN_NODES, Map.of(PARAM_TENANT_ID, tenantId));
                 return null;
             });
         }

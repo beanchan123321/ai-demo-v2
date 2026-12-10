@@ -41,6 +41,17 @@ class DatasetQuestionParserTest {
     }
 
     @Test
+    void shouldNotTreatRatioOrRateQuestionsAsCountIntent() {
+        DatasetQuestionParser.QuestionShape ratioWithHowMuch =
+                DatasetQuestionParser.analyze("今日操作日志失败的比例是多少？", TODAY);
+        assertFalse(ratioWithHowMuch.countIntent());
+        assertEquals(TODAY, ratioWithHowMuch.scope().day());
+        assertTrue(DatasetQuestionParser.isRatioOrDerivedQuestion("今日操作日志失败的比例是多少？"));
+        assertTrue(DatasetQuestionParser.isRatioOrDerivedQuestion("今日操作日志失败率"));
+        assertFalse(DatasetQuestionParser.isRatioOrDerivedQuestion("今日有多少条操作日志"));
+    }
+
+    @Test
     void shouldParsePersonBreakdownWithoutInventingConditions() {
         // 「他们是谁」不能被当成「他们 = 谁」的过滤条件
         DatasetQuestionParser.QuestionShape shape = DatasetQuestionParser.analyze(

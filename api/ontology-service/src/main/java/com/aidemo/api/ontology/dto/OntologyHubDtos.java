@@ -88,8 +88,16 @@ public final class OntologyHubDtos {
             String enumValues,
             boolean sensitive,
             boolean indexed,
-            String description
-    ) {}
+            String description,
+            String sensitiveLevel,
+            boolean masked,
+            String maskRule
+    ) {
+        public FieldMetaSummary(String fieldName, String displayName, String enumValues,
+                                boolean sensitive, boolean indexed, String description) {
+            this(fieldName, displayName, enumValues, sensitive, indexed, description, null, false, null);
+        }
+    }
 
     public record PropertyItem(
             Long id,

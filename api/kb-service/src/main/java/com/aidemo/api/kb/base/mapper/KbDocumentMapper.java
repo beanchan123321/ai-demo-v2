@@ -135,10 +135,27 @@ public interface KbDocumentMapper {
     /** 查询指定租户下仍处于有效(未软删且 ACTIVE)的文档 ID 集合。 */
     List<Long> selectAllActiveDocIdsByTenant(@Param("tenantId") long tenantId);
 
-    /** 查询同知识库下已有文档的 SimHash 指纹列表（用于近似副本去重）。 */
+    List<Long> selectActiveDocIdsPage(@Param("tenantId") long tenantId,
+                                      @Param("afterId") long afterId,
+                                      @Param("limit") int limit);
+
+    /** 查询同知识库下已有 ACTIVE 文档的 SimHash 指纹列表（用于近似副本去重）。 */
     List<KbDocument> selectSimHashesByKb(@Param("tenantId") long tenantId,
                                          @Param("kbId") long kbId,
                                          @Param("excludeDocId") Long excludeDocId);
+
+    /** 游标分页扫描同知识库 ACTIVE 文档的 SimHash 指纹（避免 LIMIT 500 截断盲区）。 */
+    List<KbDocument> selectSimHashesByKbPage(@Param("tenantId") long tenantId,
+                                             @Param("kbId") long kbId,
+                                             @Param("excludeDocId") Long excludeDocId,
+                                             @Param("afterId") long afterId,
+                                             @Param("limit") int limit);
+
+    /** 回写同族多变体 topic_key 与 scope_key。 */
+    int updateTopicAndScope(@Param("tenantId") long tenantId,
+                            @Param("id") long id,
+                            @Param("topicKey") String topicKey,
+                            @Param("scopeKey") String scopeKey);
 
     /** 回写文档 SimHash 与内容密度级别。 */
     int updateSimHashAndDensity(@Param("tenantId") long tenantId,
@@ -150,4 +167,71 @@ public interface KbDocumentMapper {
     int updateSummaryZh(@Param("tenantId") long tenantId,
                         @Param("id") long id,
                         @Param("summaryZh") String summaryZh);
+
+    /** 回写权限桶 SHA-256 指纹。 */
+    int updatePermBucketHash(@Param("tenantId") long tenantId,
+                             @Param("id") long id,
+                             @Param("permBucketHash") String permBucketHash);
+
+    /** 回写慢通道图谱抽取状态。 */
+    int updateGraphStatus(@Param("tenantId") long tenantId,
+                          @Param("id") long id,
+                          @Param("graphStatus") String graphStatus);
+
+    /** 回写慢通道 Wiki 加工状态与失败详情。 */
+    int updateWikiStatus(@Param("tenantId") long tenantId,
+                         @Param("id") long id,
+                         @Param("wikiStatus") String wikiStatus,
+                         @Param("wikiRetryCount") int wikiRetryCount,
+                         @Param("wikiErrorMsg") String wikiErrorMsg);
+
+    /** 带版本栅栏的同步状态更新，防止旧版本任务乱序覆写新版状态。 */
+    int updateSyncStatusIfVersion(@Param("tenantId") long tenantId,
+                                  @Param("id") long id,
+                                  @Param("syncStatus") String syncStatus,
+                                  @Param("expectedDocVersion") int expectedDocVersion);
+
+    /** 带版本栅栏的同步状态/错误回写，防止旧版本任务乱序覆写新版状态。 */
+    int updateSyncErrorIfVersion(@Param("tenantId") long tenantId,
+                                 @Param("id") long id,
+                                 @Param("syncStatus") String syncStatus,
+                                 @Param("retryCount") int retryCount,
+                                 @Param("errorMsg") String errorMsg,
+                                 @Param("expectedDocVersion") int expectedDocVersion);
+
+    /** 带版本栅栏的图谱状态更新。 */
+    int updateGraphStatusIfVersion(@Param("tenantId") long tenantId,
+                                   @Param("id") long id,
+                                   @Param("graphStatus") String graphStatus,
+                                   @Param("expectedDocVersion") int expectedDocVersion);
+
+    /** 带版本栅栏的 Wiki 状态更新。 */
+    int updateWikiStatusIfVersion(@Param("tenantId") long tenantId,
+                                  @Param("id") long id,
+                                  @Param("wikiStatus") String wikiStatus,
+                                  @Param("wikiRetryCount") int wikiRetryCount,
+                                  @Param("wikiErrorMsg") String wikiErrorMsg,
+                                  @Param("expectedDocVersion") int expectedDocVersion);
+
+    /** Step 5 存量元数据回填：游标分页扫描 ACTIVE 文档。 */
+    List<KbDocument> selectActiveDocsPageForBackfill(@Param("tenantId") Long tenantId,
+                                                     @Param("kbId") Long kbId,
+                                                     @Param("afterId") long afterId,
+                                                     @Param("limit") int limit);
+
+    /** Step 5 快通道安全重刷：游标分页扫描已审批且 ACTIVE 文档。 */
+    List<KbDocument> selectApprovedActiveDocsPage(@Param("tenantId") Long tenantId,
+                                                  @Param("kbId") Long kbId,
+                                                  @Param("afterId") long afterId,
+                                                  @Param("limit") int limit);
+
+    /** Step 5 存量回填：幂等写入 topic_key/scope_key 与 ACL 标量字段。 */
+    int updateBackfillMetadata(@Param("tenantId") long tenantId,
+                               @Param("id") long id,
+                               @Param("topicKey") String topicKey,
+                               @Param("scopeKey") String scopeKey,
+                               @Param("aclMode") String aclMode,
+                               @Param("visibleRoles") String visibleRoles,
+                               @Param("orgScope") String orgScope,
+                               @Param("permBucketHash") String permBucketHash);
 }

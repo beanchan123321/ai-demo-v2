@@ -166,8 +166,19 @@ public class SecurityCheckFilter implements GlobalFilter, Ordered {
             // BI 白名单路径：body 不做任何内容检测（SQL由后端BiSqlValidator+只读账号防护）
             return chain.filter(exchange);
         }
+        if (isAgentJsonPath(path)) {
+            return bodyXssChecker.checkJsonStructure(exchange, chain, securityCheckProperties.getAgentMaxBodyBytes());
+        }
         // 非 BI 路径：body 检测 XSS
         return checkRequestBody(exchange, chain);
+    }
+
+    private boolean isAgentJsonPath(String path) {
+        if (path == null) {
+            return false;
+        }
+        List<String> prefixes = securityCheckProperties.getAgentJsonPaths();
+        return prefixes != null && !prefixes.isEmpty() && containsBypassPrefix(prefixes, path);
     }
 
     /** multipart 请求判定 */

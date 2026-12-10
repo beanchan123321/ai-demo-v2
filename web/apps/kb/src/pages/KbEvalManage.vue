@@ -727,4 +727,10 @@ onMounted(async () => {
   word-break: break-all;
   font-size: 12px;
 }
+
+@media (max-width: 767.98px) {
+  .compare-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
 </style>

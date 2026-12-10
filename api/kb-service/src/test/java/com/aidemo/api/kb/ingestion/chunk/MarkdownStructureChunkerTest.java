@@ -27,7 +27,8 @@ class MarkdownStructureChunkerTest {
 
         assertEquals(1, slices.size());
         WindowTextChunker.ChunkSlice slice = slices.getFirst();
-        assertTrue(slice.content().startsWith("[知识库白皮书 > 系统总览 > 摄取链路 > 解析路由]\n"));
+        assertFalse(slice.content().startsWith("[知识库白皮书"));
+        assertEquals("系统总览 > 摄取链路 > 解析路由", slice.sectionPath());
         assertTrue(slice.content().contains("多格式解析路由负责把文档统一转换为标准 Markdown"));
         assertTrue(slice.windowStart() >= 0);
         assertTrue(slice.windowEnd() <= md.trim().length());

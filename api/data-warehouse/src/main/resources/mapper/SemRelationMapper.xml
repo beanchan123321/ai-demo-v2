@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.warehouse.semantic.metadata.mapper.SemRelationMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.warehouse.semantic.metadata.entity.SemRelation">
+        <id column="id" property="id"/>
+        <result column="code" property="code"/>
+        <result column="left_model_id" property="leftModelId"/>
+        <result column="right_model_id" property="rightModelId"/>
+        <result column="join_type" property="joinType"/>
+        <result column="cardinality" property="cardinality"/>
+        <result column="join_keys_json" property="joinKeysJson"/>
+        <result column="ontology_link_code" property="ontologyLinkCode"/>
+        <result column="source_type" property="sourceType"/>
+        <result column="status" property="status"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_by" property="updateBy"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="deleted" property="deleted"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, code, left_model_id, right_model_id, join_type, cardinality, join_keys_json,
+        ontology_link_code, source_type, status, create_by, update_by, create_time, update_time, deleted
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sem_relation
+        WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <select id="selectList" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sem_relation
+        WHERE deleted = 0
+        <if test="modelId != null">
+            AND (left_model_id = #{modelId} OR right_model_id = #{modelId})
+        </if>
+        <if test="status != null and status != ''">
+            AND status = #{status}
+        </if>
+        ORDER BY create_time DESC
+    </select>
+
+    <select id="countByCode" resultType="int">
+        SELECT COUNT(1)
+        FROM sem_relation
+        WHERE code = #{code} AND deleted = 0
+        <if test="excludeId != null">
+            AND id != #{excludeId}
+        </if>
+    </select>
+
+    <insert id="insert">
+        INSERT INTO sem_relation (
+            id, code, left_model_id, right_model_id, join_type, cardinality, join_keys_json,
+            ontology_link_code, source_type, status, create_by, update_by, deleted
+        ) VALUES (
+            #{id}, #{code}, #{leftModelId}, #{rightModelId}, #{joinType}, #{cardinality}, #{joinKeysJson},
+            #{ontologyLinkCode}, #{sourceType}, #{status}, #{createBy}, #{updateBy}, 0
+        )
+    </insert>
+
+    <update id="updateById">
+        UPDATE sem_relation
+        <set>
+            <if test="code != null">code = #{code},</if>
+            <if test="leftModelId != null">left_model_id = #{leftModelId},</if>
+            <if test="rightModelId != null">right_model_id = #{rightModelId},</if>
+            <if test="joinType != null">join_type = #{joinType},</if>
+            <if test="cardinality != null">cardinality = #{cardinality},</if>
+            <if test="joinKeysJson != null">join_keys_json = #{joinKeysJson},</if>
+            <if test="ontologyLinkCode != null">ontology_link_code = #{ontologyLinkCode},</if>
+            <if test="sourceType != null">source_type = #{sourceType},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+        </set>
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="updateStatus">
+        UPDATE sem_relation
+        SET status = #{status},
+            update_by = #{updateBy}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="softDeleteById">
+        UPDATE sem_relation
+        SET deleted = 1,
+            update_by = #{updateBy}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+</mapper>

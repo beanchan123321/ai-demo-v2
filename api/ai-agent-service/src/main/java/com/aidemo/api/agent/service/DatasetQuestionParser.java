@@ -169,6 +169,9 @@ public final class DatasetQuestionParser {
 
     private static final Pattern COUNT_WORDS = Pattern.compile(
             "多少|几(?:条|个|次|人|位|家)?|数量|总数|条数|合计|统计|总计|count|number", Pattern.CASE_INSENSITIVE);
+    private static final Pattern RATIO_OR_DERIVED_WORDS = Pattern.compile(
+            "比例|占比|比率|百分比|率|均值|平均|同比|环比|ratio|rate|percentage|avg|average",
+            Pattern.CASE_INSENSITIVE);
     private static final Pattern LIST_WORDS = Pattern.compile(
             "有哪些|哪些|列出|清单|列表|明细|明细记录|看看|展示|显示|top\\s*\\d+|前\\s*\\d+", Pattern.CASE_INSENSITIVE);
     private static final Pattern BY_DAY_WORDS = Pattern.compile("按天|按日|每天|每日|逐日|趋势|日报");
@@ -208,11 +211,16 @@ public final class DatasetQuestionParser {
         return !COUNT_WORDS.matcher(question).find() || FIELD_MEANING_WORDS.matcher(question).find();
     }
 
+    public static boolean isRatioOrDerivedQuestion(String question) {
+        return question != null && !question.isBlank() && RATIO_OR_DERIVED_WORDS.matcher(question).find();
+    }
+
     public static QuestionShape analyze(String question, LocalDate today) {
         if (question == null || question.isBlank()) {
             return new QuestionShape(Intent.UNKNOWN, TimeScope.none(), false);
         }
-        Intent intent = COUNT_WORDS.matcher(question).find() ? Intent.COUNT
+        boolean ratioOrDerived = isRatioOrDerivedQuestion(question);
+        Intent intent = (!ratioOrDerived && COUNT_WORDS.matcher(question).find()) ? Intent.COUNT
                 : (LIST_WORDS.matcher(question).find() ? Intent.LIST : Intent.UNKNOWN);
         boolean byDay = BY_DAY_WORDS.matcher(question).find();
         boolean person = PERSON_WORDS.matcher(question).find();

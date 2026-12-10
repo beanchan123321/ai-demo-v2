@@ -171,7 +171,7 @@ class PendingActionFsmTest {
         assertEquals("admin_user_toggle_status", first.actionPayload().actionCode());
         assertEquals("停用账号", first.actionPayload().actionName());
         assertEquals("zhangsan", first.actionPayload().target());
-        assertEquals(Duration.ofMinutes(5), redisTtl.get("chat:pending:" + sessionId));
+        assertEquals(Duration.ofMinutes(15), redisTtl.get("chat:pending:" + sessionId));
 
         when(agentMapper.findByCode(1L, "admin-ops-specialist")).thenReturn(sp);
         when(aiGatewayClient.chat(eq(1L), anyString(), eq("agent-delegate"), anyString(), anyString(), anyString(), any()))

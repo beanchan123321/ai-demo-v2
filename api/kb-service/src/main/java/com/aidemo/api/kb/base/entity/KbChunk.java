@@ -13,8 +13,11 @@ public class KbChunk extends BaseEntity {
     private Integer windowStart;
     private Integer windowEnd;
     private Integer pageNo;
+    private String sectionPath;
     private String tags;
     private String bizEntity;
+    private String topicKey;
+    private String scopeKey;
     private Integer docVersion;
     private String docStatus;
     private String orgScope;

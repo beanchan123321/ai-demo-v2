@@ -57,7 +57,8 @@ class KbPhase1IngestionGovernanceTest {
         AiGatewayClient aiClient = mock(AiGatewayClient.class);
         AiGatewayClient.ChatResult chatRes = new AiGatewayClient.ChatResult();
         chatRes.setContent("# 审批流\n```mermaid\ngraph LR\nA-->B\n```\n步骤说明：\n1. 提交");
-        when(aiClient.chatCompletion(eq(1L), eq("kb-vlm-parse"), anyString(), anyString(), anyString(), anyDouble(), isNull()))
+        when(aiClient.chatCompletionWithImages(
+                eq(1L), eq("kb-vlm-parse"), anyString(), anyString(), anyString(), anyDouble(), isNull(), anyList()))
                 .thenReturn(chatRes);
 
         ExternalLayoutParser parser = new ExternalLayoutParser(props, aiClient, new ObjectMapper());
@@ -66,8 +67,8 @@ class KbPhase1IngestionGovernanceTest {
 
         assertTrue(doc.markdownContent().contains("```mermaid"));
         ArgumentCaptor<String> sysPromptCap = ArgumentCaptor.forClass(String.class);
-        verify(aiClient).chatCompletion(eq(1L), eq("kb-vlm-parse"), anyString(),
-                sysPromptCap.capture(), anyString(), anyDouble(), isNull());
+        verify(aiClient).chatCompletionWithImages(eq(1L), eq("kb-vlm-parse"), anyString(),
+                sysPromptCap.capture(), anyString(), anyDouble(), isNull(), anyList());
         assertTrue(sysPromptCap.getValue().contains("mermaid"));
         assertTrue(sysPromptCap.getValue().contains("步骤说明"));
     }

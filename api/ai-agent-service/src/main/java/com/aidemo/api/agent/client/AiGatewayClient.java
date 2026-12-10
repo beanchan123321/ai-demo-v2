@@ -14,8 +14,13 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 
 /**
  * AI Gateway 客户端：所有模型推理统一经 ai-gateway-service，严禁直连外部 LLM。
@@ -95,6 +100,70 @@ public class AiGatewayClient {
         } catch (Exception ex) {
             log.error("调用 ai-gateway-service 异常: tenantId={}, traceId={}, err={}", tenantId, traceId, ex.getMessage(), ex);
             throw errors.error(502, ErrorMessages.MODEL_SERVICE_UNAVAILABLE, "reason", ex.getMessage());
+        }
+    }
+
+    public ChatResult streamChat(long tenantId, String traceId, String bizScene, String logicCode,
+                                 String systemPrompt, String userPrompt,
+                                 Consumer<String> onDelta, AtomicBoolean cancelFlag) {
+        String url = properties.getAiGatewayUrl() + "/internal/ai/v1/chat/stream";
+        String effectiveLogic = logicCode == null || logicCode.isBlank() ? "chat-default" : logicCode;
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("logicCode", effectiveLogic);
+        body.put("systemPrompt", systemPrompt);
+        body.put("userPrompt", userPrompt);
+        body.put("temperature", 0.2);
+
+        try {
+            StringBuilder full = new StringBuilder();
+            restClient.post()
+                    .uri(url)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .accept(MediaType.TEXT_EVENT_STREAM)
+                    .header("X-Tenant-Id", String.valueOf(tenantId))
+                    .header("X-Caller-Service", "ai-agent-service")
+                    .header("X-Biz-Scene", bizScene)
+                    .header("X-Trace-Id", traceId == null ? "" : traceId)
+                    .header("X-Internal-Token", InternalAuthToken.get())
+                    .body(body)
+                    .exchange((req, resp) -> {
+                        if (!resp.getStatusCode().is2xxSuccessful()) {
+                            throw new BusinessException(502, errors.message(ErrorMessages.GATEWAY_CALL_FAILED));
+                        }
+                        try (BufferedReader reader = new BufferedReader(
+                                new InputStreamReader(resp.getBody(), StandardCharsets.UTF_8))) {
+                            String line;
+                            while ((line = reader.readLine()) != null) {
+                                if (cancelFlag != null && cancelFlag.get()) {
+                                    break;
+                                }
+                                if (line.startsWith("data:")) {
+                                    String data = line.length() > 5 && line.charAt(5) == ' '
+                                            ? line.substring(6) : line.substring(5);
+                                    if (!data.isEmpty() && !"[DONE]".equals(data)) {
+                                        full.append(data);
+                                        if (onDelta != null) {
+                                            onDelta.accept(data);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        return null;
+                    });
+            String content = full.toString();
+            int estOutTokens = Math.max(1, content.length() / 4);
+            return new ChatResult(effectiveLogic, content, 0, estOutTokens);
+        } catch (BusinessException ex) {
+            throw ex;
+        } catch (Exception ex) {
+            log.debug("流式网关不可用，降级同步 chat: traceId={}, err={}", traceId, ex.getMessage());
+            ChatResult fallback = chat(tenantId, traceId, bizScene, logicCode, systemPrompt, userPrompt, null);
+            if (onDelta != null && fallback.content() != null && !fallback.content().isEmpty()
+                    && (cancelFlag == null || !cancelFlag.get())) {
+                onDelta.accept(fallback.content());
+            }
+            return fallback;
         }
     }
 

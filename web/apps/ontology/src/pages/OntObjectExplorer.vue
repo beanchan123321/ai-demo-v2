@@ -22,7 +22,18 @@
     </div>
 
     <section class="ont-card" v-loading="loading">
-      <el-table :data="records" size="small" @row-click="openObjectDrawer">
+      <AiMobileCardList
+        v-if="isMobile"
+        :data="records"
+        :loading="loading"
+        empty-text="暂无可浏览的受控业务对象"
+        :title-prop="row => (tableColumns.length ? row[tableColumns[0]] : '业务对象')"
+        :fields="tableColumns.slice(1, 5).map(col => ({ label: col, prop: col }))"
+        :row-actions="row => [{ key: 'detail', label: '360° 详情', tone: 'primary', handler: () => openObjectDrawer(row) }]"
+        :show-pagination="false"
+        @row-click="openObjectDrawer"
+      />
+      <el-table v-else :data="records" size="small" @row-click="openObjectDrawer">
         <template #empty><AiEmptyState compact description="暂无可浏览的受控业务对象" /></template>
         <el-table-column v-for="col in tableColumns" :key="col" :prop="col" :label="col" min-width="120" />
         <el-table-column label="操作" width="110" fixed="right">
@@ -139,6 +150,9 @@ import { useRouter } from 'vue-router';
 import { Search } from '@element-plus/icons-vue';
 import { notifyError, notifyInfo, notifySuccess } from '@web/shared/utils/notify';
 import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
+import { AiMobileCardList, useIsMobile } from '@web/shared';
+
+const { isMobile } = useIsMobile();
 import {
   dispatchOntAction,
   dryRunOntAction,
@@ -372,5 +386,29 @@ onMounted(init);
   font-size: 12px;
   max-height: 160px;
   overflow: auto;
+}
+
+@media (max-width: 767.98px) {
+  .ont-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  .ont-search-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+  }
+  .ont-search-bar :deep(.el-select),
+  .ont-search-bar :deep(.el-input),
+  .ont-search-bar :deep(.el-button) {
+    width: 100% !important;
+    margin-left: 0;
+  }
+  .ont-drawer.el-drawer {
+    width: 100vw !important; /* NOSONAR S9423 EP 内联宽度覆写 */
+    max-width: 100vw !important;
+  }
 }
 </style>

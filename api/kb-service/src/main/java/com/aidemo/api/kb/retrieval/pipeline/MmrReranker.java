@@ -29,7 +29,7 @@ public class MmrReranker {
         double effectiveLambda = Math.max(0.1, Math.min(1.0, lambda));
         List<RetrievalDtos.ChunkCandidate> remaining = new ArrayList<>(candidates);
         List<RetrievalDtos.ChunkCandidate> selected = new ArrayList<>(Math.min(limit, candidates.size()));
-        List<Set<String>> selectedTokens = new ArrayList<>();
+        List<SelectedRef> selectedRefs = new ArrayList<>();
 
         double maxRel = remaining.stream()
                 .mapToDouble(RetrievalDtos.ChunkCandidate::score)
@@ -45,10 +45,14 @@ public class MmrReranker {
                 RetrievalDtos.ChunkCandidate cand = remaining.get(i);
                 double rel = cand.score() / maxRel;
                 double maxSim = 0.0;
-                if (!selectedTokens.isEmpty()) {
+                if (!selectedRefs.isEmpty()) {
                     Set<String> candTokens = tokenize(textOf(cand));
-                    for (Set<String> prevTokens : selectedTokens) {
-                        maxSim = Math.max(maxSim, jaccard(candTokens, prevTokens));
+                    for (SelectedRef prev : selectedRefs) {
+                        double sim = jaccard(candTokens, prev.tokens());
+                        if (isDifferentClauseInSameDoc(cand, prev.candidate())) {
+                            sim *= 0.5;
+                        }
+                        maxSim = Math.max(maxSim, sim);
                     }
                 }
                 double mmr = effectiveLambda * rel - (1.0 - effectiveLambda) * maxSim;
@@ -59,9 +63,20 @@ public class MmrReranker {
             }
             RetrievalDtos.ChunkCandidate picked = remaining.remove(bestIdx);
             selected.add(picked);
-            selectedTokens.add(tokenize(textOf(picked)));
+            selectedRefs.add(new SelectedRef(picked, tokenize(textOf(picked))));
         }
         return selected;
+    }
+
+    private record SelectedRef(RetrievalDtos.ChunkCandidate candidate, Set<String> tokens) {}
+
+    private static boolean isDifferentClauseInSameDoc(RetrievalDtos.ChunkCandidate a, RetrievalDtos.ChunkCandidate b) {
+        if (a.docId() <= 0 || a.docId() != b.docId() || a.chunkId() == b.chunkId()) {
+            return false;
+        }
+        String pathA = a.sectionPath() != null ? a.sectionPath().trim() : "";
+        String pathB = b.sectionPath() != null ? b.sectionPath().trim() : "";
+        return pathA.isEmpty() || pathB.isEmpty() || !pathA.equals(pathB);
     }
 
     /** Lost-in-the-Middle 首尾高分重排：[1, 3, 5, ..., 6, 4, 2] */
@@ -83,7 +98,7 @@ public class MmrReranker {
     }
 
     private static String textOf(RetrievalDtos.ChunkCandidate c) {
-        return StringUtils.hasText(c.windowContent()) ? c.windowContent() : (c.content() != null ? c.content() : "");
+        return StringUtils.hasText(c.content()) ? c.content() : (c.windowContent() != null ? c.windowContent() : "");
     }
 
     private static Set<String> tokenize(String text) {

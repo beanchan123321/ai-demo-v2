@@ -1,5 +1,10 @@
 <template>
-  <div class="ont-page tm-page">
+  <AiDesktopOnlyNotice
+    v-if="isMobile"
+    title="绑定治理与体检中心建议在桌面端使用"
+    description="跨服务三绑定映射与漂移治理矩阵字段密集，移动端暂不支持编辑，请在桌面端（≥768px）使用。"
+  />
+  <div v-else class="ont-page tm-page">
     <header class="ont-header ont-card">
       <div>
         <h2 class="ont-title">绑定治理与体检中心</h2>
@@ -208,6 +213,9 @@
 import { computed, onMounted, reactive, ref } from 'vue';
 import { Checked, Upload } from '@element-plus/icons-vue';
 import { notifyError, notifySuccess, notifyWarning } from '@web/shared/utils/notify';
+import { AiDesktopOnlyNotice, useIsMobile } from '@web/shared';
+
+const { isMobile } = useIsMobile();
 import {
   deleteDataBinding,
   deleteKnowledgeBinding,

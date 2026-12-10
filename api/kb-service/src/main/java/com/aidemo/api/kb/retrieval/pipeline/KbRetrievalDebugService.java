@@ -31,7 +31,7 @@ import java.util.regex.Pattern;
 @Service
 public class KbRetrievalDebugService {
 
-    private static final Pattern TOKEN_PATTERN = Pattern.compile("[\\p{IsHan}]{2,6}|[A-Za-z0-9_-]{2,24}");
+    private static final Pattern HAN_SPAN_PATTERN = Pattern.compile("[\\p{IsHan}]+|[A-Za-z0-9_-]{2,24}");
 
     private final KbBaseService kbBaseService;
     private final KbRetrievalService retrievalService;
@@ -54,7 +54,7 @@ public class KbRetrievalDebugService {
     }
 
     public record DebugReq(
-            @NotNull(message = "知识空间不能为空") Long kbId,
+            Long kbId,
             @NotBlank(message = "调试问题不能为空") String query,
             Integer topK,
             Double vectorWeight,
@@ -93,6 +93,9 @@ public class KbRetrievalDebugService {
     public DebugRespVO debug(DebugReq req) {
         long start = System.currentTimeMillis();
         long tenantId = TenantContext.tenantId();
+        if (req.kbId() == null) {
+            return debugAllVisibleBases(tenantId, req, start);
+        }
         KbBase base = kbBaseService.get(req.kbId());
 
         DebugOptions opts = new DebugOptions(
@@ -114,6 +117,44 @@ public class KbRetrievalDebugService {
                 System.currentTimeMillis() - start, List.of(), fallbackHits);
     }
 
+    private DebugRespVO debugAllVisibleBases(long tenantId, DebugReq req, long start) {
+        int topK = clampInt(req.topK(), 5, 1, 20);
+        double vecW = clampDouble(req.vectorWeight(), 0.60, 0.0, 1.0);
+        double bmW = clampDouble(req.bm25Weight(), 0.40, 0.0, 1.0);
+        boolean rerank = Boolean.TRUE.equals(req.rerankEnabled());
+        double threshold = clampDouble(req.rerankThreshold(), 0.35, 0.0, 1.0);
+        DebugOptions opts = new DebugOptions(topK, vecW, bmW, rerank, threshold);
+        if (properties.getEs().isEnabled() || properties.getMilvus().isEnabled()) {
+            try {
+                RetrievalDtos.RetrievalContext ctx = retrievalService.retrieve(
+                        tenantId, TenantContext.aclRoles(), null, null, req.query().trim());
+                List<DebugHitVO> hits = collectHybridAndWikiHits(tenantId, ctx, opts);
+                if (!hits.isEmpty()) {
+                    return new DebugRespVO(
+                            null, "全部可见空间", "HYBRID",
+                            opts.topK(), opts.rerank(), opts.threshold(),
+                            System.currentTimeMillis() - start,
+                            ctx.getGraphPaths() != null ? ctx.getGraphPaths() : List.of(),
+                            hits);
+                }
+            } catch (Exception ex) {
+                log.warn("全空间混合检索调试失败，自动降级 DB 关键词打分: err={}", ex.getMessage());
+            }
+        }
+        List<Long> visibleIds = kbBaseService.visibleBaseIds(tenantId);
+        if (visibleIds == null || visibleIds.isEmpty()) {
+            return new DebugRespVO(null, "全部可见空间", "DB_FALLBACK", topK, rerank, threshold,
+                    System.currentTimeMillis() - start, List.of(), List.of());
+        }
+        List<DebugHitVO> merged = new ArrayList<>();
+        for (Long id : visibleIds) {
+            merged.addAll(fallbackDbDebug(tenantId, id, req.query(), opts));
+        }
+        merged.sort(Comparator.comparingDouble(DebugHitVO::finalScore).reversed());
+        return new DebugRespVO(null, "全部可见空间", "DB_FALLBACK", topK, rerank, threshold,
+                System.currentTimeMillis() - start, List.of(), merged.stream().limit(topK).toList());
+    }
+
     private DebugRespVO tryHybridDebug(long tenantId, KbBase base, String query, DebugOptions opts, long start) {
         if (!properties.getEs().isEnabled() && !properties.getMilvus().isEnabled()) {
             return null;
@@ -121,10 +162,10 @@ public class KbRetrievalDebugService {
         try {
             RetrievalDtos.RetrievalContext ctx = retrievalService.retrieve(
                     tenantId, TenantContext.aclRoles(), base.getId(), null, query.trim());
-            if (ctx == null || ctx.getMergedPassages() == null || ctx.getMergedPassages().isEmpty()) {
+            List<DebugHitVO> hits = collectHybridAndWikiHits(tenantId, ctx, opts);
+            if (hits.isEmpty()) {
                 return null;
             }
-            List<DebugHitVO> hits = collectHybridHits(ctx.getMergedPassages(), opts);
             return new DebugRespVO(
                     base.getId(), base.getName(), "HYBRID",
                     opts.topK(), opts.rerank(), opts.threshold(),
@@ -137,8 +178,39 @@ public class KbRetrievalDebugService {
         }
     }
 
-    private List<DebugHitVO> collectHybridHits(List<RetrievalDtos.MergedPassage> passages, DebugOptions opts) {
+    private List<DebugHitVO> collectHybridAndWikiHits(long tenantId, RetrievalDtos.RetrievalContext ctx, DebugOptions opts) {
         List<DebugHitVO> hits = new ArrayList<>();
+        if (ctx == null) {
+            return hits;
+        }
+        if (ctx.getWikiHits() != null) {
+            for (var wh : ctx.getWikiHits()) {
+                if (hits.size() >= opts.topK()) {
+                    break;
+                }
+                double s = round4(wh.score());
+                if (!opts.rerank() || s >= opts.threshold()) {
+                    hits.add(new DebugHitVO(
+                            null, wh.wikiId(), wh.title(), wh.summary(),
+                            0.0, s, s, opts.rerank() ? s : 0.0, s, "WIKI_TIER1"));
+                }
+            }
+        }
+        if (ctx.getMergedPassages() != null && !ctx.getMergedPassages().isEmpty() && hits.size() < opts.topK()) {
+            List<DebugHitVO> chunkHits = collectHybridHits(tenantId, ctx.getMergedPassages(), opts);
+            for (var ch : chunkHits) {
+                if (hits.size() >= opts.topK()) {
+                    break;
+                }
+                hits.add(ch);
+            }
+        }
+        return hits;
+    }
+
+    private List<DebugHitVO> collectHybridHits(long tenantId, List<RetrievalDtos.MergedPassage> passages, DebugOptions opts) {
+        List<DebugHitVO> hits = new ArrayList<>();
+        java.util.Map<Long, String> docTitleCache = new java.util.HashMap<>();
         int idx = 0;
         for (var mp : passages) {
             if (hits.size() >= opts.topK()) {
@@ -149,13 +221,24 @@ public class KbRetrievalDebugService {
             double finalScore = round4(baseScore);
             if (!opts.rerank() || finalScore >= opts.threshold()) {
                 Long cid = mp.chunkIds() != null && !mp.chunkIds().isEmpty() ? mp.chunkIds().getFirst() : null;
+                String docTitle = resolveDocTitle(tenantId, mp.docId(), docTitleCache);
                 hits.add(new DebugHitVO(
-                        cid, mp.docId(), "文档 #" + mp.docId(), mp.text(),
+                        cid, mp.docId(), docTitle, mp.text(),
                         round4(baseScore * opts.vecW()), round4(baseScore * opts.bmW()),
                         finalScore, opts.rerank() ? finalScore : 0.0, finalScore, "HYBRID"));
             }
         }
         return hits;
+    }
+
+    private String resolveDocTitle(long tenantId, long docId, java.util.Map<Long, String> cache) {
+        return cache.computeIfAbsent(docId, id -> {
+            KbDocument doc = documentMapper.selectById(tenantId, id);
+            if (doc != null && doc.getTitle() != null && !doc.getTitle().isBlank()) {
+                return doc.getTitle().trim();
+            }
+            return "知识文档";
+        });
     }
 
     private List<DebugHitVO> fallbackDbDebug(long tenantId, long kbId, String query, DebugOptions opts) {
@@ -204,13 +287,27 @@ public class KbRetrievalDebugService {
     }
 
     private List<String> extractTokens(String query) {
+        String target = query.trim();
         List<String> list = new ArrayList<>();
-        Matcher m = TOKEN_PATTERN.matcher(query.trim());
+        Matcher m = HAN_SPAN_PATTERN.matcher(target);
         while (m.find()) {
-            list.add(m.group().toLowerCase(Locale.ROOT));
+            String seg = m.group();
+            if (seg.length() >= 2 && Character.UnicodeScript.of(seg.charAt(0)) == Character.UnicodeScript.HAN) {
+                for (int i = 0; i <= seg.length() - 2; i++) {
+                    String bi = seg.substring(i, i + 2);
+                    if (!list.contains(bi)) {
+                        list.add(bi);
+                    }
+                }
+            } else {
+                String lower = seg.toLowerCase(Locale.ROOT);
+                if (!list.contains(lower)) {
+                    list.add(lower);
+                }
+            }
         }
-        if (list.isEmpty() && StringUtils.hasText(query)) {
-            list.add(query.trim().toLowerCase(Locale.ROOT));
+        if (list.isEmpty() && StringUtils.hasText(target)) {
+            list.add(target.toLowerCase(Locale.ROOT));
         }
         return list;
     }

@@ -1,0 +1,50 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-254",
+  "from": "controller",
+  "to": "main_orchestrator",
+  "execution_mode": "STANDARD",
+  "goal": "多 Agent 聊天全链路架构巡检与分层优化（Phase 1 P0）：1) 分布式运行态锁与 clientRequestId 幂等；2) 独立非流式 /supplement 接口；3) 分布式取消信令透传至 ReAct/DAG/子专家/JDBC；4) 独立异步执行器与 ContextPropagator 透传",
+  "acceptance": [
+    {"id": "AC-1", "input": "ChatInterruptManager & AgentOrchestratorService", "expected": "sessionId SET NX EX 短租约锁 + clientRequestId 幂等保护；取消信号下沉 Redis Key + Pub/Sub"},
+    {"id": "AC-2", "input": "POST /api/agent/runs/{runId}/supplement & AgentWorkbench.vue", "expected": "流中补充拆分为独立非流式接口，强校验 runId 运行态，前端补充发送不再复用 /stream"},
+    {"id": "AC-3", "input": "分布式取消透传 & 独立执行器", "expected": "取消信号透传至 DAG 虚拟线程、子专家循环与 Doris JDBC；streamRun/reconnectStream 使用独立命名执行器与 ContextPropagator"},
+    {"id": "AC-4", "input": "后端单测与前端校验", "expected": "mvn -pl api/ai-agent-service,api/data-warehouse test 与 web agent 单测/build 通过"}
+  ],
+  "scope": {
+    "write": [
+      "api/ai-agent-service/**",
+      "api/data-warehouse/**",
+      "web/packages/shared/src/api/agent/index.js",
+      "web/apps/agent/**",
+      "agents/tasks/ADV-254.json",
+      "agents/tasks/.active-task.json"
+    ],
+    "forbidden": ["gateway/**", "common/**", "pom.xml"]
+  },
+  "context": [
+    "AGENTS.md",
+    "docs/architecture/agent-workbench-send-flow.md"
+  ],
+  "verify": ["test", "build"],
+  "workflow": "java-spring-change",
+  "standards": [
+    {"id": "STD-BACKEND", "version": "1.0.0", "status": "APPROVED"},
+    {"id": "STD-FRONTEND", "version": "1.0.0", "status": "APPROVED"}
+  ],
+  "outputs": [],
+  "independent_reviewer": "acceptance",
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-78",
+    "story_key": "ADV-254",
+    "task_key": "ADV-255",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-07",
+    "verification": ["jql"],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "PASS"
+}

@@ -1,7 +1,10 @@
 <template>
   <div
     class="ai-page-shell tm-page"
-    :class="{ 'tm-page--analysis': analysis }"
+    :class="{
+      'tm-page--analysis': analysis,
+      'ai-has-mobile-footer': isMobile && !!$slots['mobile-footer']
+    }"
   >
     <PageHeader
       v-if="title"
@@ -15,11 +18,17 @@
       </template>
     </PageHeader>
     <slot />
+    <div v-if="isMobile && $slots['mobile-footer']" class="ai-mobile-sticky-footer">
+      <slot name="mobile-footer" />
+    </div>
   </div>
 </template>
 
 <script setup>
 import PageHeader from './PageHeader.vue';
+import { useIsMobile } from '../composables/useIsMobile';
+
+const { isMobile } = useIsMobile();
 
 defineProps({
   title: { type: String, default: '' },

@@ -1,6 +1,7 @@
 package com.aidemo.api.kb.ingestion.parser;
 
 import com.aidemo.common.exception.BusinessException;
+import org.apache.poi.openxml4j.util.ZipSecureFile;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.Row;
@@ -16,10 +17,14 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.apache.poi.xwpf.usermodel.IBodyElement;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.apache.poi.xwpf.usermodel.XWPFParagraph;
+import org.apache.poi.xwpf.usermodel.XWPFPicture;
 import org.apache.poi.xwpf.usermodel.XWPFRun;
 import org.apache.poi.xwpf.usermodel.XWPFTable;
 import org.apache.poi.xwpf.usermodel.XWPFTableCell;
 import org.apache.poi.xwpf.usermodel.XWPFTableRow;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.CTTcPr;
+import org.openxmlformats.schemas.wordprocessingml.x2006.main.STMerge;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
@@ -42,6 +47,13 @@ import java.util.regex.Pattern;
 public class OfficeDocumentParser implements DocumentParser {
 
     public static final String PARSER_TYPE = "OFFICE_POI";
+
+    @Autowired(required = false)
+    private ExternalLayoutParser externalLayoutParser;
+
+    public void setExternalLayoutParser(ExternalLayoutParser externalLayoutParser) {
+        this.externalLayoutParser = externalLayoutParser;
+    }
     private static final Set<String> SUPPORTED_EXT = Set.of("docx", "xlsx", "pptx");
     private static final Pattern HEADING_STYLE_PATTERN = Pattern.compile("^(?:heading|标题)\\s*([1-6])$", Pattern.CASE_INSENSITIVE);
 
@@ -76,7 +88,16 @@ public class OfficeDocumentParser implements DocumentParser {
         return 20;
     }
 
+    private static final double MIN_INFLATE_RATIO = 0.01d;
+    private static final long MAX_ZIP_ENTRY_BYTES = 50L * 1024 * 1024;
+
+    private static void configureZipBombGuard() {
+        ZipSecureFile.setMinInflateRatio(MIN_INFLATE_RATIO);
+        ZipSecureFile.setMaxEntrySize(MAX_ZIP_ENTRY_BYTES);
+    }
+
     private ParsedDocument parseDocx(byte[] bytes) throws IOException {
+        configureZipBombGuard();
         try (XWPFDocument doc = new XWPFDocument(new ByteArrayInputStream(bytes))) {
             StringBuilder md = new StringBuilder();
             int imageCount = 0;
@@ -84,6 +105,7 @@ public class OfficeDocumentParser implements DocumentParser {
                 if (element instanceof XWPFParagraph paragraph) {
                     imageCount += countEmbeddedPictures(paragraph);
                     appendDocxParagraph(md, paragraph);
+                    appendEmbeddedPictureText(md, paragraph);
                 } else if (element instanceof XWPFTable table) {
                     appendDocxTable(md, table);
                 }
@@ -143,24 +165,77 @@ public class OfficeDocumentParser implements DocumentParser {
         return 0;
     }
 
-    private static void appendDocxTable(StringBuilder md, XWPFTable table) {
-        List<List<String>> rows = new ArrayList<>();
-        for (XWPFTableRow row : table.getRows()) {
-            List<String> cells = new ArrayList<>();
-            for (XWPFTableCell cell : row.getTableCells()) {
-                cells.add(cell.getText() != null ? cell.getText().trim() : "");
-            }
-            if (cells.stream().anyMatch(StringUtils::hasText)) {
-                rows.add(cells);
+    private void appendEmbeddedPictureText(StringBuilder md, XWPFParagraph paragraph) {
+        if (externalLayoutParser == null || !externalLayoutParser.isExternalEnabled()) {
+            return;
+        }
+        for (XWPFRun run : paragraph.getRuns()) {
+            for (XWPFPicture pic : run.getEmbeddedPictures()) {
+                if (pic.getPictureData() == null || pic.getPictureData().getData() == null) {
+                    continue;
+                }
+                String ext = pic.getPictureData().suggestFileExtension();
+                String transcribed = externalLayoutParser.transcribeImage(
+                        1L, pic.getPictureData().getFileName(), pic.getPictureData().getData(), ext);
+                if (StringUtils.hasText(transcribed)) {
+                    md.append("[内嵌图示解析]\n").append(transcribed).append("\n\n");
+                }
             }
         }
-        String rendered = MarkdownMetadataExtractor.renderMarkdownTable(rows);
+    }
+
+    private static void appendDocxTable(StringBuilder md, XWPFTable table) {
+        List<XWPFTableRow> tableRows = table.getRows();
+        if (tableRows == null || tableRows.isEmpty()) {
+            return;
+        }
+        List<List<String>> grid = new ArrayList<>();
+        List<String> prevRowValues = new ArrayList<>();
+        int maxCols = 0;
+
+        for (XWPFTableRow row : tableRows) {
+            List<String> expandedRow = new ArrayList<>();
+            int colIdx = 0;
+            for (XWPFTableCell cell : row.getTableCells()) {
+                CTTcPr tcPr = cell.getCTTc() != null ? cell.getCTTc().getTcPr() : null;
+                int span = 1;
+                if (tcPr != null && tcPr.isSetGridSpan() && tcPr.getGridSpan() != null
+                        && tcPr.getGridSpan().getVal() != null) {
+                    span = Math.max(1, tcPr.getGridSpan().getVal().intValue());
+                }
+                boolean isVerticalContinue = tcPr != null && tcPr.isSetVMerge()
+                        && tcPr.getVMerge() != null
+                        && tcPr.getVMerge().getVal() != STMerge.RESTART;
+
+                String text = cell.getText() != null ? cell.getText().trim() : "";
+                for (int s = 0; s < span; s++) {
+                    String val = text;
+                    if (isVerticalContinue && colIdx < prevRowValues.size() && !StringUtils.hasText(val)) {
+                        val = prevRowValues.get(colIdx);
+                    }
+                    expandedRow.add(val);
+                    colIdx++;
+                }
+            }
+            maxCols = Math.max(maxCols, expandedRow.size());
+            if (expandedRow.stream().anyMatch(StringUtils::hasText)) {
+                grid.add(expandedRow);
+                prevRowValues = expandedRow;
+            }
+        }
+        for (List<String> r : grid) {
+            while (r.size() < maxCols) {
+                r.add("");
+            }
+        }
+        String rendered = MarkdownMetadataExtractor.renderMarkdownTable(grid);
         if (!rendered.isEmpty()) {
             md.append(rendered).append('\n');
         }
     }
 
     private ParsedDocument parseXlsx(byte[] bytes) throws IOException {
+        configureZipBombGuard();
         DataFormatter formatter = new DataFormatter();
         try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(bytes))) {
             StringBuilder md = new StringBuilder();
@@ -210,6 +285,7 @@ public class OfficeDocumentParser implements DocumentParser {
     }
 
     private ParsedDocument parsePptx(byte[] bytes) throws IOException {
+        configureZipBombGuard();
         try (XMLSlideShow ppt = new XMLSlideShow(new ByteArrayInputStream(bytes))) {
             StringBuilder md = new StringBuilder();
             List<XSLFSlide> slides = ppt.getSlides();

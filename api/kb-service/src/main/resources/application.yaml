@@ -65,6 +65,8 @@ kb:
     wiki-hit-threshold: ${KB_WIKI_HIT_THRESHOLD:0.78}
     rerank-min-candidates: ${KB_RERANK_MIN_CANDIDATES:5}
     rerank-ambiguity-gap: ${KB_RERANK_AMBIGUITY_GAP:0.03}
+    tier-timeout-ms: ${KB_TIER_TIMEOUT_MS:3000}
+    rerank-timeout-ms: ${KB_RERANK_TIMEOUT_MS:5000}
     rrf-k: ${KB_RRF_K:60}
     vector-top-k: ${KB_VECTOR_TOP_K:10}
     bm25-top-k: ${KB_BM25_TOP_K:10}

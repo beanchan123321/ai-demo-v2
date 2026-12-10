@@ -30,6 +30,15 @@ public class DwDatasetFieldMeta {
     
     /** 是否敏感字段: 0=否, 1=是 */
     private Integer isSensitive;
+
+    /** 敏感级别: NONE / PII / CREDENTIAL */
+    private String sensitiveLevel;
+
+    /** 同步时是否已脱敏: 0=原值, 1=已脱敏 */
+    private Integer isMasked;
+
+    /** 脱敏规则: PHONE_MASK / EMAIL_MASK / ID_CARD_MASK / NAME_MASK / HASH_SHA256 */
+    private String maskRule;
     
     /** 是否已建索引: 0=否, 1=是 */
     private Integer isIndexed;

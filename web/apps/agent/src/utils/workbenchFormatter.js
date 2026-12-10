@@ -22,6 +22,39 @@ export const RUN_STATUS_TONE = Object.freeze({
   CANCELLED: 'danger'
 });
 
+const RUN_STATUS_LABEL = {
+  COMPLETED: '已完成',
+  RUNNING: '执行中',
+  PENDING: '排队中',
+  WAITING_APPROVAL: '待审批',
+  FAILED: '执行失败',
+  ABORTED: '已中止',
+  CANCELLED: '已停止',
+  QUEUED_SUPPLEMENT: '已补充'
+};
+
+/**
+ * 格式化双路溯源标签：仅展示角标与文档/数据集名称，严禁暴露内部 ID（docId / ds:xxx）。
+ */
+export function formatCitationLabel(cit = {}) {
+  const kind = String(cit.kind || '').toUpperCase();
+  const badge = cit.badge || (kind === 'DATASET' ? '[DW]' : '[KB]');
+  const rawTitle = typeof cit.title === 'string' ? cit.title.trim() : '';
+  const isRawId = !rawTitle
+    || /^文档\s*#\d+$/.test(rawTitle)
+    || /^ds:\d+$/i.test(rawTitle)
+    || /^\d+$/.test(rawTitle);
+  const title = isRawId
+    ? (kind === 'DATASET' ? '数据仓数据集' : '知识库文档')
+    : rawTitle;
+  return `${badge} ${title}`;
+}
+
+export function runStatusLabel(status) {
+  const key = String(status ?? '').trim().toUpperCase();
+  return RUN_STATUS_LABEL[key] || status || '';
+}
+
 export function runStatusTone(status) {
   return RUN_STATUS_TONE[String(status ?? '').trim().toUpperCase()] || 'running';
 }
@@ -143,12 +176,16 @@ export function unwrapAgentAnswer(raw) {
 
 export function summarizeKeyValues(obj, maxItems = 6) {
   if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return [];
+  const HIDDEN_ID_KEYS = new Set(['kbId', 'docId', 'datasetId', 'chunkId']);
   return Object.entries(obj)
+    .filter(([key]) => !HIDDEN_ID_KEYS.has(key))
     .slice(0, maxItems)
     .map(([key, value]) => {
       let display;
       if (value === null || value === undefined) {
         display = '-';
+      } else if (key === 'datasetOrTable' && typeof value === 'string' && /^ds:\d+$/i.test(value.trim())) {
+        display = '已关联数据集';
       } else if (Array.isArray(value)) {
         display = `共 ${value.length} 项`;
       } else if (typeof value === 'object') {

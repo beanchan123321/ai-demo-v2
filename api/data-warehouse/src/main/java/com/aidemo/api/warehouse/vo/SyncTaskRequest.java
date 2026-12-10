@@ -22,4 +22,8 @@ public class SyncTaskRequest {
     private String cronExpression;
     /** 排除同步列名（可选，用于过滤密码/TOTP 等敏感凭据列） */
     private List<String> excludeColumns;
+    /** 字段级同步与脱敏策略（可选，优先于 excludeColumns） */
+    private List<ColumnPolicyDTO> columnPolicies;
+    /** 源表新增列策略：WHITELIST(默认忽略新增列) / BLACKLIST(自动同步新增列) */
+    private String schemaChangePolicy = "WHITELIST";
 }

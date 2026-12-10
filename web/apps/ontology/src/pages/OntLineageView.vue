@@ -1,5 +1,10 @@
 <template>
-  <div class="ont-page tm-page">
+  <AiDesktopOnlyNotice
+    v-if="isMobile"
+    title="全局语义血缘图建议在桌面端使用"
+    description="全链路语义血缘图谱节点密集，建议在桌面端（≥768px）查看与交互。"
+  />
+  <div v-else class="ont-page tm-page">
     <header class="ont-header ont-card">
       <div>
         <h2 class="ont-title">全局语义血缘图</h2>
@@ -28,6 +33,9 @@ import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { Refresh, RefreshLeft } from '@element-plus/icons-vue';
 import echarts from '@web/shared/src/utils/echarts';
 import { notifyError } from '@web/shared/utils/notify';
+import { AiDesktopOnlyNotice, useIsMobile } from '@web/shared';
+
+const { isMobile } = useIsMobile();
 import {
   getOntClassTree,
   listDataBindings,

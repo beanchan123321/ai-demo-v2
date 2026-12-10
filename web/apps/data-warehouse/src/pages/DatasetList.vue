@@ -1,5 +1,10 @@
 <template>
-  <div class="dataset-container tm-list">
+  <AiDesktopOnlyNotice
+    v-if="isMobile"
+    title="数据集建模建议在桌面端使用"
+    description="数据集包含 SQL 建模、字段配置与多维关联，移动端暂不支持完整编辑，请在桌面端（≥768px）使用。"
+  />
+  <div v-else class="dataset-container tm-list">
     <!-- 左侧: 分组树 -->
     <div class="left-panel">
       <div class="panel-header">
@@ -1150,8 +1155,10 @@ import { useRoute } from 'vue-router';
 import { ref, reactive, onMounted, computed, watch } from 'vue';
 import { Plus, Edit, Delete, Refresh, MagicStick, Loading } from '@element-plus/icons-vue';
 import { ElMessageBox } from 'element-plus';
-import { AiTableActions, computeTableActionColumnWidth } from '@web/shared';
+import { AiTableActions, AiDesktopOnlyNotice, computeTableActionColumnWidth, useIsMobile } from '@web/shared';
 import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
+
+const { isMobile } = useIsMobile();
 
 const actionColumnWidth = computed(() => computeTableActionColumnWidth(tableData.value, getRowActions));
 import { notifySuccess, notifyError, notifyWarning, notifyInfo } from '@web/shared/utils/notify';

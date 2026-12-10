@@ -35,7 +35,7 @@ public class KbWikiController {
         this.wikiService = wikiService;
     }
 
-    public record WikiPageQueryReq(Long kbId, String approvalStatus, String keyword, Integer pageNum, Integer pageSize) {}
+    public record WikiPageQueryReq(Long kbId, String approvalStatus, String tab, String keyword, Integer pageNum, Integer pageSize) {}
 
     @OperationLog(module = "LLM Wiki", operation = "查询Wiki词条列表", description = "分页查询知识库LLM Wiki词条")
     @PostMapping("/pages/list")
@@ -43,6 +43,7 @@ public class KbWikiController {
         return Result.success(wikiService.page(
                 req != null ? req.kbId() : null,
                 req != null ? req.approvalStatus() : null,
+                req != null ? req.tab() : null,
                 req != null ? req.keyword() : null,
                 req != null && req.pageNum() != null ? req.pageNum() : 1,
                 req != null && req.pageSize() != null ? req.pageSize() : 10));
@@ -82,5 +83,25 @@ public class KbWikiController {
                                                    @Valid @RequestBody(required = false) WikiSubmitApprovalReq req) {
         String comment = req != null ? req.getComment() : null;
         return Result.success(wikiService.submitApproval(id, comment));
+    }
+
+    @OperationLog(module = "LLM Wiki", operation = "采纳Wiki草稿", description = "采纳冲突或锁定待复核草稿并发布至ES")
+    @PostMapping("/pages/{id}/accept-draft")
+    public Result<KbWikiDetailVO> acceptDraft(@PathVariable long id) {
+        return Result.success(wikiService.acceptDraft(id));
+    }
+
+    @OperationLog(module = "LLM Wiki", operation = "保留Wiki原版", description = "放弃待复核草稿并保留现行生效版本")
+    @PostMapping("/pages/{id}/keep-current")
+    public Result<KbWikiDetailVO> keepCurrent(@PathVariable long id) {
+        return Result.success(wikiService.keepCurrent(id));
+    }
+
+    public record ToggleLockReq(boolean locked) {}
+
+    @OperationLog(module = "LLM Wiki", operation = "切换Wiki人工锁定", description = "开启或解除Wiki词条HUMAN_LOCKED锁定状态")
+    @PostMapping("/pages/{id}/toggle-lock")
+    public Result<KbWikiDetailVO> toggleLock(@PathVariable long id, @RequestBody ToggleLockReq req) {
+        return Result.success(wikiService.toggleLock(id, req != null && req.locked()));
     }
 }

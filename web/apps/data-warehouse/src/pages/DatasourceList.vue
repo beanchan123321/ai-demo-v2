@@ -42,7 +42,24 @@
 
       <!-- 表格 -->
       <div v-if="loading" class="ai-topbar-progress" />
-      <el-table :data="tableData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }" table-layout="fixed">
+      <AiMobileCardList
+        v-if="isMobile"
+        :data="tableData"
+        :loading="loading"
+        title-prop="name"
+        :status-prop="row => ({ label: row.status === 1 ? '正常' : '异常', type: row.status === 1 ? 'success' : 'danger' })"
+        :fields="[
+          { label: '类型', formatter: row => datasourceTypeLabel(row.type) },
+          { label: '描述', prop: 'description' },
+          { label: '创建时间', formatter: row => formatDateTime(row.createTime) }
+        ]"
+        :row-actions="getRowActions"
+        :page-num="pageParams.pageNum"
+        :page-size="pageParams.pageSize"
+        :total="Number(total) || 0"
+        @update:page-num="val => { pageParams.pageNum = val; handleCurrentChange(val); }"
+      />
+      <el-table v-else :data="tableData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }" table-layout="fixed">
         <template #empty>
           <AiEmptyState compact description="暂无数据源" />
         </template>
@@ -115,7 +132,7 @@
       </el-dialog>
 
       <!-- 分页 -->
-      <div class="pagination-wrapper tm-pagination">
+      <div v-if="!isMobile" class="pagination-wrapper tm-pagination">
         <el-pagination
           v-model:current-page="pageParams.pageNum"
           v-model:page-size="pageParams.pageSize"
@@ -259,7 +276,9 @@ import {
   getDatasourceDetail
 } from '@web/shared/src/api/warehouse';
 import { ElMessageBox } from 'element-plus';
-import { AiTableActions, computeTableActionColumnWidth } from '@web/shared';
+import { AiTableActions, AiMobileCardList, computeTableActionColumnWidth, useIsMobile } from '@web/shared';
+
+const { isMobile } = useIsMobile();
 import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
 import { datasourceTypeLabel, datasourceTypeTagType, datasourceTypeTone } from '../utils/datasourceTypeMeta';
 

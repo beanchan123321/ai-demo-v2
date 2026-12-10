@@ -11,13 +11,21 @@ import com.aidemo.api.warehouse.entity.DwSyncRestartBatch;
 import com.aidemo.api.warehouse.mapper.DwSyncRestartBatchMapper;
 import com.aidemo.api.warehouse.mapper.DwSyncTaskMapper;
 import com.aidemo.api.warehouse.seatunnel.SeaTunnelJobManager;
+import com.aidemo.api.warehouse.seatunnel.SeaTunnelMaskSqlBuilder;
 import com.aidemo.api.warehouse.service.SyncTaskService;
+import com.aidemo.api.warehouse.support.ColumnSensitivityClassifier;
+import com.aidemo.api.warehouse.vo.ColumnPolicyDTO;
+import com.aidemo.api.warehouse.vo.SourceColumnMetaVO;
+import com.aidemo.api.warehouse.vo.SourceColumnsQuerySo;
+import com.aidemo.api.warehouse.vo.SourceColumnsResponseVO;
 import com.aidemo.api.warehouse.vo.SyncTaskRequest;
 import com.aidemo.api.warehouse.vo.SyncTaskVO;
 import com.aidemo.api.warehouse.vo.CdcRestartBatchVO;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.aidemo.common.util.JsonMapperFactory;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
@@ -49,7 +57,6 @@ import java.util.stream.Collectors;
 import com.aidemo.common.util.SqlLikeEscape;
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class SyncTaskServiceImpl implements SyncTaskService {
     private final DwSyncTaskMapper syncTaskMapper;
     private final DwSyncRestartBatchMapper restartBatchMapper;
@@ -58,8 +65,38 @@ public class SyncTaskServiceImpl implements SyncTaskService {
     private final CdcClusterLock cdcClusterLock;
     private final DorisConfig dorisConfig;
     private final ObjectMapper objectMapper = JsonMapperFactory.create();
-    @Qualifier("cdcRestartExecutor")
     private final Executor cdcRestartExecutor;
+    private final ColumnSensitivityClassifier sensitivityClassifier;
+
+    public SyncTaskServiceImpl(DwSyncTaskMapper syncTaskMapper,
+                               DwSyncRestartBatchMapper restartBatchMapper,
+                               DwDatasourceMapper datasourceMapper,
+                               SeaTunnelJobManager seaTunnelJobManager,
+                               CdcClusterLock cdcClusterLock,
+                               DorisConfig dorisConfig,
+                               @Qualifier("cdcRestartExecutor") Executor cdcRestartExecutor) {
+        this(syncTaskMapper, restartBatchMapper, datasourceMapper, seaTunnelJobManager,
+                cdcClusterLock, dorisConfig, cdcRestartExecutor, new ColumnSensitivityClassifier());
+    }
+
+    @Autowired
+    public SyncTaskServiceImpl(DwSyncTaskMapper syncTaskMapper,
+                               DwSyncRestartBatchMapper restartBatchMapper,
+                               DwDatasourceMapper datasourceMapper,
+                               SeaTunnelJobManager seaTunnelJobManager,
+                               CdcClusterLock cdcClusterLock,
+                               DorisConfig dorisConfig,
+                               @Qualifier("cdcRestartExecutor") Executor cdcRestartExecutor,
+                               ColumnSensitivityClassifier sensitivityClassifier) {
+        this.syncTaskMapper = syncTaskMapper;
+        this.restartBatchMapper = restartBatchMapper;
+        this.datasourceMapper = datasourceMapper;
+        this.seaTunnelJobManager = seaTunnelJobManager;
+        this.cdcClusterLock = cdcClusterLock;
+        this.dorisConfig = dorisConfig;
+        this.cdcRestartExecutor = cdcRestartExecutor;
+        this.sensitivityClassifier = sensitivityClassifier != null ? sensitivityClassifier : new ColumnSensitivityClassifier();
+    }
     /**
      * Doris 物理目标表名白名单（与 SeaTunnelJobManager 的 [A-Za-z0-9_$]+ 口径对齐；
      * physicalTargetTable 已统一 toLowerCase，故仅保留小写形态）。
@@ -146,6 +183,11 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         validateBatchCron(request);
         validateForbiddenSourceTable(request.getSourceTable());
         validateSyncSourceDatasource(request.getSourceDatasourceId());
+        String schemaChangePolicy = normalizeSchemaChangePolicy(request.getSchemaChangePolicy());
+        String serializedPolicies = validateAndSerializeColumnPolicies(
+                request.getSourceDatasourceId(), request.getSourceTable(),
+                request.getTargetTable(), request.getSyncMode(),
+                request.getColumnPolicies(), operatorId);
         DwSyncTask task = new DwSyncTask();
         task.setId(IdUtil.nextId());
         task.setName(request.getName());
@@ -154,7 +196,9 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         task.setTargetTable(request.getTargetTable());
         task.setSyncMode(request.getSyncMode());
         task.setCronExpression(request.getCronExpression());
-        task.setExcludeColumns(serializeExcludeColumns(request.getExcludeColumns()));
+        task.setColumnPolicies(serializedPolicies);
+        task.setSchemaChangePolicy(schemaChangePolicy);
+        task.setExcludeColumns(resolveExcludeColumnsForStorage(request.getColumnPolicies(), request.getExcludeColumns()));
         task.setStatus(STATUS_STOPPED);
         task.setCreateBy(operatorId);
         syncTaskMapper.insert(task);
@@ -208,13 +252,20 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         if (task == null) {
             throw new BusinessException("同步任务不存在");
         }
+        String schemaChangePolicy = normalizeSchemaChangePolicy(request.getSchemaChangePolicy());
+        String serializedPolicies = validateAndSerializeColumnPolicies(
+                request.getSourceDatasourceId(), request.getSourceTable(),
+                request.getTargetTable(), request.getSyncMode(),
+                request.getColumnPolicies(), null);
         task.setName(request.getName());
         task.setSourceDatasourceId(request.getSourceDatasourceId());
         task.setSourceTable(request.getSourceTable());
         task.setTargetTable(request.getTargetTable());
         task.setSyncMode(request.getSyncMode());
         task.setCronExpression(request.getCronExpression());
-        task.setExcludeColumns(serializeExcludeColumns(request.getExcludeColumns()));
+        task.setColumnPolicies(serializedPolicies);
+        task.setSchemaChangePolicy(schemaChangePolicy);
+        task.setExcludeColumns(resolveExcludeColumnsForStorage(request.getColumnPolicies(), request.getExcludeColumns()));
         syncTaskMapper.update(task);
         log.info("修改同步任务：id={}, name={}", id, task.getName());
         // 保存后自动重新同步（先停旧作业再按新配置启动，含表结构变化检查）。
@@ -316,8 +367,9 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             if (dorisTableExists(targetTable)) {
                 return;
             }
-            Map<String, String> sourceColumns = filterExcludedColumns(
-                    readSourceColumns(dialect, host, port, database, task.getSourceTable(), username, password), task);
+            Map<String, String> sourceColumns = filterColumnsByPolicy(
+                    readSourceColumns(dialect, host, port, database, task.getSourceTable(), username, password),
+                    task, true);
             if (sourceColumns.isEmpty()) {
                 log.warn("源表结构不可读，无法自动创建 Doris 目标表: task={}, source={}.{}", task.getId(), database, task.getSourceTable());
                 return;
@@ -410,8 +462,9 @@ public class SyncTaskServiceImpl implements SyncTaskService {
                 return;
             }
             String targetTable = physicalTargetTable(task);
-            Map<String, String> sourceColumns = filterExcludedColumns(
-                    readSourceColumns(dialect, host, port, database, task.getSourceTable(), username, password), task);
+            Map<String, String> sourceColumns = filterColumnsByPolicy(
+                    readSourceColumns(dialect, host, port, database, task.getSourceTable(), username, password),
+                    task, false);
             // PG 系列名区分大小写（Debezium 按原名发出），Doris 侧需保留原大小写比对；
             // MySQL 历史行为统一小写
             Map<String, String> dorisColumns = readDorisColumns(targetTable, !"pg".equals(dialectFamily(dialect)));
@@ -1001,6 +1054,12 @@ public class SyncTaskServiceImpl implements SyncTaskService {
                     id, task.getSourceTable(), activeJobId);
             return;
         }
+        // 启动前二次校验字段同步策略（防止绕过创建接口或源表主键/目标表结构变化后启动异常）
+        List<ColumnPolicyDTO> policies = parseColumnPoliciesJson(task.getColumnPolicies());
+        if (!policies.isEmpty()) {
+            validateAndSerializeColumnPolicies(task.getSourceDatasourceId(), task.getSourceTable(),
+                    task.getTargetTable(), task.getSyncMode(), policies, null);
+        }
         // 目标表不存在时按源表结构自动建表（CDC 需 UNIQUE KEY + 源表主键）
         ensureTargetTableExists(task);
         // 每次同步启动前检查源表与 Doris 目标表结构：源表新增列自动补齐到目标表
@@ -1309,6 +1368,8 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         vo.setSyncCount(task.getSyncCount());
         vo.setErrorMessage(task.getErrorMessage());
         vo.setExcludeColumns(parseExcludeColumns(task));
+        vo.setColumnPolicies(parseColumnPoliciesJson(task.getColumnPolicies()));
+        vo.setSchemaChangePolicy(normalizeSchemaChangePolicy(task.getSchemaChangePolicy()));
         vo.setCreateTime(task.getCreateTime());
         // 填充数据源名称（单实体路径保持逐条查询：详情/创建后返回等低频场景）
         if (task.getSourceDatasourceId() != null) {
@@ -1341,6 +1402,8 @@ public class SyncTaskServiceImpl implements SyncTaskService {
         vo.setSyncCount(task.getSyncCount());
         vo.setErrorMessage(task.getErrorMessage());
         vo.setExcludeColumns(parseExcludeColumns(task));
+        vo.setColumnPolicies(parseColumnPoliciesJson(task.getColumnPolicies()));
+        vo.setSchemaChangePolicy(normalizeSchemaChangePolicy(task.getSchemaChangePolicy()));
         vo.setCreateTime(task.getCreateTime());
         return vo;
     }
@@ -1431,5 +1494,337 @@ public class SyncTaskServiceImpl implements SyncTaskService {
             }
         }
         return filtered;
+    }
+
+    // ── 字段级同步与脱敏策略：元数据分级查询、双端校验与 Doris 类型适配 ──────────
+
+    @Override
+    public SourceColumnsResponseVO getSourceColumns(SourceColumnsQuerySo so) {
+        validateSyncSourceDatasource(so.getDatasourceId());
+        DwDatasource ds = datasourceMapper.selectById(so.getDatasourceId());
+        String dialect = sourceDialect(ds);
+        JsonNode cfg;
+        try {
+            cfg = objectMapper.readTree(ds.getConfiguration());
+        } catch (Exception e) {
+            throw new BusinessException("数据源配置解析失败");
+        }
+        String host = cfg.path("host").asText("");
+        int port = cfg.path("port").asInt(defaultPort(dialect));
+        String database = cfg.path("database").asText("");
+        String username = cfg.path("username").asText("root");
+        String password = cfg.path("password").asText("");
+        if (host.isBlank() || database.isBlank()) {
+            throw new BusinessException("数据源缺少 host 或 database 配置");
+        }
+        try {
+            List<RawColumnMeta> rawCols = readSourceColumnMetas(dialect, host, port, database, so.getTableName(), username, password);
+            Set<String> pkSet = new LinkedHashSet<>();
+            for (String pk : readSourcePrimaryKeys(dialect, host, port, database, so.getTableName(), username, password)) {
+                pkSet.add(pk.toLowerCase());
+            }
+            boolean targetExists = false;
+            Set<String> dorisNotNullNoDefault = Set.of();
+            if (so.getTargetTable() != null && !so.getTargetTable().isBlank()) {
+                DwSyncTask tmp = new DwSyncTask();
+                tmp.setTargetTable(so.getTargetTable());
+                tmp.setSyncMode(so.getSyncMode() != null ? so.getSyncMode() : "cdc");
+                String physical = physicalTargetTable(tmp);
+                targetExists = dorisTableExists(physical);
+                if (targetExists) {
+                    dorisNotNullNoDefault = readDorisNotNullWithoutDefaultColumns(physical);
+                }
+            }
+            List<SourceColumnMetaVO> result = new ArrayList<>();
+            for (RawColumnMeta col : rawCols) {
+                boolean isPk = pkSet.contains(col.columnName().toLowerCase());
+                ColumnSensitivityClassifier.ClassificationResult cls =
+                        sensitivityClassifier.classify(col.columnName(), col.comment());
+                String action = isPk ? ColumnSensitivityClassifier.ACTION_SYNC : cls.recommendedAction();
+                String level = cls.sensitiveLevel();
+                boolean notNullConflict = dorisNotNullNoDefault.contains(col.columnName().toLowerCase());
+                result.add(new SourceColumnMetaVO(
+                        col.columnName(),
+                        col.dataType(),
+                        col.comment(),
+                        isPk,
+                        col.nullable(),
+                        col.defaultValue(),
+                        level,
+                        cls.sensitiveTag(),
+                        action,
+                        isPk ? null : cls.recommendedMaskRule(),
+                        notNullConflict
+                ));
+            }
+            return new SourceColumnsResponseVO(targetExists, result);
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            log.warn("读取源表字段元数据失败: datasourceId={}, table={}, error={}",
+                    so.getDatasourceId(), so.getTableName(), e.getMessage());
+            throw new BusinessException("读取源表字段元数据失败：" + e.getMessage());
+        }
+    }
+
+    private record RawColumnMeta(String columnName, String dataType, String comment, boolean nullable, String defaultValue) {}
+
+    private List<RawColumnMeta> readSourceColumnMetas(String dialect, String host, int port, String database,
+                                                      String table, String username, String password) throws SQLException {
+        boolean pg = "pg".equals(dialectFamily(dialect));
+        Map<Integer, RawColumnMeta> byOrdinal = new java.util.TreeMap<>();
+        String url = pg
+                ? "jdbc:postgresql://" + host + ":" + port + "/" + database + "?connectTimeout=5&socketTimeout=30"
+                : "jdbc:mysql://" + host + ":" + port + "/" + database
+                + "?useUnicode=true&characterEncoding=UTF-8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&connectTimeout=5000&socketTimeout=30000";
+        try (Connection conn = DriverManager.getConnection(url, username, password)) {
+            DatabaseMetaData meta = conn.getMetaData();
+            try (ResultSet rs = meta.getColumns(pg ? null : database, pg ? "public" : null, table, null)) {
+                while (rs.next()) {
+                    String name = pg ? rs.getString(JDBC_COLUMN_NAME) : rs.getString(JDBC_COLUMN_NAME).toLowerCase();
+                    String type = rs.getString("TYPE_NAME");
+                    int size = rs.getInt("COLUMN_SIZE");
+                    int digits = rs.getInt("DECIMAL_DIGITS");
+                    String fullType = size > 0 ? (digits > 0 ? type + "(" + size + "," + digits + ")" : type + "(" + size + ")") : type;
+                    String remarks = rs.getString("REMARKS");
+                    int nullableFlag = rs.getInt("NULLABLE");
+                    boolean nullable = nullableFlag != DatabaseMetaData.columnNoNulls;
+                    String defVal = rs.getString("COLUMN_DEF");
+                    byOrdinal.put(rs.getInt("ORDINAL_POSITION"), new RawColumnMeta(name, fullType, remarks, nullable, defVal));
+                }
+            }
+        }
+        return new ArrayList<>(byOrdinal.values());
+    }
+
+    @SuppressWarnings("java:S2077")
+    private Set<String> readDorisNotNullWithoutDefaultColumns(String physicalTable) {
+        Set<String> cols = new LinkedHashSet<>();
+        try (Connection conn = getDorisConnection(); Statement stmt = conn.createStatement()) {
+            stmt.setQueryTimeout(dorisConfig.getQueryTimeout());
+            try (ResultSet rs = stmt.executeQuery(DESCRIBE_PREFIX + dorisConfig.getDatabase() + "`.`" + physicalTable + "`")) {
+                while (rs.next()) {
+                    String colName = rs.getString(1);
+                    String isNull = rs.getString(3);
+                    String defaultVal = rs.getString(5);
+                    if ("NO".equalsIgnoreCase(isNull) && (defaultVal == null || "NULL".equalsIgnoreCase(defaultVal))) {
+                        cols.add(colName.toLowerCase());
+                    }
+                }
+            }
+        } catch (Exception e) {
+            log.debug("读取 Doris 目标表 NOT NULL 列失败（忽略）: table={}, error={}", physicalTable, e.getMessage());
+        }
+        return cols;
+    }
+
+    static String normalizeSchemaChangePolicy(String policy) {
+        if (policy == null || policy.isBlank()) {
+            return "WHITELIST";
+        }
+        String upper = policy.trim().toUpperCase();
+        if (!"WHITELIST".equals(upper) && !"BLACKLIST".equals(upper)) {
+            throw new BusinessException("不支持的源表新增列策略（仅支持 WHITELIST 或 BLACKLIST）：" + policy);
+        }
+        return upper;
+    }
+
+    private String validateAndSerializeColumnPolicies(Long datasourceId,
+                                                       String sourceTable,
+                                                       String targetTable,
+                                                       String syncMode,
+                                                       List<ColumnPolicyDTO> policies,
+                                                       Long operatorId) {
+        if (policies == null || policies.isEmpty()) {
+            return null;
+        }
+        Set<String> seen = new LinkedHashSet<>();
+        int keptCount = 0;
+        Map<String, ColumnPolicyDTO> policyByLower = new LinkedHashMap<>();
+        for (ColumnPolicyDTO p : policies) {
+            if (p == null || p.getColumnName() == null || p.getColumnName().isBlank()) {
+                continue;
+            }
+            String col = SeaTunnelMaskSqlBuilder.requireSafeIdentifier(p.getColumnName(), "字段名");
+            String lower = col.toLowerCase();
+            if (!seen.add(lower)) {
+                throw new BusinessException("字段策略配置存在重复列：" + col);
+            }
+            String action = p.getAction() == null || p.getAction().isBlank()
+                    ? ColumnSensitivityClassifier.ACTION_SYNC
+                    : p.getAction().trim().toUpperCase();
+            if (!ColumnSensitivityClassifier.ACTION_SYNC.equals(action)
+                    && !ColumnSensitivityClassifier.ACTION_MASK.equals(action)
+                    && !ColumnSensitivityClassifier.ACTION_EXCLUDE.equals(action)) {
+                throw new BusinessException("不支持的字段同步策略：" + p.getAction());
+            }
+            p.setColumnName(col);
+            p.setAction(action);
+            if (ColumnSensitivityClassifier.ACTION_MASK.equals(action)) {
+                String rule = SeaTunnelMaskSqlBuilder.normalizeMaskRule(p.getMaskRule());
+                p.setMaskRule(rule);
+                if (ColumnSensitivityClassifier.MASK_HASH_SHA256.equals(rule)) {
+                    SeaTunnelMaskSqlBuilder.extractSaltRef(p);
+                }
+            } else {
+                p.setMaskRule(null);
+            }
+            if (!ColumnSensitivityClassifier.ACTION_EXCLUDE.equals(action)) {
+                keptCount++;
+            }
+            policyByLower.put(lower, p);
+        }
+        if (keptCount == 0) {
+            throw new BusinessException("至少需要保留一个同步列，不能将所有列设为忽略同步");
+        }
+
+        DwDatasource ds = datasourceMapper.selectById(datasourceId);
+        if (ds != null && ds.getConfiguration() != null && !ds.getConfiguration().isBlank()) {
+            validateAgainstSourceAndTarget(ds, sourceTable, targetTable, syncMode, policyByLower);
+        }
+
+        for (ColumnPolicyDTO p : policyByLower.values()) {
+            ColumnSensitivityClassifier.ClassificationResult cls = sensitivityClassifier.classify(p.getColumnName(), null);
+            String level = p.getSensitiveLevel() != null ? p.getSensitiveLevel() : cls.sensitiveLevel();
+            if (ColumnSensitivityClassifier.LEVEL_CREDENTIAL.equalsIgnoreCase(level)
+                    && !ColumnSensitivityClassifier.ACTION_EXCLUDE.equals(p.getAction())) {
+                log.warn("[AUDIT][CDC-COLUMN-POLICY] 高危凭证字段已按用户确认放行同步: table={}, column={}, action={}, operatorId={}",
+                        sourceTable, p.getColumnName(), p.getAction(), operatorId);
+            }
+        }
+
+        try {
+            return objectMapper.writeValueAsString(new ArrayList<>(policyByLower.values()));
+        } catch (Exception e) {
+            throw new BusinessException("序列化字段同步策略失败：" + e.getMessage());
+        }
+    }
+
+    private void validateAgainstSourceAndTarget(DwDatasource ds,
+                                                String sourceTable,
+                                                String targetTable,
+                                                String syncMode,
+                                                Map<String, ColumnPolicyDTO> policyByLower) {
+        String dialect = sourceDialect(ds);
+        JsonNode cfg;
+        try {
+            cfg = objectMapper.readTree(ds.getConfiguration());
+        } catch (Exception e) {
+            return;
+        }
+        String host = cfg.path("host").asText("");
+        int port = cfg.path("port").asInt(defaultPort(dialect));
+        String database = cfg.path("database").asText("");
+        String username = cfg.path("username").asText("root");
+        String password = cfg.path("password").asText("");
+        if (host.isBlank() || database.isBlank()) {
+            return;
+        }
+        try {
+            Map<String, String> sourceCols = readSourceColumns(dialect, host, port, database, sourceTable, username, password);
+            if (!sourceCols.isEmpty()) {
+                Set<String> sourceLower = sourceCols.keySet().stream().map(String::toLowerCase).collect(Collectors.toSet());
+                for (String colLower : policyByLower.keySet()) {
+                    if (!sourceLower.contains(colLower)) {
+                        throw new BusinessException("字段不存在于源表当前 Schema 中：" + policyByLower.get(colLower).getColumnName());
+                    }
+                }
+            }
+            List<String> pkCols = readSourcePrimaryKeys(dialect, host, port, database, sourceTable, username, password);
+            for (String pk : pkCols) {
+                ColumnPolicyDTO pkPolicy = policyByLower.get(pk.toLowerCase());
+                if (pkPolicy != null && !ColumnSensitivityClassifier.ACTION_SYNC.equals(pkPolicy.getAction())) {
+                    throw new BusinessException("主键列 [" + pk + "] 必须保持原值同步(SYNC)，禁止忽略或脱敏");
+                }
+            }
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            log.warn("源表 Schema/主键校验跳过（源库暂不可达）: table={}, error={}", sourceTable, e.getMessage());
+        }
+
+        if (targetTable != null && !targetTable.isBlank()) {
+            try {
+                DwSyncTask tmp = new DwSyncTask();
+                tmp.setTargetTable(targetTable);
+                tmp.setSyncMode(syncMode != null ? syncMode : "cdc");
+                String physical = physicalTargetTable(tmp);
+                if (dorisTableExists(physical)) {
+                    Set<String> notNullCols = readDorisNotNullWithoutDefaultColumns(physical);
+                    for (ColumnPolicyDTO p : policyByLower.values()) {
+                        if (ColumnSensitivityClassifier.ACTION_EXCLUDE.equals(p.getAction())
+                                && notNullCols.contains(p.getColumnName().toLowerCase())) {
+                            throw new BusinessException("目标 Doris 表 [" + physical + "] 中列 ["
+                                    + p.getColumnName() + "] 为 NOT NULL 且无默认值，忽略同步将导致写入失败，请调整目标表约束或改为原值/脱敏同步");
+                        }
+                    }
+                }
+            } catch (BusinessException e) {
+                throw e;
+            } catch (Exception e) {
+                log.debug("Doris 目标表冲突预检跳过: error={}", e.getMessage());
+            }
+        }
+    }
+
+    private String resolveExcludeColumnsForStorage(List<ColumnPolicyDTO> policies, List<String> legacyExcludeColumns) {
+        if (policies != null && !policies.isEmpty()) {
+            List<String> excluded = policies.stream()
+                    .filter(p -> p != null && ColumnSensitivityClassifier.ACTION_EXCLUDE.equalsIgnoreCase(p.getAction()))
+                    .map(ColumnPolicyDTO::getColumnName)
+                    .toList();
+            return serializeExcludeColumns(excluded);
+        }
+        return serializeExcludeColumns(legacyExcludeColumns);
+    }
+
+    private List<ColumnPolicyDTO> parseColumnPoliciesJson(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return List.of();
+        }
+        try {
+            return objectMapper.readValue(raw, new TypeReference<List<ColumnPolicyDTO>>() {});
+        } catch (Exception e) {
+            log.warn("解析 column_policies JSON 失败: {}", e.getMessage());
+            return List.of();
+        }
+    }
+
+    /**
+     * 按任务字段策略过滤并适配列类型（HASH_SHA256 需确保目标列至少 VARCHAR(64)）。
+     */
+    private Map<String, String> filterColumnsByPolicy(Map<String, String> sourceColumns, DwSyncTask task, boolean isCreate) {
+        List<ColumnPolicyDTO> policies = parseColumnPoliciesJson(task.getColumnPolicies());
+        if (policies.isEmpty()) {
+            return filterExcludedColumns(sourceColumns, task);
+        }
+        Map<String, ColumnPolicyDTO> policyMap = new LinkedHashMap<>();
+        for (ColumnPolicyDTO p : policies) {
+            if (p != null && p.getColumnName() != null) {
+                policyMap.put(p.getColumnName().toLowerCase(), p);
+            }
+        }
+        boolean whitelist = !"BLACKLIST".equalsIgnoreCase(task.getSchemaChangePolicy());
+        Map<String, String> result = new LinkedHashMap<>();
+        for (Map.Entry<String, String> entry : sourceColumns.entrySet()) {
+            String lower = entry.getKey().toLowerCase();
+            ColumnPolicyDTO p = policyMap.get(lower);
+            if (p == null) {
+                if (!whitelist) {
+                    result.put(entry.getKey(), entry.getValue());
+                }
+                continue;
+            }
+            if (ColumnSensitivityClassifier.ACTION_EXCLUDE.equalsIgnoreCase(p.getAction())) {
+                continue;
+            }
+            String colType = entry.getValue();
+            if (ColumnSensitivityClassifier.ACTION_MASK.equalsIgnoreCase(p.getAction())
+                    && ColumnSensitivityClassifier.MASK_HASH_SHA256.equalsIgnoreCase(p.getMaskRule())) {
+                colType = "varchar(64)";
+            }
+            result.put(entry.getKey(), colType);
+        }
+        return result;
     }
 }

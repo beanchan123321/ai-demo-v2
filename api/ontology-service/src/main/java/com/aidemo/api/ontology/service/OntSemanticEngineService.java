@@ -345,7 +345,10 @@ public class OntSemanticEngineService {
                     asText(m.get("enumValues")),
                     Integer.valueOf(1).equals(m.get("isSensitive")) || Boolean.TRUE.equals(m.get("isSensitive")),
                     Integer.valueOf(1).equals(m.get("isIndexed")) || Boolean.TRUE.equals(m.get("isIndexed")),
-                    asText(m.get("description"))));
+                    asText(m.get("description")),
+                    asText(m.get("sensitiveLevel")),
+                    Integer.valueOf(1).equals(m.get("isMasked")) || Boolean.TRUE.equals(m.get("masked")),
+                    asText(m.get("maskRule"))));
         }
         return out;
     }

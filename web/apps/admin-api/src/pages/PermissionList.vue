@@ -32,7 +32,28 @@
 
       <!-- Table -->
       <div v-if="loading" class="ai-topbar-progress" />
-      <el-table :data="permissionList" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }">
+      <AiMobileCardList
+        v-if="isMobile"
+        :data="permissionList"
+        :loading="loading"
+        title-prop="permName"
+        :status-prop="row => ({ label: row.status === 1 ? '正常' : '禁用', type: row.status === 1 ? 'success' : 'danger' })"
+        :fields="[
+          { label: '权限标识', prop: 'permCode' },
+          { label: '类型', formatter: row => (row.permType === 0 ? '页面权限' : '按钮权限') },
+          { label: '所属菜单', formatter: row => menuPathMap[row.menuId] || '-' },
+          { label: 'API路径', prop: 'apiPath' }
+        ]"
+        :row-actions="row => [
+          { key: 'edit', label: '编辑', tone: 'primary', visible: hasPermission('permission:edit'), disabled: !!rowAction, handler: () => handleEdit(row) },
+          { key: 'delete', label: '删除', danger: true, visible: hasPermission('permission:delete'), loading: rowAction === 'del:' + row.id, disabled: !!rowAction && rowAction !== 'del:' + row.id, handler: () => handleDelete(row) }
+        ]"
+        :page-num="queryParams.pageNum"
+        :page-size="queryParams.pageSize"
+        :total="total"
+        @update:page-num="val => { queryParams.pageNum = val; handleCurrentChange(val); }"
+      />
+      <el-table v-else :data="permissionList" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }">
         <template #empty><AiEmptyState compact description="暂无数据" /></template>
         <el-table-column prop="permName" label="权限名称" min-width="120" />
         <el-table-column prop="permCode" label="权限标识" min-width="150" />
@@ -73,7 +94,7 @@
       </el-table>
 
       <!-- Pagination -->
-      <div class="pagination-wrapper tm-pagination">
+      <div v-if="!isMobile" class="pagination-wrapper tm-pagination">
         <el-pagination
           v-model:current-page="queryParams.pageNum"
           v-model:page-size="queryParams.pageSize"
@@ -162,6 +183,9 @@ const loading = ref(false);
 const submitLoading = ref(false);
 
 // PRG-08 行级操作反馈：记录在途动作（'动作:行id'），触发按钮据此显示行级转圈并禁用同组其他按钮
+import { AiMobileCardList, useIsMobile } from '@web/shared';
+
+const { isMobile } = useIsMobile();
 const rowAction = ref('');
 
 // Menu tree（选择菜单数据量大，改用树形分组 + 输入过滤）

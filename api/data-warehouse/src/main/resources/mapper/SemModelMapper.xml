@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.warehouse.semantic.metadata.mapper.SemModelMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.warehouse.semantic.metadata.entity.SemModel">
+        <id column="id" property="id"/>
+        <result column="code" property="code"/>
+        <result column="name" property="name"/>
+        <result column="description" property="description"/>
+        <result column="dataset_id" property="datasetId"/>
+        <result column="ontology_object_code" property="ontologyObjectCode"/>
+        <result column="primary_key_col" property="primaryKeyCol"/>
+        <result column="default_time_col" property="defaultTimeCol"/>
+        <result column="default_filter_sql" property="defaultFilterSql"/>
+        <result column="approval_status" property="approvalStatus"/>
+        <result column="version" property="version"/>
+        <result column="approved_by" property="approvedBy"/>
+        <result column="approved_at" property="approvedAt"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_by" property="updateBy"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="deleted" property="deleted"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, code, name, description, dataset_id, ontology_object_code, primary_key_col,
+        default_time_col, default_filter_sql, approval_status, version, approved_by, approved_at,
+        create_by, update_by, create_time, update_time, deleted
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sem_model
+        WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <select id="selectByCode" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sem_model
+        WHERE code = #{code} AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectList" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sem_model
+        WHERE deleted = 0
+        <if test="keyword != null and keyword != ''">
+            AND (code LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
+                 OR name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\')
+        </if>
+        <if test="approvalStatus != null and approvalStatus != ''">
+            AND approval_status = #{approvalStatus}
+        </if>
+        ORDER BY create_time DESC
+    </select>
+
+    <select id="countByCode" resultType="int">
+        SELECT COUNT(1)
+        FROM sem_model
+        WHERE code = #{code} AND deleted = 0
+        <if test="excludeId != null">
+            AND id != #{excludeId}
+        </if>
+    </select>
+
+    <insert id="insert">
+        INSERT INTO sem_model (
+            id, code, name, description, dataset_id, ontology_object_code, primary_key_col,
+            default_time_col, default_filter_sql, approval_status, version, approved_by, approved_at,
+            create_by, update_by, deleted
+        ) VALUES (
+            #{id}, #{code}, #{name}, #{description}, #{datasetId}, #{ontologyObjectCode}, #{primaryKeyCol},
+            #{defaultTimeCol}, #{defaultFilterSql}, #{approvalStatus}, #{version}, #{approvedBy}, #{approvedAt},
+            #{createBy}, #{updateBy}, 0
+        )
+    </insert>
+
+    <update id="updateById">
+        UPDATE sem_model
+        <set>
+            <if test="code != null">code = #{code},</if>
+            <if test="name != null">name = #{name},</if>
+            <if test="description != null">description = #{description},</if>
+            <if test="datasetId != null">dataset_id = #{datasetId},</if>
+            <if test="ontologyObjectCode != null">ontology_object_code = #{ontologyObjectCode},</if>
+            <if test="primaryKeyCol != null">primary_key_col = #{primaryKeyCol},</if>
+            <if test="defaultTimeCol != null">default_time_col = #{defaultTimeCol},</if>
+            <if test="defaultFilterSql != null">default_filter_sql = #{defaultFilterSql},</if>
+            <if test="approvalStatus != null">approval_status = #{approvalStatus},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+        </set>
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="updateApprovalStatus">
+        UPDATE sem_model
+        SET approval_status = #{approvalStatus},
+            version = #{version},
+            approved_by = #{approvedBy},
+            approved_at = CASE WHEN #{approvalStatus} = 'PUBLISHED' THEN NOW() ELSE approved_at END,
+            update_by = #{updateBy}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="softDeleteById">
+        UPDATE sem_model
+        SET deleted = 1,
+            update_by = #{updateBy}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+</mapper>

@@ -1,0 +1,134 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.warehouse.semantic.metadata.mapper.SemMetricMapper">
+
+    <resultMap id="BaseResultMap" type="com.aidemo.api.warehouse.semantic.metadata.entity.SemMetric">
+        <id column="id" property="id"/>
+        <result column="code" property="code"/>
+        <result column="name" property="name"/>
+        <result column="metric_type" property="metricType"/>
+        <result column="model_id" property="modelId"/>
+        <result column="agg_type" property="aggType"/>
+        <result column="agg_expr" property="aggExpr"/>
+        <result column="filter_expr" property="filterExpr"/>
+        <result column="ref_metric_codes_json" property="refMetricCodesJson"/>
+        <result column="allowed_dim_codes_json" property="allowedDimCodesJson"/>
+        <result column="time_dim_code" property="timeDimCode"/>
+        <result column="unit" property="unit"/>
+        <result column="precision_scale" property="precisionScale"/>
+        <result column="formula_desc" property="formulaDesc"/>
+        <result column="drilldown_columns_json" property="drilldownColumnsJson"/>
+        <result column="synonyms_json" property="synonymsJson"/>
+        <result column="approval_status" property="approvalStatus"/>
+        <result column="version" property="version"/>
+        <result column="approved_by" property="approvedBy"/>
+        <result column="approved_at" property="approvedAt"/>
+        <result column="create_by" property="createBy"/>
+        <result column="update_by" property="updateBy"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="deleted" property="deleted"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id, code, name, metric_type, model_id, agg_type, agg_expr, filter_expr,
+        ref_metric_codes_json, allowed_dim_codes_json, time_dim_code, unit, precision_scale,
+        formula_desc, drilldown_columns_json, synonyms_json, approval_status, version,
+        approved_by, approved_at, create_by, update_by, create_time, update_time, deleted
+    </sql>
+
+    <select id="selectById" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sem_metric
+        WHERE id = #{id} AND deleted = 0
+    </select>
+
+    <select id="selectByCode" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sem_metric
+        WHERE code = #{code} AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <select id="selectList" resultMap="BaseResultMap">
+        SELECT <include refid="Base_Column_List"/>
+        FROM sem_metric
+        WHERE deleted = 0
+        <if test="modelId != null">
+            AND model_id = #{modelId}
+        </if>
+        <if test="approvalStatus != null and approvalStatus != ''">
+            AND approval_status = #{approvalStatus}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            AND (code LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\'
+                 OR name LIKE CONCAT('%', #{keyword}, '%') ESCAPE '\\')
+        </if>
+        ORDER BY create_time DESC
+    </select>
+
+    <select id="countByCode" resultType="int">
+        SELECT COUNT(1)
+        FROM sem_metric
+        WHERE code = #{code} AND deleted = 0
+        <if test="excludeId != null">
+            AND id != #{excludeId}
+        </if>
+    </select>
+
+    <insert id="insert">
+        INSERT INTO sem_metric (
+            id, code, name, metric_type, model_id, agg_type, agg_expr, filter_expr,
+            ref_metric_codes_json, allowed_dim_codes_json, time_dim_code, unit, precision_scale,
+            formula_desc, drilldown_columns_json, synonyms_json, approval_status, version,
+            approved_by, approved_at, create_by, update_by, deleted
+        ) VALUES (
+            #{id}, #{code}, #{name}, #{metricType}, #{modelId}, #{aggType}, #{aggExpr}, #{filterExpr},
+            #{refMetricCodesJson}, #{allowedDimCodesJson}, #{timeDimCode}, #{unit}, #{precisionScale},
+            #{formulaDesc}, #{drilldownColumnsJson}, #{synonymsJson}, #{approvalStatus}, #{version},
+            #{approvedBy}, #{approvedAt}, #{createBy}, #{updateBy}, 0
+        )
+    </insert>
+
+    <update id="updateById">
+        UPDATE sem_metric
+        <set>
+            <if test="code != null">code = #{code},</if>
+            <if test="name != null">name = #{name},</if>
+            <if test="metricType != null">metric_type = #{metricType},</if>
+            <if test="modelId != null">model_id = #{modelId},</if>
+            <if test="aggType != null">agg_type = #{aggType},</if>
+            <if test="aggExpr != null">agg_expr = #{aggExpr},</if>
+            <if test="filterExpr != null">filter_expr = #{filterExpr},</if>
+            <if test="refMetricCodesJson != null">ref_metric_codes_json = #{refMetricCodesJson},</if>
+            <if test="allowedDimCodesJson != null">allowed_dim_codes_json = #{allowedDimCodesJson},</if>
+            <if test="timeDimCode != null">time_dim_code = #{timeDimCode},</if>
+            <if test="unit != null">unit = #{unit},</if>
+            <if test="precisionScale != null">precision_scale = #{precisionScale},</if>
+            <if test="formulaDesc != null">formula_desc = #{formulaDesc},</if>
+            <if test="drilldownColumnsJson != null">drilldown_columns_json = #{drilldownColumnsJson},</if>
+            <if test="synonymsJson != null">synonyms_json = #{synonymsJson},</if>
+            <if test="approvalStatus != null">approval_status = #{approvalStatus},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+        </set>
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="updateApprovalStatus">
+        UPDATE sem_metric
+        SET approval_status = #{approvalStatus},
+            version = #{version},
+            approved_by = #{approvedBy},
+            approved_at = CASE WHEN #{approvalStatus} = 'PUBLISHED' THEN NOW() ELSE approved_at END,
+            update_by = #{updateBy}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+
+    <update id="softDeleteById">
+        UPDATE sem_metric
+        SET deleted = 1,
+            update_by = #{updateBy}
+        WHERE id = #{id} AND deleted = 0
+    </update>
+</mapper>

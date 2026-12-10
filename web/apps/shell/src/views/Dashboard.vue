@@ -228,6 +228,7 @@ onBeforeUnmount(() => {
   flex-direction: column;
   /* 高度随画布真实内容（画布按宽度等比缩放，超出视口时在主内容区内滚动），不再按视口截断 */
   min-height: calc(100vh - 130px);
+  min-height: calc(100dvh - 130px);
 }
 /* 画布自带背景与留白（panelStyle），外层不加边框/内边距/裁剪；标题栏已移除，「进入工作台」在顶栏 */
 .home-panel-stage {
@@ -355,5 +356,16 @@ onBeforeUnmount(() => {
   font-size: var(--ai-font-size-md);
   color: var(--ai-text-secondary);
   margin-top: var(--ai-space-1);
+}
+@media (max-width: 767.98px) {
+  .published-panel-grid {
+    grid-template-columns: 1fr;
+  }
+  .published-panel-name .set-home-btn {
+    position: static;
+    transform: none;
+    opacity: 1;
+    flex-shrink: 0;
+  }
 }
 </style>

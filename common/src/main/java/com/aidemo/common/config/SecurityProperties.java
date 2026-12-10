@@ -77,6 +77,11 @@ public class SecurityProperties implements InitializingBean {
      */
     private Boolean requireSm4Mac = false;
     /**
+     * SM4 防重放开关：开启后强制校验 X-Request-Timestamp（±300s）与 X-Request-Nonce（Redis 一次性去重）；
+     * 默认 false 以兼容未升级客户端，但只要请求携带了上述防重放头即始终校验。
+     */
+    private Boolean requireSm4ReplayProtection = false;
+    /**
      * SM4 强制加密白名单路径，由 Nacos aidemo.security.sm4-whitelist-paths 配置，代码内置默认值兜底。
      * 登录/注册路径不得加入白名单：请求体携带账号密码，必须与其他写请求一样加密
      * （前端 sm4.js 的 AUTH_PATHS 白名单需与此保持同步）。

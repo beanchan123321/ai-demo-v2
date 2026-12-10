@@ -17,7 +17,7 @@
         </el-form-item>
         <el-form-item label="时间范围">
           
-          <el-date-picker
+          <AiDateRangeInput
             v-model="dateRange"
             type="datetimerange"
             range-separator="至"
@@ -37,7 +37,26 @@
     <!-- 表格 -->
     <el-card shadow="never" class="table-card tm-card ai-card-tech">
       <div v-if="loading" class="ai-topbar-progress" />
-      <el-table :data="tableData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }">
+      <AiMobileCardList
+        v-if="isMobile"
+        :data="tableData"
+        :loading="loading"
+        empty-text="暂无异常日志"
+        :title-prop="row => row.exceptionType || row.operation || '-'"
+        :status-prop="row => ({ label: row.module || '异常', type: 'danger' })"
+        :fields="[
+          { label: '操作', prop: 'operation' },
+          { label: '操作人', prop: 'operatorName' },
+          { label: '请求URI', prop: 'requestUri' },
+          { label: '时间', formatter: row => formatDateTime(row.createTime) }
+        ]"
+        :row-actions="row => [{ key: 'detail', label: '详情', handler: () => showDetail(row) }]"
+        :page-num="queryForm.pageNum"
+        :page-size="queryForm.pageSize"
+        :total="total"
+        @update:page-num="val => { queryForm.pageNum = val; loadData(); }"
+      />
+      <el-table v-else :data="tableData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }">
         <template #empty><AiEmptyState compact description="暂无异常日志" /></template>
         <el-table-column prop="module" label="模块" width="130" />
         <el-table-column prop="operation" label="操作" width="160" />
@@ -61,7 +80,7 @@
         </el-table-column>
       </el-table>
 
-      <div class="pagination-wrapper tm-pagination">
+      <div v-if="!isMobile" class="pagination-wrapper tm-pagination">
         <el-pagination
           v-model:current-page="queryForm.pageNum"
           v-model:page-size="queryForm.pageSize"
@@ -112,6 +131,9 @@ import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import { Calendar } from '@element-plus/icons-vue';
 import { LOG_MODULES } from '../utils/logModules';
 import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
+import { AiDateRangeInput, AiMobileCardList, useIsMobile } from '@web/shared';
+
+const { isMobile } = useIsMobile();
 import { getExceptionLogPage, getExceptionLogDetail } from '@web/shared/src/api/log';
 
 const loading = ref(false);

@@ -6,6 +6,12 @@ LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/config/AiAgentConfigValidator.java	(不�
 LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/config/AiAgentConfigValidator.java	Java 侧不再保留第二份默认值。
 LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/config/AiAgentConfigValidator.java	ai-agent 配置不完整，服务拒绝启动：
 LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/config/AiAgentConfigValidator.java	。请在 application.yaml 或 Nacos ai-agent-service.yaml 中补齐；
+DEBT	B7	1	com/aidemo/api/agent/dag/DagOrchestrationFacade.java	已关联数据集
+DEBT	B7	1	com/aidemo/api/agent/dag/DwNodeExecutor.java	数据仓数据集
+DEBT	B7	1	com/aidemo/api/agent/dag/SynthesizerService.java	\\n补充硬约束：本次未检索到任何知识库证据（无 [KB-*]），严禁在回复中提及或提醒“知识库文档可能已过期”。
+DEBT	B7	1	com/aidemo/api/agent/dag/SynthesizerService.java	^文档\\\\s*#\\\\d+$
+DEBT	B7	1	com/aidemo/api/agent/dag/SynthesizerService.java	数据仓数据集
+DEBT	B7	1	com/aidemo/api/agent/dag/SynthesizerService.java	知识库文档
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 -> 请求执行高危工具 
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 | 枚举 
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 个。
@@ -14,8 +20,10 @@ DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 个字段�
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 个字段（来源：数据集认知卡片）：\\n\\n
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 个数据集已读取但未全部展示，可按关键词通过 dw_dataset_catalog 精确查询）
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 个（完整分页读取）：\\n
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 全天
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 字）
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 次）
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 至 
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 连续重复超过 
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 项
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	 项，已省略 
@@ -41,6 +49,7 @@ DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	\\n（其�
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	| 字段 | 物理列 | 类型 | 语义 | 说明 |\\n| --- | --- | --- | --- | --- |
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	…共 
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	…（共 
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	。（数据来源：语义层 MQL）
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	」共 
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	」尚未登记字段元数据，暂时无法解释字段含义。
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	下游工具返回失败状态
@@ -49,6 +58,7 @@ DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	业务摘�
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	信息
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	其他
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	分析
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	占比
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	可选值：
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	字段语义（格式：原始列名 | 中文名 | 类型/语义 | 说明 | 枚举）：\\n
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	工具结果过大，已保留预览；请缩小查询范围或分页读取
@@ -69,12 +79,19 @@ DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	时间
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	明细
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	查询响应未包含可验证的聚合结果
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	检测到同参死循环（
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	比例
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	比率
+DEBT	B7	4	com/aidemo/api/agent/service/AgentOrchestratorService.java	率
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	百分比
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	的
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	等待人工确认高危写操作
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	统计
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	维度
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	记录
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	识别为数据集能力 
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	（指标编码：
 DEBT	B7	2	com/aidemo/api/agent/service/AgentOrchestratorService.java	（物理表 
+DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	）为 
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	，参数: 
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	，参数=
 DEBT	B7	1	com/aidemo/api/agent/service/AgentOrchestratorService.java	，按配置直接委派 
@@ -154,6 +171,7 @@ LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	本�
 LANGUAGE_SHAPE	-	2	com/aidemo/api/agent/service/DatasetQuestionParser.java	本星期
 LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	本月
 LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	模块|服务|系统|module|service|application
+LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	比例|占比|比率|百分比|率|均值|平均|同比|环比|ratio|rate|percentage|avg|average
 LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	现在
 LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	目前
 LANGUAGE_SHAPE	-	1	com/aidemo/api/agent/service/DatasetQuestionParser.java	谁

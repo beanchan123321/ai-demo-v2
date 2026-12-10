@@ -57,7 +57,31 @@
 
     <el-card class="table-card tm-card ai-card-tech" shadow="never">
       <div v-if="loading" class="ai-topbar-progress" />
+      <AiMobileCardList
+        v-if="isMobile"
+        :data="list"
+        :loading="loading"
+        empty-text="暂无微应用，可先注册一个微应用"
+        title-prop="appName"
+        :status-prop="row => ({ label: Number(row.status) === 1 ? '已启用' : '已停用', type: Number(row.status) === 1 ? 'success' : 'info' })"
+        :fields="[
+          { label: 'appCode', prop: 'appCode' },
+          { label: '版本', prop: 'version' },
+          { label: '路由前缀', prop: 'routePrefix' },
+          { label: '更新时间', formatter: row => formatDateTime(row.updateTime) }
+        ]"
+        :row-actions="row => [
+          { key: 'toggle', label: Number(row.status) === 1 ? '停用' : '启用', visible: canEdit, disabled: isBusy(row.id), handler: () => toggleStatus(row, Number(row.status) === 1 ? 0 : 1) },
+          { key: 'edit', label: '编辑', tone: 'primary', visible: canEdit, disabled: isBusy(row.id), handler: () => openEdit(row) },
+          { key: 'delete', label: '删除', danger: true, visible: canEdit, disabled: isBusy(row.id), handler: () => removeApp(row) }
+        ]"
+        :page-num="query.pageNum"
+        :page-size="query.pageSize"
+        :total="total"
+        @update:page-num="val => { query.pageNum = val; refresh(); }"
+      />
       <el-table
+        v-else
         :data="list"
         row-key="id"
         stripe
@@ -127,6 +151,7 @@
       </el-table>
 
       <el-pagination
+        v-if="!isMobile"
         v-model:current-page="query.pageNum"
         v-model:page-size="query.pageSize"
         class="table-pagination"
@@ -207,6 +232,9 @@ import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import { hasPermission } from '@web/shared/src/utils/permission';
 import PageHeader from '@web/shared/src/components/PageHeader.vue';
 import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
+import { AiMobileCardList, useIsMobile } from '@web/shared';
+
+const { isMobile } = useIsMobile();
 import {
   deleteMicroApp,
   getMicroAppPage,

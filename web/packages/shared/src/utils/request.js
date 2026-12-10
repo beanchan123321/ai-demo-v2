@@ -20,7 +20,8 @@ const TIMEOUT_CONFIG = {
   LOG_EXPORT: 120000, // 日志导出: 120s，远程共享库大结果集查询+Excel 生成
   VIDEO_EXPORT: 120000, // 视频检测导出: 120s，告警导出含截图缩略图生成，大勾选集服务端耗时波动大
   CLEAR_ALL: 120000, // 清空全量告警: 120s，服务端按 2000 行/批循环逻辑删除（上限 50 万行），数据量大时远超默认 15s
-  SYNC_CONTROL: 120000
+  SYNC_CONTROL: 120000,
+  KB_RAG_DEBUG: 60000 // KB RAG 检索命中调试: 60s，含两轮意图 LLM 与多路召回链路
 };
 
 // 根据 URL 判断请求类型，返回对应超时时间
@@ -83,6 +84,11 @@ function getTimeoutByUrl(url) {
     url.includes('/warehouse/seatunnel/jobs/restart')
   ) {
     return TIMEOUT_CONFIG.SYNC_CONTROL;
+  }
+
+  // KB RAG 检索命中调试：含两轮意图识别 LLM 与多路召回链路，放宽到 60s
+  if (url.includes('kb/retrieval/debug')) {
+    return TIMEOUT_CONFIG.KB_RAG_DEBUG;
   }
 
   return TIMEOUT_CONFIG.DEFAULT;

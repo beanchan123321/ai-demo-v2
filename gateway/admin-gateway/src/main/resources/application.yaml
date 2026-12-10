@@ -24,6 +24,9 @@ spring:
     gateway:
       server:
         webflux:
+          httpclient:
+            connect-timeout: 10000
+            response-timeout: 360s
           routes:
             - id: admin-api
               uri: lb://admin-api

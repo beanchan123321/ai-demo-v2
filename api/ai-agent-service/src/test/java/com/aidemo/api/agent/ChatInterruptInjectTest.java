@@ -87,6 +87,10 @@ class ChatInterruptInjectTest {
             kvMem.put(inv.getArgument(0), inv.getArgument(1));
             return null;
         }).when(valueOps).set(anyString(), anyString(), any(Duration.class));
+        lenient().when(valueOps.setIfAbsent(anyString(), anyString(), any(Duration.class)))
+                .thenAnswer(inv -> kvMem.putIfAbsent(inv.getArgument(0), inv.getArgument(1)) == null);
+        lenient().when(valueOps.get(anyString()))
+                .thenAnswer(inv -> kvMem.get(inv.<String>getArgument(0)));
         lenient().when(redisTemplate.hasKey(anyString())).thenAnswer(inv -> kvMem.containsKey(inv.<String>getArgument(0)));
         lenient().when(redisTemplate.delete(anyString())).thenAnswer(inv -> kvMem.remove(inv.<String>getArgument(0)) != null);
         lenient().when(listOps.rightPush(anyString(), anyString())).thenAnswer(inv -> {
@@ -250,5 +254,47 @@ class ChatInterruptInjectTest {
         errRun.setUserMessage("异常测试");
         service.executeTurn(errRun, sup, null, sessionId, TenantContext.require(), null, new AtomicBoolean(false));
         assertFalse(interruptManager.isRunning(sessionId));
+    }
+
+    @Test
+    void shouldEnforceSessionLockClientIdempotencyDistributedCancelAndSupplementRun() {
+        String sessionId = "s-lock-1";
+        assertTrue(interruptManager.tryAcquireSessionLock(sessionId, "owner-1", Duration.ofSeconds(30)));
+        assertFalse(interruptManager.tryAcquireSessionLock(sessionId, "owner-2", Duration.ofSeconds(30)));
+        interruptManager.releaseSessionLock(sessionId, "owner-2");
+        assertFalse(interruptManager.tryAcquireSessionLock(sessionId, "owner-2", Duration.ofSeconds(30)));
+        interruptManager.releaseSessionLock(sessionId, "owner-1");
+        assertTrue(interruptManager.tryAcquireSessionLock(sessionId, "owner-2", Duration.ofSeconds(30)));
+
+        assertTrue(interruptManager.tryClaimClientRequest(1L, 100L, "req-1"));
+        assertFalse(interruptManager.tryClaimClientRequest(1L, 100L, "req-1"));
+
+        AtomicBoolean localFlag = new AtomicBoolean(false);
+        interruptManager.registerLocalCancelFlag(901L, localFlag);
+        interruptManager.markCancelled(901L);
+        assertTrue(localFlag.get());
+        assertTrue(interruptManager.isCancelled(901L));
+        interruptManager.clearCancelled(901L);
+        assertFalse(interruptManager.isCancelled(901L));
+
+        AiAgentRun runningRun = new AiAgentRun();
+        runningRun.setId(902L);
+        runningRun.setTenantId(1L);
+        runningRun.setUserId(100L);
+        runningRun.setAgentId(1L);
+        runningRun.setStatus("RUNNING");
+        when(runMapper.findRunById(1L, 902L)).thenReturn(runningRun);
+        interruptManager.markRunning("s-sup-1");
+
+        AgentDtos.RunSupplementResp accepted = service.supplementRun(
+                902L, new AgentDtos.RunSupplementReq("补充条件", "s-sup-1"));
+        assertTrue(accepted.accepted());
+        assertEquals(List.of("补充条件"), interruptManager.drainSupplements("s-sup-1"));
+
+        runningRun.setStatus("COMPLETED");
+        AgentDtos.RunSupplementResp rejected = service.supplementRun(
+                902L, new AgentDtos.RunSupplementReq("晚了", "s-sup-1"));
+        assertFalse(rejected.accepted());
+        assertEquals("RUN_NOT_RUNNING", rejected.reason());
     }
 }

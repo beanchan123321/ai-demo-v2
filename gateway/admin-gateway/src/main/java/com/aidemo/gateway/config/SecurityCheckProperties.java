@@ -36,6 +36,19 @@ public class SecurityCheckProperties {
     );
 
     /**
+     * Agent 对话/续跑路径前缀：允许用户粘贴代码/SQL/XML/堆栈，跳过通用正则 XSS 误杀，
+     * 改为严格 JSON 结构与大小上限校验（内容安全由后端 GuardrailService 兜底）。
+     */
+    private List<String> agentJsonPaths = List.of(
+            "/api/agent/runs/stream",
+            "/api/agent/runs/approve/stream",
+            "/api/agent/runs/"
+    );
+
+    /** Agent 对话请求体大小上限（默认 256KB） */
+    private int agentMaxBodyBytes = 256 * 1024;
+
+    /**
      * 是否放行 Origin/Referer 为字面量 {@code "null"} 或解析不出主机的写请求
      * （沙箱 iframe、跨源重定向、file:// 页面等浏览器行为会发 {@code Origin: null}）。
      *

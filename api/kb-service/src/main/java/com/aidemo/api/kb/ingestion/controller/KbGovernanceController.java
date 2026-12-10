@@ -1,9 +1,12 @@
 package com.aidemo.api.kb.ingestion.controller;
 
+import com.aidemo.api.kb.base.entity.KbAsyncTask;
 import com.aidemo.api.kb.base.entity.KbDocument;
 import com.aidemo.api.kb.base.mapper.KbDocumentMapper;
 import com.aidemo.api.kb.common.tenant.TenantContext;
 import com.aidemo.api.kb.ingestion.pipeline.EmbeddingBlueGreenService;
+import com.aidemo.api.kb.ingestion.pipeline.KbDualLaneDispatcher;
+import com.aidemo.api.kb.ingestion.pipeline.KbGovernanceClosureService;
 import com.aidemo.api.kb.ingestion.pipeline.KbIngestionOrchestrator;
 import com.aidemo.api.kb.ingestion.store.EsStoreWriter;
 import com.aidemo.api.kb.ingestion.store.GraphStoreWriter;
@@ -19,6 +22,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -38,11 +42,45 @@ public class KbGovernanceController {
     private final GraphStoreWriter graphStoreWriter;
     private final EsStoreWriter esStoreWriter;
     private EmbeddingBlueGreenService blueGreenService;
+    private KbDualLaneDispatcher dualLaneDispatcher;
+
+    private KbGovernanceClosureService closureService;
 
     @Autowired(required = false)
     public void setBlueGreenService(EmbeddingBlueGreenService blueGreenService) {
         this.blueGreenService = blueGreenService;
     }
+
+    @Autowired(required = false)
+    public void setDualLaneDispatcher(KbDualLaneDispatcher dualLaneDispatcher) {
+        this.dualLaneDispatcher = dualLaneDispatcher;
+    }
+
+    @Autowired(required = false)
+    public void setClosureService(KbGovernanceClosureService closureService) {
+        this.closureService = closureService;
+    }
+
+    public record DeadTaskReplayReq(Long taskId, List<Long> taskIds) {}
+
+    public record MetadataBackfillReq(Long tenantId, Long kbId, Boolean dryRun, Integer batchSize) {}
+
+    public record FastLaneReindexReq(
+            Long tenantId,
+            Long kbId,
+            Boolean dryRun,
+            Boolean includeWikiEsReindex,
+            String targetChunkIndex,
+            String targetWikiIndex,
+            Integer batchSize,
+            Boolean useAsyncQueue
+    ) {}
+
+    public record EsAliasSwitchReq(
+            @NotBlank(message = "aliasName 不能为空") String aliasName,
+            @NotBlank(message = "newPhysicalIndex 不能为空") String newPhysicalIndex,
+            Boolean wikiIndex
+    ) {}
 
     public record BlueGreenReq(
             Long kbId,
@@ -140,5 +178,92 @@ public class KbGovernanceController {
             throw new BusinessException(503, "蓝绿升级服务未就绪");
         }
         return Result.success(blueGreenService.currentStatus());
+    }
+
+    @OperationLog(module = "知识库治理", operation = "分页查询死信任务", description = "分页查询当前租户 DEAD 状态的异步入库任务")
+    @GetMapping("/tasks/dead")
+    public Result<Map<String, Object>> listDeadTasks(
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        if (dualLaneDispatcher == null) {
+            throw new BusinessException(503, "双通道调度器未就绪");
+        }
+        long tenantId = TenantContext.tenantId();
+        List<KbAsyncTask> items = dualLaneDispatcher.listDeadTasks(tenantId, page, size);
+        long total = dualLaneDispatcher.countDeadTasks(tenantId);
+        return Result.success(Map.of(
+                "items", items != null ? items : List.of(),
+                "total", total,
+                "page", Math.max(1, page),
+                "size", Math.max(1, Math.min(size, 100))));
+    }
+
+    @OperationLog(module = "知识库治理", operation = "人工重放死信任务", description = "将 DEAD 任务重置为 PENDING 并重新投递 MQ 执行")
+    @PostMapping("/tasks/dead/replay")
+    public Result<Map<String, Object>> replayDeadTasks(@RequestBody DeadTaskReplayReq req) {
+        if (dualLaneDispatcher == null) {
+            throw new BusinessException(503, "双通道调度器未就绪");
+        }
+        long tenantId = TenantContext.tenantId();
+        long operatorId = TenantContext.userId();
+        int replayed = 0;
+        if (req != null && req.taskId() != null) {
+            if (dualLaneDispatcher.replayDeadTask(tenantId, req.taskId(), operatorId)) {
+                replayed++;
+            }
+        } else if (req != null && req.taskIds() != null && !req.taskIds().isEmpty()) {
+            replayed = dualLaneDispatcher.replayDeadTasksBatch(tenantId, req.taskIds(), operatorId);
+        } else {
+            throw new BusinessException(400, "taskId 或 taskIds 不能为空");
+        }
+        return Result.success(Map.of("replayed", replayed));
+    }
+
+    @OperationLog(module = "知识库治理", operation = "存量元数据回填", description = "游标分页回填文档 topic_key/scope_key 与 ACL 权限标量")
+    @PostMapping("/backfill/metadata")
+    public Result<KbGovernanceClosureService.BackfillResult> backfillMetadata(
+            @RequestBody(required = false) MetadataBackfillReq req) {
+        if (closureService == null) {
+            throw new BusinessException(503, "治理闭环服务未就绪");
+        }
+        Long tenantId = req != null && req.tenantId() != null ? req.tenantId() : TenantContext.tenantId();
+        Long kbId = req != null ? req.kbId() : null;
+        boolean dryRun = req != null && Boolean.TRUE.equals(req.dryRun());
+        Integer batchSize = req != null ? req.batchSize() : null;
+        return Result.success(closureService.backfillMetadata(tenantId, kbId, dryRun, batchSize));
+    }
+
+    @OperationLog(module = "知识库治理", operation = "快通道安全重刷", description = "仅执行快通道与 ES 索引重刷，跳过慢通道 LLM 合成")
+    @PostMapping("/reindex/fast-lane")
+    public Result<KbGovernanceClosureService.FastLaneReindexResult> reindexFastLane(
+            @RequestBody(required = false) FastLaneReindexReq req) {
+        if (closureService == null) {
+            throw new BusinessException(503, "治理闭环服务未就绪");
+        }
+        Long tenantId = req != null && req.tenantId() != null ? req.tenantId() : TenantContext.tenantId();
+        Long kbId = req != null ? req.kbId() : null;
+        boolean dryRun = req != null && Boolean.TRUE.equals(req.dryRun());
+        boolean includeWikiEsReindex = req == null || req.includeWikiEsReindex() == null || req.includeWikiEsReindex();
+        String targetChunkIndex = req != null ? req.targetChunkIndex() : null;
+        String targetWikiIndex = req != null ? req.targetWikiIndex() : null;
+        Integer batchSize = req != null ? req.batchSize() : null;
+        boolean useAsyncQueue = req != null && Boolean.TRUE.equals(req.useAsyncQueue());
+        return Result.success(closureService.reindexFastLane(
+                tenantId, kbId, dryRun, includeWikiEsReindex,
+                targetChunkIndex, targetWikiIndex, batchSize, useAsyncQueue, TenantContext.userId()));
+    }
+
+    @OperationLog(module = "知识库治理", operation = "ES别名蓝绿切流", description = "原子切换 ES 索引别名到目标物理索引")
+    @PostMapping("/es/blue-green/switch")
+    public Result<Map<String, Object>> switchEsAlias(@Valid @RequestBody EsAliasSwitchReq req) {
+        if (closureService == null) {
+            throw new BusinessException(503, "治理闭环服务未就绪");
+        }
+        boolean wiki = Boolean.TRUE.equals(req.wikiIndex());
+        closureService.switchEsAlias(req.aliasName(), req.newPhysicalIndex(), wiki);
+        return Result.success(Map.of(
+                "aliasName", req.aliasName(),
+                "newPhysicalIndex", req.newPhysicalIndex(),
+                "wikiIndex", wiki));
     }
 }

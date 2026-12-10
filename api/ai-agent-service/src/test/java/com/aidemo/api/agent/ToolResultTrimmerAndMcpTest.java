@@ -55,13 +55,15 @@ class ToolResultTrimmerAndMcpTest {
     }
 
     @Test
-    void shouldTrimLargePayloadWithin4KbAndStripNoisyFields() {
+    void shouldTrimLargePayloadWithin4KbAndStripNoisyFields() throws Exception {
         ToolResultTrimmer trimmer = new ToolResultTrimmer(objectMapper);
         String big = "{\"embedding\":[0.1,0.2],\"content\":\"" + "A".repeat(6000) + "\"}";
         ToolResultTrimmer.TrimResult res = trimmer.trim(big);
         assertTrue(res.trimmed());
         assertFalse(res.content().contains("embedding"));
         assertTrue(res.content().getBytes(StandardCharsets.UTF_8).length <= ToolResultTrimmer.MAX_BYTES);
+        JsonNode parsed = objectMapper.readTree(res.content());
+        assertTrue(parsed.path("truncated").asBoolean());
     }
 
     @Test

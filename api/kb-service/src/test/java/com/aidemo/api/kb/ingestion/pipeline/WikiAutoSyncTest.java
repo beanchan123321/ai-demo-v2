@@ -16,6 +16,7 @@ import com.aidemo.api.kb.base.service.KbDocumentService;
 import com.aidemo.api.kb.common.approval.ApprovalStatus;
 import com.aidemo.api.kb.common.approval.BizType;
 import com.aidemo.api.kb.common.event.KbIngestionCompletedEvent;
+import com.aidemo.api.kb.common.org.PermissionBucketUtil;
 import com.aidemo.api.kb.common.tenant.TenantContext;
 import com.aidemo.api.kb.ingestion.client.AiGatewayClient;
 import com.aidemo.api.kb.ingestion.config.IngestionProperties;
@@ -85,11 +86,6 @@ class WikiAutoSyncTest {
         chunk.setDocId(docId);
         chunk.setContent("企业智能中枢包含知识库、数仓与智能监控能力。");
         when(chunkMapper.selectByDoc(tenantId, docId)).thenReturn(List.of(chunk));
-
-        KbBase kb = new KbBase();
-        kb.setId(kbId);
-        kb.setAutoPublishWiki(false);
-        when(kbBaseMapper.selectById(tenantId, kbId)).thenReturn(kb);
         when(wikiEsWriter.findDuplicateWikiId(eq(tenantId), eq(kbId), anyString(), anyList()))
                 .thenReturn(Optional.empty());
         when(wikiPageMapper.selectByTitle(tenantId, kbId, "企业智能中枢概览")).thenReturn(null);
@@ -111,16 +107,13 @@ class WikiAutoSyncTest {
                 tenantId, kbId, docId, "企业智能中枢概览", List.of("企业智能中枢"), 99L, Instant.now()));
 
         assertNotNull(saved);
-        assertEquals("PENDING", saved.getApprovalStatus());
+        assertEquals("APPROVED", saved.getApprovalStatus());
+        assertEquals("ACTIVE", saved.getGovernanceStatus());
         assertEquals(1, saved.getVersion());
         assertTrue(saved.getSourceDocIds().contains("100"));
         verify(wikiPageMapper).insert(any(KbWikiPage.class));
-        verify(wikiEsWriter, never()).indexWikiPage(any());
-
-        ArgumentCaptor<KbApprovalRecord> recCaptor = ArgumentCaptor.forClass(KbApprovalRecord.class);
-        verify(approvalRecordMapper).insert(recCaptor.capture());
-        assertEquals(BizType.WIKI.name(), recCaptor.getValue().getBizType());
-        assertEquals(ApprovalStatus.PENDING.name(), recCaptor.getValue().getToStatus());
+        verify(wikiEsWriter).indexWikiPage(any());
+        verify(approvalRecordMapper, never()).insert(any());
     }
 
     @Test
@@ -134,18 +127,15 @@ class WikiAutoSyncTest {
         chunk.setDocId(newDocId);
         chunk.setContent("最新版本将向量维度调整为1024维。");
         when(chunkMapper.selectByDoc(tenantId, newDocId)).thenReturn(List.of(chunk));
-
-        KbBase kb = new KbBase();
-        kb.setId(kbId);
-        kb.setAutoPublishWiki(true);
-        when(kbBaseMapper.selectById(tenantId, kbId)).thenReturn(kb);
         when(wikiEsWriter.findDuplicateWikiId(eq(tenantId), eq(kbId), anyString(), anyList()))
                 .thenReturn(Optional.of(wikiId));
 
+        String defaultBucket = PermissionBucketUtil.computeBucketHash(tenantId, null, null);
         KbWikiPage v1 = new KbWikiPage();
         v1.setId(wikiId);
         v1.setTenantId(tenantId);
         v1.setKbId(kbId);
+        v1.setPermBucketHash(defaultBucket);
         v1.setTitle("向量检索规范");
         v1.setAliases("[\"Vector Search\"]");
         v1.setSummary("旧版本默认2048维。");
@@ -157,6 +147,7 @@ class WikiAutoSyncTest {
         v2.setId(wikiId);
         v2.setTenantId(tenantId);
         v2.setKbId(kbId);
+        v2.setPermBucketHash(defaultBucket);
         v2.setTitle("向量检索规范");
         v2.setAliases("[\"Vector Search\"]");
         v2.setSummary("旧版本默认2048维，已补充并发说明。");
@@ -211,6 +202,6 @@ class WikiAutoSyncTest {
         docService.delete(300L);
 
         verify(documentMapper).softDelete(1L, 300L, 88L);
-        verify(wikiPageMapper).softDeleteByDocId(1L, "300", 88L);
+        verify(wikiPageMapper).markNeedReviewByDocId(1L, "300", 88L);
     }
 }

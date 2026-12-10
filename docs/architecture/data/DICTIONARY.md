@@ -1262,8 +1262,11 @@ erDiagram
 | window_start | int | 否 | NULL | window_content 在原文中的起始字符偏移 |
 | window_end | int | 否 | NULL | window_content 在原文中的结束字符偏移 |
 | page_no | int | 否 | NULL |  |
+| section_path | varchar(512) | 是 | NULL | 结构化章节路径 (V19) |
 | tags | varchar(512) | 是 | NULL | 标签快照 |
 | biz_entity | varchar(128) | 是 | NULL | 业务实体/岗位标识快照 |
+| topic_key | varchar(128) | 是 | NULL | 同族多变体共性主题键 (V19) |
+| scope_key | varchar(128) | 是 | NULL | 同族多变体限定维度键 (V19) |
 | doc_version | int | 否 | 1 | 所属文档版本号 |
 | doc_status | varchar(16) | 否 | 'ACTIVE' | 切片检索状态: ACTIVE/DEPRECATED |
 | org_scope | varchar(512) | 是 | NULL | 组织可见范围快照 |
@@ -1287,10 +1290,13 @@ erDiagram
 | category_id | bigint | 否 | NULL |  |
 | dept_id | bigint | 否 | NULL | 所属组织(部门)ID |
 | share_type | varchar(32) | 否 | 'SELF_DEPT' | 分享类型: SELF_DEPT(仅本单位)/SELECTED_DEPTS(选择单位) |
+| acl_mode | varchar(32) | 否 | 'SPACE_INHERIT' | 权限模式: SPACE_INHERIT/CUSTOM (V19) |
 | acl_dept_ids | varchar(1024) | 是 | NULL | 可见组织ID兼容列(已迁移至 kb_document_acl_dept) |
 | title | varchar(256) | 否 | - |  |
 | tags | varchar(512) | 是 | NULL | 文档标签(逗号分隔) |
 | biz_entity | varchar(128) | 是 | NULL | 业务实体/岗位标识(用于前置硬过滤与版本替换) |
+| topic_key | varchar(128) | 是 | NULL | 同族多变体共性主题键 (V19) |
+| scope_key | varchar(128) | 是 | NULL | 同族多变体限定维度键 (V19) |
 | file_url | varchar(1024) | 否 | NULL |  |
 | file_type | varchar(32) | 否 | NULL |  |
 | file_hash | varchar(64) | 否 | NULL | 文件 SHA-256 哈希 |
@@ -1346,10 +1352,12 @@ erDiagram
 | tenant_id | bigint | 否 | - | 租户ID |
 | kb_id | bigint | 是 | NULL | 知识空间ID |
 | query_text | varchar(1024) | 否 | - | 用户原始问句 |
+| query_hash | char(64) | 否 | '' | 标准化问句 SHA-256 (V19, 唯一索引 uk_kb_gap_tenant_kb_hash) |
 | rewritten_query | varchar(1024) | 是 | NULL | 改写后问句 |
 | top_score | decimal(6,4) | 否 | 0.0000 | 最高Rerank分数 |
 | threshold | decimal(6,4) | 否 | 0.3500 | 拒答阈值 |
 | hit_count | int | 否 | 1 | 累计提问次数 |
+| last_hit_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) | 最近一次命中时间 (V19) |
 | resolved | tinyint(1) | 否 | 0 | 是否已解决: 0=未解决 1=已解决 |
 | created_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) |  |
 | updated_at | datetime(3) | 否 | CURRENT_TIMESTAMP(3) |  |
@@ -1380,6 +1388,8 @@ erDiagram
 | summary | mediumtext | 否 | - | 结构化Markdown百科正文 |
 | source_doc_ids | text | 否 | - | 关联源文档ID列表(JSON数组) |
 | entity_ids | text | 否 | - | 关联核心实体ID/名称列表(JSON数组) |
+| topic_key | varchar(128) | 是 | NULL | 同族多变体共性主题键 (V19) |
+| scope_key | varchar(128) | 是 | NULL | 同族多变体限定维度键 (V19) |
 | approval_status | varchar(16) | 否 | 'PENDING' | PENDING/APPROVED/REJECTED |
 | version | int | 否 | 1 | 乐观锁版本号 |
 | last_change_log | text | 否 | - | 大模型本次增量更新摘要与冲突说明 |
@@ -1898,3 +1908,25 @@ erDiagram
 - `ai-agent-service` `V17__20261204_bind_dw_agent_and_skills.sql` 创建 `dw-dataset-analytics-sop`（8 工具）与 `dw-ops-governance-sop`（11 工具）两项 `PUBLISHED` 技能、创建专家智能体 `dw-data-specialist`（绑定 2 技能 + 17 工具），并更新 `enterprise-supervisor` 委派路由（ADV-184）。
 - `ontology-service` `V5__20261204_user_access_summary_action.sql` 补齐 `User.query_user_access_summary`；`AgentOrchestratorService` 允许子智能体通过 `ontology_action_dispatch` 执行已鉴权本体动作；`ai-agent-service` `V18__20261204_enforce_ontology_only_agent_tools.sql` 将 `dw-data-specialist` / `admin-ops-specialist` / `kb-qa-specialist` 及对应 Skill 收口为仅绑定 5 个 `ontology_*` 运行时工具（ADV-185），发布快照 `v1.8.0-ontology-only-governance`。
 - `ontology-service` `V6__20261204_ont_action_direct_endpoint.sql` 为 `ont_action` 新增 `target_service` / `http_method` / `endpoint_path` 并回填全部 40 个 `TOOL` 动作直连端点，`OntologyDownstreamClient` / `OntSemanticEngineService` / `OntGovernanceService` 直连下游微服务执行与漂移校验；`ai-agent-service` `V19__20261204_retire_direct_business_tools.sql` 停用 `ai_tool_registry` 冗余直连业务工具，发布快照 `v1.9.0-decoupled-direct`（ADV-186）。
+
+## KB × 数仓双路融合与实体主键桥接（2026-12-06，ADV-246）
+
+- **`kb-service` `V17__kb_entity_recall.sql`**：
+  - `kb_wiki_page` 新增列 `entity_type`（`VARCHAR(64) NULL`，对应 Ontology Class code）及索引 `idx_kb_wiki_entity_type (tenant_id, kb_id, entity_type, deleted)`。
+  - 新增表 `kb_chunk_entity`（`id, tenant_id, kb_id, doc_id, chunk_id, entity_type, entity_id, id_kind, created_at`），在不改动 Milvus/ES Schema 的前提下支持 chunk 级实体主键回表映射；`id_kind` 取值 `PRIMARY_KEY / CANDIDATE_NAME / HASH`。
+- **`ontology-service` `V11__20261206_ont_entity_key_rule.sql`**：
+  - 新增表 `ont_entity_key_rule`（`id, tenant_id, class_id, id_strategy, metadata_field, sensitivity, enabled, deleted, created_at, updated_at`），声明 `KnowledgeEntityBinding`（`METADATA / ALIAS_RESOLVE / LLM_EXTRACT`）与敏感度级别（`LOW / MEDIUM / HIGH`）。
+- **跨服务内部契约**：
+  - `kb-service`：`POST /internal/kb/entity-recall`（`ENTITY_RECALL_MODE` 三路并集召回）、`POST /internal/kb/chunk-entities/upsert`。
+  - `ontology-service`：`POST /api/ontology/bindings/entity-key/save`、`GET /api/ontology/classes/{code}/entity-binding`。
+  - `data-warehouse`：`POST /internal/ontology/entity-query`（`WHERE <pk> IN (?,…)` 真参数化分批 500 查询）。
+  - `ai-agent-service`：`com.aidemo.api.agent.dag`（`AgentExecutionContext`、`AgentEvidence`、`DagPlanner`、`DagExecutor`、`KbNodeExecutor`、`DwNodeExecutor`、`EvidenceAligner`、`SynthesizerService`、`DagOrchestrationFacade`），SSE 新增 `evidence` 事件分轨透传 `rawPayloads`。
+
+## KB RAG 全链路治理统一底座（2026-12-07，V19 / ADV-276）
+
+- **`kb-service` `V19__kb_rag_schema_unification.sql`**：
+  - `kb_document`：新增 `topic_key` (`VARCHAR(128)`)、`scope_key` (`VARCHAR(128)`)、`acl_mode` (`VARCHAR(32) NOT NULL DEFAULT 'SPACE_INHERIT'`)；新增索引 `idx_kb_doc_variant (tenant_id, topic_key, scope_key)` 与 `idx_kb_doc_comp_scan (tenant_id, approval_status, sync_status, deleted, updated_at)`。
+  - `kb_chunk`：新增 `section_path` (`VARCHAR(512)`)、`topic_key` (`VARCHAR(128)`)、`scope_key` (`VARCHAR(128)`)；新增索引 `idx_kb_chunk_variant (tenant_id, topic_key, scope_key)`。
+  - `kb_wiki_page`：新增 `topic_key` (`VARCHAR(128)`)、`scope_key` (`VARCHAR(128)`)；新增索引 `idx_kb_wiki_variant (tenant_id, topic_key, scope_key)`。
+  - `kb_async_task`：新增 `lease_expire_at` (`DATETIME(3)`)、`locked_by` (`VARCHAR(128)`)；新增索引 `idx_kb_task_lease (status, lane, lease_expire_at)`。
+  - `kb_knowledge_gap`：新增 `query_hash` (`CHAR(64) NOT NULL DEFAULT ''`)、`last_hit_at` (`DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)`)；完成历史重复记录聚合清理后建唯一索引 `uk_kb_gap_tenant_kb_hash (tenant_id, kb_id, query_hash)`。

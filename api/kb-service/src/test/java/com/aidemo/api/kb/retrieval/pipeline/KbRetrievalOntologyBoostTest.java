@@ -65,6 +65,11 @@ class KbRetrievalOntologyBoostTest {
                 new RetrievalDtos.ChunkCandidate(1L, 100L, "doc100", "doc100", 0, 10, 1.0),
                 new RetrievalDtos.ChunkCandidate(2L, 200L, "doc200", "doc200", 0, 10, 0.9)));
         when(aiGatewayClient.embed(anyLong(), any(), anyList())).thenReturn(new AiGatewayClient.EmbeddingResult());
+        AiGatewayClient.RerankResult rrRes = new AiGatewayClient.RerankResult();
+        rrRes.setResults(List.of(
+                new AiGatewayClient.RerankItem(0, 0.85),
+                new AiGatewayClient.RerankItem(1, 0.80)));
+        when(aiGatewayClient.rerank(eq(1L), any(), any(), anyList(), anyInt())).thenReturn(rrRes);
 
         RetrievalDtos.RetrievalContext ctx = service.retrieve(1L, Set.of("USER"), null, List.of(), "订单退款流程");
         assertEquals(2, ctx.getMergedPassages().size());

@@ -29,7 +29,7 @@
             :key="st.value"
             type="button"
             class="ai-segmented__item"
-            :class="{ 'is-active': query.approvalStatus === st.value }"
+            :class="{ 'is-active': query.tab === st.value }"
             @click="selectStatus(st.value)"
           >
             {{ st.label }}
@@ -132,16 +132,42 @@
       </el-table-column>
 
       <el-table-column
-        label="审批状态"
-        width="104"
+        label="治理状态"
+        width="136"
+        align="center"
+      >
+        <template #default="{ row }">
+          <div class="wiki-gov-cell">
+            <el-tag
+              size="small"
+              :type="governanceTagType(row.governanceStatus)"
+            >
+              {{ governanceLabel(row.governanceStatus) }}
+            </el-tag>
+            <el-tag
+              v-if="row.hasDraft"
+              size="small"
+              type="warning"
+              effect="plain"
+            >
+              有草稿
+            </el-tag>
+          </div>
+        </template>
+      </el-table-column>
+
+      <el-table-column
+        label="维护模式"
+        width="108"
         align="center"
       >
         <template #default="{ row }">
           <el-tag
             size="small"
-            :type="approvalTagType(row.approvalStatus)"
+            :type="row.sourceMode === 'HUMAN_LOCKED' ? 'danger' : 'info'"
+            effect="plain"
           >
-            {{ approvalLabel(row.approvalStatus) }}
+            {{ row.sourceMode === 'HUMAN_LOCKED' ? '人工锁定' : 'AI 自动' }}
           </el-tag>
         </template>
       </el-table-column>
@@ -172,9 +198,17 @@
             <el-tag
               v-if="drawer.detail"
               size="small"
-              :type="approvalTagType(drawer.detail.approvalStatus)"
+              :type="governanceTagType(drawer.detail.governanceStatus)"
             >
-              {{ approvalLabel(drawer.detail.approvalStatus) }}
+              {{ governanceLabel(drawer.detail.governanceStatus) }}
+            </el-tag>
+            <el-tag
+              v-if="drawer.detail"
+              size="small"
+              :type="drawer.detail.sourceMode === 'HUMAN_LOCKED' ? 'danger' : 'info'"
+              effect="plain"
+            >
+              {{ drawer.detail.sourceMode === 'HUMAN_LOCKED' ? '人工锁定' : 'AI 自动' }}
             </el-tag>
             <span
               v-if="drawer.detail"
@@ -205,6 +239,51 @@
       />
 
       <template v-else-if="drawer.detail">
+        <div
+          v-if="drawer.detail.draftSummary || drawer.detail.conflictDetail"
+          class="wiki-conflict-panel"
+        >
+          <el-alert
+            type="warning"
+            show-icon
+            :closable="false"
+            :title="drawer.detail.sourceMode === 'HUMAN_LOCKED' ? '当前词条已开启人工锁定，AI 新合成内容已暂存为待复核草稿' : '检测到与线上词条存在事实/规则冲突，已暂存为待复核草稿'"
+            :description="drawer.detail.conflictDetail || '请对比当前线上版本与新合成草稿后决定是否采纳。'"
+          />
+          <div class="wiki-diff-grid">
+            <div class="wiki-diff-pane">
+              <div class="wiki-diff-pane__title">
+                当前线上正文 (v{{ drawer.detail.version }})
+              </div>
+              <pre class="wiki-diff-pane__body">{{ drawer.detail.summary || '（空）' }}</pre>
+            </div>
+            <div class="wiki-diff-pane wiki-diff-pane--draft">
+              <div class="wiki-diff-pane__title">
+                待复核草稿（{{ drawer.detail.draftTitle || drawer.detail.title }}）
+              </div>
+              <pre class="wiki-diff-pane__body">{{ drawer.detail.draftSummary || '（空）' }}</pre>
+            </div>
+          </div>
+          <div class="wiki-conflict-panel__actions">
+            <el-button
+              type="primary"
+              class="ai-btn-primary"
+              size="small"
+              :loading="draftActionLoading"
+              @click="onAcceptDraft"
+            >
+              采纳草稿生效
+            </el-button>
+            <el-button
+              size="small"
+              :loading="draftActionLoading"
+              @click="onKeepCurrent"
+            >
+              保留原版
+            </el-button>
+          </div>
+        </div>
+
         <el-form
           ref="formRef"
           :model="form"
@@ -328,6 +407,24 @@
               关闭
             </el-button>
             <el-button
+              v-if="drawer.detail && canApproveWiki"
+              :type="drawer.detail.sourceMode === 'HUMAN_LOCKED' ? 'warning' : 'default'"
+              plain
+              :loading="lockActionLoading"
+              @click="onToggleLock"
+            >
+              {{ drawer.detail.sourceMode === 'HUMAN_LOCKED' ? '解除人工锁定' : '开启人工锁定' }}
+            </el-button>
+            <el-button
+              v-if="drawer.detail?.approvalStatus === 'PENDING' && canApproveWiki"
+              type="success"
+              plain
+              :loading="approving"
+              @click="onApproveWiki(drawer.detail)"
+            >
+              审批通过
+            </el-button>
+            <el-button
               type="primary"
               class="ai-btn-primary ai-btn-lock"
               :loading="saving"
@@ -350,6 +447,7 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { ElMessageBox } from 'element-plus';
 import { Refresh } from '@element-plus/icons-vue';
 import { consumeKbNavContext, setKbNavContext } from '../utils/navContext';
 import {
@@ -364,22 +462,30 @@ import {
   useRefreshSpin
 } from '@web/shared';
 import {
+  acceptWikiDraft,
+  approveBiz,
   getApprovalHistory,
   getVisibleSpaceTree,
   getWikiPageDetail,
   getWikiPageList,
+  keepWikiCurrent,
+  rejectBiz,
+  submitWikiApproval,
+  toggleWikiLock,
   updateWikiPage
 } from '@web/shared/src/api/kb/index';
+import { hasPermission } from '@web/shared/src/utils/permission';
+import { notifySuccess } from '@web/shared/utils/notify';
 import ApprovalHistoryDialog from '../components/ApprovalHistoryDialog.vue';
 
 const router = useRouter();
 
 const statusTabs = [
   { label: '全部', value: '' },
-  { label: '待审批', value: 'PENDING' },
-  { label: '已发布', value: 'APPROVED' },
-  { label: '已驳回', value: 'REJECTED' },
-  { label: '草稿', value: 'DRAFT' }
+  { label: '冲突待复核', value: 'DRAFT' },
+  { label: '异常/过时', value: 'STALE_FAILED' },
+  { label: '人工锁定', value: 'HUMAN_LOCKED' },
+  { label: '全部生效', value: 'ACTIVE' }
 ];
 
 const viewModes = [
@@ -396,6 +502,7 @@ const initialLoading = ref(true);
 
 const query = reactive({
   kbId: '',
+  tab: '',
   approvalStatus: '',
   keyword: '',
   pageNum: 1,
@@ -521,6 +628,7 @@ const loadList = async () => {
     const res = await getWikiPageList(
       {
         kbId: query.kbId || undefined,
+        tab: query.tab || undefined,
         approvalStatus: query.approvalStatus || undefined,
         keyword: query.keyword?.trim() || undefined,
         pageNum: query.pageNum,
@@ -544,13 +652,97 @@ const loadList = async () => {
 const { spinning: refreshSpinning, trigger: onRefreshList } = useRefreshSpin(loadList);
 
 const selectStatus = (val) => {
-  query.approvalStatus = val;
+  query.tab = val;
   onSearch();
 };
 
-const getWikiRowActions = (row) => [
-  { key: 'edit', label: '编辑详情', handler: () => openDrawer(row.id) }
-];
+const canApproveWiki = computed(() => hasPermission('kb:doc:approve'));
+const approving = ref(false);
+const draftActionLoading = ref(false);
+const lockActionLoading = ref(false);
+
+const onAcceptDraft = async () => {
+  if (!drawer.detail?.id) return;
+  draftActionLoading.value = true;
+  try {
+    await acceptWikiDraft(drawer.detail.id);
+    notifySuccess('已采纳草稿并同步生效');
+    await openDrawer(drawer.detail.id);
+    await loadList();
+  } finally {
+    draftActionLoading.value = false;
+  }
+};
+
+const onKeepCurrent = async () => {
+  if (!drawer.detail?.id) return;
+  draftActionLoading.value = true;
+  try {
+    await keepWikiCurrent(drawer.detail.id);
+    notifySuccess('已保留当前线上版本并清除待复核草稿');
+    await openDrawer(drawer.detail.id);
+    await loadList();
+  } finally {
+    draftActionLoading.value = false;
+  }
+};
+
+const onToggleLock = async () => {
+  if (!drawer.detail?.id) return;
+  const nextLocked = drawer.detail.sourceMode !== 'HUMAN_LOCKED';
+  lockActionLoading.value = true;
+  try {
+    await toggleWikiLock(drawer.detail.id, nextLocked);
+    notifySuccess(nextLocked ? '已开启人工锁定（AI 增量更新将转为草稿待复核）' : '已解除人工锁定');
+    await openDrawer(drawer.detail.id);
+    await loadList();
+  } finally {
+    lockActionLoading.value = false;
+  }
+};
+
+const onApproveWiki = async (row) => {
+  await ElMessageBox.confirm(`确认审批通过并发布 Wiki 词条「${row.title}」？发布后将同步索引激活 Tier1 直达检索。`, '确认审批通过', { type: 'warning' });
+  approving.value = true;
+  try {
+    await approveBiz('WIKI', row.id, 'Wiki 管理页审批通过并发布');
+    notifySuccess('已审批通过并发布');
+    await loadList();
+    if (drawer.visible && drawer.detail?.id === row.id) {
+      await openDrawer(row.id);
+    }
+  } finally {
+    approving.value = false;
+  }
+};
+
+const onRejectWiki = async (row) => {
+  const { value } = await ElMessageBox.prompt(`请输入驳回「${row.title}」的意见`, '审批驳回', {
+    inputPlaceholder: '必填，例如：内容不完整',
+    inputValidator: (v) => (v && v.trim() ? true : '驳回必须填写意见')
+  });
+  await rejectBiz('WIKI', row.id, value.trim());
+  notifySuccess('已驳回');
+  await loadList();
+};
+
+const onSubmitWikiApproval = async (row) => {
+  await submitWikiApproval(row.id, 'Wiki 管理页提交审批');
+  notifySuccess('已提交审批');
+  await loadList();
+};
+
+const getWikiRowActions = (row) => {
+  const actions = [{ key: 'edit', label: '编辑详情', handler: () => openDrawer(row.id) }];
+  if ((row.approvalStatus === 'DRAFT' || row.approvalStatus === 'REJECTED')) {
+    actions.push({ key: 'submit', label: '提交审批', handler: () => onSubmitWikiApproval(row) });
+  }
+  if (row.approvalStatus === 'PENDING' && canApproveWiki.value) {
+    actions.push({ key: 'approve', label: '审批通过', type: 'primary', handler: () => onApproveWiki(row) });
+    actions.push({ key: 'reject', label: '驳回', type: 'danger', handler: () => onRejectWiki(row) });
+  }
+  return actions;
+};
 
 const onSearch = () => {
   query.pageNum = 1;
@@ -559,6 +751,7 @@ const onSearch = () => {
 
 const onReset = () => {
   query.kbId = '';
+  query.tab = '';
   query.approvalStatus = '';
   query.keyword = '';
   onSearch();
@@ -620,16 +813,16 @@ const goToSourceDoc = (doc) => {
   router.push('/kb/documents');
 };
 
-const approvalTagType = (status) => {
-  if (status === 'APPROVED') return 'success';
-  if (status === 'PENDING') return 'warning';
-  if (status === 'REJECTED') return 'danger';
+const governanceTagType = (status) => {
+  if (status === 'ACTIVE') return 'success';
+  if (status === 'DRAFT') return 'warning';
+  if (status === 'STALE') return 'danger';
   return 'info';
 };
 
-const approvalLabel = (status) => {
-  const map = { DRAFT: '草稿', PENDING: '待审批', APPROVED: '已发布', REJECTED: '已驳回' };
-  return map[status] || status || '-';
+const governanceLabel = (status) => {
+  const map = { ACTIVE: '已生效', DRAFT: '冲突待复核', STALE: '已过时', ARCHIVED: '已归档' };
+  return map[status] || '已生效';
 };
 
 onMounted(() => {
@@ -652,6 +845,67 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.wiki-gov-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.wiki-conflict-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  margin-bottom: 16px;
+  border: 1px solid var(--el-color-warning-light-5);
+  border-radius: 10px;
+  background: var(--el-color-warning-light-9);
+}
+
+.wiki-diff-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.wiki-diff-pane {
+  border: 1px solid var(--ai-border-light);
+  border-radius: 8px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+.wiki-diff-pane--draft {
+  border-color: var(--el-color-warning-light-3);
+}
+
+.wiki-diff-pane__title {
+  padding: 8px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ai-text-primary);
+  background: var(--ai-bg-faint);
+  border-bottom: 1px solid var(--ai-border-light);
+}
+
+.wiki-diff-pane__body {
+  margin: 0;
+  padding: 10px 12px;
+  max-height: 220px;
+  overflow: auto;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--ai-text-secondary);
+}
+
+.wiki-conflict-panel__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .wiki-toolbar {

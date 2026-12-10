@@ -4,6 +4,7 @@ import com.aidemo.common.config.SecurityProperties;
 import com.aidemo.common.util.Sm4Util;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -11,6 +12,7 @@ import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferLimitException;
 import org.springframework.core.io.buffer.DataBufferUtils;
 import org.springframework.core.io.buffer.DefaultDataBufferFactory;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -23,6 +25,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
@@ -48,13 +51,24 @@ import java.util.Locale;
 // S2211 lambda 显式类型 / S122 拆分单行语句
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class Sm4DecryptFilter implements GlobalFilter, Ordered {
 
     // 请求体聚合上限：SM4 解密需在堆内缓冲全量密文，必须设上限防超大 body 打爆网关内存
     private static final int MAX_BODY_AGGREGATE_BYTES = 10 * 1024 * 1024;
+    private static final long REPLAY_WINDOW_MS = 300_000L;
+    private static final String NONCE_KEY_PREFIX = "sm4:nonce:";
 
     private final SecurityProperties securityProperties;
+    private StringRedisTemplate redisTemplate;
+
+    public Sm4DecryptFilter(SecurityProperties securityProperties) {
+        this.securityProperties = securityProperties;
+    }
+
+    @Autowired(required = false)
+    public void setRedisTemplate(StringRedisTemplate redisTemplate) {
+        this.redisTemplate = redisTemplate;
+    }
 
     /**
      * 获取 SM4 密钥
@@ -178,6 +192,10 @@ public class Sm4DecryptFilter implements GlobalFilter, Ordered {
         log.debug("接收到的原始数据长度: {}", body.length());
 
         try {
+            if (!validateReplayHeaders(request)) {
+                log.warn("【SM4防重放】请求时间戳过期或 Nonce 重复: path={}", request.getURI().getPath());
+                return writeFriendlyError(exchange, HttpStatus.BAD_REQUEST, "请求已过期或重复提交");
+            }
             // SM4 解密（sm-crypto 格式：IV + ciphertext [+ HMAC-SM3 MAC]，EtM 先验 MAC 再解密）
             String decryptedBody = decryptBody(body, bytes, isBase64Encoded);
 
@@ -208,6 +226,43 @@ public class Sm4DecryptFilter implements GlobalFilter, Ordered {
         log.debug("SM4解密成功，原文长度: {}, 密文长度: {}",
                 decryptedBody.length(), payload.length());
         return decryptedBody;
+    }
+
+    boolean validateReplayHeaders(ServerHttpRequest request) {
+        String tsHeader = request.getHeaders().getFirst("X-Request-Timestamp");
+        String nonceHeader = request.getHeaders().getFirst("X-Request-Nonce");
+        boolean strict = securityProperties != null
+                && Boolean.TRUE.equals(securityProperties.getRequireSm4ReplayProtection());
+        boolean hasAny = (tsHeader != null && !tsHeader.isBlank()) || (nonceHeader != null && !nonceHeader.isBlank());
+        if (!strict && !hasAny) {
+            return true;
+        }
+        if (tsHeader == null || tsHeader.isBlank() || nonceHeader == null || nonceHeader.isBlank()) {
+            return false;
+        }
+        String nonce = nonceHeader.trim();
+        if (nonce.length() > 128) {
+            return false;
+        }
+        long ts;
+        try {
+            ts = Long.parseLong(tsHeader.trim());
+        } catch (NumberFormatException ex) {
+            return false;
+        }
+        if (Math.abs(System.currentTimeMillis() - ts) > REPLAY_WINDOW_MS) {
+            return false;
+        }
+        if (redisTemplate != null) {
+            try {
+                Boolean fresh = redisTemplate.opsForValue().setIfAbsent(
+                        NONCE_KEY_PREFIX + nonce, "1", Duration.ofMillis(REPLAY_WINDOW_MS));
+                return !Boolean.FALSE.equals(fresh);
+            } catch (Exception ex) {
+                log.warn("SM4 Nonce Redis 校验异常（降级放行）: {}", ex.getMessage());
+            }
+        }
+        return true;
     }
 
     /** 以解密后的内容重建请求：改写 Content-Type 为 application/json 并更新 Content-Length */

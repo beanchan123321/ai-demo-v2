@@ -78,7 +78,7 @@ class KbGovernanceTest {
                 KbSyncCompensationJob.STALE_SYNCING_MINUTES, 20))
                 .thenReturn(List.of(failedDoc));
         doThrow(new RuntimeException("Milvus timeout"))
-                .when(orchestrator).ingestApprovedDocument(1L, 500L, 10L);
+                .when(orchestrator).ingestFastIndex(1L, 500L, 10L);
 
         KbSyncCompensationJob job = new KbSyncCompensationJob(docMapper, orchestrator);
         job.compensate();

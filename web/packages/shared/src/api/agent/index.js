@@ -1,5 +1,5 @@
 import request from '../../utils/request';
-import { getToken } from '../../utils/authStorage';
+import { getToken, setToken, isTokenExpired } from '../../utils/authStorage';
 import { encryptRequestConfig } from '../../utils/sm4';
 
 /**
@@ -35,7 +35,9 @@ export const saveTool = (data) => unwrap(request.post('/agent/tools/save', data,
 export const listAgentRuns = (data) => unwrap(request.post('/agent/runs/list', data || {}));
 export const getAgentRunSteps = (runId) => unwrap(request.post('/agent/runs/steps', { runId }));
 export const approveAgentRun = (data) => unwrap(request.post('/agent/runs/approve', data, { processing: false }));
-export const cancelAgentRun = (runId) => unwrap(request.post('/agent/runs/cancel', { runId }, { processing: false }));
+export const cancelAgentRun = (runId) => unwrap(request.post(`/agent/runs/${runId}/cancel`, {}, { processing: false }));
+export const supplementAgentRun = (runId, data) =>
+  unwrap(request.post(`/agent/runs/${runId}/supplement`, data, { processing: false }));
 
 // ---- Phase 2.5：断线重连、分支重跑、MCP 工具源、路由评测 ----
 export const replayAgentRun = (runId, fromStepNo) =>
@@ -57,20 +59,74 @@ export const listRouteEvalRuns = () => unwrap(request.post('/agent/eval/runs/lis
  * @param {object} payload { agentId, message, kbId?, sessionId? }
  * @param {{ onEvent?: (event: string, data: any) => void, signal?: AbortSignal }} handlers
  */
+let refreshingPromise = null;
+
+async function trySilentRefreshToken() {
+  if (refreshingPromise) return refreshingPromise;
+  refreshingPromise = (async () => {
+    const current = getToken();
+    if (!current) return '';
+    try {
+      const resp = await fetch('/api/auth/refresh', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${current}`
+        }
+      });
+      if (!resp.ok) return '';
+      const json = await resp.json();
+      const nextToken = json?.data?.token || json?.token || '';
+      if (nextToken && nextToken.split('.').length === 3) {
+        setToken(nextToken);
+        return nextToken;
+      }
+      return '';
+    } catch {
+      return '';
+    } finally {
+      refreshingPromise = null;
+    }
+  })();
+  return refreshingPromise;
+}
+
+async function fetchWithAuthRefresh(url, options = {}) {
+  let token = getToken();
+  if (token && isTokenExpired(token)) {
+    const refreshed = await trySilentRefreshToken();
+    if (refreshed) token = refreshed;
+  }
+  const headers = { ...(options.headers || {}) };
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+  let response = await fetch(url, { ...options, headers });
+  if (response.status === 401) {
+    const refreshed = await trySilentRefreshToken();
+    if (refreshed) {
+      response = await fetch(url, {
+        ...options,
+        headers: { ...headers, Authorization: `Bearer ${refreshed}` }
+      });
+    }
+  }
+  return response;
+}
 export async function streamAgentRun(payload, { onEvent, signal } = {}) {
-  const token = getToken();
+  const clientRequestId = payload?.clientRequestId
+    || (globalThis.crypto?.randomUUID
+      ? globalThis.crypto.randomUUID()
+      : `req-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
   const fetchConfig = {
     method: 'POST',
     url: '/agent/runs/stream',
     headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
-    data: payload
+    data: { ...payload, clientRequestId }
   };
-  if (token) {
-    fetchConfig.headers.Authorization = `Bearer ${token}`;
-  }
   encryptRequestConfig(fetchConfig);
   const body = typeof fetchConfig.data === 'string' ? fetchConfig.data : JSON.stringify(fetchConfig.data);
-  const response = await fetch('/api/agent/runs/stream', {
+  const response = await fetchWithAuthRefresh('/api/agent/runs/stream', {
     method: 'POST',
     headers: fetchConfig.headers,
     body,
@@ -80,76 +136,92 @@ export async function streamAgentRun(payload, { onEvent, signal } = {}) {
     throw new Error(`流式对话请求失败 (${response.status})`);
   }
 
+  await consumeSseResponse(response, onEvent);
+}
+
+/**
+ * 审批高危工具后流式续跑（POST /api/agent/runs/approve/stream）。
+ */
+export async function approveAgentRunStream(payload, { onEvent, signal } = {}) {
+  const fetchConfig = {
+    method: 'POST',
+    url: '/agent/runs/approve/stream',
+    headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+    data: payload
+  };
+  encryptRequestConfig(fetchConfig);
+  const body = typeof fetchConfig.data === 'string' ? fetchConfig.data : JSON.stringify(fetchConfig.data);
+  const response = await fetchWithAuthRefresh('/api/agent/runs/approve/stream', {
+    method: 'POST',
+    headers: fetchConfig.headers,
+    body,
+    signal
+  });
+  if (!response.ok || !response.body) {
+    throw new Error(`审批续跑请求失败 (${response.status})`);
+  }
+  await consumeSseResponse(response, onEvent);
+}
+
+function dispatchSseFrame(frame, onEvent) {
+  if (!frame) return;
+  let currentEvent = 'message';
+  let eventId = '';
+  const dataLines = [];
+  for (const line of frame.split(/\r?\n/)) {
+    if (!line || line.startsWith(':')) continue;
+    if (line.startsWith('id:')) {
+      eventId = line.slice(3).trim();
+    } else if (line.startsWith('event:')) {
+      currentEvent = line.slice(6).trim();
+    } else if (line.startsWith('data:')) {
+      dataLines.push(line.slice(5).trimStart());
+    }
+  }
+  if (dataLines.length === 0) return;
+  const raw = dataLines.join('\n').trim();
+  if (!raw) return;
+  let parsed = raw;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    // keep raw text
+  }
+  onEvent?.(currentEvent, parsed, eventId);
+}
+
+async function consumeSseResponse(response, onEvent) {
   const reader = response.body.getReader();
   const decoder = new TextDecoder('utf-8');
   let buffer = '';
-  let currentEvent = 'message';
 
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
     buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split(/\r?\n/);
-    buffer = lines.pop() || '';
-    for (const line of lines) {
-      if (line.startsWith('event:')) {
-        currentEvent = line.slice(6).trim();
-      } else if (line.startsWith('data:')) {
-        const raw = line.slice(5).trim();
-        if (!raw) continue;
-        let parsed = raw;
-        try {
-          parsed = JSON.parse(raw);
-        } catch {
-          // keep raw text
-        }
-        onEvent?.(currentEvent, parsed);
-      } else if (line === '') {
-        currentEvent = 'message';
-      }
+    const frames = buffer.split(/\r?\n\r?\n/);
+    buffer = frames.pop() || '';
+    for (const frame of frames) {
+      dispatchSseFrame(frame, onEvent);
     }
+  }
+  buffer += decoder.decode();
+  if (buffer.trim()) {
+    dispatchSseFrame(buffer, onEvent);
   }
 }
 
 /**
  * SSE 断线重连回放（GET /api/agent/runs/{runId}/stream）。
  */
-export async function reconnectAgentRunStream(runId, { onEvent, signal } = {}) {
-  const token = getToken();
+export async function reconnectAgentRunStream(runId, { lastEventId, onEvent, signal } = {}) {
   const headers = { Accept: 'text/event-stream' };
-  if (token) {
-    headers.Authorization = `Bearer ${token}`;
+  if (lastEventId) {
+    headers['Last-Event-ID'] = String(lastEventId);
   }
-  const response = await fetch(`/api/agent/runs/${runId}/stream`, { method: 'GET', headers, signal });
+  const response = await fetchWithAuthRefresh(`/api/agent/runs/${runId}/stream`, { method: 'GET', headers, signal });
   if (!response.ok || !response.body) {
     throw new Error(`重连失败 (${response.status})`);
   }
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder('utf-8');
-  let buffer = '';
-  let currentEvent = 'message';
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split(/\r?\n/);
-    buffer = lines.pop() || '';
-    for (const line of lines) {
-      if (line.startsWith('event:')) {
-        currentEvent = line.slice(6).trim();
-      } else if (line.startsWith('data:')) {
-        const raw = line.slice(5).trim();
-        if (!raw) continue;
-        let parsed = raw;
-        try {
-          parsed = JSON.parse(raw);
-        } catch {
-          // raw text
-        }
-        onEvent?.(currentEvent, parsed);
-      } else if (line === '') {
-        currentEvent = 'message';
-      }
-    }
-  }
+  await consumeSseResponse(response, onEvent);
 }

@@ -81,6 +81,11 @@ public class KbWikiService {
     }
 
     public PageResult<KbWikiPageVO> page(Long kbId, String approvalStatus, String keyword, int pageNum, int pageSize) {
+        return page(kbId, approvalStatus, null, keyword, pageNum, pageSize);
+    }
+
+    public PageResult<KbWikiPageVO> page(Long kbId, String approvalStatus, String tab,
+                                         String keyword, int pageNum, int pageSize) {
         long tenantId = TenantContext.tenantId();
         int safePage = Math.max(1, pageNum);
         int safeSize = Math.max(1, Math.min(pageSize, MAX_PAGE_SIZE));
@@ -96,11 +101,15 @@ public class KbWikiService {
         List<Long> kbIds = bases.stream().map(KbBase::getId).toList();
         int offset = Checks.offset(safePage, safeSize);
         String trimmedKeyword = StringUtils.hasText(keyword) ? keyword.trim() : null;
+        String normalizedTab = StringUtils.hasText(tab) ? tab.trim() : null;
         String normalizedStatus = StringUtils.hasText(approvalStatus) ? approvalStatus.trim() : null;
 
-        List<KbWikiPage> rows = wikiPageMapper.selectScopedPage(
-                tenantId, kbIds, normalizedStatus, trimmedKeyword, offset, safeSize);
-        long total = wikiPageMapper.countScoped(tenantId, kbIds, normalizedStatus, trimmedKeyword);
+        List<KbWikiPage> rows = normalizedTab != null
+                ? wikiPageMapper.selectScopedGovernancePage(tenantId, kbIds, normalizedTab, trimmedKeyword, offset, safeSize)
+                : wikiPageMapper.selectScopedPage(tenantId, kbIds, normalizedStatus, trimmedKeyword, offset, safeSize);
+        long total = normalizedTab != null
+                ? wikiPageMapper.countScopedGovernance(tenantId, kbIds, normalizedTab, trimmedKeyword)
+                : wikiPageMapper.countScoped(tenantId, kbIds, normalizedStatus, trimmedKeyword);
         List<KbWikiPage> visibleRows = filterReadableWikis(tenantId, rows);
 
         List<KbWikiPageVO> vos = visibleRows.stream()
@@ -112,6 +121,9 @@ public class KbWikiService {
                         w.getTitle(),
                         parseStringList(w.getAliases()),
                         w.getApprovalStatus(),
+                        w.getGovernanceStatus() != null ? w.getGovernanceStatus() : "ACTIVE",
+                        w.getSourceMode() != null ? w.getSourceMode() : "AI_AUTO",
+                        StringUtils.hasText(w.getDraftSummary()),
                         w.getVersion(),
                         Boolean.TRUE.equals(w.getNeedReview()),
                         parseLongList(w.getSourceDocIds()).size(),
@@ -211,6 +223,11 @@ public class KbWikiService {
                 parseStringList(page.getAliases()),
                 page.getSummary(),
                 page.getApprovalStatus(),
+                page.getGovernanceStatus() != null ? page.getGovernanceStatus() : "ACTIVE",
+                page.getSourceMode() != null ? page.getSourceMode() : "AI_AUTO",
+                page.getDraftTitle(),
+                page.getDraftSummary(),
+                page.getConflictDetail(),
                 page.getVersion(),
                 Boolean.TRUE.equals(page.getNeedReview()),
                 page.getLastChangeLog(),
@@ -218,6 +235,64 @@ public class KbWikiService {
                 page.getCreatedAt(),
                 page.getUpdatedAt()
         );
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public KbWikiDetailVO acceptDraft(long id) {
+        long tenantId = TenantContext.tenantId();
+        long userId = TenantContext.userId();
+        KbWikiPage page = Checks.found(wikiPageMapper.selectById(tenantId, id), WIKI_ENTITY_NAME);
+        kbBaseService.get(page.getKbId());
+        if (StringUtils.hasText(page.getDraftTitle())) {
+            page.setTitle(page.getDraftTitle().trim());
+        }
+        if (StringUtils.hasText(page.getDraftSummary())) {
+            page.setSummary(page.getDraftSummary());
+        }
+        page.setDraftTitle(null);
+        page.setDraftSummary(null);
+        page.setConflictDetail(null);
+        page.setGovernanceStatus("ACTIVE");
+        page.setApprovalStatus(ApprovalStatus.APPROVED.name());
+        page.setNeedReview(false);
+        page.setLastChangeLog("人工采纳待复核草稿生效");
+        page.setUpdatedBy(userId);
+        wikiPageMapper.updateWithVersion(page);
+        KbWikiPage latest = wikiPageMapper.selectById(tenantId, id);
+        if (latest != null) {
+            wikiEsWriter.indexWikiPage(latest);
+        }
+        return detail(id);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public KbWikiDetailVO keepCurrent(long id) {
+        long tenantId = TenantContext.tenantId();
+        long userId = TenantContext.userId();
+        KbWikiPage page = Checks.found(wikiPageMapper.selectById(tenantId, id), WIKI_ENTITY_NAME);
+        kbBaseService.get(page.getKbId());
+        page.setDraftTitle(null);
+        page.setDraftSummary(null);
+        page.setConflictDetail(null);
+        if (StringUtils.hasText(page.getSummary())) {
+            page.setGovernanceStatus("ACTIVE");
+            page.setApprovalStatus(ApprovalStatus.APPROVED.name());
+        }
+        page.setNeedReview(false);
+        page.setLastChangeLog("人工保留现行版本，放弃冲突草稿");
+        page.setUpdatedBy(userId);
+        wikiPageMapper.updateWithVersion(page);
+        return detail(id);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public KbWikiDetailVO toggleLock(long id, boolean locked) {
+        long tenantId = TenantContext.tenantId();
+        long userId = TenantContext.userId();
+        KbWikiPage page = Checks.found(wikiPageMapper.selectById(tenantId, id), WIKI_ENTITY_NAME);
+        kbBaseService.get(page.getKbId());
+        wikiPageMapper.updateSourceMode(tenantId, id, locked ? "HUMAN_LOCKED" : "AI_AUTO", userId);
+        return detail(id);
     }
 
     private List<KbWikiPage> filterReadableWikis(long tenantId, List<KbWikiPage> rows) {

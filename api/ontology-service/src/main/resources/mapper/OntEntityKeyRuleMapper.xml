@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aidemo.api.ontology.mapper.OntEntityKeyRuleMapper">
+
+    <select id="findByClass" resultType="com.aidemo.api.ontology.entity.OntEntityKeyRule">
+        SELECT id, tenant_id, class_id, id_strategy, metadata_field, sensitivity, enabled, created_at, updated_at
+        FROM ont_entity_key_rule
+        WHERE tenant_id = #{tenantId} AND class_id = #{classId} AND deleted = 0
+    </select>
+
+    <insert id="insert">
+        INSERT INTO ont_entity_key_rule (id, tenant_id, class_id, id_strategy, metadata_field, sensitivity, enabled)
+        VALUES (#{id}, #{tenantId}, #{classId}, #{idStrategy}, #{metadataField}, #{sensitivity}, #{enabled})
+    </insert>
+
+    <update id="update">
+        UPDATE ont_entity_key_rule
+        SET id_strategy = #{idStrategy},
+            metadata_field = #{metadataField},
+            sensitivity = #{sensitivity},
+            enabled = #{enabled}
+        WHERE tenant_id = #{tenantId} AND id = #{id} AND deleted = 0
+    </update>
+</mapper>

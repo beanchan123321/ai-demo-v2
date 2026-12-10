@@ -1,9 +1,12 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  formatCitationLabel,
   formatHistorySteps,
   formatLiveEvent,
   renderSafeMarkdown,
+  runStatusLabel,
+  summarizeKeyValues,
   unwrapAgentAnswer
 } from '../src/utils/workbenchFormatter.js';
 
@@ -71,5 +74,26 @@ describe('workbenchFormatter', () => {
     assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
     assert.ok(html.includes('<h1>标题</h1>'));
     assert.ok(html.includes('<strong>重点</strong>'));
+  });
+
+  it('hides internal IDs in citations and tool args and localizes ABORTED', () => {
+    assert.equal(
+      formatCitationLabel({ badge: '[DW-1]', kind: 'DATASET', refId: 'ds:386149562730938368', title: '' }),
+      '[DW-1] 数据仓数据集'
+    );
+    assert.equal(
+      formatCitationLabel({ badge: '[KB-1]', kind: 'CHUNK', docId: '388320402750832640', title: '文档 #388320402750832640' }),
+      '[KB-1] 知识库文档'
+    );
+    assert.equal(
+      formatCitationLabel({ badge: '[KB-2]', kind: 'CHUNK', title: '《数据巡察规范》' }),
+      '[KB-2] 《数据巡察规范》'
+    );
+    const kv = summarizeKeyValues({ datasetOrTable: 'ds:386149562730938368', kbId: 123, pageNum: 1 });
+    assert.deepEqual(kv, [
+      { key: 'datasetOrTable', value: '已关联数据集' },
+      { key: 'pageNum', value: '1' }
+    ]);
+    assert.equal(runStatusLabel('ABORTED'), '已中止');
   });
 });

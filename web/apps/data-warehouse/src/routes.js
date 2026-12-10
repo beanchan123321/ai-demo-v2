@@ -31,6 +31,12 @@ export default {
       component: './MaterializedList',
       meta: { title: '物化表配置', perm: 'warehouse:materialized:manage' }
     },
+    {
+      path: 'warehouse/semantic',
+      name: 'data-warehouse-SemanticLayerManage',
+      component: './SemanticLayerManage',
+      meta: { title: '语义层管理', perm: 'warehouse:semantic:manage' }
+    },
     { path: '/warehouse', redirect: 'warehouse/datasource' },
   ]
 }

@@ -142,6 +142,9 @@ public class DatasetServiceImpl implements DatasetService {
         this.sharedDorisJdbcClient = sharedDorisJdbcClient;
     }
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.aidemo.api.warehouse.mapper.DwSyncTaskMapper syncTaskMapper;
+
     private JdbcTemplate getDorisJdbcTemplate() {
         if (sharedDorisJdbcClient != null) {
             return sharedDorisJdbcClient.getJdbcTemplate();
@@ -941,7 +944,113 @@ public class DatasetServiceImpl implements DatasetService {
         // 仅重建物理字段行，计算字段继续保留；匹配到的物理字段沿用原 ID 和用户配置。
         fieldMapper.deletePhysicalByTableId(table.getId());
         fieldMapper.batchInsert(fields);
+        syncColumnSecurityMetaFromTask(table, fields);
         log.info("提取字段完成, tableId={}, count={}", table.getId(), fields.size());
+    }
+
+    /**
+     * 将关联 CDC/同步任务的字段敏感分级与脱敏标记透传至 dw_dataset_field_meta（供 BI / Ontology 按权限展示）。
+     */
+    private void syncColumnSecurityMetaFromTask(DwDatasetTable table, List<DwDatasetField> fields) {
+        if (syncTaskMapper == null || fieldMetaMapper == null || fields == null || fields.isEmpty()) {
+            return;
+        }
+        try {
+            String dorisTable = resolveDatasetPhysicalTable(table);
+            if (dorisTable == null || dorisTable.isBlank()) {
+                return;
+            }
+            String normalizedTarget = dorisTable.replace(dorisConfig.getDatabase() + ".", "").toLowerCase(Locale.ROOT);
+            List<com.aidemo.api.warehouse.entity.DwSyncTask> tasks = syncTaskMapper.selectList(null, 0, 200);
+            com.aidemo.api.warehouse.entity.DwSyncTask matched = null;
+            for (var t : tasks) {
+                if (t.getTargetTable() == null || t.getColumnPolicies() == null || t.getColumnPolicies().isBlank()) {
+                    continue;
+                }
+                String base = t.getTargetTable().replace(dorisConfig.getDatabase() + ".", "").toLowerCase(Locale.ROOT);
+                String cdcPhysical = "cdc".equalsIgnoreCase(t.getSyncMode()) ? base + "_cdc_data" : base;
+                if (normalizedTarget.equals(base) || normalizedTarget.equals(cdcPhysical)) {
+                    matched = t;
+                    break;
+                }
+            }
+            if (matched == null) {
+                return;
+            }
+            List<com.aidemo.api.warehouse.vo.ColumnPolicyDTO> policies = objectMapper.readValue(
+                    matched.getColumnPolicies(),
+                    new com.fasterxml.jackson.core.type.TypeReference<List<com.aidemo.api.warehouse.vo.ColumnPolicyDTO>>() {});
+            Map<String, com.aidemo.api.warehouse.vo.ColumnPolicyDTO> policyMap = new HashMap<>();
+            for (var p : policies) {
+                if (p != null && p.getColumnName() != null) {
+                    policyMap.put(p.getColumnName().toLowerCase(Locale.ROOT), p);
+                }
+            }
+            Map<String, DwDatasetFieldMeta> existingMetaMap = new HashMap<>();
+            List<DwDatasetFieldMeta> existingMetas = fieldMetaMapper.selectByDatasetId(table.getId());
+            if (existingMetas != null) {
+                for (var m : existingMetas) {
+                    if (m.getFieldName() != null) {
+                        existingMetaMap.put(m.getFieldName().toLowerCase(Locale.ROOT), m);
+                    }
+                }
+            }
+            List<DwDatasetFieldMeta> toUpsert = new ArrayList<>();
+            for (DwDatasetField f : fields) {
+                String col = f.getOriginName();
+                if (col == null) {
+                    continue;
+                }
+                var p = policyMap.get(col.toLowerCase(Locale.ROOT));
+                if (p == null) {
+                    continue;
+                }
+                boolean masked = "MASK".equalsIgnoreCase(p.getAction());
+                String level = p.getSensitiveLevel();
+                boolean sensitive = "PII".equalsIgnoreCase(level) || "CREDENTIAL".equalsIgnoreCase(level);
+                if (!sensitive && !masked) {
+                    continue;
+                }
+                DwDatasetFieldMeta old = existingMetaMap.get(col.toLowerCase(Locale.ROOT));
+                DwDatasetFieldMeta meta = new DwDatasetFieldMeta();
+                meta.setId(old != null ? old.getId() : IdUtil.nextId());
+                meta.setDatasetId(table.getId());
+                meta.setFieldName(col);
+                meta.setDisplayName(old != null ? old.getDisplayName() : f.getName());
+                meta.setAlias(old != null ? old.getAlias() : null);
+                meta.setEnumValues(old != null ? old.getEnumValues() : null);
+                meta.setIsSensitive(sensitive ? 1 : (old != null && old.getIsSensitive() != null ? old.getIsSensitive() : 0));
+                meta.setSensitiveLevel(level);
+                meta.setIsMasked(masked ? 1 : 0);
+                meta.setMaskRule(masked ? p.getMaskRule() : null);
+                meta.setIsIndexed(old != null ? old.getIsIndexed() : 0);
+                meta.setDescription(old != null ? old.getDescription() : null);
+                meta.setSemanticRole(old != null ? old.getSemanticRole() : null);
+                toUpsert.add(meta);
+            }
+            if (!toUpsert.isEmpty()) {
+                fieldMetaMapper.batchInsert(toUpsert);
+            }
+        } catch (Exception e) {
+            log.debug("同步 CDC 字段敏感/脱敏元数据到数据集失败（忽略）: tableId={}, err={}", table.getId(), e.getMessage());
+        }
+    }
+
+    private String resolveDatasetPhysicalTable(DwDatasetTable table) {
+        if (table.getDorisTable() != null && !table.getDorisTable().isBlank()) {
+            return table.getDorisTable();
+        }
+        if ("db".equalsIgnoreCase(table.getType()) && table.getInfo() != null) {
+            try {
+                JsonNode node = objectMapper.readTree(table.getInfo());
+                if (node.hasNonNull(FIELD_TABLE)) {
+                    return node.get(FIELD_TABLE).asText();
+                }
+            } catch (Exception ignored) {
+                // ignore
+            }
+        }
+        return null;
     }
     /** 已有物理字段按 origin_name 小写索引（extField 为 null 或 0 视为物理字段） */
     private Map<String, DwDatasetField> loadExistingPhysicalFields(Long tableId) {

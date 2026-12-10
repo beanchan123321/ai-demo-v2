@@ -22,6 +22,7 @@ import java.util.regex.Pattern;
 public class MarkdownStructureChunker {
 
     private static final Pattern HEADING_PATTERN = Pattern.compile("^(#{1,6})\\s+(.+)$");
+    private static final Pattern LIST_ITEM_PATTERN = Pattern.compile("^(?:\\d+[.、)]\\s*|[一二三四五六七八九十]+、\\s*|[-*+]\\s+).+");
     private static final Pattern TABLE_SEP_PATTERN = Pattern.compile("^\\|?(\\s*:?-{3,}:?\\s*\\|)+(\\s*:?-{3,}:?\\s*)?\\|?$");
     private static final Set<Character> SENTENCE_ENDINGS = Set.of(
             '。', '！', '？', '；', '.', '!', '?', ';', '\n'
@@ -44,18 +45,24 @@ public class MarkdownStructureChunker {
             int chunkOverlap,
             int windowExpandSize,
             boolean injectBreadcrumb,
-            boolean preserveTableHeader
+            boolean preserveTableHeader,
+            boolean adaptiveTier
     ) {
+        public Options(int chunkSize, int chunkOverlap, int windowExpandSize,
+                       boolean injectBreadcrumb, boolean preserveTableHeader) {
+            this(chunkSize, chunkOverlap, windowExpandSize, injectBreadcrumb, preserveTableHeader, false);
+        }
+
         public static Options defaults() {
-            return new Options(300, 40, 300, true, true);
+            return new Options(300, 40, 300, false, true, true);
         }
     }
 
-    private enum BlockType { HEADING, CODE_BLOCK, TABLE, PARAGRAPH }
+    private enum BlockType { HEADING, CODE_BLOCK, TABLE, LIST, PARAGRAPH }
 
     private record MdBlock(BlockType type, int start, int end, int headingLevel, String headingText) {}
 
-    private record RawSlice(String content, int start, int end) {}
+    private record RawSlice(String content, int start, int end, String sectionPath) {}
 
     public List<WindowTextChunker.ChunkSlice> split(String text, String docTitle, Options options) {
         if (!StringUtils.hasText(text)) {
@@ -69,8 +76,25 @@ public class MarkdownStructureChunker {
         int expand = Math.max(0, opts.windowExpandSize());
 
         List<MdBlock> blocks = parseBlocks(normalized);
+        if (opts.adaptiveTier() && len <= 500) {
+            String firstPath = extractFirstSectionPath(blocks, normalized);
+            return List.of(new WindowTextChunker.ChunkSlice(normalized, normalized, 0, len, 0, len, firstPath));
+        }
+
+        int tierSize = effectiveSize;
+        int paraSplitLimit = effectiveSize;
+        if (opts.adaptiveTier()) {
+            if (len <= 2000) {
+                tierSize = 500;
+                paraSplitLimit = 550;
+            } else {
+                tierSize = Math.max(effectiveSize, 300);
+                paraSplitLimit = 550;
+            }
+        }
+
         if (blocks.isEmpty()) {
-            return fallbackChunker.split(normalized, effectiveSize, effectiveOverlap, expand);
+            return fallbackChunker.split(normalized, tierSize, effectiveOverlap, expand);
         }
 
         List<RawSlice> rawSlices = new ArrayList<>();
@@ -78,20 +102,32 @@ public class MarkdownStructureChunker {
         StringBuilder pendingText = new StringBuilder();
         int pendingStart = -1;
         int pendingEnd = -1;
+        String lastIntroLead = "";
 
         for (MdBlock block : blocks) {
             if (block.type() == BlockType.HEADING) {
-                pendingStart = flushPending(rawSlices, pendingText, pendingStart, pendingEnd,
-                        docTitle, headingStack, opts.injectBreadcrumb());
+                pendingStart = flushPending(rawSlices, pendingText, pendingStart, pendingEnd, headingStack, normalized);
                 pendingEnd = -1;
+                lastIntroLead = "";
                 updateHeadingStack(headingStack, block.headingLevel(), block.headingText());
                 continue;
             }
             if (block.type() == BlockType.CODE_BLOCK || block.type() == BlockType.TABLE) {
-                pendingStart = flushPending(rawSlices, pendingText, pendingStart, pendingEnd,
-                        docTitle, headingStack, opts.injectBreadcrumb());
+                pendingStart = flushPending(rawSlices, pendingText, pendingStart, pendingEnd, headingStack, normalized);
                 pendingEnd = -1;
-                emitAtomicBlock(rawSlices, normalized, block, docTitle, headingStack, effectiveSize, opts);
+                lastIntroLead = "";
+                emitAtomicBlock(rawSlices, normalized, block, headingStack, tierSize, opts);
+                continue;
+            }
+            if (block.type() == BlockType.LIST) {
+                String leadBeforeList = extractTrailingLead(pendingText);
+                if (!StringUtils.hasText(leadBeforeList)) {
+                    leadBeforeList = lastIntroLead;
+                }
+                pendingStart = flushPending(rawSlices, pendingText, pendingStart, pendingEnd, headingStack, normalized);
+                pendingEnd = -1;
+                emitListBlock(rawSlices, normalized, block, headingStack, paraSplitLimit, leadBeforeList);
+                lastIntroLead = "";
                 continue;
             }
             // PARAGRAPH
@@ -99,17 +135,16 @@ public class MarkdownStructureChunker {
             if (para.isEmpty()) {
                 continue;
             }
-            if (para.length() > effectiveSize) {
-                pendingStart = flushPending(rawSlices, pendingText, pendingStart, pendingEnd,
-                        docTitle, headingStack, opts.injectBreadcrumb());
+            lastIntroLead = extractLastLine(para);
+            if (para.length() > paraSplitLimit) {
+                pendingStart = flushPending(rawSlices, pendingText, pendingStart, pendingEnd, headingStack, normalized);
                 pendingEnd = -1;
                 emitOversizedParagraph(rawSlices, normalized, block.start(), block.end(),
-                        effectiveSize, effectiveOverlap, docTitle, headingStack, opts.injectBreadcrumb());
+                        paraSplitLimit, effectiveOverlap, headingStack);
             } else {
                 int projected = pendingText.isEmpty() ? para.length() : pendingText.length() + 2 + para.length();
-                if (projected > effectiveSize && !pendingText.isEmpty()) {
-                    flushPending(rawSlices, pendingText, pendingStart, pendingEnd,
-                            docTitle, headingStack, opts.injectBreadcrumb());
+                if (projected > tierSize && !pendingText.isEmpty()) {
+                    flushPending(rawSlices, pendingText, pendingStart, pendingEnd, headingStack, normalized);
                     pendingStart = -1;
                 }
                 if (pendingText.isEmpty()) {
@@ -121,8 +156,7 @@ public class MarkdownStructureChunker {
                 pendingEnd = block.end();
             }
         }
-        flushPending(rawSlices, pendingText, pendingStart, pendingEnd,
-                docTitle, headingStack, opts.injectBreadcrumb());
+        flushPending(rawSlices, pendingText, pendingStart, pendingEnd, headingStack, normalized);
 
         return toWindowSlices(rawSlices, normalized, len, expand);
     }
@@ -135,12 +169,13 @@ public class MarkdownStructureChunker {
         for (RawSlice raw : rawSlices) {
             int s = Math.max(0, Math.min(raw.start(), len));
             int e = Math.max(s, Math.min(raw.end(), len));
-            int winStart = Math.max(0, s - expand);
-            int winEnd = Math.min(len, e + expand);
+            int winStart = WindowTextChunker.snapWindowStart(normalized, s, expand);
+            int winEnd = WindowTextChunker.snapWindowEnd(normalized, e, len, expand);
             result.add(new WindowTextChunker.ChunkSlice(
                     raw.content(),
                     normalized.substring(winStart, winEnd),
-                    s, e, winStart, winEnd
+                    s, e, winStart, winEnd,
+                    raw.sectionPath()
             ));
         }
         return result;
@@ -150,15 +185,14 @@ public class MarkdownStructureChunker {
                                     StringBuilder pendingText,
                                     int pendingStart,
                                     int pendingEnd,
-                                    String docTitle,
                                     String[] headingStack,
-                                    boolean injectBreadcrumb) {
+                                    String normalized) {
         if (pendingText.isEmpty() || pendingStart < 0 || pendingEnd <= pendingStart) {
             pendingText.setLength(0);
             return -1;
         }
-        String content = withBreadcrumb(docTitle, headingStack, pendingText.toString(), injectBreadcrumb);
-        out.add(new RawSlice(content, pendingStart, pendingEnd));
+        String sectionPath = resolveSectionPath(headingStack, normalized, pendingStart);
+        out.add(new RawSlice(pendingText.toString(), pendingStart, pendingEnd, sectionPath));
         pendingText.setLength(0);
         return -1;
     }
@@ -166,23 +200,19 @@ public class MarkdownStructureChunker {
     private static void emitAtomicBlock(List<RawSlice> out,
                                         String normalized,
                                         MdBlock block,
-                                        String docTitle,
                                         String[] headingStack,
                                         int effectiveSize,
                                         Options opts) {
         String rawBlock = normalized.substring(block.start(), block.end()).trim();
+        String sectionPath = resolveSectionPath(headingStack, normalized, block.start());
         if (block.type() == BlockType.CODE_BLOCK || rawBlock.length() <= effectiveSize || !opts.preserveTableHeader()) {
-            out.add(new RawSlice(
-                    withBreadcrumb(docTitle, headingStack, rawBlock, opts.injectBreadcrumb()),
-                    block.start(), block.end()));
+            out.add(new RawSlice(rawBlock, block.start(), block.end(), sectionPath));
             return;
         }
         // 超长 Markdown 表格按行拆分，并自动在每个分片顶部补全原始表头与分隔线
         String[] lines = rawBlock.split("\n");
         if (lines.length <= 2) {
-            out.add(new RawSlice(
-                    withBreadcrumb(docTitle, headingStack, rawBlock, opts.injectBreadcrumb()),
-                    block.start(), block.end()));
+            out.add(new RawSlice(rawBlock, block.start(), block.end(), sectionPath));
             return;
         }
         String header = lines[0];
@@ -197,9 +227,7 @@ public class MarkdownStructureChunker {
             int rowLen = row.length() + (i < lines.length - 1 ? 1 : 0);
             if (part.length() + 1 + row.length() > effectiveSize && part.length() > headerBlock.length()) {
                 int partEnd = Math.min(block.end(), Math.max(partStart + 1, lineOffset - 1));
-                out.add(new RawSlice(
-                        withBreadcrumb(docTitle, headingStack, part.toString(), opts.injectBreadcrumb()),
-                        partStart, partEnd));
+                out.add(new RawSlice(part.toString(), partStart, partEnd, sectionPath));
                 part.setLength(0);
                 part.append(headerBlock);
                 partStart = Math.min(block.end() - 1, lineOffset);
@@ -208,9 +236,48 @@ public class MarkdownStructureChunker {
             lineOffset += rowLen;
         }
         if (part.length() > headerBlock.length()) {
-            out.add(new RawSlice(
-                    withBreadcrumb(docTitle, headingStack, part.toString(), opts.injectBreadcrumb()),
-                    partStart, block.end()));
+            out.add(new RawSlice(part.toString(), partStart, block.end(), sectionPath));
+        }
+    }
+
+    private static void emitListBlock(List<RawSlice> out,
+                                      String normalized,
+                                      MdBlock block,
+                                      String[] headingStack,
+                                      int maxChars,
+                                      String leadLine) {
+        String rawBlock = normalized.substring(block.start(), block.end()).trim();
+        String sectionPath = resolveSectionPath(headingStack, normalized, block.start());
+        if (rawBlock.length() <= maxChars) {
+            out.add(new RawSlice(rawBlock, block.start(), block.end(), sectionPath));
+            return;
+        }
+        String[] lines = rawBlock.split("\n");
+        String prefix = StringUtils.hasText(leadLine) && (leadLine.endsWith("：") || leadLine.endsWith(":"))
+                ? leadLine.trim() : "";
+        StringBuilder part = new StringBuilder();
+        int partStart = block.start();
+        int offset = block.start();
+        for (int i = 0; i < lines.length; i++) {
+            String item = lines[i];
+            int lineLen = item.length() + (i < lines.length - 1 ? 1 : 0);
+            if (!part.isEmpty() && part.length() + 1 + item.length() > maxChars) {
+                int partEnd = Math.min(block.end(), Math.max(partStart + 1, offset - 1));
+                out.add(new RawSlice(part.toString(), partStart, partEnd, sectionPath));
+                part.setLength(0);
+                if (!prefix.isEmpty()) {
+                    part.append(prefix);
+                }
+                partStart = Math.min(block.end() - 1, offset);
+            }
+            if (!part.isEmpty()) {
+                part.append('\n');
+            }
+            part.append(item);
+            offset += lineLen;
+        }
+        if (!part.isEmpty()) {
+            out.add(new RawSlice(part.toString(), partStart, block.end(), sectionPath));
         }
     }
 
@@ -220,9 +287,8 @@ public class MarkdownStructureChunker {
                                                int blockEnd,
                                                int effectiveSize,
                                                int effectiveOverlap,
-                                               String docTitle,
-                                               String[] headingStack,
-                                               boolean injectBreadcrumb) {
+                                               String[] headingStack) {
+        String sectionPath = resolveSectionPath(headingStack, normalized, blockStart);
         int start = blockStart;
         while (start < blockEnd) {
             int rawEnd = Math.min(blockEnd, start + effectiveSize);
@@ -239,14 +305,12 @@ public class MarkdownStructureChunker {
             }
             String piece = normalized.substring(start, end).trim();
             if (!piece.isEmpty()) {
-                out.add(new RawSlice(
-                        withBreadcrumb(docTitle, headingStack, piece, injectBreadcrumb),
-                        start, end));
+                out.add(new RawSlice(piece, start, end, sectionPath));
             }
             if (end >= blockEnd) {
                 break;
             }
-            int nextStart = end - effectiveOverlap;
+            int nextStart = WindowTextChunker.backtrackSentenceOverlap(normalized, start, end, effectiveOverlap);
             start = nextStart > start ? nextStart : end;
         }
     }
@@ -293,26 +357,41 @@ public class MarkdownStructureChunker {
         }
     }
 
-    private static String withBreadcrumb(String docTitle,
-                                         String[] headingStack,
-                                         String body,
-                                         boolean injectBreadcrumb) {
-        if (!injectBreadcrumb) {
-            return body;
+    private static String extractFirstSectionPath(List<MdBlock> blocks, String normalized) {
+        for (MdBlock block : blocks) {
+            if (block.type() == BlockType.HEADING && StringUtils.hasText(block.headingText())) {
+                return block.headingText().trim();
+            }
         }
+        return WindowTextChunker.extractPlainSectionPath(normalized, normalized.length());
+    }
+
+    private static String resolveSectionPath(String[] headingStack, String normalized, int offset) {
         List<String> parts = new ArrayList<>();
-        if (StringUtils.hasText(docTitle)) {
-            parts.add(docTitle.trim());
-        }
         for (int i = 1; i <= 6; i++) {
             if (StringUtils.hasText(headingStack[i])) {
                 parts.add(headingStack[i].trim());
             }
         }
-        if (parts.isEmpty()) {
-            return body;
+        if (!parts.isEmpty()) {
+            return String.join(" > ", parts);
         }
-        return "[" + String.join(" > ", parts) + "]\n" + body;
+        return WindowTextChunker.extractPlainSectionPath(normalized, offset);
+    }
+
+    private static String extractTrailingLead(StringBuilder pending) {
+        if (pending == null || pending.isEmpty()) {
+            return "";
+        }
+        return extractLastLine(pending.toString());
+    }
+
+    private static String extractLastLine(String text) {
+        if (!StringUtils.hasText(text)) {
+            return "";
+        }
+        int nl = text.lastIndexOf('\n');
+        return (nl >= 0 ? text.substring(nl + 1) : text).trim();
     }
 
     private static List<MdBlock> parseBlocks(String text) {
@@ -349,6 +428,12 @@ public class MarkdownStructureChunker {
                 int endIdx = findTableEnd(text, lineBounds, i + 1);
                 blocks.add(new MdBlock(BlockType.TABLE, lineStart, lineBounds.get(endIdx)[1], 0, null));
                 i = endIdx + 1;
+                continue;
+            }
+            if (LIST_ITEM_PATTERN.matcher(trimmed).matches()) {
+                int listEndIdx = findListEnd(text, lineBounds, i);
+                blocks.add(new MdBlock(BlockType.LIST, lineStart, lineBounds.get(listEndIdx)[1], 0, null));
+                i = listEndIdx + 1;
                 continue;
             }
             int paraEndIdx = findParagraphEnd(text, lineBounds, i);
@@ -406,12 +491,32 @@ public class MarkdownStructureChunker {
         return endIdx;
     }
 
+    private static int findListEnd(String text, List<int[]> bounds, int startIdx) {
+        int endIdx = startIdx;
+        for (int j = startIdx + 1; j < bounds.size(); j++) {
+            String raw = text.substring(bounds.get(j)[0], bounds.get(j)[1]);
+            String t = raw.trim();
+            if (t.isEmpty() || t.startsWith("```") || t.startsWith("~~~")
+                    || HEADING_PATTERN.matcher(t).matches()
+                    || isTableStart(text, bounds, j, t)) {
+                break;
+            }
+            if (LIST_ITEM_PATTERN.matcher(t).matches() || raw.startsWith("  ") || raw.startsWith("\t")) {
+                endIdx = j;
+                continue;
+            }
+            break;
+        }
+        return endIdx;
+    }
+
     private static int findParagraphEnd(String text, List<int[]> bounds, int startIdx) {
         int endIdx = startIdx;
         for (int j = startIdx + 1; j < bounds.size(); j++) {
             String t = text.substring(bounds.get(j)[0], bounds.get(j)[1]).trim();
             if (t.isEmpty() || t.startsWith("```") || t.startsWith("~~~")
                     || HEADING_PATTERN.matcher(t).matches()
+                    || LIST_ITEM_PATTERN.matcher(t).matches()
                     || isTableStart(text, bounds, j, t)) {
                 break;
             }

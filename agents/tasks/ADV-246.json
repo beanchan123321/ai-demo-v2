@@ -1,0 +1,60 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-246",
+  "from": "controller",
+  "to": "main_orchestrator",
+  "execution_mode": "STANDARD",
+  "goal": "KB(Wiki+BM25+Milvus)与数仓(Doris+Ontology)双路融合：AgentExecutionContext/AgentEvidence、PARALLEL/CHAINED 轻量DAG、KB ENTITY_RECALL_MODE、Ontology KnowledgeEntityBinding、DW参数化分批主键查询、Synthesizer",
+  "acceptance": [
+    {"id": "AC-1", "input": "AgentExecutionContext.resolvePlaceholder(\"{{step1.entity_ids}}\")", "expected": "整串占位符返回原对象；内嵌占位符字符串化；未定义变量抛异常；单测覆盖"},
+    {"id": "AC-2", "input": "DagPlan(PARALLEL 与 CHAINED)", "expected": "同层并行(虚拟线程)、依赖节点按拓扑执行并注入inputMapping；环检测；失败下游SKIPPED；ID列表不进LLM prompt"},
+    {"id": "AC-3", "input": "kb-service /internal/kb/entity-recall ENTITY_RECALL_MODE", "expected": "Wiki+ES BM25+Milvus三路并集、entity_id去重、topK<=200、truncated标记；QA_MODE行为不变"},
+    {"id": "AC-4", "input": "data-warehouse /internal/ontology/entity-query", "expected": "按Ontology DataBinding解析主键列，WHERE pk IN (?...)真参数化，>500自动分批合并，返回聚合统计与明细"},
+    {"id": "AC-5", "input": "Synthesizer prompt 与对齐", "expected": "DW事实优先并提示文档可能过期；truncated=true必须说明上限；双路溯源角标；rawPayload分轨透传"},
+    {"id": "AC-6", "input": "mvn -B verify", "expected": "编译、单测、JaCoCo、ArchTest全部通过"}
+  ],
+  "scope": {
+    "write": [
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/dag/**",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/service/AgentOrchestratorService.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentProperties.java",
+      "api/ai-agent-service/src/main/java/com/aidemo/api/agent/config/AiAgentConfigValidator.java",
+      "api/ai-agent-service/src/main/resources/db/migration/**",
+      "api/ai-agent-service/src/test/java/com/aidemo/api/agent/dag/**",
+      "api/kb-service/src/main/java/com/aidemo/api/kb/**",
+      "api/kb-service/src/main/resources/db/migration/V17__kb_entity_recall.sql",
+      "api/kb-service/src/test/java/com/aidemo/api/kb/**",
+      "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/**",
+      "api/data-warehouse/src/test/java/com/aidemo/api/warehouse/**",
+      "api/ontology-service/src/main/java/com/aidemo/api/ontology/**",
+      "api/ontology-service/src/main/resources/db/migration/**",
+      "api/ontology-service/src/test/java/com/aidemo/api/ontology/**",
+      "docs/**",
+      "agents/tasks/ADV-246.json",
+      "agents/tasks/.active-task.json"
+    ],
+    "forbidden": ["web/**", "gateway/**", "common/**", "pom.xml"]
+  },
+  "context": [
+    "AGENTS.md",
+    "C:/Users/Administrator/.gemini/antigravity/brain/0d30725d-ec39-4e62-a799-031d5bcd1a7b/implementation_plan.md"
+  ],
+  "verify": ["build", "test", "verify-agents"],
+  "workflow": "java-spring-change",
+  "standards": [{"id": "STD-BACKEND", "version": "1.0.0", "status": "APPROVED"}],
+  "outputs": [],
+  "independent_reviewer": "acceptance",
+  "cross_role": true,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-128",
+    "story_key": "ADV-246",
+    "task_key": "ADV-247",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-06",
+    "verification": ["who_am_i", "jql"],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "PASS"
+}

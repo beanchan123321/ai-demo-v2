@@ -37,6 +37,9 @@ public class AiAgentProperties {
      * 缺失时由 {@code AiAgentConfigValidator} 在启动期直接拦截，避免运行时拼出非法 URL。
      */
     private String aiGatewayUrl = "";
+    /** 轻量级 DAG 双路融合编排配置（ai-agent.dag.*）。 */
+    private Dag dag = new Dag();
+
     /**
      * 工具目标服务编码 -> 基址。
      *
@@ -1280,6 +1283,19 @@ public class AiAgentProperties {
          * 缺失或非正数由启动期校验拦截（0 会让 HTTP 客户端立即超时）。
          */
         private long timeoutMs;
+    }
+
+    @Data
+    public static class Dag {
+        /** 紧急回滚开关：关闭后统一走原有 ReAct 循环（默认值在 application.yaml）。 */
+        private boolean enabled;
+        private long nodeTimeoutMs;
+        private String plannerLogicCode = "";
+        private String synthesizerLogicCode = "";
+        private String plannerSystemPrompt = "";
+        private String synthesizerSystemPrompt = "";
+        private int entityRecallTopK;
+        private int dwTopN;
     }
 
 }

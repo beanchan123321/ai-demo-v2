@@ -42,7 +42,32 @@
 
     <el-card shadow="never" class="tm-card ai-card-tech">
       <div v-if="loading" class="ai-topbar-progress" />
+      <AiMobileCardList
+        v-if="isMobile"
+        :data="messageList"
+        :loading="loading"
+        selectable
+        title-prop="title"
+        :status-prop="row => ({ label: row.readFlag === 1 ? '已读' : '未读', type: row.readFlag === 1 ? 'success' : 'warning' })"
+        :fields="[
+          { label: '类型', formatter: row => (row.msgType === 'ALARM' ? '监控告警' : '通知') },
+          { label: '级别', formatter: row => levelLabel(row.level) },
+          { label: '来源', formatter: row => messageSourceLabel(row.source) },
+          { label: '时间', formatter: row => formatTime(row.createTime) }
+        ]"
+        :row-actions="row => [
+          { key: 'view', label: '查看', handler: () => handleView(row) },
+          { key: 'delete', label: '删除', danger: true, visible: hasPermission('sys-message:delete'), handler: () => handleRowDelete(row) }
+        ]"
+        :page-num="pageNum"
+        :page-size="pageSize"
+        :total="total"
+        @row-click="handleRowClick"
+        @selection-change="handleSelectionChange"
+        @update:page-num="val => { pageNum = val; loadMessages(); }"
+      />
       <el-table
+        v-else
         ref="tableRef"
         :data="messageList"
         class="tm-table ai-table"
@@ -108,7 +133,7 @@
         </el-table-column>
       </el-table>
 
-      <div class="pagination-container tm-pagination">
+      <div v-if="!isMobile" class="pagination-container tm-pagination">
         <el-pagination
           v-model:current-page="pageNum"
           v-model:page-size="pageSize"
@@ -165,6 +190,9 @@ import {
 } from '@web/shared/src/api/systemMessage';
 import { messageSourceLabel } from '@web/shared/src/utils/messageSource';
 import { hasPermission, ensurePermission } from '@web/shared/src/utils/permission';
+import { AiMobileCardList, useIsMobile } from '@web/shared';
+
+const { isMobile } = useIsMobile();
 // 站内信变更广播：已读/删除/清空后让顶栏铃铛未读数同步，避免角标停留在旧值
 import { emitMessagesChanged, onMessagesChanged } from '@web/shared/src/utils/messageEvents';
 

@@ -41,7 +41,30 @@
       </div>
 
       <div v-if="loading" class="ai-topbar-progress" />
-      <el-table :data="filteredData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }" :row-class-name="syncRowClassName">
+      <AiMobileCardList
+        v-if="isMobile"
+        :data="filteredData"
+        :loading="loading"
+        empty-text="暂无同步任务"
+        title-prop="name"
+        :status-prop="row => ({ label: statusLabel(row.status), type: statusTagType(row.status) || 'info' })"
+        :fields="[
+          { label: '数据源', prop: 'sourceDatasourceName' },
+          { label: '源表 → 目标表', formatter: row => `${row.sourceTable || '-'} → ${row.targetTable || '-'}` },
+          { label: '同步模式', formatter: row => (row.syncMode === 'cdc' ? 'CDC实时' : '定时批量') },
+          { label: '已同步行数', prop: 'syncCount' }
+        ]"
+        :row-actions="row => [
+          { key: 'toggle', label: isTaskActive(row) ? '停止' : '启动', visible: hasPermission('warehouse:sync:manage'), loading: !!togglingMap[row.id], disabled: !!togglingMap[row.id], handler: () => handleToggleTask(row, !isTaskActive(row)) },
+          { key: 'edit', label: '编辑', tone: 'primary', visible: hasPermission('warehouse:sync:manage'), disabled: deletingId === row.id, handler: () => handleEdit(row) },
+          { key: 'delete', label: '删除', danger: true, visible: hasPermission('warehouse:sync:manage'), loading: deletingId === row.id, handler: () => handleDelete(row) }
+        ]"
+        :page-num="pageParams.pageNum"
+        :page-size="pageParams.pageSize"
+        :total="Number(total) || 0"
+        @update:page-num="val => { pageParams.pageNum = val; handleCurrentChange(val); }"
+      />
+      <el-table v-else :data="filteredData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }" :row-class-name="syncRowClassName">
         <template #empty>
           <AiEmptyState compact description="暂无同步任务" />
         </template>
@@ -102,7 +125,7 @@
         </el-table-column>
       </el-table>
 
-      <div class="pagination-wrapper tm-pagination">
+      <div v-if="!isMobile" class="pagination-wrapper tm-pagination">
         <el-pagination
           v-model:current-page="pageParams.pageNum"
           v-model:page-size="pageParams.pageSize"
@@ -119,7 +142,7 @@
     <!-- 新建/编辑同步任务弹窗 -->
     <el-drawer
       v-model="createDialogVisible"
-      :title="isEditMode ? '编辑同步任务' : '新建同步任务'" size="min(92vw, 600px)"
+      :title="isEditMode ? '编辑同步任务' : '新建同步任务'" size="min(94vw, 880px)"
       destroy-on-close
       @closed="resetCreateForm"
      class="ai-drawer">
@@ -185,6 +208,14 @@
             show-word-limit
           />
         </el-form-item>
+
+        <el-form-item label="同步字段与脱敏策略" v-if="createForm.sourceDatasourceId && createForm.sourceTable">
+          <ColumnPolicyTable
+            v-model:rows="columnPolicyRows"
+            v-model:schema-change-policy="createForm.schemaChangePolicy"
+            :loading="columnMetaLoading"
+          />
+        </el-form-item>
       </el-form>
       <template #footer>
         <el-button @click="createDialogVisible = false">取消</el-button>
@@ -200,6 +231,9 @@
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue';
 import { Plus, VideoPlay, Loading } from '@element-plus/icons-vue';
 import { ElMessageBox } from 'element-plus';
+import { AiMobileCardList, useIsMobile } from '@web/shared';
+
+const { isMobile } = useIsMobile();
 import { notifySuccess, notifyError, notifyWarning, notifyInfo } from '@web/shared/utils/notify';
 import {
   getSyncTaskPage,
@@ -210,11 +244,13 @@ import {
   deleteSyncTask,
   getDatasourcePage,
   getDatasourceTables,
+  getSyncSourceColumns,
   restartAllCdcTasks,
   getCdcRestartBatch
 } from '@web/shared/src/api/warehouse';
 import { formatDateTime } from '@web/shared/src/utils/formatDate';
 import AiEmptyState from '@web/shared/src/components/AiEmptyState.vue';
+import ColumnPolicyTable from './components/ColumnPolicyTable.vue';
 import { hasPermission, ensurePermission } from '@web/shared/src/utils/permission';
 
 const searchForm = reactive({ keyword: '', status: undefined });
@@ -319,7 +355,10 @@ const sourceTableList = ref([]);
 const tableOptionsLoading = ref(false);
 const isEditMode = ref(false);
 const editingId = ref(null);
+const editingOriginalStatus = ref('');
 const restartAllLoading = ref(false);
+const columnMetaLoading = ref(false);
+const columnPolicyRows = ref([]);
 
 const createForm = reactive({
   name: '',
@@ -327,7 +366,8 @@ const createForm = reactive({
   sourceTable: '',
   targetTable: '',
   syncMode: 'cdc',
-  cronExpression: ''
+  cronExpression: '',
+  schemaChangePolicy: 'WHITELIST'
 });
 
 const createRules = {
@@ -379,6 +419,7 @@ async function handleEdit(row) {
   if (!ensurePermission('warehouse:sync:manage')) return;
   isEditMode.value = true;
   editingId.value = row.id;
+  editingOriginalStatus.value = row.status || '';
   createDialogVisible.value = true;
   try {
     const res = await getDatasourcePage({ pageNum: 1, pageSize: 100 });
@@ -399,8 +440,55 @@ async function handleEdit(row) {
     createForm.targetTable = row.targetTable;
     createForm.syncMode = row.syncMode;
     createForm.cronExpression = row.cronExpression || '';
+    createForm.schemaChangePolicy = row.schemaChangePolicy || 'WHITELIST';
+    await loadSourceColumnPolicies(row.sourceDatasourceId, row.sourceTable, row.columnPolicies, row.excludeColumns);
   } catch (e) {
     console.error(e);
+  }
+}
+
+async function loadSourceColumnPolicies(datasourceId, tableName, savedPolicies = [], legacyExcludeColumns = []) {
+  if (!datasourceId || !tableName) {
+    columnPolicyRows.value = [];
+    return;
+  }
+  columnMetaLoading.value = true;
+  try {
+    const res = await getSyncSourceColumns({
+      datasourceId,
+      tableName,
+      targetTable: createForm.targetTable || undefined,
+      syncMode: createForm.syncMode
+    });
+    const cols = res.data?.columns || [];
+    const savedMap = new Map();
+    for (const p of savedPolicies || []) {
+      if (p?.columnName) savedMap.set(p.columnName.toLowerCase(), p);
+    }
+    const legacyExcludedSet = new Set((legacyExcludeColumns || []).map(c => String(c).toLowerCase()));
+    columnPolicyRows.value = cols.map(col => {
+      const saved = savedMap.get(col.columnName.toLowerCase());
+      let action = col.recommendedAction || 'SYNC';
+      let maskRule = null;
+      if (col.primaryKey) {
+        action = 'SYNC';
+      } else if (saved) {
+        action = saved.action || 'SYNC';
+        maskRule = saved.maskRule || null;
+      } else if (savedPolicies && savedPolicies.length === 0 && legacyExcludedSet.has(col.columnName.toLowerCase())) {
+        action = 'EXCLUDE';
+      }
+      return {
+        ...col,
+        action,
+        maskRule
+      };
+    });
+  } catch (e) {
+    console.error(e);
+    columnPolicyRows.value = [];
+  } finally {
+    columnMetaLoading.value = false;
   }
 }
 
@@ -408,6 +496,7 @@ async function handleSourceDsChange(dsId) {
   createForm.sourceTable = '';
   createForm.targetTable = '';
   sourceTableList.value = [];
+  columnPolicyRows.value = [];
   if (!dsId) return;
   tableOptionsLoading.value = true;
   try {
@@ -423,6 +512,9 @@ async function handleSourceDsChange(dsId) {
 function handleSourceTableChange(tableName) {
   if (tableName) {
     createForm.targetTable = `datahub.${tableName}`;
+    loadSourceColumnPolicies(createForm.sourceDatasourceId, tableName);
+  } else {
+    columnPolicyRows.value = [];
   }
 }
 
@@ -433,24 +525,49 @@ function resetCreateForm() {
   createForm.targetTable = '';
   createForm.syncMode = 'cdc';
   createForm.cronExpression = '';
+  createForm.schemaChangePolicy = 'WHITELIST';
   sourceTableList.value = [];
+  columnPolicyRows.value = [];
   isEditMode.value = false;
   editingId.value = null;
+  editingOriginalStatus.value = '';
 }
 
 async function handleCreateOrUpdate() {
   // 校验失败时 validate() 会 reject 字段错误对象，须在此消化，避免冒泡到全局错误页
   const valid = await createFormRef.value.validate().catch(() => false);
   if (!valid) return;
+
+  if (isEditMode.value && (editingOriginalStatus.value === 'running' || editingOriginalStatus.value === 'syncing')) {
+    try {
+      await ElMessageBox.confirm(
+        '修改字段同步与脱敏策略后，保存将自动重启同步作业以生效（新规则仅作用于重启后的全量/增量写入，已落库历史数据不会自动回溯脱敏）。是否继续保存？',
+        '重启生效确认',
+        { confirmButtonText: '确认保存并重启', cancelButtonText: '取消', type: 'info' }
+      );
+    } catch {
+      return;
+    }
+  }
+
   createLoading.value = true;
   try {
+    const columnPolicies = columnPolicyRows.value.map(r => ({
+      columnName: r.columnName,
+      action: r.primaryKey ? 'SYNC' : r.action,
+      maskRule: r.action === 'MASK' ? r.maskRule || r.recommendedMaskRule || 'PHONE_MASK' : null,
+      sensitiveLevel: r.sensitiveLevel || 'NONE',
+      sensitiveTag: r.sensitiveTag || null
+    }));
     const payload = {
       name: createForm.name,
       sourceDatasourceId: createForm.sourceDatasourceId,
       sourceTable: createForm.sourceTable,
       targetTable: createForm.targetTable,
       syncMode: createForm.syncMode,
-      cronExpression: createForm.syncMode === 'batch' ? createForm.cronExpression : undefined
+      cronExpression: createForm.syncMode === 'batch' ? createForm.cronExpression : undefined,
+      schemaChangePolicy: createForm.schemaChangePolicy,
+      columnPolicies
     };
     if (isEditMode.value) {
       await updateSyncTask(editingId.value, payload);

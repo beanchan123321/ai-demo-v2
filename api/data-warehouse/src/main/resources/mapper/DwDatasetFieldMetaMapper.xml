@@ -10,6 +10,9 @@
         <result column="alias" property="alias"/>
         <result column="enum_values" property="enumValues"/>
         <result column="is_sensitive" property="isSensitive"/>
+        <result column="sensitive_level" property="sensitiveLevel"/>
+        <result column="is_masked" property="isMasked"/>
+        <result column="mask_rule" property="maskRule"/>
         <result column="is_indexed" property="isIndexed"/>
         <result column="description" property="description"/>
         <result column="semantic_role" property="semanticRole"/>
@@ -22,22 +25,25 @@
     </select>
 
     <insert id="insert">
-        INSERT INTO dw_dataset_field_meta (id, dataset_id, field_name, display_name, alias, enum_values, is_sensitive, is_indexed, description, semantic_role)
-        VALUES (#{id}, #{datasetId}, #{fieldName}, #{displayName}, #{alias}, #{enumValues}, #{isSensitive}, #{isIndexed}, #{description}, #{semanticRole})
+        INSERT INTO dw_dataset_field_meta (id, dataset_id, field_name, display_name, alias, enum_values, is_sensitive, sensitive_level, is_masked, mask_rule, is_indexed, description, semantic_role)
+        VALUES (#{id}, #{datasetId}, #{fieldName}, #{displayName}, #{alias}, #{enumValues}, #{isSensitive}, #{sensitiveLevel}, COALESCE(#{isMasked}, 0), #{maskRule}, #{isIndexed}, #{description}, #{semanticRole})
     </insert>
 
     <insert id="batchInsert">
-        INSERT INTO dw_dataset_field_meta (id, dataset_id, field_name, display_name, alias, enum_values, is_sensitive, is_indexed, description, semantic_role)
+        INSERT INTO dw_dataset_field_meta (id, dataset_id, field_name, display_name, alias, enum_values, is_sensitive, sensitive_level, is_masked, mask_rule, is_indexed, description, semantic_role)
         VALUES
         <foreach collection="list" item="item" separator=",">
             (#{item.id}, #{item.datasetId}, #{item.fieldName}, #{item.displayName}, #{item.alias},
-             #{item.enumValues}, #{item.isSensitive}, #{item.isIndexed}, #{item.description}, #{item.semanticRole})
+             #{item.enumValues}, #{item.isSensitive}, #{item.sensitiveLevel}, COALESCE(#{item.isMasked}, 0), #{item.maskRule}, #{item.isIndexed}, #{item.description}, #{item.semanticRole})
         </foreach>
         ON DUPLICATE KEY UPDATE
             display_name = VALUES(display_name),
             alias = VALUES(alias),
             enum_values = VALUES(enum_values),
             is_sensitive = VALUES(is_sensitive),
+            sensitive_level = COALESCE(VALUES(sensitive_level), sensitive_level),
+            is_masked = COALESCE(VALUES(is_masked), is_masked),
+            mask_rule = COALESCE(VALUES(mask_rule), mask_rule),
             is_indexed = VALUES(is_indexed),
             description = VALUES(description),
             semantic_role = COALESCE(VALUES(semantic_role), semantic_role),

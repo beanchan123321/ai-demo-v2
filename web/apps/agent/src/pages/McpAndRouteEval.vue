@@ -48,7 +48,24 @@
           </el-button>
         </div>
 
+        <AiMobileCardList
+          v-if="isMobile"
+          :data="mcpServers"
+          title-prop="name"
+          :status-prop="row => ({ label: row.enabled ? '已启用' : '已停用', type: row.enabled ? 'success' : 'info' })"
+          :fields="[
+            { label: '编码', prop: 'code' },
+            { label: '端点 URL', prop: 'endpointUrl' }
+          ]"
+          :row-actions="row => [
+            { key: 'sync', label: '同步工具', tone: 'primary', handler: () => handleSyncMcp(row) },
+            { key: 'edit', label: '编辑', tone: 'primary', handler: () => openMcpDialog(row) },
+            { key: 'delete', label: '删除', danger: true, handler: () => handleDeleteMcp(row) }
+          ]"
+          :show-pagination="false"
+        />
         <el-table
+          v-else
           :data="mcpServers"
           stripe
           style="width: 100%"
@@ -148,7 +165,19 @@
                 一键跑测
               </el-button>
             </div>
+            <AiMobileCardList
+              v-if="isMobile"
+              :data="evalCases"
+              title-prop="question"
+              :fields="[
+                { label: '期望 Agent', prop: 'expectedAgentCode' },
+                { label: '期望 Skill', prop: 'expectedSkillCode' }
+              ]"
+              :row-actions="row => [{ key: 'delete', label: '删除', danger: true, handler: () => handleDeleteCase(row) }]"
+              :show-pagination="false"
+            />
             <el-table
+              v-else
               :data="evalCases"
               stripe
               style="width: 100%"
@@ -198,7 +227,20 @@
             <h4 class="sub-title">
               历史跑测趋势
             </h4>
+            <AiMobileCardList
+              v-if="isMobile"
+              :data="evalRuns"
+              :title-prop="row => formatRunTime(row.createdAt)"
+              :fields="[
+                { label: '命中率', formatter: row => `${row.accuracy ?? '-'}%` },
+                { label: '通过/总数', formatter: row => `${row.passedCount ?? 0} / ${row.totalCount ?? 0}` }
+              ]"
+              :row-actions="row => [{ key: 'detail', label: '查看详情', tone: 'primary', handler: () => openRunDetail(row) }]"
+              :show-pagination="false"
+              @row-click="openRunDetail"
+            />
             <el-table
+              v-else
               :data="evalRuns"
               stripe
               class="eval-runs-table"
@@ -352,7 +394,24 @@
           </el-select>
         </div>
 
+        <AiMobileCardList
+          v-if="isMobile"
+          :data="filteredTools"
+          title-prop="name"
+          :status-prop="row => ({ label: row.enabled ? '启用' : '停用', type: row.enabled ? 'success' : 'info' })"
+          :fields="[
+            { label: '工具编码', prop: 'code' },
+            { label: '来源', prop: 'sourceType' },
+            { label: '风险等级', prop: 'riskLevel' }
+          ]"
+          :row-actions="row => [
+            { key: 'toggle', label: row.enabled ? '停用' : '启用', handler: () => handleToggleTool(row, !row.enabled) },
+            { key: 'edit', label: '编辑', tone: 'primary', visible: row.sourceType === 'REST', handler: () => openToolDialog(row) }
+          ]"
+          :show-pagination="false"
+        />
         <el-table
+          v-else
           :data="filteredTools"
           stripe
           style="width: 100%"
@@ -934,6 +993,9 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { ElMessageBox } from 'element-plus';
 import { notifyLongTask, notifySuccess, notifyWarning } from '@web/shared/utils/notify';
 import { Checked, Plus, Refresh, VideoPlay } from '@element-plus/icons-vue';
+import { AiMobileCardList, useIsMobile } from '@web/shared';
+
+const { isMobile } = useIsMobile();
 import {
   listMcpServers,
   saveMcpServer,
@@ -1557,5 +1619,18 @@ onMounted(loadAll);
 .diff-muted {
   font-size: 12px;
   color: var(--ai-text-muted);
+}
+
+@media (max-width: 767.98px) {
+  .page-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .eval-form-grid,
+  .eval-summary-grid,
+  .detail-diff-grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

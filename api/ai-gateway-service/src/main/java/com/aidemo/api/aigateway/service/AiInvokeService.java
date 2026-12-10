@@ -15,24 +15,38 @@ import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.prompt.Prompt;
+import org.springframework.ai.content.Media;
 import org.springframework.ai.embedding.Embedding;
 import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.ai.openai.OpenAiEmbeddingOptions;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.MediaType;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
+import org.springframework.util.MimeType;
+import org.springframework.util.MimeTypeUtils;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
 import reactor.core.publisher.Flux;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import java.net.URI;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Pattern;
 
 /**
  * 内部 AI 统一调用服务：集成护栏拦截、租户配额熔断、TraceId 透传与用量审计。
@@ -46,10 +60,155 @@ public class AiInvokeService {
     private static final String STATUS_BLOCKED = "BLOCKED";
     private static final int ERR_CODE_BAD_GATEWAY = 502;
 
+    private static final String POOL_INTERACTIVE = "interactive-chat";
+    private static final String POOL_RERANK_EMBED = "rerank-embed";
+    private static final String POOL_OFFLINE = "offline-semantic";
+    private static final Set<String> OFFLINE_BIZ_SCENES = Set.of(
+            "kb-kg-extract", "kb-wiki-synthesize", "kb-foreign-summary", "kb-vlm-parse"
+    );
+    private static final Pattern PARTIAL_CITATION_PATTERN = Pattern.compile("^\\[\\d*(?::\\d*)?$");
+    private static final int STREAM_WINDOW_TAIL = 64;
+    private static final int CITATION_HOLD_MAX = 48;
+
     private final DynamicModelFactory dynamicModelFactory;
     private final UsageLogService usageLogService;
     private final GuardrailService guardrailService;
     private final TenantQuotaService tenantQuotaService;
+    private volatile int maxTokensCap = 4096;
+    private volatile Semaphore interactiveChatSemaphore = new Semaphore(10);
+    private volatile Semaphore rerankEmbedSemaphore = new Semaphore(6);
+    private volatile Semaphore offlineSemanticSemaphore = new Semaphore(2);
+    private final ConcurrentHashMap<String, CircuitState> circuitStates = new ConcurrentHashMap<>();
+    private static final int CIRCUIT_BREAKER_THRESHOLD = 5;
+    private static final long CIRCUIT_OPEN_MS = 15_000L;
+    private static final long SLOT_WAIT_MS = 2_000L;
+    @Autowired(required = false)
+    private MeterRegistry meterRegistry;
+
+    private static final class CircuitState {
+        final AtomicInteger failures = new AtomicInteger(0);
+        volatile long openUntilMs = 0L;
+    }
+
+    @Value("${ai-gateway.local.max-tokens:4096}")
+    public void setMaxTokensCap(int maxTokensCap) {
+        if (maxTokensCap > 0) {
+            this.maxTokensCap = maxTokensCap;
+        }
+    }
+
+    @Value("${ai-gateway.local.interactive-concurrent-chats:10}")
+    public void setInteractiveConcurrentChats(int permits) {
+        if (permits > 0) {
+            this.interactiveChatSemaphore = new Semaphore(permits);
+        }
+    }
+
+    @Value("${ai-gateway.local.rerank-embed-concurrency:6}")
+    public void setRerankEmbedConcurrency(int permits) {
+        if (permits > 0) {
+            this.rerankEmbedSemaphore = new Semaphore(permits);
+        }
+    }
+
+    @Value("${ai-gateway.local.offline-semantic-concurrency:2}")
+    public void setOfflineSemanticConcurrency(int permits) {
+        if (permits > 0) {
+            this.offlineSemanticSemaphore = new Semaphore(permits);
+        }
+    }
+
+    /** 向后兼容单测设置并发上限（作用于 interactive-chat 池）。 */
+    public void setMaxConcurrentChats(int maxConcurrentChats) {
+        setInteractiveConcurrentChats(maxConcurrentChats);
+    }
+
+    private void checkCircuit(String logicCode) {
+        String key = StringUtils.hasText(logicCode) ? logicCode.trim() : "default";
+        CircuitState state = circuitStates.get(key);
+        if (state != null && System.currentTimeMillis() < state.openUntilMs) {
+            throw new BusinessException(503, "模型 [" + key + "] 熔断恢复中，请稍后重试");
+        }
+    }
+
+    private void acquireComputeSlot(String poolName, Semaphore pool, String logicCode) {
+        checkCircuit(logicCode);
+        try {
+            if (!pool.tryAcquire(SLOT_WAIT_MS, TimeUnit.MILLISECONDS)) {
+                recordPoolRejected(poolName);
+                throw new BusinessException(429, "算力池 [" + poolName + "] 繁忙，请稍后重试");
+            }
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new BusinessException(429, "本地模型排队被中断");
+        }
+    }
+
+    private void recordComputeSuccess(String logicCode) {
+        String key = StringUtils.hasText(logicCode) ? logicCode.trim() : "default";
+        CircuitState state = circuitStates.get(key);
+        if (state != null) {
+            state.failures.set(0);
+            state.openUntilMs = 0L;
+        }
+    }
+
+    private void recordComputeFailure(String logicCode) {
+        String key = StringUtils.hasText(logicCode) ? logicCode.trim() : "default";
+        CircuitState state = circuitStates.computeIfAbsent(key, k -> new CircuitState());
+        if (state.failures.incrementAndGet() >= CIRCUIT_BREAKER_THRESHOLD) {
+            state.openUntilMs = System.currentTimeMillis() + CIRCUIT_OPEN_MS;
+            recordCircuitOpen(key);
+            log.warn("模型 [{}] 连续失败达到阈值 {}，触发 {}ms 短熔断", key, CIRCUIT_BREAKER_THRESHOLD, CIRCUIT_OPEN_MS);
+        }
+    }
+
+    private void recordPoolRejected(String poolName) {
+        if (meterRegistry != null) {
+            Counter.builder("ai.gateway.pool.rejected").tag("pool", poolName).register(meterRegistry).increment();
+        }
+    }
+
+    private void recordCircuitOpen(String logicCode) {
+        if (meterRegistry != null) {
+            Counter.builder("ai.gateway.circuit.open").tag("logicCode", logicCode).register(meterRegistry).increment();
+        }
+    }
+
+    private boolean isOfflineRequest(String priority, String bizScene) {
+        if ("OFFLINE".equalsIgnoreCase(priority)) {
+            return true;
+        }
+        if ("INTERACTIVE".equalsIgnoreCase(priority)) {
+            return false;
+        }
+        return StringUtils.hasText(bizScene) && OFFLINE_BIZ_SCENES.contains(bizScene.trim());
+    }
+
+    /**
+     * 低频合成探活（max_tokens=1），用于检测本地 96GB 推理服务是否假死。
+     */
+    public boolean probeLocalModelHealth(long tenantId, String logicCode) {
+        try {
+            DynamicModelFactory.CachedChatEntry entry = dynamicModelFactory.getChatModel(tenantId, logicCode);
+            OpenAiChatOptions opts = OpenAiChatOptions.builder()
+                    .model(entry.config().getActualModelName())
+                    .maxTokens(1)
+                    .temperature(0.0)
+                    .build();
+            entry.model().call(new Prompt(List.of(new UserMessage("ping")), opts));
+            recordComputeSuccess(logicCode);
+            return true;
+        } catch (Exception ex) {
+            log.warn("本地模型合成探活失败: logicCode={}, err={}", logicCode, ex.getMessage());
+            recordComputeFailure(logicCode);
+            return false;
+        }
+    }
+
+    private void releaseComputeSlot(Semaphore pool) {
+        pool.release();
+    }
 
     /**
      * 简化构造器：使用空护栏与空配额（测试或无治理场景）。
@@ -97,8 +256,11 @@ public class AiInvokeService {
                                    EmbeddingRequest req) {
         long start = System.currentTimeMillis();
         String actualModel = null;
+        boolean slotAcquired = false;
         try {
             checkTenantQuota(tenantId);
+            acquireComputeSlot(POOL_RERANK_EMBED, rerankEmbedSemaphore, req.getLogicCode());
+            slotAcquired = true;
             DynamicModelFactory.CachedEmbeddingEntry entry =
                     dynamicModelFactory.getEmbeddingModel(tenantId, req.getLogicCode());
             actualModel = entry.config().getActualModelName();
@@ -117,17 +279,27 @@ public class AiInvokeService {
             int totalTokens = totalTokensOf(embedUsage);
             recordTokenUsage(tenantId, totalTokens);
             long latencyMs = System.currentTimeMillis() - start;
+            recordComputeSuccess(req.getLogicCode());
             usageLogService.recordAsync(tenantId, traceId, callerService, bizScene, req.getLogicCode(),
                     actualModel, totalTokens, 0, latencyMs, STATUS_SUCCESS, null);
             log.info("AI Embedding 调用完成: tenantId={}, traceId={}, logicCode={}, model={}, tokens={}, latencyMs={}",
                     tenantId, traceId, req.getLogicCode(), actualModel, totalTokens, latencyMs);
             return new EmbeddingResponse(actualModel, vectors, totalTokens);
+        } catch (BusinessException ex) {
+            recordFailure(new AuditContext(tenantId, traceId, callerService, bizScene,
+                    req.getLogicCode(), actualModel, start), ex);
+            throw ex;
         } catch (RuntimeException ex) {
+            recordComputeFailure(req.getLogicCode());
             log.warn("AI Embedding 调用失败: tenantId={}, traceId={}, logicCode={}, err={}",
                     tenantId, traceId, req.getLogicCode(), ex.getMessage());
             recordFailure(new AuditContext(tenantId, traceId, callerService, bizScene,
                     req.getLogicCode(), actualModel, start), ex);
             throw ex;
+        } finally {
+            if (slotAcquired) {
+                releaseComputeSlot(rerankEmbedSemaphore);
+            }
         }
     }
 
@@ -146,11 +318,26 @@ public class AiInvokeService {
                                        String callerService,
                                        String bizScene,
                                        ChatCompletionRequest req) {
+        return chat(tenantId, traceId, callerService, bizScene, null, req);
+    }
+
+    public ChatCompletionResponse chat(Long tenantId,
+                                       String traceId,
+                                       String callerService,
+                                       String bizScene,
+                                       String priority,
+                                       ChatCompletionRequest req) {
         long start = System.currentTimeMillis();
         String actualModel = null;
+        boolean offline = isOfflineRequest(priority, bizScene);
+        Semaphore pool = offline ? offlineSemanticSemaphore : interactiveChatSemaphore;
+        String poolName = offline ? POOL_OFFLINE : POOL_INTERACTIVE;
+        boolean slotAcquired = false;
         try {
             checkTenantQuota(tenantId);
             checkGuardrailInput(tenantId, traceId, callerService, bizScene, req, start);
+            acquireComputeSlot(poolName, pool, req.getLogicCode());
+            slotAcquired = true;
             DynamicModelFactory.CachedChatEntry entry =
                     dynamicModelFactory.getChatModel(tenantId, req.getLogicCode());
             actualModel = entry.config().getActualModelName();
@@ -170,10 +357,11 @@ public class AiInvokeService {
             totalTokensUsed += outputTokens;
             recordTokenUsage(tenantId, totalTokensUsed);
             long latencyMs = System.currentTimeMillis() - start;
+            recordComputeSuccess(req.getLogicCode());
             usageLogService.recordAsync(tenantId, traceId, callerService, bizScene, req.getLogicCode(),
                     actualModel, inputTokens, outputTokens, latencyMs, STATUS_SUCCESS, null);
-            log.info("AI Chat 调用完成: tenantId={}, traceId={}, logicCode={}, model={}, inTokens={}, outTokens={}, latencyMs={}",
-                    tenantId, traceId, req.getLogicCode(), actualModel, inputTokens, outputTokens, latencyMs);
+            log.info("AI Chat 调用完成: tenantId={}, traceId={}, logicCode={}, pool={}, model={}, inTokens={}, outTokens={}, latencyMs={}",
+                    tenantId, traceId, req.getLogicCode(), poolName, actualModel, inputTokens, outputTokens, latencyMs);
             return new ChatCompletionResponse(actualModel, safeContent, inputTokens, outputTokens);
         } catch (BusinessException ex) {
             log.warn("AI Chat 业务阻断: tenantId={}, traceId={}, logicCode={}, reason={}",
@@ -184,47 +372,142 @@ public class AiInvokeService {
             }
             throw ex;
         } catch (RuntimeException ex) {
+            recordComputeFailure(req.getLogicCode());
             log.error("AI Chat 调用异常: tenantId={}, traceId={}, logicCode={}",
                     tenantId, traceId, req.getLogicCode(), ex);
             recordFailure(new AuditContext(tenantId, traceId, callerService, bizScene,
                     req.getLogicCode(), actualModel, start), ex);
             throw ex;
+        } finally {
+            if (slotAcquired) {
+                releaseComputeSlot(pool);
+            }
         }
     }
 
     /**
-     * 流式调用 Chat 模型（SSE），逐块脱敏并在完成/失败时审计。
-     *
-     * @param tenantId 租户 ID
-     * @param traceId 追踪 ID
-     * @param callerService 调用方服务标识
-     * @param bizScene 业务场景标识
-     * @param req Chat 请求
-     * @return SSE 事件流
+     * 流式调用 Chat 模型（SSE），逐块脱敏并在完成/失败/取消时可靠释放信号量。
      */
     public Flux<ServerSentEvent<String>> stream(Long tenantId,
                                                 String traceId,
                                                 String callerService,
                                                 String bizScene,
                                                 ChatCompletionRequest req) {
+        return stream(tenantId, traceId, callerService, bizScene, null, req);
+    }
+
+    public Flux<ServerSentEvent<String>> stream(Long tenantId,
+                                                String traceId,
+                                                String callerService,
+                                                String bizScene,
+                                                String priority,
+                                                ChatCompletionRequest req) {
         long start = System.currentTimeMillis();
         checkTenantQuota(tenantId);
         checkGuardrailInput(tenantId, traceId, callerService, bizScene, req, start);
-        DynamicModelFactory.CachedChatEntry entry =
-                dynamicModelFactory.getChatModel(tenantId, req.getLogicCode());
-        String actualModel = entry.config().getActualModelName();
-        Prompt prompt = buildPrompt(actualModel, req);
-        AtomicInteger inputTokens = new AtomicInteger(0);
-        AtomicInteger outputTokens = new AtomicInteger(0);
+        boolean offline = isOfflineRequest(priority, bizScene);
+        Semaphore pool = offline ? offlineSemanticSemaphore : interactiveChatSemaphore;
+        String poolName = offline ? POOL_OFFLINE : POOL_INTERACTIVE;
+        acquireComputeSlot(poolName, pool, req.getLogicCode());
+        AtomicBoolean slotReleased = new AtomicBoolean(false);
+        try {
+            DynamicModelFactory.CachedChatEntry entry =
+                    dynamicModelFactory.getChatModel(tenantId, req.getLogicCode());
+            String actualModel = entry.config().getActualModelName();
+            Prompt prompt = buildPrompt(actualModel, req);
+            AtomicInteger inputTokens = new AtomicInteger(0);
+            AtomicInteger outputTokens = new AtomicInteger(0);
+            StringBuilder windowBuffer = new StringBuilder();
+            final int windowTail = STREAM_WINDOW_TAIL;
 
-        return entry.model().stream(prompt)
-                .map(resp -> toDeltaEvent(resp, inputTokens, outputTokens))
-                .doOnComplete(() -> completeStream(new StreamCompletion(tenantId, traceId, callerService,
-                        bizScene, req.getLogicCode(), actualModel, inputTokens, outputTokens, start)))
-                .doOnError(err -> usageLogService.recordAsync(
-                        tenantId, traceId, callerService, bizScene, req.getLogicCode(),
-                        actualModel, 0, 0,
-                        System.currentTimeMillis() - start, STATUS_FAILED, err.getMessage()));
+            return entry.model().stream(prompt)
+                    .map(resp -> toWindowedDeltaEvent(resp, inputTokens, outputTokens, windowBuffer, windowTail))
+                    .concatWith(Flux.defer(() -> {
+                        String tail = flushWindowBuffer(windowBuffer);
+                        if (tail.isEmpty()) {
+                            return Flux.empty();
+                        }
+                        return Flux.just(ServerSentEvent.<String>builder().event("delta").data(tail).build());
+                    }))
+                    .doOnComplete(() -> {
+                        recordComputeSuccess(req.getLogicCode());
+                        completeStream(new StreamCompletion(tenantId, traceId, callerService,
+                                bizScene, req.getLogicCode(), actualModel, inputTokens, outputTokens, start));
+                    })
+                    .doOnError(err -> {
+                        recordComputeFailure(req.getLogicCode());
+                        usageLogService.recordAsync(
+                                tenantId, traceId, callerService, bizScene, req.getLogicCode(),
+                                actualModel, 0, 0,
+                                System.currentTimeMillis() - start, STATUS_FAILED, err.getMessage());
+                    })
+                    .doFinally(signal -> {
+                        if (slotReleased.compareAndSet(false, true)) {
+                            releaseComputeSlot(pool);
+                        }
+                    });
+        } catch (RuntimeException ex) {
+            if (slotReleased.compareAndSet(false, true)) {
+                releaseComputeSlot(pool);
+            }
+            if (!(ex instanceof BusinessException)) {
+                recordComputeFailure(req.getLogicCode());
+            }
+            throw ex;
+        }
+    }
+
+    private ServerSentEvent<String> toWindowedDeltaEvent(ChatResponse resp,
+                                                         AtomicInteger inputTokens,
+                                                         AtomicInteger outputTokens,
+                                                         StringBuilder windowBuffer,
+                                                         int windowTail) {
+        Usage usage = resp.getMetadata() != null ? resp.getMetadata().getUsage() : null;
+        if (promptTokensOf(usage) > 0) {
+            inputTokens.set(promptTokensOf(usage));
+        }
+        if (completionTokensOf(usage) > 0) {
+            outputTokens.set(completionTokensOf(usage));
+        }
+        String chunk = textOf(resp);
+        String emitText = "";
+        if (chunk != null && !chunk.isEmpty()) {
+            synchronized (windowBuffer) {
+                windowBuffer.append(chunk);
+                if (windowBuffer.length() > windowTail) {
+                    String safe = sanitize(windowBuffer.toString());
+                    int emitLen = Math.max(0, safe.length() - windowTail);
+                    if (emitLen > 0) {
+                        int lastOpen = safe.lastIndexOf('[', emitLen - 1);
+                        int lastClose = safe.lastIndexOf(']', emitLen - 1);
+                        if (lastOpen > lastClose && (safe.length() - lastOpen) <= CITATION_HOLD_MAX) {
+                            String candidate = safe.substring(lastOpen, emitLen);
+                            if (PARTIAL_CITATION_PATTERN.matcher(candidate).matches()) {
+                                emitLen = lastOpen;
+                            }
+                        }
+                    }
+                    emitText = safe.substring(0, emitLen);
+                    windowBuffer.setLength(0);
+                    windowBuffer.append(safe.substring(emitLen));
+                }
+            }
+        }
+        return ServerSentEvent.<String>builder()
+                .event("delta")
+                .data(emitText)
+                .build();
+    }
+
+    private String flushWindowBuffer(StringBuilder windowBuffer) {
+        synchronized (windowBuffer) {
+            if (windowBuffer.isEmpty()) {
+                return "";
+            }
+            String safe = sanitize(windowBuffer.toString());
+            windowBuffer.setLength(0);
+            return safe;
+        }
     }
 
     /**
@@ -260,8 +543,11 @@ public class AiInvokeService {
                                  RerankRequest req) {
         long start = System.currentTimeMillis();
         String actualModel = null;
+        boolean slotAcquired = false;
         try {
             checkTenantQuota(tenantId);
+            acquireComputeSlot(POOL_RERANK_EMBED, rerankEmbedSemaphore, req.getLogicCode());
+            slotAcquired = true;
             DynamicModelFactory.RerankTarget target =
                     dynamicModelFactory.getRerankTarget(tenantId, req.getLogicCode());
             actualModel = target.config().getActualModelName();
@@ -281,13 +567,23 @@ public class AiInvokeService {
                     .limit(topN)
                     .toList();
 
+            recordComputeSuccess(req.getLogicCode());
             usageLogService.recordAsync(tenantId, traceId, callerService, bizScene, req.getLogicCode(),
                     actualModel, 0, 0, System.currentTimeMillis() - start, STATUS_SUCCESS, null);
             return new RerankResponse(actualModel, items);
-        } catch (RuntimeException ex) {
+        } catch (BusinessException ex) {
             recordFailure(new AuditContext(tenantId, traceId, callerService, bizScene,
                     req.getLogicCode(), actualModel, start), ex);
             throw ex;
+        } catch (RuntimeException ex) {
+            recordComputeFailure(req.getLogicCode());
+            recordFailure(new AuditContext(tenantId, traceId, callerService, bizScene,
+                    req.getLogicCode(), actualModel, start), ex);
+            throw ex;
+        } finally {
+            if (slotAcquired) {
+                releaseComputeSlot(rerankEmbedSemaphore);
+            }
         }
     }
 
@@ -453,23 +749,63 @@ public class AiInvokeService {
         List<Message> messages = new ArrayList<>();
         String sysPrompt = req.getSystemPrompt();
         if (StringUtils.hasText(req.getJsonSchema())) {
-            String schemaHint = "\n请严格只输出符合以下 JSON Schema 的纯 JSON 对象，禁止输出 ```json 代码块或任何额外解释：\n"
-                    + req.getJsonSchema();
+            String schemaHint = "\nOutput valid JSON strictly matching the response schema.";
             sysPrompt = buildSysPrompt(sysPrompt, schemaHint);
         }
         if (StringUtils.hasText(sysPrompt)) {
             messages.add(new SystemMessage(sysPrompt));
         }
-        messages.add(new UserMessage(req.getUserPrompt()));
+        messages.add(buildUserMessage(req));
 
         OpenAiChatOptions.Builder optBuilder = OpenAiChatOptions.builder().model(actualModel);
         if (req.getTemperature() != null) {
             optBuilder.temperature(req.getTemperature());
         }
+        optBuilder.maxTokens(maxTokensCap);
         if (StringUtils.hasText(req.getJsonSchema())) {
             optBuilder.outputSchema(req.getJsonSchema());
         }
         return new Prompt(messages, optBuilder.build());
+    }
+
+    private static UserMessage buildUserMessage(ChatCompletionRequest req) {
+        if (req.getImageUrls() == null || req.getImageUrls().isEmpty()) {
+            return new UserMessage(req.getUserPrompt());
+        }
+        List<Media> mediaList = new ArrayList<>();
+        for (String url : req.getImageUrls()) {
+            if (!StringUtils.hasText(url)) {
+                continue;
+            }
+            Media media = parseImageMedia(url.trim());
+            if (media != null) {
+                mediaList.add(media);
+            }
+        }
+        if (mediaList.isEmpty()) {
+            return new UserMessage(req.getUserPrompt());
+        }
+        return UserMessage.builder()
+                .text(req.getUserPrompt())
+                .media(mediaList)
+                .build();
+    }
+
+    private static Media parseImageMedia(String url) {
+        if (url.startsWith("data:")) {
+            int commaIdx = url.indexOf(',');
+            if (commaIdx <= 5) {
+                return null;
+            }
+            String meta = url.substring(5, commaIdx);
+            String mimePart = meta.contains(";") ? meta.substring(0, meta.indexOf(';')) : meta;
+            MimeType mimeType = StringUtils.hasText(mimePart)
+                    ? MimeTypeUtils.parseMimeType(mimePart)
+                    : MimeTypeUtils.IMAGE_PNG;
+            byte[] decoded = Base64.getDecoder().decode(url.substring(commaIdx + 1));
+            return Media.builder().mimeType(mimeType).data(decoded).build();
+        }
+        return Media.builder().mimeType(MimeTypeUtils.IMAGE_PNG).data(URI.create(url)).build();
     }
 
     private static String buildSysPrompt(String sysPrompt, String schemaHint) {

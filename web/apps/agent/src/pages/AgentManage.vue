@@ -99,7 +99,25 @@
       </div>
 
       <div v-else class="ai-card-tech table-wrap">
-        <el-table :data="list" stripe style="width: 100%">
+        <AiMobileCardList
+          v-if="isMobile"
+          :data="list"
+          title-prop="name"
+          :status-prop="row => ({ label: row.enabled ? '已启用' : '已停用', type: row.enabled ? 'success' : 'info' })"
+          :fields="[
+            { label: '编码', prop: 'code' },
+            { label: '角色', prop: 'roleType' },
+            { label: '模型别名', prop: 'modelAlias' },
+            { label: '步数限额', prop: 'maxSteps' }
+          ]"
+          :row-actions="row => [
+            { key: 'toggle', label: row.enabled ? '停用' : '启用', handler: () => handleToggle(row, !row.enabled) },
+            { key: 'edit', label: '编辑', tone: 'primary', handler: () => openEditor(row) },
+            { key: 'delete', label: '删除', danger: true, handler: () => handleDelete(row) }
+          ]"
+          :show-pagination="false"
+        />
+        <el-table v-else :data="list" stripe style="width: 100%">
           <el-table-column prop="code" label="编码" min-width="160" show-overflow-tooltip />
           <el-table-column prop="name" label="名称" min-width="150" show-overflow-tooltip />
           <el-table-column label="角色" width="130">
@@ -233,6 +251,9 @@ import { onMounted, reactive, ref, watch } from 'vue';
 import { ElMessageBox } from 'element-plus';
 import { notifySuccess } from '@web/shared/utils/notify';
 import { Plus, Refresh } from '@element-plus/icons-vue';
+import { AiMobileCardList, useIsMobile } from '@web/shared';
+
+const { isMobile } = useIsMobile();
 import {
   listAgents,
   createAgent,

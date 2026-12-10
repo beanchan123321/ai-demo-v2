@@ -41,6 +41,7 @@ public class AgentQueryRewriteService {
     private static final String QUESTION_PLACEHOLDER = "{question}";
     private static final String THRESHOLD_PLACEHOLDER = "{threshold}";
     private static final String MAX_CANDIDATES_PLACEHOLDER = "{maxCandidates}";
+    private static final String TODAY_PLACEHOLDER = "{today}";
 
     /** 输出契约：与评测集共用同一份资源，避免线上与评测各写一份 schema 而漂移。 */
     private static final String SCHEMA_RESOURCE = "/agent/intent-rewrite-schema.json";
@@ -125,7 +126,9 @@ public class AgentQueryRewriteService {
         return prompt
                 .replace(THRESHOLD_PLACEHOLDER, String.valueOf(properties.getRewriteConfidenceThreshold()))
                 .replace(MAX_CANDIDATES_PLACEHOLDER,
-                        String.valueOf(properties.getIntent().getMaxCandidateOptions()));
+                        String.valueOf(properties.getIntent().getMaxCandidateOptions()))
+                .replace(TODAY_PLACEHOLDER,
+                        java.time.LocalDate.now(java.time.ZoneId.of("Asia/Shanghai")).toString());
     }
 
     private String buildUserPrompt(List<String> recentMessages, String question, boolean hasHistory) {

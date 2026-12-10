@@ -74,20 +74,21 @@
             <Expand v-else />
           </el-icon>
           
-          <el-breadcrumb separator="/" class="header-breadcrumb">
+          <el-breadcrumb v-if="!isMobile" separator="/" class="header-breadcrumb">
             <el-breadcrumb-item v-for="item in breadcrumbs" :key="item.path">
               {{ item.title }}
             </el-breadcrumb-item>
           </el-breadcrumb>
+          <span v-else class="mobile-page-title">{{ currentPageTitle }}</span>
         </div>
         <div class="header-right">
           
-          <el-button v-if="isFlushMain" size="small" style="margin-right: 16px" @click="exitCockpitTick++">
+          <el-button v-if="isFlushMain" size="small" style="margin-right: 8px" @click="exitCockpitTick++">
             进入工作台
           </el-button>
           <!-- 语言切换 -->
           
-          <el-dropdown trigger="hover" @command="goShortcut" style="margin-right: 16px">
+          <el-dropdown v-if="!isMobile" trigger="hover" @command="goShortcut" style="margin-right: 16px">
             <span class="quick-entry-trigger" title="快捷功能">
               <el-icon :size="18"><Menu /></el-icon>
             </span>
@@ -281,7 +282,7 @@ const screenWidth = ref(typeof window !== 'undefined' ? window.innerWidth : 1280
 const sidebarExpandedWidthValue = computed(() => Math.min(248, Math.max(208, screenWidth.value * 0.194)));
 const sidebarExpandedWidth = computed(() => `${sidebarExpandedWidthValue.value}px`);
 const desktopMenuInset = computed(() => `${Math.min(16, Math.max(10, sidebarExpandedWidthValue.value * 0.0645))}px`);
-const mobileDrawerWidthValue = computed(() => Math.min(248, screenWidth.value * 0.84));
+const mobileDrawerWidthValue = computed(() => Math.min(280, Math.round(screenWidth.value * 0.8)));
 const mobileDrawerWidth = computed(() => `${mobileDrawerWidthValue.value}px`);
 const mobileMenuInset = computed(() => `${Math.min(16, Math.max(10, mobileDrawerWidthValue.value * 0.0645))}px`);
 
@@ -444,6 +445,13 @@ const breadcrumbs = computed(() => {
   }
 
   return items.length ? items : [{ title: '首页', path: '/dashboard' }];
+});
+
+const currentPageTitle = computed(() => {
+  const title = route.meta?.breadcrumb || route.meta?.title;
+  if (typeof title === 'string' && title) return title;
+  const last = breadcrumbs.value[breadcrumbs.value.length - 1];
+  return last?.title || sysConfigStore.name || '首页';
 });
 
 function toggleCollapse() {
@@ -645,6 +653,7 @@ function handleCommand(cmd) {
 }
 .layout-container {
   height: 100vh;
+  height: 100dvh;
   /* 多皮肤规范 Phase 0（2026-11-15）：此处原有的 --el-color-primary 系列已删除，
      主色令牌唯一事实源 = styles/tokens.css 的 :root（FS-02：组件作用域禁止覆盖 --el-*）。
      原地弹窗与 append-to-body 弹层统一由 :root 级联取色，不再出现"半绿半蓝"。 */
@@ -806,15 +815,41 @@ function handleCommand(cmd) {
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 767.98px) {
   .layout-header {
     padding: 0 var(--ai-space-3);
   }
   .header-left {
     gap: var(--ai-space-2);
+    min-width: 0;
+    flex: 1;
   }
-  .header-breadcrumb {
+  .collapse-btn {
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .mobile-page-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: var(--ai-font-size-lg);
+    font-weight: var(--ai-font-weight-strong);
+    color: var(--ai-text-primary);
+  }
+  .header-right {
+    gap: var(--ai-space-2);
+    flex-shrink: 0;
+  }
+  .user-name {
     display: none;
+  }
+  .layout-main {
+    padding: var(--ai-space-3);
+    padding-bottom: calc(var(--ai-space-4) + env(safe-area-inset-bottom));
   }
 }
 

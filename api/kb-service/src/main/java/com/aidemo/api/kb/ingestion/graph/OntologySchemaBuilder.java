@@ -38,7 +38,11 @@ public class OntologySchemaBuilder {
     private final OntRelationMapper ontRelationMapper;
     private final ObjectMapper objectMapper;
 
-    public record OntologySnapshot(String jsonSchema, String promptDescription, boolean empty) {}
+    public record OntologySnapshot(String jsonSchema, String promptDescription, boolean empty, Set<String> allowedClassCodes) {
+        public OntologySnapshot(String jsonSchema, String promptDescription, boolean empty) {
+            this(jsonSchema, promptDescription, empty, Set.of());
+        }
+    }
 
     public OntologySnapshot buildForTenant(long tenantId) {
         List<OntClass> approvedClasses = ontClassMapper.selectAll(tenantId).stream()
@@ -81,7 +85,7 @@ public class OntologySchemaBuilder {
         }
 
         String schemaJson = buildJsonSchema(classCodes, relationCodes);
-        return new OntologySnapshot(schemaJson, desc.toString(), false);
+        return new OntologySnapshot(schemaJson, desc.toString(), false, Set.copyOf(classCodes));
     }
 
     private String buildJsonSchema(List<String> classCodes, List<String> relationCodes) {

@@ -1,0 +1,68 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-285",
+  "from": "main_orchestrator",
+  "to": "vue_developer",
+  "execution_mode": "STANDARD",
+  "status": "PASS",
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-128",
+    "story_key": null,
+    "task_key": "ADV-285",
+    "status": "DONE",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-07T20:54:00+08:00",
+    "verification": "eslint 0 errors/warnings + @web/kb build + ai-v2-web healthy",
+    "duplicate_check": "JQL project=ADV search returned no open duplicate for kb/documents SYNCED/NONE or kb/rag-debug timeout"
+  },
+  "goal": "修复知识库文档管理页历史 SYNCED/NONE 状态展示与重试入口，以及 RAG 检索调试接口 15s 默认超时问题",
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "web/apps/kb/src/pages/KbDocumentManage.vue",
+      "expected": "fastSyncMeta 将 SYNCED 与 INDEXED 均映射为「已索引」；wikiStatus/graphStatus 为 NONE 时亦显示「重试语义加工」按钮"
+    },
+    {
+      "id": "AC-2",
+      "input": "web/packages/shared/src/utils/request.js",
+      "expected": "getTimeoutByUrl 对 kb/retrieval/debug 返回 60000ms 超时，避免 RAG 调试在 15s 被前端误中止"
+    },
+    {
+      "id": "AC-3",
+      "input": "npm run lint + npm run test:unit + @web/kb build + ai-v2-web 容器重建",
+      "expected": "ESLint、共享单测与构建零报错通过，localhost:3000 容器更新为最新构建产物"
+    }
+  ],
+  "scope": {
+    "write": [
+      "web/apps/kb/src/pages/KbDocumentManage.vue",
+      "web/packages/shared/src/utils/request.js"
+    ],
+    "forbidden": [
+      "api/**",
+      "common/**",
+      "gateway/**",
+      "ops/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    "web/apps/kb/src/pages/KbDocumentManage.vue",
+    "web/packages/shared/src/utils/request.js"
+  ],
+  "verify": [
+    "npm run lint",
+    "npm run test:unit",
+    "npm --workspace=@web/kb run build"
+  ],
+  "workflow": "vue-feature-change",
+  "standards": [
+    {
+      "id": "STD-FRONTEND",
+      "version": "1.0.4",
+      "status": "APPROVED"
+    }
+  ],
+  "status": "IN_PROGRESS"
+}

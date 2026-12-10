@@ -97,4 +97,68 @@ class KbRetrievalDebugServiceTest {
         assertThrows(BusinessException.class, () -> service.debug(
                 new KbRetrievalDebugService.DebugReq(999L, "测试", 5, null, null, null, null)));
     }
+
+    @Test
+    void debugAllVisibleBases_shouldUseHybridWhenEnabled() {
+        properties.getEs().setEnabled(true);
+        com.aidemo.api.kb.retrieval.dto.RetrievalDtos.RetrievalContext ctx =
+                new com.aidemo.api.kb.retrieval.dto.RetrievalDtos.RetrievalContext();
+        ctx.setMergedPassages(List.of(new com.aidemo.api.kb.retrieval.dto.RetrievalDtos.MergedPassage(
+                200L, List.of(301L), 0, 100, "系统管理员每周至少登录系统检查 4 天")));
+        when(retrievalService.retrieve(eq(TENANT), org.mockito.ArgumentMatchers.any(), isNull(), isNull(), eq("企业员工每周登录要求")))
+                .thenReturn(ctx);
+
+        var resp = service.debug(new KbRetrievalDebugService.DebugReq(
+                null, "企业员工每周登录要求", 5, null, null, false, null));
+
+        assertEquals("HYBRID", resp.mode());
+        assertFalse(resp.hits().isEmpty());
+        assertEquals(301L, resp.hits().getFirst().chunkId());
+    }
+
+    @Test
+    void debugAllVisibleBases_fallbackShouldMatchChineseBigrams() {
+        properties.getEs().setEnabled(false);
+        properties.getMilvus().setEnabled(false);
+        when(kbBaseService.visibleBaseIds(TENANT)).thenReturn(List.of(100L));
+
+        KbDocument doc = new KbDocument();
+        doc.setId(201L);
+        doc.setKbId(100L);
+        doc.setTitle("系统管理规范");
+        when(documentMapper.selectInsightDocs(eq(TENANT), eq(List.of(100L)), isNull())).thenReturn(List.of(doc));
+
+        KbChunk c1 = new KbChunk();
+        c1.setId(302L);
+        c1.setDocId(201L);
+        c1.setContent("1. 系统管理员（SYS_ADMIN）：每周至少登录系统检查 4 天。");
+        when(chunkMapper.selectByDoc(TENANT, 201L)).thenReturn(List.of(c1));
+
+        var resp = service.debug(new KbRetrievalDebugService.DebugReq(
+                null, "你了解企业员工每周登录要求吗", 5, null, null, false, null));
+
+        assertEquals("DB_FALLBACK", resp.mode());
+        assertFalse(resp.hits().isEmpty(), "2-gram 滑窗兜底应命中包含每周/登录的切片");
+        assertEquals(302L, resp.hits().getFirst().chunkId());
+    }
+
+    @Test
+    void debugAllVisibleBases_shouldSurfaceTier1WikiShortCircuitHits() {
+        properties.getEs().setEnabled(true);
+        com.aidemo.api.kb.retrieval.dto.RetrievalDtos.RetrievalContext ctx =
+                new com.aidemo.api.kb.retrieval.dto.RetrievalDtos.RetrievalContext();
+        ctx.setWikiHits(List.of(new com.aidemo.api.kb.retrieval.dto.RetrievalDtos.WikiHit(
+                501L, "系统管理规范", "各角色每周登录频次要求", 0.92)));
+        ctx.setMergedPassages(List.of());
+        when(retrievalService.retrieve(eq(TENANT), org.mockito.ArgumentMatchers.any(), isNull(), isNull(), eq("每周登录要求")))
+                .thenReturn(ctx);
+
+        var resp = service.debug(new KbRetrievalDebugService.DebugReq(
+                null, "每周登录要求", 5, null, null, false, null));
+
+        assertEquals("HYBRID", resp.mode());
+        assertFalse(resp.hits().isEmpty());
+        assertEquals("WIKI_TIER1", resp.hits().getFirst().source());
+        assertEquals("系统管理规范", resp.hits().getFirst().docTitle());
+    }
 }

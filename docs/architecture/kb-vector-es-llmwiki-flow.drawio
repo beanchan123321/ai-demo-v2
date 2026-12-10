@@ -1,0 +1,587 @@
+<?xml version='1.0' encoding='utf-8'?>
+<mxfile host="app.diagrams.net" agent="Antigravity" version="24.7.17">
+  <diagram id="kb-vector-es-llmwiki-flow" name="知识库全链路(向量化-ES-LLMWiki-在线检索推理)">
+    <mxGraphModel dx="1800" dy="1100" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3900" pageHeight="3700" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="lane1" value="泳道 1：文档接入、审批流状态机与文本分块预处理" style="swimlane;horizontal=0;whiteSpace=wrap;html=1;startSize=44;fontStyle=1;fontSize=13;collapsible=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="40" y="40" width="3700" height="640" as="geometry" />
+        </mxCell>
+        <mxCell id="lane2" value="泳道 2：三路异步/并行构建（Milvus 向量化 + ES 倒排 + LLM Wiki）" style="swimlane;horizontal=0;whiteSpace=wrap;html=1;startSize=44;fontStyle=1;fontSize=13;collapsible=0;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="40" y="700" width="3700" height="820" as="geometry" />
+        </mxCell>
+        <mxCell id="lane3" value="泳道 3：在线提问预处理、安全护栏与意图路由" style="swimlane;horizontal=0;whiteSpace=wrap;html=1;startSize=44;fontStyle=1;fontSize=13;collapsible=0;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="40" y="1540" width="3700" height="600" as="geometry" />
+        </mxCell>
+        <mxCell id="lane4" value="泳道 4：Wiki 优先检索、Milvus/ES 混合兜底、窗口合并与 RRF/Rerank" style="swimlane;horizontal=0;whiteSpace=wrap;html=1;startSize=44;fontStyle=1;fontSize=13;collapsible=0;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="40" y="2160" width="3700" height="740" as="geometry" />
+        </mxCell>
+        <mxCell id="lane5" value="泳道 5：上下文编排、LLM 推理生成、后置校验与 Trace 闭环" style="swimlane;horizontal=0;whiteSpace=wrap;html=1;startSize=44;fontStyle=1;fontSize=13;collapsible=0;fillColor=#f5f5f5;strokeColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="40" y="2920" width="3700" height="620" as="geometry" />
+        </mxCell>
+        <mxCell id="n1_upload" value="文档上传/创建/新版替换&#10;(KbDocumentService#upload / newVersion)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=50;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;fontStyle=1;" vertex="1" parent="lane1">
+          <mxGeometry x="70" y="230" width="210" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="n1_del_arc" value="文档删除/归档/过期/替换旧版&#10;软删MySQL并投递高优清理任务&#10;(KbDocumentService#delete / archive / expire)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="lane1">
+          <mxGeometry x="70" y="440" width="230" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="n1_sec" value="魔数/大小校验+VLM/Word合并单元格解析&#10;SHA-256/SimHash防重(同族标题拆分防误判)&#10;(FileSecurityValidator / VariantScopeExtractor)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="lane1">
+          <mxGeometry x="340" y="225" width="230" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="n1_dup_chk" value="同Hash且!overwrite&#10;或近重复命中?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;" vertex="1" parent="lane1">
+          <mxGeometry x="620" y="215" width="150" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="n1_dup_err" value="拦截: 409 文件重复冲突&#10;(BusinessException 409)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;fontStyle=1;" vertex="1" parent="lane1">
+          <mxGeometry x="615" y="40" width="160" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="n1_draft" value="落库 kb_document (DRAFT)&#10;提交审批 -&gt; PENDING&#10;(ApprovalService#submit)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="lane1">
+          <mxGeometry x="830" y="227" width="200" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n1_app_dec" value="审批动作与状态机?&#10;(ApprovalStateMachine#next)" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;" vertex="1" parent="lane1">
+          <mxGeometry x="1080" y="215" width="160" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="n1_rej_err" value="驳回 -&gt; REJECTED&#10;(comment非空校验)&#10;(ApprovalService#reject)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;fontStyle=1;" vertex="1" parent="lane1">
+          <mxGeometry x="1075" y="40" width="170" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="n1_cas" value="CAS更新状态为APPROVED?&#10;(DocApprovalTarget#casStatus)" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;" vertex="1" parent="lane1">
+          <mxGeometry x="1300" y="215" width="170" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="n1_cas_err" value="并发冲突: 409 终止&#10;(BusinessException 409)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;fontStyle=1;" vertex="1" parent="lane1">
+          <mxGeometry x="1305" y="40" width="160" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="n1_event" value="发布 KbApprovedEvent&#10;事务AFTER_COMMIT异步监听&#10;(KbIngestionListener#onKbApproved)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="lane1">
+          <mxGeometry x="1530" y="227" width="220" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n1_dual_chk" value="dualLaneDispatcher&#10;已启用且bizType==DOC?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;" vertex="1" parent="lane1">
+          <mxGeometry x="1810" y="215" width="170" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="n1_legacy_fb" value="回退同步四库摄取&#10;(KbIngestionOrchestrator#ingestApprovedDocument)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="lane1">
+          <mxGeometry x="1785" y="440" width="220" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="n1_dispatch" value="落库 kb_async_task (幂等键)&#10;投递 RocketMQ 快/慢双通道&#10;(KbDualLaneDispatcher#dispatchApprovedDoc)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="lane1">
+          <mxGeometry x="2040" y="222" width="230" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n1_clean" value="置SYNCING(保留旧切片零黑洞)&#10;责任链清洗+SimHash+抽取topic/scope&#10;(KbIngestionOrchestrator#ingestFastIndex)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="lane1">
+          <mxGeometry x="2330" y="217" width="240" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="n1_empty_chk" value="清洗后文本&#10;StringUtils.hasText?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;" vertex="1" parent="lane1">
+          <mxGeometry x="2630" y="215" width="150" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="n1_empty_ok" value="空文本直接置 INDEXED&#10;(updateSyncError INDEXED)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="lane1">
+          <mxGeometry x="2620" y="40" width="170" height="56" as="geometry" />
+        </mxCell>
+        <mxCell id="n1_lang_chk" value="非低密度且&#10;isMostlyForeignLanguage?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;" vertex="1" parent="lane1">
+          <mxGeometry x="2840" y="215" width="170" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="n1_zh_sum" value="调网关生成中文摘要索引&#10;拼接 [中文摘要索引]&#10;(generateForeignSummaryZh)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="lane1">
+          <mxGeometry x="2835" y="440" width="180" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="n1_chunk_chk" value="chunk.strategy ==&#10;MARKDOWN_STRUCTURE?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;" vertex="1" parent="lane1">
+          <mxGeometry x="3070" y="215" width="170" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="n1_md_chunk" value="三段式自适应切片(&lt;500/500~2k/&gt;2k)&#10;代码块原子保护+表格表头补全+LIST重叠&#10;(MarkdownStructureChunker#split)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="lane1">
+          <mxGeometry x="3055" y="40" width="200" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n1_win_chunk" value="软标点滑窗切片(300/40/±300)&#10;计算 windowStart/windowEnd&#10;(WindowTextChunker#split)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="lane1">
+          <mxGeometry x="3050" y="440" width="210" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="n1_filter" value="拼接section_path上下文前缀+过滤落盘&#10;计算aclMode与permBucketHash&#10;(ContextualTextBuilder / ChunkQualityFilter)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=11;" vertex="1" parent="lane1">
+          <mxGeometry x="3310" y="222" width="230" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n1_mysql" value="MySQL: kb_document&#10;kb_chunk / kb_async_task" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;fontStyle=1;" vertex="1" parent="lane1">
+          <mxGeometry x="3350" y="440" width="150" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="n2_fast_mq" value="快通道消费 (50%多租户公平调度)&#10;CAS租约抢占(lease_expire_at/locked_by)&#10;支持 DOC_INGEST/CLEANUP/ACL_SYNC" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="lane2">
+          <mxGeometry x="70" y="150" width="220" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="n2_claim_chk" value="抢占成功&#10;(claimed == 1)?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;" vertex="1" parent="lane2">
+          <mxGeometry x="350" y="137" width="140" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="n2_skip_idem" value="幂等跳过重复消息&#10;(KbDualLaneDispatcher#executeTask)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="lane2">
+          <mxGeometry x="335" y="20" width="170" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="n2_type_chk" value="taskType ==&#10;DOC_CLEANUP?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;" vertex="1" parent="lane2">
+          <mxGeometry x="550" y="137" width="150" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="n2_cleanup_exec" value="并行清理 Milvus/ES/Neo4j&#10;置 sync_status=NONE + 清缓存&#10;(cleanupDocExternalIndexes)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="lane2">
+          <mxGeometry x="515" y="295" width="220" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="n2_embed" value="分批(64)调网关 Embedding&#10;96G GPU rerank-embed 信号量+独立熔断&#10;(AiGatewayClient#embed -&gt; AiInvokeService)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="lane2">
+          <mxGeometry x="760" y="147" width="250" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="n2_vec_chk" value="vectors!=null &amp;&amp; size==chunks.size&#10;&amp;&amp; 模型版本==activeModelVersion?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;" vertex="1" parent="lane2">
+          <mxGeometry x="1070" y="135" width="200" height="98" as="geometry" />
+        </mxCell>
+        <mxCell id="n2_milvus" value="并行路1: Milvus Upsert (COSINE)&#10;含topic/scope与两层ACL标量字段&#10;(MilvusVectorWriter#upsertChunks)" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;fontStyle=1;" vertex="1" parent="lane2">
+          <mxGeometry x="1340" y="75" width="230" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="n2_es" value="并行路2: ES Bulk (code_identifier_analyzer)&#10;RefreshPolicy.WAIT_FOR/FALSE+别名蓝绿切流&#10;(EsIndexWriter#indexChunks)" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;fontStyle=1;" vertex="1" parent="lane2">
+          <mxGeometry x="1340" y="220" width="230" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="n2_par_join" value="虚拟线程并行等待&#10;CompletableFuture.allOf().join()&#10;(writeVectorStores)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="lane2">
+          <mxGeometry x="1640" y="147" width="210" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="n2_fast_done" value="零黑洞清历史版本(deleteByDocExceptVersion)&#10;同scope旧版DEPRECATED+递增kb:acl:ver&#10;(deprecatePreviousVersionsByBizEntity)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="lane2">
+          <mxGeometry x="1920" y="147" width="240" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="n2_fast_err" value="快通道异常: 租约到期自动回收(lease_expire_at)&#10;指数退避(Max=5-&gt;DEAD, Micrometer指标告警)&#10;60s补偿+人工重放(/tasks/dead/replay)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;fontStyle=1;" vertex="1" parent="lane2">
+          <mxGeometry x="1320" y="345" width="280" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="n2_reconcile" value="300s 游标分页幽灵对账(无2000上限)&#10;清理 Milvus/ES/Neo4j 孤儿切片&#10;(reconcileTenantOrphans / listIndexedDocIdsPage)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="lane2">
+          <mxGeometry x="1670" y="355" width="260" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="n2_slow_mq" value="慢通道消费 (Max=2 保护GPU)&#10;(KbSlowSemanticConsumer#onMessage&#10;KbIngestionOrchestrator#ingestSlowSemantic)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="lane2">
+          <mxGeometry x="70" y="560" width="240" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="n2_density_chk" value="chunks非空 &amp;&amp;&#10;!density.skipGraphAndWiki()?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;" vertex="1" parent="lane2">
+          <mxGeometry x="370" y="550" width="190" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="n2_skip_slow" value="置 graph_status=SKIPPED&#10;wiki_status=SKIPPED" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="lane2">
+          <mxGeometry x="375" y="720" width="180" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="n2_graph" value="3块合并抽取 Neo4j 知识图谱&#10;+ ES 实体消歧 (失败仅标FAILED不回滚)&#10;(extractAndWriteGraph -&gt; Neo4jGraphWriter)" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;fontStyle=1;" vertex="1" parent="lane2">
+          <mxGeometry x="630" y="560" width="250" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="n2_wiki_dedup" value="ES kb_wiki_idx 主题查重&#10;+ permBucketHash 隔离匹配&#10;(WikiSynthesizerService#synthesizeAndSync)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="lane2">
+          <mxGeometry x="950" y="560" width="240" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="n2_wiki_exist" value="存在已有&#10;kb_wiki_page?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;" vertex="1" parent="lane2">
+          <mxGeometry x="1250" y="550" width="150" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="n2_wiki_new" value="调网关 wiki-synthesizer 创建&#10;AI_AUTO / ACTIVE / APPROVED&#10;(WikiSynthesizerService#createNewWiki)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="lane2">
+          <mxGeometry x="1470" y="480" width="230" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="n2_wiki_merge" value="按(topic_key, scope_key)分区增量融合&#10;生成多变体对比表+乐观锁重试(Max=3)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="lane2">
+          <mxGeometry x="1470" y="635" width="230" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="n2_conflict_chk" value="HUMAN_LOCKED ||&#10;hasConflict?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;" vertex="1" parent="lane2">
+          <mxGeometry x="1770" y="622" width="160" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="n2_wiki_draft" value="写入草稿与冲突明细&#10;needReview=true, DRAFT_CONFLICT&#10;(待人工审批后写ES)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;" vertex="1" parent="lane2">
+          <mxGeometry x="2000" y="550" width="220" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="n2_wiki_es" value="关联 kb_doc_wiki_rel&#10;写入 ES kb_wiki_idx (ACTIVE)&#10;(EsWikiIndexWriter#indexWikiPage)" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;fontStyle=1;" vertex="1" parent="lane2">
+          <mxGeometry x="2000" y="690" width="220" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="n2_slow_err" value="慢通道异常: wiki_status=FAILED&#10;wikiRetryCount+1, 绝不回滚快通道&#10;异步任务指数退避重试(Max=5)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;fontStyle=1;" vertex="1" parent="lane2">
+          <mxGeometry x="2000" y="420" width="230" height="72" as="geometry" />
+        </mxCell>
+        <mxCell id="n3_chat_in" value="SSE 对话请求进入 (虚拟线程)&#10;生成/透传 X-Trace-Id&#10;(KbChatService#streamChat)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=50;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=11;fontStyle=1;" vertex="1" parent="lane3">
+          <mxGeometry x="70" y="230" width="220" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="n3_coref" value="加载最近3轮历史+话题切换门禁&#10;无指代词且无实体重叠不强行改写&#10;(CoreferenceResolver#resolve)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="lane3">
+          <mxGeometry x="350" y="227" width="230" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="n3_guard" value="网关前置护栏 &amp; 租户配额&#10;越狱正则/违禁词校验&#10;(GuardrailService#checkInput&#10;TenantQuotaService)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="lane3">
+          <mxGeometry x="640" y="222" width="210" height="84" as="geometry" />
+        </mxCell>
+        <mxCell id="n3_guard_err" value="护栏/配额拦截: 400/429&#10;BLOCKED 终止请求" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;fontStyle=1;" vertex="1" parent="lane3">
+          <mxGeometry x="665" y="35" width="160" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="n3_l1" value="L1 意图初筛 (规则 + intent-fast)&#10;异常降级为 COMPLEX_QA&#10;(IntentFunnelService#analyze)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="lane3">
+          <mxGeometry x="910" y="227" width="220" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="n3_chat_chk" value="L1 == CHITCHAT?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;" vertex="1" parent="lane3">
+          <mxGeometry x="1190" y="217" width="150" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="n3_chitchat" value="闲聊短路: pathMode=FAST&#10;选用 chat-fast 模型直出" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="lane3">
+          <mxGeometry x="1180" y="35" width="170" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n3_l2" value="L2语义路由(保留否定词不得/除了/仅限)&#10;3态路由+targetScopeKeys+queryShape&#10;(IntentFunnelService#routeL2)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="lane3">
+          <mxGeometry x="1410" y="220" width="250" height="88" as="geometry" />
+        </mxCell>
+        <mxCell id="n3_scope" value="两层ACL标量下推(acl_mode/roles/org_scope)&#10;替代IN列表爆炸(&gt;2000文档零报错)&#10;(KbRetrievalService#resolveScopedAccess)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="lane3">
+          <mxGeometry x="1720" y="230" width="220" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="n3_scope_chk" value="scopedAccess&#10;.emptyAccess()?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;" vertex="1" parent="lane3">
+          <mxGeometry x="2000" y="217" width="150" height="94" as="geometry" />
+        </mxCell>
+        <mxCell id="n3_scope_err" value="无权限: 直接返回空上下文&#10;(emptyAccess 阻断)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;fontStyle=1;" vertex="1" parent="lane3">
+          <mxGeometry x="1990" y="35" width="170" height="58" as="geometry" />
+        </mxCell>
+        <mxCell id="n3_cache_chk" value="语义缓存命中?&#10;(tenantId+permissionHash&#10;KbSemanticCacheService#get)" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;" vertex="1" parent="lane3">
+          <mxGeometry x="2220" y="212" width="180" height="104" as="geometry" />
+        </mxCell>
+        <mxCell id="n3_cache_hit" value="semanticCacheHit=true&#10;直接复用缓存 RetrievalContext" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;" vertex="1" parent="lane3">
+          <mxGeometry x="2215" y="420" width="190" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="n4_tier1" value="第一梯队并发 (虚拟线程, 3000ms)&#10;ES kb_wiki_idx(语义校准) + Neo4j子图&#10;多变体(topic_key/scope_key)碰撞澄清" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="lane4">
+          <mxGeometry x="70" y="225" width="250" height="86" as="geometry" />
+        </mxCell>
+        <mxCell id="n4_wiki_chk" value="Wiki命中 &amp;&amp; score&gt;=0.78&#10;&amp;&amp; !intent.isNeedDetail()?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;" vertex="1" parent="lane4">
+          <mxGeometry x="380" y="215" width="190" height="104" as="geometry" />
+        </mxCell>
+        <mxCell id="n4_wiki_sc" value="Wiki 高分短路 (wikiShortCircuit=true)&#10;pathMode=FAST (chat-fast)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="lane4">
+          <mxGeometry x="380" y="35" width="190" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="n4_tier2" value="第二梯队并发 (虚拟线程, 3000ms)&#10;ES BM25(.code型号加权)+Milvus向量&#10;COMPARISON 启用 Per-Doc Quota 配额" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="lane4">
+          <mxGeometry x="640" y="225" width="270" height="86" as="geometry" />
+        </mxCell>
+        <mxCell id="n4_fb_chk" value="实体前置过滤双空&#10;(bm25==0 &amp;&amp; vec==0)?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;" vertex="1" parent="lane4">
+          <mxGeometry x="970" y="217" width="170" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="n4_fb_exec" value="entityFilterFallback=true&#10;去掉实体过滤+标题加权/核心主语重查" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="lane4">
+          <mxGeometry x="955" y="440" width="200" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="n4_rrf" value="RRF 融合排序 (rrfK=60)&#10;过滤非ACTIVE文档 + 本体绑定加权&#10;(fuseRrf / filterActiveCandidates)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="lane4">
+          <mxGeometry x="1210" y="232" width="230" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="n4_empty_chk" value="(bm25==0 &amp;&amp; vec==0 || rrf空)&#10;&amp;&amp; wikiHits空?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;" vertex="1" parent="lane4">
+          <mxGeometry x="1500" y="217" width="190" height="104" as="geometry" />
+        </mxCell>
+        <mxCell id="n4_empty_rej" value="空召回短路拒答 (rejected=true)&#10;写 kb_knowledge_gap (SHA-256聚合)&#10;禁止调用大模型推理" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;fontStyle=1;" vertex="1" parent="lane4">
+          <mxGeometry x="1490" y="35" width="210" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="n4_rerank_chk" value="shouldRerank?&#10;(candidates非空即触发, 含1~5条)" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;" vertex="1" parent="lane4">
+          <mxGeometry x="1750" y="220" width="190" height="98" as="geometry" />
+        </mxCell>
+        <mxCell id="n4_rerank" value="450字核心切片调网关 Rerank (3000ms)&#10;降级触发 BM25 覆盖度(&gt;=0.5)防空泛误召回&#10;(applyRerankWithScore)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="lane4">
+          <mxGeometry x="2000" y="228" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="n4_thresh_chk" value="scored? topScore&lt;0.35 :&#10;(!vec空 &amp;&amp; maxVecScore&lt;0.35)&#10;&amp;&amp; titleHits空 &amp;&amp; wikiHits空?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;" vertex="1" parent="lane4">
+          <mxGeometry x="2310" y="212" width="210" height="112" as="geometry" />
+        </mxCell>
+        <mxCell id="n4_reject" value="触发低分拒答 (rejected=true)&#10;写知识缺口表 kb_knowledge_gap&#10;(recordKnowledgeGap)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;fontStyle=1;" vertex="1" parent="lane4">
+          <mxGeometry x="2320" y="35" width="190" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="n4_mmr" value="核心content MMR去重(0.70)+同文档阻尼&#10;歧义熵检测(&gt;=1.45) + 交叉引用扩展&#10;Lost-in-the-Middle 首尾重排" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="lane4">
+          <mxGeometry x="2590" y="222" width="250" height="92" as="geometry" />
+        </mxCell>
+        <mxCell id="n4_merge" value="按 docId 分组 + windowStart/End&#10;合并相邻/重叠 900字上下文窗口&#10;(WindowIntervalMerger#merge)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=11;" vertex="1" parent="lane4">
+          <mxGeometry x="2910" y="227" width="230" height="82" as="geometry" />
+        </mxCell>
+        <mxCell id="n5_prompt" value="组装 &lt;document id=&quot;docId:chunkId&quot;&gt; 边界&#10;PromptInjectionCleaner + 6000 Token 预算裁剪&#10;防串台/否定保留/冲突/[docId:chunkId]规则" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;" vertex="1" parent="lane5">
+          <mxGeometry x="70" y="215" width="270" height="86" as="geometry" />
+        </mxCell>
+        <mxCell id="n5_state_chk" value="rejected ||&#10;needClarify?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=11;fontStyle=1;" vertex="1" parent="lane5">
+          <mxGeometry x="410" y="207" width="150" height="100" as="geometry" />
+        </mxCell>
+        <mxCell id="n5_reject_msg" value="SSE 输出固定拒答话术:&#10;当前知识库未收录相关内容&#10;(禁止调用 AiInvokeService)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;fontStyle=1;" vertex="1" parent="lane5">
+          <mxGeometry x="385" y="35" width="200" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="n5_clarify_msg" value="SSE 输出多主题澄清反问&#10;(buildClarifyPromptMessage)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;" vertex="1" parent="lane5">
+          <mxGeometry x="385" y="430" width="200" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="n5_llm" value="流式调用 ai-gateway (chat-fast/strong)&#10;并发信号量(16) + 连续5次失败熔断15s&#10;(AiGatewayClient#streamChat -&gt; AiInvokeService#stream)" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;fontStyle=1;" vertex="1" parent="lane5">
+          <mxGeometry x="640" y="215" width="270" height="86" as="geometry" />
+        </mxCell>
+        <mxCell id="n5_out_guard" value="32字符滑动窗口后置安全脱敏&#10;手机号/身份证/API Key/SystemPrompt过滤&#10;(AiInvokeService#toWindowedDeltaEvent&#10;GuardrailService#sanitizeOutput)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;" vertex="1" parent="lane5">
+          <mxGeometry x="980" y="215" width="260" height="86" as="geometry" />
+        </mxCell>
+        <mxCell id="n5_sse" value="SSE 逐片推送 delta 事件&#10;(KbChatService#sendEvent)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;" vertex="1" parent="lane5">
+          <mxGeometry x="1310" y="227" width="200" height="64" as="geometry" />
+        </mxCell>
+        <mxCell id="n5_cite_chk" value="校验 [docId:chunkId] 引用一致性&#10;输出 citationVerified / invalidCitations&#10;(verifyCitationConsistency)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;" vertex="1" parent="lane5">
+          <mxGeometry x="1580" y="222" width="220" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="n5_persist" value="落库 ASSISTANT 消息 + citationsJson&#10;SSE 推送 citations &amp; trace&#10;(persistMessage / emitter.complete)" style="rounded=1;whiteSpace=wrap;html=1;arcSize=12;fillColor=#f5f5f5;strokeColor=#666666;fontSize=11;" vertex="1" parent="lane5">
+          <mxGeometry x="1870" y="222" width="230" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="n5_trace" value="全链路 RAG Trace 落库(含rerankDegraded)&#10;&amp; AI 用量审计&#10;(KbRagTraceService#recordTrace)" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=11;fontStyle=1;" vertex="1" parent="lane5">
+          <mxGeometry x="2170" y="222" width="240" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="n5_stream_err" value="流式异常捕获: emitter.completeWithError&#10;finally 清理 TraceContext&#10;(UsageLogService 记录 FAILED)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=11;fontStyle=1;" vertex="1" parent="lane5">
+          <mxGeometry x="1300" y="430" width="240" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane1" source="n1_upload" target="n1_sec">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane1" source="n1_sec" target="n1_dup_chk">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_3" value="Yes" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#b85450;fontColor=#b85450;dashed=1;" edge="1" parent="lane1" source="n1_dup_chk" target="n1_dup_err">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_4" value="No" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#2d7600;fontColor=#2d7600;" edge="1" parent="lane1" source="n1_dup_chk" target="n1_draft">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane1" source="n1_draft" target="n1_app_dec">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_6" value="REJECT" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#b85450;fontColor=#b85450;dashed=1;" edge="1" parent="lane1" source="n1_app_dec" target="n1_rej_err">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_7" value="APPROVE" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#2d7600;fontColor=#2d7600;" edge="1" parent="lane1" source="n1_app_dec" target="n1_cas">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_8" value="False (冲突)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#b85450;fontColor=#b85450;dashed=1;" edge="1" parent="lane1" source="n1_cas" target="n1_cas_err">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_9" value="True" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#2d7600;fontColor=#2d7600;" edge="1" parent="lane1" source="n1_cas" target="n1_event">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_10" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane1" source="n1_event" target="n1_dual_chk">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_11" value="No (回退)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#994c00;fontColor=#994c00;" edge="1" parent="lane1" source="n1_dual_chk" target="n1_legacy_fb">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_12" value="Yes" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#2d7600;fontColor=#2d7600;" edge="1" parent="lane1" source="n1_dual_chk" target="n1_dispatch">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_13" value="FAST通道" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane1" source="n1_dispatch" target="n1_clean">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_14" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane1" source="n1_clean" target="n1_empty_chk">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_15" value="False (空)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#994c00;fontColor=#994c00;" edge="1" parent="lane1" source="n1_empty_chk" target="n1_empty_ok">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_16" value="True" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#2d7600;fontColor=#2d7600;" edge="1" parent="lane1" source="n1_empty_chk" target="n1_lang_chk">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_17" value="True (外文)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane1" source="n1_lang_chk" target="n1_zh_sum">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_18" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane1" source="n1_zh_sum" target="n1_chunk_chk">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_19" value="False" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane1" source="n1_lang_chk" target="n1_chunk_chk">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_20" value="Yes" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#2d7600;fontColor=#2d7600;" edge="1" parent="lane1" source="n1_chunk_chk" target="n1_md_chunk">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_21" value="No (降级)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#994c00;fontColor=#994c00;" edge="1" parent="lane1" source="n1_chunk_chk" target="n1_win_chunk">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_22" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane1" source="n1_md_chunk" target="n1_filter">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_23" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane1" source="n1_win_chunk" target="n1_filter">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_24" value="落盘" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane1" source="n1_filter" target="n1_mysql">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_2_cleanup" value="TYPE_DOC_CLEANUP" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n1_del_arc" target="n2_fast_mq">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_2_fast" value="TOPIC_FAST" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n1_filter" target="n2_fast_mq">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_2_slow" value="TOPIC_SLOW" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n1_dispatch" target="n2_slow_mq">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane2" source="n2_fast_mq" target="n2_claim_chk">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_2" value="No (0)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#994c00;fontColor=#994c00;" edge="1" parent="lane2" source="n2_claim_chk" target="n2_skip_idem">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_3" value="Yes (1)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#2d7600;fontColor=#2d7600;" edge="1" parent="lane2" source="n2_claim_chk" target="n2_type_chk">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_3b" value="Yes (清理)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#994c00;fontColor=#994c00;" edge="1" parent="lane2" source="n2_type_chk" target="n2_cleanup_exec">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_3c" value="No (DOC_INGEST)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#2d7600;fontColor=#2d7600;" edge="1" parent="lane2" source="n2_type_chk" target="n2_embed">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane2" source="n2_embed" target="n2_vec_chk">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_5" value="True (并行1)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#2d7600;fontColor=#2d7600;" edge="1" parent="lane2" source="n2_vec_chk" target="n2_milvus">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_5b" value="True (并行2)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#2d7600;fontColor=#2d7600;" edge="1" parent="lane2" source="n2_vec_chk" target="n2_es">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_6" value="False (异常)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#b85450;fontColor=#b85450;dashed=1;" edge="1" parent="lane2" source="n2_vec_chk" target="n2_fast_err">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_7" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#2d7600;fontColor=#2d7600;" edge="1" parent="lane2" source="n2_milvus" target="n2_par_join">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_7b" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#2d7600;fontColor=#2d7600;" edge="1" parent="lane2" source="n2_es" target="n2_par_join">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_8" value="全部成功" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#2d7600;fontColor=#2d7600;" edge="1" parent="lane2" source="n2_par_join" target="n2_fast_done">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_9" value="任一异常" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#b85450;fontColor=#b85450;dashed=1;" edge="1" parent="lane2" source="n2_par_join" target="n2_fast_err">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_11" value="游标对账" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane2" source="n2_fast_err" target="n2_reconcile">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_12" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane2" source="n2_slow_mq" target="n2_density_chk">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_13" value="False (跳过)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#994c00;fontColor=#994c00;" edge="1" parent="lane2" source="n2_density_chk" target="n2_skip_slow">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_14" value="True" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#2d7600;fontColor=#2d7600;" edge="1" parent="lane2" source="n2_density_chk" target="n2_graph">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_15" value="图谱完成/异常继续" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane2" source="n2_graph" target="n2_wiki_dedup">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_16" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane2" source="n2_wiki_dedup" target="n2_wiki_exist">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_17" value="No (新建)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#994c00;fontColor=#994c00;" edge="1" parent="lane2" source="n2_wiki_exist" target="n2_wiki_new">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_18" value="Yes (合并)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#2d7600;fontColor=#2d7600;" edge="1" parent="lane2" source="n2_wiki_exist" target="n2_wiki_merge">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_19" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane2" source="n2_wiki_new" target="n2_wiki_es">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_20" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane2" source="n2_wiki_merge" target="n2_conflict_chk">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_21" value="409乐观锁/异常" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#b85450;fontColor=#b85450;dashed=1;" edge="1" parent="lane2" source="n2_wiki_merge" target="n2_slow_err">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_22" value="Yes (待复核)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#994c00;fontColor=#994c00;" edge="1" parent="lane2" source="n2_conflict_chk" target="n2_wiki_draft">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_23" value="No (自动生效)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#2d7600;fontColor=#2d7600;" edge="1" parent="lane2" source="n2_conflict_chk" target="n2_wiki_es">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3_1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane3" source="n3_chat_in" target="n3_coref">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3_2" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane3" source="n3_coref" target="n3_guard">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3_3" value="BLOCKED" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#b85450;fontColor=#b85450;dashed=1;" edge="1" parent="lane3" source="n3_guard" target="n3_guard_err">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3_4" value="Pass" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#2d7600;fontColor=#2d7600;" edge="1" parent="lane3" source="n3_guard" target="n3_l1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3_5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane3" source="n3_l1" target="n3_chat_chk">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3_6" value="Yes" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#2d7600;fontColor=#2d7600;" edge="1" parent="lane3" source="n3_chat_chk" target="n3_chitchat">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3_7" value="No" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#994c00;fontColor=#994c00;" edge="1" parent="lane3" source="n3_chat_chk" target="n3_l2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3_8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane3" source="n3_l2" target="n3_scope">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3_9" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane3" source="n3_scope" target="n3_scope_chk">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3_10" value="Yes (无权)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#b85450;fontColor=#b85450;dashed=1;" edge="1" parent="lane3" source="n3_scope_chk" target="n3_scope_err">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3_11" value="No" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#2d7600;fontColor=#2d7600;" edge="1" parent="lane3" source="n3_scope_chk" target="n3_cache_chk">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3_12" value="Yes (命中)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#2d7600;fontColor=#2d7600;" edge="1" parent="lane3" source="n3_cache_chk" target="n3_cache_hit">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3_4_go" value="No (未命中)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#994c00;fontColor=#994c00;" edge="1" parent="1" source="n3_cache_chk" target="n4_tier1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3_5_chitchat" value="闲聊直出" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n3_chitchat" target="n5_prompt">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3_5_cache" value="复用上下文" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n3_cache_hit" target="n5_prompt">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4_1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane4" source="n4_tier1" target="n4_wiki_chk">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4_2" value="Yes (短路)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#2d7600;fontColor=#2d7600;" edge="1" parent="lane4" source="n4_wiki_chk" target="n4_wiki_sc">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4_3" value="No (Fallback)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#994c00;fontColor=#994c00;" edge="1" parent="lane4" source="n4_wiki_chk" target="n4_tier2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4_4" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane4" source="n4_tier2" target="n4_fb_chk">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4_5" value="Yes (双空)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#994c00;fontColor=#994c00;" edge="1" parent="lane4" source="n4_fb_chk" target="n4_fb_exec">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4_6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane4" source="n4_fb_exec" target="n4_rrf">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4_7" value="No (有召回)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#2d7600;fontColor=#2d7600;" edge="1" parent="lane4" source="n4_fb_chk" target="n4_rrf">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4_8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane4" source="n4_rrf" target="n4_empty_chk">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4_8b" value="Yes (空召回)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#b85450;fontColor=#b85450;dashed=1;" edge="1" parent="lane4" source="n4_empty_chk" target="n4_empty_rej">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4_8c" value="No (有有效候选)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#2d7600;fontColor=#2d7600;" edge="1" parent="lane4" source="n4_empty_chk" target="n4_rerank_chk">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4_9" value="True" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#2d7600;fontColor=#2d7600;" edge="1" parent="lane4" source="n4_rerank_chk" target="n4_rerank">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4_11" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane4" source="n4_rerank" target="n4_thresh_chk">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4_12" value="True (&lt;0.35)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#b85450;fontColor=#b85450;dashed=1;" edge="1" parent="lane4" source="n4_thresh_chk" target="n4_reject">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4_13" value="False (&gt;=0.35)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#2d7600;fontColor=#2d7600;" edge="1" parent="lane4" source="n4_thresh_chk" target="n4_mmr">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4_14" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane4" source="n4_mmr" target="n4_merge">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4_5_sc" value="Wiki上下文" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n4_wiki_sc" target="n5_prompt">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4_5_er" value="rejected=true" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#b85450;fontColor=#b85450;dashed=1;" edge="1" parent="1" source="n4_empty_rej" target="n5_prompt">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4_5_rej" value="rejected=true" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#b85450;fontColor=#b85450;dashed=1;" edge="1" parent="1" source="n4_reject" target="n5_prompt">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4_5_merge" value="MergedPassage" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="n4_merge" target="n5_prompt">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5_1" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane5" source="n5_prompt" target="n5_state_chk">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5_2" value="rejected" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#b85450;fontColor=#b85450;dashed=1;" edge="1" parent="lane5" source="n5_state_chk" target="n5_reject_msg">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5_3" value="needClarify" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#994c00;fontColor=#994c00;" edge="1" parent="lane5" source="n5_state_chk" target="n5_clarify_msg">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5_4" value="False (正常生成)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#2d7600;fontColor=#2d7600;" edge="1" parent="lane5" source="n5_state_chk" target="n5_llm">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5_5" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane5" source="n5_llm" target="n5_out_guard">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5_6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane5" source="n5_out_guard" target="n5_sse">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5_7" value="stream完成" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane5" source="n5_sse" target="n5_cite_chk">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5_8" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane5" source="n5_cite_chk" target="n5_persist">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5_9" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane5" source="n5_persist" target="n5_trace">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5_10" value="catch异常" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;strokeColor=#b85450;fontColor=#b85450;dashed=1;" edge="1" parent="lane5" source="n5_llm" target="n5_stream_err">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5_11" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane5" source="n5_reject_msg" target="n5_cite_chk">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5_12" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;fontSize=11;labelBackgroundColor=#ffffff;" edge="1" parent="lane5" source="n5_clarify_msg" target="n5_cite_chk">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

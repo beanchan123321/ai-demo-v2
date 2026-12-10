@@ -48,6 +48,11 @@ ai-gateway:
   # AES-256-GCM 密钥（32 字符或 Base64 编码 32 字节），严禁硬编码；未注入时由启动阶段检查或报错
   aes-key: ${AI_GATEWAY_AES_KEY:}
   default-tenant-id: ${AI_GATEWAY_DEFAULT_TENANT_ID:1}
+  local:
+    max-tokens: ${AI_GW_LOCAL_MAX_TOKENS:4096}
+    interactive-concurrent-chats: ${AI_GW_INTERACTIVE_CONCURRENCY:10}
+    rerank-embed-concurrency: ${AI_GW_RERANK_EMBED_CONCURRENCY:6}
+    offline-semantic-concurrency: ${AI_GW_OFFLINE_CONCURRENCY:2}
 
 management:
   endpoints:

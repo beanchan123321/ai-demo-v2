@@ -12,6 +12,8 @@ import com.aidemo.api.kb.ingestion.store.VectorStoreWriter;
 import com.aidemo.common.exception.BusinessException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
@@ -29,6 +31,8 @@ import java.util.concurrent.atomic.AtomicReference;
 @RequiredArgsConstructor
 public class EmbeddingBlueGreenService {
 
+    public static final String REDIS_KEY_ACTIVE_COLLECTION = "kb:embedding:active:collection";
+    public static final String REDIS_KEY_ACTIVE_MODEL_VERSION = "kb:embedding:active:model_version";
     private static final String BIZ_SCENE_EMBED = "kb-chunk-embed";
 
     private final KbDocumentMapper documentMapper;
@@ -38,7 +42,16 @@ public class EmbeddingBlueGreenService {
     private final VectorStoreWriter vectorStoreWriter;
     private final IngestionProperties properties;
 
+    @Autowired(required = false)
+    private StringRedisTemplate stringRedisTemplate;
+
     private final AtomicReference<BlueGreenStatus> lastStatus = new AtomicReference<>();
+
+    public record ActiveEmbeddingConfig(String collection, String modelVersion) {}
+
+    public void setStringRedisTemplate(StringRedisTemplate stringRedisTemplate) {
+        this.stringRedisTemplate = stringRedisTemplate;
+    }
 
     public record BlueGreenStatus(
             String activeModelVersion,
@@ -149,6 +162,14 @@ public class EmbeddingBlueGreenService {
         }
         properties.getMilvus().setCollection(targetCollection.trim());
         properties.getMilvus().setActiveModelVersion(targetModelVersion.trim());
+        if (stringRedisTemplate != null) {
+            try {
+                stringRedisTemplate.opsForValue().set(REDIS_KEY_ACTIVE_COLLECTION, targetCollection.trim());
+                stringRedisTemplate.opsForValue().set(REDIS_KEY_ACTIVE_MODEL_VERSION, targetModelVersion.trim());
+            } catch (Exception ex) {
+                log.warn("写入 Redis 蓝绿激活配置失败，已保留本地配置降级: err={}", ex.getMessage());
+            }
+        }
         BlueGreenStatus switched = new BlueGreenStatus(
                 targetModelVersion.trim(),
                 targetCollection.trim(),
@@ -162,5 +183,26 @@ public class EmbeddingBlueGreenService {
         log.info("Embedding 蓝绿切流完成: activeVersion={}, activeCollection={}",
                 targetModelVersion, targetCollection);
         return switched;
+    }
+
+    /** 多 Pod 协同读取当前激活的向量集合与模型版本（优先 Redis，异常或未配置时降级本地配置）。 */
+    public ActiveEmbeddingConfig resolveActiveConfig() {
+        String collection = properties.getMilvus().getCollection();
+        String modelVersion = properties.getMilvus().getActiveModelVersion();
+        if (stringRedisTemplate != null) {
+            try {
+                String remoteCollection = stringRedisTemplate.opsForValue().get(REDIS_KEY_ACTIVE_COLLECTION);
+                String remoteVersion = stringRedisTemplate.opsForValue().get(REDIS_KEY_ACTIVE_MODEL_VERSION);
+                if (StringUtils.hasText(remoteCollection)) {
+                    collection = remoteCollection.trim();
+                }
+                if (StringUtils.hasText(remoteVersion)) {
+                    modelVersion = remoteVersion.trim();
+                }
+            } catch (Exception ex) {
+                log.debug("读取 Redis 蓝绿激活配置失败，降级本地配置: err={}", ex.getMessage());
+            }
+        }
+        return new ActiveEmbeddingConfig(collection, modelVersion);
     }
 }

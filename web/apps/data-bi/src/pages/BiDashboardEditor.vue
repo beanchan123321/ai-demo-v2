@@ -5835,12 +5835,29 @@ const loadAdvancedConfig = chart => {
 };
 
 const saveAdvancedConfigToChart = chart => {
-  chart.advancedConfig = JSON.stringify({
+  let existing = {};
+  if (chart?.advancedConfig) {
+    try {
+      existing = typeof chart.advancedConfig === 'string'
+        ? JSON.parse(chart.advancedConfig)
+        : { ...chart.advancedConfig };
+    } catch {
+      existing = {};
+    }
+  }
+  const payload = {
     auxiliaryLines: advancedConfig.auxiliaryLines,
     thresholds: advancedConfig.thresholds,
     trendLine: { ...advancedConfig.trendLine },
     prediction: { ...advancedConfig.prediction }
-  });
+  };
+  if (existing.queryMode) {
+    payload.queryMode = existing.queryMode;
+  }
+  if (existing.mqlSpec) {
+    payload.mqlSpec = existing.mqlSpec;
+  }
+  chart.advancedConfig = JSON.stringify(payload);
 };
 
 const applyAdvancedConfig = () => {

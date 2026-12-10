@@ -13,7 +13,16 @@ import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
 
+import java.io.BufferedReader;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.http.HttpClient;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 
 /**
  * ai-gateway-service 内部调用客户端（基于 Spring RestClient，透传租户与服务鉴权头）。
@@ -27,10 +36,18 @@ public class AiGatewayClient {
     private static final String HEADER_CALLER_SERVICE = "X-Caller-Service";
     private static final String HEADER_BIZ_SCENE = "X-Biz-Scene";
     private static final String HEADER_INTERNAL_TOKEN = "X-Internal-Token";
+    private static final String HEADER_AI_PRIORITY = "X-Ai-Priority";
     private static final String CALLER_SERVICE_KB = "kb-service";
     private static final String MSG_GATEWAY_EMPTY = "网关响应为空";
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
+    private static final Duration SYNC_READ_TIMEOUT = Duration.ofSeconds(15);
+    private static final Duration STREAM_READ_TIMEOUT = Duration.ofSeconds(120);
+    private static final Set<String> OFFLINE_BIZ_SCENES = Set.of(
+            "kb-kg-extract", "kb-wiki-synthesize", "kb-foreign-summary", "kb-vlm-parse"
+    );
 
     private final RestClient restClient;
+    private final HttpClient streamHttpClient;
     private final IngestionProperties properties;
     private final String internalToken;
 
@@ -38,12 +55,22 @@ public class AiGatewayClient {
                            @Value("${aidemo.internal-token:}") String internalToken) {
         this.properties = properties;
         this.internalToken = internalToken;
+        HttpClient syncClient = HttpClient.newBuilder()
+                .connectTimeout(CONNECT_TIMEOUT)
+                .build();
+        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(syncClient);
+        requestFactory.setReadTimeout(SYNC_READ_TIMEOUT);
         this.restClient = RestClient.builder()
                 .baseUrl(properties.getAiGateway().getBaseUrl())
+                .requestFactory(requestFactory)
+                .build();
+        this.streamHttpClient = HttpClient.newBuilder()
+                .connectTimeout(CONNECT_TIMEOUT)
                 .build();
     }
 
     private static final int EMBED_BATCH_SIZE = 64;
+    private static final int EMBED_MAX_BATCH_CHARS = 32_000;
 
     public EmbeddingResult embed(long tenantId, String bizScene, List<String> texts) {
         return embed(tenantId, bizScene, properties.getAiGateway().getEmbedLogicCode(), texts);
@@ -51,14 +78,20 @@ public class AiGatewayClient {
 
     public EmbeddingResult embed(long tenantId, String bizScene, String logicCode, List<String> texts) {
         Integer dim = properties.getMilvus().getDimension() > 0 ? properties.getMilvus().getDimension() : null;
-        if (texts.size() <= EMBED_BATCH_SIZE) {
-            return invokeEmbedBatch(tenantId, bizScene, logicCode, texts, dim);
+        List<List<String>> batches = partitionEmbedBatches(texts, EMBED_BATCH_SIZE, EMBED_MAX_BATCH_CHARS);
+        if (batches.isEmpty()) {
+            EmbeddingResult empty = new EmbeddingResult();
+            empty.setVectors(List.of());
+            empty.setTotalTokens(0);
+            return empty;
+        }
+        if (batches.size() == 1) {
+            return invokeEmbedBatch(tenantId, bizScene, logicCode, batches.getFirst(), dim);
         }
         EmbeddingResult merged = new EmbeddingResult();
         List<float[]> allVectors = new java.util.ArrayList<>(texts.size());
         int totalTokens = 0;
-        for (int i = 0; i < texts.size(); i += EMBED_BATCH_SIZE) {
-            List<String> batch = texts.subList(i, Math.min(i + EMBED_BATCH_SIZE, texts.size()));
+        for (List<String> batch : batches) {
             EmbeddingResult part = invokeEmbedBatch(tenantId, bizScene, logicCode, batch, dim);
             merged.setModel(part.getModel());
             if (part.getVectors() != null) {
@@ -73,6 +106,29 @@ public class AiGatewayClient {
         return merged;
     }
 
+    public static List<List<String>> partitionEmbedBatches(List<String> texts, int maxItems, int maxChars) {
+        List<List<String>> batches = new java.util.ArrayList<>();
+        if (texts == null || texts.isEmpty()) {
+            return batches;
+        }
+        List<String> current = new java.util.ArrayList<>();
+        int currentChars = 0;
+        for (String text : texts) {
+            int len = text != null ? text.length() : 0;
+            if (!current.isEmpty() && (current.size() >= maxItems || currentChars + len > maxChars)) {
+                batches.add(current);
+                current = new java.util.ArrayList<>();
+                currentChars = 0;
+            }
+            current.add(text != null ? text : "");
+            currentChars += len;
+        }
+        if (!current.isEmpty()) {
+            batches.add(current);
+        }
+        return batches;
+    }
+
     private EmbeddingResult invokeEmbedBatch(long tenantId, String bizScene, String logicCode,
                                              List<String> texts, Integer dimensions) {
         EmbeddingPayload payload = new EmbeddingPayload(logicCode, texts, dimensions);
@@ -81,7 +137,8 @@ public class AiGatewayClient {
                 .contentType(MediaType.APPLICATION_JSON)
                 .header(HEADER_TENANT_ID, String.valueOf(tenantId))
                 .header(HEADER_CALLER_SERVICE, CALLER_SERVICE_KB)
-                .header(HEADER_BIZ_SCENE, bizScene);
+                .header(HEADER_BIZ_SCENE, bizScene)
+                .header(HEADER_AI_PRIORITY, resolvePriority(bizScene));
         if (StringUtils.hasText(internalToken)) {
             spec.header(HEADER_INTERNAL_TOKEN, internalToken);
         }
@@ -116,13 +173,28 @@ public class AiGatewayClient {
                                      String userPrompt,
                                      Double temperature,
                                      String jsonSchema) {
-        ChatPayload payload = new ChatPayload(logicCode, systemPrompt, userPrompt, temperature, jsonSchema);
+        return chatCompletionWithImages(
+                tenantId, bizScene, logicCode, systemPrompt, userPrompt, temperature, jsonSchema, null);
+    }
+
+    /** 多模态图片消息透传（image_url data URI，归入 OFFLINE 优先级与对应 logicCode 熔断器）。 */
+    public ChatResult chatCompletionWithImages(long tenantId,
+                                               String bizScene,
+                                               String logicCode,
+                                               String systemPrompt,
+                                               String userPrompt,
+                                               Double temperature,
+                                               String jsonSchema,
+                                               List<String> imageUrls) {
+        ChatPayload payload = new ChatPayload(
+                logicCode, systemPrompt, userPrompt, temperature, jsonSchema, imageUrls);
         RestClient.RequestBodySpec spec = restClient.post()
                 .uri("/internal/ai/v1/chat/completions")
                 .contentType(MediaType.APPLICATION_JSON)
                 .header(HEADER_TENANT_ID, String.valueOf(tenantId))
                 .header(HEADER_CALLER_SERVICE, CALLER_SERVICE_KB)
-                .header(HEADER_BIZ_SCENE, bizScene);
+                .header(HEADER_BIZ_SCENE, bizScene)
+                .header(HEADER_AI_PRIORITY, resolvePriority(bizScene));
         if (StringUtils.hasText(internalToken)) {
             spec.header(HEADER_INTERNAL_TOKEN, internalToken);
         }
@@ -155,7 +227,8 @@ public class AiGatewayClient {
                 .contentType(MediaType.APPLICATION_JSON)
                 .header(HEADER_TENANT_ID, String.valueOf(tenantId))
                 .header(HEADER_CALLER_SERVICE, CALLER_SERVICE_KB)
-                .header(HEADER_BIZ_SCENE, bizScene);
+                .header(HEADER_BIZ_SCENE, bizScene)
+                .header(HEADER_AI_PRIORITY, resolvePriority(bizScene));
         if (StringUtils.hasText(internalToken)) {
             spec.header(HEADER_INTERNAL_TOKEN, internalToken);
         }
@@ -179,17 +252,38 @@ public class AiGatewayClient {
                            String userPrompt,
                            Double temperature,
                            java.util.function.Consumer<String> onDelta) {
+        streamChat(tenantId, bizScene, logicCode, systemPrompt, userPrompt, temperature, onDelta, new AtomicBoolean(false));
+    }
+
+    public void streamChat(long tenantId,
+                           String bizScene,
+                           String logicCode,
+                           String systemPrompt,
+                           String userPrompt,
+                           Double temperature,
+                           java.util.function.Consumer<String> onDelta,
+                           AtomicBoolean cancelled) {
+        AtomicBoolean cancelFlag = cancelled != null ? cancelled : new AtomicBoolean(false);
         try {
             ChatPayload payload = new ChatPayload(logicCode, systemPrompt, userPrompt, temperature, null);
             String json = new tools.jackson.databind.ObjectMapper().writeValueAsString(payload);
-            java.net.http.HttpClient client = java.net.http.HttpClient.newHttpClient();
-            java.net.http.HttpResponse<java.util.stream.Stream<String>> response = client.send(
+            java.net.http.HttpResponse<InputStream> response = streamHttpClient.send(
                     buildStreamRequest(tenantId, bizScene, json),
-                    java.net.http.HttpResponse.BodyHandlers.ofLines());
+                    java.net.http.HttpResponse.BodyHandlers.ofInputStream());
             if (response.statusCode() >= 400) {
+                try (InputStream errStream = response.body()) {
+                    // close immediately
+                }
                 throw new BusinessException(502, "调用 ai-gateway chat/stream 失败: HTTP " + response.statusCode());
             }
-            response.body().forEach(line -> dispatchDelta(line, onDelta));
+            try (InputStream bodyStream = response.body();
+                 BufferedReader reader = new BufferedReader(new InputStreamReader(bodyStream, StandardCharsets.UTF_8))) {
+                String line;
+                while (!cancelFlag.get() && !Thread.currentThread().isInterrupted()
+                        && (line = reader.readLine()) != null) {
+                    dispatchDelta(line, onDelta);
+                }
+            }
         } catch (BusinessException ex) {
             throw ex;
         } catch (InterruptedException ex) {
@@ -197,6 +291,10 @@ public class AiGatewayClient {
             Thread.currentThread().interrupt();
             throw new BusinessException(502, "流式调用 ai-gateway 被中断: " + ex.getMessage());
         } catch (Exception ex) {
+            if (cancelFlag.get()) {
+                log.debug("客户端断连触发上游流式读取主动中止: err={}", ex.getMessage());
+                return;
+            }
             throw new BusinessException(502, "流式调用 ai-gateway 失败: " + ex.getMessage());
         }
     }
@@ -205,11 +303,13 @@ public class AiGatewayClient {
     private java.net.http.HttpRequest buildStreamRequest(long tenantId, String bizScene, String json) {
         java.net.http.HttpRequest.Builder reqBuilder = java.net.http.HttpRequest.newBuilder()
                 .uri(java.net.URI.create(properties.getAiGateway().getBaseUrl() + "/internal/ai/v1/chat/stream"))
+                .timeout(STREAM_READ_TIMEOUT)
                 .header("Content-Type", "application/json")
                 .header("Accept", "text/event-stream")
                 .header(HEADER_TENANT_ID, String.valueOf(tenantId))
                 .header(HEADER_CALLER_SERVICE, CALLER_SERVICE_KB)
-                .header(HEADER_BIZ_SCENE, bizScene);
+                .header(HEADER_BIZ_SCENE, bizScene)
+                .header(HEADER_AI_PRIORITY, resolvePriority(bizScene));
         if (StringUtils.hasText(internalToken)) {
             reqBuilder.header(HEADER_INTERNAL_TOKEN, internalToken);
         }
@@ -233,10 +333,19 @@ public class AiGatewayClient {
         }
     }
 
+    private static String resolvePriority(String bizScene) {
+        return (bizScene != null && OFFLINE_BIZ_SCENES.contains(bizScene.trim())) ? "OFFLINE" : "INTERACTIVE";
+    }
+
     public record EmbeddingPayload(String logicCode, List<String> texts, Integer dimensions) {}
 
     public record ChatPayload(String logicCode, String systemPrompt, String userPrompt,
-                              Double temperature, String jsonSchema) {}
+                              Double temperature, String jsonSchema, List<String> imageUrls) {
+        public ChatPayload(String logicCode, String systemPrompt, String userPrompt,
+                           Double temperature, String jsonSchema) {
+            this(logicCode, systemPrompt, userPrompt, temperature, jsonSchema, null);
+        }
+    }
 
     public record RerankPayload(String logicCode, String query, List<String> documents, Integer topN) {}
 

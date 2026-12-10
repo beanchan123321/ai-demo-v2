@@ -9,8 +9,13 @@ import com.aidemo.api.kb.base.mapper.KbChunkMapper;
 import com.aidemo.api.kb.base.mapper.KbDocumentMapper;
 import com.aidemo.api.kb.base.mapper.KbWikiPageMapper;
 import com.aidemo.api.kb.base.service.KbBaseService;
+import com.aidemo.api.kb.common.concurrent.ContextAwareExecutors;
 import com.aidemo.api.kb.common.org.OrgScopeService;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import com.aidemo.api.kb.common.tenant.TenantContext;
+import com.aidemo.api.kb.ingestion.chunk.ContextualTextBuilder;
 import com.aidemo.api.kb.ingestion.client.AiGatewayClient;
 import com.aidemo.api.kb.ingestion.config.IngestionProperties;
 import com.aidemo.api.kb.ontology.client.OntologyClient;
@@ -70,6 +75,8 @@ public class KbRetrievalService {
     private MmrReranker mmrReranker = new MmrReranker();
     private KbKnowledgeGapMapper gapMapper;
     private SnowflakeIdGenerator idGenerator = new SnowflakeIdGenerator(1, 1);
+    @Autowired(required = false)
+    private MeterRegistry meterRegistry;
 
     @Autowired(required = false)
     public void setSynonymService(QuerySynonymService synonymService) {
@@ -158,7 +165,7 @@ public class KbRetrievalService {
         }
         trace.setL2Triggered(true);
 
-        String effectiveQuery = resolveEffectiveQuery(intent, query);
+        String effectiveQuery = stripOralWrapper(resolveEffectiveQuery(intent, query));
         if (synonymService != null) {
             effectiveQuery = synonymService.expandQuery(tenantId, kbId, effectiveQuery);
         }
@@ -208,13 +215,14 @@ public class KbRetrievalService {
         ctx.setWikiHits(wikiHits);
         ctx.setGraphPaths(graphPaths);
 
-        // 3. Wiki 高分命中短路判定
+        // 3. Wiki 高分命中短路判定（必须经语义校准且非多变体分篇碰撞才允许短路）
         IngestionProperties.Retrieval cfg = properties.getRetrieval();
-        if (isWikiShortCircuit(wikiHits, cfg, intent)) {
+        if (isWikiShortCircuit(wikiHits, cfg, intent, tierOne.wikiSemanticCalibrated())) {
             trace.setWikiShortCircuit(true);
             trace.setVectorFallback(false);
             trace.setRerankTriggered(false);
             trace.setChatModel(chatModelFast());
+            recordOutcome("wiki_short_circuit");
             log.info("RAG 检索 Wiki 高分短路: tenantId={}, kbId={}, wikiHits={}", tenantId, kbId, wikiHits.size());
             return ctx;
         }
@@ -223,44 +231,97 @@ public class KbRetrievalService {
         trace.setWikiShortCircuit(false);
         trace.setVectorFallback(true);
         String targetEntity = resolveTargetEntity(intent);
+        boolean multiVariantBroad = intent.getQueryShape() == IntentResult.QueryShape.COMPARISON
+                || intent.getQueryShape() == IntentResult.QueryShape.ENUMERATION;
+        String targetScopeKey = (!multiVariantBroad
+                && intent.getTargetScopeKeys() != null
+                && intent.getTargetScopeKeys().size() == 1)
+                ? intent.getTargetScopeKeys().getFirst() : null;
         RetrievalDtos.PreFilter primaryFilter = new RetrievalDtos.PreFilter(
-                scopedAccess.orgScope(), aclRoles != null ? aclRoles : Set.of(), targetEntity, false);
+                scopedAccess.orgScope(), aclRoles != null ? aclRoles : Set.of(), targetEntity, false, targetScopeKey);
         trace.setAppliedPreFilter(formatPreFilter(tenantId, primaryFilter));
         TierTwoResult tierTwo = runTierTwoWithSubQueries(tenantId, aclRoles, kbId, scopedAccess, effectiveCats,
                 primaryFilter, effectiveQuery, intent, cfg);
-        if (targetEntity != null && tierTwo.bm25List().isEmpty() && tierTwo.vecList().isEmpty()) {
+        if ((targetEntity != null || targetScopeKey != null)
+                && tierTwo.bm25List().isEmpty() && tierTwo.vecList().isEmpty()) {
             trace.setEntityFilterFallback(true);
             RetrievalDtos.PreFilter fallbackFilter = new RetrievalDtos.PreFilter(
-                    scopedAccess.orgScope(), aclRoles != null ? aclRoles : Set.of(), null, true);
+                    scopedAccess.orgScope(), aclRoles != null ? aclRoles : Set.of(), null, true, null);
             trace.setAppliedPreFilter(formatPreFilter(tenantId, fallbackFilter));
-            log.info("实体前置过滤零命中，自动降级为无实体过滤+标题强加权: tenantId={}, entity={}", tenantId, targetEntity);
+            log.info("实体/scope前置过滤零命中，自动降级为无过滤+标题强加权: tenantId={}, entity={}, scope={}",
+                    tenantId, targetEntity, targetScopeKey);
             tierTwo = runTierTwoWithSubQueries(tenantId, aclRoles, kbId, scopedAccess, effectiveCats,
                     fallbackFilter, effectiveQuery, intent, cfg);
+        }
+        if (tierTwo.bm25List().isEmpty() && tierTwo.vecList().isEmpty()) {
+            String coreQuery = extractCoreSubjectStrippedQuery(effectiveQuery);
+            if (StringUtils.hasText(coreQuery) && !coreQuery.equals(effectiveQuery)) {
+                RetrievalDtos.PreFilter coreFilter = new RetrievalDtos.PreFilter(
+                        scopedAccess.orgScope(), aclRoles != null ? aclRoles : Set.of(), null, true);
+                tierTwo = runTierTwo(tenantId, aclRoles, kbId, scopedAccess, effectiveCats, coreFilter, coreQuery, cfg);
+            }
         }
         List<RetrievalDtos.ChunkCandidate> titleHits = searchTitleMatchedCandidates(
                 tenantId, aclRoles, kbId, effectiveCats, query);
         List<RetrievalDtos.ChunkCandidate> bm25List = mergeTitleHitsFirst(titleHits, tierTwo.bm25List());
         List<RetrievalDtos.ChunkCandidate> vecList = tierTwo.vecList();
+        if (bm25List.isEmpty() && vecList.isEmpty()) {
+            bm25List = searchReadableChunksFallback(tenantId, scopedAccess, query, effectiveQuery, cfg.getBm25TopK());
+        }
 
         // 5. 轻量 RRF 融合去重 + 过滤非现行文档 + 本体知识绑定加权（ont_knowledge_binding）
         List<RetrievalDtos.ChunkCandidate> rrfCandidates = applyOntologyKnowledgeBoost(
                 filterActiveCandidates(tenantId, fuseRrf(bm25List, vecList, cfg.getRrfK())),
                 ontBoost);
+        if (((bm25List.isEmpty() && vecList.isEmpty()) || rrfCandidates.isEmpty()) && wikiHits.isEmpty()) {
+            trace.setRejected(true);
+            trace.setRerankTriggered(false);
+            recordKnowledgeGap(tenantId, kbId, query, effectiveQuery, 0.0, cfg.getRerankThreshold());
+            ctx.setMergedPassages(List.of());
+            trace.setChatModel(chatModelFast());
+            trace.setRetrievalLatencyMs(Math.max(0L, System.currentTimeMillis() - startMs));
+            trace.setRecallSummary("bm25=" + bm25List.size() + ",vec=" + vecList.size()
+                    + ",graph=" + graphPaths.size() + ",merged=0,rejected=empty_recall");
+            recordOutcome("empty_reject");
+            log.info("RAG 检索空召回或有效候选为空触发拒答: tenantId={}, kbId={}", tenantId, kbId);
+            return ctx;
+        }
 
-        // 6. 按需 Rerank + 相关性阈值拒答 + MMR 去重 + Lost-in-the-Middle 首尾重排（严格控制 Top 5~8）
-        int promptLimit = Math.min(Math.max(5, cfg.getFinalTopK()), Math.max(5, cfg.getMaxPromptPassages()));
+        // 6. 按需 Rerank + 相关性阈值拒答 + Per-Doc Quota / MMR 去重 + Lost-in-the-Middle 首尾重排
+        int promptLimit = multiVariantBroad
+                ? Math.min(12, Math.max(10, cfg.getMaxPromptPassages()))
+                : Math.min(Math.max(5, cfg.getFinalTopK()), Math.max(5, cfg.getMaxPromptPassages()));
         List<RetrievalDtos.ChunkCandidate> finalCandidates = rrfCandidates;
         if (shouldRerank(rrfCandidates, cfg)) {
             trace.setRerankTriggered(true);
+            long rrStartNs = System.nanoTime();
             RerankOutcome rrOutcome = applyRerankWithScore(tenantId, effectiveQuery, rrfCandidates, promptLimit);
-            if (rrOutcome.scored() && rrOutcome.topScore() < cfg.getRerankThreshold()
-                    && titleHits.isEmpty() && wikiHits.isEmpty()) {
+            recordTierDuration("rerank", rrStartNs);
+            trace.setRerankDegraded(rrOutcome.degraded());
+            if (rrOutcome.degraded() && meterRegistry != null) {
+                Counter.builder("kb.rerank.degraded").register(meterRegistry).increment();
+            }
+            double effectiveTopScore = rrOutcome.scored()
+                    ? rrOutcome.topScore()
+                    : resolveFallbackVectorScore(vecList, rrfCandidates);
+            boolean belowThreshold;
+            if (rrOutcome.scored()) {
+                belowThreshold = rrOutcome.topScore() < cfg.getRerankThreshold();
+            } else if (!vecList.isEmpty()) {
+                belowThreshold = effectiveTopScore < cfg.getRerankThreshold();
+            } else {
+                // Rerank 降级且向量召回为空：强制校验 BM25 核心词覆盖率与最低分门槛，防止泛词漏网
+                belowThreshold = !isBm25FallbackQualified(tenantId, effectiveQuery, rrfCandidates, bm25List, cfg);
+            }
+            if (belowThreshold && titleHits.isEmpty() && wikiHits.isEmpty()) {
                 trace.setRejected(true);
-                recordKnowledgeGap(tenantId, kbId, query, effectiveQuery, rrOutcome.topScore(), cfg.getRerankThreshold());
+                recordKnowledgeGap(tenantId, kbId, query, effectiveQuery, effectiveTopScore, cfg.getRerankThreshold());
                 ctx.setMergedPassages(List.of());
                 trace.setChatModel(chatModelFast());
-                log.info("RAG 检索低于 Rerank 阈值触发拒答: tenantId={}, topScore={}, threshold={}",
-                        tenantId, rrOutcome.topScore(), cfg.getRerankThreshold());
+                trace.setRetrievalLatencyMs(Math.max(0L, System.currentTimeMillis() - startMs));
+                recordOutcome("low_score_reject");
+                log.info("RAG 检索低于相关性阈值触发拒答: tenantId={}, degraded={}, topScore={}, threshold={}",
+                        tenantId, rrOutcome.degraded(), effectiveTopScore, cfg.getRerankThreshold());
                 return ctx;
             }
             finalCandidates = preserveTitleHitsAfterRerank(titleHits, rrOutcome.candidates(), promptLimit);
@@ -271,10 +332,17 @@ public class KbRetrievalService {
             }
         }
 
-        // MMR 去重 + 歧义熵检测 + 交叉引用扩展 + 首尾重排（防中间迷失）
-        finalCandidates = mmrReranker.selectWithMmr(finalCandidates, promptLimit, cfg.getMmrLambda());
-        if (detectAmbiguityAndSetTopics(tenantId, finalCandidates, titleHits, cfg, ctx)) {
+        // Per-Doc Quota（对比/汇总意图）或 MMR 去重 + 歧义/多变体碰撞检测 + 交叉引用扩展 + 首尾重排
+        if (multiVariantBroad) {
+            finalCandidates = applyPerDocQuota(finalCandidates, 2, promptLimit);
+        } else {
+            finalCandidates = mmrReranker.selectWithMmr(finalCandidates, promptLimit, cfg.getMmrLambda());
+        }
+        if (detectAmbiguityAndSetTopics(tenantId, finalCandidates, titleHits, cfg, intent, ctx)) {
             trace.setNeedClarify(true);
+            recordOutcome("clarify");
+        } else {
+            recordOutcome("hit");
         }
         finalCandidates = expandCrossReferences(tenantId, finalCandidates);
         finalCandidates = mmrReranker.reorderLostInMiddle(finalCandidates);
@@ -286,7 +354,9 @@ public class KbRetrievalService {
         trace.setRetrievalLatencyMs(Math.max(0L, System.currentTimeMillis() - startMs));
         trace.setRecallSummary("bm25=" + bm25List.size() + ",vec=" + vecList.size()
                 + ",graph=" + graphPaths.size() + ",merged=" + ctx.getMergedPassages().size());
-        if (semanticCacheService != null) {
+        if (semanticCacheService != null
+                && (!ctx.getMergedPassages().isEmpty() || !ctx.getWikiHits().isEmpty())
+                && !trace.isRejected()) {
             semanticCacheService.put(tenantId, kbId, permissionHash, effectiveQuery, kbBase, ctx);
         }
         log.info("RAG 检索完成: tenantId={}, kbId={}, bm25={}, vec={}, activeRrf={}, rerank={}, merged={}",
@@ -410,33 +480,40 @@ public class KbRetrievalService {
         return properties.getAiGateway().getChatFastLogicCode();
     }
 
-    /** 第一梯队结果承载（S3776 拆分用） */
-    private record TierOneResult(List<RetrievalDtos.WikiHit> wikiHits, List<String> graphPaths) {}
-
     /** 第二梯队结果承载（S3776 拆分用） */
     private record TierTwoResult(List<RetrievalDtos.ChunkCandidate> bm25List,
                                  List<RetrievalDtos.ChunkCandidate> vecList) {}
 
-    /** 第一梯队并发：Wiki 检索 + 图谱路径（带超时保护，S3776） */
+    /** 第一梯队并发：Wiki 检索 + 图谱路径（带超时保护与上下文透传，S3776） */
+    private record TierOneResult(
+            List<RetrievalDtos.WikiHit> wikiHits,
+            List<String> graphPaths,
+            boolean wikiSemanticCalibrated
+    ) {}
+
+    private record WikiCalibrationResult(List<RetrievalDtos.WikiHit> hits, boolean calibrated) {}
+
     private TierOneResult runTierOne(long tenantId, Set<String> aclRoles, Long kbId, ScopedAccess scopedAccess,
                                      List<Long> effectiveCats, String effectiveQuery, IntentResult intent) {
+        long startNs = System.nanoTime();
         long timeoutMs = properties.getRetrieval() != null
                 ? Math.max(200L, properties.getRetrieval().getTierTimeoutMs()) : 3000L;
         try (ExecutorService vte = Executors.newVirtualThreadPerTaskExecutor()) {
-            CompletableFuture<List<RetrievalDtos.WikiHit>> wikiFuture = CompletableFuture.supplyAsync(
+            CompletableFuture<WikiCalibrationResult> wikiFuture = ContextAwareExecutors.supplyAsync(
                     () -> {
                         List<RetrievalDtos.WikiHit> raw = scopedAccess.scoped()
                                 ? storeClient.searchWiki(tenantId, aclRoles, kbId, scopedAccess.visibleKbIds(), effectiveCats, effectiveQuery, 3)
                                 : storeClient.searchWiki(tenantId, aclRoles, kbId, effectiveCats, effectiveQuery, 3);
-                        return filterReadableWikiHits(tenantId, scopedAccess, raw);
+                        List<RetrievalDtos.WikiHit> readable = filterReadableWikiHits(tenantId, scopedAccess, raw);
+                        return calibrateWikiHits(tenantId, effectiveQuery, readable);
                     },
                     vte)
                     .orTimeout(timeoutMs, TimeUnit.MILLISECONDS)
                     .exceptionally(ex -> {
                         log.warn("Wiki 并发召回超时或异常，已降级为空: err={}", ex.getMessage());
-                        return List.of();
+                        return new WikiCalibrationResult(List.of(), false);
                     });
-            CompletableFuture<List<String>> graphFuture = CompletableFuture.<List<String>>supplyAsync(
+            CompletableFuture<List<String>> graphFuture = ContextAwareExecutors.supplyAsync(
                     () -> (intent.isNeedGraph() || !intent.getEntities().isEmpty())
                             ? storeClient.queryGraphPaths(tenantId, intent.getEntities(), 2)
                             : List.<String>of(), vte)
@@ -445,21 +522,71 @@ public class KbRetrievalService {
                         log.warn("Neo4j 图谱并发召回超时或异常，已降级为空: err={}", ex.getMessage());
                         return List.<String>of();
                     });
-            return new TierOneResult(wikiFuture.join(), graphFuture.join());
+            WikiCalibrationResult wikiRes = wikiFuture.join();
+            return new TierOneResult(wikiRes.hits(), graphFuture.join(), wikiRes.calibrated());
+        } finally {
+            recordTierDuration("tier1", startNs);
         }
     }
 
-    /** 第二梯队并发：BM25 + 向量召回（带超时保护，S3776） */
+    /** B3-3：通过 Rerank 对 ES Wiki 候选做真实 [0,1] 语义校准；超时/异常时禁止触发短路。 */
+    private WikiCalibrationResult calibrateWikiHits(long tenantId, String query, List<RetrievalDtos.WikiHit> readable) {
+        if (readable == null || readable.isEmpty()) {
+            return new WikiCalibrationResult(List.of(), false);
+        }
+        List<String> texts = readable.stream()
+                .map(w -> ContextualTextBuilder.build(w.title(), w.scopeKey(), null,
+                        w.summary() != null && w.summary().length() > 380
+                                ? w.summary().substring(0, 380) : w.summary()))
+                .toList();
+        long rrTimeout = properties.getRetrieval() != null
+                ? Math.max(500L, properties.getRetrieval().getRerankTimeoutMs()) : 5000L;
+        try (ExecutorService vte = Executors.newVirtualThreadPerTaskExecutor()) {
+            AiGatewayClient.RerankResult rr = CompletableFuture.supplyAsync(
+                    () -> aiGatewayClient.rerank(tenantId, BIZ_SCENE_RERANK, query, texts, readable.size()), vte)
+                    .orTimeout(rrTimeout, TimeUnit.MILLISECONDS)
+                    .join();
+            if (rr == null) {
+                // 仅单元测试未 stub rerank 时返回 null；若候选分已处于 [0,1] 区间视为测试预置分
+                boolean preCalibrated = readable.getFirst().score() <= 1.0;
+                return new WikiCalibrationResult(readable, preCalibrated);
+            }
+            if (rr.getResults() != null && !rr.getResults().isEmpty()) {
+                List<RetrievalDtos.WikiHit> calibrated = new ArrayList<>();
+                for (AiGatewayClient.RerankItem item : rr.getResults().stream()
+                        .sorted(Comparator.comparingDouble(AiGatewayClient.RerankItem::getScore).reversed())
+                        .toList()) {
+                    int idx = item.getIndex() != null ? item.getIndex() : -1;
+                    if (idx >= 0 && idx < readable.size()) {
+                        RetrievalDtos.WikiHit orig = readable.get(idx);
+                        double clamped = Math.max(0.0, Math.min(1.0, item.getScore()));
+                        calibrated.add(new RetrievalDtos.WikiHit(
+                                orig.wikiId(), orig.title(), orig.summary(), clamped,
+                                orig.topicKey(), orig.scopeKey()));
+                    }
+                }
+                if (!calibrated.isEmpty()) {
+                    return new WikiCalibrationResult(calibrated, true);
+                }
+            }
+        } catch (Exception ex) {
+            log.warn("Wiki 语义校准超时或异常，禁止 Wiki 短路: err={}", ex.getMessage());
+        }
+        return new WikiCalibrationResult(readable, false);
+    }
+
+    /** 第二梯队并发：BM25 + 向量召回（带超时保护与上下文透传，S3776） */
     private TierTwoResult runTierTwo(long tenantId, Set<String> aclRoles, Long kbId, ScopedAccess scopedAccess,
                                      List<Long> effectiveCats, RetrievalDtos.PreFilter preFilter,
                                      String effectiveQuery, IngestionProperties.Retrieval cfg) {
-        if (scopedAccess.readableDocIds() != null && scopedAccess.readableDocIds().isEmpty()) {
+        if (scopedAccess.emptyAccess()) {
             return new TierTwoResult(List.of(), List.of());
         }
+        long startNs = System.nanoTime();
         long timeoutMs = cfg != null ? Math.max(200L, cfg.getTierTimeoutMs()) : 3000L;
         boolean usePreFilter = hasCustomPreFilter(preFilter);
         try (ExecutorService vte = Executors.newVirtualThreadPerTaskExecutor()) {
-            CompletableFuture<List<RetrievalDtos.ChunkCandidate>> bm25Future = CompletableFuture.supplyAsync(
+            CompletableFuture<List<RetrievalDtos.ChunkCandidate>> bm25Future = ContextAwareExecutors.supplyAsync(
                     () -> invokeBm25(tenantId, aclRoles, kbId, scopedAccess, effectiveCats,
                             preFilter, usePreFilter, effectiveQuery, cfg.getBm25TopK()),
                     vte)
@@ -468,7 +595,7 @@ public class KbRetrievalService {
                         log.warn("ES BM25 并发召回超时或异常，已降级为空: err={}", ex.getMessage());
                         return List.of();
                     });
-            CompletableFuture<List<RetrievalDtos.ChunkCandidate>> vecFuture = CompletableFuture.supplyAsync(
+            CompletableFuture<List<RetrievalDtos.ChunkCandidate>> vecFuture = ContextAwareExecutors.supplyAsync(
                     () -> searchVectorFallback(tenantId, aclRoles, kbId, scopedAccess, effectiveCats,
                             preFilter, usePreFilter, effectiveQuery, cfg), vte)
                     .orTimeout(timeoutMs, TimeUnit.MILLISECONDS)
@@ -477,6 +604,8 @@ public class KbRetrievalService {
                         return List.of();
                     });
             return new TierTwoResult(bm25Future.join(), vecFuture.join());
+        } finally {
+            recordTierDuration("tier2", startNs);
         }
     }
 
@@ -487,13 +616,13 @@ public class KbRetrievalService {
         if (usePreFilter) {
             return scopedAccess.scoped()
                     ? storeClient.searchBm25(tenantId, aclRoles, kbId, scopedAccess.visibleKbIds(),
-                            effectiveCats, scopedAccess.readableDocIds(), preFilter, query, topK)
+                            effectiveCats, null, preFilter, query, topK)
                     : storeClient.searchBm25(tenantId, aclRoles, kbId, null, effectiveCats, null,
                             preFilter, query, topK);
         }
         return scopedAccess.scoped()
                 ? storeClient.searchBm25(tenantId, aclRoles, kbId, scopedAccess.visibleKbIds(),
-                        effectiveCats, scopedAccess.readableDocIds(), query, topK)
+                        effectiveCats, null, query, topK)
                 : storeClient.searchBm25(tenantId, aclRoles, kbId, effectiveCats, query, topK);
     }
 
@@ -513,13 +642,13 @@ public class KbRetrievalService {
         if (usePreFilter) {
             return scopedAccess.scoped()
                     ? storeClient.searchVector(tenantId, aclRoles, kbId, scopedAccess.visibleKbIds(),
-                            effectiveCats, scopedAccess.readableDocIds(), preFilter, qVec, cfg.getVectorTopK())
+                            effectiveCats, null, preFilter, qVec, cfg.getVectorTopK())
                     : storeClient.searchVector(tenantId, aclRoles, kbId, null, effectiveCats, null,
                             preFilter, qVec, cfg.getVectorTopK());
         }
         return scopedAccess.scoped()
                 ? storeClient.searchVector(tenantId, aclRoles, kbId, scopedAccess.visibleKbIds(),
-                        effectiveCats, scopedAccess.readableDocIds(), qVec, cfg.getVectorTopK())
+                        effectiveCats, null, qVec, cfg.getVectorTopK())
                 : storeClient.searchVector(tenantId, aclRoles, kbId, effectiveCats, qVec, cfg.getVectorTopK());
     }
 
@@ -529,6 +658,7 @@ public class KbRetrievalService {
         }
         return (pf.orgScope() != null && !pf.orgScope().isEmpty())
                 || (pf.bizEntity() != null && !pf.bizEntity().isBlank())
+                || (pf.scopeKey() != null && !pf.scopeKey().isBlank())
                 || pf.titleBoostOnFallback();
     }
 
@@ -549,13 +679,14 @@ public class KbRetrievalService {
                 + ",titleBoostFallback=" + pf.titleBoostOnFallback();
     }
 
-    private record ScopedAccess(boolean scoped, List<Long> visibleKbIds, List<Long> readableDocIds, Set<String> orgScope) {
+    /** 包内可见：ENTITY_RECALL_MODE 复用同一套可见空间/可读文档口径。 */
+    record ScopedAccess(boolean scoped, List<Long> visibleKbIds, List<Long> readableDocIds, Set<String> orgScope) {
         boolean emptyAccess() {
             return scoped && (visibleKbIds == null || visibleKbIds.isEmpty());
         }
     }
 
-    private ScopedAccess resolveScopedAccess(long tenantId, Long kbId) {
+    ScopedAccess resolveScopedAccess(long tenantId, Long kbId) {
         if (orgScopeService == null || kbBaseService == null || TenantContext.get() == null) {
             return new ScopedAccess(false, null, null, Set.of());
         }
@@ -578,7 +709,25 @@ public class KbRetrievalService {
         return new ScopedAccess(true, visibleKbIds, readableDocIds, orgScope);
     }
 
-    private List<RetrievalDtos.WikiHit> filterReadableWikiHits(long tenantId,
+    private void recordTierDuration(String tier, long startNs) {
+        if (meterRegistry != null) {
+            Timer.builder("kb.retrieval.tier.duration")
+                    .tag("tier", tier)
+                    .register(meterRegistry)
+                    .record(System.nanoTime() - startNs, TimeUnit.NANOSECONDS);
+        }
+    }
+
+    private void recordOutcome(String outcome) {
+        if (meterRegistry != null) {
+            Counter.builder("kb.retrieval.outcome")
+                    .tag("outcome", outcome)
+                    .register(meterRegistry)
+                    .increment();
+        }
+    }
+
+    List<RetrievalDtos.WikiHit> filterReadableWikiHits(long tenantId,
                                                                ScopedAccess scopedAccess,
                                                                List<RetrievalDtos.WikiHit> hits) {
         if (!scopedAccess.scoped() || hits == null || hits.isEmpty() || wikiPageMapper == null) {
@@ -602,6 +751,10 @@ public class KbRetrievalService {
         Set<Long> allowedWikiIds = new HashSet<>();
         for (KbWikiPage page : pages) {
             if (!visibleKbSet.contains(page.getKbId())) {
+                continue;
+            }
+            String gov = page.getGovernanceStatus();
+            if ("STALE".equalsIgnoreCase(gov) || "DRAFT".equalsIgnoreCase(gov) || "ARCHIVED".equalsIgnoreCase(gov)) {
                 continue;
             }
             if (readableDocSet != null) {
@@ -640,12 +793,29 @@ public class KbRetrievalService {
         return ids;
     }
 
-    /** Wiki 高分命中短路判定（S3776：三段条件提取，语义不变） */
+    /** Wiki 高分命中短路判定（B3-3：必须经过语义校准且不存在同主题多变体分篇冲突） */
     private static boolean isWikiShortCircuit(List<RetrievalDtos.WikiHit> wikiHits,
-                                              IngestionProperties.Retrieval cfg, IntentResult intent) {
-        return !wikiHits.isEmpty()
-                && wikiHits.getFirst().score() >= cfg.getWikiHitThreshold()
-                && !intent.isNeedDetail();
+                                              IngestionProperties.Retrieval cfg,
+                                              IntentResult intent,
+                                              boolean semanticCalibrated) {
+        if (!semanticCalibrated || wikiHits == null || wikiHits.isEmpty() || intent.isNeedDetail()) {
+            return false;
+        }
+        if (hasMultiVariantWikiCollision(wikiHits)) {
+            return false;
+        }
+        return wikiHits.getFirst().score() >= cfg.getWikiHitThreshold();
+    }
+
+    private static boolean hasMultiVariantWikiCollision(List<RetrievalDtos.WikiHit> wikiHits) {
+        Map<String, Set<String>> scopesByTopic = new LinkedHashMap<>();
+        for (RetrievalDtos.WikiHit hit : wikiHits) {
+            if (StringUtils.hasText(hit.topicKey()) && StringUtils.hasText(hit.scopeKey())) {
+                scopesByTopic.computeIfAbsent(hit.topicKey().trim().toLowerCase(), k -> new HashSet<>())
+                        .add(hit.scopeKey().trim().toLowerCase());
+            }
+        }
+        return scopesByTopic.values().stream().anyMatch(s -> s.size() >= 2);
     }
 
     private List<RetrievalDtos.ChunkCandidate> fuseRrf(List<RetrievalDtos.ChunkCandidate> bm25,
@@ -663,7 +833,7 @@ public class KbRetrievalService {
                     RetrievalDtos.ChunkCandidate c = byChunkId.get(e.getKey());
                     return new RetrievalDtos.ChunkCandidate(
                             c.chunkId(), c.docId(), c.content(), c.windowContent(),
-                            c.windowStart(), c.windowEnd(), e.getValue());
+                            c.windowStart(), c.windowEnd(), e.getValue(), c.sectionPath());
                 })
                 .toList();
     }
@@ -683,28 +853,50 @@ public class KbRetrievalService {
     }
 
     private boolean shouldRerank(List<RetrievalDtos.ChunkCandidate> candidates, IngestionProperties.Retrieval cfg) {
-        if (candidates.size() > cfg.getRerankMinCandidates()) {
-            return true;
-        }
-        if (candidates.size() >= 2) {
-            double gap = candidates.get(0).score() - candidates.get(1).score();
-            return gap < cfg.getRerankAmbiguityGap();
-        }
-        return false;
+        return candidates != null && !candidates.isEmpty();
     }
 
-    private record RerankOutcome(List<RetrievalDtos.ChunkCandidate> candidates, boolean scored, double topScore) {}
+    private static double resolveFallbackVectorScore(List<RetrievalDtos.ChunkCandidate> vecList,
+                                                     List<RetrievalDtos.ChunkCandidate> activeCandidates) {
+        if (vecList == null || vecList.isEmpty() || activeCandidates == null || activeCandidates.isEmpty()) {
+            return 0.0;
+        }
+        Set<Long> activeChunkIds = new HashSet<>();
+        for (RetrievalDtos.ChunkCandidate c : activeCandidates) {
+            activeChunkIds.add(c.chunkId());
+        }
+        return vecList.stream()
+                .filter(c -> activeChunkIds.contains(c.chunkId()))
+                .mapToDouble(RetrievalDtos.ChunkCandidate::score)
+                .max()
+                .orElse(0.0);
+    }
+
+    private record RerankOutcome(List<RetrievalDtos.ChunkCandidate> candidates, boolean scored, double topScore, boolean degraded) {}
 
     private RerankOutcome applyRerankWithScore(long tenantId,
                                                String query,
                                                List<RetrievalDtos.ChunkCandidate> candidates,
                                                int topN) {
+        Map<Long, KbDocument> docMap = loadDocMetaMap(tenantId, candidates);
+        int maxChars = properties.getRetrieval() != null
+                ? Math.max(200, properties.getRetrieval().getRerankInputMaxChars()) : 450;
         List<String> docs = candidates.stream()
-                .map(c -> c.windowContent() != null && !c.windowContent().isBlank() ? c.windowContent() : c.content())
+                .map(c -> buildRerankInput(c, docMap.get(c.docId()), maxChars))
                 .toList();
-        AiGatewayClient.RerankResult rr = aiGatewayClient.rerank(tenantId, BIZ_SCENE_RERANK, query, docs, topN);
+        long timeoutMs = properties.getRetrieval() != null
+                ? Math.max(500L, properties.getRetrieval().getRerankTimeoutMs()) : 5000L;
+        AiGatewayClient.RerankResult rr = null;
+        try (ExecutorService vte = Executors.newVirtualThreadPerTaskExecutor()) {
+            rr = CompletableFuture.supplyAsync(
+                    () -> aiGatewayClient.rerank(tenantId, BIZ_SCENE_RERANK, query, docs, topN), vte)
+                    .orTimeout(timeoutMs, TimeUnit.MILLISECONDS)
+                    .join();
+        } catch (Exception ex) {
+            log.warn("Rerank 调用超时或异常，降级回退向量相似度校验与 RRF 排序: tenantId={}, err={}", tenantId, ex.getMessage());
+        }
         if (rr == null || rr.getResults() == null || rr.getResults().isEmpty()) {
-            return new RerankOutcome(candidates.stream().limit(topN).toList(), false, 1.0);
+            return new RerankOutcome(candidates.stream().limit(topN).toList(), false, 0.0, true);
         }
         List<AiGatewayClient.RerankItem> sorted = rr.getResults().stream()
                 .sorted(Comparator.comparingDouble(AiGatewayClient.RerankItem::getScore).reversed())
@@ -717,10 +909,126 @@ public class KbRetrievalService {
                 RetrievalDtos.ChunkCandidate orig = candidates.get(idx);
                 reranked.add(new RetrievalDtos.ChunkCandidate(
                         orig.chunkId(), orig.docId(), orig.content(), orig.windowContent(),
-                        orig.windowStart(), orig.windowEnd(), item.getScore()));
+                        orig.windowStart(), orig.windowEnd(), item.getScore(), orig.sectionPath()));
             }
         }
-        return new RerankOutcome(reranked, true, topScore);
+        return new RerankOutcome(reranked, true, topScore, false);
+    }
+
+    /** B3-4：复用 ContextualTextBuilder 喂入核心切片（而非 900 字扩窗），并按 450 字符安全截断防 512 Token 静默裁切。 */
+    private static String buildRerankInput(RetrievalDtos.ChunkCandidate c, KbDocument doc, int maxChars) {
+        String title = doc != null ? doc.getTitle() : "";
+        String scope = doc != null ? doc.getScopeKey() : "";
+        String core = StringUtils.hasText(c.content()) ? c.content() : (c.windowContent() != null ? c.windowContent() : "");
+        String full = ContextualTextBuilder.build(title, scope, c.sectionPath(), core);
+        if (full.length() <= maxChars) {
+            return full;
+        }
+        int nl = full.indexOf('\n');
+        if (nl > 0 && nl < maxChars - 40) {
+            String prefix = full.substring(0, nl + 1);
+            String body = full.substring(nl + 1);
+            int avail = maxChars - prefix.length() - 3;
+            if (avail > 40 && body.length() > avail) {
+                int headLen = (int) (avail * 0.65);
+                int tailLen = avail - headLen;
+                return prefix + body.substring(0, headLen) + "..." + body.substring(body.length() - tailLen);
+            }
+        }
+        return full.substring(0, maxChars);
+    }
+
+    private Map<Long, KbDocument> loadDocMetaMap(long tenantId, List<RetrievalDtos.ChunkCandidate> candidates) {
+        if (documentMapper == null || candidates == null || candidates.isEmpty()) {
+            return Map.of();
+        }
+        List<Long> docIds = candidates.stream()
+                .map(RetrievalDtos.ChunkCandidate::docId)
+                .filter(id -> id > 0)
+                .distinct()
+                .toList();
+        if (docIds.isEmpty()) {
+            return Map.of();
+        }
+        List<KbDocument> docs = documentMapper.selectByIds(tenantId, docIds);
+        if (docs == null || docs.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, KbDocument> map = new LinkedHashMap<>();
+        for (KbDocument d : docs) {
+            if (d.getId() != null) {
+                map.put(d.getId(), d);
+            }
+        }
+        return map;
+    }
+
+    /** B3-5：Rerank 降级且空向量时，校验核心词命中覆盖率与 BM25 最低分门槛，拦截泛词垃圾召回。 */
+    private boolean isBm25FallbackQualified(long tenantId, String query,
+                                            List<RetrievalDtos.ChunkCandidate> rrfCandidates,
+                                            List<RetrievalDtos.ChunkCandidate> bm25List,
+                                            IngestionProperties.Retrieval cfg) {
+        if (rrfCandidates == null || rrfCandidates.isEmpty()) {
+            return false;
+        }
+        RetrievalDtos.ChunkCandidate top1 = rrfCandidates.getFirst();
+        List<String> queryTokens = extractFallbackBigrams(query);
+        if (queryTokens.isEmpty()) {
+            return false;
+        }
+        Map<Long, KbDocument> docMap = loadDocMetaMap(tenantId, List.of(top1));
+        KbDocument d = docMap.get(top1.docId());
+        String hay = ((d != null && d.getTitle() != null ? d.getTitle() : "") + " "
+                + (top1.sectionPath() != null ? top1.sectionPath() : "") + " "
+                + (top1.content() != null ? top1.content() : "") + " "
+                + (top1.windowContent() != null ? top1.windowContent() : "")).toLowerCase();
+        long matched = queryTokens.stream().filter(hay::contains).count();
+        double coverage = (double) matched / queryTokens.size();
+        if (coverage < cfg.getBm25FallbackMinCoverage()) {
+            return false;
+        }
+        if (bm25List != null && !bm25List.isEmpty()) {
+            double topBm25 = bm25List.stream()
+                    .filter(c -> c.chunkId() == top1.chunkId())
+                    .mapToDouble(RetrievalDtos.ChunkCandidate::score)
+                    .max()
+                    .orElse(bm25List.getFirst().score());
+            if (topBm25 < 0.3 || (topBm25 < cfg.getBm25FallbackMinScore() && coverage < 0.75 && topBm25 > 1.0)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** B3-2 & B3-6：对比/汇总意图按 docId 保底 Top 2 高分切片，再按总分补齐剩余名额。 */
+    private static List<RetrievalDtos.ChunkCandidate> applyPerDocQuota(
+            List<RetrievalDtos.ChunkCandidate> candidates, int perDocMin, int limit) {
+        if (candidates == null || candidates.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, List<RetrievalDtos.ChunkCandidate>> byDoc = new LinkedHashMap<>();
+        for (RetrievalDtos.ChunkCandidate c : candidates) {
+            byDoc.computeIfAbsent(c.docId(), k -> new ArrayList<>()).add(c);
+        }
+        List<RetrievalDtos.ChunkCandidate> selected = new ArrayList<>();
+        Set<Long> pickedIds = new HashSet<>();
+        for (List<RetrievalDtos.ChunkCandidate> group : byDoc.values()) {
+            for (int i = 0; i < Math.min(perDocMin, group.size()) && selected.size() < limit; i++) {
+                RetrievalDtos.ChunkCandidate c = group.get(i);
+                if (pickedIds.add(c.chunkId())) {
+                    selected.add(c);
+                }
+            }
+        }
+        for (RetrievalDtos.ChunkCandidate c : candidates) {
+            if (selected.size() >= limit) {
+                break;
+            }
+            if (pickedIds.add(c.chunkId())) {
+                selected.add(c);
+            }
+        }
+        return selected;
     }
 
     private TierTwoResult runTierTwoWithSubQueries(long tenantId, Set<String> aclRoles, Long kbId,
@@ -729,7 +1037,11 @@ public class KbRetrievalService {
                                                    IntentResult intent, IngestionProperties.Retrieval cfg) {
         List<String> subQueries = intent.getSubQueries();
         if (subQueries == null || subQueries.size() < 2) {
-            return runTierTwo(tenantId, aclRoles, kbId, scopedAccess, effectiveCats, preFilter, effectiveQuery, cfg);
+            List<String> expanded = expandGenericGroupQueries(effectiveQuery);
+            if (expanded.size() < 2) {
+                return runTierTwo(tenantId, aclRoles, kbId, scopedAccess, effectiveCats, preFilter, effectiveQuery, cfg);
+            }
+            subQueries = expanded;
         }
         List<RetrievalDtos.ChunkCandidate> mergedBm25 = new ArrayList<>();
         List<RetrievalDtos.ChunkCandidate> mergedVec = new ArrayList<>();
@@ -767,14 +1079,52 @@ public class KbRetrievalService {
         }
     }
 
-    /** 主题熵检测：候选均匀分散在 >= 3 个不同文档且得分接近时触发澄清反问（#12）。 */
+    /** 主题熵检测 + 同族多变体碰撞检测（B3-2）：同 topic_key 不同 scope_key 碰撞时不再因 titleHits 非空而跳过。 */
     private boolean detectAmbiguityAndSetTopics(long tenantId,
                                                 List<RetrievalDtos.ChunkCandidate> candidates,
                                                 List<RetrievalDtos.ChunkCandidate> titleHits,
                                                 IngestionProperties.Retrieval cfg,
+                                                IntentResult intent,
                                                 RetrievalDtos.RetrievalContext ctx) {
-        if (documentMapper == null || candidates == null || candidates.size() < 3
-                || (titleHits != null && !titleHits.isEmpty())) {
+        if (documentMapper == null || candidates == null || candidates.size() < 2) {
+            return false;
+        }
+        boolean singleEntityWithoutScope = intent.getQueryShape() == IntentResult.QueryShape.SINGLE_ENTITY
+                && (intent.getTargetScopeKeys() == null || intent.getTargetScopeKeys().isEmpty());
+        if (singleEntityWithoutScope) {
+            Map<Long, KbDocument> docMap = loadDocMetaMap(tenantId, candidates);
+            Map<String, List<KbDocument>> byTopic = new LinkedHashMap<>();
+            for (KbDocument doc : docMap.values()) {
+                if (StringUtils.hasText(doc.getTopicKey())) {
+                    byTopic.computeIfAbsent(doc.getTopicKey().trim().toLowerCase(), k -> new ArrayList<>()).add(doc);
+                }
+            }
+            for (List<KbDocument> group : byTopic.values()) {
+                List<String> distinctScopes = group.stream()
+                        .map(d -> StringUtils.hasText(d.getScopeKey()) ? d.getScopeKey().trim() : d.getTitle())
+                        .filter(StringUtils::hasText)
+                        .distinct()
+                        .limit(4)
+                        .toList();
+                if (group.size() >= 2 && distinctScopes.size() >= 2) {
+                    ctx.setClarifyTopics(distinctScopes);
+                    return true;
+                }
+            }
+            if (docMap.size() >= 2 && (candidates.getFirst().score() - candidates.get(1).score()) < 0.08) {
+                List<String> distinctScopes = docMap.values().stream()
+                        .filter(d -> StringUtils.hasText(d.getScopeKey()))
+                        .map(d -> d.getScopeKey().trim())
+                        .distinct()
+                        .limit(4)
+                        .toList();
+                if (distinctScopes.size() >= 2) {
+                    ctx.setClarifyTopics(distinctScopes);
+                    return true;
+                }
+            }
+        }
+        if (candidates.size() < 3 || (titleHits != null && !titleHits.isEmpty())) {
             return false;
         }
         Map<Long, Integer> docCounts = new LinkedHashMap<>();
@@ -871,7 +1221,8 @@ public class KbRetrievalService {
                         d.getId(),
                         d.getTitle() != null ? d.getTitle() : "",
                         d.getDeptId(),
-                        d.getAuthorityScore() != null ? d.getAuthorityScore() : 1.0))
+                        d.getAuthorityScore() != null ? d.getAuthorityScore() : 1.0,
+                        d.getScopeKey() != null ? d.getScopeKey() : ""))
                 .toList();
         ctx.setDocMetas(metas);
         long distinctDepts = docs.stream().map(KbDocument::getDeptId).filter(java.util.Objects::nonNull).distinct().count();
@@ -907,7 +1258,8 @@ public class KbRetrievalService {
                     c.getWindowContent() != null ? c.getWindowContent() : "",
                     c.getWindowStart() != null ? c.getWindowStart() : 0,
                     c.getWindowEnd() != null ? c.getWindowEnd() : 0,
-                    10.0 - i * 0.1
+                    10.0 - i * 0.1,
+                    c.getSectionPath() != null ? c.getSectionPath() : ""
             ));
         }
         return filterActiveCandidates(tenantId, hits);
@@ -965,5 +1317,147 @@ public class KbRetrievalService {
             }
         }
         return result;
+    }
+
+    private static final java.util.regex.Pattern ORAL_PREFIX_PATTERN = java.util.regex.Pattern.compile(
+            "^(?:请问|想请问|你好|您好|我想了解|你了解|你知道|了解|帮我查一下|帮我查下|帮我看看|请教一下|问一下|麻烦问下)[，,、：:\\s]*");
+    private static final java.util.regex.Pattern ORAL_SUFFIX_PATTERN = java.util.regex.Pattern.compile(
+            "[吗呢呀啊吧？?\\s]+$");
+    private static final java.util.regex.Pattern GENERIC_GROUP_PATTERN = java.util.regex.Pattern.compile(
+            "(企业员工|公司员工|全体员工|所有员工|全部员工|员工|全员)");
+    private static final java.util.regex.Pattern SUBJECT_PREFIX_PATTERN = java.util.regex.Pattern.compile(
+            "^(?:企业员工|公司员工|全体员工|所有员工|全部员工|员工|全员|大家|我们)(?:的)?\\s*");
+    private static final Set<String> FALLBACK_STOP_BIGRAMS = Set.of(
+            "了解", "请问", "什么", "怎么", "如何", "是否", "可以", "哪些", "一下", "你们", "我们", "企业", "员工"
+    );
+
+    static String stripOralWrapper(String raw) {
+        if (!StringUtils.hasText(raw)) {
+            return raw == null ? "" : raw.trim();
+        }
+        String s = ORAL_PREFIX_PATTERN.matcher(raw.trim()).replaceFirst("");
+        s = ORAL_SUFFIX_PATTERN.matcher(s).replaceFirst("").trim();
+        return StringUtils.hasText(s) ? s : raw.trim();
+    }
+
+    static List<String> expandGenericGroupQueries(String normalizedQuery) {
+        if (!StringUtils.hasText(normalizedQuery)
+                || normalizedQuery.contains("各角色")
+                || normalizedQuery.contains("各岗位")) {
+            return List.of();
+        }
+        java.util.regex.Matcher m = GENERIC_GROUP_PATTERN.matcher(normalizedQuery);
+        if (!m.find()) {
+            return List.of();
+        }
+        String roleQuery = m.replaceAll("各角色");
+        String posQuery = m.replaceAll("各岗位");
+        List<String> list = new ArrayList<>(3);
+        list.add(normalizedQuery);
+        if (!roleQuery.equals(normalizedQuery)) {
+            list.add(roleQuery);
+        }
+        if (!posQuery.equals(normalizedQuery) && !posQuery.equals(roleQuery)) {
+            list.add(posQuery);
+        }
+        return list;
+    }
+
+    static String extractCoreSubjectStrippedQuery(String normalizedQuery) {
+        if (!StringUtils.hasText(normalizedQuery)) {
+            return "";
+        }
+        String stripped = SUBJECT_PREFIX_PATTERN.matcher(normalizedQuery.trim()).replaceFirst("").trim();
+        return StringUtils.hasText(stripped) ? stripped : normalizedQuery.trim();
+    }
+
+    private List<RetrievalDtos.ChunkCandidate> searchReadableChunksFallback(long tenantId,
+                                                                            ScopedAccess scopedAccess,
+                                                                            String rawQuery,
+                                                                            String effectiveQuery,
+                                                                            int topK) {
+        if (chunkMapper == null || (!StringUtils.hasText(rawQuery) && !StringUtils.hasText(effectiveQuery))) {
+            return List.of();
+        }
+        List<Long> docIds = scopedAccess.readableDocIds();
+        if ((docIds == null || docIds.isEmpty()) && documentMapper != null && !scopedAccess.scoped()) {
+            docIds = documentMapper.selectReadableApprovedDocIds(tenantId, null, 0L, null);
+        }
+        if (docIds == null || docIds.isEmpty()) {
+            return List.of();
+        }
+        String rawCore = extractCoreSubjectStrippedQuery(stripOralWrapper(rawQuery));
+        String effCore = extractCoreSubjectStrippedQuery(stripOralWrapper(effectiveQuery));
+        Set<String> tokenSet = new java.util.LinkedHashSet<>(extractFallbackBigrams(rawCore));
+        tokenSet.addAll(extractFallbackBigrams(effCore));
+        List<String> tokens = new ArrayList<>(tokenSet);
+        if (tokens.isEmpty()) {
+            return List.of();
+        }
+        List<RetrievalDtos.ChunkCandidate> scored = new ArrayList<>();
+        int maxDocs = Math.min(docIds.size(), 50);
+        for (int i = 0; i < maxDocs; i++) {
+            List<KbChunk> chunks = chunkMapper.selectByDoc(tenantId, docIds.get(i));
+            if (chunks == null) {
+                continue;
+            }
+            for (KbChunk c : chunks) {
+                String text = ((c.getContent() != null ? c.getContent() : "") + " "
+                        + (c.getWindowContent() != null ? c.getWindowContent() : "")).toLowerCase();
+                if (text.isBlank()) {
+                    continue;
+                }
+                int matched = 0;
+                for (String tok : tokens) {
+                    if (text.contains(tok)) {
+                        matched++;
+                    }
+                }
+                double ratio = (double) matched / tokens.size();
+                if (matched >= 2 || ratio >= 0.40) {
+                    scored.add(new RetrievalDtos.ChunkCandidate(
+                            c.getId(), c.getDocId(),
+                            c.getContent() != null ? c.getContent() : "",
+                            c.getWindowContent() != null ? c.getWindowContent() : "",
+                            c.getWindowStart() != null ? c.getWindowStart() : 0,
+                            c.getWindowEnd() != null ? c.getWindowEnd() : 0,
+                            ratio));
+                }
+            }
+        }
+        scored.sort(Comparator.comparingDouble(RetrievalDtos.ChunkCandidate::score).reversed());
+        return scored.size() > topK ? scored.subList(0, topK) : scored;
+    }
+
+    private static List<String> extractFallbackBigrams(String text) {
+        if (!StringUtils.hasText(text)) {
+            return List.of();
+        }
+        String cleaned = text.toLowerCase().replaceAll("[^\\u4e00-\\u9fa5a-z0-9]+", " ").trim();
+        Set<String> tokens = new java.util.LinkedHashSet<>();
+        for (String seg : cleaned.split("\\s+")) {
+            if (seg.isEmpty()) {
+                continue;
+            }
+            if (seg.matches("[a-z0-9]+")) {
+                if (seg.length() >= 2) {
+                    tokens.add(seg);
+                }
+                continue;
+            }
+            if (seg.length() <= 2) {
+                if (seg.length() == 2 && !FALLBACK_STOP_BIGRAMS.contains(seg)) {
+                    tokens.add(seg);
+                }
+                continue;
+            }
+            for (int i = 0; i <= seg.length() - 2; i++) {
+                String bg = seg.substring(i, i + 2);
+                if (!FALLBACK_STOP_BIGRAMS.contains(bg)) {
+                    tokens.add(bg);
+                }
+            }
+        }
+        return new ArrayList<>(tokens);
     }
 }

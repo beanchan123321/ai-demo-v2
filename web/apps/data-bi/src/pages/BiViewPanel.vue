@@ -28,6 +28,14 @@
             
             <div v-if="chart.type !== 'label'" class="chart-card-header" :style="chartHeaderStyle">
               <span>{{ chart.title || chart.name }}</span>
+              <el-tag
+                size="small"
+                effect="plain"
+                :type="isSemanticChart(chart) ? 'success' : 'info'"
+                style="margin-left: 8px"
+              >
+                {{ isSemanticChart(chart) ? '语义层·免AI刷新' : '数据集·直连' }}
+              </el-tag>
               
               <span v-if="(chart._linkageFilters || []).length" class="linkage-chips">
                 <el-tag
@@ -537,6 +545,18 @@ const clearLinkageFilter = (chart, index) => {
   if (!Array.isArray(chart._linkageFilters)) return;
   chart._linkageFilters.splice(index, 1);
   refetchChart(chart).catch(e => console.error('[ViewPanel] linkage clear failed', e));
+};
+
+const isSemanticChart = (chart) => {
+  if (!chart?.advancedConfig) return false;
+  try {
+    const cfg = typeof chart.advancedConfig === 'string'
+      ? JSON.parse(chart.advancedConfig)
+      : chart.advancedConfig;
+    return cfg?.queryMode === 'SEMANTIC_MQL';
+  } catch {
+    return false;
+  }
 };
 
 const handleDrillClick = async (chart, params) => {

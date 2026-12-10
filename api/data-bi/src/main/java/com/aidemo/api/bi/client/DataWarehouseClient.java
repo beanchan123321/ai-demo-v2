@@ -88,9 +88,12 @@ public class DataWarehouseClient {
         var attrs = org.springframework.web.context.request.RequestContextHolder.getRequestAttributes();
         if (attrs instanceof org.springframework.web.context.request.ServletRequestAttributes sra) {
             for (String h : new String[]{HEADER_USER_ID, "X-Username", HEADER_OPERATOR_ID, HEADER_OPERATOR_NAME}) {
-                String v = sra.getRequest().getHeader(h);
-                if (v != null && !v.isBlank()) {
-                    request.getHeaders().set(h, v);
+                String existing = request.getHeaders().getFirst(h);
+                if (existing == null || existing.isBlank()) {
+                    String v = sra.getRequest().getHeader(h);
+                    if (v != null && !v.isBlank()) {
+                        request.getHeaders().set(h, v);
+                    }
                 }
             }
         }
@@ -366,6 +369,66 @@ public class DataWarehouseClient {
             throw new BusinessException("数据查询失败: 无响应");
         }
         throw new BusinessException("数据查询失败: " + result.getMessage());
+    }
+
+    /**
+     * 免 AI 刷新：调用 data-warehouse 内部确定性 MQL 执行接口。
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> executeSemanticMql(Map<String, Object> mql, Long userId, String operatorName) {
+        Map<String, Object> body = new java.util.LinkedHashMap<>();
+        body.put("mql", mql);
+        if (userId != null) {
+            body.put(KEY_USER_ID, userId);
+        }
+        return postInternalSemantic("/internal/warehouse/semantic/mql", body, userId, operatorName);
+    }
+
+    /**
+     * 语义图表下钻：调用 data-warehouse 内部语义下钻接口。
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> executeSemanticDrilldown(Map<String, Object> drilldownReq, Long userId, String operatorName) {
+        Map<String, Object> body = new java.util.LinkedHashMap<>(drilldownReq);
+        if (userId != null && !body.containsKey(KEY_USER_ID)) {
+            body.put(KEY_USER_ID, userId);
+        }
+        return postInternalSemantic("/internal/warehouse/semantic/drilldown", body, userId, operatorName);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> postInternalSemantic(String uri, Map<String, Object> body, Long userId, String operatorName) {
+        String userIdStr = userId != null ? String.valueOf(userId) : null;
+        String token = buildOperatorToken(userIdStr, operatorName);
+        try {
+            Result<?> result = restClient.post()
+                    .uri(uri)
+                    .headers((org.springframework.http.HttpHeaders h) -> {
+                        if (userIdStr != null) {
+                            h.set(HEADER_USER_ID, userIdStr);
+                            h.set(HEADER_OPERATOR_ID, userIdStr);
+                        }
+                        if (operatorName != null && !operatorName.isBlank()) {
+                            h.set(HEADER_OPERATOR_NAME, operatorName);
+                        }
+                        if (token != null) {
+                            h.setBearerAuth(token);
+                        }
+                        signIdentityHeaders(h, internalToken);
+                    })
+                    .body(body)
+                    .retrieve()
+                    .body(Result.class);
+            if (result != null && result.getCode() == HTTP_OK && result.getData() instanceof Map<?, ?> data) {
+                return (Map<String, Object>) data;
+            }
+            throw new BusinessException("语义图表查询失败: " + (result != null ? result.getMessage() : "无响应"));
+        } catch (BusinessException e) {
+            throw e;
+        } catch (RestClientException | ClassCastException e) {
+            log.error("调用 data-warehouse 语义查询失败: uri={}", uri, e);
+            throw new BusinessException("语义查询服务不可用，请稍后重试");
+        }
     }
     /**
      * 【等保2.0 B2-A3】下游 identityHeaderGuardFilter 要求：携带 X-Operator-Id/X-User-Id 的请求

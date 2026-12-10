@@ -1,0 +1,108 @@
+{
+  "schema_version": 2,
+  "task_id": "task-20261208-mobile-adaptation",
+  "from": "main_orchestrator",
+  "to": "vue_developer",
+  "execution_mode": "STANDARD",
+  "goal": "将管理后台（除 data-bi 与 monitor 外）适配移动端（<768px 启用移动端布局，>=768px 桌面端零回归）",
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-79",
+    "story_key": "ADV-290",
+    "task_key": "ADV-291",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-08T07:53:21+08:00",
+    "verification": "jira_get_user_profile(me)=beanchan; ADV-79(Epic) -> ADV-290(Story, IN_PROGRESS) -> ADV-291(Subtask, IN_PROGRESS)",
+    "duplicate_check": "project = ADV AND summary ~ \"移动端\" returned 0 issues"
+  },
+  "acceptance": [
+    {
+      "id": "AC-1",
+      "input": "375px/390px 移动端视口访问登录、改密、首页及主壳导航",
+      "expected": "抽屉宽 min(80vw, 280px)，顶栏单行含菜单按钮+当前页标题+精简操作，100dvh 无遮挡，输入框 >=16px，触控热区 >=44x44px"
+    },
+    {
+      "id": "AC-2",
+      "input": "375px/390px 移动端视口访问 @web/shared 公共组件及 kb/admin-api/agent/data-warehouse/admin-log/ontology 页面",
+      "expected": "筛选收进底部弹层确认查询、多列表格转三段式卡片+ActionSheet+批量管理切换、表单全屏纵排+Label置顶、C级/重交互页提供兼容或桌面端兜底，全页 scrollWidth <= clientWidth"
+    },
+    {
+      "id": "AC-3",
+      "input": "1440px 桌面端回归与静态质量门禁",
+      "expected": ">=768px 样式与交互零回归；npm --prefix web run lint、test:unit、build 全部通过"
+    }
+  ],
+  "scope": {
+    "write": [
+      "web/packages/shared/**",
+      "web/apps/shell/**",
+      "web/apps/kb/**",
+      "web/apps/admin-api/**",
+      "web/apps/agent/**",
+      "web/apps/data-warehouse/**",
+      "web/apps/admin-log/**",
+      "web/apps/ontology/**"
+    ],
+    "forbidden": [
+      "web/apps/data-bi/**",
+      "web/apps/monitor/**",
+      "api/**",
+      "common/**",
+      "gateway/**"
+    ]
+  },
+  "context": [
+    "AGENTS.md",
+    ".agent/rules/frontend-standards.md",
+    ".agent/rules/security-baseline.md",
+    "docs/standards/frontend/mobile-development.md"
+  ],
+  "verify": [
+    "npm --prefix web run lint",
+    "npm --prefix web run test:unit",
+    "npm --prefix web run build"
+  ],
+  "workflow": "vue-feature-change",
+  "standards": [
+    {
+      "id": "SPEC-MOBILE-DEVELOPMENT",
+      "version": "1.0.2",
+      "status": "APPROVED"
+    }
+  ],
+  "outputs": [
+    "web/packages/shared/src/composables/useIsMobile.js",
+    "web/packages/shared/src/styles/mobile.css",
+    "web/packages/shared/src/components/AiMobileActionSheet.vue",
+    "web/packages/shared/src/components/AiMobileFilterSheet.vue",
+    "web/packages/shared/src/components/AiDateRangeInput.vue",
+    "web/packages/shared/src/components/AiDesktopOnlyNotice.vue",
+    "web/packages/shared/src/components/AiFilterBar.vue",
+    "web/packages/shared/src/components/AiProTable.vue",
+    "web/packages/shared/src/components/AiTableActions.vue",
+    "web/packages/shared/src/components/AiPageShell.vue",
+    "web/packages/shared/src/components/PageHeader.vue",
+    "web/apps/shell/src/layout/AdminLayout.vue",
+    "web/apps/shell/src/views/ChangePassword.vue",
+    "web/apps/shell/src/views/Dashboard.vue",
+    "web/apps/kb/src/pages/KbDocumentManage.vue",
+    "web/apps/kb/src/pages/KbSpaceManage.vue",
+    "web/apps/kb/src/pages/KbEvalManage.vue",
+    "web/apps/kb/src/pages/KbRagDebug.vue",
+    "web/apps/kb/src/pages/AiGuardrailAndQuota.vue",
+    "web/apps/agent/src/pages/AgentWorkbench.vue",
+    "web/apps/agent/src/pages/McpAndRouteEval.vue",
+    "web/apps/agent/src/pages/SkillManage.vue",
+    "web/apps/data-warehouse/src/pages/DatasetList.vue",
+    "web/apps/admin-log/src/pages/AccessAuditLog.vue",
+    "web/apps/admin-log/src/pages/ExceptionLog.vue",
+    "web/apps/admin-log/src/pages/OperationLog.vue",
+    "web/apps/ontology/src/pages/OntClassManage.vue",
+    "web/apps/ontology/src/pages/OntBindingCenter.vue",
+    "web/apps/ontology/src/pages/OntLineageView.vue",
+    "web/apps/ontology/src/pages/OntObjectExplorer.vue"
+  ],
+  "independent_reviewer": "acceptance",
+  "status": "PASS"
+}

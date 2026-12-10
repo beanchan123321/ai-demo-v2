@@ -25,6 +25,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantLock;
 
 /**
  * Milvus 向量库写入实现（含权限、版本、实体、权威度与向量版本标量元数据）。
@@ -54,17 +56,29 @@ public class MilvusVectorWriter implements VectorStoreWriter {
     private static final String FIELD_VISIBLE_ROLES = "visible_roles";
     private static final String FIELD_AUTHORITY_SCORE = "authority_score";
     private static final String FIELD_EMBEDDING_MODEL_VERSION = "embedding_model_version";
+    private static final String FIELD_TOPIC_KEY = "topic_key";
+    private static final String FIELD_SCOPE_KEY = "scope_key";
+    private static final String FIELD_ACL_MODE = "acl_mode";
+    private static final String FIELD_ACL_USERS = "acl_users";
+    private static final String FIELD_PERM_BUCKET_HASH = "perm_bucket_hash";
 
     private static final List<String> ALL_FIELDS = List.of(
             FIELD_CHUNK_ID, FIELD_DOC_ID, FIELD_KB_ID, FIELD_CATEGORY_ID, FIELD_TENANT_ID,
             FIELD_ACL_ROLES, FIELD_WINDOW_CONTENT, FIELD_WINDOW_START, FIELD_WINDOW_END,
             FIELD_DOC_TITLE, FIELD_TAGS, FIELD_BIZ_ENTITY, FIELD_DOC_VERSION, FIELD_EFFECTIVE_DATE,
             FIELD_DOC_STATUS, FIELD_ORG_SCOPE, FIELD_VISIBLE_ROLES, FIELD_AUTHORITY_SCORE,
-            FIELD_EMBEDDING_MODEL_VERSION, FIELD_VECTOR
+            FIELD_EMBEDDING_MODEL_VERSION, FIELD_TOPIC_KEY, FIELD_SCOPE_KEY, FIELD_ACL_MODE,
+            FIELD_ACL_USERS, FIELD_PERM_BUCKET_HASH, FIELD_VECTOR
     );
 
     private final IngestionProperties properties;
     private volatile MilvusClientV2 client;
+    private final ReentrantLock collectionInitLock = new ReentrantLock();
+    private final Set<String> initializedCollections = ConcurrentHashMap.newKeySet();
+
+    private static final int MILVUS_MAX_BATCH_ITEMS = 150;
+    private static final long MILVUS_MAX_BATCH_BYTES = 6L * 1024 * 1024;
+    private static final int ESTIMATED_RECORD_OVERHEAD_BYTES = 512;
 
     @Override
     public void deleteByDoc(long tenantId, long docId) {
@@ -77,6 +91,23 @@ public class MilvusVectorWriter implements VectorStoreWriter {
             return;
         }
         String filter = "tenant_id == " + tenantId + " && doc_id == " + docId;
+        milvus.delete(DeleteReq.builder()
+                .collectionName(collection)
+                .filter(filter)
+                .build());
+    }
+
+    @Override
+    public void deleteByDocExceptVersion(long tenantId, long docId, int keepDocVersion) {
+        if (!properties.getMilvus().isEnabled()) {
+            return;
+        }
+        MilvusClientV2 milvus = getClient();
+        String collection = properties.getMilvus().getCollection();
+        if (!hasCollection(milvus, collection)) {
+            return;
+        }
+        String filter = "tenant_id == " + tenantId + " && doc_id == " + docId + " && doc_version != " + keepDocVersion;
         milvus.delete(DeleteReq.builder()
                 .collectionName(collection)
                 .filter(filter)
@@ -112,14 +143,54 @@ public class MilvusVectorWriter implements VectorStoreWriter {
                 : properties.getMilvus().getDimension();
         ensureCollection(milvus, collection, dim);
 
-        List<JsonObject> rows = new ArrayList<>(records.size());
-        for (VectorChunkRecord rec : records) {
-            rows.add(toJsonRow(rec));
+        List<List<VectorChunkRecord>> batches = partitionBatches(records, MILVUS_MAX_BATCH_ITEMS, MILVUS_MAX_BATCH_BYTES);
+        for (List<VectorChunkRecord> batch : batches) {
+            List<JsonObject> rows = new ArrayList<>(batch.size());
+            for (VectorChunkRecord rec : batch) {
+                rows.add(toJsonRow(rec));
+            }
+            milvus.upsert(UpsertReq.builder()
+                    .collectionName(collection)
+                    .data(rows)
+                    .build());
         }
-        milvus.upsert(UpsertReq.builder()
-                .collectionName(collection)
-                .data(rows)
-                .build());
+    }
+
+    public static List<List<VectorChunkRecord>> partitionBatches(List<VectorChunkRecord> records, int maxItems, long maxBytes) {
+        List<List<VectorChunkRecord>> batches = new ArrayList<>();
+        if (records == null || records.isEmpty()) {
+            return batches;
+        }
+        List<VectorChunkRecord> current = new ArrayList<>();
+        long currentBytes = 0L;
+        for (VectorChunkRecord rec : records) {
+            long est = estimateRecordBytes(rec);
+            if (!current.isEmpty() && (current.size() >= maxItems || currentBytes + est >= maxBytes)) {
+                batches.add(current);
+                current = new ArrayList<>();
+                currentBytes = 0L;
+            }
+            current.add(rec);
+            currentBytes += est;
+        }
+        if (!current.isEmpty()) {
+            batches.add(current);
+        }
+        return batches;
+    }
+
+    private static long estimateRecordBytes(VectorChunkRecord rec) {
+        long size = ESTIMATED_RECORD_OVERHEAD_BYTES;
+        if (rec.vector() != null) {
+            size += rec.vector().length * 12L;
+        }
+        if (rec.windowContent() != null) {
+            size += rec.windowContent().length() * 3L;
+        }
+        if (rec.docTitle() != null) {
+            size += rec.docTitle().length() * 3L;
+        }
+        return size;
     }
 
     @Override
@@ -186,25 +257,84 @@ public class MilvusVectorWriter implements VectorStoreWriter {
     }
 
     @Override
-    public Set<Long> listIndexedDocIds(long tenantId, int limit) {
+    public void updateDocAcl(long tenantId, long docId, String aclMode, String aclRoles,
+                             String visibleRoles, String orgScope, String aclUsers, String permBucketHash) {
         if (!properties.getMilvus().isEnabled()) {
-            return Set.of();
+            return;
         }
         MilvusClientV2 milvus = getClient();
         String collection = properties.getMilvus().getCollection();
         if (!hasCollection(milvus, collection)) {
-            return Set.of();
+            return;
         }
         try {
             QueryResp resp = milvus.query(QueryReq.builder()
                     .collectionName(collection)
-                    .filter("tenant_id == " + tenantId)
-                    .outputFields(List.of(FIELD_DOC_ID))
-                    .limit(Math.max(1, Math.min(limit, 5000)))
+                    .filter("tenant_id == " + tenantId + " && doc_id == " + docId)
+                    .outputFields(ALL_FIELDS)
+                    .limit(2000)
+                    .build());
+            if (resp == null || resp.getQueryResults() == null || resp.getQueryResults().isEmpty()) {
+                return;
+            }
+            List<JsonObject> updatedRows = new ArrayList<>(resp.getQueryResults().size());
+            for (QueryResp.QueryResult qr : resp.getQueryResults()) {
+                JsonObject row = mapEntityToJson(qr.getEntity(), safeStr(qr.getEntity().get(FIELD_DOC_STATUS)));
+                if (row != null) {
+                    row.addProperty(FIELD_ACL_MODE, truncate(
+                            StringUtils.hasText(aclMode) ? aclMode : "SPACE_INHERIT", 32));
+                    row.addProperty(FIELD_ACL_ROLES, truncate(safeStr(aclRoles), 1024));
+                    row.addProperty(FIELD_VISIBLE_ROLES, truncate(safeStr(visibleRoles), 512));
+                    row.addProperty(FIELD_ORG_SCOPE, truncate(safeStr(orgScope), 512));
+                    row.addProperty(FIELD_ACL_USERS, truncate(safeStr(aclUsers), 512));
+                    row.addProperty(FIELD_PERM_BUCKET_HASH, truncate(safeStr(permBucketHash), 64));
+                    updatedRows.add(row);
+                }
+            }
+            if (!updatedRows.isEmpty()) {
+                milvus.upsert(UpsertReq.builder()
+                        .collectionName(collection)
+                        .data(updatedRows)
+                        .build());
+            }
+        } catch (Exception ex) {
+            throw new IllegalStateException("Milvus 原地更新文档 ACL 失败: tenantId=" + tenantId + ", docId=" + docId, ex);
+        }
+    }
+
+    @Override
+    public Set<Long> listIndexedDocIds(long tenantId, int limit) {
+        return listIndexedDocIdsPage(tenantId, 0L, Math.max(1, Math.min(limit, 5000))).docIds();
+    }
+
+    @Override
+    public DocIdPage listIndexedDocIdsPage(long tenantId, long afterChunkId, int pageSize) {
+        if (!properties.getMilvus().isEnabled()) {
+            return new DocIdPage(Set.of(), afterChunkId, false);
+        }
+        MilvusClientV2 milvus = getClient();
+        String collection = properties.getMilvus().getCollection();
+        if (!hasCollection(milvus, collection)) {
+            return new DocIdPage(Set.of(), afterChunkId, false);
+        }
+        int safeSize = Math.max(1, Math.min(pageSize, 5000));
+        try {
+            QueryResp resp = milvus.query(QueryReq.builder()
+                    .collectionName(collection)
+                    .filter("tenant_id == " + tenantId + " && chunk_id > " + afterChunkId)
+                    .outputFields(List.of(FIELD_CHUNK_ID, FIELD_DOC_ID))
+                    .limit(safeSize)
                     .build());
             Set<Long> docIds = new LinkedHashSet<>();
+            long maxChunkId = afterChunkId;
+            int rowCount = 0;
             if (resp != null && resp.getQueryResults() != null) {
+                rowCount = resp.getQueryResults().size();
                 for (QueryResp.QueryResult qr : resp.getQueryResults()) {
+                    long chunkId = asLong(qr.getEntity().get(FIELD_CHUNK_ID));
+                    if (chunkId > maxChunkId) {
+                        maxChunkId = chunkId;
+                    }
                     Object val = qr.getEntity().get(FIELD_DOC_ID);
                     if (val instanceof Number n) {
                         docIds.add(n.longValue());
@@ -213,10 +343,11 @@ public class MilvusVectorWriter implements VectorStoreWriter {
                     }
                 }
             }
-            return docIds;
+            boolean hasMore = rowCount >= safeSize && maxChunkId > afterChunkId;
+            return new DocIdPage(docIds, maxChunkId, hasMore);
         } catch (Exception ex) {
-            log.warn("Milvus 列举 doc_id 失败: tenantId={}, err={}", tenantId, ex.getMessage());
-            return Set.of();
+            log.warn("Milvus 游标列举 doc_id 失败: tenantId={}, afterChunkId={}, err={}", tenantId, afterChunkId, ex.getMessage());
+            return new DocIdPage(Set.of(), afterChunkId, false);
         }
     }
 
@@ -242,6 +373,12 @@ public class MilvusVectorWriter implements VectorStoreWriter {
         row.addProperty(FIELD_AUTHORITY_SCORE, rec.authorityScore() > 0 ? rec.authorityScore() : 1.0);
         row.addProperty(FIELD_EMBEDDING_MODEL_VERSION,
                 StringUtils.hasText(rec.embeddingModelVersion()) ? rec.embeddingModelVersion() : "v1");
+        row.addProperty(FIELD_TOPIC_KEY, truncate(safeStr(rec.topicKey()), 128));
+        row.addProperty(FIELD_SCOPE_KEY, truncate(safeStr(rec.scopeKey()), 128));
+        row.addProperty(FIELD_ACL_MODE, truncate(
+                StringUtils.hasText(rec.aclMode()) ? rec.aclMode() : "SPACE_INHERIT", 32));
+        row.addProperty(FIELD_ACL_USERS, truncate(safeStr(rec.aclUsers()), 512));
+        row.addProperty(FIELD_PERM_BUCKET_HASH, truncate(safeStr(rec.permBucketHash()), 64));
 
         JsonArray vec = new JsonArray();
         if (rec.vector() != null) {
@@ -285,6 +422,13 @@ public class MilvusVectorWriter implements VectorStoreWriter {
         row.addProperty(FIELD_EMBEDDING_MODEL_VERSION,
                 StringUtils.hasText(safeStr(entity.get(FIELD_EMBEDDING_MODEL_VERSION)))
                         ? safeStr(entity.get(FIELD_EMBEDDING_MODEL_VERSION)) : "v1");
+        row.addProperty(FIELD_TOPIC_KEY, safeStr(entity.get(FIELD_TOPIC_KEY)));
+        row.addProperty(FIELD_SCOPE_KEY, safeStr(entity.get(FIELD_SCOPE_KEY)));
+        row.addProperty(FIELD_ACL_MODE,
+                StringUtils.hasText(safeStr(entity.get(FIELD_ACL_MODE)))
+                        ? safeStr(entity.get(FIELD_ACL_MODE)) : "SPACE_INHERIT");
+        row.addProperty(FIELD_ACL_USERS, safeStr(entity.get(FIELD_ACL_USERS)));
+        row.addProperty(FIELD_PERM_BUCKET_HASH, safeStr(entity.get(FIELD_PERM_BUCKET_HASH)));
 
         JsonArray vec = new JsonArray();
         for (Object v : (List<Object>) vecList) {
@@ -302,10 +446,16 @@ public class MilvusVectorWriter implements VectorStoreWriter {
                 .build()));
     }
 
-    private synchronized void ensureCollection(MilvusClientV2 milvus, String collection, int dim) {
-        if (hasCollection(milvus, collection)) {
+    private void ensureCollection(MilvusClientV2 milvus, String collection, int dim) {
+        if (initializedCollections.contains(collection)) {
             return;
         }
+        collectionInitLock.lock();
+        try {
+            if (initializedCollections.contains(collection) || hasCollection(milvus, collection)) {
+                initializedCollections.add(collection);
+                return;
+            }
         CreateCollectionReq.CollectionSchema schema = milvus.createSchema();
         schema.addField(AddFieldReq.builder().fieldName(FIELD_CHUNK_ID).dataType(DataType.Int64).isPrimaryKey(true).autoID(false).build());
         schema.addField(AddFieldReq.builder().fieldName(FIELD_DOC_ID).dataType(DataType.Int64).build());
@@ -326,6 +476,11 @@ public class MilvusVectorWriter implements VectorStoreWriter {
         schema.addField(AddFieldReq.builder().fieldName(FIELD_VISIBLE_ROLES).dataType(DataType.VarChar).maxLength(512).build());
         schema.addField(AddFieldReq.builder().fieldName(FIELD_AUTHORITY_SCORE).dataType(DataType.Float).build());
         schema.addField(AddFieldReq.builder().fieldName(FIELD_EMBEDDING_MODEL_VERSION).dataType(DataType.VarChar).maxLength(64).build());
+        schema.addField(AddFieldReq.builder().fieldName(FIELD_TOPIC_KEY).dataType(DataType.VarChar).maxLength(128).build());
+        schema.addField(AddFieldReq.builder().fieldName(FIELD_SCOPE_KEY).dataType(DataType.VarChar).maxLength(128).build());
+        schema.addField(AddFieldReq.builder().fieldName(FIELD_ACL_MODE).dataType(DataType.VarChar).maxLength(32).build());
+        schema.addField(AddFieldReq.builder().fieldName(FIELD_ACL_USERS).dataType(DataType.VarChar).maxLength(512).build());
+        schema.addField(AddFieldReq.builder().fieldName(FIELD_PERM_BUCKET_HASH).dataType(DataType.VarChar).maxLength(64).build());
         schema.addField(AddFieldReq.builder().fieldName(FIELD_VECTOR).dataType(DataType.FloatVector).dimension(dim).build());
 
         IndexParam vecIndex = IndexParam.builder()
@@ -339,7 +494,11 @@ public class MilvusVectorWriter implements VectorStoreWriter {
                 .collectionSchema(schema)
                 .indexParams(List.of(vecIndex))
                 .build());
+        initializedCollections.add(collection);
         log.info("已自动创建 Milvus Collection: {}, dim={}", collection, dim);
+        } finally {
+            collectionInitLock.unlock();
+        }
     }
 
     private MilvusClientV2 getClient() {

@@ -57,4 +57,10 @@ public class QueryRequest {
     private boolean profile;
     /** 是否返回自然语言摘要 */
     private boolean summary;
+    /** 可选：自然语言问句（askdata.semantic.enabled=true 时用于双路语义路由） */
+    private String question;
+    /** 可选：调用方用户 ID（用于 RLS 行级权限下推） */
+    private Long userId;
+    /** 可选：链路追踪 ID（用于 Doris 查询取消） */
+    private String traceId;
 }

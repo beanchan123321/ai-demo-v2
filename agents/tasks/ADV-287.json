@@ -1,0 +1,38 @@
+{
+  "task_id": "ADV-287",
+  "title": "Agent 工作台溯源防ID泄露与执行态样式优化",
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-75",
+    "story_key": "ADV-287",
+    "task_key": "ADV-288",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-07T21:47:45+08:00",
+    "verification": "mcp-atlassian ADV-75 -> ADV-287 -> ADV-288/ADV-289",
+    "duplicate_check": "ADV project JQL search: no open duplicate"
+  },
+  "subtasks": [
+    {
+      "task_key": "ADV-288",
+      "unit": "java_developer",
+      "write_scope": [
+        "api/kb-service/src/main/java/com/aidemo/api/kb/retrieval/pipeline/KbRetrievalDebugService.java",
+        "api/data-warehouse/src/main/java/com/aidemo/api/warehouse/controller/InternalOntologyController.java",
+        "api/ai-agent-service/src/main/java/com/aidemo/api/agent/dag/DwNodeExecutor.java",
+        "api/ai-agent-service/src/main/java/com/aidemo/api/agent/dag/SynthesizerService.java",
+        "api/ai-agent-service/src/main/java/com/aidemo/api/agent/dag/DagOrchestrationFacade.java",
+        "api/ai-agent-service/src/main/resources/application.yaml"
+      ]
+    },
+    {
+      "task_key": "ADV-289",
+      "unit": "vue_developer",
+      "write_scope": [
+        "web/apps/agent/src/pages/AgentWorkbench.vue",
+        "web/apps/agent/src/utils/workbenchFormatter.js",
+        "web/apps/agent/tests/workbenchFormatter.spec.js"
+      ]
+    }
+  ]
+}

@@ -5,11 +5,18 @@
 
     <insert id="insert" parameterType="com.aidemo.api.kb.base.entity.KbWikiPage">
         INSERT INTO kb_wiki_page (
-            id, tenant_id, kb_id, category_id, title, aliases, summary, source_doc_ids, entity_ids,
-            approval_status, version, last_change_log, need_review, created_by, updated_by
+            id, tenant_id, kb_id, category_id, perm_bucket_hash, org_scope, acl_roles,
+            title, aliases, summary, source_doc_ids, entity_ids, entity_type, topic_key, scope_key,
+            approval_status, governance_status, source_mode, version, last_change_log,
+            draft_title, draft_summary, conflict_detail, need_review, created_by, updated_by
         ) VALUES (
-            #{id}, #{tenantId}, #{kbId}, #{categoryId}, #{title}, #{aliases}, #{summary}, #{sourceDocIds}, #{entityIds},
-            #{approvalStatus}, #{version}, #{lastChangeLog}, #{needReview}, #{createdBy}, #{updatedBy}
+            #{id}, #{tenantId}, #{kbId}, #{categoryId}, COALESCE(#{permBucketHash}, ''), #{orgScope}, #{aclRoles},
+            #{title}, #{aliases}, #{summary}, #{sourceDocIds}, #{entityIds}, #{entityType}, #{topicKey}, #{scopeKey},
+            COALESCE(#{approvalStatus}, 'APPROVED'),
+            COALESCE(#{governanceStatus}, 'ACTIVE'),
+            COALESCE(#{sourceMode}, 'AI_AUTO'),
+            COALESCE(#{version}, 1), #{lastChangeLog},
+            #{draftTitle}, #{draftSummary}, #{conflictDetail}, COALESCE(#{needReview}, 0), #{createdBy}, #{updatedBy}
         )
     </insert>
 
@@ -32,13 +39,24 @@
 
     <update id="updateWithVersion" parameterType="com.aidemo.api.kb.base.entity.KbWikiPage">
         UPDATE kb_wiki_page
-        SET title = #{title},
+        SET perm_bucket_hash = COALESCE(#{permBucketHash}, perm_bucket_hash),
+            org_scope = COALESCE(#{orgScope}, org_scope),
+            acl_roles = COALESCE(#{aclRoles}, acl_roles),
+            title = #{title},
             aliases = #{aliases},
             summary = #{summary},
             source_doc_ids = #{sourceDocIds},
             entity_ids = #{entityIds},
+            entity_type = #{entityType},
+            topic_key = COALESCE(#{topicKey}, topic_key),
+            scope_key = COALESCE(#{scopeKey}, scope_key),
             approval_status = #{approvalStatus},
+            governance_status = COALESCE(#{governanceStatus}, governance_status),
+            source_mode = COALESCE(#{sourceMode}, source_mode),
             last_change_log = #{lastChangeLog},
+            draft_title = #{draftTitle},
+            draft_summary = #{draftSummary},
+            conflict_detail = #{conflictDetail},
             need_review = #{needReview},
             version = version + 1,
             updated_by = #{updatedBy}
@@ -110,6 +128,74 @@
           AND kb_id IN <foreach collection="kbIds" item="kid" open="(" separator="," close=")">#{kid}</foreach>
         <if test="startTime != null"> AND created_at &gt;= #{startTime}</if>
         ORDER BY updated_at DESC, id DESC
+    </select>
+
+    <select id="selectByBucketAndTitle" resultType="com.aidemo.api.kb.base.entity.KbWikiPage">
+        SELECT * FROM kb_wiki_page
+        WHERE tenant_id = #{tenantId}
+          AND kb_id = #{kbId}
+          AND perm_bucket_hash = #{permBucketHash}
+          AND title = #{title}
+          AND deleted = 0
+        LIMIT 1
+    </select>
+
+    <update id="updateGovernanceStatus">
+        UPDATE kb_wiki_page
+        SET governance_status = #{governanceStatus},
+            need_review = #{needReview},
+            updated_by = #{userId}
+        WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
+    </update>
+
+    <update id="updateSourceMode">
+        UPDATE kb_wiki_page
+        SET source_mode = #{sourceMode},
+            updated_by = #{userId}
+        WHERE id = #{id} AND tenant_id = #{tenantId} AND deleted = 0
+    </update>
+
+    <select id="selectScopedGovernancePage" resultType="com.aidemo.api.kb.base.entity.KbWikiPage">
+        SELECT * FROM kb_wiki_page
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+          AND kb_id IN <foreach collection="kbIds" item="kid" open="(" separator="," close=")">#{kid}</foreach>
+        <choose>
+            <when test="tab == 'DRAFT'"> AND (governance_status = 'DRAFT' OR approval_status = 'PENDING')</when>
+            <when test="tab == 'STALE_FAILED'"> AND (governance_status = 'STALE' OR need_review = 1)</when>
+            <when test="tab == 'HUMAN_LOCKED'"> AND source_mode = 'HUMAN_LOCKED'</when>
+            <when test="tab == 'ACTIVE'"> AND governance_status = 'ACTIVE'</when>
+        </choose>
+        <if test="keyword != null and keyword != ''">
+            AND (title LIKE CONCAT('%', #{keyword}, '%') OR aliases LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY updated_at DESC, id DESC LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="countScopedGovernance" resultType="long">
+        SELECT COUNT(*) FROM kb_wiki_page
+        WHERE tenant_id = #{tenantId} AND deleted = 0
+          AND kb_id IN <foreach collection="kbIds" item="kid" open="(" separator="," close=")">#{kid}</foreach>
+        <choose>
+            <when test="tab == 'DRAFT'"> AND (governance_status = 'DRAFT' OR approval_status = 'PENDING')</when>
+            <when test="tab == 'STALE_FAILED'"> AND (governance_status = 'STALE' OR need_review = 1)</when>
+            <when test="tab == 'HUMAN_LOCKED'"> AND source_mode = 'HUMAN_LOCKED'</when>
+            <when test="tab == 'ACTIVE'"> AND governance_status = 'ACTIVE'</when>
+        </choose>
+        <if test="keyword != null and keyword != ''">
+            AND (title LIKE CONCAT('%', #{keyword}, '%') OR aliases LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+    </select>
+
+    <select id="selectActiveWikisPage" resultType="com.aidemo.api.kb.base.entity.KbWikiPage">
+        SELECT * FROM kb_wiki_page
+        WHERE deleted = 0
+          AND approval_status = 'APPROVED'
+          AND COALESCE(governance_status, 'ACTIVE') = 'ACTIVE'
+          AND id &gt; #{afterId}
+        <if test="tenantId != null"> AND tenant_id = #{tenantId}</if>
+        <if test="kbId != null"> AND kb_id = #{kbId}</if>
+        ORDER BY id ASC
+        LIMIT #{limit}
     </select>
 
 </mapper>

@@ -443,23 +443,48 @@ public class SeaTunnelJobManager {
         jdbcSource.put(FIELD_PLUGIN_OUTPUT, PLUGIN_OUTPUT_BATCH);
     }
 
-    /** 配置排除列 Filter transform（如有），并返回 Sink 应消费的 plugin_input 名称 */
+    /** 配置字段级同步/脱敏 Transform（如有），并返回 Sink 应消费的 plugin_input 名称 */
     private String appendTransformAndResolveSinkInput(ObjectNode root, DwSyncTask task, String sourceOutput) {
         ArrayNode transforms = root.putArray("transform");
+        java.util.List<com.aidemo.api.warehouse.vo.ColumnPolicyDTO> policies = parseColumnPolicies(task.getColumnPolicies());
         java.util.List<String> excluded = parseExcludeFields(task.getExcludeColumns());
-        if (excluded.isEmpty()) {
-            return sourceOutput;
+        java.util.Map<String, String> envSalts = resolveEnvSalts(policies);
+        return SeaTunnelMaskSqlBuilder.appendTransforms(
+                objectMapper,
+                transforms,
+                sourceOutput,
+                policies,
+                task.getSchemaChangePolicy(),
+                excluded,
+                envSalts);
+    }
+
+    private java.util.List<com.aidemo.api.warehouse.vo.ColumnPolicyDTO> parseColumnPolicies(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return java.util.List.of();
         }
-        String filteredOutput = sourceOutput + "_filtered";
-        ObjectNode filterNode = transforms.addObject();
-        filterNode.put(FIELD_PLUGIN_NAME, "Filter");
-        filterNode.put(FIELD_PLUGIN_INPUT, sourceOutput);
-        filterNode.put(FIELD_PLUGIN_OUTPUT, filteredOutput);
-        ArrayNode excludeArray = filterNode.putArray("exclude_fields");
-        for (String col : excluded) {
-            excludeArray.add(col);
+        try {
+            return objectMapper.readValue(raw,
+                    new com.fasterxml.jackson.core.type.TypeReference<java.util.List<com.aidemo.api.warehouse.vo.ColumnPolicyDTO>>() {});
+        } catch (Exception e) {
+            throw new BusinessException("解析字段同步策略失败: " + e.getMessage(), e);
         }
-        return filteredOutput;
+    }
+
+    /** 仅在作业提交时按 saltKeyRef 从环境变量动态读取盐值，不落库、不记日志 */
+    private java.util.Map<String, String> resolveEnvSalts(java.util.List<com.aidemo.api.warehouse.vo.ColumnPolicyDTO> policies) {
+        if (policies == null || policies.isEmpty()) {
+            return java.util.Map.of();
+        }
+        java.util.Map<String, String> salts = new java.util.LinkedHashMap<>();
+        for (var p : policies) {
+            if (p != null && "MASK".equalsIgnoreCase(p.getAction())
+                    && "HASH_SHA256".equalsIgnoreCase(p.getMaskRule())) {
+                String ref = SeaTunnelMaskSqlBuilder.extractSaltRef(p);
+                salts.putIfAbsent(ref, System.getenv().getOrDefault(ref, ""));
+            }
+        }
+        return salts;
     }
 
     private static java.util.List<String> parseExcludeFields(String excludeColumns) {

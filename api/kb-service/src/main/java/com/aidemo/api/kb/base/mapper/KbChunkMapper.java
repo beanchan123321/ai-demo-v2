@@ -12,14 +12,34 @@ public interface KbChunkMapper {
 
     @Insert("""
             INSERT INTO kb_chunk (id, tenant_id, doc_id, content, window_content, window_start, window_end, page_no,
-                                  tags, biz_entity, doc_version, doc_status, org_scope, visible_roles, authority_score,
+                                  section_path, tags, biz_entity, topic_key, scope_key,
+                                  doc_version, doc_status, org_scope, visible_roles, authority_score,
                                   embedding_model_version, sync_status, created_by, updated_by)
             VALUES (#{id}, #{tenantId}, #{docId}, #{content}, #{windowContent}, #{windowStart}, #{windowEnd}, #{pageNo},
-                    #{tags}, #{bizEntity}, COALESCE(#{docVersion}, 1), COALESCE(#{docStatus}, 'ACTIVE'),
+                    #{sectionPath}, #{tags}, #{bizEntity}, #{topicKey}, #{scopeKey},
+                    COALESCE(#{docVersion}, 1), COALESCE(#{docStatus}, 'ACTIVE'),
                     #{orgScope}, #{visibleRoles}, COALESCE(#{authorityScore}, 1.00),
                     COALESCE(#{embeddingModelVersion}, 'v1'), #{syncStatus}, #{createdBy}, #{updatedBy})
             """)
     int insert(KbChunk e);
+
+    @Insert("""
+            <script>
+            INSERT INTO kb_chunk (id, tenant_id, doc_id, content, window_content, window_start, window_end, page_no,
+                                  section_path, tags, biz_entity, topic_key, scope_key,
+                                  doc_version, doc_status, org_scope, visible_roles, authority_score,
+                                  embedding_model_version, sync_status, created_by, updated_by)
+            VALUES
+            <foreach collection="list" item="e" separator=",">
+            (#{e.id}, #{e.tenantId}, #{e.docId}, #{e.content}, #{e.windowContent}, #{e.windowStart}, #{e.windowEnd}, #{e.pageNo},
+             #{e.sectionPath}, #{e.tags}, #{e.bizEntity}, #{e.topicKey}, #{e.scopeKey},
+             COALESCE(#{e.docVersion}, 1), COALESCE(#{e.docStatus}, 'ACTIVE'),
+             #{e.orgScope}, #{e.visibleRoles}, COALESCE(#{e.authorityScore}, 1.00),
+             COALESCE(#{e.embeddingModelVersion}, 'v1'), #{e.syncStatus}, #{e.createdBy}, #{e.updatedBy})
+            </foreach>
+            </script>
+            """)
+    int insertBatch(@Param("list") List<KbChunk> list);
 
     @Update("""
             UPDATE kb_chunk SET doc_status = #{docStatus}, updated_by = #{userId}

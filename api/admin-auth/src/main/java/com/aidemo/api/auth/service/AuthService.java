@@ -160,7 +160,7 @@ public class AuthService {
         refreshPermissionExpiry(userId);
 
         return new TokenInfo(userId, username,
-                permData.menuPaths, permData.permCodes, permData.apiPaths,
+                permData.menuPaths, permData.permCodes, permData.apiPaths, permData.roleCodes,
                 new TokenInfo.TokenPair(null, null), permData.mustChangePwd);
     }
 
@@ -290,7 +290,7 @@ return 1
 
             log.info("Refresh Token 刷新成功（已轮换）: userId={}, username={}", userId, username);
             return new TokenInfo(userId, username,
-                    permData.menuPaths, permData.permCodes, permData.apiPaths,
+                    permData.menuPaths, permData.permCodes, permData.apiPaths, permData.roleCodes,
                     new TokenInfo.TokenPair(newAccessToken, newRefreshToken), permData.mustChangePwd);
         } catch (Exception e) {
             log.error("Refresh Token 解析失败: {}", e.getMessage());
@@ -365,8 +365,10 @@ return 1
                 ((List<String>) (List<?>) data.get("permCodes")) : Collections.emptyList();
         List<String> apiPaths = data.containsKey("apiPaths") ?
                 ((List<String>) (List<?>) data.get("apiPaths")) : Collections.emptyList();
+        List<String> roleCodes = data.containsKey("roleCodes") ?
+                ((List<String>) (List<?>) data.get("roleCodes")) : Collections.emptyList();
         boolean mustChangePwd = Boolean.TRUE.equals(data.get("mustChangePwd"));
-        return new PermissionData(menuPaths, permCodes, apiPaths, mustChangePwd);
+        return new PermissionData(menuPaths, permCodes, apiPaths, roleCodes, mustChangePwd);
     }
 
     /**
@@ -603,16 +605,23 @@ return 1
         final List<String> menuPaths;
         final List<String> permCodes;
         final List<String> apiPaths;
+        final List<String> roleCodes;
         final boolean mustChangePwd;
 
         PermissionData(List<String> menuPaths, List<String> permCodes, List<String> apiPaths) {
-            this(menuPaths, permCodes, apiPaths, false);
+            this(menuPaths, permCodes, apiPaths, Collections.emptyList(), false);
         }
 
         PermissionData(List<String> menuPaths, List<String> permCodes, List<String> apiPaths, boolean mustChangePwd) {
+            this(menuPaths, permCodes, apiPaths, Collections.emptyList(), mustChangePwd);
+        }
+
+        PermissionData(List<String> menuPaths, List<String> permCodes, List<String> apiPaths,
+                       List<String> roleCodes, boolean mustChangePwd) {
             this.menuPaths = menuPaths;
             this.permCodes = permCodes;
             this.apiPaths = apiPaths;
+            this.roleCodes = roleCodes != null ? roleCodes : Collections.emptyList();
             this.mustChangePwd = mustChangePwd;
         }
     }
@@ -626,6 +635,7 @@ return 1
         private final List<String> menuPaths;
         private final List<String> permCodes;
         private final List<String> apiPaths;
+        private final List<String> roleCodes;
         private final String accessToken; // 仅在 refreshToken 刷新时返回新 Access Token
         private final String newRefreshToken; // 刷新轮换后的新 Refresh Token（仅 refreshToken 刷新时返回）
         private final boolean mustChangePwd; // 【等保2.0】强制改密标记（登录时由 admin-api 写入权限缓存）
@@ -653,11 +663,18 @@ return 1
         public TokenInfo(Long userId, String username, List<String> menuPaths,
                          List<String> permCodes, List<String> apiPaths,
                          TokenPair tokens, boolean mustChangePwd) {
+            this(userId, username, menuPaths, permCodes, apiPaths, Collections.emptyList(), tokens, mustChangePwd);
+        }
+
+        public TokenInfo(Long userId, String username, List<String> menuPaths,
+                         List<String> permCodes, List<String> apiPaths, List<String> roleCodes,
+                         TokenPair tokens, boolean mustChangePwd) {
             this.userId = userId;
             this.username = username;
             this.menuPaths = menuPaths;
             this.permCodes = permCodes;
             this.apiPaths = apiPaths;
+            this.roleCodes = roleCodes != null ? roleCodes : Collections.emptyList();
             this.accessToken = tokens == null ? null : tokens.accessToken();
             this.newRefreshToken = tokens == null ? null : tokens.newRefreshToken();
             this.mustChangePwd = mustChangePwd;
@@ -668,6 +685,7 @@ return 1
         public List<String> getMenuPaths() { return menuPaths; }
         public List<String> getPermCodes() { return permCodes; }
         public List<String> getApiPaths() { return apiPaths; }
+        public List<String> getRoleCodes() { return roleCodes; }
         public String getAccessToken() { return accessToken; }
         public String getNewRefreshToken() { return newRefreshToken; }
         public boolean isMustChangePwd() { return mustChangePwd; }

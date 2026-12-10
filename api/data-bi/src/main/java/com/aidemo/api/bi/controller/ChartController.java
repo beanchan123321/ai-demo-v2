@@ -65,6 +65,9 @@ public class ChartController {
     private final ChartService chartService;
     private final PanelService panelService;
     private final DataWarehouseClient dataWarehouseClient;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.aidemo.api.bi.service.SemanticChartRefreshHelper semanticChartRefreshHelper;
     @Operation(summary = "保存图表")
     @OperationLog(module = "数据分析", operation = "保存", description = "保存图表")
     // by [GLM] CHB P0-4 IDOR（COD-GEN-11，渗透用例 406）：保存/改写图表前
@@ -195,6 +198,23 @@ public class ChartController {
         Long authenticatedUserId = requireAuthenticatedUserId(userId);
         Long panelId = requirePanelId(request);
         Long chartId = optionalLong(request.get(KEY_CHART_ID));
+        ChartVO chart = chartId != null ? chartService.getById(chartId) : null;
+        if (semanticChartRefreshHelper != null && semanticChartRefreshHelper.isSemanticMql(chart, request)) {
+            if (chartId == null) {
+                panelService.assureDraftReadAccess(panelId, exchangeOperatorName());
+            }
+            Long effectiveDatasetId = optionalLong(request.getOrDefault(KEY_TABLE_ID, request.get(KEY_DATASET_ID)));
+            if (effectiveDatasetId == null && chart != null) {
+                effectiveDatasetId = chart.getTableId();
+            }
+            if (effectiveDatasetId != null) {
+                panelService.ensurePublishedChartDataAccess(panelId, chartId, effectiveDatasetId, authenticatedUserId);
+            } else {
+                panelService.ensurePanelReadAccess(panelId, authenticatedUserId);
+            }
+            return Result.success(semanticChartRefreshHelper.refreshChartData(
+                    chart, request, authenticatedUserId, exchangeOperatorName()));
+        }
         Long datasetId = requireDatasetId(request);
         panelService.ensurePublishedChartDataAccess(panelId, chartId, datasetId, authenticatedUserId);
         log.info("[ChartController#getChartData] POST /api/bi/chart/data, panelId={}, chartId={}, datasetId={}",
@@ -223,6 +243,23 @@ public class ChartController {
         Long authenticatedUserId = requireAuthenticatedUserId(userId);
         Long panelId = requirePanelId(request);
         Long chartId = optionalLong(request.get(KEY_CHART_ID));
+        ChartVO chart = chartId != null ? chartService.getById(chartId) : null;
+        if (semanticChartRefreshHelper != null && semanticChartRefreshHelper.isSemanticMql(chart, request)) {
+            if (chartId == null) {
+                panelService.assureDraftReadAccess(panelId, exchangeOperatorName());
+            }
+            Long effectiveDatasetId = optionalLong(request.getOrDefault(KEY_TABLE_ID, request.get(KEY_DATASET_ID)));
+            if (effectiveDatasetId == null && chart != null) {
+                effectiveDatasetId = chart.getTableId();
+            }
+            if (effectiveDatasetId != null) {
+                panelService.ensurePublishedChartDataAccess(panelId, chartId, effectiveDatasetId, authenticatedUserId);
+            } else {
+                panelService.ensurePanelReadAccess(panelId, authenticatedUserId);
+            }
+            return Result.success(semanticChartRefreshHelper.drillChartData(
+                    chart, request, authenticatedUserId, exchangeOperatorName()));
+        }
         Long datasetId = requireDatasetId(request);
         panelService.ensurePublishedChartDataAccess(panelId, chartId, datasetId, authenticatedUserId);
         log.info("[ChartController#getDrillData] POST /api/bi/chart/drill, panelId={}, chartId={}, datasetId={}",
@@ -280,8 +317,16 @@ public class ChartController {
         }
         queryRequest.remove(KEY_DATASET_ID);
         queryRequest.put(KEY_TABLE_ID, chart.getTableId());
-        // 查询数据仅允许使用该图表绑定的数据集
-        Map<String, Object> chartData = dataWarehouseClient.getChartData(queryRequest);
+        // 查询数据仅允许使用该图表绑定的数据集；若为 SEMANTIC_MQL 图表则走语义刷新后转换 Excel
+        Map<String, Object> chartData;
+        if (semanticChartRefreshHelper != null && semanticChartRefreshHelper.isSemanticMql(chart, queryRequest)) {
+            queryRequest.put("_exportMode", Boolean.TRUE);
+            Map<String, Object> semResp = semanticChartRefreshHelper.refreshChartData(
+                    chart, queryRequest, authenticatedUserId, operator(operatorName, username));
+            chartData = semanticChartRefreshHelper.toExportPayload(semResp);
+        } else {
+            chartData = dataWarehouseClient.getChartData(queryRequest);
+        }
         // 解析字段和数据
         List<Map<String, Object>> fields =
                 (List<Map<String, Object>>) chartData.getOrDefault("fields", Collections.emptyList());

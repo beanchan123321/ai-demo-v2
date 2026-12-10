@@ -222,6 +222,10 @@ export function getCdcRestartBatch(batchId) {
   return request({ url: '/warehouse/sync/restart-all-cdc/status', method: 'post', data: { batchId } });
 }
 
+export function getSyncSourceColumns(data) {
+  return request({ url: '/warehouse/sync/source-columns', method: 'post', data, processing: false });
+}
+
 // ── Excel 导入 ───────────────────────────────────
 
 export function downloadImportTemplate() {

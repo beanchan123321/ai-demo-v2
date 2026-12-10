@@ -44,7 +44,28 @@
       </div>
 
       <div v-if="loading" class="ai-topbar-progress" />
+      <AiMobileCardList
+        v-if="isMobile"
+        :data="tableData"
+        :loading="loading"
+        selectable
+        title-prop="groupName"
+        :status-prop="row => ({ label: row.status === 1 ? '正常' : '禁用', type: row.status === 1 ? 'success' : 'danger' })"
+        :fields="[
+          { label: '角色组编码', prop: 'groupCode' },
+          { label: '所属单位', formatter: row => getDeptName(row.deptId) },
+          { label: '描述', prop: 'description' },
+          { label: '排序', prop: 'sortOrder' }
+        ]"
+        :row-actions="getRowActions"
+        :page-num="pageNum"
+        :page-size="pageSize"
+        :total="total"
+        @selection-change="handleSelectionChange"
+        @update:page-num="val => { pageNum = val; fetchData(); }"
+      />
       <el-table
+        v-else
         :data="tableData"
         row-key="id"
         class="tm-table ai-table"
@@ -83,7 +104,7 @@
       </el-table>
 
       <!-- Pagination -->
-      <div class="pagination-wrapper tm-pagination">
+      <div v-if="!isMobile" class="pagination-wrapper tm-pagination">
         <el-pagination
           v-model:current-page="pageNum"
           v-model:page-size="pageSize"
@@ -256,7 +277,9 @@ import { getRoleMenus, getRoleList } from '@web/shared/src/api/role';
 import { getMenuTree } from '@web/shared/src/api/menu';
 import { getDeptTree } from '@web/shared/src/api/department';
 import { ElMessageBox } from 'element-plus';
-import { AiTableActions, computeTableActionColumnWidth } from '@web/shared';
+import { AiTableActions, AiMobileCardList, computeTableActionColumnWidth, useIsMobile } from '@web/shared';
+
+const { isMobile } = useIsMobile();
 
 const actionColumnWidth = computed(() => computeTableActionColumnWidth(tableData.value, getRowActions));
 import { notifySuccess, notifyError, notifyWarning } from '@web/shared/utils/notify';
