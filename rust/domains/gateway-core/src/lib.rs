@@ -1452,6 +1452,7 @@ pub async fn proxy_handler(
     if !encrypt_this_response {
         if let Some(out_headers) = builder.headers_mut() {
             copy_response_headers(&resp_headers, out_headers, false);
+            apply_sse_headers(out_headers, resp_content_type);
             DownloadSecurityHeaders::apply(out_headers);
         }
         return builder
@@ -1520,4 +1521,38 @@ pub async fn health_handler() -> impl IntoResponse {
 /// Equivalent to `GatewayExceptionHandler`: fallback handler for 404/unmatched routes.
 pub async fn fallback_handler() -> impl IntoResponse {
     GatewayError::NotFound("请求的资源不存在".to_string())
+}
+
+/// 对齐 Java `SseHeaderFilter`：当上游返回 `text/event-stream` 时注入防代理缓冲头，
+/// 避免 Nginx / 网关缓冲导致流式输出卡顿。
+fn apply_sse_headers(headers: &mut HeaderMap, content_type: Option<&str>) {
+    if let Some(ct) = content_type {
+        if ct.to_ascii_lowercase().contains("text/event-stream") {
+            headers.insert(
+                HeaderName::from_static("cache-control"),
+                HeaderValue::from_static("no-cache"),
+            );
+            headers.insert(
+                HeaderName::from_static("x-accel-buffering"),
+                HeaderValue::from_static("no"),
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sse_headers_injected_only_for_event_stream() {
+        let mut h = HeaderMap::new();
+        apply_sse_headers(&mut h, Some("text/event-stream;charset=UTF-8"));
+        assert_eq!(h.get("cache-control").unwrap(), "no-cache");
+        assert_eq!(h.get("x-accel-buffering").unwrap(), "no");
+
+        let mut h2 = HeaderMap::new();
+        apply_sse_headers(&mut h2, Some("application/json"));
+        assert!(h2.get("x-accel-buffering").is_none());
+    }
 }
