@@ -4,13 +4,13 @@
   "from": "main_orchestrator",
   "to": "main_orchestrator",
   "execution_mode": "STANDARD",
-  "status": "RUNNING",
+  "status": "PASS",
   "phase0": {
     "provider": "jira",
     "epic_key": "ADV-74",
     "story_key": "ADV-305",
     "task_key": "ADV-306",
-    "status": "IN_PROGRESS",
+    "status": "DONE",
     "assignee": "beanchan",
     "verified_at": "2026-12-10T16:45:00+08:00",
     "verification": [
