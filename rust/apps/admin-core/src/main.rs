@@ -2,10 +2,10 @@
 
 use admin_auth::{auth_router, AuthDomainConfig, AuthService};
 use admin_infra::{
-    create_mysql_pool, create_redis_manager, DatabaseConfig, InternalAuthConfig, RedisConfig,
-    RedisHelper,
+    create_mysql_pool, create_redis_manager, operation_audit_middleware, DatabaseConfig,
+    InternalAuthConfig, OperationAuditSender, RedisConfig, RedisHelper,
 };
-use admin_log::{log_router, start_log_pipeline, LogDomainConfig, LogHttpState};
+use admin_log::{log_router, start_log_pipeline, LogDomainConfig, LogHttpState, UserOperationRecord};
 use admin_system::messages::start_message_pipeline;
 use admin_system::tasks::start_dormant_account_task;
 use admin_system::{admin_system_router, SystemDomainConfig, SystemState};
@@ -154,12 +154,23 @@ async fn main() -> Result<()> {
         message_sender: msg_pipeline.sender.clone(),
     });
 
+    let op_log_sender = log_pipeline.sender.clone();
+    let audit_sender = OperationAuditSender::from_callback("admin-core", move |val| {
+        if let Ok(rec) = serde_json::from_value::<UserOperationRecord>(val) {
+            op_log_sender.try_send_operation(rec);
+        }
+    });
+
     let app = Router::new()
         .route("/health", get(health_handler))
         .route("/actuator/health", get(health_handler))
         .merge(auth_router(auth_service))
         .merge(log_router(log_http_state))
         .merge(admin_system_router(system_state))
+        .layer(axum::middleware::from_fn_with_state(
+            audit_sender,
+            operation_audit_middleware,
+        ))
         .layer(TraceLayer::new_for_http());
 
     info!(%addr, "starting Rust admin-core (MySQL: admin-auth + admin-system + admin-log)");

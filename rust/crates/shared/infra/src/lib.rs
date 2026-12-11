@@ -6,11 +6,14 @@
 //! - 通用分页结果 `PageResult<T>`、主键入参 `IdSo`；
 //! - 带 `worker_id` 的分布式雪花 ID 生成器 `next_snowflake_id()`（多副本部署防撞主键）。
 
+pub mod operation_audit;
+pub use operation_audit::{operation_audit_middleware, OperationAuditSender};
+
 use axum::extract::Request;
 use axum::http::HeaderMap;
 use axum::middleware::Next;
 use axum::response::Response;
-use chrono::Utc;
+use chrono::{NaiveDateTime, Utc};
 use gateway_kernel::{
     constant_time_eq, GatewayError, IdentitySigner, HEADER_GATEWAY_VERIFIED,
     HEADER_INTERNAL_TOKEN, HEADER_TENANT_ID, HEADER_TENANT_SIG, HEADER_USER_ID, HEADER_USER_SIG,
@@ -279,6 +282,69 @@ impl RedisHelper {
         Ok(())
     }
 
+    /// 读取不带业务前缀的原始 Redis Key（用于跨服务共享键如 `auth:permissions:{userId}`）。
+    pub async fn get_raw(&self, raw_key: &str) -> Result<Option<String>, GatewayError> {
+        let mut conn = self.manager.clone();
+        conn.get(raw_key)
+            .await
+            .map_err(|e| GatewayError::Internal(format!("redis get_raw failed: {}", e)))
+    }
+
+    /// 写入不带业务前缀的原始 Redis Key 并设置过期时间。
+    pub async fn set_ex_raw(
+        &self,
+        raw_key: &str,
+        val: &str,
+        ttl_secs: u64,
+    ) -> Result<(), GatewayError> {
+        let mut conn = self.manager.clone();
+        let _: () = conn
+            .set_ex(raw_key, val, ttl_secs.max(1))
+            .await
+            .map_err(|e| GatewayError::Internal(format!("redis set_ex_raw failed: {}", e)))?;
+        Ok(())
+    }
+
+    /// 删除不带业务前缀的原始 Redis Key。
+    pub async fn del_raw(&self, raw_key: &str) -> Result<(), GatewayError> {
+        let mut conn = self.manager.clone();
+        let _: () = conn
+            .del(raw_key)
+            .await
+            .map_err(|e| GatewayError::Internal(format!("redis del_raw failed: {}", e)))?;
+        Ok(())
+    }
+
+    /// 使用非阻塞 `SCAN` 按通配模式批量删除原始 Redis Key（避免 `KEYS *` 阻塞）。
+    pub async fn del_raw_pattern(&self, pattern: &str) -> Result<u64, GatewayError> {
+        let mut conn = self.manager.clone();
+        let mut cursor: u64 = 0;
+        let mut deleted: u64 = 0;
+        loop {
+            let (next_cursor, keys): (u64, Vec<String>) = redis::cmd("SCAN")
+                .arg(cursor)
+                .arg("MATCH")
+                .arg(pattern)
+                .arg("COUNT")
+                .arg(200)
+                .query_async(&mut conn)
+                .await
+                .map_err(|e| GatewayError::Internal(format!("redis scan failed: {}", e)))?;
+            if !keys.is_empty() {
+                let n: u64 = conn
+                    .del(&keys)
+                    .await
+                    .map_err(|e| GatewayError::Internal(format!("redis batch del failed: {}", e)))?;
+                deleted += n;
+            }
+            cursor = next_cursor;
+            if cursor == 0 {
+                break;
+            }
+        }
+        Ok(deleted)
+    }
+
     /// 使用 `SET key owner NX EX ttl` 抢占分布式任务互斥锁。
     pub async fn try_lock(
         &self,
@@ -428,6 +494,104 @@ pub async fn require_internal_token_middleware(
 ) -> Result<Response, GatewayError> {
     verify_internal_token(req.headers(), &cfg)?;
     Ok(next.run(req).await)
+}
+
+
+/// 从请求头提取非空去首尾空白的字符串值（统一各域重复的 `header_str` 实现）。
+pub fn header_str(headers: &HeaderMap, name: &str) -> Option<String> {
+    headers
+        .get(name)
+        .and_then(|v| v.to_str().ok())
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string)
+}
+
+/// 从请求头提取可选 `x-user-id`（解析为 `i64`）。
+pub fn extract_user_id_opt(headers: &HeaderMap) -> Option<i64> {
+    header_str(headers, HEADER_USER_ID).and_then(|v| v.parse::<i64>().ok())
+}
+
+/// 从请求头提取可选 `x-trace-id` / `x-request-id`。
+pub fn extract_trace_id(headers: &HeaderMap) -> Option<String> {
+    header_str(headers, "x-trace-id").or_else(|| header_str(headers, "x-request-id"))
+}
+
+/// 统一时间格式化：`YYYY-MM-DD HH:MM:SS`。
+pub fn fmt_dt(dt: NaiveDateTime) -> String {
+    dt.format("%Y-%m-%d %H:%M:%S").to_string()
+}
+
+/// 统一可选时间格式化。
+pub fn fmt_dt_opt(dt: Option<NaiveDateTime>) -> Option<String> {
+    dt.map(fmt_dt)
+}
+
+/// 统一构建带连接池与超时策略的 `reqwest::Client`，替代各域分散的 `Client::builder()`。
+pub fn build_http_client(timeout_secs: u64) -> reqwest::Client {
+    build_http_client_with_connect(timeout_secs, 5)
+}
+
+/// 统一构建自定义请求超时与连接超时的 `reqwest::Client`。
+pub fn build_http_client_with_connect(timeout_secs: u64, connect_timeout_secs: u64) -> reqwest::Client {
+    reqwest::Client::builder()
+        .timeout(Duration::from_secs(timeout_secs.max(1)))
+        .connect_timeout(Duration::from_secs(connect_timeout_secs.max(1)))
+        .pool_idle_timeout(Duration::from_secs(60))
+        .build()
+        .unwrap_or_else(|_| reqwest::Client::new())
+}
+
+/// 经网关验签后的租户与操作人上下文（供 `ontology-hub`、`ai-agent` 等多域共用，消除域间强耦合）。
+#[derive(Debug, Clone)]
+pub struct TenantCtx {
+    pub tenant_id: i64,
+    pub user_id: i64,
+    pub username: String,
+    pub header_roles: Vec<String>,
+}
+
+/// 从请求头验签并提取租户与操作人上下文。
+pub fn extract_tenant_ctx(
+    headers: &HeaderMap,
+    auth_cfg: &InternalAuthConfig,
+) -> Result<TenantCtx, GatewayError> {
+    let caller = extract_verified_caller(headers, auth_cfg)?;
+    let user_id: i64 = caller
+        .user_id
+        .trim()
+        .parse()
+        .map_err(|_| GatewayError::Unauthorized("非法的用户身份标识".to_string()))?;
+    let tenant_id: i64 = caller
+        .tenant_id
+        .trim()
+        .parse()
+        .map_err(|_| GatewayError::Unauthorized("非法的租户标识".to_string()))?;
+    if tenant_id <= 0 {
+        return Err(GatewayError::Unauthorized("租户标识无效".to_string()));
+    }
+    Ok(TenantCtx {
+        tenant_id,
+        user_id,
+        username: caller.username,
+        header_roles: caller.roles,
+    })
+}
+
+/// 跨服务共享的内部用户组织/角色上下文 DTO（用于 `admin-system` -> `data-warehouse`/`data-bi` 内部鉴权与 RLS 过滤）。
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InternalUserContext {
+    pub user_id: i64,
+    pub username: Option<String>,
+    #[serde(default)]
+    pub dept_ids: Vec<i64>,
+    #[serde(default)]
+    pub role_codes: Vec<String>,
+    #[serde(default)]
+    pub role_ids: Vec<i64>,
+    #[serde(default)]
+    pub role_group_ids: Vec<i64>,
 }
 
 #[cfg(test)]

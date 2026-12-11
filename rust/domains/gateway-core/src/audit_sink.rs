@@ -25,11 +25,20 @@ impl HttpAuditLogSink {
 
 #[async_trait]
 impl AuditLogSink for HttpAuditLogSink {
-    async fn publish(&self, _topic: &str, event: &GatewayAuditEvent) -> Result<(), String> {
+    async fn publish(&self, topic: &str, event: &GatewayAuditEvent) -> Result<(), String> {
+        let lower_topic = topic.trim().to_ascii_lowercase();
+        let kind = if lower_topic.contains("operation") {
+            "operation"
+        } else if lower_topic.contains("security") || lower_topic.contains("alert") {
+            "security"
+        } else {
+            "access"
+        };
         let body = serde_json::json!({
             "events": [
                 {
-                    "kind": "access",
+                    "kind": kind,
+                    "topic": topic,
                     "payload": {
                         "messageId": event.message_id,
                         "userId": event.user_id,

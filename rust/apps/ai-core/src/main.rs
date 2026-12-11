@@ -18,6 +18,7 @@ use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use tokio::net::TcpListener;
+use admin_infra::{operation_audit_middleware, OperationAuditSender};
 use tower_http::trace::TraceLayer;
 use tracing::{info, warn};
 use tracing_subscriber::EnvFilter;
@@ -179,6 +180,10 @@ async fn main() -> Result<()> {
         .merge(ai_model_gateway_router(ai_gw_state))
         .merge(ontology_hub_router(ont_state))
         .merge(ai_agent_router(agent_state))
+        .layer(axum::middleware::from_fn_with_state(
+            OperationAuditSender::from_env("ai-core", "http://127.0.0.1:8081", cfg.internal_auth.internal_token.clone()),
+            operation_audit_middleware,
+        ))
         .layer(TraceLayer::new_for_http());
 
     info!(%addr, "starting Rust ai-core (ai-model-gateway + ontology-hub + ai-agent)");

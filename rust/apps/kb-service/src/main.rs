@@ -17,6 +17,7 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tokio::net::TcpListener;
+use admin_infra::{operation_audit_middleware, OperationAuditSender};
 use tower_http::trace::TraceLayer;
 use tracing::info;
 use tracing_subscriber::EnvFilter;
@@ -145,7 +146,7 @@ async fn main() -> Result<()> {
         .map_err(|e| anyhow::anyhow!("redis init failed: {}", e))?;
     let redis = RedisHelper::new(redis_mgr, cfg.redis.key_prefix.clone());
 
-    let state = Arc::new(KbState::new(cfg.kb, cfg.internal_auth, db, redis));
+    let state = Arc::new(KbState::new(cfg.kb, cfg.internal_auth.clone(), db, redis));
 
     // 启动时从 Redis 恢复最近一次蓝绿热切生效的 Milvus 集合名
     if let Ok(Some(raw)) = state.redis.get_string("kb:milvus:blue_green").await {
@@ -170,6 +171,10 @@ async fn main() -> Result<()> {
         .route("/health", get(health_handler))
         .route("/actuator/health", get(health_handler))
         .merge(kb_router(state))
+        .layer(axum::middleware::from_fn_with_state(
+            OperationAuditSender::from_env("kb-service", "http://127.0.0.1:8081", cfg.internal_auth.internal_token.clone()),
+            operation_audit_middleware,
+        ))
         .layer(TraceLayer::new_for_http());
 
     info!(%addr, "starting Rust kb-service (aligned with Java api/kb-service V1-V19)");

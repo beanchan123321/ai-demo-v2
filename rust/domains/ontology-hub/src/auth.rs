@@ -1,7 +1,6 @@
 //! 租户与操作人上下文提取 + Redis 实时权限校验（等价于 Java `TenantInterceptor` + `RedisPermissionReader` + `OntologyPermissionChecker`）。
 
-use admin_infra::{extract_verified_caller, InternalAuthConfig, RedisHelper};
-use axum::http::HeaderMap;
+use admin_infra::RedisHelper;
 use gateway_kernel::GatewayError;
 use redis::AsyncCommands;
 use serde::Deserialize;
@@ -13,13 +12,7 @@ pub const PERM_BINDING_MANAGE: &str = "ontology:binding:manage";
 pub const PERM_SNAPSHOT_PUBLISH: &str = "ontology:snapshot:publish";
 pub const PERM_ACTION_APPROVE: &str = "ontology:action:approve";
 
-#[derive(Debug, Clone)]
-pub struct TenantCtx {
-    pub tenant_id: i64,
-    pub user_id: i64,
-    pub username: String,
-    pub header_roles: Vec<String>,
-}
+pub use admin_infra::{extract_tenant_ctx, TenantCtx};
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -56,33 +49,6 @@ impl UserPermissions {
         }
         self.perm_codes.contains(target) || self.perm_codes.contains("*")
     }
-}
-
-/// 从请求头验签并提取租户与操作人上下文（与 `TenantInterceptor` 对齐）。
-pub fn extract_tenant_ctx(
-    headers: &HeaderMap,
-    auth_cfg: &InternalAuthConfig,
-) -> Result<TenantCtx, GatewayError> {
-    let caller = extract_verified_caller(headers, auth_cfg)?;
-    let user_id: i64 = caller
-        .user_id
-        .trim()
-        .parse()
-        .map_err(|_| GatewayError::Unauthorized("非法的用户身份标识".to_string()))?;
-    let tenant_id: i64 = caller
-        .tenant_id
-        .trim()
-        .parse()
-        .map_err(|_| GatewayError::Unauthorized("非法的租户标识".to_string()))?;
-    if tenant_id <= 0 {
-        return Err(GatewayError::Unauthorized("租户标识无效".to_string()));
-    }
-    Ok(TenantCtx {
-        tenant_id,
-        user_id,
-        username: caller.username,
-        header_roles: caller.roles,
-    })
 }
 
 /// 从 Redis 实时读取 `auth:permissions:{userId}`（fail-closed：Redis 不可用或键不存在时返回空集合）。

@@ -331,10 +331,7 @@ impl KbState {
         db: MySqlPool,
         redis: RedisHelper,
     ) -> Self {
-        let http = reqwest::Client::builder()
-            .timeout(Duration::from_secs(config.ai_gateway.timeout_secs.max(10)))
-            .build()
-            .unwrap_or_else(|_| reqwest::Client::new());
+        let http = admin_infra::build_http_client(config.ai_gateway.timeout_secs.max(10));
 
         let ai_gateway = AiGatewayClient::new(
             config.ai_gateway.clone(),

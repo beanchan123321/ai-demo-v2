@@ -18,6 +18,7 @@ use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::time::Duration;
 use tokio::net::TcpListener;
+use admin_infra::{operation_audit_middleware, OperationAuditSender};
 use tower_http::trace::TraceLayer;
 use tracing::{info, warn};
 use tracing_subscriber::EnvFilter;
@@ -204,6 +205,10 @@ async fn main() -> Result<()> {
         .route("/actuator/health", get(health_handler))
         .merge(data_warehouse_router(dw_state))
         .layer(DefaultBodyLimit::max(25 * 1024 * 1024))
+        .layer(axum::middleware::from_fn_with_state(
+            OperationAuditSender::from_env("data-core", "http://127.0.0.1:8081", cfg.internal_auth.internal_token.clone()),
+            operation_audit_middleware,
+        ))
         .layer(TraceLayer::new_for_http());
 
     info!(%addr, "starting Rust data-core (data-warehouse + debezium/stream-load)");
