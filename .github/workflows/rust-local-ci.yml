@@ -1,0 +1,211 @@
+name: Rust Workspace Local CI
+
+on:
+  workflow_dispatch:
+    inputs:
+      workspace_dir:
+        description: "Rust workspace 所在目录（根目录填 .）"
+        required: true
+        default: "rust"
+        type: string
+      package:
+        description: "指定单个 crate（留空则检查整个 workspace）"
+        required: false
+        default: ""
+        type: string
+      run_clippy:
+        description: "是否顺便执行 cargo clippy"
+        required: false
+        default: false
+        type: boolean
+      force_clean_cache:
+        description: "强制清空当前项目的 target 缓存"
+        required: false
+        default: false
+        type: boolean
+  push:
+    branches:
+      - "feat/rust-*"
+    paths:
+      - "**/*.rs"
+      - "**/Cargo.toml"
+      - "**/Cargo.lock"
+
+concurrency:
+  group: rust-local-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_HOME: 'C:\actions-runner\_cache\cargo-home'
+  CARGO_TARGET_DIR: 'C:\actions-runner\_cache\target\ai-demo-v2'
+  CACHE_RETENTION_DAYS: "7"
+  CACHE_MAX_GB: "20"
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  rust-check-and-test:
+    runs-on: [self-hosted, Windows, local-win]
+    defaults:
+      run:
+        shell: powershell
+        working-directory: ${{ inputs.workspace_dir || 'rust' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Prepare local cache & verify toolchain
+        run: |
+          New-Item -ItemType Directory -Force -Path $env:CARGO_HOME | Out-Null
+          New-Item -ItemType Directory -Force -Path $env:CARGO_TARGET_DIR | Out-Null
+
+          $userCargoBin = Join-Path $env:USERPROFILE ".cargo\bin"
+          if (Test-Path $userCargoBin) {
+            "$userCargoBin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+            $env:PATH = "$userCargoBin;$env:PATH"
+          }
+
+          rustc --version
+          cargo --version
+
+      - name: Prune stale target cache
+        id: cache_prune
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $targetDir = $env:CARGO_TARGET_DIR
+          $days = [int]$env:CACHE_RETENTION_DAYS
+          $maxGb = [double]$env:CACHE_MAX_GB
+
+          function Get-DirSizeGb($path) {
+            if (-not (Test-Path $path)) { return 0 }
+            $bytes = (Get-ChildItem -Path $path -Recurse -File -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
+            if ($null -eq $bytes) { $bytes = 0 }
+            return [math]::Round($bytes / 1GB, 2)
+          }
+
+          $beforeGb = Get-DirSizeGb $targetDir
+          $action = "Skip (under ${maxGb} GB)"
+
+          if ("${{ inputs.force_clean_cache }}" -eq "true") {
+            cargo clean --target-dir $targetDir
+            $action = "Force cleaned (cargo clean)"
+          } elseif (Get-Command cargo-sweep -ErrorAction SilentlyContinue) {
+            cargo sweep --time $days 2>&1 | ForEach-Object { "$_" }
+            $action = "cargo-sweep (older than ${days}d)"
+          } elseif ($beforeGb -ge $maxGb) {
+            $cutoff = (Get-Date).AddDays(-$days)
+            foreach ($sub in @("debug\deps", "debug\incremental", "debug\build")) {
+              $subPath = Join-Path $targetDir $sub
+              if (Test-Path $subPath) {
+                Get-ChildItem -Path $subPath -Recurse -File -ErrorAction SilentlyContinue |
+                  Where-Object { $_.LastWriteTime -lt $cutoff } |
+                  Remove-Item -Force -ErrorAction SilentlyContinue
+              }
+            }
+            $midGb = Get-DirSizeGb $targetDir
+            if ($midGb -ge $maxGb) {
+              cargo clean --target-dir $targetDir
+              $action = "Threshold exceeded -> cargo clean"
+            } else {
+              $action = "Pruned files older than ${days}d"
+            }
+          }
+
+          $afterGb = Get-DirSizeGb $targetDir
+          "CACHE_BEFORE_GB=$beforeGb" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "CACHE_AFTER_GB=$afterGb"   | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "CACHE_ACTION=$action"      | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "Target cache: $beforeGb GB -> $afterGb GB ($action)"
+
+      - name: Cargo check
+        id: check
+        run: |
+          if ("${{ inputs.package }}" -ne "") {
+            cargo check -p "${{ inputs.package }}" --all-targets
+          } else {
+            cargo check --workspace --all-targets
+          }
+
+      - name: Cargo test
+        id: test
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $logFile = Join-Path $env:RUNNER_TEMP "cargo-test.log"
+
+          if ("${{ inputs.package }}" -ne "") {
+            & cargo test -p "${{ inputs.package }}" --no-fail-fast 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $logFile
+          } else {
+            & cargo test --workspace --no-fail-fast 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $logFile
+          }
+          exit $LASTEXITCODE
+
+      - name: Cargo clippy (optional)
+        id: clippy
+        if: ${{ inputs.run_clippy == true }}
+        run: |
+          if ("${{ inputs.package }}" -ne "") {
+            cargo clippy -p "${{ inputs.package }}" --all-targets -- -D warnings
+          } else {
+            cargo clippy --workspace --all-targets -- -D warnings
+          }
+
+      - name: Publish Job Summary
+        if: always()
+        run: |
+          $logFile = Join-Path $env:RUNNER_TEMP "cargo-test.log"
+          $passed = 0
+          $failed = 0
+          $ignored = 0
+          $suites = 0
+          $failedCases = @()
+
+          if (Test-Path $logFile) {
+            $lines = Get-Content -Path $logFile
+            foreach ($line in $lines) {
+              if ($line -match 'test result: (ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored;') {
+                $suites++
+                $passed  += [int]$Matches[2]
+                $failed  += [int]$Matches[3]
+                $ignored += [int]$Matches[4]
+              }
+              if ($line -match '^test (.+) \.\.\. FAILED$') {
+                $failedCases += $Matches[1]
+              }
+            }
+          }
+
+          $targetScope = if ("${{ inputs.package }}" -ne "") { "${{ inputs.package }}" } else { "entire workspace" }
+          $summary = @()
+          $summary += "## Rust Local CI Summary"
+          $summary += ""
+          $summary += "- **Host:** ``$($env:COMPUTERNAME)``"
+          $summary += "- **Scope:** ``$targetScope``"
+          $summary += "- **Target Cache:** ``$($env:CACHE_BEFORE_GB) GB`` -> ``$($env:CACHE_AFTER_GB) GB`` ($($env:CACHE_ACTION))"
+          $summary += ""
+          $summary += "### Stage Status"
+          $summary += ""
+          $summary += "| Stage | Outcome |"
+          $summary += "| --- | --- |"
+          $summary += "| ``cargo check`` | ${{ steps.check.outcome }} |"
+          $summary += "| ``cargo test`` | ${{ steps.test.outcome }} |"
+          $summary += "| ``cargo clippy`` | ${{ steps.clippy.outcome }} |"
+          $summary += ""
+          $summary += "### Test Metrics"
+          $summary += ""
+          $summary += "| Test Suites | Passed | Failed | Ignored |"
+          $summary += "| ---: | ---: | ---: | ---: |"
+          $summary += "| $suites | $passed | $failed | $ignored |"
+
+          if ($failedCases.Count -gt 0) {
+            $summary += ""
+            $summary += "### Failed Test Cases"
+            $summary += ""
+            foreach ($case in $failedCases) {
+              $summary += "- ``$case``"
+            }
+          }
+
+          $summary -join "`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
