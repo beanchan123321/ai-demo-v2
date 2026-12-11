@@ -10,12 +10,14 @@ url = "redis://127.0.0.1:6379/0"
 keyPrefix = "aidemo:"
 
 [internalAuth]
-internalToken = ""
+enabled = true
+internalToken = "replace-aidemo-internal-token-in-prod"
+maxTimestampSkewMs = 300000
 
 [dataBi]
 warehouseBaseUrl = "http://127.0.0.1:9087"
 publicLinkRateLimitPerMinute = 300
-jwtSecret = ""
+jwtSecret = "change-me-in-production-secret-key"
 aiCacheTtlSeconds = 300
 warehouseConnectTimeoutSecs = 5
 warehouseReadTimeoutSecs = 60

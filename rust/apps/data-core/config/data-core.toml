@@ -6,7 +6,9 @@ maxConnections = 20
 minConnections = 2
 
 [internalAuth]
-internalToken = ""
+enabled = true
+internalToken = "replace-aidemo-internal-token-in-prod"
+maxTimestampSkewMs = 300000
 
 [dataWarehouse]
 secretKey = ""

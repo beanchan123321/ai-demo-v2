@@ -9,9 +9,17 @@ members = [
     "domains/admin-log",
     "domains/admin-system",
     "domains/kb-core",
+    "domains/ai-model-gateway",
+    "domains/ontology-hub",
+    "domains/ai-agent",
+    "domains/data-warehouse",
+    "domains/data-bi",
     "apps/ai-gateway",
     "apps/admin-core",
     "apps/kb-service",
+    "apps/ai-core",
+    "apps/data-core",
+    "apps/data-bi",
 ]
 
 [workspace.package]
@@ -43,6 +51,7 @@ rand = "0.8"
 redis = { version = "0.27", features = ["tokio-comp", "connection-manager"] }
 regex = "1.11"
 reqwest = { version = "0.12", features = ["json", "multipart", "stream", "rustls-tls"] }
+ring = "0.17"
 rust_xlsxwriter = "0.80"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
@@ -68,6 +77,11 @@ admin-auth = { path = "domains/admin-auth" }
 admin-log = { path = "domains/admin-log" }
 admin-system = { path = "domains/admin-system" }
 kb-core = { path = "domains/kb-core" }
+ai-model-gateway = { path = "domains/ai-model-gateway" }
+ontology-hub = { path = "domains/ontology-hub" }
+ai-agent = { path = "domains/ai-agent" }
+data-warehouse = { path = "domains/data-warehouse" }
+data-bi = { path = "domains/data-bi" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

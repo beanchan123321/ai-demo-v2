@@ -134,21 +134,21 @@ id = "ai-agent-service"
 pathPrefix = "/api/agent"
 stripPrefix = false
 strategy = "roundRobin"
-targets = ["http://127.0.0.1:8094"]
+targets = ["http://127.0.0.1:8093"]
 
 [[routes]]
 id = "ontology-service"
 pathPrefix = "/api/ontology"
 stripPrefix = false
 strategy = "roundRobin"
-targets = ["http://127.0.0.1:8095"]
+targets = ["http://127.0.0.1:8093"]
 
 [[routes]]
 id = "data-bi"
 pathPrefix = "/api/bi"
 stripPrefix = false
 strategy = "roundRobin"
-targets = ["http://127.0.0.1:8096"]
+targets = ["http://127.0.0.1:9086"]
 
 [[routes]]
 id = "data-warehouse"

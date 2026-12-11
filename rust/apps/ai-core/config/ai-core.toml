@@ -34,11 +34,11 @@ blockedWords = []
 auditChannelCapacity = 4096
 
 [ontology]
-dataWarehouseUrl = "http://127.0.0.1:8088"
-kbServiceUrl = "http://127.0.0.1:8085"
+dataWarehouseUrl = "http://127.0.0.1:9087"
+kbServiceUrl = "http://127.0.0.1:8092"
 agentServiceUrl = "http://127.0.0.1:8093"
 adminApiUrl = "http://127.0.0.1:8082"
-monitorServiceUrl = "http://127.0.0.1:8084"
+monitorServiceUrl = "http://127.0.0.1:8091"
 aiGatewayUrl = "http://127.0.0.1:8093"
 previewMaxRows = 200
 cacheL1TtlSeconds = 30
@@ -60,10 +60,10 @@ statuses = ["DRAFT", "PENDING", "APPROVED", "REJECTED"]
 [aiAgent]
 aiGatewayUrl = "http://127.0.0.1:8093"
 ontologyServiceUrl = "http://127.0.0.1:8093"
-kbServiceUrl = "http://127.0.0.1:8085"
-dwServiceUrl = "http://127.0.0.1:8088"
+kbServiceUrl = "http://127.0.0.1:8092"
+dwServiceUrl = "http://127.0.0.1:9087"
 adminServiceUrl = "http://127.0.0.1:8082"
-monitorServiceUrl = "http://127.0.0.1:8084"
+monitorServiceUrl = "http://127.0.0.1:8091"
 defaultMaxSteps = 8
 defaultTokenBudget = 32000
 defaultModelAlias = "chat-default"
