@@ -112,13 +112,51 @@ pub fn data_warehouse_router(state: DataWarehouseState) -> Router {
         .route("/api/warehouse/sync/restart-all-cdc", post(sync_restart_all_cdc))
         .route("/api/warehouse/sync/restart-all-cdc/status", post(sync_restart_all_cdc_status))
         .route("/api/warehouse/sync/status", post(sync_status))
-        // 12. InternalOntologyController (4)
+        .route("/api/warehouse/sync/source-columns", post(sync_source_columns))
+        // 12. InternalOntologyController (5) + InternalEntityQueryController (1)
         .route("/internal/ontology/table-columns", post(internal_table_columns))
         .route("/internal/ontology/dataset-intelligence", post(internal_dataset_intelligence))
         .route("/internal/ontology/dataset-catalog", post(internal_dataset_catalog))
         .route("/internal/ontology/preview-objects", post(internal_preview_objects))
+        .route("/internal/ontology/cancel-query", post(internal_cancel_query))
+        .route("/internal/ontology/entity-query", post(internal_entity_query))
         // 13. InternalDatasetFieldMetaController (1)
         .route("/internal/dataset-field-meta/semantic-roles", post(internal_semantic_roles))
+        // 14. SemanticMetaController (27)
+        .route("/api/warehouse/semantic/models/list", post(sem_list_models))
+        .route("/api/warehouse/semantic/models/detail", post(sem_get_model))
+        .route("/api/warehouse/semantic/models/init-from-dataset", post(sem_init_from_dataset))
+        .route("/api/warehouse/semantic/models/create", post(sem_create_model))
+        .route("/api/warehouse/semantic/models/update", post(sem_update_model))
+        .route("/api/warehouse/semantic/models/approve", post(sem_approve_model))
+        .route("/api/warehouse/semantic/models/delete", post(sem_delete_model))
+        .route("/api/warehouse/semantic/dimensions/list", post(sem_list_dimensions))
+        .route("/api/warehouse/semantic/dimensions/create", post(sem_create_dimension))
+        .route("/api/warehouse/semantic/dimensions/update", post(sem_update_dimension))
+        .route("/api/warehouse/semantic/dimensions/delete", post(sem_delete_dimension))
+        .route("/api/warehouse/semantic/metrics/list", post(sem_list_metrics))
+        .route("/api/warehouse/semantic/metrics/detail", post(sem_get_metric))
+        .route("/api/warehouse/semantic/metrics/create", post(sem_create_metric))
+        .route("/api/warehouse/semantic/metrics/update", post(sem_update_metric))
+        .route("/api/warehouse/semantic/metrics/approve", post(sem_approve_metric))
+        .route("/api/warehouse/semantic/metrics/delete", post(sem_delete_metric))
+        .route("/api/warehouse/semantic/relations/list", post(sem_list_relations))
+        .route("/api/warehouse/semantic/relations/create", post(sem_create_relation))
+        .route("/api/warehouse/semantic/relations/update", post(sem_update_relation))
+        .route("/api/warehouse/semantic/relations/status", post(sem_update_relation_status))
+        .route("/api/warehouse/semantic/relations/import-from-ontology", post(sem_import_relations_from_ontology))
+        .route("/api/warehouse/semantic/relations/delete", post(sem_delete_relation))
+        .route("/api/warehouse/semantic/golden-qa/list", post(sem_list_golden_qas))
+        .route("/api/warehouse/semantic/golden-qa/create", post(sem_create_golden_qa))
+        .route("/api/warehouse/semantic/golden-qa/update", post(sem_update_golden_qa))
+        .route("/api/warehouse/semantic/golden-qa/delete", post(sem_delete_golden_qa))
+        // 15. SemanticQueryController (6)
+        .route("/api/warehouse/semantic/query/mql", post(sem_execute_mql))
+        .route("/api/warehouse/semantic/query/ask", post(sem_ask_semantic))
+        .route("/api/warehouse/semantic/query/drilldown", post(sem_drilldown))
+        .route("/api/warehouse/semantic/query/sync-replay", post(sem_replay_pending_sync))
+        .route("/internal/warehouse/semantic/mql", post(sem_internal_execute_mql))
+        .route("/internal/warehouse/semantic/drilldown", post(sem_internal_drilldown))
         .with_state(state)
 }
 
@@ -946,4 +984,534 @@ async fn internal_semantic_roles(
         roles,
     };
     Ok(Json(ApiResponse::ok(st.dataset.declare_semantic_roles(req).await?)))
+}
+
+
+// ======================== 补充 3 个独立路由处理器 ========================
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SourceColumnsQuerySo {
+    datasource_id: i64,
+    table_name: String,
+    target_table: Option<String>,
+}
+
+async fn sync_source_columns(
+    State(state): State<DataWarehouseState>,
+    Json(req): Json<SourceColumnsQuerySo>,
+) -> Result<Json<ApiResponse<Value>>, GatewayError> {
+    if req.table_name.trim().is_empty() {
+        return Err(GatewayError::BadRequest("源表名不能为空".to_string()));
+    }
+    let fields = state
+        .datasource
+        .table_fields(req.datasource_id, req.table_name.trim())
+        .await?;
+    let target_exists = if let Some(tt) = req.target_table.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        sqlx::query_scalar::<_, i64>(
+            "SELECT COUNT(*) FROM information_schema.tables WHERE table_name = ? LIMIT 1",
+        )
+        .bind(tt)
+        .fetch_one(&state.db)
+        .await
+        .map(|c| c > 0)
+        .unwrap_or(false)
+    } else {
+        false
+    };
+    let columns: Vec<Value> = fields
+        .into_iter()
+        .map(|f| {
+            let lower = f.name.to_lowercase();
+            let (sensitivity, suggest_exclude) = if lower.contains("password")
+                || lower.contains("passwd")
+                || lower.contains("secret")
+                || lower.contains("token")
+            {
+                ("SECRET", true)
+            } else if lower.contains("phone")
+                || lower.contains("mobile")
+                || lower.contains("id_card")
+                || lower.contains("email")
+            {
+                ("PII", false)
+            } else {
+                ("NORMAL", false)
+            };
+            serde_json::json!({
+                "columnName": f.name,
+                "dataType": f.field_type,
+                "comment": f.comment,
+                "nullable": !f.primary_key,
+                "primaryKey": f.primary_key,
+                "sensitivityLevel": sensitivity,
+                "suggestExclude": suggest_exclude,
+            })
+        })
+        .collect();
+    Ok(Json(ApiResponse::ok(serde_json::json!({
+        "targetTableExists": target_exists,
+        "columns": columns,
+    }))))
+}
+
+async fn internal_cancel_query(
+    State(state): State<DataWarehouseState>,
+    headers: HeaderMap,
+    body: Option<Json<Value>>,
+) -> Result<Json<ApiResponse<Value>>, GatewayError> {
+    verify_internal(&state, &headers)?;
+    let trace_id = body
+        .as_ref()
+        .and_then(|b| b.get("traceId"))
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string();
+    Ok(Json(ApiResponse::ok(serde_json::json!({
+        "traceId": trace_id,
+        "cancelledStatements": 0,
+    }))))
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct EntityRowScope {
+    field: Option<String>,
+    values: Option<Vec<String>>,
+    #[serde(default)]
+    include_null: bool,
+}
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct EntityQueryReq {
+    dataset_or_table: String,
+    pk_field: String,
+    entity_ids: Vec<String>,
+    fields: Option<Vec<String>>,
+    row_scope: Option<EntityRowScope>,
+    top_n: Option<usize>,
+}
+
+async fn internal_entity_query(
+    State(state): State<DataWarehouseState>,
+    headers: HeaderMap,
+    Json(req): Json<EntityQueryReq>,
+) -> Result<Json<ApiResponse<Value>>, GatewayError> {
+    verify_internal(&state, &headers)?;
+    let raw_ds = req.dataset_or_table.trim();
+    let dataset_id: i64 = raw_ds
+        .strip_prefix("ds:")
+        .unwrap_or(raw_ds)
+        .trim()
+        .parse()
+        .map_err(|_| GatewayError::BadRequest(format!("非法 datasetOrTable: {}", raw_ds)))?;
+    let pk = req.pk_field.trim();
+    if pk.is_empty() || !pk.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
+        return Err(GatewayError::BadRequest(format!("非法主键列: {}", pk)));
+    }
+    if req.entity_ids.is_empty() || req.entity_ids.len() > 20_000 {
+        return Err(GatewayError::BadRequest("entityIds 需在 1..=20000 之间".to_string()));
+    }
+    let mut dedup: Vec<String> = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for id in req.entity_ids {
+        let t = id.trim().to_string();
+        if !t.is_empty() && seen.insert(t.clone()) {
+            dedup.push(t);
+        }
+    }
+    let requested_ids = dedup.len();
+    let select_cols = match req.fields {
+        Some(ref cols) if !cols.is_empty() => {
+            let mut safe = Vec::new();
+            for c in cols {
+                let ct = c.trim();
+                if !ct.is_empty() && ct.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_') {
+                    safe.push(format!("`{}`", ct));
+                }
+            }
+            if safe.is_empty() { "*".to_string() } else { safe.join(", ") }
+        }
+        _ => "*".to_string(),
+    };
+    let (_, _, from_expr) = state.dataset.resolve_dataset_source(dataset_id).await?;
+    let mut all_rows: Vec<std::collections::HashMap<String, Value>> = Vec::new();
+    let mut batches = 0usize;
+    let scope_clause = if let Some(ref sc) = req.row_scope {
+        if let Some(ref f) = sc.field.as_deref().map(str::trim).filter(|s| !s.is_empty() && s.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '_')) {
+            let vals = sc.values.clone().unwrap_or_default();
+            if vals.is_empty() {
+                if sc.include_null { Some(format!("`{}` IS NULL", f)) } else { Some("1 = 0".to_string()) }
+            } else {
+                let lit = vals
+                    .iter()
+                    .map(|v| format!("'{}'", v.replace('\\', "\\\\").replace('\'', "''")))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                if sc.include_null {
+                    Some(format!("(`{}` IN ({}) OR `{}` IS NULL)", f, lit, f))
+                } else {
+                    Some(format!("`{}` IN ({})", f, lit))
+                }
+            }
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+
+    for chunk in dedup.chunks(500) {
+        batches += 1;
+        let in_list = chunk
+            .iter()
+            .map(|v| format!("'{}'", v.replace('\\', "\\\\").replace('\'', "''")))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let mut sql = format!("SELECT {} FROM {} WHERE `{}` IN ({})", select_cols, from_expr, pk, in_list);
+        if let Some(ref sc) = scope_clause {
+            sql.push_str(" AND ");
+            sql.push_str(sc);
+        }
+        crate::sql_guard::BiSqlValidator::validate(&sql)?;
+        let res = state.dataset.execute_dataset_sql(dataset_id, Some(&sql), 5000).await?;
+        all_rows.extend(res.rows);
+    }
+
+    let mut matched_set = std::collections::HashSet::new();
+    for r in &all_rows {
+        if let Some(v) = r.get(pk) {
+            let s = match v {
+                Value::String(s) => s.clone(),
+                other => other.to_string(),
+            };
+            matched_set.insert(s);
+        }
+    }
+    let matched_ids = matched_set.len();
+    let missing_ids = requested_ids.saturating_sub(matched_ids);
+    let top_n = req.top_n.unwrap_or(5).clamp(1, 50);
+    let top_rows = all_rows.iter().take(top_n).cloned().collect::<Vec<_>>();
+    Ok(Json(ApiResponse::ok(serde_json::json!({
+        "rows": all_rows,
+        "totalRows": all_rows.len(),
+        "requestedIds": requested_ids,
+        "matchedIds": matched_ids,
+        "missingIds": missing_ids,
+        "batches": batches,
+        "topRows": top_rows,
+        "parameterized": false,
+        "dataSyncedAt": chrono::Utc::now().to_rfc3339(),
+    }))))
+}
+
+// ======================== V10 语义层 33 个路由处理器 ========================
+
+async fn sem_list_models(
+    State(state): State<DataWarehouseState>,
+    req: Option<Json<crate::semantic::ModelQueryReq>>,
+) -> Result<Json<ApiResponse<Vec<crate::semantic::SemModel>>>, GatewayError> {
+    let data = state.semantic.list_models(req.map(|j| j.0).unwrap_or_default()).await?;
+    Ok(Json(ApiResponse::ok(data)))
+}
+
+async fn sem_get_model(
+    State(state): State<DataWarehouseState>,
+    Json(req): Json<crate::semantic::SemIdReq>,
+) -> Result<Json<ApiResponse<crate::semantic::SemModel>>, GatewayError> {
+    Ok(Json(ApiResponse::ok(state.semantic.get_model(req.id).await?)))
+}
+
+async fn sem_init_from_dataset(
+    State(state): State<DataWarehouseState>,
+    headers: HeaderMap,
+    Json(req): Json<crate::semantic::InitFromDatasetReq>,
+) -> Result<Json<ApiResponse<crate::semantic::InitFromDatasetResp>>, GatewayError> {
+    let op = crate::semantic::SemanticAccessGuard::assure_manage_access(&headers)?;
+    Ok(Json(ApiResponse::ok(state.semantic.init_from_dataset(req, &op).await?)))
+}
+
+async fn sem_create_model(
+    State(state): State<DataWarehouseState>,
+    headers: HeaderMap,
+    Json(model): Json<crate::semantic::SemModel>,
+) -> Result<Json<ApiResponse<crate::semantic::SemModel>>, GatewayError> {
+    let op = crate::semantic::SemanticAccessGuard::assure_manage_access(&headers)?;
+    Ok(Json(ApiResponse::ok(state.semantic.create_model(model, &op).await?)))
+}
+
+async fn sem_update_model(
+    State(state): State<DataWarehouseState>,
+    headers: HeaderMap,
+    Json(model): Json<crate::semantic::SemModel>,
+) -> Result<Json<ApiResponse<crate::semantic::SemModel>>, GatewayError> {
+    let op = crate::semantic::SemanticAccessGuard::assure_manage_access(&headers)?;
+    Ok(Json(ApiResponse::ok(state.semantic.update_model(model, &op).await?)))
+}
+
+async fn sem_approve_model(
+    State(state): State<DataWarehouseState>,
+    headers: HeaderMap,
+    Json(req): Json<crate::semantic::ApprovalReq>,
+) -> Result<Json<ApiResponse<crate::semantic::SemModel>>, GatewayError> {
+    let op = crate::semantic::SemanticAccessGuard::assure_manage_access(&headers)?;
+    Ok(Json(ApiResponse::ok(state.semantic.approve_model(req, &op).await?)))
+}
+
+async fn sem_delete_model(
+    State(state): State<DataWarehouseState>,
+    headers: HeaderMap,
+    Json(req): Json<crate::semantic::SemIdReq>,
+) -> Result<Json<ApiResponse<()>>, GatewayError> {
+    let op = crate::semantic::SemanticAccessGuard::assure_manage_access(&headers)?;
+    state.semantic.delete_model(req.id, &op).await?;
+    Ok(Json(ApiResponse::ok(())))
+}
+
+async fn sem_list_dimensions(
+    State(state): State<DataWarehouseState>,
+    req: Option<Json<crate::semantic::DimensionQueryReq>>,
+) -> Result<Json<ApiResponse<Vec<crate::semantic::SemDimension>>>, GatewayError> {
+    let data = state.semantic.list_dimensions(req.map(|j| j.0).unwrap_or_default()).await?;
+    Ok(Json(ApiResponse::ok(data)))
+}
+
+async fn sem_create_dimension(
+    State(state): State<DataWarehouseState>,
+    headers: HeaderMap,
+    Json(dim): Json<crate::semantic::SemDimension>,
+) -> Result<Json<ApiResponse<crate::semantic::SemDimension>>, GatewayError> {
+    let op = crate::semantic::SemanticAccessGuard::assure_manage_access(&headers)?;
+    Ok(Json(ApiResponse::ok(state.semantic.create_dimension(dim, &op).await?)))
+}
+
+async fn sem_update_dimension(
+    State(state): State<DataWarehouseState>,
+    headers: HeaderMap,
+    Json(dim): Json<crate::semantic::SemDimension>,
+) -> Result<Json<ApiResponse<crate::semantic::SemDimension>>, GatewayError> {
+    let op = crate::semantic::SemanticAccessGuard::assure_manage_access(&headers)?;
+    Ok(Json(ApiResponse::ok(state.semantic.update_dimension(dim, &op).await?)))
+}
+
+async fn sem_delete_dimension(
+    State(state): State<DataWarehouseState>,
+    headers: HeaderMap,
+    Json(req): Json<crate::semantic::SemIdReq>,
+) -> Result<Json<ApiResponse<()>>, GatewayError> {
+    let op = crate::semantic::SemanticAccessGuard::assure_manage_access(&headers)?;
+    state.semantic.delete_dimension(req.id, &op).await?;
+    Ok(Json(ApiResponse::ok(())))
+}
+
+async fn sem_list_metrics(
+    State(state): State<DataWarehouseState>,
+    req: Option<Json<crate::semantic::MetricQueryReq>>,
+) -> Result<Json<ApiResponse<Vec<crate::semantic::SemMetric>>>, GatewayError> {
+    let data = state.semantic.list_metrics(req.map(|j| j.0).unwrap_or_default()).await?;
+    Ok(Json(ApiResponse::ok(data)))
+}
+
+async fn sem_get_metric(
+    State(state): State<DataWarehouseState>,
+    Json(req): Json<crate::semantic::SemIdReq>,
+) -> Result<Json<ApiResponse<crate::semantic::SemMetric>>, GatewayError> {
+    Ok(Json(ApiResponse::ok(state.semantic.get_metric(req.id).await?)))
+}
+
+async fn sem_create_metric(
+    State(state): State<DataWarehouseState>,
+    headers: HeaderMap,
+    Json(metric): Json<crate::semantic::SemMetric>,
+) -> Result<Json<ApiResponse<crate::semantic::SemMetric>>, GatewayError> {
+    let op = crate::semantic::SemanticAccessGuard::assure_manage_access(&headers)?;
+    Ok(Json(ApiResponse::ok(state.semantic.create_metric(metric, &op).await?)))
+}
+
+async fn sem_update_metric(
+    State(state): State<DataWarehouseState>,
+    headers: HeaderMap,
+    Json(metric): Json<crate::semantic::SemMetric>,
+) -> Result<Json<ApiResponse<crate::semantic::SemMetric>>, GatewayError> {
+    let op = crate::semantic::SemanticAccessGuard::assure_manage_access(&headers)?;
+    Ok(Json(ApiResponse::ok(state.semantic.update_metric(metric, &op).await?)))
+}
+
+async fn sem_approve_metric(
+    State(state): State<DataWarehouseState>,
+    headers: HeaderMap,
+    Json(req): Json<crate::semantic::ApprovalReq>,
+) -> Result<Json<ApiResponse<crate::semantic::SemMetric>>, GatewayError> {
+    let op = crate::semantic::SemanticAccessGuard::assure_manage_access(&headers)?;
+    Ok(Json(ApiResponse::ok(state.semantic.approve_metric(req, &op).await?)))
+}
+
+async fn sem_delete_metric(
+    State(state): State<DataWarehouseState>,
+    headers: HeaderMap,
+    Json(req): Json<crate::semantic::SemIdReq>,
+) -> Result<Json<ApiResponse<()>>, GatewayError> {
+    let op = crate::semantic::SemanticAccessGuard::assure_manage_access(&headers)?;
+    state.semantic.delete_metric(req.id, &op).await?;
+    Ok(Json(ApiResponse::ok(())))
+}
+
+async fn sem_list_relations(
+    State(state): State<DataWarehouseState>,
+    req: Option<Json<crate::semantic::RelationQueryReq>>,
+) -> Result<Json<ApiResponse<Vec<crate::semantic::SemRelation>>>, GatewayError> {
+    let data = state.semantic.list_relations(req.map(|j| j.0).unwrap_or_default()).await?;
+    Ok(Json(ApiResponse::ok(data)))
+}
+
+async fn sem_create_relation(
+    State(state): State<DataWarehouseState>,
+    headers: HeaderMap,
+    Json(rel): Json<crate::semantic::SemRelation>,
+) -> Result<Json<ApiResponse<crate::semantic::SemRelation>>, GatewayError> {
+    let op = crate::semantic::SemanticAccessGuard::assure_manage_access(&headers)?;
+    Ok(Json(ApiResponse::ok(state.semantic.create_relation(rel, &op).await?)))
+}
+
+async fn sem_update_relation(
+    State(state): State<DataWarehouseState>,
+    headers: HeaderMap,
+    Json(rel): Json<crate::semantic::SemRelation>,
+) -> Result<Json<ApiResponse<crate::semantic::SemRelation>>, GatewayError> {
+    let op = crate::semantic::SemanticAccessGuard::assure_manage_access(&headers)?;
+    Ok(Json(ApiResponse::ok(state.semantic.update_relation(rel, &op).await?)))
+}
+
+async fn sem_update_relation_status(
+    State(state): State<DataWarehouseState>,
+    headers: HeaderMap,
+    Json(req): Json<crate::semantic::RelationStatusReq>,
+) -> Result<Json<ApiResponse<crate::semantic::SemRelation>>, GatewayError> {
+    let op = crate::semantic::SemanticAccessGuard::assure_manage_access(&headers)?;
+    Ok(Json(ApiResponse::ok(state.semantic.update_relation_status(req, &op).await?)))
+}
+
+async fn sem_import_relations_from_ontology(
+    State(state): State<DataWarehouseState>,
+    headers: HeaderMap,
+) -> Result<Json<ApiResponse<crate::semantic::OntologyRelationImportResult>>, GatewayError> {
+    let op = crate::semantic::SemanticAccessGuard::assure_manage_access(&headers)?;
+    Ok(Json(ApiResponse::ok(state.semantic.import_relations_from_ontology(&op).await?)))
+}
+
+async fn sem_delete_relation(
+    State(state): State<DataWarehouseState>,
+    headers: HeaderMap,
+    Json(req): Json<crate::semantic::SemIdReq>,
+) -> Result<Json<ApiResponse<()>>, GatewayError> {
+    let op = crate::semantic::SemanticAccessGuard::assure_manage_access(&headers)?;
+    state.semantic.delete_relation(req.id, &op).await?;
+    Ok(Json(ApiResponse::ok(())))
+}
+
+async fn sem_list_golden_qas(
+    State(state): State<DataWarehouseState>,
+    req: Option<Json<crate::semantic::GoldenQaQueryReq>>,
+) -> Result<Json<ApiResponse<Vec<crate::semantic::SemGoldenQa>>>, GatewayError> {
+    let data = state.semantic.list_golden_qas(req.map(|j| j.0).unwrap_or_default()).await?;
+    Ok(Json(ApiResponse::ok(data)))
+}
+
+async fn sem_create_golden_qa(
+    State(state): State<DataWarehouseState>,
+    headers: HeaderMap,
+    Json(qa): Json<crate::semantic::SemGoldenQa>,
+) -> Result<Json<ApiResponse<crate::semantic::SemGoldenQa>>, GatewayError> {
+    let op = crate::semantic::SemanticAccessGuard::assure_manage_access(&headers)?;
+    Ok(Json(ApiResponse::ok(state.semantic.create_golden_qa(qa, &op).await?)))
+}
+
+async fn sem_update_golden_qa(
+    State(state): State<DataWarehouseState>,
+    headers: HeaderMap,
+    Json(qa): Json<crate::semantic::SemGoldenQa>,
+) -> Result<Json<ApiResponse<crate::semantic::SemGoldenQa>>, GatewayError> {
+    let op = crate::semantic::SemanticAccessGuard::assure_manage_access(&headers)?;
+    Ok(Json(ApiResponse::ok(state.semantic.update_golden_qa(qa, &op).await?)))
+}
+
+async fn sem_delete_golden_qa(
+    State(state): State<DataWarehouseState>,
+    headers: HeaderMap,
+    Json(req): Json<crate::semantic::SemIdReq>,
+) -> Result<Json<ApiResponse<()>>, GatewayError> {
+    let op = crate::semantic::SemanticAccessGuard::assure_manage_access(&headers)?;
+    state.semantic.delete_golden_qa(req.id, &op).await?;
+    Ok(Json(ApiResponse::ok(())))
+}
+
+async fn sem_execute_mql(
+    State(state): State<DataWarehouseState>,
+    headers: HeaderMap,
+    Json(req): Json<crate::semantic::MqlExecuteReq>,
+) -> Result<Json<ApiResponse<crate::models::QueryResponse>>, GatewayError> {
+    let uid = crate::semantic::SemanticAccessGuard::require_authenticated_user(&headers)?;
+    let trace_id = req.trace_id.or_else(|| header_str(&headers, "x-trace-id"));
+    let mql = req.mql.ok_or_else(|| GatewayError::BadRequest("mql 不能为空".to_string()))?;
+    Ok(Json(ApiResponse::ok(state.semantic.execute_mql(mql, uid, trace_id).await?)))
+}
+
+async fn sem_ask_semantic(
+    State(state): State<DataWarehouseState>,
+    headers: HeaderMap,
+    Json(req): Json<crate::semantic::AskSemanticReq>,
+) -> Result<Json<ApiResponse<Value>>, GatewayError> {
+    let uid = crate::semantic::SemanticAccessGuard::require_authenticated_user(&headers)?;
+    let trace_id = req.trace_id.or_else(|| header_str(&headers, "x-trace-id"));
+    Ok(Json(ApiResponse::ok(state.semantic.ask_semantic(req.question, uid, trace_id).await?)))
+}
+
+async fn sem_drilldown(
+    State(state): State<DataWarehouseState>,
+    headers: HeaderMap,
+    Json(mut req): Json<crate::semantic::DrilldownRequest>,
+) -> Result<Json<ApiResponse<crate::models::QueryResponse>>, GatewayError> {
+    let uid = crate::semantic::SemanticAccessGuard::require_authenticated_user(&headers)?;
+    req.user_id = Some(uid);
+    if req.trace_id.is_none() {
+        req.trace_id = header_str(&headers, "x-trace-id");
+    }
+    Ok(Json(ApiResponse::ok(state.semantic.drilldown(req).await?)))
+}
+
+async fn sem_replay_pending_sync(
+    State(state): State<DataWarehouseState>,
+    headers: HeaderMap,
+) -> Result<Json<ApiResponse<i32>>, GatewayError> {
+    let _op = crate::semantic::SemanticAccessGuard::assure_manage_access(&headers)?;
+    Ok(Json(ApiResponse::ok(state.semantic.replay_pending_sync().await?)))
+}
+
+async fn sem_internal_execute_mql(
+    State(state): State<DataWarehouseState>,
+    headers: HeaderMap,
+    Json(req): Json<crate::semantic::MqlExecuteReq>,
+) -> Result<Json<ApiResponse<crate::models::QueryResponse>>, GatewayError> {
+    let op_id = crate::semantic::verify_internal_semantic_headers(&state, &headers)?;
+    let uid = req.user_id.unwrap_or(op_id);
+    let trace_id = req.trace_id.or_else(|| header_str(&headers, "x-trace-id"));
+    let mql = req.mql.ok_or_else(|| GatewayError::BadRequest("mql 不能为空".to_string()))?;
+    Ok(Json(ApiResponse::ok(state.semantic.execute_mql(mql, uid, trace_id).await?)))
+}
+
+async fn sem_internal_drilldown(
+    State(state): State<DataWarehouseState>,
+    headers: HeaderMap,
+    Json(mut req): Json<crate::semantic::DrilldownRequest>,
+) -> Result<Json<ApiResponse<crate::models::QueryResponse>>, GatewayError> {
+    let op_id = crate::semantic::verify_internal_semantic_headers(&state, &headers)?;
+    if req.user_id.is_none() {
+        req.user_id = Some(op_id);
+    }
+    if req.trace_id.is_none() {
+        req.trace_id = header_str(&headers, "x-trace-id");
+    }
+    Ok(Json(ApiResponse::ok(state.semantic.drilldown(req).await?)))
 }
