@@ -11,7 +11,7 @@ use axum::extract::State;
 use axum::http::HeaderMap;
 use axum::routing::{get, post};
 use axum::{Json, Router};
-use chrono::Utc;
+use chrono::{NaiveDateTime, Utc};
 use gateway_kernel::{bytes_to_lower_hex, ApiResponse, GatewayError};
 use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
 use moka::future::Cache;
@@ -21,7 +21,7 @@ use sqlx::{MySqlPool, Row};
 use std::collections::HashSet;
 use std::sync::Arc;
 use std::time::Duration;
-use tracing::{debug, error};
+use tracing::{debug, error, warn};
 use uuid::Uuid;
 
 /// 认证与 RBAC 缓存配置。
@@ -75,7 +75,7 @@ pub struct TokenClaims {
     pub iat: usize,
 }
 
-/// 用户 RBAC 缓存快照（含角色编码与权限点集合）。
+/// 用户 RBAC 缓存快照（含角色编码、权限点集合与强制改密标记）。
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CachedRbacProfile {
@@ -85,6 +85,21 @@ pub struct CachedRbacProfile {
     pub status: i32,
     pub roles: Vec<String>,
     pub perm_codes: Vec<String>,
+    #[serde(default)]
+    pub must_change_pwd: bool,
+}
+
+/// 写入 Redis `auth:permissions:{userId}` 及登录响应回传的完整权限快照（对齐 Java `TokenService.storePermissions`）。
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PermissionSnapshot {
+    pub menu_paths: Vec<String>,
+    pub perm_codes: Vec<String>,
+    pub api_paths: Vec<String>,
+    pub role_codes: Vec<String>,
+    pub roles: Vec<String>,
+    pub role_ids: Vec<i64>,
+    pub must_change_pwd: bool,
 }
 
 /// 网关调用 `POST /api/auth/check` 的请求体。
@@ -211,7 +226,143 @@ impl AuthService {
         })
     }
 
-    /// 将访问令牌加入 Redis 黑名单直至其自然过期。
+    /// 查询用户有效角色/权限/菜单并写入跨服务原始 Redis Key `auth:permissions:{userId}`（TTL 对齐 Refresh Token 有效期）。
+    pub async fn sync_user_permissions_to_redis(
+        &self,
+        user_id: i64,
+        must_change_pwd: bool,
+    ) -> Result<PermissionSnapshot, GatewayError> {
+        let role_rows = sqlx::query(
+            "SELECT DISTINCT r.id, r.role_code              FROM sys_role r              WHERE r.deleted = 0 AND r.status = 1 AND (                  r.id IN (SELECT role_id FROM sys_user_role WHERE user_id = ?)                  OR r.id IN (                      SELECT rgr.role_id FROM sys_role_group_role rgr                      INNER JOIN sys_user_role_group urg ON urg.group_id = rgr.group_id                      INNER JOIN sys_role_group rg ON rg.id = urg.group_id                      WHERE urg.user_id = ? AND rg.deleted = 0 AND rg.status = 1                  )              )",
+        )
+        .bind(user_id)
+        .bind(user_id)
+        .fetch_all(&self.db)
+        .await
+        .map_err(|e| {
+            error!(error = %e, user_id, "sync_user_permissions: query roles failed");
+            GatewayError::Internal("查询用户角色失败".to_string())
+        })?;
+
+        let mut role_ids: Vec<i64> = Vec::new();
+        let mut roles: Vec<String> = Vec::new();
+        for r in &role_rows {
+            if let Ok(id) = r.try_get::<i64, _>("id") {
+                if !role_ids.contains(&id) {
+                    role_ids.push(id);
+                }
+            }
+            if let Ok(code) = r.try_get::<String, _>("role_code") {
+                let t = code.trim();
+                if !t.is_empty() && !roles.iter().any(|x| x == t) {
+                    roles.push(t.to_string());
+                }
+            }
+        }
+
+        let is_super_admin = is_super_admin_roles(&roles);
+
+        let perm_rows = if is_super_admin {
+            sqlx::query(
+                "SELECT DISTINCT perm_code, api_path FROM sys_permission                  WHERE deleted = 0 AND status = 1",
+            )
+            .fetch_all(&self.db)
+            .await
+        } else {
+            sqlx::query(
+                "SELECT DISTINCT p.perm_code, p.api_path                  FROM sys_permission p                  INNER JOIN sys_role_permission rp ON rp.permission_id = p.id                  INNER JOIN sys_role r ON r.id = rp.role_id                  WHERE p.deleted = 0 AND p.status = 1 AND r.deleted = 0 AND r.status = 1 AND (                      r.id IN (SELECT role_id FROM sys_user_role WHERE user_id = ?)                      OR r.id IN (                          SELECT rgr.role_id FROM sys_role_group_role rgr                          INNER JOIN sys_user_role_group urg ON urg.group_id = rgr.group_id                          INNER JOIN sys_role_group rg ON rg.id = urg.group_id                          WHERE urg.user_id = ? AND rg.deleted = 0 AND rg.status = 1                      )                  )",
+            )
+            .bind(user_id)
+            .bind(user_id)
+            .fetch_all(&self.db)
+            .await
+        }
+        .map_err(|e| {
+            error!(error = %e, user_id, "sync_user_permissions: query permissions failed");
+            GatewayError::Internal("查询用户权限失败".to_string())
+        })?;
+
+        let mut perm_codes: Vec<String> = Vec::new();
+        let mut api_paths: Vec<String> = Vec::new();
+        for r in &perm_rows {
+            if let Ok(Some(code)) = r.try_get::<Option<String>, _>("perm_code") {
+                let t = code.trim();
+                if !t.is_empty() && !perm_codes.iter().any(|x| x == t) {
+                    perm_codes.push(t.to_string());
+                }
+            }
+            if let Ok(Some(ap)) = r.try_get::<Option<String>, _>("api_path") {
+                let t = ap.trim();
+                if !t.is_empty() && !api_paths.iter().any(|x| x == t) {
+                    api_paths.push(t.to_string());
+                }
+            }
+        }
+
+        let menu_rows = if is_super_admin {
+            sqlx::query(
+                "SELECT DISTINCT path FROM sys_menu                  WHERE deleted = 0 AND status = 1 AND path IS NOT NULL AND TRIM(path) <> ''",
+            )
+            .fetch_all(&self.db)
+            .await
+        } else {
+            sqlx::query(
+                "SELECT DISTINCT m.path                  FROM sys_menu m                  INNER JOIN sys_role_menu rm ON rm.menu_id = m.id                  INNER JOIN sys_role r ON r.id = rm.role_id                  WHERE m.deleted = 0 AND m.status = 1 AND m.path IS NOT NULL AND TRIM(m.path) <> ''                    AND r.deleted = 0 AND r.status = 1 AND (                      r.id IN (SELECT role_id FROM sys_user_role WHERE user_id = ?)                      OR r.id IN (                          SELECT rgr.role_id FROM sys_role_group_role rgr                          INNER JOIN sys_user_role_group urg ON urg.group_id = rgr.group_id                          INNER JOIN sys_role_group rg ON rg.id = urg.group_id                          WHERE urg.user_id = ? AND rg.deleted = 0 AND rg.status = 1                      )                  )",
+            )
+            .bind(user_id)
+            .bind(user_id)
+            .fetch_all(&self.db)
+            .await
+        }
+        .map_err(|e| {
+            error!(error = %e, user_id, "sync_user_permissions: query menu paths failed");
+            GatewayError::Internal("查询用户菜单路径失败".to_string())
+        })?;
+
+        let mut menu_paths: Vec<String> = Vec::new();
+        for r in &menu_rows {
+            if let Ok(Some(p)) = r.try_get::<Option<String>, _>("path") {
+                let t = p.trim();
+                if !t.is_empty() && !menu_paths.iter().any(|x| x == t) {
+                    menu_paths.push(t.to_string());
+                }
+            }
+        }
+
+        let snapshot = PermissionSnapshot {
+            menu_paths,
+            perm_codes,
+            api_paths,
+            role_codes: roles.clone(),
+            roles,
+            role_ids,
+            must_change_pwd,
+        };
+
+        let raw_key = format!("auth:permissions:{}", user_id);
+        let payload = serde_json::json!({
+            "menuPaths": snapshot.menu_paths,
+            "permCodes": snapshot.perm_codes,
+            "apiPaths": snapshot.api_paths,
+            "roleCodes": snapshot.role_codes,
+            "roles": snapshot.roles,
+            "mustChangePwd": snapshot.must_change_pwd,
+        });
+        if let Ok(json_str) = serde_json::to_string(&payload) {
+            if let Err(e) = self
+                .redis
+                .set_ex_raw(&raw_key, &json_str, self.config.refresh_token_ttl_secs)
+                .await
+            {
+                warn!(user_id, error = %e, "写入 Redis 权限快照 auth:permissions 失败");
+            }
+        }
+
+        self.rbac_cache.invalidate(&format!("1:{}", user_id)).await;
+        Ok(snapshot)
+    }
+
+    /// 将访问令牌加入 Redis 黑名单直至其自然过期，同时清理该用户权限快照与进程内缓存。
     pub async fn revoke_token(&self, raw_token: &str) -> Result<(), GatewayError> {
         let token = strip_bearer(raw_token);
         if token.is_empty() {
@@ -222,20 +373,32 @@ impl AuthService {
             let remaining = claims.exp.saturating_sub(now).max(60) as u64;
             let key = blacklist_key(token, claims.jti.as_deref());
             self.redis.set_ex(&key, "1", remaining).await?;
+            let tenant_id = claims.tenant_id.as_deref().unwrap_or("1");
+            self.invalidate_user_rbac(tenant_id, &claims.sub).await;
         }
         Ok(())
     }
 
-    /// 失效单个用户的进程内 RBAC 缓存。
+    /// 失效单个用户的进程内 RBAC 缓存及跨服务 Redis 权限快照 `auth:permissions:{userId}`。
     pub async fn invalidate_user_rbac(&self, tenant_id: &str, user_id: &str) {
         let key = format!("{}:{}", tenant_id, user_id);
         self.rbac_cache.invalidate(&key).await;
+        let _ = self
+            .redis
+            .del_raw(&format!("auth:permissions:{}", user_id))
+            .await;
     }
 
-    /// 失效全部用户与受控路由权限缓存（角色/权限点变更时调用）。
+    /// 失效全部用户与受控路由权限缓存，并异步清理全部 `auth:permissions:*` 快照（角色/权限点变更时调用）。
     pub fn invalidate_all_rbac(&self) {
         self.rbac_cache.invalidate_all();
         self.protected_routes_cache.invalidate_all();
+        let redis = self.redis.clone();
+        tokio::spawn(async move {
+            if let Err(e) = redis.del_raw_pattern("auth:permissions:*").await {
+                warn!(error = %e, "批量清理 Redis auth:permissions:* 快照失败");
+            }
+        });
     }
 
     /// 核心鉴权入口：验证 JWT、黑名单、账号状态与 RBAC 路径权限。
@@ -271,12 +434,13 @@ impl AuthService {
             return Err(GatewayError::Forbidden("账号已被禁用或锁定".to_string()));
         }
 
+        // 【等保2.0】初始密码强制修改拦截：仅放行改密、登出与个人骨架接口
+        if profile.must_change_pwd && !is_must_change_pwd_permitted(path) {
+            return Err(GatewayError::Forbidden("首次登录必须先修改初始密码".to_string()));
+        }
+
         // 超级管理员角色直接放行
-        let is_super_admin = profile.roles.iter().any(|r| {
-            r.eq_ignore_ascii_case("ROLE_ADMIN")
-                || r.eq_ignore_ascii_case("admin")
-                || r.eq_ignore_ascii_case("super_admin")
-        });
+        let is_super_admin = is_super_admin_roles(&profile.roles);
 
         if is_super_admin {
             return Ok(AuthCheckResponse {
@@ -326,8 +490,25 @@ impl AuthService {
 
         let tenant_id = claims.tenant_id.as_deref().unwrap_or("1");
         let username = claims.username.as_deref().unwrap_or(&claims.sub);
-        self.issue_token_pair(&claims.sub, username, tenant_id)
+        let pair = self
+            .issue_token_pair(&claims.sub, username, tenant_id)
+            .await?;
+
+        if let Ok(uid) = claims.sub.parse::<i64>() {
+            let pwd_reset: Option<NaiveDateTime> = sqlx::query_scalar(
+                "SELECT pwd_reset_time FROM sys_user WHERE id = ? AND deleted = 0 LIMIT 1",
+            )
+            .bind(uid)
+            .fetch_optional(&self.db)
             .await
+            .ok()
+            .flatten()
+            .flatten();
+            let _ = self
+                .sync_user_permissions_to_redis(uid, pwd_reset.is_none())
+                .await;
+        }
+        Ok(pair)
     }
 
     fn decode_jwt(&self, token: &str) -> Result<TokenClaims, GatewayError> {
@@ -386,7 +567,7 @@ impl AuthService {
             .map_err(|_| GatewayError::Unauthorized("非法用户ID".to_string()))?;
 
         let user_row = sqlx::query(
-            "SELECT id, username, status FROM sys_user WHERE id = ? AND deleted = 0 LIMIT 1",
+            "SELECT id, username, status, pwd_reset_time FROM sys_user WHERE id = ? AND deleted = 0 LIMIT 1",
         )
         .bind(user_id_i64)
         .fetch_optional(&self.db)
@@ -465,6 +646,12 @@ impl AuthService {
             .filter_map(|r| r.try_get::<String, _>("perm_code").ok())
             .collect();
 
+        let must_change_pwd = row
+            .try_get::<Option<NaiveDateTime>, _>("pwd_reset_time")
+            .ok()
+            .flatten()
+            .is_none();
+
         let profile = CachedRbacProfile {
             user_id: user_id.to_string(),
             username,
@@ -472,8 +659,21 @@ impl AuthService {
             status,
             roles,
             perm_codes,
+            must_change_pwd,
         };
         self.rbac_cache.insert(cache_key, profile.clone()).await;
+
+        // 若 Redis 权限快照缺失（如重启或刚失效），自动按需回填，避免下游本体/数仓服务 fail-closed 误拒
+        let raw_perm_key = format!("auth:permissions:{}", user_id_i64);
+        if matches!(self.redis.get_raw(&raw_perm_key).await, Ok(None)) {
+            let svc = self.clone();
+            tokio::spawn(async move {
+                let _ = svc
+                    .sync_user_permissions_to_redis(user_id_i64, must_change_pwd)
+                    .await;
+            });
+        }
+
         Ok(profile)
     }
 }
@@ -495,6 +695,24 @@ const AUTH_SELF_SERVICE_PERMIT_PATHS: &[&str] = &[
     "/api/monitor/alert-event/unread",
     "/api/monitor/alert-event/read",
 ];
+
+fn is_super_admin_roles(roles: &[String]) -> bool {
+    roles.iter().any(|r| {
+        let up = r.trim().to_ascii_uppercase();
+        up == "ROLE_ADMIN" || up == "ADMIN" || up == "SUPER_ADMIN" || up == "ROLE_SUPER_ADMIN"
+    })
+}
+
+fn is_must_change_pwd_permitted(path: &str) -> bool {
+    matches!(
+        path,
+        "/api/admin/user/password"
+            | "/api/admin/user/logout"
+            | "/api/admin/user/profile/current"
+            | "/api/admin/menu/current"
+            | "/api/auth/refresh"
+    ) || path.starts_with("/api/admin/user/guide/")
+}
 
 fn is_self_service_permitted(path: &str) -> bool {
     AUTH_SELF_SERVICE_PERMIT_PATHS.iter().any(|p| {

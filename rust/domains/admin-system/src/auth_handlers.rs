@@ -57,18 +57,27 @@ pub struct LoginRequest {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TotpLoginRequest {
+    #[serde(alias = "preAuthToken")]
     pub challenge_token: String,
+    #[serde(alias = "totpCode")]
     pub code: String,
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LoginResponse {
+    /// 对齐 Java `LoginVO.token`（前端默认读取字段）
+    pub token: String,
     pub access_token: String,
     pub refresh_token: String,
     pub expires_in: u64,
     pub token_type: String,
+    pub must_change_pwd: bool,
+    /// 对齐 Java `LoginVO.needTotp`
+    pub need_totp: bool,
     pub totp_required: bool,
+    /// 对齐 Java `LoginVO.preAuthToken`
+    pub pre_auth_token: Option<String>,
     pub challenge_token: Option<String>,
     pub user: serde_json::Value,
 }
@@ -185,8 +194,9 @@ async fn login(
     }
 
     let row = sqlx::query(
-        "SELECT id, username, password, real_name, status, totp_enabled, totp_secret, \
-                department_id, pwd_reset_time, guide_completed_time \
+        "SELECT id, username, password, real_name, phone, email, avatar, gender, status, \
+                totp_enabled, totp_secret, department_id, last_login_time, create_time, \
+                pwd_reset_time, guide_completed_time \
          FROM sys_user WHERE username = ? AND deleted = 0 LIMIT 1",
     )
     .bind(username)
@@ -274,13 +284,17 @@ async fn login(
                 .set_ex(&format!("totp:challenge:{}", challenge), &uid.to_string(), 300)
                 .await?;
             return Ok(Json(ApiResponse::ok(LoginResponse {
+                token: String::new(),
                 access_token: String::new(),
                 refresh_token: String::new(),
                 expires_in: 0,
                 token_type: "Bearer".to_string(),
+                must_change_pwd: false,
+                need_totp: true,
                 totp_required: true,
+                pre_auth_token: Some(challenge.clone()),
                 challenge_token: Some(challenge),
-                user: serde_json::json!({ "id": uid, "username": username }),
+                user: serde_json::json!({ "id": uid.to_string(), "username": username }),
             })));
         }
     }
@@ -310,7 +324,8 @@ async fn login_totp(
         .map_err(|_| GatewayError::Unauthorized("非法用户ID".to_string()))?;
 
     let user = sqlx::query(
-        "SELECT id, username, real_name, status, totp_secret, department_id, pwd_reset_time, guide_completed_time \
+        "SELECT id, username, real_name, phone, email, avatar, gender, status, totp_secret, \
+                department_id, last_login_time, create_time, pwd_reset_time, guide_completed_time \
          FROM sys_user WHERE id = ? AND deleted = 0 LIMIT 1",
     )
     .bind(uid)
@@ -380,7 +395,22 @@ async fn finish_login(
     });
 
     let real_name: Option<String> = user.try_get("real_name").ok().flatten();
+    let phone: Option<String> = user.try_get("phone").ok().flatten();
+    let email: Option<String> = user.try_get("email").ok().flatten();
+    let avatar: Option<String> = user.try_get("avatar").ok().flatten();
+    let gender: Option<i8> = user.try_get("gender").ok().flatten();
+    let status: i8 = user.try_get("status").unwrap_or(1);
     let dept_id: Option<i64> = user.try_get("department_id").ok().flatten();
+    let last_login_time = user
+        .try_get::<Option<NaiveDateTime>, _>("last_login_time")
+        .ok()
+        .flatten()
+        .map(|dt| dt.format("%Y-%m-%d %H:%M:%S").to_string());
+    let create_time = user
+        .try_get::<Option<NaiveDateTime>, _>("create_time")
+        .ok()
+        .flatten()
+        .map(|dt| dt.format("%Y-%m-%d %H:%M:%S").to_string());
     let need_pwd_reset = user
         .try_get::<Option<NaiveDateTime>, _>("pwd_reset_time")
         .ok()
@@ -392,20 +422,62 @@ async fn finish_login(
         .flatten()
         .is_some();
 
+    // 同步权限快照写入 Redis `auth:permissions:{userId}`，并返回给前端与下游服务共用
+    let perm_snapshot = state
+        .auth
+        .sync_user_permissions_to_redis(uid, need_pwd_reset)
+        .await?;
+
+    let dept_name: Option<String> = if let Some(did) = dept_id {
+        sqlx::query_scalar("SELECT dept_name FROM sys_dept WHERE id = ? AND deleted = 0 LIMIT 1")
+            .bind(did)
+            .fetch_optional(&state.db)
+            .await
+            .ok()
+            .flatten()
+    } else {
+        None
+    };
+
+    let role_ids_csv = perm_snapshot
+        .role_ids
+        .iter()
+        .map(|id| id.to_string())
+        .collect::<Vec<_>>()
+        .join(",");
+
     Ok(Json(ApiResponse::ok(LoginResponse {
+        token: pair.access_token.clone(),
         access_token: pair.access_token,
         refresh_token: pair.refresh_token,
         expires_in: pair.expires_in,
         token_type: pair.token_type,
+        must_change_pwd: need_pwd_reset,
+        need_totp: false,
         totp_required: false,
+        pre_auth_token: None,
         challenge_token: None,
         user: serde_json::json!({
-            "id": uid,
+            "id": uid.to_string(),
             "username": username,
             "realName": real_name,
-            "departmentId": dept_id,
+            "phone": phone,
+            "email": email,
+            "avatar": avatar,
+            "gender": gender,
+            "status": status,
+            "roleIds": role_ids_csv,
+            "roles": perm_snapshot.roles,
+            "departmentId": dept_id.map(|id| id.to_string()),
+            "deptName": dept_name,
+            "lastLoginTime": last_login_time,
+            "createTime": create_time,
             "needPasswordReset": need_pwd_reset,
+            "mustChangePwd": need_pwd_reset,
             "guideCompleted": guide_completed,
+            "permCodes": perm_snapshot.perm_codes,
+            "apiPaths": perm_snapshot.api_paths,
+            "menuPaths": perm_snapshot.menu_paths,
         }),
     })))
 }
@@ -635,6 +707,10 @@ async fn change_password(
     .execute(&state.db)
     .await
     .map_err(|e| GatewayError::Internal(format!("insert password history failed: {}", e)))?;
+
+    // 刷新 Moka 缓存与 Redis 权限快照，立即解除 mustChangePwd 强制改密拦截
+    state.auth.invalidate_user_rbac("1", &uid.to_string()).await;
+    let _ = state.auth.sync_user_permissions_to_redis(uid, false).await;
 
     state.record_operation(
         &caller,
