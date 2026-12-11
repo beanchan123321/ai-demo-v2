@@ -100,6 +100,7 @@ async fn save_configs(
         .map_err(|e| GatewayError::Internal(format!("save sys_config failed: {}", e)))?;
     }
 
+    state.record_operation(&caller, "系统配置", "save", "保存系统配置", "POST", "/api/admin/config/save", Some("SYS_CONFIG"), None, "HIGH");
     Ok(Json(ApiResponse::ok(())))
 }
 
@@ -148,6 +149,7 @@ async fn upload_logo(
     .await
     .map_err(|e| GatewayError::Internal(format!("save logo failed: {}", e)))?;
 
+    state.record_operation(&caller, "系统配置", "upload_logo", "上传系统 Logo", "POST", "/api/admin/config/upload-logo", Some("SYS_CONFIG"), None, "MEDIUM");
     Ok(Json(ApiResponse::ok(serde_json::json!({ "url": data_uri }))))
 }
 
@@ -206,15 +208,14 @@ async fn page_micro_apps(
 ) -> Result<Json<ApiResponse<PageResult<serde_json::Value>>>, GatewayError> {
     let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
     let q = body.map(|b| b.0).unwrap_or_default();
-    let page = q.page_num.max(1);
-    let size = q.page_size.clamp(1, 100);
-    let offset = (page - 1) * size;
-    let kw = q.keyword.as_deref().map(|s| format!("%{}%", s.trim()));
+    let bounds = gateway_kernel::PageBounds::from_i64(q.page_num, q.page_size, 100);
+    let (page, size, offset) = (bounds.page, bounds.size, bounds.offset);
+    let kw = gateway_kernel::sql_like_contains(q.keyword.as_deref());
 
     let total: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM sys_micro_app \
          WHERE deleted = 0 \
-           AND (? IS NULL OR app_code LIKE ? OR app_name LIKE ?) \
+           AND (? IS NULL OR app_code LIKE ? ESCAPE '\\' OR app_name LIKE ? ESCAPE '\\') \
            AND (? IS NULL OR status = ?)",
     )
     .bind(kw.as_deref())
@@ -230,7 +231,7 @@ async fn page_micro_apps(
         "SELECT id, app_code, app_name, entry_url, route_prefix, version, description, sort_order, status, create_time, update_time \
          FROM sys_micro_app \
          WHERE deleted = 0 \
-           AND (? IS NULL OR app_code LIKE ? OR app_name LIKE ?) \
+           AND (? IS NULL OR app_code LIKE ? ESCAPE '\\' OR app_name LIKE ? ESCAPE '\\') \
            AND (? IS NULL OR status = ?) \
          ORDER BY sort_order ASC, id ASC LIMIT ? OFFSET ?",
     )
@@ -295,6 +296,7 @@ async fn save_micro_app(
     .await
     .map_err(|e| GatewayError::Internal(format!("save micro app failed: {}", e)))?;
 
+    state.record_operation(&caller, "微应用管理", "add", "新增微应用", "POST", "/api/admin/micro-app", Some("SYS_MICRO_APP"), Some(id.to_string()), "MEDIUM");
     Ok(Json(ApiResponse::ok(id)))
 }
 
@@ -334,6 +336,7 @@ async fn update_micro_app(
     .await
     .map_err(|e| GatewayError::Internal(format!("update micro app failed: {}", e)))?;
 
+    state.record_operation(&caller, "微应用管理", "update", "修改微应用", "POST", "/api/admin/micro-app/update", Some("SYS_MICRO_APP"), Some(id.to_string()), "MEDIUM");
     Ok(Json(ApiResponse::ok(())))
 }
 
@@ -351,6 +354,8 @@ async fn delete_micro_app(
         .await
         .map_err(|e| GatewayError::Internal(format!("delete micro app failed: {}", e)))?;
 
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    state.record_operation(&caller, "微应用管理", "delete", "删除微应用", "POST", "/api/admin/micro-app/delete", Some("SYS_MICRO_APP"), Some(id.to_string()), "HIGH");
     Ok(Json(ApiResponse::ok(())))
 }
 
@@ -374,6 +379,7 @@ async fn status_micro_app(
     .await
     .map_err(|e| GatewayError::Internal(format!("status micro app failed: {}", e)))?;
 
+    state.record_operation(&caller, "微应用管理", "status", "启停微应用", "POST", "/api/admin/micro-app/status", Some("SYS_MICRO_APP"), Some(id.to_string()), "MEDIUM");
     Ok(Json(ApiResponse::ok(())))
 }
 
@@ -428,6 +434,7 @@ async fn save_user_skin(
     .await
     .map_err(|e| GatewayError::Internal(format!("save skin failed: {}", e)))?;
 
+    state.record_operation(&caller, "用户管理", "save_skin", "修改外观偏好", "POST", "/api/admin/user/skin-preference", Some("SYS_USER"), Some(caller.user_id.clone()), "LOW");
     Ok(Json(ApiResponse::ok(())))
 }
 

@@ -417,6 +417,9 @@ async fn logout(
     if let Some(auth) = headers.get("authorization").and_then(|v| v.to_str().ok()) {
         state.auth.revoke_token(auth).await?;
     }
+    if let Ok(caller) = extract_verified_caller(&headers, &state.internal_auth) {
+        state.record_operation(&caller, "用户管理", "logout", "退出登录", "POST", "/api/admin/user/logout", Some("SYS_USER"), Some(caller.user_id.clone()), "LOW");
+    }
     Ok(Json(ApiResponse::ok(())))
 }
 
@@ -458,6 +461,7 @@ async fn complete_guide(
         .await
         .map_err(|e| GatewayError::Internal(format!("complete guide failed: {}", e)))?;
 
+    state.record_operation(&caller, "用户管理", "complete_guide", "完成新人引导", "POST", "/api/admin/user/guide/complete", Some("SYS_USER"), Some(caller.user_id.clone()), "LOW");
     Ok(Json(ApiResponse::ok(())))
 }
 
@@ -560,6 +564,7 @@ async fn update_profile(
     .await
     .map_err(|e| GatewayError::Internal(format!("update profile failed: {}", e)))?;
 
+    state.record_operation(&caller, "个人信息", "update_profile", "修改个人信息", "POST", "/api/admin/user/profile/update", Some("SYS_USER"), Some(caller.user_id.clone()), "MEDIUM");
     current_profile(State(state), headers).await
 }
 

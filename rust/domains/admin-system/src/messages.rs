@@ -227,9 +227,8 @@ async fn page_messages(
         .parse()
         .map_err(|_| GatewayError::Unauthorized("非法用户ID".to_string()))?;
 
-    let page = q.page_num.max(1);
-    let size = q.page_size.clamp(1, 100);
-    let offset = (page - 1) * size;
+    let bounds = gateway_kernel::PageBounds::from_i64(q.page_num, q.page_size, 100);
+    let (page, size, offset) = (bounds.page, bounds.size, bounds.offset);
     let excl_restart = if q.exclude_restart.unwrap_or(false) { 1i8 } else { 0i8 };
     let only_unexpired = if q.unexpired.unwrap_or(false) { 1i8 } else { 0i8 };
 
@@ -348,6 +347,7 @@ async fn mark_read(
     .await
     .map_err(|e| GatewayError::Internal(format!("mark_read failed: {}", e)))?;
 
+    state.record_operation(&caller, "系统消息", "mark_read", "标记已读", "POST", "/api/admin/message/read", Some("SYS_MESSAGE"), Some(so.id.to_string()), "LOW");
     Ok(Json(ApiResponse::ok(())))
 }
 
@@ -369,6 +369,7 @@ async fn mark_all_read(
     .await
     .map_err(|e| GatewayError::Internal(format!("mark_all_read failed: {}", e)))?;
 
+    state.record_operation(&caller, "系统消息", "mark_all_read", "全部已读", "POST", "/api/admin/message/read-all", Some("SYS_MESSAGE"), None, "LOW");
     Ok(Json(ApiResponse::ok(())))
 }
 
@@ -406,6 +407,7 @@ async fn delete_messages(
         .await
         .map_err(|e| GatewayError::Internal(format!("delete_messages failed: {}", e)))?;
 
+    state.record_operation(&caller, "系统消息", "delete", "删除系统消息", "POST", "/api/admin/message/delete", Some("SYS_MESSAGE"), None, "LOW");
     Ok(Json(ApiResponse::ok(res.rows_affected())))
 }
 
@@ -425,5 +427,6 @@ async fn clear_messages(
         .await
         .map_err(|e| GatewayError::Internal(format!("clear_messages failed: {}", e)))?;
 
+    state.record_operation(&caller, "系统消息", "clear", "清空系统消息", "POST", "/api/admin/message/clear", Some("SYS_MESSAGE"), None, "MEDIUM");
     Ok(Json(ApiResponse::ok(res.rows_affected())))
 }
