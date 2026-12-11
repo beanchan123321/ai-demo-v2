@@ -6,7 +6,7 @@ use crate::config::AiAgentDomainConfig;
 use crate::executor::{hex_encode, PlatformToolExecutor};
 use crate::guard::AgentPromptComposer;
 use crate::llm::{strip_json_fence, AgentQueryRewriteService, AiGatewayBridge};
-use crate::models::{
+use crate::models::{RunSupplementReq, RunSupplementResp, 
     AiAgent, AiAgentRun, AiAgentStep, AiSkill, AiToolRegistry, ChatHistoryMsg, DispatchActionReq,
     InternalTargetEnabledReq, PendingAction, RunApproveReq, RunQueryReq, RunStreamReq,
 };
@@ -41,6 +41,7 @@ pub struct AgentOrchestratorService {
     executor: PlatformToolExecutor,
     pending_store: PendingActionStore,
     cancel_flags: Arc<RwLock<HashMap<i64, Arc<AtomicBool>>>>,
+    supplements: Arc<RwLock<HashMap<i64, Vec<String>>>>,
     idempotency_cache: Cache<String, Value>,
 }
 
@@ -65,6 +66,7 @@ impl AgentOrchestratorService {
             executor,
             pending_store,
             cancel_flags: Arc::new(RwLock::new(HashMap::new())),
+            supplements: Arc::new(RwLock::new(HashMap::new())),
             idempotency_cache,
         }
     }
@@ -837,7 +839,77 @@ impl AgentOrchestratorService {
         self.get_run(ctx.tenant_id, req.run_id).await
     }
 
-    pub async fn cancel_run(&self, ctx: &TenantCtx, run_id: i64) -> Result<(), GatewayError> {
+    /// 流式审批续跑：执行审批后以 SSE 事件流（meta / final / done）返回续跑结果。
+    pub async fn approve_run_stream(
+        &self,
+        ctx: TenantCtx,
+        req: RunApproveReq,
+    ) -> Result<AgentSseStream, GatewayError> {
+        let updated = self.approve_run(&ctx, req).await?;
+        let mut events: Vec<Result<Event, Infallible>> = Vec::with_capacity(3);
+        events.push(Ok(Event::default().event("meta").data(
+            json!({
+                "runId": updated.id,
+                "traceId": updated.trace_id,
+                "resumed": true,
+                "status": updated.status,
+            })
+            .to_string(),
+        )));
+        if let Some(ref ans) = updated.final_answer {
+            events.push(Ok(Event::default()
+                .event("delta")
+                .data(json!({ "content": ans }).to_string())));
+        }
+        events.push(Ok(Event::default().event("done").data(
+            json!({
+                "runId": updated.id,
+                "status": updated.status,
+                "finalAnswer": updated.final_answer,
+            })
+            .to_string(),
+        )));
+        Ok(Box::pin(futures_util::stream::iter(events)))
+    }
+
+    /// 流中补充输入（1:1 对齐 Java `AgentOrchestratorService.supplementRun`）。
+    pub async fn supplement_run(
+        &self,
+        ctx: &TenantCtx,
+        run_id: i64,
+        req: RunSupplementReq,
+    ) -> Result<RunSupplementResp, GatewayError> {
+        let msg = req.message.trim();
+        if msg.is_empty() {
+            return Err(GatewayError::BadRequest("补充输入内容不能为空".to_string()));
+        }
+        let run = self.get_run(ctx.tenant_id, run_id).await?;
+        if run.user_id != ctx.user_id {
+            return Err(GatewayError::NotFound("运行记录不存在".to_string()));
+        }
+        if run.status != "RUNNING" {
+            return Ok(RunSupplementResp {
+                run_id,
+                status: run.status,
+                accepted: false,
+                reason: Some("RUN_NOT_RUNNING".to_string()),
+            });
+        }
+        self.supplements
+            .write()
+            .await
+            .entry(run_id)
+            .or_default()
+            .push(msg.to_string());
+        Ok(RunSupplementResp {
+            run_id,
+            status: "RUNNING".to_string(),
+            accepted: true,
+            reason: None,
+        })
+    }
+
+        pub async fn cancel_run(&self, ctx: &TenantCtx, run_id: i64) -> Result<(), GatewayError> {
         let _ = self.get_run(ctx.tenant_id, run_id).await?;
         if let Some(flag) = self.cancel_flags.read().await.get(&run_id) {
             flag.store(true, Ordering::Relaxed);
@@ -859,9 +931,15 @@ impl AgentOrchestratorService {
         ctx: &TenantCtx,
         req: RunQueryReq,
     ) -> Result<PageResult<AiAgentRun>, GatewayError> {
-        let page = req.page_num.unwrap_or(1).max(1);
-        let page_size = req.page_size.unwrap_or(20).clamp(1, 100);
-        let offset = (page - 1) * page_size;
+        let bounds = gateway_kernel::PageBounds::new(
+            req.page_num.map(|v| i64::try_from(v).unwrap_or(i64::MAX)),
+            req.page_size.map(|v| i64::try_from(v).unwrap_or(i64::MAX)),
+            20,
+            100,
+        );
+        let page = bounds.page;
+        let page_size = bounds.size;
+        let offset = bounds.offset;
         let status_filter = req
             .status
             .as_deref()
@@ -894,13 +972,13 @@ impl AgentOrchestratorService {
         .bind(req.agent_id)
         .bind(status_filter)
         .bind(status_filter)
-        .bind(page_size as i64)
-        .bind(offset as i64)
+        .bind(page_size)
+        .bind(offset)
         .fetch_all(&self.db)
         .await
         .map_err(|e| GatewayError::Internal(format!("分页查询运行记录失败: {}", e)))?;
 
-        Ok(PageResult::of(rows, total.0, page as i64, page_size as i64))
+        Ok(PageResult::of(rows, total.0, page, page_size))
     }
 
     pub async fn list_steps(
