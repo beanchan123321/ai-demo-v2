@@ -6,10 +6,11 @@ use crate::cache::OntologyCacheService;
 use crate::config::OntologyDomainConfig;
 use crate::model_service::OntModelService;
 use crate::models::{
-    parse_string_list_json, to_string_list_json, ClassCatalogItemVO, OntAction, OntDataBinding,
-    OntKnowledgeBinding, SaveActionRequest, SaveDataBindingRequest, SaveKnowledgeBindingRequest,
+    parse_string_list_json, to_string_list_json, ClassCatalogItemVO, EntityBindingVO, OntAction,
+    OntDataBinding, OntEntityKeyRule, OntKnowledgeBinding, SaveActionRequest,
+    SaveDataBindingRequest, SaveEntityKeyRuleRequest, SaveKnowledgeBindingRequest,
 };
-use admin_infra::RedisHelper;
+use admin_infra::{next_snowflake_id, RedisHelper};
 use gateway_kernel::GatewayError;
 use sqlx::MySqlPool;
 use std::collections::HashMap;
@@ -545,4 +546,165 @@ impl OntBindingService {
         self.cache.evict_tenant_all(ctx.tenant_id).await;
         Ok(())
     }
+
+    // ======================== Entity Key Rule & Binding (2 routes) ========================
+
+    /// 保存本体类在知识库侧的实体主键抽取规则（1:1 对齐 Java `OntEntityKeyRuleService.save`）。
+    pub async fn save_entity_key_rule(
+        &self,
+        ctx: &TenantCtx,
+        req: SaveEntityKeyRuleRequest,
+    ) -> Result<OntEntityKeyRule, GatewayError> {
+        let strategy = req.id_strategy.trim().to_ascii_uppercase();
+        if !matches!(strategy.as_str(), "METADATA" | "ALIAS_RESOLVE" | "LLM_EXTRACT") {
+            return Err(GatewayError::BadRequest(
+                "idStrategy 仅支持 METADATA/ALIAS_RESOLVE/LLM_EXTRACT".to_string(),
+            ));
+        }
+        let metadata_field = req
+            .metadata_field
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string);
+        if strategy == "METADATA" && metadata_field.is_none() {
+            return Err(GatewayError::BadRequest(
+                "METADATA 策略必须指定 metadataField".to_string(),
+            ));
+        }
+        let sensitivity = req
+            .sensitivity
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(|s| s.to_ascii_uppercase())
+            .unwrap_or_else(|| "LOW".to_string());
+        if !matches!(sensitivity.as_str(), "LOW" | "MEDIUM" | "HIGH") {
+            return Err(GatewayError::BadRequest(
+                "sensitivity 仅支持 LOW/MEDIUM/HIGH".to_string(),
+            ));
+        }
+        let enabled_flag: i8 = if req.enabled.unwrap_or(true) { 1 } else { 0 };
+
+        let cls_exists: Option<i64> = sqlx::query_scalar(
+            "SELECT id FROM ont_class WHERE id = ? AND (tenant_id = ? OR tenant_id = 0) AND deleted = 0 LIMIT 1",
+        )
+        .bind(req.class_id)
+        .bind(ctx.tenant_id)
+        .fetch_optional(&self.db)
+        .await
+        .map_err(|e| GatewayError::Internal(format!("查询本体类失败: {}", e)))?;
+        if cls_exists.is_none() {
+            return Err(GatewayError::NotFound("关联本体类不存在或无权访问".to_string()));
+        }
+
+        let existing: Option<OntEntityKeyRule> = sqlx::query_as(
+            "SELECT id, tenant_id, class_id, id_strategy, metadata_field, sensitivity, enabled, created_at, updated_at              FROM ont_entity_key_rule WHERE tenant_id = ? AND class_id = ? AND deleted = 0 LIMIT 1",
+        )
+        .bind(ctx.tenant_id)
+        .bind(req.class_id)
+        .fetch_optional(&self.db)
+        .await
+        .map_err(|e| GatewayError::Internal(format!("查询实体主键规则失败: {}", e)))?;
+
+        if let Some(ex) = existing {
+            sqlx::query(
+                "UPDATE ont_entity_key_rule                  SET id_strategy = ?, metadata_field = ?, sensitivity = ?, enabled = ?                  WHERE tenant_id = ? AND id = ? AND deleted = 0",
+            )
+            .bind(&strategy)
+            .bind(&metadata_field)
+            .bind(&sensitivity)
+            .bind(enabled_flag)
+            .bind(ctx.tenant_id)
+            .bind(ex.id)
+            .execute(&self.db)
+            .await
+            .map_err(|e| GatewayError::Internal(format!("更新实体主键规则失败: {}", e)))?;
+        } else {
+            let id = next_snowflake_id();
+            sqlx::query(
+                "INSERT INTO ont_entity_key_rule                  (id, tenant_id, class_id, id_strategy, metadata_field, sensitivity, enabled)                  VALUES (?, ?, ?, ?, ?, ?, ?)",
+            )
+            .bind(id)
+            .bind(ctx.tenant_id)
+            .bind(req.class_id)
+            .bind(&strategy)
+            .bind(&metadata_field)
+            .bind(&sensitivity)
+            .bind(enabled_flag)
+            .execute(&self.db)
+            .await
+            .map_err(|e| GatewayError::Internal(format!("新增实体主键规则失败: {}", e)))?;
+        }
+
+        sqlx::query_as::<_, OntEntityKeyRule>(
+            "SELECT id, tenant_id, class_id, id_strategy, metadata_field, sensitivity, enabled, created_at, updated_at              FROM ont_entity_key_rule WHERE tenant_id = ? AND class_id = ? AND deleted = 0 LIMIT 1",
+        )
+        .bind(ctx.tenant_id)
+        .bind(req.class_id)
+        .fetch_one(&self.db)
+        .await
+        .map_err(|e| GatewayError::Internal(format!("读取实体主键规则失败: {}", e)))
+    }
+
+    /// 按本体类编码返回实体主键抽取规则 + 启用中的数据绑定视图（1:1 对齐 Java `OntEntityKeyRuleService.getEntityBinding`）。
+    pub async fn get_entity_binding(
+        &self,
+        ctx: &TenantCtx,
+        class_code: &str,
+    ) -> Result<EntityBindingVO, GatewayError> {
+        let code = class_code.trim();
+        let clazz: (i64, String) = sqlx::query_as(
+            "SELECT id, code FROM ont_class              WHERE code = ? AND (tenant_id = ? OR tenant_id = 0) AND deleted = 0              ORDER BY tenant_id DESC LIMIT 1",
+        )
+        .bind(code)
+        .bind(ctx.tenant_id)
+        .fetch_optional(&self.db)
+        .await
+        .map_err(|e| GatewayError::Internal(format!("查询本体类失败: {}", e)))?
+        .ok_or_else(|| GatewayError::NotFound(format!("本体类不存在: {}", code)))?;
+        let (clazz_id, clazz_code) = clazz;
+
+        let rule: Option<OntEntityKeyRule> = sqlx::query_as(
+            "SELECT id, tenant_id, class_id, id_strategy, metadata_field, sensitivity, enabled, created_at, updated_at              FROM ont_entity_key_rule WHERE tenant_id = ? AND class_id = ? AND deleted = 0 LIMIT 1",
+        )
+        .bind(ctx.tenant_id)
+        .bind(clazz_id)
+        .fetch_optional(&self.db)
+        .await
+        .map_err(|e| GatewayError::Internal(format!("查询实体主键规则失败: {}", e)))?;
+
+        let rule = match rule {
+            Some(r) if r.enabled.unwrap_or(0) != 0 => r,
+            _ => return Err(GatewayError::NotFound(format!("未配置实体绑定: {}", code))),
+        };
+
+        let bindings: Vec<OntDataBinding> = sqlx::query_as(
+            "SELECT * FROM ont_data_binding              WHERE class_id = ? AND (tenant_id = ? OR tenant_id = 0) AND enabled = 1              ORDER BY tenant_id DESC, id ASC LIMIT 1",
+        )
+        .bind(clazz_id)
+        .bind(ctx.tenant_id)
+        .fetch_all(&self.db)
+        .await
+        .map_err(|e| GatewayError::Internal(format!("查询数据绑定失败: {}", e)))?;
+
+        let binding = bindings
+            .into_iter()
+            .next()
+            .ok_or_else(|| GatewayError::NotFound(format!("未配置数据绑定: {}", code)))?;
+
+        Ok(EntityBindingVO {
+            class_code: clazz_code,
+            class_id: clazz_id,
+            id_strategy: rule.id_strategy,
+            metadata_field: rule.metadata_field,
+            sensitivity: rule.sensitivity,
+            dataset_or_table: binding.dataset_or_table,
+            primary_key_field: binding.primary_key_field,
+            display_field: binding.display_field,
+            row_scope_field: binding.row_scope_field,
+            mask_rule_codes: parse_string_list_json(binding.mask_rule_codes_json.as_deref()),
+        })
+    }
+
 }

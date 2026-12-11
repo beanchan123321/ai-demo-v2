@@ -1,9 +1,9 @@
 //! 本体对象预览与动作回包脱敏器（等价于 Java `OntologyDownstreamClient.maskRow` + `SensitiveTextMasker`）。
-//! 复用 `ai_model_gateway::guardrail` 中的手机号、GB 11643 身份证号、API 密钥脱敏，
+//! 复用 `gateway_security::redact` 中的手机号、GB 11643 身份证号、API 密钥脱敏，
 //! 并补齐邮箱、密钥字段名及可配置段数的 IPv4/IPv6 脱敏。
 
 use crate::config::IpMaskingConfig;
-use ai_model_gateway::guardrail::{mask_api_keys, mask_phone, mask_resident_id_cards};
+use gateway_security::redact::{mask_api_keys, mask_phone, mask_resident_id_cards};
 use once_cell::sync::Lazy;
 use regex::Regex;
 use serde_json::{Map, Value};

@@ -8,7 +8,7 @@ use crate::models::{
     ActionDispatchRequest, ApproveTicketRequest, ClassIdRequest, ClassTreeRequest,
     CreateClassRequest, CreatePropertyRequest, CreateRelationRequest, IdRequest,
     PreviewObjectsRequest, PublishSnapshotRequest, ReverseDraftRequest, SaveActionRequest,
-    SaveDataBindingRequest, SaveKnowledgeBindingRequest, UpdateClassRequest,
+    SaveDataBindingRequest, SaveEntityKeyRuleRequest, SaveKnowledgeBindingRequest, UpdateClassRequest,
     UpdatePropertyRequest,
 };
 use crate::OntologyHubState;
@@ -41,6 +41,9 @@ pub fn build_ontology_router(state: OntologyHubState) -> Router {
         .route("/bindings/data/list", post(list_data_bindings))
         .route("/bindings/data/save", post(save_data_binding))
         .route("/bindings/data/delete", post(delete_data_binding))
+        // Entity Key Binding (2)
+        .route("/bindings/entity-key/save", post(save_entity_key_rule))
+        .route("/classes/:code/entity-binding", get(get_entity_binding))
         // Knowledge Binding (3)
         .route("/bindings/knowledge/list", post(list_knowledge_bindings))
         .route("/bindings/knowledge/save", post(save_knowledge_binding))
@@ -479,4 +482,27 @@ async fn resolve_optional_class_id(
         return Ok(Some(cls.id));
     }
     Ok(None)
+}
+
+// ======================== Entity Key Binding Handlers (2) ========================
+
+async fn save_entity_key_rule(
+    State(st): State<OntologyHubState>,
+    headers: HeaderMap,
+    Json(req): Json<SaveEntityKeyRuleRequest>,
+) -> Result<Json<ApiResponse<Value>>, GatewayError> {
+    let ctx = extract_tenant_ctx(&headers, &st.auth_cfg)?;
+    require_perm(st.redis.as_ref(), &ctx, PERM_MODEL_EDIT).await?;
+    let saved = st.binding.save_entity_key_rule(&ctx, req).await?;
+    ok_json(serde_json::to_value(saved).unwrap_or(Value::Null))
+}
+
+async fn get_entity_binding(
+    State(st): State<OntologyHubState>,
+    headers: HeaderMap,
+    Path(code): Path<String>,
+) -> Result<Json<ApiResponse<Value>>, GatewayError> {
+    let ctx = extract_tenant_ctx(&headers, &st.auth_cfg)?;
+    let vo = st.binding.get_entity_binding(&ctx, &code).await?;
+    ok_json(serde_json::to_value(vo).unwrap_or(Value::Null))
 }

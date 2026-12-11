@@ -483,3 +483,42 @@ pub fn to_string_list_json(items: Option<&[String]>) -> Option<String> {
         .collect();
     serde_json::to_string(&cleaned).ok()
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
+#[serde(rename_all = "camelCase")]
+pub struct OntEntityKeyRule {
+    pub id: i64,
+    pub tenant_id: i64,
+    pub class_id: i64,
+    pub id_strategy: String,
+    pub metadata_field: Option<String>,
+    pub sensitivity: String,
+    pub enabled: Option<i8>,
+    pub created_at: Option<NaiveDateTime>,
+    pub updated_at: Option<NaiveDateTime>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SaveEntityKeyRuleRequest {
+    pub class_id: i64,
+    pub id_strategy: String,
+    pub metadata_field: Option<String>,
+    pub sensitivity: Option<String>,
+    pub enabled: Option<bool>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EntityBindingVO {
+    pub class_code: String,
+    pub class_id: i64,
+    pub id_strategy: String,
+    pub metadata_field: Option<String>,
+    pub sensitivity: String,
+    pub dataset_or_table: String,
+    pub primary_key_field: String,
+    pub display_field: Option<String>,
+    pub row_scope_field: Option<String>,
+    pub mask_rule_codes: Vec<String>,
+}
