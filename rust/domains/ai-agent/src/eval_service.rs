@@ -8,7 +8,7 @@ use crate::models::{
 };
 use admin_infra::next_snowflake_id;
 use gateway_kernel::GatewayError;
-use ontology_hub::auth::TenantCtx;
+use admin_infra::TenantCtx;
 use serde_json::{json, Value};
 use sqlx::MySqlPool;
 use std::collections::HashMap;

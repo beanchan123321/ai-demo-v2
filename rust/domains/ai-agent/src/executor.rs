@@ -10,7 +10,7 @@ use admin_infra::InternalAuthConfig;
 use gateway_kernel::GatewayError;
 use hmac::{Hmac, Mac};
 use moka::future::Cache;
-use ontology_hub::auth::TenantCtx;
+use admin_infra::TenantCtx;
 use ontology_hub::models::{ActionDispatchRequest, PreviewObjectsRequest};
 use ontology_hub::OntologyHubState;
 use reqwest::{Client, Method};

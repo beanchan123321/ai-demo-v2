@@ -2,6 +2,9 @@
 //! 挂载于 `ai-core` 进程内，进程内零跳调用 `ai-model-gateway` 与 `ontology-hub`。
 
 pub mod config;
+pub mod dataset_parser;
+pub mod semantic_router;
+use crate::semantic_router::SemanticRouter;
 pub mod content_version_service;
 pub mod eval_service;
 pub mod executor;
@@ -29,7 +32,7 @@ use llm::{AgentQueryRewriteService, AiGatewayBridge};
 use manage_service::{AgentManageService, SkillManageService, ToolRegistryService};
 use mcp::McpSyncService;
 use models::{DispatchActionReq, InternalTargetEnabledReq};
-use ontology_hub::auth::TenantCtx;
+use admin_infra::TenantCtx;
 use ontology_hub::{AgentInProcessBridge, OntologyHubState};
 use serde_json::{Map, Value};
 use orchestrator::AgentOrchestratorService;
@@ -77,6 +80,7 @@ pub fn init_ai_agent(
     let route_eval = RouteEvalService::new(db.clone(), cfg.clone(), bridge.clone());
     let intent_eval = IntentEvalService::new(rewriter.clone());
     let contents = ContentVersionService::new(db.clone(), 30);
+    let semantic_router = SemanticRouter::new(cfg.clone(), auth_cfg.clone());
     let orchestrator = AgentOrchestratorService::new(
         db,
         cfg,
@@ -84,6 +88,7 @@ pub fn init_ai_agent(
         rewriter,
         executor,
         pending_store,
+        semantic_router,
     );
 
     Ok(AiAgentState {

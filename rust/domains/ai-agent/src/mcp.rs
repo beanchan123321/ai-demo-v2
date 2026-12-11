@@ -6,7 +6,7 @@ use admin_infra::next_snowflake_id;
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
 use gateway_kernel::GatewayError;
-use ontology_hub::auth::TenantCtx;
+use admin_infra::TenantCtx;
 use reqwest::Client;
 use ring::aead::{Aad, LessSafeKey, Nonce, UnboundKey, AES_256_GCM};
 use ring::rand::{SecureRandom, SystemRandom};
