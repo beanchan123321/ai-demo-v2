@@ -728,12 +728,7 @@ async fn page_documents_impl(
     )
     .await;
 
-    let kw = q
-        .keyword
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(|s| format!("%{}%", s));
+    let kw = gateway_kernel::sql_like_contains(q.keyword.as_deref());
 
     let sql = format!(
         "SELECT {} FROM kb_document \
@@ -742,7 +737,7 @@ async fn page_documents_impl(
            AND (? IS NULL OR category_id = ?) \
            AND (? IS NULL OR approval_status = ?) \
            AND (? IS NULL OR lifecycle_status = ?) \
-           AND (? IS NULL OR title LIKE ? OR tags LIKE ?) \
+           AND (? IS NULL OR title LIKE ? ESCAPE '\\' OR tags LIKE ? ESCAPE '\\') \
          ORDER BY created_at DESC, id DESC",
         SELECT_DOC_COLUMNS
     );
@@ -792,9 +787,8 @@ async fn page_documents_impl(
     }
 
     let total = visible.len() as i64;
-    let page = q.page_num.max(1);
-    let size = q.page_size.clamp(1, 200);
-    let start = ((page - 1) * size) as usize;
+    let bounds = gateway_kernel::PageBounds::from_i64(q.page_num, q.page_size, 200);
+    let (page, size, start) = (bounds.page, bounds.size, bounds.offset as usize);
     let records = visible.into_iter().skip(start).take(size as usize).collect();
 
     Ok(Json(ApiResponse::ok(PageResult::of(records, total, page, size))))
