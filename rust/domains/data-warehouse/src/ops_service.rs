@@ -382,22 +382,26 @@ impl OpsService {
         &self,
         q: SimplePageQuery,
     ) -> Result<PageResult<DwSeaTunnelJob>, GatewayError> {
-        let page_num = q.page_num.unwrap_or(1).max(1);
-        let page_size = q.page_size.unwrap_or(10).clamp(1, 200);
-        let offset = (page_num - 1) * page_size;
+        let bounds = gateway_kernel::PageBounds::new(
+            q.page_num.map(|v| i64::try_from(v).unwrap_or(i64::MAX)),
+            q.page_size.map(|v| i64::try_from(v).unwrap_or(i64::MAX)),
+            10,
+            200,
+        );
+        let (page_num, page_size, offset) = (bounds.page, bounds.size, bounds.offset);
 
         let mut count_qb = QueryBuilder::<MySql>::new("SELECT COUNT(*) FROM dw_seatunnel_job WHERE 1=1");
         if let Some(st) = q.status.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
             count_qb.push(" AND status = ").push_bind(st);
         }
         if let Some(kw) = q.keyword.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-            let like = format!("%{}%", kw);
+            let like = format!("%{}%", gateway_kernel::sql_like_escape(kw));
             count_qb
                 .push(" AND (job_name LIKE ")
                 .push_bind(like.clone())
-                .push(" OR job_id LIKE ")
+                .push(" ESCAPE '\\' OR job_id LIKE ")
                 .push_bind(like)
-                .push(")");
+                .push(" ESCAPE '\\')");
         }
         let total: i64 = count_qb
             .build_query_scalar()
@@ -410,17 +414,17 @@ impl OpsService {
             qb.push(" AND status = ").push_bind(st);
         }
         if let Some(kw) = q.keyword.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-            let like = format!("%{}%", kw);
+            let like = format!("%{}%", gateway_kernel::sql_like_escape(kw));
             qb.push(" AND (job_name LIKE ")
                 .push_bind(like.clone())
-                .push(" OR job_id LIKE ")
+                .push(" ESCAPE '\\' OR job_id LIKE ")
                 .push_bind(like)
-                .push(")");
+                .push(" ESCAPE '\\')");
         }
         qb.push(" ORDER BY create_time DESC, id DESC LIMIT ")
-            .push_bind(page_size as i64)
+            .push_bind(page_size)
             .push(" OFFSET ")
-            .push_bind(offset as i64);
+            .push_bind(offset);
 
         let rows: Vec<DwSeaTunnelJob> = qb
             .build_query_as()
@@ -428,7 +432,7 @@ impl OpsService {
             .await
             .map_err(|e| GatewayError::Internal(format!("查询 SeaTunnel 作业分页失败: {}", e)))?;
 
-        Ok(PageResult::of(rows, total, page_num as i64, page_size as i64))
+        Ok(PageResult::of(rows, total, page_num, page_size))
     }
 
     pub async fn seatunnel_job_detail(&self, job_id: &str) -> Result<Value, GatewayError> {
@@ -537,9 +541,13 @@ impl OpsService {
     // ======================== SyncTaskController (10 routes) ========================
 
     pub async fn sync_list(&self, q: SimplePageQuery) -> Result<PageResult<DwSyncTask>, GatewayError> {
-        let page_num = q.page_num.unwrap_or(1).max(1);
-        let page_size = q.page_size.unwrap_or(20).clamp(1, 200);
-        let offset = (page_num - 1) * page_size;
+        let bounds = gateway_kernel::PageBounds::new(
+            q.page_num.map(|v| i64::try_from(v).unwrap_or(i64::MAX)),
+            q.page_size.map(|v| i64::try_from(v).unwrap_or(i64::MAX)),
+            20,
+            200,
+        );
+        let (page_num, page_size, offset) = (bounds.page, bounds.size, bounds.offset);
 
         let mut count_qb = QueryBuilder::<MySql>::new(
             "SELECT COUNT(*) FROM dw_sync_task WHERE COALESCE(deleted, 0) = 0",
@@ -548,7 +556,7 @@ impl OpsService {
             count_qb.push(" AND status = ").push_bind(st);
         }
         if let Some(kw) = q.keyword.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-            let like = format!("%{}%", kw);
+            let like = format!("%{}%", gateway_kernel::sql_like_escape(kw));
             count_qb
                 .push(" AND (name LIKE ")
                 .push_bind(like.clone())
@@ -571,7 +579,7 @@ impl OpsService {
             qb.push(" AND status = ").push_bind(st);
         }
         if let Some(kw) = q.keyword.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-            let like = format!("%{}%", kw);
+            let like = format!("%{}%", gateway_kernel::sql_like_escape(kw));
             qb.push(" AND (name LIKE ")
                 .push_bind(like.clone())
                 .push(" OR source_table LIKE ")
@@ -581,9 +589,9 @@ impl OpsService {
                 .push(")");
         }
         qb.push(" ORDER BY create_time DESC, id DESC LIMIT ")
-            .push_bind(page_size as i64)
+            .push_bind(page_size)
             .push(" OFFSET ")
-            .push_bind(offset as i64);
+            .push_bind(offset);
 
         let rows: Vec<DwSyncTask> = qb
             .build_query_as()
@@ -591,7 +599,7 @@ impl OpsService {
             .await
             .map_err(|e| GatewayError::Internal(format!("查询同步任务分页失败: {}", e)))?;
 
-        Ok(PageResult::of(rows, total, page_num as i64, page_size as i64))
+        Ok(PageResult::of(rows, total, page_num, page_size))
     }
 
     pub async fn sync_detail(&self, id: i64) -> Result<DwSyncTask, GatewayError> {
