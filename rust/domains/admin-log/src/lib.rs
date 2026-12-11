@@ -658,14 +658,13 @@ async fn query_access_page(
     State(state): State<Arc<LogHttpState>>,
     Query(q): Query<PageParams>,
 ) -> Result<Json<ApiResponse<PageResult<serde_json::Value>>>, GatewayError> {
-    let page = q.page_num.max(1);
-    let size = q.page_size.clamp(1, 200);
-    let offset = (page - 1) * size;
-    let kw = q.username.as_deref().map(|s| format!("%{}%", s.trim()));
+    let bounds = gateway_kernel::PageBounds::from_i64(q.page_num, q.page_size, 200);
+    let (page, size, offset) = (bounds.page, bounds.size, bounds.offset);
+    let kw = gateway_kernel::sql_like_contains(q.username.as_deref());
 
     let total: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM access_audit_log \
-         WHERE (? IS NULL OR username LIKE ?) \
+         WHERE (? IS NULL OR username LIKE ? ESCAPE '\\') \
            AND (? IS NULL OR log_type = ?)",
     )
     .bind(kw.as_deref())
@@ -681,7 +680,7 @@ async fn query_access_page(
                 user_agent, status_code, execution_time, success, log_type, service_name, request_id, \
                 query_string, error_message, create_time \
          FROM access_audit_log \
-         WHERE (? IS NULL OR username LIKE ?) \
+         WHERE (? IS NULL OR username LIKE ? ESCAPE '\\') \
            AND (? IS NULL OR log_type = ?) \
          ORDER BY create_time DESC, id DESC LIMIT ? OFFSET ?",
     )
@@ -750,18 +749,15 @@ async fn query_operation_page(
     State(state): State<Arc<LogHttpState>>,
     Query(q): Query<PageParams>,
 ) -> Result<Json<ApiResponse<PageResult<serde_json::Value>>>, GatewayError> {
-    let page = q.page_num.max(1);
-    let size = q.page_size.clamp(1, 200);
-    let offset = (page - 1) * size;
-    let op_name = q
-        .operator_name
-        .as_deref()
-        .or(q.username.as_deref())
-        .map(|s| format!("%{}%", s.trim()));
+    let bounds = gateway_kernel::PageBounds::from_i64(q.page_num, q.page_size, 200);
+    let (page, size, offset) = (bounds.page, bounds.size, bounds.offset);
+    let op_name = gateway_kernel::sql_like_contains(
+        q.operator_name.as_deref().or(q.username.as_deref()),
+    );
 
     let total: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM user_operation_log \
-         WHERE (? IS NULL OR operator_name LIKE ?) \
+         WHERE (? IS NULL OR operator_name LIKE ? ESCAPE '\\') \
            AND (? IS NULL OR module = ?) \
            AND (? IS NULL OR status = ?) \
            AND (? IS NULL OR is_audit = ?)",
@@ -783,7 +779,7 @@ async fn query_operation_page(
                 execution_time, status, error_msg, operator_id, operator_name, ip, request_id, \
                 is_audit, risk_level, resource_type, resource_id, before_value, after_value, trace_id, create_time \
          FROM user_operation_log \
-         WHERE (? IS NULL OR operator_name LIKE ?) \
+         WHERE (? IS NULL OR operator_name LIKE ? ESCAPE '\\') \
            AND (? IS NULL OR module = ?) \
            AND (? IS NULL OR status = ?) \
            AND (? IS NULL OR is_audit = ?) \
@@ -830,17 +826,15 @@ async fn export_operation_logs(
     State(state): State<Arc<LogHttpState>>,
     Query(q): Query<PageParams>,
 ) -> Result<Response, GatewayError> {
-    let op_name = q
-        .operator_name
-        .as_deref()
-        .or(q.username.as_deref())
-        .map(|s| format!("%{}%", s.trim()));
+    let op_name = gateway_kernel::sql_like_contains(
+        q.operator_name.as_deref().or(q.username.as_deref()),
+    );
 
     let rows = sqlx::query(
         "SELECT id, module, operation, description, http_method, request_uri, execution_time, \
                 status, operator_name, ip, risk_level, create_time \
          FROM user_operation_log \
-         WHERE (? IS NULL OR operator_name LIKE ?) \
+         WHERE (? IS NULL OR operator_name LIKE ? ESCAPE '\\') \
            AND (? IS NULL OR module = ?) \
          ORDER BY create_time DESC, id DESC LIMIT 10000",
     )
@@ -940,18 +934,15 @@ async fn query_exception_page(
     State(state): State<Arc<LogHttpState>>,
     Query(q): Query<PageParams>,
 ) -> Result<Json<ApiResponse<PageResult<serde_json::Value>>>, GatewayError> {
-    let page = q.page_num.max(1);
-    let size = q.page_size.clamp(1, 200);
-    let offset = (page - 1) * size;
-    let op_name = q
-        .operator_name
-        .as_deref()
-        .or(q.username.as_deref())
-        .map(|s| format!("%{}%", s.trim()));
+    let bounds = gateway_kernel::PageBounds::from_i64(q.page_num, q.page_size, 200);
+    let (page, size, offset) = (bounds.page, bounds.size, bounds.offset);
+    let op_name = gateway_kernel::sql_like_contains(
+        q.operator_name.as_deref().or(q.username.as_deref()),
+    );
 
     let total: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM operation_exception_log \
-         WHERE (? IS NULL OR operator_name LIKE ?) \
+         WHERE (? IS NULL OR operator_name LIKE ? ESCAPE '\\') \
            AND (? IS NULL OR module = ?)",
     )
     .bind(op_name.as_deref())
@@ -966,7 +957,7 @@ async fn query_exception_page(
         "SELECT id, message_id, module, operation, description, http_method, request_uri, request_params, \
                 exception_type, exception_message, stack_trace, operator_id, operator_name, ip, request_id, create_time \
          FROM operation_exception_log \
-         WHERE (? IS NULL OR operator_name LIKE ?) \
+         WHERE (? IS NULL OR operator_name LIKE ? ESCAPE '\\') \
            AND (? IS NULL OR module = ?) \
          ORDER BY create_time DESC, id DESC LIMIT ? OFFSET ?",
     )
