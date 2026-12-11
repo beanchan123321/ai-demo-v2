@@ -160,14 +160,7 @@ pub fn data_warehouse_router(state: DataWarehouseState) -> Router {
         .with_state(state)
 }
 
-fn header_str(headers: &HeaderMap, name: &str) -> Option<String> {
-    headers
-        .get(name)
-        .and_then(|v| v.to_str().ok())
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(ToString::to_string)
-}
+use admin_infra::header_str;
 
 fn operator_name(headers: &HeaderMap) -> Option<String> {
     header_str(headers, "x-operator-name")
@@ -1064,13 +1057,19 @@ async fn internal_cancel_query(
     verify_internal(&state, &headers)?;
     let trace_id = body
         .as_ref()
-        .and_then(|b| b.get("traceId"))
+        .and_then(|b| b.get("traceId").or_else(|| b.get("queryId")).or_else(|| b.get("sessionId")))
         .and_then(Value::as_str)
         .unwrap_or("")
+        .trim()
         .to_string();
+    let cancelled = if trace_id.is_empty() {
+        0
+    } else {
+        state.query_intel.cancel_queries(&trace_id).await
+    };
     Ok(Json(ApiResponse::ok(serde_json::json!({
         "traceId": trace_id,
-        "cancelledStatements": 0,
+        "cancelledStatements": cancelled,
     }))))
 }
 

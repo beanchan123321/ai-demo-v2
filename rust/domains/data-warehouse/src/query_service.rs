@@ -9,12 +9,22 @@ use crate::models::{
 };
 use crate::provider::DatasourceProvider;
 use crate::sql_guard::{BiSqlValidator, SemanticRoleResolver};
-use admin_infra::next_snowflake_id;
-use gateway_kernel::GatewayError;
+use admin_infra::{build_http_client, next_snowflake_id, InternalAuthConfig, InternalUserContext};
+use gateway_kernel::{GatewayError, HEADER_GATEWAY_VERIFIED, HEADER_INTERNAL_TOKEN};
+use moka::future::Cache;
 use serde_json::{json, Value};
 use sqlx::{MySql, MySqlPool, QueryBuilder};
 use std::collections::HashMap;
 use std::sync::Arc;
+use std::time::Duration;
+use tokio::sync::RwLock;
+use tracing::warn;
+
+#[derive(Clone)]
+pub struct ActiveQueryEntry {
+    pub pool: MySqlPool,
+    pub connection_id: Option<u64>,
+}
 
 #[derive(Clone)]
 pub struct QueryAndIntelService {
@@ -22,6 +32,10 @@ pub struct QueryAndIntelService {
     dataset_service: Arc<DatasetService>,
     provider: Arc<DatasourceProvider>,
     cfg: Arc<DataWarehouseDomainConfig>,
+    internal_auth: Arc<InternalAuthConfig>,
+    http: reqwest::Client,
+    user_ctx_cache: Cache<i64, DatasetUserContext>,
+    active_queries: Arc<RwLock<HashMap<String, Vec<ActiveQueryEntry>>>>,
 }
 
 impl QueryAndIntelService {
@@ -30,24 +44,124 @@ impl QueryAndIntelService {
         dataset_service: Arc<DatasetService>,
         provider: Arc<DatasourceProvider>,
         cfg: Arc<DataWarehouseDomainConfig>,
+        internal_auth: Arc<InternalAuthConfig>,
     ) -> Self {
+        let http = build_http_client(cfg.api_timeout_seconds.max(10));
+        let user_ctx_cache = Cache::builder()
+            .max_capacity(4_096)
+            .time_to_live(Duration::from_secs(60))
+            .build();
         Self {
             db,
             dataset_service,
             provider,
             cfg,
+            internal_auth,
+            http,
+            user_ctx_cache,
+            active_queries: Arc::new(RwLock::new(HashMap::new())),
         }
+    }
+
+    pub async fn register_active_query(&self, key: &str, entry: ActiveQueryEntry) {
+        let mut guard = self.active_queries.write().await;
+        guard.entry(key.to_string()).or_default().push(entry);
+    }
+
+    pub async fn unregister_active_query(&self, key: &str) {
+        let mut guard = self.active_queries.write().await;
+        guard.remove(key);
+    }
+
+    /// 取消指定 queryId / sessionId 下的活跃数据库查询（执行 `KILL QUERY <conn_id>`）。
+    pub async fn cancel_queries(&self, key: &str) -> usize {
+        let entries = {
+            let mut guard = self.active_queries.write().await;
+            guard.remove(key).unwrap_or_default()
+        };
+        let mut cancelled = 0usize;
+        for entry in entries {
+            if let Some(conn_id) = entry.connection_id {
+                let kill_sql = format!("KILL QUERY {}", conn_id);
+                if sqlx::query(&kill_sql).execute(&entry.pool).await.is_ok() {
+                    cancelled += 1;
+                }
+            }
+        }
+        cancelled
     }
 
     // ======================== ChartDataController (2 routes) ========================
 
+    /// 通过 `admin-system` 内部组织上下文接口解析真实用户名、可见部门与角色列表（带 60s 本地缓存与安全降级）。
     pub async fn user_context(&self, user_id: i64) -> Result<DatasetUserContext, GatewayError> {
-        Ok(DatasetUserContext {
-            user_id: Some(user_id),
-            username: None,
-            dept_ids: Some(vec![]),
-            role_codes: Some(vec![]),
-        })
+        if user_id <= 0 {
+            return Ok(DatasetUserContext {
+                user_id: Some(user_id),
+                username: None,
+                dept_ids: Some(vec![]),
+                role_codes: Some(vec![]),
+            });
+        }
+        if let Some(cached) = self.user_ctx_cache.get(&user_id).await {
+            return Ok(cached);
+        }
+
+        let url = format!(
+            "{}/internal/org/user-context",
+            self.cfg.admin_base_url.trim_end_matches('/')
+        );
+        let resp = self
+            .http
+            .post(&url)
+            .header(HEADER_GATEWAY_VERIFIED, "1")
+            .header(HEADER_INTERNAL_TOKEN, &self.internal_auth.internal_token)
+            .json(&json!({ "userId": user_id }))
+            .send()
+            .await;
+
+        let ctx = match resp {
+            Ok(r) if r.status().is_success() => {
+                let body: Value = r.json().await.unwrap_or_else(|_| json!({}));
+                let data = body.get("data").cloned().unwrap_or(Value::Null);
+                if let Ok(internal_ctx) = serde_json::from_value::<InternalUserContext>(data) {
+                    DatasetUserContext {
+                        user_id: Some(internal_ctx.user_id),
+                        username: internal_ctx.username,
+                        dept_ids: Some(internal_ctx.dept_ids),
+                        role_codes: Some(internal_ctx.role_codes),
+                    }
+                } else {
+                    DatasetUserContext {
+                        user_id: Some(user_id),
+                        username: None,
+                        dept_ids: Some(vec![]),
+                        role_codes: Some(vec![]),
+                    }
+                }
+            }
+            Ok(r) => {
+                warn!(user_id, status = %r.status(), "查询 admin-system 用户上下文返回非 200，使用空上下文降级");
+                DatasetUserContext {
+                    user_id: Some(user_id),
+                    username: None,
+                    dept_ids: Some(vec![]),
+                    role_codes: Some(vec![]),
+                }
+            }
+            Err(e) => {
+                warn!(user_id, error = %e, "调用 admin-system 用户上下文失败，使用空上下文降级");
+                DatasetUserContext {
+                    user_id: Some(user_id),
+                    username: None,
+                    dept_ids: Some(vec![]),
+                    role_codes: Some(vec![]),
+                }
+            }
+        };
+
+        self.user_ctx_cache.insert(user_id, ctx.clone()).await;
+        Ok(ctx)
     }
 
     pub async fn get_chart_data(&self, req: ChartDataRequest) -> Result<ChartDataVO, GatewayError> {
@@ -569,25 +683,95 @@ impl QueryAndIntelService {
             }
         }
 
-        let summary = format!(
+        let default_summary = format!(
             "数据集「{}」共 {} 个字段（维度 {}、指标 {}）",
             table.name,
             fields.len(),
             dims.len(),
             metrics.len()
         );
+        let mut final_summary = default_summary;
+        let mut rec_dims: Vec<String> = dims.iter().take(6).cloned().collect();
+        let mut rec_metrics: Vec<String> = metrics.iter().take(6).cloned().collect();
+        let mut rec_time = time_field.clone();
+        let mut llm_enriched = false;
+
+        if !self.cfg.ai_gateway_base_url.trim().is_empty() {
+            let prompt = format!(
+                r#"请根据数据集元数据生成业务摘要与推荐分析字段，仅返回 JSON 对象 {{"summary": string, "recommendedDimensions": string[], "recommendedMetrics": string[], "recommendedTimeField": string|null}}。数据集名称: {}，维度字段: {:?}，指标字段: {:?}，时间字段: {:?}"#,
+                table.name, dims, metrics, time_field
+            );
+            let url = format!(
+                "{}/v1/chat/completions",
+                self.cfg.ai_gateway_base_url.trim_end_matches('/')
+            );
+            if let Ok(resp) = self
+                .http
+                .post(&url)
+                .header(HEADER_GATEWAY_VERIFIED, "1")
+                .header(HEADER_INTERNAL_TOKEN, &self.internal_auth.internal_token)
+                .json(&json!({
+                    "model": "default",
+                    "temperature": 0.1,
+                    "messages": [
+                        { "role": "system", "content": "你是企业级数仓建模助手，严格输出合法 JSON。" },
+                        { "role": "user", "content": prompt }
+                    ]
+                }))
+                .send()
+                .await
+            {
+                if resp.status().is_success() {
+                    if let Ok(body) = resp.json::<Value>().await {
+                        if let Some(content) = body
+                            .pointer("/choices/0/message/content")
+                            .and_then(|v| v.as_str())
+                        {
+                            let cleaned = content
+                                .trim()
+                                .trim_start_matches("```json")
+                                .trim_start_matches("```")
+                                .trim_end_matches("```")
+                                .trim();
+                            if let Ok(parsed) = serde_json::from_str::<Value>(cleaned) {
+                                if let Some(s) = parsed.get("summary").and_then(|v| v.as_str()).filter(|s| !s.trim().is_empty()) {
+                                    final_summary = s.trim().to_string();
+                                    llm_enriched = true;
+                                }
+                                if let Some(arr) = parsed.get("recommendedDimensions").and_then(|v| v.as_array()) {
+                                    let v: Vec<String> = arr.iter().filter_map(|x| x.as_str().map(str::to_string)).collect();
+                                    if !v.is_empty() {
+                                        rec_dims = v;
+                                    }
+                                }
+                                if let Some(arr) = parsed.get("recommendedMetrics").and_then(|v| v.as_array()) {
+                                    let v: Vec<String> = arr.iter().filter_map(|x| x.as_str().map(str::to_string)).collect();
+                                    if !v.is_empty() {
+                                        rec_metrics = v;
+                                    }
+                                }
+                                if let Some(t) = parsed.get("recommendedTimeField").and_then(|v| v.as_str()).filter(|s| !s.trim().is_empty()) {
+                                    rec_time = Some(t.to_string());
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         let digest = self
             .save_digest(json!({
                 "datasetId": dataset_id,
-                "summary": summary,
+                "summary": final_summary,
             }))
             .await?;
         let recommend = self
             .save_recommend(json!({
                 "datasetId": dataset_id,
-                "recommendedDimensions": dims.iter().take(6).cloned().collect::<Vec<_>>(),
-                "recommendedMetrics": metrics.iter().take(6).cloned().collect::<Vec<_>>(),
-                "recommendedTimeField": time_field,
+                "recommendedDimensions": rec_dims,
+                "recommendedMetrics": rec_metrics,
+                "recommendedTimeField": rec_time,
             }))
             .await?;
 
@@ -596,6 +780,7 @@ impl QueryAndIntelService {
             "digest": digest,
             "recommend": recommend,
             "fieldCount": fields.len(),
+            "llmEnriched": llm_enriched,
         }))
     }
 

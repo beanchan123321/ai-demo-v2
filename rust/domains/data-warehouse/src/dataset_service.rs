@@ -721,13 +721,128 @@ impl DatasetService {
         Ok(("dataset_export.xlsx".to_string(), bytes))
     }
 
+    /// 将数据集全量同步至 Doris：在 Doris 自动建表（DUPLICATE KEY）并分批写入源表数据，最后回写同步元数据。
     pub async fn sync_to_doris(&self, dataset_id: i64) -> Result<Value, GatewayError> {
         let table = self.get_table_entity(dataset_id).await?;
+        let fields = self.list_fields(dataset_id).await?;
         let doris_table = table
             .doris_table
             .clone()
             .filter(|s| !s.trim().is_empty())
             .unwrap_or_else(|| format!("ds_{}", dataset_id));
+        let quoted_doris_tbl = BiSqlValidator::quote_ident(&doris_table)?;
+
+        let Some(doris_pool) = self.provider.doris_pool().cloned() else {
+            return Ok(json!({
+                "datasetId": dataset_id,
+                "dorisSync": table.doris_sync.unwrap_or(0),
+                "dorisTable": doris_table,
+                "dorisConnected": false,
+                "ddlExecuted": false,
+                "syncedRows": 0,
+                "status": "DORIS_UNCONFIGURED",
+            }));
+        };
+
+        // 1. 生成并执行 Doris 建表 DDL
+        let mut col_defs: Vec<(String, String)> = Vec::new();
+        for f in &fields {
+            let raw_name = f
+                .origin_name
+                .as_deref()
+                .or(f.name.as_deref())
+                .unwrap_or("")
+                .trim();
+            if raw_name.is_empty() {
+                continue;
+            }
+            let qname = BiSqlValidator::quote_ident(raw_name)?;
+            let dtype = match f.field_type.as_deref().unwrap_or("STRING").to_uppercase().as_str() {
+                "INT" | "INTEGER" | "BIGINT" | "LONG" => "BIGINT",
+                "DOUBLE" | "FLOAT" | "DECIMAL" | "NUMBER" => "DOUBLE",
+                "DATE" => "DATE",
+                "DATETIME" | "TIMESTAMP" => "DATETIME",
+                "BOOLEAN" | "BOOL" => "BOOLEAN",
+                _ => "VARCHAR(1024)",
+            };
+            col_defs.push((raw_name.to_string(), format!("{} {}", qname, dtype)));
+        }
+        if col_defs.is_empty() {
+            return Err(GatewayError::BadRequest("数据集字段为空，无法同步至 Doris".to_string()));
+        }
+
+        let first_col_quoted = BiSqlValidator::quote_ident(&col_defs[0].0)?;
+        let cols_ddl = col_defs
+            .iter()
+            .map(|(_, d)| d.as_str())
+            .collect::<Vec<_>>()
+            .join(", ");
+        let create_ddl = format!(
+            r#"CREATE TABLE IF NOT EXISTS {} ({}) DUPLICATE KEY({}) DISTRIBUTED BY HASH({}) BUCKETS 4 PROPERTIES ("replication_num" = "1")"#,
+            quoted_doris_tbl, cols_ddl, first_col_quoted, first_col_quoted
+        );
+        sqlx::query(&create_ddl)
+            .execute(&doris_pool)
+            .await
+            .map_err(|e| GatewayError::Internal(format!("Doris 自动建表失败: {}", e)))?;
+
+        // 2. 从源数据集读取数据并分批写入 Doris
+        let preview_res = self
+            .execute_dataset_sql(dataset_id, None, 10_000)
+            .await?;
+        let col_names: Vec<String> = col_defs.iter().map(|(n, _)| n.clone()).collect();
+        let quoted_col_list = col_names
+            .iter()
+            .map(|c| BiSqlValidator::quote_ident(c))
+            .collect::<Result<Vec<_>, _>>()?
+            .join(", ");
+
+        let mut synced_rows = 0usize;
+        let chunk_size = self.cfg.cdc_engine.batch_chunk_size.clamp(50, 500);
+        for chunk in preview_res.rows.chunks(chunk_size) {
+            if chunk.is_empty() {
+                continue;
+            }
+            let mut qb = sqlx::QueryBuilder::<sqlx::MySql>::new(format!(
+                "INSERT INTO {} ({}) ",
+                quoted_doris_tbl, quoted_col_list
+            ));
+            qb.push_values(chunk, |mut b, row| {
+                for col in &col_names {
+                    let val = row.get(col).unwrap_or(&Value::Null);
+                    match val {
+                        Value::Null => {
+                            b.push_bind(Option::<String>::None);
+                        }
+                        Value::Bool(v) => {
+                            b.push_bind(*v);
+                        }
+                        Value::Number(n) => {
+                            if let Some(i) = n.as_i64() {
+                                b.push_bind(i);
+                            } else if let Some(f) = n.as_f64() {
+                                b.push_bind(f);
+                            } else {
+                                b.push_bind(n.to_string());
+                            }
+                        }
+                        Value::String(s) => {
+                            b.push_bind(s.clone());
+                        }
+                        other => {
+                            b.push_bind(other.to_string());
+                        }
+                    }
+                }
+            });
+            qb.build()
+                .execute(&doris_pool)
+                .await
+                .map_err(|e| GatewayError::Internal(format!("写入 Doris 批次失败: {}", e)))?;
+            synced_rows += chunk.len();
+        }
+
+        // 3. 更新同步标记
         sqlx::query(
             "UPDATE dw_dataset_table SET doris_sync = 1, doris_table = ?, update_time = NOW() WHERE id = ?",
         )
@@ -741,6 +856,9 @@ impl DatasetService {
             "datasetId": dataset_id,
             "dorisSync": 1,
             "dorisTable": doris_table,
+            "dorisConnected": true,
+            "ddlExecuted": true,
+            "syncedRows": synced_rows,
             "status": "SYNCED",
         }))
     }
