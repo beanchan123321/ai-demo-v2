@@ -54,7 +54,7 @@ env:
   CARGO_HOME: 'C:\actions-runner\_cache\cargo-home'
   CARGO_TARGET_DIR: 'C:\actions-runner\_cache\target\ai-demo-v2'
   CI_ENV_FILE: 'C:\actions-runner\_secrets\ai-demo-v2.env'
-  REQUIRED_PORTS: "13306,16379"
+  REQUIRED_PORTS: "13306,16379,18848,19876,19200,19530,19030,17474"
   CACHE_RETENTION_DAYS: "7"
   CACHE_MAX_GB: "20"
   CARGO_TERM_COLOR: always
