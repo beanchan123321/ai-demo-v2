@@ -11,6 +11,7 @@ pub mod models;
 pub mod ops_service;
 pub mod provider;
 pub mod query_service;
+pub mod semantic;
 pub mod sql_guard;
 
 pub use cdc_sync::{run_cdc_monitor_loop, CdcAndStreamSyncEngine};
@@ -23,6 +24,7 @@ use crate::datasource_service::DatasourceService;
 use crate::ops_service::OpsService;
 use crate::provider::DatasourceProvider;
 use crate::query_service::QueryAndIntelService;
+use crate::semantic::SemanticService;
 use admin_infra::InternalAuthConfig;
 use gateway_kernel::GatewayError;
 use sqlx::MySqlPool;
@@ -38,6 +40,7 @@ pub struct DataWarehouseState {
     pub query_intel: Arc<QueryAndIntelService>,
     pub ops: Arc<OpsService>,
     pub sync_engine: Arc<CdcAndStreamSyncEngine>,
+    pub semantic: Arc<SemanticService>,
 }
 
 pub fn init_data_warehouse(
@@ -84,6 +87,8 @@ pub fn init_data_warehouse(
         sync_engine.clone(),
     ));
 
+    let semantic = Arc::new(SemanticService::new(db.clone(), dataset.clone()));
+
     Ok(DataWarehouseState {
         cfg: cfg_arc,
         internal_auth: internal_auth_arc,
@@ -93,5 +98,6 @@ pub fn init_data_warehouse(
         query_intel,
         ops,
         sync_engine,
+        semantic,
     })
 }

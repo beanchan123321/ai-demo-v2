@@ -159,9 +159,13 @@ impl DatasetService {
     }
 
     pub async fn list(&self, q: DatasetPageQuery) -> Result<PageResult<DatasetTableVO>, GatewayError> {
-        let page_num = q.page_num.unwrap_or(1).max(1);
-        let page_size = q.page_size.unwrap_or(20).clamp(1, 200);
-        let offset = (page_num - 1) * page_size;
+        let bounds = gateway_kernel::PageBounds::new(
+            q.page_num.map(|v| i64::try_from(v).unwrap_or(i64::MAX)),
+            q.page_size.map(|v| i64::try_from(v).unwrap_or(i64::MAX)),
+            20,
+            200,
+        );
+        let (page_num, page_size, offset) = (bounds.page, bounds.size, bounds.offset);
 
         let mut count_qb = QueryBuilder::<MySql>::new(
             "SELECT COUNT(*) FROM dw_dataset_table WHERE COALESCE(deleted, 0) = 0",
@@ -170,8 +174,8 @@ impl DatasetService {
             count_qb.push(" AND group_id = ").push_bind(gid);
         }
         if let Some(kw) = q.keyword.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-            let like = format!("%{}%", kw);
-            count_qb.push(" AND name LIKE ").push_bind(like);
+            let like = format!("%{}%", gateway_kernel::sql_like_escape(kw));
+            count_qb.push(" AND name LIKE ").push_bind(like).push(" ESCAPE '\\'");
         }
         let total: i64 = count_qb
             .build_query_scalar()
@@ -186,13 +190,13 @@ impl DatasetService {
             qb.push(" AND group_id = ").push_bind(gid);
         }
         if let Some(kw) = q.keyword.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-            let like = format!("%{}%", kw);
-            qb.push(" AND name LIKE ").push_bind(like);
+            let like = format!("%{}%", gateway_kernel::sql_like_escape(kw));
+            qb.push(" AND name LIKE ").push_bind(like).push(" ESCAPE '\\'");
         }
         qb.push(" ORDER BY create_time DESC, id DESC LIMIT ")
-            .push_bind(page_size as i64)
+            .push_bind(page_size)
             .push(" OFFSET ")
-            .push_bind(offset as i64);
+            .push_bind(offset);
 
         let rows: Vec<DwDatasetTable> = qb
             .build_query_as()
@@ -201,7 +205,7 @@ impl DatasetService {
             .map_err(|e| GatewayError::Internal(format!("查询数据集分页失败: {}", e)))?;
 
         let vos = rows.into_iter().map(table_to_vo).collect();
-        Ok(PageResult::of(vos, total, page_num as i64, page_size as i64))
+        Ok(PageResult::of(vos, total, page_num, page_size))
     }
 
     pub async fn detail(&self, id: i64) -> Result<Value, GatewayError> {

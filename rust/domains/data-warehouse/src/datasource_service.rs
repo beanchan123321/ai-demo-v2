@@ -68,9 +68,13 @@ impl DatasourceService {
     }
 
     pub async fn list(&self, q: DatasourceListQuery) -> Result<PageResult<DatasourceVO>, GatewayError> {
-        let page_num = q.page_num.unwrap_or(1).max(1);
-        let page_size = q.page_size.unwrap_or(20).clamp(1, 200);
-        let offset = (page_num - 1) * page_size;
+        let bounds = gateway_kernel::PageBounds::new(
+            q.page_num.map(|v| i64::try_from(v).unwrap_or(i64::MAX)),
+            q.page_size.map(|v| i64::try_from(v).unwrap_or(i64::MAX)),
+            20,
+            200,
+        );
+        let (page_num, page_size, offset) = (bounds.page, bounds.size, bounds.offset);
 
         let mut count_qb = QueryBuilder::<MySql>::new(
             "SELECT COUNT(*) FROM dw_datasource WHERE COALESCE(deleted, 0) = 0",
@@ -79,13 +83,13 @@ impl DatasourceService {
             count_qb.push(" AND type = ").push_bind(t);
         }
         if let Some(kw) = q.keyword.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-            let like = format!("%{}%", kw);
+            let like = format!("%{}%", gateway_kernel::sql_like_escape(kw));
             count_qb
                 .push(" AND (name LIKE ")
                 .push_bind(like.clone())
-                .push(" OR description LIKE ")
+                .push(" ESCAPE '\\' OR description LIKE ")
                 .push_bind(like)
-                .push(")");
+                .push(" ESCAPE '\\')");
         }
         let total: i64 = count_qb
             .build_query_scalar()
@@ -100,17 +104,17 @@ impl DatasourceService {
             qb.push(" AND type = ").push_bind(t);
         }
         if let Some(kw) = q.keyword.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-            let like = format!("%{}%", kw);
+            let like = format!("%{}%", gateway_kernel::sql_like_escape(kw));
             qb.push(" AND (name LIKE ")
                 .push_bind(like.clone())
-                .push(" OR description LIKE ")
+                .push(" ESCAPE '\\' OR description LIKE ")
                 .push_bind(like)
-                .push(")");
+                .push(" ESCAPE '\\')");
         }
         qb.push(" ORDER BY create_time DESC, id DESC LIMIT ")
-            .push_bind(page_size as i64)
+            .push_bind(page_size)
             .push(" OFFSET ")
-            .push_bind(offset as i64);
+            .push_bind(offset);
 
         let rows: Vec<DwDatasource> = qb
             .build_query_as()
@@ -119,7 +123,7 @@ impl DatasourceService {
             .map_err(|e| GatewayError::Internal(format!("查询数据源分页失败: {}", e)))?;
 
         let vos = rows.into_iter().map(|r| self.to_vo(r)).collect();
-        Ok(PageResult::of(vos, total, page_num as i64, page_size as i64))
+        Ok(PageResult::of(vos, total, page_num, page_size))
     }
 
     pub async fn get_by_id(&self, id: i64) -> Result<DatasourceVO, GatewayError> {
