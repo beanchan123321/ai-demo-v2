@@ -837,11 +837,12 @@ async fn fallback_mysql_search(
         if idx > 0 {
             qb.push(" OR ");
         }
-        let like = format!("%{}%", tok);
+        let like = format!("%{}%", gateway_kernel::sql_like_escape(tok));
         qb.push("c.content LIKE ")
             .push_bind(like.clone())
-            .push(" OR d.title LIKE ")
-            .push_bind(like);
+            .push(" ESCAPE '\\' OR d.title LIKE ")
+            .push_bind(like)
+            .push(" ESCAPE '\\'");
     }
     qb.push(") ORDER BY c.id DESC LIMIT ");
     qb.push_bind(limit.clamp(1, 60) as i64);

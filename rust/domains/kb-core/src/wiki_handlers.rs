@@ -170,9 +170,8 @@ async fn page_impl(
     req: WikiPageQueryReq,
 ) -> Result<Json<ApiResponse<PageResult<KbWikiPageVO>>>, GatewayError> {
     let caller = extract_kb_caller(headers, &state.internal_auth, state.config.default_tenant_id)?;
-    let page_num = req.page_num.unwrap_or(1).max(1);
-    let page_size = req.page_size.unwrap_or(10).clamp(1, 100);
-    let offset = (page_num - 1) * page_size;
+    let bounds = gateway_kernel::PageBounds::new(req.page_num, req.page_size, 10, 100);
+    let (page_num, page_size, offset) = (bounds.page, bounds.size, bounds.offset);
 
     let mut count_qb: QueryBuilder<MySql> = QueryBuilder::new(
         "SELECT COUNT(1) FROM kb_wiki_page w WHERE w.tenant_id = ",
@@ -297,18 +296,12 @@ fn apply_wiki_filters(qb: &mut QueryBuilder<'_, MySql>, tenant_id: i64, req: &Wi
             _ => {}
         }
     }
-    if let Some(kw) = req
-        .keyword
-        .as_deref()
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-    {
-        let like = format!("%{}%", kw);
+    if let Some(like) = gateway_kernel::sql_like_contains(req.keyword.as_deref()) {
         qb.push(" AND (w.title LIKE ")
             .push_bind(like.clone())
-            .push(" OR w.aliases LIKE ")
+            .push(" ESCAPE '\\' OR w.aliases LIKE ")
             .push_bind(like)
-            .push(")");
+            .push(" ESCAPE '\\')");
     }
 }
 
