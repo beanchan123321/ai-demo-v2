@@ -2,6 +2,7 @@
 //! 挂载于 `ai-core` 进程内，进程内零跳调用 `ai-model-gateway` 与 `ontology-hub`。
 
 pub mod config;
+pub mod content_version_service;
 pub mod eval_service;
 pub mod executor;
 pub mod governance_service;
@@ -19,6 +20,7 @@ use async_trait::async_trait;
 use ai_model_gateway::AiGatewayState;
 use axum::Router;
 pub use config::AiAgentDomainConfig;
+use content_version_service::ContentVersionService;
 use eval_service::{IntentEvalService, RouteEvalService};
 use executor::PlatformToolExecutor;
 use gateway_kernel::GatewayError;
@@ -46,6 +48,7 @@ pub struct AiAgentState {
     pub route_eval: RouteEvalService,
     pub intent_eval: IntentEvalService,
     pub orchestrator: AgentOrchestratorService,
+    pub contents: ContentVersionService,
 }
 
 /// 初始化 `ai-agent` 领域状态（注入进程内 `AiGatewayState` 与 `OntologyHubState`）。
@@ -73,6 +76,7 @@ pub fn init_ai_agent(
     let governance = ToolGovernanceConsistencyService::new(db.clone(), cfg.clone(), ontology);
     let route_eval = RouteEvalService::new(db.clone(), cfg.clone(), bridge.clone());
     let intent_eval = IntentEvalService::new(rewriter.clone());
+    let contents = ContentVersionService::new(db.clone(), 30);
     let orchestrator = AgentOrchestratorService::new(
         db,
         cfg,
@@ -92,6 +96,7 @@ pub fn init_ai_agent(
         route_eval,
         intent_eval,
         orchestrator,
+        contents,
     })
 }
 

@@ -513,3 +513,19 @@ pub fn parse_i64_list_json(raw: Option<&str>) -> Vec<i64> {
     raw.and_then(|s| serde_json::from_str::<Vec<i64>>(s).ok())
         .unwrap_or_default()
 }
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RunSupplementReq {
+    pub message: String,
+    pub session_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RunSupplementResp {
+    pub run_id: i64,
+    pub status: String,
+    pub accepted: bool,
+    pub reason: Option<String>,
+}

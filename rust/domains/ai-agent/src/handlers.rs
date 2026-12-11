@@ -1,9 +1,15 @@
 //! `ai-agent` 领域全部 38 个 HTTP 端点（100% 路由与 JSON 协议对齐原 Java `api/ai-agent-service`）。
 
+use crate::content_version_service::{
+    default_answer_templates, default_message_templates, ContentDetailReq, ContentEvictReq,
+    ContentHistoryReq, ContentQueryReq, ContentSaveDraftReq, ContentVersionActionReq,
+    TYPE_ANSWER_TEMPLATE, TYPE_MESSAGE,
+};
 use crate::models::{
     AgentQueryReq, AgentSaveReq, DispatchActionReq, IdReq, IntentEvalRunReq,
     InternalTargetEnabledReq, McpQueryReq, McpServerSaveReq, ReplayQuery, RouteEvalCaseSaveReq,
-    RunApproveReq, RunCancelReq, RunQueryReq, RunStepsReq, RunStreamReq, SkillImportMdReq,
+    RunApproveReq, RunCancelReq, RunQueryReq, RunStepsReq, RunStreamReq, RunSupplementReq,
+    SkillImportMdReq,
     SkillQueryReq, SkillSaveReq, ToggleReq, ToolListReq, ToolSaveReq,
 };
 use crate::AiAgentState;
@@ -56,7 +62,24 @@ pub fn build_ai_agent_router(state: AiAgentState) -> Router {
         .route("/api/agent/runs/:run_id/stream", get(reconnect_run_stream))
         .route("/api/agent/runs/:run_id/replay", post(replay_run))
         .route("/api/agent/runs/approve", post(approve_run))
+        .route("/api/agent/runs/approve/stream", post(approve_run_stream))
+        .route("/api/agent/runs/:run_id/supplement", post(supplement_run))
         .route("/api/agent/runs/cancel", post(cancel_run))
+        .route("/api/agent/runs/:run_id/cancel", post(cancel_run_by_id))
+        // Content Versioning (10)
+        .route("/api/agent/contents/list", post(list_contents))
+        .route("/api/agent/contents/detail", post(content_detail))
+        .route("/api/agent/contents/save-draft", post(save_content_draft))
+        .route("/api/agent/contents/publish", post(publish_content))
+        .route("/api/agent/contents/rollback", post(rollback_content))
+        .route("/api/agent/contents/archive", post(archive_content))
+        .route("/api/agent/contents/history", post(content_history))
+        .route(
+            "/api/agent/contents/import-answer-templates",
+            post(import_answer_templates),
+        )
+        .route("/api/agent/contents/import-messages", post(import_messages))
+        .route("/api/agent/contents/evict-cache", post(evict_content_cache))
         .route("/api/agent/runs/list", post(list_runs))
         .route("/api/agent/runs/steps", post(list_steps))
         .route("/api/agent/runs/dispatch-action", post(dispatch_action))
@@ -489,4 +512,220 @@ async fn internal_intent_eval_run(
     verify_internal_token(&headers, &state.auth_cfg.internal_token)?;
     let res = state.intent_eval.run(req).await?;
     Ok(Json(ApiResponse::ok(json!(res))))
+}
+
+// ======================== Run Stream Approve / Supplement / Cancel By Id ========================
+
+async fn approve_run_stream(
+    State(state): State<AiAgentState>,
+    headers: HeaderMap,
+    Json(req): Json<RunApproveReq>,
+) -> Result<Sse<crate::orchestrator::AgentSseStream>, GatewayError> {
+    let ctx = extract_tenant_ctx(&headers, &state.auth_cfg)?;
+    let stream = state.orchestrator.approve_run_stream(ctx, req).await?;
+    Ok(Sse::new(stream).keep_alive(KeepAlive::default()))
+}
+
+async fn supplement_run(
+    State(state): State<AiAgentState>,
+    headers: HeaderMap,
+    Path(run_id): Path<i64>,
+    Json(req): Json<RunSupplementReq>,
+) -> Result<Json<ApiResponse<Value>>, GatewayError> {
+    let ctx = extract_tenant_ctx(&headers, &state.auth_cfg)?;
+    let resp = state.orchestrator.supplement_run(&ctx, run_id, req).await?;
+    Ok(Json(ApiResponse::ok(json!(resp))))
+}
+
+async fn cancel_run_by_id(
+    State(state): State<AiAgentState>,
+    headers: HeaderMap,
+    Path(run_id): Path<i64>,
+) -> Result<Json<ApiResponse<Value>>, GatewayError> {
+    let ctx = extract_tenant_ctx(&headers, &state.auth_cfg)?;
+    state.orchestrator.cancel_run(&ctx, run_id).await?;
+    Ok(Json(ApiResponse::ok(json!(true))))
+}
+
+// ======================== Content Versioning (10) ========================
+
+async fn list_contents(
+    State(state): State<AiAgentState>,
+    headers: HeaderMap,
+    req: Option<Json<ContentQueryReq>>,
+) -> Result<Json<ApiResponse<Value>>, GatewayError> {
+    let ctx = extract_tenant_ctx(&headers, &state.auth_cfg)?;
+    let q = req.map(|Json(v)| v).unwrap_or_default();
+    let list = state
+        .contents
+        .list_summaries(
+            ctx.tenant_id,
+            q.content_type.as_deref(),
+            q.content_code.as_deref(),
+            q.limit.unwrap_or(200),
+        )
+        .await?;
+    Ok(Json(ApiResponse::ok(json!(list))))
+}
+
+async fn content_detail(
+    State(state): State<AiAgentState>,
+    headers: HeaderMap,
+    Json(req): Json<ContentDetailReq>,
+) -> Result<Json<ApiResponse<Value>>, GatewayError> {
+    let ctx = extract_tenant_ctx(&headers, &state.auth_cfg)?;
+    let vo = state
+        .contents
+        .detail(ctx.tenant_id, &req.content_type, &req.content_code)
+        .await?;
+    Ok(Json(ApiResponse::ok(json!(vo))))
+}
+
+async fn save_content_draft(
+    State(state): State<AiAgentState>,
+    headers: HeaderMap,
+    Json(req): Json<ContentSaveDraftReq>,
+) -> Result<Json<ApiResponse<Value>>, GatewayError> {
+    let ctx = extract_tenant_ctx(&headers, &state.auth_cfg)?;
+    let version = state
+        .contents
+        .save_draft(
+            ctx.tenant_id,
+            &req.content_type,
+            &req.content_code,
+            &req.body,
+            req.change_note.as_deref(),
+            &ctx.username,
+        )
+        .await?;
+    Ok(Json(ApiResponse::ok(json!({ "version": version }))))
+}
+
+async fn publish_content(
+    State(state): State<AiAgentState>,
+    headers: HeaderMap,
+    Json(req): Json<ContentVersionActionReq>,
+) -> Result<Json<ApiResponse<Value>>, GatewayError> {
+    let ctx = extract_tenant_ctx(&headers, &state.auth_cfg)?;
+    state
+        .contents
+        .publish(
+            ctx.tenant_id,
+            &req.content_type,
+            &req.content_code,
+            req.version,
+            req.change_note.as_deref(),
+            &ctx.username,
+        )
+        .await?;
+    Ok(Json(ApiResponse::ok(json!(true))))
+}
+
+async fn rollback_content(
+    State(state): State<AiAgentState>,
+    headers: HeaderMap,
+    Json(req): Json<ContentVersionActionReq>,
+) -> Result<Json<ApiResponse<Value>>, GatewayError> {
+    let ctx = extract_tenant_ctx(&headers, &state.auth_cfg)?;
+    state
+        .contents
+        .rollback(
+            ctx.tenant_id,
+            &req.content_type,
+            &req.content_code,
+            req.version,
+            req.change_note.as_deref(),
+            &ctx.username,
+        )
+        .await?;
+    Ok(Json(ApiResponse::ok(json!(true))))
+}
+
+async fn archive_content(
+    State(state): State<AiAgentState>,
+    headers: HeaderMap,
+    Json(req): Json<ContentVersionActionReq>,
+) -> Result<Json<ApiResponse<Value>>, GatewayError> {
+    let ctx = extract_tenant_ctx(&headers, &state.auth_cfg)?;
+    state
+        .contents
+        .archive(
+            ctx.tenant_id,
+            &req.content_type,
+            &req.content_code,
+            req.version,
+            req.change_note.as_deref(),
+            &ctx.username,
+        )
+        .await?;
+    Ok(Json(ApiResponse::ok(json!(true))))
+}
+
+async fn content_history(
+    State(state): State<AiAgentState>,
+    headers: HeaderMap,
+    Json(req): Json<ContentHistoryReq>,
+) -> Result<Json<ApiResponse<Value>>, GatewayError> {
+    let ctx = extract_tenant_ctx(&headers, &state.auth_cfg)?;
+    let logs = state
+        .contents
+        .history(
+            ctx.tenant_id,
+            &req.content_type,
+            &req.content_code,
+            req.limit.unwrap_or(100),
+        )
+        .await?;
+    Ok(Json(ApiResponse::ok(json!(logs))))
+}
+
+async fn import_answer_templates(
+    State(state): State<AiAgentState>,
+    headers: HeaderMap,
+) -> Result<Json<ApiResponse<Value>>, GatewayError> {
+    let ctx = extract_tenant_ctx(&headers, &state.auth_cfg)?;
+    let res = state
+        .contents
+        .import_defaults(
+            ctx.tenant_id,
+            TYPE_ANSWER_TEMPLATE,
+            default_answer_templates(),
+            &ctx.username,
+        )
+        .await?;
+    Ok(Json(ApiResponse::ok(json!(res))))
+}
+
+async fn import_messages(
+    State(state): State<AiAgentState>,
+    headers: HeaderMap,
+) -> Result<Json<ApiResponse<Value>>, GatewayError> {
+    let ctx = extract_tenant_ctx(&headers, &state.auth_cfg)?;
+    let res = state
+        .contents
+        .import_defaults(
+            ctx.tenant_id,
+            TYPE_MESSAGE,
+            default_message_templates(),
+            &ctx.username,
+        )
+        .await?;
+    Ok(Json(ApiResponse::ok(json!(res))))
+}
+
+async fn evict_content_cache(
+    State(state): State<AiAgentState>,
+    headers: HeaderMap,
+    req: Option<Json<ContentEvictReq>>,
+) -> Result<Json<ApiResponse<Value>>, GatewayError> {
+    let ctx = extract_tenant_ctx(&headers, &state.auth_cfg)?;
+    let q = req.map(|Json(v)| v).unwrap_or_default();
+    match (
+        q.content_type.as_deref().map(str::trim).filter(|s| !s.is_empty()),
+        q.content_code.as_deref().map(str::trim).filter(|s| !s.is_empty()),
+    ) {
+        (Some(t), Some(c)) => state.contents.evict(ctx.tenant_id, t, c),
+        _ => state.contents.evict_all(),
+    }
+    Ok(Json(ApiResponse::ok(json!(true))))
 }
