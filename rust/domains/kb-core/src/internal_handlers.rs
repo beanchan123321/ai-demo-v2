@@ -213,12 +213,13 @@ async fn entity_recall(
             if idx > 0 {
                 wiki_qb.push(" OR ");
             }
-            let like = format!("%{}%", tok);
+            let like = format!("%{}%", gateway_kernel::sql_like_escape(tok));
             wiki_qb
                 .push("title LIKE ")
                 .push_bind(like.clone())
-                .push(" OR summary LIKE ")
-                .push_bind(like);
+                .push(" ESCAPE '\\' OR summary LIKE ")
+                .push_bind(like)
+                .push(" ESCAPE '\\'");
         }
         wiki_qb.push(")");
     }
