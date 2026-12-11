@@ -11,12 +11,13 @@ use crate::models::{RunSupplementReq, RunSupplementResp,
     InternalTargetEnabledReq, PendingAction, RunApproveReq, RunQueryReq, RunStreamReq,
 };
 use crate::pending_store::PendingActionStore;
+use crate::semantic_router::SemanticRouter;
 use admin_infra::{next_snowflake_id, PageResult};
 use axum::response::sse::Event;
 use futures_util::Stream;
 use gateway_kernel::GatewayError;
 use moka::future::Cache;
-use ontology_hub::auth::TenantCtx;
+use admin_infra::TenantCtx;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use sqlx::MySqlPool;
@@ -40,6 +41,7 @@ pub struct AgentOrchestratorService {
     rewriter: AgentQueryRewriteService,
     executor: PlatformToolExecutor,
     pending_store: PendingActionStore,
+    semantic_router: SemanticRouter,
     cancel_flags: Arc<RwLock<HashMap<i64, Arc<AtomicBool>>>>,
     supplements: Arc<RwLock<HashMap<i64, Vec<String>>>>,
     idempotency_cache: Cache<String, Value>,
@@ -53,6 +55,7 @@ impl AgentOrchestratorService {
         rewriter: AgentQueryRewriteService,
         executor: PlatformToolExecutor,
         pending_store: PendingActionStore,
+        semantic_router: SemanticRouter,
     ) -> Self {
         let idempotency_cache = Cache::builder()
             .time_to_live(Duration::from_secs(600))
@@ -65,6 +68,7 @@ impl AgentOrchestratorService {
             rewriter,
             executor,
             pending_store,
+            semantic_router,
             cancel_flags: Arc::new(RwLock::new(HashMap::new())),
             supplements: Arc::new(RwLock::new(HashMap::new())),
             idempotency_cache,
@@ -233,6 +237,51 @@ impl AgentOrchestratorService {
                     "totalTokens": 0,
                     "responseType": "CLARIFY",
                     "actionPayload": { "candidateOptions": rewrite.candidate_options }
+                }),
+            )
+            .await;
+            return;
+        }
+
+        // 1.5. 语义层确定性直连路由（DatasetQuestionParser 识别问数意图后优先走 MQL 确定性执行）
+        let sem_route = self
+            .semantic_router
+            .try_route(&ctx, &trace_id, &effective_query)
+            .await;
+        if sem_route.matched {
+            send_sse(
+                &tx,
+                "semantic_hit",
+                json!({
+                    "runId": run_id,
+                    "querySource": sem_route.query_source,
+                    "intent": sem_route.shape.intent,
+                    "payload": sem_route.raw_payload,
+                }),
+            )
+            .await;
+            send_sse(&tx, "token", json!({ "delta": sem_route.summary_markdown })).await;
+            let latency = started.elapsed().as_millis() as i64;
+            self.finish_run(
+                run_id,
+                "COMPLETED",
+                Some(&sem_route.summary_markdown),
+                1,
+                0,
+                latency,
+                None,
+            )
+            .await;
+            send_sse(
+                &tx,
+                "done",
+                json!({
+                    "runId": run_id,
+                    "status": "COMPLETED",
+                    "stepCount": 1,
+                    "totalTokens": 0,
+                    "responseType": "SEMANTIC_DIRECT",
+                    "querySource": sem_route.query_source,
                 }),
             )
             .await;

@@ -19,7 +19,7 @@ use axum::response::sse::{KeepAlive, Sse};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use gateway_kernel::{ApiResponse, GatewayError};
-use ontology_hub::auth::extract_tenant_ctx;
+use admin_infra::extract_tenant_ctx;
 use serde_json::{json, Value};
 
 pub fn build_ai_agent_router(state: AiAgentState) -> Router {
