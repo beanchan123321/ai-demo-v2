@@ -96,14 +96,7 @@ pub fn data_bi_router(state: DataBiState) -> Router {
 // 公共 Header / 限流 / 辅助解析函数
 // ═══════════════════════════════════════════════════════════════════════════
 
-fn header_str(headers: &HeaderMap, name: &str) -> Option<String> {
-    headers
-        .get(name)
-        .and_then(|v| v.to_str().ok())
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .map(ToString::to_string)
-}
+use admin_infra::header_str;
 
 fn operator_from_headers(headers: &HeaderMap) -> Option<String> {
     header_str(headers, "x-operator-name").or_else(|| header_str(headers, "x-username"))

@@ -13,6 +13,12 @@ pub struct DataWarehouseDomainConfig {
     pub bi_base_url: String,
     #[serde(default = "default_monitor_url")]
     pub monitor_base_url: String,
+    #[serde(default = "default_admin_url")]
+    pub admin_base_url: String,
+    #[serde(default = "default_ai_gateway_url")]
+    pub ai_gateway_base_url: String,
+    #[serde(default = "default_ontology_url")]
+    pub ontology_base_url: String,
     #[serde(default = "default_true")]
     pub cdc_control_enabled: bool,
     #[serde(default = "default_true")]
@@ -127,6 +133,9 @@ impl Default for DataWarehouseDomainConfig {
             secret_key: String::new(),
             bi_base_url: default_bi_url(),
             monitor_base_url: default_monitor_url(),
+            admin_base_url: default_admin_url(),
+            ai_gateway_base_url: default_ai_gateway_url(),
+            ontology_base_url: default_ontology_url(),
             cdc_control_enabled: true,
             materialized_refresh_enabled: true,
             doris: DorisConfig::default(),
@@ -148,6 +157,15 @@ fn default_bi_url() -> String {
 }
 fn default_monitor_url() -> String {
     "http://127.0.0.1:8091".to_string()
+}
+fn default_admin_url() -> String {
+    "http://127.0.0.1:8081".to_string()
+}
+fn default_ai_gateway_url() -> String {
+    "http://127.0.0.1:8084".to_string()
+}
+fn default_ontology_url() -> String {
+    "http://127.0.0.1:8084".to_string()
 }
 fn default_doris_fe_http() -> String {
     "http://127.0.0.1:8030".to_string()

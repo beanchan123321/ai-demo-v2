@@ -29,10 +29,7 @@ pub struct DatasourceProvider {
 
 impl DatasourceProvider {
     pub fn new(cfg: Arc<DataWarehouseDomainConfig>, doris_pool: Option<MySqlPool>) -> Self {
-        let http = reqwest::Client::builder()
-            .timeout(Duration::from_secs(cfg.api_timeout_seconds.max(5)))
-            .build()
-            .unwrap_or_else(|_| reqwest::Client::new());
+        let http = admin_infra::build_http_client(cfg.api_timeout_seconds.max(5));
         let pools = Cache::builder()
             .max_capacity(64)
             .time_to_idle(Duration::from_secs(600))

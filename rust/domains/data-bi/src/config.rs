@@ -79,12 +79,10 @@ impl DataBiState {
         db: MySqlPool,
         redis: Option<RedisHelper>,
     ) -> anyhow::Result<Self> {
-        let http = reqwest::Client::builder()
-            .connect_timeout(Duration::from_secs(
-                config.warehouse_connect_timeout_secs.max(1),
-            ))
-            .timeout(Duration::from_secs(config.warehouse_read_timeout_secs.max(5)))
-            .build()?;
+        let http = admin_infra::build_http_client_with_connect(
+            config.warehouse_read_timeout_secs.max(5),
+            config.warehouse_connect_timeout_secs.max(1),
+        );
 
         let ai_cache = Cache::builder()
             .max_capacity(2_000)

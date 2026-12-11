@@ -70,6 +70,7 @@ pub fn init_data_warehouse(
         dataset.clone(),
         provider.clone(),
         cfg_arc.clone(),
+        internal_auth_arc.clone(),
     ));
     let sync_engine = Arc::new(CdcAndStreamSyncEngine::new(
         db.clone(),
@@ -87,7 +88,13 @@ pub fn init_data_warehouse(
         sync_engine.clone(),
     ));
 
-    let semantic = Arc::new(SemanticService::new(db.clone(), dataset.clone()));
+    let semantic = Arc::new(SemanticService::new(
+        db.clone(),
+        dataset.clone(),
+        query_intel.clone(),
+        cfg_arc.clone(),
+        internal_auth_arc.clone(),
+    ));
 
     Ok(DataWarehouseState {
         cfg: cfg_arc,

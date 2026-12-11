@@ -47,16 +47,8 @@ impl CdcAndStreamSyncEngine {
         cipher: Arc<DatasourceConfigCipher>,
         cfg: Arc<DataWarehouseDomainConfig>,
     ) -> Self {
-        let connect_http = reqwest::Client::builder()
-            .connect_timeout(Duration::from_secs(10))
-            .timeout(Duration::from_secs(120))
-            .build()
-            .unwrap_or_else(|_| reqwest::Client::new());
-        let poll_http = reqwest::Client::builder()
-            .connect_timeout(Duration::from_secs(5))
-            .timeout(Duration::from_secs(15))
-            .build()
-            .unwrap_or_else(|_| reqwest::Client::new());
+        let connect_http = admin_infra::build_http_client_with_connect(120, 10);
+        let poll_http = admin_infra::build_http_client_with_connect(15, 5);
         // Doris FE -> BE 307 跳转时禁用自动重定向，手动透传 Authorization: Basic
         let stream_load_http = reqwest::Client::builder()
             .connect_timeout(Duration::from_secs(10))
