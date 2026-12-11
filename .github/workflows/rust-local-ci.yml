@@ -79,12 +79,34 @@ jobs:
           New-Item -ItemType Directory -Force -Path $env:CARGO_HOME | Out-Null
           New-Item -ItemType Directory -Force -Path $env:CARGO_TARGET_DIR | Out-Null
 
-          $userCargoBin = Join-Path $env:USERPROFILE ".cargo\bin"
-          if (Test-Path $userCargoBin) {
-            "$userCargoBin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-            $env:PATH = "$userCargoBin;$env:PATH"
+          $candidateBins = @()
+          if ($env:USERPROFILE) {
+            $candidateBins += (Join-Path $env:USERPROFILE ".cargo\bin")
+          }
+          if (Test-Path "C:\Users") {
+            Get-ChildItem -Path "C:\Users" -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+              $candidateBins += (Join-Path $_.FullName ".cargo\bin")
+            }
+          }
+          $candidateBins += @("C:\Program Files\Rust\bin", "C:\rust\.cargo\bin")
+
+          foreach ($binDir in ($candidateBins | Select-Object -Unique)) {
+            if (Test-Path (Join-Path $binDir "cargo.exe")) {
+              "$binDir" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+              $env:PATH = "$binDir;$env:PATH"
+              $profileRoot = Split-Path (Split-Path $binDir -Parent) -Parent
+              $candidateRustup = Join-Path $profileRoot ".rustup"
+              if ((-not $env:RUSTUP_HOME) -and (Test-Path $candidateRustup)) {
+                "RUSTUP_HOME=$candidateRustup" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+                $env:RUSTUP_HOME = $candidateRustup
+              }
+              break
+            }
           }
 
+          Write-Host "USERPROFILE=$env:USERPROFILE"
+          Write-Host "CARGO_HOME=$env:CARGO_HOME"
+          Write-Host "RUSTUP_HOME=$env:RUSTUP_HOME"
           rustc --version
           cargo --version
 
