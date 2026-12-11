@@ -1,3 +1,6 @@
+pub mod redact;
+pub use redact::{is_resident_id_card, mask_api_keys, mask_phone, mask_resident_id_cards, mask_secret};
+
 use axum::http::header::{
     CONTENT_DISPOSITION, CONTENT_SECURITY_POLICY, CONTENT_TYPE, HOST, ORIGIN, REFERER,
 };
