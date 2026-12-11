@@ -173,13 +173,12 @@ impl ModelConfigService {
         if let Some(mt) = model_type.map(str::trim).filter(|s| !s.is_empty()) {
             qb.push(" AND model_type = ").push_bind(mt);
         }
-        if let Some(kw) = keyword.map(str::trim).filter(|s| !s.is_empty()) {
-            let like = format!("%{}%", kw);
+        if let Some(like) = gateway_kernel::sql_like_contains(keyword) {
             qb.push(" AND (logic_code LIKE ")
                 .push_bind(like.clone())
-                .push(" OR actual_model_name LIKE ")
+                .push(" ESCAPE '\\' OR actual_model_name LIKE ")
                 .push_bind(like)
-                .push(")");
+                .push(" ESCAPE '\\')");
         }
         qb.push(" ORDER BY updated_at DESC, id DESC");
 

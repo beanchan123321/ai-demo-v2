@@ -836,17 +836,7 @@ pub fn now_cn() -> NaiveDateTime {
 
 /// 转义 SQL LIKE 通配符（`\`、`%`、`_`），配合 `ESCAPE '\\'`
 pub fn escape_sql_like(input: &str) -> String {
-    let mut out = String::with_capacity(input.len());
-    for ch in input.chars() {
-        match ch {
-            '\\' | '%' | '_' => {
-                out.push('\\');
-                out.push(ch);
-            }
-            _ => out.push(ch),
-        }
-    }
-    out
+    gateway_kernel::sql_like_escape(input)
 }
 
 
