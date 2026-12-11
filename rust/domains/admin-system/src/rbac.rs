@@ -182,18 +182,17 @@ async fn page_users(
 ) -> Result<Json<ApiResponse<PageResult<serde_json::Value>>>, GatewayError> {
     let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
     let q = body.map(|b| b.0).unwrap_or_default();
-    let page = q.page_num.max(1);
-    let size = q.page_size.clamp(1, 200);
-    let offset = (page - 1) * size;
-    let uname = q.username.as_deref().map(|s| format!("%{}%", s.trim()));
-    let rname = q.real_name.as_deref().map(|s| format!("%{}%", s.trim()));
-    let phone = q.phone.as_deref().map(|s| format!("%{}%", s.trim()));
+    let bounds = gateway_kernel::PageBounds::from_i64(q.page_num, q.page_size, 200);
+    let (page, size, offset) = (bounds.page, bounds.size, bounds.offset);
+    let uname = gateway_kernel::sql_like_contains(q.username.as_deref());
+    let rname = gateway_kernel::sql_like_contains(q.real_name.as_deref());
+    let phone = gateway_kernel::sql_like_contains(q.phone.as_deref());
 
     let total: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM sys_user u WHERE u.deleted = 0 \
-         AND (? IS NULL OR u.username LIKE ?) \
-         AND (? IS NULL OR u.real_name LIKE ?) \
-         AND (? IS NULL OR u.phone LIKE ?) \
+         AND (? IS NULL OR u.username LIKE ? ESCAPE '\\') \
+         AND (? IS NULL OR u.real_name LIKE ? ESCAPE '\\') \
+         AND (? IS NULL OR u.phone LIKE ? ESCAPE '\\') \
          AND (? IS NULL OR u.status = ?) \
          AND (? IS NULL OR u.department_id = ?)",
     )
@@ -217,9 +216,9 @@ async fn page_users(
                 u.last_login_ip, u.totp_enabled, u.create_time, u.update_time \
          FROM sys_user u LEFT JOIN sys_dept d ON d.id = u.department_id AND d.deleted = 0 \
          WHERE u.deleted = 0 \
-           AND (? IS NULL OR u.username LIKE ?) \
-           AND (? IS NULL OR u.real_name LIKE ?) \
-           AND (? IS NULL OR u.phone LIKE ?) \
+           AND (? IS NULL OR u.username LIKE ? ESCAPE '\\') \
+           AND (? IS NULL OR u.real_name LIKE ? ESCAPE '\\') \
+           AND (? IS NULL OR u.phone LIKE ? ESCAPE '\\') \
            AND (? IS NULL OR u.status = ?) \
            AND (? IS NULL OR u.department_id = ?) \
          ORDER BY u.create_time DESC, u.id DESC LIMIT ? OFFSET ?",
@@ -493,6 +492,8 @@ async fn delete_user(
         .await
         .map_err(|e| GatewayError::Internal(format!("delete user failed: {}", e)))?;
     state.auth.invalidate_user_rbac("1", &so.id.to_string()).await;
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    state.record_operation(&caller, "用户管理", "delete", "删除用户", "POST", "/api/admin/user/delete", Some("SYS_USER"), Some(so.id.to_string()), "HIGH");
     Ok(Json(ApiResponse::ok(())))
 }
 
@@ -519,6 +520,8 @@ async fn batch_delete_users(
     for id in req.ids {
         state.auth.invalidate_user_rbac("1", &id.to_string()).await;
     }
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    state.record_operation(&caller, "用户管理", "batch_delete", "批量删除用户", "POST", "/api/admin/user/batchDelete", Some("SYS_USER"), None, "HIGH");
     Ok(Json(ApiResponse::ok(())))
 }
 
@@ -548,6 +551,7 @@ async fn reset_user_password(
     .await
     .map_err(|e| GatewayError::Internal(format!("reset password failed: {}", e)))?;
 
+    state.record_operation(&caller, "用户管理", "reset_password", "重置密码", "POST", "/api/admin/user/resetPassword", Some("SYS_USER"), Some(req.id.to_string()), "HIGH");
     Ok(Json(ApiResponse::ok(new_pwd)))
 }
 
@@ -568,6 +572,7 @@ async fn update_user_status(
     .await
     .map_err(|e| GatewayError::Internal(format!("update user status failed: {}", e)))?;
     state.auth.invalidate_user_rbac("1", &req.id.to_string()).await;
+    state.record_operation(&caller, "用户管理", "update_status", "修改用户状态", "POST", "/api/admin/user/status", Some("SYS_USER"), Some(req.id.to_string()), "MEDIUM");
     Ok(Json(ApiResponse::ok(())))
 }
 
@@ -641,16 +646,15 @@ async fn page_roles(
 ) -> Result<Json<ApiResponse<PageResult<serde_json::Value>>>, GatewayError> {
     let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
     let q = body.map(|b| b.0).unwrap_or_default();
-    let page = q.page_num.max(1);
-    let size = q.page_size.clamp(1, 200);
-    let offset = (page - 1) * size;
-    let rname = q.role_name.as_deref().map(|s| format!("%{}%", s.trim()));
-    let rcode = q.role_code.as_deref().map(|s| format!("%{}%", s.trim()));
+    let bounds = gateway_kernel::PageBounds::from_i64(q.page_num, q.page_size, 200);
+    let (page, size, offset) = (bounds.page, bounds.size, bounds.offset);
+    let rname = gateway_kernel::sql_like_contains(q.role_name.as_deref());
+    let rcode = gateway_kernel::sql_like_contains(q.role_code.as_deref());
 
     let total: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM sys_role WHERE deleted = 0 \
-         AND (? IS NULL OR role_name LIKE ?) \
-         AND (? IS NULL OR role_code LIKE ?) \
+         AND (? IS NULL OR role_name LIKE ? ESCAPE '\\') \
+         AND (? IS NULL OR role_code LIKE ? ESCAPE '\\') \
          AND (? IS NULL OR status = ?)",
     )
     .bind(rname.as_deref())
@@ -666,8 +670,8 @@ async fn page_roles(
     let rows = sqlx::query(
         "SELECT id, role_name, role_code, description, dept_id, sort_order, status, create_time, update_time \
          FROM sys_role WHERE deleted = 0 \
-         AND (? IS NULL OR role_name LIKE ?) \
-         AND (? IS NULL OR role_code LIKE ?) \
+         AND (? IS NULL OR role_name LIKE ? ESCAPE '\\') \
+         AND (? IS NULL OR role_code LIKE ? ESCAPE '\\') \
          AND (? IS NULL OR status = ?) \
          ORDER BY sort_order ASC, id ASC LIMIT ? OFFSET ?",
     )
@@ -784,6 +788,7 @@ async fn create_role(
     .execute(&state.db)
     .await
     .map_err(|e| GatewayError::Internal(format!("create role failed: {}", e)))?;
+    state.record_operation(&caller, "角色管理", "add", "新增角色", "POST", "/api/admin/role", Some("SYS_ROLE"), None, "MEDIUM");
     Ok(Json(ApiResponse::ok(())))
 }
 
@@ -818,6 +823,7 @@ async fn update_role(
     .await
     .map_err(|e| GatewayError::Internal(format!("update role failed: {}", e)))?;
     state.auth.invalidate_all_rbac();
+    state.record_operation(&caller, "角色管理", "update", "修改角色", "POST", "/api/admin/role/update", Some("SYS_ROLE"), Some(id.to_string()), "MEDIUM");
     Ok(Json(ApiResponse::ok(())))
 }
 
@@ -833,6 +839,8 @@ async fn delete_role(
         .await
         .map_err(|e| GatewayError::Internal(format!("delete role failed: {}", e)))?;
     state.auth.invalidate_all_rbac();
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    state.record_operation(&caller, "角色管理", "delete", "删除角色", "POST", "/api/admin/role/delete", Some("SYS_ROLE"), Some(so.id.to_string()), "HIGH");
     Ok(Json(ApiResponse::ok(())))
 }
 
@@ -1030,14 +1038,13 @@ async fn page_role_groups(
 ) -> Result<Json<ApiResponse<PageResult<serde_json::Value>>>, GatewayError> {
     let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
     let q = body.map(|b| b.0).unwrap_or_default();
-    let page = q.page_num.max(1);
-    let size = q.page_size.clamp(1, 200);
-    let offset = (page - 1) * size;
-    let gname = q.group_name.as_deref().map(|s| format!("%{}%", s.trim()));
+    let bounds = gateway_kernel::PageBounds::from_i64(q.page_num, q.page_size, 200);
+    let (page, size, offset) = (bounds.page, bounds.size, bounds.offset);
+    let gname = gateway_kernel::sql_like_contains(q.group_name.as_deref());
 
     let total: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM sys_role_group WHERE deleted = 0 \
-         AND (? IS NULL OR group_name LIKE ?) AND (? IS NULL OR status = ?)",
+         AND (? IS NULL OR group_name LIKE ? ESCAPE '\\') AND (? IS NULL OR status = ?)",
     )
     .bind(gname.as_deref())
     .bind(gname.as_deref())
@@ -1050,7 +1057,7 @@ async fn page_role_groups(
     let rows = sqlx::query(
         "SELECT id, group_name, group_code, description, dept_id, sort_order, status, create_time, update_time \
          FROM sys_role_group WHERE deleted = 0 \
-         AND (? IS NULL OR group_name LIKE ?) AND (? IS NULL OR status = ?) \
+         AND (? IS NULL OR group_name LIKE ? ESCAPE '\\') AND (? IS NULL OR status = ?) \
          ORDER BY sort_order ASC, id ASC LIMIT ? OFFSET ?",
     )
     .bind(gname.as_deref())
@@ -1151,6 +1158,7 @@ async fn create_role_group(
             .await;
         }
     }
+    state.record_operation(&caller, "角色组管理", "add", "新增角色组", "POST", "/api/admin/role-group", Some("SYS_ROLE_GROUP"), None, "MEDIUM");
     Ok(Json(ApiResponse::ok(())))
 }
 
@@ -1211,6 +1219,7 @@ async fn update_role_group(
             .map_err(|e| GatewayError::Internal(format!("commit group roles tx failed: {}", e)))?;
     }
     state.auth.invalidate_all_rbac();
+    state.record_operation(&caller, "角色组管理", "update", "修改角色组", "POST", "/api/admin/role-group/update", Some("SYS_ROLE_GROUP"), Some(id.to_string()), "MEDIUM");
     Ok(Json(ApiResponse::ok(())))
 }
 
@@ -1226,6 +1235,8 @@ async fn delete_role_group(
         .await
         .map_err(|e| GatewayError::Internal(format!("delete role group failed: {}", e)))?;
     state.auth.invalidate_all_rbac();
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    state.record_operation(&caller, "角色组管理", "delete", "删除角色组", "POST", "/api/admin/role-group/delete", Some("SYS_ROLE_GROUP"), Some(so.id.to_string()), "HIGH");
     Ok(Json(ApiResponse::ok(())))
 }
 
@@ -1250,6 +1261,8 @@ async fn batch_delete_role_groups(
         .await
         .map_err(|e| GatewayError::Internal(format!("batch delete role groups failed: {}", e)))?;
     state.auth.invalidate_all_rbac();
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    state.record_operation(&caller, "角色组管理", "batch_delete", "批量删除角色组", "POST", "/api/admin/role-group/batchDelete", Some("SYS_ROLE_GROUP"), None, "HIGH");
     Ok(Json(ApiResponse::ok(())))
 }
 
@@ -1445,6 +1458,7 @@ async fn create_menu(
     .execute(&state.db)
     .await
     .map_err(|e| GatewayError::Internal(format!("create menu failed: {}", e)))?;
+    state.record_operation(&caller, "菜单管理", "add", "新增菜单", "POST", "/api/admin/menu", Some("SYS_MENU"), None, "MEDIUM");
     Ok(Json(ApiResponse::ok(())))
 }
 
@@ -1484,6 +1498,7 @@ async fn update_menu(
     .execute(&state.db)
     .await
     .map_err(|e| GatewayError::Internal(format!("update menu failed: {}", e)))?;
+    state.record_operation(&caller, "菜单管理", "update", "修改菜单", "POST", "/api/admin/menu/update", Some("SYS_MENU"), Some(id.to_string()), "MEDIUM");
     Ok(Json(ApiResponse::ok(())))
 }
 
@@ -1498,6 +1513,8 @@ async fn delete_menu(
         .execute(&state.db)
         .await
         .map_err(|e| GatewayError::Internal(format!("delete menu failed: {}", e)))?;
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    state.record_operation(&caller, "菜单管理", "delete", "删除菜单", "POST", "/api/admin/menu/delete", Some("SYS_MENU"), Some(so.id.to_string()), "HIGH");
     Ok(Json(ApiResponse::ok(())))
 }
 
@@ -1564,16 +1581,15 @@ async fn page_permissions(
 ) -> Result<Json<ApiResponse<PageResult<serde_json::Value>>>, GatewayError> {
     let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
     let q = body.map(|b| b.0).unwrap_or_default();
-    let page = q.page_num.max(1);
-    let size = q.page_size.clamp(1, 200);
-    let offset = (page - 1) * size;
-    let pname = q.perm_name.as_deref().map(|s| format!("%{}%", s.trim()));
-    let pcode = q.perm_code.as_deref().map(|s| format!("%{}%", s.trim()));
+    let bounds = gateway_kernel::PageBounds::from_i64(q.page_num, q.page_size, 200);
+    let (page, size, offset) = (bounds.page, bounds.size, bounds.offset);
+    let pname = gateway_kernel::sql_like_contains(q.perm_name.as_deref());
+    let pcode = gateway_kernel::sql_like_contains(q.perm_code.as_deref());
 
     let total: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM sys_permission WHERE deleted = 0 \
-         AND (? IS NULL OR perm_name LIKE ?) \
-         AND (? IS NULL OR perm_code LIKE ?) \
+         AND (? IS NULL OR perm_name LIKE ? ESCAPE '\\') \
+         AND (? IS NULL OR perm_code LIKE ? ESCAPE '\\') \
          AND (? IS NULL OR perm_type = ?) \
          AND (? IS NULL OR menu_id = ?)",
     )
@@ -1592,8 +1608,8 @@ async fn page_permissions(
     let rows = sqlx::query(
         "SELECT id, menu_id, perm_name, perm_code, perm_type, api_path, description, status, create_time \
          FROM sys_permission WHERE deleted = 0 \
-         AND (? IS NULL OR perm_name LIKE ?) \
-         AND (? IS NULL OR perm_code LIKE ?) \
+         AND (? IS NULL OR perm_name LIKE ? ESCAPE '\\') \
+         AND (? IS NULL OR perm_code LIKE ? ESCAPE '\\') \
          AND (? IS NULL OR perm_type = ?) \
          AND (? IS NULL OR menu_id = ?) \
          ORDER BY id ASC LIMIT ? OFFSET ?",
@@ -1698,6 +1714,7 @@ async fn create_permission(
     .await
     .map_err(|e| GatewayError::Internal(format!("create permission failed: {}", e)))?;
     state.auth.invalidate_all_rbac();
+    state.record_operation(&caller, "权限管理", "add", "新增权限", "POST", "/api/admin/permission", Some("SYS_PERMISSION"), None, "MEDIUM");
     Ok(Json(ApiResponse::ok(())))
 }
 
@@ -1734,6 +1751,7 @@ async fn update_permission(
     .await
     .map_err(|e| GatewayError::Internal(format!("update permission failed: {}", e)))?;
     state.auth.invalidate_all_rbac();
+    state.record_operation(&caller, "权限管理", "update", "修改权限", "POST", "/api/admin/permission/update", Some("SYS_PERMISSION"), Some(id.to_string()), "MEDIUM");
     Ok(Json(ApiResponse::ok(())))
 }
 
@@ -1749,6 +1767,8 @@ async fn delete_permission(
         .await
         .map_err(|e| GatewayError::Internal(format!("delete permission failed: {}", e)))?;
     state.auth.invalidate_all_rbac();
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    state.record_operation(&caller, "权限管理", "delete", "删除权限", "POST", "/api/admin/permission/delete", Some("SYS_PERMISSION"), Some(so.id.to_string()), "HIGH");
     Ok(Json(ApiResponse::ok(())))
 }
 
@@ -1817,11 +1837,11 @@ async fn list_depts(
     Query(q): Query<DeptListQuery>,
 ) -> Result<Json<ApiResponse<Vec<serde_json::Value>>>, GatewayError> {
     let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
-    let name_like = q.name.as_deref().map(|s| format!("%{}%", s.trim()));
+    let name_like = gateway_kernel::sql_like_contains(q.name.as_deref());
     let rows = sqlx::query(
         "SELECT id, dept_code, parent_id, name, sort_order, leader, phone, email, dept_type, status, create_time \
          FROM sys_dept WHERE deleted = 0 \
-         AND (? IS NULL OR name LIKE ?) \
+         AND (? IS NULL OR name LIKE ? ESCAPE '\\') \
          AND (? IS NULL OR status = ?) \
          ORDER BY sort_order ASC, id ASC",
     )
@@ -1879,6 +1899,7 @@ async fn create_dept(
     .execute(&state.db)
     .await
     .map_err(|e| GatewayError::Internal(format!("create dept failed: {}", e)))?;
+    state.record_operation(&caller, "部门管理", "add", "新增部门", "POST", "/api/admin/department", Some("SYS_DEPARTMENT"), None, "MEDIUM");
     Ok(Json(ApiResponse::ok(())))
 }
 
@@ -1918,6 +1939,7 @@ async fn update_dept(
     .execute(&state.db)
     .await
     .map_err(|e| GatewayError::Internal(format!("update dept failed: {}", e)))?;
+    state.record_operation(&caller, "部门管理", "update", "更新部门", "POST", "/api/admin/department/update", Some("SYS_DEPARTMENT"), Some(id.to_string()), "MEDIUM");
     Ok(Json(ApiResponse::ok(())))
 }
 
@@ -1932,6 +1954,8 @@ async fn delete_dept(
         .execute(&state.db)
         .await
         .map_err(|e| GatewayError::Internal(format!("delete dept failed: {}", e)))?;
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    state.record_operation(&caller, "部门管理", "delete", "删除部门", "POST", "/api/admin/department/delete", Some("SYS_DEPARTMENT"), Some(so.id.to_string()), "HIGH");
     Ok(Json(ApiResponse::ok(())))
 }
 
