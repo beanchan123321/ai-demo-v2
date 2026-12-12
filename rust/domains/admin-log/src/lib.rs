@@ -608,12 +608,29 @@ pub struct PageParams {
     pub page_num: i64,
     #[serde(default = "default_page_size")]
     pub page_size: i64,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_str_non_empty")]
     pub username: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_str_non_empty")]
     pub operator_name: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_str_non_empty")]
     pub module: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_str_non_empty")]
     pub operation: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_str_non_empty")]
     pub log_type: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_str_non_empty")]
+    pub keyword: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_str_non_empty")]
+    pub access_uri: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_str_non_empty")]
+    pub exception_type: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_str_non_empty")]
+    pub start_time: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_str_non_empty")]
+    pub end_time: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i8_flex")]
     pub status: Option<i8>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i8_flex")]
     pub is_audit: Option<i8>,
 }
 
@@ -769,7 +786,7 @@ async fn get_access_detail(
 
 fn map_operation_row(r: &sqlx::mysql::MySqlRow) -> serde_json::Value {
     serde_json::json!({
-        "id": r.try_get::<i64, _>("id").unwrap_or_default(),
+        "id": r.try_get::<i64, _>("id").unwrap_or_default().to_string(),
         "messageId": r.try_get::<Option<String>, _>("message_id").ok().flatten(),
         "module": r.try_get::<String, _>("module").unwrap_or_default(),
         "operation": r.try_get::<String, _>("operation").unwrap_or_default(),
@@ -780,7 +797,7 @@ fn map_operation_row(r: &sqlx::mysql::MySqlRow) -> serde_json::Value {
         "executionTime": r.try_get::<Option<i64>, _>("execution_time").ok().flatten(),
         "status": r.try_get::<Option<i8>, _>("status").ok().flatten(),
         "errorMsg": r.try_get::<Option<String>, _>("error_msg").ok().flatten(),
-        "operatorId": r.try_get::<Option<i64>, _>("operator_id").ok().flatten(),
+        "operatorId": r.try_get::<Option<i64>, _>("operator_id").ok().flatten().map(|v| v.to_string()),
         "operatorName": r.try_get::<Option<String>, _>("operator_name").ok().flatten(),
         "ip": r.try_get::<Option<String>, _>("ip").ok().flatten(),
         "requestId": r.try_get::<Option<String>, _>("request_id").ok().flatten(),
@@ -804,13 +821,17 @@ async fn query_operation_page(
     let op_name = gateway_kernel::sql_like_contains(
         q.operator_name.as_deref().or(q.username.as_deref()),
     );
+    let kw = gateway_kernel::sql_like_contains(q.keyword.as_deref());
 
     let total: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM user_operation_log \
          WHERE (? IS NULL OR operator_name LIKE ? ESCAPE '\\\\') \
            AND (? IS NULL OR module = ?) \
            AND (? IS NULL OR status = ?) \
-           AND (? IS NULL OR is_audit = ?)",
+           AND (? IS NULL OR is_audit = ?) \
+           AND (? IS NULL OR operation LIKE ? ESCAPE '\\\\' OR description LIKE ? ESCAPE '\\\\' OR request_uri LIKE ? ESCAPE '\\\\') \
+           AND (? IS NULL OR create_time >= ?) \
+           AND (? IS NULL OR create_time <= ?)",
     )
     .bind(op_name.as_deref())
     .bind(op_name.as_deref())
@@ -820,6 +841,14 @@ async fn query_operation_page(
     .bind(q.status)
     .bind(q.is_audit)
     .bind(q.is_audit)
+    .bind(kw.as_deref())
+    .bind(kw.as_deref())
+    .bind(kw.as_deref())
+    .bind(kw.as_deref())
+    .bind(q.start_time.as_deref())
+    .bind(q.start_time.as_deref())
+    .bind(q.end_time.as_deref())
+    .bind(q.end_time.as_deref())
     .fetch_one(&state.db)
     .await
     .map_err(|e| GatewayError::Internal(format!("count query failed: {}", e)))?;
@@ -833,6 +862,9 @@ async fn query_operation_page(
            AND (? IS NULL OR module = ?) \
            AND (? IS NULL OR status = ?) \
            AND (? IS NULL OR is_audit = ?) \
+           AND (? IS NULL OR operation LIKE ? ESCAPE '\\\\' OR description LIKE ? ESCAPE '\\\\' OR request_uri LIKE ? ESCAPE '\\\\') \
+           AND (? IS NULL OR create_time >= ?) \
+           AND (? IS NULL OR create_time <= ?) \
          ORDER BY create_time DESC, id DESC LIMIT ? OFFSET ?",
     )
     .bind(op_name.as_deref())
@@ -843,6 +875,14 @@ async fn query_operation_page(
     .bind(q.status)
     .bind(q.is_audit)
     .bind(q.is_audit)
+    .bind(kw.as_deref())
+    .bind(kw.as_deref())
+    .bind(kw.as_deref())
+    .bind(kw.as_deref())
+    .bind(q.start_time.as_deref())
+    .bind(q.start_time.as_deref())
+    .bind(q.end_time.as_deref())
+    .bind(q.end_time.as_deref())
     .bind(size)
     .bind(offset)
     .fetch_all(&state.db)
@@ -962,7 +1002,7 @@ async fn export_operation_logs(
 
 fn map_exception_row(r: &sqlx::mysql::MySqlRow) -> serde_json::Value {
     serde_json::json!({
-        "id": r.try_get::<i64, _>("id").unwrap_or_default(),
+        "id": r.try_get::<i64, _>("id").unwrap_or_default().to_string(),
         "messageId": r.try_get::<Option<String>, _>("message_id").ok().flatten(),
         "module": r.try_get::<Option<String>, _>("module").ok().flatten(),
         "operation": r.try_get::<Option<String>, _>("operation").ok().flatten(),
@@ -973,7 +1013,7 @@ fn map_exception_row(r: &sqlx::mysql::MySqlRow) -> serde_json::Value {
         "exceptionType": r.try_get::<Option<String>, _>("exception_type").ok().flatten(),
         "exceptionMessage": r.try_get::<Option<String>, _>("exception_message").ok().flatten(),
         "stackTrace": r.try_get::<Option<String>, _>("stack_trace").ok().flatten(),
-        "operatorId": r.try_get::<Option<i64>, _>("operator_id").ok().flatten(),
+        "operatorId": r.try_get::<Option<i64>, _>("operator_id").ok().flatten().map(|v| v.to_string()),
         "operatorName": r.try_get::<Option<String>, _>("operator_name").ok().flatten(),
         "ip": r.try_get::<Option<String>, _>("ip").ok().flatten(),
         "requestId": r.try_get::<Option<String>, _>("request_id").ok().flatten(),
@@ -990,16 +1030,32 @@ async fn query_exception_page(
     let op_name = gateway_kernel::sql_like_contains(
         q.operator_name.as_deref().or(q.username.as_deref()),
     );
+    let kw = gateway_kernel::sql_like_contains(q.keyword.as_deref());
+    let ex_type = gateway_kernel::sql_like_contains(q.exception_type.as_deref());
 
     let total: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM operation_exception_log \
          WHERE (? IS NULL OR operator_name LIKE ? ESCAPE '\\\\') \
-           AND (? IS NULL OR module = ?)",
+           AND (? IS NULL OR module = ?) \
+           AND (? IS NULL OR exception_type LIKE ? ESCAPE '\\\\') \
+           AND (? IS NULL OR exception_type LIKE ? ESCAPE '\\\\' OR exception_message LIKE ? ESCAPE '\\\\' OR request_uri LIKE ? ESCAPE '\\\\') \
+           AND (? IS NULL OR create_time >= ?) \
+           AND (? IS NULL OR create_time <= ?)",
     )
     .bind(op_name.as_deref())
     .bind(op_name.as_deref())
     .bind(q.module.as_deref())
     .bind(q.module.as_deref())
+    .bind(ex_type.as_deref())
+    .bind(ex_type.as_deref())
+    .bind(kw.as_deref())
+    .bind(kw.as_deref())
+    .bind(kw.as_deref())
+    .bind(kw.as_deref())
+    .bind(q.start_time.as_deref())
+    .bind(q.start_time.as_deref())
+    .bind(q.end_time.as_deref())
+    .bind(q.end_time.as_deref())
     .fetch_one(&state.db)
     .await
     .map_err(|e| GatewayError::Internal(format!("count query failed: {}", e)))?;
@@ -1010,12 +1066,26 @@ async fn query_exception_page(
          FROM operation_exception_log \
          WHERE (? IS NULL OR operator_name LIKE ? ESCAPE '\\\\') \
            AND (? IS NULL OR module = ?) \
+           AND (? IS NULL OR exception_type LIKE ? ESCAPE '\\\\') \
+           AND (? IS NULL OR exception_type LIKE ? ESCAPE '\\\\' OR exception_message LIKE ? ESCAPE '\\\\' OR request_uri LIKE ? ESCAPE '\\\\') \
+           AND (? IS NULL OR create_time >= ?) \
+           AND (? IS NULL OR create_time <= ?) \
          ORDER BY create_time DESC, id DESC LIMIT ? OFFSET ?",
     )
     .bind(op_name.as_deref())
     .bind(op_name.as_deref())
     .bind(q.module.as_deref())
     .bind(q.module.as_deref())
+    .bind(ex_type.as_deref())
+    .bind(ex_type.as_deref())
+    .bind(kw.as_deref())
+    .bind(kw.as_deref())
+    .bind(kw.as_deref())
+    .bind(kw.as_deref())
+    .bind(q.start_time.as_deref())
+    .bind(q.start_time.as_deref())
+    .bind(q.end_time.as_deref())
+    .bind(q.end_time.as_deref())
     .bind(size)
     .bind(offset)
     .fetch_all(&state.db)

@@ -174,6 +174,10 @@ impl Default for InternalAuthConfig {
 /// 通用主键请求体（`{"id": 123}`），对齐 Java `com.aidemo.api.admin.vo.IdSo`。
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct IdSo {
+    #[serde(
+        serialize_with = "gateway_kernel::ser_i64_str",
+        deserialize_with = "gateway_kernel::de_i64_flex"
+    )]
     pub id: i64,
 }
 

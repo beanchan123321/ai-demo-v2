@@ -618,6 +618,153 @@ pub fn sanitize_query_string(query: &str) -> String {
         .join("&")
 }
 
+/// 将 Snowflake `i64` 序列化为字符串，避免 JS `Number` 超过 `2^53 - 1` 丢失精度。
+pub fn ser_i64_str<S: serde::Serializer>(v: &i64, s: S) -> Result<S::Ok, S::Error> {
+    s.serialize_str(&v.to_string())
+}
+
+/// 将 `Option<i64>` 序列化为字符串或 null。
+pub fn ser_opt_i64_str<S: serde::Serializer>(
+    v: &Option<i64>,
+    s: S,
+) -> Result<S::Ok, S::Error> {
+    match v {
+        Some(n) => s.serialize_str(&n.to_string()),
+        None => s.serialize_none(),
+    }
+}
+
+fn parse_json_i64(v: &serde_json::Value) -> Option<i64> {
+    match v {
+        serde_json::Value::Number(n) => n.as_i64(),
+        serde_json::Value::String(s) => s.trim().parse::<i64>().ok(),
+        _ => None,
+    }
+}
+
+/// 兼容前端传数字或字符串形式的 `i64` ID。
+pub fn de_i64_flex<'de, D: serde::Deserializer<'de>>(d: D) -> Result<i64, D::Error> {
+    let v = serde_json::Value::deserialize(d)?;
+    parse_json_i64(&v).ok_or_else(|| serde::de::Error::custom("ID格式无效"))
+}
+
+/// 兼容前端传数字、字符串或空串/null 形式的 `Option<i64>`。
+pub fn de_opt_i64_flex<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<i64>, D::Error> {
+    let opt = Option::<serde_json::Value>::deserialize(d)?;
+    match opt {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(serde_json::Value::String(s)) if s.trim().is_empty() => Ok(None),
+        Some(v) => parse_json_i64(&v)
+            .map(Some)
+            .ok_or_else(|| serde::de::Error::custom("ID格式无效")),
+    }
+}
+
+/// 兼容前端传数字或字符串数组 `Vec<i64>`。
+pub fn de_vec_i64_flex<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<i64>, D::Error> {
+    let items = Vec::<serde_json::Value>::deserialize(d)?;
+    let mut out = Vec::with_capacity(items.len());
+    for item in items {
+        let n = parse_json_i64(&item).ok_or_else(|| serde::de::Error::custom("ID格式无效"))?;
+        out.push(n);
+    }
+    Ok(out)
+}
+
+/// 兼容前端传 `Option<Vec<i64>>`（支持数组 `[1, "2"]` 或逗号分隔字符串 `"1,2"` / `""`）。
+pub fn de_opt_vec_i64_flex<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<Vec<i64>>, D::Error> {
+    let opt = Option::<serde_json::Value>::deserialize(d)?;
+    match opt {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(serde_json::Value::String(s)) => {
+            let trimmed = s.trim();
+            if trimmed.is_empty() {
+                return Ok(Some(Vec::new()));
+            }
+            let mut out = Vec::new();
+            for part in trimmed.split(',') {
+                let p = part.trim();
+                if p.is_empty() {
+                    continue;
+                }
+                let n = p
+                    .parse::<i64>()
+                    .map_err(|_| serde::de::Error::custom("ID格式无效"))?;
+                out.push(n);
+            }
+            Ok(Some(out))
+        }
+        Some(serde_json::Value::Array(items)) => {
+            let mut out = Vec::with_capacity(items.len());
+            for item in items {
+                let n =
+                    parse_json_i64(&item).ok_or_else(|| serde::de::Error::custom("ID格式无效"))?;
+                out.push(n);
+            }
+            Ok(Some(out))
+        }
+        _ => Err(serde::de::Error::custom("ID列表格式无效")),
+    }
+}
+
+/// 将空字符串/纯空白 Query 参数反序列化为 `None`。
+pub fn de_opt_str_non_empty<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<Option<String>, D::Error> {
+    let opt = Option::<String>::deserialize(d)?;
+    Ok(opt
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty()))
+}
+
+/// 将空字符串 Query/JSON 参数反序列化为 `None`，否则解析为 `i8`。
+pub fn de_opt_i8_flex<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<i8>, D::Error> {
+    let opt = Option::<serde_json::Value>::deserialize(d)?;
+    match opt {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(serde_json::Value::Number(n)) => n
+            .as_i64()
+            .and_then(|x| i8::try_from(x).ok())
+            .map(Some)
+            .ok_or_else(|| serde::de::Error::custom("invalid i8")),
+        Some(serde_json::Value::String(s)) => {
+            let t = s.trim();
+            if t.is_empty() {
+                Ok(None)
+            } else {
+                t.parse::<i8>().map(Some).map_err(serde::de::Error::custom)
+            }
+        }
+        _ => Err(serde::de::Error::custom("invalid i8")),
+    }
+}
+
+/// 将空字符串 Query/JSON 参数反序列化为 `None`，否则解析为 `i32`。
+pub fn de_opt_i32_flex<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<i32>, D::Error> {
+    let opt = Option::<serde_json::Value>::deserialize(d)?;
+    match opt {
+        None | Some(serde_json::Value::Null) => Ok(None),
+        Some(serde_json::Value::Number(n)) => n
+            .as_i64()
+            .and_then(|x| i32::try_from(x).ok())
+            .map(Some)
+            .ok_or_else(|| serde::de::Error::custom("invalid i32")),
+        Some(serde_json::Value::String(s)) => {
+            let t = s.trim();
+            if t.is_empty() {
+                Ok(None)
+            } else {
+                t.parse::<i32>().map(Some).map_err(serde::de::Error::custom)
+            }
+        }
+        _ => Err(serde::de::Error::custom("invalid i32")),
+    }
+}
+
 pub fn bytes_to_lower_hex(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len() * 2);
     for &b in bytes {

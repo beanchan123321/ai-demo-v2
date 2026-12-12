@@ -21,6 +21,7 @@ pub fn routes(state: Arc<SystemState>) -> Router {
         // SysUserController
         .route("/api/admin/user/page", post(page_users))
         .route("/api/admin/user/detail", post(get_user_detail))
+        .route("/api/admin/user/vo", post(get_user_detail))
         .route("/api/admin/user/access-summary", post(user_access_summary))
         .route("/api/admin/user", post(create_user))
         .route("/api/admin/user/update", post(update_user))
@@ -108,16 +109,22 @@ struct UserPageQuery {
     page_num: i64,
     #[serde(default = "default_size")]
     page_size: i64,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_str_non_empty")]
     username: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_str_non_empty")]
     real_name: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_str_non_empty")]
     phone: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i8_flex")]
     status: Option<i8>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     department_id: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct UserSaveRequest {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     id: Option<i64>,
     username: Option<String>,
     password: Option<String>,
@@ -126,22 +133,27 @@ struct UserSaveRequest {
     email: Option<String>,
     avatar: Option<String>,
     gender: Option<i8>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     department_id: Option<i64>,
     post: Option<String>,
     status: Option<i8>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_vec_i64_flex")]
     role_ids: Option<Vec<i64>>,
+    #[serde(default, alias = "groupIds", deserialize_with = "gateway_kernel::de_opt_vec_i64_flex")]
     role_group_ids: Option<Vec<i64>>,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct IdsRequest {
+    #[serde(deserialize_with = "gateway_kernel::de_vec_i64_flex")]
     ids: Vec<i64>,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ResetPasswordRequest {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     id: i64,
     password: Option<String>,
     new_password: Option<String>,
@@ -150,6 +162,7 @@ struct ResetPasswordRequest {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct UserStatusRequest {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     id: i64,
     status: i8,
 }
@@ -188,14 +201,14 @@ fn map_user_row(r: &sqlx::mysql::MySqlRow) -> serde_json::Value {
     let phone = mask_phone_value(r.try_get::<Option<String>, _>("phone").ok().flatten());
     let email = mask_email_value(r.try_get::<Option<String>, _>("email").ok().flatten());
     serde_json::json!({
-        "id": r.try_get::<i64, _>("id").unwrap_or_default(),
+        "id": r.try_get::<i64, _>("id").unwrap_or_default().to_string(),
         "username": r.try_get::<String, _>("username").unwrap_or_default(),
         "realName": r.try_get::<Option<String>, _>("real_name").ok().flatten(),
         "phone": phone,
         "email": email,
         "avatar": r.try_get::<Option<String>, _>("avatar").ok().flatten(),
         "gender": r.try_get::<Option<i8>, _>("gender").ok().flatten(),
-        "departmentId": r.try_get::<Option<i64>, _>("department_id").ok().flatten(),
+        "departmentId": r.try_get::<Option<i64>, _>("department_id").ok().flatten().map(|v| v.to_string()),
         "departmentName": r.try_get::<Option<String>, _>("dept_name").ok().flatten(),
         "post": r.try_get::<Option<String>, _>("post").ok().flatten(),
         "status": r.try_get::<i8, _>("status").unwrap_or(1),
@@ -309,8 +322,10 @@ async fn get_user_detail(
 
     let mut obj = map_user_row(&r);
     if let Some(m) = obj.as_object_mut() {
-        m.insert("roleIds".to_string(), serde_json::json!(role_ids));
-        m.insert("roleGroupIds".to_string(), serde_json::json!(role_group_ids));
+        let role_id_strs: Vec<String> = role_ids.into_iter().map(|v| v.to_string()).collect();
+        let group_id_strs: Vec<String> = role_group_ids.into_iter().map(|v| v.to_string()).collect();
+        m.insert("roleIds".to_string(), serde_json::json!(role_id_strs));
+        m.insert("roleGroupIds".to_string(), serde_json::json!(group_id_strs));
     }
     Ok(Json(ApiResponse::ok(obj)))
 }
@@ -663,6 +678,7 @@ struct RoleMenusAssignRequest {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RolePermsAssignRequest {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     role_id: i64,
     permission_ids: Vec<serde_json::Value>,
 }
@@ -670,17 +686,19 @@ struct RolePermsAssignRequest {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RoleUsersAssignRequest {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     role_id: i64,
+    #[serde(deserialize_with = "gateway_kernel::de_vec_i64_flex")]
     user_ids: Vec<i64>,
 }
 
 fn map_role_row(r: &sqlx::mysql::MySqlRow) -> serde_json::Value {
     serde_json::json!({
-        "id": r.try_get::<i64, _>("id").unwrap_or_default(),
+        "id": r.try_get::<i64, _>("id").unwrap_or_default().to_string(),
         "roleName": r.try_get::<String, _>("role_name").unwrap_or_default(),
         "roleCode": r.try_get::<String, _>("role_code").unwrap_or_default(),
         "description": r.try_get::<Option<String>, _>("description").ok().flatten(),
-        "deptId": r.try_get::<Option<i64>, _>("dept_id").ok().flatten(),
+        "deptId": r.try_get::<Option<i64>, _>("dept_id").ok().flatten().map(|v| v.to_string()),
         "sortOrder": r.try_get::<Option<i32>, _>("sort_order").ok().flatten().unwrap_or(0),
         "status": r.try_get::<i8, _>("status").unwrap_or(1),
         "createTime": fmt_dt(r.try_get::<NaiveDateTime, _>("create_time").ok()),
@@ -1057,19 +1075,22 @@ struct RoleGroupQuery {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RoleGroupRequest {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     id: Option<i64>,
     group_name: Option<String>,
     group_code: Option<String>,
     description: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     dept_id: Option<i64>,
     sort_order: Option<i32>,
     status: Option<i8>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_vec_i64_flex")]
     role_ids: Option<Vec<i64>>,
 }
 
 fn map_role_group_row(r: &sqlx::mysql::MySqlRow) -> serde_json::Value {
     serde_json::json!({
-        "id": r.try_get::<i64, _>("id").unwrap_or_default(),
+        "id": r.try_get::<i64, _>("id").unwrap_or_default().to_string(),
         "groupName": r.try_get::<String, _>("group_name").unwrap_or_default(),
         "groupCode": r.try_get::<Option<String>, _>("group_code").ok().flatten(),
         "description": r.try_get::<Option<String>, _>("description").ok().flatten(),
@@ -1323,7 +1344,9 @@ async fn batch_delete_role_groups(
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct MenuRequest {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     id: Option<i64>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     parent_id: Option<i64>,
     menu_name: Option<String>,
     menu_type: Option<i8>,
@@ -1337,8 +1360,8 @@ struct MenuRequest {
 
 fn map_menu_row(r: &sqlx::mysql::MySqlRow) -> serde_json::Value {
     serde_json::json!({
-        "id": r.try_get::<i64, _>("id").unwrap_or_default(),
-        "parentId": r.try_get::<Option<i64>, _>("parent_id").ok().flatten().unwrap_or(0),
+        "id": r.try_get::<i64, _>("id").unwrap_or_default().to_string(),
+        "parentId": r.try_get::<Option<i64>, _>("parent_id").ok().flatten().unwrap_or(0).to_string(),
         "menuName": r.try_get::<String, _>("menu_name").unwrap_or_default(),
         "menuType": r.try_get::<Option<i8>, _>("menu_type").ok().flatten().unwrap_or(0),
         "path": r.try_get::<Option<String>, _>("path").ok().flatten(),
@@ -1352,22 +1375,29 @@ fn map_menu_row(r: &sqlx::mysql::MySqlRow) -> serde_json::Value {
 }
 
 fn build_tree(items: Vec<serde_json::Value>, parent_key: &str) -> Vec<serde_json::Value> {
+    fn json_id(v: Option<&serde_json::Value>) -> Option<i64> {
+        match v {
+            Some(serde_json::Value::Number(n)) => n.as_i64(),
+            Some(serde_json::Value::String(s)) => s.trim().parse::<i64>().ok(),
+            _ => None,
+        }
+    }
     let mut by_parent: HashMap<i64, Vec<serde_json::Value>> = HashMap::new();
     let mut all_ids: HashSet<i64> = HashSet::new();
     for item in &items {
-        if let Some(id) = item.get("id").and_then(|v| v.as_i64()) {
+        if let Some(id) = json_id(item.get("id")) {
             all_ids.insert(id);
         }
     }
     for item in items {
-        let pid = item.get(parent_key).and_then(|v| v.as_i64()).unwrap_or(0);
+        let pid = json_id(item.get(parent_key)).unwrap_or(0);
         by_parent.entry(pid).or_default().push(item);
     }
 
     fn attach(pid: i64, by_parent: &mut HashMap<i64, Vec<serde_json::Value>>) -> Vec<serde_json::Value> {
         let mut nodes = by_parent.remove(&pid).unwrap_or_default();
         for node in &mut nodes {
-            let id = node.get("id").and_then(|v| v.as_i64()).unwrap_or(0);
+            let id = json_id(node.get("id")).unwrap_or(0);
             let children = attach(id, by_parent);
             if let Some(m) = node.as_object_mut() {
                 m.insert("children".to_string(), serde_json::Value::Array(children));
@@ -1594,13 +1624,16 @@ struct PermissionListParams {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct MenuIdSo {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     menu_id: i64,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct PermissionRequest {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     id: Option<i64>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     menu_id: Option<i64>,
     perm_name: Option<String>,
     perm_code: Option<String>,
@@ -1612,8 +1645,8 @@ struct PermissionRequest {
 
 fn map_perm_row(r: &sqlx::mysql::MySqlRow) -> serde_json::Value {
     serde_json::json!({
-        "id": r.try_get::<i64, _>("id").unwrap_or_default(),
-        "menuId": r.try_get::<Option<i64>, _>("menu_id").ok().flatten(),
+        "id": r.try_get::<i64, _>("id").unwrap_or_default().to_string(),
+        "menuId": r.try_get::<Option<i64>, _>("menu_id").ok().flatten().map(|v| v.to_string()),
         "permName": r.try_get::<String, _>("perm_name").unwrap_or_default(),
         "permCode": r.try_get::<String, _>("perm_code").unwrap_or_default(),
         "permType": r.try_get::<i8, _>("perm_type").unwrap_or(0),
@@ -1836,8 +1869,10 @@ struct DeptListQuery {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct DeptRequest {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     id: Option<i64>,
     dept_code: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     parent_id: Option<i64>,
     name: Option<String>,
     sort_order: Option<i32>,
@@ -1850,9 +1885,9 @@ struct DeptRequest {
 
 fn map_dept_row(r: &sqlx::mysql::MySqlRow) -> serde_json::Value {
     serde_json::json!({
-        "id": r.try_get::<i64, _>("id").unwrap_or_default(),
+        "id": r.try_get::<i64, _>("id").unwrap_or_default().to_string(),
         "deptCode": r.try_get::<Option<String>, _>("dept_code").ok().flatten(),
-        "parentId": r.try_get::<Option<i64>, _>("parent_id").ok().flatten().unwrap_or(0),
+        "parentId": r.try_get::<Option<i64>, _>("parent_id").ok().flatten().unwrap_or(0).to_string(),
         "name": r.try_get::<String, _>("name").unwrap_or_default(),
         "sortOrder": r.try_get::<Option<i32>, _>("sort_order").ok().flatten().unwrap_or(0),
         "leader": r.try_get::<Option<String>, _>("leader").ok().flatten(),

@@ -11,6 +11,7 @@ use std::collections::HashMap;
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct DwDatasource {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str")]
     pub id: i64,
     pub name: String,
     pub description: Option<String>,
@@ -30,8 +31,10 @@ pub struct DwDatasource {
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct DwDatasetGroup {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str")]
     pub id: i64,
     pub name: String,
+    #[serde(serialize_with = "gateway_kernel::ser_opt_i64_str")]
     pub pid: Option<i64>,
     pub level: Option<i32>,
     #[serde(rename = "type")]
@@ -45,9 +48,12 @@ pub struct DwDatasetGroup {
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct DwDatasetTable {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str")]
     pub id: i64,
     pub name: String,
+    #[serde(serialize_with = "gateway_kernel::ser_opt_i64_str")]
     pub group_id: Option<i64>,
+    #[serde(serialize_with = "gateway_kernel::ser_opt_i64_str")]
     pub datasource_id: Option<i64>,
     #[serde(rename = "type")]
     #[sqlx(rename = "type")]
@@ -65,7 +71,9 @@ pub struct DwDatasetTable {
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct DwDatasetField {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str")]
     pub id: i64,
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str")]
     pub table_id: i64,
     pub origin_name: Option<String>,
     pub name: Option<String>,
@@ -130,6 +138,7 @@ pub struct DwDatasetRecommend {
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct DwMaterializedTable {
+    #[serde(serialize_with = "gateway_kernel::ser_opt_i64_str", deserialize_with = "gateway_kernel::de_opt_i64_flex", default)]
     pub id: Option<i64>,
     pub table_name: String,
     pub description: Option<String>,
@@ -144,8 +153,10 @@ pub struct DwMaterializedTable {
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct DwPublishedApi {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str")]
     pub id: i64,
     pub name: String,
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str")]
     pub dataset_id: i64,
     pub api_code: String,
     pub token: String,
@@ -181,8 +192,10 @@ pub struct DwSeaTunnelJob {
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct DwSyncTask {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str")]
     pub id: i64,
     pub name: String,
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str")]
     pub source_datasource_id: i64,
     pub source_table: String,
     pub target_table: String,
@@ -223,31 +236,35 @@ pub struct DwSyncRestartBatch {
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IdSo {
-    #[serde(alias = "datasetId")]
+    #[serde(alias = "datasetId", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub id: i64,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DatasetIdSo {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub dataset_id: i64,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TableIdSo {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub table_id: i64,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GroupIdSo {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub group_id: i64,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UserIdSo {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub user_id: i64,
 }
 
@@ -291,6 +308,7 @@ pub struct SimplePageQuery {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DatasourceRequest {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub id: Option<i64>,
     pub name: String,
     pub description: Option<String>,
@@ -302,6 +320,7 @@ pub struct DatasourceRequest {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DatasourceVO {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str")]
     pub id: i64,
     pub name: String,
     pub description: Option<String>,
@@ -318,6 +337,7 @@ pub struct DatasourceVO {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DatasourceTableFieldSo {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub id: i64,
     pub table_name: String,
 }
@@ -359,8 +379,10 @@ pub struct QueryResult {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DatasetGroupVO {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str")]
     pub id: i64,
     pub name: String,
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str")]
     pub pid: i64,
     pub level: i32,
     #[serde(rename = "type")]
@@ -371,8 +393,10 @@ pub struct DatasetGroupVO {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DatasetGroupRequest {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub id: Option<i64>,
     pub name: String,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub pid: Option<i64>,
     pub level: Option<i32>,
     #[serde(rename = "type")]
@@ -382,6 +406,7 @@ pub struct DatasetGroupRequest {
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DatasetPageQuery {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub group_id: Option<i64>,
     pub keyword: Option<String>,
     pub page_num: Option<u64>,
@@ -391,9 +416,12 @@ pub struct DatasetPageQuery {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DatasetTableVO {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str")]
     pub id: i64,
     pub name: String,
+    #[serde(serialize_with = "gateway_kernel::ser_opt_i64_str")]
     pub group_id: Option<i64>,
+    #[serde(serialize_with = "gateway_kernel::ser_opt_i64_str")]
     pub datasource_id: Option<i64>,
     #[serde(rename = "type")]
     pub table_type: String,
@@ -408,9 +436,12 @@ pub struct DatasetTableVO {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DatasetTableRequest {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub id: Option<i64>,
     pub name: String,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub group_id: Option<i64>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub datasource_id: Option<i64>,
     #[serde(rename = "type")]
     pub table_type: Option<String>,
@@ -422,7 +453,9 @@ pub struct DatasetTableRequest {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DatasetFieldVO {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub id: i64,
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub table_id: i64,
     pub origin_name: Option<String>,
     pub name: Option<String>,
@@ -599,6 +632,7 @@ pub struct QueryRequest {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct QueryResponse {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str")]
     pub dataset_id: i64,
     pub columns: Vec<String>,
     pub data: Vec<HashMap<String, Value>>,
@@ -611,8 +645,10 @@ pub struct QueryResponse {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PublishedApiRequest {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub id: Option<i64>,
     pub name: String,
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub dataset_id: i64,
     pub description: Option<String>,
     pub status: Option<i8>,
@@ -630,8 +666,10 @@ pub struct OpenApiQuery {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SyncTaskRequest {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub id: Option<i64>,
     pub name: String,
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub source_datasource_id: i64,
     pub source_table: String,
     pub target_table: String,
