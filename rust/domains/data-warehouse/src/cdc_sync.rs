@@ -168,14 +168,14 @@ impl CdcAndStreamSyncEngine {
                 &self.cfg.cdc_engine.kafka_bootstrap_servers,
                 &col_names,
             )?;
-            if let Err(e) = sqlx::query(&create_rl_sql).execute(doris).await {
+            if let Err(e) = sqlx::raw_sql(&create_rl_sql).execute(doris).await {
                 let msg = e.to_string();
                 if msg.contains("already exists") || msg.contains("Duplicate") {
                     let resume_sql = format!(
                         "RESUME ROUTINE LOAD FOR `{}`.`{}`",
                         self.cfg.doris.database, rl_name
                     );
-                    sqlx::query(&resume_sql).execute(doris).await.map_err(|re| {
+                    sqlx::raw_sql(&resume_sql).execute(doris).await.map_err(|re| {
                         GatewayError::Internal(format!("恢复 Doris Routine Load 失败: {}", re))
                     })?;
                 } else {
@@ -226,7 +226,7 @@ impl CdcAndStreamSyncEngine {
                 "PAUSE ROUTINE LOAD FOR `{}`.`{}`",
                 self.cfg.doris.database, rl_name
             );
-            let _ = sqlx::query(&pause_sql).execute(doris).await;
+            let _ = sqlx::raw_sql(&pause_sql).execute(doris).await;
         }
 
         let _ = sqlx::query(
@@ -257,7 +257,7 @@ impl CdcAndStreamSyncEngine {
 
         if let Some(doris) = self.provider.doris_pool() {
             let sql = format!("RESUME ROUTINE LOAD FOR `{}`.`{}`", self.cfg.doris.database, rl_name);
-            let _ = sqlx::query(&sql).execute(doris).await;
+            let _ = sqlx::raw_sql(&sql).execute(doris).await;
         }
         let _ = sqlx::query(
             "UPDATE dw_seatunnel_job SET status = 'RUNNING', start_time = NOW(), update_time = NOW() WHERE job_id = ?",
@@ -293,11 +293,13 @@ impl CdcAndStreamSyncEngine {
                 "SHOW ROUTINE LOAD FOR `{}`.`{}`",
                 self.cfg.doris.database, rl_name
             );
-            if let Ok(Some(row)) = sqlx::query(&show_sql).fetch_optional(doris).await {
-                rl_state = row.try_get::<String, _>("State").ok();
-                if let Ok(stat_str) = row.try_get::<String, _>("Statistic") {
-                    if let Ok(stat_json) = serde_json::from_str::<Value>(&stat_str) {
-                        loaded_rows = stat_json.get("loadedRows").and_then(Value::as_i64);
+            if let Ok(rows) = sqlx::raw_sql(&show_sql).fetch_all(doris).await {
+                if let Some(row) = rows.first() {
+                    rl_state = row.try_get::<String, _>("State").ok();
+                    if let Ok(stat_str) = row.try_get::<String, _>("Statistic") {
+                        if let Ok(stat_json) = serde_json::from_str::<Value>(&stat_str) {
+                            loaded_rows = stat_json.get("loadedRows").and_then(Value::as_i64);
+                        }
                     }
                 }
             }

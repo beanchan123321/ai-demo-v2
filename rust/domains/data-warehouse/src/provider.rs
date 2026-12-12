@@ -113,8 +113,10 @@ impl DatasourceProvider {
             opts = opts.database(&database);
         }
 
+        let is_doris = ds_type.eq_ignore_ascii_case("doris");
         let pool = MySqlPoolOptions::new()
-            .max_connections(5)
+            .max_connections(if is_doris { 16 } else { 5 })
+            .test_before_acquire(!is_doris)
             .acquire_timeout(Duration::from_secs(self.cfg.query_timeout_seconds.clamp(5, 30)))
             .connect_with(opts)
             .await

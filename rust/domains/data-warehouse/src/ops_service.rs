@@ -161,6 +161,14 @@ impl OpsService {
             .cloned()
             .ok_or_else(|| GatewayError::Internal("未配置 Doris 连接池，无法执行物化表刷新".to_string()))?;
 
+        Self::execute_mt_refresh(&doris, &row).await?;
+        Ok(format!("物化表刷新成功: {}", row.table_name))
+    }
+
+    async fn execute_mt_refresh(
+        doris: &sqlx::MySqlPool,
+        row: &DwMaterializedTable,
+    ) -> Result<(), GatewayError> {
         let quoted_tbl = BiSqlValidator::quote_ident(&row.table_name)?;
         let rsql = row.refresh_sql.trim().trim_end_matches(';').to_string();
         let upper = rsql.to_ascii_uppercase();
@@ -168,7 +176,7 @@ impl OpsService {
             BiSqlValidator::validate(&rsql)?;
             let truncate_sql = format!("TRUNCATE TABLE {}", quoted_tbl);
             sqlx::raw_sql(&truncate_sql)
-                .execute(&doris)
+                .execute(doris)
                 .await
                 .map_err(|e| {
                     tracing::warn!(table = %row.table_name, error = %e, "物化表 TRUNCATE 失败");
@@ -176,14 +184,13 @@ impl OpsService {
                 })?;
             let insert_sql = format!("INSERT INTO {} {}", quoted_tbl, rsql);
             sqlx::raw_sql(&insert_sql)
-                .execute(&doris)
+                .execute(doris)
                 .await
                 .map_err(|e| {
                     tracing::warn!(table = %row.table_name, error = %e, "物化表 INSERT SELECT 失败");
                     GatewayError::Internal(format!("物化表刷新失败 ({}): {}", row.table_name, e))
                 })?;
         } else {
-            // 若配置本身是 INSERT INTO ... SELECT ...，先校验其中的 SELECT 子句再执行 TRUNCATE + refresh_sql
             let select_idx = upper.find("SELECT ").or_else(|| upper.find("WITH "));
             let Some(idx) = select_idx else {
                 return Err(GatewayError::BadRequest(
@@ -193,21 +200,21 @@ impl OpsService {
             BiSqlValidator::validate(&rsql[idx..])?;
             let truncate_sql = format!("TRUNCATE TABLE {}", quoted_tbl);
             sqlx::raw_sql(&truncate_sql)
-                .execute(&doris)
+                .execute(doris)
                 .await
                 .map_err(|e| {
                     tracing::warn!(table = %row.table_name, error = %e, "物化表 TRUNCATE 失败");
                     GatewayError::Internal(format!("物化表清空失败 ({}): {}", row.table_name, e))
                 })?;
             sqlx::raw_sql(&rsql)
-                .execute(&doris)
+                .execute(doris)
                 .await
                 .map_err(|e| {
                     tracing::warn!(table = %row.table_name, error = %e, "物化表刷新 SQL 执行失败");
                     GatewayError::Internal(format!("物化表刷新失败 ({}): {}", row.table_name, e))
                 })?;
         }
-        Ok(format!("物化表刷新成功: {}", row.table_name))
+        Ok(())
     }
 
     pub async fn mt_refresh_all(&self) -> Result<Value, GatewayError> {
@@ -240,7 +247,7 @@ impl OpsService {
         tokio::spawn(async move {
             let _lock = guard;
             for row in rows {
-                if let Err(e) = sqlx::raw_sql(&row.refresh_sql).execute(&doris).await {
+                if let Err(e) = Self::execute_mt_refresh(&doris, &row).await {
                     tracing::warn!(table = %row.table_name, error = %e, "全量物化表异步刷新单表失败");
                 }
             }
