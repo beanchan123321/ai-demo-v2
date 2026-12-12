@@ -1,5 +1,5 @@
 //! `data-warehouse` 领域配置（完整对齐 Java `application.yaml` 的 `warehouse.*` 配置项，
-//! 并扩展 Debezium + Redpanda + Doris Routine Load / Stream Load 引擎配置）。
+//! 并扩展 Debezium + Redpanda + Doris Routine Load / Stream Load 与实体对齐引擎配置）。
 
 use serde::{Deserialize, Serialize};
 
@@ -32,6 +32,8 @@ pub struct DataWarehouseDomainConfig {
     pub seatunnel: SeaTunnelConfig,
     #[serde(default)]
     pub cdc_engine: CdcEngineConfig,
+    #[serde(default)]
+    pub entity: EntityGraphConfig,
     #[serde(default = "default_chart_result_count")]
     pub chart_default_result_count: i32,
     #[serde(default = "default_chart_max_result_count")]
@@ -40,6 +42,30 @@ pub struct DataWarehouseDomainConfig {
     pub api_timeout_seconds: u64,
     #[serde(default = "default_query_timeout_secs")]
     pub query_timeout_seconds: u64,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EntityGraphConfig {
+    /// 单字段内联 CASE 别名上限（默认 2000，超过跳过改写并在响应 warnings 中标明）
+    #[serde(default = "default_max_inline_aliases")]
+    pub max_inline_aliases: usize,
+    /// 数据集映射快照本地缓存 TTL（秒，默认 60）
+    #[serde(default = "default_entity_cache_ttl_secs")]
+    pub cache_ttl_seconds: u64,
+    /// 扫描单字段最多拉取原始值条数（默认 5000）
+    #[serde(default = "default_entity_scan_limit")]
+    pub scan_limit: i32,
+}
+
+impl Default for EntityGraphConfig {
+    fn default() -> Self {
+        Self {
+            max_inline_aliases: default_max_inline_aliases(),
+            cache_ttl_seconds: default_entity_cache_ttl_secs(),
+            scan_limit: default_entity_scan_limit(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -145,6 +171,7 @@ impl Default for DataWarehouseDomainConfig {
             doris: DorisConfig::default(),
             seatunnel: SeaTunnelConfig::default(),
             cdc_engine: CdcEngineConfig::default(),
+            entity: EntityGraphConfig::default(),
             chart_default_result_count: default_chart_result_count(),
             chart_max_result_count: default_chart_max_result_count(),
             api_timeout_seconds: default_api_timeout_secs(),
@@ -212,4 +239,13 @@ fn default_api_timeout_secs() -> u64 {
 }
 fn default_query_timeout_secs() -> u64 {
     30
+}
+fn default_max_inline_aliases() -> usize {
+    2000
+}
+fn default_entity_cache_ttl_secs() -> u64 {
+    60
+}
+fn default_entity_scan_limit() -> i32 {
+    5000
 }
