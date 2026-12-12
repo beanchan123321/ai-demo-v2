@@ -1298,6 +1298,7 @@ pub(crate) fn build_ai_query_sql(
     let mut select_parts: Vec<String> = Vec::new();
     let mut group_parts: Vec<String> = Vec::new();
     let mut needed_cols: Vec<String> = Vec::new();
+    let mut output_aliases: HashSet<String> = HashSet::new();
 
     if let Some(groups) = &req.groups {
         for g in groups {
@@ -1341,6 +1342,7 @@ pub(crate) fn build_ai_query_sql(
                 None => "COUNT(*)".to_string(),
             };
             if let Some(al) = m.alias.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                output_aliases.insert(al.to_ascii_lowercase());
                 let qa = BiSqlValidator::quote_ident(al)?;
                 select_parts.push(format!("{} AS {}", expr, qa));
             } else {
@@ -1355,6 +1357,7 @@ pub(crate) fn build_ai_query_sql(
                 let qf = BiSqlValidator::quote_ident(&f.field)?;
                 needed_cols.push(f.field.clone());
                 if let Some(al) = f.alias.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                    output_aliases.insert(al.to_ascii_lowercase());
                     let qa = BiSqlValidator::quote_ident(al)?;
                     select_parts.push(format!("{} AS {}", qf, qa));
                 } else {
@@ -1379,7 +1382,16 @@ pub(crate) fn build_ai_query_sql(
         }
     }
 
-    let (effective_from, wrapped) = if let Some(emap) = entity_map {
+    if let Some(orders) = &req.orders {
+        for o in orders {
+            let trimmed = o.field.trim();
+            if !trimmed.is_empty() && !output_aliases.contains(&trimmed.to_ascii_lowercase()) {
+                needed_cols.push(trimmed.to_string());
+            }
+        }
+    }
+
+        let (effective_from, wrapped) = if let Some(emap) = entity_map {
         let (eff_from, projected_applied, proj_warnings, is_wrapped) =
             build_entity_projected_from(
                 from_expr,
@@ -1691,5 +1703,44 @@ mod tests {
             info.as_ref(),
         );
         assert!(summary.contains("已按标准实体合并：单位(3 个别名)"));
+    }
+
+    #[test]
+    fn ai_query_sql_includes_non_alias_order_column_in_inner_projection() {
+        let emap = sample_entity_map();
+        let req = QueryRequest {
+            dataset_id: 100,
+            fields: None,
+            filters: None,
+            groups: Some(vec![crate::models::GroupBySpec {
+                field: "party_a".to_string(),
+                time_trunc: None,
+            }]),
+            metrics: Some(vec![crate::models::AggregateSpec {
+                function: Some("SUM".to_string()),
+                field: Some("amount".to_string()),
+                alias: Some("total_amount".to_string()),
+            }]),
+            orders: Some(vec![
+                crate::models::OrderBySpec {
+                    field: "total_amount".to_string(),
+                    direction: Some("DESC".to_string()),
+                },
+                crate::models::OrderBySpec {
+                    field: "sort_no".to_string(),
+                    direction: Some("ASC".to_string()),
+                },
+            ]),
+            offset: None,
+            limit: Some(10),
+            explain: false,
+            profile: false,
+            summary: false,
+            entity_resolve: Some(true),
+        };
+        let (sql, _) = build_ai_query_sql("`dw_contracts`", &req, Some(&emap), 2000).unwrap();
+        assert!(sql.contains("`sort_no` FROM `dw_contracts`) AS _ent"), "missing sort_no: {sql}");
+        assert!(!sql.contains("`total_amount` FROM `dw_contracts`"), "metric alias leaked: {sql}");
+        assert!(sql.contains("ORDER BY `total_amount` DESC, `sort_no` ASC"), "sql: {sql}");
     }
 }
