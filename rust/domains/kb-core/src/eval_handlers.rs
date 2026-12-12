@@ -42,9 +42,10 @@ pub fn routes(state: Arc<KbState>) -> Router {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EvalCaseReq {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub kb_id: i64,
     pub question: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_vec_i64_flex")]
     pub expected_doc_ids: Option<Vec<i64>>,
     #[serde(default)]
     pub expected_keywords: Option<Vec<String>>,
@@ -54,22 +55,26 @@ pub struct EvalCaseReq {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EvalRunReq {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub kb_id: i64,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EvalCompareReq {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub base_run_id: i64,
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub target_run_id: i64,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TraceToCaseReq {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub kb_id: i64,
     pub trace_id: String,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_vec_i64_flex")]
     pub expected_doc_ids: Option<Vec<i64>>,
     #[serde(default)]
     pub expected_keywords: Option<Vec<String>>,
@@ -78,6 +83,7 @@ pub struct TraceToCaseReq {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LimitQuery {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub limit: Option<i64>,
 }
 

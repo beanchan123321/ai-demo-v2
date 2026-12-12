@@ -48,16 +48,19 @@ pub fn routes(state: Arc<KbState>) -> Router {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct KbChatRequest {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub kb_id: Option<i64>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_vec_i64_flex")]
     pub category_ids: Option<Vec<i64>>,
     pub query: String,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub session_id: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LimitQuery {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub limit: Option<i64>,
 }
 

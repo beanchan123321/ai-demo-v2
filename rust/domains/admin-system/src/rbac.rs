@@ -132,10 +132,12 @@ struct UserSaveRequest {
     phone: Option<String>,
     email: Option<String>,
     avatar: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i8_flex")]
     gender: Option<i8>,
     #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     department_id: Option<i64>,
     post: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i8_flex")]
     status: Option<i8>,
     #[serde(default, deserialize_with = "gateway_kernel::de_opt_vec_i64_flex")]
     role_ids: Option<Vec<i64>>,
@@ -164,6 +166,7 @@ struct ResetPasswordRequest {
 struct UserStatusRequest {
     #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     id: i64,
+    #[serde(deserialize_with = "gateway_kernel::de_i8_flex")]
     status: i8,
 }
 
@@ -651,27 +654,36 @@ struct RoleQuery {
     page_num: i64,
     #[serde(default = "default_size")]
     page_size: i64,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_str_non_empty")]
     role_name: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_str_non_empty")]
     role_code: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i8_flex")]
     status: Option<i8>,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RoleRequest {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     id: Option<i64>,
     role_name: Option<String>,
     role_code: Option<String>,
     description: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     dept_id: Option<i64>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     sort_order: Option<i32>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i8_flex")]
     status: Option<i8>,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct RoleMenusAssignRequest {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     role_id: i64,
+    #[serde(deserialize_with = "gateway_kernel::de_vec_i64_flex")]
     menu_ids: Vec<i64>,
 }
 
@@ -826,8 +838,14 @@ async fn get_role_detail(
 
     let mut obj = map_role_row(&r);
     if let Some(m) = obj.as_object_mut() {
-        m.insert("menuIds".to_string(), serde_json::json!(menu_ids));
-        m.insert("permissionIds".to_string(), serde_json::json!(perm_ids));
+        m.insert(
+            "menuIds".to_string(),
+            serde_json::json!(menu_ids.into_iter().map(|i| i.to_string()).collect::<Vec<_>>()),
+        );
+        m.insert(
+            "permissionIds".to_string(),
+            serde_json::json!(perm_ids.into_iter().map(|i| i.to_string()).collect::<Vec<_>>()),
+        );
     }
     Ok(Json(ApiResponse::ok(obj)))
 }
@@ -915,14 +933,14 @@ async fn get_role_menus(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
     Json(so): Json<IdSo>,
-) -> Result<Json<ApiResponse<Vec<i64>>>, GatewayError> {
+) -> Result<Json<ApiResponse<Vec<String>>>, GatewayError> {
     let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
     let ids: Vec<i64> = sqlx::query_scalar("SELECT menu_id FROM sys_role_menu WHERE role_id = ?")
         .bind(so.id)
         .fetch_all(&state.db)
         .await
         .map_err(|e| GatewayError::Internal(format!("query list failed: {}", e)))?;
-    Ok(Json(ApiResponse::ok(ids)))
+    Ok(Json(ApiResponse::ok(ids.into_iter().map(|i| i.to_string()).collect())))
 }
 
 async fn assign_role_menus(
@@ -1013,7 +1031,7 @@ async fn get_role_users(
     State(state): State<Arc<SystemState>>,
     headers: HeaderMap,
     Json(so): Json<IdSo>,
-) -> Result<Json<ApiResponse<Vec<i64>>>, GatewayError> {
+) -> Result<Json<ApiResponse<Vec<String>>>, GatewayError> {
     let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
     let uids: Vec<i64> =
         sqlx::query_scalar("SELECT user_id FROM sys_user_role WHERE role_id = ?")
@@ -1021,7 +1039,7 @@ async fn get_role_users(
             .fetch_all(&state.db)
             .await
             .map_err(|e| GatewayError::Internal(format!("query relation failed: {}", e)))?;
-    Ok(Json(ApiResponse::ok(uids)))
+    Ok(Json(ApiResponse::ok(uids.into_iter().map(|i| i.to_string()).collect())))
 }
 
 async fn assign_role_users(
@@ -1068,7 +1086,9 @@ struct RoleGroupQuery {
     page_num: i64,
     #[serde(default = "default_size")]
     page_size: i64,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_str_non_empty")]
     group_name: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i8_flex")]
     status: Option<i8>,
 }
 
@@ -1082,7 +1102,9 @@ struct RoleGroupRequest {
     description: Option<String>,
     #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     dept_id: Option<i64>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     sort_order: Option<i32>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i8_flex")]
     status: Option<i8>,
     #[serde(default, deserialize_with = "gateway_kernel::de_opt_vec_i64_flex")]
     role_ids: Option<Vec<i64>>,
@@ -1094,7 +1116,7 @@ fn map_role_group_row(r: &sqlx::mysql::MySqlRow) -> serde_json::Value {
         "groupName": r.try_get::<String, _>("group_name").unwrap_or_default(),
         "groupCode": r.try_get::<Option<String>, _>("group_code").ok().flatten(),
         "description": r.try_get::<Option<String>, _>("description").ok().flatten(),
-        "deptId": r.try_get::<Option<i64>, _>("dept_id").ok().flatten(),
+        "deptId": r.try_get::<Option<i64>, _>("dept_id").ok().flatten().map(|v| v.to_string()),
         "sortOrder": r.try_get::<Option<i32>, _>("sort_order").ok().flatten().unwrap_or(0),
         "status": r.try_get::<Option<i8>, _>("status").ok().flatten().unwrap_or(1),
         "createTime": fmt_dt(r.try_get::<Option<NaiveDateTime>, _>("create_time").ok().flatten()),
@@ -1349,12 +1371,16 @@ struct MenuRequest {
     #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     parent_id: Option<i64>,
     menu_name: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i8_flex")]
     menu_type: Option<i8>,
     path: Option<String>,
     component: Option<String>,
     icon: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     sort_order: Option<i32>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i8_flex")]
     status: Option<i8>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i8_flex")]
     visible: Option<i8>,
 }
 
@@ -1609,15 +1635,20 @@ struct PermissionQuery {
     page_num: i64,
     #[serde(default = "default_size")]
     page_size: i64,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_str_non_empty")]
     perm_name: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_str_non_empty")]
     perm_code: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i8_flex")]
     perm_type: Option<i8>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     menu_id: Option<i64>,
 }
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct PermissionListParams {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i8_flex")]
     perm_type: Option<i8>,
 }
 
@@ -1637,9 +1668,11 @@ struct PermissionRequest {
     menu_id: Option<i64>,
     perm_name: Option<String>,
     perm_code: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i8_flex")]
     perm_type: Option<i8>,
     api_path: Option<String>,
     description: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i8_flex")]
     status: Option<i8>,
 }
 
@@ -1862,7 +1895,9 @@ async fn delete_permission(
 #[derive(Debug, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 struct DeptListQuery {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_str_non_empty")]
     name: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i8_flex")]
     status: Option<i8>,
 }
 
@@ -1875,11 +1910,13 @@ struct DeptRequest {
     #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     parent_id: Option<i64>,
     name: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     sort_order: Option<i32>,
     leader: Option<String>,
     phone: Option<String>,
     email: Option<String>,
     dept_type: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i8_flex")]
     status: Option<i8>,
 }
 

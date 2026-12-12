@@ -208,12 +208,14 @@ pub struct ClassTreeRequest {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IdRequest {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub id: i64,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ClassIdRequest {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub class_id: Option<i64>,
     pub class_code: Option<String>,
 }
@@ -221,6 +223,7 @@ pub struct ClassIdRequest {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateClassRequest {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub parent_id: Option<i64>,
     pub code: String,
     pub name: String,
@@ -233,7 +236,9 @@ pub struct CreateClassRequest {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateClassRequest {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub id: i64,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub parent_id: Option<i64>,
     pub name: Option<String>,
     pub version: Option<String>,
@@ -244,6 +249,7 @@ pub struct UpdateClassRequest {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreatePropertyRequest {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub class_id: i64,
     pub code: String,
     pub name: String,
@@ -257,6 +263,7 @@ pub struct CreatePropertyRequest {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdatePropertyRequest {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub id: i64,
     pub name: Option<String>,
     pub data_type: Option<String>,
@@ -269,7 +276,9 @@ pub struct UpdatePropertyRequest {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateRelationRequest {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub source_class_id: i64,
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub target_class_id: i64,
     pub code: String,
     pub name: String,
@@ -279,7 +288,9 @@ pub struct CreateRelationRequest {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SaveDataBindingRequest {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub id: Option<i64>,
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub class_id: i64,
     pub source_service: String,
     pub dataset_or_table: String,
@@ -295,7 +306,9 @@ pub struct SaveDataBindingRequest {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SaveKnowledgeBindingRequest {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub id: Option<i64>,
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub class_id: i64,
     pub target_type: String,
     pub target_id: String,
@@ -306,7 +319,9 @@ pub struct SaveKnowledgeBindingRequest {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SaveActionRequest {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub id: Option<i64>,
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub class_id: i64,
     pub action_code: String,
     pub action_name: String,
@@ -330,7 +345,9 @@ pub struct SaveActionRequest {
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PreviewObjectsRequest {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub binding_id: Option<i64>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     pub limit: Option<i32>,
     pub filters: Option<HashMap<String, Value>>,
     pub expand_relations: Option<bool>,
@@ -519,6 +536,7 @@ pub struct OntEntityKeyRule {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SaveEntityKeyRuleRequest {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub class_id: i64,
     pub id_strategy: String,
     pub metadata_field: Option<String>,

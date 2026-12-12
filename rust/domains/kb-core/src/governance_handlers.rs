@@ -78,6 +78,7 @@ pub struct RelationDeleteReq {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BlueGreenReq {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub kb_id: Option<i64>,
     pub target_model_version: String,
     pub target_collection: String,
@@ -96,22 +97,27 @@ pub struct BlueGreenStatus {
 #[derive(Debug, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct DeadTaskQuery {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub page: Option<i64>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub size: Option<i64>,
 }
 
 #[derive(Debug, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct DeadTaskReplayReq {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub task_id: Option<i64>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_vec_i64_flex")]
     pub task_ids: Option<Vec<i64>>,
 }
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DeadTaskVO {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str")]
     pub id: i64,
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str")]
     pub tenant_id: i64,
     pub doc_id: i64,
     pub doc_version: i32,

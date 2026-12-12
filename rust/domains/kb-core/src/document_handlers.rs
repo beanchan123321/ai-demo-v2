@@ -72,7 +72,9 @@ pub fn routes(state: Arc<KbState>) -> Router {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DocumentReq {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub kb_id: Option<i64>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub category_id: Option<i64>,
     pub title: String,
     pub tags: Option<String>,
@@ -81,9 +83,11 @@ pub struct DocumentReq {
     pub scope_key: Option<String>,
     pub file_url: Option<String>,
     pub file_type: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub dept_id: Option<i64>,
     pub share_type: Option<String>,
     pub acl_mode: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_vec_i64_flex")]
     pub acl_dept_ids: Option<Vec<i64>>,
     pub content_text: Option<String>,
 }
@@ -95,7 +99,9 @@ pub struct DocumentQuery {
     pub page_num: i64,
     #[serde(default = "default_size")]
     pub page_size: i64,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub kb_id: Option<i64>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub category_id: Option<i64>,
     pub approval_status: Option<String>,
     pub lifecycle_status: Option<String>,
@@ -124,8 +130,11 @@ pub struct ApprovalReq {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UploadQuery {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub kb_id: Option<i64>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub category_id: Option<i64>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub dept_id: Option<i64>,
     pub share_type: Option<String>,
     pub title: Option<String>,

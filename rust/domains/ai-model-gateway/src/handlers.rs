@@ -266,14 +266,18 @@ async fn update_guardrail(
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct QuotaQueryReq {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     days: Option<i32>,
 }
 
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct QuotaUpdateReq {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     qps_limit: Option<i32>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     daily_token_limit: Option<i64>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     is_enabled: Option<i32>,
 }
 
@@ -431,6 +435,7 @@ async fn query_quota_overview(
 #[derive(Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct AuditOverviewReq {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     days: Option<i32>,
 }
 
@@ -439,8 +444,11 @@ struct AuditOverviewReq {
 struct AuditLogsReq {
     status: Option<String>,
     model_alias: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     days: Option<i32>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     page: Option<i64>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     size: Option<i64>,
 }
 

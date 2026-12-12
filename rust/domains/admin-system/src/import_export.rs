@@ -44,10 +44,15 @@ pub struct ImportResult {
 #[derive(Debug, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 struct UserExportRequest {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_str_non_empty")]
     username: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_str_non_empty")]
     real_name: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i8_flex")]
     status: Option<i8>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     department_id: Option<i64>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_vec_i64_flex")]
     ids: Option<Vec<i64>>,
 }
 

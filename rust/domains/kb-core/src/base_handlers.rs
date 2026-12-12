@@ -65,12 +65,17 @@ pub struct KbBaseReq {
     pub name: String,
     pub description: Option<String>,
     pub acl_roles: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_vec_i64_flex")]
     pub acl_dept_ids: Option<Vec<i64>>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_vec_i64_flex")]
     pub acl_user_ids: Option<Vec<i64>>,
     pub security_level: Option<String>,
     pub auto_publish_wiki: Option<bool>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     pub rag_chunk_size: Option<i32>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     pub rag_chunk_overlap: Option<i32>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     pub rag_top_k: Option<i32>,
     pub rag_vector_weight: Option<f64>,
     pub rag_bm25_weight: Option<f64>,
@@ -99,9 +104,12 @@ fn default_size() -> i64 {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CategoryReq {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub kb_id: Option<i64>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub parent_id: Option<i64>,
     pub name: String,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     pub sort_order: Option<i32>,
 }
 

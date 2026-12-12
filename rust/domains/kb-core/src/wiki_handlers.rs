@@ -46,11 +46,14 @@ pub fn routes(state: Arc<KbState>) -> Router {
 #[derive(Debug, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct WikiPageQueryReq {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub kb_id: Option<i64>,
     pub approval_status: Option<String>,
     pub tab: Option<String>,
     pub keyword: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub page_num: Option<i64>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub page_size: Option<i64>,
 }
 
@@ -62,6 +65,7 @@ pub struct WikiPageUpdateReq {
     pub aliases: Option<Vec<String>>,
     pub summary: String,
     pub last_change_log: Option<String>,
+    #[serde(deserialize_with = "gateway_kernel::de_i32_flex")]
     pub version: i32,
 }
 

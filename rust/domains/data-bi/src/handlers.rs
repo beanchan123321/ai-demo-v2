@@ -1040,6 +1040,7 @@ async fn panel_refs_by_dataset(
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct DatasetRefsQuery {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     dataset_id: i64,
 }
 

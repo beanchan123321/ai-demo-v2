@@ -72,13 +72,14 @@ impl DatasourceProvider {
             }
         }
 
-        let host = json_str(&cfg_val, &["host", "hostname", "ip"])
+        let raw_host = json_str(&cfg_val, &["host", "hostname", "ip"])
             .ok_or_else(|| GatewayError::BadRequest("数据源配置缺少 host".to_string()))?;
-        let port = json_u16(&cfg_val, &["port"]).unwrap_or(if ds_type.eq_ignore_ascii_case("doris") {
+        let raw_port = json_u16(&cfg_val, &["port"]).unwrap_or(if ds_type.eq_ignore_ascii_case("doris") {
             9030
         } else {
             3306
         });
+        let (host, port) = resolve_local_docker_endpoint(&raw_host, raw_port);
         let database = json_str(&cfg_val, &["dataBase", "database", "db", "schema"]).unwrap_or_default();
         let username = json_str(&cfg_val, &["username", "user"]).unwrap_or_else(|| "root".to_string());
         let password = json_str(&cfg_val, &["password", "pass"]).unwrap_or_default();
@@ -105,7 +106,9 @@ impl DatasourceProvider {
             .host(&host)
             .port(port)
             .username(&username)
-            .password(&password);
+            .password(&password)
+            .pipes_as_concat(false)
+            .no_engine_substitution(false);
         if !database.is_empty() {
             opts = opts.database(&database);
         }
@@ -205,7 +208,18 @@ impl DatasourceProvider {
         let cfg_val: Value = serde_json::from_str(decrypted_config_json).unwrap_or(Value::Null);
         let db_name = json_str(&cfg_val, &["dataBase", "database", "db", "schema"]);
 
-        let rows = if let Some(db) = db_name.filter(|s| !s.is_empty()) {
+        let rows = if ds_type.eq_ignore_ascii_case("doris") {
+            let sql = if let Some(db) = db_name.filter(|s| !s.is_empty()) {
+                let safe_db = BiSqlValidator::require_safe_ident(&db)?;
+                format!(
+                    "SELECT TABLE_NAME, TABLE_COMMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA = '{}' ORDER BY TABLE_NAME",
+                    safe_db
+                )
+            } else {
+                "SELECT TABLE_NAME, TABLE_COMMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() ORDER BY TABLE_NAME".to_string()
+            };
+            sqlx::raw_sql(&sql).fetch_all(&pool).await
+        } else if let Some(db) = db_name.filter(|s| !s.is_empty()) {
             sqlx::query(
                 "SELECT TABLE_NAME, TABLE_COMMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME",
             )
@@ -224,8 +238,8 @@ impl DatasourceProvider {
         Ok(rows
             .into_iter()
             .map(|r| {
-                let name: String = r.try_get(0).unwrap_or_default();
-                let comment: Option<String> = r.try_get(1).ok();
+                let name = col_text(&r, 0).unwrap_or_default();
+                let comment = col_text(&r, 1);
                 TableInfo { name, comment }
             })
             .collect())
@@ -264,7 +278,27 @@ impl DatasourceProvider {
         let cfg_val: Value = serde_json::from_str(decrypted_config_json).unwrap_or(Value::Null);
         let db_name = json_str(&cfg_val, &["dataBase", "database", "db", "schema"]);
 
-        let rows = if let Some(db) = db_name.filter(|s| !s.is_empty()) {
+        let rows = if ds_type.eq_ignore_ascii_case("doris") {
+            let sql = if let Some(db) = db_name.filter(|s| !s.is_empty()) {
+                let safe_db = BiSqlValidator::require_safe_ident(&db)?;
+                format!(
+                    "SELECT COLUMN_NAME, DATA_TYPE, COLUMN_COMMENT, COLUMN_KEY \
+                     FROM information_schema.COLUMNS \
+                     WHERE TABLE_SCHEMA = '{}' AND TABLE_NAME = '{}' \
+                     ORDER BY ORDINAL_POSITION",
+                    safe_db, safe_table
+                )
+            } else {
+                format!(
+                    "SELECT COLUMN_NAME, DATA_TYPE, COLUMN_COMMENT, COLUMN_KEY \
+                     FROM information_schema.COLUMNS \
+                     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '{}' \
+                     ORDER BY ORDINAL_POSITION",
+                    safe_table
+                )
+            };
+            sqlx::raw_sql(&sql).fetch_all(&pool).await
+        } else if let Some(db) = db_name.filter(|s| !s.is_empty()) {
             sqlx::query(
                 "SELECT COLUMN_NAME, DATA_TYPE, COLUMN_COMMENT, COLUMN_KEY \
                  FROM information_schema.COLUMNS \
@@ -291,10 +325,10 @@ impl DatasourceProvider {
         Ok(rows
             .into_iter()
             .map(|r| {
-                let name: String = r.try_get(0).unwrap_or_default();
-                let field_type: String = r.try_get::<String, _>(1).unwrap_or_else(|_| "VARCHAR".to_string());
-                let comment: Option<String> = r.try_get(2).ok();
-                let key: String = r.try_get(3).unwrap_or_default();
+                let name = col_text(&r, 0).unwrap_or_default();
+                let field_type = col_text(&r, 1).unwrap_or_else(|| "VARCHAR".to_string());
+                let comment = col_text(&r, 2);
+                let key = col_text(&r, 3).unwrap_or_default();
                 FieldInfo {
                     name,
                     field_type: field_type.to_ascii_uppercase(),
@@ -323,7 +357,7 @@ impl DatasourceProvider {
         };
 
         let timeout = Duration::from_secs(self.cfg.query_timeout_seconds.max(5));
-        let rows = tokio::time::timeout(timeout, sqlx::query(&final_sql).fetch_all(pool))
+        let rows = tokio::time::timeout(timeout, sqlx::raw_sql(&final_sql).fetch_all(pool))
             .await
             .map_err(|_| GatewayError::Internal("SQL 查询超时".to_string()))?
             .map_err(|e| GatewayError::BadRequest(format!("SQL 执行失败: {}", e)))?;
@@ -338,7 +372,7 @@ impl DatasourceProvider {
     ) -> Result<Vec<HashMap<String, Value>>, GatewayError> {
         BiSqlValidator::validate(sql)?;
         let explain_sql = format!("EXPLAIN {}", sql.trim().trim_end_matches(';'));
-        let rows = sqlx::query(&explain_sql)
+        let rows = sqlx::raw_sql(&explain_sql)
             .fetch_all(pool)
             .await
             .map_err(|e| GatewayError::BadRequest(format!("EXPLAIN 执行失败: {}", e)))?;
@@ -845,4 +879,50 @@ pub fn validate_api_url(url: &str) -> Result<(), GatewayError> {
         .host_str()
         .ok_or_else(|| GatewayError::BadRequest("API URL 缺少主机名".to_string()))?;
     validate_outbound_host(host)
+}
+
+fn col_text(r: &MySqlRow, idx: usize) -> Option<String> {
+    if let Ok(Some(s)) = r.try_get::<Option<String>, _>(idx) {
+        return Some(s);
+    }
+    if let Ok(Some(bytes)) = r.try_get::<Option<Vec<u8>>, _>(idx) {
+        return Some(String::from_utf8_lossy(&bytes).into_owned());
+    }
+    None
+}
+
+fn parse_mysql_url_host_port(url: &str) -> Option<(String, u16)> {
+    let after_at = url.split('@').nth(1)?;
+    let host_port = after_at.split('/').next()?;
+    let (h, p) = host_port.rsplit_once(':')?;
+    let port = p.parse::<u16>().ok()?;
+    let host = h.trim().trim_matches(|c| c == '[' || c == ']').to_string();
+    if host.is_empty() {
+        return None;
+    }
+    Some((host, port))
+}
+
+fn resolve_local_docker_endpoint(host: &str, port: u16) -> (String, u16) {
+    let low = host.trim().to_ascii_lowercase();
+    if low == "mysql" && port == 3306 {
+        for var in ["DW_DATABASE_URL", "DATABASE_URL"] {
+            if let Ok(url) = std::env::var(var) {
+                if let Some((eh, ep)) = parse_mysql_url_host_port(&url) {
+                    if eh == "127.0.0.1" || eh.eq_ignore_ascii_case("localhost") {
+                        return (eh, ep);
+                    }
+                }
+            }
+        }
+    } else if low == "doris-fe" && port == 9030 {
+        if let Ok(url) = std::env::var("DORIS_URL") {
+            if let Some((eh, ep)) = parse_mysql_url_host_port(&url) {
+                if eh == "127.0.0.1" || eh.eq_ignore_ascii_case("localhost") {
+                    return (eh, ep);
+                }
+            }
+        }
+    }
+    (host.to_string(), port)
 }

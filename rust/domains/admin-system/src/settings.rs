@@ -160,7 +160,9 @@ struct MicroAppQuery {
     page_num: i64,
     #[serde(default = "default_size")]
     page_size: i64,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_str_non_empty")]
     keyword: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i8_flex")]
     status: Option<i8>,
 }
 
@@ -174,6 +176,7 @@ fn default_size() -> i64 {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct MicroAppRequest {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     id: Option<i64>,
     app_code: Option<String>,
     app_name: Option<String>,
@@ -181,7 +184,9 @@ struct MicroAppRequest {
     route_prefix: Option<String>,
     version: Option<String>,
     description: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     sort_order: Option<i32>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i8_flex")]
     status: Option<i8>,
 }
 

@@ -244,14 +244,21 @@ async fn overview_impl(
     )
     .await?;
 
-    let total_chunks = count_with_optional_kb(
-        state,
-        "SELECT COUNT(1) FROM kb_chunk WHERE tenant_id = ",
-        " AND deleted = 0",
-        caller.tenant_id,
-        req.kb_id,
-    )
-    .await?;
+    let total_chunks: i64 = {
+        let mut qb: QueryBuilder<MySql> = QueryBuilder::new(
+            "SELECT COUNT(1) FROM kb_chunk c JOIN kb_document d ON c.doc_id = d.id \
+             WHERE c.tenant_id = ",
+        );
+        qb.push_bind(caller.tenant_id)
+            .push(" AND c.deleted = 0 AND d.deleted = 0");
+        if let Some(id) = req.kb_id.filter(|&v| v > 0) {
+            qb.push(" AND d.kb_id = ").push_bind(id);
+        }
+        qb.build_query_scalar()
+            .fetch_one(&state.db)
+            .await
+            .map_err(|e| GatewayError::Internal(format!("统计查询失败: {}", e)))?
+    };
 
     let recent_docs_7d = count_with_optional_kb(
         state,

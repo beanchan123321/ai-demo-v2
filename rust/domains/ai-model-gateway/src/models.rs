@@ -65,7 +65,9 @@ pub struct ModelConfigReq {
     pub base_url: String,
     pub api_key: Option<String>,
     pub actual_model_name: String,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     pub timeout_ms: Option<i32>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     pub is_enabled: Option<i32>,
 }
 

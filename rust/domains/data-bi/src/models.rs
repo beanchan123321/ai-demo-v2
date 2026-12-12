@@ -181,9 +181,12 @@ pub struct HomeScopeDeleteRequest {
 pub struct LinkRequest {
     #[serde(default, deserialize_with = "de_opt_i64_flex")]
     pub panel_id: Option<i64>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     pub valid: Option<i32>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     pub enable_pwd: Option<i32>,
     pub pwd: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     pub expire_days: Option<i32>,
 }
 
@@ -218,8 +221,11 @@ pub struct ChartSaveRequest {
     pub custom_attr: Option<String>,
     pub custom_style: Option<String>,
     pub custom_filter: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     pub result_count: Option<i32>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     pub refresh_enable: Option<i32>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     pub refresh_time: Option<i32>,
     pub linkage_config: Option<String>,
     pub jump_config: Option<String>,
@@ -252,6 +258,7 @@ pub struct FilterSaveRequest {
     pub default_value: Option<String>,
     pub options_json: Option<String>,
     pub style_json: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     pub required: Option<i32>,
 }
 
@@ -365,8 +372,11 @@ pub struct BiChartView {
     pub custom_attr: Option<String>,
     pub custom_style: Option<String>,
     pub custom_filter: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     pub result_count: Option<i32>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     pub refresh_enable: Option<i32>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     pub refresh_time: Option<i32>,
     pub linkage_config: Option<String>,
     pub jump_config: Option<String>,
@@ -416,8 +426,11 @@ pub struct ChartVO {
     pub custom_attr: Option<String>,
     pub custom_style: Option<String>,
     pub custom_filter: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     pub result_count: Option<i32>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     pub refresh_enable: Option<i32>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     pub refresh_time: Option<i32>,
     pub linkage_config: Option<String>,
     pub jump_config: Option<String>,

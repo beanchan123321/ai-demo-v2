@@ -213,7 +213,9 @@ pub struct McpQueryReq {
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RunQueryReq {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub agent_id: Option<i64>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_str_non_empty")]
     pub status: Option<String>,
     #[serde(alias = "page")]
     pub page_num: Option<u64>,
@@ -223,6 +225,7 @@ pub struct RunQueryReq {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentSaveReq {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub id: Option<i64>,
     pub code: String,
     pub name: String,
@@ -231,10 +234,14 @@ pub struct AgentSaveReq {
     pub system_prompt: String,
     pub model_alias: Option<String>,
     pub router_model_alias: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_vec_i64_flex")]
     pub kb_ids: Option<Vec<i64>>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     pub max_steps: Option<i32>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     pub token_budget: Option<i32>,
     pub enabled: Option<bool>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_vec_i64_flex")]
     pub skill_ids: Option<Vec<i64>>,
     pub tool_codes: Option<Vec<String>>,
 }
@@ -252,6 +259,7 @@ pub struct AgentDetailVO {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SkillSaveReq {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub id: Option<i64>,
     pub code: String,
     pub name: String,
@@ -288,6 +296,7 @@ pub struct ToolListReq {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ToolSaveReq {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub id: Option<i64>,
     pub code: String,
     pub name: String,
@@ -306,6 +315,7 @@ pub struct ToolSaveReq {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct McpServerSaveReq {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub id: Option<i64>,
     pub code: String,
     pub name: String,
@@ -318,7 +328,9 @@ pub struct McpServerSaveReq {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct McpServerVO {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str")]
     pub id: i64,
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str")]
     pub tenant_id: i64,
     pub code: String,
     pub name: String,
@@ -356,6 +368,7 @@ impl From<AiMcpServer> for McpServerVO {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RouteEvalCaseSaveReq {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub id: Option<i64>,
     pub question: String,
     pub expected_agent_code: Option<String>,
@@ -367,13 +380,17 @@ pub struct RouteEvalCaseSaveReq {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RunStreamReq {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub agent_id: Option<i64>,
     pub agent_code: Option<String>,
     pub message: String,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub kb_id: Option<i64>,
     pub session_id: Option<String>,
     pub history: Option<Vec<ChatHistoryMsg>>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     pub max_steps: Option<i32>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     pub token_budget: Option<i32>,
 }
 
@@ -387,8 +404,11 @@ pub struct ChatHistoryMsg {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RunApproveReq {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub run_id: i64,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub step_id: Option<i64>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     pub step_no: Option<i32>,
     pub approved: bool,
     pub comment: Option<String>,
@@ -397,12 +417,14 @@ pub struct RunApproveReq {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RunCancelReq {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub run_id: i64,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RunStepsReq {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub run_id: i64,
 }
 

@@ -104,6 +104,7 @@ pub struct ProfileUpdateRequest {
     pub phone: Option<String>,
     pub email: Option<String>,
     pub avatar: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i8_flex")]
     pub gender: Option<i8>,
 }
 

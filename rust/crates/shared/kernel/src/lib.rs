@@ -743,6 +743,11 @@ pub fn de_opt_i8_flex<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<i
     }
 }
 
+/// 将数字或数字字符串反序列化为 `i8`。
+pub fn de_i8_flex<'de, D: serde::Deserializer<'de>>(d: D) -> Result<i8, D::Error> {
+    de_opt_i8_flex(d)?.ok_or_else(|| serde::de::Error::custom("missing required i8"))
+}
+
 /// 将空字符串 Query/JSON 参数反序列化为 `None`，否则解析为 `i32`。
 pub fn de_opt_i32_flex<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<i32>, D::Error> {
     let opt = Option::<serde_json::Value>::deserialize(d)?;
@@ -763,6 +768,11 @@ pub fn de_opt_i32_flex<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<
         }
         _ => Err(serde::de::Error::custom("invalid i32")),
     }
+}
+
+/// 将数字或数字字符串反序列化为 `i32`。
+pub fn de_i32_flex<'de, D: serde::Deserializer<'de>>(d: D) -> Result<i32, D::Error> {
+    de_opt_i32_flex(d)?.ok_or_else(|| serde::de::Error::custom("missing required i32"))
 }
 
 pub fn bytes_to_lower_hex(bytes: &[u8]) -> String {

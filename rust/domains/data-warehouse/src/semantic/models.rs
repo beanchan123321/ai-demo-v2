@@ -157,12 +157,14 @@ fn default_route_type() -> String { "SEMANTIC".to_string() }
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SemIdReq {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub id: i64,
 }
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct InitFromDatasetReq {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub dataset_id: i64,
     pub model_code: Option<String>,
     pub model_name: Option<String>,
@@ -186,6 +188,7 @@ pub struct ModelQueryReq {
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DimensionQueryReq {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub model_id: Option<i64>,
     pub keyword: Option<String>,
     pub status: Option<String>,
@@ -194,6 +197,7 @@ pub struct DimensionQueryReq {
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MetricQueryReq {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub model_id: Option<i64>,
     pub keyword: Option<String>,
     pub approval_status: Option<String>,
@@ -202,6 +206,7 @@ pub struct MetricQueryReq {
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RelationQueryReq {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub model_id: Option<i64>,
     pub status: Option<String>,
 }
@@ -217,6 +222,7 @@ pub struct GoldenQaQueryReq {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ApprovalReq {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub id: i64,
     pub target_status: String,
 }
@@ -224,6 +230,7 @@ pub struct ApprovalReq {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RelationStatusReq {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub id: i64,
     pub status: String,
 }
@@ -305,6 +312,7 @@ pub struct MqlSortItem {
 #[serde(rename_all = "camelCase")]
 pub struct MqlExecuteReq {
     pub mql: Option<MqlQuery>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub user_id: Option<i64>,
     pub trace_id: Option<String>,
 }
@@ -313,6 +321,7 @@ pub struct MqlExecuteReq {
 #[serde(rename_all = "camelCase")]
 pub struct AskSemanticReq {
     pub question: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub user_id: Option<i64>,
     pub trace_id: Option<String>,
 }
@@ -324,7 +333,9 @@ pub struct DrilldownRequest {
     #[serde(default)]
     pub filters: Vec<MqlFilterItem>,
     pub time_range: Option<MqlTimeRange>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub limit: Option<i64>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub user_id: Option<i64>,
     pub trace_id: Option<String>,
 }

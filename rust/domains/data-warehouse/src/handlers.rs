@@ -1059,6 +1059,7 @@ async fn internal_semantic_roles(
 #[derive(Debug, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct SourceColumnsQuerySo {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     datasource_id: i64,
     table_name: String,
     target_table: Option<String>,

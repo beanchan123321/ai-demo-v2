@@ -195,8 +195,11 @@ struct MessagePageQuery {
     page_num: i64,
     #[serde(default = "default_size")]
     page_size: i64,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i8_flex")]
     read_flag: Option<i8>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_str_non_empty")]
     msg_type: Option<String>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_str_non_empty")]
     ref_type: Option<String>,
     exclude_restart: Option<bool>,
     unexpired: Option<bool>,
@@ -212,7 +215,9 @@ fn default_size() -> i64 {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct MessageDeleteRequest {
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     id: Option<i64>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_vec_i64_flex")]
     ids: Option<Vec<i64>>,
 }
 
