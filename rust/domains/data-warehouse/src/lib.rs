@@ -6,6 +6,7 @@ pub mod config;
 pub mod crypto;
 pub mod dataset_service;
 pub mod datasource_service;
+pub mod entity;
 pub mod handlers;
 pub mod models;
 pub mod ops_service;
@@ -15,12 +16,13 @@ pub mod semantic;
 pub mod sql_guard;
 
 pub use cdc_sync::{run_cdc_monitor_loop, CdcAndStreamSyncEngine};
-pub use config::{CdcEngineConfig, DataWarehouseDomainConfig, DorisConfig, SeaTunnelConfig};
+pub use config::{CdcEngineConfig, DataWarehouseDomainConfig, DorisConfig, EntityGraphConfig, SeaTunnelConfig};
 pub use handlers::data_warehouse_router;
 
 use crate::crypto::DatasourceConfigCipher;
 use crate::dataset_service::DatasetService;
 use crate::datasource_service::DatasourceService;
+use crate::entity::{EntityResolver, EntityService};
 use crate::ops_service::OpsService;
 use crate::provider::DatasourceProvider;
 use crate::query_service::QueryAndIntelService;
@@ -41,6 +43,8 @@ pub struct DataWarehouseState {
     pub ops: Arc<OpsService>,
     pub sync_engine: Arc<CdcAndStreamSyncEngine>,
     pub semantic: Arc<SemanticService>,
+    pub entity: Arc<EntityService>,
+    pub resolver: Arc<EntityResolver>,
 }
 
 pub fn init_data_warehouse(
@@ -65,10 +69,20 @@ pub fn init_data_warehouse(
         cfg_arc.clone(),
         internal_auth_arc.clone(),
     ));
+    let resolver = Arc::new(EntityResolver::new(db.clone(), cfg_arc.clone()));
+    let entity = Arc::new(EntityService::new(
+        db.clone(),
+        dataset.clone(),
+        provider.clone(),
+        resolver.clone(),
+        cfg_arc.clone(),
+        internal_auth_arc.clone(),
+    ));
     let query_intel = Arc::new(QueryAndIntelService::new(
         db.clone(),
         dataset.clone(),
         provider.clone(),
+        resolver.clone(),
         cfg_arc.clone(),
         internal_auth_arc.clone(),
     ));
@@ -106,5 +120,7 @@ pub fn init_data_warehouse(
         ops,
         sync_engine,
         semantic,
+        entity,
+        resolver,
     })
 }

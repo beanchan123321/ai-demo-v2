@@ -3,9 +3,14 @@
 
 use crate::config::DataWarehouseDomainConfig;
 use crate::dataset_service::DatasetService;
+use crate::entity::resolver::build_entity_projected_from;
+use crate::entity::{
+    build_filter_clause_with_entity, parse_custom_filter, sql_literal, DatasetEntityMap,
+    EntityResolutionFieldInfo, EntityResolutionInfo, EntityResolver, ParsedCustomFilter,
+};
 use crate::models::{
     ChartDataRequest, ChartDataVO, DatasetUserContext, DwDatasetDigest, DwDatasetFieldMeta,
-    DwDatasetRecommend, FilterSpec, QueryRequest, QueryResponse,
+    DwDatasetRecommend, QueryRequest, QueryResponse,
 };
 use crate::provider::DatasourceProvider;
 use crate::sql_guard::{BiSqlValidator, SemanticRoleResolver, SqlParamInjector};
@@ -15,7 +20,7 @@ use jsonwebtoken::{decode, Algorithm, DecodingKey, Validation};
 use moka::future::Cache;
 use serde_json::{json, Value};
 use sqlx::{MySql, MySqlPool, QueryBuilder};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::RwLock;
@@ -42,6 +47,7 @@ pub struct QueryAndIntelService {
     db: MySqlPool,
     dataset_service: Arc<DatasetService>,
     provider: Arc<DatasourceProvider>,
+    resolver: Arc<EntityResolver>,
     cfg: Arc<DataWarehouseDomainConfig>,
     internal_auth: Arc<InternalAuthConfig>,
     http: reqwest::Client,
@@ -54,6 +60,7 @@ impl QueryAndIntelService {
         db: MySqlPool,
         dataset_service: Arc<DatasetService>,
         provider: Arc<DatasourceProvider>,
+        resolver: Arc<EntityResolver>,
         cfg: Arc<DataWarehouseDomainConfig>,
         internal_auth: Arc<InternalAuthConfig>,
     ) -> Self {
@@ -66,6 +73,7 @@ impl QueryAndIntelService {
             db,
             dataset_service,
             provider,
+            resolver,
             cfg,
             internal_auth,
             http,
@@ -266,64 +274,28 @@ impl QueryAndIntelService {
             .resolve_dataset_source_with_params(table_id, req.params.as_ref(), eff_uid, eff_uname)
             .await?;
 
-        let mut select_items: Vec<String> = Vec::new();
-        let mut group_items: Vec<String> = Vec::new();
-
-        if let Some(x_val) = &req.x_axis {
-            for col in extract_axis_fields(x_val) {
-                let q = BiSqlValidator::quote_ident(&col)?;
-                select_items.push(q.clone());
-                group_items.push(q);
-            }
-        }
-        if let Some(y_val) = &req.y_axis {
-            for (col, agg, alias) in extract_metric_axes(y_val) {
-                let q = BiSqlValidator::quote_ident(&col)?;
-                let safe_agg = normalize_agg_fn(agg.as_deref());
-                let expr = if safe_agg == "COUNT_DISTINCT" {
-                    format!("COUNT(DISTINCT {})", q)
-                } else {
-                    format!("{}({})", safe_agg, q)
-                };
-                if let Some(al) = alias {
-                    let qa = BiSqlValidator::quote_ident(&al)?;
-                    select_items.push(format!("{} AS {}", expr, qa));
-                } else {
-                    select_items.push(format!("{} AS {}", expr, q));
-                }
-            }
-        }
-
-        if select_items.is_empty() {
-            select_items.push("*".to_string());
-        }
-
-        let mut sql = format!("SELECT {} FROM {}", select_items.join(", "), from_expr);
-        if let Some(cf) = req
-            .custom_filter
+        let resolve_enabled = req.entity_resolve.unwrap_or(true);
+        let entity_map_arc = if resolve_enabled {
+            Some(self.resolver.load_dataset_map(table_id).await?)
+        } else {
+            None
+        };
+        let active_map = entity_map_arc
             .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-        {
-            let injected_cf = SqlParamInjector::inject(cf, req.params.as_ref(), eff_uid, eff_uname)?;
-            BiSqlValidator::validate_calc_expression(&injected_cf)?;
-            sql.push_str(" WHERE ");
-            sql.push_str(&injected_cf);
-        }
-        if !group_items.is_empty() && req.y_axis.is_some() {
-            sql.push_str(" GROUP BY ");
-            sql.push_str(&group_items.join(", "));
-        }
+            .filter(|m| !m.is_empty());
 
         let default_cnt = self.cfg.chart_default_result_count.max(1);
         let max_cnt = self.cfg.chart_max_result_count.max(default_cnt);
-        let limit = req.result_count.unwrap_or(default_cnt).clamp(1, max_cnt);
-        let offset = req.offset.unwrap_or(0).max(0);
-        if offset > 0 {
-            sql.push_str(&format!(" LIMIT {} OFFSET {}", limit, offset));
-        } else {
-            sql.push_str(&format!(" LIMIT {}", limit));
-        }
+        let (sql, entity_resolution) = build_chart_data_sql(
+            &from_expr,
+            &req,
+            eff_uid,
+            eff_uname,
+            active_map,
+            self.resolver.max_inline_aliases(),
+            default_cnt,
+            max_cnt,
+        )?;
 
         let res = self.provider.execute_select(&pool, &sql, None).await?;
         Ok(ChartDataVO {
@@ -331,6 +303,7 @@ impl QueryAndIntelService {
             data: res.rows,
             total: res.total,
             sql: res.sql,
+            entity_resolution,
         })
     }
 
@@ -342,117 +315,22 @@ impl QueryAndIntelService {
             .resolve_dataset_source(req.dataset_id)
             .await?;
 
-        let mut select_parts: Vec<String> = Vec::new();
-        let mut group_parts: Vec<String> = Vec::new();
-
-        if let Some(groups) = &req.groups {
-            for g in groups {
-                let qf = BiSqlValidator::quote_ident(&g.field)?;
-                let expr = match g
-                    .time_trunc
-                    .as_deref()
-                    .map(|s| s.trim().to_ascii_uppercase())
-                    .as_deref()
-                {
-                    Some("YEAR") => format!("DATE_FORMAT({}, '%Y')", qf),
-                    Some("MONTH") => format!("DATE_FORMAT({}, '%Y-%m')", qf),
-                    Some("DAY") => format!("DATE_FORMAT({}, '%Y-%m-%d')", qf),
-                    Some("HOUR") => format!("DATE_FORMAT({}, '%Y-%m-%d %H:00:00')", qf),
-                    _ => qf.clone(),
-                };
-                select_parts.push(format!("{} AS {}", expr, qf));
-                group_parts.push(expr);
-            }
-        }
-
-        if let Some(metrics) = &req.metrics {
-            for m in metrics {
-                let fn_name = normalize_agg_fn(m.function.as_deref());
-                let expr = match m.field.as_deref().map(str::trim).filter(|s| !s.is_empty() && *s != "*") {
-                    Some(f) => {
-                        let qf = BiSqlValidator::quote_ident(f)?;
-                        if fn_name == "COUNT_DISTINCT" {
-                            format!("COUNT(DISTINCT {})", qf)
-                        } else {
-                            format!("{}({})", fn_name, qf)
-                        }
-                    }
-                    None => "COUNT(*)".to_string(),
-                };
-                if let Some(al) = m.alias.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-                    let qa = BiSqlValidator::quote_ident(al)?;
-                    select_parts.push(format!("{} AS {}", expr, qa));
-                } else {
-                    select_parts.push(expr);
-                }
-            }
-        }
-
-        if select_parts.is_empty() {
-            if let Some(fields) = &req.fields {
-                for f in fields {
-                    let qf = BiSqlValidator::quote_ident(&f.field)?;
-                    if let Some(al) = f.alias.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-                        let qa = BiSqlValidator::quote_ident(al)?;
-                        select_parts.push(format!("{} AS {}", qf, qa));
-                    } else {
-                        select_parts.push(qf);
-                    }
-                }
-            }
-        }
-        if select_parts.is_empty() {
-            select_parts.push("*".to_string());
-        }
-
-        let mut sql = format!("SELECT {} FROM {}", select_parts.join(", "), from_expr);
-
-        if let Some(filters) = &req.filters {
-            let mut conds = Vec::new();
-            for f in filters {
-                if let Some(c) = build_filter_clause(f)? {
-                    conds.push(c);
-                }
-            }
-            if !conds.is_empty() {
-                sql.push_str(" WHERE ");
-                sql.push_str(&conds.join(" AND "));
-            }
-        }
-
-        if !group_parts.is_empty() {
-            sql.push_str(" GROUP BY ");
-            sql.push_str(&group_parts.join(", "));
-        }
-
-        if let Some(orders) = &req.orders {
-            let mut ord_parts = Vec::new();
-            for o in orders {
-                let qf = BiSqlValidator::quote_ident(&o.field)?;
-                let dir = match o
-                    .direction
-                    .as_deref()
-                    .map(|s| s.trim().to_ascii_uppercase())
-                    .as_deref()
-                {
-                    Some("DESC") => "DESC",
-                    _ => "ASC",
-                };
-                ord_parts.push(format!("{} {}", qf, dir));
-            }
-            if !ord_parts.is_empty() {
-                sql.push_str(" ORDER BY ");
-                sql.push_str(&ord_parts.join(", "));
-            }
-        }
-
-        let limit = req.limit.unwrap_or(100).clamp(1, 5000);
-        let offset = req.offset.unwrap_or(0).max(0);
-        if offset > 0 {
-            sql.push_str(&format!(" LIMIT {} OFFSET {}", limit, offset));
+        let resolve_enabled = req.entity_resolve.unwrap_or(true);
+        let entity_map_arc = if resolve_enabled {
+            Some(self.resolver.load_dataset_map(req.dataset_id).await?)
         } else {
-            sql.push_str(&format!(" LIMIT {}", limit));
-        }
+            None
+        };
+        let active_map = entity_map_arc
+            .as_deref()
+            .filter(|m| !m.is_empty());
+
+        let (sql, entity_resolution) = build_ai_query_sql(
+            &from_expr,
+            &req,
+            active_map,
+            self.resolver.max_inline_aliases(),
+        )?;
 
         let explain_plan = if req.explain {
             Some(self.provider.execute_explain(&pool, &sql).await?)
@@ -462,12 +340,11 @@ impl QueryAndIntelService {
 
         let res = self.provider.execute_select(&pool, &sql, None).await?;
         let summary_text = if req.summary {
-            Some(format!(
-                "数据集 {} 返回 {} 行、{} 列（{}）",
+            Some(format_ai_query_summary(
                 req.dataset_id,
                 res.total,
-                res.columns.len(),
-                res.columns.join(", ")
+                &res.columns,
+                entity_resolution.as_ref(),
             ))
         } else {
             None
@@ -481,6 +358,7 @@ impl QueryAndIntelService {
             sql: res.sql,
             explain_plan,
             summary_text,
+            entity_resolution,
         })
     }
 
@@ -1236,65 +1114,330 @@ fn normalize_agg_fn(raw: Option<&str>) -> &'static str {
     }
 }
 
-fn build_filter_clause(f: &FilterSpec) -> Result<Option<String>, GatewayError> {
-    let qf = BiSqlValidator::quote_ident(&f.field)?;
-    let op = f
-        .op
-        .as_deref()
-        .unwrap_or("=")
-        .trim()
-        .to_ascii_uppercase();
-    match op.as_str() {
-        "IS_NULL" | "IS NULL" => Ok(Some(format!("{} IS NULL", qf))),
-        "IS_NOT_NULL" | "IS NOT NULL" => Ok(Some(format!("{} IS NOT NULL", qf))),
-        "IN" | "NOT_IN" | "NOT IN" => {
-            let kw = if op.starts_with("NOT") { "NOT IN" } else { "IN" };
-            let vals = match &f.value {
-                Some(Value::Array(arr)) if !arr.is_empty() => arr
-                    .iter()
-                    .map(sql_literal)
-                    .collect::<Vec<_>>()
-                    .join(", "),
-                Some(v) => sql_literal(v),
-                None => return Ok(None),
-            };
-            Ok(Some(format!("{} {} ({})", qf, kw, vals)))
+fn build_entity_resolution_info(
+    entity_map: Option<&DatasetEntityMap>,
+    applied_fields: &HashSet<String>,
+    warnings: Vec<String>,
+) -> Option<EntityResolutionInfo> {
+    let mut fields: Vec<EntityResolutionFieldInfo> = Vec::new();
+    if let Some(emap) = entity_map {
+        let mut sorted_keys: Vec<&String> = applied_fields.iter().collect();
+        sorted_keys.sort();
+        for key in sorted_keys {
+            if let Some(fm) = emap.fields.get(key) {
+                fields.push(EntityResolutionFieldInfo {
+                    field: key.clone(),
+                    entity_type: fm.type_name.clone(),
+                    alias_count: fm.total_confirmed_aliases(),
+                });
+            }
         }
-        "BETWEEN" => {
-            let (Some(v1), Some(v2)) = (&f.value, &f.value2) else {
-                return Ok(None);
-            };
-            Ok(Some(format!(
-                "{} BETWEEN {} AND {}",
-                qf,
-                sql_literal(v1),
-                sql_literal(v2)
-            )))
-        }
-        "LIKE" | "CONTAINS" => {
-            let Some(v) = &f.value else { return Ok(None) };
-            let s = v.as_str().map(ToString::to_string).unwrap_or_else(|| v.to_string());
-            let escaped = s.replace('\'', "''");
-            Ok(Some(format!("{} LIKE '%{}%'", qf, escaped)))
-        }
-        "=" | "EQ" => Ok(f.value.as_ref().map(|v| format!("{} = {}", qf, sql_literal(v)))),
-        "!=" | "<>" | "NE" => Ok(f.value.as_ref().map(|v| format!("{} <> {}", qf, sql_literal(v)))),
-        ">" | "GT" => Ok(f.value.as_ref().map(|v| format!("{} > {}", qf, sql_literal(v)))),
-        ">=" | "GTE" => Ok(f.value.as_ref().map(|v| format!("{} >= {}", qf, sql_literal(v)))),
-        "<" | "LT" => Ok(f.value.as_ref().map(|v| format!("{} < {}", qf, sql_literal(v)))),
-        "<=" | "LTE" => Ok(f.value.as_ref().map(|v| format!("{} <= {}", qf, sql_literal(v)))),
-        other => Err(GatewayError::BadRequest(format!("不支持的过滤操作符: {}", other))),
+    }
+    let applied = !fields.is_empty();
+    if !applied && warnings.is_empty() {
+        None
+    } else {
+        Some(EntityResolutionInfo {
+            applied,
+            fields,
+            warnings,
+        })
     }
 }
 
-fn sql_literal(v: &Value) -> String {
-    match v {
-        Value::Null => "NULL".to_string(),
-        Value::Bool(b) => if *b { "1" } else { "0" }.to_string(),
-        Value::Number(n) => n.to_string(),
-        Value::String(s) => format!("'{}'", s.replace('\'', "''")),
-        other => format!("'{}'", other.to_string().replace('\'', "''")),
+fn format_ai_query_summary(
+    dataset_id: i64,
+    total: i64,
+    columns: &[String],
+    entity_resolution: Option<&EntityResolutionInfo>,
+) -> String {
+    let mut text = format!(
+        "数据集 {} 返回 {} 行、{} 列（{}）",
+        dataset_id,
+        total,
+        columns.len(),
+        columns.join(", ")
+    );
+    if let Some(info) = entity_resolution {
+        if info.applied && !info.fields.is_empty() {
+            let desc = info
+                .fields
+                .iter()
+                .map(|f| format!("{}({} 个别名)", f.entity_type, f.alias_count))
+                .collect::<Vec<_>>()
+                .join("、");
+            text.push_str(&format!("；已按标准实体合并：{}", desc));
+        }
     }
+    text
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn build_chart_data_sql(
+    from_expr: &str,
+    req: &ChartDataRequest,
+    eff_uid: Option<i64>,
+    eff_uname: Option<&str>,
+    entity_map: Option<&DatasetEntityMap>,
+    max_inline_aliases: usize,
+    default_cnt: i32,
+    max_cnt: i32,
+) -> Result<(String, Option<EntityResolutionInfo>), GatewayError> {
+    let mut select_items: Vec<String> = Vec::new();
+    let mut group_items: Vec<String> = Vec::new();
+    let mut needed_cols: Vec<String> = Vec::new();
+
+    if let Some(x_val) = &req.x_axis {
+        for col in extract_axis_fields(x_val) {
+            let q = BiSqlValidator::quote_ident(&col)?;
+            select_items.push(q.clone());
+            group_items.push(q);
+            needed_cols.push(col);
+        }
+    }
+    if let Some(y_val) = &req.y_axis {
+        for (col, agg, alias) in extract_metric_axes(y_val) {
+            let q = BiSqlValidator::quote_ident(&col)?;
+            let safe_agg = normalize_agg_fn(agg.as_deref());
+            let expr = if safe_agg == "COUNT_DISTINCT" {
+                format!("COUNT(DISTINCT {})", q)
+            } else {
+                format!("{}({})", safe_agg, q)
+            };
+            if let Some(al) = alias {
+                let qa = BiSqlValidator::quote_ident(&al)?;
+                select_items.push(format!("{} AS {}", expr, qa));
+            } else {
+                select_items.push(format!("{} AS {}", expr, q));
+            }
+            needed_cols.push(col);
+        }
+    }
+
+    if select_items.is_empty() {
+        select_items.push("*".to_string());
+    }
+
+    let mut where_clauses: Vec<String> = Vec::new();
+    let mut applied_fields: HashSet<String> = HashSet::new();
+    let mut warnings: Vec<String> = Vec::new();
+
+    if let Some(cf) = req
+        .custom_filter
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        match parse_custom_filter(cf)? {
+            ParsedCustomFilter::Empty => {}
+            ParsedCustomFilter::Structured(specs) => {
+                for spec in &specs {
+                    if let Some(clause) =
+                        build_filter_clause_with_entity(spec, entity_map, &mut applied_fields)?
+                    {
+                        where_clauses.push(clause);
+                    }
+                }
+            }
+            ParsedCustomFilter::LegacySql(raw_sql) => {
+                let injected_cf =
+                    SqlParamInjector::inject(&raw_sql, req.params.as_ref(), eff_uid, eff_uname)?;
+                BiSqlValidator::validate_calc_expression(&injected_cf)?;
+                where_clauses.push(injected_cf);
+                if entity_map.is_some() {
+                    warnings.push("旧版 SQL 片段过滤未做实体展开".to_string());
+                }
+            }
+        }
+    }
+
+    let (effective_from, wrapped) = if let Some(emap) = entity_map {
+        let (eff_from, projected_applied, proj_warnings, is_wrapped) =
+            build_entity_projected_from(
+                from_expr,
+                &needed_cols,
+                &where_clauses,
+                emap,
+                max_inline_aliases,
+            )?;
+        applied_fields.extend(projected_applied);
+        warnings.extend(proj_warnings);
+        (eff_from, is_wrapped)
+    } else {
+        (from_expr.to_string(), false)
+    };
+
+    let mut sql = format!("SELECT {} FROM {}", select_items.join(", "), effective_from);
+    if !wrapped && !where_clauses.is_empty() {
+        sql.push_str(" WHERE ");
+        sql.push_str(&where_clauses.join(" AND "));
+    }
+    if !group_items.is_empty() && req.y_axis.is_some() {
+        sql.push_str(" GROUP BY ");
+        sql.push_str(&group_items.join(", "));
+    }
+
+    let limit = req.result_count.unwrap_or(default_cnt).clamp(1, max_cnt);
+    let offset = req.offset.unwrap_or(0).max(0);
+    if offset > 0 {
+        sql.push_str(&format!(" LIMIT {} OFFSET {}", limit, offset));
+    } else {
+        sql.push_str(&format!(" LIMIT {}", limit));
+    }
+
+    let entity_resolution = build_entity_resolution_info(entity_map, &applied_fields, warnings);
+    Ok((sql, entity_resolution))
+}
+
+pub(crate) fn build_ai_query_sql(
+    from_expr: &str,
+    req: &QueryRequest,
+    entity_map: Option<&DatasetEntityMap>,
+    max_inline_aliases: usize,
+) -> Result<(String, Option<EntityResolutionInfo>), GatewayError> {
+    let mut select_parts: Vec<String> = Vec::new();
+    let mut group_parts: Vec<String> = Vec::new();
+    let mut needed_cols: Vec<String> = Vec::new();
+
+    if let Some(groups) = &req.groups {
+        for g in groups {
+            let qf = BiSqlValidator::quote_ident(&g.field)?;
+            let expr = match g
+                .time_trunc
+                .as_deref()
+                .map(|s| s.trim().to_ascii_uppercase())
+                .as_deref()
+            {
+                Some("YEAR") => format!("DATE_FORMAT({}, '%Y')", qf),
+                Some("MONTH") => format!("DATE_FORMAT({}, '%Y-%m')", qf),
+                Some("DAY") => format!("DATE_FORMAT({}, '%Y-%m-%d')", qf),
+                Some("HOUR") => format!("DATE_FORMAT({}, '%Y-%m-%d %H:00:00')", qf),
+                _ => qf.clone(),
+            };
+            select_parts.push(format!("{} AS {}", expr, qf));
+            group_parts.push(expr);
+            needed_cols.push(g.field.clone());
+        }
+    }
+
+    if let Some(metrics) = &req.metrics {
+        for m in metrics {
+            let fn_name = normalize_agg_fn(m.function.as_deref());
+            let expr = match m
+                .field
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty() && *s != "*")
+            {
+                Some(f) => {
+                    let qf = BiSqlValidator::quote_ident(f)?;
+                    needed_cols.push(f.to_string());
+                    if fn_name == "COUNT_DISTINCT" {
+                        format!("COUNT(DISTINCT {})", qf)
+                    } else {
+                        format!("{}({})", fn_name, qf)
+                    }
+                }
+                None => "COUNT(*)".to_string(),
+            };
+            if let Some(al) = m.alias.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                let qa = BiSqlValidator::quote_ident(al)?;
+                select_parts.push(format!("{} AS {}", expr, qa));
+            } else {
+                select_parts.push(expr);
+            }
+        }
+    }
+
+    if select_parts.is_empty() {
+        if let Some(fields) = &req.fields {
+            for f in fields {
+                let qf = BiSqlValidator::quote_ident(&f.field)?;
+                needed_cols.push(f.field.clone());
+                if let Some(al) = f.alias.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                    let qa = BiSqlValidator::quote_ident(al)?;
+                    select_parts.push(format!("{} AS {}", qf, qa));
+                } else {
+                    select_parts.push(qf);
+                }
+            }
+        }
+    }
+    if select_parts.is_empty() {
+        select_parts.push("*".to_string());
+    }
+
+    let mut where_clauses: Vec<String> = Vec::new();
+    let mut applied_fields: HashSet<String> = HashSet::new();
+    let mut warnings: Vec<String> = Vec::new();
+
+    if let Some(filters) = &req.filters {
+        for f in filters {
+            if let Some(c) = build_filter_clause_with_entity(f, entity_map, &mut applied_fields)? {
+                where_clauses.push(c);
+            }
+        }
+    }
+
+    let (effective_from, wrapped) = if let Some(emap) = entity_map {
+        let (eff_from, projected_applied, proj_warnings, is_wrapped) =
+            build_entity_projected_from(
+                from_expr,
+                &needed_cols,
+                &where_clauses,
+                emap,
+                max_inline_aliases,
+            )?;
+        applied_fields.extend(projected_applied);
+        warnings.extend(proj_warnings);
+        (eff_from, is_wrapped)
+    } else {
+        (from_expr.to_string(), false)
+    };
+
+    let mut sql = format!("SELECT {} FROM {}", select_parts.join(", "), effective_from);
+
+    if !wrapped && !where_clauses.is_empty() {
+        sql.push_str(" WHERE ");
+        sql.push_str(&where_clauses.join(" AND "));
+    }
+
+    if !group_parts.is_empty() {
+        sql.push_str(" GROUP BY ");
+        sql.push_str(&group_parts.join(", "));
+    }
+
+    if let Some(orders) = &req.orders {
+        let mut ord_parts = Vec::new();
+        for o in orders {
+            let qf = BiSqlValidator::quote_ident(&o.field)?;
+            let dir = match o
+                .direction
+                .as_deref()
+                .map(|s| s.trim().to_ascii_uppercase())
+                .as_deref()
+            {
+                Some("DESC") => "DESC",
+                _ => "ASC",
+            };
+            ord_parts.push(format!("{} {}", qf, dir));
+        }
+        if !ord_parts.is_empty() {
+            sql.push_str(" ORDER BY ");
+            sql.push_str(&ord_parts.join(", "));
+        }
+    }
+
+    let limit = req.limit.unwrap_or(100).clamp(1, 5000);
+    let offset = req.offset.unwrap_or(0).max(0);
+    if offset > 0 {
+        sql.push_str(&format!(" LIMIT {} OFFSET {}", limit, offset));
+    } else {
+        sql.push_str(&format!(" LIMIT {}", limit));
+    }
+
+    let entity_resolution = build_entity_resolution_info(entity_map, &applied_fields, warnings);
+    Ok((sql, entity_resolution))
 }
 
 fn json_field_as_text(body: &Value, key: &str) -> Option<String> {
@@ -1330,4 +1473,223 @@ pub fn extract_optional_dataset_id(body: &Value) -> Option<i64> {
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::entity::model::NormalizeRule;
+    use crate::entity::FieldEntityMap;
+    use crate::models::{AggregateSpec, FilterSpec, GroupBySpec, OrderBySpec};
+
+    fn sample_entity_map() -> DatasetEntityMap {
+        let mut alias_to_canonical = HashMap::new();
+        alias_to_canonical.insert("国网总部".to_string(), "国家电网有限公司".to_string());
+        alias_to_canonical.insert("国家电网中心".to_string(), "国家电网有限公司".to_string());
+        alias_to_canonical.insert("国家电网有限公司".to_string(), "国家电网有限公司".to_string());
+
+        let mut canonical_to_aliases = HashMap::new();
+        canonical_to_aliases.insert(
+            "国家电网有限公司".to_string(),
+            vec![
+                "国家电网中心".to_string(),
+                "国家电网有限公司".to_string(),
+                "国网总部".to_string(),
+            ],
+        );
+
+        let mut normalized_to_canonical = HashMap::new();
+        normalized_to_canonical.insert("国网总部".to_string(), "国家电网有限公司".to_string());
+        normalized_to_canonical.insert("国家电网中心".to_string(), "国家电网有限公司".to_string());
+        normalized_to_canonical.insert("国家电网".to_string(), "国家电网有限公司".to_string());
+
+        let fm = FieldEntityMap {
+            type_id: 1,
+            type_code: "org".to_string(),
+            type_name: "单位".to_string(),
+            normalize_rule: NormalizeRule::default(),
+            alias_to_canonical,
+            canonical_to_aliases,
+            normalized_to_canonical,
+        };
+
+        let mut fields = HashMap::new();
+        fields.insert("party_a".to_string(), fm);
+        DatasetEntityMap { fields, version: 1 }
+    }
+
+    #[test]
+    fn chart_data_sql_projects_case_and_expands_json_custom_filter() {
+        let emap = sample_entity_map();
+        let req = ChartDataRequest {
+            chart_id: None,
+            table_id: Some(100),
+            chart_type: Some("bar".to_string()),
+            x_axis: Some(json!([{ "originName": "party_a" }])),
+            y_axis: Some(json!([{ "originName": "amount", "summary": "SUM", "alias": "total_amount" }])),
+            custom_filter: Some(
+                json!([{ "originName": "party_a", "operator": "=", "value": "国网总部" }]).to_string(),
+            ),
+            result_count: Some(100),
+            offset: Some(0),
+            params: None,
+            user_context: None,
+            entity_resolve: None,
+        };
+
+        let (sql, info) = build_chart_data_sql(
+            "`dw_contracts`",
+            &req,
+            None,
+            None,
+            Some(&emap),
+            2000,
+            1000,
+            10000,
+        )
+        .expect("build_chart_data_sql should succeed");
+
+        assert_eq!(
+            sql,
+            "SELECT `party_a`, SUM(`amount`) AS `total_amount` FROM (SELECT CASE `party_a` WHEN '国家电网中心' THEN '国家电网有限公司' WHEN '国网总部' THEN '国家电网有限公司' ELSE `party_a` END AS `party_a`, `amount` FROM `dw_contracts` WHERE `party_a` IN ('国家电网中心', '国家电网有限公司', '国网总部')) AS _ent GROUP BY `party_a` LIMIT 100"
+        );
+        let info = info.expect("entity_resolution should be Some");
+        assert!(info.applied);
+        assert!(info.warnings.is_empty());
+        assert_eq!(info.fields.len(), 1);
+        assert_eq!(info.fields[0].field, "party_a");
+        assert_eq!(info.fields[0].entity_type, "单位");
+        assert_eq!(info.fields[0].alias_count, 3);
+    }
+
+    #[test]
+    fn chart_data_sql_disabled_entity_resolve_keeps_raw_sql() {
+        let req = ChartDataRequest {
+            chart_id: None,
+            table_id: Some(100),
+            chart_type: Some("bar".to_string()),
+            x_axis: Some(json!([{ "originName": "party_a" }])),
+            y_axis: Some(json!([{ "originName": "amount", "summary": "SUM" }])),
+            custom_filter: Some(
+                json!([{ "originName": "party_a", "operator": "=", "value": "国网总部" }]).to_string(),
+            ),
+            result_count: Some(50),
+            offset: None,
+            params: None,
+            user_context: None,
+            entity_resolve: Some(false),
+        };
+
+        let (sql, info) = build_chart_data_sql(
+            "`dw_contracts`",
+            &req,
+            None,
+            None,
+            None,
+            2000,
+            1000,
+            10000,
+        )
+        .expect("build_chart_data_sql should succeed");
+
+        assert_eq!(
+            sql,
+            "SELECT `party_a`, SUM(`amount`) AS `amount` FROM `dw_contracts` WHERE `party_a` = '国网总部' GROUP BY `party_a` LIMIT 50"
+        );
+        assert!(info.is_none());
+    }
+
+    #[test]
+    fn chart_data_sql_legacy_sql_custom_filter_records_warning() {
+        let emap = sample_entity_map();
+        let req = ChartDataRequest {
+            chart_id: None,
+            table_id: Some(100),
+            chart_type: Some("bar".to_string()),
+            x_axis: Some(json!([{ "originName": "party_a" }])),
+            y_axis: Some(json!([{ "originName": "amount", "summary": "SUM" }])),
+            custom_filter: Some("amount > 100".to_string()),
+            result_count: Some(20),
+            offset: None,
+            params: None,
+            user_context: None,
+            entity_resolve: Some(true),
+        };
+
+        let (sql, info) = build_chart_data_sql(
+            "`dw_contracts`",
+            &req,
+            None,
+            None,
+            Some(&emap),
+            2000,
+            1000,
+            10000,
+        )
+        .expect("legacy sql filter should succeed");
+
+        assert!(sql.contains("WHERE amount > 100) AS _ent"));
+        let info = info.expect("entity_resolution should be Some");
+        assert!(info.applied);
+        assert!(info
+            .warnings
+            .iter()
+            .any(|w| w.contains("旧版 SQL 片段过滤未做实体展开")));
+    }
+
+    #[test]
+    fn ai_query_sql_projects_case_expands_filter_and_formats_summary() {
+        let emap = sample_entity_map();
+        let req = QueryRequest {
+            dataset_id: 100,
+            fields: None,
+            filters: Some(vec![FilterSpec {
+                field: "party_a".to_string(),
+                op: Some("=".to_string()),
+                value: Some(json!("国网总部")),
+                value2: None,
+            }]),
+            groups: Some(vec![GroupBySpec {
+                field: "party_a".to_string(),
+                time_trunc: None,
+            }]),
+            metrics: Some(vec![
+                AggregateSpec {
+                    function: Some("SUM".to_string()),
+                    field: Some("amount".to_string()),
+                    alias: Some("total_amount".to_string()),
+                },
+                AggregateSpec {
+                    function: Some("COUNT_DISTINCT".to_string()),
+                    field: Some("party_a".to_string()),
+                    alias: Some("unit_cnt".to_string()),
+                },
+            ]),
+            orders: Some(vec![OrderBySpec {
+                field: "total_amount".to_string(),
+                direction: Some("DESC".to_string()),
+            }]),
+            offset: None,
+            limit: Some(100),
+            explain: false,
+            profile: false,
+            summary: true,
+            entity_resolve: Some(true),
+        };
+
+        let (sql, info) =
+            build_ai_query_sql("`dw_contracts`", &req, Some(&emap), 2000).expect("ai_query sql");
+
+        assert_eq!(
+            sql,
+            "SELECT `party_a` AS `party_a`, SUM(`amount`) AS `total_amount`, COUNT(DISTINCT `party_a`) AS `unit_cnt` FROM (SELECT CASE `party_a` WHEN '国家电网中心' THEN '国家电网有限公司' WHEN '国网总部' THEN '国家电网有限公司' ELSE `party_a` END AS `party_a`, `amount` FROM `dw_contracts` WHERE `party_a` IN ('国家电网中心', '国家电网有限公司', '国网总部')) AS _ent GROUP BY `party_a` ORDER BY `total_amount` DESC LIMIT 100"
+        );
+        let summary = format_ai_query_summary(
+            100,
+            1,
+            &["party_a".to_string(), "total_amount".to_string()],
+            info.as_ref(),
+        );
+        assert!(summary.contains("已按标准实体合并：单位(3 个别名)"));
+    }
 }

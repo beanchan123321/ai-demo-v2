@@ -31,6 +31,12 @@ export default {
       component: './MaterializedList',
       meta: { title: '物化表配置', perm: 'warehouse:materialized:manage' }
     },
+    {
+      path: 'warehouse/entity',
+      name: 'data-warehouse-EntityGraph',
+      component: './EntityGraph',
+      meta: { title: '数据图谱', perm: 'warehouse:entity:manage' }
+    },
     { path: '/warehouse', redirect: 'warehouse/datasource' },
   ]
 }

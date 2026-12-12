@@ -157,6 +157,8 @@ pub fn data_warehouse_router(state: DataWarehouseState) -> Router {
         .route("/api/warehouse/semantic/query/sync-replay", post(sem_replay_pending_sync))
         .route("/internal/warehouse/semantic/mql", post(sem_internal_execute_mql))
         .route("/internal/warehouse/semantic/drilldown", post(sem_internal_drilldown))
+        // 16. EntityGraphController (26)
+        .merge(crate::entity::entity_router())
         .with_state(state)
 }
 
@@ -666,7 +668,32 @@ async fn ai_dataset_fields(
     Json(so): Json<IdSo>,
 ) -> Result<Json<ApiResponse<Value>>, GatewayError> {
     let rows = st.dataset.list_fields(so.id).await?;
-    Ok(Json(ApiResponse::ok(serde_json::to_value(rows).unwrap_or(Value::Null))))
+    let canonical_map = st.resolver.canonical_values_for_dataset(so.id, 200).await?;
+    let mut items: Vec<Value> = Vec::with_capacity(rows.len());
+    for row in rows {
+        let mut v = serde_json::to_value(&row).unwrap_or(Value::Null);
+        if let Some(obj) = v.as_object_mut() {
+            let key = row
+                .origin_name
+                .as_deref()
+                .or(row.name.as_deref())
+                .map(|s| s.trim().to_ascii_lowercase());
+            if let Some((entity_type, canonical_values)) =
+                key.as_deref().and_then(|k| canonical_map.get(k))
+            {
+                obj.insert("entityType".to_string(), serde_json::json!(entity_type));
+                obj.insert(
+                    "canonicalValues".to_string(),
+                    serde_json::json!(canonical_values),
+                );
+                if let Ok(enum_json) = serde_json::to_string(canonical_values) {
+                    obj.insert("enumValues".to_string(), Value::String(enum_json));
+                }
+            }
+        }
+        items.push(v);
+    }
+    Ok(Json(ApiResponse::ok(Value::Array(items))))
 }
 
 async fn ai_get_digest(
@@ -681,8 +708,46 @@ async fn ai_get_schema(
     State(st): State<DataWarehouseState>,
     Json(so): Json<DatasetIdSo>,
 ) -> Result<Json<ApiResponse<Value>>, GatewayError> {
-    let s = st.query_intel.get_schema(so.dataset_id).await?;
-    Ok(Json(ApiResponse::ok(serde_json::to_value(s).unwrap_or(Value::Null))))
+    let rows = st.query_intel.get_schema(so.dataset_id).await?;
+    let canonical_map = st
+        .resolver
+        .canonical_values_for_dataset(so.dataset_id, 200)
+        .await?;
+    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut items: Vec<Value> = Vec::with_capacity(rows.len() + canonical_map.len());
+    for row in rows {
+        let key = row.field_name.trim().to_ascii_lowercase();
+        seen.insert(key.clone());
+        let mut v = serde_json::to_value(&row).unwrap_or(Value::Null);
+        if let Some(obj) = v.as_object_mut() {
+            if let Some((entity_type, canonical_values)) = canonical_map.get(&key) {
+                obj.insert("entityType".to_string(), serde_json::json!(entity_type));
+                obj.insert(
+                    "canonicalValues".to_string(),
+                    serde_json::json!(canonical_values),
+                );
+                if let Ok(enum_json) = serde_json::to_string(canonical_values) {
+                    obj.insert("enumValues".to_string(), Value::String(enum_json));
+                }
+            }
+        }
+        items.push(v);
+    }
+    let mut extra_keys: Vec<&String> = canonical_map.keys().filter(|k| !seen.contains(*k)).collect();
+    extra_keys.sort();
+    for key in extra_keys {
+        if let Some((entity_type, canonical_values)) = canonical_map.get(key) {
+            let enum_json = serde_json::to_string(canonical_values).unwrap_or_else(|_| "[]".to_string());
+            items.push(serde_json::json!({
+                "datasetId": so.dataset_id,
+                "fieldName": key,
+                "entityType": entity_type,
+                "canonicalValues": canonical_values,
+                "enumValues": enum_json,
+            }));
+        }
+    }
+    Ok(Json(ApiResponse::ok(Value::Array(items))))
 }
 
 async fn ai_get_recommend(

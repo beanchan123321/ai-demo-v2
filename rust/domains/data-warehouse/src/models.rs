@@ -591,6 +591,8 @@ pub struct ChartDataRequest {
     pub offset: Option<i32>,
     pub params: Option<HashMap<String, String>>,
     pub user_context: Option<DatasetUserContext>,
+    #[serde(default)]
+    pub entity_resolve: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -600,6 +602,8 @@ pub struct ChartDataVO {
     pub data: Vec<HashMap<String, Value>>,
     pub total: i64,
     pub sql: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub entity_resolution: Option<crate::entity::EntityResolutionInfo>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -660,6 +664,8 @@ pub struct QueryRequest {
     pub profile: bool,
     #[serde(default)]
     pub summary: bool,
+    #[serde(default)]
+    pub entity_resolve: Option<bool>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -673,6 +679,8 @@ pub struct QueryResponse {
     pub sql: Option<String>,
     pub explain_plan: Option<Vec<HashMap<String, Value>>>,
     pub summary_text: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub entity_resolution: Option<crate::entity::EntityResolutionInfo>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

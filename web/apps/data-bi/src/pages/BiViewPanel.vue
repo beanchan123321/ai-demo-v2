@@ -48,6 +48,21 @@
                   <a @click="drillBack(chart, di + 1)">{{ dp.label }}: {{ dp.value }}</a>
                 </template>
               </span>
+              <el-tooltip
+                v-if="chart._data?.entityResolution?.applied"
+                :content="formatEntityResolutionTip(chart._data.entityResolution)"
+                placement="top"
+              >
+                <el-tag
+                  size="small"
+                  type="success"
+                  effect="plain"
+                  class="entity-merged-badge"
+                  style="margin-left: auto"
+                >
+                  已合并口径
+                </el-tag>
+              </el-tooltip>
             </div>
             <div v-if="chart.type === 'label'" class="chart-card-body">
               <MetricCard v-if="chart._data" :chart="chart" :theme="globalStyle.theme" />
@@ -420,6 +435,19 @@ const renderMediaChart = (chart, el) => {
       onError: e => console.error('地图渲染失败:', e)
     });
   }
+};
+
+const formatEntityResolutionTip = info => {
+  if (!info) return '';
+  const parts = (info.fields || []).map(
+    f => `${f.field}（${f.entityType}，${f.aliasCount} 个别名）`
+  );
+  const lines = [];
+  if (parts.length) lines.push(`已合并字段：${parts.join('、')}`);
+  if (Array.isArray(info.warnings) && info.warnings.length) {
+    lines.push(`提示：${info.warnings.join('；')}`);
+  }
+  return lines.join(' | ') || '已按标准实体合并口径';
 };
 
 const renderChart = chart => {

@@ -130,7 +130,7 @@ impl EntityService {
         .map_err(|e| map_dup_or_internal(e, &format!("实体类型编码已存在: {}", code)))?;
 
         let created = self.get_type(id).await?;
-        self.record_changelog("CREATE", "ENTITY_TYPE", id, None, Some(&created), operator)
+        self.record_changelog("CREATE", "ENTITY_TYPE", id, None::<&()>, Some(&created), operator)
             .await;
         Ok(created)
     }
@@ -201,7 +201,7 @@ impl EntityService {
             .await
             .map_err(|e| GatewayError::Internal(format!("删除实体类型失败: {}", e)))?;
         self.resolver.invalidate_all();
-        self.record_changelog("DELETE", "ENTITY_TYPE", id, Some(&before), None, operator)
+        self.record_changelog("DELETE", "ENTITY_TYPE", id, Some(&before), None::<&()>, operator)
             .await;
         Ok(())
     }
@@ -444,7 +444,7 @@ impl EntityService {
 
         self.resolver.invalidate_all();
         let created = self.get_entity(id).await?;
-        self.record_changelog("CREATE", "ENTITY", id, None, Some(&created), operator)
+        self.record_changelog("CREATE", "ENTITY", id, None::<&()>, Some(&created), operator)
             .await;
         Ok(created)
     }
@@ -573,7 +573,7 @@ impl EntityService {
             .map_err(|e| GatewayError::Internal(format!("提交事务失败: {}", e)))?;
 
         self.resolver.invalidate_all();
-        self.record_changelog("DELETE", "ENTITY", id, Some(&before), None, operator)
+        self.record_changelog("DELETE", "ENTITY", id, Some(&before), None::<&()>, operator)
             .await;
         Ok(())
     }
@@ -921,7 +921,7 @@ impl EntityService {
             self.resolver.invalidate_all();
         }
         let created = self.get_alias(id).await?;
-        self.record_changelog("CREATE", "ALIAS", id, None, Some(&created), operator)
+        self.record_changelog("CREATE", "ALIAS", id, None::<&()>, Some(&created), operator)
             .await;
         Ok(created)
     }
@@ -1150,7 +1150,7 @@ impl EntityService {
         if before.status.eq_ignore_ascii_case("CONFIRMED") {
             self.resolver.invalidate_all();
         }
-        self.record_changelog("DELETE", "ALIAS", id, Some(&before), None, operator)
+        self.record_changelog("DELETE", "ALIAS", id, Some(&before), None::<&()>, operator)
             .await;
         Ok(())
     }
@@ -1297,7 +1297,7 @@ impl EntityService {
         .await
         .map_err(|e| GatewayError::Internal(format!("回查字段绑定失败: {}", e)))?;
 
-        self.record_changelog("BIND", "BINDING", bid, None, Some(&saved), operator)
+        self.record_changelog("BIND", "BINDING", bid, None::<&()>, Some(&saved), operator)
             .await;
         Ok(saved)
     }
@@ -1333,7 +1333,7 @@ impl EntityService {
             .map_err(|e| GatewayError::Internal(format!("提交事务失败: {}", e)))?;
 
         self.resolver.invalidate_dataset(before.dataset_id).await;
-        self.record_changelog("UNBIND", "BINDING", id, Some(&before), None, operator)
+        self.record_changelog("UNBIND", "BINDING", id, Some(&before), None::<&()>, operator)
             .await;
         Ok(())
     }
@@ -1791,7 +1791,7 @@ impl EntityService {
         let prompt = format!(
             "你是企业数据治理专家，正在做实体类型为「{}」的实体对齐。\
              请将下列待识别原始值归并到已有标准实体中，若确认是全新独立实体可填 new_entity（禁止把总公司与下属省市分公司误合并，如“国网总部”与“国网北京分公司”不是同一个实体）。\
-             仅返回 JSON 数组：[{\"raw\":\"原始值\",\"entity\":\"命中的已有标准实体名或null\",\"new_entity\":\"建议新建标准实体名或null\",\"confidence\":0.85,\"reason\":\"简要理由\"}]。\n\
+             仅返回 JSON 数组：[{{\"raw\":\"原始值\",\"entity\":\"命中的已有标准实体名或null\",\"new_entity\":\"建议新建标准实体名或null\",\"confidence\":0.85,\"reason\":\"简要理由\"}}]。\n\
              已有标准实体：{}\n\
              待识别原始值：{}",
             type_name,

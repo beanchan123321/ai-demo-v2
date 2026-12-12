@@ -93,7 +93,7 @@ pub fn normalize_entity_text(raw: &str, rule: Option<&NormalizeRule>) -> String 
             .filter(|sf| !sf.is_empty())
             .collect();
         // 按字符长度降序匹配，优先去掉更长后缀（如先去“有限责任公司”再去“公司”）
-        suffixes.sort_by(|a, b| b.chars().count().cmp(&a.chars().count()));
+        suffixes.sort_by_key(|a| std::cmp::Reverse(a.chars().count()));
 
         let mut changed = true;
         while changed {
@@ -597,6 +597,7 @@ pub fn build_filter_clause_with_entity(
 /// - `needed_cols` 中命中实体映射且未超上限的列在内层做一次 `CASE ... END AS `col``，
 /// - 其余列原样透传 `` `col` ``，
 /// - `where_clauses`（已按原始列展开）下推到内层 `WHERE`，完全保留源库与 Doris 索引。
+///
 /// 返回 `(effective_from_expr, projected_applied_fields, warnings)`。
 pub fn build_entity_projected_from(
     from_expr: &str,

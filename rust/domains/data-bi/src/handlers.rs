@@ -183,6 +183,15 @@ fn parse_required_id_val(val: Option<&Value>, label: &str) -> Result<i64, Gatewa
     Ok(parsed)
 }
 
+fn parse_advanced_entity_resolve(advanced_config: Option<&str>) -> Option<bool> {
+    let raw = advanced_config?.trim();
+    if raw.is_empty() {
+        return None;
+    }
+    let root: Value = serde_json::from_str(raw).ok()?;
+    root.get("entityResolve").and_then(Value::as_bool)
+}
+
 fn build_chart_data_query(chart: &ChartVO) -> Map<String, Value> {
     let mut q = Map::new();
     if let Some(tid) = chart.table_id {
@@ -225,6 +234,9 @@ fn build_chart_data_query(chart: &ChartVO) -> Map<String, Value> {
                 }
             }
         }
+    }
+    if parse_advanced_entity_resolve(chart.advanced_config.as_deref()) == Some(false) {
+        q.insert("entityResolve".to_string(), json!(false));
     }
     q
 }
@@ -370,6 +382,15 @@ async fn chart_data(
 
     panel_service::ensure_published_chart_data_access(&state, panel_id, chart_id, dataset_id, uid)
         .await?;
+    if !req.contains_key("entityResolve") {
+        if let Some(cid) = chart_id {
+            if let Ok(chart) = chart_service::get_by_id(&state, cid).await {
+                if parse_advanced_entity_resolve(chart.advanced_config.as_deref()) == Some(false) {
+                    req.insert("entityResolve".to_string(), json!(false));
+                }
+            }
+        }
+    }
     req.remove("panelId");
     req.remove("chartId");
     let uid_str = uid.to_string();
@@ -416,6 +437,11 @@ async fn chart_export(
     query_req.remove("datasetId");
     if let Some(tid) = chart.table_id {
         query_req.insert("tableId".to_string(), json!(tid));
+    }
+    if !query_req.contains_key("entityResolve")
+        && parse_advanced_entity_resolve(chart.advanced_config.as_deref()) == Some(false)
+    {
+        query_req.insert("entityResolve".to_string(), json!(false));
     }
 
     let chart_data = dw_client::get_chart_data(&state, query_req, None, op.as_deref()).await?;
@@ -1200,4 +1226,50 @@ async fn template_apply(
     let op = operator_from_headers(&headers);
     template_service::apply_to_panel(&state, req.template_id, req.panel_id, op.as_deref()).await?;
     Ok(Json(ApiResponse::ok(())))
+}
+
+#[cfg(test)]
+mod entity_resolve_tests {
+    use super::*;
+
+    fn sample_chart(advanced_config: Option<&str>) -> ChartVO {
+        ChartVO {
+            id: 1,
+            name: "test".to_string(),
+            title: Some("test".to_string()),
+            panel_id: 10,
+            table_id: Some(100),
+            chart_type: "bar".to_string(),
+            render: None,
+            x_axis: None,
+            x_axis_ext: None,
+            y_axis: None,
+            y_axis_ext: None,
+            custom_attr: None,
+            custom_style: None,
+            custom_filter: None,
+            result_count: Some(100),
+            refresh_enable: None,
+            refresh_time: None,
+            linkage_config: None,
+            jump_config: None,
+            drill_config: None,
+            advanced_config: advanced_config.map(ToString::to_string),
+            create_time: None,
+            update_time: None,
+            dataset_name: None,
+        }
+    }
+
+    #[test]
+    fn build_chart_data_query_propagates_entity_resolve_false() {
+        let q_false = build_chart_data_query(&sample_chart(Some(r#"{"entityResolve":false}"#)));
+        assert_eq!(q_false.get("entityResolve"), Some(&json!(false)));
+
+        let q_true = build_chart_data_query(&sample_chart(Some(r#"{"entityResolve":true}"#)));
+        assert!(!q_true.contains_key("entityResolve"));
+
+        let q_none = build_chart_data_query(&sample_chart(None));
+        assert!(!q_none.contains_key("entityResolve"));
+    }
 }

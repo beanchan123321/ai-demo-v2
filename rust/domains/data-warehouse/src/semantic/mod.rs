@@ -1467,6 +1467,7 @@ impl SemanticService {
                 "语义层 MQL 确定性执行成功（模型: {}，耗时 {}ms）",
                 model.name, elapsed_ms
             )),
+            entity_resolution: None,
         })
     }
 
@@ -1729,6 +1730,7 @@ impl SemanticService {
             sql: Some(sql),
             explain_plan: None,
             summary_text: Some(format!("指标 {} 明细下钻完成", metric.name)),
+            entity_resolution: None,
         })
     }
 
