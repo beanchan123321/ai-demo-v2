@@ -138,7 +138,7 @@ async fn main() -> Result<()> {
             .map(|o| o.pipes_as_concat(false).no_engine_substitution(false));
         match doris_opts {
             Ok(opts) => match MySqlPoolOptions::new()
-                .max_connections(cfg.data_warehouse.doris.max_pool_size.max(2))
+                .max_connections(cfg.data_warehouse.doris.max_pool_size.max(8))
                 .acquire_timeout(Duration::from_secs(
                     cfg.data_warehouse.doris.query_timeout_seconds.clamp(5, 30),
                 ))

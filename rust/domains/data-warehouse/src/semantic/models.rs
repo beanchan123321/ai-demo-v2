@@ -8,10 +8,12 @@ use serde_json::Value;
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SemModel {
+    #[serde(default, serialize_with = "gateway_kernel::ser_opt_i64_str", deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub id: Option<i64>,
     pub code: String,
     pub name: String,
     pub description: Option<String>,
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub dataset_id: i64,
     pub ontology_object_code: Option<String>,
     pub primary_key_col: String,
@@ -32,7 +34,9 @@ pub struct SemModel {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SemDimension {
+    #[serde(default, serialize_with = "gateway_kernel::ser_opt_i64_str", deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub id: Option<i64>,
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub model_id: i64,
     pub code: String,
     pub name: String,
@@ -60,11 +64,13 @@ pub struct SemDimension {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SemMetric {
+    #[serde(default, serialize_with = "gateway_kernel::ser_opt_i64_str", deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub id: Option<i64>,
     pub code: String,
     pub name: String,
     #[serde(default = "default_metric_type")]
     pub metric_type: String,
+    #[serde(default, serialize_with = "gateway_kernel::ser_opt_i64_str", deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub model_id: Option<i64>,
     pub agg_type: Option<String>,
     pub agg_expr: String,
@@ -93,9 +99,12 @@ pub struct SemMetric {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SemRelation {
+    #[serde(default, serialize_with = "gateway_kernel::ser_opt_i64_str", deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub id: Option<i64>,
     pub code: String,
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub left_model_id: i64,
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub right_model_id: i64,
     #[serde(default = "default_join_type")]
     pub join_type: String,
@@ -115,6 +124,7 @@ pub struct SemRelation {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SemGoldenQa {
+    #[serde(default, serialize_with = "gateway_kernel::ser_opt_i64_str", deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub id: Option<i64>,
     pub question: String,
     pub normalized_question: Option<String>,
@@ -123,6 +133,7 @@ pub struct SemGoldenQa {
     pub expected_mql_json: Option<Value>,
     pub expected_sql: Option<String>,
     pub target_model_codes_json: Option<Value>,
+    #[serde(default, serialize_with = "gateway_kernel::ser_opt_i64_str", deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub target_dataset_id: Option<i64>,
     pub tags_json: Option<Value>,
     pub verified_by: Option<String>,

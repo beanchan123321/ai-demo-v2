@@ -167,7 +167,7 @@ impl OpsService {
         if upper.starts_with("SELECT ") || upper.starts_with("WITH ") {
             BiSqlValidator::validate(&rsql)?;
             let truncate_sql = format!("TRUNCATE TABLE {}", quoted_tbl);
-            sqlx::query(&truncate_sql)
+            sqlx::raw_sql(&truncate_sql)
                 .execute(&doris)
                 .await
                 .map_err(|e| {
@@ -175,7 +175,7 @@ impl OpsService {
                     GatewayError::Internal(format!("物化表清空失败 ({}): {}", row.table_name, e))
                 })?;
             let insert_sql = format!("INSERT INTO {} {}", quoted_tbl, rsql);
-            sqlx::query(&insert_sql)
+            sqlx::raw_sql(&insert_sql)
                 .execute(&doris)
                 .await
                 .map_err(|e| {
@@ -192,14 +192,14 @@ impl OpsService {
             };
             BiSqlValidator::validate(&rsql[idx..])?;
             let truncate_sql = format!("TRUNCATE TABLE {}", quoted_tbl);
-            sqlx::query(&truncate_sql)
+            sqlx::raw_sql(&truncate_sql)
                 .execute(&doris)
                 .await
                 .map_err(|e| {
                     tracing::warn!(table = %row.table_name, error = %e, "物化表 TRUNCATE 失败");
                     GatewayError::Internal(format!("物化表清空失败 ({}): {}", row.table_name, e))
                 })?;
-            sqlx::query(&rsql)
+            sqlx::raw_sql(&rsql)
                 .execute(&doris)
                 .await
                 .map_err(|e| {
@@ -240,7 +240,7 @@ impl OpsService {
         tokio::spawn(async move {
             let _lock = guard;
             for row in rows {
-                if let Err(e) = sqlx::query(&row.refresh_sql).execute(&doris).await {
+                if let Err(e) = sqlx::raw_sql(&row.refresh_sql).execute(&doris).await {
                     tracing::warn!(table = %row.table_name, error = %e, "全量物化表异步刷新单表失败");
                 }
             }
