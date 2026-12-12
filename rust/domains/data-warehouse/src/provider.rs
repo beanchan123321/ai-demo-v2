@@ -152,11 +152,11 @@ impl DatasourceProvider {
         }
 
         match self.get_pool(ds_type, decrypted_config_json).await {
-            Ok(pool) => match sqlx::query_scalar::<_, String>("SELECT VERSION()").fetch_one(&pool).await {
-                Ok(ver) => CheckResult {
+            Ok(pool) => match sqlx::raw_sql("SELECT VERSION()").fetch_one(&pool).await {
+                Ok(row) => CheckResult {
                     success: true,
                     message: "连接成功".to_string(),
-                    version: Some(ver),
+                    version: col_text(&row, 0),
                 },
                 Err(e) => CheckResult {
                     success: false,
@@ -527,10 +527,21 @@ impl DatasourceProvider {
 }
 
 pub fn rows_to_query_result(rows: &[MySqlRow], sql: Option<String>) -> QueryResult {
-    let columns: Vec<String> = rows
+    let fields: Vec<FieldInfo> = rows
         .first()
-        .map(|r| r.columns().iter().map(|c| c.name().to_string()).collect())
+        .map(|r| {
+            r.columns()
+                .iter()
+                .map(|c| FieldInfo {
+                    name: c.name().to_string(),
+                    field_type: c.type_info().name().to_ascii_uppercase(),
+                    comment: None,
+                    primary_key: false,
+                })
+                .collect()
+        })
         .unwrap_or_default();
+    let columns: Vec<String> = fields.iter().map(|f| f.name.clone()).collect();
 
     let mut out_rows = Vec::with_capacity(rows.len());
     for row in rows {
@@ -545,6 +556,7 @@ pub fn rows_to_query_result(rows: &[MySqlRow], sql: Option<String>) -> QueryResu
     let total = out_rows.len() as i64;
     QueryResult {
         columns,
+        fields,
         rows: out_rows,
         total,
         sql,

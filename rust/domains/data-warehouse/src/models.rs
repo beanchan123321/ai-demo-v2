@@ -186,6 +186,7 @@ pub struct DwSeaTunnelJob {
     pub end_time: Option<NaiveDateTime>,
     pub read_row_count: Option<i64>,
     pub write_row_count: Option<i64>,
+    #[sqlx(try_from = "OptSqlText")]
     pub config: Option<String>,
     pub create_time: Option<NaiveDateTime>,
     pub update_time: Option<NaiveDateTime>,
@@ -355,11 +356,12 @@ pub struct CheckResult {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TableInfo {
+    #[serde(rename = "tableName")]
     pub name: String,
     pub comment: Option<String>,
 }
 
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct FieldInfo {
     pub name: String,
@@ -373,6 +375,8 @@ pub struct FieldInfo {
 #[serde(rename_all = "camelCase")]
 pub struct QueryResult {
     pub columns: Vec<String>,
+    #[serde(default)]
+    pub fields: Vec<FieldInfo>,
     pub rows: Vec<HashMap<String, Value>>,
     pub total: i64,
     pub sql: Option<String>,
@@ -426,6 +430,7 @@ pub struct DatasetTableVO {
     pub group_id: Option<i64>,
     #[serde(serialize_with = "gateway_kernel::ser_opt_i64_str")]
     pub datasource_id: Option<i64>,
+    pub datasource_name: Option<String>,
     #[serde(rename = "type")]
     pub table_type: String,
     pub info: Option<String>,
@@ -494,10 +499,18 @@ pub struct DatasetPreviewRequest {
     pub table_id: Option<i64>,
     #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub datasource_id: Option<i64>,
+    #[serde(rename = "type")]
+    pub dataset_type: Option<String>,
+    pub info: Option<Value>,
+    pub doris_table: Option<String>,
     pub sql: Option<String>,
     pub table_name: Option<String>,
     #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
     pub limit: Option<i32>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
+    pub page_num: Option<i32>,
+    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i32_flex")]
+    pub page_size: Option<i32>,
     #[serde(default)]
     pub params: Option<HashMap<String, String>>,
 }

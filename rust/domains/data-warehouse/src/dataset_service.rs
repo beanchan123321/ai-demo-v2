@@ -204,14 +204,17 @@ impl DatasetService {
             .await
             .map_err(|e| GatewayError::Internal(format!("查询数据集分页失败: {}", e)))?;
 
-        let vos = rows.into_iter().map(table_to_vo).collect();
+        let mut vos: Vec<DatasetTableVO> = rows.into_iter().map(table_to_vo).collect();
+        self.attach_datasource_names(&mut vos).await;
         Ok(PageResult::of(vos, total, page_num, page_size))
     }
 
     pub async fn detail(&self, id: i64) -> Result<Value, GatewayError> {
         let table = self.get_table_entity(id).await?;
         let fields = self.list_fields(id).await?;
-        let mut val = serde_json::to_value(table_to_vo(table)).unwrap_or(json!({}));
+        let mut vo = table_to_vo(table);
+        self.attach_datasource_names(std::slice::from_mut(&mut vo)).await;
+        let mut val = serde_json::to_value(vo).unwrap_or(json!({}));
         if let Value::Object(ref mut m) = val {
             m.insert("fields".to_string(), serde_json::to_value(fields).unwrap_or(json!([])));
         }
@@ -226,7 +229,9 @@ impl DatasetService {
         .fetch_all(&self.db)
         .await
         .map_err(|e| GatewayError::Internal(format!("按分组查询数据集失败: {}", e)))?;
-        Ok(rows.into_iter().map(table_to_vo).collect())
+        let mut vos: Vec<DatasetTableVO> = rows.into_iter().map(table_to_vo).collect();
+        self.attach_datasource_names(&mut vos).await;
+        Ok(vos)
     }
 
     pub async fn save(
@@ -687,9 +692,9 @@ impl DatasetService {
         user_id: Option<i64>,
         username: Option<&str>,
     ) -> Result<QueryResult, GatewayError> {
-        let limit = req.limit.unwrap_or(100).clamp(1, 1000);
+        let limit = req.limit.or(req.page_size).unwrap_or(100).clamp(1, 1000);
         if let Some(table_id) = req.id.or(req.table_id) {
-            return self
+            let mut res = self
                 .execute_dataset_sql_with_params(
                     table_id,
                     None,
@@ -698,34 +703,101 @@ impl DatasetService {
                     user_id,
                     username,
                 )
-                .await;
+                .await?;
+            let ds_fields = self.list_fields(table_id).await.unwrap_or_default();
+            if !ds_fields.is_empty() {
+                let mut comment_map: HashMap<String, (Option<String>, Option<String>)> = HashMap::new();
+                for f in &ds_fields {
+                    if let Some(orig) = f.origin_name.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                        comment_map.insert(orig.to_string(), (f.name.clone(), f.field_type.clone()));
+                    }
+                }
+                if res.fields.is_empty() {
+                    res.fields = ds_fields
+                        .iter()
+                        .filter_map(|f| {
+                            let orig = f.origin_name.as_deref().map(str::trim).filter(|s| !s.is_empty())?;
+                            Some(crate::models::FieldInfo {
+                                name: orig.to_string(),
+                                field_type: f.field_type.clone().unwrap_or_else(|| "STRING".to_string()),
+                                comment: f.name.clone(),
+                                primary_key: f.is_primary.unwrap_or(0) == 1,
+                            })
+                        })
+                        .collect();
+                    res.columns = res.fields.iter().map(|f| f.name.clone()).collect();
+                } else {
+                    for f in &mut res.fields {
+                        if let Some((disp, _)) = comment_map.get(&f.name) {
+                            if f.comment.is_none() {
+                                f.comment = disp.clone();
+                            }
+                        }
+                    }
+                }
+            }
+            return Ok(res);
         }
         let ds_id = req
             .datasource_id
             .ok_or_else(|| GatewayError::BadRequest("预览必须提供 id/tableId 或 datasourceId".to_string()))?;
         let (ds, dec_cfg) = self.ds_service.get_decrypted_config(ds_id).await?;
+        let info_str = req.info.as_ref().map(config_value_to_string);
+        let eff_table_name = req
+            .table_name
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToString::to_string)
+            .or_else(|| extract_table_name_from_info(info_str.as_deref()));
+        let eff_sql = req
+            .sql
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToString::to_string)
+            .or_else(|| extract_sql_from_info(info_str.as_deref()));
         if ds.ds_type.eq_ignore_ascii_case("api") {
             let (cols, rows) = self
                 .provider
-                .fetch_api_data_for_table(&dec_cfg, req.table_name.as_deref(), Some(limit as usize))
+                .fetch_api_data_for_table(&dec_cfg, eff_table_name.as_deref(), Some(limit as usize))
                 .await?;
             let total = rows.len() as i64;
+            let fields = cols
+                .iter()
+                .map(|c| crate::models::FieldInfo {
+                    name: c.clone(),
+                    field_type: "STRING".to_string(),
+                    comment: None,
+                    primary_key: false,
+                })
+                .collect();
             return Ok(QueryResult {
                 columns: cols,
+                fields,
                 rows,
                 total,
                 sql: None,
             });
         }
-        let sql = if let Some(s) = req.sql.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-            SqlParamInjector::inject(s, req.params.as_ref(), user_id, username)?
-        } else if let Some(t) = req.table_name.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        let sql = if let Some(s) = eff_sql {
+            SqlParamInjector::inject(&s, req.params.as_ref(), user_id, username)?
+        } else if let Some(t) = eff_table_name.as_deref() {
             format!("SELECT * FROM {}", BiSqlValidator::quote_ident(t)?)
         } else {
             return Err(GatewayError::BadRequest("预览缺少 sql 或 tableName".to_string()));
         };
         let pool = self.provider.get_pool(&ds.ds_type, &dec_cfg).await?;
-        self.provider.execute_select(&pool, &sql, Some(limit)).await
+        let mut res = self.provider.execute_select(&pool, &sql, Some(limit)).await?;
+        if res.fields.is_empty() {
+            if let Some(t) = eff_table_name.as_deref() {
+                if let Ok(tbl_fields) = self.provider.list_table_fields(&ds.ds_type, &dec_cfg, t).await {
+                    res.columns = tbl_fields.iter().map(|f| f.name.clone()).collect();
+                    res.fields = tbl_fields;
+                }
+            }
+        }
+        Ok(res)
     }
 
     pub async fn export_excel(&self, req: DatasetPreviewRequest) -> Result<(String, Vec<u8>), GatewayError> {
@@ -987,12 +1059,34 @@ fn build_group_tree(pid: i64, by_pid: &HashMap<i64, Vec<DwDatasetGroup>>) -> Vec
         .collect()
 }
 
+impl DatasetService {
+    async fn attach_datasource_names(&self, vos: &mut [DatasetTableVO]) {
+        if vos.is_empty() {
+            return;
+        }
+        if let Ok(rows) = sqlx::query_as::<_, (i64, String)>(
+            "SELECT id, name FROM dw_datasource WHERE COALESCE(deleted, 0) = 0",
+        )
+        .fetch_all(&self.db)
+        .await
+        {
+            let map: HashMap<i64, String> = rows.into_iter().collect();
+            for vo in vos {
+                if let Some(ds_id) = vo.datasource_id {
+                    vo.datasource_name = map.get(&ds_id).cloned();
+                }
+            }
+        }
+    }
+}
+
 pub fn table_to_vo(t: DwDatasetTable) -> DatasetTableVO {
     DatasetTableVO {
         id: t.id,
         name: t.name,
         group_id: t.group_id,
         datasource_id: t.datasource_id,
+        datasource_name: None,
         table_type: t.table_type,
         info: t.info,
         doris_sync: t.doris_sync.unwrap_or(0),
