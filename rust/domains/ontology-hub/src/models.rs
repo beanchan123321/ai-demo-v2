@@ -10,8 +10,10 @@ use std::collections::HashMap;
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct OntClass {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub id: i64,
     pub tenant_id: i64,
+    #[serde(serialize_with = "gateway_kernel::ser_opt_i64_str", deserialize_with = "gateway_kernel::de_opt_i64_flex", default)]
     pub parent_id: Option<i64>,
     pub code: String,
     pub name: String,
@@ -29,8 +31,10 @@ pub struct OntClass {
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct OntProperty {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub id: i64,
     pub tenant_id: i64,
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub class_id: i64,
     pub code: String,
     pub name: String,
@@ -49,9 +53,12 @@ pub struct OntProperty {
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct OntRelation {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub id: i64,
     pub tenant_id: i64,
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub source_class_id: i64,
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub target_class_id: i64,
     pub code: String,
     pub name: String,
@@ -66,8 +73,10 @@ pub struct OntRelation {
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct OntDataBinding {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub id: i64,
     pub tenant_id: i64,
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub class_id: i64,
     pub source_service: String,
     pub dataset_or_table: String,
@@ -85,10 +94,13 @@ pub struct OntDataBinding {
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct OntKnowledgeBinding {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub id: i64,
     pub tenant_id: i64,
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub class_id: i64,
     pub target_type: String,
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub target_id: i64,
     pub binding_weight: Option<f64>,
     pub drift_status: Option<String>,
@@ -100,8 +112,10 @@ pub struct OntKnowledgeBinding {
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct OntAction {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub id: i64,
     pub tenant_id: i64,
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub class_id: i64,
     pub action_code: String,
     pub action_name: String,
@@ -141,7 +155,9 @@ pub struct OntVersionSnapshot {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ClassNode {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub id: i64,
+    #[serde(serialize_with = "gateway_kernel::ser_opt_i64_str", deserialize_with = "gateway_kernel::de_opt_i64_flex", default)]
     pub parent_id: Option<i64>,
     pub code: String,
     pub name: String,
@@ -155,6 +171,7 @@ pub struct ClassNode {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ClassCatalogItemVO {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub id: i64,
     pub code: String,
     pub name: String,

@@ -154,11 +154,11 @@ fn map_doc_row(r: &sqlx::mysql::MySqlRow, join_depts: Option<&[i64]>) -> serde_j
     };
 
     serde_json::json!({
-        "id": r.try_get::<i64, _>("id").unwrap_or_default(),
+        "id": r.try_get::<i64, _>("id").unwrap_or_default().to_string(),
         "tenantId": r.try_get::<i64, _>("tenant_id").unwrap_or(1),
-        "kbId": r.try_get::<i64, _>("kb_id").unwrap_or_default(),
-        "categoryId": r.try_get::<Option<i64>, _>("category_id").ok().flatten(),
-        "deptId": r.try_get::<Option<i64>, _>("dept_id").ok().flatten(),
+        "kbId": r.try_get::<i64, _>("kb_id").unwrap_or_default().to_string(),
+        "categoryId": r.try_get::<Option<i64>, _>("category_id").ok().flatten().map(|v| v.to_string()),
+        "deptId": r.try_get::<Option<i64>, _>("dept_id").ok().flatten().map(|v| v.to_string()),
         "shareType": r.try_get::<String, _>("share_type").unwrap_or_else(|_| "SELF_DEPT".to_string()),
         "aclMode": r.try_get::<String, _>("acl_mode").unwrap_or_else(|_| "SPACE_INHERIT".to_string()),
         "aclDeptIds": r.try_get::<Option<String>, _>("acl_dept_ids").ok().flatten(),
@@ -1421,7 +1421,7 @@ async fn list_chunks(
         .iter()
         .map(|r| {
             serde_json::json!({
-                "id": r.try_get::<i64, _>("id").unwrap_or_default(),
+                "id": r.try_get::<i64, _>("id").unwrap_or_default().to_string(),
                 "docId": r.try_get::<i64, _>("doc_id").unwrap_or(doc_id),
                 "content": r.try_get::<String, _>("content").unwrap_or_default(),
                 "windowContent": r.try_get::<Option<String>, _>("window_content").ok().flatten(),
@@ -1726,7 +1726,7 @@ async fn approval_history(
         .iter()
         .map(|r| {
             serde_json::json!({
-                "id": r.try_get::<i64, _>("id").unwrap_or_default(),
+                "id": r.try_get::<i64, _>("id").unwrap_or_default().to_string(),
                 "bizType": r.try_get::<String, _>("biz_type").unwrap_or_default(),
                 "bizId": r.try_get::<i64, _>("biz_id").unwrap_or(biz_id),
                 "action": r.try_get::<String, _>("action").unwrap_or_default(),

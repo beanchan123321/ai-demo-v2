@@ -187,7 +187,7 @@ struct MicroAppRequest {
 
 fn map_micro_app(r: &sqlx::mysql::MySqlRow) -> serde_json::Value {
     serde_json::json!({
-        "id": r.try_get::<i64, _>("id").unwrap_or_default(),
+        "id": r.try_get::<i64, _>("id").unwrap_or_default().to_string(),
         "appCode": r.try_get::<String, _>("app_code").unwrap_or_default(),
         "appName": r.try_get::<String, _>("app_name").unwrap_or_default(),
         "entryUrl": r.try_get::<String, _>("entry_url").unwrap_or_default(),

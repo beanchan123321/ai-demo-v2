@@ -37,9 +37,11 @@ pub struct AiTenantQuotaRow {
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct AiCallAudit {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub id: i64,
     pub trace_id: Option<String>,
     pub tenant_id: i64,
+    #[serde(serialize_with = "gateway_kernel::ser_opt_i64_str", deserialize_with = "gateway_kernel::de_opt_i64_flex", default)]
     pub user_id: Option<i64>,
     pub model_alias: String,
     pub call_type: String,
@@ -70,6 +72,7 @@ pub struct ModelConfigReq {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ModelConfigVO {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub id: i64,
     pub tenant_id: i64,
     pub logic_code: String,

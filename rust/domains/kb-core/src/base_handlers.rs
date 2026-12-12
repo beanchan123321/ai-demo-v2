@@ -108,14 +108,18 @@ pub struct CategoryReq {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CategoryTreeQuery {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub kb_id: i64,
 }
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CategoryNode {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str")]
     pub id: i64,
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str")]
     pub kb_id: i64,
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str")]
     pub parent_id: i64,
     pub name: String,
     pub sort_order: i32,
@@ -125,6 +129,7 @@ pub struct CategoryNode {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VisibleSpaceTreeNode {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str")]
     pub id: i64,
     pub name: String,
     pub description: Option<String>,
@@ -162,7 +167,7 @@ pub(crate) fn map_base_row(
     );
 
     serde_json::json!({
-        "id": r.try_get::<i64, _>("id").unwrap_or_default(),
+        "id": r.try_get::<i64, _>("id").unwrap_or_default().to_string(),
         "tenantId": r.try_get::<i64, _>("tenant_id").unwrap_or(1),
         "name": r.try_get::<String, _>("name").unwrap_or_default(),
         "description": r.try_get::<Option<String>, _>("description").ok().flatten(),

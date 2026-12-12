@@ -11,6 +11,7 @@ use std::collections::HashMap;
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct AiAgent {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub id: i64,
     pub tenant_id: i64,
     pub code: String,
@@ -32,6 +33,7 @@ pub struct AiAgent {
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct AiSkill {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub id: i64,
     pub tenant_id: i64,
     pub code: String,
@@ -49,6 +51,7 @@ pub struct AiSkill {
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct AiToolRegistry {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub id: i64,
     pub code: String,
     pub name: String,
@@ -71,10 +74,13 @@ pub struct AiToolRegistry {
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct AiAgentRun {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub id: i64,
     pub tenant_id: i64,
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub user_id: i64,
     pub trace_id: Option<String>,
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub agent_id: i64,
     pub agent_code: String,
     pub agent_name: Option<String>,
@@ -95,8 +101,10 @@ pub struct AiAgentRun {
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct AiAgentStep {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub id: i64,
     pub tenant_id: i64,
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub run_id: i64,
     pub step_no: i32,
     pub agent_code: String,
@@ -120,6 +128,7 @@ pub struct AiAgentStep {
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct AiMcpServer {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub id: i64,
     pub tenant_id: i64,
     pub code: String,
@@ -137,6 +146,7 @@ pub struct AiMcpServer {
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct AiRouteEvalCase {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub id: i64,
     pub tenant_id: i64,
     pub question: String,
@@ -151,6 +161,7 @@ pub struct AiRouteEvalCase {
 #[derive(Debug, Clone, Serialize, Deserialize, FromRow)]
 #[serde(rename_all = "camelCase")]
 pub struct AiRouteEvalRun {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str", deserialize_with = "gateway_kernel::de_i64_flex")]
     pub id: i64,
     pub tenant_id: i64,
     pub total_cases: i32,
@@ -166,12 +177,14 @@ pub struct AiRouteEvalRun {
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IdReq {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub id: i64,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ToggleReq {
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub id: i64,
     pub enabled: bool,
 }
