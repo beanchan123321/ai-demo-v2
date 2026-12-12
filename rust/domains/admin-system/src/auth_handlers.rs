@@ -37,6 +37,8 @@ pub fn routes(state: Arc<SystemState>) -> Router {
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CaptchaResponse {
+    pub key: String,
+    pub image: String,
     pub captcha_key: String,
     pub image_base64: String,
 }
@@ -128,6 +130,8 @@ async fn get_captcha(
         BASE64_STD.encode(svg.as_bytes())
     );
     Ok(Json(ApiResponse::ok(CaptchaResponse {
+        key: key.clone(),
+        image: image_base64.clone(),
         captcha_key: key,
         image_base64,
     })))
