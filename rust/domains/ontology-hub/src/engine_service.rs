@@ -517,7 +517,7 @@ impl OntSemanticEngineService {
             .await
     }
 
-    async fn find_enabled_action(
+    pub async fn find_enabled_action(
         &self,
         tenant_id: i64,
         action_code: &str,

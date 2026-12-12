@@ -198,9 +198,9 @@ impl AgentOrchestratorService {
             &tx,
             "meta",
             json!({
-                "runId": run_id,
+                "runId": run_id.to_string(),
                 "traceId": trace_id,
-                "agentId": agent.id,
+                "agentId": agent.id.to_string(),
                 "agentCode": agent.code,
                 "agentName": agent.name
             }),
@@ -221,7 +221,7 @@ impl AgentOrchestratorService {
                     send_sse(
                         &tx,
                         "supplement_applied",
-                        json!({ "runId": run_id, "sessionId": sid, "actionType": pending.action_type }),
+                        json!({ "runId": run_id.to_string(), "sessionId": sid, "actionType": pending.action_type }),
                     )
                     .await;
                 }
@@ -266,7 +266,7 @@ impl AgentOrchestratorService {
                     &tx,
                     "done",
                     json!({
-                        "runId": run_id,
+                        "runId": run_id.to_string(),
                         "status": "COMPLETED",
                         "stepCount": 0,
                         "totalTokens": 0,
@@ -288,7 +288,7 @@ impl AgentOrchestratorService {
                     &tx,
                     "semantic_hit",
                     json!({
-                        "runId": run_id,
+                        "runId": run_id.to_string(),
                         "querySource": sem_route.query_source,
                         "intent": sem_route.shape.intent,
                         "payload": sem_route.raw_payload,
@@ -311,7 +311,7 @@ impl AgentOrchestratorService {
                     &tx,
                     "done",
                     json!({
-                        "runId": run_id,
+                        "runId": run_id.to_string(),
                         "status": "COMPLETED",
                         "stepCount": 1,
                         "totalTokens": 0,
@@ -332,7 +332,7 @@ impl AgentOrchestratorService {
                 let latency = started.elapsed().as_millis() as i64;
                 self.finish_run(run_id, "FAILED", None, 0, 0, latency, Some(&e.to_string()))
                     .await;
-                send_sse(&tx, "error", json!({ "runId": run_id, "message": e.to_string() })).await;
+                send_sse(&tx, "error", json!({ "runId": run_id.to_string(), "message": e.to_string() })).await;
                 return;
             }
         };
@@ -381,7 +381,7 @@ impl AgentOrchestratorService {
                 send_sse(
                     &tx,
                     "done",
-                    json!({ "runId": run_id, "status": "ABORTED", "stepCount": step_no, "totalTokens": total_tokens }),
+                    json!({ "runId": run_id.to_string(), "status": "ABORTED", "stepCount": step_no, "totalTokens": total_tokens }),
                 )
                 .await;
                 return;
@@ -420,7 +420,7 @@ impl AgentOrchestratorService {
                         Some(&e.to_string()),
                     )
                     .await;
-                    send_sse(&tx, "error", json!({ "runId": run_id, "message": e.to_string() })).await;
+                    send_sse(&tx, "error", json!({ "runId": run_id.to_string(), "message": e.to_string() })).await;
                     return;
                 }
             };
@@ -433,7 +433,7 @@ impl AgentOrchestratorService {
                 send_sse(
                     &tx,
                     "thinking",
-                    json!({ "runId": run_id, "stepNo": step_no, "thought": decision.thought }),
+                    json!({ "runId": run_id.to_string(), "stepNo": step_no, "thought": decision.thought }),
                 )
                 .await;
             }
@@ -473,7 +473,7 @@ impl AgentOrchestratorService {
                         send_sse(
                             &tx,
                             "skill_loaded",
-                            json!({ "runId": run_id, "stepNo": step_no, "skillCode": sc, "skillName": skill.name }),
+                            json!({ "runId": run_id.to_string(), "stepNo": step_no, "skillCode": sc, "skillName": skill.name }),
                         )
                         .await;
                         format!("loaded skill {}", sc)
@@ -546,8 +546,41 @@ impl AgentOrchestratorService {
                         }
                     }
 
-                    // WRITE / HIGH 风险工具进入人工审批中断态
-                    let risk = tool.risk_level.trim().to_ascii_uppercase();
+                    // WRITE / HIGH 风险工具进入人工审批中断态（ontology_action_dispatch 按目标本体动作的实际风险等级判定）
+                    let mut risk = tool.risk_level.trim().to_ascii_uppercase();
+                    if tc.eq_ignore_ascii_case("ontology_action_dispatch") {
+                        let action_code = args_val
+                            .get("actionCode")
+                            .or_else(|| args_val.get("code"))
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .trim();
+                        if !action_code.is_empty() {
+                            if let Ok(action) = self
+                                .executor
+                                .ontology
+                                .engine
+                                .find_enabled_action(ctx.tenant_id, action_code)
+                                .await
+                            {
+                                let need_approval = action.require_approval.unwrap_or(0) == 1
+                                    || action.requires_confirmation.unwrap_or(0) == 1;
+                                let action_risk = action
+                                    .risk_level
+                                    .as_deref()
+                                    .unwrap_or("LOW")
+                                    .trim()
+                                    .to_ascii_uppercase();
+                                if !need_approval
+                                    && action_risk != "HIGH"
+                                    && action_risk != "WRITE"
+                                    && action_risk != "CRITICAL"
+                                {
+                                    risk = action_risk;
+                                }
+                            }
+                        }
+                    }
                     if risk == "WRITE" || risk == "HIGH" {
                         self.record_step(
                             ctx.tenant_id,
@@ -595,7 +628,7 @@ impl AgentOrchestratorService {
                             &tx,
                             "approval_required",
                             json!({
-                                "runId": run_id,
+                                "runId": run_id.to_string(),
                                 "stepNo": step_no,
                                 "toolCode": tc,
                                 "toolName": tool.name,
@@ -608,7 +641,7 @@ impl AgentOrchestratorService {
                             &tx,
                             "done",
                             json!({
-                                "runId": run_id,
+                                "runId": run_id.to_string(),
                                 "status": "WAITING_APPROVAL",
                                 "stepCount": step_no,
                                 "totalTokens": total_tokens,
@@ -622,7 +655,7 @@ impl AgentOrchestratorService {
                     send_sse(
                         &tx,
                         "tool_call",
-                        json!({ "runId": run_id, "stepNo": step_no, "toolCode": tc, "toolArgs": args_val }),
+                        json!({ "runId": run_id.to_string(), "stepNo": step_no, "toolCode": tc, "toolArgs": args_val }),
                     )
                     .await;
                     let (_raw_val, summary, failed) = self.executor.execute(&ctx, tool, &args_val).await;
@@ -630,7 +663,7 @@ impl AgentOrchestratorService {
                         &tx,
                         "tool_result",
                         json!({
-                            "runId": run_id,
+                            "runId": run_id.to_string(),
                             "stepNo": step_no,
                             "toolCode": tc,
                             "failed": failed,
@@ -671,7 +704,7 @@ impl AgentOrchestratorService {
                         &tx,
                         "delegate",
                         json!({
-                            "runId": run_id,
+                            "runId": run_id.to_string(),
                             "stepNo": step_no,
                             "fromAgentCode": agent.code,
                             "toAgentCode": target_code,
@@ -689,7 +722,7 @@ impl AgentOrchestratorService {
                                 &tx,
                                 "delegate_result",
                                 json!({
-                                    "runId": run_id,
+                                    "runId": run_id.to_string(),
                                     "stepNo": step_no,
                                     "toAgentCode": target_code,
                                     "result": sub_answer
@@ -772,7 +805,7 @@ impl AgentOrchestratorService {
             &tx,
             "done",
             json!({
-                "runId": run_id,
+                "runId": run_id.to_string(),
                 "status": "COMPLETED",
                 "stepCount": step_no,
                 "totalTokens": total_tokens,
@@ -798,7 +831,7 @@ impl AgentOrchestratorService {
                 &tx,
                 "meta",
                 json!({
-                    "runId": run.id,
+                    "runId": run.id.to_string(),
                     "traceId": run.trace_id,
                     "agentCode": run.agent_code,
                     "status": run.status
@@ -811,7 +844,7 @@ impl AgentOrchestratorService {
                         &tx,
                         "skill_loaded",
                         json!({
-                            "runId": run.id,
+                            "runId": run.id.to_string(),
                             "stepNo": st.step_no,
                             "skillCode": st.skill_code,
                             "result": st.tool_result_summary
@@ -829,7 +862,7 @@ impl AgentOrchestratorService {
                             &tx,
                             "approval_required",
                             json!({
-                                "runId": run.id,
+                                "runId": run.id.to_string(),
                                 "stepNo": st.step_no,
                                 "toolCode": st.tool_code,
                                 "toolArgs": tool_args,
@@ -842,7 +875,7 @@ impl AgentOrchestratorService {
                             &tx,
                             "tool_result",
                             json!({
-                                "runId": run.id,
+                                "runId": run.id.to_string(),
                                 "stepNo": st.step_no,
                                 "toolCode": st.tool_code,
                                 "approvalStatus": st.approval_status,
@@ -860,7 +893,7 @@ impl AgentOrchestratorService {
                 &tx,
                 "done",
                 json!({
-                    "runId": run.id,
+                    "runId": run.id.to_string(),
                     "status": run.status,
                     "stepCount": run.step_count,
                     "totalTokens": run.total_tokens
@@ -1269,7 +1302,7 @@ impl AgentOrchestratorService {
                 let mut events: Vec<Result<Event, Infallible>> = Vec::with_capacity(3);
                 events.push(Ok(Event::default().event("meta").data(
                     json!({
-                        "runId": updated.id,
+                        "runId": updated.id.to_string(),
                         "traceId": updated.trace_id,
                         "resumed": true,
                         "status": updated.status,
@@ -1283,7 +1316,7 @@ impl AgentOrchestratorService {
                 }
                 events.push(Ok(Event::default().event("done").data(
                     json!({
-                        "runId": updated.id,
+                        "runId": updated.id.to_string(),
                         "status": updated.status,
                         "finalAnswer": updated.final_answer,
                     })
@@ -1318,7 +1351,7 @@ impl AgentOrchestratorService {
                         &tx,
                         "tool_result",
                         json!({
-                            "runId": run_id,
+                            "runId": run_id.to_string(),
                             "stepNo": step_no,
                             "toolCode": tool_code,
                             "failed": failed,

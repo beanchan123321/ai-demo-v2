@@ -28,7 +28,7 @@ pub struct PlatformToolExecutor {
     auth_cfg: InternalAuthConfig,
     http: Client,
     mcp: McpSyncService,
-    ontology: OntologyHubState,
+    pub(crate) ontology: OntologyHubState,
     l1_cache: Cache<String, Value>,
 }
 

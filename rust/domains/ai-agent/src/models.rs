@@ -559,6 +559,7 @@ pub struct RunSupplementReq {
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RunSupplementResp {
+    #[serde(serialize_with = "gateway_kernel::ser_i64_str")]
     pub run_id: i64,
     pub status: String,
     pub accepted: bool,
