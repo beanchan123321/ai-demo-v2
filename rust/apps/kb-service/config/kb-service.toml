@@ -1,0 +1,67 @@
+listenAddr = "0.0.0.0:8092"
+
+[database]
+url = "mysql://ai_user:password@127.0.0.1:3306/kb_service"
+maxConnections = 20
+minConnections = 2
+acquireTimeoutSecs = 5
+
+[redis]
+url = "redis://127.0.0.1:6379/0"
+keyPrefix = "aidemo:kb:"
+
+[internalAuth]
+enabled = true
+internalToken = "replace-aidemo-internal-token-in-prod"
+maxTimestampSkewMs = 300000
+
+[kb]
+defaultTenantId = 1
+adminCoreUrl = "http://127.0.0.1:8082"
+uploadDir = "/tmp/kb-uploads"
+workerEnabled = true
+# externalParserUrl = "http://127.0.0.1:8099/parse"
+
+[kb.aiGateway]
+baseUrl = "http://127.0.0.1:8093"
+embedLogicCode = "embed-default"
+rerankLogicCode = "rerank-default"
+chatFastLogicCode = "chat-fast"
+chatStrongLogicCode = "chat-strong"
+intentFastLogicCode = "intent-fast"
+timeoutSecs = 60
+
+[kb.es]
+enabled = true
+baseUrl = "http://127.0.0.1:9200"
+username = "elastic"
+password = ""
+chunkIndex = "kb_chunk_idx"
+wikiIndex = "kb_wiki_idx"
+semanticIndex = "sem_meta_idx"
+
+[kb.milvus]
+enabled = true
+uri = "http://127.0.0.1:19530"
+token = ""
+collection = "kb_chunk_vec"
+semanticCollection = "sem_meta_vec"
+dimension = 1024
+
+[kb.neo4j]
+enabled = false
+httpUrl = "http://127.0.0.1:7474"
+database = "neo4j"
+username = "neo4j"
+password = ""
+
+[kb.retrieval]
+rrfK = 60.0
+vectorTopK = 10
+bm25TopK = 10
+finalTopK = 5
+chunkSize = 300
+chunkOverlap = 40
+windowExpandSize = 300
+tierTimeoutMs = 3000
+rerankTimeoutMs = 5000

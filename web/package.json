@@ -9,7 +9,7 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "concurrently -k -n shell,admin-api,admin-log,dw,bi,monitor,kb,agent -c cyan,green,yellow,magenta,blue,red,white,gray \"npm:dev:shell\" \"npm:dev:admin-api\" \"npm:dev:admin-log\" \"npm:dev:dw\" \"npm:dev:bi\" \"npm:dev:monitor\" \"npm:dev:kb\" \"npm:dev:agent\"",
+    "dev": "concurrently -k -n shell,admin-api,admin-log,dw,bi,monitor,kb,agent,ontology -c cyan,green,yellow,magenta,blue,red,white,gray,yellowBright \"npm:dev:shell\" \"npm:dev:admin-api\" \"npm:dev:admin-log\" \"npm:dev:dw\" \"npm:dev:bi\" \"npm:dev:monitor\" \"npm:dev:kb\" \"npm:dev:agent\" \"npm:dev:ontology\"",
     "dev:shell": "npm run dev -w @web/shell",
     "dev:admin-api": "npm run dev -w @web/admin-api",
     "dev:admin-log": "npm run dev -w @web/admin-log",

@@ -327,6 +327,15 @@
                   <el-button link size="small" type="danger" @click.stop="removeChart(chart)" title="删除"
                     ><el-icon><Delete /></el-icon
                   ></el-button>
+                  <el-tooltip
+                    v-if="chart._data?.entityResolution?.applied"
+                    :content="formatEntityResolutionTip(chart._data.entityResolution)"
+                    placement="top"
+                  >
+                    <el-tag size="small" type="success" effect="plain" class="entity-merged-badge">
+                      已合并口径
+                    </el-tag>
+                  </el-tooltip>
                   <el-tag size="small" type="info">{{ getTypeLabel(chart.type) }}</el-tag>
                 </div>
               </div>
@@ -2289,6 +2298,16 @@
                   </template>
                 </el-form>
               </el-collapse-item>
+              <el-collapse-item title="实体对齐口径" name="entityResolve">
+                <el-form @submit.prevent label-position="top" size="small" class="prop-form">
+                  <el-form-item label="按标准实体合并">
+                    <el-switch v-model="advancedConfig.entityResolve" />
+                  </el-form-item>
+                  <div class="prop-hint">
+                    默认开启：已绑定数据图谱的字段将按标准实体自动聚合；关闭后按原始值展示用于口径核对。
+                  </div>
+                </el-form>
+              </el-collapse-item>
             </el-collapse>
             <el-button
               size="small"
@@ -2510,6 +2529,15 @@
               
               <div v-if="chart.type !== 'label'" class="chart-card-header" :style="chartHeaderStyle">
                 <span>{{ chart.title || chart.name }}</span>
+                <el-tooltip
+                  v-if="chart._data?.entityResolution?.applied"
+                  :content="formatEntityResolutionTip(chart._data.entityResolution)"
+                  placement="top"
+                >
+                  <el-tag size="small" type="success" effect="plain" class="entity-merged-badge">
+                    已合并口径
+                  </el-tag>
+                </el-tooltip>
               </div>
               <div v-if="chart.type === 'label'" class="chart-card-body">
                 <MetricCard v-if="chart._data" :chart="chart" :theme="globalStyle.theme" />
@@ -3758,8 +3786,31 @@ const advancedConfig = reactive({
   auxiliaryLines: [],
   thresholds: [],
   trendLine: { enabled: false, type: 'linear', showFormula: false },
-  prediction: { enabled: false, periods: 5, method: 'movingAverage' }
+  prediction: { enabled: false, periods: 5, method: 'movingAverage' },
+  entityResolve: true
 });
+
+const chartEntityResolve = chart => {
+  try {
+    const cfg = chart?.advancedConfig ? JSON.parse(chart.advancedConfig) : {};
+    return cfg.entityResolve !== false;
+  } catch {
+    return true;
+  }
+};
+
+const formatEntityResolutionTip = info => {
+  if (!info) return '';
+  const parts = (info.fields || []).map(
+    f => `${f.field}（${f.entityType}，${f.aliasCount} 个别名）`
+  );
+  const lines = [];
+  if (parts.length) lines.push(`已合并字段：${parts.join('、')}`);
+  if (Array.isArray(info.warnings) && info.warnings.length) {
+    lines.push(`提示：${info.warnings.join('；')}`);
+  }
+  return lines.join(' | ') || '已按标准实体合并口径';
+};
 
 // 分享
 const showShareDialog = ref(false);
@@ -4612,7 +4663,8 @@ const fetchChartData = async () => {
       yAxis: activeChart.value.yAxis || '[]',
       customFilter: activeChart.value.customFilter,
       resultCount: activeChart.value.resultCount || 1000,
-      params: chartParams(activeChart.value)
+      params: chartParams(activeChart.value),
+      entityResolve: chartEntityResolve(activeChart.value)
     });
     activeChart.value._data = res.data;
     await nextTick();
@@ -5004,7 +5056,8 @@ const handlePreview = async () => {
           xAxis: c.xAxis || '[]',
           yAxis: c.yAxis || '[]',
           customFilter: c.customFilter,
-          resultCount: c.resultCount || 1000
+          resultCount: c.resultCount || 1000,
+          entityResolve: chartEntityResolve(c)
         });
         c._data = res.data;
       } catch (e) {
@@ -5042,7 +5095,8 @@ const startAutoRefresh = chart => {
           xAxis: chart.xAxis || '[]',
           yAxis: chart.yAxis || '[]',
           customFilter: chart.customFilter,
-          resultCount: chart.resultCount || 1000
+          resultCount: chart.resultCount || 1000,
+          entityResolve: chartEntityResolve(chart)
         })
           .then(res => {
             charts.value[idx]._data = res.data;
@@ -5389,7 +5443,8 @@ const fetchChartDataForChart = async (chart, extraFilters = []) => {
       xAxis: chart.xAxis || '[]',
       yAxis: chart.yAxis || '[]',
       customFilter: allFilters.length > 0 ? JSON.stringify(allFilters) : undefined,
-      resultCount: chart.resultCount || 1000
+      resultCount: chart.resultCount || 1000,
+      entityResolve: chartEntityResolve(chart)
     });
     chart._data = res.data;
     await nextTick();
@@ -5821,7 +5876,8 @@ const loadAdvancedConfig = chart => {
     auxiliaryLines: [],
     thresholds: [],
     trendLine: { enabled: false, type: 'linear', showFormula: false },
-    prediction: { enabled: false, periods: 5, method: 'movingAverage' }
+    prediction: { enabled: false, periods: 5, method: 'movingAverage' },
+    entityResolve: true
   };
   try {
     const cfg = chart.advancedConfig ? JSON.parse(chart.advancedConfig) : {};
@@ -5829,6 +5885,7 @@ const loadAdvancedConfig = chart => {
     advancedConfig.thresholds = cfg.thresholds || [];
     advancedConfig.trendLine = { ...defaults.trendLine, ...cfg.trendLine };
     advancedConfig.prediction = { ...defaults.prediction, ...cfg.prediction };
+    advancedConfig.entityResolve = cfg.entityResolve !== false;
   } catch {
     Object.assign(advancedConfig, defaults);
   }
@@ -5849,7 +5906,8 @@ const saveAdvancedConfigToChart = chart => {
     auxiliaryLines: advancedConfig.auxiliaryLines,
     thresholds: advancedConfig.thresholds,
     trendLine: { ...advancedConfig.trendLine },
-    prediction: { ...advancedConfig.prediction }
+    prediction: { ...advancedConfig.prediction },
+    entityResolve: advancedConfig.entityResolve !== false
   };
   if (existing.queryMode) {
     payload.queryMode = existing.queryMode;
@@ -5862,8 +5920,12 @@ const saveAdvancedConfigToChart = chart => {
 
 const applyAdvancedConfig = () => {
   if (!activeChart.value) return;
+  const prevResolve = chartEntityResolve(activeChart.value);
   saveAdvancedConfigToChart(activeChart.value);
-  if (activeChart.value._data) {
+  const nextResolve = chartEntityResolve(activeChart.value);
+  if (prevResolve !== nextResolve && activeChart.value.tableId) {
+    fetchChartData();
+  } else if (activeChart.value._data) {
     nextTick(() => renderChart(activeChart.value));
   }
   notifySuccess('高级配置已应用');

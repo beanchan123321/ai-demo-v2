@@ -1,0 +1,25 @@
+[package]
+name = "admin-auth"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+admin-infra.workspace = true
+axum.workspace = true
+chrono.workspace = true
+gateway-kernel.workspace = true
+http.workspace = true
+jsonwebtoken.workspace = true
+moka.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

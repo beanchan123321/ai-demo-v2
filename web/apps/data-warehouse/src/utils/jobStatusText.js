@@ -18,6 +18,8 @@ export function jobStatusLabel(status) {
 
 /** 作业类型 → 中文 */
 export const JOB_TYPE_LABELS = {
+  DEBEZIUM_RL: 'CDC 实时',
+  STREAM_LOAD: 'Stream Load',
   cdc_sync: 'CDC 同步',
   BATCH: '批量'
 };

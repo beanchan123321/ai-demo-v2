@@ -1,0 +1,165 @@
+listenAddr = "0.0.0.0:8080"
+internalToken = "replace-aidemo-internal-token-in-prod"
+requestTimeoutSecs = 60
+
+[auth]
+enabled = true
+checkUrl = "http://127.0.0.1:8082/api/auth/check"
+connectTimeoutSecs = 3
+responseTimeoutSecs = 5
+tokenHeader = "Authorization"
+whitelistPaths = [
+    "/api/admin/user/login",
+    "/api/admin/user/logout",
+    "/api/admin/user/captcha",
+    "/api/admin/config/public",
+    "/api/auth/health",
+    "/api/auth/refresh",
+    "/favicon.ico"
+]
+
+[security]
+csrfEnabled = true
+allowNullOrigin = false
+xssEnabled = true
+xssBodyScanLimitBytes = 65536
+xssBodyMaxBytes = 10485760
+xssBodyWhitelistPrefixes = [
+    "/api/bi/dataset/",
+    "/api/bi/chart/",
+    "/api/bi/panel/",
+    "/api/warehouse/dataset/"
+]
+ssrfEnabled = false
+ssrfAllowedHosts = []
+sm4Enabled = false
+requireSm4Encryption = false
+requireSm4Mac = true
+sm4KeyHex = "0123456789abcdeffedcba9876543210"
+sm4MaxRequestBytes = 10485760
+sm4MaxResponseBytes = 67108864
+sm4WhitelistPaths = [
+    "/api/admin/user/logout",
+    "/api/auth/refresh",
+    "/api/auth/health",
+    "/api/auth/check",
+    "/favicon.ico"
+]
+sm4ResponseExcludePaths = [
+    "/api/warehouse/publish-api/open"
+]
+allowedMethods = ["GET", "POST", "HEAD", "OPTIONS"]
+trustedProxies = [
+    "127.0.0.1",
+    "::1",
+    "10.0.0.0/8",
+    "172.16.0.0/12",
+    "192.168.0.0/16"
+]
+
+[rateLimiter]
+enabled = true
+replenishRate = 200
+windowSeconds = 1
+
+[auditMq]
+enabled = true
+nameServer = "127.0.0.1:9876"
+topic = "access-audit-log"
+producerGroup = "gid-admin-gateway"
+ingestUrl = "http://127.0.0.1:8082/api/internal/log/ingest"
+
+[loadBalancer]
+enabled = true
+refreshIntervalSecs = 5
+healthCheckEnabled = true
+healthCheckIntervalSecs = 5
+healthCheckTimeoutMs = 800
+healthCheckPath = "/actuator/health"
+failureThreshold = 3
+recoveryThreshold = 2
+circuitCooldownSecs = 15
+
+[[routes]]
+id = "admin-api"
+pathPrefix = "/api/admin"
+stripPrefix = false
+strategy = "roundRobin"
+targets = ["http://127.0.0.1:8082"]
+
+[[routes]]
+id = "admin-overview"
+pathPrefix = "/api/overview"
+stripPrefix = false
+strategy = "roundRobin"
+targets = ["http://127.0.0.1:8082"]
+
+[[routes]]
+id = "admin-auth"
+pathPrefix = "/api/auth"
+stripPrefix = false
+strategy = "roundRobin"
+targets = ["http://127.0.0.1:8082"]
+
+[[routes]]
+id = "admin-log"
+pathPrefix = "/api/log"
+stripPrefix = false
+strategy = "roundRobin"
+targets = ["http://127.0.0.1:8082"]
+
+[[routes]]
+id = "monitor-service"
+pathPrefix = "/api/monitor"
+stripPrefix = false
+strategy = "roundRobin"
+targets = ["http://127.0.0.1:8091"]
+
+[[routes]]
+id = "kb-service"
+pathPrefix = "/api/kb"
+stripPrefix = false
+strategy = "roundRobin"
+targets = ["http://127.0.0.1:8092"]
+
+[[routes]]
+id = "ai-gateway-service"
+pathPrefix = "/api/ai-gateway"
+stripPrefix = false
+strategy = "roundRobin"
+targets = ["http://127.0.0.1:8093"]
+
+[[routes]]
+id = "ai-agent-service"
+pathPrefix = "/api/agent"
+stripPrefix = false
+strategy = "roundRobin"
+targets = ["http://127.0.0.1:8093"]
+
+[[routes]]
+id = "ontology-service"
+pathPrefix = "/api/ontology"
+stripPrefix = false
+strategy = "roundRobin"
+targets = ["http://127.0.0.1:8093"]
+
+[[routes]]
+id = "data-bi"
+pathPrefix = "/api/bi"
+stripPrefix = false
+strategy = "roundRobin"
+targets = ["http://127.0.0.1:9086"]
+
+[[routes]]
+id = "data-warehouse"
+pathPrefix = "/api/warehouse"
+stripPrefix = false
+strategy = "roundRobin"
+targets = ["http://127.0.0.1:9087"]
+
+[[routes]]
+id = "terminal-monitoring"
+pathPrefix = "/api/terminal-monitoring"
+stripPrefix = false
+strategy = "roundRobin"
+targets = ["http://127.0.0.1:8098"]

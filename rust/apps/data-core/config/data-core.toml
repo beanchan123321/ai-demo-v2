@@ -1,0 +1,39 @@
+listenAddr = "0.0.0.0:9087"
+
+[database]
+url = "mysql://root:root@127.0.0.1:3306/data_warehouse"
+maxConnections = 20
+minConnections = 2
+
+[internalAuth]
+enabled = true
+internalToken = "replace-aidemo-internal-token-in-prod"
+maxTimestampSkewMs = 300000
+
+[dataWarehouse]
+secretKey = ""
+biBaseUrl = "http://127.0.0.1:9086"
+monitorBaseUrl = "http://127.0.0.1:8091"
+cdcControlEnabled = true
+materializedRefreshEnabled = true
+chartDefaultResultCount = 1000
+chartMaxResultCount = 10000
+apiTimeoutSeconds = 30
+queryTimeoutSeconds = 30
+
+[dataWarehouse.doris]
+url = ""
+feHttpUrl = "http://127.0.0.1:8030"
+username = "root"
+password = ""
+database = "datahub"
+maxPoolSize = 20
+queryTimeoutSeconds = 30
+
+[dataWarehouse.cdcEngine]
+debeziumConnectUrl = "http://127.0.0.1:8083"
+kafkaBootstrapServers = "127.0.0.1:9092"
+topicPrefix = "dw_cdc"
+pollIntervalSeconds = 30
+batchChunkSize = 2000
+schedulerEnabled = true

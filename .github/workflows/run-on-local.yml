@@ -1,0 +1,24 @@
+name: Run on Local Windows Runner
+
+on:
+  workflow_dispatch:
+    inputs:
+      task_command:
+        description: 'Command to run on local Windows runner'
+        required: true
+        type: string
+        default: 'echo Hello from local Windows Runner'
+
+jobs:
+  run-local:
+    runs-on: [self-hosted, Windows, local-win]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run local task command
+        shell: pwsh
+        run: |
+          Write-Output "Host: $env:COMPUTERNAME"
+          Write-Output "WorkDir: $(Get-Location)"
+          ${{ inputs.task_command }}

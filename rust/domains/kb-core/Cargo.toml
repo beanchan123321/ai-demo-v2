@@ -1,0 +1,32 @@
+[package]
+name = "kb-core"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+
+[dependencies]
+admin-infra.workspace = true
+axum.workspace = true
+bytes.workspace = true
+calamine.workspace = true
+chrono.workspace = true
+futures-util.workspace = true
+gateway-kernel.workspace = true
+http.workspace = true
+moka.workspace = true
+once_cell.workspace = true
+quick-xml.workspace = true
+regex.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+sqlx.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+uuid.workspace = true
+zip.workspace = true
+
+[lints]
+workspace = true

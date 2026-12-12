@@ -1,0 +1,65 @@
+{
+  "schema_version": 2,
+  "task_id": "ADV-307",
+  "from": "controller",
+  "to": "main_orchestrator",
+  "execution_mode": "STANDARD",
+  "goal": "补齐 web/package.json 中 ontology 微前端 dev 启动脚本，并更新 SeaTunnelMonitor.vue 与 jobStatusText.js 文案与作业类型标签以适配 Debezium + Routine Load 同步引擎。",
+  "acceptance": [
+    {
+      "id": "AC-307-1",
+      "input": "web/package.json dev 脚本",
+      "expected": "包含 npm:dev:ontology，启动后 /micro/ontology/remoteEntry.js 返回 HTTP 200"
+    },
+    {
+      "id": "AC-307-2",
+      "input": "SeaTunnelMonitor.vue 与 jobStatusText.js",
+      "expected": "标签与说明文本适配 Debezium + Routine Load，支持 DEBEZIUM_RL / STREAM_LOAD 类型中文展示"
+    }
+  ],
+  "scope": {
+    "write": [
+      "web/package.json",
+      "web/apps/data-warehouse/src/pages/SeaTunnelMonitor.vue",
+      "web/apps/data-warehouse/src/utils/jobStatusText.js",
+      "agents/tasks/ADV-307.json",
+      "agents/tasks/.active-task.json"
+    ],
+    "forbidden": [
+      "api/**",
+      "ops/**",
+      "pom.xml"
+    ]
+  },
+  "context": [
+    "AGENTS.md"
+  ],
+  "verify": [
+    "e2e_full_api.py"
+  ],
+  "workflow": "vue-feature-change",
+  "standards": [],
+  "outputs": [
+    "web/package.json",
+    "web/apps/data-warehouse/src/pages/SeaTunnelMonitor.vue",
+    "web/apps/data-warehouse/src/utils/jobStatusText.js"
+  ],
+  "cross_role": false,
+  "phase0": {
+    "provider": "jira",
+    "epic_key": "ADV-87",
+    "story_key": null,
+    "task_key": "ADV-307",
+    "parent_key": "ADV-87",
+    "status": "IN_PROGRESS",
+    "assignee": "beanchan",
+    "verified_at": "2026-12-12",
+    "verification": [
+      "who_am_i",
+      "jql",
+      "transition"
+    ],
+    "duplicate_check": "NO_DUPLICATE"
+  },
+  "status": "RUNNING"
+}

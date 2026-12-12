@@ -1,0 +1,395 @@
+name: Rust Workspace Local CI
+
+on:
+  workflow_dispatch:
+    inputs:
+      workspace_dir:
+        description: "Rust workspace 所在目录（根目录填 .）"
+        required: true
+        default: "rust"
+        type: string
+      package:
+        description: "指定单个 crate（留空则检查整个 workspace）"
+        required: false
+        default: ""
+        type: string
+      run_clippy:
+        description: "是否顺便执行 cargo clippy"
+        required: false
+        default: false
+        type: boolean
+      run_integration:
+        description: "是否连接本地测试库跑集成测试"
+        required: false
+        default: false
+        type: boolean
+      smoke_bin:
+        description: "冒烟启动的二进制名（如 admin-core，留空跳过）"
+        required: false
+        default: ""
+        type: string
+      smoke_health_url:
+        description: "冒烟健康检查地址"
+        required: false
+        default: "http://127.0.0.1:8080/health"
+        type: string
+      force_clean_cache:
+        description: "强制清空当前项目的 target 缓存"
+        required: false
+        default: false
+        type: boolean
+  push:
+    branches:
+      - "feat/rust-*"
+    paths:
+      - "**/*.rs"
+      - "**/Cargo.toml"
+      - "**/Cargo.lock"
+
+concurrency:
+  group: rust-local-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_HOME: 'C:\actions-runner\_cache\cargo-home'
+  CARGO_TARGET_DIR: 'C:\actions-runner\_cache\target\ai-demo-v2'
+  CI_ENV_FILE: 'C:\actions-runner\_secrets\ai-demo-v2.env'
+  REQUIRED_PORTS: "13306,16379,18848,19876,19200,19530,19030,17474"
+  CACHE_RETENTION_DAYS: "7"
+  CACHE_MAX_GB: "20"
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  rust-check-and-test:
+    runs-on: [self-hosted, Windows, local-win]
+    defaults:
+      run:
+        shell: powershell
+        working-directory: ${{ inputs.workspace_dir || 'rust' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Prepare local cache & verify toolchain
+        run: |
+          New-Item -ItemType Directory -Force -Path $env:CARGO_HOME | Out-Null
+          New-Item -ItemType Directory -Force -Path $env:CARGO_TARGET_DIR | Out-Null
+
+          $candidateBins = @()
+          if ($env:USERPROFILE) {
+            $candidateBins += (Join-Path $env:USERPROFILE ".cargo\bin")
+          }
+          if (Test-Path "C:\Users") {
+            Get-ChildItem -Path "C:\Users" -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+              $candidateBins += (Join-Path $_.FullName ".cargo\bin")
+            }
+          }
+          $candidateBins += @("C:\Program Files\Rust\bin", "C:\rust\.cargo\bin")
+
+          foreach ($binDir in ($candidateBins | Select-Object -Unique)) {
+            if (Test-Path (Join-Path $binDir "cargo.exe")) {
+              "$binDir" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+              $env:PATH = "$binDir;$env:PATH"
+              $profileRoot = Split-Path (Split-Path $binDir -Parent) -Parent
+              $candidateRustup = Join-Path $profileRoot ".rustup"
+              if ((-not $env:RUSTUP_HOME) -and (Test-Path $candidateRustup)) {
+                "RUSTUP_HOME=$candidateRustup" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+                $env:RUSTUP_HOME = $candidateRustup
+              }
+              break
+            }
+          }
+
+          Write-Host "USERPROFILE=$env:USERPROFILE"
+          Write-Host "CARGO_HOME=$env:CARGO_HOME"
+          Write-Host "RUSTUP_HOME=$env:RUSTUP_HOME"
+          rustc --version
+          cargo --version
+
+      - name: Prune stale target cache
+        id: cache_prune
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $targetDir = $env:CARGO_TARGET_DIR
+          $days = [int]$env:CACHE_RETENTION_DAYS
+          $maxGb = [double]$env:CACHE_MAX_GB
+
+          function Get-DirSizeGb($path) {
+            if (-not (Test-Path $path)) { return 0 }
+            $bytes = (Get-ChildItem -Path $path -Recurse -File -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum
+            if ($null -eq $bytes) { $bytes = 0 }
+            return [math]::Round($bytes / 1GB, 2)
+          }
+
+          $beforeGb = Get-DirSizeGb $targetDir
+          $action = "Skip (under ${maxGb} GB)"
+
+          if ("${{ inputs.force_clean_cache }}" -eq "true") {
+            cargo clean --target-dir $targetDir
+            $action = "Force cleaned (cargo clean)"
+          } elseif (Get-Command cargo-sweep -ErrorAction SilentlyContinue) {
+            cargo sweep --time $days 2>&1 | ForEach-Object { "$_" }
+            $action = "cargo-sweep (older than ${days}d)"
+          } elseif ($beforeGb -ge $maxGb) {
+            $cutoff = (Get-Date).AddDays(-$days)
+            foreach ($sub in @("debug\deps", "debug\incremental", "debug\build")) {
+              $subPath = Join-Path $targetDir $sub
+              if (Test-Path $subPath) {
+                Get-ChildItem -Path $subPath -Recurse -File -ErrorAction SilentlyContinue |
+                  Where-Object { $_.LastWriteTime -lt $cutoff } |
+                  Remove-Item -Force -ErrorAction SilentlyContinue
+              }
+            }
+            $midGb = Get-DirSizeGb $targetDir
+            if ($midGb -ge $maxGb) {
+              cargo clean --target-dir $targetDir
+              $action = "Threshold exceeded -> cargo clean"
+            } else {
+              $action = "Pruned files older than ${days}d"
+            }
+          }
+
+          $afterGb = Get-DirSizeGb $targetDir
+          "CACHE_BEFORE_GB=$beforeGb" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "CACHE_AFTER_GB=$afterGb"   | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "CACHE_ACTION=$action"      | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          Write-Host "Target cache: $beforeGb GB -> $afterGb GB ($action)"
+
+      - name: Cargo check
+        id: check
+        run: |
+          if ("${{ inputs.package }}" -ne "") {
+            cargo check -p "${{ inputs.package }}" --all-targets
+          } else {
+            cargo check --workspace --all-targets
+          }
+
+      - name: Cargo unit tests
+        id: test
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $logFile = Join-Path $env:RUNNER_TEMP "cargo-test.log"
+
+          if ("${{ inputs.package }}" -ne "") {
+            & cargo test -p "${{ inputs.package }}" --no-fail-fast 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $logFile
+          } else {
+            & cargo test --workspace --no-fail-fast 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $logFile
+          }
+          exit $LASTEXITCODE
+
+      - name: Cargo clippy (optional)
+        id: clippy
+        if: ${{ inputs.run_clippy == true }}
+        run: |
+          if ("${{ inputs.package }}" -ne "") {
+            cargo clippy -p "${{ inputs.package }}" --all-targets -- -D warnings
+          } else {
+            cargo clippy --workspace --all-targets -- -D warnings
+          }
+
+      - name: Load local test env
+        id: load_env
+        if: ${{ inputs.run_integration == true }}
+        run: |
+          $envFile = if (Test-Path $env:CI_ENV_FILE) { $env:CI_ENV_FILE } elseif (Test-Path ".env") { ".env" } else { "" }
+          if ($envFile -eq "") {
+            Write-Error "No env file found at $env:CI_ENV_FILE or .env"
+            exit 1
+          }
+
+          $loadedCount = 0
+          foreach ($raw in Get-Content -Path $envFile) {
+            $line = $raw.Trim()
+            if ($line -eq "" -or $line.StartsWith("#")) { continue }
+            $idx = $line.IndexOf("=")
+            if ($idx -le 0) { continue }
+
+            $key = $line.Substring(0, $idx).Trim()
+            $val = $line.Substring($idx + 1).Trim()
+            if (($val.StartsWith('"') -and $val.EndsWith('"')) -or ($val.StartsWith("'") -and $val.EndsWith("'"))) {
+              $val = $val.Substring(1, $val.Length - 2)
+            }
+
+            if ($key -match 'PASS|SECRET|TOKEN|KEY|URL|URI|DSN') {
+              Write-Output "::add-mask::$val"
+            }
+
+            "$key=$val" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+            $loadedCount++
+          }
+          Write-Host "Loaded $loadedCount variables from $envFile"
+
+      - name: Probe host Docker & local ports
+        id: probe_deps
+        if: ${{ inputs.run_integration == true }}
+        run: |
+          $ErrorActionPreference = 'Continue'
+
+          docker info --format "Docker {{.ServerVersion}} (Running containers: {{.ContainersRunning}})"
+          if ($LASTEXITCODE -ne 0) {
+            Write-Error "Docker daemon unreachable. Check Docker Desktop and Runner service account."
+            exit 1
+          }
+
+          $ports = $env:REQUIRED_PORTS -split "," | ForEach-Object { $_.Trim() } | Where-Object { $_ -ne "" }
+          $failedPorts = @()
+
+          foreach ($p in $ports) {
+            $client = New-Object System.Net.Sockets.TcpClient
+            $iar = $client.BeginConnect("127.0.0.1", [int]$p, $null, $null)
+            $ok = $iar.AsyncWaitHandle.WaitOne(1500, $false)
+            if ($ok -and $client.Connected) {
+              $client.EndConnect($iar)
+              Write-Host "Port $p : OK"
+            } else {
+              Write-Host "Port $p : UNREACHABLE"
+              $failedPorts += $p
+            }
+            $client.Close()
+          }
+
+          if ($failedPorts.Count -gt 0) {
+            Write-Error "Unreachable local ports: $($failedPorts -join ', '). Start local Docker services first."
+            exit 1
+          }
+
+      - name: Cargo integration tests
+        id: integration
+        if: ${{ inputs.run_integration == true }}
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $logFile = Join-Path $env:RUNNER_TEMP "cargo-integration.log"
+
+          if ("${{ inputs.package }}" -ne "") {
+            & cargo test -p "${{ inputs.package }}" --no-fail-fast -- --ignored --test-threads=1 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $logFile
+          } else {
+            & cargo test --workspace --no-fail-fast -- --ignored --test-threads=1 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $logFile
+          }
+          exit $LASTEXITCODE
+
+      - name: Service health-check smoke test
+        id: smoke
+        if: ${{ inputs.run_integration == true && inputs.smoke_bin != '' }}
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $binName = "${{ inputs.smoke_bin }}"
+          $healthUrl = "${{ inputs.smoke_health_url }}"
+          $pidFile = Join-Path $env:RUNNER_TEMP "smoke.pid"
+          $stdoutLog = Join-Path $env:RUNNER_TEMP "smoke-stdout.log"
+          $stderrLog = Join-Path $env:RUNNER_TEMP "smoke-stderr.log"
+
+          cargo build --bin $binName
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          $exePath = Join-Path $env:CARGO_TARGET_DIR "debug\$binName.exe"
+          if (-not (Test-Path $exePath)) {
+            Write-Error "Binary not found: $exePath"
+            exit 1
+          }
+
+          $proc = Start-Process -FilePath $exePath -PassThru -NoNewWindow -RedirectStandardOutput $stdoutLog -RedirectStandardError $stderrLog
+          $proc.Id | Out-File -FilePath $pidFile -Encoding utf8
+          Write-Host "Started $binName (PID: $($proc.Id)), polling $healthUrl ..."
+
+          $healthy = $false
+          for ($i = 1; $i -le 15; $i++) {
+            if ($proc.HasExited) {
+              Write-Error "$binName exited prematurely with code $($proc.ExitCode)"
+              break
+            }
+            try {
+              $resp = Invoke-WebRequest -Uri $healthUrl -UseBasicParsing -TimeoutSec 2
+              if ($resp.StatusCode -eq 200) {
+                Write-Host "Health check passed (HTTP 200) on attempt $i"
+                $healthy = $true
+                break
+              }
+            } catch {
+              Start-Sleep -Seconds 2
+            }
+          }
+
+          if (-not $healthy) {
+            Write-Host "=== Smoke Stdout (last 40 lines) ==="
+            if (Test-Path $stdoutLog) { Get-Content $stdoutLog -Tail 40 }
+            Write-Host "=== Smoke Stderr (last 40 lines) ==="
+            if (Test-Path $stderrLog) { Get-Content $stderrLog -Tail 40 }
+            exit 1
+          }
+
+      - name: Stop smoke test service
+        if: always()
+        run: |
+          $pidFile = Join-Path $env:RUNNER_TEMP "smoke.pid"
+          if (Test-Path $pidFile) {
+            $procId = (Get-Content $pidFile -Raw).Trim()
+            if ($procId -match '^\d+$') {
+              Stop-Process -Id ([int]$procId) -Force -ErrorAction SilentlyContinue
+              Write-Host "Stopped smoke process PID $procId"
+            }
+          }
+
+      - name: Publish Job Summary
+        if: always()
+        run: |
+          function Parse-CargoLog($path) {
+            $res = @{ suites = 0; passed = 0; failed = 0; ignored = 0; failedCases = @() }
+            if (-not (Test-Path $path)) { return $res }
+            foreach ($line in Get-Content -Path $path) {
+              if ($line -match 'test result: (ok|FAILED)\. (\d+) passed; (\d+) failed; (\d+) ignored;') {
+                $res.suites++
+                $res.passed  += [int]$Matches[2]
+                $res.failed  += [int]$Matches[3]
+                $res.ignored += [int]$Matches[4]
+              }
+              if ($line -match '^test (.+) \.\.\. FAILED$') {
+                $res.failedCases += $Matches[1]
+              }
+            }
+            return $res
+          }
+
+          $unit = Parse-CargoLog (Join-Path $env:RUNNER_TEMP "cargo-test.log")
+          $intg = Parse-CargoLog (Join-Path $env:RUNNER_TEMP "cargo-integration.log")
+          $allFailed = @($unit.failedCases) + @($intg.failedCases)
+
+          $targetScope = if ("${{ inputs.package }}" -ne "") { "${{ inputs.package }}" } else { "entire workspace" }
+          $summary = @()
+          $summary += "## Rust Local CI Summary"
+          $summary += ""
+          $summary += "- **Host:** ``$($env:COMPUTERNAME)``"
+          $summary += "- **Scope:** ``$targetScope``"
+          $summary += "- **Target Cache:** ``$($env:CACHE_BEFORE_GB) GB`` -> ``$($env:CACHE_AFTER_GB) GB`` ($($env:CACHE_ACTION))"
+          $summary += ""
+          $summary += "### Stage Status"
+          $summary += ""
+          $summary += "| Stage | Outcome |"
+          $summary += "| --- | --- |"
+          $summary += '| `cargo check` | ${{ steps.check.outcome }} |'
+          $summary += '| `cargo unit test` | ${{ steps.test.outcome }} |'
+          $summary += '| `cargo clippy` | ${{ steps.clippy.outcome }} |'
+          $summary += '| `load env & probe deps` | ${{ steps.load_env.outcome }} / ${{ steps.probe_deps.outcome }} |'
+          $summary += '| `cargo integration test` | ${{ steps.integration.outcome }} |'
+          $summary += '| `service smoke test` | ${{ steps.smoke.outcome }} |'
+          $summary += ""
+          $summary += "### Test Metrics"
+          $summary += ""
+          $summary += "| Layer | Suites | Passed | Failed | Ignored |"
+          $summary += "| --- | ---: | ---: | ---: | ---: |"
+          $summary += "| Unit | $($unit.suites) | $($unit.passed) | $($unit.failed) | $($unit.ignored) |"
+          $summary += "| Integration | $($intg.suites) | $($intg.passed) | $($intg.failed) | $($intg.ignored) |"
+
+          if ($allFailed.Count -gt 0) {
+            $summary += ""
+            $summary += "### Failed Test Cases"
+            $summary += ""
+            foreach ($case in $allFailed) {
+              $summary += "- ``$case``"
+            }
+          }
+
+          $summary -join "`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append

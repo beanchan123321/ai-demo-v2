@@ -37,6 +37,12 @@ export default {
       component: './SemanticLayerManage',
       meta: { title: '语义层管理', perm: 'warehouse:semantic:manage' }
     },
+    {
+      path: 'warehouse/entity',
+      name: 'data-warehouse-EntityGraph',
+      component: './EntityGraph',
+      meta: { title: '数据图谱', perm: 'warehouse:entity:manage' }
+    },
     { path: '/warehouse', redirect: 'warehouse/datasource' },
   ]
 }

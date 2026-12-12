@@ -4,7 +4,7 @@
     <el-card class="cdc-summary tm-card" shadow="never">
       <div class="summary-header">
         <span class="summary-title">CDC 同步概览</span>
-        <el-tag type="success" size="small" effect="plain">SeaTunnel CDC</el-tag>
+        <el-tag type="success" size="small" effect="plain">Debezium + Routine Load</el-tag>
       </div>
       <el-row :gutter="20" class="summary-row">
         <el-col :span="6">
@@ -34,8 +34,8 @@
       </el-row>
       <div class="summary-note">
         <el-icon><InfoFilled /></el-icon>
-        当前 MySQL-CDC 基于 binlog 实时采集数据变更：首次启动执行快照，随后持续增量同步。 CDC 作业由 SeaTunnel
-        管理并通过 checkpoint 保证同步进度；下方列表展示已提交的 SeaTunnel 作业（包含 CDC 作业）。
+        当前 MySQL-CDC 基于 binlog 实时采集数据变更：首次启动执行快照，随后持续增量同步。实时 CDC 作业由
+        Debezium + Redpanda + Doris Routine Load 驱动，全量/增量作业由 data-core 直连 Doris Stream Load 执行；下方列表展示已提交的数据同步作业。
       </div>
     </el-card>
 
@@ -90,7 +90,7 @@
       />
       <el-table v-else :data="tableData" class="tm-table ai-table" :class="{ 'ai-table-refreshing': loading }" :row-class-name="jobRowClassName">
         <template #empty>
-          <AiEmptyState compact description="暂无 SeaTunnel 任务" />
+          <AiEmptyState compact description="暂无同步作业" />
         </template>
         
         <el-table-column prop="jobId" label="Job ID" width="210" show-overflow-tooltip />
