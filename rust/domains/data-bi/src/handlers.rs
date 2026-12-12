@@ -80,6 +80,8 @@ pub fn data_bi_router(state: DataBiState) -> Router {
         .route("/api/bi/panel/share", post(panel_share))
         .route("/api/bi/panel/share/delete", post(panel_share_delete))
         .route("/api/bi/panel/refs/by-dataset", post(panel_refs_by_dataset))
+        // ── Internal service routes ──
+        .route("/internal/bi/dataset-refs", get(internal_dataset_refs))
         // ── 6. TemplateController (/api/bi/template) [8] ──
         .route("/api/bi/template/list", get(template_list))
         .route("/api/bi/template/detail", post(template_detail))
@@ -417,16 +419,26 @@ async fn chart_export(
     }
 
     let chart_data = dw_client::get_chart_data(&state, query_req, None, op.as_deref()).await?;
-    let fields = chart_data
-        .get("fields")
-        .and_then(|v| v.as_array())
-        .cloned()
-        .unwrap_or_default();
     let data = chart_data
         .get("data")
         .and_then(|v| v.as_array())
         .cloned()
         .unwrap_or_default();
+    let fields = if let Some(arr) = chart_data.get("fields").and_then(|v| v.as_array()) {
+        arr.clone()
+    } else if let Some(cols) = chart_data.get("columns").and_then(|v| v.as_array()) {
+        cols.iter()
+            .filter_map(|c| c.as_str())
+            .map(|name| json!({ "name": name, "label": name }))
+            .collect()
+    } else if let Some(first_obj) = data.first().and_then(|r| r.as_object()) {
+        first_obj
+            .keys()
+            .map(|name| json!({ "name": name, "label": name }))
+            .collect()
+    } else {
+        Vec::new()
+    };
 
     let bytes = chart_service::build_chart_excel_bytes(fields, data).await?;
     let title = chart.title.as_deref().unwrap_or(&chart.name);
@@ -631,7 +643,7 @@ async fn panel_published_chart_drill(
         }
     }
     let uid_str = uid.to_string();
-    let op = header_str(&headers, "x-operator-name");
+    let op = operator_from_headers(&headers);
     let res = dw_client::get_chart_data(&state, query, Some(&uid_str), op.as_deref()).await?;
     Ok(Json(ApiResponse::ok(res)))
 }
@@ -1022,6 +1034,30 @@ async fn panel_refs_by_dataset(
     Json(so): Json<DatasetIdSo>,
 ) -> Result<Json<ApiResponse<Vec<Value>>>, GatewayError> {
     let list = panel_service::list_ref_panels_by_dataset(&state, so.dataset_id).await?;
+    Ok(Json(ApiResponse::ok(list)))
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DatasetRefsQuery {
+    dataset_id: i64,
+}
+
+async fn internal_dataset_refs(
+    State(state): State<DataBiState>,
+    headers: HeaderMap,
+    Query(q): Query<DatasetRefsQuery>,
+) -> Result<Json<ApiResponse<Vec<Value>>>, GatewayError> {
+    if state.internal_auth.enabled && !state.internal_auth.internal_token.trim().is_empty() {
+        let token = header_str(&headers, "x-internal-token").unwrap_or_default();
+        if !gateway_kernel::constant_time_eq(
+            token.as_bytes(),
+            state.internal_auth.internal_token.trim().as_bytes(),
+        ) {
+            return Err(GatewayError::Forbidden("内部服务认证失败".to_string()));
+        }
+    }
+    let list = panel_service::list_ref_panels_by_dataset(&state, q.dataset_id).await?;
     Ok(Json(ApiResponse::ok(list)))
 }
 

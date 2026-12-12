@@ -58,13 +58,46 @@ impl PlatformToolExecutor {
         })
     }
 
-    /// 执行单个注册工具，自动完成参数清洗、必填校验、缓存命中、REST/MCP 派发与 4KB 安全裁剪。
+    pub fn redis(&self) -> Option<&admin_infra::RedisHelper> {
+        self.ontology.redis.as_ref()
+    }
+
+    pub async fn is_admin(&self, ctx: &TenantCtx) -> bool {
+        if has_admin_role(&ctx.header_roles) {
+            return true;
+        }
+        ontology_hub::auth::load_user_permissions(self.ontology.redis.as_ref(), ctx.user_id)
+            .await
+            .is_admin()
+    }
+
+    pub async fn has_permission(&self, ctx: &TenantCtx, perm_code: &str) -> bool {
+        if has_admin_role(&ctx.header_roles) {
+            return true;
+        }
+        ontology_hub::auth::load_user_permissions(self.ontology.redis.as_ref(), ctx.user_id)
+            .await
+            .has_perm(perm_code)
+    }
+
+    /// 执行单个注册工具，自动完成权限校验、参数清洗、必填校验、缓存命中、REST/MCP 派发与 4KB 安全裁剪。
     pub async fn execute(
         &self,
         ctx: &TenantCtx,
         tool: &AiToolRegistry,
         raw_args: &Value,
     ) -> (Value, String, bool) {
+        if let Some(perm) = tool.required_perm.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+            if !self.has_permission(ctx, perm).await {
+                let err_val = json!({
+                    "status": "FORBIDDEN",
+                    "error": format!("缺少工具执行权限: {}", perm),
+                    "requiredPerm": perm
+                });
+                let summary = ToolResultTrimmer::trim_value(&err_val, self.cfg.tool_result_max_bytes);
+                return (err_val, summary, true);
+            }
+        }
         let sanitized = ToolInvocationGuard::sanitize_args(raw_args, tool.input_schema_json.as_deref());
         let missing = ToolInvocationGuard::check_required_args(&sanitized, tool.input_schema_json.as_deref());
         if !missing.is_empty() {
@@ -433,6 +466,13 @@ fn build_cache_key(tenant_id: i64, user_id: i64, tool_code: &str, args: &Value) 
 
 pub fn hex_encode(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{:02x}", b)).collect()
+}
+
+pub(crate) fn has_admin_role(roles: &[String]) -> bool {
+    roles.iter().any(|r| {
+        let up = r.trim().to_ascii_uppercase();
+        up == "SUPER_ADMIN" || up == "ADMIN" || up == "ROLE_SUPER_ADMIN" || up == "ROLE_ADMIN"
+    })
 }
 
 #[cfg(test)]

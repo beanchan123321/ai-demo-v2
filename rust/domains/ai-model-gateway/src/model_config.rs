@@ -176,9 +176,9 @@ impl ModelConfigService {
         if let Some(like) = gateway_kernel::sql_like_contains(keyword) {
             qb.push(" AND (logic_code LIKE ")
                 .push_bind(like.clone())
-                .push(" ESCAPE '\\' OR actual_model_name LIKE ")
+                .push(" ESCAPE '\\\\' OR actual_model_name LIKE ")
                 .push_bind(like)
-                .push(" ESCAPE '\\')");
+                .push(" ESCAPE '\\\\')");
         }
         qb.push(" ORDER BY updated_at DESC, id DESC");
 

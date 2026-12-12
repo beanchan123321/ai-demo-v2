@@ -399,15 +399,17 @@ impl AiInvokeService {
 
         tokio::spawn(async move {
             let mut byte_stream = resp.bytes_stream();
+            let mut pending: Vec<u8> = Vec::new();
             let mut buf = String::new();
             let mut input_tokens: i32 = 0;
             let mut output_tokens: i32 = 0;
             let mut stream_err: Option<String> = None;
 
-            while let Some(chunk_res) = byte_stream.next().await {
+            'stream: while let Some(chunk_res) = byte_stream.next().await {
                 match chunk_res {
                     Ok(bytes) => {
-                        buf.push_str(&String::from_utf8_lossy(&bytes));
+                        pending.extend_from_slice(&bytes);
+                        decode_utf8_chunks(&mut pending, &mut buf);
                         while let Some(nl_idx) = buf.find('\n') {
                             let line = buf[..nl_idx].trim().to_string();
                             buf.drain(..=nl_idx);
@@ -431,7 +433,8 @@ impl AiInvokeService {
                                         let safe = guardrail.sanitize_output(delta);
                                         let event = Event::default().event("delta").data(safe);
                                         if tx.send(Ok(event)).await.is_err() {
-                                            break;
+                                            stream_err = Some("client disconnected".to_string());
+                                            break 'stream;
                                         }
                                     }
                                 }
@@ -443,6 +446,11 @@ impl AiInvokeService {
                         break;
                     }
                 }
+            }
+
+            if stream_err.is_none() && !pending.is_empty() {
+                buf.push_str(&String::from_utf8_lossy(&pending));
+                pending.clear();
             }
 
             let latency_ms = start.elapsed().as_millis() as i64;
@@ -704,4 +712,71 @@ fn extract_error_msg(raw: &Value) -> String {
         .and_then(Value::as_str)
         .unwrap_or("unknown upstream error")
         .to_string()
+}
+
+/// Decodes complete UTF-8 sequences from `pending` into `out`, retaining any trailing
+/// incomplete multi-byte sequence for the next TCP chunk.
+fn decode_utf8_chunks(pending: &mut Vec<u8>, out: &mut String) {
+    loop {
+        match std::str::from_utf8(pending) {
+            Ok(s) => {
+                out.push_str(s);
+                pending.clear();
+                break;
+            }
+            Err(e) => {
+                let valid_up_to = e.valid_up_to();
+                if valid_up_to > 0 {
+                    if let Ok(s) = std::str::from_utf8(&pending[..valid_up_to]) {
+                        out.push_str(s);
+                    }
+                }
+                if let Some(err_len) = e.error_len() {
+                    out.push('\u{FFFD}');
+                    pending.drain(..valid_up_to + err_len);
+                } else {
+                    if valid_up_to > 0 {
+                        pending.drain(..valid_up_to);
+                    }
+                    break;
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::decode_utf8_chunks;
+
+    #[test]
+    fn decode_utf8_chunks_preserves_split_multibyte_chars() {
+        let text = "data: {\"content\":\"你好世界🚀\"}\n";
+        let bytes = text.as_bytes();
+        let mut pending = Vec::new();
+        let mut out = String::new();
+
+        // Split right in the middle of Chinese characters and 4-byte emoji
+        for chunk in bytes.chunks(2) {
+            pending.extend_from_slice(chunk);
+            decode_utf8_chunks(&mut pending, &mut out);
+        }
+
+        assert!(pending.is_empty());
+        assert_eq!(out, text);
+    }
+
+    #[test]
+    fn decode_utf8_chunks_replaces_invalid_bytes_and_continues() {
+        let mut pending = vec![b'a', 0xFF, b'b', 0xE4, 0xB8];
+        let mut out = String::new();
+        decode_utf8_chunks(&mut pending, &mut out);
+        assert_eq!(out, "a\u{FFFD}b");
+        assert_eq!(pending, vec![0xE4, 0xB8]);
+
+        pending.push(0xAD); // completes '中'
+        decode_utf8_chunks(&mut pending, &mut out);
+        assert_eq!(out, "a\u{FFFD}b中");
+        assert!(pending.is_empty());
+    }
 }

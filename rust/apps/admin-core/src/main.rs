@@ -58,6 +58,11 @@ fn load_config() -> Result<AdminCoreConfig> {
         .extract()
         .context("failed to load admin-core config")?;
 
+    if let Ok(jwt_secret) = std::env::var("JWT_SECRET") {
+        if !jwt_secret.trim().is_empty() {
+            cfg.auth.jwt_secret = jwt_secret;
+        }
+    }
     if let Ok(token) = std::env::var("AIDEMO_INTERNAL_TOKEN") {
         if !token.trim().is_empty() {
             cfg.internal_auth.internal_token = token;

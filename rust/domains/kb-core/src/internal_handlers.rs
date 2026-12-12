@@ -217,9 +217,9 @@ async fn entity_recall(
             wiki_qb
                 .push("title LIKE ")
                 .push_bind(like.clone())
-                .push(" ESCAPE '\\' OR summary LIKE ")
+                .push(" ESCAPE '\\\\' OR summary LIKE ")
                 .push_bind(like)
-                .push(" ESCAPE '\\'");
+                .push(" ESCAPE '\\\\'");
         }
         wiki_qb.push(")");
     }

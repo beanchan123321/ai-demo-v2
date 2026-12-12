@@ -154,13 +154,45 @@ struct UserStatusRequest {
     status: i8,
 }
 
+fn mask_phone_value(phone: Option<String>) -> Option<String> {
+    phone.map(|p| {
+        let trimmed = p.trim();
+        let chars: Vec<char> = trimmed.chars().collect();
+        if chars.len() >= 7 {
+            let head: String = chars[..3].iter().collect();
+            let tail: String = chars[chars.len() - 4..].iter().collect();
+            format!("{}****{}", head, tail)
+        } else if !chars.is_empty() {
+            "****".to_string()
+        } else {
+            String::new()
+        }
+    })
+}
+
+fn mask_email_value(email: Option<String>) -> Option<String> {
+    email.map(|e| {
+        let trimmed = e.trim();
+        if let Some((local, domain)) = trimmed.split_once('@') {
+            let first = local.chars().next().unwrap_or('*');
+            format!("{}***@{}", first, domain)
+        } else if !trimmed.is_empty() {
+            "***".to_string()
+        } else {
+            String::new()
+        }
+    })
+}
+
 fn map_user_row(r: &sqlx::mysql::MySqlRow) -> serde_json::Value {
+    let phone = mask_phone_value(r.try_get::<Option<String>, _>("phone").ok().flatten());
+    let email = mask_email_value(r.try_get::<Option<String>, _>("email").ok().flatten());
     serde_json::json!({
         "id": r.try_get::<i64, _>("id").unwrap_or_default(),
         "username": r.try_get::<String, _>("username").unwrap_or_default(),
         "realName": r.try_get::<Option<String>, _>("real_name").ok().flatten(),
-        "phone": r.try_get::<Option<String>, _>("phone").ok().flatten(),
-        "email": r.try_get::<Option<String>, _>("email").ok().flatten(),
+        "phone": phone,
+        "email": email,
         "avatar": r.try_get::<Option<String>, _>("avatar").ok().flatten(),
         "gender": r.try_get::<Option<i8>, _>("gender").ok().flatten(),
         "departmentId": r.try_get::<Option<i64>, _>("department_id").ok().flatten(),
@@ -190,9 +222,9 @@ async fn page_users(
 
     let total: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM sys_user u WHERE u.deleted = 0 \
-         AND (? IS NULL OR u.username LIKE ? ESCAPE '\\') \
-         AND (? IS NULL OR u.real_name LIKE ? ESCAPE '\\') \
-         AND (? IS NULL OR u.phone LIKE ? ESCAPE '\\') \
+         AND (? IS NULL OR u.username LIKE ? ESCAPE '\\\\') \
+         AND (? IS NULL OR u.real_name LIKE ? ESCAPE '\\\\') \
+         AND (? IS NULL OR u.phone LIKE ? ESCAPE '\\\\') \
          AND (? IS NULL OR u.status = ?) \
          AND (? IS NULL OR u.department_id = ?)",
     )
@@ -216,9 +248,9 @@ async fn page_users(
                 u.last_login_ip, u.totp_enabled, u.create_time, u.update_time \
          FROM sys_user u LEFT JOIN sys_dept d ON d.id = u.department_id AND d.deleted = 0 \
          WHERE u.deleted = 0 \
-           AND (? IS NULL OR u.username LIKE ? ESCAPE '\\') \
-           AND (? IS NULL OR u.real_name LIKE ? ESCAPE '\\') \
-           AND (? IS NULL OR u.phone LIKE ? ESCAPE '\\') \
+           AND (? IS NULL OR u.username LIKE ? ESCAPE '\\\\') \
+           AND (? IS NULL OR u.real_name LIKE ? ESCAPE '\\\\') \
+           AND (? IS NULL OR u.phone LIKE ? ESCAPE '\\\\') \
            AND (? IS NULL OR u.status = ?) \
            AND (? IS NULL OR u.department_id = ?) \
          ORDER BY u.create_time DESC, u.id DESC LIMIT ? OFFSET ?",
@@ -485,14 +517,17 @@ async fn delete_user(
     headers: HeaderMap,
     Json(so): Json<IdSo>,
 ) -> Result<Json<ApiResponse<()>>, GatewayError> {
-    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    if so.id == 1 {
+        return Err(GatewayError::Forbidden("禁止删除超级管理员".to_string()));
+    }
     sqlx::query("UPDATE sys_user SET deleted = 1, update_time = NOW() WHERE id = ?")
         .bind(so.id)
         .execute(&state.db)
         .await
         .map_err(|e| GatewayError::Internal(format!("delete user failed: {}", e)))?;
     state.auth.invalidate_user_rbac("1", &so.id.to_string()).await;
-    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    state.auth.revoke_user_refresh_tokens(&so.id.to_string()).await;
     state.record_operation(&caller, "用户管理", "delete", "删除用户", "POST", "/api/admin/user/delete", Some("SYS_USER"), Some(so.id.to_string()), "HIGH");
     Ok(Json(ApiResponse::ok(())))
 }
@@ -502,9 +537,12 @@ async fn batch_delete_users(
     headers: HeaderMap,
     Json(req): Json<IdsRequest>,
 ) -> Result<Json<ApiResponse<()>>, GatewayError> {
-    let _caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
     if req.ids.is_empty() {
         return Ok(Json(ApiResponse::ok(())));
+    }
+    if req.ids.contains(&1) {
+        return Err(GatewayError::Forbidden("禁止删除超级管理员".to_string()));
     }
     let mut qb: QueryBuilder<MySql> =
         QueryBuilder::new("UPDATE sys_user SET deleted = 1, update_time = NOW() WHERE id IN (");
@@ -519,8 +557,8 @@ async fn batch_delete_users(
         .map_err(|e| GatewayError::Internal(format!("batch delete users failed: {}", e)))?;
     for id in req.ids {
         state.auth.invalidate_user_rbac("1", &id.to_string()).await;
+        state.auth.revoke_user_refresh_tokens(&id.to_string()).await;
     }
-    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
     state.record_operation(&caller, "用户管理", "batch_delete", "批量删除用户", "POST", "/api/admin/user/batchDelete", Some("SYS_USER"), None, "HIGH");
     Ok(Json(ApiResponse::ok(())))
 }
@@ -531,6 +569,9 @@ async fn reset_user_password(
     Json(req): Json<ResetPasswordRequest>,
 ) -> Result<Json<ApiResponse<String>>, GatewayError> {
     let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    if req.id == 1 {
+        return Err(GatewayError::Forbidden("禁止重置超级管理员密码".to_string()));
+    }
     let op_id: Option<i64> = caller.user_id.parse().ok();
     let new_pwd = req
         .new_password
@@ -551,6 +592,8 @@ async fn reset_user_password(
     .await
     .map_err(|e| GatewayError::Internal(format!("reset password failed: {}", e)))?;
 
+    state.auth.invalidate_user_rbac("1", &req.id.to_string()).await;
+    state.auth.revoke_user_refresh_tokens(&req.id.to_string()).await;
     state.record_operation(&caller, "用户管理", "reset_password", "重置密码", "POST", "/api/admin/user/resetPassword", Some("SYS_USER"), Some(req.id.to_string()), "HIGH");
     Ok(Json(ApiResponse::ok(new_pwd)))
 }
@@ -561,6 +604,9 @@ async fn update_user_status(
     Json(req): Json<UserStatusRequest>,
 ) -> Result<Json<ApiResponse<()>>, GatewayError> {
     let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    if req.id == 1 && req.status != 1 {
+        return Err(GatewayError::Forbidden("禁止禁用超级管理员".to_string()));
+    }
     let op_id: Option<i64> = caller.user_id.parse().ok();
     sqlx::query(
         "UPDATE sys_user SET status = ?, update_by = ?, update_time = NOW() WHERE id = ? AND deleted = 0",
@@ -572,6 +618,9 @@ async fn update_user_status(
     .await
     .map_err(|e| GatewayError::Internal(format!("update user status failed: {}", e)))?;
     state.auth.invalidate_user_rbac("1", &req.id.to_string()).await;
+    if req.status != 1 {
+        state.auth.revoke_user_refresh_tokens(&req.id.to_string()).await;
+    }
     state.record_operation(&caller, "用户管理", "update_status", "修改用户状态", "POST", "/api/admin/user/status", Some("SYS_USER"), Some(req.id.to_string()), "MEDIUM");
     Ok(Json(ApiResponse::ok(())))
 }
@@ -653,8 +702,8 @@ async fn page_roles(
 
     let total: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM sys_role WHERE deleted = 0 \
-         AND (? IS NULL OR role_name LIKE ? ESCAPE '\\') \
-         AND (? IS NULL OR role_code LIKE ? ESCAPE '\\') \
+         AND (? IS NULL OR role_name LIKE ? ESCAPE '\\\\') \
+         AND (? IS NULL OR role_code LIKE ? ESCAPE '\\\\') \
          AND (? IS NULL OR status = ?)",
     )
     .bind(rname.as_deref())
@@ -670,8 +719,8 @@ async fn page_roles(
     let rows = sqlx::query(
         "SELECT id, role_name, role_code, description, dept_id, sort_order, status, create_time, update_time \
          FROM sys_role WHERE deleted = 0 \
-         AND (? IS NULL OR role_name LIKE ? ESCAPE '\\') \
-         AND (? IS NULL OR role_code LIKE ? ESCAPE '\\') \
+         AND (? IS NULL OR role_name LIKE ? ESCAPE '\\\\') \
+         AND (? IS NULL OR role_code LIKE ? ESCAPE '\\\\') \
          AND (? IS NULL OR status = ?) \
          ORDER BY sort_order ASC, id ASC LIMIT ? OFFSET ?",
     )
@@ -886,6 +935,7 @@ async fn assign_role_menus(
     tx.commit()
         .await
         .map_err(|e| GatewayError::Internal(format!("commit role menus tx failed: {}", e)))?;
+    state.auth.invalidate_all_rbac();
     state.record_operation(&caller, "角色管理", "assign_menus", "分配角色菜单", "POST", "/api/admin/role/menus", Some("SYS_ROLE"), Some(req.role_id.to_string()), "HIGH");
     Ok(Json(ApiResponse::ok(())))
 }
@@ -1044,7 +1094,7 @@ async fn page_role_groups(
 
     let total: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM sys_role_group WHERE deleted = 0 \
-         AND (? IS NULL OR group_name LIKE ? ESCAPE '\\') AND (? IS NULL OR status = ?)",
+         AND (? IS NULL OR group_name LIKE ? ESCAPE '\\\\') AND (? IS NULL OR status = ?)",
     )
     .bind(gname.as_deref())
     .bind(gname.as_deref())
@@ -1057,7 +1107,7 @@ async fn page_role_groups(
     let rows = sqlx::query(
         "SELECT id, group_name, group_code, description, dept_id, sort_order, status, create_time, update_time \
          FROM sys_role_group WHERE deleted = 0 \
-         AND (? IS NULL OR group_name LIKE ? ESCAPE '\\') AND (? IS NULL OR status = ?) \
+         AND (? IS NULL OR group_name LIKE ? ESCAPE '\\\\') AND (? IS NULL OR status = ?) \
          ORDER BY sort_order ASC, id ASC LIMIT ? OFFSET ?",
     )
     .bind(gname.as_deref())
@@ -1588,8 +1638,8 @@ async fn page_permissions(
 
     let total: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM sys_permission WHERE deleted = 0 \
-         AND (? IS NULL OR perm_name LIKE ? ESCAPE '\\') \
-         AND (? IS NULL OR perm_code LIKE ? ESCAPE '\\') \
+         AND (? IS NULL OR perm_name LIKE ? ESCAPE '\\\\') \
+         AND (? IS NULL OR perm_code LIKE ? ESCAPE '\\\\') \
          AND (? IS NULL OR perm_type = ?) \
          AND (? IS NULL OR menu_id = ?)",
     )
@@ -1608,8 +1658,8 @@ async fn page_permissions(
     let rows = sqlx::query(
         "SELECT id, menu_id, perm_name, perm_code, perm_type, api_path, description, status, create_time \
          FROM sys_permission WHERE deleted = 0 \
-         AND (? IS NULL OR perm_name LIKE ? ESCAPE '\\') \
-         AND (? IS NULL OR perm_code LIKE ? ESCAPE '\\') \
+         AND (? IS NULL OR perm_name LIKE ? ESCAPE '\\\\') \
+         AND (? IS NULL OR perm_code LIKE ? ESCAPE '\\\\') \
          AND (? IS NULL OR perm_type = ?) \
          AND (? IS NULL OR menu_id = ?) \
          ORDER BY id ASC LIMIT ? OFFSET ?",
@@ -1841,7 +1891,7 @@ async fn list_depts(
     let rows = sqlx::query(
         "SELECT id, dept_code, parent_id, name, sort_order, leader, phone, email, dept_type, status, create_time \
          FROM sys_dept WHERE deleted = 0 \
-         AND (? IS NULL OR name LIKE ? ESCAPE '\\') \
+         AND (? IS NULL OR name LIKE ? ESCAPE '\\\\') \
          AND (? IS NULL OR status = ?) \
          ORDER BY sort_order ASC, id ASC",
     )
@@ -1988,5 +2038,12 @@ mod tests {
             serde_json::json!(null),
         ];
         assert_eq!(parse_id_list(&vals), vec![10, 20]);
+    }
+
+    #[test]
+    fn phone_and_email_masking_works() {
+        assert_eq!(mask_phone_value(Some("13812345678".to_string())).as_deref(), Some("138****5678"));
+        assert_eq!(mask_email_value(Some("alice@example.com".to_string())).as_deref(), Some("a***@example.com"));
+        assert_eq!(mask_phone_value(None), None);
     }
 }

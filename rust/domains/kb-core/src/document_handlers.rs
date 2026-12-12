@@ -8,8 +8,9 @@
 
 use crate::acl::{
     compute_perm_bucket_hash, extract_kb_caller, fetch_user_dept_scope, format_csv_i64,
-    is_doc_visible, parse_csv_i64,
+    is_doc_visible, parse_csv_i64, KbCaller,
 };
+use crate::clients::WikiIndexRecord;
 use crate::KbState;
 use admin_infra::{next_snowflake_id, PageResult};
 use axum::extract::{Multipart, Path, Query, State};
@@ -286,6 +287,94 @@ pub fn compute_simhash64(text: &str) -> i64 {
     fp as i64
 }
 
+struct DocWriteGuard {
+    kb_id: i64,
+    category_id: Option<i64>,
+    dept_id: Option<i64>,
+    share_type: String,
+    title: String,
+    approval_status: String,
+    doc_version: i32,
+}
+
+async fn load_and_check_doc_write_acl(
+    state: &KbState,
+    headers: &HeaderMap,
+    caller: &KbCaller,
+    doc_id: i64,
+) -> Result<DocWriteGuard, GatewayError> {
+    let row = sqlx::query(
+        "SELECT kb_id, category_id, dept_id, share_type, acl_dept_ids, title, created_by, \
+                lifecycle_status, approval_status, doc_version \
+         FROM kb_document WHERE id = ? AND tenant_id = ? AND deleted = 0 LIMIT 1",
+    )
+    .bind(doc_id)
+    .bind(caller.tenant_id)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("query kb_document failed: {}", e)))?
+    .ok_or_else(|| GatewayError::NotFound("文档不存在".to_string()))?;
+
+    let dept_id: Option<i64> = row.try_get("dept_id").ok().flatten();
+    let share_type: String = row
+        .try_get::<Option<String>, _>("share_type")
+        .ok()
+        .flatten()
+        .unwrap_or_else(|| "SELF_DEPT".to_string());
+    let created_by: Option<i64> = row.try_get("created_by").ok().flatten();
+
+    if !caller.is_super_admin {
+        let visible_depts = fetch_user_dept_scope(
+            &state.http,
+            &state.config.admin_core_url,
+            headers,
+            &state.internal_auth,
+            caller.user_id,
+        )
+        .await;
+        let dept_map = load_doc_acl_dept_map(state, caller.tenant_id, &[doc_id]).await;
+        let acl_depts = dept_map.get(&doc_id).cloned().unwrap_or_else(|| {
+            parse_csv_i64(
+                row.try_get::<Option<String>, _>("acl_dept_ids")
+                    .ok()
+                    .flatten()
+                    .as_deref(),
+            )
+        });
+        if !is_doc_visible(caller, &visible_depts, dept_id, &share_type, &acl_depts, created_by) {
+            return Err(GatewayError::Forbidden("无权操作该文档".to_string()));
+        }
+    }
+
+    let lifecycle_status: String = row
+        .try_get::<Option<String>, _>("lifecycle_status")
+        .ok()
+        .flatten()
+        .unwrap_or_else(|| "ACTIVE".to_string());
+    if lifecycle_status.eq_ignore_ascii_case("ARCHIVED")
+        || lifecycle_status.eq_ignore_ascii_case("EXPIRED")
+    {
+        return Err(GatewayError::BadRequest(format!(
+            "文档当前处于 {} 状态，禁止编辑或变更",
+            lifecycle_status
+        )));
+    }
+
+    Ok(DocWriteGuard {
+        kb_id: row.get("kb_id"),
+        category_id: row.try_get("category_id").ok().flatten(),
+        dept_id,
+        share_type,
+        title: row.try_get("title").unwrap_or_default(),
+        approval_status: row
+            .try_get::<Option<String>, _>("approval_status")
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| "DRAFT".to_string()),
+        doc_version: row.try_get("doc_version").unwrap_or(1),
+    })
+}
+
 async fn create_document(
     State(state): State<Arc<KbState>>,
     headers: HeaderMap,
@@ -296,20 +385,16 @@ async fn create_document(
         .kb_id
         .filter(|&v| v > 0)
         .ok_or_else(|| GatewayError::BadRequest("kbId 不能为空".to_string()))?;
+    let category_id = req
+        .category_id
+        .filter(|&v| v > 0)
+        .ok_or_else(|| GatewayError::BadRequest("categoryId 不能为空".to_string()))?;
     let title = req.title.trim();
     if title.is_empty() || title.chars().count() > 256 {
         return Err(GatewayError::BadRequest("文档标题不能为空且不能超过256字符".to_string()));
     }
 
-    let base_roles: Option<String> = sqlx::query_scalar(
-        "SELECT acl_roles FROM kb_base WHERE id = ? AND tenant_id = ? AND deleted = 0 LIMIT 1",
-    )
-    .bind(kb_id)
-    .bind(caller.tenant_id)
-    .fetch_optional(&state.db)
-    .await
-    .map_err(|e| GatewayError::Internal(format!("query kb_base failed: {}", e)))?
-    .ok_or_else(|| GatewayError::NotFound("所属知识库空间不存在".to_string()))?;
+    let base_roles = crate::base_handlers::ensure_base_visible(&state, &headers, &caller, kb_id).await?;
 
     let id = next_snowflake_id();
     let share_type = req
@@ -360,7 +445,7 @@ async fn create_document(
     .bind(id)
     .bind(caller.tenant_id)
     .bind(kb_id)
-    .bind(req.category_id)
+    .bind(category_id)
     .bind(req.dept_id)
     .bind(share_type)
     .bind(acl_mode)
@@ -443,6 +528,7 @@ async fn upload_document(
     if file_bytes.is_empty() {
         return Err(GatewayError::BadRequest("上传文件不能为空".to_string()));
     }
+    crate::base_handlers::ensure_base_visible(&state, &headers, &caller, kb_id).await?;
 
     let file_hash = bytes_to_lower_hex(&Sha256::digest(&file_bytes));
     if !overwrite {
@@ -464,6 +550,95 @@ async fn upload_document(
 
     crate::cleaning::validate_file_security(&filename, &file_bytes)?;
     let ext = sanitize_file_ext(&filename);
+    let content_text = if matches!(ext.as_str(), "txt" | "md" | "markdown" | "json" | "csv" | "yaml" | "yml") {
+        Some(String::from_utf8_lossy(&file_bytes).to_string())
+    } else {
+        None
+    };
+    let final_title = title.unwrap_or_else(|| filename.clone());
+
+    if overwrite {
+        let existing_id: Option<i64> = sqlx::query_scalar(
+            "SELECT id FROM kb_document \
+             WHERE tenant_id = ? AND kb_id = ? AND (title = ? OR file_hash = ?) AND deleted = 0 \
+             ORDER BY id DESC LIMIT 1",
+        )
+        .bind(caller.tenant_id)
+        .bind(kb_id)
+        .bind(&final_title)
+        .bind(&file_hash)
+        .fetch_optional(&state.db)
+        .await
+        .map_err(|e| GatewayError::Internal(format!("query existing doc for overwrite failed: {}", e)))?;
+
+        if let Some(target_id) = existing_id {
+            let guard = load_and_check_doc_write_acl(&state, &headers, &caller, target_id).await?;
+            let dir = std::path::PathBuf::from(&state.config.upload_dir);
+            let _ = tokio::fs::create_dir_all(&dir).await;
+            let stored_path = dir.join(format!(
+                "{}_{}_v{}.{}",
+                caller.tenant_id,
+                target_id,
+                guard.doc_version + 1,
+                ext
+            ));
+            tokio::fs::write(&stored_path, &file_bytes)
+                .await
+                .map_err(|e| GatewayError::Internal(format!("保存覆盖文件失败: {}", e)))?;
+
+            let simhash = content_text.as_deref().map(compute_simhash64);
+            let dept_csv = format_csv_i64(&acl_dept_ids);
+
+            let mut tx = state
+                .db
+                .begin()
+                .await
+                .map_err(|e| GatewayError::Internal(format!("begin tx failed: {}", e)))?;
+
+            sqlx::query(
+                "UPDATE kb_document SET \
+                 category_id = COALESCE(?, category_id), \
+                 dept_id = COALESCE(?, dept_id), \
+                 share_type = COALESCE(?, share_type), \
+                 acl_dept_ids = COALESCE(?, acl_dept_ids), \
+                 file_url = ?, \
+                 file_type = ?, \
+                 file_hash = ?, \
+                 simhash = ?, \
+                 content_text = ?, \
+                 doc_version = doc_version + 1, \
+                 approval_status = 'DRAFT', \
+                 sync_status = 'NONE', \
+                 updated_by = ?, updated_at = NOW(3) \
+                 WHERE id = ? AND tenant_id = ? AND deleted = 0",
+            )
+            .bind(category_id.filter(|&v| v > 0))
+            .bind(dept_id)
+            .bind(Some(share_type.as_str()))
+            .bind(dept_csv.as_deref())
+            .bind(stored_path.to_string_lossy().as_ref())
+            .bind(&ext)
+            .bind(&file_hash)
+            .bind(simhash)
+            .bind(content_text.as_deref())
+            .bind(caller.user_id)
+            .bind(target_id)
+            .bind(caller.tenant_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(|e| GatewayError::Internal(format!("overwrite kb_document failed: {}", e)))?;
+
+            if !acl_dept_ids.is_empty() {
+                sync_doc_acl_depts(&mut tx, caller.tenant_id, target_id, &acl_dept_ids).await?;
+            }
+            tx.commit()
+                .await
+                .map_err(|e| GatewayError::Internal(format!("commit tx failed: {}", e)))?;
+
+            return fetch_doc_response(&state, caller.tenant_id, target_id).await;
+        }
+    }
+
     let doc_id = next_snowflake_id();
     let dir = std::path::PathBuf::from(&state.config.upload_dir);
     let _ = tokio::fs::create_dir_all(&dir).await;
@@ -472,13 +647,6 @@ async fn upload_document(
         .await
         .map_err(|e| GatewayError::Internal(format!("保存上传文件失败: {}", e)))?;
 
-    let content_text = if matches!(ext.as_str(), "txt" | "md" | "markdown" | "json" | "csv" | "yaml" | "yml") {
-        Some(String::from_utf8_lossy(&file_bytes).to_string())
-    } else {
-        None
-    };
-
-    let final_title = title.unwrap_or_else(|| filename.clone());
     let req = DocumentReq {
         kb_id: Some(kb_id),
         category_id,
@@ -509,9 +677,18 @@ async fn update_document(
     if title.is_empty() || title.chars().count() > 256 {
         return Err(GatewayError::BadRequest("文档标题不能为空且不能超过256字符".to_string()));
     }
+    let guard = load_and_check_doc_write_acl(&state, &headers, &caller, id).await?;
 
     let dept_csv = req.acl_dept_ids.as_deref().and_then(format_csv_i64);
     let simhash = req.content_text.as_deref().map(compute_simhash64);
+    let file_hash = req
+        .content_text
+        .as_deref()
+        .map(|t| bytes_to_lower_hex(&Sha256::digest(t.as_bytes())));
+    let reset_approval = guard.approval_status.eq_ignore_ascii_case("APPROVED")
+        && (req.content_text.is_some() || req.file_url.is_some());
+    let next_approval = if reset_approval { Some("DRAFT") } else { None };
+    let next_sync = if reset_approval { Some("NONE") } else { None };
 
     let mut tx = state
         .db
@@ -533,8 +710,11 @@ async fn update_document(
          scope_key = COALESCE(?, scope_key), \
          file_url = COALESCE(?, file_url), \
          file_type = COALESCE(?, file_type), \
+         file_hash = COALESCE(?, file_hash), \
          content_text = COALESCE(?, content_text), \
          simhash = COALESCE(?, simhash), \
+         approval_status = COALESCE(?, approval_status), \
+         sync_status = COALESCE(?, sync_status), \
          updated_by = ?, updated_at = NOW(3) \
          WHERE id = ? AND tenant_id = ? AND deleted = 0",
     )
@@ -550,8 +730,11 @@ async fn update_document(
     .bind(req.scope_key.as_deref())
     .bind(req.file_url.as_deref())
     .bind(req.file_type.as_deref())
+    .bind(file_hash.as_deref())
     .bind(req.content_text.as_deref())
     .bind(simhash)
+    .bind(next_approval)
+    .bind(next_sync)
     .bind(caller.user_id)
     .bind(id)
     .bind(caller.tenant_id)
@@ -579,15 +762,8 @@ async fn delete_document(
     Path(id): Path<i64>,
 ) -> Result<Json<ApiResponse<()>>, GatewayError> {
     let caller = extract_kb_caller(&headers, &state.internal_auth, state.config.default_tenant_id)?;
-    let doc_version: i32 = sqlx::query_scalar(
-        "SELECT doc_version FROM kb_document WHERE id = ? AND tenant_id = ? AND deleted = 0 LIMIT 1",
-    )
-    .bind(id)
-    .bind(caller.tenant_id)
-    .fetch_optional(&state.db)
-    .await
-    .map_err(|e| GatewayError::Internal(format!("query doc failed: {}", e)))?
-    .ok_or_else(|| GatewayError::NotFound("文档不存在".to_string()))?;
+    let guard = load_and_check_doc_write_acl(&state, &headers, &caller, id).await?;
+    let doc_version = guard.doc_version;
 
     let mut tx = state
         .db
@@ -737,7 +913,7 @@ async fn page_documents_impl(
            AND (? IS NULL OR category_id = ?) \
            AND (? IS NULL OR approval_status = ?) \
            AND (? IS NULL OR lifecycle_status = ?) \
-           AND (? IS NULL OR title LIKE ? ESCAPE '\\' OR tags LIKE ? ESCAPE '\\') \
+           AND (? IS NULL OR title LIKE ? ESCAPE '\\\\' OR tags LIKE ? ESCAPE '\\\\') \
          ORDER BY created_at DESC, id DESC",
         SELECT_DOC_COLUMNS
     );
@@ -841,25 +1017,14 @@ async fn upload_new_version(
     mut multipart: Multipart,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, GatewayError> {
     let caller = extract_kb_caller(&headers, &state.internal_auth, state.config.default_tenant_id)?;
-    let old = sqlx::query(
-        "SELECT kb_id, category_id, dept_id, share_type, acl_dept_ids, title, doc_version \
-         FROM kb_document WHERE id = ? AND tenant_id = ? AND deleted = 0 LIMIT 1",
-    )
-    .bind(old_id)
-    .bind(caller.tenant_id)
-    .fetch_optional(&state.db)
-    .await
-    .map_err(|e| GatewayError::Internal(format!("query old doc failed: {}", e)))?
-    .ok_or_else(|| GatewayError::NotFound("原版本文档不存在".to_string()))?;
+    let guard = load_and_check_doc_write_acl(&state, &headers, &caller, old_id).await?;
 
-    let kb_id: i64 = old.try_get("kb_id").unwrap_or_default();
-    let mut category_id: Option<i64> = old.try_get("category_id").ok().flatten();
-    let mut dept_id: Option<i64> = old.try_get("dept_id").ok().flatten();
-    let mut share_type: String = old
-        .try_get("share_type")
-        .unwrap_or_else(|_| "SELF_DEPT".to_string());
-    let mut title: String = old.try_get("title").unwrap_or_default();
-    let old_ver: i32 = old.try_get("doc_version").unwrap_or(1);
+    let kb_id = guard.kb_id;
+    let mut category_id = guard.category_id;
+    let mut dept_id = guard.dept_id;
+    let mut share_type = guard.share_type;
+    let mut title = guard.title;
+    let old_ver = guard.doc_version;
     let mut filename = String::new();
     let mut file_bytes = Vec::new();
 
@@ -964,15 +1129,8 @@ async fn archive_document(
     Path(id): Path<i64>,
 ) -> Result<Json<ApiResponse<serde_json::Value>>, GatewayError> {
     let caller = extract_kb_caller(&headers, &state.internal_auth, state.config.default_tenant_id)?;
-    let doc_version: i32 = sqlx::query_scalar(
-        "SELECT doc_version FROM kb_document WHERE id = ? AND tenant_id = ? AND deleted = 0 LIMIT 1",
-    )
-    .bind(id)
-    .bind(caller.tenant_id)
-    .fetch_optional(&state.db)
-    .await
-    .map_err(|e| GatewayError::Internal(format!("query doc failed: {}", e)))?
-    .ok_or_else(|| GatewayError::NotFound("文档不存在".to_string()))?;
+    let guard = load_and_check_doc_write_acl(&state, &headers, &caller, id).await?;
+    let doc_version = guard.doc_version;
 
     let mut tx = state
         .db
@@ -1154,12 +1312,16 @@ async fn auto_chunk(
 
     let chunk_size = doc.try_get::<i32, _>("rag_chunk_size").unwrap_or(300) as usize;
     let overlap = doc.try_get::<i32, _>("rag_chunk_overlap").unwrap_or(40) as usize;
-    let pieces = split_markdown_chunks(
-        &raw_text,
+    let (cleaned_text, _density) = crate::cleaning::clean_document_text(&raw_text);
+    let pieces: Vec<ChunkPiece> = split_markdown_chunks(
+        &cleaned_text,
         chunk_size,
         overlap,
         state.config.retrieval.window_expand_size,
-    );
+    )
+    .into_iter()
+    .filter(|p| crate::cleaning::is_quality_chunk(&p.content))
+    .collect();
 
     let tags: Option<String> = doc.try_get("tags").ok().flatten();
     let biz_entity: Option<String> = doc.try_get("biz_entity").ok().flatten();
@@ -1323,6 +1485,11 @@ async fn transition_approval(
     if !matches!(biz_type.as_str(), "DOC" | "WIKI") {
         return Err(GatewayError::BadRequest("bizType 仅支持 DOC 或 WIKI".to_string()));
     }
+    if action == "REJECT" && comment.as_deref().map(str::trim).unwrap_or("").is_empty() {
+        return Err(GatewayError::BadRequest("驳回审批必须填写审批意见".to_string()));
+    }
+
+    let mut wiki_es_sync: Option<WikiIndexRecord> = None;
 
     let mut tx = state
         .db
@@ -1332,7 +1499,8 @@ async fn transition_approval(
 
     let (from_status, doc_version) = if biz_type == "DOC" {
         let row = sqlx::query(
-            "SELECT approval_status, doc_version FROM kb_document WHERE id = ? AND tenant_id = ? AND deleted = 0 LIMIT 1",
+            "SELECT approval_status, doc_version, dept_id, share_type, acl_dept_ids, created_by \
+             FROM kb_document WHERE id = ? AND tenant_id = ? AND deleted = 0 LIMIT 1",
         )
         .bind(biz_id)
         .bind(caller.tenant_id)
@@ -1341,22 +1509,69 @@ async fn transition_approval(
         .map_err(|e| GatewayError::Internal(format!("query doc approval failed: {}", e)))?
         .ok_or_else(|| GatewayError::NotFound("文档不存在".to_string()))?;
 
+        if !caller.is_super_admin {
+            let visible_depts = fetch_user_dept_scope(
+                &state.http,
+                &state.config.admin_core_url,
+                headers,
+                &state.internal_auth,
+                caller.user_id,
+            )
+            .await;
+            let dept_map = load_doc_acl_dept_map(state, caller.tenant_id, &[biz_id]).await;
+            let acl_depts = dept_map.get(&biz_id).cloned().unwrap_or_else(|| {
+                parse_csv_i64(
+                    row.try_get::<Option<String>, _>("acl_dept_ids")
+                        .ok()
+                        .flatten()
+                        .as_deref(),
+                )
+            });
+            let doc_dept_id = row.try_get::<Option<i64>, _>("dept_id").ok().flatten();
+            let share_type = row
+                .try_get::<Option<String>, _>("share_type")
+                .ok()
+                .flatten()
+                .unwrap_or_else(|| "SELF_DEPT".to_string());
+            let created_by = row.try_get::<Option<i64>, _>("created_by").ok().flatten();
+            if !is_doc_visible(&caller, &visible_depts, doc_dept_id, &share_type, &acl_depts, created_by) {
+                return Err(GatewayError::Forbidden("无权操作该文档".to_string()));
+            }
+        }
+
         let st: String = row.try_get("approval_status").unwrap_or_else(|_| "DRAFT".to_string());
         let ver: i32 = row.try_get("doc_version").unwrap_or(1);
 
+        let valid_transition = match action {
+            "SUBMIT" => matches!(st.as_str(), "DRAFT" | "REJECTED"),
+            "APPROVE" | "REJECT" => st == "PENDING",
+            _ => false,
+        };
+        if !valid_transition {
+            return Err(GatewayError::BadRequest(format!(
+                "当前审批状态 {} 不允许执行 {} 操作",
+                st, action
+            )));
+        }
+
         let sync_st = if to_status == "APPROVED" { "PENDING" } else { "NONE" };
-        sqlx::query(
+        let upd = sqlx::query(
             "UPDATE kb_document SET approval_status = ?, sync_status = ?, updated_by = ?, updated_at = NOW(3) \
-             WHERE id = ? AND tenant_id = ? AND deleted = 0",
+             WHERE id = ? AND tenant_id = ? AND deleted = 0 AND approval_status = ?",
         )
         .bind(to_status)
         .bind(sync_st)
         .bind(caller.user_id)
         .bind(biz_id)
         .bind(caller.tenant_id)
+        .bind(&st)
         .execute(&mut *tx)
         .await
         .map_err(|e| GatewayError::Internal(format!("update doc approval failed: {}", e)))?;
+
+        if upd.rows_affected() == 0 {
+            return Err(GatewayError::BadRequest("审批状态已变更，请刷新后重试".to_string()));
+        }
 
         if to_status == "APPROVED" {
             // 一次审批触发快慢双通道幂等入库任务（V18/V19）
@@ -1365,8 +1580,9 @@ async fn transition_approval(
         }
         (st, ver)
     } else {
-        let st: String = sqlx::query_scalar(
-            "SELECT approval_status FROM kb_wiki_page WHERE id = ? AND tenant_id = ? AND deleted = 0 LIMIT 1",
+        let wiki_row = sqlx::query(
+            "SELECT kb_id, title, summary, perm_bucket_hash, approval_status \
+             FROM kb_wiki_page WHERE id = ? AND tenant_id = ? AND deleted = 0 LIMIT 1",
         )
         .bind(biz_id)
         .bind(caller.tenant_id)
@@ -1375,23 +1591,66 @@ async fn transition_approval(
         .map_err(|e| GatewayError::Internal(format!("query wiki approval failed: {}", e)))?
         .ok_or_else(|| GatewayError::NotFound("Wiki词条不存在".to_string()))?;
 
+        let kb_id: i64 = wiki_row.get("kb_id");
+        crate::base_handlers::ensure_base_visible(state, headers, &caller, kb_id).await?;
+
+        let st: String = wiki_row
+            .try_get("approval_status")
+            .unwrap_or_else(|_| "DRAFT".to_string());
+        let valid_transition = match action {
+            "SUBMIT" => matches!(st.as_str(), "DRAFT" | "REJECTED"),
+            "APPROVE" | "REJECT" => st == "PENDING",
+            _ => false,
+        };
+        if !valid_transition {
+            return Err(GatewayError::BadRequest(format!(
+                "当前审批状态 {} 不允许执行 {} 操作",
+                st, action
+            )));
+        }
+
         let gov_st = match to_status {
             "APPROVED" => "ACTIVE",
             "REJECTED" => "ARCHIVED",
             _ => "DRAFT",
         };
-        sqlx::query(
+        let upd = sqlx::query(
             "UPDATE kb_wiki_page SET approval_status = ?, governance_status = ?, updated_by = ?, updated_at = NOW(3) \
-             WHERE id = ? AND tenant_id = ? AND deleted = 0",
+             WHERE id = ? AND tenant_id = ? AND deleted = 0 AND approval_status = ?",
         )
         .bind(to_status)
         .bind(gov_st)
         .bind(caller.user_id)
         .bind(biz_id)
         .bind(caller.tenant_id)
+        .bind(&st)
         .execute(&mut *tx)
         .await
         .map_err(|e| GatewayError::Internal(format!("update wiki approval failed: {}", e)))?;
+
+        if upd.rows_affected() == 0 {
+            return Err(GatewayError::BadRequest("审批状态已变更，请刷新后重试".to_string()));
+        }
+
+        if to_status == "APPROVED" {
+            wiki_es_sync = Some(WikiIndexRecord {
+                wiki_id: biz_id,
+                tenant_id: caller.tenant_id,
+                kb_id,
+                title: wiki_row.try_get("title").unwrap_or_default(),
+                summary: wiki_row
+                    .try_get::<Option<String>, _>("summary")
+                    .ok()
+                    .flatten()
+                    .unwrap_or_default(),
+                approval_status: "APPROVED".to_string(),
+                perm_bucket_hash: wiki_row
+                    .try_get::<Option<String>, _>("perm_bucket_hash")
+                    .ok()
+                    .flatten()
+                    .unwrap_or_default(),
+            });
+        }
         (st, 0)
     };
 
@@ -1421,6 +1680,12 @@ async fn transition_approval(
     tx.commit()
         .await
         .map_err(|e| GatewayError::Internal(format!("commit approval tx failed: {}", e)))?;
+
+    if let Some(wiki_rec) = wiki_es_sync {
+        if let Err(e) = state.es.upsert_wiki(&wiki_rec).await {
+            tracing::warn!(wiki_id = wiki_rec.wiki_id, error = %e, "sync approved wiki to ES kb_wiki_idx failed");
+        }
+    }
 
     Ok(Json(ApiResponse::ok(serde_json::json!({
         "id": rec_id,

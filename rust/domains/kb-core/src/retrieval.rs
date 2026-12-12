@@ -105,6 +105,7 @@ pub struct RetrieveOutcome {
     pub latency_ms: i64,
     pub vector_hit_count: usize,
     pub bm25_hit_count: usize,
+    pub graph_paths: Vec<String>,
     pub hits: Vec<DebugHitVO>,
 }
 
@@ -146,41 +147,22 @@ async fn debug_retrieval(
         return Err(GatewayError::BadRequest("query 不能为空".to_string()));
     }
 
-    let graph_tokens: Vec<String> = query
-        .split(|c: char| {
-            c.is_whitespace()
-                || matches!(
-                    c,
-                    ',' | '，' | '。' | '?' | '？' | '!' | '！' | ';' | '；' | '/' | ':' | '：'
-                )
-        })
-        .map(str::trim)
-        .filter(|s| s.chars().count() >= 2)
-        .take(8)
-        .map(str::to_string)
-        .collect();
-
-    let (outcome_res, graph_paths) = tokio::join!(
-        hybrid_retrieve(
-            &state,
-            &caller,
-            &headers,
-            RetrieveParams {
-                kb_id: req.kb_id,
-                category_ids: Vec::new(),
-                query,
-                top_k: req.top_k,
-                vector_weight: req.vector_weight,
-                bm25_weight: req.bm25_weight,
-                rerank_enabled: req.rerank_enabled,
-                rerank_threshold: req.rerank_threshold,
-            },
-        ),
-        state
-            .neo4j
-            .query_graph_paths(caller.tenant_id, &graph_tokens, 8),
-    );
-    let outcome = outcome_res?;
+    let outcome = hybrid_retrieve(
+        &state,
+        &caller,
+        &headers,
+        RetrieveParams {
+            kb_id: req.kb_id,
+            category_ids: Vec::new(),
+            query,
+            top_k: req.top_k,
+            vector_weight: req.vector_weight,
+            bm25_weight: req.bm25_weight,
+            rerank_enabled: req.rerank_enabled,
+            rerank_threshold: req.rerank_threshold,
+        },
+    )
+    .await?;
 
     Ok(Json(ApiResponse::ok(DebugRespVO {
         kb_id: outcome.kb_id,
@@ -190,7 +172,7 @@ async fn debug_retrieval(
         rerank_applied: outcome.rerank_applied,
         rerank_threshold: outcome.rerank_threshold,
         latency_ms: outcome.latency_ms,
-        graph_paths,
+        graph_paths: outcome.graph_paths,
         hits: outcome.hits,
     })))
 }
@@ -236,9 +218,19 @@ pub async fn hybrid_retrieve(
             latency_ms: started.elapsed().as_millis() as i64,
             vector_hit_count: 0,
             bm25_hit_count: 0,
+            graph_paths: Vec::new(),
             hits: Vec::new(),
         });
     }
+
+    let graph_tokens: Vec<String> = extract_search_tokens(&params.query)
+        .into_iter()
+        .take(8)
+        .collect();
+    let graph_paths = state
+        .neo4j
+        .query_graph_paths(caller.tenant_id, &graph_tokens, 8)
+        .await;
 
     let primary_base = if params.kb_id.is_some() {
         visible_bases.first()
@@ -392,6 +384,7 @@ pub async fn hybrid_retrieve(
             latency_ms: started.elapsed().as_millis() as i64,
             vector_hit_count,
             bm25_hit_count,
+            graph_paths,
             hits: Vec::new(),
         });
     }
@@ -514,6 +507,7 @@ pub async fn hybrid_retrieve(
         latency_ms: started.elapsed().as_millis() as i64,
         vector_hit_count,
         bm25_hit_count,
+        graph_paths,
         hits: filtered_hits,
     })
 }
@@ -840,9 +834,9 @@ async fn fallback_mysql_search(
         let like = format!("%{}%", gateway_kernel::sql_like_escape(tok));
         qb.push("c.content LIKE ")
             .push_bind(like.clone())
-            .push(" ESCAPE '\\' OR d.title LIKE ")
+            .push(" ESCAPE '\\\\' OR d.title LIKE ")
             .push_bind(like)
-            .push(" ESCAPE '\\'");
+            .push(" ESCAPE '\\\\'");
     }
     qb.push(") ORDER BY c.id DESC LIMIT ");
     qb.push_bind(limit.clamp(1, 60) as i64);

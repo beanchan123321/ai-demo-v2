@@ -9,6 +9,9 @@ pub struct DataWarehouseDomainConfig {
     /// SM4/CBC 数据源凭据加密密钥（32 位 hex / 16 字节 Base64 / 16 字符原文）
     #[serde(default)]
     pub secret_key: String,
+    /// JWT 验签密钥（用于校验 BI_DATASET_CONTEXT 上下文令牌，缺省时回退读取 JWT_SECRET 环境变量）
+    #[serde(default)]
+    pub jwt_secret: String,
     #[serde(default = "default_bi_url")]
     pub bi_base_url: String,
     #[serde(default = "default_monitor_url")]
@@ -131,6 +134,7 @@ impl Default for DataWarehouseDomainConfig {
     fn default() -> Self {
         Self {
             secret_key: String::new(),
+            jwt_secret: String::new(),
             bi_base_url: default_bi_url(),
             monitor_base_url: default_monitor_url(),
             admin_base_url: default_admin_url(),

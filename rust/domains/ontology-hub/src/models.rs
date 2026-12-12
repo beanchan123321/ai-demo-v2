@@ -441,6 +441,7 @@ pub struct DriftItemVO {
 pub struct DriftCheckVO {
     pub total_checked: usize,
     pub drifted_count: usize,
+    pub degraded: usize,
     pub items: Vec<DriftItemVO>,
 }
 

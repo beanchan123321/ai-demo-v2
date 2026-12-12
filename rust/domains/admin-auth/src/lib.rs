@@ -35,6 +35,8 @@ pub struct AuthDomainConfig {
     pub refresh_token_ttl_secs: u64,
     #[serde(default = "default_rbac_cache_ttl_secs")]
     pub rbac_cache_ttl_secs: u64,
+    #[serde(default = "default_idle_timeout_secs")]
+    pub idle_timeout_secs: u64,
 }
 
 fn default_access_ttl_secs() -> u64 {
@@ -46,6 +48,9 @@ fn default_refresh_ttl_secs() -> u64 {
 fn default_rbac_cache_ttl_secs() -> u64 {
     60
 }
+fn default_idle_timeout_secs() -> u64 {
+    1800
+}
 
 impl Default for AuthDomainConfig {
     fn default() -> Self {
@@ -54,6 +59,7 @@ impl Default for AuthDomainConfig {
             access_token_ttl_secs: default_access_ttl_secs(),
             refresh_token_ttl_secs: default_refresh_ttl_secs(),
             rbac_cache_ttl_secs: default_rbac_cache_ttl_secs(),
+            idle_timeout_secs: default_idle_timeout_secs(),
         }
     }
 }
@@ -217,6 +223,24 @@ impl AuthService {
         self.redis
             .set_ex(&rk, user_id, self.config.refresh_token_ttl_secs)
             .await?;
+        let _ = self
+            .redis
+            .sadd_ex(
+                &format!("auth:refresh-ids:{}", user_id),
+                &refresh_jti,
+                self.config.refresh_token_ttl_secs,
+            )
+            .await;
+        if self.config.idle_timeout_secs > 0 {
+            let _ = self
+                .redis
+                .set_ex(
+                    &format!("auth:last-active:{}", user_id),
+                    &now.to_string(),
+                    self.config.idle_timeout_secs,
+                )
+                .await;
+        }
 
         Ok(TokenPair {
             access_token,
@@ -373,10 +397,33 @@ impl AuthService {
             let remaining = claims.exp.saturating_sub(now).max(60) as u64;
             let key = blacklist_key(token, claims.jti.as_deref());
             self.redis.set_ex(&key, "1", remaining).await?;
+            let _ = self
+                .redis
+                .set_ex(&format!("token:blacklist:{}", token), "1", remaining)
+                .await;
+            let _ = self
+                .redis
+                .del(&format!("auth:last-active:{}", claims.sub))
+                .await;
             let tenant_id = claims.tenant_id.as_deref().unwrap_or("1");
             self.invalidate_user_rbac(tenant_id, &claims.sub).await;
         }
         Ok(())
+    }
+
+    /// 吊销指定用户的全部刷新令牌并清理活跃会话标记。
+    pub async fn revoke_user_refresh_tokens(&self, user_id: &str) {
+        let set_key = format!("auth:refresh-ids:{}", user_id);
+        if let Ok(jtis) = self.redis.smembers(&set_key).await {
+            for jti in jtis {
+                let _ = self.redis.del(&format!("auth:refresh:{}", jti)).await;
+            }
+        }
+        let _ = self.redis.del(&set_key).await;
+        let _ = self
+            .redis
+            .del(&format!("auth:last-active:{}", user_id))
+            .await;
     }
 
     /// 失效单个用户的进程内 RBAC 缓存及跨服务 Redis 权限快照 `auth:permissions:{userId}`。
@@ -408,6 +455,9 @@ impl AuthService {
         path: &str,
         method: &str,
     ) -> Result<AuthCheckResponse, GatewayError> {
+        if path.trim().is_empty() {
+            return Err(GatewayError::Forbidden("请求路径不能为空".to_string()));
+        }
         let token = strip_bearer(raw_auth_header);
         if token.is_empty() {
             return Err(GatewayError::Unauthorized("缺少认证令牌".to_string()));
@@ -415,11 +465,33 @@ impl AuthService {
 
         let claims = self.decode_jwt(token)?;
         let bkey = blacklist_key(token, claims.jti.as_deref());
-        if self.redis.exists(&bkey).await.unwrap_or(false) {
+        let token_bl_key = format!("token:blacklist:{}", token);
+        if self.redis.exists(&bkey).await.unwrap_or(false)
+            || self.redis.exists(&token_bl_key).await.unwrap_or(false)
+            || matches!(self.redis.get_raw(&token_bl_key).await, Ok(Some(_)))
+        {
             return Err(GatewayError::Unauthorized("令牌已注销或失效".to_string()));
         }
 
         let user_id = claims.sub.clone();
+        if self.config.idle_timeout_secs > 0 {
+            let active_key = format!("auth:last-active:{}", user_id);
+            match self.redis.get_string(&active_key).await {
+                Ok(None) => {
+                    return Err(GatewayError::Unauthorized(
+                        "登录会话已超时，请重新登录".to_string(),
+                    ));
+                }
+                Ok(Some(_)) => {
+                    let now_ts = Utc::now().timestamp().to_string();
+                    let _ = self
+                        .redis
+                        .set_ex(&active_key, &now_ts, self.config.idle_timeout_secs)
+                        .await;
+                }
+                Err(_) => {}
+            }
+        }
         let tenant_id = claims
             .tenant_id
             .clone()
@@ -455,8 +527,13 @@ impl AuthService {
 
         // 加载全量受控路径规则并校验当前用户是否持有对应权限点
         let protected_routes = self.load_protected_routes().await?;
-        let required_perm =
-            verify_rbac_authorization(&protected_routes, &profile.perm_codes, path, Some(method))?;
+        let required_perm = verify_rbac_authorization_with_pwd_flag(
+            &protected_routes,
+            &profile.perm_codes,
+            path,
+            Some(method),
+            profile.must_change_pwd,
+        )?;
 
         Ok(AuthCheckResponse {
             allowed: true,
@@ -487,6 +564,10 @@ impl AuthService {
             return Err(GatewayError::Unauthorized("刷新令牌已过期或已使用".to_string()));
         }
         self.redis.del(&rk).await?;
+        let _ = self
+            .redis
+            .srem(&format!("auth:refresh-ids:{}", claims.sub), jti)
+            .await;
 
         let tenant_id = claims.tenant_id.as_deref().unwrap_or("1");
         let username = claims.username.as_deref().unwrap_or(&claims.sub);
@@ -558,8 +639,12 @@ impl AuthService {
     ) -> Result<CachedRbacProfile, GatewayError> {
         let cache_key = format!("{}:{}", tenant_id, user_id);
         if let Some(cached) = self.rbac_cache.get(&cache_key).await {
-            debug!(user_id, "rbac cache hit");
-            return Ok(cached);
+            let raw_perm_key = format!("auth:permissions:{}", user_id);
+            if !matches!(self.redis.get_raw(&raw_perm_key).await, Ok(None)) {
+                debug!(user_id, "rbac cache hit");
+                return Ok(cached);
+            }
+            self.rbac_cache.invalidate(&cache_key).await;
         }
 
         let user_id_i64: i64 = user_id
@@ -646,11 +731,14 @@ impl AuthService {
             .filter_map(|r| r.try_get::<String, _>("perm_code").ok())
             .collect();
 
-        let must_change_pwd = row
+        let pwd_reset_time = row
             .try_get::<Option<NaiveDateTime>, _>("pwd_reset_time")
             .ok()
-            .flatten()
-            .is_none();
+            .flatten();
+        let must_change_pwd = match pwd_reset_time {
+            None => true,
+            Some(dt) => (Utc::now().naive_utc() - dt).num_days() > 90,
+        };
 
         let profile = CachedRbacProfile {
             user_id: user_id.to_string(),
@@ -706,12 +794,11 @@ fn is_super_admin_roles(roles: &[String]) -> bool {
 fn is_must_change_pwd_permitted(path: &str) -> bool {
     matches!(
         path,
-        "/api/admin/user/password"
-            | "/api/admin/user/logout"
-            | "/api/admin/user/profile/current"
+        "/api/admin/user/logout"
             | "/api/admin/menu/current"
-            | "/api/auth/refresh"
-    ) || path.starts_with("/api/admin/user/guide/")
+            | "/api/admin/user/password"
+            | "/api/admin/user/profile/current"
+    )
 }
 
 fn is_self_service_permitted(path: &str) -> bool {
@@ -737,6 +824,24 @@ pub fn verify_rbac_authorization(
     path: &str,
     method: Option<&str>,
 ) -> Result<Option<String>, GatewayError> {
+    verify_rbac_authorization_with_pwd_flag(protected_routes, user_perms, path, method, false)
+}
+
+pub fn verify_rbac_authorization_with_pwd_flag(
+    protected_routes: &[(String, String)],
+    user_perms: &[String],
+    path: &str,
+    method: Option<&str>,
+    must_change_pwd: bool,
+) -> Result<Option<String>, GatewayError> {
+    if must_change_pwd {
+        if is_must_change_pwd_permitted(path) {
+            return Ok(None);
+        }
+        return Err(GatewayError::Forbidden(
+            "首次登录必须先修改初始密码".to_string(),
+        ));
+    }
     if is_self_service_permitted(path) {
         return Ok(None);
     }
@@ -939,6 +1044,32 @@ mod tests {
         )
         .expect("self-service path allowed");
         assert!(common.is_none());
+
+        // mustChangePwd 仅放行 4 个指定接口
+        assert!(verify_rbac_authorization_with_pwd_flag(
+            &routes,
+            &["user:view".to_string()],
+            "/api/admin/user/page",
+            Some("POST"),
+            true
+        )
+        .is_err());
+        assert!(verify_rbac_authorization_with_pwd_flag(
+            &routes,
+            &[],
+            "/api/admin/user/password",
+            Some("POST"),
+            true
+        )
+        .is_ok());
+        assert!(verify_rbac_authorization_with_pwd_flag(
+            &routes,
+            &[],
+            "/api/admin/user/logout",
+            Some("POST"),
+            true
+        )
+        .is_ok());
     }
 
     #[test]

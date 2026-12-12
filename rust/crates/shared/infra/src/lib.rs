@@ -364,6 +364,39 @@ impl RedisHelper {
             .map_err(|e| GatewayError::Internal(format!("redis try_lock failed: {}", e)))?;
         Ok(res.as_deref() == Some("OK"))
     }
+
+    /// 向带业务前缀的 Set 添加成员并刷新过期时间。
+    pub async fn sadd_ex(&self, k: &str, member: &str, ttl_secs: u64) -> Result<(), GatewayError> {
+        let mut conn = self.manager.clone();
+        let full_key = self.key(k);
+        let _: () = conn
+            .sadd(&full_key, member)
+            .await
+            .map_err(|e| GatewayError::Internal(format!("redis sadd failed: {}", e)))?;
+        let _: () = conn
+            .expire(&full_key, ttl_secs.max(1) as i64)
+            .await
+            .map_err(|e| GatewayError::Internal(format!("redis expire failed: {}", e)))?;
+        Ok(())
+    }
+
+    /// 从带业务前缀的 Set 移除成员。
+    pub async fn srem(&self, k: &str, member: &str) -> Result<(), GatewayError> {
+        let mut conn = self.manager.clone();
+        let _: () = conn
+            .srem(self.key(k), member)
+            .await
+            .map_err(|e| GatewayError::Internal(format!("redis srem failed: {}", e)))?;
+        Ok(())
+    }
+
+    /// 读取带业务前缀的 Set 全部成员。
+    pub async fn smembers(&self, k: &str) -> Result<Vec<String>, GatewayError> {
+        let mut conn = self.manager.clone();
+        conn.smembers(self.key(k))
+            .await
+            .map_err(|e| GatewayError::Internal(format!("redis smembers failed: {}", e)))
+    }
 }
 
 /// 经网关 HMAC-SHA256 验签后提取的可信调用方身份（等价于 Java `ServletRequestUtil`）。
@@ -430,8 +463,9 @@ pub fn extract_verified_caller(
         .parse()
         .map_err(|_| GatewayError::Unauthorized("非法的身份签名时间戳".to_string()))?;
 
+    let ts_ms = if ts < 10_000_000_000 { ts * 1000 } else { ts };
     let now_ms = Utc::now().timestamp_millis();
-    if (now_ms - ts).abs() > cfg.max_timestamp_skew_ms {
+    if (now_ms - ts_ms).abs() > cfg.max_timestamp_skew_ms {
         return Err(GatewayError::Unauthorized("身份签名已过期".to_string()));
     }
 
@@ -656,5 +690,12 @@ mod tests {
         // 篡改签名必须被拒绝
         headers.insert(HEADER_USER_SIG, HeaderValue::from_static("deadbeef"));
         assert!(extract_verified_caller(&headers, &cfg).is_err());
+
+        // 兼容毫秒级时间戳
+        let ts_ms = Utc::now().timestamp_millis();
+        headers.insert(HEADER_USER_TS, HeaderValue::from_str(&ts_ms.to_string()).unwrap());
+        headers.insert(HEADER_USER_SIG, HeaderValue::from_str(&signer.sign_user("42", ts_ms).unwrap()).unwrap());
+        headers.insert(HEADER_TENANT_SIG, HeaderValue::from_str(&signer.sign_tenant("42", "1", ts_ms).unwrap()).unwrap());
+        assert!(extract_verified_caller(&headers, &cfg).is_ok());
     }
 }

@@ -93,6 +93,12 @@ impl ApprovalTicketService {
             let _ = self.delete_ticket(ticket_id).await;
             return Err(GatewayError::BadRequest("审批单已过期".to_string()));
         }
+        if ticket.status != "PENDING" {
+            return Err(GatewayError::Conflict(format!(
+                "审批单状态为 {}，禁止重复审批",
+                ticket.status
+            )));
+        }
         ticket.status = "APPROVED".to_string();
         ticket.approver_id = Some(approver_id);
         ticket.approve_comment = comment;
@@ -247,6 +253,13 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(approved.status, "APPROVED");
+
+        // 重复审批已处理的工单应被拒绝（Conflict）
+        let dup_err = svc
+            .approve_ticket(1, &ticket.ticket_id, 99, Some("dup".into()))
+            .await
+            .unwrap_err();
+        assert!(matches!(dup_err, GatewayError::Conflict(_)));
 
         // 参数被篡改时拒绝
         let tampered: Map<String, Value> =

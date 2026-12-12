@@ -834,7 +834,7 @@ pub fn now_cn() -> NaiveDateTime {
     chrono::Utc::now().with_timezone(&offset).naive_local()
 }
 
-/// 转义 SQL LIKE 通配符（`\`、`%`、`_`），配合 `ESCAPE '\\'`
+/// 转义 SQL LIKE 通配符（`\`、`%`、`_`），配合 `ESCAPE '\\\\'`
 pub fn escape_sql_like(input: &str) -> String {
     gateway_kernel::sql_like_escape(input)
 }

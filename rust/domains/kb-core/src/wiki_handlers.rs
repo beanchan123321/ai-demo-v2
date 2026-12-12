@@ -299,9 +299,9 @@ fn apply_wiki_filters(qb: &mut QueryBuilder<'_, MySql>, tenant_id: i64, req: &Wi
     if let Some(like) = gateway_kernel::sql_like_contains(req.keyword.as_deref()) {
         qb.push(" AND (w.title LIKE ")
             .push_bind(like.clone())
-            .push(" ESCAPE '\\' OR w.aliases LIKE ")
+            .push(" ESCAPE '\\\\' OR w.aliases LIKE ")
             .push_bind(like)
-            .push(" ESCAPE '\\')");
+            .push(" ESCAPE '\\\\')");
     }
 }
 

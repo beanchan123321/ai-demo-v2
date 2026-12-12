@@ -238,7 +238,9 @@ impl DatasourceProvider {
         table_name: &str,
     ) -> Result<Vec<FieldInfo>, GatewayError> {
         if ds_type.eq_ignore_ascii_case("api") {
-            let (cols, rows) = self.fetch_api_data(decrypted_config_json, Some(5)).await?;
+            let (cols, rows) = self
+                .fetch_api_data_for_table(decrypted_config_json, Some(table_name), Some(5))
+                .await?;
             let first = rows.first();
             return Ok(cols
                 .into_iter()
@@ -348,14 +350,49 @@ impl DatasourceProvider {
         decrypted_config_json: &str,
         limit: Option<usize>,
     ) -> Result<(Vec<String>, Vec<HashMap<String, Value>>), GatewayError> {
+        self.fetch_api_data_for_table(decrypted_config_json, None, limit)
+            .await
+    }
+
+    pub async fn fetch_api_data_for_table(
+        &self,
+        decrypted_config_json: &str,
+        table_name: Option<&str>,
+        limit: Option<usize>,
+    ) -> Result<(Vec<String>, Vec<HashMap<String, Value>>), GatewayError> {
         let cfg_val: Value = serde_json::from_str(decrypted_config_json)
             .map_err(|e| GatewayError::BadRequest(format!("API 数据源配置 JSON 非法: {}", e)))?;
 
-        let target = if let Some(first) = cfg_val.get("apiList").and_then(Value::as_array).and_then(|a| a.first()) {
-            first
+        let target = if let Some(arr) = cfg_val.get("apiList").and_then(Value::as_array) {
+            if let Some(tname) = table_name.map(str::trim).filter(|s| !s.is_empty()) {
+                arr.iter()
+                    .enumerate()
+                    .find(|(i, item)| {
+                        let item_name = json_str(item, &["name", "tableName", "id"])
+                            .unwrap_or_else(|| format!("api_table_{}", i + 1));
+                        item_name == tname
+                    })
+                    .map(|(_, item)| item)
+                    .ok_or_else(|| {
+                        GatewayError::NotFound(format!("API 数据源未找到表: {}", tname))
+                    })?
+            } else if let Some(first) = arr.first() {
+                first
+            } else {
+                &cfg_val
+            }
         } else {
             &cfg_val
         };
+
+        self.fetch_api_target(target, limit).await
+    }
+
+    pub async fn fetch_api_target(
+        &self,
+        target: &Value,
+        limit: Option<usize>,
+    ) -> Result<(Vec<String>, Vec<HashMap<String, Value>>), GatewayError> {
 
         let url = json_str(target, &["url", "apiUrl"])
             .ok_or_else(|| GatewayError::BadRequest("API 数据源缺少 url".to_string()))?;

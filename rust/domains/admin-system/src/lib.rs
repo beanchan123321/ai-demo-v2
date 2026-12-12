@@ -35,6 +35,8 @@ use std::sync::Arc;
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SystemDomainConfig {
+    #[serde(default = "default_true")]
+    pub captcha_enabled: bool,
     #[serde(default = "default_captcha_ttl_secs")]
     pub captcha_ttl_secs: u64,
     #[serde(default = "default_max_login_failures")]
@@ -57,6 +59,9 @@ pub struct SystemDomainConfig {
     pub message_batch_size: usize,
 }
 
+fn default_true() -> bool {
+    true
+}
 fn default_captcha_ttl_secs() -> u64 {
     300
 }
@@ -91,6 +96,7 @@ fn default_msg_batch_size() -> usize {
 impl Default for SystemDomainConfig {
     fn default() -> Self {
         Self {
+            captcha_enabled: true,
             captcha_ttl_secs: default_captcha_ttl_secs(),
             max_login_failures: default_max_login_failures(),
             lock_minutes: default_lock_minutes(),

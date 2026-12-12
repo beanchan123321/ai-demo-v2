@@ -13,7 +13,7 @@
 
 use crate::cleaning::{clean_document_text, is_quality_chunk};
 use crate::clients::{ChunkIndexRecord, WikiIndexRecord};
-use crate::document_handlers::split_markdown_chunks;
+use crate::document_handlers::{compute_simhash64, split_markdown_chunks};
 use crate::parser::parse_document_bytes;
 use crate::KbState;
 use admin_infra::next_snowflake_id;
@@ -32,6 +32,7 @@ struct AsyncTaskRow {
     tenant_id: i64,
     doc_id: i64,
     wiki_page_id: i64,
+    lane: String,
     task_type: String,
     retry_count: i32,
 }
@@ -115,6 +116,7 @@ async fn poll_and_run_lane(
             tenant_id: row.get("tenant_id"),
             doc_id: row.get("doc_id"),
             wiki_page_id: row.get("wiki_page_id"),
+            lane: lane.to_string(),
             task_type: row.get("task_type"),
             retry_count: row.get("retry_count"),
         };
@@ -136,11 +138,12 @@ async fn poll_and_run_lane(
             continue;
         }
 
-        let exec_res = match task.task_type.as_str() {
-            "DOC_INGEST" => run_doc_ingest(state, &task).await,
-            "DOC_CLEANUP" => run_doc_cleanup(state, &task).await,
-            "WIKI_REBUILD" => run_wiki_rebuild(state, &task).await,
-            other => {
+        let exec_res = match (task.lane.as_str(), task.task_type.as_str()) {
+            ("SLOW_SEMANTIC", "DOC_INGEST") => run_slow_semantic_doc_ingest(state, &task).await,
+            (_, "DOC_INGEST") => run_doc_ingest(state, &task).await,
+            (_, "DOC_CLEANUP") => run_doc_cleanup(state, &task).await,
+            (_, "WIKI_REBUILD") => run_wiki_rebuild(state, &task).await,
+            (_, other) => {
                 warn!(task_id = task.id, task_type = other, "unknown async task type, skipping");
                 Ok(())
             }
@@ -198,8 +201,8 @@ async fn poll_and_run_lane(
 /// 快通道 `DOC_INGEST`：解析/清洗/切片（如缺失）-> Embedding -> 双写 Milvus & ES -> 回写 `SYNCED`。
 async fn run_doc_ingest(state: &KbState, task: &AsyncTaskRow) -> Result<(), GatewayError> {
     let doc_row = sqlx::query(
-        "SELECT id, kb_id, title, file_url, doc_status, doc_version FROM kb_document \
-         WHERE id = ? AND tenant_id = ? AND deleted = 0",
+        "SELECT id, kb_id, title, file_url, file_type, biz_entity, simhash, doc_status, doc_version \
+         FROM kb_document WHERE id = ? AND tenant_id = ? AND deleted = 0",
     )
     .bind(task.doc_id)
     .bind(task.tenant_id)
@@ -213,6 +216,9 @@ async fn run_doc_ingest(state: &KbState, task: &AsyncTaskRow) -> Result<(), Gate
     let kb_id: i64 = doc.get("kb_id");
     let title: String = doc.get("title");
     let file_url: Option<String> = doc.try_get("file_url").ok().flatten();
+    let file_type: Option<String> = doc.try_get("file_type").ok().flatten();
+    let biz_entity: Option<String> = doc.try_get("biz_entity").ok().flatten();
+    let existing_simhash: Option<i64> = doc.try_get("simhash").ok().flatten();
     let doc_version: i32 = doc.try_get("doc_version").unwrap_or(1);
     let doc_status: String = doc
         .try_get::<Option<String>, _>("doc_status")
@@ -234,10 +240,16 @@ async fn run_doc_ingest(state: &KbState, task: &AsyncTaskRow) -> Result<(), Gate
     if chunk_rows.is_empty() {
         if let Some(path) = file_url.as_deref().filter(|p| !p.trim().is_empty()) {
             if let Ok(bytes) = tokio::fs::read(path).await {
+                let parse_filename = file_type
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(|ext| format!("doc.{}", ext.trim_start_matches('.')))
+                    .unwrap_or_else(|| title.clone());
                 let parsed = parse_document_bytes(
                     &state.http,
                     state.config.external_parser_url.as_deref(),
-                    &title,
+                    &parse_filename,
                     &bytes,
                 )
                 .await?;
@@ -327,14 +339,78 @@ async fn run_doc_ingest(state: &KbState, task: &AsyncTaskRow) -> Result<(), Gate
 
         if state.milvus.config.enabled {
             for batch in records.chunks(16) {
-                let texts: Vec<String> = batch.iter().map(|c| c.content.clone()).collect();
+                let texts: Vec<String> = batch
+                    .iter()
+                    .map(|c| {
+                        if title.trim().is_empty() {
+                            c.content.clone()
+                        } else {
+                            format!("{}\n{}", title, c.content)
+                        }
+                    })
+                    .collect();
                 let vecs = state.ai_gateway.embed(&texts).await?;
                 state.milvus.upsert_chunks(batch, &vecs).await?;
             }
         }
     }
 
-    // 3. 回写文档与切片同步完成状态
+    // 3. 计算并持久化 simhash，淘汰同 biz_entity 的旧 ACTIVE 版本，并回写同步完成状态
+    let computed_simhash = if !records.is_empty() {
+        let joined = records
+            .iter()
+            .map(|r| r.content.as_str())
+            .collect::<Vec<_>>()
+            .join("\n");
+        Some(compute_simhash64(&joined))
+    } else {
+        existing_simhash
+    };
+
+    if let Some(entity) = biz_entity.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        let old_doc_ids: Vec<i64> = sqlx::query_scalar(
+            "SELECT id FROM kb_document \
+             WHERE tenant_id = ? AND kb_id = ? AND biz_entity = ? AND id <> ? \
+               AND doc_status = 'ACTIVE' AND deleted = 0",
+        )
+        .bind(task.tenant_id)
+        .bind(kb_id)
+        .bind(entity)
+        .bind(task.doc_id)
+        .fetch_all(&state.db)
+        .await
+        .unwrap_or_default();
+
+        if !old_doc_ids.is_empty() {
+            let _ = sqlx::query(
+                "UPDATE kb_document \
+                 SET doc_status = 'DEPRECATED', lifecycle_status = 'ARCHIVED', superseded_by = ?, updated_at = NOW(3) \
+                 WHERE tenant_id = ? AND kb_id = ? AND biz_entity = ? AND id <> ? \
+                   AND doc_status = 'ACTIVE' AND deleted = 0",
+            )
+            .bind(task.doc_id)
+            .bind(task.tenant_id)
+            .bind(kb_id)
+            .bind(entity)
+            .bind(task.doc_id)
+            .execute(&state.db)
+            .await;
+
+            for old_id in old_doc_ids {
+                let _ = sqlx::query(
+                    "UPDATE kb_chunk SET doc_status = 'DEPRECATED', updated_at = NOW(3) \
+                     WHERE tenant_id = ? AND doc_id = ? AND deleted = 0",
+                )
+                .bind(task.tenant_id)
+                .bind(old_id)
+                .execute(&state.db)
+                .await;
+                let _ = state.es.delete_chunks_by_doc(task.tenant_id, old_id).await;
+                let _ = state.milvus.delete_chunks_by_doc(task.tenant_id, old_id).await;
+            }
+        }
+    }
+
     let _ = sqlx::query(
         "UPDATE kb_chunk SET sync_status = 'SYNCED', updated_at = NOW(3) \
          WHERE doc_id = ? AND tenant_id = ? AND deleted = 0",
@@ -345,9 +421,10 @@ async fn run_doc_ingest(state: &KbState, task: &AsyncTaskRow) -> Result<(), Gate
     .await;
 
     sqlx::query(
-        "UPDATE kb_document SET sync_status = 'SYNCED', updated_at = NOW(3) \
+        "UPDATE kb_document SET sync_status = 'SYNCED', simhash = COALESCE(?, simhash), updated_at = NOW(3) \
          WHERE id = ? AND tenant_id = ?",
     )
+    .bind(computed_simhash)
     .bind(task.doc_id)
     .bind(task.tenant_id)
     .execute(&state.db)
@@ -355,6 +432,147 @@ async fn run_doc_ingest(state: &KbState, task: &AsyncTaskRow) -> Result<(), Gate
     .map_err(|e| GatewayError::Internal(format!("更新文档同步状态失败: {}", e)))?;
 
     info!(doc_id = task.doc_id, chunks = records.len(), "FAST_INDEX DOC_INGEST succeeded");
+    Ok(())
+}
+
+/// 慢通道 `DOC_INGEST`：图谱三元组抽取 + Wiki 词条自动关联/重建（不重复执行快通道 Embedding/ES/Milvus 写入）。
+async fn run_slow_semantic_doc_ingest(state: &KbState, task: &AsyncTaskRow) -> Result<(), GatewayError> {
+    let doc_row = sqlx::query(
+        "SELECT id, kb_id, category_id, title, perm_bucket_hash \
+         FROM kb_document WHERE id = ? AND tenant_id = ? AND deleted = 0",
+    )
+    .bind(task.doc_id)
+    .bind(task.tenant_id)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("读取文档失败: {}", e)))?;
+
+    let Some(doc) = doc_row else {
+        return Ok(());
+    };
+    let kb_id: i64 = doc.get("kb_id");
+    let category_id: Option<i64> = doc.try_get("category_id").ok().flatten();
+    let title: String = doc.get("title");
+    let perm_bucket_hash: String = doc
+        .try_get::<Option<String>, _>("perm_bucket_hash")
+        .ok()
+        .flatten()
+        .unwrap_or_default();
+
+    let chunk_rows = sqlx::query(
+        "SELECT content FROM kb_chunk WHERE tenant_id = ? AND doc_id = ? AND deleted = 0 ORDER BY id ASC LIMIT 8",
+    )
+    .bind(task.tenant_id)
+    .bind(task.doc_id)
+    .fetch_all(&state.db)
+    .await
+    .unwrap_or_default();
+
+    let excerpt: String = chunk_rows
+        .iter()
+        .map(|r| r.get::<String, _>("content"))
+        .collect::<Vec<_>>()
+        .join("\n\n");
+
+    // 1. Best-effort 知识图谱实体关系抽取
+    if state.neo4j.config.enabled && !excerpt.trim().is_empty() {
+        let sys = "你是企业知识图谱抽取器。从给定文档片段中抽取最多 8 条核心实体关系三元组，严格返回 JSON 数组：[{\"src\":\"实体A\",\"rel\":\"关系\",\"dst\":\"实体B\"}]，不要输出其他内容。";
+        let usr = format!("文档标题：{}\n\n正文片段：\n{}", title, excerpt.chars().take(2400).collect::<String>());
+        if let Ok(raw) = state
+            .ai_gateway
+            .chat_complete(Some(&state.config.ai_gateway.chat_strong_logic_code), sys, &usr, 0.1)
+            .await
+        {
+            if let Ok(items) = serde_json::from_str::<Vec<serde_json::Value>>(raw.trim()) {
+                let triples: Vec<(String, String, String)> = items
+                    .into_iter()
+                    .filter_map(|v| {
+                        let s = v.get("src")?.as_str()?.to_string();
+                        let r = v.get("rel")?.as_str()?.to_string();
+                        let o = v.get("dst")?.as_str()?.to_string();
+                        Some((s, r, o))
+                    })
+                    .collect();
+                if let Err(e) = state.neo4j.upsert_entity_triples(task.tenant_id, task.doc_id, &triples).await {
+                    warn!(doc_id = task.doc_id, error = %e, "SLOW_SEMANTIC graph upsert degraded");
+                }
+            }
+        }
+    }
+
+    // 2. 关联或重建 Wiki 词条（若已存在对应词条则触发重建）
+    let doc_id_json = format!("[{}]", task.doc_id);
+    let existing_wiki_id: Option<i64> = sqlx::query_scalar(
+        "SELECT id FROM kb_wiki_page \
+         WHERE tenant_id = ? AND kb_id = ? AND deleted = 0 \
+           AND (title = ? OR JSON_CONTAINS(source_doc_ids, CAST(? AS JSON))) \
+         LIMIT 1",
+    )
+    .bind(task.tenant_id)
+    .bind(kb_id)
+    .bind(&title)
+    .bind(&doc_id_json)
+    .fetch_optional(&state.db)
+    .await
+    .unwrap_or(None);
+
+    if let Some(wiki_id) = existing_wiki_id {
+        let mut rebuild_task = task.clone();
+        rebuild_task.wiki_page_id = wiki_id;
+        if let Err(e) = run_wiki_rebuild(state, &rebuild_task).await {
+            warn!(doc_id = task.doc_id, wiki_id, error = %e, "SLOW_SEMANTIC wiki rebuild degraded");
+        }
+    } else if !excerpt.trim().is_empty() {
+        let auto_pub: i8 = sqlx::query_scalar("SELECT auto_publish_wiki FROM kb_base WHERE id = ? AND tenant_id = ? LIMIT 1")
+            .bind(kb_id)
+            .bind(task.tenant_id)
+            .fetch_optional(&state.db)
+            .await
+            .ok()
+            .flatten()
+            .unwrap_or(0);
+        if auto_pub == 1 {
+            let sys = "你是企业知识百科编辑助手。请根据文档片段提炼结构化 Markdown 词条摘要，不得编造未出现的信息。";
+            let usr = format!("词条标题：{}\n\n参考片段：\n{}", title, excerpt.chars().take(2400).collect::<String>());
+            if let Ok(summary) = state
+                .ai_gateway
+                .chat_complete(Some(&state.config.ai_gateway.chat_strong_logic_code), sys, &usr, 0.2)
+                .await
+            {
+                if !summary.trim().is_empty() {
+                    let wiki_id = next_snowflake_id();
+                    let _ = sqlx::query(
+                        "INSERT INTO kb_wiki_page \
+                         (id, tenant_id, kb_id, category_id, title, summary, source_doc_ids, \
+                          approval_status, governance_status, source_mode, perm_bucket_hash, \
+                          version, need_review, deleted, created_at, updated_at) \
+                         VALUES (?, ?, ?, ?, ?, ?, ?, 'DRAFT', 'DRAFT', 'AI_AUTO', ?, 1, 0, 0, NOW(3), NOW(3))",
+                    )
+                    .bind(wiki_id)
+                    .bind(task.tenant_id)
+                    .bind(kb_id)
+                    .bind(category_id)
+                    .bind(&title)
+                    .bind(&summary)
+                    .bind(&doc_id_json)
+                    .bind(&perm_bucket_hash)
+                    .execute(&state.db)
+                    .await;
+                }
+            }
+        }
+    }
+
+    let _ = sqlx::query(
+        "UPDATE kb_document SET graph_status = 'DONE', wiki_status = 'DONE', updated_at = NOW(3) \
+         WHERE id = ? AND tenant_id = ?",
+    )
+    .bind(task.doc_id)
+    .bind(task.tenant_id)
+    .execute(&state.db)
+    .await;
+
+    info!(doc_id = task.doc_id, "SLOW_SEMANTIC DOC_INGEST succeeded");
     Ok(())
 }
 

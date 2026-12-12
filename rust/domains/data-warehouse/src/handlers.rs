@@ -481,9 +481,15 @@ async fn dataset_delete(
 
 async fn dataset_preview(
     State(st): State<DataWarehouseState>,
+    headers: HeaderMap,
     Json(req): Json<DatasetPreviewRequest>,
 ) -> Result<Json<ApiResponse<Value>>, GatewayError> {
-    let res = st.dataset.preview(req).await?;
+    let uid = admin_infra::extract_user_id_opt(&headers);
+    let op = operator_name(&headers);
+    let res = st
+        .dataset
+        .preview_with_user(req, uid, op.as_deref())
+        .await?;
     Ok(Json(ApiResponse::ok(serde_json::to_value(res).unwrap_or(Value::Null))))
 }
 
@@ -552,17 +558,85 @@ async fn dataset_semantic_roles(
 
 async fn chart_user_context(
     State(st): State<DataWarehouseState>,
+    headers: HeaderMap,
     Json(so): Json<UserIdSo>,
 ) -> Result<Json<ApiResponse<Value>>, GatewayError> {
-    let ctx = st.query_intel.user_context(so.user_id).await?;
+    let auth_hdr = admin_infra::header_str(&headers, "authorization");
+    let internal_ok = if st.internal_auth.enabled && !st.internal_auth.internal_token.trim().is_empty()
+    {
+        admin_infra::header_str(&headers, "x-internal-token")
+            .map(|t| {
+                gateway_kernel::constant_time_eq(
+                    t.as_bytes(),
+                    st.internal_auth.internal_token.trim().as_bytes(),
+                )
+            })
+            .unwrap_or(false)
+    } else {
+        true
+    };
+
+    let jwt_claims = if let Some(ref auth) = auth_hdr {
+        match st.query_intel.decode_bi_dataset_context_jwt(Some(auth)) {
+            Ok(c) => Some(c),
+            Err(e) if !internal_ok => return Err(e),
+            Err(_) => None,
+        }
+    } else {
+        None
+    };
+
+    if !internal_ok && jwt_claims.is_none() {
+        return Err(GatewayError::Unauthorized(
+            "缺少有效的内部认证或 BI_DATASET_CONTEXT 令牌".to_string(),
+        ));
+    }
+
+    let header_uid = admin_infra::extract_user_id_opt(&headers);
+    let effective_uid = if so.user_id > 0 {
+        if let Some(huid) = header_uid {
+            if huid != so.user_id {
+                return Err(GatewayError::Forbidden(
+                    "X-User-Id 与请求 userId 不匹配".to_string(),
+                ));
+            }
+        }
+        if let Some(ref c) = jwt_claims {
+            if c.user_id != so.user_id {
+                return Err(GatewayError::Forbidden(
+                    "上下文令牌 userId 与请求不匹配".to_string(),
+                ));
+            }
+        }
+        so.user_id
+    } else if let Some(ref c) = jwt_claims {
+        c.user_id
+    } else if let Some(huid) = header_uid.filter(|&id| id > 0) {
+        huid
+    } else {
+        return Err(GatewayError::Unauthorized("缺少有效用户身份".to_string()));
+    };
+
+    let ctx = st.query_intel.user_context(effective_uid).await?;
     Ok(Json(ApiResponse::ok(serde_json::to_value(ctx).unwrap_or(Value::Null))))
 }
 
 async fn chart_data(
     State(st): State<DataWarehouseState>,
+    headers: HeaderMap,
     Json(req): Json<ChartDataRequest>,
 ) -> Result<Json<ApiResponse<Value>>, GatewayError> {
-    let vo = st.query_intel.get_chart_data(req).await?;
+    if let Some(ref ctx) = req.user_context {
+        let auth_hdr = admin_infra::header_str(&headers, "authorization");
+        st.query_intel
+            .verify_bi_dataset_context_jwt(auth_hdr.as_deref(), ctx)?;
+    }
+    let uid = admin_infra::extract_user_id_opt(&headers);
+    let op = operator_name(&headers);
+    let vo = st
+        .query_intel
+        .get_chart_data_with_caller(req, uid, op.as_deref())
+        .await?;
     Ok(Json(ApiResponse::ok(serde_json::to_value(vo).unwrap_or(Value::Null))))
 }
 

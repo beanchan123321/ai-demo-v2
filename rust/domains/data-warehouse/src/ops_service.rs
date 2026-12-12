@@ -11,6 +11,7 @@ use crate::models::{
     OpenApiQuery, PublishedApiRequest, SimplePageQuery, SyncTaskRequest,
 };
 use crate::provider::DatasourceProvider;
+use crate::sql_guard::BiSqlValidator;
 use admin_infra::{next_snowflake_id, PageResult};
 use gateway_kernel::GatewayError;
 use serde_json::{json, Value};
@@ -160,14 +161,53 @@ impl OpsService {
             .cloned()
             .ok_or_else(|| GatewayError::Internal("未配置 Doris 连接池，无法执行物化表刷新".to_string()))?;
 
-        let tname = row.table_name.clone();
-        let rsql = row.refresh_sql.clone();
-        tokio::spawn(async move {
-            if let Err(e) = sqlx::query(&rsql).execute(&doris).await {
-                tracing::warn!(table = %tname, error = %e, "物化表异步刷新失败");
-            }
-        });
-        Ok(format!("已提交物化表刷新任务: {}", row.table_name))
+        let quoted_tbl = BiSqlValidator::quote_ident(&row.table_name)?;
+        let rsql = row.refresh_sql.trim().trim_end_matches(';').to_string();
+        let upper = rsql.to_ascii_uppercase();
+        if upper.starts_with("SELECT ") || upper.starts_with("WITH ") {
+            BiSqlValidator::validate(&rsql)?;
+            let truncate_sql = format!("TRUNCATE TABLE {}", quoted_tbl);
+            sqlx::query(&truncate_sql)
+                .execute(&doris)
+                .await
+                .map_err(|e| {
+                    tracing::warn!(table = %row.table_name, error = %e, "物化表 TRUNCATE 失败");
+                    GatewayError::Internal(format!("物化表清空失败 ({}): {}", row.table_name, e))
+                })?;
+            let insert_sql = format!("INSERT INTO {} {}", quoted_tbl, rsql);
+            sqlx::query(&insert_sql)
+                .execute(&doris)
+                .await
+                .map_err(|e| {
+                    tracing::warn!(table = %row.table_name, error = %e, "物化表 INSERT SELECT 失败");
+                    GatewayError::Internal(format!("物化表刷新失败 ({}): {}", row.table_name, e))
+                })?;
+        } else {
+            // 若配置本身是 INSERT INTO ... SELECT ...，先校验其中的 SELECT 子句再执行 TRUNCATE + refresh_sql
+            let select_idx = upper.find("SELECT ").or_else(|| upper.find("WITH "));
+            let Some(idx) = select_idx else {
+                return Err(GatewayError::BadRequest(
+                    "物化表刷新 SQL 必须为 SELECT 或 INSERT INTO ... SELECT 语句".to_string(),
+                ));
+            };
+            BiSqlValidator::validate(&rsql[idx..])?;
+            let truncate_sql = format!("TRUNCATE TABLE {}", quoted_tbl);
+            sqlx::query(&truncate_sql)
+                .execute(&doris)
+                .await
+                .map_err(|e| {
+                    tracing::warn!(table = %row.table_name, error = %e, "物化表 TRUNCATE 失败");
+                    GatewayError::Internal(format!("物化表清空失败 ({}): {}", row.table_name, e))
+                })?;
+            sqlx::query(&rsql)
+                .execute(&doris)
+                .await
+                .map_err(|e| {
+                    tracing::warn!(table = %row.table_name, error = %e, "物化表刷新 SQL 执行失败");
+                    GatewayError::Internal(format!("物化表刷新失败 ({}): {}", row.table_name, e))
+                })?;
+        }
+        Ok(format!("物化表刷新成功: {}", row.table_name))
     }
 
     pub async fn mt_refresh_all(&self) -> Result<Value, GatewayError> {
@@ -399,9 +439,9 @@ impl OpsService {
             count_qb
                 .push(" AND (job_name LIKE ")
                 .push_bind(like.clone())
-                .push(" ESCAPE '\\' OR job_id LIKE ")
+                .push(" ESCAPE '\\\\' OR job_id LIKE ")
                 .push_bind(like)
-                .push(" ESCAPE '\\')");
+                .push(" ESCAPE '\\\\')");
         }
         let total: i64 = count_qb
             .build_query_scalar()
@@ -417,9 +457,9 @@ impl OpsService {
             let like = format!("%{}%", gateway_kernel::sql_like_escape(kw));
             qb.push(" AND (job_name LIKE ")
                 .push_bind(like.clone())
-                .push(" ESCAPE '\\' OR job_id LIKE ")
+                .push(" ESCAPE '\\\\' OR job_id LIKE ")
                 .push_bind(like)
-                .push(" ESCAPE '\\')");
+                .push(" ESCAPE '\\\\')");
         }
         qb.push(" ORDER BY create_time DESC, id DESC LIMIT ")
             .push_bind(page_size)

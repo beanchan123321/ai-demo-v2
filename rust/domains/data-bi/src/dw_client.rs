@@ -37,6 +37,7 @@ struct DatasetContextJwtClaims {
     dept_id: i64,
     dept_ids: Vec<String>,
     token_type: String,
+    context_type: String,
     iat: i64,
     exp: i64,
 }
@@ -165,6 +166,7 @@ fn build_dataset_context_token(
         dept_id,
         dept_ids,
         token_type: "dataset_context".to_string(),
+        context_type: "BI_DATASET_CONTEXT".to_string(),
         iat: now,
         exp: now + 300,
     };

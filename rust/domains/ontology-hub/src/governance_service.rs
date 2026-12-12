@@ -66,11 +66,15 @@ impl OntGovernanceService {
     }
 
     /// 并发漂移巡检：同时检查数据绑定、知识绑定、动作绑定，并写回各表的 `drift_status`。
-    pub async fn drift_check(&self, ctx: &TenantCtx) -> Result<DriftCheckVO, GatewayError> {
+    pub async fn drift_check(
+        &self,
+        ctx: &TenantCtx,
+        class_id: Option<i64>,
+    ) -> Result<DriftCheckVO, GatewayError> {
         let (data_bindings, kb_bindings, actions) = tokio::try_join!(
-            self.binding_service.list_data_bindings(ctx, None),
-            self.binding_service.list_knowledge_bindings(ctx, None),
-            self.binding_service.list_actions(ctx, None),
+            self.binding_service.list_data_bindings(ctx, class_id),
+            self.binding_service.list_knowledge_bindings(ctx, class_id),
+            self.binding_service.list_actions(ctx, class_id),
         )?;
 
         let data_futs = data_bindings.into_iter().map(|b| {
@@ -96,10 +100,10 @@ impl OntGovernanceService {
                                 format!("主键列 {} 在下游表中不存在", b.primary_key_field),
                             )
                         } else {
-                            ("OK".to_string(), "正常".to_string())
+                            ("SYNCED".to_string(), "正常".to_string())
                         }
                     }
-                    Err(e) => ("DRIFTED".to_string(), format!("检查表结构失败: {}", e)),
+                    Err(e) => ("UNKNOWN".to_string(), format!("检查表结构失败: {}", e)),
                 };
                 if b.tenant_id == ctx.tenant_id {
                     let _ = sqlx::query(
@@ -130,9 +134,9 @@ impl OntGovernanceService {
                     .check_knowledge_asset_exists(&ctx, &b.target_type, &b.target_id.to_string())
                     .await
                 {
-                    Ok(true) => ("OK".to_string(), "正常".to_string()),
+                    Ok(true) => ("SYNCED".to_string(), "正常".to_string()),
                     Ok(false) => ("DRIFTED".to_string(), "目标知识资产已删除或不存在".to_string()),
-                    Err(e) => ("DRIFTED".to_string(), e),
+                    Err(e) => ("UNKNOWN".to_string(), e),
                 };
                 if b.tenant_id == ctx.tenant_id {
                     let _ = sqlx::query(
@@ -179,12 +183,12 @@ impl OntGovernanceService {
                         .check_agent_target_enabled(&ctx, &a.target_type, &a.target_code)
                         .await
                     {
-                        Ok(true) => ("OK".to_string(), "正常".to_string()),
+                        Ok(true) => ("SYNCED".to_string(), "正常".to_string()),
                         Ok(false) => ("DRIFTED".to_string(), "智能体目标未注册或已停用".to_string()),
-                        Err(e) => ("DRIFTED".to_string(), e),
+                        Err(e) => ("UNKNOWN".to_string(), e),
                     }
                 } else {
-                    ("OK".to_string(), "正常".to_string())
+                    ("SYNCED".to_string(), "正常".to_string())
                 };
                 if a.tenant_id == ctx.tenant_id {
                     let _ = sqlx::query(
@@ -214,10 +218,12 @@ impl OntGovernanceService {
         items.extend(kb_items);
         items.extend(action_items);
 
-        let drifted_count = items.iter().filter(|i| i.status != "OK").count();
+        let drifted_count = items.iter().filter(|i| i.status == "DRIFTED").count();
+        let degraded = items.iter().filter(|i| i.status == "UNKNOWN").count();
         Ok(DriftCheckVO {
             total_checked: items.len(),
             drifted_count,
+            degraded,
             items,
         })
     }

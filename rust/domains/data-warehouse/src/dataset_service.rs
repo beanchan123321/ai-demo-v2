@@ -10,7 +10,7 @@ use crate::models::{
     DwDatasetFieldMeta, DwDatasetGroup, DwDatasetTable, QueryResult,
 };
 use crate::provider::{build_excel_bytes, config_value_to_string, DatasourceProvider};
-use crate::sql_guard::{BiSqlValidator, SemanticRoleResolver};
+use crate::sql_guard::{BiSqlValidator, SemanticRoleResolver, SqlParamInjector};
 use admin_infra::{next_snowflake_id, InternalAuthConfig, PageResult};
 use gateway_kernel::GatewayError;
 use serde_json::{json, Value};
@@ -175,7 +175,7 @@ impl DatasetService {
         }
         if let Some(kw) = q.keyword.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
             let like = format!("%{}%", gateway_kernel::sql_like_escape(kw));
-            count_qb.push(" AND name LIKE ").push_bind(like).push(" ESCAPE '\\'");
+            count_qb.push(" AND name LIKE ").push_bind(like).push(" ESCAPE '\\\\'");
         }
         let total: i64 = count_qb
             .build_query_scalar()
@@ -191,7 +191,7 @@ impl DatasetService {
         }
         if let Some(kw) = q.keyword.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
             let like = format!("%{}%", gateway_kernel::sql_like_escape(kw));
-            qb.push(" AND name LIKE ").push_bind(like).push(" ESCAPE '\\'");
+            qb.push(" AND name LIKE ").push_bind(like).push(" ESCAPE '\\\\'");
         }
         qb.push(" ORDER BY create_time DESC, id DESC LIMIT ")
             .push_bind(page_size)
@@ -678,16 +678,37 @@ impl DatasetService {
     }
 
     pub async fn preview(&self, req: DatasetPreviewRequest) -> Result<QueryResult, GatewayError> {
+        self.preview_with_user(req, None, None).await
+    }
+
+    pub async fn preview_with_user(
+        &self,
+        req: DatasetPreviewRequest,
+        user_id: Option<i64>,
+        username: Option<&str>,
+    ) -> Result<QueryResult, GatewayError> {
         let limit = req.limit.unwrap_or(100).clamp(1, 1000);
         if let Some(table_id) = req.id.or(req.table_id) {
-            return self.execute_dataset_sql(table_id, None, limit).await;
+            return self
+                .execute_dataset_sql_with_params(
+                    table_id,
+                    None,
+                    limit,
+                    req.params.as_ref(),
+                    user_id,
+                    username,
+                )
+                .await;
         }
         let ds_id = req
             .datasource_id
             .ok_or_else(|| GatewayError::BadRequest("预览必须提供 id/tableId 或 datasourceId".to_string()))?;
         let (ds, dec_cfg) = self.ds_service.get_decrypted_config(ds_id).await?;
         if ds.ds_type.eq_ignore_ascii_case("api") {
-            let (cols, rows) = self.provider.fetch_api_data(&dec_cfg, Some(limit as usize)).await?;
+            let (cols, rows) = self
+                .provider
+                .fetch_api_data_for_table(&dec_cfg, req.table_name.as_deref(), Some(limit as usize))
+                .await?;
             let total = rows.len() as i64;
             return Ok(QueryResult {
                 columns: cols,
@@ -697,7 +718,7 @@ impl DatasetService {
             });
         }
         let sql = if let Some(s) = req.sql.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-            s.to_string()
+            SqlParamInjector::inject(s, req.params.as_ref(), user_id, username)?
         } else if let Some(t) = req.table_name.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
             format!("SELECT * FROM {}", BiSqlValidator::quote_ident(t)?)
         } else {
@@ -757,9 +778,18 @@ impl DatasetService {
                 continue;
             }
             let qname = BiSqlValidator::quote_ident(raw_name)?;
-            let dtype = match f.field_type.as_deref().unwrap_or("STRING").to_uppercase().as_str() {
-                "INT" | "INTEGER" | "BIGINT" | "LONG" => "BIGINT",
-                "DOUBLE" | "FLOAT" | "DECIMAL" | "NUMBER" => "DOUBLE",
+            let raw_type = f
+                .field_type
+                .as_deref()
+                .unwrap_or("STRING")
+                .trim()
+                .to_ascii_uppercase();
+            let base_type = raw_type.split('(').next().unwrap_or(&raw_type).trim();
+            let dtype = match base_type {
+                "TINYINT" | "SMALLINT" | "MEDIUMINT" | "INT" | "INTEGER" | "BIGINT" | "LONG" => {
+                    "BIGINT"
+                }
+                "DOUBLE" | "FLOAT" | "DECIMAL" | "NUMERIC" | "NUMBER" => "DOUBLE",
                 "DATE" => "DATE",
                 "DATETIME" | "TIMESTAMP" => "DATETIME",
                 "BOOLEAN" | "BOOL" => "BOOLEAN",
@@ -868,6 +898,17 @@ impl DatasetService {
         &self,
         dataset_id: i64,
     ) -> Result<(DwDatasetTable, MySqlPool, String), GatewayError> {
+        self.resolve_dataset_source_with_params(dataset_id, None, None, None)
+            .await
+    }
+
+    pub async fn resolve_dataset_source_with_params(
+        &self,
+        dataset_id: i64,
+        params: Option<&HashMap<String, String>>,
+        user_id: Option<i64>,
+        username: Option<&str>,
+    ) -> Result<(DwDatasetTable, MySqlPool, String), GatewayError> {
         let table = self.get_table_entity(dataset_id).await?;
         if table.doris_sync == Some(1) {
             if let (Some(doris_tbl), Some(doris_pool)) = (
@@ -885,8 +926,9 @@ impl DatasetService {
         let pool = self.provider.get_pool(&ds.ds_type, &dec_cfg).await?;
 
         let from_expr = if table.table_type.eq_ignore_ascii_case("sql") {
-            let inner = extract_sql_from_info(table.info.as_deref())
+            let raw_inner = extract_sql_from_info(table.info.as_deref())
                 .ok_or_else(|| GatewayError::BadRequest("SQL 数据集未配置查询语句".to_string()))?;
+            let inner = SqlParamInjector::inject(&raw_inner, params, user_id, username)?;
             BiSqlValidator::validate(&inner)?;
             format!("({}) AS _ds_sub", inner.trim().trim_end_matches(';'))
         } else {
@@ -904,9 +946,24 @@ impl DatasetService {
         custom_sql: Option<&str>,
         limit: i32,
     ) -> Result<QueryResult, GatewayError> {
-        let (_table, pool, from_expr) = self.resolve_dataset_source(dataset_id).await?;
+        self.execute_dataset_sql_with_params(dataset_id, custom_sql, limit, None, None, None)
+            .await
+    }
+
+    pub async fn execute_dataset_sql_with_params(
+        &self,
+        dataset_id: i64,
+        custom_sql: Option<&str>,
+        limit: i32,
+        params: Option<&HashMap<String, String>>,
+        user_id: Option<i64>,
+        username: Option<&str>,
+    ) -> Result<QueryResult, GatewayError> {
+        let (_table, pool, from_expr) = self
+            .resolve_dataset_source_with_params(dataset_id, params, user_id, username)
+            .await?;
         let sql = match custom_sql {
-            Some(s) => s.to_string(),
+            Some(s) => SqlParamInjector::inject(s, params, user_id, username)?,
             None => format!("SELECT * FROM {}", from_expr),
         };
         self.provider.execute_select(&pool, &sql, Some(limit)).await

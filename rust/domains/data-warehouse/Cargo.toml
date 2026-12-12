@@ -13,6 +13,7 @@ calamine.workspace = true
 chrono.workspace = true
 futures-util.workspace = true
 gateway-kernel.workspace = true
+jsonwebtoken.workspace = true
 moka.workspace = true
 rand.workspace = true
 regex.workspace = true

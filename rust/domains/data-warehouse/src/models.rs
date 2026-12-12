@@ -455,6 +455,8 @@ pub struct DatasetPreviewRequest {
     pub sql: Option<String>,
     pub table_name: Option<String>,
     pub limit: Option<i32>,
+    #[serde(default)]
+    pub params: Option<HashMap<String, String>>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -651,6 +653,7 @@ impl sqlx::Type<sqlx::MySql> for SqlText {
     fn compatible(ty: &sqlx::mysql::MySqlTypeInfo) -> bool {
         <String as sqlx::Type<sqlx::MySql>>::compatible(ty)
             || <Vec<u8> as sqlx::Type<sqlx::MySql>>::compatible(ty)
+            || <serde_json::Value as sqlx::Type<sqlx::MySql>>::compatible(ty)
     }
 }
 

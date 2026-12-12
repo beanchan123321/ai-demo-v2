@@ -250,6 +250,47 @@ impl Neo4jClient {
         .await?;
         Ok(())
     }
+
+    /// 写入文档抽取的实体关系三元组（best-effort，Neo4j 未启用时直接跳过）。
+    pub async fn upsert_entity_triples(
+        &self,
+        tenant_id: i64,
+        doc_id: i64,
+        triples: &[(String, String, String)],
+    ) -> Result<(), GatewayError> {
+        if !self.config.enabled || triples.is_empty() {
+            return Ok(());
+        }
+        let cypher = "UNWIND $triples AS t \
+                      MERGE (s:Entity {tenantId: $tenantId, name: t.src}) \
+                      MERGE (o:Entity {tenantId: $tenantId, name: t.dst}) \
+                      MERGE (s)-[r:RELATED_TO {relType: t.rel, docId: $docId}]->(o)";
+        let payload: Vec<Value> = triples
+            .iter()
+            .filter(|(s, r, o)| !s.trim().is_empty() && !r.trim().is_empty() && !o.trim().is_empty())
+            .map(|(s, r, o)| {
+                json!({
+                    "src": s.trim(),
+                    "rel": r.trim(),
+                    "dst": o.trim()
+                })
+            })
+            .collect();
+        if payload.is_empty() {
+            return Ok(());
+        }
+        self.execute_cypher(
+            cypher,
+            json!({
+                "tenantId": tenant_id,
+                "docId": doc_id,
+                "triples": payload
+            }),
+            5000,
+        )
+        .await?;
+        Ok(())
+    }
 }
 
 #[cfg(test)]

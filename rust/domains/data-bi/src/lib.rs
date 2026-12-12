@@ -115,4 +115,24 @@ mod tests {
         assert_eq!(sig.len(), 64);
         assert!(sig.bytes().all(|b| b.is_ascii_hexdigit()));
     }
+
+    #[test]
+    fn ai_recommend_supports_group_type_and_chart_excel_handles_object_rows() {
+        let fields = vec![
+            json!({"name": "city", "groupType": "d", "type": "VARCHAR"}),
+            json!({"name": "revenue", "groupType": "q", "type": "DECIMAL"}),
+        ];
+        let res = ai_service::recommend_from_fields(&fields);
+        let recs = res["recommendations"].as_array().unwrap();
+        assert!(recs.iter().any(|r| r["type"] == "pie" && r["score"] == 85));
+
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let bytes = rt
+            .block_on(chart_service::build_chart_excel_bytes(
+                vec![json!({"name": "city"}), json!({"name": "revenue"})],
+                vec![json!({"city": "Beijing", "revenue": 120.5})],
+            ))
+            .unwrap();
+        assert!(bytes.starts_with(b"PK"));
+    }
 }

@@ -1,9 +1,11 @@
 //! BI SQL 安全校验器（等价于 Java `BiSqlValidator`）与字段语义角色唯一解析入口（`SemanticRoleResolver`）。
 
 use crate::models::{DatasetFieldVO, DwDatasetFieldMeta};
+use chrono::Local;
 use gateway_kernel::GatewayError;
+use regex::{Captures, Regex};
+use std::collections::HashMap;
 use std::sync::LazyLock;
-use regex::Regex;
 
 const MAX_SQL_LENGTH: usize = 100_000;
 
@@ -290,6 +292,72 @@ impl SemanticRoleResolver {
     }
 }
 
+static SQL_PARAM_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}").unwrap());
+
+/// SQL 参数注入器（替换 `${name}` 与系统变量 `CURRENT_USER_ID`、`CURRENT_USER_NAME`、`TODAY`、`NOW`）。
+pub struct SqlParamInjector;
+
+impl SqlParamInjector {
+    fn sanitize_param_value(raw: &str) -> Result<String, GatewayError> {
+        if raw.contains('\0')
+            || raw.contains(';')
+            || raw.contains("--")
+            || raw.contains("/*")
+            || raw.contains("*/")
+        {
+            return Err(GatewayError::BadRequest(
+                "SQL 参数值包含非法控制字符或注释标记".to_string(),
+            ));
+        }
+        Ok(raw.replace('\\', "\\\\").replace('\'', "''"))
+    }
+
+    pub fn inject(
+        sql: &str,
+        params: Option<&HashMap<String, String>>,
+        user_id: Option<i64>,
+        username: Option<&str>,
+    ) -> Result<String, GatewayError> {
+        if !sql.contains("${") {
+            return Ok(sql.to_string());
+        }
+        let today = Local::now().format("%Y-%m-%d").to_string();
+        let now = Local::now().format("%Y-%m-%d %H:%M:%S").to_string();
+        let uid_str = user_id.map(|id| id.to_string()).unwrap_or_default();
+        let uname_str = username.unwrap_or_default();
+
+        let mut err: Option<GatewayError> = None;
+        let replaced = SQL_PARAM_RE.replace_all(sql, |caps: &Captures| {
+            if err.is_some() {
+                return String::new();
+            }
+            let key = &caps[1];
+            let raw_val: Option<&str> = match key {
+                "CURRENT_USER_ID" => Some(uid_str.as_str()),
+                "CURRENT_USER_NAME" => Some(uname_str),
+                "TODAY" => Some(today.as_str()),
+                "NOW" => Some(now.as_str()),
+                other => params.and_then(|m| m.get(other).map(String::as_str)),
+            };
+            match raw_val {
+                Some(v) => match Self::sanitize_param_value(v) {
+                    Ok(safe) => safe,
+                    Err(e) => {
+                        err = Some(e);
+                        String::new()
+                    }
+                },
+                None => caps[0].to_string(),
+            }
+        });
+        if let Some(e) = err {
+            return Err(e);
+        }
+        Ok(replaced.into_owned())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -333,5 +401,21 @@ mod tests {
         assert_eq!(SemanticRoleResolver::resolve_semantic_type("elapsed_time", Some(&f), None), "METRIC");
         assert_eq!(SemanticRoleResolver::resolve_semantic_type("create_time", Some(&f), None), "TIME");
         assert_eq!(SemanticRoleResolver::resolve_semantic_type("user_id", Some(&f), None), "DIMENSION");
+    }
+
+    #[test]
+    fn sql_param_injector_substitutes_system_and_custom_vars_safely() {
+        let mut params = HashMap::new();
+        params.insert("dept".to_string(), "R&D's".to_string());
+        let sql = "SELECT * FROM t WHERE uid = ${CURRENT_USER_ID} AND uname = '${CURRENT_USER_NAME}' AND dt = '${TODAY}' AND ts >= '${NOW}' AND dept = '${dept}'";
+        let out = SqlParamInjector::inject(sql, Some(&params), Some(42), Some("alice")).unwrap();
+        assert!(out.contains("uid = 42"));
+        assert!(out.contains("uname = 'alice'"));
+        assert!(out.contains("dept = 'R&D''s'"));
+        assert!(!out.contains("${TODAY}"));
+        assert!(!out.contains("${NOW}"));
+
+        params.insert("bad".to_string(), "1; DROP TABLE users".to_string());
+        assert!(SqlParamInjector::inject("SELECT * FROM t WHERE x = ${bad}", Some(&params), None, None).is_err());
     }
 }

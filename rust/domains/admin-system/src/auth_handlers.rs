@@ -173,12 +173,24 @@ async fn login(
         .and_then(|v| v.to_str().ok())
         .map(str::to_string);
 
-    if let (Some(ck), Some(cc)) = (req.captcha_key.as_deref(), req.captcha_code.as_deref()) {
+    if state.config.captcha_enabled {
+        let ck = req
+            .captcha_key
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| GatewayError::BadRequest("请先获取图形验证码".to_string()))?;
+        let cc = req
+            .captcha_code
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| GatewayError::BadRequest("请输入图形验证码".to_string()))?;
         let redis_key = format!("captcha:{}", ck);
         let expected = state.redis.get_string(&redis_key).await?;
         let _ = state.redis.del(&redis_key).await;
         match expected {
-            Some(exp) if exp.eq_ignore_ascii_case(cc.trim()) => {}
+            Some(exp) if exp.eq_ignore_ascii_case(cc) => {}
             _ => return Err(GatewayError::BadRequest("验证码错误或已过期".to_string())),
         }
     }
@@ -411,11 +423,14 @@ async fn finish_login(
         .ok()
         .flatten()
         .map(|dt| dt.format("%Y-%m-%d %H:%M:%S").to_string());
-    let need_pwd_reset = user
+    let pwd_reset_time = user
         .try_get::<Option<NaiveDateTime>, _>("pwd_reset_time")
         .ok()
-        .flatten()
-        .is_none();
+        .flatten();
+    let need_pwd_reset = match pwd_reset_time {
+        None => true,
+        Some(dt) => (Utc::now().naive_utc() - dt).num_days() > 90,
+    };
     let guide_completed = user
         .try_get::<Option<NaiveDateTime>, _>("guide_completed_time")
         .ok()
@@ -663,9 +678,7 @@ async fn change_password(
         return Err(GatewayError::BadRequest("原密码不正确".to_string()));
     }
 
-    if req.new_password.len() < 8 {
-        return Err(GatewayError::BadRequest("新密码长度不能少于8位".to_string()));
-    }
+    validate_password_complexity(&req.new_password)?;
 
     let hist_rows = sqlx::query(
         "SELECT password FROM sys_user_password_history WHERE user_id = ? ORDER BY create_time DESC LIMIT ?",
@@ -708,7 +721,8 @@ async fn change_password(
     .await
     .map_err(|e| GatewayError::Internal(format!("insert password history failed: {}", e)))?;
 
-    // 刷新 Moka 缓存与 Redis 权限快照，立即解除 mustChangePwd 强制改密拦截
+    // 吊销所有刷新令牌、刷新 Moka 缓存与 Redis 权限快照，立即解除 mustChangePwd 强制改密拦截
+    state.auth.revoke_user_refresh_tokens(&uid.to_string()).await;
     state.auth.invalidate_user_rbac("1", &uid.to_string()).await;
     let _ = state.auth.sync_user_permissions_to_redis(uid, false).await;
 
@@ -724,4 +738,35 @@ async fn change_password(
         "HIGH",
     );
     Ok(Json(ApiResponse::ok(())))
+}
+
+fn validate_password_complexity(pwd: &str) -> Result<(), GatewayError> {
+    if pwd.chars().count() < 8 {
+        return Err(GatewayError::BadRequest("新密码长度不能少于8位".to_string()));
+    }
+    let has_upper = pwd.chars().any(|c| c.is_ascii_uppercase());
+    let has_lower = pwd.chars().any(|c| c.is_ascii_lowercase());
+    let has_digit = pwd.chars().any(|c| c.is_ascii_digit());
+    let has_special = pwd.chars().any(|c| !c.is_ascii_alphanumeric());
+    if !(has_upper && has_lower && has_digit && has_special) {
+        return Err(GatewayError::BadRequest(
+            "新密码必须包含大小写字母、数字和特殊字符".to_string(),
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn password_complexity_validation() {
+        assert!(validate_password_complexity("Short1!").is_err());
+        assert!(validate_password_complexity("alllowercase1!").is_err());
+        assert!(validate_password_complexity("ALLUPPERCASE1!").is_err());
+        assert!(validate_password_complexity("NoDigitsHere!").is_err());
+        assert!(validate_password_complexity("NoSpecialChar123").is_err());
+        assert!(validate_password_complexity("StrongP@ss2026").is_ok());
+    }
 }

@@ -8,9 +8,10 @@ use crate::models::{
     DwDatasetRecommend, FilterSpec, QueryRequest, QueryResponse,
 };
 use crate::provider::DatasourceProvider;
-use crate::sql_guard::{BiSqlValidator, SemanticRoleResolver};
+use crate::sql_guard::{BiSqlValidator, SemanticRoleResolver, SqlParamInjector};
 use admin_infra::{build_http_client, next_snowflake_id, InternalAuthConfig, InternalUserContext};
 use gateway_kernel::{GatewayError, HEADER_GATEWAY_VERIFIED, HEADER_INTERNAL_TOKEN};
+use jsonwebtoken::{decode, Algorithm, DecodingKey, Validation};
 use moka::future::Cache;
 use serde_json::{json, Value};
 use sqlx::{MySql, MySqlPool, QueryBuilder};
@@ -19,6 +20,16 @@ use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::RwLock;
 use tracing::warn;
+
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BiDatasetContextClaims {
+    pub user_id: i64,
+    #[serde(default)]
+    pub username: Option<String>,
+    #[serde(default)]
+    pub context_type: Option<String>,
+}
 
 #[derive(Clone)]
 pub struct ActiveQueryEntry {
@@ -93,6 +104,69 @@ impl QueryAndIntelService {
 
     // ======================== ChartDataController (2 routes) ========================
 
+    fn resolve_jwt_secret(&self) -> Result<String, GatewayError> {
+        let cfg_sec = self.cfg.jwt_secret.trim();
+        if !cfg_sec.is_empty() {
+            return Ok(cfg_sec.to_string());
+        }
+        if let Ok(env_sec) = std::env::var("JWT_SECRET") {
+            let trimmed = env_sec.trim();
+            if !trimmed.is_empty() {
+                return Ok(trimmed.to_string());
+            }
+        }
+        Err(GatewayError::Unauthorized(
+            "未配置 JWT 密钥，无法校验上下文令牌".to_string(),
+        ))
+    }
+
+    pub fn decode_bi_dataset_context_jwt(
+        &self,
+        auth_header: Option<&str>,
+    ) -> Result<BiDatasetContextClaims, GatewayError> {
+        let raw = auth_header
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| GatewayError::Unauthorized("缺少上下文认证令牌".to_string()))?;
+        let token = raw
+            .strip_prefix("Bearer ")
+            .or_else(|| raw.strip_prefix("bearer "))
+            .unwrap_or(raw)
+            .trim();
+        if token.is_empty() {
+            return Err(GatewayError::Unauthorized("上下文认证令牌为空".to_string()));
+        }
+        let secret = self.resolve_jwt_secret()?;
+        let data = decode::<BiDatasetContextClaims>(
+            token,
+            &DecodingKey::from_secret(secret.as_bytes()),
+            &Validation::new(Algorithm::HS256),
+        )
+        .map_err(|e| GatewayError::Unauthorized(format!("上下文令牌校验失败: {}", e)))?;
+        if data.claims.context_type.as_deref() != Some("BI_DATASET_CONTEXT") {
+            return Err(GatewayError::Forbidden(
+                "令牌 contextType 非法，期望 BI_DATASET_CONTEXT".to_string(),
+            ));
+        }
+        Ok(data.claims)
+    }
+
+    pub fn verify_bi_dataset_context_jwt(
+        &self,
+        auth_header: Option<&str>,
+        ctx: &DatasetUserContext,
+    ) -> Result<(), GatewayError> {
+        let claims = self.decode_bi_dataset_context_jwt(auth_header)?;
+        if let Some(uid) = ctx.user_id {
+            if uid != claims.user_id {
+                return Err(GatewayError::Forbidden(
+                    "userContext 与令牌用户不匹配".to_string(),
+                ));
+            }
+        }
+        Ok(())
+    }
+
     /// 通过 `admin-system` 内部组织上下文接口解析真实用户名、可见部门与角色列表（带 60s 本地缓存与安全降级）。
     pub async fn user_context(&self, user_id: i64) -> Result<DatasetUserContext, GatewayError> {
         if user_id <= 0 {
@@ -165,10 +239,32 @@ impl QueryAndIntelService {
     }
 
     pub async fn get_chart_data(&self, req: ChartDataRequest) -> Result<ChartDataVO, GatewayError> {
+        self.get_chart_data_with_caller(req, None, None).await
+    }
+
+    pub async fn get_chart_data_with_caller(
+        &self,
+        req: ChartDataRequest,
+        caller_user_id: Option<i64>,
+        caller_username: Option<&str>,
+    ) -> Result<ChartDataVO, GatewayError> {
         let table_id = req
             .table_id
             .ok_or_else(|| GatewayError::BadRequest("图表查询缺少 tableId".to_string()))?;
-        let (_table, pool, from_expr) = self.dataset_service.resolve_dataset_source(table_id).await?;
+        let eff_uid = req
+            .user_context
+            .as_ref()
+            .and_then(|c| c.user_id)
+            .or(caller_user_id);
+        let eff_uname = req
+            .user_context
+            .as_ref()
+            .and_then(|c| c.username.as_deref())
+            .or(caller_username);
+        let (_table, pool, from_expr) = self
+            .dataset_service
+            .resolve_dataset_source_with_params(table_id, req.params.as_ref(), eff_uid, eff_uname)
+            .await?;
 
         let mut select_items: Vec<String> = Vec::new();
         let mut group_items: Vec<String> = Vec::new();
@@ -209,9 +305,10 @@ impl QueryAndIntelService {
             .map(str::trim)
             .filter(|s| !s.is_empty())
         {
-            BiSqlValidator::validate_calc_expression(cf)?;
+            let injected_cf = SqlParamInjector::inject(cf, req.params.as_ref(), eff_uid, eff_uname)?;
+            BiSqlValidator::validate_calc_expression(&injected_cf)?;
             sql.push_str(" WHERE ");
-            sql.push_str(cf);
+            sql.push_str(&injected_cf);
         }
         if !group_items.is_empty() && req.y_axis.is_some() {
             sql.push_str(" GROUP BY ");

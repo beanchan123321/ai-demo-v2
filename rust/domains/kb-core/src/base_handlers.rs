@@ -5,6 +5,7 @@
 
 use crate::acl::{
     extract_kb_caller, fetch_user_dept_scope, format_csv_i64, is_base_visible, parse_csv_i64,
+    KbCaller,
 };
 use crate::KbState;
 use admin_infra::{next_snowflake_id, PageResult};
@@ -330,6 +331,59 @@ async fn create_base(
     get_base_by_id(&state, caller.tenant_id, id).await
 }
 
+/// 校验知识库空间存在且对当前调用方可见（返回空间 `acl_roles`）。
+pub(crate) async fn ensure_base_visible(
+    state: &KbState,
+    headers: &HeaderMap,
+    caller: &KbCaller,
+    kb_id: i64,
+) -> Result<Option<String>, GatewayError> {
+    let row = sqlx::query(
+        "SELECT acl_roles, acl_dept_ids, acl_user_ids \
+         FROM kb_base WHERE id = ? AND tenant_id = ? AND deleted = 0 LIMIT 1",
+    )
+    .bind(kb_id)
+    .bind(caller.tenant_id)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("query kb_base failed: {}", e)))?
+    .ok_or_else(|| GatewayError::NotFound("知识库空间不存在".to_string()))?;
+
+    let acl_roles: Option<String> = row.try_get("acl_roles").ok().flatten();
+    if caller.is_super_admin {
+        return Ok(acl_roles);
+    }
+
+    let visible_depts = fetch_user_dept_scope(
+        &state.http,
+        &state.config.admin_core_url,
+        headers,
+        &state.internal_auth,
+        caller.user_id,
+    )
+    .await;
+    let dept_map = load_base_acl_dept_map(state, caller.tenant_id, &[kb_id]).await;
+    let acl_depts = dept_map.get(&kb_id).cloned().unwrap_or_else(|| {
+        parse_csv_i64(
+            row.try_get::<Option<String>, _>("acl_dept_ids")
+                .ok()
+                .flatten()
+                .as_deref(),
+        )
+    });
+    let acl_users = parse_csv_i64(
+        row.try_get::<Option<String>, _>("acl_user_ids")
+            .ok()
+            .flatten()
+            .as_deref(),
+    );
+
+    if !is_base_visible(caller, &visible_depts, acl_roles.as_deref(), &acl_depts, &acl_users) {
+        return Err(GatewayError::Forbidden("无权操作该知识库空间".to_string()));
+    }
+    Ok(acl_roles)
+}
+
 async fn update_base(
     State(state): State<Arc<KbState>>,
     headers: HeaderMap,
@@ -341,6 +395,7 @@ async fn update_base(
     if name.is_empty() || name.chars().count() > 128 {
         return Err(GatewayError::BadRequest("知识库名称不能为空且不能超过128字符".to_string()));
     }
+    ensure_base_visible(&state, &headers, &caller, id).await?;
 
     let dept_csv = req.acl_dept_ids.as_deref().and_then(format_csv_i64);
     let user_csv = req.acl_user_ids.as_deref().and_then(format_csv_i64);
@@ -415,6 +470,38 @@ async fn delete_base(
     Path(id): Path<i64>,
 ) -> Result<Json<ApiResponse<()>>, GatewayError> {
     let caller = extract_kb_caller(&headers, &state.internal_auth, state.config.default_tenant_id)?;
+    ensure_base_visible(&state, &headers, &caller, id).await?;
+
+    let cat_cnt: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM kb_category WHERE tenant_id = ? AND kb_id = ? AND deleted = 0",
+    )
+    .bind(caller.tenant_id)
+    .bind(id)
+    .fetch_one(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("query kb_category count failed: {}", e)))?;
+    if cat_cnt > 0 {
+        return Err(GatewayError::BadRequest("该知识库下存在分类，无法删除".to_string()));
+    }
+
+    let doc_cnt: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM kb_document WHERE tenant_id = ? AND kb_id = ? AND deleted = 0",
+    )
+    .bind(caller.tenant_id)
+    .bind(id)
+    .fetch_one(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("query kb_document count failed: {}", e)))?;
+    if doc_cnt > 0 {
+        return Err(GatewayError::BadRequest("该知识库下存在文档，无法删除".to_string()));
+    }
+
+    let mut tx = state
+        .db
+        .begin()
+        .await
+        .map_err(|e| GatewayError::Internal(format!("begin tx failed: {}", e)))?;
+
     let res = sqlx::query(
         "UPDATE kb_base SET deleted = id, updated_by = ?, updated_at = NOW(3) \
          WHERE id = ? AND tenant_id = ? AND deleted = 0",
@@ -422,13 +509,25 @@ async fn delete_base(
     .bind(caller.user_id)
     .bind(id)
     .bind(caller.tenant_id)
-    .execute(&state.db)
+    .execute(&mut *tx)
     .await
     .map_err(|e| GatewayError::Internal(format!("delete kb_base failed: {}", e)))?;
 
     if res.rows_affected() == 0 {
         return Err(GatewayError::NotFound("知识库空间不存在".to_string()));
     }
+
+    sqlx::query("DELETE FROM kb_base_acl_dept WHERE tenant_id = ? AND kb_id = ?")
+        .bind(caller.tenant_id)
+        .bind(id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|e| GatewayError::Internal(format!("clear kb_base_acl_dept failed: {}", e)))?;
+
+    tx.commit()
+        .await
+        .map_err(|e| GatewayError::Internal(format!("commit tx failed: {}", e)))?;
+
     Ok(Json(ApiResponse::ok(())))
 }
 
@@ -542,7 +641,7 @@ async fn page_bases_impl(
     let sql = format!(
         "SELECT {} FROM kb_base \
          WHERE tenant_id = ? AND deleted = 0 \
-           AND (? IS NULL OR name LIKE ? ESCAPE '\\' OR description LIKE ? ESCAPE '\\') \
+           AND (? IS NULL OR name LIKE ? ESCAPE '\\\\' OR description LIKE ? ESCAPE '\\\\') \
          ORDER BY created_at DESC, id DESC",
         SELECT_BASE_COLUMNS
     );
@@ -741,6 +840,7 @@ async fn create_category(
     if name.is_empty() || name.chars().count() > 128 {
         return Err(GatewayError::BadRequest("分类名称不能为空且不超过128字符".to_string()));
     }
+    ensure_base_visible(&state, &headers, &caller, kb_id).await?;
     let parent_id = req.parent_id.unwrap_or(0).max(0);
     let ancestors = if parent_id == 0 {
         "0".to_string()
@@ -802,17 +902,77 @@ async fn update_category(
     if name.is_empty() || name.chars().count() > 128 {
         return Err(GatewayError::BadRequest("分类名称不能为空且不超过128字符".to_string()));
     }
+
+    let existing = sqlx::query(
+        "SELECT kb_id, parent_id, ancestors FROM kb_category WHERE id = ? AND tenant_id = ? AND deleted = 0 LIMIT 1",
+    )
+    .bind(id)
+    .bind(caller.tenant_id)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("query kb_category failed: {}", e)))?
+    .ok_or_else(|| GatewayError::NotFound("分类不存在".to_string()))?;
+
+    let kb_id: i64 = existing.get("kb_id");
+    let old_parent_id: i64 = existing.get("parent_id");
+    let old_ancestors: String = existing.get("ancestors");
+    ensure_base_visible(&state, &headers, &caller, kb_id).await?;
+
+    let mut new_parent_id = old_parent_id;
+    let mut new_ancestors = old_ancestors.clone();
+    let mut reparented = false;
+
+    if let Some(req_parent) = req.parent_id {
+        let candidate_parent = req_parent.max(0);
+        if candidate_parent == id {
+            return Err(GatewayError::BadRequest("不能将分类设为自身的父分类".to_string()));
+        }
+        if candidate_parent != old_parent_id {
+            new_parent_id = candidate_parent;
+            new_ancestors = if candidate_parent == 0 {
+                "0".to_string()
+            } else {
+                let p_anc: Option<String> = sqlx::query_scalar(
+                    "SELECT ancestors FROM kb_category WHERE id = ? AND tenant_id = ? AND kb_id = ? AND deleted = 0 LIMIT 1",
+                )
+                .bind(candidate_parent)
+                .bind(caller.tenant_id)
+                .bind(kb_id)
+                .fetch_optional(&state.db)
+                .await
+                .map_err(|e| GatewayError::Internal(format!("query parent category failed: {}", e)))?;
+                let Some(anc) = p_anc else {
+                    return Err(GatewayError::NotFound("父分类不存在".to_string()));
+                };
+                let id_str = id.to_string();
+                if anc.split(',').any(|seg| seg == id_str) {
+                    return Err(GatewayError::BadRequest("不能将分类移动到其子分类下".to_string()));
+                }
+                format!("{},{}", anc, candidate_parent)
+            };
+            reparented = true;
+        }
+    }
+
+    let mut tx = state
+        .db
+        .begin()
+        .await
+        .map_err(|e| GatewayError::Internal(format!("begin tx failed: {}", e)))?;
+
     let res = sqlx::query(
-        "UPDATE kb_category SET name = ?, sort_order = COALESCE(?, sort_order), \
+        "UPDATE kb_category SET name = ?, parent_id = ?, ancestors = ?, sort_order = COALESCE(?, sort_order), \
          updated_by = ?, updated_at = NOW(3) \
          WHERE id = ? AND tenant_id = ? AND deleted = 0",
     )
     .bind(name)
+    .bind(new_parent_id)
+    .bind(&new_ancestors)
     .bind(req.sort_order)
     .bind(caller.user_id)
     .bind(id)
     .bind(caller.tenant_id)
-    .execute(&state.db)
+    .execute(&mut *tx)
     .await
     .map_err(|e| GatewayError::Internal(format!("update kb_category failed: {}", e)))?;
 
@@ -820,8 +980,50 @@ async fn update_category(
         return Err(GatewayError::NotFound("分类不存在".to_string()));
     }
 
+    if reparented {
+        let old_prefix = format!("{},{}", old_ancestors, id);
+        let new_prefix = format!("{},{}", new_ancestors, id);
+        let like_pattern = format!("{},%", old_prefix);
+        let descendants = sqlx::query(
+            "SELECT id, ancestors FROM kb_category \
+             WHERE tenant_id = ? AND kb_id = ? AND deleted = 0 AND (ancestors = ? OR ancestors LIKE ?)",
+        )
+        .bind(caller.tenant_id)
+        .bind(kb_id)
+        .bind(&old_prefix)
+        .bind(&like_pattern)
+        .fetch_all(&mut *tx)
+        .await
+        .map_err(|e| GatewayError::Internal(format!("query descendant categories failed: {}", e)))?;
+
+        for row in descendants {
+            let child_id: i64 = row.get("id");
+            let child_anc: String = row.get("ancestors");
+            let updated_anc = if child_anc == old_prefix {
+                new_prefix.clone()
+            } else if let Some(rest) = child_anc.strip_prefix(&old_prefix) {
+                format!("{}{}", new_prefix, rest)
+            } else {
+                continue;
+            };
+            sqlx::query("UPDATE kb_category SET ancestors = ?, updated_at = NOW(3) WHERE id = ? AND tenant_id = ?")
+                .bind(&updated_anc)
+                .bind(child_id)
+                .bind(caller.tenant_id)
+                .execute(&mut *tx)
+                .await
+                .map_err(|e| GatewayError::Internal(format!("update descendant ancestors failed: {}", e)))?;
+        }
+    }
+
+    tx.commit()
+        .await
+        .map_err(|e| GatewayError::Internal(format!("commit tx failed: {}", e)))?;
+
     Ok(Json(ApiResponse::ok(serde_json::json!({
         "id": id,
+        "parentId": new_parent_id,
+        "ancestors": new_ancestors,
         "name": name,
         "sortOrder": req.sort_order
     }))))
@@ -833,6 +1035,18 @@ async fn delete_category(
     Path(id): Path<i64>,
 ) -> Result<Json<ApiResponse<()>>, GatewayError> {
     let caller = extract_kb_caller(&headers, &state.internal_auth, state.config.default_tenant_id)?;
+    let kb_id: i64 = sqlx::query_scalar(
+        "SELECT kb_id FROM kb_category WHERE id = ? AND tenant_id = ? AND deleted = 0 LIMIT 1",
+    )
+    .bind(id)
+    .bind(caller.tenant_id)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("query kb_category failed: {}", e)))?
+    .ok_or_else(|| GatewayError::NotFound("分类不存在".to_string()))?;
+
+    ensure_base_visible(&state, &headers, &caller, kb_id).await?;
+
     let child_cnt: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM kb_category WHERE tenant_id = ? AND parent_id = ? AND deleted = 0",
     )
@@ -843,6 +1057,18 @@ async fn delete_category(
     .unwrap_or(0);
     if child_cnt > 0 {
         return Err(GatewayError::BadRequest("存在子分类，无法删除".to_string()));
+    }
+
+    let doc_cnt: i64 = sqlx::query_scalar(
+        "SELECT COUNT(*) FROM kb_document WHERE tenant_id = ? AND category_id = ? AND deleted = 0",
+    )
+    .bind(caller.tenant_id)
+    .bind(id)
+    .fetch_one(&state.db)
+    .await
+    .map_err(|e| GatewayError::Internal(format!("query category doc count failed: {}", e)))?;
+    if doc_cnt > 0 {
+        return Err(GatewayError::BadRequest("该分类下存在文档，无法删除".to_string()));
     }
 
     let res = sqlx::query(

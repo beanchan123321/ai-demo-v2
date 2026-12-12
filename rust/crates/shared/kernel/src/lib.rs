@@ -519,7 +519,15 @@ impl IdentitySigner {
         }
     }
 
+    fn is_blank_token(&self) -> bool {
+        self.internal_token.is_empty()
+            || self.internal_token.iter().all(|b| b.is_ascii_whitespace())
+    }
+
     pub fn sign_user(&self, user_id: &str, ts: i64) -> Result<String, GatewayError> {
+        if self.is_blank_token() {
+            return Ok(String::new());
+        }
         let message = format!("{}:{}", user_id, ts);
         self.hmac_sha256_hex(message.as_bytes())
     }
@@ -530,6 +538,9 @@ impl IdentitySigner {
         tenant_id: &str,
         ts: i64,
     ) -> Result<String, GatewayError> {
+        if self.is_blank_token() {
+            return Ok(String::new());
+        }
         let message = format!("{}:{}:{}", user_id, tenant_id, ts);
         self.hmac_sha256_hex(message.as_bytes())
     }
@@ -548,7 +559,7 @@ impl IdentitySigner {
         } else {
             tenant_id.trim()
         };
-        let ts = Utc::now().timestamp_millis();
+        let ts = Utc::now().timestamp();
         let user_sig = self.sign_user(user_id, ts)?;
         let tenant_sig = self.sign_tenant(user_id, eff_tenant, ts)?;
 
@@ -688,10 +699,15 @@ mod tests {
             .unwrap();
         assert_eq!(headers.get(HEADER_USER_ID).unwrap(), "7");
         let ts: i64 = headers.get(HEADER_USER_TS).unwrap().to_str().unwrap().parse().unwrap();
+        assert!(ts < 10_000_000_000, "timestamp should be in seconds");
         let expected_u = signer.sign_user("7", ts).unwrap();
         let expected_t = signer.sign_tenant("7", "1", ts).unwrap();
         assert_eq!(headers.get(HEADER_USER_SIG).unwrap(), expected_u.as_str());
         assert_eq!(headers.get(HEADER_TENANT_SIG).unwrap(), expected_t.as_str());
+
+        let blank_signer = IdentitySigner::new("   ");
+        assert_eq!(blank_signer.sign_user("7", ts).unwrap(), "");
+        assert_eq!(blank_signer.sign_tenant("7", "1", ts).unwrap(), "");
     }
 
     #[test]

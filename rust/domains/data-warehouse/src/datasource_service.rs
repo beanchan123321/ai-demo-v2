@@ -87,9 +87,9 @@ impl DatasourceService {
             count_qb
                 .push(" AND (name LIKE ")
                 .push_bind(like.clone())
-                .push(" ESCAPE '\\' OR description LIKE ")
+                .push(" ESCAPE '\\\\' OR description LIKE ")
                 .push_bind(like)
-                .push(" ESCAPE '\\')");
+                .push(" ESCAPE '\\\\')");
         }
         let total: i64 = count_qb
             .build_query_scalar()
@@ -107,9 +107,9 @@ impl DatasourceService {
             let like = format!("%{}%", gateway_kernel::sql_like_escape(kw));
             qb.push(" AND (name LIKE ")
                 .push_bind(like.clone())
-                .push(" ESCAPE '\\' OR description LIKE ")
+                .push(" ESCAPE '\\\\' OR description LIKE ")
                 .push_bind(like)
-                .push(" ESCAPE '\\')");
+                .push(" ESCAPE '\\\\')");
         }
         qb.push(" ORDER BY create_time DESC, id DESC LIMIT ")
             .push_bind(page_size)
@@ -292,6 +292,49 @@ impl DatasourceService {
 
     pub async fn api_test_all(&self, id: i64) -> Result<Vec<Value>, GatewayError> {
         let (_entity, dec_cfg) = self.get_decrypted_config(id).await?;
+        let cfg_val: Value = serde_json::from_str(&dec_cfg)
+            .map_err(|e| GatewayError::BadRequest(format!("API 数据源配置 JSON 非法: {}", e)))?;
+        if let Some(arr) = cfg_val
+            .get("apiList")
+            .and_then(Value::as_array)
+            .filter(|a| !a.is_empty())
+        {
+            let mut results = Vec::with_capacity(arr.len());
+            for (idx, item) in arr.iter().enumerate() {
+                let name = item
+                    .get("name")
+                    .or_else(|| item.get("tableName"))
+                    .or_else(|| item.get("id"))
+                    .and_then(Value::as_str)
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(ToString::to_string)
+                    .unwrap_or_else(|| format!("api_table_{}", idx + 1));
+                let url = item
+                    .get("url")
+                    .or_else(|| item.get("apiUrl"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                match self.provider.fetch_api_target(item, Some(20)).await {
+                    Ok((cols, rows)) => results.push(json!({
+                        "name": name,
+                        "url": url,
+                        "success": true,
+                        "columns": cols,
+                        "rowCount": rows.len(),
+                        "message": "连接成功",
+                    })),
+                    Err(e) => results.push(json!({
+                        "name": name,
+                        "url": url,
+                        "success": false,
+                        "rowCount": 0,
+                        "message": e.to_string(),
+                    })),
+                }
+            }
+            return Ok(results);
+        }
         match self.provider.fetch_api_data(&dec_cfg, Some(20)).await {
             Ok((cols, rows)) => Ok(vec![json!({
                 "success": true,
@@ -363,8 +406,12 @@ impl DatasourceService {
             .map(|(i, h)| sanitize_doris_column_name(h, i))
             .collect();
 
-        // 若配置了 Doris 连接池，自动建表并写入数据
-        if let Some(doris) = self.provider.doris_pool() {
+        if sanitized_cols.is_empty() {
+            return Err(GatewayError::BadRequest("Excel 表头为空，无法导入".to_string()));
+        }
+
+        // 若配置了 Doris 连接池，自动建表并写入数据（失败时直接传播错误，不假置 doris_sync = 1）
+        let doris_synced: i8 = if let Some(doris) = self.provider.doris_pool() {
             let col_defs: Vec<String> = sanitized_cols
                 .iter()
                 .map(|c| format!("`{}` VARCHAR(1024)", c))
@@ -376,7 +423,11 @@ impl DatasourceService {
                 sanitized_cols[0],
                 sanitized_cols[0]
             );
-            if sqlx::query(&ddl).execute(doris).await.is_ok() && !rows.is_empty() {
+            sqlx::query(&ddl)
+                .execute(doris)
+                .await
+                .map_err(|e| GatewayError::Internal(format!("Doris 创建 Excel 表失败: {}", e)))?;
+            if !rows.is_empty() {
                 let col_list = sanitized_cols
                     .iter()
                     .map(|c| format!("`{}`", c))
@@ -392,10 +443,16 @@ impl DatasourceService {
                             b.push_bind(cell);
                         }
                     });
-                    let _ = qb.build().execute(doris).await;
+                    qb.build()
+                        .execute(doris)
+                        .await
+                        .map_err(|e| GatewayError::Internal(format!("写入 Doris Excel 数据失败: {}", e)))?;
                 }
             }
-        }
+            1
+        } else {
+            0
+        };
 
         let cfg = json!({
             "fileName": file_name,
@@ -425,13 +482,14 @@ impl DatasourceService {
         let info = json!({ "table": doris_table }).to_string();
         sqlx::query(
             "INSERT INTO dw_dataset_table (id, name, group_id, datasource_id, type, info, doris_sync, doris_table, deleted, create_by) \
-             VALUES (?, ?, ?, ?, 'excel', ?, 1, ?, 0, ?)",
+             VALUES (?, ?, ?, ?, 'excel', ?, ?, ?, 0, ?)",
         )
         .bind(table_id)
         .bind(name.trim())
         .bind(group_id)
         .bind(ds_id)
         .bind(&info)
+        .bind(doris_synced)
         .bind(&doris_table)
         .bind(operator)
         .execute(&mut *tx)

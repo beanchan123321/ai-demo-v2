@@ -6,7 +6,10 @@
 //! - 停机时优雅排空通道缓冲；配套 Redis 分布式锁执行日志留存定时清理。
 
 pub use admin_infra::next_snowflake_id;
-use admin_infra::{verify_internal_token, IdSo, InternalAuthConfig, PageResult, RedisHelper};
+use admin_infra::{
+    extract_verified_caller, verify_internal_token, IdSo, InternalAuthConfig, PageResult,
+    RedisHelper, VerifiedCaller,
+};
 use axum::body::Body;
 use axum::extract::{Path, Query, State};
 use axum::http::{header, HeaderMap, StatusCode};
@@ -255,6 +258,7 @@ pub fn start_log_pipeline(
     let batch_limit = cfg.batch_size.max(1);
     let flush_dur = Duration::from_millis(cfg.flush_interval_ms.max(50));
     let writer_db = db.clone();
+    let writer_redis = redis.clone();
 
     let writer_handle = tokio::spawn(async move {
         let mut access_buf: Vec<AccessAuditRecord> = Vec::with_capacity(batch_limit);
@@ -269,29 +273,29 @@ pub fn start_log_pipeline(
                         Some(LogEvent::Access(r)) => {
                             access_buf.push(r);
                             if access_buf.len() >= batch_limit {
-                                flush_access_with_dlq(&writer_db, &mut access_buf).await;
+                                flush_access_with_dlq(&writer_db, &writer_redis, &mut access_buf).await;
                             }
                         }
                         Some(LogEvent::Operation(r)) => {
                             op_buf.push(r);
                             if op_buf.len() >= batch_limit {
-                                flush_operation_with_dlq(&writer_db, &mut op_buf).await;
+                                flush_operation_with_dlq(&writer_db, &writer_redis, &mut op_buf).await;
                             }
                         }
                         Some(LogEvent::Exception(r)) => {
                             exc_buf.push(r);
                             if exc_buf.len() >= batch_limit {
-                                flush_exception_with_dlq(&writer_db, &mut exc_buf).await;
+                                flush_exception_with_dlq(&writer_db, &writer_redis, &mut exc_buf).await;
                             }
                         }
                         None => {
-                            drain_all(&writer_db, &mut access_buf, &mut op_buf, &mut exc_buf).await;
+                            drain_all(&writer_db, &writer_redis, &mut access_buf, &mut op_buf, &mut exc_buf).await;
                             break;
                         }
                     }
                 }
                 _ = ticker.tick() => {
-                    drain_all(&writer_db, &mut access_buf, &mut op_buf, &mut exc_buf).await;
+                    drain_all(&writer_db, &writer_redis, &mut access_buf, &mut op_buf, &mut exc_buf).await;
                 }
                 _ = &mut shutdown_rx => {
                     rx.close();
@@ -302,16 +306,16 @@ pub fn start_log_pipeline(
                             LogEvent::Exception(r) => exc_buf.push(r),
                         }
                         if access_buf.len() >= batch_limit {
-                            flush_access_with_dlq(&writer_db, &mut access_buf).await;
+                            flush_access_with_dlq(&writer_db, &writer_redis, &mut access_buf).await;
                         }
                         if op_buf.len() >= batch_limit {
-                            flush_operation_with_dlq(&writer_db, &mut op_buf).await;
+                            flush_operation_with_dlq(&writer_db, &writer_redis, &mut op_buf).await;
                         }
                         if exc_buf.len() >= batch_limit {
-                            flush_exception_with_dlq(&writer_db, &mut exc_buf).await;
+                            flush_exception_with_dlq(&writer_db, &writer_redis, &mut exc_buf).await;
                         }
                     }
-                    drain_all(&writer_db, &mut access_buf, &mut op_buf, &mut exc_buf).await;
+                    drain_all(&writer_db, &writer_redis, &mut access_buf, &mut op_buf, &mut exc_buf).await;
                     info!("admin-log batch writer drained and exited cleanly");
                     break;
                 }
@@ -357,22 +361,27 @@ pub fn start_log_pipeline(
 
 async fn drain_all(
     db: &MySqlPool,
+    redis: &RedisHelper,
     access_buf: &mut Vec<AccessAuditRecord>,
     op_buf: &mut Vec<UserOperationRecord>,
     exc_buf: &mut Vec<OperationExceptionRecord>,
 ) {
     if !access_buf.is_empty() {
-        flush_access_with_dlq(db, access_buf).await;
+        flush_access_with_dlq(db, redis, access_buf).await;
     }
     if !op_buf.is_empty() {
-        flush_operation_with_dlq(db, op_buf).await;
+        flush_operation_with_dlq(db, redis, op_buf).await;
     }
     if !exc_buf.is_empty() {
-        flush_exception_with_dlq(db, exc_buf).await;
+        flush_exception_with_dlq(db, redis, exc_buf).await;
     }
 }
 
-async fn flush_access_with_dlq(db: &MySqlPool, buf: &mut Vec<AccessAuditRecord>) {
+async fn flush_access_with_dlq(
+    db: &MySqlPool,
+    redis: &RedisHelper,
+    buf: &mut Vec<AccessAuditRecord>,
+) {
     let items = std::mem::take(buf);
     for attempt in 0..MAX_WRITE_RETRIES {
         if insert_access_batch(db, &items).await.is_ok() {
@@ -383,11 +392,15 @@ async fn flush_access_with_dlq(db: &MySqlPool, buf: &mut Vec<AccessAuditRecord>)
     error!(count = items.len(), "access log batch failed, writing to log_dead_letter");
     for item in items {
         let body = serde_json::to_string(&item).unwrap_or_default();
-        insert_dead_letter(db, "access-audit-log", "admin-log-access", &body, "batch insert failed").await;
+        insert_dead_letter(db, redis, "access-audit-log", "admin-log-access", &body, "batch insert failed").await;
     }
 }
 
-async fn flush_operation_with_dlq(db: &MySqlPool, buf: &mut Vec<UserOperationRecord>) {
+async fn flush_operation_with_dlq(
+    db: &MySqlPool,
+    redis: &RedisHelper,
+    buf: &mut Vec<UserOperationRecord>,
+) {
     let items = std::mem::take(buf);
     for attempt in 0..MAX_WRITE_RETRIES {
         if insert_operation_batch(db, &items).await.is_ok() {
@@ -398,11 +411,15 @@ async fn flush_operation_with_dlq(db: &MySqlPool, buf: &mut Vec<UserOperationRec
     error!(count = items.len(), "operation log batch failed, writing to log_dead_letter");
     for item in items {
         let body = serde_json::to_string(&item).unwrap_or_default();
-        insert_dead_letter(db, "user-operation-log", "admin-log-operation", &body, "batch insert failed").await;
+        insert_dead_letter(db, redis, "user-operation-log", "admin-log-operation", &body, "batch insert failed").await;
     }
 }
 
-async fn flush_exception_with_dlq(db: &MySqlPool, buf: &mut Vec<OperationExceptionRecord>) {
+async fn flush_exception_with_dlq(
+    db: &MySqlPool,
+    redis: &RedisHelper,
+    buf: &mut Vec<OperationExceptionRecord>,
+) {
     let items = std::mem::take(buf);
     for attempt in 0..MAX_WRITE_RETRIES {
         if insert_exception_batch(db, &items).await.is_ok() {
@@ -413,7 +430,7 @@ async fn flush_exception_with_dlq(db: &MySqlPool, buf: &mut Vec<OperationExcepti
     error!(count = items.len(), "exception log batch failed, writing to log_dead_letter");
     for item in items {
         let body = serde_json::to_string(&item).unwrap_or_default();
-        insert_dead_letter(db, "operation-exception-log", "admin-log-exception", &body, "batch insert failed").await;
+        insert_dead_letter(db, redis, "operation-exception-log", "admin-log-exception", &body, "batch insert failed").await;
     }
 }
 
@@ -525,13 +542,45 @@ async fn insert_exception_batch(
     Ok(())
 }
 
+fn truncate_utf8_bytes(s: &str, max_bytes: usize) -> &str {
+    if s.len() <= max_bytes {
+        return s;
+    }
+    let mut end = max_bytes;
+    while end > 0 && !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    &s[..end]
+}
+
+fn fnv1a_128_hex(parts: &[&str]) -> String {
+    let mut hash: u128 = 0x6c62272e07bb0142_62b821756295c58d;
+    for part in parts {
+        for &b in part.as_bytes() {
+            hash ^= u128::from(b);
+            hash = hash.wrapping_mul(0x0000000001000000_000000000000013b);
+        }
+        hash ^= 0xff;
+    }
+    format!("{:032x}", hash)
+}
+
 async fn insert_dead_letter(
     db: &MySqlPool,
+    redis: &RedisHelper,
     topic: &str,
     consumer_group: &str,
     message_body: &str,
     fail_reason: &str,
 ) {
+    let body_truncated = truncate_utf8_bytes(message_body, 60_000);
+    let dedup_hash = fnv1a_128_hex(&[topic, consumer_group, body_truncated]);
+    let dedup_key = format!("dlq:dedup:{}", dedup_hash);
+    if let Ok(false) = redis.try_lock(&dedup_key, "1", 300).await {
+        debug!(topic, consumer_group, "duplicate dead letter suppressed by Redis SETNX");
+        return;
+    }
+
     let _ = sqlx::query(
         "INSERT INTO log_dead_letter (id, topic, consumer_group, message_body, fail_reason, create_time) \
          VALUES (?, ?, ?, ?, ?, NOW())",
@@ -539,7 +588,7 @@ async fn insert_dead_letter(
     .bind(next_snowflake_id())
     .bind(topic)
     .bind(consumer_group)
-    .bind(message_body)
+    .bind(body_truncated)
     .bind(fail_reason)
     .execute(db)
     .await;
@@ -587,6 +636,7 @@ pub struct DeadLetterReplayRequest {
     pub id: Option<i64>,
     pub ids: Option<Vec<i64>>,
     pub topic: Option<String>,
+    pub consumer_group: Option<String>,
     pub limit: Option<i64>,
 }
 
@@ -664,7 +714,7 @@ async fn query_access_page(
 
     let total: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM access_audit_log \
-         WHERE (? IS NULL OR username LIKE ? ESCAPE '\\') \
+         WHERE (? IS NULL OR username LIKE ? ESCAPE '\\\\') \
            AND (? IS NULL OR log_type = ?)",
     )
     .bind(kw.as_deref())
@@ -680,7 +730,7 @@ async fn query_access_page(
                 user_agent, status_code, execution_time, success, log_type, service_name, request_id, \
                 query_string, error_message, create_time \
          FROM access_audit_log \
-         WHERE (? IS NULL OR username LIKE ? ESCAPE '\\') \
+         WHERE (? IS NULL OR username LIKE ? ESCAPE '\\\\') \
            AND (? IS NULL OR log_type = ?) \
          ORDER BY create_time DESC, id DESC LIMIT ? OFFSET ?",
     )
@@ -757,7 +807,7 @@ async fn query_operation_page(
 
     let total: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM user_operation_log \
-         WHERE (? IS NULL OR operator_name LIKE ? ESCAPE '\\') \
+         WHERE (? IS NULL OR operator_name LIKE ? ESCAPE '\\\\') \
            AND (? IS NULL OR module = ?) \
            AND (? IS NULL OR status = ?) \
            AND (? IS NULL OR is_audit = ?)",
@@ -779,7 +829,7 @@ async fn query_operation_page(
                 execution_time, status, error_msg, operator_id, operator_name, ip, request_id, \
                 is_audit, risk_level, resource_type, resource_id, before_value, after_value, trace_id, create_time \
          FROM user_operation_log \
-         WHERE (? IS NULL OR operator_name LIKE ? ESCAPE '\\') \
+         WHERE (? IS NULL OR operator_name LIKE ? ESCAPE '\\\\') \
            AND (? IS NULL OR module = ?) \
            AND (? IS NULL OR status = ?) \
            AND (? IS NULL OR is_audit = ?) \
@@ -834,7 +884,7 @@ async fn export_operation_logs(
         "SELECT id, module, operation, description, http_method, request_uri, execution_time, \
                 status, operator_name, ip, risk_level, create_time \
          FROM user_operation_log \
-         WHERE (? IS NULL OR operator_name LIKE ? ESCAPE '\\') \
+         WHERE (? IS NULL OR operator_name LIKE ? ESCAPE '\\\\') \
            AND (? IS NULL OR module = ?) \
          ORDER BY create_time DESC, id DESC LIMIT 10000",
     )
@@ -886,7 +936,8 @@ async fn export_operation_logs(
         for (idx, cols) in export_rows.iter().enumerate() {
             let row_num = (idx + 1) as u32;
             for (c, val) in cols.iter().enumerate() {
-                let _ = ws.write_string(row_num, c as u16, val);
+                let safe_val = sanitize_excel_cell(val);
+                let _ = ws.write_string(row_num, c as u16, &safe_val);
             }
         }
         wb.save_to_buffer().map_err(|e| e.to_string())
@@ -942,7 +993,7 @@ async fn query_exception_page(
 
     let total: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM operation_exception_log \
-         WHERE (? IS NULL OR operator_name LIKE ? ESCAPE '\\') \
+         WHERE (? IS NULL OR operator_name LIKE ? ESCAPE '\\\\') \
            AND (? IS NULL OR module = ?)",
     )
     .bind(op_name.as_deref())
@@ -957,7 +1008,7 @@ async fn query_exception_page(
         "SELECT id, message_id, module, operation, description, http_method, request_uri, request_params, \
                 exception_type, exception_message, stack_trace, operator_id, operator_name, ip, request_id, create_time \
          FROM operation_exception_log \
-         WHERE (? IS NULL OR operator_name LIKE ? ESCAPE '\\') \
+         WHERE (? IS NULL OR operator_name LIKE ? ESCAPE '\\\\') \
            AND (? IS NULL OR module = ?) \
          ORDER BY create_time DESC, id DESC LIMIT ? OFFSET ?",
     )
@@ -1035,16 +1086,69 @@ async fn query_dead_letter_page(
     Ok(Json(ApiResponse::ok(PageResult::of(records, total, page, size))))
 }
 
+const ALLOWED_DLQ_CONSUMER_GROUPS: [&str; 4] = [
+    "gid-admin-gateway",
+    "gid-admin-log",
+    "gid-ontology",
+    "gid-kb",
+];
+
+fn sanitize_excel_cell(val: &str) -> String {
+    if val.starts_with(['=', '+', '-', '@', '\t', '\r']) {
+        format!("'{}", val)
+    } else {
+        val.to_string()
+    }
+}
+
+fn require_log_admin(caller: &VerifiedCaller) -> Result<(), GatewayError> {
+    if caller.user_id == "1" {
+        return Ok(());
+    }
+    let allowed = caller.roles.iter().any(|r| {
+        let up = r.trim().to_ascii_uppercase();
+        up == "ROLE_ADMIN"
+            || up == "ADMIN"
+            || up == "SUPER_ADMIN"
+            || up == "ROLE_SUPER_ADMIN"
+            || up.contains("LOG")
+            || up.contains("AUDIT")
+    });
+    if !allowed {
+        return Err(GatewayError::Forbidden("无权操作日志死信队列".to_string()));
+    }
+    Ok(())
+}
+
+fn validate_consumer_group(group: Option<&str>) -> Result<Option<&str>, GatewayError> {
+    let Some(g) = group.map(str::trim).filter(|s| !s.is_empty()) else {
+        return Ok(None);
+    };
+    if !ALLOWED_DLQ_CONSUMER_GROUPS.contains(&g) {
+        return Err(GatewayError::BadRequest(format!(
+            "非法的消费组: {}",
+            g
+        )));
+    }
+    Ok(Some(g))
+}
+
 async fn replay_dead_letters(
     State(state): State<Arc<LogHttpState>>,
+    headers: HeaderMap,
     body: Option<Json<DeadLetterReplayRequest>>,
 ) -> Result<Json<ApiResponse<DeadLetterReplayResult>>, GatewayError> {
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    require_log_admin(&caller)?;
+
     let req = body.map(|b| b.0).unwrap_or(DeadLetterReplayRequest {
         id: None,
         ids: None,
         topic: None,
+        consumer_group: None,
         limit: Some(50),
     });
+    let valid_group = validate_consumer_group(req.consumer_group.as_deref())?;
 
     let mut target_ids: Vec<i64> = Vec::new();
     if let Some(id) = req.id {
@@ -1071,11 +1175,15 @@ async fn replay_dead_letters(
         let lim = req.limit.unwrap_or(50).clamp(1, 500);
         sqlx::query(
             "SELECT id, topic, message_body FROM log_dead_letter \
-             WHERE replay_time IS NULL AND (? IS NULL OR topic = ?) \
+             WHERE replay_time IS NULL \
+               AND (? IS NULL OR topic = ?) \
+               AND (? IS NULL OR consumer_group = ?) \
              ORDER BY create_time ASC LIMIT ?",
         )
         .bind(req.topic.as_deref())
         .bind(req.topic.as_deref())
+        .bind(valid_group)
+        .bind(valid_group)
         .bind(lim)
         .fetch_all(&state.db)
         .await
@@ -1117,8 +1225,11 @@ async fn replay_dead_letters(
 
 async fn replay_dead_letter_by_id(
     State(state): State<Arc<LogHttpState>>,
+    headers: HeaderMap,
     Path(id): Path<i64>,
 ) -> Result<Json<ApiResponse<bool>>, GatewayError> {
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    require_log_admin(&caller)?;
     let row = sqlx::query("SELECT topic, message_body FROM log_dead_letter WHERE id = ?")
         .bind(id)
         .fetch_optional(&state.db)
@@ -1163,8 +1274,11 @@ fn dispatch_dead_letter_payload(sender: &LogSender, topic: &str, payload: &str) 
 
 async fn delete_dead_letter(
     State(state): State<Arc<LogHttpState>>,
+    headers: HeaderMap,
     Path(id): Path<i64>,
 ) -> Result<Json<ApiResponse<()>>, GatewayError> {
+    let caller = extract_verified_caller(&headers, &state.internal_auth)?;
+    require_log_admin(&caller)?;
     sqlx::query("DELETE FROM log_dead_letter WHERE id = ?")
         .bind(id)
         .execute(&state.db)
@@ -1222,5 +1336,21 @@ mod tests {
         assert!(dispatch_dead_letter_payload(&sender, "user-operation-log", &body));
         assert!(matches!(rx.try_recv(), Ok(LogEvent::Operation(_))));
         assert!(!dispatch_dead_letter_payload(&sender, "unknown-topic", &body));
+    }
+
+    #[test]
+    fn excel_formula_injection_and_utf8_truncation() {
+        assert_eq!(sanitize_excel_cell("=CMD()"), "'=CMD()");
+        assert_eq!(sanitize_excel_cell("+1+1"), "'+1+1");
+        assert_eq!(sanitize_excel_cell("-1"), "'-1");
+        assert_eq!(sanitize_excel_cell("@SUM(A1)"), "'@SUM(A1)");
+        assert_eq!(sanitize_excel_cell("\tfoo"), "'\tfoo");
+        assert_eq!(sanitize_excel_cell("\rbar"), "'\rbar");
+        assert_eq!(sanitize_excel_cell("normal"), "normal");
+
+        let s = "你好世界abc";
+        assert_eq!(truncate_utf8_bytes(s, 7), "你好");
+        assert!(validate_consumer_group(Some("gid-admin-log")).is_ok());
+        assert!(validate_consumer_group(Some("bad-group")).is_err());
     }
 }

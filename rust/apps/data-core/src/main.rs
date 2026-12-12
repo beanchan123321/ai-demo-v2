@@ -13,7 +13,8 @@ use figment::providers::{Env, Format, Toml};
 use figment::Figment;
 use gateway_kernel::ApiResponse;
 use serde::{Deserialize, Serialize};
-use sqlx::mysql::MySqlPoolOptions;
+use sqlx::mysql::{MySqlConnectOptions, MySqlPoolOptions};
+use std::str::FromStr;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::time::Duration;
@@ -133,17 +134,25 @@ async fn main() -> Result<()> {
         .map_err(|e| anyhow::anyhow!("mysql data_warehouse init failed: {}", e))?;
 
     let doris_pool = if !cfg.data_warehouse.doris.url.trim().is_empty() {
-        match MySqlPoolOptions::new()
-            .max_connections(cfg.data_warehouse.doris.max_pool_size.max(2))
-            .acquire_timeout(Duration::from_secs(
-                cfg.data_warehouse.doris.query_timeout_seconds.clamp(5, 30),
-            ))
-            .connect(&cfg.data_warehouse.doris.url)
-            .await
-        {
-            Ok(p) => Some(p),
+        let doris_opts = MySqlConnectOptions::from_str(&cfg.data_warehouse.doris.url)
+            .map(|o| o.pipes_as_concat(false).no_engine_substitution(false));
+        match doris_opts {
+            Ok(opts) => match MySqlPoolOptions::new()
+                .max_connections(cfg.data_warehouse.doris.max_pool_size.max(2))
+                .acquire_timeout(Duration::from_secs(
+                    cfg.data_warehouse.doris.query_timeout_seconds.clamp(5, 30),
+                ))
+                .connect_with(opts)
+                .await
+            {
+                Ok(p) => Some(p),
+                Err(e) => {
+                    warn!(error = %e, "Doris 连接池初始化失败，将延迟降级并在配置可用时动态连接");
+                    None
+                }
+            },
             Err(e) => {
-                warn!(error = %e, "Doris 连接池初始化失败，将延迟降级并在配置可用时动态连接");
+                warn!(error = %e, "Doris URL 解析失败，将延迟降级");
                 None
             }
         }

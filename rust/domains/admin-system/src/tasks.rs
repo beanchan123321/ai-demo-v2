@@ -28,17 +28,47 @@ pub fn start_dormant_account_task(
                 .await
             {
                 let cutoff = (Utc::now() - ChronoDuration::days(days)).naive_utc();
+                let dormant_ids: Vec<i64> = match sqlx::query_scalar(
+                    "SELECT id FROM sys_user \
+                     WHERE deleted = 0 AND status = 1 \
+                       AND COALESCE(last_login_time, create_time) < ? \
+                       AND username <> 'admin' AND id <> 1",
+                )
+                .bind(cutoff)
+                .fetch_all(&db)
+                .await
+                {
+                    Ok(ids) => ids,
+                    Err(e) => {
+                        warn!(error = %e, "dormant account query failed");
+                        continue;
+                    }
+                };
+                if dormant_ids.is_empty() {
+                    continue;
+                }
                 match sqlx::query(
                     "UPDATE sys_user SET status = 0, update_time = NOW() \
                      WHERE deleted = 0 AND status = 1 \
                        AND COALESCE(last_login_time, create_time) < ? \
-                       AND username <> 'admin'",
+                       AND username <> 'admin' AND id <> 1",
                 )
                 .bind(cutoff)
                 .execute(&db)
                 .await
                 {
                     Ok(res) => {
+                        for uid in &dormant_ids {
+                            let _ = redis.del_raw(&format!("auth:permissions:{}", uid)).await;
+                            let set_key = format!("auth:refresh-ids:{}", uid);
+                            if let Ok(jtis) = redis.smembers(&set_key).await {
+                                for jti in jtis {
+                                    let _ = redis.del(&format!("auth:refresh:{}", jti)).await;
+                                }
+                            }
+                            let _ = redis.del(&set_key).await;
+                            let _ = redis.del(&format!("auth:last-active:{}", uid)).await;
+                        }
                         if res.rows_affected() > 0 {
                             info!(
                                 disabled_count = res.rows_affected(),

@@ -209,6 +209,7 @@ fn default_request_timeout_secs() -> u64 {
 fn default_routes() -> Vec<RouteEntry> {
     vec![
         route("admin-api", "/api/admin", "http://127.0.0.1:8082"),
+        route("admin-overview", "/api/overview", "http://127.0.0.1:8082"),
         route("admin-auth", "/api/auth", "http://127.0.0.1:8082"),
         route("admin-log", "/api/log", "http://127.0.0.1:8082"),
         route("monitor-service", "/api/monitor", "http://127.0.0.1:8091"),
@@ -740,6 +741,7 @@ impl AuditLogSender {
 #[derive(Debug, Default)]
 pub struct SlidingWindowLimiter {
     buckets: Mutex<HashMap<String, VecDeque<Instant>>>,
+    calls: AtomicUsize,
 }
 
 impl SlidingWindowLimiter {
@@ -747,6 +749,21 @@ impl SlidingWindowLimiter {
         let now = Instant::now();
         let window = Duration::from_secs(window_secs.max(1));
         let mut guard = self.buckets.lock().await;
+
+        let n = self.calls.fetch_add(1, Ordering::Relaxed) + 1;
+        if n % 256 == 0 || guard.len() > 1024 {
+            guard.retain(|_, q| {
+                while let Some(&front) = q.front() {
+                    if now.duration_since(front) >= window {
+                        q.pop_front();
+                    } else {
+                        break;
+                    }
+                }
+                !q.is_empty()
+            });
+        }
+
         let queue = guard.entry(key.to_string()).or_default();
         while let Some(&front) = queue.front() {
             if now.duration_since(front) >= window {
@@ -776,6 +793,7 @@ struct AuthCheckIdentity {
 pub struct GatewayState {
     pub config: Arc<GatewayConfig>,
     pub http_client: reqwest::Client,
+    pub stream_http_client: reqwest::Client,
     pub auth_client: reqwest::Client,
     pub trusted_proxies: Arc<Vec<IpCidr>>,
     pub signer: Arc<IdentitySigner>,
@@ -795,6 +813,11 @@ impl GatewayState {
             .timeout(Duration::from_secs(config.request_timeout_secs.max(1)))
             .build()
             .map_err(|e| GatewayError::Internal(format!("failed to build http client: {}", e)))?;
+
+        let stream_http_client = reqwest::Client::builder()
+            .connect_timeout(Duration::from_secs(10))
+            .build()
+            .map_err(|e| GatewayError::Internal(format!("failed to build stream http client: {}", e)))?;
 
         let auth_client = reqwest::Client::builder()
             .connect_timeout(Duration::from_secs(config.auth.connect_timeout_secs.max(1)))
@@ -849,6 +872,7 @@ impl GatewayState {
         Ok(Self {
             config: Arc::new(config),
             http_client,
+            stream_http_client,
             auth_client,
             trusted_proxies: Arc::new(trusted_proxies),
             signer,
@@ -928,6 +952,8 @@ impl GatewayState {
                 let msg = extract_error_msg(&json).unwrap_or_else(|| "认证校验未通过".to_string());
                 return if code == 403 {
                     Err(GatewayError::Forbidden(msg))
+                } else if code == 503 {
+                    Err(GatewayError::ServiceUnavailable(msg))
                 } else {
                     Err(GatewayError::Unauthorized(msg))
                 };
@@ -1102,6 +1128,13 @@ pub async fn gateway_pipeline_middleware(
                         "AUTH_FAILURE",
                     )
                 })?;
+
+            if !has_valid_bearer_prefix(auth_header) {
+                return Err((
+                    GatewayError::Unauthorized("认证令牌格式错误，需要Bearer前缀".to_string()),
+                    "AUTH_FAILURE",
+                ));
+            }
 
             let identity = state
                 .check_auth_remote(&safe_path, &method, auth_header, &client_ip, &request_id)
@@ -1390,11 +1423,17 @@ pub async fn proxy_handler(
 
     let method = req.method().clone();
     let headers = req.headers().clone();
+    let use_stream_client = is_streaming_request(&path, &headers);
     let body_bytes = axum::body::to_bytes(req.into_body(), 20 * 1024 * 1024)
         .await
         .map_err(|_| GatewayError::PayloadTooLarge("请求体超过最大限制".to_string()))?;
 
-    let mut upstream_req = state.http_client.request(method, &target_url);
+    let client = if use_stream_client {
+        &state.stream_http_client
+    } else {
+        &state.http_client
+    };
+    let mut upstream_req = client.request(method, &target_url);
     for (name, value) in headers.iter() {
         if name == HOST || name == CONTENT_LENGTH {
             continue;
@@ -1523,6 +1562,32 @@ pub async fn fallback_handler() -> impl IntoResponse {
     GatewayError::NotFound("请求的资源不存在".to_string())
 }
 
+fn has_valid_bearer_prefix(raw: &str) -> bool {
+    let trimmed = raw.trim();
+    trimmed.len() > 7
+        && trimmed[..7].eq_ignore_ascii_case("bearer ")
+        && !trimmed[7..].trim().is_empty()
+}
+
+fn is_streaming_request(path: &str, headers: &HeaderMap) -> bool {
+    let accept_sse = headers
+        .get(axum::http::header::ACCEPT)
+        .and_then(|v| v.to_str().ok())
+        .map(|s| s.to_ascii_lowercase().contains("text/event-stream"))
+        .unwrap_or(false);
+    if accept_sse {
+        return true;
+    }
+    let lower = path.to_ascii_lowercase();
+    lower.contains("/stream")
+        || lower.contains("/sse")
+        || lower.contains("/export")
+        || lower.contains("/download")
+        || lower.contains("/file")
+        || lower.contains("/chat")
+        || lower.contains("/completions")
+}
+
 /// 对齐 Java `SseHeaderFilter`：当上游返回 `text/event-stream` 时注入防代理缓冲头，
 /// 避免 Nginx / 网关缓冲导致流式输出卡顿。
 fn apply_sse_headers(headers: &mut HeaderMap, content_type: Option<&str>) {
@@ -1554,5 +1619,15 @@ mod tests {
         let mut h2 = HeaderMap::new();
         apply_sse_headers(&mut h2, Some("application/json"));
         assert!(h2.get("x-accel-buffering").is_none());
+    }
+
+    #[test]
+    fn default_routes_includes_overview_and_bearer_validation() {
+        let routes = default_routes();
+        assert!(routes.iter().any(|r| r.path_prefix == "/api/overview"));
+        assert!(has_valid_bearer_prefix("Bearer tok123"));
+        assert!(has_valid_bearer_prefix("bearer tok123"));
+        assert!(!has_valid_bearer_prefix("Bearer "));
+        assert!(!has_valid_bearer_prefix("tok123"));
     }
 }

@@ -141,8 +141,8 @@ async fn export_users(
             "SELECT u.id, u.username, u.real_name, u.phone, u.email, d.name AS dept_name, u.post, u.status \
              FROM sys_user u LEFT JOIN sys_dept d ON d.id = u.department_id \
              WHERE u.deleted = 0 \
-               AND (? IS NULL OR u.username LIKE ? ESCAPE '\\') \
-               AND (? IS NULL OR u.real_name LIKE ? ESCAPE '\\') \
+               AND (? IS NULL OR u.username LIKE ? ESCAPE '\\\\') \
+               AND (? IS NULL OR u.real_name LIKE ? ESCAPE '\\\\') \
                AND (? IS NULL OR u.status = ?) \
                AND (? IS NULL OR u.department_id = ?) \
              ORDER BY u.id ASC LIMIT 10000",

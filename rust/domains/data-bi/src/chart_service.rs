@@ -374,30 +374,34 @@ pub async fn build_chart_excel_bytes(
         }
 
         for (row_idx, row_val) in data.iter().enumerate() {
-            let Some(cells) = row_val.as_array() else {
-                continue;
-            };
             let r = (row_idx + 1) as u32;
-            for (col_idx, cell) in cells.iter().enumerate() {
-                let c = col_idx as u16;
-                match cell {
-                    Value::Number(n) => {
-                        if let Some(f) = n.as_f64() {
-                            let _ = sheet.write_number(r, c, f);
-                        } else {
-                            let _ = sheet.write_string(r, c, n.to_string());
-                        }
-                    }
-                    Value::Null => {
-                        let _ = sheet.write_string(r, c, "");
-                    }
-                    Value::String(s) => {
-                        let _ = sheet.write_string(r, c, s);
-                    }
-                    other => {
-                        let _ = sheet.write_string(r, c, other.to_string());
+            match row_val {
+                Value::Array(cells) => {
+                    for (col_idx, cell) in cells.iter().enumerate() {
+                        write_excel_cell(sheet, r, col_idx as u16, cell);
                     }
                 }
+                Value::Object(map) => {
+                    for (col_idx, f) in fields.iter().enumerate() {
+                        let cell = f
+                            .get("name")
+                            .and_then(|v| v.as_str())
+                            .and_then(|k| map.get(k))
+                            .or_else(|| {
+                                f.get("originName")
+                                    .and_then(|v| v.as_str())
+                                    .and_then(|k| map.get(k))
+                            })
+                            .or_else(|| {
+                                f.get("label")
+                                    .and_then(|v| v.as_str())
+                                    .and_then(|k| map.get(k))
+                            })
+                            .unwrap_or(&Value::Null);
+                        write_excel_cell(sheet, r, col_idx as u16, cell);
+                    }
+                }
+                _ => continue,
             }
         }
         sheet.autofit();
@@ -406,4 +410,25 @@ pub async fn build_chart_excel_bytes(
     })
     .await
     .map_err(|e| GatewayError::Internal(format!("xlsx join failed: {}", e)))?
+}
+
+fn write_excel_cell(sheet: &mut rust_xlsxwriter::Worksheet, r: u32, c: u16, cell: &Value) {
+    match cell {
+        Value::Number(n) => {
+            if let Some(f) = n.as_f64() {
+                let _ = sheet.write_number(r, c, f);
+            } else {
+                let _ = sheet.write_string(r, c, n.to_string());
+            }
+        }
+        Value::Null => {
+            let _ = sheet.write_string(r, c, "");
+        }
+        Value::String(s) => {
+            let _ = sheet.write_string(r, c, s);
+        }
+        other => {
+            let _ = sheet.write_string(r, c, other.to_string());
+        }
+    }
 }

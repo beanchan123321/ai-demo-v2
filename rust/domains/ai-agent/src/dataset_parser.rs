@@ -398,6 +398,20 @@ pub fn resolve_enum_value(field: &Value, raw_value: &str) -> String {
             return k.clone();
         }
     }
+    let target_low = target.to_ascii_lowercase();
+    let mut best: Option<(&str, usize)> = None;
+    for (k, v) in &dict {
+        let v_low = v.to_ascii_lowercase();
+        if !v_low.is_empty() && (target_low.starts_with(&v_low) || target_low.contains(&v_low)) {
+            let len = v_low.len();
+            if best.is_none_or(|(_, b_len)| len > b_len) {
+                best = Some((k.as_str(), len));
+            }
+        }
+    }
+    if let Some((k, _)) = best {
+        return k.to_string();
+    }
     target.to_string()
 }
 

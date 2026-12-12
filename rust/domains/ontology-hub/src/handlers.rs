@@ -12,7 +12,7 @@ use crate::models::{
     UpdatePropertyRequest,
 };
 use crate::OntologyHubState;
-use axum::extract::{Path, State};
+use axum::extract::{Path, Query, State};
 use axum::http::HeaderMap;
 use axum::routing::{get, post};
 use axum::{Json, Router};
@@ -410,10 +410,20 @@ async fn approve_action_ticket(
 async fn drift_check(
     State(st): State<OntologyHubState>,
     headers: HeaderMap,
+    Query(q): Query<ClassIdRequest>,
+    body: Option<Json<ClassIdRequest>>,
 ) -> Result<Json<ApiResponse<Value>>, GatewayError> {
     let ctx = extract_tenant_ctx(&headers, &st.auth_cfg)?;
     require_perm(st.redis.as_ref(), &ctx, PERM_BINDING_MANAGE).await?;
-    let vo = st.governance.drift_check(&ctx).await?;
+    let mut req = body.map(|b| b.0).unwrap_or_default();
+    if req.class_id.is_none() {
+        req.class_id = q.class_id;
+    }
+    if req.class_code.is_none() {
+        req.class_code = q.class_code;
+    }
+    let cid = resolve_optional_class_id(&st, ctx.tenant_id, &req).await?;
+    let vo = st.governance.drift_check(&ctx, cid).await?;
     ok_json(serde_json::to_value(vo).unwrap_or(Value::Null))
 }
 

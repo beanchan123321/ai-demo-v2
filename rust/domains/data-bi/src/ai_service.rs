@@ -46,13 +46,51 @@ pub async fn assure_dataset_accessible(
 
 fn extract_fields(val: &Value) -> Vec<Value> {
     match val {
-        Value::Object(m) => m
-            .get("fields")
-            .and_then(|v| v.as_array())
-            .cloned()
-            .unwrap_or_default(),
+        Value::Object(m) => {
+            if let Some(arr) = m.get("fields").and_then(|v| v.as_array()) {
+                return arr.clone();
+            }
+            if let Some(cols) = m.get("columns").and_then(|v| v.as_array()) {
+                return cols
+                    .iter()
+                    .filter_map(|c| c.as_str())
+                    .map(|name| json!({ "name": name, "originName": name }))
+                    .collect();
+            }
+            Vec::new()
+        }
         Value::Array(arr) => arr.clone(),
         _ => Vec::new(),
+    }
+}
+
+fn field_group_or_type(field: &Value) -> &str {
+    field
+        .get("groupType")
+        .or_else(|| field.get("type"))
+        .and_then(|v| v.as_str())
+        .unwrap_or("")
+}
+
+fn cell_to_f64(cell: &Value) -> Option<f64> {
+    cell.as_f64()
+        .or_else(|| cell.as_str().and_then(|s| s.trim().parse::<f64>().ok()))
+}
+
+fn extract_cell<'a>(row: &'a Value, col_idx: usize, field_names: &[&str]) -> Option<&'a Value> {
+    match row {
+        Value::Array(arr) => arr.get(col_idx),
+        Value::Object(map) => {
+            for &name in field_names {
+                if !name.is_empty() {
+                    if let Some(v) = map.get(name) {
+                        return Some(v);
+                    }
+                }
+            }
+            None
+        }
+        _ => None,
     }
 }
 
@@ -60,14 +98,12 @@ fn round2(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
 }
 
-fn extract_numeric_column(data: &[Value], col_idx: usize) -> Vec<f64> {
+fn extract_numeric_column(data: &[Value], col_idx: usize, field_names: &[&str]) -> Vec<f64> {
     let mut out = Vec::new();
     for row in data {
-        if let Some(arr) = row.as_array() {
-            if let Some(cell) = arr.get(col_idx) {
-                if let Some(n) = cell.as_f64() {
-                    out.push(n);
-                }
+        if let Some(cell) = extract_cell(row, col_idx, field_names) {
+            if let Some(n) = cell_to_f64(cell) {
+                out.push(n);
             }
         }
     }
@@ -78,11 +114,11 @@ fn extract_numeric_column(data: &[Value], col_idx: usize) -> Vec<f64> {
 pub fn recommend_from_fields(fields: &[Value]) -> Value {
     let dim_cnt = fields
         .iter()
-        .filter(|f| matches!(f.get("type").and_then(|v| v.as_str()), Some("d" | "dimension")))
+        .filter(|f| matches!(field_group_or_type(f), "d" | "dimension"))
         .count();
     let measure_cnt = fields
         .iter()
-        .filter(|f| matches!(f.get("type").and_then(|v| v.as_str()), Some("q" | "measure")))
+        .filter(|f| matches!(field_group_or_type(f), "q" | "measure"))
         .count();
     let has_time = fields.iter().any(|f| {
         f.get("type")
@@ -216,17 +252,21 @@ pub async fn generate_insights(
     let mut statistics = Vec::new();
     let mut suggestions = Vec::new();
     for (idx, field) in fields.iter().enumerate() {
-        let ftype = field.get("type").and_then(|v| v.as_str()).unwrap_or("");
-        if ftype != "q" && ftype != "measure" {
+        let ftype = field_group_or_type(field);
+        if matches!(ftype, "d" | "dimension") {
             continue;
         }
-        let fname = field
-            .get("name")
-            .or_else(|| field.get("originName"))
-            .and_then(|v| v.as_str())
+        if !ftype.is_empty() && !matches!(ftype, "q" | "measure") {
+            continue;
+        }
+        let name_opt = field.get("name").and_then(|v| v.as_str());
+        let origin_opt = field.get("originName").and_then(|v| v.as_str());
+        let fname = name_opt
+            .or(origin_opt)
             .map(ToString::to_string)
             .unwrap_or_else(|| format!("field_{}", idx));
-        let vals = extract_numeric_column(&data, idx);
+        let lookup_names = [fname.as_str(), origin_opt.unwrap_or("")];
+        let vals = extract_numeric_column(&data, idx, &lookup_names);
         if vals.is_empty() {
             continue;
         }
@@ -302,6 +342,11 @@ pub async fn detect_anomalies(
         })
         .ok_or_else(|| GatewayError::BadRequest(format!("未找到字段: {}", fname)))?;
 
+    let target_field = &fields[target_idx];
+    let target_name = target_field.get("name").and_then(|v| v.as_str()).unwrap_or(fname);
+    let target_origin = target_field.get("originName").and_then(|v| v.as_str()).unwrap_or("");
+    let lookup_names = [fname, target_name, target_origin];
+
     let mut query = Map::new();
     query.insert("datasetId".to_string(), json!(dataset_id));
     query.insert("limit".to_string(), json!(10000));
@@ -312,7 +357,7 @@ pub async fn detect_anomalies(
         .cloned()
         .unwrap_or_default();
 
-    let values = extract_numeric_column(&data, target_idx);
+    let values = extract_numeric_column(&data, target_idx, &lookup_names);
     if values.is_empty() {
         return Err(GatewayError::BadRequest(format!(
             "字段[{}]无有效数值数据",
@@ -325,11 +370,7 @@ pub async fn detect_anomalies(
 
     let mut anomalies = Vec::new();
     for (row_idx, row) in data.iter().enumerate() {
-        if let Some(val) = row
-            .as_array()
-            .and_then(|a| a.get(target_idx))
-            .and_then(|c| c.as_f64())
-        {
+        if let Some(val) = extract_cell(row, target_idx, &lookup_names).and_then(cell_to_f64) {
             let z = if std_dev.abs() < 1e-9 {
                 0.0
             } else {

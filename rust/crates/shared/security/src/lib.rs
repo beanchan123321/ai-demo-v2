@@ -283,41 +283,20 @@ impl CsrfChecker {
             return Ok(());
         }
 
-        let source_val = headers
+        let origin_val = headers
             .get(ORIGIN)
             .and_then(|v| v.to_str().ok())
             .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .or_else(|| {
-                headers
-                    .get(REFERER)
-                    .and_then(|v| v.to_str().ok())
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-            });
+            .filter(|s| !s.is_empty());
+        let referer_val = headers
+            .get(REFERER)
+            .and_then(|v| v.to_str().ok())
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
 
-        // No Origin and no Referer -> allow
-        let Some(source) = source_val else {
+        if origin_val.is_none() && referer_val.is_none() {
             return Ok(());
-        };
-
-        if source.eq_ignore_ascii_case("null") {
-            if allow_null_origin {
-                return Ok(());
-            }
-            return Err(GatewayError::Forbidden(
-                "检测到安全威胁: 非法的跨站请求来源".to_string(),
-            ));
         }
-
-        let Some(source_host) = extract_url_host_ignoring_port(source) else {
-            if allow_null_origin {
-                return Ok(());
-            }
-            return Err(GatewayError::Forbidden(
-                "检测到安全威胁: 非法的跨站请求来源".to_string(),
-            ));
-        };
 
         let Some(host_header) = headers
             .get(HOST)
@@ -329,12 +308,32 @@ impl CsrfChecker {
                 "检测到安全威胁: 缺少Host请求头".to_string(),
             ));
         };
-
         let target_host = strip_port_from_authority(host_header);
-        if !source_host.eq_ignore_ascii_case(&target_host) {
-            return Err(GatewayError::Forbidden(
-                "检测到安全威胁: CSRF同源校验失败".to_string(),
-            ));
+
+        for source in [origin_val, referer_val].into_iter().flatten() {
+            if source.eq_ignore_ascii_case("null") {
+                if allow_null_origin {
+                    continue;
+                }
+                return Err(GatewayError::Forbidden(
+                    "检测到安全威胁: 非法的跨站请求来源".to_string(),
+                ));
+            }
+
+            let Some(source_host) = extract_url_host_ignoring_port(source) else {
+                if allow_null_origin {
+                    continue;
+                }
+                return Err(GatewayError::Forbidden(
+                    "检测到安全威胁: 非法的跨站请求来源".to_string(),
+                ));
+            };
+
+            if !source_host.eq_ignore_ascii_case(&target_host) {
+                return Err(GatewayError::Forbidden(
+                    "检测到安全威胁: CSRF同源校验失败".to_string(),
+                ));
+            }
         }
         Ok(())
     }
@@ -383,6 +382,8 @@ static XSS_PATTERNS: Lazy<Vec<Regex>> = Lazy::new(|| {
         Regex::new(r"(?i)<\s*(iframe|object|embed)\b").expect("valid xss regex"),
         Regex::new(r"(?i)eval\s*\(").expect("valid xss regex"),
         Regex::new(r"(?i)expression\s*\(").expect("valid xss regex"),
+        Regex::new(r"(?i)alert\s*\(").expect("valid xss regex"),
+        Regex::new(r"(?i)document\s*\.").expect("valid xss regex"),
     ]
 });
 
@@ -436,6 +437,17 @@ impl BodyXssChecker {
             }
             if let Ok(s) = val.to_str() {
                 Self::check_str(s)?;
+                let mut current = s.to_string();
+                for _ in 0..2 {
+                    let Ok(decoded) = percent_decode_once(&current) else {
+                        break;
+                    };
+                    if decoded == current {
+                        break;
+                    }
+                    Self::check_str(&decoded)?;
+                    current = decoded;
+                }
             }
         }
         Ok(())
@@ -456,7 +468,9 @@ impl BodyXssChecker {
     }
 
     pub fn is_body_whitelisted(path: &str, prefixes: &[String]) -> bool {
-        prefixes.iter().any(|p| path.starts_with(p.as_str()))
+        prefixes
+            .iter()
+            .any(|p| PathGuardUtils::matches_segment_prefix(path, p))
     }
 }
 
@@ -888,15 +902,30 @@ mod tests {
         h.insert(header::ORIGIN, HeaderValue::from_static("null"));
         assert!(CsrfChecker::check(&Method::POST, &h, false).is_err());
         assert!(CsrfChecker::check(&Method::GET, &h, false).is_ok());
+
+        // Referer must still be checked even when Origin is valid
+        let mut h2 = HeaderMap::new();
+        h2.insert(header::HOST, HeaderValue::from_static("admin.example.com"));
+        h2.insert(header::ORIGIN, HeaderValue::from_static("https://admin.example.com"));
+        h2.insert(header::REFERER, HeaderValue::from_static("https://evil.com/attack"));
+        assert!(CsrfChecker::check(&Method::POST, &h2, false).is_err());
     }
 
     #[test]
     fn xss_checker_detects_script_and_skips_bi_whitelist() {
         assert!(BodyXssChecker::check_str("normal text 123").is_ok());
         assert!(BodyXssChecker::check_str("<script>alert(1)</script>").is_err());
+        assert!(BodyXssChecker::check_str("alert(1)").is_err());
+        assert!(BodyXssChecker::check_str("document.cookie").is_err());
         assert!(BodyXssChecker::check_query("q=%253Cscript%253Ealert(1)%253C%2Fscript%253E").is_err());
+
+        let mut hdrs = HeaderMap::new();
+        hdrs.insert("x-custom", HeaderValue::from_static("%253Cscript%253E"));
+        assert!(BodyXssChecker::check_headers(&hdrs).is_err());
+
         let wl = vec!["/api/bi/dataset/".to_string()];
         assert!(BodyXssChecker::is_body_whitelisted("/api/bi/dataset/query", &wl));
+        assert!(!BodyXssChecker::is_body_whitelisted("/api/bi/dataset2/query", &wl));
         assert!(!BodyXssChecker::is_body_whitelisted("/api/admin/user", &wl));
     }
 

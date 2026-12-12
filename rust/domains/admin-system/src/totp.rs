@@ -125,15 +125,11 @@ async fn enable_totp(
         .parse()
         .map_err(|_| GatewayError::Unauthorized("非法用户ID".to_string()))?;
 
-    let pending = if let Some(s) = req.secret.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-        s.to_string()
-    } else {
-        state
-            .redis
-            .get_string(&format!("totp:bind:{}", caller.user_id))
-            .await?
-            .ok_or_else(|| GatewayError::BadRequest("请先绑定生成TOTP密钥".to_string()))?
-    };
+    let pending = state
+        .redis
+        .get_string(&format!("totp:bind:{}", caller.user_id))
+        .await?
+        .ok_or_else(|| GatewayError::BadRequest("请先绑定生成TOTP密钥".to_string()))?;
 
     if !verify_totp_code(&pending, &req.code) {
         return Err(GatewayError::BadRequest("TOTP动态口令校验失败".to_string()));
@@ -175,18 +171,23 @@ async fn disable_totp(
         .parse()
         .map_err(|_| GatewayError::Unauthorized("非法用户ID".to_string()))?;
 
-    if let Some(Json(req)) = body {
-        let stored: Option<String> =
-            sqlx::query_scalar("SELECT totp_secret FROM sys_user WHERE id = ? AND deleted = 0")
-                .bind(uid)
-                .fetch_optional(&state.db)
-                .await
-                .map_err(|e| GatewayError::Internal(format!("query totp secret failed: {}", e)))?;
-        if let Some(raw) = stored.as_deref().filter(|s| !s.is_empty()) {
-            let plain = decrypt_totp_secret(&state.config.sm4_key_hex, raw);
-            if !verify_totp_code(&plain, &req.code) {
-                return Err(GatewayError::BadRequest("TOTP动态口令校验失败".to_string()));
-            }
+    let Some(Json(req)) = body else {
+        return Err(GatewayError::BadRequest("请提供TOTP动态口令".to_string()));
+    };
+    if req.code.trim().is_empty() {
+        return Err(GatewayError::BadRequest("TOTP动态口令不能为空".to_string()));
+    }
+
+    let stored: Option<String> =
+        sqlx::query_scalar("SELECT totp_secret FROM sys_user WHERE id = ? AND deleted = 0")
+            .bind(uid)
+            .fetch_optional(&state.db)
+            .await
+            .map_err(|e| GatewayError::Internal(format!("query totp secret failed: {}", e)))?;
+    if let Some(raw) = stored.as_deref().filter(|s| !s.is_empty()) {
+        let plain = decrypt_totp_secret(&state.config.sm4_key_hex, raw);
+        if !verify_totp_code(&plain, &req.code) {
+            return Err(GatewayError::BadRequest("TOTP动态口令校验失败".to_string()));
         }
     }
 

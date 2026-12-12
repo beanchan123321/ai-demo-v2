@@ -215,7 +215,7 @@ async fn page_micro_apps(
     let total: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM sys_micro_app \
          WHERE deleted = 0 \
-           AND (? IS NULL OR app_code LIKE ? ESCAPE '\\' OR app_name LIKE ? ESCAPE '\\') \
+           AND (? IS NULL OR app_code LIKE ? ESCAPE '\\\\' OR app_name LIKE ? ESCAPE '\\\\') \
            AND (? IS NULL OR status = ?)",
     )
     .bind(kw.as_deref())
@@ -231,7 +231,7 @@ async fn page_micro_apps(
         "SELECT id, app_code, app_name, entry_url, route_prefix, version, description, sort_order, status, create_time, update_time \
          FROM sys_micro_app \
          WHERE deleted = 0 \
-           AND (? IS NULL OR app_code LIKE ? ESCAPE '\\' OR app_name LIKE ? ESCAPE '\\') \
+           AND (? IS NULL OR app_code LIKE ? ESCAPE '\\\\' OR app_name LIKE ? ESCAPE '\\\\') \
            AND (? IS NULL OR status = ?) \
          ORDER BY sort_order ASC, id ASC LIMIT ? OFFSET ?",
     )
