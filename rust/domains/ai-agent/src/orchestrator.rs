@@ -443,17 +443,12 @@ impl AgentOrchestratorService {
                     let sc = decision.skill_code.trim();
                     let summary = if let Some(skill) = skill_map.get(sc) {
                         let skill_tools = self.load_skill_tools(skill.id).await;
-                        let mut unlocked_names = Vec::with_capacity(skill_tools.len());
-                        for st in skill_tools {
-                            unlocked_names.push(format!("{}({})", st.code, st.name));
-                            if !unlocked_tools.contains(&st.code) {
-                                unlocked_tools.push(st.code.clone());
-                            }
-                            if !tool_map.contains_key(&st.code) {
-                                tools.push(st.clone());
-                            }
-                            tool_map.insert(st.code.clone(), st);
-                        }
+                        let unlocked_names = unlock_tools_into_loop(
+                            skill_tools,
+                            &mut unlocked_tools,
+                            &mut tools,
+                            &mut tool_map,
+                        );
                         if unlocked_names.is_empty() {
                             scratchpad.push(format!("已加载技能 `{}` SOP:\n{}", sc, skill.instructions_md));
                         } else {
@@ -716,8 +711,22 @@ impl AgentOrchestratorService {
                         .run_specialist_delegate(ctx.tenant_id, &trace_id, target_code, task_desc)
                         .await
                     {
-                        Ok((sub_answer, sub_tokens)) => {
+                        Ok((sub_answer, sub_tokens, spec_tools)) => {
                             total_tokens += sub_tokens;
+                            let unlocked_names = unlock_tools_into_loop(
+                                spec_tools,
+                                &mut unlocked_tools,
+                                &mut tools,
+                                &mut tool_map,
+                            );
+                            if !unlocked_names.is_empty() {
+                                system_prompt = AgentPromptComposer::compose_system_prompt(
+                                    &agent.system_prompt,
+                                    &tools,
+                                    &skill_summaries,
+                                    &self.cfg,
+                                );
+                            }
                             send_sse(
                                 &tx,
                                 "delegate_result",
@@ -729,10 +738,14 @@ impl AgentOrchestratorService {
                                 }),
                             )
                             .await;
+                            let unlock_hint = if unlocked_names.is_empty() {
+                                String::new()
+                            } else {
+                                format!("\n已解锁专家可用工具: {}", unlocked_names.join(", "))
+                            };
                             scratchpad.push(format!(
-                                "专家智能体 `{}` 子任务执行结果:
-{}",
-                                target_code, sub_answer
+                                "专家智能体 `{}` 子任务执行结果:\n{}{}",
+                                target_code, sub_answer, unlock_hint
                             ));
                             sub_answer
                         }
@@ -1667,10 +1680,14 @@ impl AgentOrchestratorService {
         trace_id: &str,
         target_agent_code: &str,
         task_desc: &str,
-    ) -> Result<(String, i32), GatewayError> {
+    ) -> Result<(String, i32, Vec<AiToolRegistry>), GatewayError> {
         let specialist = self
             .resolve_agent(tenant_id, None, Some(target_agent_code))
             .await?;
+        let (spec_tools, _) = self
+            .load_agent_capabilities(tenant_id, specialist.id)
+            .await
+            .unwrap_or_default();
         let resp = self
             .bridge
             .chat(
@@ -1683,7 +1700,7 @@ impl AgentOrchestratorService {
                 Some(0.2),
             )
             .await?;
-        Ok((resp.content, resp.input_tokens + resp.output_tokens))
+        Ok((resp.content, resp.input_tokens + resp.output_tokens, spec_tools))
     }
 
     async fn resolve_agent(
@@ -1992,6 +2009,26 @@ fn parse_react_decision(raw: &str) -> ReactDecision {
         delegate_task: String::new(),
         answer: raw.to_string(),
     }
+}
+
+fn unlock_tools_into_loop(
+    new_tools: Vec<AiToolRegistry>,
+    unlocked_tools: &mut Vec<String>,
+    tools: &mut Vec<AiToolRegistry>,
+    tool_map: &mut HashMap<String, AiToolRegistry>,
+) -> Vec<String> {
+    let mut unlocked_names = Vec::with_capacity(new_tools.len());
+    for st in new_tools {
+        unlocked_names.push(format!("{}({})", st.code, st.name));
+        if !unlocked_tools.contains(&st.code) {
+            unlocked_tools.push(st.code.clone());
+        }
+        if !tool_map.contains_key(&st.code) {
+            tools.push(st.clone());
+        }
+        tool_map.insert(st.code.clone(), st);
+    }
+    unlocked_names
 }
 
 fn sha256_hex(input: &str) -> String {
