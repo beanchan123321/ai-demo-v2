@@ -160,7 +160,7 @@ impl OntologyDownstreamClient {
             .ok_or_else(|| {
                 GatewayError::BadGateway(format!("无法解析下游数据服务地址: {}", source_service))
             })?;
-        let url = format!("{}/api/dw/ontology/preview", base);
+        let url = format!("{}/internal/ontology/preview-objects", base);
         let headers = self.signed_headers(ctx)?;
 
         let payload = json!({
@@ -335,12 +335,16 @@ impl OntologyDownstreamClient {
             .cfg
             .resolve_service_base_url(source_service)
             .or_else(|| self.cfg.resolve_service_base_url("data-warehouse"))?;
-        let url = format!(
-            "{}/api/dw/ontology/intelligence?dataset={}",
-            base, dataset_or_table
-        );
+        let url = format!("{}/internal/ontology/dataset-intelligence", base);
         let headers = self.signed_headers(ctx).ok()?;
-        let resp = self.http.get(&url).headers(headers).send().await.ok()?;
+        let resp = self
+            .http
+            .post(&url)
+            .headers(headers)
+            .json(&json!({ "datasetOrTable": dataset_or_table }))
+            .send()
+            .await
+            .ok()?;
         if !resp.status().is_success() {
             return None;
         }
@@ -362,15 +366,13 @@ impl OntologyDownstreamClient {
             .ok_or_else(|| {
                 GatewayError::BadGateway(format!("无法解析下游数据服务地址: {}", source_service))
             })?;
-        let url = format!(
-            "{}/api/dw/ontology/columns?dataset={}",
-            base, dataset_or_table
-        );
+        let url = format!("{}/internal/ontology/table-columns", base);
         let headers = self.signed_headers(ctx)?;
         let resp = self
             .http
-            .get(&url)
+            .post(&url)
             .headers(headers)
+            .json(&json!({ "datasetOrTable": dataset_or_table }))
             .send()
             .await
             .map_err(|e| GatewayError::BadGateway(format!("获取表结构失败: {}", e)))?;
@@ -439,15 +441,13 @@ impl OntologyDownstreamClient {
         let Some(base) = self.cfg.resolve_service_base_url("kb-service") else {
             return Err("未配置 kb-service 地址".to_string());
         };
-        let url = format!(
-            "{}/api/kb/internal/asset/exists?targetType={}&targetId={}",
-            base, target_type, target_id
-        );
+        let url = format!("{}/internal/kb/asset-exists", base);
         let headers = self.signed_headers(ctx).map_err(|e| e.to_string())?;
         let resp = self
             .http
-            .get(&url)
+            .post(&url)
             .headers(headers)
+            .json(&json!({ "targetType": target_type, "targetId": target_id }))
             .send()
             .await
             .map_err(|e| format!("kb-service 请求失败: {}", e))?;

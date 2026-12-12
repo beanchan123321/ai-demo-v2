@@ -70,6 +70,7 @@ fn ensure_semantic_scene(biz_scene: &str) -> Result<(), GatewayError> {
 #[serde(rename_all = "camelCase")]
 pub struct AssetExistsReq {
     pub target_type: String,
+    #[serde(deserialize_with = "gateway_kernel::de_i64_flex")]
     pub target_id: i64,
 }
 

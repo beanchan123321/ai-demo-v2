@@ -215,7 +215,7 @@ pub struct IdRequest {
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ClassIdRequest {
-    #[serde(default, deserialize_with = "gateway_kernel::de_opt_i64_flex")]
+    #[serde(default, alias = "id", deserialize_with = "gateway_kernel::de_opt_i64_flex")]
     pub class_id: Option<i64>,
     pub class_code: Option<String>,
 }
